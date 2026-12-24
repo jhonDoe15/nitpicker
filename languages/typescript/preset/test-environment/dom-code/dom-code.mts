@@ -10,7 +10,7 @@ import { isDomEnvironment as untypedIsDomEnvironment } from '../environments.mts
 import {
   hasDomDirective as untypedHasDomDirective,
   projectText as untypedProjectText,
-} from './dom-tests.mts';
+} from './directives/dom-tests.mts';
 import type { EnvironmentScope, Environments } from '../typed/environment-types.mts';
 import type { ResolvedLayout } from '../../typed/layout-types.mts';
 

@@ -44,8 +44,6 @@ const nearestManifest: (
   directory: string,
 ) => { readonly kind: string; readonly file: string } | undefined = untypedNearestManifest;
 
-export { moveToDependencies } from '../manifest/manifest-move.mts';
-
 export {
   existingRoots,
   pathBelowRoot,

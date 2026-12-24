@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { stringValue } from '../analysis/constant-resolution.mts';
-import { isEnvRead } from '../database/orm-options.mts';
+import { isEnvRead } from '../database/orm/orm-options.mts';
 import { isAbsent } from '../security/http/http-config.mts';
 import { resolvedValue, staticKey, type Context } from '../security/security-values.mts';
 

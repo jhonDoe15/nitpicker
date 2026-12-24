@@ -2,7 +2,7 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import type TypeScript from 'typescript';
 import { typeServices, type Context } from '../../../rules/security/security-values.mts';
 import { calleeDeclaration } from '../../../rules/support/io/implementations.mts';
-import { packageFromPath } from '../../../rules/support/io/packages.mts';
+import { packageFromPath } from '../../../rules/support/io/packages/packages.mts';
 import { isReference, ts } from '../../../rules/typed/typescript-views.mts';
 import { appendAll } from '../../../../../../../shared/lists/lists.mts';
 import { packageVersion } from './project-files.mts';

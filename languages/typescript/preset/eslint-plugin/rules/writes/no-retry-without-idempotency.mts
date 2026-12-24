@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { callsWithin } from '../effects/held-scopes.mts';
-import { enclosingLoop, isRetryAttempt } from '../loops/loop-shapes.mts';
+import { enclosingLoop, isRetryAttempt } from '../loops/shapes/loop-shapes.mts';
 import { isBindCall } from '../security/imported-names.mts';
 import type { Context } from '../security/security-values.mts';
 import { callEffects, describePath, referenceEffects } from '../support/io-effects.mts';

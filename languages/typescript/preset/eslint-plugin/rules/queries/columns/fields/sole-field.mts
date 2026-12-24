@@ -1,7 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { isFunctionNode } from '../../analysis/constant-resolution.mts';
-import { memberName, unwrapped } from '../../security/security-values.mts';
-import type { FunctionNode } from '../../typed/syntax-views.mts';
+import { isFunctionNode } from '../../../analysis/constant-resolution.mts';
+import { memberName, unwrapped } from '../../../security/security-values.mts';
+import type { FunctionNode } from '../../../typed/syntax-views.mts';
 
 function returnedValue(callback: FunctionNode): TSESTree.Node | undefined {
   const { body } = callback;

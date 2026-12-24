@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { nameOf } from '../typed/node-views.mts';
+import { nameOf } from '../../typed/node-views.mts';
 
 export const LOOP_TYPES: ReadonlySet<string> = new Set<string>([
   AST_NODE_TYPES.ForStatement,

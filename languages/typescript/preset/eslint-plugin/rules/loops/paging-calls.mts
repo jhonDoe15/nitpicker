@@ -7,7 +7,7 @@ import {
   type IdentifierAssignment,
   type LoopNode,
   type TestedLoop,
-} from './loop-shapes.mts';
+} from './shapes/loop-shapes.mts';
 
 type Binding = {
   readonly target: TSESTree.Node;

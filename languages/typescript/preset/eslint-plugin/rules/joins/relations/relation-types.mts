@@ -1,6 +1,6 @@
 import type { ParserServicesWithTypeInformation, TSESTree } from '@typescript-eslint/utils';
 import type TypeScript from 'typescript';
-import { typeServices, type Context } from '../security/security-values.mts';
+import { typeServices, type Context } from '../../security/security-values.mts';
 
 export type Types = {
   readonly services: ParserServicesWithTypeInformation;

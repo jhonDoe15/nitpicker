@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { findVariable } from '../analysis/constant-resolution.mts';
-import { nameOf, type SourceCode } from '../typed/node-views.mts';
+import { findVariable } from '../../analysis/constant-resolution.mts';
+import { nameOf, type SourceCode } from '../../typed/node-views.mts';
 
 type MethodCall = TSESTree.CallExpression & { readonly callee: TSESTree.MemberExpression };
 type FunctionNode =

@@ -5,7 +5,7 @@ import {
   resultEntity,
   type JoinSite,
   type Types,
-} from '../../../rules/joins/relation-types.mts';
+} from '../../../rules/joins/relations/relation-types.mts';
 import {
   memberName,
   propertyNamed,

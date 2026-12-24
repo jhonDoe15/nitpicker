@@ -1,7 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable } from '../../analysis/constant-resolution.mts';
 import { awaited } from '../../effects/lazy-relations.mts';
-import { childrenOf } from '../../loops/loop-shapes.mts';
+import { childrenOf } from '../../loops/shapes/loop-shapes.mts';
 import type { Context } from '../../security/security-values.mts';
 import { ormSite } from '../../support/orm/sites.mts';
 import { contains } from '../../typed/node-views.mts';

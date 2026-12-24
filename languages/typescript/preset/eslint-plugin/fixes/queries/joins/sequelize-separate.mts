@@ -1,7 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import type TypeScript from 'typescript';
-import { resultEntity, type JoinSite, type Types } from '../../../rules/joins/relation-types.mts';
-import { topLevelIncludes, type TopInclude } from '../../../rules/joins/sequelize-includes.mts';
+import { resultEntity, type JoinSite, type Types } from '../../../rules/joins/relations/relation-types.mts';
+import { topLevelIncludes, type TopInclude } from '../../../rules/joins/relations/sequelize-includes.mts';
 import {
   memberName,
   typeServices,

@@ -5,7 +5,7 @@ import {
   type TSESTree,
 } from '@typescript-eslint/utils';
 import { findVariable } from '../analysis/constant-resolution.mts';
-import { enclosingLoop, isIterationCall, type EnclosingLoop } from '../loops/loop-shapes.mts';
+import { enclosingLoop, isIterationCall, type EnclosingLoop } from '../loops/shapes/loop-shapes.mts';
 import { typeServices, type Context } from '../security/security-values.mts';
 import { nameOf } from '../typed/node-views.mts';
 import {

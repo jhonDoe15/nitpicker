@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { resolveLayout as untypedResolveLayout } from '../../layout.mts';
 import { strictTestConfigFor } from '../strict-tests.mts';
 import { type ResolvedLayout, linterConfigs } from '../typed/config-types.mts';
-import { failureMessagesFor } from '../typed/lint-fixture.mts';
+import { failureMessagesFor } from '../../failure-messages/test-support/typed/lint-fixture.mts';
 import { applyRuleExceptions } from '../typed/policy-views.mts';
 import { testHonestyConfigFor } from './index.mts';
 import { setupFilesIn } from './setup-files.mts';

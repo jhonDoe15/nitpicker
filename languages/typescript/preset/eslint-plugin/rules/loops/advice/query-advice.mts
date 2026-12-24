@@ -12,7 +12,7 @@ import {
   outerCalls,
   type Call,
 } from '../builders/chain-execution.mts';
-import { descendants, type EnclosingLoop, type VisitorKeys } from '../loop-shapes.mts';
+import { descendants, type EnclosingLoop, type VisitorKeys } from '../shapes/loop-shapes.mts';
 import { itemNames, referencedNames } from '../repeats/loop-names.mts';
 
 export type Advice = 'query' | 'setQuery' | 'foreignKeyQuery' | 'dependentQuery';

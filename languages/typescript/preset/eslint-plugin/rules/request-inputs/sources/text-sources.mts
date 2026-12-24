@@ -2,9 +2,9 @@ import type TypeScript from 'typescript';
 import { ts } from '../../typed/typescript-views.mts';
 import { leafProblem, schemaProblems } from '../fields/schema-fields.mts';
 import type { Checker, Finding, Located } from '../problem-types.mts';
-import { nameOf } from './import-bindings.mts';
-import { isRebound } from './rebound.mts';
-import { declarationOf, importOf, isFromPackage, resolvedExpression } from './ts-nodes.mts';
+import { nameOf } from '../bindings/import-bindings.mts';
+import { isRebound } from '../bindings/rebound.mts';
+import { declarationOf, importOf, isFromPackage, resolvedExpression } from '../bindings/ts-nodes.mts';
 
 export type ParseOperands = {
   readonly schema: TypeScript.Node | undefined;

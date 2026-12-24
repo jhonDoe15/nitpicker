@@ -14,13 +14,10 @@ import { loadPackages } from '../../../preset/unused-api/workspace/packages.mts'
 import { exceptionMatcher } from '../../../preset/unused-api/analysis-views.mts';
 import { layoutOf } from '../model/project-model.mts';
 import { projectGraph as untypedProjectGraph } from '../model/project-graph.mts';
-import { recordPlan as untypedRecordPlan } from '../plan/record-plan.mts';
 import type {
   FixInputs,
   FixLayout,
-  Planned,
   Project,
-  ProjectFinding,
   ProjectFix,
 } from './project-types.mts';
 
@@ -103,15 +100,6 @@ function fullLayoutOf(inputs: FixInputs | undefined): FullLayout {
 
 const projectGraph: (project: Project) => ProjectGraph = untypedProjectGraph;
 
-const recordPlan: (
-  result: PlanResult,
-  recorded: {
-    readonly planned: Planned | undefined;
-    readonly finding: ProjectFinding;
-    readonly rule: string;
-  },
-) => void = untypedRecordPlan;
-
 export {
   analyzeEntryPoints,
   collectReferences,
@@ -123,7 +111,6 @@ export {
   loadPackages,
   productionFilter,
   projectGraph,
-  recordPlan,
   registerWrapperAliases,
   sharedUsedByOneFeature,
   unusedApiFindings,

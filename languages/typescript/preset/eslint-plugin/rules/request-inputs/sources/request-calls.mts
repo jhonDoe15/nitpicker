@@ -3,9 +3,9 @@ import { ts } from '../../typed/typescript-views.mts';
 import { schemaProblems } from '../fields/schema-fields.mts';
 import { libraryCall } from '../fields/schema-libraries.mts';
 import type { Checker, Located } from '../problem-types.mts';
-import { nameOf } from './import-bindings.mts';
+import { nameOf } from '../bindings/import-bindings.mts';
 import { castProblems, type ParseOperands } from './text-sources.mts';
-import { importOf, isFromPackage } from './ts-nodes.mts';
+import { importOf, isFromPackage } from '../bindings/ts-nodes.mts';
 import { lastOf } from '../../../../../../../shared/lists/lists.mts';
 
 type Names = Readonly<Record<string, string>>;

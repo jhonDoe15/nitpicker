@@ -1,10 +1,10 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import type { Context } from '../security/security-values.mts';
-import { hasCollectionType } from '../support/checked-types.mts';
-import { ancestorsOf, contains, isNode, nameOf, type VisitorKeys } from '../typed/node-views.mts';
-import { isFunction, type FunctionNode } from '../typed/syntax-views.mts';
+import type { Context } from '../../security/security-values.mts';
+import { hasCollectionType } from '../../support/checked-types.mts';
+import { ancestorsOf, contains, isNode, nameOf, type VisitorKeys } from '../../typed/node-views.mts';
+import { isFunction, type FunctionNode } from '../../typed/syntax-views.mts';
 import { isConcurrentBatch } from './concurrent-batches.mts';
-import { appendAll } from '../../../../../../shared/lists/lists.mts';
+import { appendAll } from '../../../../../../../shared/lists/lists.mts';
 
 export type LoopNode =
   | TSESTree.ForOfStatement

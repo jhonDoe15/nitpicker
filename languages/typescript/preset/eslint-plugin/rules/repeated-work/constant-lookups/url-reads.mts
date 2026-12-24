@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { globalName } from '../../reuse/construction-kinds.mts';
+import { globalName } from '../../reuse/kinds/construction-kinds.mts';
 import { memberName, outerOf } from '../../collections/costly-forms/repeated-runs.mts';
 import { isAssignmentTarget } from '../../collections/costly-forms/receivers/read-only-uses.mts';
 import type { SourceCode } from '../../typed/node-views.mts';

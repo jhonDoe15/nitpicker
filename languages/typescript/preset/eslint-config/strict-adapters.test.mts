@@ -4,7 +4,7 @@ import path from 'node:path';
 import { ESLint } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { afterAll, describe, expect, it } from 'vitest';
-import { lintFixture } from './typed/lint-fixture.mts';
+import { lintFixture } from '../failure-messages/test-support/typed/lint-fixture.mts';
 import { strictAdaptersConfig, strictAdaptersTypedConfig } from './strict-adapters.mts';
 
 const adapterFile = 'src/main/features/billing/adapters/store.ts';

@@ -9,7 +9,7 @@ import {
 } from '../analysis/constant-resolution.mts';
 import { ancestorsOf, chainOf } from '../typed/node-views.mts';
 import { constantArguments, constantList, usesDefaultLocale } from './constant-arguments.mts';
-import { INTL_PREFIX, sharedType, type Call } from './construction-kinds.mts';
+import { INTL_PREFIX, sharedType, type Call } from './kinds/construction-kinds.mts';
 
 type FunctionNode =
   TSESTree.ArrowFunctionExpression | TSESTree.FunctionExpression | TSESTree.FunctionDeclaration;

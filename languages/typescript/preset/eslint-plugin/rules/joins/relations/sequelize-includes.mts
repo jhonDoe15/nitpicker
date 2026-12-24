@@ -1,12 +1,12 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import type TypeScript from 'typescript';
-import { stringValue } from '../analysis/constant-resolution.mts';
+import { stringValue } from '../../analysis/constant-resolution.mts';
 import {
   memberName,
   propertyNamed,
   resolvedValue,
   type Context,
-} from '../security/security-values.mts';
+} from '../../security/security-values.mts';
 import {
   declaredInPackage,
   instanceOf,
@@ -18,7 +18,7 @@ import {
   type Relation,
   type Types,
 } from './relation-types.mts';
-import { appendAll } from '../../../../../../shared/lists/lists.mts';
+import { appendAll } from '../../../../../../../shared/lists/lists.mts';
 
 type MaybeNode = TSESTree.Node | undefined;
 type Included = { readonly name: string; readonly relation: Relation };

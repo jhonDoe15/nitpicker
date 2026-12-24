@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { isFunctionNode, stringValue } from '../analysis/constant-resolution.mts';
+import { isFunctionNode, stringValue } from '../../analysis/constant-resolution.mts';
 import {
   isLiteral,
   leafValues,
@@ -9,8 +9,8 @@ import {
   staticKey,
   unwrapped,
   type Context,
-} from '../security/security-values.mts';
-import { depthFirst, isNode, objectChildren } from '../typed/node-views.mts';
+} from '../../security/security-values.mts';
+import { depthFirst, isNode, objectChildren } from '../../typed/node-views.mts';
 import { calleeLabel, constructedName, type ModuleScope } from './orm-modules.mts';
 
 const TYPEORM_DRIVERS = new Set<string | undefined>([

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lintFixture } from './typed/lint-fixture.mts';
+import { lintFixture } from '../failure-messages/test-support/typed/lint-fixture.mts';
 import { strictAdaptersConfig } from './strict-adapters.mts';
 
 const adapterFile = 'src/main/features/billing/adapters/http.ts';

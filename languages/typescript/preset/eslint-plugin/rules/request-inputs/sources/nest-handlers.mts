@@ -3,8 +3,8 @@ import { ts } from '../../typed/typescript-views.mts';
 import { classProblems } from '../fields/dto-fields.mts';
 import { leafProblem, schemaProblems } from '../fields/schema-fields.mts';
 import type { Checker, Finding, Kind, Located, Problem } from '../problem-types.mts';
-import { nameOf } from './import-bindings.mts';
-import { decoratorCall, decoratorsOf, importOf, isFromPackage } from './ts-nodes.mts';
+import { nameOf } from '../bindings/import-bindings.mts';
+import { decoratorCall, decoratorsOf, importOf, isFromPackage } from '../bindings/ts-nodes.mts';
 import { appendAll } from '../../../../../../../shared/lists/lists.mts';
 
 type Transport = { readonly source: string; readonly arguments: TypeScript.Expression[] };

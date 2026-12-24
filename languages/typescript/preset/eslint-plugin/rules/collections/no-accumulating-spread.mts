@@ -10,7 +10,7 @@ import {
   type SpreadMessageId,
 } from './accumulating-spread-messages.mts';
 import { loopSites } from './loop-accumulators/loop-spread-sites.mts';
-import { isFixedShape } from './spread-shapes.mts';
+import { isFixedShape } from './spreads/spread-shapes.mts';
 import { reduceArrayFix } from '../../fixes/collections/reduce/reduce-array-fix.mts';
 import { reduceObjectFix } from '../../fixes/collections/reduce/reduce-object-fix.mts';
 import { fixable, suggestible } from '../../fixes/support/descriptors.mts';

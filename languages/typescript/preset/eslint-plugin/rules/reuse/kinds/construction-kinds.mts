@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { findVariable, type SourceContext } from '../analysis/constant-resolution.mts';
+import { findVariable, type SourceContext } from '../../analysis/constant-resolution.mts';
 
 export type Call = TSESTree.NewExpression | TSESTree.CallExpression;
 
