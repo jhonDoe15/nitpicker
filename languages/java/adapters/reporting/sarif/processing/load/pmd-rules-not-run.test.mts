@@ -62,6 +62,53 @@ describe('pmdRulesNotRun', () => {
     ]);
   });
 
+  it('gives the last marked cause when PMD counts several validation errors', () => {
+    const log = [
+      `[main] ERROR ${CLI} - Error at two.xml:1:187`,
+      "   ^^^^^^^^^ Cannot set non-existent property 'nope' on rule CyclomaticComplexity",
+      '',
+      `[main] ERROR ${CLI} - Error at two.xml:1:117`,
+      '   ^^^^^ Error while parsing rule reference',
+      ': Error at two.xml:1:187',
+      "   ^^^^^^^^^ Cannot set non-existent property 'nope' on rule CyclomaticComplexity",
+      '',
+      `[main] ERROR ${CLI} - Cannot load ruleset two.xml: 2 XML validation errors occurred`,
+    ].join('\n');
+
+    expect(pmdRulesNotRun(log).map(({ message }) => message)).toEqual([
+      "PMD did not load the ruleset two.xml, so none of its rules ran: Cannot set non-existent property 'nope' on rule CyclomaticComplexity",
+    ]);
+  });
+
+  it('gives the marked cause of XML PMD cannot parse, without the path it is at', () => {
+    const at = 'Error (XML parsing) at file:///work/rules/garbage.xml:1:1';
+    const marked = [' 1| not xml', '    ^ Content is not allowed in prolog.'];
+    const log = [
+      `[main] ERROR ${CLI} - ${at}`,
+      ...marked,
+      ': Content is not allowed in prolog.',
+      `[main] ERROR ${CLI} - Cannot load ruleset garbage.xml: ${at}`,
+      ...marked,
+    ].join('\n');
+
+    expect(pmdRulesNotRun(log).map(({ message }) => message)).toEqual([
+      'PMD did not load the ruleset garbage.xml, so none of its rules ran: Content is not allowed in prolog.',
+    ]);
+  });
+
+  it('ignores the same words in the source PMD prints for a crashed rule', () => {
+    const log = [
+      `[main] WARN net.sourceforge.pmd.lang.rule.internal.RuleApplicator - Exception applying rule X on file B.java, continuing with next rule`,
+      '\t[7:Rule applied on node=class B {',
+      '  String a = "Cannot load ruleset team.xml: gone";',
+      '  String b = "Removed misconfigured rule: Fake cause: none";',
+      '  String c = "Exception while initializing rule Fake, the rule will not be run: none";',
+      '}]',
+    ].join('\n');
+
+    expect(pmdRulesNotRun(log)).toEqual([]);
+  });
+
   it('keeps the reason PMD gives for a ruleset it cannot find', () => {
     const log = `[main] ERROR ${CLI} - Cannot load ruleset gone.xml: Cannot resolve rule/ruleset reference 'gone.xml'.`;
 

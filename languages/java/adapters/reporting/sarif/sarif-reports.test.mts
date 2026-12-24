@@ -98,7 +98,7 @@ function SPOTBUGS(...uris: readonly string[]): string {
 
 describe('sarifFindings', () => {
   it('keeps a finding on a module source and drops one on a Gradle generated class, by the first location', () => {
-    const context = moduleReports({ 'pmd.sarif': '', 'spotbugs.sarif': '' });
+    const context = moduleReports({ 'pmd.sarif': '', 'spotbugs.sarif': '', 'spotbugs.sarif': '' });
     const { projectRoot, reportRoot } = context;
     function write(file: string): void {
       mkdirSync(path.dirname(path.join(projectRoot, file)), { recursive: true });
@@ -122,7 +122,7 @@ describe('sarifFindings', () => {
   });
 
   it('drops a SpotBugs finding on a generated class but keeps one on a project source', () => {
-    const context = moduleReports({ 'pmd.sarif': '', 'spotbugs.sarif': '' });
+    const context = moduleReports({ 'pmd.sarif': '', 'spotbugs.sarif': '', 'spotbugs.sarif': '' });
     const { projectRoot, reportRoot } = context;
     mkdirSync(path.join(projectRoot, 'src/main/java/shop'), { recursive: true });
     writeFileSync(path.join(projectRoot, 'src/main/java/shop/Cart.java'), 'class Cart {}\n');
@@ -144,7 +144,11 @@ describe('sarifFindings', () => {
   });
 
   it('reports engine SpotBugs findings placed in missing files as one processing error', () => {
-    const context = moduleReports({ 'pmd.sarif': '', 'spotbugs.sarif': SPOTBUGS() });
+    const context = moduleReports({
+      'pmd.sarif': '',
+      'spotbugs.sarif': '',
+      'spotbugs.sarif': SPOTBUGS(),
+    });
     const { projectRoot, reportRoot } = context;
     mkdirSync(path.join(projectRoot, 'src/main/java/shop'), { recursive: true });
     writeFileSync(path.join(projectRoot, 'src/main/java/shop/Cart.java'), 'class Cart {}\n');
@@ -162,7 +166,7 @@ describe('sarifFindings', () => {
   });
 
   it('reads a zero-byte SpotBugs report, as from a module with only tests, as no findings', () => {
-    const context = moduleReports({ 'pmd.sarif': '', 'spotbugs.sarif': '' });
+    const context = moduleReports({ 'pmd.sarif': '', 'spotbugs.sarif': '', 'spotbugs.sarif': '' });
     writeFileSync(path.join(context.reportRoot, 'pmd.sarif'), PMD(context.projectRoot));
 
     expect(
@@ -171,7 +175,7 @@ describe('sarifFindings', () => {
   });
 
   it('prints the CompletableFuture form of the timeout rule under the rule it belongs to', () => {
-    const context = moduleReports({ 'pmd.sarif': '', 'spotbugs.sarif': '' });
+    const context = moduleReports({ 'pmd.sarif': '', 'spotbugs.sarif': '', 'spotbugs.sarif': '' });
     writeFileSync(
       path.join(context.reportRoot, 'pmd.sarif'),
       PMD(context.projectRoot, 'timeout-abandons-async-task'),
@@ -183,7 +187,7 @@ describe('sarifFindings', () => {
   });
 
   it('reports a file PMD could not process next to its findings, from the same report', () => {
-    const context = moduleReports({ 'pmd.sarif': '', 'spotbugs.sarif': '' });
+    const context = moduleReports({ 'pmd.sarif': '', 'spotbugs.sarif': '', 'spotbugs.sarif': '' });
     const log = PMD(context.projectRoot, undefined, {
       invocations: [
         {
@@ -238,7 +242,7 @@ describe('sarifFindings', () => {
   });
 
   it('prints no unrendered placeholder of a PMD message', () => {
-    const context = moduleReports({ 'pmd.sarif': '', 'spotbugs.sarif': '' });
+    const context = moduleReports({ 'pmd.sarif': '', 'spotbugs.sarif': '', 'spotbugs.sarif': '' });
     writeFileSync(
       path.join(context.projectRoot, 'src/test/java/shop/CartTest.java'),
       'class CartTest { String u(String x) { return x.replace("a", "127.0.0.1"); } }\n',
@@ -255,7 +259,7 @@ describe('sarifFindings', () => {
   });
 
   it('drops a HardCodedCryptoKey finding whose key is built from a parameter', () => {
-    const context = moduleReports({ 'pmd.sarif': '', 'spotbugs.sarif': '' });
+    const context = moduleReports({ 'pmd.sarif': '', 'spotbugs.sarif': '', 'spotbugs.sarif': '' });
     writeFileSync(
       path.join(context.projectRoot, 'src/test/java/shop/CartTest.java'),
       'class CartTest { Object k(String s) { String x = "a" + s; return new SecretKeySpec(x.getBytes(), "AES"); } }\n',
@@ -272,7 +276,7 @@ describe('sarifFindings', () => {
   });
 
   it('hands the SpotBugs log to a filter in the context and ignores a filter that is not a function', () => {
-    const base = moduleReports({ 'pmd.sarif': '', 'spotbugs.sarif': '' });
+    const base = moduleReports({ 'pmd.sarif': '', 'spotbugs.sarif': '', 'spotbugs.sarif': '' });
     const seen: unknown[] = [];
     const filter = (log: unknown) => {
       seen.push(log);
@@ -286,7 +290,7 @@ describe('sarifFindings', () => {
   });
 
   it('treats a filter result that is not a SARIF log as an empty log', () => {
-    const base = moduleReports({ 'pmd.sarif': '', 'spotbugs.sarif': '' });
+    const base = moduleReports({ 'pmd.sarif': '', 'spotbugs.sarif': '', 'spotbugs.sarif': '' });
 
     expect(sarifFindingsOf({ ...base, spotbugsFilter: () => 'not a log' })).toEqual([]);
   });
@@ -333,5 +337,22 @@ describe('reports with parts a tool left out', () => {
     const context = moduleReports({ 'pmd.sarif': bare, 'spotbugs.sarif': bare });
 
     expect(sarifFindingsOf(context)).toEqual([]);
+  });
+});
+
+describe('sarifFindings and the PMD log', () => {
+  it('reports a rule PMD did not run', () => {
+    const log =
+      '[main] WARN net.sourceforge.pmd.cli - Removed misconfigured rule: Empty cause: Missing XPath expression';
+
+    expect(
+      sarifFindingsOf(moduleReports({ 'pmd.sarif': '', 'spotbugs.sarif': '', 'pmd-log.txt': log })),
+    ).toContainEqual(
+      expect.objectContaining({
+        tool: 'pmd',
+        rule: 'rule-not-run',
+        identity: 'rule-not-run:Empty',
+      }),
+    );
   });
 });
