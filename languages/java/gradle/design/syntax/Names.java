@@ -17,6 +17,31 @@ public final class Names {
     };
   }
 
+  public static String writtenText(Tree type) {
+    return switch (type) {
+      case ParameterizedTypeTree parameterized -> parameterizedText(parameterized);
+      case ArrayTypeTree array -> writtenText(array.getType()) + "[]";
+      case AnnotatedTypeTree annotated -> writtenText(annotated.getUnderlyingType());
+      case MemberSelectTree select ->
+          writtenText(select.getExpression()) + "." + select.getIdentifier();
+      case WildcardTree wildcard -> wildcardText(wildcard);
+      default -> sourceText(type);
+    };
+  }
+
+  private static String parameterizedText(ParameterizedTypeTree type) {
+    List<String> arguments = type.getTypeArguments().stream().map(Names::writtenText).toList();
+    return writtenText(type.getType()) + "<" + String.join(",", arguments) + ">";
+  }
+
+  private static String wildcardText(WildcardTree wildcard) {
+    return switch (wildcard.getKind()) {
+      case EXTENDS_WILDCARD -> "?extends" + writtenText(wildcard.getBound());
+      case SUPER_WILDCARD -> "?super" + writtenText(wildcard.getBound());
+      default -> "?";
+    };
+  }
+
   private static String nameText(Tree type) {
     return switch (type) {
       case IdentifierTree identifier -> identifier.getName().toString();
