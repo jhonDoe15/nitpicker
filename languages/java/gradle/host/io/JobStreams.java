@@ -4,47 +4,45 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.io.PrintStream;
 import java.nio.charset.Charset;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Function;
 
 public final class JobStreams {
-  private static volatile OutputStream out;
-  private static volatile OutputStream err;
-  private static PrintStream originalOut;
-  private static PrintStream originalErr;
+  private static final Targets JVM = new Targets(System.out, System.err);
+  private static final AtomicReference<Targets> CURRENT = new AtomicReference<>(JVM);
+  private static final AtomicBoolean INSTALLED = new AtomicBoolean();
 
   private JobStreams() {}
 
-  public static synchronized void install(Charset charset) {
-    if (originalOut != null) {
-      return;
+  public static void install(Charset charset) {
+    if (INSTALLED.compareAndSet(false, true)) {
+      System.setOut(new PrintStream(new Switch(Targets::out), true, charset));
+      System.setErr(new PrintStream(new Switch(Targets::err), true, charset));
     }
-    originalOut = System.out;
-    originalErr = System.err;
-    System.setOut(new PrintStream(new Switch(true), true, charset));
-    System.setErr(new PrintStream(new Switch(false), true, charset));
   }
 
   public static void begin(OutputStream jobOut, OutputStream jobErr) {
-    out = jobOut;
-    err = jobErr;
+    CURRENT.set(new Targets(jobOut, jobErr));
   }
 
   public static void end() {
     System.out.flush();
     System.err.flush();
-    out = null;
-    err = null;
+    CURRENT.set(JVM);
   }
 
-  private static final class Switch extends OutputStream {
-    private final boolean isOut;
+  private record Targets(OutputStream out, OutputStream err) {}
 
-    Switch(boolean isOut) {
-      this.isOut = isOut;
+  private static final class Switch extends OutputStream {
+    private final Function<Targets, OutputStream> choice;
+
+    Switch(Function<Targets, OutputStream> choice) {
+      this.choice = choice;
     }
 
     private OutputStream target() {
-      OutputStream job = isOut ? out : err;
-      return job != null ? job : isOut ? originalOut : originalErr;
+      return choice.apply(CURRENT.get());
     }
 
     @Override

@@ -1,23 +1,40 @@
 package nitpicker.host.io;
 
+import java.util.Objects;
+import java.util.OptionalLong;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.LongSupplier;
+
 public final class HostHeap {
   private static final long LARGE_BYTES = 512L * 1024 * 1024;
   private static final long IDLE_NANOS = 5_000_000_000L;
 
-  private long idleSince;
-  private boolean uncollected;
+  private final LongSupplier clock;
+  private final LongSupplier size;
+  private final Runnable collector;
+  private final AtomicReference<OptionalLong> idleSince =
+      new AtomicReference<>(OptionalLong.empty());
 
-  public synchronized void jobStarted() {
-    uncollected = false;
+  HostHeap(LongSupplier clock, LongSupplier size, Runnable collector) {
+    this.clock = clock;
+    this.size = size;
+    this.collector = collector;
   }
 
-  public synchronized void jobEnded() {
-    idleSince = System.nanoTime();
-    uncollected = true;
+  public static HostHeap ofJvm() {
+    return new HostHeap(System::nanoTime, Runtime.getRuntime()::totalMemory, System::gc);
+  }
+
+  public void jobStarted() {
+    idleSince.set(OptionalLong.empty());
+  }
+
+  public void jobEnded() {
+    idleSince.set(OptionalLong.of(clock.getAsLong()));
   }
 
   public void collectWhenLarge() {
-    if (Runtime.getRuntime().totalMemory() > LARGE_BYTES) {
+    if (size.getAsLong() > LARGE_BYTES) {
       collectAfter(0);
     }
   }
@@ -27,16 +44,15 @@ public final class HostHeap {
   }
 
   private void collectAfter(long idleNanos) {
-    if (takeIdle(idleNanos)) {
-      System.gc();
+    long latest = clock.getAsLong() - idleNanos;
+    OptionalLong since =
+        idleSince.getAndUpdate(ended -> isIdleSince(ended, latest) ? OptionalLong.empty() : ended);
+    if (isIdleSince(Objects.requireNonNull(since), latest)) {
+      collector.run();
     }
   }
 
-  private synchronized boolean takeIdle(long idleNanos) {
-    boolean idle = uncollected && System.nanoTime() - idleSince >= idleNanos;
-    if (idle) {
-      uncollected = false;
-    }
-    return idle;
+  private static boolean isIdleSince(OptionalLong ended, long latest) {
+    return ended.isPresent() && latest - ended.getAsLong() >= 0;
   }
 }
