@@ -1,7 +1,7 @@
 import path from 'node:path';
 import type TypeScript from 'typescript';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
-import { ts } from '../syntax/typed.mts';
+import { depthFirst, syntaxChildren, ts } from '../syntax/typed.mts';
 import type { OwnedFile, State, TypeEntry, TypeFact, TypeKind } from '../design-types.mts';
 import { isFunctionValue } from '../syntax/function-values.mts';
 import { heritageClausesOf, lineOf } from '../syntax/nodes.mts';
@@ -22,16 +22,7 @@ function hasDecorators(node: TypeScript.Node): boolean {
 }
 
 function isDecorated(node: TypeScript.Node): boolean {
-  const pending = [node];
-  for (const current of pending) {
-    if (hasDecorators(current)) {
-      return true;
-    }
-    ts.forEachChild(current, (child) => {
-      pending.push(child);
-    });
-  }
-  return false;
+  return Array.from(depthFirst(node, syntaxChildren)).some(hasDecorators);
 }
 
 function assigns(statement: TypeScript.Statement): boolean {
