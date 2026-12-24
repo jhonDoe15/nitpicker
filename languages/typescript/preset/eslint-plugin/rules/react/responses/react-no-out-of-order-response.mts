@@ -28,12 +28,9 @@ const MEMBER_PARTS = new Set<string>([
 ]);
 
 function inCatch(node: TSESTree.Node): boolean {
-  for (let each = node.parent; each !== undefined && !isFunctionNode(each); each = each.parent) {
-    if (each.type === AST_NODE_TYPES.CatchClause) {
-      return true;
-    }
-  }
-  return false;
+  const around = ancestorsOf(node);
+  const end = around.findIndex(isFunctionNode);
+  return around.slice(0, end).some((each) => each.type === AST_NODE_TYPES.CatchClause);
 }
 
 function stateValue(sourceCode: SourceCode, node: TSESTree.Node): TSESTree.Node | undefined {
@@ -54,6 +51,8 @@ function decides(node: TSESTree.Node, setter: TSESTree.Node): boolean {
 
 type Shown = Known & { readonly read: TSESTree.Node; readonly setter: TSESTree.Node };
 type Known = {
+  readonly fn: Run['fn'];
+  readonly reads: readonly { readonly node: TSESTree.Node; readonly reader: string }[];
   readonly nodes: readonly TSESTree.Node[];
   readonly text: Values;
   readonly answer: Values;
@@ -73,7 +72,7 @@ function isGuarded(sourceCode: SourceCode, shown: Shown): boolean {
 
 function showsAnswer(sourceCode: SourceCode, value: TSESTree.Node, known: Known): boolean {
   return (
-    mentions(sourceCode, value, known.answer) &&
+    (holdsRead(value, known.reads) || mentions(sourceCode, value, known.answer)) &&
     !mentionsOutsideAwaits(sourceCode, value, known.text)
   );
 }
@@ -114,7 +113,22 @@ function storesText(sourceCode: SourceCode, known: Known, read: TSESTree.Node): 
   });
 }
 
-function lateSetter(sourceCode: SourceCode, { fn, text }: Run): Late | undefined {
+function isMarked(sourceCode: SourceCode, value: TSESTree.Node, shown: Shown): boolean {
+  const { read, setter } = shown;
+  return (
+    isStatus(value) ||
+    storesText(sourceCode, shown, read) ||
+    isCompared(sourceCode, setter) ||
+    isGuarded(sourceCode, shown) ||
+    isHeldBack(sourceCode, shown, read)
+  );
+}
+
+function holdsRead(value: TSESTree.Node, reads: Known['reads']): boolean {
+  return reads.some((read) => covers(value, read.node));
+}
+
+function knownIn(sourceCode: SourceCode, { fn, text }: Run): Known {
   const nodes = nodesOutsideNestedFunctions(fn).toSorted(
     (one, other) => one.range[0] - other.range[0],
   );
@@ -122,29 +136,25 @@ function lateSetter(sourceCode: SourceCode, { fn, text }: Run): Late | undefined
     const reader = readerOf(sourceCode, node, text);
     return reader === undefined ? [] : [{ node, reader }];
   });
-  const holdsRead = (value: TSESTree.Node) => reads.some((read) => covers(value, read.node));
   const answer = grown(
     [],
     bindingsIn(sourceCode, fn),
-    (value, values) => holdsRead(value) || mentions(sourceCode, value, values),
+    (value, values) => holdsRead(value, reads) || mentions(sourceCode, value, values),
   );
-  const known = { nodes, text, answer };
-  for (const setter of nodes) {
+  return { fn, nodes, reads, text, answer };
+}
+
+function lateSetter(sourceCode: SourceCode, run: Run): Late | undefined {
+  const known = knownIn(sourceCode, run);
+  for (const setter of known.nodes) {
     const value = stateValue(sourceCode, setter);
-    const read = reads.findLast((each) => each.node.range[0] < setter.range[1]);
-    if (value === undefined || read === undefined) {
-      continue;
-    }
-    const isShown =
-      (holdsRead(value) && !mentionsOutsideAwaits(sourceCode, value, text)) ||
-      showsAnswer(sourceCode, value, known);
-    const isMarked = () =>
-      isStatus(value) ||
-      storesText(sourceCode, known, read.node) ||
-      isCompared(sourceCode, setter) ||
-      isGuarded(sourceCode, { ...known, read: read.node, setter }) ||
-      isHeldBack(sourceCode, { fn, text }, read.node);
-    if (isShown && !isMarked()) {
+    const read = known.reads.findLast((each) => each.node.range[0] < setter.range[1]);
+    if (
+      value !== undefined &&
+      read !== undefined &&
+      showsAnswer(sourceCode, value, known) &&
+      !isMarked(sourceCode, value, { ...known, read: read.node, setter })
+    ) {
       return { setter, reader: read.reader };
     }
   }

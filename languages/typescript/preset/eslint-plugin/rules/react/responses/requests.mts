@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import {
+  depthFirst,
   memberRoot,
   nameOf,
   nodeChildren,
@@ -8,6 +9,7 @@ import {
 } from '../../typed/node-views.mts';
 import {
   calleeNameOf,
+  descendantsOf,
   enclosingFunction,
   nodesOutsideNestedFunctions,
   type FunctionNode,
@@ -24,16 +26,18 @@ const UNRELATED = new Set(['current', 'files', 'checked']);
 const AXIOS = 'axios';
 
 function subtree(root: TSESTree.Node): TSESTree.Node[] {
-  return [root, ...nodeChildren(root).flatMap(subtree)];
+  return [root, ...descendantsOf(root)];
+}
+
+function changedTarget(node: TSESTree.Node): TSESTree.Node | undefined {
+  if (node.type === AST_NODE_TYPES.AssignmentExpression) {
+    return node.left;
+  }
+  return node.type === AST_NODE_TYPES.UpdateExpression ? node.argument : undefined;
 }
 
 function changesOutside(sourceCode: SourceCode, fn: FunctionNode, node: TSESTree.Node): boolean {
-  const target =
-    node.type === AST_NODE_TYPES.AssignmentExpression
-      ? node.left
-      : node.type === AST_NODE_TYPES.UpdateExpression
-        ? node.argument
-        : undefined;
+  const target = changedTarget(node);
   const root = target === undefined ? undefined : memberRoot(target);
   if (root?.type !== AST_NODE_TYPES.Identifier) {
     return false;
@@ -125,20 +129,23 @@ function isRead(sourceCode: SourceCode, call: TSESTree.CallExpression, name: str
   );
 }
 
-function awaitedCalls(node: TSESTree.Node): TSESTree.CallExpression[] {
-  if (node.type !== AST_NODE_TYPES.CallExpression) {
+function waitedParts(node: TSESTree.Node): readonly TSESTree.Node[] {
+  if (
+    node.type !== AST_NODE_TYPES.CallExpression ||
+    node.callee.type !== AST_NODE_TYPES.MemberExpression
+  ) {
     return [];
   }
-  const { callee } = node;
-  if (callee.type !== AST_NODE_TYPES.MemberExpression) {
-    return [node];
-  }
+  const { object } = node.callee;
   const [list] = node.arguments;
-  const isAll =
-    nameOf(callee.object) === 'Promise' && list?.type === AST_NODE_TYPES.ArrayExpression;
-  return isAll
-    ? list.elements.flatMap((each) => (each === null ? [] : awaitedCalls(each)))
-    : [node, ...awaitedCalls(callee.object)];
+  const isAll = nameOf(object) === 'Promise' && list?.type === AST_NODE_TYPES.ArrayExpression;
+  return isAll ? nodeChildren(list) : [object];
+}
+
+function awaitedCalls(node: TSESTree.Node): TSESTree.CallExpression[] {
+  return [...depthFirst(node, waitedParts)].filter(
+    (part) => part.type === AST_NODE_TYPES.CallExpression,
+  );
 }
 
 export function readerOf(

@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { variableNamed, type SourceCode } from '../../typed/node-views.mts';
+import { chainOf, variableNamed, type SourceCode } from '../../typed/node-views.mts';
 import { descendantsOf, nodesOutsideNestedFunctions } from '../react-effects.mts';
 import { isInside, isReassigned, variablesIn, type Run, type Values } from './value-flow.mts';
 
@@ -8,21 +8,16 @@ const PENDING =
 const PURE = new Set(['Array', 'Boolean', 'Number', 'Object', 'String']);
 
 export function testOf(node: TSESTree.Node): TSESTree.Node | undefined {
-  switch (node.type) {
-    case AST_NODE_TYPES.IfStatement:
-    case AST_NODE_TYPES.ConditionalExpression: {
-      return node.test;
-    }
-    case AST_NODE_TYPES.LogicalExpression: {
-      return node.left;
-    }
-    case AST_NODE_TYPES.SwitchStatement: {
-      return node.discriminant;
-    }
-    default: {
-      return undefined;
-    }
+  if (
+    node.type === AST_NODE_TYPES.IfStatement ||
+    node.type === AST_NODE_TYPES.ConditionalExpression
+  ) {
+    return node.test;
   }
+  if (node.type === AST_NODE_TYPES.LogicalExpression) {
+    return node.left;
+  }
+  return node.type === AST_NODE_TYPES.SwitchStatement ? node.discriminant : undefined;
 }
 
 export function covers(outer: TSESTree.Node, inner: TSESTree.Node): boolean {
@@ -72,23 +67,21 @@ export function isHeldBack(sourceCode: SourceCode, run: Run, at: TSESTree.Node):
   });
 }
 
-function rootOf(node: TSESTree.Node): TSESTree.Node {
-  switch (node.type) {
-    case AST_NODE_TYPES.MemberExpression: {
-      return rootOf(node.object);
-    }
-    case AST_NODE_TYPES.CallExpression:
-    case AST_NODE_TYPES.NewExpression: {
-      return rootOf(node.callee);
-    }
-    case AST_NODE_TYPES.ChainExpression:
-    case AST_NODE_TYPES.TSNonNullExpression: {
-      return rootOf(node.expression);
-    }
-    default: {
-      return node;
-    }
+function innerOf(node: TSESTree.Node): TSESTree.Node | undefined {
+  if (node.type === AST_NODE_TYPES.MemberExpression) {
+    return node.object;
   }
+  if (node.type === AST_NODE_TYPES.CallExpression || node.type === AST_NODE_TYPES.NewExpression) {
+    return node.callee;
+  }
+  const isWrapper =
+    node.type === AST_NODE_TYPES.ChainExpression ||
+    node.type === AST_NODE_TYPES.TSNonNullExpression;
+  return isWrapper ? node.expression : undefined;
+}
+
+function rootOf(node: TSESTree.Node): TSESTree.Node {
+  return chainOf(node, innerOf).at(-1) ?? node;
 }
 
 function readsKept(sourceCode: SourceCode, node: TSESTree.Node, answer: Values): boolean {

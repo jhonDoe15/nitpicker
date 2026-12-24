@@ -8,20 +8,20 @@ import {
   type FunctionNode,
 } from '../react-effects.mts';
 import { isPending, leaves, testOf } from './staleness.mts';
+import type { Variable } from '../../caches/scope-names.mts';
 import {
   bindingsIn,
+  declaredBy,
   grown,
   mentions,
   mentionsOutsideAwaits,
   type Run,
   type Values,
-  type Variable,
 } from './value-flow.mts';
 
 const TEXT_EVENTS = new Set(['onChange', 'onInput', 'onChangeText']);
 const LOCKS = new Set(['disabled', 'readOnly', 'editable', 'isDisabled', 'isReadOnly']);
 const PACED = /debounce|throttle/iu;
-const MAX_STEPS = 2;
 
 function isFixed({ value }: TSESTree.JSXAttribute): boolean {
   return (
@@ -67,7 +67,7 @@ export function textHandler(attribute: TSESTree.JSXAttribute): TSESTree.Node | u
   return value.expression;
 }
 
-function wrappedFunction(init: TSESTree.Expression | null): FunctionNode | undefined {
+function wrappedFunction({ init }: TSESTree.VariableDeclarator): FunctionNode | undefined {
   const isCallback =
     init?.type === AST_NODE_TYPES.CallExpression && calleeNameOf(init.callee) === 'useCallback';
   const callback = isCallback ? init.arguments[0] : undefined;
@@ -88,9 +88,7 @@ export function functionBehind(
     return undefined;
   }
   const isVariable = definition.type === TSESLint.Scope.DefinitionType.Variable;
-  return (
-    constFunctionOf(definition) ?? (isVariable ? wrappedFunction(definition.node.init) : undefined)
-  );
+  return constFunctionOf(definition) ?? (isVariable ? wrappedFunction(definition.node) : undefined);
 }
 
 export function functionName(fn: FunctionNode): string | undefined {
@@ -107,7 +105,7 @@ function parametersOf(
   isText: (index: number) => boolean,
 ): Variable[] {
   const texts = fn.params.filter((_, index) => isText(index));
-  return (sourceCode.getDeclaredVariables?.(fn) ?? []).filter((variable) =>
+  return declaredBy(sourceCode, fn).filter((variable) =>
     variable.defs.some((definition) =>
       texts.some(
         (parameter) =>
@@ -141,19 +139,15 @@ function runsFrom(sourceCode: SourceCode, run: Run): Run[] {
   });
 }
 
-export function runsOf(sourceCode: SourceCode, handler: FunctionNode): Run[][] {
-  const text = textIn(
-    sourceCode,
-    handler,
-    parametersOf(sourceCode, handler, (index) => index === 0),
+function extended(sourceCode: SourceCode, paths: readonly Run[][]): Run[][] {
+  return paths.flatMap((path) =>
+    path.slice(-1).flatMap((last) => runsFrom(sourceCode, last).map((next) => [...path, next])),
   );
-  let paths: Run[][] = [[{ fn: handler, text }]];
-  const all = [...paths];
-  for (let step = 0; step < MAX_STEPS; step += 1) {
-    paths = paths.flatMap((path) =>
-      path.slice(-1).flatMap((last) => runsFrom(sourceCode, last).map((next) => [...path, next])),
-    );
-    all.push(...paths);
-  }
-  return all;
+}
+
+export function runsOf(sourceCode: SourceCode, handler: FunctionNode): Run[][] {
+  const start = parametersOf(sourceCode, handler, (index) => index === 0);
+  const own = [[{ fn: handler, text: textIn(sourceCode, handler, start) }]];
+  const called = extended(sourceCode, own);
+  return [...own, ...called, ...extended(sourceCode, called)];
 }
