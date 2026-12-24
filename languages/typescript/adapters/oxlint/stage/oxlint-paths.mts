@@ -7,6 +7,7 @@ import {
   baseUrlPaths,
   removedOptions,
 } from '../../../typescript-api/typescript7-options.mts';
+import { olderDefaults } from '../../typecheck/project-defaults/older-defaults.mts';
 
 type CompilerOptions = TypeScript.CompilerOptions;
 
@@ -30,6 +31,7 @@ export function stageConfigOptions(
   const typeDefinitions = stagedTypeDefinitions(options, projectRoot, stage);
   return {
     compilerOptions: {
+      ...olderDefaults(configPath, options),
       ...baseUrlPaths(options),
       ...(options.rootDirs === undefined
         ? {}

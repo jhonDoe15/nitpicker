@@ -4531,8 +4531,12 @@ has, as the type-aware lint rules do: `baseUrl` becomes `paths` entries relative
 entry for bare imports, `target: "ES5"` becomes `ES2015`, and `moduleResolution: "node"` or
 `"classic"`, `esModuleInterop: false`, `allowSyntheticDefaultImports: false`, `alwaysStrict: false`
 and `downlevelIteration` are unset, so TypeScript 7's defaults apply. In a project below
-TypeScript 6 whose config sets no `types`, every installed `@types` package is loaded, as that
-project's `tsc` does (TypeScript 6 changed the default to an empty list). A run uses the project's own
+TypeScript 6, the type check and the type-aware lint rules keep three of its own `tsc`'s defaults:
+without `types`, every installed `@types` package is loaded; without `module` and with no `target` or
+one below ES2015, `export =` and `import x = require()` are accepted (`module: "preserve"`); and
+without `target`, unless `module` is a `node` kind, class fields are assigned rather than defined.
+Other defaults that TypeScript 6 changed are TypeScript 7's, and the strict options stay nitpicker's (see
+[TypeScript compiler options](#typescript-compiler-options-typescript-and-javascript-presets)). A run uses the project's own
 `typescript` package instead, as before, when the config sets an option TypeScript 7 cannot express
 (`module` `AMD`, `UMD` or `System`, `outFile`) or no longer knows, or when TypeScript 7's compiler is
 not installed for the platform. The report does not say which engine a run used; set the engine to

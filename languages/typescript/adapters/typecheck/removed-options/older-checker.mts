@@ -10,13 +10,13 @@ import {
 } from '../../../typescript-api/api-redirect.mts';
 import { typescriptApi } from '../../typed/typescript-program.mts';
 import { REMOVED_IN_5_5 } from '../../../typescript-api/typescript7-options.mts';
+import { defaultsBeforeTypescript6 } from '../project-defaults/older-defaults.mts';
 
 const EVERY_DEPRECATION = '6.0';
 const UNSET_IN_EXTENDING_CONFIG = fieldOf(parseJson('{"value":null}'), 'value');
-const DEFAULTS_BEFORE_6: Readonly<Record<string, unknown>> = {
+const STRICT_DEFAULTS_BEFORE_6: Readonly<Record<string, unknown>> = {
   noUncheckedSideEffectImports: false,
   strict: false,
-  types: ['*'],
 };
 
 function projectTypeScript(projectRoot: string): string | undefined {
@@ -49,12 +49,13 @@ function olderOptions(tsconfigPath: string, config: object): Readonly<Record<str
     path.dirname(tsconfigPath),
   );
   const unset = REMOVED_IN_5_5.filter((name) => options[name] !== undefined);
-  const defaulted = Object.entries(DEFAULTS_BEFORE_6).filter(
+  const defaulted = Object.entries(STRICT_DEFAULTS_BEFORE_6).filter(
     ([name]) => options[name] === undefined,
   );
   return {
     ...Object.fromEntries(unset.map((name) => [name, UNSET_IN_EXTENDING_CONFIG])),
     ...Object.fromEntries(defaulted),
+    ...defaultsBeforeTypescript6(options),
     ignoreDeprecations: EVERY_DEPRECATION,
   };
 }
