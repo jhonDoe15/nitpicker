@@ -129,7 +129,7 @@ export function createFindingsCache({
         const key = keyFor(analyzer, resolved);
         return backend.put(key, cacheEntryText(key, report));
       });
-      return outcome.kind === 'done' ? outcome.value : false;
+      return outcome.kind === 'done' && outcome.value;
     },
     ...checkpointsIn(store?.directory ?? directory, keyFor),
   };

@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { appendAll } from '../../../../../../shared/lists/lists.mts';
+import { insideFolder } from '../../../../../../shared/paths/contained-path.mts';
 import { fieldOf, parseJson, textOf } from '../../../../../../shared/values/readers.mts';
 
 type Versions = Readonly<Record<string, string>>;
@@ -26,7 +28,11 @@ const trackedPackages = [
 export function installedVersions(): Versions {
   return Object.fromEntries(
     trackedPackages.map((name) => {
-      const manifestPath = path.join(toolRoot, 'node_modules', name, 'package.json');
+      const manifestPath = insideFolder(
+        path.join(toolRoot, 'node_modules'),
+        `${name}/package.json`,
+        'Package manifest',
+      );
       const version = existsSync(manifestPath)
         ? textOf(fieldOf(parseJson(readFileSync(manifestPath, 'utf8')), 'version'))
         : 'not installed';
@@ -83,13 +89,13 @@ function typescriptFiles(directory: string): string[] {
   const directories = [directory];
   for (const current of directories) {
     const entries = readdirSync(current, { withFileTypes: true });
-    directories.push(
-      ...entries
-        .filter((entry) => entry.isDirectory())
-        .map((entry) => path.join(current, entry.name)),
+    appendAll(
+      directories,
+      entries.filter((entry) => entry.isDirectory()).map((entry) => path.join(current, entry.name)),
     );
-    files.push(
-      ...entries
+    appendAll(
+      files,
+      entries
         .filter((entry) => !entry.isDirectory() && entry.name.endsWith('.ts'))
         .map((entry) => path.join(current, entry.name)),
     );

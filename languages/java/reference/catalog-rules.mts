@@ -131,9 +131,11 @@ function checkstyleCheck(
     return { name: rule, category: synthetic };
   }
   const module = CHECKSTYLE_ID_MODULES[rule] ?? rule;
-  const name = Object.keys(texts.rules)
-    .filter((check) => module.startsWith(check))
-    .toSorted((a, b) => b.length - a.length)[0];
+  const prefixes = Object.keys(texts.rules).filter((check) => module.startsWith(check));
+  const name =
+    prefixes.length === 0
+      ? undefined
+      : prefixes.reduce((best, check) => (check.length > best.length ? check : best));
   if (name === undefined) {
     throw new Error(`The Checkstyle ${texts.version} snapshot has no check for ${rule}`);
   }

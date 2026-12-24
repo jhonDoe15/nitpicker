@@ -3,6 +3,7 @@ import type { RuleEntry, RuleKeys } from '../typed/rule-types.mts';
 export const STATED_RULE_IDS = {
   repeatedFormat: 'repeated-format',
   restatedList: 'restated-list',
+  secondLibrary: 'second-library',
 };
 
 export function statedRules(ids: RuleKeys<typeof STATED_RULE_IDS>): RuleEntry[] {
@@ -36,6 +37,22 @@ export function statedRules(ids: RuleKeys<typeof STATED_RULE_IDS>): RuleEntry[] 
         python: false,
         go: false,
         rust: false,
+      },
+      reportOnly: true,
+    },
+    {
+      id: ids.secondLibrary,
+      check: 'structure',
+      limit:
+        'report-only: a production file that imports a second library for a job (dates, HTTP requests, data validation, application state, logging, JSON, command line arguments) that another library of the same package already does in more files; a tie, type-only imports, files that import both, adapters, build scripts and configuration files, and a date library a picker of the package requires are left alone',
+      enforcedBy: {
+        typescript: true,
+        javascript: true,
+        java: true,
+        kotlin: false,
+        python: false,
+        go: false,
+        rust: true,
       },
       reportOnly: true,
     },

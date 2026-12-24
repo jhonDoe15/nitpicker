@@ -15,7 +15,7 @@ export const WHOLE_NUMBER_BOUNDS = {
 };
 
 export function isWholeNumberKey(key: string): key is keyof typeof WHOLE_NUMBER_BOUNDS {
-  return key in WHOLE_NUMBER_BOUNDS;
+  return Object.hasOwn(WHOLE_NUMBER_BOUNDS, key);
 }
 
 function validateWholeNumber(
@@ -60,7 +60,7 @@ export function validateHistory(input: unknown): void {
     return;
   }
   const history = validateShape(input);
-  const settings = HISTORY_THRESHOLD_KEYS.filter((key) => history[key] !== undefined);
+  const settings = HISTORY_THRESHOLD_KEYS.filter((key) => Object.hasOwn(history, key));
   if (settings.length > 0 && history['coChange'] === undefined) {
     throw configError(
       `"history.${settings[0] ?? ''}" has no effect until "history.coChange" is true`,

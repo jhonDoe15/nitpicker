@@ -80,6 +80,7 @@
   "structure/parallel-modules": ["maintainability"],
   "structure/repeated-format": ["maintainability"],
   "structure/restated-list": ["maintainability"],
+  "structure/second-library": ["maintainability"],
   "structure/protocol-contract": ["reliability"],
   "structure/redefined-library-component": ["maintainability"],
   "structure/repeated-key-table": ["maintainability", "bug"],

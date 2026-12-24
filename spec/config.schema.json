@@ -1683,7 +1683,8 @@
                     "parallel-modules",
                     "repeated-key-table",
                     "repeated-format",
-                    "restated-list"
+                    "restated-list",
+                    "second-library"
                   ]
                 }
               }
@@ -1947,7 +1948,8 @@
                     "parallel-modules",
                     "repeated-key-table",
                     "repeated-format",
-                    "restated-list"
+                    "restated-list",
+                    "second-library"
                   ]
                 }
               }
@@ -2189,6 +2191,8 @@
                             "structure/repeated-format",
                             "restated-list",
                             "structure/restated-list",
+                            "second-library",
+                            "structure/second-library",
                             "folder-depth-limit",
                             "structure/folder-depth-limit",
                             "class-methods-limit",
@@ -2497,6 +2501,8 @@
                             "structure/repeated-format",
                             "restated-list",
                             "structure/restated-list",
+                            "second-library",
+                            "structure/second-library",
                             "folder-depth-limit",
                             "structure/folder-depth-limit",
                             "class-methods-limit",
@@ -3182,6 +3188,8 @@
                             "structure/repeated-format",
                             "restated-list",
                             "structure/restated-list",
+                            "second-library",
+                            "structure/second-library",
                             "folder-depth-limit",
                             "structure/folder-depth-limit",
                             "class-methods-limit",
@@ -3433,6 +3441,8 @@
                             "structure/repeated-format",
                             "restated-list",
                             "structure/restated-list",
+                            "second-library",
+                            "structure/second-library",
                             "unused-dependency",
                             "dead-code/unused-dependency"
                           ]
@@ -3818,7 +3828,9 @@
         "repeated-format",
         "structure/repeated-format",
         "restated-list",
-        "structure/restated-list"
+        "structure/restated-list",
+        "second-library",
+        "structure/second-library"
       ]
     }
   }

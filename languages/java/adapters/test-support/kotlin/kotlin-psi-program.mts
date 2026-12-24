@@ -4,6 +4,7 @@ import path from 'node:path';
 import { expect } from 'vitest';
 import { parseJson, textOf } from '../../../../../shared/values/readers.mts';
 import { INIT_SCRIPT } from '../../../catalog/java-build.mts';
+import { writeLines } from '../../../../../shared/filesystem.mts';
 
 export function pinnedKotlinCompiler(): string {
   return /kotlinCompiler\s*:\s*'([^']+)'/.exec(readFileSync(INIT_SCRIPT, 'utf8'))?.[1] ?? '';
@@ -111,9 +112,11 @@ export function compilePsiProgram({
   const sources = readdirSync(PSI_SOURCES, { recursive: true, encoding: 'utf8' })
     .filter((entry) => entry.endsWith('.java'))
     .map((entry) => path.join(PSI_SOURCES, entry));
+  const argumentFile = path.join(workspace, 'psi-javac.args');
+  writeLines(argumentFile, sources, (source) => `"${source.replaceAll('\\', '/')}"`);
   const result = spawnSync(
     javaTool(java, 'javac'),
-    ['-proc:none', '-d', output, '-cp', classpath, ...sources],
+    ['-proc:none', '-d', output, '-cp', classpath, `@${argumentFile}`],
     { encoding: 'utf8', timeout: 180_000 },
   );
   expect(result.status, result.stderr).toBe(0);

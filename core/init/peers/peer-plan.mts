@@ -97,7 +97,7 @@ function requirementsWhere(
 
 function pythonPlan(projectRoot: string, project: InitProject): Peers {
   const status = pythonPeerStatus(projectRoot, project);
-  const missing = requirementsWhere(status, ({ declared, installed }) => !declared && !installed);
+  const missing = requirementsWhere(status, ({ declared, installed }) => !(declared || installed));
   return {
     missing,
     uninstalled: [],

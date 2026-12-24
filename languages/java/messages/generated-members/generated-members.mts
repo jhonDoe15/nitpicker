@@ -140,16 +140,19 @@ function cycleFinding<Finding extends MemberFinding>(finding: Finding, model: Mo
   }
   const members = closing.kinds.map((kind) => MEMBERS[kind]);
   const message = finding.message
-    .replace(GENERIC_MEMBERS, `The generated ${members.map(({ label }) => label).join(', ')}`)
-    .replace(GENERIC_CYCLE, `the cycle ${closing.text}`)
-    .replace(GENERIC_EXCLUDE, members.map(({ allowed }) => allowed).join(' and '));
+    .replace(GENERIC_MEMBERS, () => `The generated ${members.map(({ label }) => label).join(', ')}`)
+    .replace(GENERIC_CYCLE, () => `the cycle ${closing.text}`)
+    .replace(GENERIC_EXCLUDE, () => members.map(({ allowed }) => allowed).join(' and '));
   return [{ ...finding, message }];
 }
 
 function classAt(source: JavaSource, line: number): JavaClass | undefined {
-  return source.classes
-    .filter((klass) => klass.line <= line && klass.extendsName !== undefined)
-    .toSorted((left, right) => right.line - left.line)[0];
+  const enclosing = source.classes.filter(
+    (klass) => klass.line <= line && klass.extendsName !== undefined,
+  );
+  return enclosing.length === 0
+    ? undefined
+    : enclosing.reduce((best, klass) => (klass.line > best.line ? klass : best));
 }
 
 function superFinding<Finding extends MemberFinding>(finding: Finding, model: Model): Finding[] {
@@ -168,7 +171,7 @@ function superFinding<Finding extends MemberFinding>(finding: Finding, model: Mo
   const declaring = parent === undefined ? undefined : fieldDeclaringClass(parent, project);
   return declaring === undefined
     ? []
-    : [{ ...finding, message: finding.message.replace(GENERIC_SUPERCLASS, declaring.name) }];
+    : [{ ...finding, message: finding.message.replace(GENERIC_SUPERCLASS, () => declaring.name) }];
 }
 
 const FILTERS: Record<string, Filter> = {

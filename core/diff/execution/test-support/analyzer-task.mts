@@ -50,13 +50,14 @@ export function waitForFile(filePath: string): Promise<void> {
   if (existsSync(filePath)) {
     return Promise.resolve();
   }
-  return new Promise<void>((resolve) => {
+  return new Promise<void>((resolve, reject) => {
     const watcher = watch(path.dirname(filePath), () => {
       if (existsSync(filePath)) {
         watcher.close();
         resolve();
       }
     });
+    watcher.once('error', reject);
     if (existsSync(filePath)) {
       watcher.close();
       resolve();

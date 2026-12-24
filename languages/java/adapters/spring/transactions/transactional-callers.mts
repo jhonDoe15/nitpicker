@@ -272,7 +272,8 @@ export function withoutTransactionalCallers<T extends JavaFinding>(
     return findings;
   }
   const run = createRun({ projectRoot, roots });
+  const checked = new Set(candidates);
   return findings.filter(
-    (finding) => !(candidates.includes(finding) && runsInTransactions(finding, run, projectRoot)),
+    (finding) => !(checked.has(finding) && runsInTransactions(finding, run, projectRoot)),
   );
 }

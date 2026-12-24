@@ -51,9 +51,15 @@ function choiceOf(table: Record<string, string>, key: string | undefined): strin
   return key === undefined ? undefined : table[key];
 }
 
-const COMMA_CHOICES: Record<string, string> = { true: 'always', false: 'never' };
-const WILDCARD_CHOICES: Record<string, string> = { disabled: 'wildcard', enabled: 'explicit' };
-const DETEKT_WILDCARD_CHOICES: Record<string, string> = { true: 'explicit', false: 'wildcard' };
+const COMMA_CHOICES = { true: 'always', false: 'never' } satisfies Record<string, string>;
+const WILDCARD_CHOICES = { disabled: 'wildcard', enabled: 'explicit' } satisfies Record<
+  string,
+  string
+>;
+const DETEKT_WILDCARD_CHOICES = { true: 'explicit', false: 'wildcard' } satisfies Record<
+  string,
+  string
+>;
 const KTFMT = 'ktfmt';
 const KTLINT = 'ktlint';
 const NO_FORMATTER = 'no Kotlin formatter runs';

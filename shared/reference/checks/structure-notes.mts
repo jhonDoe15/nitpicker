@@ -252,6 +252,11 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'A value added to one of the two is silently missing from the other.',
     'Derive one from the other: `type Role = (typeof ROLES)[number]`, or build the Java list from `values()`.',
   ],
+  'second-library': [
+    'A file that imports a second library for a job that another library of the package does in more files, such as Day.js beside date-fns.',
+    'Every reader has to know both, and the same helper gets written once for each.',
+    'Use the library most files already use. Adapters and files that import both are not reported.',
+  ],
   'repeated-key-table': [
     'A top-level constant object literal, or an object literal directly inside one, whose values are all of one kind and whose keys are all but one or two of a key set that the tables of four or more other modules spell out in full.',
     'A closed set of names kept by hand as the keys of many tables means every new name has to be added to each table, and a missed one fails without an error.',

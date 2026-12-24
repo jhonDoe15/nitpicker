@@ -216,7 +216,7 @@ function sharedCapture(cli: ConfiguredCli): (() => string) | undefined {
 async function runSnapshot(cli: ConfiguredCli, run: ConfiguredRun): Promise<unknown> {
   const { config, currentProjectRoot, headPolicy } = run;
   writeNotes(cli.stderr, snapshotNotes(config, headPolicy, currentProjectRoot));
-  const snapshotHeadPolicy: unknown = snapshotPolicy({
+  const snapshotHeadPolicy = snapshotPolicy({
     config,
     currentProjectRoot,
     headPolicy,

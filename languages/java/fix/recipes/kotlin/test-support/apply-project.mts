@@ -29,17 +29,16 @@ export function applyProject(
   const written: [string, string][] = edits.flatMap((edit): [string, string][] =>
     edit.type === 'write' ? [[edit.path, edit.text]] : [],
   );
+  const byPath = Map.groupBy(replaced, (edit) => edit.path);
   const rewritten = Object.entries(files)
     .filter(([name]) => !deleted.has(name))
     .map(([name, text]): [string, string] => [
       name,
-      replaced
-        .filter((edit) => edit.path === name)
-        .reduce(
-          (result, { start, end, text: replacement }) =>
-            `${result.slice(0, start)}${replacement}${result.slice(end)}`,
-          text,
-        ),
+      (byPath.get(name) ?? []).reduce(
+        (result, { start, end, text: replacement }) =>
+          `${result.slice(0, start)}${replacement}${result.slice(end)}`,
+        text,
+      ),
     ]);
   return Object.fromEntries([...rewritten, ...written]);
 }

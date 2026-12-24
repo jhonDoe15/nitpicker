@@ -3,10 +3,12 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  isStrictlyInside,
   filesEndingWith,
   filesUnder,
   pathInside,
   readBoundedText,
+  readJsonFile,
   readTextIfExists,
 } from './filesystem.mts';
 
@@ -25,6 +27,18 @@ describe('pathInside', () => {
       undefined,
       path.join(root, '..cache/a.ts'),
     ]);
+  });
+});
+
+describe('isStrictlyInside', () => {
+  it.each([
+    ['/p/a', true],
+    ['/p/..well-known', true],
+    ['/p', false],
+    ['/', false],
+    ['/q', false],
+  ])('says whether %s is below /p', (candidate, inside) => {
+    expect(isStrictlyInside(path.resolve('/p'), path.resolve(candidate))).toBe(inside);
   });
 });
 
@@ -110,6 +124,22 @@ describe('filesUnder', () => {
     const root = mkdtempSync(path.join(tmpdir(), 'files-under-root-'));
     try {
       expect(() => [...filesUnder(path.join(root, 'missing'))]).toThrow('ENOENT');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('readJsonFile', () => {
+  it('reports a cut-off file as a syntax error that names it', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'read-json-'));
+    try {
+      const file = path.join(root, 'report.json');
+      writeFileSync(file, '{"classes":');
+
+      expect(() => readJsonFile(file)).toThrow(
+        new SyntaxError(`${file} is not valid JSON, so it cannot be read`),
+      );
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

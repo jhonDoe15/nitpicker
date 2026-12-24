@@ -54,6 +54,7 @@
       "core/reference/generate.mts",
       "core/reference/engine/write-engine-descriptions.mts",
       "core/diff/execution/test-support/fake-analyzer.mts",
+      "core/projects/run/execution/test-support/job-recording-worker.mts",
       "core/projects/run/execution/test-support/project-worker.mts",
       "core/projects/run/execution/workers/test-support/echo-worker.mts",
       "languages/typescript/preset/head-policy/test-support/import-modules.mts",
@@ -108,6 +109,16 @@
   ],
   "disable": ["mutation", "test-console"],
   "exceptions": [
+    {
+      "rule": "nitpicker/no-filtered-positional-pairing",
+      "paths": ["languages/java/adapters/review-rules/string-calls/html/markup.mts"],
+      "reason": "The filter drops only %% and %n, which take no argument. Format strings with argument indexes are the known gap of issue #5153."
+    },
+    {
+      "rule": "nitpicker/no-internal-module-mocks",
+      "paths": ["languages/java/builds/reuse-ahead/frozen-listing.test.mts"],
+      "reason": "The review process module runs on import and takes no parameters, so its computation cannot be injected."
+    },
     {
       "rule": "nitpicker/no-silent-catch",
       "paths": ["languages/typescript/adapters/lint-engine/compatibility/incompatible-package.mts"],
@@ -724,6 +735,51 @@
       "reason": "dependency-cruiser's CLI passes null for a missing webpack env and arguments, and a project's webpack config function receives those values as they are."
     },
     {
+      "rule": "nitpicker/no-buffered-growing-output",
+      "paths": ["languages/java/builds/host/client/host-client.mts"],
+      "reason": "The output is the one reply of the build host to one request, capped at MAX_REPLY_BYTES."
+    },
+    {
+      "rule": "nitpicker/no-buffered-growing-output",
+      "paths": ["languages/java/fix/project/project-lines.mts"],
+      "reason": "A git grep over the files a fix names, and a result past the buffer only means the fix is not offered."
+    },
+    {
+      "rule": "nitpicker/no-buffered-growing-output",
+      "paths": ["languages/java/maven/parallel/concurrent-tools.mts"],
+      "reason": "The supervisor prints one outcome per task and tools write their reports to files. A failed tool adds its error text, and output past MAX_OUTCOME_BYTES fails the run with an error instead of being cut off."
+    },
+    {
+      "rule": "nitpicker/no-truncating-pair-split",
+      "paths": [
+        "languages/java/maven/guards/maven-dependencies.mts",
+        "languages/java/maven/quick/maven-build-arguments.mts",
+        "languages/java/maven/reactor/failed-modules.mts"
+      ],
+      "reason": "Maven groupId and artifactId cannot contain a colon."
+    },
+    {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": ["languages/java/adapters/test-support/gradle-e2e.mts"],
+      "reason": "Test support that runs git with the test process environment plus a fixed identity."
+    },
+    {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": ["languages/java/maven/maven-command.mts"],
+      "reason": "javaCommand locates the toolchain from JAVA_HOME, which is how every Java tool is found."
+    },
+
+    {
+      "rule": "nitpicker/no-production-console",
+      "paths": ["languages/java/maven/security/spotbugs-engine-plan.mts"],
+      "reason": "The engine run writes its progress to the analyzer process's own stderr."
+    },
+    {
+      "rule": "no-template-curly-in-string",
+      "paths": ["languages/java/reference/spring-config-messages.mts"],
+      "reason": "The string is a Spring property placeholder, which Spring fills."
+    },
+    {
       "rule": "nitpicker/no-real-time-random-or-network",
       "paths": ["languages/java/adapters/gradle-wrapper/gradle-process.test.mts"],
       "reason": "Times the deadline of a real child process, which fake timers cannot drive."
@@ -809,6 +865,107 @@
       "rule": "nitpicker/no-float-equality-in-tests",
       "paths": ["languages/java/adapters/metrics/java-coupling.test.mts"],
       "reason": "The metrics are rounded to four decimals by the code under test, so the exact values are its contract."
+    },
+    {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": [
+        "core/tooling/build-once/build-once-async.mts",
+        "core/tooling/build-once/build-once.mts",
+        "languages/typescript/adapters/dependency-graph/shared-graph/graph-build.mts"
+      ],
+      "reason": "A run's shared builds and hosts are reached through the environment: the scheduler sets the shared build directory and the run sets the hosts' address once, every analyzer process inherits them, and a graph build hands the caller's whole environment to the host, as its own child process would inherit it."
+    },
+    {
+      "rule": "nitpicker/no-ambiguous-lookup-key",
+      "paths": ["shared/rules/decided/decided-conditions.mts"],
+      "reason": "The counted key is the finding's printed identity: it numbers findings whose identity text is the same, so two that print alike must share a key, and the text cannot change without breaking baselines."
+    },
+    {
+      "rule": "no-restricted-syntax",
+      "paths": ["shared/project-files/folders/files-under.mts"],
+      "reason": "Binary search over a sorted file list: each step depends on the last comparison, which for...of cannot follow, and a linear scan would make folder lookups quadratic."
+    },
+    {
+      "rule": "nitpicker/no-buffered-growing-output",
+      "paths": ["shared/hygiene/files/repository-files.mts"],
+      "reason": "git grep -l lists only the files that hold a private key header, a handful in any repository."
+    },
+    {
+      "rule": "nitpicker/no-module-level-mutable-state",
+      "paths": ["core/tooling/temporary-files.mts"],
+      "reason": "Deliberate per-process singleton: the temporary paths to remove and the installed exit and signal handlers belong to the process, and modules that need a path removed on exit or signal register it here."
+    },
+    {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": ["core/tooling/temporary-files.mts"],
+      "reason": "This module is the process's temporary file cleanup: it registers the exit and signal handlers when the first path is tracked, and ends the process with the signal's exit code when no other handler is left."
+    },
+    {
+      "rule": "nitpicker/report-module-load-effects",
+      "paths": ["core/tooling/tool-resolution.mts"],
+      "reason": "PACKAGE_ROOT is the package's own real folder, a constant that many modules use in their own module-level paths, so it is resolved once when the module loads."
+    },
+    {
+      "rule": "nitpicker/no-silent-catch",
+      "paths": ["core/doctor/core-checks.mts"],
+      "reason": "The doctor lists the enabled analyzers only to choose language checks; when the config cannot produce them the peer dependencies check runs the same calls and reports the error."
+    },
+    {
+      "rule": "nitpicker/no-parameter-mutation",
+      "paths": ["core/fix/dry-run/journal.mts"],
+      "reason": "The journal is the run's record that its writer fills in: applying fixes adds the originals, the written states and the events to the journal the caller created and reads afterwards."
+    },
+    {
+      "rule": "nitpicker/no-unsafe-path-join",
+      "paths": [
+        "core/configuration/environment/misnamed-config.mts",
+        "core/command/test-support/preset-fixtures.mts"
+      ],
+      "reason": "The joined part is a fixed file name: a constant list of near-miss config names, and report file names the tests write as literals."
+    },
+    {
+      "rule": "nitpicker/no-ambiguous-lookup-key",
+      "paths": ["core/licensing/test-support/pom-licenses.mts"],
+      "reason": "The key is a Maven group:artifact coordinate, written that way in the license table; neither part can hold a colon."
+    },
+    {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": [
+        "core/diff/execution/test-support/analyzer-parallelism.mts",
+        "core/diff/execution/test-support/in-process-analyzers.mts",
+        "core/diff/git/test-support/git-repository.mts"
+      ],
+      "reason": "Test support: the helpers set or remove one variable for the duration of a run and restore it, and the processes they spawn inherit the environment of the test process."
+    },
+    {
+      "rule": "nitpicker/no-managed-resource-construction-outside-composition-roots",
+      "paths": ["core/diff/cache/test-support/test-http-server.mts"],
+      "reason": "Test support: the helper is the owner of the HTTP server worker of a test file and returns the close that ends it."
+    },
+    {
+      "rule": "nitpicker/no-unsafe-path-join",
+      "paths": ["core/diff/sharding/aggregate-shards.mts", "core/diff/git/repository/git.mts"],
+      "reason": "Both paths may lie outside the base folder on purpose: --policy-root names any folder the user chooses, and the index path is the one Git reports, which for a linked worktree is in the main repository."
+    },
+    {
+      "rule": "nitpicker/no-weak-assertion",
+      "paths": ["core/diff/tests/contracts/strict-fingerprints.test.mts"],
+      "reason": "The cases are every failure-message case, so the number of findings differs from case to case; the assertion only guards the comparisons after it from passing on an empty list."
+    },
+    {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": ["core/diff/git/repository/command.mts"],
+      "reason": "Process boundary of the Git runner: every Git command inherits the environment nitpicker was started with (PATH, proxy and Git settings), plus the variables the caller adds."
+    },
+    {
+      "rule": "nitpicker/no-undefined-only-env-check",
+      "paths": ["core/diff/execution/test-support/in-process-analyzers.mts"],
+      "reason": "The check restores the variable the helper replaced, so an empty value is put back as it was."
+    },
+    {
+      "rule": "nitpicker/no-weak-assertion",
+      "paths": ["core/configuration/schema/config-schema.test.mts", "core/skills/skills.test.mts"],
+      "reason": "Each assertion states a property over every documented example or every listed reason, so the value differs per case and cannot be pinned: some preset accepts the example, and the reason is not empty."
     }
   ],
   "analyzerTimeoutMinutes": {
@@ -844,6 +1001,12 @@
             "hookTimeoutMs": 300000,
             "testDeclarationCeilingMs": 300000,
             "hookDeclarationCeilingMs": 300000
+          },
+          "java-gradle-state-e2e": {
+            "language": "java",
+            "include": ["languages/java/adapters/state/untracked-tasks.gradle.e2e.test.mts"],
+            "testTimeoutMs": 400000,
+            "testDeclarationCeilingMs": 400000
           },
           "kotlin-review-e2e": {
             "language": "kotlin",

@@ -38,7 +38,7 @@ function rendered<Finding extends PlaceholderFinding>(
     message:
       literal === undefined
         ? finding.message.replace(PLACEHOLDER, '')
-        : finding.message.replace(PLACEHOLDER, ` ${literal}`),
+        : finding.message.replace(PLACEHOLDER, () => ` ${literal}`),
   };
 }
 

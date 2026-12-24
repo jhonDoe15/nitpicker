@@ -16,6 +16,7 @@ import {
   type Parsed,
 } from './forwarder-parse.mts';
 import { resolveTarget } from './forwarder-target.mts';
+import { appendAll } from '../../../../../shared/lists/lists.mts';
 
 export type ForwarderRecipe = {
   readonly kind: ForwarderKind;
@@ -175,7 +176,12 @@ function claim(claims: Claims, touched: ReadonlyMap<string, readonly SpanEdit[]>
     return false;
   }
   for (const [name, planned] of touched) {
-    claims.set(name, [...(claims.get(name) ?? []), ...planned]);
+    const claimed = claims.get(name);
+    if (claimed) {
+      appendAll(claimed, planned);
+    } else {
+      claims.set(name, [...planned]);
+    }
   }
   return true;
 }
