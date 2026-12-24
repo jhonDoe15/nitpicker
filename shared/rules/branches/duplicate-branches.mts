@@ -118,9 +118,9 @@ function duplicateText(
   }
   return {
     subject: `The arms for ${listNames(arms.map(armName))} have the same body`,
-    fix: !consecutive(group, arms)
-      ? 'Keep the conditions in order and extract the shared behavior, or change the arm that should differ.'
-      : 'Merge them into one arm, or change the arm that was meant to differ.',
+    fix: consecutive(group, arms)
+      ? 'Merge them into one arm, or change the arm that was meant to differ.'
+      : 'Keep the conditions in order and extract the shared behavior, or change the arm that should differ.',
   };
 }
 

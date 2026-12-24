@@ -20,13 +20,13 @@ const EQUALITY = new Set<string | undefined>(['==', '===']);
 
 type Comparison = { readonly subject: string; readonly literal: string };
 
+const CHAIN_KINDS = new Set<string>(['name', 'member', 'this']);
+
 function subjectOf(node: TreeNode): string | undefined {
-  if (node.kind === 'name') {
-    return node.value;
-  }
-  const owner = node.kind === 'member' ? node.children[0] : undefined;
-  const held = owner?.kind === 'this' ? 'this' : owner && subjectOf(owner);
-  return held === undefined ? undefined : `${held}.${node.value ?? ''}`;
+  const chain = nodesOf(node);
+  return chain.every(({ kind }) => CHAIN_KINDS.has(kind))
+    ? chain.map(({ kind, value }) => `${kind}:${value ?? ''}`).join()
+    : undefined;
 }
 
 function comparisonOf({ condition }: Arm): Comparison | undefined {

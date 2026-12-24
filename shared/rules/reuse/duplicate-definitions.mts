@@ -22,6 +22,8 @@ function isLargeEnoughForDuplicatesAnalyzer({ lines, size }: ReuseDefinition): b
   return lines >= DUPLICATES_ANALYZER_MINIMUM.lines && size >= DUPLICATES_ANALYZER_MINIMUM.tokens;
 }
 
+const CONSTANT = 'const';
+
 function isPackageTuningKnob({ kind, tokens }: ReuseDefinition): boolean {
   const assigned = tokens.indexOf('=');
   const modifiers = tokens.slice(0, Math.max(0, assigned));
@@ -29,8 +31,8 @@ function isPackageTuningKnob({ kind, tokens }: ReuseDefinition): boolean {
     modifiers.includes('static') &&
     !modifiers.includes('public') &&
     !modifiers.includes('protected');
-  const moduleConstant = modifiers.includes('internal') && modifiers.includes('const');
-  if (kind !== 'const' || !(packageStatic || moduleConstant)) {
+  const moduleConstant = modifiers.includes('internal') && modifiers.includes(CONSTANT);
+  if (kind !== CONSTANT || !(packageStatic || moduleConstant)) {
     return false;
   }
   const value = tokens
@@ -44,7 +46,7 @@ function isPackageTuningKnob({ kind, tokens }: ReuseDefinition): boolean {
 }
 
 function isShared({ kind, literal, exported }: ReuseDefinition): boolean {
-  return exported && (kind === 'type' || kind === 'interface' || (kind === 'const' && literal));
+  return exported && (kind === 'type' || kind === 'interface' || (kind === CONSTANT && literal));
 }
 
 function isComparable(definition: ReuseDefinition): boolean {

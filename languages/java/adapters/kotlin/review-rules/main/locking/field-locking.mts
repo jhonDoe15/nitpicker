@@ -84,6 +84,18 @@ function within(call: LockedCall, klass: string): boolean {
   return call.scopes.some(({ qualified }) => qualified === klass);
 }
 
+function onlyFrom(
+  sites: readonly LockedCall[],
+  name: string,
+  { locked, reached }: { locked: readonly LockedCall[]; reached: ReadonlySet<string> },
+): boolean {
+  const own = sites.filter((call) => call.name === name);
+  return (
+    own.length > 0 &&
+    own.every((call) => locked.includes(call) || reached.has(unitOf(call)?.name ?? ''))
+  );
+}
+
 function reachedOnlyLocked(file: KotlinFile, klass: string): Set<string> {
   const locked = callsIn(file.lockedCalls, klass);
   const open = (file.openCalls ?? []).filter((call) => within(call, klass));
@@ -91,23 +103,17 @@ function reachedOnlyLocked(file: KotlinFile, klass: string): Set<string> {
   const candidates = own.filter(({ name }) =>
     own.every((other) => other.name !== name || other.visibility === 'private'),
   );
-  const reached = new Set<string>();
-  let grown = true;
-  while (grown) {
-    grown = false;
-    for (const { name } of candidates) {
-      const sites = [...locked, ...open].filter((call) => call.name === name);
-      if (
-        !reached.has(name) &&
-        sites.length > 0 &&
-        sites.every((call) => locked.includes(call) || reached.has(unitOf(call)?.name ?? ''))
-      ) {
-        reached.add(name);
-        grown = true;
-      }
-    }
-  }
-  return reached;
+  const sites = [...locked, ...open];
+  return candidates.reduce<Set<string>>(
+    (reached) =>
+      new Set([
+        ...reached,
+        ...candidates
+          .filter(({ name }) => onlyFrom(sites, name, { locked, reached }))
+          .map(({ name }) => name),
+      ]),
+    new Set(),
+  );
 }
 
 function calledLocked(entry: Entry, file: KotlinFile): boolean {

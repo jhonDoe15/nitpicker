@@ -145,7 +145,7 @@ function fileLineFindings(
   ).map((file) => ({ ...file, text: withoutForwarderLines(file.text) }));
   const java = new Set(recounted.map((file) => file.path));
   return [
-    ...counted.filter((finding) => !java.has(String(finding.path))),
+    ...counted.filter((finding) => !java.has(finding.path)),
     ...findingsOf(callUntyped(evaluateFileLimits, recounted, lineOptions)),
   ];
 }

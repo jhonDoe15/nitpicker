@@ -283,9 +283,7 @@ describe('duplicate-branch on Kotlin', () => {
 
     expect(branches(text, 'src/main/kotlin/shop/Rules.kt')).toEqual([]);
   });
-});
 
-describe('duplicate-branch on Kotlin', () => {
   const file = 'src/main/kotlin/shop/Rules.kt';
 
   it('does not suggest a label merge with else', () => {
@@ -302,8 +300,9 @@ describe('duplicate-branch on Kotlin', () => {
       '}',
     ].join('\n');
 
-    expect(branches(text, file).join()).toContain('Check whether these cases should behave alike');
-    expect(branches(text, file).join()).not.toContain('Merge their labels');
+    expect(branches(text, file)).toEqual([
+      '6 enforceable: The cases on lines 4 and 6 have the same body. Check whether these cases should behave alike and change any that should differ.',
+    ]);
   });
 
   it('respects a guard between equal arms', () => {

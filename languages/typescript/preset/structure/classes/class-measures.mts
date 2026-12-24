@@ -86,7 +86,9 @@ function forwardsTo(member: TypeScript.ClassElement): string | undefined {
     return undefined;
   }
   const called = call.expression;
-  if (!ts.isPropertyAccessExpression(called) || !ts.isPropertyAccessExpression(called.expression)) {
+  if (!(
+    ts.isPropertyAccessExpression(called) && ts.isPropertyAccessExpression(called.expression)
+  )) {
     return undefined;
   }
   const passed = call.arguments.map((argument) => argument.getText()).join();
