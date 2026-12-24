@@ -11,16 +11,23 @@ type ExportFinding = {
 
 const EXPORT_RULES = new Set(['exports', 'test-only-export']);
 const GRADLE_SCRIPT = /\.gradle(?:\.kts)?$/u;
-const COMMENT_LINE = /^\s*(?:\/\/|\/?\*).*$/gmu;
+const COMMENTS = /^\s*(?:\/\/.*$|\/\*[\s\S]*?\*\/)/gmu;
 
 function gradleScripts(projectRoot: string): string[] {
   return projectFilesUnder(projectRoot)
     .filter((file) => GRADLE_SCRIPT.test(file))
-    .map((file) => readFileSync(file, 'utf8').replaceAll(COMMENT_LINE, ''));
+    .map((file) => readFileSync(file, 'utf8').replaceAll(COMMENTS, ''));
 }
 
-function quotes(script: string, name: string): boolean {
-  return new RegExp(String.raw`(["'])(?:[^"'\n]*/)?${escapeRegExp(name)}\1`, 'u').test(script);
+function namesFile(script: string, file: string): boolean {
+  const folder = path.posix.basename(path.posix.dirname(file));
+  const name = escapeRegExp(path.posix.basename(file));
+  const inFolder = folder === '' || folder === '.' || script.includes(`${folder}/`);
+  return inFolder && new RegExp(String.raw`(["'])(?:[^"'\n]*/)?${name}\1`, 'u').test(script);
+}
+
+function passesName(script: string, name: string): boolean {
+  return new RegExp(String.raw`,\s*(["'])${escapeRegExp(name)}\1`, 'u').test(script);
 }
 
 export function calledFromGradle(projectRoot: string): (finding: ExportFinding) => boolean {
@@ -30,8 +37,6 @@ export function calledFromGradle(projectRoot: string): (finding: ExportFinding) 
       return false;
     }
     scripts ??= gradleScripts(projectRoot);
-    return scripts.some(
-      (script) => quotes(script, path.posix.basename(file)) && quotes(script, symbol),
-    );
+    return scripts.some((script) => namesFile(script, file) && passesName(script, symbol));
   };
 }

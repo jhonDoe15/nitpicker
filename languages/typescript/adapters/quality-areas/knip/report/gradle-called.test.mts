@@ -29,7 +29,10 @@ describe('an export that a Gradle script calls by name', () => {
   it.each([
     ['a path and a name in single quotes', CALL],
     ['double quotes', CALL.replaceAll("'", '"')],
-    ['the bare file name', "def script = ['effects.mts']\ncalls.run(script, 'submit')\n"],
+    [
+      'the bare file name',
+      "def script = ['effects.mts'].collect { file(\"../tools/${it}\") }\ncalls.run(script[0], 'submit')\n",
+    ],
   ])('is used, given by %s', (_form, script) => {
     expect(isCalled(script)).toBe(true);
   });
@@ -45,6 +48,9 @@ describe('an export that a Gradle script calls by name', () => {
   it.each([
     ['the script names another file', CALL.replace('effects.mts', 'side-effects.mts'), {}],
     ['the script does not name the export', CALL.replace("'submit'", "'submitAll'"), {}],
+    ['the script names a file of another folder', CALL.replace('tools/', 'web/'), {}],
+    ['the name is no argument after the file', `${CALL.replace('submit', 'x')}named('submit')`, {}],
+    ['the call is in a block comment', `/*\n${CALL}*/\n`, {}],
     ['the call is commented out', `// ${CALL}`, {}],
     ['the finding is about a type', CALL, { rule: 'types' }],
     ['the finding names no export', CALL, { symbol: undefined }],
