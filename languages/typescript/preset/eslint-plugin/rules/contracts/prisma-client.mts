@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { isStrictlyInside } from '../../../../../../shared/filesystem.mts';
 import { readStamped as untypedReadStamped } from '../../../modules/stamped-file-cache.mts';
@@ -12,15 +12,21 @@ export const readStamped: <Value>(
   read: (file: string) => Value,
 ) => Value | undefined = untypedReadStamped;
 
+const PRISMA_FOLDER = 'prisma';
+const SCHEMA_ENDING = '.prisma';
 const SCHEMA = 'schema.prisma';
-const SCHEMA_FILES = [path.join('prisma', SCHEMA), SCHEMA];
-const SCHEMA_FOLDER = path.join('prisma', 'schema');
+const SCHEMA_FILES = [path.join(PRISMA_FOLDER, SCHEMA), SCHEMA];
+const SCHEMA_FOLDER = path.join(PRISMA_FOLDER, 'schema');
 const CLIENT_ENTRIES = ['index.d.ts', 'client.d.ts', 'client.ts'];
 const CLIENT_DEPTH = 2;
 const CLIENT_PROVIDERS = new Set<string | undefined>(['prisma-client-js', 'prisma-client']);
 const GENERATOR = /generator\s+\w+\s*\{([^}]*)\}/gu;
 const PROVIDER = /provider\s*=\s*"([^"]+)"/u;
 const OUTPUT = /output\s*=\s*"([^"]+)"/u;
+
+const STRICT_UNDEFINED = /^[^/\n]*previewFeatures\s*=\s*\[[^\]]*"strictUndefinedChecks"/mu;
+const MANIFEST = 'package.json';
+const SCHEMA_SETTING = /"prisma"\s*:\s*\{[^}]*"schema"\s*:\s*"([^"]+)"/u;
 
 const schemaOutputs: StampedCache<string[]> = new Map();
 const splitSchemas: StampedCache<string[]> = new Map();
@@ -48,7 +54,7 @@ function generatorOutputs(file: string): string[] {
 
 function prismaFilesIn(folder: string): string[] {
   return readdirSync(folder)
-    .filter((name) => name.endsWith('.prisma'))
+    .filter((name) => name.endsWith(SCHEMA_ENDING))
     .map((name) => path.join(folder, name));
 }
 
@@ -87,4 +93,59 @@ export function isGeneratedPrismaClient(fileName: string): boolean {
       outputsOf(directory).some((output) => isStrictlyInside(output, fileName)),
     )
   );
+}
+
+const projectSchemas: StampedCache<string[]> = new Map();
+const namedSchemas: StampedCache<string[]> = new Map();
+
+function schemasUnder(folder: string): string[] {
+  if (statSync(folder, { throwIfNoEntry: false })?.isDirectory() !== true) {
+    return [];
+  }
+  return readdirSync(folder, { recursive: true, encoding: 'utf8' })
+    .filter((name) => name.endsWith(SCHEMA_ENDING))
+    .map((name) => path.join(folder, name));
+}
+
+function schemaNamedIn(manifest: string): string[] {
+  const named = SCHEMA_SETTING.exec(readFileSync(manifest, 'utf8'))?.[1];
+  if (named === undefined) {
+    return [];
+  }
+  const target = path.resolve(path.dirname(manifest), named);
+  return named.endsWith(SCHEMA_ENDING) ? [target] : schemasUnder(target);
+}
+
+const SCHEMA_SEARCHES = [
+  { name: PRISMA_FOLDER, cache: projectSchemas, read: schemasUnder },
+  { name: MANIFEST, cache: namedSchemas, read: schemaNamedIn },
+];
+
+function projectSchemasOf(directory: string): string[] {
+  return SCHEMA_SEARCHES.flatMap(({ name, cache, read }) => {
+    const file = childPath(directory, name);
+    return file === undefined ? [] : (readStamped(cache, file, read) ?? []);
+  });
+}
+
+export function prismaSchemasFor(fileName: string, clientFile: string | undefined): string[] {
+  const beside = clientFile === undefined ? [] : ancestors(path.resolve(clientFile));
+  const generated = beside
+    .slice(0, CLIENT_DEPTH)
+    .map((directory) => childPath(directory, SCHEMA))
+    .filter((file) => file !== undefined);
+  const above = [...beside, ...ancestors(path.resolve(fileName))].flatMap((directory) => [
+    ...schemaFiles(directory),
+    ...projectSchemasOf(directory),
+  ]);
+  return [...new Set([...generated, ...above])].filter((file) => existsSync(file));
+}
+
+const strictSchemas: StampedCache<{ readonly strict: boolean }> = new Map();
+
+export function hasStrictUndefined(schema: string): boolean {
+  const read = readStamped(strictSchemas, schema, (file) => ({
+    strict: STRICT_UNDEFINED.test(readFileSync(file, 'utf8')),
+  }));
+  return read?.strict === true;
 }

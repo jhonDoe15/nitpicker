@@ -4,14 +4,11 @@ import { clippedText } from '../../text-truncation/clipped-text.mts';
 
 const MAX_SHOWN = 40;
 
-function usedExpression(node: TSESTree.Node): TSESTree.Node {
+function usedExpression(node: TSESTree.Node): TSESTree.Node | undefined {
   const { parent } = node;
-  if (parent === undefined) {
-    return node;
-  }
-  const grand = parent.parent;
+  const grand = parent?.parent;
   const called =
-    parent.type === AST_NODE_TYPES.MemberExpression &&
+    parent?.type === AST_NODE_TYPES.MemberExpression &&
     grand?.type === AST_NODE_TYPES.CallExpression &&
     grand.callee === parent;
   return called ? grand : parent;
@@ -20,7 +17,7 @@ function usedExpression(node: TSESTree.Node): TSESTree.Node {
 export function useText(node: TSESTree.Node, sourceCode: SourceCode): string {
   const expression = usedExpression(node);
   const text =
-    expression.type === AST_NODE_TYPES.ForOfStatement
+    expression?.type === AST_NODE_TYPES.ForOfStatement
       ? `for (… of ${sourceCode.getText(node)})`
       : sourceCode.getText(expression).replace(/\s+/gu, ' ');
   return clippedText(text, MAX_SHOWN);

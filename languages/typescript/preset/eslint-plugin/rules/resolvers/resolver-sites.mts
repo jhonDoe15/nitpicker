@@ -1,3 +1,4 @@
+import { annotationOf } from '../concurrency/origins/module-refs.mts';
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { stringValue } from '../analysis/constant-resolution.mts';
 import { importedBindings } from '../security/imported-names.mts';
@@ -57,8 +58,7 @@ function typeNameOf(argument: MaybeNode): string | undefined {
 }
 
 function parameterType(parameter: TSESTree.Parameter): string | undefined {
-  const reference =
-    'typeAnnotation' in parameter ? parameter.typeAnnotation?.typeAnnotation : undefined;
+  const reference = annotationOf(parameter)?.typeAnnotation;
   return reference?.type === AST_NODE_TYPES.TSTypeReference &&
     reference.typeName.type === AST_NODE_TYPES.Identifier
     ? reference.typeName.name

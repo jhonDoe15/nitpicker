@@ -82,7 +82,7 @@ describe('wrapper calls', () => {
     expect(
       wrapped(
         [
-          "function status() { execFileSync('git'); }",
+          "function status(name) { report(name); execFileSync('git'); }",
           "function destructured({ cwd }) { execSync('git init', { cwd }); }",
           "status('a');",
           "destructured({ cwd: '.' });",

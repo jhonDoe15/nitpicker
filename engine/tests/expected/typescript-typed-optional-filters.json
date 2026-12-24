@@ -1,0 +1,434 @@
+[
+ [
+  "f01/src/case-0029.ts",
+  "nitpicker/no-optional-orm-filter",
+  4,
+  108,
+  "`session?.user?.id` can be `undefined` here. Prisma then leaves the `userId` condition out, and `findFirst` returns a record that belongs to something else. Check the value first and stop when it is missing, so the query always has its condition.",
+  4,
+  125
+ ],
+ [
+  "f01/src/case-0030.ts",
+  "nitpicker/no-optional-orm-filter",
+  4,
+  128,
+  "`session?.user?.id` can be `undefined` here. Prisma then leaves the `userId` condition out, and `updateMany` changes or deletes rows it should leave alone. Check the value first and stop when it is missing, so the query always has its condition.",
+  4,
+  145
+ ],
+ [
+  "f01/src/case-0031.ts",
+  "nitpicker/no-optional-orm-filter",
+  4,
+  119,
+  "`session?.user?.id` can be `undefined` here. Prisma then leaves the `id` condition out, and `findMany` answers from every row, not only the matching ones. Check the value first and stop when it is missing, so the query always has its condition.",
+  4,
+  136
+ ],
+ [
+  "f01/src/case-0032.ts",
+  "nitpicker/no-optional-orm-filter",
+  4,
+  130,
+  "`userId` can be `undefined` here. Prisma then leaves the `userId` condition out, and `count` answers from every row, not only the matching ones. Check the value first and stop when it is missing, so the query always has its condition.",
+  4,
+  136
+ ],
+ [
+  "f01/src/case-0033.ts",
+  "nitpicker/no-optional-orm-filter",
+  4,
+  148,
+  "`userId` can be `undefined` here. Prisma then leaves the `userId` condition out, and `count` answers from every row, not only the matching ones. Check the value first and stop when it is missing, so the query always has its condition.",
+  4,
+  154
+ ],
+ [
+  "f01/src/case-0034.ts",
+  "nitpicker/no-optional-orm-filter",
+  4,
+  89,
+  "`session?.user?.id` can be `undefined` here. Prisma then leaves the `userId` condition out, and `deleteMany` changes or deletes rows it should leave alone. Check the value first and stop when it is missing, so the query always has its condition.",
+  4,
+  106
+ ],
+ [
+  "f01/src/case-0035.ts",
+  "nitpicker/no-optional-orm-filter",
+  4,
+  119,
+  "`session?.user?.id` can be `undefined` here. Prisma then leaves the `userId` condition out, and `deleteMany` changes or deletes rows it should leave alone. Check the value first and stop when it is missing, so the query always has its condition.",
+  4,
+  136
+ ],
+ [
+  "f01/src/case-0036.ts",
+  "nitpicker/no-optional-orm-filter",
+  4,
+  133,
+  "`session?.user?.id` can be `undefined` here. Prisma then leaves the `userId` condition out, and `deleteMany` changes or deletes rows it should leave alone. Check the value first and stop when it is missing, so the query always has its condition.",
+  4,
+  150
+ ],
+ [
+  "f01/src/case-0037.ts",
+  "nitpicker/no-optional-orm-filter",
+  4,
+  103,
+  "`session?.user?.email` can be `undefined` here. TypeORM then leaves the `email` condition out, and `findOne` returns a record that belongs to something else. Check the value first and stop when it is missing, so the query always has its condition.",
+  4,
+  123
+ ],
+ [
+  "f01/src/case-0038.ts",
+  "nitpicker/no-optional-orm-filter",
+  4,
+  96,
+  "`session?.user?.email` can be `undefined` here. TypeORM then leaves the `email` condition out, and `findOneBy` returns a record that belongs to something else. Check the value first and stop when it is missing, so the query always has its condition.",
+  4,
+  116
+ ],
+ [
+  "f01/src/case-0039.ts",
+  "nitpicker/no-optional-orm-filter",
+  4,
+  106,
+  "`uid ?? undefined` can be `undefined` here. Prisma then leaves the `userId` condition out, and `findMany` answers from every row, not only the matching ones. Check the value first and stop when it is missing, so the query always has its condition.",
+  4,
+  122
+ ],
+ [
+  "f01/src/case-0040.ts",
+  "nitpicker/no-optional-orm-filter",
+  4,
+  98,
+  "`ref` can be `undefined` here. Prisma then leaves the `ref` condition out, and `deleteMany` changes or deletes rows it should leave alone. Check the value first and stop when it is missing, so the query always has its condition.",
+  4,
+  101
+ ],
+ [
+  "f01/src/case-0041.ts",
+  "nitpicker/no-optional-orm-filter",
+  4,
+  134,
+  "`row.ownerId` can be `undefined` here. Prisma then leaves the `id` condition out, and `deleteMany` changes or deletes rows it should leave alone. Check the value first and stop when it is missing, so the query always has its condition.",
+  4,
+  145
+ ],
+ [
+  "f01/src/case-0042.ts",
+  "nitpicker/no-optional-orm-filter",
+  4,
+  71,
+  "`id` can be `undefined` here. Prisma then leaves the `id` condition out, and `deleteMany` changes or deletes rows it should leave alone. Check the value first and stop when it is missing, so the query always has its condition.",
+  4,
+  73
+ ],
+ [
+  "f01/src/case-0043.ts",
+  "nitpicker/no-optional-orm-filter",
+  4,
+  75,
+  "`req.query.id` can be `undefined` here. Prisma then leaves the `id` condition out, and `findFirst` returns a record that belongs to something else. Check the value first and stop when it is missing, so the query always has its condition.",
+  4,
+  87
+ ],
+ [
+  "f01/src/case-0044.ts",
+  "nitpicker/no-optional-orm-filter",
+  4,
+  92,
+  "`req.get(\"id\")` can be `undefined` here. Prisma then leaves the `id` condition out, and `updateMany` changes or deletes rows it should leave alone. Check the value first and stop when it is missing, so the query always has its condition.",
+  4,
+  105
+ ],
+ [
+  "f01/src/case-0045.ts",
+  "nitpicker/no-optional-orm-filter",
+  4,
+  69,
+  "`pinnedId` can be `undefined` here. Prisma then leaves the `id` condition out, and `deleteMany` changes or deletes rows it should leave alone. Check the value first and stop when it is missing, so the query always has its condition.",
+  4,
+  77
+ ],
+ [
+  "f01/src/case-0046.ts",
+  "nitpicker/no-optional-orm-filter",
+  4,
+  83,
+  "`this.id` can be `undefined` here. Prisma then leaves the `id` condition out, and `findFirst` returns a record that belongs to something else. Check the value first and stop when it is missing, so the query always has its condition.",
+  4,
+  90
+ ],
+ [
+  "f01/src/case-0047.ts",
+  "nitpicker/no-optional-orm-filter",
+  4,
+  29,
+  "`pinnedId` can be `undefined` here. Prisma then leaves the `id` condition out, and `deleteMany` changes or deletes rows it should leave alone. Check the value first and stop when it is missing, so the query always has its condition.",
+  4,
+  37
+ ],
+ [
+  "f01/src/case-0048.ts",
+  "nitpicker/no-optional-orm-filter",
+  4,
+  55,
+  "`pinnedId` can be `undefined` here. Prisma then leaves the `id` condition out, and `deleteMany` changes or deletes rows it should leave alone. Check the value first and stop when it is missing, so the query always has its condition.",
+  4,
+  63
+ ],
+ [
+  "f01/src/case-0049.ts",
+  "nitpicker/no-optional-orm-filter",
+  4,
+  164,
+  "`userId` can be `undefined` here. Prisma then leaves the `userId` condition out, and `count` answers from every row, not only the matching ones. Check the value first and stop when it is missing, so the query always has its condition.",
+  4,
+  170
+ ],
+ [
+  "f01/src/case-0050.ts",
+  "nitpicker/no-optional-orm-filter",
+  4,
+  98,
+  "`(row as { ref?: string; aVeryLongAnnotationForThisRow?: stri...` can be `undefined` here. Prisma then leaves the `id` condition out, and `deleteMany` changes or deletes rows it should leave alone. Check the value first and stop when it is missing, so the query always has its condition.",
+  4,
+  167
+ ],
+ [
+  "f06/src/case-0002.ts",
+  "nitpicker/no-optional-orm-filter",
+  4,
+  108,
+  "`session?.user?.id` can be `undefined` here. Prisma then leaves the `userId` condition out, and `findFirst` returns a record that belongs to something else. Check the value first and stop when it is missing, so the query always has its condition.",
+  4,
+  125
+ ],
+ [
+  "f07/src/case-0017.ts",
+  "nitpicker/no-optional-orm-filter",
+  4,
+  132,
+  "`session?.user?.id` can be `undefined` here. Prisma then leaves the `userId` condition out, and `deleteMany` changes or deletes rows it should leave alone. Check the value first and stop when it is missing, so the query always has its condition.",
+  4,
+  149
+ ],
+ [
+  "f07/src/case-0018.ts",
+  "nitpicker/no-optional-orm-filter",
+  4,
+  168,
+  "`session?.user?.id` can be `undefined` here. Prisma then leaves the `userId` condition out, and `deleteMany` changes or deletes rows it should leave alone. Check the value first and stop when it is missing, so the query always has its condition.",
+  4,
+  185
+ ],
+ [
+  "f07/src/case-0019.ts",
+  "nitpicker/no-optional-orm-filter",
+  4,
+  164,
+  "`userId` can be `undefined` here. Prisma then leaves the `userId` condition out, and `deleteMany` changes or deletes rows it should leave alone. Check the value first and stop when it is missing, so the query always has its condition.",
+  4,
+  170
+ ],
+ [
+  "f07/src/case-0020.ts",
+  "nitpicker/no-optional-orm-filter",
+  4,
+  172,
+  "`userId` can be `undefined` here. Prisma then leaves the `userId` condition out, and `deleteMany` changes or deletes rows it should leave alone. Check the value first and stop when it is missing, so the query always has its condition.",
+  4,
+  178
+ ],
+ [
+  "f07/src/case-0021.ts",
+  "nitpicker/no-optional-orm-filter",
+  4,
+  109,
+  "`session?.user?.id` can be `undefined` here. Prisma then leaves the `userId` condition out, and `deleteMany` changes or deletes rows it should leave alone. Check the value first and stop when it is missing, so the query always has its condition.",
+  4,
+  126
+ ],
+ [
+  "f07/src/case-0022.ts",
+  "nitpicker/no-optional-orm-filter",
+  4,
+  138,
+  "`row.ownerId` can be `undefined` here. Prisma then leaves the `id` condition out, and `deleteMany` changes or deletes rows it should leave alone. Check the value first and stop when it is missing, so the query always has its condition.",
+  4,
+  149
+ ],
+ [
+  "f07/src/case-0023.ts",
+  "nitpicker/no-optional-orm-filter",
+  4,
+  167,
+  "`session?.user?.id` can be `undefined` here. Prisma then leaves the `userId` condition out, and `deleteMany` changes or deletes rows it should leave alone. Check the value first and stop when it is missing, so the query always has its condition.",
+  4,
+  184
+ ],
+ [
+  "f07/src/case-0024.ts",
+  "nitpicker/no-optional-orm-filter",
+  4,
+  155,
+  "`session?.user?.id` can be `undefined` here. Prisma then leaves the `userId` condition out, and `deleteMany` changes or deletes rows it should leave alone. Check the value first and stop when it is missing, so the query always has its condition.",
+  4,
+  172
+ ],
+ [
+  "f07/src/case-0025.ts",
+  "nitpicker/no-optional-orm-filter",
+  4,
+  150,
+  "`first.ownerId` can be `undefined` here. Prisma then leaves the `id` condition out, and `deleteMany` changes or deletes rows it should leave alone. Check the value first and stop when it is missing, so the query always has its condition.",
+  4,
+  163
+ ],
+ [
+  "f07/src/case-0026.ts",
+  "nitpicker/no-optional-orm-filter",
+  4,
+  185,
+  "`last.ref` can be `undefined` here. Prisma then leaves the `ref` condition out, and `deleteMany` changes or deletes rows it should leave alone. Check the value first and stop when it is missing, so the query always has its condition.",
+  4,
+  193
+ ],
+ [
+  "f07/src/case-0027.ts",
+  "nitpicker/no-optional-orm-filter",
+  4,
+  153,
+  "`ref` can be `undefined` here. Prisma then leaves the `ref` condition out, and `deleteMany` changes or deletes rows it should leave alone. Check the value first and stop when it is missing, so the query always has its condition.",
+  4,
+  156
+ ],
+ [
+  "f08/src/case-0013.ts",
+  "nitpicker/no-optional-orm-filter",
+  4,
+  69,
+  "`PINNED` can be `undefined` here. Prisma then leaves the `id` condition out, and `deleteMany` changes or deletes rows it should leave alone. Check the value first and stop when it is missing, so the query always has its condition.",
+  4,
+  75
+ ],
+ [
+  "f08/src/case-0014.ts",
+  "nitpicker/no-optional-orm-filter",
+  4,
+  69,
+  "`(() => pinnedId)()` can be `undefined` here. Prisma then leaves the `id` condition out, and `deleteMany` changes or deletes rows it should leave alone. Check the value first and stop when it is missing, so the query always has its condition.",
+  4,
+  87
+ ],
+ [
+  "f08/src/case-0015.ts",
+  "nitpicker/no-optional-orm-filter",
+  4,
+  106,
+  "`session?.user?.email` can be `undefined` here. Prisma then leaves the `email` condition out, and `findMany` answers from every row, not only the matching ones. Check the value first and stop when it is missing, so the query always has its condition.",
+  4,
+  126
+ ],
+ [
+  "f08/src/case-0016.ts",
+  "nitpicker/no-optional-orm-filter",
+  4,
+  109,
+  "`session ? session.user?.id : pinnedId` can be `undefined` here. Prisma then leaves the `userId` condition out, and `deleteMany` changes or deletes rows it should leave alone. Check the value first and stop when it is missing, so the query always has its condition.",
+  4,
+  146
+ ],
+ [
+  "f08/src/case-0017.ts",
+  "nitpicker/no-optional-orm-filter",
+  4,
+  125,
+  "`id` can be `undefined` here. Prisma then leaves the `id` condition out, and `deleteMany` changes or deletes rows it should leave alone. Check the value first and stop when it is missing, so the query always has its condition.",
+  4,
+  127
+ ],
+ [
+  "f08/src/case-0018.ts",
+  "nitpicker/no-optional-orm-filter",
+  4,
+  133,
+  "`this.store.read()` can be `undefined` here. Prisma then leaves the `id` condition out, and `deleteMany` changes or deletes rows it should leave alone. Check the value first and stop when it is missing, so the query always has its condition.",
+  4,
+  150
+ ],
+ [
+  "f09/src/case-0004.ts",
+  "nitpicker/no-optional-orm-filter",
+  4,
+  117,
+  "`session?.user?.id` can be `undefined` here. Prisma then leaves the `userId` condition out, and `deleteMany` changes or deletes rows it should leave alone. Check the value first and stop when it is missing, so the query always has its condition.",
+  4,
+  134
+ ],
+ [
+  "f09/src/case-0005.ts",
+  "nitpicker/no-optional-orm-filter",
+  4,
+  109,
+  "`session?.user?.id` can be `undefined` here. Prisma then leaves the `userId` condition out, and `deleteMany` changes or deletes rows it should leave alone. Check the value first and stop when it is missing, so the query always has its condition.",
+  4,
+  126
+ ],
+ [
+  "f09/src/case-0006.ts",
+  "nitpicker/no-optional-orm-filter",
+  4,
+  89,
+  "`session?.user?.id` can be `undefined` here. Prisma then leaves the `userId` condition out, and `deleteMany` changes or deletes rows it should leave alone. Check the value first and stop when it is missing, so the query always has its condition.",
+  4,
+  106
+ ],
+ [
+  "f09/src/case-0007.ts",
+  "nitpicker/no-optional-orm-filter",
+  4,
+  86,
+  "`id` can be `undefined` here. Prisma then leaves the `ref` condition out, and `deleteMany` changes or deletes rows it should leave alone. Check the value first and stop when it is missing, so the query always has its condition.",
+  4,
+  88
+ ],
+ [
+  "f09/src/case-0008.ts",
+  "nitpicker/no-optional-orm-filter",
+  4,
+  108,
+  "`session?.user?.email` can be `undefined` here. TypeORM then leaves the `email` condition out, and `findAndCount` answers from every row, not only the matching ones. Check the value first and stop when it is missing, so the query always has its condition.",
+  4,
+  128
+ ],
+ [
+  "f09/src/case-0009.ts",
+  "nitpicker/no-optional-orm-filter",
+  4,
+  101,
+  "`session?.user?.email` can be `undefined` here. TypeORM then leaves the `email` condition out, and `findAndCountBy` answers from every row, not only the matching ones. Check the value first and stop when it is missing, so the query always has its condition.",
+  4,
+  121
+ ],
+ [
+  "f13/src/case-0001.ts",
+  "nitpicker/no-optional-orm-filter",
+  4,
+  108,
+  "`session?.user?.id` can be `undefined` here. Prisma then leaves the `userId` condition out, and `findFirst` returns a record that belongs to something else. Check the value first and stop when it is missing, so the query always has its condition.",
+  4,
+  125
+ ],
+ [
+  "f14/src/case-0001.ts",
+  "nitpicker/no-optional-orm-filter",
+  4,
+  108,
+  "`session?.user?.id` can be `undefined` here. Prisma then leaves the `userId` condition out, and `findFirst` returns a record that belongs to something else. Check the value first and stop when it is missing, so the query always has its condition.",
+  4,
+  125
+ ]
+]

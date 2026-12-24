@@ -84,3 +84,17 @@ tester.run('no-read-all-before-pass filling shapes', rule, {
     },
   ],
 });
+
+tester.run('no-read-all-before-pass: callbacks and loops of other shapes', rule, {
+  valid: [
+    texts('paths.map((path) => { log(path); })'),
+    texts(
+      'await Promise.all(paths.map((path) => readFile(path, "utf8")))',
+      'for (const text of texts) { fs.closeSync(1); fs.appendFileSync("a", text); }',
+    ),
+    {
+      code: `${FS}export function f(paths: string[]) { for (const texts = []; texts.length < 3; ) { texts.push(1); } }`,
+    },
+  ],
+  invalid: [],
+});

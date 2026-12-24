@@ -242,3 +242,11 @@ tester.run('no-sql-string-building on a clause with two values', noSqlStringBuil
     { code: 'export const find = (a, b) => qb.where(`a = ${a} AND b = ${b}`);', errors: template },
   ],
 });
+
+tester.run('no-sql-string-building: formatted starts and unary values', noSqlStringBuilding, {
+  valid: [
+    'import mysql from "mysql2"; export function f(id) { let sql = mysql.format("SELECT * FROM t WHERE a = ?", [id]); sql += " LIMIT 1"; return pool.query(sql); }',
+    'export const f = async (id) => pool.query(`SELECT * FROM t WHERE a = ${typeof id}`);',
+  ],
+  invalid: [],
+});

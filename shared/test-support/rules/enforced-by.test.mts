@@ -51,6 +51,10 @@ const SCHEMAS_READ_ONLY_IN_TYPESCRIPT = {
   file: 'engine/src/stated/typescript.rs',
   evidence: /super::shapes::read/u,
 };
+const HANDLERS_READ_ONLY_IN_TYPESCRIPT = {
+  file: 'engine/src/typescript/request_rules/mod.rs',
+  evidence: /const TYPED: \[&str; 3\] = \["ts", "mts", "cts"\]/u,
+};
 const REPEATS_READ_ONLY_IN_JAVA = {
   file: 'shared/engine-checks/stated-values/stated-values.mts',
   evidence: /file\.endsWith\('\.java'\)/u,
@@ -145,6 +149,7 @@ const NOT_ENFORCED_ALTHOUGH_EMITTED: Documented = {
     'repeated-condition': REPEATS_READ_ONLY_IN_JAVA,
     'repeated-conversion': REPEATS_READ_ONLY_IN_JAVA,
     'restated-schema': SCHEMAS_READ_ONLY_IN_TYPESCRIPT,
+    'skipped-request-validation': HANDLERS_READ_ONLY_IN_TYPESCRIPT,
     'conflicting-default': DEFAULTS_READ_ONLY_JAVA,
     'function-complexity-limit': TS_COMPLEXITY_IS_AN_ESLINT_RULE,
     'unused-prop': {

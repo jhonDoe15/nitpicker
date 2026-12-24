@@ -65,10 +65,7 @@ function fallbackUse(node: TSESTree.Node, parent: TSESTree.Node): Use | undefine
 
 function useAt(node: TSESTree.Node): Use | undefined {
   const { parent } = node;
-  if (parent === undefined) {
-    return undefined;
-  }
-  return stateUse(node, parent) ?? inputUse(parent) ?? fallbackUse(node, parent);
+  return parent && (stateUse(node, parent) ?? inputUse(parent) ?? fallbackUse(node, parent));
 }
 
 function isLazyInitializer(node: TSESTree.Node, parent: TSESTree.Node): boolean {

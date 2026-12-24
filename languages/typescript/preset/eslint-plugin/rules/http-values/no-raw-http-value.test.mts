@@ -42,6 +42,7 @@ tester.run('no-raw-http-value', rule, {
     'const ext = path.extname(file); const size = SIZES[ext];',
     'const mime = MIME_TYPES[name];',
     "if (name.toLowerCase().startsWith('__host-')) { run(); }",
+    "if (name.toUpperCase().toLowerCase().startsWith('__Host-')) { run(); }",
     "if (name.startsWith('session-')) { run(); }",
     'if (/^__host-/i.test(name)) { run(); }',
     "const own = { 'Content-Type': 'x' }; use(own['Content-Type']);",
@@ -219,4 +220,14 @@ typedTester.run('no-raw-http-value with types', rule, {
       { messageId: 'urlCase', data: { part: 'hostname' } },
     ]),
   ],
+});
+
+tester.run('no-raw-http-value: a variable declared twice is not traced', rule, {
+  valid: [
+    {
+      filename,
+      code: "export function f(req) { var host = req.headers.get('host'); var host; return host === 'Example.com'; }",
+    },
+  ],
+  invalid: [],
 });

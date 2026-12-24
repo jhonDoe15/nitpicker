@@ -221,3 +221,12 @@ typescriptRuleTester({ project: './tsconfig.json', tsconfigRootDir: bare }).run(
     ],
   },
 );
+
+tester.run('no-untrimmed-request-text: destructured request text', rule, {
+  valid: [
+    valid(
+      "export function find(req, repo) { const { q = '', filter: { name } } = req.query; return repo.findByNameContaining(q, name); }",
+    ),
+  ],
+  invalid: [],
+});

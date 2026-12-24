@@ -77,7 +77,6 @@ public final class Unit {
   public String text(Tree node) {
     long from = start(node);
     long to = end(node);
-    boolean outside = from < 0 || to < from || to > source.length();
-    return outside ? "" : source.substring((int) from, (int) to);
+    return to < from ? "" : source.substring((int) from, (int) to);
   }
 }

@@ -93,12 +93,18 @@ fn an_aliased_install_keeps_the_name_it_is_imported_by() {
 }
 
 #[test]
+fn a_template_require_is_a_require() {
+    let source = "require(`ghost`);\n";
+    let found = issues("template", &none(), &[PRIVATE, ("src/index.ts", source)]);
+    assert_eq!(found, ["src/index.ts unlisted ghost:1:9:8"]);
+}
+
+#[test]
 fn constructs_that_name_more_go_back() {
     let of = |name: &str, source: &str| hand_back(name, &none(), &[PRIVATE, ("src/index.ts", source)]);
-    assert!(of("template", "const a = require(`ghost`);\n").starts_with("a template literal in require()"));
-    assert!(of("shell", "await $`tool run`;\n").starts_with("a shell script in a $ template"));
+    assert!(of("shell", "await $`tool run`;\n").starts_with("a script of a call"));
     assert!(of("through", "import '../node_modules/ghost/x';\n").starts_with("an import through node_modules"));
-    assert!(of("comment", "const a = /** @type {import('ghost').X} */ (0);\n").starts_with("an import in a comment"));
+    assert!(of("comment", "const a = /** @type {import('ghost').X} */ (0);\n").starts_with("import type in a comment"));
     assert!(of("inherited", "import 'constructor';\n").contains("which every JavaScript object has"));
 }
 
@@ -132,14 +138,14 @@ fn a_missing_name_with_root_dirs_goes_back() {
     assert_eq!(hand_back("roots", &none(), &files("import './nope';\n")), "a tsconfig with rootDirs");
 }
 
-// knip parses a .js file without JSX, which leaves it the imports above the first element.
+// knip parses a .js file without JSX, which leaves it only some of the imports.
 #[test]
 fn jsx_in_a_js_file_goes_back() {
     let manifest = r#"{"private":true,"main":"src/index.js"}"#;
     let of =
         |name: &str, source: &str| hand_back(name, &none(), &[("package.json", manifest), ("src/index.js", source)]);
-    assert!(of("jsx", "const a = <div/>;\nimport 'ghost';\n").starts_with("JSX in a file without"));
-    assert!(of("fragment", "const a = <>x</>;\n").starts_with("JSX in a file without"));
+    assert!(of("jsx", "const a = <div/>;\nimport 'ghost';\n").starts_with("not parsed"));
+    assert!(of("fragment", "const a = <>x</>;\n").starts_with("not parsed"));
 }
 
 #[test]

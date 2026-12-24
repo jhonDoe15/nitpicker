@@ -1,6 +1,8 @@
 type RuleLoaders = Readonly<Record<string, () => Promise<{ readonly rule: unknown }>>>;
 
 export const partLoaders: RuleLoaders = {
+  'no-subtree-search-per-ancestor': () =>
+    import('../../rules/repeated-work/ancestors/no-subtree-search-per-ancestor.mts'),
   'no-surrogate-splitting-cut': () =>
     import('../../rules/text-truncation/no-surrogate-splitting-cut.mts'),
   'no-swapped-arguments': () => import('../../rules/arguments/no-swapped-arguments.mts'),
@@ -156,6 +158,4 @@ export const partLoaders: RuleLoaders = {
     import('../../rules/react/purity/react-no-render-side-effect.mts'),
   'react-no-stale-state-update': () =>
     import('../../rules/react/state/react-no-stale-state-update.mts'),
-  'react-no-uncached-use-promise': () =>
-    import('../../rules/react/purity/react-no-uncached-use-promise.mts'),
 };

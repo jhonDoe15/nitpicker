@@ -74,3 +74,8 @@ tester.run('no-case-sensitive-path-compare', rule, {
     authority('if (uri.authority === remoteAuthority) {}'),
   ],
 });
+
+tester.run('no-case-sensitive-path-compare: folding helpers', rule, {
+  valid: ['if (paths.normalizeCase(workspaceRoot) === paths.normalizeCase(other.root)) {}'],
+  invalid: [],
+});

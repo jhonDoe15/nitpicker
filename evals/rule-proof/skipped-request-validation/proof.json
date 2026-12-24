@@ -1,0 +1,189 @@
+{
+  "issue": 5013,
+  "language": "typescript",
+  "gate": [
+    "eslint-lint",
+    "typescript-typecheck",
+    "structure",
+    "duplicates",
+    "dead-code",
+    "repository-hygiene"
+  ],
+  "rules": ["skipped-request-validation"],
+  "runner": "command",
+  "command": [
+    "skipped-request-validation",
+    "--project",
+    "{dir}",
+    "--files",
+    "{list}",
+    "--out",
+    "{out}"
+  ],
+  "expect": "Reports class-validator rules on request data that NestJS never runs: nested objects without @ValidateNested or @Type, lists bound straight to a handler, and applications that register no pipe. No wrong reports.",
+  "cases": [
+    {
+      "name": "authoriza-user-data",
+      "kind": "fix",
+      "repo": "https://github.com/ti-cyclonet/Backend_Authoriza",
+      "commit": "3839ee13ce1b1755f9b1efa665d9c8b8d44548d1",
+      "fixed": "93f8955395447704a869a6bc777a307125b49dfa",
+      "files": ["package.json", "tsconfig.json", "src"],
+      "at": [
+        {
+          "file": "src/users/dto/update-user.dto.ts",
+          "lines": [31, 31]
+        },
+        {
+          "file": "src/users/dto/update-user.dto.ts",
+          "lines": [34, 34]
+        },
+        {
+          "file": "src/users/dto/update-user.dto.ts",
+          "lines": [37, 37]
+        }
+      ]
+    },
+    {
+      "name": "chopnow-push-keys",
+      "kind": "fix",
+      "repo": "https://github.com/ChopNow-app/chopnow-api",
+      "commit": "d34cbc750273e18801b34b4386862ef98876c263",
+      "fixed": "9afd07babf07b4cc77b8929326c857ab43dad4a2",
+      "files": ["package.json", "tsconfig.json", "src"],
+      "at": [
+        {
+          "file": "src/modules/notifications/dto/subscribe-push.dto.ts",
+          "lines": [26, 26]
+        }
+      ]
+    },
+    {
+      "name": "orivex-doctor-portfolio",
+      "kind": "fix",
+      "repo": "https://github.com/AhmedAkram14/orivex",
+      "commit": "d2bb9fe995b444aa099cc7c833bba066c3b9adb2",
+      "fixed": "dcb13c7f72d49389faeba4290aa02a1facad5f47",
+      "files": ["apps/backend/package.json", "apps/backend/tsconfig.json", "apps/backend/src"],
+      "at": [
+        {
+          "file": "apps/backend/src/modules/doctor/presentation/dto/register-doctor-profile-request.dto.ts",
+          "lines": [65, 65]
+        },
+        {
+          "file": "apps/backend/src/modules/doctor/presentation/dto/register-doctor-profile-request.dto.ts",
+          "lines": [69, 69]
+        },
+        {
+          "file": "apps/backend/src/modules/doctor/presentation/dto/update-doctor-profile-request.dto.ts",
+          "lines": [50, 50]
+        },
+        {
+          "file": "apps/backend/src/modules/doctor/presentation/dto/update-doctor-profile-request.dto.ts",
+          "lines": [54, 54]
+        }
+      ]
+    },
+    {
+      "name": "elevator-bom-items",
+      "kind": "fix",
+      "repo": "https://github.com/MahmoodMakhloof/elevator-ecommerce",
+      "commit": "074060a68dd8608d4fd3c76143b4419c1a7c1df8",
+      "fixed": "a6d9810d2c7c856187a2cecedcd0fc0289e9d97c",
+      "files": [
+        "backend/package.json",
+        "backend/tsconfig.json",
+        "backend/src/main.ts",
+        "backend/src/common",
+        "backend/src/projects"
+      ],
+      "at": [
+        {
+          "file": "backend/src/projects/dto/create-bom-pattern.dto.ts",
+          "lines": [125, 125]
+        }
+      ]
+    },
+    {
+      "name": "blog-stat-boxes",
+      "kind": "fix",
+      "repo": "https://github.com/med-pca/blog-dashboard-cookwithvibe",
+      "commit": "f4334960c6f52b830fa292d2e7b10223ecc7d511",
+      "fixed": "ccc8f5e6d0c056e68cb3c1dee1095fda27d14f11",
+      "files": ["backend/package.json", "backend/tsconfig.json", "backend/src"],
+      "at": [
+        {
+          "file": "backend/src/projects/dto/create-project.dto.ts",
+          "lines": [61, 61]
+        }
+      ]
+    },
+    {
+      "name": "ecommerce-variants",
+      "kind": "fix",
+      "repo": "https://github.com/luongtrz/Ecommere",
+      "commit": "541c1019fa96645a72413ba90f2fc13a233b26b0",
+      "fixed": "8c42f235520c4edc6b2a75b9b4073a6e5eac85c1",
+      "files": [
+        "admin_ecommere/backend/package.json",
+        "admin_ecommere/backend/tsconfig.json",
+        "admin_ecommere/backend/src"
+      ],
+      "at": [
+        {
+          "file": "admin_ecommere/backend/src/products/dtos/create-product.dto.ts",
+          "lines": [78, 78]
+        }
+      ]
+    },
+    {
+      "name": "brocoders-boilerplate",
+      "kind": "sample",
+      "repo": "https://github.com/brocoders/nestjs-boilerplate",
+      "commit": "9620f159eefe38f47747d02ab162852367c5472c",
+      "files": ["package.json", "tsconfig.json", "src"]
+    },
+    {
+      "name": "ghostfolio-api",
+      "kind": "sample",
+      "repo": "https://github.com/ghostfolio/ghostfolio",
+      "commit": "16ce4a8da9d35925cd098c45c3bd2f9952853aa1",
+      "files": ["package.json", "tsconfig.base.json", "apps/api", "libs/common"]
+    },
+    {
+      "name": "line-feedback-api",
+      "kind": "sample",
+      "repo": "https://github.com/line/abc-user-feedback",
+      "commit": "25abd1c02b4afabe894e3e66fb0fa68fb7c28697",
+      "files": ["apps/api/package.json", "apps/api/tsconfig.json", "apps/api/src"]
+    },
+    {
+      "name": "staart-api",
+      "kind": "sample",
+      "repo": "https://github.com/staart/api",
+      "commit": "075b30d5e4aa4d65fea107334c2b6a42314fc6a3",
+      "files": ["package.json", "tsconfig.json", "src"]
+    },
+    {
+      "name": "keyshade-api",
+      "kind": "sample",
+      "repo": "https://github.com/keyshade-xyz/keyshade",
+      "commit": "840cf2c9f6e0a471f6b8191cbd6a94fe0aa60ffe",
+      "files": ["apps/api/package.json", "apps/api/tsconfig.json", "apps/api/src"]
+    },
+    {
+      "name": "ddd-architecture",
+      "kind": "sample",
+      "repo": "https://github.com/zhuravlevma/typescript-ddd-architecture",
+      "commit": "025ace5cff0efa8307a1e7e694d0c54bcde3bb18",
+      "files": ["package.json", "tsconfig.json", "src"]
+    },
+    {
+      "name": "asaas-payment-service",
+      "kind": "sample",
+      "repo": "https://github.com/JsCodeDevlopment/asaas-payment-microservice",
+      "commit": "bc5b4dcbed769840172c1100f68a7be5761ffe94",
+      "files": ["package.json", "tsconfig.json", "src"]
+    }
+  ]
+}

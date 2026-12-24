@@ -1,0 +1,74 @@
+{
+  "973118f8ced6": {
+    "verdict": "true",
+    "reason": "Admin sessions carry a null id, `uid ?? undefined` turns it into no condition, and the admin read every user's history. The maintainers fixed it as a critical data leak."
+  },
+  "8ee873859f2e": {
+    "verdict": "true",
+    "reason": "Admin sessions carry a null id, `uid ?? undefined` turns it into no condition, and the admin read every user's history. The maintainers fixed it as a critical data leak."
+  },
+  "8507fe4ff7fc": {
+    "verdict": "true",
+    "reason": "Admin sessions carry a null id, `uid ?? undefined` turns it into no condition, and the admin read every user's history. The maintainers fixed it as a critical data leak."
+  },
+  "1d3c25d5525e": {
+    "verdict": "true",
+    "reason": "Admin sessions carry a null id, `uid ?? undefined` turns it into no condition, and the admin read every user's history. The maintainers fixed it as a critical data leak."
+  },
+  "3d9c1611ec0e": {
+    "verdict": "true",
+    "reason": "Admin sessions carry a null id, `uid ?? undefined` turns it into no condition, and the admin read every user's history. The maintainers fixed it as a critical data leak."
+  },
+  "c903a0f46832": {
+    "verdict": "debatable",
+    "reason": "The user can be undefined here, but `sourceId` still pins the row, so losing this condition changes little."
+  },
+  "9cbd856fe151": {
+    "verdict": "true",
+    "reason": "`user` is undefined for a request without a session, so the count covers every row with that id and the access check passes for anyone. The maintainers fixed it."
+  },
+  "6eddc6c2e4ea": {
+    "verdict": "true",
+    "reason": "`user` is undefined for a request without a session, so the count covers every row with that id and the access check passes for anyone. The maintainers fixed it."
+  },
+  "9df3341af8fd": {
+    "verdict": "true",
+    "reason": "`user` is undefined for a request without a session, so the count covers every row with that id and the access check passes for anyone. The maintainers fixed it."
+  },
+  "b1c3c28f51a2": {
+    "verdict": "true",
+    "reason": "The function only refuses a missing session. A session without a user id returns every user's orders, which the maintainers fixed with tests."
+  },
+  "f0572cd15814": {
+    "verdict": "true",
+    "reason": "The function only refuses a missing session. A session without a user id returns every user's orders, which the maintainers fixed with tests."
+  },
+  "99eb7c091d4a": {
+    "verdict": "true",
+    "reason": "The same value and the same gap as in `getMyOrders`, which the maintainers of one of the two projects fixed: a session without a user id gets another customer's review."
+  },
+  "926cc3f07a31": {
+    "verdict": "true",
+    "reason": "Nothing checks the session first. Without one, `findFirst` returns the first user of the table, and the function then changes that user's record."
+  },
+  "d0a4faca3c67": {
+    "verdict": "true",
+    "reason": "Nothing checks the session first. Without one, `findFirst` returns the first user of the table, and the function then changes that user's record."
+  },
+  "2a1e61d2e4e1": {
+    "verdict": "true",
+    "reason": "Nothing checks the session first. Without one, `findFirst` returns the first user of the table, and the function then changes that user's record."
+  },
+  "757b717f268f": {
+    "verdict": "true",
+    "reason": "Nothing refuses a request without a user before the query, and the route then lists every user's rows."
+  },
+  "d556805d1730": {
+    "verdict": "true",
+    "reason": "Nothing refuses a request without a user before the query, and the route then lists every user's rows."
+  },
+  "3d828edebbc8": {
+    "verdict": "true",
+    "reason": "With ADMIN_EMAIL unset the query returns any user, so the seeder believes that the administrator exists and never creates it."
+  }
+}

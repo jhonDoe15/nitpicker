@@ -93,3 +93,8 @@ tester.run('no-unstripped-remote-text sources', rule, {
     flagged(socket('"message"', '({ text }) => console.log(text)')),
   ],
 });
+
+tester.run('no-unstripped-remote-text: a list pattern', rule, {
+  valid: [allowed('const [first] = await fetch(u); console.log(first);')],
+  invalid: [],
+});

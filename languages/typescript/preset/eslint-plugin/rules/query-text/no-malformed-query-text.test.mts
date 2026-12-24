@@ -46,3 +46,8 @@ ruleTester.run('no-malformed-query-text', rule, {
     'function f() { return `SELECT * FROM t WHERE a = `; }',
   ]),
 });
+
+ruleTester.run('no-malformed-query-text: a tagged query with an invalid escape', rule, {
+  valid: cases(['const q = sql`SELECT * FROM t WHERE a = \\u${id}`;']),
+  invalid: [],
+});

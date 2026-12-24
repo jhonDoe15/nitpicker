@@ -174,6 +174,8 @@ nitpicker-engine state --language java|rust|typescript --out <file> --project <f
 nitpicker-engine list-item-fetch --out <file> --project <folder> --files <list>"),
     internal("undefined-client-env", "environment variables that are undefined in browser code", "\
 nitpicker-engine undefined-client-env --out <file> --project <folder> --files <list>"),
+    internal("skipped-request-validation", "validation rules on request classes that never run", "\
+nitpicker-engine skipped-request-validation --out <file> --project <folder> --files <list>"),
     internal("stated-values", "formats, value lists, second libraries and defaults across files", "\
 nitpicker-engine stated-values --out <file> --project <folder> --files <list> [--rules repeated-format,restated-list,second-library,restated-schema,repeated-hook-logic,conflicting-default,unread-setting,library-copy]"),
     internal("java-jar-annotations", "the annotation facts of class path jars", "\
@@ -191,7 +193,7 @@ nitpicker-engine typescript-knip-plugins --dir <workspace> [--config <file>] [--
 nitpicker-engine typescript-knip-installed --dir <workspace> [--production]"),
     internal("typescript-knip-unused-files", "knip's unused files of a workspace", "\
 nitpicker-engine typescript-knip-unused-files --dir <workspace> [--config <file>] [--production]"),
-    internal("typescript-knip-unused-exports", "knip's unused exports, types, enum members and duplicates of a workspace", "\
+    internal("typescript-knip-unused-exports", "knip's unused exports, types, enum and namespace members and duplicates of a workspace", "\
 nitpicker-engine typescript-knip-unused-exports --dir <workspace> [--config <file>] [--imports]"),
     internal("typescript-knip-dependencies", "knip's dependency, binary and unresolved import issues of a workspace", "\
 nitpicker-engine typescript-knip-dependencies --dir <workspace> [--config <file>]"),

@@ -1,5 +1,6 @@
 import path from 'node:path';
 import type { JSONSchema } from '@typescript-eslint/utils';
+import { messageOf } from '../../../../../../shared/values/readers.mts';
 import { compositionRootRegExp } from '../boundaries/composition/composition-root-files.mts';
 
 export type RootFileOptions = {
@@ -41,7 +42,7 @@ function rootPattern(userPattern: string | undefined): RegExp {
     return compositionRootRegExp(userPattern);
   } catch (error) {
     throw new Error(
-      `nitpicker/no-service-locator: the "compositionRootPattern" option ${JSON.stringify(userPattern)} is not a valid regular expression (${error instanceof Error ? error.message : String(error)}). Fix the pattern in the rule options.`,
+      `nitpicker/no-service-locator: the "compositionRootPattern" option ${JSON.stringify(userPattern)} is not a valid regular expression (${messageOf(error)}). Fix the pattern in the rule options.`,
       { cause: error },
     );
   }

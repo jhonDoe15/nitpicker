@@ -56,7 +56,7 @@ public final class Project {
     }
     Tree extension = type.tree.getExtendsClause();
     if (extension != null) {
-      linkSuper(type, extension, type.kind() == Tree.Kind.CLASS);
+      linkSuper(type, extension, true);
     }
     for (Tree implemented : type.tree.getImplementsClause()) {
       linkSuper(type, implemented, false);

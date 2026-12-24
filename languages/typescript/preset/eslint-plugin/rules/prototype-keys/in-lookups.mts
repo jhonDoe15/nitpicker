@@ -1,3 +1,4 @@
+import { annotationOf } from '../concurrency/origins/module-refs.mts';
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import {
   findVariable,
@@ -54,7 +55,7 @@ function isOpenKey(context: SourceContext, key: TSESTree.Node): boolean {
     return false;
   }
   const { name } = definition;
-  const annotation = 'typeAnnotation' in name ? name.typeAnnotation?.typeAnnotation : undefined;
+  const annotation = annotationOf(name)?.typeAnnotation;
   if (annotation !== undefined) {
     return isOpenAnnotation(annotation);
   }

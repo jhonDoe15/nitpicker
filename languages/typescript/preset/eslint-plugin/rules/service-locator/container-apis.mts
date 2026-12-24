@@ -1,5 +1,5 @@
 import type TypeScript from 'typescript';
-import { parentOf } from '../typed/typescript-views.mts';
+import { declarationsOf, parentOf } from '../typed/typescript-views.mts';
 
 export type ContainerApi = {
   readonly library: string;
@@ -133,7 +133,7 @@ export function containerApiOf(symbol: TypeScript.Symbol | undefined): Container
   if (symbol === undefined) {
     return undefined;
   }
-  for (const declaration of symbol.declarations ?? []) {
+  for (const declaration of declarationsOf(symbol)) {
     const owner = ownerName(parentOf(declaration));
     const library = packageOf(declaration.getSourceFile().fileName);
     const api =
@@ -154,7 +154,7 @@ function declaredIn(symbol: TypeScript.Symbol | undefined, entries: readonly Nam
   return entries.some(
     (entry) =>
       entry.names.has(symbol.name) &&
-      (symbol.declarations ?? []).some((declaration) =>
+      declarationsOf(symbol).some((declaration) =>
         entry.packages.test(packageOf(declaration.getSourceFile().fileName) ?? ''),
       ),
   );

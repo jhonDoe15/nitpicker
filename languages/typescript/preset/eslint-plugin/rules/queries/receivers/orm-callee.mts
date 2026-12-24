@@ -24,8 +24,7 @@ function isFamily(name: string | undefined): name is Family {
 }
 
 function packageFamily(name: string): Family | undefined {
-  const family = PRISMA_PACKAGES.has(name) ? PRISMA : ormFamilyOf(name);
-  return isFamily(family) ? family : undefined;
+  return [PRISMA_PACKAGES.has(name) ? PRISMA : ormFamilyOf(name)].find(isFamily);
 }
 
 export function calleeDeclaration(

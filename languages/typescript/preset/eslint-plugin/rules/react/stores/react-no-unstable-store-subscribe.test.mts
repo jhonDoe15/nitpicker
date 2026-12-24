@@ -142,3 +142,13 @@ tester.run('react-no-unstable-store-subscribe', rule, {
     },
   ],
 });
+
+tester.run('react-no-unstable-store-subscribe: a function declared twice', rule, {
+  valid: [
+    {
+      filename,
+      code: 'export function Panel() { function subscribe(notify) { return on(notify); } function subscribe(notify) { return on(notify); } return useSyncExternalStore(subscribe, read); }',
+    },
+  ],
+  invalid: [],
+});

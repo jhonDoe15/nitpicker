@@ -158,3 +158,12 @@ typescriptRuleTester().run(
     invalid: [],
   },
 );
+
+tester.run('no-falsy-default: template literals', withoutFixes(ruleModule(rule)), {
+  valid: [typed('export function pick(name?: string) { return name || ``; }')],
+  invalid: [
+    typed('export function pick(limit?: number) { return limit || ``; }', 'limit'),
+    typed('export function pick(limit?: number) { return limit || `none`; }', 'limit'),
+    typed('export function pick(limit?: number) { return limit || `${"no"}ne`; }', 'limit'),
+  ],
+});

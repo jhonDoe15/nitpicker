@@ -26,7 +26,9 @@ function subpatterns(pattern: TSESTree.Node): TSESTree.Node[] {
   if (pattern.type === AST_NODE_TYPES.AssignmentPattern) {
     return [pattern.left];
   }
-  return pattern.type === AST_NODE_TYPES.RestElement ? [pattern.argument] : [];
+  return [pattern]
+    .filter((each) => each.type === AST_NODE_TYPES.RestElement)
+    .map(({ argument }) => argument);
 }
 
 function patternNames(pattern: TSESTree.Node): string[] {
@@ -61,7 +63,7 @@ export function callsMethodIn(node: TSESTree.Node, methods: ReadonlySet<string>)
   return (
     value.type === AST_NODE_TYPES.CallExpression &&
     value.callee.type === AST_NODE_TYPES.MemberExpression &&
-    methods.has(nameOf(value.callee.property) ?? '')
+    methods.has(String(nameOf(value.callee.property)))
   );
 }
 
