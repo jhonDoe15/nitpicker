@@ -1769,13 +1769,13 @@ and Liquibase XML migrations, in file order per folder so a later `ALTER` wins; 
 `@Column(length = n)`; Prisma `@db.VarChar(n)`; TypeORM, MikroORM and Sequelize `length`; Drizzle `varchar`
 and `char`; SQLAlchemy, Django and SQLModel; GORM `size:n`), the validation of the same field (Bean Validation
 `@Size`, `@Length`, `@Pattern`, `@Digits` and `@Max`, a Spring `Validator` that compares a length with a number,
-class-validator, zod, valibot, yup and Joi, pydantic `Field`, `constr` and `StringConstraints`, Go `validate` and
-`binding` tags) and the OpenAPI or JSON Schema properties. A pattern counts as a length bound when every
-top-level alternative is anchored at both ends; Bean Validation `@Pattern` matches the whole value
-and needs no anchors. Fields are matched by the entity, table or schema name (without `Dto`, `Request`,
-`Fields`, `Create`, `Update` and the like, singular) and the field name, and a field with no match is never
-reported. The column is reported as unbounded only when an entity or DTO of that name appears in a file that
-handles a write request (`@PostMapping`, `@RequestBody`, `@Body()`, `router.post`, `request.json`,
+class-validator, zod, valibot, yup and Joi, pydantic `Field`, `constr` and `StringConstraints`, Go `validate`
+and `binding` tags) and the OpenAPI or JSON Schema properties. A pattern counts as a length bound when every
+top-level alternative is anchored at both ends and it has no backreference; Bean Validation `@Pattern` matches
+the whole value and needs no anchors. Fields are matched by the entity, table or schema name (without `Dto`,
+`Request`, `Fields`, `Create`, `Update` and the like, singular) and the field name, and a field with no match
+is never reported. The column is reported as unbounded only when an entity or DTO of that name appears in a
+file that handles a write request (`@PostMapping`, `@RequestBody`, `@Body()`, `router.post`, `request.json`,
 `c.ShouldBindJSON`, ...) outside the test folders, which approximates "written from request input", and a
 bound that names a constant is not resolved, so such a field is left alone. A column wider than its validation
 is never reported. A generated DTO (the project builds with openapi-generator, oapi-codegen,
