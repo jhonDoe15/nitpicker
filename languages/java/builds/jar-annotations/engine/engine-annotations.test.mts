@@ -54,9 +54,7 @@ describe('annotation facts from the engine', () => {
     const jars = [library(), library({ 'META-INF/spring-configuration-metadata.json': '{}' })];
     const found = annotationsFromEngine(jars);
 
-    for (const jar of jars) {
-      expect(found.get(jar)).toEqual(scanJarAnnotations(jar));
-    }
+    expect(jars.map((jar) => found.get(jar))).toEqual(jars.map((jar) => scanJarAnnotations(jar)));
   });
 
   it('asks only for the jars it has no facts of, and leaves them to Node when the engine fails', () => {

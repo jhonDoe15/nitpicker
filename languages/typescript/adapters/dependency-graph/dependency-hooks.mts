@@ -3,15 +3,15 @@ import {
   DEPENDENCY_MANIFESTS,
   detectPackageManager,
   managerRoot,
-} from './package-managers/detect.mts';
-import type { ManagerAtRoot } from './package-managers/commands.mts';
-import { containedPath } from './package-managers/contained-path.mts';
+} from './dependency-install/detect.mts';
+import type { ManagerAtRoot } from './dependency-install/commands.mts';
+import { containedPath } from './dependency-install/contained-path.mts';
 import {
   ensureDependencyFolder,
   failureMessage,
   installDependencies,
-} from './package-managers/install.mts';
-import { memberDependencyDirectories } from './package-managers/members.mts';
+} from './dependency-install/install.mts';
+import { memberDependencyDirectories } from './dependency-install/members.mts';
 import { prepareLocalPackages, removeLocalPackages } from './local-packages.mts';
 
 const DEPENDENCY_DIRECTORY = 'node_modules';

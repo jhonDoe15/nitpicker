@@ -157,11 +157,13 @@ function isMany(outer: (string | undefined)[], type: string): boolean {
 
 export function typeReferences(type: string): Reference[] {
   const depths = genericDepths(type);
+  const opaque = new Set(
+    [...depths]
+      .filter(([, outers]) => outers.some((outer) => OPAQUE_WRAPPERS.has(outer ?? '')))
+      .map(([index]) => index),
+  );
   return [...type.matchAll(TYPE_NAME)]
-    .filter((match) => !KEYWORDS.has(match[0]))
-    .filter(
-      (match) => !(depths.get(match.index) ?? []).some((outer) => OPAQUE_WRAPPERS.has(outer ?? '')),
-    )
+    .filter((match) => !(KEYWORDS.has(match[0]) || opaque.has(match.index)))
     .map((match) => ({ name: match[0], many: isMany(depths.get(match.index) ?? [], type) }));
 }
 

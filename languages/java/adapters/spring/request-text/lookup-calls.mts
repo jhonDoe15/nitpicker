@@ -126,11 +126,15 @@ export function isLookup(
   helpers: ReadonlyMap<string, HelperInfo>,
 ): boolean {
   const pending: LookupItem[] = call === undefined ? [] : [{ call, depth: 0 }];
+  const expanded = new Set<string>();
   for (const { call: current, depth } of pending) {
     if (isDirectLookup(current)) {
       return true;
     }
-    const target = depth < HELPER_DEPTH ? helperTarget(current, helpers) : undefined;
+    const seen = JSON.stringify(current);
+    const first = !expanded.has(seen);
+    expanded.add(seen);
+    const target = first && depth < HELPER_DEPTH ? helperTarget(current, helpers) : undefined;
     for (const next of target === undefined ? [] : argumentCalls(target.helper.body, target.name)) {
       pending.push({ call: next, depth: depth + 1 });
     }

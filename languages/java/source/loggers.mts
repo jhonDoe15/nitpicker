@@ -51,9 +51,7 @@ const LOGGER_FACTORIES = [
   'getLogger',
 ];
 
-const FACTORY_CALL = LOGGER_FACTORIES.map((factory) =>
-  factory.replaceAll('.', String.raw`\.`),
-).join('|');
+const FACTORY_CALL = LOGGER_FACTORIES.map((factory) => factory.replaceAll('.', '\\.')).join('|');
 const DECLARATION = new RegExp(
   String.raw`\b(\w+)\s*(?::[^=\n;]+?)?=\s*(?:[\w.]+\.)?(?:${FACTORY_CALL})\b`,
   'g',

@@ -74,7 +74,14 @@ export async function startTestHttpServer({
   const port = numberOr(fieldOf(message, 'port'), 0);
   const url = `http://127.0.0.1:${String(port)}`;
   async function control(body: object = {}): Promise<unknown> {
-    return (await fetch(`${url}/__control`, { method: 'POST', body: JSON.stringify(body) })).json();
+    const response = await fetch(`${url}/__control`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) {
+      throw new Error(`Test server control failed with ${String(response.status)}`);
+    }
+    return response.json();
   }
   return {
     url,

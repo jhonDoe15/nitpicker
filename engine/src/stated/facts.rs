@@ -25,6 +25,19 @@ pub struct Listed {
     pub column: usize,
 }
 
+#[derive(Clone, Debug)]
+pub struct Import {
+    pub module: String,
+    pub line: usize,
+    pub column: usize,
+}
+
+impl Import {
+    pub fn module_root(&self) -> String {
+        self.module.split(':').next().unwrap_or(&self.module).to_string()
+    }
+}
+
 #[derive(Debug)]
 pub struct Stated {
     pub file: String,
@@ -34,6 +47,7 @@ pub struct Stated {
     pub sources: Vec<Listed>,
     pub restatements: Vec<Listed>,
     pub imports: Vec<String>,
+    pub libraries: Vec<Import>,
 }
 
 impl Stated {
@@ -46,6 +60,7 @@ impl Stated {
             sources: Vec::new(),
             restatements: Vec::new(),
             imports: Vec::new(),
+            libraries: Vec::new(),
         }
     }
 }

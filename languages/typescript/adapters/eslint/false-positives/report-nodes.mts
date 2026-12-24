@@ -25,10 +25,12 @@ export function reportOf(
   sourceFile: TypeScript.SourceFile,
   file: ReportedFile,
 ): Report | undefined {
-  if (typeof message.ruleId !== 'string' || typeof message.message !== 'string') {
-    return undefined;
-  }
-  if (typeof message.line !== 'number' || typeof message.column !== 'number') {
+  if (
+    typeof message.ruleId !== 'string' ||
+    typeof message.message !== 'string' ||
+    typeof message.line !== 'number' ||
+    typeof message.column !== 'number'
+  ) {
     return undefined;
   }
   const positions = reportedPositions(message, 'report', sourceFile);

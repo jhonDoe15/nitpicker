@@ -139,7 +139,8 @@ export function untrimmedRequestTextProblems(
   if (registers.some(({ code }) => ADVICE.test(code))) {
     return [];
   }
+  const registering = new Set(registers);
   return files
-    .filter((file) => CONTROLLER.test(file.code) && !registers.includes(file))
+    .filter((file) => CONTROLLER.test(file.code) && !registering.has(file))
     .flatMap(problemsIn);
 }

@@ -1,3 +1,4 @@
+import { addToGroup } from '../../lists/lists.mts';
 import { isExcepted } from '../../hygiene/rules.mts';
 import type { ExceptionEntry } from '../../hygiene/check-types.mts';
 import { CO_CHANGE_LIMITS, HISTORY_RULE_IDS } from '../../project-rules/hygiene-rules.mts';
@@ -98,7 +99,7 @@ function openSides({
 function partnersOf(context: OpenContext): Map<string, Partner[]> {
   const partners = new Map<string, Partner[]>();
   for (const { module, partner } of openSides(context)) {
-    partners.set(module, [...(partners.get(module) ?? []), partner]);
+    addToGroup(partners, module, partner);
   }
   return partners;
 }

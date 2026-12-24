@@ -22,6 +22,12 @@ type EngineSetting = {
 type ToolSettingKeys = ReadonlyMap<string, readonly string[]>;
 
 const PRECEDENCE = 'precedence';
+const ENGINE_KEY = 'engine';
+const ESLINT = 'eslint';
+const TYPESCRIPT = 'typescript';
+const TESTS = 'tests';
+const PROJECT_LAYER = 'project';
+const NITPICKER_LAYER = 'nitpicker';
 
 const TOOL_SETTING_KEYS: ToolSettingKeys = new Map([
   ['prettier', [PRECEDENCE]],
@@ -29,30 +35,30 @@ const TOOL_SETTING_KEYS: ToolSettingKeys = new Map([
   ['stryker', [PRECEDENCE]],
   ['knip', [PRECEDENCE]],
   ['dependency-cruiser', [PRECEDENCE]],
-  ['eslint', ['engine', PRECEDENCE]],
-  ['typescript', ['engine', 'compiler', 'project', PRECEDENCE]],
-  ['tests', ['runner', 'timeouts', PRECEDENCE]],
+  [ESLINT, [ENGINE_KEY, PRECEDENCE]],
+  [TYPESCRIPT, [ENGINE_KEY, 'compiler', 'project', PRECEDENCE]],
+  [TESTS, ['runner', 'timeouts', PRECEDENCE]],
 ]);
 const ENGINES = new Map<string, EngineSetting>([
   [
-    'eslint',
+    ESLINT,
     {
-      key: 'engine',
-      values: ['oxlint', 'eslint'],
+      key: ENGINE_KEY,
+      values: ['oxlint', ESLINT],
       meaning: '"oxlint" runs the lint rules on oxlint (the default); "eslint" runs them on ESLint',
     },
   ],
   [
-    'typescript',
+    TYPESCRIPT,
     {
-      key: 'engine',
+      key: ENGINE_KEY,
       values: ['native', 'project'],
       meaning:
         '"native" type checks with TypeScript 7 (the default); "project" uses the project\'s own TypeScript',
     },
   ],
   [
-    'tests',
+    TESTS,
     {
       key: 'runner',
       values: DESCRIPTORS.typescript.settings.testRunners,
@@ -82,17 +88,8 @@ const NITPICKER_FIRST_REJECTED = new Map([
     "black has no flag that switches string normalization back on, so nitpicker's quote style cannot win over the project's skip-string-normalization",
   ],
 ]);
-export const ORDERED_PRECEDENCE_TOOLS = [
-  'prettier',
-  'jscpd',
-  'stryker',
-  'knip',
-  'dependency-cruiser',
-  'eslint',
-  'typescript',
-  'tests',
-];
-export const PRECEDENCE_LAYERS = ['project', 'nitpicker'];
+export const ORDERED_PRECEDENCE_TOOLS = [...TOOL_SETTING_KEYS.keys()];
+export const PRECEDENCE_LAYERS = [PROJECT_LAYER, NITPICKER_LAYER];
 
 export function toolSettingKeysOf(preset: string | undefined): ToolSettingKeys {
   if (preset === 'rust') {
@@ -159,13 +156,13 @@ export function nitpickerFirstReason(tool: string): string | undefined {
 
 function validateEngineSettings(name: string, settings: Record<string, unknown>): void {
   validateEngine(name, settings[ENGINES.get(name)?.key ?? '']);
-  if (name === 'tests' && settings['timeouts'] !== undefined) {
+  if (name === TESTS && settings['timeouts'] !== undefined) {
     validateTestTimeouts(settings['timeouts']);
   }
-  if (name === 'tests' && Object.hasOwn(settings, PRECEDENCE)) {
+  if (name === TESTS && Object.hasOwn(settings, PRECEDENCE)) {
     validatePrecedence(settings[PRECEDENCE], name);
   }
-  if (name === 'typescript') {
+  if (name === TYPESCRIPT) {
     validateTypeScriptCompiler(settings['compiler']);
     validateTypeScriptProject(settings['project']);
     validateTypeScriptPrecedence(settings);
@@ -174,7 +171,7 @@ function validateEngineSettings(name: string, settings: Record<string, unknown>)
 
 function validatePrecedenceOrder(precedence: unknown, name: string): void {
   const layers = textsOf(precedence);
-  if (NITPICKER_FIRST_REJECTED.has(name) && layers[0] === 'nitpicker' && layers.length > 1) {
+  if (NITPICKER_FIRST_REJECTED.has(name) && layers[0] === NITPICKER_LAYER && layers.length > 1) {
     throw configError(
       `"tools.${name}.precedence" must list "project" first: ${NITPICKER_FIRST_REJECTED.get(name) ?? ''}`,
     );
@@ -210,7 +207,7 @@ function validateTypeScriptPrecedence(settings: Record<string, unknown>): void {
   if (!Object.hasOwn(settings, PRECEDENCE)) {
     return;
   }
-  validatePrecedence(settings[PRECEDENCE], 'typescript');
+  validatePrecedence(settings[PRECEDENCE], TYPESCRIPT);
   if (settings['project'] !== undefined) {
     throw configError(
       '"tools.typescript.precedence" cannot be combined with "tools.typescript.project": the selected config already keeps its own compiler options and nitpicker adds no strict flags to it',

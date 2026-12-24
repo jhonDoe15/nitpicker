@@ -39,7 +39,7 @@ export function skippedFileArguments(skipped: readonly RuleCrash[]): string[] {
     '--no-warn-ignored',
     ...skipped.flatMap(({ file }) => [
       '--ignore-pattern',
-      file.replaceAll(GLOB_CHARACTERS, String.raw`\$&`),
+      file.replaceAll(GLOB_CHARACTERS, (character) => `\\${character}`),
     ]),
   ];
 }

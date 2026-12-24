@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 type FakeAnswer = {
@@ -33,7 +33,9 @@ const DESIGN_FACTS = 'nitpicker.designfacts.DesignFacts';
 const FILE_LIST_AFTER_MAIN = 3;
 
 function lines(file: string): string[] {
-  return existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean) : [];
+  return statSync(file, { throwIfNoEntry: false })?.isFile()
+    ? readFileSync(file, 'utf8').split(/\r?\n/u).filter(Boolean)
+    : [];
 }
 
 function sarif(name: string, results: readonly unknown[]): string {
@@ -47,9 +49,9 @@ function put(file: string, text: string): void {
 
 function readArgumentFile(argument: string): string[] {
   return readFileSync(argument.slice(1), 'utf8')
-    .split('\n')
+    .split(/\r?\n/u)
     .filter(Boolean)
-    .map((token) => token.slice(1, -1).replaceAll('\\"', '"').replaceAll('\\\\', '\\'));
+    .map((token) => token.slice(1, -1).replaceAll(/\\(["\\])/gu, '$1'));
 }
 
 function designFacts({ after }: ToolContext): void {

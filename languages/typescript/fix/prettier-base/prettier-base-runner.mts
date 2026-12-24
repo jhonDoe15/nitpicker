@@ -53,4 +53,6 @@ async function formatOne(input: Input, layers: Layers, file: SourceFile) {
 const input = inputOf(await text(process.stdin));
 const layers = layersOf(input, process.argv);
 const results = await Promise.all(input.files.map((file) => formatOne(input, layers, file)));
-process.stdout.write(`${JSON.stringify({ results })}\n`);
+for (const result of results) {
+  process.stdout.write(`${JSON.stringify(result)}\n`);
+}

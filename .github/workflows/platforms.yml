@@ -230,8 +230,8 @@ jobs:
           overwrite: true
           if-no-files-found: warn
 
-  # The oldest versions of shared/support/support-table.mts: each sample on an oldest version, compared with
-  # the same sample on the versions the other jobs use.
+  # The oldest versions of shared/support/support-table.mts, and Vitest 5: each sample on one of them, compared
+  # with the same sample on the versions the other jobs use.
   floors:
     name: oldest supported versions
     needs: changes
@@ -290,7 +290,7 @@ jobs:
           node scripts/platforms/compare-runs.mts --report reports/floors/node.txt \
             reports/floors/node reports/floors/node-floor
       # Each pair installs the packed package and the named versions into the sample itself, so nothing resolves
-      # to the versions this repository has. Mocha is compared with Mocha 11, the newest its mutation runner takes.
+      # to the versions this repository has. Mocha 10 and 12 are each compared with Mocha 11.
       - uses: actions/setup-node@v7.1.0
         with:
           node-version: 22.19.0
@@ -298,7 +298,7 @@ jobs:
       - uses: actions/setup-node@v7.1.0
         with:
           node-version: 24
-      - name: Oldest TypeScript and test runners give the findings of current ones
+      - name: Oldest TypeScript and test runners, and Vitest 5, give the findings of current ones
         run: |
           package="$(echo "$RUNNER_TEMP"/nitpicker-*.tgz)"
           sample() {
@@ -321,6 +321,12 @@ jobs:
           sample vitest-now typescript "$(command -v node)" "$current" $runner
           sample vitest-floor typescript "$(command -v node)" "$current" vitest@3.2.0 @vitest/coverage-v8@3.2.0
           compare vitest
+          # The newest supported Vitest major, held at one release so every push is checked against it;
+          # weekly-versions.yml follows the latest one. Vitest 5 asks for vite only as a peer.
+          sample vitest-5 typescript "$(command -v node)" "$current" \
+            vitest@5.1.2 @vitest/coverage-v8@5.1.2 vite@8.4.5
+          node scripts/platforms/compare-runs.mts --report reports/floors/vitest-5.txt \
+            reports/floors/vitest-now reports/floors/vitest-5
           sample jest-now jest "$(command -v node)" "$current" jest@30.5.2 @jest/globals@30.5.2
           sample jest-floor jest "$(command -v node)" "$current" jest@29.0.0 @jest/globals@29.0.0
           compare jest
@@ -328,6 +334,9 @@ jobs:
           sample mocha-now mocha "$(command -v node)" "$current" mocha@11.0.0 $dom
           sample mocha-floor mocha "$(command -v node)" "$current" mocha@10.0.0 $dom
           compare mocha
+          sample mocha-12 mocha "$(command -v node)" "$current" mocha@12.0.3 $dom
+          node scripts/platforms/compare-runs.mts --report reports/floors/mocha-12.txt \
+            reports/floors/mocha-now reports/floors/mocha-12
           sample typescript7-now typescript "$(command -v node)" typescript@7.0.2 $runner
           sample typescript7-floor typescript "$FLOOR_TS7_NODE" typescript@7.0.2 $runner
           compare typescript7
@@ -380,6 +389,20 @@ jobs:
             node scripts/platforms/smoke.mts maven --output reports/floors/maven-floor
           node scripts/platforms/compare-runs.mts --report reports/floors/maven.txt \
             reports/floors/maven reports/floors/maven-floor
+      - name: Install the oldest and the current Rust toolchain
+        run: |
+          for toolchain in 1.74.0 stable; do
+            rustup toolchain install "$toolchain" --profile minimal --component clippy,rustfmt,llvm-tools-preview
+          done
+      - uses: taiki-e/install-action@v2.77.0
+        with:
+          tool: cargo-llvm-cov@0.9.4
+      - name: Oldest Rust gives the findings of stable Rust
+        run: |
+          RUSTUP_TOOLCHAIN=stable node scripts/platforms/smoke.mts rust --output reports/floors/rust
+          RUSTUP_TOOLCHAIN=1.74.0 node scripts/platforms/smoke.mts rust --output reports/floors/rust-floor
+          node scripts/platforms/compare-runs.mts --report reports/floors/rust.txt \
+            reports/floors/rust reports/floors/rust-floor
       - name: Every engine step ran
         run: |
           if grep -rIlE "did not run: |the engine failed" reports/floors; then exit 1; fi

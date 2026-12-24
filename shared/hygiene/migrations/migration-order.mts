@@ -1,3 +1,4 @@
+import { addToGroup } from '../../lists/lists.mts';
 import { HYGIENE_RULE_IDS } from '../../project-rules/hygiene-rules.mts';
 import { exceptionHint } from '../rules.mts';
 import { compareVersions, migrationSets } from './migration-files.mts';
@@ -88,7 +89,7 @@ function childrenByParent(nodes: ReadonlyMap<string, RevisionNode>): Map<string,
   const children = new Map<string, RevisionNode[]>();
   for (const node of nodes.values()) {
     for (const parent of node.parents.length === 0 ? [ROOT] : node.parents) {
-      children.set(parent, [...(children.get(parent) ?? []), node]);
+      addToGroup(children, parent, node);
     }
   }
   return children;

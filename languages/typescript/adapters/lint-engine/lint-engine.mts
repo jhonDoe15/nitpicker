@@ -30,6 +30,8 @@ import {
 import { appendAll } from '../../../../shared/lists/items.mjs';
 import { isOutOfMemory, outOfMemoryMessage, withEslintHeap } from './memory/eslint-heap.mts';
 
+const ESLINT = 'eslint';
+
 export type LintEngineRun = {
   readonly options: LintEngineOptions;
   readonly projectConfigPath?: string | undefined;
@@ -66,7 +68,7 @@ export async function runLintEngine({
     policyConfigPath,
     testEnvironments,
   });
-  if (lintEngine(options) === 'eslint') {
+  if (lintEngine(options) === ESLINT) {
     return {
       results: await runEslintCli(invocation, options.patterns),
       crashes: invocation.crashes,
@@ -86,7 +88,7 @@ export async function runLintEngine({
 function lintEngine(options: LintEngineOptions): string {
   return options.eslintCliPath === undefined
     ? (readHeadPolicy().tools.eslint?.engine ?? 'oxlint')
-    : 'eslint';
+    : ESLINT;
 }
 
 function eslintInvocation({
@@ -98,7 +100,7 @@ function eslintInvocation({
   return {
     options,
     projectConfigPath,
-    eslintCliPath: options.eslintCliPath ?? toolBinaryPath('eslint', { bin: 'bin/eslint.js' }),
+    eslintCliPath: options.eslintCliPath ?? toolBinaryPath(ESLINT, { bin: 'bin/eslint.js' }),
     crashes: [],
     environment: {
       ...process.env,

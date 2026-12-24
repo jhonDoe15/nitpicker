@@ -41,7 +41,7 @@ fn implemented_types(node: &At) -> Vec<(At, At)> {
     if is_function_like(kind) { returned_objects(node) } else { Vec::new() }
 }
 
-fn project_files(types: &mut Types, tests: &TestSources) -> Vec<(String, bool)> {
+pub fn project_files(types: &mut Types, tests: &TestSources) -> Vec<(String, bool)> {
     let mut found = Vec::new();
     let files = types.program_files();
     let candidates: Vec<String> = files.iter().filter(|file| !is_declaration_file(file) && !file.contains("/node_modules/")).cloned().collect();
