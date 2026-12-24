@@ -48,8 +48,12 @@ function branchFacts(node: FlowNode, flow: Flow): Fact[][] {
 }
 
 function partsBelow(node: FlowNode): FlowNode[] {
-  const parts = node.children.filter(({ kind }) => kind !== 'block' && kind !== 'lambda');
+  const parts = node.children.filter((child) => child.kind !== 'block' && !isLambda(child));
   return isArm(node) ? parts.slice(0, -1) : parts;
+}
+
+function isLambda({ kind }: FlowNode): boolean {
+  return kind === 'lambda';
 }
 
 function afterRunning(
@@ -57,20 +61,17 @@ function afterRunning(
   facts: readonly Fact[],
   flow: Flow,
 ): readonly Fact[] {
-  const run = nodes.filter(({ kind }) => kind !== 'lambda');
-  if (facts.length === 0 || run.length === 0) {
+  if (facts.length === 0) {
     return facts;
   }
-  const kept = afterEffects(facts, effectsOf(run, flow), flow.mutable);
-  return kept.length === facts.length ? facts : kept;
+  const ran = nodes.filter((node) => !isLambda(node));
+  return afterEffects(facts, effectsOf(ran, flow), flow.mutable);
 }
 
 export function factsAtEnd(node: FlowNode, facts: readonly Fact[], flow: Flow): readonly Fact[] {
-  const lastParts = chainOf(node, ({ kind, children }) =>
-    kind === 'lambda' ? undefined : children.at(-1),
-  );
+  const lastParts = chainOf(node, (each) => (isLambda(each) ? undefined : each.children.at(-1)));
   const ran = lastParts
-    .filter(({ kind }) => kind !== 'lambda')
+    .filter((each) => !isLambda(each))
     .flatMap(({ children }) => children.slice(0, -1));
   return afterRunning(ran, facts, flow);
 }

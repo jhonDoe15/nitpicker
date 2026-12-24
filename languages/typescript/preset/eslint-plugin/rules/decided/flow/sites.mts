@@ -33,12 +33,8 @@ function afterRunning(
   facts: readonly Fact[],
   flow: FlowContext,
 ): readonly Fact[] {
-  const run = nodes.filter((node) => !isFunction(node));
-  if (facts.length === 0 || run.length === 0) {
-    return facts;
-  }
-  const kept = afterEffects(facts, effectsOf(run, flow), flow.mutable);
-  return kept.length === facts.length ? facts : kept;
+  const inline = nodes.filter((node) => !isFunction(node));
+  return facts.length === 0 ? facts : afterEffects(facts, effectsOf(inline, flow), flow.mutable);
 }
 
 function childrenInOrder(node: TSESTree.Node): TSESTree.Node[] {

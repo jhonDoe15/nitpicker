@@ -1,5 +1,5 @@
-import { decidedTester } from '../test-support/decided-tester.mts';
-import { rule } from '../no-decided-condition.mts';
+import { decidedTester } from '../../test-support/decided-tester.mts';
+import { rule } from '../../no-decided-condition.mts';
 
 const { tester, typed, error } = decidedTester();
 const DECLARED =

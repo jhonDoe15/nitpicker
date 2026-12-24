@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inClass, useRuleViews } from '../test-support/rule-views.mts';
+import { inClass, useRuleViews } from '../../test-support/rule-views.mts';
 
 const { decided } = useRuleViews();
 const ALWAYS_TRUE =
