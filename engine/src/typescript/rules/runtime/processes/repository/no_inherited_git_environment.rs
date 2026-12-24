@@ -1,6 +1,7 @@
 //! `no-inherited-git-environment`: git run in another folder with the caller's `GIT_` variables, which make it act on
 //! the caller's repository instead.
-use super::git_command::{GitCommand, Verdict, of_line, of_list};
+use super::git_command::of_list;
+use crate::git_commands::{GitCommand, handles_git_variables, of_line};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::runtime::child_heaps::child_calls::static_text;
@@ -23,10 +24,6 @@ static TEST_CODE: LazyLock<Regex> = LazyLock::new(|| {
 static TEMPORARY_FOLDER: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"\b(mkdtemp(Sync)?|tmpdir|temporaryDirectory|tempy|getTempDir|tmp-promise)\b").expect("regex")
 });
-static HANDLES_GIT_VARIABLES: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r#"GIT_(DIR|INDEX_FILE|WORK_TREE|COMMON_DIR)\b|local-env-vars|["'`^/]GIT_["'`/)]"#).expect("regex")
-});
-
 struct Run<'v> {
     command: GitCommand,
     options: Option<Node<'v>>,
@@ -127,7 +124,7 @@ fn moves_with_inherited_environment<'v>(env: Env<'_, '_, 'v>, run: &Run<'v>) -> 
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let source = context.file.text;
-    if !source.contains("git") || HANDLES_GIT_VARIABLES.is_match(source) {
+    if !source.contains("git") || handles_git_variables(source) {
         return;
     }
     let temporary = TEMPORARY_FOLDER.is_match(source);
@@ -141,12 +138,7 @@ pub fn check(context: &mut Context) {
     for call in view.nodes().filter(|node| node.is("CallExpression")) {
         let Some(method) = call.node("callee").and_then(|callee| callee_method(callee, &bindings)) else { continue };
         let Some(run) = run(env, call, &method) else { continue };
-        let changes = match run.command.verdict {
-            Verdict::Writes => true,
-            Verdict::Unknown => temporary,
-            Verdict::Reads => false,
-        };
-        if changes && moves_with_inherited_environment(env, &run) {
+        if run.command.writes_in(temporary) && moves_with_inherited_environment(env, &run) {
             found.push((call.start(), call.end()));
         }
     }

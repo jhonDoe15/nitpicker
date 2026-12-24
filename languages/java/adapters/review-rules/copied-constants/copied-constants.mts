@@ -238,8 +238,9 @@ export function readCopiedConstantFindings(
   },
 ): ReviewFinding[] {
   const excluded = (policy.exclude ?? []).map((glob) => matcherOf(glob));
-  const rootsOf = (test: boolean): string[] =>
-    projects.flatMap((project) => sourceRootsOf(project, { kotlin, test }));
+  function rootsOf(test: boolean): string[] {
+    return projects.flatMap((project) => sourceRootsOf(project, { kotlin, test }));
+  }
   const [main, testRoots] = [rootsOf(false), rootsOf(true)];
   const tests = parsedSources(projectRoot, testRoots, { others: main, kotlin, excluded });
   if (tests.length === 0) {

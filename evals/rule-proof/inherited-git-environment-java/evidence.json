@@ -1,0 +1,196 @@
+{
+  "id": "inherited-git-environment-java",
+  "comparedWith": "every other engine rule",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 12,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 2,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "subprocess-fixture-wrote-a-foreign-repository",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "3fb4e4f6737a",
+          "rule": "GitWithInheritedEnvironmentInTest",
+          "file": "src/test/java/com/dnd/qello/harness/RepoMapToolTest.java",
+          "line": 390,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Remove every GIT_ variable from the process's environment().",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "cb3fe135333e",
+          "rule": "COMMAND_INJECTION",
+          "file": "src/test/java/com/dnd/qello/harness/RepoMapToolTest.java",
+          "line": 390,
+          "message": "This usage of java/lang/ProcessBuilder.<init>([Ljava/lang/String;)V can be vulnerable to Command Injection",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "1122c7560680",
+          "rule": "THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION",
+          "file": "src/test/java/com/dnd/qello/harness/RepoMapToolTest.java",
+          "line": 390,
+          "message": "Method lists Exception in its throws clause, but it could be more specific.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "paicli",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "c68a90358b69",
+          "rule": "GitWithInheritedEnvironmentInTest",
+          "file": "src/test/java/com/paicli/tool/GitDiffToolSecurityIT.java",
+          "line": 156,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Remove every GIT_ variable from the process's environment().",
+          "verdict": "true"
+        },
+        {
+          "key": "bbb83b7288ca",
+          "rule": "GitWithInheritedEnvironmentInTest",
+          "file": "src/test/java/com/paicli/worktree/ManagedWorktreeProtocolSpikeIT.java",
+          "line": 259,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Remove every GIT_ variable from the process's environment().",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "logcraft",
+      "kind": "sample",
+      "total": 3,
+      "findings": [
+        {
+          "key": "4f515130b589",
+          "rule": "GitWithInheritedEnvironmentInTest",
+          "file": "src/test/java/dev/logcraft/git/HookInstallerTest.java",
+          "line": 26,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Remove every GIT_ variable from the process's environment().",
+          "verdict": "true"
+        },
+        {
+          "key": "56875d4aed4d",
+          "rule": "GitWithInheritedEnvironmentInTest",
+          "file": "src/test/java/dev/logcraft/service/ExportFlowTest.java",
+          "line": 74,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Remove every GIT_ variable from the process's environment().",
+          "verdict": "true"
+        },
+        {
+          "key": "f610309d1acd",
+          "rule": "GitWithInheritedEnvironmentInTest",
+          "file": "src/test/java/dev/logcraft/service/RepoValidationTest.java",
+          "line": 49,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Remove every GIT_ variable from the process's environment().",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "regit",
+      "kind": "sample",
+      "total": 5,
+      "findings": [
+        {
+          "key": "95dd16098ddd",
+          "rule": "GitWithInheritedEnvironmentInTest",
+          "file": "src/test/java/dev/hoori/regit/HostingTest.java",
+          "line": 105,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Remove every GIT_ variable from the process's environment().",
+          "verdict": "true"
+        },
+        {
+          "key": "534468a7f6b6",
+          "rule": "GitWithInheritedEnvironmentInTest",
+          "file": "src/test/java/dev/hoori/regit/InteropTest.java",
+          "line": 30,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Remove every GIT_ variable from the process's environment().",
+          "verdict": "true"
+        },
+        {
+          "key": "87879cefd083",
+          "rule": "GitWithInheritedEnvironmentInTest",
+          "file": "src/test/java/dev/hoori/regit/LogTest.java",
+          "line": 23,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Remove every GIT_ variable from the process's environment().",
+          "verdict": "true"
+        },
+        {
+          "key": "28fbbe0958bd",
+          "rule": "GitWithInheritedEnvironmentInTest",
+          "file": "src/test/java/dev/hoori/regit/LogTest.java",
+          "line": 347,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Remove every GIT_ variable from the process's environment().",
+          "verdict": "true"
+        },
+        {
+          "key": "a446f6701962",
+          "rule": "GitWithInheritedEnvironmentInTest",
+          "file": "src/test/java/dev/hoori/regit/MergeAndRebaseTest.java",
+          "line": 253,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Remove every GIT_ variable from the process's environment().",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "jgitver",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "eac2e30a0332",
+          "rule": "GitWithInheritedEnvironmentInTest",
+          "file": "src/test/java/fr/brouillard/oss/jgitver/issues/Issue65NoFailTest.java",
+          "line": 71,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Remove every GIT_ variable from the process's environment().",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

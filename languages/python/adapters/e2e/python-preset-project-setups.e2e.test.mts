@@ -189,3 +189,45 @@ describe.skipIf(!pythonE2eEnabled)('Python preset on a uv project', () => {
     expect(result.exitCode, result.text).toBe(1);
   });
 });
+
+describe.skipIf(!pythonE2eEnabled)('Python preset on a project without tests', () => {
+  const HELD = 'def held(order):\n    return order or None\n';
+  let untested: string;
+  afterAll(removeRepositories);
+  beforeAll(() => {
+    untested = repository();
+    write(untested, {
+      'nitpicker.config.json':
+        '{ "preset": "python", "disable": ["mutation"], "python": { "testRunner": "unittest", "sourceRoots": ["src"] } }\n',
+      '.gitignore': '.venv/\n__pycache__/\n',
+      'src/shop/shape.py': 'def area(side):\n    return side * side\n',
+      'src/shop/app.py': 'from shop.shape import area\n\nUNIT = area(1)\n',
+      'src/shop/pick.py':
+        'def pick(size):\n    if size > 3:\n        return "large"\n    return "small"\n',
+    });
+    initializeRepository(untested, 'base');
+    installPackages(untested, ['coverage']);
+    commitBranch(untested, 'untested', { 'src/shop/held.py': HELD });
+    commitBranch(untested, 'constant', { 'src/conf.py': 'UNIT = 1\n' });
+    commitBranch(untested, 'first-test', {
+      'tests/test_shape.py':
+        'import unittest\n\nfrom shop.shape import area\n\n\nclass AreaTest(unittest.TestCase):\n    def test_area(self):\n        self.assertEqual(area(3), 9)\n',
+    });
+  });
+  it('reports a new function as uncovered instead of a tool error', async () => {
+    const result = await gate(untested, 'untested');
+
+    expect(result.exitCode, result.text).toBe(1);
+    expect(
+      summarize(result.json('new-findings.json').filter(({ tool }) => tool === 'coverage')),
+    ).toEqual(['coverage line-coverage held.py', 'coverage uncovered-function held.py']);
+  });
+  it.each([
+    ['adds the first test', 'first-test'],
+    ['adds a module beside the untested package', 'constant'],
+  ])('keeps the coverage of the untouched files when a change %s', async (_, branch) => {
+    const result = await gate(untested, branch);
+
+    expect(result.exitCode, result.text).toBe(0);
+  });
+});
