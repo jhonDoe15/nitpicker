@@ -20,24 +20,33 @@ function isWalked(entry: string): boolean {
   return !path.basename(entry).startsWith('.') && (isDirectory(entry) || JVM_SOURCE.test(entry));
 }
 
-function withoutInner(root: string, apart: readonly string[]): string[] {
-  const inner = apart.filter((directory) => strictlyInside(root, directory));
-  if (inner.length === 0 || !existsSync(root)) {
-    return [root];
+function walkedEntries(directory: string): string[] {
+  return readdirSync(directory)
+    .map((name) => path.join(directory, name))
+    .filter(isWalked);
+}
+
+function withoutInner(root: string, apart: ReadonlySet<string>): string[] {
+  const pending = [root];
+  const kept: string[] = [];
+  for (const current of pending) {
+    const holdsInner = [...apart].some((directory) => strictlyInside(current, directory));
+    if (holdsInner && existsSync(current)) {
+      pending.push(...walkedEntries(current).filter((entry) => !apart.has(entry)));
+    } else {
+      kept.push(current);
+    }
   }
-  return readdirSync(root)
-    .map((name) => path.join(root, name))
-    .filter((child) => isWalked(child) && !inner.includes(child))
-    .toSorted()
-    .flatMap((child) => withoutInner(child, inner));
+  return kept.toSorted();
 }
 
 export function walkedRoots(module: SourceLocation, roots: readonly string[]): string[] {
-  const apart = [
+  const declared = [
     buildDirectoryOf(module),
     ...textsOf(module.sourceRoots),
     ...textsOf(module.testSourceRoots),
-  ].map((directory) => path.resolve(module.basedir, directory));
+  ];
+  const apart = new Set(declared.map((directory) => path.resolve(module.basedir, directory)));
   return roots.flatMap((root) => withoutInner(root, apart));
 }
 
