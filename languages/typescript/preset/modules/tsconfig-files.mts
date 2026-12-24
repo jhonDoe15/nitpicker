@@ -60,7 +60,7 @@ export function includedFileNames(
     .fileNames.map((file) => path.resolve(file));
 }
 
-function referencedConfigFile(projectDirectory: string, reference: unknown): string {
+export function referencedConfigFile(projectDirectory: string, reference: unknown): string {
   const target = path.resolve(projectDirectory, textOf(fieldOf(reference, 'path')));
   return path.extname(target) === '.json' ? target : path.join(target, PROJECT_TSCONFIG);
 }

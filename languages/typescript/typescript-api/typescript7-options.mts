@@ -27,6 +27,11 @@ export const REMOVED_IN_5_5 = [
 ];
 const UNMAPPED_OPTIONS = new Set(['module', 'outFile', 'out']);
 const LOWEST_TARGET = 'ES2015';
+const NODE10_RESOLUTION = 2;
+export const WITHOUT_PACKAGE_EXPORTS = {
+  resolvePackageJsonExports: false,
+  resolvePackageJsonImports: false,
+};
 
 export type Typescript7Overrides = {
   readonly set: Readonly<Record<string, unknown>>;
@@ -58,9 +63,14 @@ export function optionOverrides(options: CompilerOptions): Typescript7Overrides 
     set: {
       ...baseUrlPaths(options),
       ...(removed.includes('target') ? { target: LOWEST_TARGET } : {}),
+      ...node10Lookup(options),
     },
     unset: [...(hasBaseUrl ? ['baseUrl'] : []), ...removed.filter((name) => name !== 'target')],
   };
+}
+
+export function node10Lookup(options: CompilerOptions): Readonly<Record<string, unknown>> {
+  return Number(options.moduleResolution) === NODE10_RESOLUTION ? WITHOUT_PACKAGE_EXPORTS : {};
 }
 
 export function baseUrlOf(options: CompilerOptions): string | undefined {

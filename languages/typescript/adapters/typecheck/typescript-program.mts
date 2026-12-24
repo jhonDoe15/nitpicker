@@ -13,10 +13,12 @@ import {
   ownNativeDiagnostics,
   settledDiagnostics,
 } from './native-diagnostics.mts';
+import { withoutInteropErrors } from './interop/namespace-imports.mts';
 import { servedCollected } from './served/served-diagnostics.mts';
 import { reportedPreEmitDiagnostics } from './reported/reported-requests.mts';
 import {
   changedByTypescript7,
+  hasNoInterop,
   withTypescript7Options,
 } from './removed-options/typescript7-config.mts';
 import { knownToCompiler } from './removed-options/older-compiler.mts';
@@ -134,6 +136,20 @@ async function bundledDiagnostics(request: BundledRequest): ReturnType<typeof na
   });
 }
 
+async function interopCorrected(request: BundledRequest): ReturnType<typeof nativeDiagnostics> {
+  const { configPath, reportsFile } = request;
+  const withoutInterop = hasNoInterop(configPath);
+  return withTypescript7Options(configPath, async () => {
+    const native = await bundledDiagnostics(request);
+    return withoutInterop && native.unsupported !== true && native.callsNamespace
+      ? {
+          ...native,
+          diagnostics: withoutInteropErrors(native.diagnostics, { configPath, reportsFile }),
+        }
+      : native;
+  });
+}
+
 async function engineDiagnostics(request: PreEmitRequest): Promise<PreEmitResult> {
   const { ts, engine, configPath, projectRoot, projectNative, scopedConfigPath, reportsFile } =
     request;
@@ -144,10 +160,10 @@ async function engineDiagnostics(request: PreEmitRequest): Promise<PreEmitResult
     const rewritten = projectNative === undefined && changedByTypescript7(configPath);
     const bundledRequest = { ...request, compiler, environment, rewritten, tsserverPath };
     const native = await (projectNative === undefined
-      ? withTypescript7Options(configPath, async () => bundledDiagnostics(bundledRequest))
+      ? interopCorrected(bundledRequest)
       : bundledDiagnostics(bundledRequest));
     if (native.unsupported !== true) {
-      return native;
+      return { diagnostics: native.diagnostics, files: native.files };
     }
   }
   if (projectNative !== undefined) {
