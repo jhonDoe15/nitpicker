@@ -1,14 +1,13 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { TestModule } from 'vitest/node';
 import { temporaryProjectMaker } from '../../core/test-support/temporary-roots.mts';
-import { recordDurations } from './record-durations.mts';
+import { recordDurations, type ReportedModule } from './record-durations.mts';
 
 const project = temporaryProjectMaker('record-durations-');
 const ROOT = path.resolve(import.meta.dirname, '../..');
 
-function measured(file: string, duration: number): TestModule {
+function measured(file: string, duration: number): ReportedModule {
   const diagnostic = () => ({
     environmentSetupDuration: 0,
     prepareDuration: 0,
@@ -16,8 +15,7 @@ function measured(file: string, duration: number): TestModule {
     setupDuration: 0,
     duration,
   });
-  const measuredModule: unknown = { moduleId: path.join(ROOT, file), diagnostic };
-  return measuredModule as TestModule;
+  return { moduleId: path.join(ROOT, file), diagnostic };
 }
 
 function profile(): string {
@@ -29,8 +27,8 @@ describe('recording test durations', () => {
     const file = profile();
 
     await recordDurations(['--shard=1/2'], file, async (_argv, reporter) => {
-      await reporter.onTestRunEnd?.([measured('b.test.mts', 2500)], [], 'passed');
-      return true;
+      reporter.onTestRunEnd([measured('b.test.mts', 2500)]);
+      return Promise.resolve(true);
     });
 
     expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ 'a.test.mts': 4, 'b.test.mts': 3 });

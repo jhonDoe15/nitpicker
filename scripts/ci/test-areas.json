@@ -86,6 +86,12 @@
   ],
   "computedImports": [
     {
+      "file": "languages/go/adapters/near-duplicates/units.test.mts",
+      "kind": "not-a-call",
+      "calls": ["import (_ \"embed\"; . \"math\"; \"example.com/shop/v2\" )"],
+      "reason": "Code under test held in a string literal; the test runs no import."
+    },
+    {
       "file": "core/diff/execution/processes/hosted-requests.mts",
       "kind": "repo-files",
       "calls": ["import(pathToFileURL(script).href)"],

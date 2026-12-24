@@ -97,8 +97,9 @@ function readJson(file: string): unknown {
 
 export function readAreas(value: unknown): CleanAreas {
   const fields = requiredFields(value, 'clean-areas.json');
-  const list = (key: keyof CleanAreas): string[] =>
-    listOf(fields[key]).map((entry) => requiredText(entry, key));
+  function list(key: keyof CleanAreas): string[] {
+    return listOf(fields[key]).map((entry) => requiredText(entry, key));
+  }
   return {
     pendingRules: list('pendingRules'),
     notYetClean: list('notYetClean'),

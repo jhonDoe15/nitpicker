@@ -35,9 +35,11 @@ describe('recording the eslint reports', () => {
   it('writes each snapshot once, ordered by policy', () => {
     const { output, run } = recording({ tests: 0, format: 0 });
 
+    const anyVersions: unknown = expect.any(Object);
+
     expect(recordEslintReports({}, { run, output })).toBe(2);
     expect(JSON.parse(readFileSync(output, 'utf8'))).toEqual({
-      versions: expect.any(Object) as object,
+      versions: anyVersions,
       snapshots: [records[1], records[0]],
     });
   });
