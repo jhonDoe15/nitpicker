@@ -755,11 +755,19 @@ Java takes `--published <list>` (files whose public and protected methods code o
   `Outer.Inner.method`, `exported` is a public or protected method, `rest` marks a varargs parameter and `returnType`
   is `null` for `void`, and its `shared` means the simple type name is written more than once in the sources.
   `asynchronous` is a method returning a future; its calls carry no `catch`. `awaited` is always `false`.
-- `incomplete` reasons: `overrides` (also an interface that only a subclass adds), `overridden`, `unknown supertype`,
-  `annotated` (any annotation but nullness, deprecation and similar markers), `published`, `called by a framework or
-tool` (`main`, serialization methods, JUnit 3 tests, `--entries` and non-private methods of a class with a framework annotation),
-  `used by a record pattern`, `bean accessor` (a public getter or setter), `used as a value` (a method reference), `named in a string`, `named in
-another file`, `named by a file that was not read`, `a call to it does not resolve` and `only tests call it`.
+- A method and the methods that implement or override it, all declared in the sources, are one family with one row:
+  the interface method, or the topmost declaration, lists the calls to every member, and the others are `judged with
+  the method it implements`. A reason on any member stands for the whole family.
+- `incomplete` reasons: `overrides` (the method, or one a subclass adds through it, is also declared outside the
+  sources), `overloaded and overridden`, `unknown supertype`, `annotated` (any annotation but nullness, deprecation
+  and similar markers), `published`, `called by a framework or tool` (`main`, serialization methods, JUnit 3 tests,
+  `--entries` and non-private methods of a class with a framework annotation), `used by a record pattern`, `bean
+  accessor` (a public getter or setter), `used as a value` (a method reference), `named in a string`, `named in
+  another file`, `named by a file that was not read`, `a call to it does not resolve`, `only tests call it` and
+  `judged with the method it implements`.
+- A class annotation that only registers or describes the class (`@Service`, `@Repository`, `@Component`,
+  `@Controller`, `@Configuration`, `@Entity`, `@Transactional`, Lombok's and the like) does not make its plain
+  methods framework-called; `close` and `shutdown` with no parameters stay so.
 - `library`: resolved calls of methods and constructors that are not in the sources: `package`, `member`
   (`Class.method`, or the class for a constructor) and `constructs`. Calls that do not resolve are not listed.
 
@@ -768,7 +776,8 @@ listed neither in `--files` nor in `--other` are not seen.
 
 `evals/rule-proof/call-sites/oracle-java.mts <classes> <facts>` checks the answers against the invoke instructions of
 the compiled classes (compile with `-g`): every instruction that calls a method with a complete caller list must be one
-of its calls, and every listed call must have an instruction.
+of its calls, and every listed call must have an instruction. A call to a joined method must be listed by a family row
+of the same name and parameter count.
 
 ### Rust call sites
 

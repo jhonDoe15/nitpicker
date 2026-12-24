@@ -1,7 +1,11 @@
+mod family;
+
+pub use family::{Families, families};
+
 use super::declared::Table;
 use super::sites::Found;
 use super::{Request, Unit};
-use crate::context::calls::Facts;
+use crate::context::calls::{Facts, Function};
 use crate::java::helpers::has_modifier;
 use crate::java::types::index::simple_name;
 use crate::java::types::model::ClassInfo;
@@ -31,6 +35,35 @@ const HARMLESS: &[&str] = &[
     "ThreadSafe",
     "VisibleForTesting",
 ];
+const STEREOTYPES: &[&str] = &[
+    "AllArgsConstructor",
+    "Component",
+    "Configuration",
+    "Controller",
+    "ControllerAdvice",
+    "Data",
+    "Embeddable",
+    "Entity",
+    "Getter",
+    "MappedSuperclass",
+    "Mapper",
+    "NoArgsConstructor",
+    "Profile",
+    "Repository",
+    "RequestMapping",
+    "RequiredArgsConstructor",
+    "RestController",
+    "RestControllerAdvice",
+    "Service",
+    "Setter",
+    "Slf4j",
+    "Table",
+    "Transactional",
+    "Validated",
+    "Value",
+    "XmlRootElement",
+];
+const CLOSERS: &[&str] = &["close", "shutdown"];
 const SERIALIZATION: &[&str] = &["writeObject", "readObject", "readObjectNoData", "writeReplace", "readResolve"];
 const OF_OBJECT: &[(&str, usize)] = &[("equals", 1), ("hashCode", 0), ("toString", 0), ("clone", 0), ("finalize", 0)];
 
@@ -68,6 +101,10 @@ fn declares(project: &JavaProject, class: &str, method: &Method) -> bool {
     })
 }
 
+fn library<'a>(project: &JavaProject, mut classes: impl Iterator<Item = &'a String>, method: &Method) -> bool {
+    classes.any(|class| !project.sources.contains_key(class.as_str()) && declares(project, class, method))
+}
+
 fn dispatch(project: &JavaProject, subclasses: &Subclasses, method: &Method) -> Option<&'static str> {
     if has_modifier(method.node, "static") || has_modifier(method.node, "private") {
         return None;
@@ -75,23 +112,23 @@ fn dispatch(project: &JavaProject, subclasses: &Subclasses, method: &Method) -> 
     let class = &method.info.name;
     let lineage = project.index.lineage(class);
     let inherited = lineage.iter().filter(|ancestor| *ancestor != class);
-    if OF_OBJECT.contains(&(method.name, method.parameters))
-        || inherited.into_iter().any(|ancestor| declares(project, ancestor, method))
-    {
+    if OF_OBJECT.contains(&(method.name, method.parameters)) || library(project, inherited, method) {
         return Some("overrides");
     }
-    let below = || subclasses.get(class).into_iter().flatten();
-    if below().any(|sub| declares(project, sub, method)) {
-        return Some("overridden");
-    }
-    for sub in below() {
+    for sub in subclasses.get(class).into_iter().flatten() {
         let mixed = project.index.lineage(sub);
         let other = mixed.iter().filter(|ancestor| *ancestor != sub && !lineage.contains(ancestor));
-        if other.into_iter().any(|ancestor| declares(project, ancestor, method)) {
+        if library(project, other, method) {
             return Some("overrides");
         }
     }
     (!project.index.complete(class)).then_some("unknown supertype")
+}
+
+fn overriding(project: &JavaProject, method: &Method) -> bool {
+    let class = &method.info.name;
+    let lineage = project.index.lineage(class);
+    lineage.iter().any(|ancestor| ancestor != class && declares(project, ancestor, method))
 }
 
 fn unfamiliar(resolver: &Resolver, declaration: Node) -> bool {
@@ -99,6 +136,17 @@ fn unfamiliar(resolver: &Resolver, declaration: Node) -> bool {
         let simple = simple_name(name);
         !HARMLESS.contains(&simple) && simple != "Override"
     })
+}
+
+fn calling(resolver: &Resolver, declaration: Node) -> bool {
+    resolver.annotation_names(declaration).iter().any(|name| {
+        let simple = simple_name(name);
+        !HARMLESS.contains(&simple) && !STEREOTYPES.contains(&simple)
+    })
+}
+
+fn stereotyped(resolver: &Resolver, declaration: Node) -> bool {
+    resolver.annotation_names(declaration).iter().any(|name| STEREOTYPES.contains(&simple_name(name)))
 }
 
 fn accessor(method: &Method) -> bool {
@@ -122,7 +170,8 @@ pub fn declaration(
     if let Some(reason) = dispatch(project, subclasses, method) {
         return Some(reason);
     }
-    if resolver.annotation_names(node).iter().any(|name| name.ends_with("Override")) {
+    let marked = resolver.annotation_names(node).iter().any(|name| name.ends_with("Override"));
+    if marked && !overriding(project, method) {
         return Some("overrides");
     }
     if unfamiliar(resolver, node) {
@@ -137,7 +186,9 @@ pub fn declaration(
         enclosing.push(at);
         current = crate::engine::source::parent(at);
     }
-    let framework = enclosing.iter().skip(1).any(|at| at.kind().ends_with("_declaration") && unfamiliar(resolver, *at));
+    let types = || enclosing.iter().skip(1).filter(|at| at.kind().ends_with("_declaration"));
+    let closer = method.parameters == 0 && CLOSERS.contains(&method.name);
+    let framework = types().any(|at| calling(resolver, *at) || (closer && stereotyped(resolver, *at)));
     let launched = method.name == "main" && has_modifier(node, "static");
     let tested = method.name.starts_with("test")
         && project.index.lineage(&method.info.name).iter().any(|ancestor| ancestor == "junit.framework.TestCase");
@@ -163,7 +214,7 @@ pub fn link(mut table: Table, found: Vec<Found>, mentioned: &HashMap<&str, &'sta
         named.extend(one.strings.into_iter().map(|name| (name, "named in a string")));
     }
     let mut functions = Vec::new();
-    for (at, declared) in table.list.into_iter().enumerate() {
+    for (at, declared) in std::mem::take(&mut table.list).into_iter().enumerate() {
         let mut function = declared.function;
         let name = declared.method.as_str();
         if function.asynchronous {
@@ -171,10 +222,15 @@ pub fn link(mut table: Table, found: Vec<Found>, mentioned: &HashMap<&str, &'sta
         }
         let other = named.get(name).or_else(|| mentioned.get(name)).copied().or(refused[at]);
         function.incomplete = function.incomplete.or_else(|| other.map(String::from));
-        if function.incomplete.is_none() && !function.calls.is_empty() && function.calls.iter().all(|call| call.test) {
-            function.incomplete = Some("only tests call it".to_string());
-        }
         functions.push(function);
+    }
+    table.families.join(&mut functions);
+    let tests_only = |function: &&mut Function| {
+        let called = !function.calls.is_empty() && function.calls.iter().all(|call| call.test);
+        function.incomplete.is_none() && called
+    };
+    for function in functions.iter_mut().filter(tests_only) {
+        function.incomplete = Some("only tests call it".to_string());
     }
     Facts { functions, library }
 }

@@ -12,14 +12,19 @@ type Fact = {
   readonly calls: readonly Call[];
 };
 type Invoke = { owner: string; method: string; descriptor: string; line: number };
-type Method = { key: string; name: string; firstLine: number; invokes: Invoke[] };
+type Method = { key: string; name: string; firstLine: number; bridge: boolean; invokes: Invoke[] };
 type Class = {
   name: string;
   superclass: string;
+  interfaces: string[];
   source: string;
   methods: Method[];
   handles: Invoke[];
 };
+
+const joined = 'judged with the method it implements';
+const open = (fact: Fact | undefined): Fact | undefined =>
+  fact?.incomplete === null || fact?.incomplete === joined ? fact : undefined;
 
 const [classes = '.', factsFile = ''] = process.argv.slice(2);
 const facts = (JSON.parse(readFileSync(factsFile, 'utf8')) as { functions: Fact[] }).functions;
@@ -28,9 +33,17 @@ function parse(text: string): Class {
   const own = /this_class: #\d+\s+\/\/ "?([^\s"]+)/u.exec(text)?.[1] ?? '';
   const superclass = /super_class: #\d+\s+\/\/ "?([^\s"]+)/u.exec(text)?.[1] ?? '';
   const source = /SourceFile: "([^"]+)"/u.exec(text)?.[1] ?? '';
-  const found: Class = { name: own, superclass, source, methods: [], handles: [] };
+  const header =
+    /^(?:(?:public|final|abstract) )*(?:class|interface) .*$/mu
+      .exec(text)?.[0]
+      .replaceAll(/<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>/gu, '') ?? '';
+  const clause =
+    header.startsWith('interface') || header.includes(' interface ') ? 'extends' : 'implements';
+  const named = new RegExp(` ${clause} (.+)$`, 'u').exec(header)?.[1]?.split(',') ?? [];
+  const interfaces = named.map((name) => name.trim().replaceAll('.', '/'));
+  const found: Class = { name: own, superclass, interfaces, source, methods: [], handles: [] };
   let method: Method | undefined;
-  let header = '';
+  let signature = '';
   let pending: (Invoke & { offset: number })[] = [];
   let lines: [number, number][] = [];
   const close = (): void => {
@@ -56,24 +69,33 @@ function parse(text: string): Class {
     const descriptor = /^ {4}descriptor: (\(\S+)/u.exec(row);
     if (descriptor !== null) {
       close();
-      const name = header.replace(/\(.*$/u, '').split(' ').at(-1) ?? '';
-      method = { key: `${name}${descriptor[1] ?? ''}`, name, firstLine: 0, invokes: [] };
+      const name = signature.replace(/\(.*$/u, '').split(' ').at(-1) ?? '';
+      method = {
+        key: `${name}${descriptor[1] ?? ''}`,
+        name,
+        firstLine: 0,
+        bridge: false,
+        invokes: [],
+      };
       found.methods.push(method);
     }
+    if (method !== undefined && row.includes('ACC_BRIDGE')) {
+      method.bridge = true;
+    }
     if (/^ {2}\S.*\(.*;$/u.test(row)) {
-      header = row;
+      signature = row;
     }
     const call =
       /^\s+(\d+): invoke(?!dynamic)\w+\s.*\/\/ (?:Interface)?Method (?:([^.\s]+)\.)?"?([^:"]+)"?:(\S+)/u.exec(
         row,
       );
     if (call !== null) {
-      const [, offset = '0', owner = own, name = '', signature = ''] = call;
+      const [, offset = '0', owner = own, name = '', taken = ''] = call;
       pending.push({
         offset: Number(offset),
         owner: owner.replaceAll('"', ''),
         method: name,
-        descriptor: signature,
+        descriptor: taken,
         line: 0,
       });
     }
@@ -114,7 +136,8 @@ function factOf(owner: string, key: string): Fact | undefined {
   }
   const method = found.methods.find((it) => it.key === key);
   if (method === undefined) {
-    return factOf(found.superclass, key);
+    const above = [found.superclass, ...found.interfaces];
+    return above.map((name) => factOf(name, key)).find((fact) => fact !== undefined);
   }
   const short = found.name.slice(found.name.lastIndexOf('/') + 1).replaceAll('$', '.');
   const same = (byName.get(method.name) ?? []).filter(
@@ -124,11 +147,28 @@ function factOf(owner: string, key: string): Fact | undefined {
     (/^[^(]*\((.*)\)/u.exec(key)?.[1] ?? '').match(/\[*(?:L[^;]+;|[BCDFIJSZ])/gu)?.length ?? 0;
   const fitting = same.filter((fact) => fact.params.length === taken);
   if (method.firstLine === Number.POSITIVE_INFINITY) {
-    return fitting.length === 1 && fitting[0]?.incomplete === null ? fitting[0] : undefined;
+    return fitting.length === 1 ? open(fitting[0]) : undefined;
   }
   const before = fitting.filter((fact) => fact.line <= method.firstLine);
   const nearest = before.toSorted((a, b) => b.line - a.line)[0];
-  return nearest?.incomplete === null ? nearest : undefined;
+  return open(nearest);
+}
+
+const shape = (fact: Fact): string =>
+  `${fact.name.slice(fact.name.lastIndexOf('.') + 1)}/${String(fact.params.length)}`;
+const listed = facts.filter((fact) => [null, 'only tests call it'].includes(fact.incomplete));
+const heads = Map.groupBy(listed, shape);
+
+function holder(fact: Fact, place: string): Fact {
+  if (fact.incomplete !== joined) {
+    return fact;
+  }
+  const listing = heads
+    .get(shape(fact))
+    ?.find((head) =>
+      head.calls.some((call) => `${call.file}:${String(call.line)}`.endsWith(place)),
+    );
+  return listing ?? fact;
 }
 
 const seen = new Map<Fact, Map<string, number>>();
@@ -137,16 +177,17 @@ const missed: string[] = [];
 const fewer = new Set<string>();
 let references = 0;
 for (const found of all.values()) {
-  for (const method of found.methods) {
+  for (const method of found.methods.filter((it) => !it.bridge)) {
     for (const invoke of method.invokes) {
-      const fact = factOf(invoke.owner, `${invoke.method}${invoke.descriptor}`);
-      if (fact === undefined) {
+      const target = factOf(invoke.owner, `${invoke.method}${invoke.descriptor}`);
+      if (target === undefined) {
         continue;
       }
       references += 1;
+      const place = places(sourceOf(found), invoke.line);
+      const fact = holder(target, place);
       const counts = seen.get(fact) ?? new Map<string, number>();
       seen.set(fact, counts);
-      const place = places(sourceOf(found), invoke.line);
       const count = (counts.get(place) ?? 0) + 1;
       counts.set(place, count);
       const listed = fact.calls.filter((call) =>
@@ -161,7 +202,7 @@ for (const found of all.values()) {
   }
   for (const handle of found.handles.filter((it) => !it.method.startsWith('lambda$'))) {
     const fact = factOf(handle.owner, `${handle.method}${handle.descriptor}`);
-    if (fact !== undefined) {
+    if (fact?.incomplete === null) {
       missed.push(
         `${fact.name} (${fact.file}:${String(fact.line)}) held as a method handle in ${found.name}`,
       );
