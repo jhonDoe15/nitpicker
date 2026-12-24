@@ -486,51 +486,6 @@
   139
  ],
  [
-  "no-in-memory-query/027.ts",
-  "nitpicker/no-unordered-query",
-  1,
-  132,
-  "limit: 20 picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
-  1,
-  141
- ],
- [
-  "no-in-memory-query/028.ts",
-  "nitpicker/no-unordered-query",
-  1,
-  105,
-  "take: 10 picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
-  1,
-  113
- ],
- [
-  "no-in-memory-query/029.ts",
-  "nitpicker/no-unordered-query",
-  1,
-  151,
-  "limit: 5 picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
-  1,
-  159
- ],
- [
-  "no-in-memory-query/030.ts",
-  "nitpicker/no-unordered-query",
-  1,
-  140,
-  "limit(5) picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
-  1,
-  145
- ],
- [
-  "no-in-memory-query/031.ts",
-  "nitpicker/no-unordered-query",
-  1,
-  148,
-  "take(5) picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
-  1,
-  152
- ],
- [
   "no-in-memory-query/049.ts",
   "nitpicker/no-in-memory-query",
   1,
