@@ -124,3 +124,20 @@ tester.run('no-boolean-flag-parameter', rule, {
     },
   ].map((test) => ({ filename, ...test })),
 });
+
+tester.run('no-boolean-flag-parameter member keys and JSDoc tags', rule, {
+  valid: [
+    {
+      filename,
+      code: "export class Mailer { static ['x' + suffix](urgent: boolean) { if (urgent) { run(); } } }",
+    },
+  ],
+  invalid: [
+    {
+      filename,
+      options: [{ jsdoc: true }],
+      code: 'export class Mailer { /** @param {boolean} urgent */ send(urgent) { if (urgent) { run(); } } }',
+      errors: [flagged('urgent', 'send')],
+    },
+  ],
+});

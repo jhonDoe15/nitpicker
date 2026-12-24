@@ -16,6 +16,7 @@ import { loadProjectModules } from './dependency-graph/shared-graph/project-modu
 import { realTemporaryDirectory } from '../../../core/tooling/temporary-files.mts';
 import { checkoutModulePath } from '../../../shared/paths/checkout-module.mts';
 import { appendAll } from '../../../shared/lists/lists.mts';
+import { containedPath } from '../../../shared/paths/contained-path.mts';
 
 import { PROJECT_ROOT_OPTION, POLICY_ROOT_OPTION } from './static-checks/arguments.mts';
 
@@ -71,7 +72,11 @@ function graphLoader(
 ): (sourceRoot: string) => Promise<CruiseReport> {
   const graphs = new Map<string, Promise<CruiseReport>>();
   return (sourceRoot) => {
-    if (!existsSync(path.join(options.projectRoot, sourceRoot))) {
+    const directory = containedPath(path.resolve(options.projectRoot), sourceRoot, {
+      includeRoot: true,
+      outside: (outside) => `--source-root ${outside} must stay within the analyzed snapshot`,
+    });
+    if (!existsSync(directory)) {
       return Promise.resolve({ modules: [] });
     }
     const patterns = layout.graphRoots.includes(sourceRoot)

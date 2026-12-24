@@ -8,7 +8,7 @@ import {
   PERMISSION_NAME_WITHOUT_APP_LABEL,
 } from '../../../catalog/rules/ids/runtime-rule-ids.mts';
 import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
-import { parseEffect } from '../effects/subject.mts';
+import { parseEffect } from '../subject/subject.mts';
 import type { RuleHint } from '../hint-types.mts';
 import type { Libraries } from '../../libraries/typed/library-types.mts';
 

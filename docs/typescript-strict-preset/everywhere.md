@@ -1835,15 +1835,21 @@ row.status = next; return repo.save(row);`). A retry that does not name the conf
   the variable in an `if` that returns, throws, `continue`s or `break`s before the call, or wraps
   the call in the `if`'s passing branch (`nitpicker/no-unsafe-path-join`:
   `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) return ...`, or
-  `if (path.relative(base, full).startsWith('..')) throw ...`). The prefix must end in a
+  `if (path.relative(base, full).startsWith('..')) throw ...`, or the same with
+  ``relative === '..' || relative.startsWith(`..${path.sep}`)``; the second half alone is reported,
+  because the parent of the base passes it). The prefix must end in a
   separator (`base + path.sep`, `` `${base}/` ``, `'/srv/'`): `full.startsWith(base)` also
-  accepts `/srv-other`. A parameter as the first segment is the base and is fine
+  accepts `/srv-other`. The check may also sit in a function of the same file that is called with
+  the variable in an earlier statement and throws when the path is outside (an `async` one must be
+  awaited); a function imported from another file is not followed. A parameter as the first segment is the base and is fine
   (`path.join(dir, 'package.json')`). An entry of a directory listing is a single name, so it is
   fine when it is joined onto the directory that was listed
   (`readdirSync(dir).map((name) => path.join(dir, name))`, also `for (const name of
 await readdir(dir))`, `opendir` and `Dirent.name`); joined onto another base, or with another
   parameter after it, it is still reported. An entry of a list of text literals, written in place or held
-  in a `const` that is not exported and only iterated, is also fine (`NAMES.map((name) => path.join(dir, name))`).
+  in a `const` that is not exported and only iterated, is also fine (`NAMES.map((name) => path.join(dir, name))`). So is a
+  value with every dot replaced (`name.replaceAll('.', '/')`, or a `/\./g` replacement), which cannot hold
+  `..`, in `path.join`, a template or `+`; in `path.resolve` it is still reported, as it can be an absolute path.
 - `nitpicker/no-prefix-without-boundary` (production code): a text prefix, suffix or substring check on a
   path, route, package or host, where a sibling that only shares the text passes. It reports
   `a.startsWith(b)` when `b` is named like a path (`base`, `rootDir`, `basePath`, `packageName`, `route`,
@@ -2631,7 +2637,11 @@ WeakMap()`, `key` reads the loop variable, a `cache.get(...)` with the same key 
   `Object.defineProperty` or `Object.defineProperties` on such a member, when every value is a
   function, a class, a literal, a member of such a binding, or an object literal of those. A
   definition on an imported or global object (`Array.prototype.last = ...`) patches shared state
-  and is still reported, and so is a value that calls something.
+  and is still reported, and so is a value that calls something. An array of such values and
+  arithmetic on them are values too.
+- `nitpicker/report-module-load-effects` does not report a CommonJS export of such values
+  (`module.exports = { PATTERN, LIMIT: 60 * 1000 }`, `exports.NAMES = ['a']`). An export that
+  calls something (`module.exports = load()`) or spreads is still reported.
 - `nitpicker/report-module-load-effects` also reports work done by a module-level `const`
   initialiser (`Date.now()`, `performance.now()`, `Math.random()`, `crypto.randomUUID()`, `fetch`,
   timers, a `...Sync` call from `fs`, `child_process`, `crypto` or `zlib` such as `readFileSync`
@@ -3204,7 +3214,9 @@ const v = m.get(k)!;`) and `key in record` or `Object.hasOwn(record, key)` for t
   pass a RegExp. It also reports a value built into the pattern of `new RegExp(...)` or `RegExp(...)`
   through a template literal, `String.raw` or `+` without escaping, when its type is a wide `string`
   (or a template literal type) and it comes from a parameter of the function: directly, through a
-  local `const`, a `for...of` variable or a callback parameter of a call on such a value. Module
+  local `const`, a `for...of` variable or a callback parameter of a call on such a value. A pattern taken
+  from an array literal by a `for...of` or a callback (`[typed, inferred].map((p) => new RegExp(p))`) is read
+  as each of its elements. Module
   constants, string literal unions, numbers, the condition of a `?:`, an escape (`RegExp.escape`, a
   function whose name contains `escape` and `reg` or `pattern` such as `escapeRegExp` or
   `_.escapeRegExp`, also passed as `names.map(escapeRegExp)`, and the inline

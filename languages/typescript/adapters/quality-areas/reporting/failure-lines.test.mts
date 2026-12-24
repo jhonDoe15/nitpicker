@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RUNNER_NAMES } from '../../../preset/test-runner/runners.mts';
 import { formatTestFailures } from './test-report.mts';
-import { assertionDetails } from './failure-lines.mts';
+import { assertionDetails, firstLine, mockPinHeadline, unhandledErrors } from './failure-lines.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 
 const headline = '1 test fails; coverage, CRAP and mutation were skipped. Fix the tests and rerun:';
@@ -143,5 +143,35 @@ describe('the line of a failing assertion', () => {
 
   it('is left out when no frame is in the test file', () => {
     expect(lineOf('    at other (/p/test/other.test.ts:12:5)')).toBeUndefined();
+  });
+});
+
+describe('the parts of a failure that may be absent', () => {
+  it('reads the first line of nothing as empty', () => {
+    expect([firstLine(undefined), firstLine(' \n\t'), firstLine('\n  boom\nat x')]).toEqual([
+      '',
+      '',
+      'boom',
+    ]);
+  });
+
+  it('keeps an unhandled error whose block has no message', () => {
+    expect(unhandledErrors('⎯⎯ Unhandled Error ⎯⎯\n\n')).toEqual([
+      { kind: 'unhandled error', message: '', file: undefined },
+    ]);
+  });
+
+  it('has no values or line for an assertion without failure messages', () => {
+    expect(assertionDetails({}, { testFile: '/p/a.test.ts', projectRoot: '/p' })).toEqual({});
+  });
+
+  it('names the Jest setting that pins mocks, for one test as for several', () => {
+    expect(mockPinHeadline(1, RUNNER_NAMES.jest).split(' only ')[0]).toBe('1 test fails');
+    expect(mockPinHeadline(2, RUNNER_NAMES.jest)).toBe(
+      '2 tests fail only because nitpicker pins `--restoreMocks` for the coverage run; ' +
+        'the same tests pass without it, so coverage, CRAP and mutation were skipped. ' +
+        'Create the spy in `beforeEach` or inside the test instead of once in `beforeAll` ' +
+        'or a `describe` body, and rerun:',
+    );
   });
 });

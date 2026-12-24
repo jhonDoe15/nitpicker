@@ -7,7 +7,7 @@ import {
   messageOf,
   textOf,
 } from '../../../../../shared/values/readers.mts';
-import { attempt, parseToml } from '../../project-tools/project-tool-layers.mts';
+import { attempt, parseToml } from '../../project-tools/layers/project-tool-layers.mts';
 
 const PYPROJECT = 'pyproject.toml';
 const IMPORT_LINTER_FILES = ['setup.cfg', '.importlinter', PYPROJECT];
@@ -43,7 +43,7 @@ function iniConfig(text: string): Config | undefined {
     contracts: [...sections]
       .filter(([name]) => name.startsWith(CONTRACT_PREFIX))
       .map(([name, options]) => ({
-        id: name.split(':').at(-1) ?? name,
+        id: name.slice(name.lastIndexOf(':') + 1),
         options: iniOptions(options),
       })),
   };

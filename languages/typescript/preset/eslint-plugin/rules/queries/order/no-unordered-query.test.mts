@@ -165,3 +165,75 @@ typedTester.run('no-unordered-query with types', rule, {
   ],
   invalid: [pagedOn('kysely', 'Kysely'), pagedOn('drizzle-orm', 'PgDatabase')],
 });
+
+const TAGGED = 'export const f = (db, client, obj, key) =>';
+
+tester.run('no-unordered-query SQL tags and chain shapes', rule, {
+  valid: [
+    `${TAGGED} html\`select * from a limit 1\`;`,
+    `${TAGGED} sql\`select '\\u' from a order by id limit 5\`;`,
+    `${TAGGED} getTag()\`select * from a limit 1\`;`,
+    `${TAGGED} client.gql\`select * from a limit 1\`;`,
+    `${TAGGED} obj[key]\`select * from a limit 1\`;`,
+    `${KYSELY} export const f = (db) => { let query = db.selectFrom("a").limit(1); query++; return query; };`,
+    `${HELPERS} export const f = () => jsonArrayFrom();`,
+    `${TAGGED} sql\`select * from \${sql\`\${sql\`\${sql\`\${sql\`\${sql\`a\`}\`}\`}\`}\`} order by id limit 5\`;`,
+  ],
+  invalid: [
+    {
+      code: `${TAGGED} \`page: \${"select * from a limit 1"}\`;`,
+      errors: page('LIMIT 1'),
+    },
+    {
+      code: `${KYSELY} export const f = (db) => { const query = db.selectFrom("a").limit(1); query.compiled; return query.execute; };`,
+      errors: page('limit(1)'),
+    },
+    {
+      code: `${TAGGED} db.$queryRaw\`select * from a limit 1\`;`,
+      errors: page('LIMIT 1'),
+    },
+    {
+      code: `${TAGGED} client.sql\`select * from a limit 1\`;`,
+      errors: page('LIMIT 1'),
+    },
+    {
+      code: `${TAGGED} sql\`select * from (\${sql\`select * from a\`}) as x limit 5\`;`,
+      errors: page('LIMIT 5'),
+    },
+    {
+      code: `${TAGGED} sql\`select * from (select * from a limit 5) as x limit 5\`;`,
+      errors: page('LIMIT 5'),
+    },
+    {
+      code: `${KYSELY} export const f = (db) => db.selectFrom("asset").selectAll().limit(\n20).execute();`,
+      errors: page('limit(20)'),
+    },
+    {
+      code: `${KYSELY} export const f = (db, pageSize) => db.selectFrom("asset").selectAll().limit(Math.min(pageSize,\n100)).execute();`,
+      errors: page('limit(...)'),
+    },
+    {
+      code: 'export const f = (prisma) => prisma.user.findMany({ include: { a: { include: { b: { include: { c: { include: { d: { include: { e: true } } }, take: 5 } } } } } } });',
+      errors: 1,
+    },
+  ],
+});
+
+tester.run('no-unordered-query computed option keys', rule, {
+  valid: [
+    'export const f = (prisma, key) => prisma.user.findMany({ [key + 1]: 1, take: 5, orderBy: { id: "asc" } });',
+  ],
+  invalid: [],
+});
+
+typedTester.run('no-unordered-query handles named only by a type alias', rule, {
+  valid: [],
+  invalid: [
+    {
+      ...typed(
+        'type Kysely = { from(table: string): Kysely } & { limit(count: number): Kysely }; export const f = (db: Kysely) => db.from("a").limit(5);',
+      ),
+      errors: page('limit(5)'),
+    },
+  ],
+});

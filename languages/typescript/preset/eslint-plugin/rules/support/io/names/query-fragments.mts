@@ -1,6 +1,6 @@
 import type { CallView } from '../call-views.mts';
 
-const DRIZZLE_OPERATORS = new Set([
+const DRIZZLE_OPERATORS = new Set<string | undefined>([
   'eq',
   'ne',
   'gt',
@@ -41,20 +41,20 @@ function isPrismaPackage(pkg: string): boolean {
   return pkg === '@prisma/client' || pkg === '.prisma/client' || pkg.startsWith('@prisma/client/');
 }
 
-export function isExpressionHelper(pkg: string, view: CallView): boolean {
-  const [first, second, ...rest] = view.names;
-  if (first === undefined) {
-    return false;
-  }
-  if (isDrizzlePackage(pkg)) {
-    const isFragment = second !== undefined && first === 'sql' && SQL_FRAGMENTS.has(second);
-    return rest.length === 0 && (second === undefined ? DRIZZLE_OPERATORS.has(first) : isFragment);
-  }
+function isDrizzleHelper([first, second, ...rest]: readonly string[]): boolean {
+  const isFragment = second !== undefined && first === 'sql' && SQL_FRAGMENTS.has(second);
+  return rest.length === 0 && (second === undefined ? DRIZZLE_OPERATORS.has(first) : isFragment);
+}
+
+function isPrismaHelper([first, second, ...rest]: readonly string[]): boolean {
   return (
-    isPrismaPackage(pkg) &&
-    first === 'Prisma' &&
-    second !== undefined &&
-    rest.length === 0 &&
-    PRISMA_FRAGMENTS.has(second)
+    first === 'Prisma' && second !== undefined && rest.length === 0 && PRISMA_FRAGMENTS.has(second)
   );
+}
+
+export function isExpressionHelper(pkg: string, { names }: CallView): boolean {
+  if (isDrizzlePackage(pkg)) {
+    return isDrizzleHelper(names);
+  }
+  return isPrismaPackage(pkg) && isPrismaHelper(names);
 }

@@ -16,7 +16,7 @@ function projectOptions(
   }
   const read = ts.readConfigFile(configPath, (file) => ts.sys.readFile(file));
   const parsed = ts.parseJsonConfigFileContent(
-    read.config ?? {},
+    read.config,
     ts.sys,
     path.dirname(configPath),
     base,

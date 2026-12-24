@@ -101,3 +101,94 @@ describe('the Jest console.assert wrapper', () => {
     ]);
   });
 });
+
+const FRAME_URL = import.meta.url.replace('.test.mts', '.mts');
+
+function assertedEntry(recorded: unknown, after: readonly unknown[] | undefined): unknown {
+  class Recording {
+    entries: readonly unknown[] | undefined;
+    assert(): void {
+      this.entries = after;
+    }
+    getBuffer(): readonly unknown[] | undefined {
+      return this.entries;
+    }
+  }
+  withFormattedAssert(Recording);
+  new Recording().assert();
+  return recorded;
+}
+
+describe('the origin of a buffered assertion', () => {
+  it.each([
+    ['is no object', 'text'],
+    ['is null', JSON.parse('null')],
+    ['has no text origin', { origin: 1 }],
+    ['starts in another file', { origin: 'at other (/p/other.js:1:1)\nat more' }],
+  ])('keeps a last entry that %s', (_name, entry: unknown) => {
+    const before = structuredClone(entry);
+
+    expect(assertedEntry(entry, [entry])).toStrictEqual(before);
+  });
+
+  it('drops the first frame when it is the wrapper itself, named by URL', () => {
+    const entry = { origin: `at formattedAssert (${FRAME_URL}:1:1)\nat caller` };
+
+    expect(assertedEntry(entry, [entry])).toStrictEqual({ origin: 'at caller' });
+  });
+
+  it('keeps the entry of an earlier call when the assertion added none', () => {
+    const origin = `at formattedAssert (${FRAME_URL}:1:1)\nat caller`;
+    const entry = { origin };
+    class Full {
+      assert(): void {}
+      getBuffer(): readonly unknown[] {
+        return [entry];
+      }
+    }
+    withFormattedAssert(Full);
+    new Full().assert();
+
+    expect(entry).toStrictEqual({ origin });
+  });
+
+  it.each([
+    ['has no getBuffer', {}],
+    ['gives no list from getBuffer', { getBuffer: () => 'nothing' }],
+  ])('asserts on a console that %s', (_name, members) => {
+    const seen: unknown[] = [];
+    class Plain {
+      assert(...values: readonly unknown[]): void {
+        seen.push(...values);
+      }
+    }
+    withFormattedAssert(Plain);
+
+    Object.assign(new Plain(), members).assert(false, 'bad %s', 'input');
+
+    expect(seen).toStrictEqual([false, 'bad input']);
+  });
+
+  it('leaves a class without assert alone', () => {
+    const silent = { prototype: {} };
+    withFormattedAssert(silent);
+
+    expect(silent.prototype).toStrictEqual({});
+  });
+});
+
+describe('the loader watch', () => {
+  it('does not watch a loader without _load', () => {
+    expect(watchJestConsole({})).toStrictEqual({ watching: false });
+  });
+
+  it.each([['text'], [JSON.parse('null')], [{ BufferedConsole: 1 }]])(
+    'gives back a @jest/console that exports no console class: %j',
+    (loaded: unknown) => {
+      const moduleClass = { _load: (_request: string) => loaded };
+
+      expect(watchJestConsole(moduleClass)).toStrictEqual({ watching: true });
+      expect(moduleClass._load('@jest/console')).toBe(loaded);
+    },
+  );
+});

@@ -52,9 +52,10 @@ function mayBeSkipped(ancestor: TSESTree.Node, below: TSESTree.Node): boolean {
 function isCertain(node: TSESTree.Node, statement: TSESTree.Statement): boolean {
   const chain = [node, ...ancestorsOf(node)];
   const upToStatement = chain.slice(0, chain.indexOf(statement) + 1);
-  return !upToStatement.some(
-    (ancestor, index) => index > 0 && mayBeSkipped(ancestor, upToStatement[index - 1] ?? node),
-  );
+  return !upToStatement.some((inner, index) => {
+    const ancestor = upToStatement[index + 1];
+    return ancestor !== undefined && mayBeSkipped(ancestor, inner);
+  });
 }
 
 function alwaysAwaits(statement: TSESTree.Statement): boolean {
@@ -146,6 +147,14 @@ export const rule: TSESLint.RuleModule<MessageId> = {
   },
   create(context) {
     const { sourceCode } = context;
+    function readState(setter: TSESTree.Identifier, argument: TSESTree.Node) {
+      const pair = setterPair(sourceCode, setter);
+      const state = pair?.hook === 'useState' ? pair.state : undefined;
+      return state?.references.some((reference) => contains(argument, reference.identifier)) ===
+        true
+        ? state
+        : undefined;
+    }
     return {
       CallExpression(node: TSESTree.CallExpression) {
         const statement = node.parent;
@@ -158,9 +167,8 @@ export const rule: TSESLint.RuleModule<MessageId> = {
         ) {
           return;
         }
-        const pair = setterPair(sourceCode, node.callee);
-        const state = pair?.hook === 'useState' ? pair.state : undefined;
-        if (!state?.references.some((reference) => contains(argument, reference.identifier))) {
+        const state = readState(node.callee, argument);
+        if (state === undefined) {
           return;
         }
         const messageId = staleForm(sourceCode, statement, node.callee);

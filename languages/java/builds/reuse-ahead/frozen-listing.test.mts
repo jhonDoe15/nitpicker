@@ -5,6 +5,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createReuseProjects } from '../../adapters/reuse/test-support/reuse-projects.mts';
 import { parseJson } from '../../../../shared/values/readers.mts';
 import { REQUEST_FILE, RESULT_FILE } from './reuse-files.mts';
+import { environmentWithoutGit } from '../../../../shared/test-support/environment/git-free-environment.mts';
 
 const { project } = createReuseProjects();
 
@@ -22,7 +23,7 @@ describe('the listing of a review process', () => {
     root = project({ 'src/First.java': 'class First {}\n' });
     execFileSync('git', ['init', '--quiet'], {
       cwd: root,
-      env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
+      env: { ...environmentWithoutGit(), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
       timeout: 10_000,
     });
   });

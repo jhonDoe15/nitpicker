@@ -304,6 +304,10 @@ ruleTester.run(
         code: 'const client = new WidgetClient();',
         options: [{ compositionRootPattern: '/wiring/' }],
       },
+      {
+        filename: '/repo/src/main/features/handler.ts',
+        code: 'const made = factories[kind](); const other = makeFactory()();',
+      },
     ],
     invalid: [
       {

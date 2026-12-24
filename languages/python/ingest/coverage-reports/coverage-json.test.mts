@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { coverageMetricFinding } from '../../../../shared/ingest/report-records.mts';
 import { ingestCoverageJson } from './coverage-json.mts';
 import { baseMoves, comparisonKey } from './test-support/comparison-views.mts';
 
@@ -139,5 +140,23 @@ describe('coverage.py JSON ingester', () => {
     const after = 'src/shop/audit/records.py';
 
     expect(keysAt(before, new Map([[before, after]]))).toEqual(keysAt(after));
+  });
+});
+
+describe('coverage.py JSON totals that are missing', () => {
+  it('counts no covered lines when the summary names none, and skips a file without one', () => {
+    const text = JSON.stringify({
+      files: { 'a.py': { summary: { num_statements: 2 } }, 'b.py': {} },
+    });
+
+    expect(ingestCoverageJson(text).findings).toEqual([
+      coverageMetricFinding({
+        tool: 'coverage',
+        path: 'a.py',
+        name: 'line-coverage',
+        covered: 0,
+        total: 2,
+      }),
+    ]);
   });
 });

@@ -139,18 +139,20 @@ export function isConstantExpression(expression: string, scanned: Scanned): bool
   if (!/^[A-Za-z_]\w*$/.test(expression)) {
     return false;
   }
+  return isConstantName(expression, scanned);
+}
+
+function isConstantName(name: string, scanned: Scanned): boolean {
   const constants = [
     ...scanned.code.matchAll(
-      new RegExp(
-        String.raw`\bconst\s+val\s+${escapeRegExp(expression)}\s*(?::\s*[\w.]+\s*)?=(?!=)\s*`,
-        'g',
-      ),
+      new RegExp(String.raw`\bconst\s+val\s+${escapeRegExp(name)}\b\s*(:)?`, 'g'),
     ),
   ];
+  const { typed, assigned } = nameDeclarations(scanned, name);
   return (
     constants.length > 0 &&
-    constants.length === nameDeclarations(scanned, expression).assigned.length &&
-    constants.every((match) => isInertInitializer(scanned, match.index + match[0].length))
+    constants.length === assigned.length &&
+    typed.length === constants.filter(([, colon]) => colon !== undefined).length
   );
 }
 
@@ -172,6 +174,9 @@ function nameDeclarations(scanned: Scanned, name: string): DeclaredNames {
 }
 
 function isInertName(name: string, scanned: Scanned, context: InertContext): boolean {
+  if (isConstantName(name, scanned)) {
+    return true;
+  }
   const { typed, assigned } = nameDeclarations(scanned, name);
   if (typed.length > 0) {
     return typed.every((type) => isInertType(type, context.declarations));

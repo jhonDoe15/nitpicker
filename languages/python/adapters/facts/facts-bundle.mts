@@ -3,21 +3,24 @@ import { hash } from '../../../../shared/rules/finding-parts.mts';
 import { named, referenceTargets } from './facts-references.mts';
 import { createResolver } from './facts-resolver.mts';
 import { textOf } from '../../../../shared/values/readers.mts';
-import type {
-  Binding,
-  BundleInput,
-  Definition,
-  FactsBundle,
-  FactsContext,
-  FactsImport,
-  Group,
-  ImportRecord,
-  LinkTarget,
-  ModuleFact,
-  ReferenceContext,
-  Resolver,
-  ScannedFile,
-  Site,
+import { topPackage } from '../../libraries/import-names.mts';
+import {
+  type Binding,
+  type BundleInput,
+  type Definition,
+  type FactsBundle,
+  type FactsContext,
+  type FactsImport,
+  type Group,
+  type ImportRecord,
+  type LinkTarget,
+  type ModuleFact,
+  type ReferenceContext,
+  type Resolver,
+  type ScannedEntry,
+  type ScannedFile,
+  type Site,
+  scannedEntries,
 } from './typed/facts-types.mts';
 import { appendAll } from '../../../../shared/lists/lists.mts';
 
@@ -60,7 +63,7 @@ function definesName(facts: ScannedFile | undefined, name: string): boolean {
 }
 
 function fromImports(
-  file: string,
+  { file, facts }: ScannedEntry,
   statement: FactsImport,
   { resolver, scanned }: ReferenceContext,
 ): LinkTarget[] {
@@ -70,9 +73,7 @@ function fromImports(
   }
   const target = resolver.fileOf(stem);
   const reexported = new Set(
-    (scanned[file]?.exports.reexports ?? [])
-      .filter(({ line }) => line === statement.line)
-      .map(({ name }) => name),
+    facts.exports.reexports.filter(({ line }) => line === statement.line).map(({ name }) => name),
   );
   return statement.aliases.map(({ name, alias }) => {
     const reexport = reexported.has(alias ?? name);
@@ -112,16 +113,15 @@ function withoutWildcards(record: ImportRecord): ImportRecord {
   return { ...record, names: record.names.filter(({ name }) => name !== ANY_NAME) };
 }
 
-function importFacts(file: string, context: FactsContext): ImportRecord[] {
+function importFacts(entry: ScannedEntry, context: FactsContext): ImportRecord[] {
+  const { file, facts } = entry;
   const role = context.roleOf(file);
-  const written = (context.scanned[file]?.imports ?? []).filter(
-    ({ exported }) => exported !== true,
-  );
+  const written = facts.imports.filter(({ exported }) => exported !== true);
   const statements = written.flatMap((statement) => {
     const entries =
       statement.module === null && statement.level === 0
         ? moduleImports(statement, context.resolver)
-        : fromImports(file, statement, context);
+        : fromImports(entry, statement, context);
     return mergedStatements(entries, statement, { file, role });
   });
   const references = referenceTargets(file, context).flatMap(([reference, targets]) =>
@@ -161,14 +161,17 @@ function bindingText(
   return binding.kind === 'module' ? `module:${source}` : `${source}#${binding.name}`;
 }
 
-function definitionFacts(file: string, context: FactsContext): Record<string, unknown>[] {
+function definitionFacts(
+  { file, facts }: ScannedEntry,
+  context: FactsContext,
+): Record<string, unknown>[] {
   if (context.referenceOnly.has(file)) {
     return [];
   }
   const entries = context.entryNames.get(file) ?? new Set<string>();
   const convention = context.isConvention(file);
   const distribution = context.packageOf(file);
-  return (context.scanned[file]?.definitions ?? []).map((definition) => {
+  return facts.definitions.map((definition) => {
     const free = definition.free.map((use) => `${use.name}=${bindingText(file, use, context)}`);
     const text = definitionText(definition);
     return {
@@ -199,7 +202,7 @@ function entryPointNames(
     const attribute = rest.join(':');
     const file = resolver.fileOf(resolver.moduleStem(module));
     if (file !== undefined) {
-      names.set(file, new Set([...(names.get(file) ?? []), attribute.split('.')[0] ?? '']));
+      names.set(file, new Set([...(names.get(file) ?? []), topPackage(attribute)]));
     }
   }
   return names;
@@ -232,21 +235,22 @@ function nearDuplicateUnits(file: string, context: FactsContext): Record<string,
   return (context.scanned[file]?.nearDuplicateUnits ?? []).map((unit) => ({ file, ...unit }));
 }
 
-function docCommentFacts(file: string, context: FactsContext): Record<string, unknown>[] {
+function docCommentFacts(
+  { file, facts }: ScannedEntry,
+  context: FactsContext,
+): Record<string, unknown>[] {
   if (!isProductionSource(file, context)) {
     return [];
   }
-  return (context.scanned[file]?.docComments ?? []).map(
-    ({ line, name, qualifier, lines, detailed, kind }) => ({
-      file,
-      line,
-      name,
-      qualifier,
-      lines,
-      detailed,
-      ...(kind === undefined ? {} : { kind }),
-    }),
-  );
+  return facts.docComments.map(({ line, name, qualifier, lines, detailed, kind }) => ({
+    file,
+    line,
+    name,
+    qualifier,
+    lines,
+    detailed,
+    ...(kind === undefined ? {} : { kind }),
+  }));
 }
 
 export function factsBundle({
@@ -259,7 +263,8 @@ export function factsBundle({
   referenceFiles = [],
   packageOf = () => '',
 }: BundleInput): FactsBundle {
-  const files = Object.keys(scanned).sort();
+  const entries = scannedEntries(scanned);
+  const files = entries.map(({ file }) => file);
   const resolver = createResolver(modules, files);
   function roleOf(file: string): string {
     return isTest(file) ? 'test' : 'production';
@@ -284,9 +289,9 @@ export function factsBundle({
   return {
     modules: files.map((file) => moduleFact(file, context)),
     packages: [{ root: '', published }],
-    definitions: files.flatMap((file) => definitionFacts(file, context)),
-    imports: files.flatMap((file) => importFacts(file, context)),
-    docComments: files.flatMap((file) => docCommentFacts(file, context)),
+    definitions: entries.flatMap((entry) => definitionFacts(entry, context)),
+    imports: entries.flatMap((entry) => importFacts(entry, context)),
+    docComments: entries.flatMap((entry) => docCommentFacts(entry, context)),
     nearDuplicateUnits: files.flatMap((file) => nearDuplicateUnits(file, context)),
   };
 }

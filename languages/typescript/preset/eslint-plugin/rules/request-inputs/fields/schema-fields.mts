@@ -32,16 +32,19 @@ function literalKind(argument: TypeScript.Expression | undefined): Kind | undefi
   return isBoolean ? BOOLEAN : undefined;
 }
 
+function plainKind(call: TypeScript.CallExpression, found: LibraryCall): Kind | undefined {
+  const literal = found.name === 'literal' ? literalKind(call.arguments[0]) : undefined;
+  return found.library.kinds[String(found.name)] ?? literal;
+}
+
 function callProblem(call: TypeScript.CallExpression, found: LibraryCall): Problem | undefined {
   if (found.coerce) {
     return found.name === 'boolean'
       ? { kind: BOOLEAN, cast: true, form: found.display, library: found.library.id }
       : undefined;
   }
-  const kind =
-    (found.name === undefined ? undefined : found.library.kinds[found.name]) ??
-    (found.name === 'literal' ? literalKind(call.arguments[0]) : undefined);
-  const form = found.display ?? `${found.name ?? ''}()`;
+  const kind = plainKind(call, found);
+  const form = found.display ?? `${String(found.name)}()`;
   if (kind === undefined) {
     return undefined;
   }

@@ -59,20 +59,35 @@ const OPENERS = new Map([
   ['{', '}'],
 ]);
 
+type Nesting = { quoted: boolean; readonly closers: (string | undefined)[] };
+
+function nests(nesting: Nesting, character: string): boolean {
+  if (character === '`') {
+    nesting.quoted = !nesting.quoted;
+    return true;
+  }
+  if (nesting.quoted) {
+    return true;
+  }
+  if (OPENERS.has(character)) {
+    nesting.closers.push(OPENERS.get(character));
+    return true;
+  }
+  if (character === nesting.closers.at(-1)) {
+    nesting.closers.pop();
+    return true;
+  }
+  return false;
+}
+
 function topLevelBreaks(text: string, separators: string): number[] {
   const breaks: number[] = [];
-  const closers: (string | undefined)[] = [];
-  let quoted = false;
+  const nesting: Nesting = { quoted: false, closers: [] };
   for (const [index, character] of text.split('').entries()) {
-    if (character === '`') {
-      quoted = !quoted;
-    } else if (!quoted && OPENERS.has(character)) {
-      closers.push(OPENERS.get(character));
-    } else if (!quoted && character === closers.at(-1)) {
-      closers.pop();
-    } else if (
-      !quoted &&
-      closers.length === 0 &&
+    const isStructural = nests(nesting, character);
+    if (
+      !isStructural &&
+      nesting.closers.length === 0 &&
       separators.includes(character) &&
       text[index + 1] === ' '
     ) {
@@ -86,10 +101,13 @@ function sentences(text: string): Sentence[] {
   const ends = topLevelBreaks(text, '.').filter(
     (index) => !ABBREVIATION.test(text.slice(0, index)),
   );
-  return [...ends, text.length - 1].map((end, position) => {
-    const start = position === 0 ? 0 : (ends[position - 1] ?? 0) + 2;
-    return { start, text: text.slice(start, end + 1) };
-  });
+  const found: Sentence[] = [];
+  let start = 0;
+  for (const end of [...ends, text.length - 1]) {
+    found.push({ start, text: text.slice(start, end + 1) });
+    start = end + 2;
+  }
+  return found;
 }
 
 function withoutTrailingProblem(sentence: string): string {
@@ -129,8 +147,8 @@ export function statedAllowedForm(message: string): string | undefined {
     ...part,
     form: withoutTrailingProblem(part.text),
   }));
-  const cut = kept.find(({ form, text }) => form !== text) ?? kept.at(-1);
-  return cut === undefined ? undefined : message.slice(lead.start, cut.start + cut.form.length);
+  const cut = kept.find(({ form, text }) => form !== text) ?? kept.reduce((_, last) => last);
+  return message.slice(lead.start, cut.start + cut.form.length);
 }
 
 /** `fields` with the allowed form its message states, for a rule whose messages lead with their fix. */

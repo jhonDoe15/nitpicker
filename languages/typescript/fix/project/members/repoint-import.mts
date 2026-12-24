@@ -1,3 +1,4 @@
+import type TypeScript from 'typescript';
 import { typescriptApi } from '../../../adapters/typed/typescript-program.mts';
 import { importSpecifier, keptImport } from '../imports/retarget.mts';
 import { referencesTo } from '../model/module-references.mts';
@@ -23,23 +24,34 @@ function withoutElements<T>(elements: Iterable<T>, dropped: Iterable<T>): T[] {
   return [...elements].filter((element) => !removed.has(element));
 }
 
+type NamedImport = {
+  readonly node: TypeScript.ImportDeclaration;
+  readonly clause: TypeScript.ImportClause;
+  readonly bindings: TypeScript.NamedImports;
+};
+
+function namedImport({ kind, node }: ImporterReference): NamedImport | undefined {
+  if (kind !== 'import' || !ts.isImportDeclaration(node)) {
+    return undefined;
+  }
+  const clause = node.importClause;
+  const bindings = clause?.namedBindings;
+  return clause !== undefined && bindings !== undefined && ts.isNamedImports(bindings)
+    ? { node, clause, bindings }
+    : undefined;
+}
+
 function repointEdit(
   context: FixContext,
   project: Project,
   { reference, target, symbols }: Repoint & { readonly reference: ImporterReference },
 ): Planned<ReplaceEdit> {
-  const { importer, kind, node } = reference;
-  const clause = ts.isImportDeclaration(node) ? node.importClause : undefined;
-  const bindings = clause?.namedBindings;
-  if (
-    kind !== 'import' ||
-    !ts.isImportDeclaration(node) ||
-    clause === undefined ||
-    bindings === undefined ||
-    !ts.isNamedImports(bindings)
-  ) {
+  const { importer } = reference;
+  const named = namedImport(reference);
+  if (named === undefined) {
     return declined(`${importer} refers to the module in a form --fix does not repoint`);
   }
+  const { node, clause, bindings } = named;
   const moved = bindings.elements.filter((element) =>
     symbols.includes((element.propertyName ?? element.name).text),
   );

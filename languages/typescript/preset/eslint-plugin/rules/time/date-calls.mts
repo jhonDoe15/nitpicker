@@ -5,7 +5,7 @@ import {
 } from '@typescript-eslint/utils';
 import type TypeScript from 'typescript';
 import type { SourceContext } from '../analysis/constant-resolution.mts';
-import { isIdentifierNamed, type SourceCode } from '../typed/node-views.mts';
+import { isIdentifierNamed, isUndeclared, type SourceCode } from '../typed/node-views.mts';
 import { ts } from '../typed/typescript-views.mts';
 import { propertyName } from './units/unit-nodes.mts';
 import { hasTypeInformation, initializer, variableOf, type Problem } from './time-views.mts';
@@ -46,10 +46,7 @@ function keyText(key: TSESTree.Node): string {
 }
 
 function isGlobal(sourceCode: SourceCode, identifier: TSESTree.Node, name: string): boolean {
-  return (
-    isIdentifierNamed(identifier, name) &&
-    (variableOf(sourceCode, identifier)?.defs.length ?? 0) === 0
-  );
+  return isIdentifierNamed(identifier, name) && isUndeclared(sourceCode, identifier);
 }
 
 function isDateConstruction(sourceCode: SourceCode, node: TSESTree.Node | undefined): boolean {
@@ -172,16 +169,19 @@ function readsZoneKey(pattern: TSESTree.Node): boolean {
   );
 }
 
-function resolvedOptionsRead(call: CallLike): string | undefined {
+function resolvedOptionsCall(call: CallLike): TSESTree.CallExpression | undefined {
   const member = call.parent;
-  const outer =
-    member.type === AST_NODE_TYPES.MemberExpression &&
+  return member.type === AST_NODE_TYPES.MemberExpression &&
     member.object === call &&
     propertyName(member) === 'resolvedOptions' &&
     member.parent.type === AST_NODE_TYPES.CallExpression &&
     member.parent.callee === member
-      ? member.parent
-      : undefined;
+    ? member.parent
+    : undefined;
+}
+
+function resolvedOptionsRead(call: CallLike): string | undefined {
+  const outer = resolvedOptionsCall(call);
   if (outer === undefined) {
     return undefined;
   }
@@ -212,7 +212,10 @@ function staticText(
     return { text: node.value.trim(), complete: true };
   }
   if (node?.type === AST_NODE_TYPES.TemplateLiteral) {
-    const last = node.quasis.at(-1)?.value.cooked ?? '';
+    const last = node.quasis
+      .slice(-1)
+      .map(({ value }) => value.cooked)
+      .join('');
     return {
       text: node.expressions.length === 0 ? last.trim() : last,
       complete: node.expressions.length === 0,

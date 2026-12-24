@@ -53,7 +53,7 @@ function literalAfter(source: string, key: string): string | undefined {
 }
 
 function stringsOf(literal: string): string[] {
-  return [...literal.matchAll(STRING)].map((match) => match[2] ?? '');
+  return [...literal.matchAll(STRING)].map((match) => String(match[2]));
 }
 
 function extraEntries(literal: string): DependencyEntry[] {

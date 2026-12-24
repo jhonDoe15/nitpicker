@@ -39,7 +39,7 @@ function valuesOf(lines: readonly string[], word: string): string[] {
   );
 }
 
-function engineModule({ id, lines, output }: EffectsModuleRun): EngineModule {
+export function engineModule({ id, lines, output }: EffectsModuleRun): EngineModule {
   return {
     id,
     main: valuesOf(lines, 'main'),
@@ -111,7 +111,7 @@ type Call = {
   readonly launch: EngineLaunch;
 };
 
-function once(join: EffectsJoin): EffectsJoin {
+export function once(join: EffectsJoin): EffectsJoin {
   let joined = false;
   return () => {
     if (!joined) {

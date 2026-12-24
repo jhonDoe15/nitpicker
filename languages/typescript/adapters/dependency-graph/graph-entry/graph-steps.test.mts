@@ -10,13 +10,18 @@ import { type GraphRequest, cliSettings, fields, property } from './cli-steps.mt
 import { cruiseGraph } from './cruise-steps.mts';
 import { call, cruiserAt } from './cruiser-source.mts';
 import { withGraphRequest } from '../shared-graph/cruiser-process.mts';
+import { environmentWithoutGit } from '../../../../../shared/test-support/environment/git-free-environment.mts';
 
 const CRUISER_ROOT = path.join(PACKAGE_ROOT, 'node_modules', 'dependency-cruiser');
 const cruiser = cruiserAt(CRUISER_ROOT);
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-graph-steps-')));
 const startDirectory = process.cwd();
 const checkout = path.join(root, 'checkout');
-const HERMETIC = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
+const HERMETIC = {
+  ...environmentWithoutGit(),
+  GIT_CONFIG_GLOBAL: '/dev/null',
+  GIT_CONFIG_NOSYSTEM: '1',
+};
 const NO_CALL = 'dependency-cruiser no longer exports a function the graph entry calls';
 const WEBPACK_FILE = 'webpack.config.cjs';
 const RULES =

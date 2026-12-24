@@ -1,0 +1,1348 @@
+{
+  "id": "inherited-git-environment",
+  "comparedWith": "every other engine rule that needs no types, and what the gate reports with eslint-lint, typescript-typecheck, structure, duplicates, dead-code, repository-hygiene",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 32,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 121,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "hook-run-wrote-the-real-repository",
+      "kind": "fix",
+      "total": 5,
+      "findings": [
+        {
+          "key": "736c496b657b",
+          "rule": "no-inherited-git-environment",
+          "file": "test/update-safety.test.js",
+          "line": 18,
+          "message": "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+          "verdict": "true"
+        },
+        {
+          "key": "057954ccc046",
+          "rule": "no-inherited-git-environment",
+          "file": "test/update-safety.test.js",
+          "line": 19,
+          "message": "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+          "verdict": "true"
+        },
+        {
+          "key": "5d709cc25c38",
+          "rule": "no-inherited-git-environment",
+          "file": "test/update-safety.test.js",
+          "line": 20,
+          "message": "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+          "verdict": "true"
+        },
+        {
+          "key": "e4cc6dde1bf4",
+          "rule": "no-inherited-git-environment",
+          "file": "test/update-safety.test.js",
+          "line": 22,
+          "message": "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+          "verdict": "true"
+        },
+        {
+          "key": "52c9e7bd736d",
+          "rule": "no-inherited-git-environment",
+          "file": "test/update-safety.test.js",
+          "line": 143,
+          "message": "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "1f8e3a068aec",
+          "rule": "eslint-lint/nitpicker/require-test-process-timeout",
+          "file": "test/update-safety.test.js",
+          "line": 18,
+          "message": "Give execSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline. If this is intended, add {\"rule\":\"nitpicker/require-test-process-timeout\",\"paths\":[\"test/update-safety.test.js\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "12d938a403e8",
+          "rule": "nitpicker/hermetic-git-in-tests",
+          "file": "test/update-safety.test.js",
+          "line": 18,
+          "message": "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "056bc94220e2",
+          "rule": "nitpicker/no-git-repository-per-test",
+          "file": "test/update-safety.test.js",
+          "line": 18,
+          "message": "Do not create a git repository in each test or beforeEach. Build a template repository once in beforeAll and copy it per test with cpSync.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "02a56eb802d6",
+          "rule": "nitpicker/require-process-timeout",
+          "file": "test/update-safety.test.js",
+          "line": 18,
+          "message": "Give execSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "1c6e4067e055",
+          "rule": "eslint-lint/nitpicker/require-test-process-timeout",
+          "file": "test/update-safety.test.js",
+          "line": 19,
+          "message": "Give execSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline. If this is intended, add {\"rule\":\"nitpicker/require-test-process-timeout\",\"paths\":[\"test/update-safety.test.js\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "7de6c39975f3",
+          "rule": "nitpicker/hermetic-git-in-tests",
+          "file": "test/update-safety.test.js",
+          "line": 19,
+          "message": "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "efc598bbf870",
+          "rule": "nitpicker/require-process-timeout",
+          "file": "test/update-safety.test.js",
+          "line": 19,
+          "message": "Give execSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "7bcde7461ad7",
+          "rule": "eslint-lint/nitpicker/require-test-process-timeout",
+          "file": "test/update-safety.test.js",
+          "line": 20,
+          "message": "Give execSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline. If this is intended, add {\"rule\":\"nitpicker/require-test-process-timeout\",\"paths\":[\"test/update-safety.test.js\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "84218b4d113f",
+          "rule": "nitpicker/hermetic-git-in-tests",
+          "file": "test/update-safety.test.js",
+          "line": 20,
+          "message": "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "add9078c9990",
+          "rule": "nitpicker/require-process-timeout",
+          "file": "test/update-safety.test.js",
+          "line": 20,
+          "message": "Give execSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "5b32cad91cff",
+          "rule": "eslint-lint/nitpicker/require-test-process-timeout",
+          "file": "test/update-safety.test.js",
+          "line": 22,
+          "message": "Give execSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline. If this is intended, add {\"rule\":\"nitpicker/require-test-process-timeout\",\"paths\":[\"test/update-safety.test.js\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "644f0690b08e",
+          "rule": "nitpicker/hermetic-git-in-tests",
+          "file": "test/update-safety.test.js",
+          "line": 22,
+          "message": "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "9ec0fd06e450",
+          "rule": "nitpicker/require-process-timeout",
+          "file": "test/update-safety.test.js",
+          "line": 22,
+          "message": "Give execSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "926ec6be73ca",
+          "rule": "functional/no-classes",
+          "file": "test/update-safety.test.js",
+          "line": 33,
+          "message": "Unexpected class, use functions not classes.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "1e0cc73d479e",
+          "rule": "functional/no-let",
+          "file": "test/update-safety.test.js",
+          "line": 42,
+          "message": "Unexpected let, use const instead.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "5f0af67d9bd3",
+          "rule": "nitpicker/require-readable-spacing",
+          "file": "test/update-safety.test.js",
+          "line": 43,
+          "message": "Add a blank line around a binding that spans several lines. A blank line at a structural boundary lets a reader see where one step ends; `--fix` inserts it and never removes a blank line.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "34dd4667fa27",
+          "rule": "functional/no-classes",
+          "file": "test/update-safety.test.js",
+          "line": 46,
+          "message": "Unexpected class, use functions not classes.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "ba7762c6295e",
+          "rule": "nitpicker/require-readable-spacing",
+          "file": "test/update-safety.test.js",
+          "line": 46,
+          "message": "Add a blank line around a binding that spans several lines. A blank line at a structural boundary lets a reader see where one step ends; `--fix` inserts it and never removes a blank line.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "7aa98f398842",
+          "rule": "eslint-lint/jest/no-conditional-in-test",
+          "file": "test/update-safety.test.js",
+          "line": 48,
+          "message": "Avoid having conditionals in tests. If this is intended, add {\"rule\":\"jest/no-conditional-in-test\",\"paths\":[\"test/update-safety.test.js\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "f3f940eef035",
+          "rule": "nitpicker/no-throw",
+          "file": "test/update-safety.test.js",
+          "line": 48,
+          "message": "Return a discriminated-union failure result (for example { kind: \"failed\", reason }) instead of throwing.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "4636168b9dad",
+          "rule": "nitpicker/no-production-console",
+          "file": "test/update-safety.test.js",
+          "line": 61,
+          "message": "Use the application logger instead of console. Program output goes through a `{ write(text: string): void }` parameter that the composition root fills with process.stdout or process.stderr. An exception fits only when this module is a script that prints the program output.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "84025b2f2bf0",
+          "rule": "eslint-lint/@typescript-eslint/no-extraneous-class",
+          "file": "test/update-safety.test.js",
+          "line": 63,
+          "message": "Unexpected class with only a constructor. If this is intended, add {\"rule\":\"@typescript-eslint/no-extraneous-class\",\"paths\":[\"test/update-safety.test.js\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "76f8c388a7a9",
+          "rule": "functional/no-classes",
+          "file": "test/update-safety.test.js",
+          "line": 63,
+          "message": "Unexpected class, use functions not classes.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "d8e22da6e966",
+          "rule": "nitpicker/no-throw",
+          "file": "test/update-safety.test.js",
+          "line": 65,
+          "message": "Return a discriminated-union failure result (for example { kind: \"failed\", reason }) instead of throwing.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "8c8b4545d997",
+          "rule": "nitpicker/no-magic-numbers",
+          "file": "test/update-safety.test.js",
+          "line": 70,
+          "message": "No magic number: 1. Name it with a module-level constant: `const SECONDS_PER_DAY = 24 * 60 * 60;` (-1, 0, 1, 2, 10, 100 and 1000, an HTTP status code such as `res.status(404)` and the digits of `toFixed(2)` are allowed). An exception fits only when the number is clear where it is.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "9b1bff296fee",
+          "rule": "nitpicker/require-readable-spacing",
+          "file": "test/update-safety.test.js",
+          "line": 91,
+          "message": "Add a blank line around a binding that spans several lines. A blank line at a structural boundary lets a reader see where one step ends; `--fix` inserts it and never removes a blank line.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "de7df8aa196a",
+          "rule": "nitpicker/no-throw",
+          "file": "test/update-safety.test.js",
+          "line": 92,
+          "message": "Return a discriminated-union failure result (for example { kind: \"failed\", reason }) instead of throwing.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "a95c8428c2ee",
+          "rule": "nitpicker/require-readable-spacing",
+          "file": "test/update-safety.test.js",
+          "line": 94,
+          "message": "Add a blank line around a binding that spans several lines. A blank line at a structural boundary lets a reader see where one step ends; `--fix` inserts it and never removes a blank line.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "e0830a85332a",
+          "rule": "eslint-lint/nitpicker/require-test-process-timeout",
+          "file": "test/update-safety.test.js",
+          "line": 110,
+          "message": "Give execSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline. If this is intended, add {\"rule\":\"nitpicker/require-test-process-timeout\",\"paths\":[\"test/update-safety.test.js\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "964f9d6f705d",
+          "rule": "nitpicker/hermetic-git-in-tests",
+          "file": "test/update-safety.test.js",
+          "line": 110,
+          "message": "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "7dda85b24005",
+          "rule": "nitpicker/require-process-timeout",
+          "file": "test/update-safety.test.js",
+          "line": 110,
+          "message": "Give execSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "0fbef56c0417",
+          "rule": "nitpicker/require-readable-spacing",
+          "file": "test/update-safety.test.js",
+          "line": 110,
+          "message": "Add a blank line around a binding that spans several lines. A blank line at a structural boundary lets a reader see where one step ends; `--fix` inserts it and never removes a blank line.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "b9f1c6b406de",
+          "rule": "nitpicker/require-readable-spacing",
+          "file": "test/update-safety.test.js",
+          "line": 114,
+          "message": "Add a blank line around a binding that spans several lines. A blank line at a structural boundary lets a reader see where one step ends; `--fix` inserts it and never removes a blank line.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "160a12d61c8c",
+          "rule": "nitpicker/no-repeated-string-literal",
+          "file": "test/update-safety.test.js",
+          "line": 118,
+          "message": "The string \"tracked.txt\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "2603483c8c50",
+          "rule": "nitpicker/no-repeated-string-literal",
+          "file": "test/update-safety.test.js",
+          "line": 119,
+          "message": "The string \"untracked.txt\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "95a9eb3f04c1",
+          "rule": "eslint-lint/nitpicker/require-test-process-timeout",
+          "file": "test/update-safety.test.js",
+          "line": 125,
+          "message": "Give execSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline. If this is intended, add {\"rule\":\"nitpicker/require-test-process-timeout\",\"paths\":[\"test/update-safety.test.js\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "82ff4b12051f",
+          "rule": "nitpicker/hermetic-git-in-tests",
+          "file": "test/update-safety.test.js",
+          "line": 125,
+          "message": "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "4dcabe18d642",
+          "rule": "nitpicker/require-process-timeout",
+          "file": "test/update-safety.test.js",
+          "line": 125,
+          "message": "Give execSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "9d41ff884803",
+          "rule": "nitpicker/no-repeated-string-literal",
+          "file": "test/update-safety.test.js",
+          "line": 129,
+          "message": "The string \"MERGE_HEAD\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "092bdf9ea9f6",
+          "rule": "nitpicker/require-readable-spacing",
+          "file": "test/update-safety.test.js",
+          "line": 129,
+          "message": "Add a blank line around a binding that spans several lines. A blank line at a structural boundary lets a reader see where one step ends; `--fix` inserts it and never removes a blank line.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "3c43776cf779",
+          "rule": "nitpicker/no-repeated-string-literal",
+          "file": "test/update-safety.test.js",
+          "line": 132,
+          "message": "The string \"MERGE_HEAD\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "089a5c9c52f8",
+          "rule": "eslint-lint/nitpicker/require-test-process-timeout",
+          "file": "test/update-safety.test.js",
+          "line": 137,
+          "message": "Give execSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline. If this is intended, add {\"rule\":\"nitpicker/require-test-process-timeout\",\"paths\":[\"test/update-safety.test.js\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "537001b1ba1e",
+          "rule": "nitpicker/hermetic-git-in-tests",
+          "file": "test/update-safety.test.js",
+          "line": 137,
+          "message": "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "58aaa5004d40",
+          "rule": "nitpicker/no-repeated-string-literal",
+          "file": "test/update-safety.test.js",
+          "line": 137,
+          "message": "The string \"git rev-parse HEAD\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "5a47d7441fb0",
+          "rule": "nitpicker/require-process-timeout",
+          "file": "test/update-safety.test.js",
+          "line": 137,
+          "message": "Give execSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "c03d37d0712b",
+          "rule": "nitpicker/require-readable-spacing",
+          "file": "test/update-safety.test.js",
+          "line": 137,
+          "message": "Add a blank line around a binding that spans several lines. A blank line at a structural boundary lets a reader see where one step ends; `--fix` inserts it and never removes a blank line.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "76cf3470f731",
+          "rule": "nitpicker/no-repeated-string-literal",
+          "file": "test/update-safety.test.js",
+          "line": 141,
+          "message": "The string \"MERGE_HEAD\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "6f8dbd04ded5",
+          "rule": "nitpicker/require-readable-spacing",
+          "file": "test/update-safety.test.js",
+          "line": 141,
+          "message": "Add a blank line around a binding that spans several lines. A blank line at a structural boundary lets a reader see where one step ends; `--fix` inserts it and never removes a blank line.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "b7673f19ee6b",
+          "rule": "nitpicker/no-repeated-string-literal",
+          "file": "test/update-safety.test.js",
+          "line": 142,
+          "message": "The string \"tracked.txt\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "f7979bba6c5c",
+          "rule": "eslint-lint/nitpicker/require-test-process-timeout",
+          "file": "test/update-safety.test.js",
+          "line": 143,
+          "message": "Give execSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline. If this is intended, add {\"rule\":\"nitpicker/require-test-process-timeout\",\"paths\":[\"test/update-safety.test.js\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "0d22c96d6183",
+          "rule": "nitpicker/hermetic-git-in-tests",
+          "file": "test/update-safety.test.js",
+          "line": 143,
+          "message": "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "5644ba5800a2",
+          "rule": "nitpicker/require-process-timeout",
+          "file": "test/update-safety.test.js",
+          "line": 143,
+          "message": "Give execSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "8ba117a87c0d",
+          "rule": "nitpicker/no-repeated-string-literal",
+          "file": "test/update-safety.test.js",
+          "line": 146,
+          "message": "The string \"MERGE_HEAD\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "temporary-repo-under-hooks",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "56329d5f663c",
+          "rule": "no-inherited-git-environment",
+          "file": "apps/cli/src/features/ai/__tests__/ai-review.test.ts",
+          "line": 13,
+          "message": "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "a5fa0bb99811",
+          "rule": "nitpicker/no-production-imports-in-setup-files",
+          "file": "apps/cli/src/features/ai/__tests__/ai-review.test.ts",
+          "line": 10,
+          "message": "A setup file runs before every test file, so production code imported here is covered without a test. Import vitest in the tests that need it.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "24627bc18e69",
+          "rule": "functional/no-let",
+          "file": "apps/cli/src/features/ai/__tests__/ai-review.test.ts",
+          "line": 12,
+          "message": "Unexpected let, use const instead.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "113629cd5b94",
+          "rule": "nitpicker/no-module-level-let",
+          "file": "apps/cli/src/features/ai/__tests__/ai-review.test.ts",
+          "line": 12,
+          "message": "Use 'const' instead of module-level 'let'. Keep state in a parameter or in an object constructed in the composition root and passed in.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "a760a4fec982",
+          "rule": "nitpicker/no-shared-test-state",
+          "file": "apps/cli/src/features/ai/__tests__/ai-review.test.ts",
+          "line": 12,
+          "message": "Shared mutable state makes tests depend on their order. Keep `repo` inside the test, or declare it without a value and set it in `beforeEach`.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "98bceaf5de9d",
+          "rule": "eslint-lint/nitpicker/require-test-process-timeout",
+          "file": "apps/cli/src/features/ai/__tests__/ai-review.test.ts",
+          "line": 13,
+          "message": "Give execFileSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline. If this is intended, add {\"rule\":\"nitpicker/require-test-process-timeout\",\"paths\":[\"apps/cli/src/features/ai/__tests__/ai-review.test.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "9f84067a7e64",
+          "rule": "nitpicker/hermetic-git-in-tests",
+          "file": "apps/cli/src/features/ai/__tests__/ai-review.test.ts",
+          "line": 13,
+          "message": "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "8eff54c281b6",
+          "rule": "nitpicker/require-process-timeout",
+          "file": "apps/cli/src/features/ai/__tests__/ai-review.test.ts",
+          "line": 13,
+          "message": "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "540ad0017c6b",
+          "rule": "nitpicker/report-module-load-effects",
+          "file": "apps/cli/src/features/ai/__tests__/ai-review.test.ts",
+          "line": 15,
+          "message": "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "ed186f98aa94",
+          "rule": "nitpicker/no-comments",
+          "file": "apps/cli/src/features/ai/__tests__/ai-review.test.ts",
+          "line": 16,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "be32f1e757db",
+          "rule": "nitpicker/no-repeated-string-literal",
+          "file": "apps/cli/src/features/ai/__tests__/ai-review.test.ts",
+          "line": 31,
+          "message": "The string \"commit\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "8e243739de2c",
+          "rule": "nitpicker/no-repeated-string-literal",
+          "file": "apps/cli/src/features/ai/__tests__/ai-review.test.ts",
+          "line": 33,
+          "message": "The string \"switch\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "e75c45e88f3d",
+          "rule": "nitpicker/no-repeated-string-literal",
+          "file": "apps/cli/src/features/ai/__tests__/ai-review.test.ts",
+          "line": 33,
+          "message": "The string \"feature\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "11ab29123b21",
+          "rule": "nitpicker/report-module-load-effects",
+          "file": "apps/cli/src/features/ai/__tests__/ai-review.test.ts",
+          "line": 36,
+          "message": "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "823d13afec8a",
+          "rule": "nitpicker/report-module-load-effects",
+          "file": "apps/cli/src/features/ai/__tests__/ai-review.test.ts",
+          "line": 40,
+          "message": "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "release-script-test",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "0480881a4ae1",
+          "rule": "no-inherited-git-environment",
+          "file": "scripts/r6-release.test.ts",
+          "line": 73,
+          "message": "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "7d74f014a228",
+          "rule": "typescript-typecheck/TS2591",
+          "file": "scripts/r6-release.test.ts",
+          "line": 10,
+          "message": "Cannot find name 'node:fs'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "a566e290d124",
+          "rule": "nitpicker/no-production-imports-in-setup-files",
+          "file": "scripts/r6-release.test.ts",
+          "line": 11,
+          "message": "A setup file runs before every test file, so production code imported here is covered without a test. Import node:os in the tests that need it.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "d574a84cbae0",
+          "rule": "typescript-typecheck/TS2591",
+          "file": "scripts/r6-release.test.ts",
+          "line": 11,
+          "message": "Cannot find name 'node:os'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "2c85e490ae72",
+          "rule": "nitpicker/no-production-imports-in-setup-files",
+          "file": "scripts/r6-release.test.ts",
+          "line": 12,
+          "message": "A setup file runs before every test file, so production code imported here is covered without a test. Import node:path in the tests that need it.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "7a2cd3f898ab",
+          "rule": "typescript-typecheck/TS2591",
+          "file": "scripts/r6-release.test.ts",
+          "line": 12,
+          "message": "Cannot find name 'node:path'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "dbf6c3e571db",
+          "rule": "nitpicker/no-production-imports-in-setup-files",
+          "file": "scripts/r6-release.test.ts",
+          "line": 13,
+          "message": "A setup file runs before every test file, so production code imported here is covered without a test. Import vitest in the tests that need it.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "fa3d6fa5d4c0",
+          "rule": "nitpicker/no-module-level-mutable-state",
+          "file": "scripts/r6-release.test.ts",
+          "line": 15,
+          "message": "Module-level 'fixtures' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "50b0dcc79ba8",
+          "rule": "nitpicker/report-module-load-effects",
+          "file": "scripts/r6-release.test.ts",
+          "line": 16,
+          "message": "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "bb8886ce8224",
+          "rule": "nitpicker/require-readable-spacing",
+          "file": "scripts/r6-release.test.ts",
+          "line": 16,
+          "message": "Add a blank line between these top-level declarations. A blank line at a structural boundary lets a reader see where one step ends; `--fix` inserts it and never removes a blank line.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "b9cdd28f52dd",
+          "rule": "nitpicker/no-magic-numbers",
+          "file": "scripts/r6-release.test.ts",
+          "line": 17,
+          "message": "No magic number: 0. Name it with a module-level constant: `const SECONDS_PER_DAY = 24 * 60 * 60;` (-1, 0, 1, 2, 10, 100 and 1000, an HTTP status code such as `res.status(404)` and the digits of `toFixed(2)` are allowed). An exception fits only when the number is clear where it is.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "cf570dd66ef3",
+          "rule": "nitpicker/require-readable-spacing",
+          "file": "scripts/r6-release.test.ts",
+          "line": 19,
+          "message": "Add a blank line between these top-level declarations. A blank line at a structural boundary lets a reader see where one step ends; `--fix` inserts it and never removes a blank line.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "10ce9b34c666",
+          "rule": "nitpicker/require-readable-spacing",
+          "file": "scripts/r6-release.test.ts",
+          "line": 22,
+          "message": "Add a blank line before this control-flow statement. A blank line at a structural boundary lets a reader see where one step ends; `--fix` inserts it and never removes a blank line.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "2444e59219e5",
+          "rule": "nitpicker/require-readable-spacing",
+          "file": "scripts/r6-release.test.ts",
+          "line": 24,
+          "message": "Add a blank line after the block that ends on the line above. A blank line at a structural boundary lets a reader see where one step ends; `--fix` inserts it and never removes a blank line.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "415aa5922527",
+          "rule": "nitpicker/require-readable-spacing",
+          "file": "scripts/r6-release.test.ts",
+          "line": 26,
+          "message": "Add a blank line before this control-flow statement. A blank line at a structural boundary lets a reader see where one step ends; `--fix` inserts it and never removes a blank line.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "94f58c235c5c",
+          "rule": "eslint-lint/@typescript-eslint/restrict-template-expressions",
+          "file": "scripts/r6-release.test.ts",
+          "line": 44,
+          "message": "Invalid type used in template literal expression. If this is intended, add {\"rule\":\"@typescript-eslint/restrict-template-expressions\",\"paths\":[\"scripts/r6-release.test.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "f5a9d25ed37e",
+          "rule": "nitpicker/no-magic-numbers",
+          "file": "scripts/r6-release.test.ts",
+          "line": 44,
+          "message": "No magic number: 0. Name it with a module-level constant: `const SECONDS_PER_DAY = 24 * 60 * 60;` (-1, 0, 1, 2, 10, 100 and 1000, an HTTP status code such as `res.status(404)` and the digits of `toFixed(2)` are allowed). An exception fits only when the number is clear where it is.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "9143f0c5d691",
+          "rule": "nitpicker/require-readable-spacing",
+          "file": "scripts/r6-release.test.ts",
+          "line": 52,
+          "message": "Add a blank line before this control-flow statement. A blank line at a structural boundary lets a reader see where one step ends; `--fix` inserts it and never removes a blank line.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "edb2b497a776",
+          "rule": "nitpicker/require-readable-spacing",
+          "file": "scripts/r6-release.test.ts",
+          "line": 54,
+          "message": "Add a blank line between these top-level declarations. A blank line at a structural boundary lets a reader see where one step ends; `--fix` inserts it and never removes a blank line.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "ba4243c5ce45",
+          "rule": "eslint-lint/nitpicker/require-test-process-timeout",
+          "file": "scripts/r6-release.test.ts",
+          "line": 55,
+          "message": "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline. If this is intended, add {\"rule\":\"nitpicker/require-test-process-timeout\",\"paths\":[\"scripts/r6-release.test.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "a01ccdc95290",
+          "rule": "nitpicker/no-node-process-per-test",
+          "file": "scripts/r6-release.test.ts",
+          "line": 55,
+          "message": "Do not start a Node process (process.execPath, node, npx or a node_modules/.bin script) from a test or beforeEach. Import the function and call it in-process; start the application as a process only through the AppProcess harness in the test fixtures. An exception fits only when this test checks the process boundary itself (exit codes, signals, stdout).",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "60136749bdde",
+          "rule": "nitpicker/require-process-timeout",
+          "file": "scripts/r6-release.test.ts",
+          "line": 55,
+          "message": "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "8cf7c0ba37b5",
+          "rule": "typescript-typecheck/TS2591",
+          "file": "scripts/r6-release.test.ts",
+          "line": 55,
+          "message": "Cannot find name 'process'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "fcee21d0bd90",
+          "rule": "nitpicker/no-uncollected-tests",
+          "file": "scripts/r6-release.test.ts",
+          "line": 60,
+          "message": "This file defines tests but the test runner does not collect it, so they never run. Rename it `*.test.ts` (or `*.spec.ts`). An exception fits only when another test file runs it on purpose.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "f40278a5f89d",
+          "rule": "nitpicker/report-module-load-effects",
+          "file": "scripts/r6-release.test.ts",
+          "line": 60,
+          "message": "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "156b835529d3",
+          "rule": "nitpicker/require-readable-spacing",
+          "file": "scripts/r6-release.test.ts",
+          "line": 60,
+          "message": "Add a blank line between these top-level declarations. A blank line at a structural boundary lets a reader see where one step ends; `--fix` inserts it and never removes a blank line.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "10a46aa98c91",
+          "rule": "nitpicker/no-magic-numbers",
+          "file": "scripts/r6-release.test.ts",
+          "line": 62,
+          "message": "No magic number: 0. Name it with a module-level constant: `const SECONDS_PER_DAY = 24 * 60 * 60;` (-1, 0, 1, 2, 10, 100 and 1000, an HTTP status code such as `res.status(404)` and the digits of `toFixed(2)` are allowed). An exception fits only when the number is clear where it is.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "36e215b58dfb",
+          "rule": "nitpicker/report-module-load-effects",
+          "file": "scripts/r6-release.test.ts",
+          "line": 64,
+          "message": "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "bd68ad748772",
+          "rule": "nitpicker/no-assertion-in-loop",
+          "file": "scripts/r6-release.test.ts",
+          "line": 67,
+          "message": "This assertion runs once per row of a literal table in a `for...of`: in Vitest, Jest and Mocha write the table as `it.each([...])('name', (row) => { ... })` (or `test.each`), so each row is its own test and a table that comes up empty cannot pass unnoticed; in node:test register one subtest per row (`for (const row of [...]) { await t.test(row.name, () => { ... }); }`). To check one collection instead, assert it whole (`expect(rows).toEqual([...])`). An exception fits only when the loop cannot be replaced by one of these, for example cases generated at run time.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "6925aea30e1a",
+          "rule": "nitpicker/no-magic-numbers",
+          "file": "scripts/r6-release.test.ts",
+          "line": 67,
+          "message": "No magic number: 0. Name it with a module-level constant: `const SECONDS_PER_DAY = 24 * 60 * 60;` (-1, 0, 1, 2, 10, 100 and 1000, an HTTP status code such as `res.status(404)` and the digits of `toFixed(2)` are allowed). An exception fits only when the number is clear where it is.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "e169ae326a3f",
+          "rule": "nitpicker/no-partial-output-assertion",
+          "file": "scripts/r6-release.test.ts",
+          "line": 68,
+          "message": "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "83931430ce88",
+          "rule": "eslint-lint/nitpicker/require-test-process-timeout",
+          "file": "scripts/r6-release.test.ts",
+          "line": 73,
+          "message": "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline. If this is intended, add {\"rule\":\"nitpicker/require-test-process-timeout\",\"paths\":[\"scripts/r6-release.test.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "7c259cca044a",
+          "rule": "nitpicker/hermetic-git-in-tests",
+          "file": "scripts/r6-release.test.ts",
+          "line": 73,
+          "message": "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "9204519f6726",
+          "rule": "nitpicker/require-process-timeout",
+          "file": "scripts/r6-release.test.ts",
+          "line": 73,
+          "message": "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "5b3eb1f50565",
+          "rule": "nitpicker/no-magic-numbers",
+          "file": "scripts/r6-release.test.ts",
+          "line": 88,
+          "message": "No magic number: 0. Name it with a module-level constant: `const SECONDS_PER_DAY = 24 * 60 * 60;` (-1, 0, 1, 2, 10, 100 and 1000, an HTTP status code such as `res.status(404)` and the digits of `toFixed(2)` are allowed). An exception fits only when the number is clear where it is.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "f50b6a7fa1b4",
+          "rule": "nitpicker/require-readable-spacing",
+          "file": "scripts/r6-release.test.ts",
+          "line": 88,
+          "message": "Add a blank line around a binding that spans several lines. A blank line at a structural boundary lets a reader see where one step ends; `--fix` inserts it and never removes a blank line.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "488e7dbee405",
+          "rule": "nitpicker/require-readable-spacing",
+          "file": "scripts/r6-release.test.ts",
+          "line": 89,
+          "message": "Add a blank line before this control-flow statement. A blank line at a structural boundary lets a reader see where one step ends; `--fix` inserts it and never removes a blank line.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "884d71d3d43c",
+          "rule": "nitpicker/require-readable-spacing",
+          "file": "scripts/r6-release.test.ts",
+          "line": 91,
+          "message": "Add a blank line between these top-level declarations. A blank line at a structural boundary lets a reader see where one step ends; `--fix` inserts it and never removes a blank line.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "aed4bd9ce7cf",
+          "rule": "nitpicker/no-magic-numbers",
+          "file": "scripts/r6-release.test.ts",
+          "line": 93,
+          "message": "No magic number: 1. Name it with a module-level constant: `const SECONDS_PER_DAY = 24 * 60 * 60;` (-1, 0, 1, 2, 10, 100 and 1000, an HTTP status code such as `res.status(404)` and the digits of `toFixed(2)` are allowed). An exception fits only when the number is clear where it is.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "e9eb3b60d6c8",
+          "rule": "nitpicker/no-magic-numbers",
+          "file": "scripts/r6-release.test.ts",
+          "line": 96,
+          "message": "No magic number: 40. Name it with a module-level constant: `const SECONDS_PER_DAY = 24 * 60 * 60;` (-1, 0, 1, 2, 10, 100 and 1000, an HTTP status code such as `res.status(404)` and the digits of `toFixed(2)` are allowed). An exception fits only when the number is clear where it is.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "349fd2b02476",
+          "rule": "nitpicker/no-magic-numbers",
+          "file": "scripts/r6-release.test.ts",
+          "line": 100,
+          "message": "No magic number: 5. Name it with a module-level constant: `const SECONDS_PER_DAY = 24 * 60 * 60;` (-1, 0, 1, 2, 10, 100 and 1000, an HTTP status code such as `res.status(404)` and the digits of `toFixed(2)` are allowed). An exception fits only when the number is clear where it is.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "cb959be11f4f",
+          "rule": "nitpicker/report-module-load-effects",
+          "file": "scripts/r6-release.test.ts",
+          "line": 106,
+          "message": "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "a29f3230edd9",
+          "rule": "nitpicker/require-readable-spacing",
+          "file": "scripts/r6-release.test.ts",
+          "line": 106,
+          "message": "Add a blank line between these top-level declarations. A blank line at a structural boundary lets a reader see where one step ends; `--fix` inserts it and never removes a blank line.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "97bc43092cd4",
+          "rule": "nitpicker/no-git-repository-per-test",
+          "file": "scripts/r6-release.test.ts",
+          "line": 108,
+          "message": "Do not create a git repository in each test or beforeEach. Build a template repository once in beforeAll and copy it per test with cpSync.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "520404bae0be",
+          "rule": "nitpicker/no-partial-output-assertion",
+          "file": "scripts/r6-release.test.ts",
+          "line": 115,
+          "message": "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "713279bf1339",
+          "rule": "nitpicker/no-partial-output-assertion",
+          "file": "scripts/r6-release.test.ts",
+          "line": 117,
+          "message": "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "c974bd9ee94d",
+          "rule": "nitpicker/no-magic-numbers",
+          "file": "scripts/r6-release.test.ts",
+          "line": 119,
+          "message": "No magic number: 0. Name it with a module-level constant: `const SECONDS_PER_DAY = 24 * 60 * 60;` (-1, 0, 1, 2, 10, 100 and 1000, an HTTP status code such as `res.status(404)` and the digits of `toFixed(2)` are allowed). An exception fits only when the number is clear where it is.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "59f602e7fe29",
+          "rule": "nitpicker/no-partial-output-assertion",
+          "file": "scripts/r6-release.test.ts",
+          "line": 121,
+          "message": "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "43db6d0b6507",
+          "rule": "nitpicker/no-magic-numbers",
+          "file": "scripts/r6-release.test.ts",
+          "line": 122,
+          "message": "No magic number: 1. Name it with a module-level constant: `const SECONDS_PER_DAY = 24 * 60 * 60;` (-1, 0, 1, 2, 10, 100 and 1000, an HTTP status code such as `res.status(404)` and the digits of `toFixed(2)` are allowed). An exception fits only when the number is clear where it is.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "d169cac2c89b",
+          "rule": "nitpicker/no-repeated-string-literal",
+          "file": "scripts/r6-release.test.ts",
+          "line": 124,
+          "message": "The string \"commit\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "31b918e41a71",
+          "rule": "nitpicker/no-partial-output-assertion",
+          "file": "scripts/r6-release.test.ts",
+          "line": 125,
+          "message": "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "125a7680a66d",
+          "rule": "dead-code/unlisted-dependency",
+          "file": "scripts/r6-release.test.ts",
+          "line": 128,
+          "message": "Package fast-check is imported but not listed in package.json. Add it to dependencies (devDependencies for tests and tooling). If this is intended, add {\"rule\":\"unlisted-dependency\",\"paths\":[\"scripts/r6-release.test.ts\"],\"packages\":[\"fast-check\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "43f004358a34",
+          "rule": "nitpicker/no-production-imports-in-setup-files",
+          "file": "scripts/r6-release.test.ts",
+          "line": 128,
+          "message": "A setup file runs before every test file, so production code imported here is covered without a test. Import fast-check in the tests that need it.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "48f9ee0949b3",
+          "rule": "typescript-typecheck/TS2307",
+          "file": "scripts/r6-release.test.ts",
+          "line": 128,
+          "message": "Cannot find module 'fast-check' or its corresponding type declarations.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "ec96bf8f9547",
+          "rule": "nitpicker/no-production-imports-in-setup-files",
+          "file": "scripts/r6-release.test.ts",
+          "line": 129,
+          "message": "A setup file runs before every test file, so production code imported here is covered without a test. Import ./lib/r6-acceptance.mts in the tests that need it.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "semantic-release-helpers",
+      "kind": "sample",
+      "total": 13,
+      "findings": [
+        {
+          "key": "05ab51348524",
+          "rule": "no-inherited-git-environment",
+          "file": "test/helpers/git-utils.js",
+          "line": 30,
+          "message": "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+          "verdict": "true"
+        },
+        {
+          "key": "bdde3246d162",
+          "rule": "no-inherited-git-environment",
+          "file": "test/helpers/git-utils.js",
+          "line": 32,
+          "message": "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+          "verdict": "true"
+        },
+        {
+          "key": "c5a1588b65e8",
+          "rule": "no-inherited-git-environment",
+          "file": "test/helpers/git-utils.js",
+          "line": 57,
+          "message": "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+          "verdict": "true"
+        },
+        {
+          "key": "8c4f89c02905",
+          "rule": "no-inherited-git-environment",
+          "file": "test/helpers/git-utils.js",
+          "line": 78,
+          "message": "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+          "verdict": "true"
+        },
+        {
+          "key": "0352a9c6d33f",
+          "rule": "no-inherited-git-environment",
+          "file": "test/helpers/git-utils.js",
+          "line": 198,
+          "message": "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+          "verdict": "true"
+        },
+        {
+          "key": "b6cbdf7adfd1",
+          "rule": "no-inherited-git-environment",
+          "file": "test/helpers/git-utils.js",
+          "line": 199,
+          "message": "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+          "verdict": "true"
+        },
+        {
+          "key": "1cef63e3989d",
+          "rule": "no-inherited-git-environment",
+          "file": "test/helpers/git-utils.js",
+          "line": 200,
+          "message": "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+          "verdict": "true"
+        },
+        {
+          "key": "50b3208e457d",
+          "rule": "no-inherited-git-environment",
+          "file": "test/helpers/git-utils.js",
+          "line": 201,
+          "message": "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+          "verdict": "true"
+        },
+        {
+          "key": "3cc3fd2fb8e7",
+          "rule": "no-inherited-git-environment",
+          "file": "test/helpers/git-utils.js",
+          "line": 208,
+          "message": "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+          "verdict": "true"
+        },
+        {
+          "key": "d185eb620002",
+          "rule": "no-inherited-git-environment",
+          "file": "test/helpers/git-utils.js",
+          "line": 209,
+          "message": "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+          "verdict": "true"
+        },
+        {
+          "key": "acd58c403ba4",
+          "rule": "no-inherited-git-environment",
+          "file": "test/helpers/git-utils.js",
+          "line": 210,
+          "message": "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+          "verdict": "true"
+        },
+        {
+          "key": "707c3bc9a769",
+          "rule": "no-inherited-git-environment",
+          "file": "test/helpers/git-utils.js",
+          "line": 211,
+          "message": "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+          "verdict": "true"
+        },
+        {
+          "key": "3f0ba47eb0a0",
+          "rule": "no-inherited-git-environment",
+          "file": "test/helpers/git-utils.js",
+          "line": 212,
+          "message": "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "netlify-build-helpers",
+      "kind": "sample",
+      "total": 7,
+      "findings": [
+        {
+          "key": "36f725eba651",
+          "rule": "no-inherited-git-environment",
+          "file": "packages/testing/src/dir.ts",
+          "line": 20,
+          "message": "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+          "verdict": "true"
+        },
+        {
+          "key": "4cf3e2af1189",
+          "rule": "no-inherited-git-environment",
+          "file": "packages/testing/src/dir.ts",
+          "line": 21,
+          "message": "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+          "verdict": "true"
+        },
+        {
+          "key": "3a4d003bb421",
+          "rule": "no-inherited-git-environment",
+          "file": "packages/testing/src/dir.ts",
+          "line": 22,
+          "message": "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+          "verdict": "true"
+        },
+        {
+          "key": "77cd7e890cce",
+          "rule": "no-inherited-git-environment",
+          "file": "packages/testing/src/dir.ts",
+          "line": 23,
+          "message": "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+          "verdict": "true"
+        },
+        {
+          "key": "200f54da472c",
+          "rule": "no-inherited-git-environment",
+          "file": "packages/testing/src/dir.ts",
+          "line": 24,
+          "message": "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+          "verdict": "true"
+        },
+        {
+          "key": "3fa42a0cd501",
+          "rule": "no-inherited-git-environment",
+          "file": "packages/testing/src/dir.ts",
+          "line": 25,
+          "message": "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+          "verdict": "true"
+        },
+        {
+          "key": "34695f2454e7",
+          "rule": "no-inherited-git-environment",
+          "file": "packages/testing/src/fixture.ts",
+          "line": 157,
+          "message": "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "lerna-integration-tests",
+      "kind": "sample",
+      "total": 3,
+      "findings": [
+        {
+          "key": "3bab9dec9c32",
+          "rule": "no-inherited-git-environment",
+          "file": "libs/commands/create/__tests__/create-command.spec.ts",
+          "line": 24,
+          "message": "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+          "verdict": "true"
+        },
+        {
+          "key": "1fdcebfd02f9",
+          "rule": "no-inherited-git-environment",
+          "file": "libs/commands/create/__tests__/create-command.spec.ts",
+          "line": 174,
+          "message": "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+          "verdict": "true"
+        },
+        {
+          "key": "64e782b9f5ad",
+          "rule": "no-inherited-git-environment",
+          "file": "libs/commands/create/__tests__/create-command.spec.ts",
+          "line": 175,
+          "message": "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "tools-that-run-git-for-the-user",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "commitizen",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "1f8138c6cb06",
+          "rule": "no-inherited-git-environment",
+          "file": "test/tests/protocol.js",
+          "line": 241,
+          "message": "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+          "verdict": "true"
+        },
+        {
+          "key": "4d44aa6fa145",
+          "rule": "no-inherited-git-environment",
+          "file": "test/tests/protocol.js",
+          "line": 243,
+          "message": "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

@@ -2,7 +2,7 @@ import type TypeScript from 'typescript';
 import { typescriptApi } from '../../typed/typescript-program.mts';
 import { nodeChain, enclosingSymbol, findReportedNode, stableSyntaxAnchor } from '../syntax.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
-import { appendAll, addToGroup } from '../../../../../shared/lists/lists.mts';
+import { appendAll } from '../../../../../shared/lists/lists.mts';
 
 type Node = TypeScript.Node;
 type SourceFile = TypeScript.SourceFile;
@@ -46,18 +46,19 @@ const ANY_CHAIN_MESSAGE_ID = 'anyChain';
 const ANY_TYPE = /[`'"]any[`'"]/u;
 const ERROR_TYPE = /\berror\b/u;
 
+function namesAny(text: unknown): boolean {
+  return typeof text === 'string' && ANY_TYPE.test(text) && !ERROR_TYPE.test(text);
+}
+
 function isChainMessage(message: unknown): message is ChainMessage {
   if (typeof message !== 'object' || message === null) {
     return false;
   }
   const ruleId = fieldOf(message, 'ruleId');
-  const text = fieldOf(message, 'message');
   return (
     typeof ruleId === 'string' &&
     CAUSE_ORDER.includes(ruleId) &&
-    typeof text === 'string' &&
-    ANY_TYPE.test(text) &&
-    !ERROR_TYPE.test(text) &&
+    namesAny(fieldOf(message, 'message')) &&
     Number.isInteger(fieldOf(message, 'line')) &&
     Number.isInteger(fieldOf(message, 'column'))
   );
@@ -80,8 +81,17 @@ function reportedNodeOf(message: ChainMessage, sourceFile: SourceFile): Node {
   return stableSyntaxAnchor(findReportedNode(sourceFile, start, end));
 }
 
-function nextToward(current: Node): Node | undefined {
-  if (
+type Wrapping =
+  | TypeScript.PropertyAccessExpression
+  | TypeScript.ElementAccessExpression
+  | TypeScript.CallExpression
+  | TypeScript.NonNullExpression
+  | TypeScript.ParenthesizedExpression
+  | TypeScript.AsExpression
+  | TypeScript.TemplateSpan;
+
+function isWrapping(current: Node): current is Wrapping {
+  return (
     ts.isPropertyAccessExpression(current) ||
     ts.isElementAccessExpression(current) ||
     ts.isCallExpression(current) ||
@@ -89,10 +99,11 @@ function nextToward(current: Node): Node | undefined {
     ts.isParenthesizedExpression(current) ||
     ts.isAsExpression(current) ||
     ts.isTemplateSpan(current)
-  ) {
-    return current.expression;
-  }
-  if (ts.isReturnStatement(current)) {
+  );
+}
+
+function nextToward(current: Node): Node | undefined {
+  if (isWrapping(current) || ts.isReturnStatement(current)) {
     return current.expression;
   }
   return ts.isVariableDeclaration(current) ? current.initializer : undefined;
@@ -260,21 +271,23 @@ function collapsed({
 
 export function collapseAnyChains(messages: readonly unknown[], sourceFile: SourceFile): unknown[] {
   const groups = new Map<string, ChainMessage[]>();
-  const groupingOfMessage = new Map<unknown, Grouping>();
+  const grouped = new Map<unknown, { readonly grouping: Grouping; group: ChainMessage[] }>();
   for (const message of messages.filter(isChainMessage)) {
     const grouping = groupingOf(message, sourceFile);
     if (grouping !== undefined) {
-      groupingOfMessage.set(message, grouping);
-      addToGroup(groups, grouping.key, message);
+      const group = groups.get(grouping.key) ?? [];
+      group.push(message);
+      groups.set(grouping.key, group);
+      grouped.set(message, { grouping, group });
     }
   }
   const emitted = new Set<string>();
   return messages.flatMap((message) => {
-    const grouping = groupingOfMessage.get(message);
-    if (grouping === undefined) {
+    const found = grouped.get(message);
+    if (found === undefined) {
       return [message];
     }
-    const group = groups.get(grouping.key) ?? [];
+    const { grouping, group } = found;
     const first = representative(group);
     if (emitted.has(grouping.key) || first !== message || first === undefined) {
       return [];

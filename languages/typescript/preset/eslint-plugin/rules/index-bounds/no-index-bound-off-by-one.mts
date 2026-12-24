@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { depthFirst, nodeChildren } from '../typed/node-views.mts';
+import { depthFirst, nodeChildren, isWrittenTo } from '../typed/node-views.mts';
 import { enclosingUnit } from '../support/flow/enclosing-unit.mts';
 import { escapeText as escapeRegExp, leaves } from '../support/flow/guard-forms.mts';
 
@@ -16,22 +16,23 @@ const LENGTH_NAMES = new Set(['length', 'size', 'count']);
 const REJECTING = 'rejecting';
 const ACCEPTING = 'accepting';
 
-function ownerOfLength(context: Context, node: TSESTree.Node): string | undefined {
+function lengthMember(node: TSESTree.Node): TSESTree.MemberExpression | undefined {
   const value =
     node.type === AST_NODE_TYPES.CallExpression && node.arguments.length === 0 ? node.callee : node;
-  if (
-    value.type !== AST_NODE_TYPES.MemberExpression ||
-    value.computed ||
-    value.property.type !== AST_NODE_TYPES.Identifier ||
-    !LENGTH_NAMES.has(value.property.name)
-  ) {
-    return undefined;
-  }
-  const { object } = value;
+  return value.type === AST_NODE_TYPES.MemberExpression &&
+    !value.computed &&
+    value.property.type === AST_NODE_TYPES.Identifier &&
+    LENGTH_NAMES.has(value.property.name)
+    ? value
+    : undefined;
+}
+
+function ownerOfLength(context: Context, node: TSESTree.Node): string | undefined {
+  const object = lengthMember(node)?.object;
   const simple =
-    object.type === AST_NODE_TYPES.Identifier ||
-    object.type === AST_NODE_TYPES.MemberExpression ||
-    object.type === AST_NODE_TYPES.ThisExpression;
+    object?.type === AST_NODE_TYPES.Identifier ||
+    object?.type === AST_NODE_TYPES.MemberExpression ||
+    object?.type === AST_NODE_TYPES.ThisExpression;
   return simple ? context.sourceCode.getText(object) : undefined;
 }
 
@@ -79,15 +80,6 @@ function chain(node: TSESTree.Node, operator: '||' | '&&'): TSESTree.Node[] {
   return [...parts].filter((each) => !isOperation(each, operator));
 }
 
-function isWrite(node: TSESTree.MemberExpression): boolean {
-  const { parent } = node;
-  return (
-    (parent.type === AST_NODE_TYPES.AssignmentExpression && parent.left === node) ||
-    parent.type === AST_NODE_TYPES.UpdateExpression ||
-    (parent.type === AST_NODE_TYPES.UnaryExpression && parent.operator === 'delete')
-  );
-}
-
 function isRead(context: Context, node: TSESTree.Node, { index, owner }: Bound): boolean {
   const { sourceCode } = context;
   return (
@@ -95,7 +87,7 @@ function isRead(context: Context, node: TSESTree.Node, { index, owner }: Bound):
     node.computed &&
     sourceCode.getText(node.object) === owner &&
     sourceCode.getText(node.property) === index &&
-    !isWrite(node)
+    !isWrittenTo(node)
   );
 }
 
@@ -138,16 +130,7 @@ function enclosingText(context: Context, node: TSESTree.Node): string {
   return context.sourceCode.getText(enclosingUnit(node));
 }
 
-type Env = {
-  readonly context: Context;
-  readonly reported: WeakSet<TSESTree.Node>;
-};
-
-function report({ context, reported }: Env, found: Bound, messageId: MessageId): void {
-  if (reported.has(found.bound)) {
-    return;
-  }
-  reported.add(found.bound);
+function report(context: Context, found: Bound, messageId: MessageId): void {
   const text = context.sourceCode.getText(found.bound);
   context.report({
     node: found.bound,
@@ -156,38 +139,46 @@ function report({ context, reported }: Env, found: Bound, messageId: MessageId):
   });
 }
 
-function isPaired(env: Env, found: Bound, node: TSESTree.Node): boolean {
-  return hasPairCheck(enclosingText(env.context, node), found);
+function isPaired(context: Context, found: Bound, node: TSESTree.Node): boolean {
+  return hasPairCheck(enclosingText(context, node), found);
 }
 
-function isChecked(env: Env, found: Bound, node: TSESTree.Node): boolean {
-  return isPaired(env, found, node) || hasMove(enclosingText(env.context, node), found);
+function isChecked(context: Context, found: Bound, node: TSESTree.Node): boolean {
+  return isPaired(context, found, node) || hasMove(enclosingText(context, node), found);
 }
 
-function disjunction(env: Env, test: TSESTree.Node, after: readonly TSESTree.Node[]): void {
+function disjunction(
+  context: Context,
+  test: TSESTree.Expression,
+  after: readonly TSESTree.Node[],
+): void {
   const parts = chain(test, '||');
   for (const [at, part] of parts.entries()) {
-    const found = boundOf(env.context, part, REJECTING);
+    const found = boundOf(context, part, REJECTING);
     const later = [...parts.slice(at + 1), ...after];
-    if (found && !isChecked(env, found, part) && reads(env.context, later, found)) {
-      report(env, found, 'rejectsTooLate');
+    if (found && !isChecked(context, found, part) && reads(context, later, found)) {
+      report(context, found, 'rejectsTooLate');
     }
   }
 }
 
-function conjunction(env: Env, test: TSESTree.Node, body: readonly TSESTree.Node[]): void {
+function conjunction(
+  context: Context,
+  test: TSESTree.Expression,
+  body: readonly TSESTree.Node[],
+): void {
   const parts = chain(test, '&&');
-  const checked = LOOPS.has(test.parent?.type ?? '') ? isPaired : isChecked;
+  const checked = LOOPS.has(test.parent.type) ? isPaired : isChecked;
   for (const [at, part] of parts.entries()) {
-    const found = boundOf(env.context, part, ACCEPTING);
+    const found = boundOf(context, part, ACCEPTING);
     const later = [...parts.slice(at + 1), ...body];
-    if (found && !checked(env, found, part) && reads(env.context, later, found)) {
-      report(env, found, 'acceptsTooMuch');
+    if (found && !checked(context, found, part) && reads(context, later, found)) {
+      report(context, found, 'acceptsTooMuch');
     }
   }
 }
 
-function checkLogical(env: Env, node: TSESTree.LogicalExpression): void {
+function checkLogical(context: Context, node: TSESTree.LogicalExpression): void {
   const { parent } = node;
   if (
     parent.type === AST_NODE_TYPES.LogicalExpression ||
@@ -197,9 +188,9 @@ function checkLogical(env: Env, node: TSESTree.LogicalExpression): void {
     return;
   }
   if (node.operator === '||') {
-    disjunction(env, node, []);
+    disjunction(context, node, []);
   } else if (node.operator === '&&') {
-    conjunction(env, node, []);
+    conjunction(context, node, []);
   }
 }
 
@@ -222,23 +213,22 @@ export const rule: TSESLint.RuleModule<MessageId> = {
     },
   },
   create(context) {
-    const env: Env = { context, reported: new WeakSet<TSESTree.Node>() };
     return {
       IfStatement(node) {
         const guards = node.alternate === null && leaves(node.consequent);
-        disjunction(env, node.test, guards ? following(node) : []);
-        conjunction(env, node.test, [node.consequent]);
+        disjunction(context, node.test, guards ? following(node) : []);
+        conjunction(context, node.test, [node.consequent]);
       },
       WhileStatement(node) {
-        conjunction(env, node.test, [node.body]);
+        conjunction(context, node.test, [node.body]);
       },
       ForStatement(node) {
         if (node.test !== null) {
-          conjunction(env, node.test, [node.body]);
+          conjunction(context, node.test, [node.body]);
         }
       },
       LogicalExpression(node) {
-        checkLogical(env, node);
+        checkLogical(context, node);
       },
     };
   },

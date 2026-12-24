@@ -1,5 +1,6 @@
 import type TypeScript from 'typescript';
-import { chainOf, typescriptApi } from '../../../adapters/typed/typescript-program.mts';
+import { typescriptApi } from '../../../adapters/typed/typescript-program.mts';
+import { chainEnd } from '../../../../../shared/traversal.mts';
 import type { Region, TemplateEnv } from './typed/extract-types.mts';
 import { descendants, roleOf, symbolAt } from './syntax.mts';
 
@@ -94,7 +95,7 @@ function isModuleLevel(declaration: TypeScript.Node): boolean {
   if (IMPORT_DECLARATIONS.some((test) => test(declaration))) {
     return true;
   }
-  const node = chainOf(declaration, bindingParent).at(-1) ?? declaration;
+  const node = chainEnd(declaration, bindingParent);
   if (ts.isVariableDeclaration(node)) {
     return isModuleVariable(node);
   }

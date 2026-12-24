@@ -5,7 +5,7 @@ import { eachSide } from '../typed/extract-types.mts';
 import { wholeCandidates } from '../../../../../../shared/fix/recipes/extract/candidates.mts';
 import { wholeExtraction } from './extraction.mts';
 
-const STRATEGY: Strategy<Candidate, WholeInput> = {
+export const wholeStrategy: Strategy<Candidate, WholeInput> = {
   candidatesOf: wholeCandidates,
   inputOf(candidate, found) {
     return {
@@ -24,6 +24,6 @@ export const nearDuplicateExtractRecipe: ProjectRecipe = {
   scope: 'project',
   safety: 'safe',
   plan(context) {
-    return planProject(context, STRATEGY);
+    return planProject(context, wholeStrategy);
   },
 };

@@ -27,6 +27,31 @@ const SCHEMAS = [
   'export declare const shipments: Repository<any>;',
 ].join('\n');
 
+const PARCELS = [
+  "import * as typeorm from 'typeorm';",
+  "import { ManyToOne as Mine } from './own';",
+  "const NAME = 'Computed';",
+  'export interface Parcel { courier: Promise<object> }',
+  "export const ParcelSchema = new typeorm.EntitySchema({ name: 'Parcel', relations: { courier: { lazy: true } } });",
+  'export const Unnamed = new typeorm.EntitySchema<Parcel>({ name: NAME });',
+  'export const Bare = new typeorm.EntitySchema({ relations: { depot: { lazy: true } } });',
+  'export const Empty = new typeorm.EntitySchema;',
+  'export const index = new Map();',
+  'export default class {',
+  '  @typeorm.Column() plain = 0;',
+  '}',
+].join('\n');
+
+const ANONYMOUS = [
+  "import { ManyToOne } from 'typeorm';",
+  "import { ManyToOne as Own } from './own';",
+  'export default class {',
+  '  note = "";',
+  '  @ManyToOne(() => Object, { lazy: true }) parent!: Promise<object>;',
+  '  @Own(() => Object, { lazy: true }) sibling!: Promise<object>;',
+  '}',
+].join('\n');
+
 const SCRIPT_SCHEMA = [
   "const { EntitySchema } = require('typeorm');",
   "module.exports = new EntitySchema({ name: 'Shipment', relations: { carrier: { lazy: true } } });",
@@ -35,6 +60,9 @@ const SCRIPT_SCHEMA = [
 const { tester, typed, typedScript } = typedIoProject('lazy-relation', ENTITIES, {
   'schemas.ts': SCHEMAS,
   'shipment.cjs': SCRIPT_SCHEMA,
+  'own.ts': 'export declare function ManyToOne(type: object, options: object): PropertyDecorator;',
+  'parcels.ts': PARCELS,
+  'anonymous.ts': ANONYMOUS,
 });
 
 const HEADER = [
@@ -47,6 +75,15 @@ const HEADER = [
   'declare function use(value: unknown): void;',
   'declare const loaded: Order[];',
   'declare const base: object;',
+  "import Node from './anonymous';",
+  "import type { Parcel } from './parcels';",
+  'declare const nodes: Repository<Node>;',
+  'declare const parcels: Repository<Parcel>;',
+  'declare const untyped: Repository<any>;',
+  'declare const other: Repository<{ payer: Promise<object> }[]>;',
+  'declare const custom: { find(): Promise<Order[]> };',
+  'declare const relationNames: string[];',
+  'declare const mapperFn: (order: Order) => void;',
   '',
 ].join('\n');
 
@@ -114,6 +151,17 @@ tester.run('no-lazy-relation-in-loop', rule, {
       'const found = await orders.find(); for (const { customer } of found) { use(await customer); }',
       'const found = await orders.find(); for (const order of found) { const { customer = null } = order; use(await customer); }',
       'const found = await orders.find(); for (const order of found) { const { [key]: value } = order; use(await value); }',
+      `const found = await orders.find({ relations: relationNames }); ${loop}`,
+      `const found = await orders.find({ relations: [,] }); ${loop}`,
+      `const found = await orders['find'](); ${loop}`,
+      `const found = await orders.query(); ${loop}`,
+      `const found = await custom.find(); ${loop}`,
+      'declare const local: Order[]; for (const order of local) { use(await order.customer); }',
+      'const current = loaded[0]; let cursor; for (cursor of await orders.find()) { use(await current.customer); }',
+      'const current = loaded[0]; while (busy()) { use(await current.customer); }',
+      'for (const node of await nodes.find()) { use(await node.sibling); }',
+      'for (const list of await other.find()) { use(await list.payer); }',
+      'class Box { #item; async load() { for (const box of await orders.find()) { use(await box.#item); } } }',
     ].map((body) => typed(inRun(body))),
     ...[
       'const found = await orders.find(); for (const order of found) { use(plain(order)); }',
@@ -121,6 +169,9 @@ tester.run('no-lazy-relation-in-loop', rule, {
       'const found = await orders.find(); use(toDto(found[0]));',
       'for (const order of loaded) { use(toDto(order)); }',
       'use(loaded.map(toDto));',
+      'async function total({ total }: Order) { return total; } const found = await orders.find(); use(found.map(total));',
+      'const found = await orders.find(); use(found.map(mapperFn));',
+      'const found = await orders.find(); use(found.map(missing.dto));',
     ].map(withHelpers),
   ],
   invalid: [
@@ -192,6 +243,33 @@ tester.run('no-lazy-relation-in-loop', rule, {
       "const found = await orders.find({ relations: ['customer'] }); for (const order of found) { const { customer: owner } = order; use(await owner); }",
     ),
     invalid(`const found = await orders.findBy({ total: 1 }); ${loop}`),
+    invalid(
+      `const found = await orders.createQueryBuilder('o')['where']('o.total > 0').getMany(); ${loop}`,
+    ),
+    invalid(
+      'for (const node of await nodes.find()) { use(await node.parent); }',
+      "for (const node of await nodes.find({ relations: ['parent'] })) { use(await node.parent); }",
+      { entity: 'entity', relation: 'parent', origin: 'nodes.find()' },
+    ),
+    invalid(
+      'for (const parcel of await parcels.find()) { use(await parcel.courier); }',
+      undefined,
+      {
+        entity: 'Parcel',
+        relation: 'courier',
+        origin: 'parcels.find()',
+      },
+    ),
+    invalid('for (const row of await untyped.find()) { use(await row.payer); }', undefined, {
+      entity: 'Invoice',
+      relation: 'payer',
+      origin: 'untyped.find()',
+    }),
+    invalid('for (const row of await untyped.find()) { use(await row.depot); }', undefined, {
+      entity: 'entity',
+      relation: 'depot',
+      origin: 'untyped.find()',
+    }),
     invalid(
       `const found = await orders.createQueryBuilder('o').where('o.total > 0').getMany(); ${loop}`,
     ),

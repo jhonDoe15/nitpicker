@@ -8,7 +8,7 @@ import {
   type Fields,
   hasField,
 } from '../../../../../shared/values/readers.mts';
-import { attempt, parseToml } from '../project-tool-layers.mts';
+import { attempt, parseToml } from '../layers/project-tool-layers.mts';
 import type {
   ProjectPyright,
   PyrightChain,
@@ -164,7 +164,7 @@ function locate(directories: readonly string[], checker: string): string | undef
 }
 
 function rebaser(root: string, directories: readonly string[], projectRoot: string): Rebase {
-  const ceiling = directories.at(-1) ?? root;
+  const ceiling = String(directories.at(-1));
   return (directory) => {
     const relative = path.relative(ceiling, directory);
     const inside = relative === '' || !(relative.startsWith('..') || path.isAbsolute(relative));

@@ -84,8 +84,13 @@ typedTester.run('no-local-time-zone on Date values', rule, {
     'export const zone = (zone: string) => new Intl.DateTimeFormat("en-US", { timeZone: zone }).resolvedOptions().locale;',
     'class Date { getHours() { return 1; } } export const hours = new Date().getHours();',
     'class Zoned extends Date { override getHours() { return this.getUTCHours(); } }\nexport const hour = (zoned: Zoned) => zoned.getHours();',
+    "export const label = (date: Date) => date.toLocaleDateString('en-US', { 'timeZone': 'UTC' });",
+    'export const hours = (value: any) => value.getHours();',
+    'export const text = (date: Date) => date.toString(16);',
+    'declare function use(value: unknown): void;\nexport const log = () => use(new Intl.DateTimeFormat().resolvedOptions());',
   ].map((code) => typed(code)),
   invalid: [
+    typed('export const at = new Date(`2024-01-01T10:00`);', 'localParse'),
     typed('export const year = (date: Date) => date.getFullYear();', 'localDateMethod', {
       name: 'getFullYear',
       utc: 'getUTCFullYear',

@@ -50,10 +50,29 @@ typescriptRuleTester().run('no-stale-retry-after-conflict', rule, {
         `await orderRepo.save(order);`,
         `for (const item of items) { await orderRepo.save(item); }`,
         `const fresh = await orderRepo.findOneByOrFail({ id }); await orderRepo.save(fresh);`,
+        `await pRetry(() => this.store.save(order), ${CONFLICTS});`,
+        `await pRetry(async () => { await rows[0].save(order); }, ${CONFLICTS});`,
+        `await pRetry(async () => { const row = await load(id); await orderRepo.save(row); }, ${CONFLICTS});`,
+        `await pRetry(async () => { const row = await cache.get(id); await orderRepo.save(row); }, ${CONFLICTS});`,
+        `await pRetry(async () => { let row; await orderRepo.save(row); }, ${CONFLICTS});`,
+        `await pRetry(() => orderRepo.save({ ...build(next) }), ${CONFLICTS});`,
+        `function send(conn) { return pRetry(() => conn.save(order), ${CONFLICTS}); }`,
       ].map(inFunction),
     ),
   ],
   invalid: [
+    {
+      code: inFunction(
+        `await pRetry(async () => { log(next); await sql\`select 1\`; await orderRepo.save(order); }, ${CONFLICTS});`,
+      ),
+      errors: error('stale', 'order'),
+    },
+    {
+      code: inFunction(
+        `await transaction(async (em) => { await pRetry(() => em.save(order), ${CONFLICTS}); });`,
+      ),
+      errors: error('stale', 'order'),
+    },
     {
       code: inFunction(
         `const OPTS = ${CONFLICTS};\nawait pRetry(() => orderRepo.save(order), OPTS);`,
@@ -111,6 +130,12 @@ typescriptRuleTester().run('no-stale-retry-after-conflict', rule, {
     {
       code: inFunction(
         LOOP('const fresh = await orderRepo.findOneBy({ id }); await orderRepo.save(fresh);'),
+      ),
+      errors: error('lost', 'fresh'),
+    },
+    {
+      code: inFunction(
+        `await pRetry(async () => { const fresh = orderRepo.findOneBy({ id }); await orderRepo.save(fresh); }, ${CONFLICTS});`,
       ),
       errors: error('lost', 'fresh'),
     },

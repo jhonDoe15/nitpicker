@@ -11,7 +11,7 @@ import {
   resolveLayoutFor,
 } from '../test-support/fix-test-support.mts';
 import project from './fixtures/project.json' with { type: 'json' };
-import { knipFixStep, type KnipFixSettings } from './knip-fix-step.mts';
+import { knipArguments, knipFixStep, type KnipFixSettings } from './knip-fix-step.mts';
 import { knipFixTypes } from './knip-fix-types.mts';
 import { tempProjects } from '../../preset/eslint-config/test-support/temp-projects.mts';
 import { DEFAULT_PRESET, loadLanguages } from '../../../../core/languages/language-table.mts';
@@ -177,3 +177,11 @@ describe('knipFixStep', () => {
 function readdirNames(root: string): string[] {
   return readdirSync(root).toSorted();
 }
+
+describe('knipArguments', () => {
+  it('fails when knip is not installed', () => {
+    expect(() => knipArguments('knip.json', ['exports'], () => ({ binPath: undefined }))).toThrow(
+      new Error('knip is not installed'),
+    );
+  });
+});

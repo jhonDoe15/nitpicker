@@ -200,7 +200,7 @@ to the session and exits as `java-module` would once the session has written the
 session in the folder, the session runs with another fingerprint, it ends before answering, or it answers that it
 could not serve the request, the caller serves the request in its own process and says why on stderr, so a build
 never loses a source set to the session (a request the session failed on fails the same way there, with the exit
-status of its own `java-module` call). The fingerprint is every setting and debug switch (`--debug build-stats`
+status of its own `java-module` call). The fingerprint is every setting and debug switch (`--debug build-stats` and `build-index`
 aside), the working folder (relative paths in a request) and `JAVA_HOME`.
 
 The inbox is plain files, the same on every platform and from Gradle workers, the Maven runner or Node:
@@ -212,11 +212,14 @@ The inbox is plain files, the same on every platform and from Gradle workers, th
 | `<id>.java-module.json` | caller | a `java-module` request file; written as `<id>.java-module.json.part` and renamed, so the session never reads half a file |
 | `<id>.java-module.json.taken` | session | the request, renamed when the session claims it; removed after the answer |
 | `<id>.effects-module.json` | caller | one module of an `effects` request (with `id` and `output`) and `needs`, the ids of the modules it reads from; written like the request above |
+| `<id>.index-module.json` | caller | one module for the build index (see "The build index"); written like the requests above |
 | `<id>.answer.json` | session | `{"status": "done"}`, or `{"status": "failed", "exit", "reason"}` with the exit status `java-module` would have stopped with; renamed from `.part` once whole; the caller removes it |
-| `finish` | the build | the session serves every request already in the inbox, removes its files, answers a request that arrived meanwhile as failed (its caller serves it) and exits 0 |
+| `finish` | the build | empty, or the plan of the build index. The session serves every request already in the inbox, runs the build phase, removes its files, answers a request that arrived meanwhile as failed (its caller serves it) and exits 0 |
 
 The session also ends when nothing arrives for `--idle-seconds` (600) or the folder is removed, so a build that dies
-leaves no process behind. Each unit runs on a thread and a worker pool of its own, so thread caches never cross units,
+leaves no process behind. While a unit still waits for another it stays six times as long, since a build can take long
+between a module's compile and its request. A build that writes `finish` waits 30 s for the session; one still serving
+keeps its folder, and whoever needs its answers (the effects read of a Gradle run) waits for them. Each unit runs on a thread and a worker pool of its own, so thread caches never cross units,
 and its files are those of a `java-module` process of its own (`tests/java_session.rs` checks the bytes, with units
 in a shuffled order, several in flight, and two class paths that order a shadowed class differently). Class path
 entries are listed once for the session (`types::index::entries`) and kept between units, so later source sets reuse
@@ -234,7 +237,7 @@ project, the Spring architecture rules), as a request of one family, so what the
 again (`buildCallLaunch` and `moduleLaunch` in `shared/engine/module/`). The run's end writes `finish` in every group
 folder, waits for `session.json` to go, and removes the folder. A step with a deadline of its own (the Spring
 architecture rules of a Maven run) keeps its own process, since a session cannot stop one unit. A call that is no
-`java-module` family (`forbidden-apis`, `effects`, ...) and a session that does not come up run as before;
+`java-module` family (`forbidden-apis`, ...; effects have requests of their own, below) and a session that does not come up run as before;
 `NITPICKER_NO_ENGINE_SESSIONS=1` turns sessions off. Modules whose settings differ (`--synthetic-parameter-names`,
 #4478) get their own session until that setting is per request.
 
@@ -248,8 +251,10 @@ view, like a dependency no module compiled. So is one that never arrived, once t
 idle); modules that need each other are then answered too, after one of them stops waiting. Decoded classes are kept
 between requests and dropped, like class path entries, under memory pressure; when a file of an entry changes, the
 session reads every entry again. The answer file of a request is `<id>.answer.json` as above, so ids are unique
-across both kinds of request in an inbox. Gradle and Maven do not
-send these requests yet (#4559).
+across both kinds of request in an inbox. Gradle sends a module's
+request as its `nitpickerEffects` task runs and names the modules of the build whose main classes or jars it compiles
+against; Maven sends all of them after its compile. Both take a missing or unreadable report as the sign to run the
+modules of that JDK in one `effects` command, as without a session (`languages/java/builds/effects/`, #4559).
 
 **Budget.** `--memory-budget-mb` defaults to half the machine's memory (4 GB where it is unknown). A unit's footprint
 is estimated as 48 MB plus 40 times the bytes of its source files (each counted once: the files of its `--files`
@@ -275,6 +280,53 @@ listed classes plus four times the bytes of the class files decoded), `classesPa
 numbers are the process's (Linux), so with several units in flight a unit's peak and classes read include the others'.
 An `effects-module` line has no `files` or `parts`, and `store.effects` counts `classesDecoded`, `decodedAgain` and
 `summariesKept`.
+
+#### The build index
+
+The index (`src/java/index/`, #4445) holds, for every module of a build, its types, members and references, read from
+the class files and, for names only the source shows, from the source files. No runner sends it yet.
+
+One request per module, `<id>.index-module.json`:
+
+```json
+{
+  "id": ":app",
+  "needs": [":lib"],
+  "published": false,
+  "sets": [{ "role": "main", "classes": ["app/build/classes"], "sources": ["app/src/main/java"], "generated": [] }],
+  "resources": ["app/src/main/resources"]
+}
+```
+
+`role` is `main` or `test`. A type whose source is under a `generated` root has the role `Generated`. `published` says
+whether code outside the build uses the module; without it that question is unknown for what such code could reach.
+Every folder listed must exist: a caller leaves out the folders its build does not have. References to `java.*` and
+`jdk.*` are left out. Words of resource files of up to 1 MiB and of string constants are kept, as names reflection can
+use.
+
+The `finish` file, written as `finish.part` and renamed, holds the plan and where the report goes:
+
+```json
+{ "modules": [{ "id": ":lib" }, { "id": ":app", "needs": [":lib"] }], "report": "build-index.json" }
+```
+
+An empty `finish` file runs no build phase. The report counts types, members, references and their bytes per module.
+`--debug build-index=<file>` writes every answer, one symbol a line. A plan that cannot be read or a report that cannot
+be written ends the session with a non-zero exit status and leaves no earlier report behind.
+
+An answer about who uses a symbol is unknown, never "nobody", in these cases:
+
+- A module that could change it is missing from the index or not whole: a folder that is not there, an unreadable class,
+  a source file without a class, or a module sent twice. A missing module hides its own symbols and those of every
+  module it needs. A module the plan does not list is hidden.
+- The symbol is a compile-time constant, because javac copies the value into its readers.
+- Nothing uses a type, and a source file that shows no use of it in its class files names it (a constant read, a local
+  variable, a source-only annotation).
+- Nothing uses a method the platform calls (`equals`, `main`, the serialization methods) or a public or protected method
+  of a type that extends or implements a type from outside the build.
+
+A call to a method counts as a use of every method that overrides it. A call that javac removes, inside a branch that a
+constant switches off, is not seen.
 
 ## Custom rules
 
@@ -1134,8 +1186,8 @@ with clippy. A walk of folders leaves out `target`, `node_modules` and hidden fo
   and comments are left out, and names count by their text, so renamed copies are the near-duplicate rules' job.
   A file the grammar cannot read is handed back as `unparsed`.
 - `rust-structure`: per `fn` (free functions, methods of `impl` and `trait` blocks, a `fn` inside another named
-  `outer::inner`, modules and the `impl`'s type in front: `inner::Cache::get`): lines, parameters (`self`
-  included), statements (the items of every block), control nesting (`if`, `match`, loops; `else if` stays at its
+  `outer::inner`, modules and the `impl`'s type in front: `inner::Cache::get`): lines, parameters (without
+  `self`), statements (the items of every block), control nesting (`if`, `match`, loops; `else if` stays at its
   `if`'s depth), cyclomatic complexity (one per branch, loop, `&&`/`||`, match arm past the first and guard) and
   cognitive complexity as SonarSource defines it (closures add nesting, `else if` and `else` add one, a sequence
   of one logical operator adds one, a labelled `break` or `continue` adds one). A closure counts in its function.

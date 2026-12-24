@@ -119,19 +119,27 @@ function exitsEarlier(context: Context, child: TSESTree.Node, found: Subtraction
   );
 }
 
-function guardsChild(context: Context, child: TSESTree.Node, found: Subtraction): boolean {
+function conditionOver(child: TSESTree.Node): TSESTree.Expression | undefined {
   const { parent } = child;
-  const { sourceCode } = context;
   if (
     parent?.type === AST_NODE_TYPES.IfStatement ||
     parent?.type === AST_NODE_TYPES.ConditionalExpression
   ) {
-    return parent.test !== child && guards(sourceCode.getText(parent.test), found, context);
+    return parent.test === child ? undefined : parent.test;
   }
-  if (parent?.type === AST_NODE_TYPES.LogicalExpression) {
-    return parent.right === child && guards(sourceCode.getText(parent.left), found, context);
-  }
-  return false;
+  return leftGuard(child);
+}
+
+function leftGuard(child: TSESTree.Node): TSESTree.Expression | undefined {
+  const { parent } = child;
+  return parent?.type === AST_NODE_TYPES.LogicalExpression && parent.right === child
+    ? parent.left
+    : undefined;
+}
+
+function guardsChild(context: Context, child: TSESTree.Node, found: Subtraction): boolean {
+  const condition = conditionOver(child);
+  return condition !== undefined && guards(context.sourceCode.getText(condition), found, context);
 }
 
 function isGuarded(context: Context, sink: TSESTree.Node, found: Subtraction): boolean {

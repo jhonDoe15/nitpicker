@@ -3,6 +3,7 @@ import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { escapeRegExp as untypedEscapeRegExp } from '../../../../shared/paths/glob.mts';
 import { stripAnsi as untypedStripAnsi } from '../../../../shared/rules/console/ansi.mts';
+import { writeJsonList } from '../../../../shared/report-output/json-list.mts';
 import { MAX_CONTENT_LENGTH } from '../../adapters/test-runners/v8-coverage/loaded-sources.cjs';
 
 const escapeRegExp: (text: string) => string = untypedEscapeRegExp;
@@ -108,11 +109,9 @@ export function writeReportFile(reportPath: string, entries: readonly unknown[])
   mkdirSync(path.dirname(reportPath), { recursive: true });
   const report = openSync(reportPath, 'w');
   try {
-    writeSync(report, '{"entries":[');
-    for (const [index, entry] of entries.entries()) {
-      writeSync(report, `${index === 0 ? '' : ','}${JSON.stringify(entry)}`);
-    }
-    writeSync(report, ']}\n');
+    writeSync(report, '{"entries":');
+    writeJsonList(report, entries);
+    writeSync(report, '}\n');
   } finally {
     closeSync(report);
   }

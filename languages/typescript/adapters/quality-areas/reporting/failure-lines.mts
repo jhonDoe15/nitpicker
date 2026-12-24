@@ -163,7 +163,7 @@ export function unhandledErrors(output: unknown): UnhandledError[] {
     const end = headers[index + 1]?.index ?? text.length;
     const block = text.slice(header.index + header[0].length, end);
     return {
-      kind: (header[1] ?? '').toLowerCase(),
+      kind: String(header[1]).toLowerCase(),
       message: blockMessage(block),
       file: ORIGIN_PATTERN.exec(block)?.[1],
     };

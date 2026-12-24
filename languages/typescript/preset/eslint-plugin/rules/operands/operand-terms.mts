@@ -33,7 +33,7 @@ const SAFE_TO_REPEAT = new Set<string>(['/', '%', '**', 'in', 'instanceof']);
 
 function repeatable(term: Term): Term {
   return foldTerm<Term>(term, (node, children) => {
-    const isSafe = node.kind === 'binary' && SAFE_TO_REPEAT.has(node.value ?? '');
+    const isSafe = node.kind === 'binary' && SAFE_TO_REPEAT.has(String(node.value));
     return { ...node, children, value: isSafe ? '-' : node.value };
   });
 }

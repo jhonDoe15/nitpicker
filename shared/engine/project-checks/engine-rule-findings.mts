@@ -4,9 +4,13 @@ import type { Finding } from '../../values/findings.mts';
 import { fieldOf, listOf, numberOr, textOf } from '../../values/readers.mts';
 import { findEngine } from '../engine-binary.mts';
 import type { EngineEnvironment, EngineHooks } from '../engine-run.mts';
-import { engineFacts } from '../model/engine-facts.mts';
+import { engineAnswer } from '../model/engine-facts.mts';
 import { NO_ENGINE_REASON } from '../notices/engine-notices.mts';
-import { noteEngineFailure, noteMissingEngine } from '../notices/notice-scope.mts';
+import {
+  noteEngineFailure,
+  noteFailedEngine,
+  noteMissingEngine,
+} from '../notices/notice-scope.mts';
 
 export type ProjectCheckRequest = {
   readonly projectRoot: string;
@@ -39,9 +43,10 @@ function engineRows(
   { step, command, files }: ProjectCheckRun,
   hooks: EngineHooks,
 ): readonly unknown[] {
-  const output = engineFacts(command, { projectRoot, files, environment }, hooks);
+  const request = { projectRoot, files, environment };
+  const { value: output, ended } = engineAnswer(command, request, hooks);
   if (output === undefined) {
-    noteEngineFailure(step, `the engine failed: ${command.join(' ')} did not finish`);
+    noteFailedEngine(step, command.join(' '), ended);
     return [];
   }
   const unread = listOf(fieldOf(output, 'handBacks')).map((entry) =>

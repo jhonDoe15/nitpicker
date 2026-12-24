@@ -1,5 +1,6 @@
 import type TypeScript from 'typescript';
 import { typescriptApi } from '../../../../adapters/typed/typescript-program.mts';
+import { fieldOf } from '../../../../../../shared/values/readers.mts';
 import type { ReplaceEdit } from '../../typed/project-types.mts';
 import { alignRegions } from '../lockstep.mts';
 import {
@@ -14,7 +15,7 @@ import {
   typeArgumentText,
 } from '../render.mts';
 import { templateProblem } from '../scope.mts';
-import { descendants, isTypeScriptFile, normalizedText } from '../syntax.mts';
+import { descendants, isTypeScriptFile } from '../syntax.mts';
 import {
   bodyOf,
   eachSide,
@@ -32,6 +33,7 @@ import {
 import {
   dedentedToLeast,
   helperNameFor,
+  indentOf,
   withLineEndingOf,
   withWidened,
 } from '../typed/typed-views.mts';
@@ -79,15 +81,13 @@ function parameterTypeTexts(
   typeHoles: readonly NamedHole[],
 ): (string | undefined)[] {
   return paired(units[0].parameters, units[1].parameters).map(([parameter, other]) => {
-    if (parameter.type !== undefined && other.type !== undefined) {
+    if (parameter.type !== undefined) {
       return typeText(parameter.type, typeHoles, env.sourceFile);
     }
-    const texts = [parameter, other].map((own) =>
-      own.type === undefined
-        ? symbolTypeString(env.checker, env.checker.getSymbolAtLocation(own.name))
-        : normalizedText(own.type, env.sourceFile),
+    const [own, others] = eachSide([parameter, other], ({ name }) =>
+      symbolTypeString(env.checker, env.checker.getSymbolAtLocation(name)),
     );
-    return texts[0] === texts[1] ? (parameter.type?.getText() ?? texts[0]) : undefined;
+    return own === others ? own : undefined;
   });
 }
 
@@ -113,10 +113,6 @@ function hasValueReturn(unit: UnitNode): boolean {
   );
 }
 
-function identifierText(name: TypeScript.BindingName): string {
-  return ts.isIdentifier(name) ? name.text : name.getText();
-}
-
 type Plan = {
   readonly units: Both<UnitNode>;
   readonly name: string;
@@ -131,7 +127,7 @@ function helperDeclaration(plan: Plan, env: ExtractEnv): string {
   const types = typed ? parameterTypeTexts(units, env, typeHoles) : [];
   const own = units[0].parameters.map(
     (parameter, index) =>
-      `${identifierText(parameter.name)}${types[index] === undefined ? '' : `: ${types[index]}`}`,
+      `${String(fieldOf(parameter.name, 'text'))}${types[index] === undefined ? '' : `: ${types[index]}`}`,
   );
   const extra = holes.map((hole) => holeParameterText(hole, env.checker, { typed, precise }));
   const body = bodyOf(units[0]);
@@ -164,8 +160,7 @@ function bodyReplacement(
   if (!ts.isBlock(body)) {
     return { start, end: body.end, text: call };
   }
-  const lineStart = env.sourceFile.text.lastIndexOf('\n', start - 1) + 1;
-  const indent = /^[ \t]*/u.exec(env.sourceFile.text.slice(lineStart, start))?.[0] ?? '';
+  const indent = indentOf(env.sourceFile.text, start);
   const returns = hasValueReturn(unit) || isAsync(unit);
   return {
     start,

@@ -47,10 +47,11 @@ export function isSizeExpression(text: string): boolean {
   return SIZE_END.test(squeezed(text));
 }
 
-function startsStatement(scanned: TestScanned, offset: number): boolean {
+function startsStatement(scanned: TestScanned, offset: number, body: Span): boolean {
   const { code } = scanned;
   const before = trimmedEnd(scanned, offset);
   if (
+    before === body.start ||
     before === 0 ||
     '{;}'.includes(present(code[before - 1])) ||
     code.startsWith('->', before - 2)
@@ -60,13 +61,16 @@ function startsStatement(scanned: TestScanned, offset: number): boolean {
   return code.slice(before, offset).includes('\n') && !CONTINUES.test(present(code[before - 1]));
 }
 
-export function resultUnused(scanned: TestScanned, from: number, close: number): boolean {
+export function resultUnused(
+  scanned: TestScanned,
+  { from, close, body }: { from: number; close: number; body: Span },
+): boolean {
   const { code } = scanned;
   const nextAt = skipSpace(code, close + 1);
   const next = code[nextAt] ?? '';
   const sameLine = !code.slice(close + 1, nextAt).includes('\n');
   const used = USED.test(next) || (sameLine && INFIX_START.test(next));
-  return startsStatement(scanned, from) && !used;
+  return startsStatement(scanned, from, body) && !used;
 }
 
 function wordStart(scanned: TestScanned, at: number): number {

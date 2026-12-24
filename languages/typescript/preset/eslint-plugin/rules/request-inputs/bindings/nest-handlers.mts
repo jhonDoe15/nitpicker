@@ -87,8 +87,7 @@ export function transportOf(
     const call = decoratorCall(decorator);
     const fromNest = call.base !== undefined && isFromPackage(call.base, NEST);
     const source =
-      (call.name === undefined ? undefined : SOURCES[call.name]) ??
-      (call.name === 'Body' && multipart ? MULTIPART : undefined);
+      SOURCES[String(call.name)] ?? (call.name === 'Body' && multipart ? MULTIPART : undefined);
     if (fromNest && source !== undefined) {
       return { source, arguments: call.arguments };
     }
@@ -167,7 +166,7 @@ function literalMembers(type: TypeScript.TypeLiteralNode): Finding[] {
 }
 
 function typeParts(type: TypeScript.TypeNode | undefined): TypeScript.TypeNode[] {
-  const pending = type === undefined ? [] : [type];
+  const pending = [type].filter((each) => each !== undefined);
   for (const current of pending) {
     if (ts.isUnionTypeNode(current)) {
       appendAll(pending, current.types);

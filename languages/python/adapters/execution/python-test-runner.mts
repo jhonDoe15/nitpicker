@@ -5,15 +5,16 @@ import type { ToolContext } from '../typed/context/tool-context-types.mts';
 import type { PytestProbe } from './typed/project-types.mts';
 import type { SpawnResult } from './typed/process-types.mts';
 import { environmentError } from './python-environment.mts';
+import { insideFolder } from '../../../../shared/paths/contained-path.mts';
 import { TROUBLESHOOTING_ANCHORS } from '../../../../shared/messages/troubleshooting.mts';
-import { probe, probeVersion, VERSION_PATTERN } from './python-process.mts';
+import { probe, probeVersion, VERSION_PATTERN } from './processes/python-process.mts';
 import {
   readOptional,
   readProjectHints,
   ROOT_TEST_DIRECTORIES,
 } from '../../catalog/python-project.mts';
 import { DJANGO_SCRIPT, readDjangoScript } from './python-django.mts';
-import { existingTestFiles, startDirectory } from './python-test-files.mts';
+import { existingTestFiles, startDirectory } from '../configuration/pytest/python-test-files.mts';
 import { JUNIT_REPORT } from '../test-runs/junit-results.mts';
 import { pinnedEnvironmentAddopts, pinnedPytestArguments } from '../test-runs/pytest-pins.mts';
 import {
@@ -55,7 +56,7 @@ function hasPytestFile(projectRoot: string): boolean {
   return (
     conftests.some((file) => existsSync(file)) ||
     existingTestFiles(projectRoot).some((file: string) =>
-      PYTEST_STYLE_TEST.test(readFileSync(path.join(projectRoot, file), 'utf8')),
+      PYTEST_STYLE_TEST.test(readFileSync(insideFolder(projectRoot, file, 'test file'), 'utf8')),
     )
   );
 }
@@ -220,7 +221,7 @@ function unittestCommand(context: ToolContext): string[] {
 function requireRunner(context: ToolContext, runner: string): void {
   if (runnerVersion(context, runner) === 'missing') {
     throw environmentError(
-      `${RUNNER_DISTRIBUTIONS[runner] ?? runner} runs the tests of this project but is not installed in the ${context.launcher.description} environment: install it there, or set "python.testRunner" to the runner the tests use`,
+      `${String(RUNNER_DISTRIBUTIONS[runner])} runs the tests of this project but is not installed in the ${context.launcher.description} environment: install it there, or set "python.testRunner" to the runner the tests use`,
       TROUBLESHOOTING_ANCHORS.pythonToolMissing,
     );
   }

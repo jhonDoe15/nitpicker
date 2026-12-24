@@ -47,9 +47,9 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'Edit the copy as well, or merge the copies into one.',
   ],
   'near-duplicate': [
-    'Two functions proved to be copies from their syntax trees: the same apart from renamed locals, apart from up to four values, sharing a run of statements, or the same logic written another way.',
+    'Two functions proved to be copies from their syntax trees: the same apart from renamed locals, apart from up to four values or types, sharing a run of statements, or the same logic written another way.',
     'A copy keeps a second place to fix every bug and grows apart from the first; agents copy a function and change one literal more often than they extract one.',
-    'Extract one function, with the differing values as parameters, and call it from both places. Java and Kotlin overloads that differ only in primitive, boxed or generic types, and Go functions that differ only in the number type, are a type-specialized family and are not reported.',
+    'Extract one function, with the differing values as parameters, and call it from both places. Where a type cannot be passed as a value (Rust, Java, Kotlin, Go), use a type parameter or a shared trait or supertype. Java and Kotlin overloads that differ only in primitive, boxed or generic types, and Go functions that differ only in the number type, are a type-specialized family and are not reported.',
   ],
   'decided-condition': [
     'A condition that the guards before it in the same function already decide: always true (a redundant check) or always false (dead code).',
@@ -256,6 +256,11 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'A TypeScript union that writes out the strings of a constant array, `Set` or string enum, or a Java string list that writes out the constants of an enum, when one file can see the other.',
     'A value added to one of the two is silently missing from the other.',
     'Derive one from the other: `type Role = (typeof ROLES)[number]`, or build the Java list from `values()`.',
+  ],
+  'repeated-condition': [
+    'One condition on a type of the project, such as `loan.isClosed() || loan.isOverpaid()`, written in several Java files.',
+    'It is a decision about the type; when the decision changes, a copy is missed.',
+    'Give the type one method that answers it and call that.',
   ],
   'restated-schema': [
     'A TypeScript interface or object type that writes out, field by field, what a zod schema of the same name and package already infers.',

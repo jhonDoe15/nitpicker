@@ -1,3 +1,4 @@
+import { appendAll, lastOf } from '../../../../../../shared/lists/lists.mts';
 import { readdirSync, readFileSync, realpathSync, statSync, type Dirent } from 'node:fs';
 import path from 'node:path';
 import type TypeScript from 'typescript';
@@ -11,7 +12,6 @@ import {
 } from '../../../layout.mts';
 import { walkedPaths as untypedWalkedPaths } from '../../../../../../shared/project-files/tree-walk.mts';
 import { reachableNames as untypedReachableNames } from '../../../../../../shared/rules/round-trips/round-trips.mts';
-import { appendAll } from '../../../../../../shared/lists/lists.mts';
 import { attempt } from '../../../../../../shared/values/attempt/attempt.mts';
 import { containedPath } from '../../../../../../shared/paths/contained-path.mts';
 
@@ -62,7 +62,7 @@ function rootName(expression: TypeScript.Node): string | undefined {
       chain.push(inner);
     }
   }
-  const root = chain.at(-1) ?? expression;
+  const root = lastOf(chain, expression);
   return ts.isIdentifier(root) ? root.text : undefined;
 }
 

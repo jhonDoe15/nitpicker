@@ -10,6 +10,7 @@ import {
 import { type Hunk, baseLineOf } from './line-shifts.mts';
 
 import { addToGroup } from '../../../../../shared/lists/lists.mts';
+import { shownCode } from '../../../../../shared/messages/format/shown-code.mts';
 
 type LineRange = readonly [number, number];
 
@@ -33,7 +34,6 @@ type EscapedMutants = { readonly filePath: string; readonly escaped: readonly Mu
 
 const CAUGHT_STATUSES = new Set(['Killed', 'Timeout']);
 const ESCAPED_STATUSES = new Set(['Survived', 'NoCoverage']);
-const CODE_LIMIT = 80;
 
 function startLine(mutant: Mutant): number | undefined {
   return mutant.location?.start?.line;
@@ -161,14 +161,6 @@ function caughtKeys(baseFile: MutationFile | undefined): Set<string> {
   return new Set(keyedMutants(caught, (line) => line).map(({ key }) => key));
 }
 
-function inlineCode(value: unknown): string {
-  const text = String(value).replaceAll(/\s+/gu, ' ').trim();
-  const characters = Array.from(text);
-  const shown =
-    characters.length > CODE_LIMIT ? `${characters.slice(0, CODE_LIMIT).join('')}…` : text;
-  return `\`${shown}\``;
-}
-
 function weakenedMessage(
   filePath: string,
   mutant: Mutant,
@@ -176,7 +168,7 @@ function weakenedMessage(
   const change =
     mutant.original === undefined || mutant.replacement === undefined
       ? `${mutant.mutatorName} mutant`
-      : `${mutant.mutatorName} mutant (${inlineCode(mutant.original)} replaced with ${inlineCode(mutant.replacement)})`;
+      : `${mutant.mutatorName} mutant (\`${shownCode(mutant.original)}\` replaced with \`${shownCode(mutant.replacement)}\`)`;
   const outcome = mutant.status === 'NoCoverage' ? 'no test runs it now' : 'it survives now';
   const allowedForm = 'Restore the assertion that caught it, or add one.';
   const route = exceptionRoute(mutantRuleId(mutant.status), filePath);
@@ -189,7 +181,6 @@ function weakenedFinding(
   filePath: string,
   { mutant, key }: KeyedMutant,
 ): Finding & { readonly allowedForm: string } {
-  const line = startLine(mutant);
   const column = mutant.location?.start?.column;
   return {
     tool: analyzerName,
@@ -198,9 +189,10 @@ function weakenedFinding(
     identity: `weakened|${hash(key)}`,
     ...weakenedMessage(filePath, mutant),
     classification: 'enforceable',
-    ...(typeof line === 'number'
-      ? { location: { line, ...(typeof column === 'number' ? { column } : {}) } }
-      : {}),
+    location: {
+      line: Number(startLine(mutant)),
+      ...(typeof column === 'number' ? { column } : {}),
+    },
   };
 }
 

@@ -7,13 +7,17 @@ const wordsOf: (name: string) => string[] = untypedWordsOf;
 const SOCKETS = new Set(['connection', 'socket', 'ws', 'websocket', 'peer']);
 const DRIVER_HELPERS = new Set(['createParameter', 'createGeneratedMap']);
 
+function rewritesText({ args, textual }: CallView): boolean {
+  const replacement = args[1];
+  const replaces = replacement?.type === 'text' || replacement?.type === 'function';
+  return textual && args.length === 2 && replaces;
+}
+
 function replacesText(view: CallView): boolean {
-  const [pattern, replacement] = view.args;
   if (view.method === undefined || !REPLACERS.has(view.method)) {
     return false;
   }
-  const textual = replacement?.type === 'text' || replacement?.type === 'function';
-  return pattern?.type === 'pattern' || (view.textual && view.args.length === 2 && textual);
+  return view.args[0]?.type === 'pattern' || rewritesText(view);
 }
 
 function sendsOverSocket(view: CallView): boolean {

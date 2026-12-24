@@ -10,7 +10,7 @@ use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::testing_library::nodes::string_literal;
 use bindings::{Bindings, imported_callee_name, module_bindings};
 use main_guard::{guarded_by_main, is_main_guard};
-use member_definitions::is_member_definition;
+use member_definitions::{is_constant_export, is_member_definition};
 use paths::{callee_text, member_path};
 use regex::Regex;
 use std::sync::LazyLock;
@@ -97,7 +97,7 @@ fn statement<'v>(reports: &mut Vec<Report<'v>>, scopes: &Scopes, node: Node<'v>,
         let skipped = node.text("directive").is_some()
             || expression.is_none_or(|expression| expression.is("AwaitExpression"))
             || (common_js_exports && expression.is_some_and(is_common_js_export))
-            || expression.is_some_and(|expression| is_member_definition(scopes, expression));
+            || expression.is_some_and(|expression| is_member_definition(scopes, expression) || is_constant_export(scopes, expression));
         if !skipped {
             let message = format!("Top-level expression executes work during module loading.{ENTRY_HINT}");
             reports.push((node, message, Vec::new()));

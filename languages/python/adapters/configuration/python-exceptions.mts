@@ -4,7 +4,7 @@ import {
   applyFindingExceptions,
   findingPaths,
   globMatcher,
-} from '../typed/runner/exception-views.mts';
+} from '../typed/views/exception-views.mts';
 import type { Finding } from '../../../../shared/values/findings.mts';
 import { RUFF_SELECTOR } from '../../catalog/rules/python-rule-ids.mts';
 

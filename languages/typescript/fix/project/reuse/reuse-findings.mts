@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { checkoutModulePath as untypedCheckoutModulePath } from '../../../../../shared/paths/checkout-module.mts';
-import { fieldOf } from '../../../../../shared/values/readers.mts';
+import { fieldOf, moduleExporting } from '../../../../../shared/values/readers.mts';
 import type { FixContext } from '../typed/project-types.mts';
 import type { ToolFinding } from '../typed/reuse-views.mts';
 
@@ -13,20 +13,24 @@ type ReuseFindings = (
   environment: unknown,
 ) => readonly ToolFinding[];
 
-function isReuseModule(value: unknown): value is { readonly reuseFindings: ReuseFindings } {
-  return typeof fieldOf(value, 'reuseFindings') === 'function';
+export function findingLine({
+  location,
+}: {
+  readonly location?: ToolFinding['location'] | undefined;
+}): number {
+  return location?.line ?? 1;
 }
 
 export function reuseFindingsFor(context: FixContext, rule: string): ToolFinding[] {
-  const loaded: unknown = require(
-    checkoutModulePath(
-      path.join(import.meta.dirname, '../../../preset/structure/reuse/reuse-findings.mjs'),
+  const { reuseFindings } = moduleExporting<{ readonly reuseFindings: ReuseFindings }>(
+    require(
+      checkoutModulePath(
+        path.join(import.meta.dirname, '../../../preset/structure/reuse/reuse-findings.mjs'),
+      ),
     ),
+    'reuseFindings',
+    'The reuse findings module does not export reuseFindings',
   );
-  if (!isReuseModule(loaded)) {
-    throw new TypeError('The reuse findings module does not export reuseFindings');
-  }
-  const { reuseFindings } = loaded;
   const environment = fieldOf(context.inputs, 'policyEnvironment') ?? {};
   return reuseFindings(
     { projectRoot: context.projectRoot, analyzerName: 'structure' },

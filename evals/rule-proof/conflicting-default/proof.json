@@ -1,0 +1,92 @@
+{
+  "issue": 5036,
+  "language": "java",
+  "gate": [
+    "repository-hygiene"
+  ],
+  "rules": [
+    "conflicting-default"
+  ],
+  "runner": "command",
+  "command": [
+    "stated-values",
+    "--project",
+    "{dir}",
+    "--files",
+    "{list}",
+    "--out",
+    "{out}",
+    "--rules",
+    "conflicting-default"
+  ],
+  "expect": "Reports one setting that one module reads with two different literal defaults. No wrong reports.",
+  "cases": [
+    {
+      "name": "conductor-summary-serialization",
+      "kind": "seeded",
+      "repo": "https://github.com/conductor-oss/conductor",
+      "commit": "7619a7da4b06494c849e9c512269bbd34bd2fe38",
+      "files": [
+        "common/src/main/java/com/netflix/conductor/common/utils/SummaryUtil.java",
+        "common/src/main/java/com/netflix/conductor/common/utils/EnvUtils.java"
+      ],
+      "patch": "summary-serialization.patch",
+      "at": [
+        {
+          "file": "common/src/main/java/com/netflix/conductor/common/utils/SummaryUtil.java",
+          "lines": [
+            1,
+            60
+          ]
+        }
+      ]
+    },
+    {
+      "name": "conductor-environment-prefix",
+      "kind": "seeded",
+      "repo": "https://github.com/conductor-oss/conductor",
+      "commit": "7619a7da4b06494c849e9c512269bbd34bd2fe38",
+      "files": [
+        "core/src/main/java/com/netflix/conductor/core/env/EnvVariableEnvironmentDAO.java",
+        "core/src/main/java/com/netflix/conductor/metrics/MetricsCollector.java"
+      ],
+      "patch": "environment-prefix.patch",
+      "at": [
+        {
+          "file": "core/src/main/java/com/netflix/conductor/metrics/MetricsCollector.java",
+          "lines": [
+            1,
+            60
+          ]
+        }
+      ]
+    },
+    {
+      "name": "jetlinks-memory-watermark",
+      "kind": "sample",
+      "repo": "https://github.com/jetlinks/jetlinks-community",
+      "commit": "06785eb570254d8f756f8b226957b1e479cc13d0",
+      "files": [
+        "jetlinks-components/common-component/src/main/java/org/jetlinks/community/utils/CryptoUtils.java",
+        "jetlinks-components/common-component/src/main/java/org/jetlinks/community/utils/DateMathParser.java",
+        "jetlinks-components/common-component/src/main/java/org/jetlinks/community/utils/ErrorUtils.java",
+        "jetlinks-components/common-component/src/main/java/org/jetlinks/community/utils/FormatUtils.java",
+        "jetlinks-components/common-component/src/main/java/org/jetlinks/community/utils/MessageTypeMatcher.java",
+        "jetlinks-components/common-component/src/main/java/org/jetlinks/community/utils/SqlSecurityUtils.java",
+        "jetlinks-components/common-component/src/main/java/org/jetlinks/community/utils/SystemUtils.java"
+      ]
+    },
+    {
+      "name": "conductor-common-utils",
+      "kind": "sample",
+      "repo": "https://github.com/conductor-oss/conductor",
+      "commit": "7619a7da4b06494c849e9c512269bbd34bd2fe38",
+      "files": [
+        "common/src/main/java/com/netflix/conductor/common/utils/EnvUtils.java",
+        "common/src/main/java/com/netflix/conductor/common/utils/ExternalPayloadStorage.java",
+        "common/src/main/java/com/netflix/conductor/common/utils/SummaryUtil.java",
+        "common/src/main/java/com/netflix/conductor/common/utils/TaskUtils.java"
+      ]
+    }
+  ]
+}

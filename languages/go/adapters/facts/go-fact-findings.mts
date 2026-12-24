@@ -1,11 +1,12 @@
 import { RULE_IDS } from '../../../../shared/policy.mts';
 import { sharedFactFindings as untypedSharedFactFindings } from '../../../../shared/rules/facts/evaluate.mts';
 import { PUBLIC_FACES } from '../../../../shared/rules/features/feature-roles.mts';
-import { inspectBaseline, readInspect, readTestRun } from '../typed/go-readers.mts';
-import { goUnitFacts } from '../typed/go-unit-readers.mts';
+import { inspectBaseline, readInspect } from '../structure/go-inspect.mts';
+import { readTestRun } from '../tests/go-test.mts';
+import { goUnitFacts } from '../near-duplicates/go-unit-facts.mts';
 import { goFacts } from './go-facts.mts';
 import { registeredFactRules } from '../typed/shared-readers.mts';
-import type { FindingRow, GoFacts } from '../go-types.mts';
+import type { FindingRow, GoFacts, InspectContext } from '../go-types.mts';
 
 const sharedFactFindings: (
   facts: unknown,
@@ -20,9 +21,7 @@ type Policy = {
 };
 type FactsLike = Omit<GoFacts, 'constrained'> & { constrained?: readonly string[] };
 type Baseline = { facts?: FactsLike | undefined; movesFile?: string };
-type ReadContext = {
-  reportRoot: string;
-  projectRoot: string;
+type ReadContext = InspectContext & {
   module: string;
   snapshot: string;
   baselineMovesFile?: string | undefined;

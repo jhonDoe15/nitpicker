@@ -225,6 +225,7 @@ export const strictEslintRuleIds = [
   'nitpicker/require-process-timeout',
   'nitpicker/no-unguarded-option-list',
   'nitpicker/no-growing-process-arguments',
+  'nitpicker/no-inherited-git-environment',
   'nitpicker/no-wrapper-only-timeout',
   'nitpicker/no-head-cut-error-output',
   'nitpicker/require-compiler-file-name',

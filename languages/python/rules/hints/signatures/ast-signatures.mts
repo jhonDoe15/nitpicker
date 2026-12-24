@@ -52,7 +52,7 @@ function mutationDescription(subject = ''): string {
     : `\`${mutation}\` changes the argument the caller passed to \`${owner}\``;
 }
 
-function domainMutationDescription(subject = ''): string {
+function domainMutationDescription(subject: string): string {
   const [, mutation = subject, owner] = OWNED_MUTATION.exec(subject) ?? [];
   return owner === undefined
     ? `\`${subject}\` changes a value the domain function was given`

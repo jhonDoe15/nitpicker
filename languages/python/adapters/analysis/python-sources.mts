@@ -97,7 +97,7 @@ export function functionText(
     .slice(start - 1, end)
     .map((line) => line.trimEnd());
   const indent = smallest(
-    lines.filter((line) => line !== '').map((line) => (/^\s*/.exec(line)?.[0] ?? '').length),
+    lines.filter((line) => line !== '').map((line) => line.length - line.trimStart().length),
   );
   return lines.map((line) => line.slice(indent)).join('\n');
 }

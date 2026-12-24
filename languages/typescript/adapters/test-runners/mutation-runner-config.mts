@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { objectOf, parseJson } from '../../../../shared/values/readers.mts';
+import { objectOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
 import { mochaMutationOptions, projectMocha } from './typed/runner-tools.mts';
 import type { RunnerCommand, TestOptions } from './typed/runner-types.mts';
 import type { RunnerName } from '../../preset/test-runner/typed/command-types.mts';
@@ -54,9 +54,8 @@ function relativeFiles(options: TestOptions, files: readonly string[]): string[]
   );
 }
 
-function optionValue(tokens: readonly string[], index: number): string | undefined {
-  const token = tokens[index] ?? '';
-  return token.includes('=') ? token.slice(token.indexOf('=') + 1) : tokens[index + 1];
+function optionValue(token: string, next: string | undefined): string | undefined {
+  return token.includes('=') ? token.slice(token.indexOf('=') + 1) : next;
 }
 
 export function unsupportedMutationRunner(
@@ -94,9 +93,10 @@ function jestConfigSource(command: RunnerCommand): {
   }
   const tokens = command.arguments_;
   const configIndex = tokens.findIndex((token) =>
-    JEST_CONFIG_OPTIONS.has(token.split('=')[0] ?? token),
+    JEST_CONFIG_OPTIONS.has(textOf(token.split('=')[0])),
   );
-  const value = configIndex === -1 ? undefined : optionValue(tokens, configIndex);
+  const [option, next] = configIndex === -1 ? [] : tokens.slice(configIndex);
+  const value = option === undefined ? undefined : optionValue(option, next);
   if (value === undefined) {
     return { projectType: CUSTOM };
   }

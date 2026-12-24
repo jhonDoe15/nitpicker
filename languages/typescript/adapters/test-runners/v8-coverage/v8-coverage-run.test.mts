@@ -31,6 +31,54 @@ function coverageEnvironment(
   };
 }
 
+const FAKE_TYPESCRIPT = [
+  "exports.findConfigFile = () => 'tsconfig.json';",
+  'exports.sys = {};',
+  'exports.getParsedCommandLineOfConfigFile = () => undefined;',
+  'exports.convertCompilerOptionsFromJson = () => ({ options: {} });',
+  'exports.getEmitScriptTarget = () => 1;',
+  'exports.ScriptTarget = { ES2022: 9 };',
+].join('\n');
+
+function compilerOptionsWith(
+  files: Readonly<Record<string, unknown>>,
+  environment: Environment,
+): string | undefined {
+  const projectRoot = projects.project(
+    { 'package.json': { name: 'p' }, ...files },
+    { linkDependencies: false },
+  );
+  const coverage = startV8Coverage(testOptions({ projectRoot }), {
+    environment,
+    arguments_: [],
+    nodeArguments: [],
+  });
+  coverage.remove();
+  return coverage.environment['TS_NODE_COMPILER_OPTIONS'];
+}
+
+describe('the ts-node options of a coverage run', () => {
+  const fake = { 'node_modules/typescript/index.js': FAKE_TYPESCRIPT };
+
+  it('raises the target when TypeScript cannot parse the config file', () => {
+    expect(compilerOptionsWith(fake, {})).toBe(
+      '{"target":"es2022","useDefineForClassFields":false}',
+    );
+  });
+
+  it.each([
+    [
+      'with a TypeScript that does not load',
+      { 'node_modules/typescript/index.js': 'throw 1;' },
+      {},
+    ],
+    ['with options that are not JSON', fake, { TS_NODE_COMPILER_OPTIONS: '{' }],
+    ['with options that are no object', fake, { TS_NODE_COMPILER_OPTIONS: '1' }],
+  ])('changes nothing in a project %s', (_name, files, environment: Environment) => {
+    expect(compilerOptionsWith(files, environment)).toBe(environment['TS_NODE_COMPILER_OPTIONS']);
+  });
+});
+
 describe('the node options of a coverage run', () => {
   it('preloads the source recorder with --require so require hooks still load the tests', () => {
     expect(coverageEnvironment('es2022', {}).nodeArguments).toEqual([

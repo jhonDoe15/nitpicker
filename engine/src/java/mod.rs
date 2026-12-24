@@ -1,9 +1,11 @@
 pub mod bytecode;
+pub mod conditions;
 pub mod context;
 pub mod errorprone;
 pub mod checkstyle;
 pub mod cpd;
 pub mod effects;
+pub mod index;
 pub mod class_graph;
 pub mod jar_annotations;
 pub mod forbidden_apis;
