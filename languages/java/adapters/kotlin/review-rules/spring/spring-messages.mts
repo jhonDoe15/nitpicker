@@ -1,7 +1,7 @@
 import * as springRules from '../../../../catalog/kotlin/rules/spring-review-names.mts';
 const ALLOWED: Record<string, string> = {
   [springRules.SPRING_CONSTRUCTOR_INJECTION]:
-    'Inject through the primary constructor into private val properties. Do not put @Autowired, @Inject, @Resource or @Value on properties, lateinit vars or setter functions, and drop @Autowired from the only constructor.',
+    'Inject through the primary constructor into private val properties. Do not put @Autowired, @Inject, @Resource or @Value on properties, lateinit vars or setter functions, and drop @Autowired from the only constructor. In a companion object Spring skips them and only logs it, so the value never arrives.',
   [springRules.SPRING_IMMUTABLE_BEANS]:
     'Make this property of a bean a val. Beans are shared singletons, so keep per-call state in locals.',
   [springRules.SPRING_NO_SERVICE_LOCATOR]:
