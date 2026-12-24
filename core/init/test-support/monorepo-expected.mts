@@ -232,6 +232,7 @@ export const POLYGLOT_WORKFLOW = workflow([
   WITH,
   '          distribution: temurin',
   '          java-version: 21',
+  '          verify-signature: true',
   '      - run: python -m pip install -e .',
   '        working-directory: api',
   "      - run: python -m pip install coverage mypy pytest 'mutmut>=3,<4'",

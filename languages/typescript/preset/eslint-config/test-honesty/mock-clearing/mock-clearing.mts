@@ -1,13 +1,15 @@
 import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { projectFilePaths } from '../../typed/files/file-views.mts';
+import { firstCaptures } from '../../../../../../shared/values/text/captures.mts';
 
 const RUNNER_CONFIG =
   /^(?:vite(?:st)?(?:\.[\w-]+)?\.config|vitest\.(?:workspace|projects)|jest\.config(?:\.[\w-]+)?)\.[cm]?[jt]s(?:on)?$/u;
 const MANIFEST = 'package.json';
-const CLEARING_FLAG = /\b(?:clearMocks|resetMocks|mockReset|restoreMocks)['"]?\s*:(?!\s*false\b)/u;
+const CLEARING_FLAG = /\b(?:clearMocks|resetMocks|mockReset)['"]?\s*:(?!\s*false\b)/u;
 const CLEARING_CALL =
-  /\b(?:clearAllMocks|resetAllMocks|restoreAllMocks|mockClear|mockReset|mockRestore|resetCalls)\b(?!['"]\s*:)/u;
+  /\b(?:clearAllMocks|resetAllMocks|mockClear|mockReset|mockRestore|resetCalls)\b(?!['"]\s*:)/u;
+const RESTORING = /\b(?:restoreMocks['"]?\s*:(?!\s*false\b)|restoreAllMocks\b(?!['"]\s*:))/u;
 const SELF_CLEARING_RUNNERS = /"(?:react-scripts|@craco\/craco|react-app-rewired)"\s*:/u;
 const SPECIFIERS = /(?:\bfrom\s+|\brequire\(\s*|\bimport\(\s*)['"]([^'"]+)['"]/gu;
 const PATH_LITERALS = /['"`](?:<rootDir>\/)?([^'"`\s]+\.[cm]?[jt]sx?|\.{1,2}\/[^'"`\s.]+)['"`]/gu;
@@ -46,14 +48,13 @@ const TOOLING = new RegExp(
 const CODE_EXTENSIONS = ['', '.ts', '.mts', '.cts', '.js', '.mjs', '.cjs', '.tsx', '.jsx'];
 const INDEX_FILES = CODE_EXTENSIONS.slice(1).map((extension) => `/index${extension}`);
 
+type Clearing = 'clears' | 'restores';
+export type MockClearingScope = { readonly scope: string; readonly clearing: Clearing };
+
 function readText(file: string): string | undefined {
   return statSync(file, { throwIfNoEntry: false })?.isFile() === true
     ? readFileSync(file, 'utf8')
     : undefined;
-}
-
-function matchesOf(text: string, pattern: RegExp): string[] {
-  return [...text.matchAll(pattern)].map(([, value]) => String(value));
 }
 
 type Related = { readonly file: string; readonly text: string };
@@ -67,8 +68,8 @@ function resolvedFile(candidates: readonly string[]): Related | undefined {
 
 function directlyRelated(file: string, text: string, projectRoot: string): Related[] {
   const directory = path.dirname(file);
-  const relative = matchesOf(text, SPECIFIERS).filter((specifier) => specifier.startsWith('.'));
-  const literals = matchesOf(text, PATH_LITERALS);
+  const relative = firstCaptures(text, SPECIFIERS).filter((specifier) => specifier.startsWith('.'));
+  const literals = firstCaptures(text, PATH_LITERALS);
   return [
     ...relative.map((specifier) => resolvedFile([path.resolve(directory, specifier)])),
     ...literals.map((literal) =>
@@ -96,7 +97,7 @@ function relatedTexts(configFile: string, text: string, projectRoot: string): st
 }
 
 function hasUnknownBase(text: string): boolean {
-  const packages = matchesOf(text, SPECIFIERS).filter(
+  const packages = firstCaptures(text, SPECIFIERS).filter(
     (specifier) => !(specifier.startsWith('.') || specifier.startsWith('/')),
   );
   return (
@@ -104,7 +105,7 @@ function hasUnknownBase(text: string): boolean {
       (specifier) =>
         PROJECT_ALIAS.test(specifier) ||
         (SHARED_CONFIG.test(specifier) && !TOOLING.test(specifier)),
-    ) || matchesOf(text, PRESETS).some((preset) => !KNOWN_PRESETS.test(preset))
+    ) || firstCaptures(text, PRESETS).some((preset) => !KNOWN_PRESETS.test(preset))
   );
 }
 
@@ -116,16 +117,19 @@ function manifestClears(text: string): boolean {
   return SELF_CLEARING_RUNNERS.test(text) || (text.includes('"jest"') && CLEARING_FLAG.test(text));
 }
 
-function configClears(file: string, projectRoot: string): boolean {
-  return [readText(file)]
-    .filter((text) => text !== undefined)
-    .some((text) =>
-      path.basename(file) === MANIFEST
-        ? manifestClears(text)
-        : clears(text) ||
-          hasUnknownBase(text) ||
-          relatedTexts(file, text, projectRoot).some(clears),
-    );
+function clearingOf(file: string, projectRoot: string): Clearing | undefined {
+  const text = [readText(file)].join('');
+  if (path.basename(file) === MANIFEST) {
+    if (manifestClears(text)) {
+      return 'clears';
+    }
+    return text.includes('"jest"') && RESTORING.test(text) ? 'restores' : undefined;
+  }
+  const texts = [text, ...relatedTexts(file, text, projectRoot)];
+  if (hasUnknownBase(text) || texts.some(clears)) {
+    return 'clears';
+  }
+  return texts.some((each) => RESTORING.test(each)) ? 'restores' : undefined;
 }
 
 function isRunnerConfig(file: string): boolean {
@@ -133,9 +137,11 @@ function isRunnerConfig(file: string): boolean {
   return name === MANIFEST || RUNNER_CONFIG.test(name);
 }
 
-export function mockClearingScopes(projectRoot: string): string[] {
+export function mockClearingScopes(projectRoot: string): MockClearingScope[] {
   return projectFilePaths(projectRoot)
     .filter(isRunnerConfig)
-    .filter((file) => configClears(path.join(projectRoot, ...file.split('/')), projectRoot))
-    .map((file) => path.posix.dirname(file));
+    .flatMap((file) => {
+      const clearing = clearingOf(path.join(projectRoot, ...file.split('/')), projectRoot);
+      return clearing === undefined ? [] : [{ scope: path.posix.dirname(file), clearing }];
+    });
 }
