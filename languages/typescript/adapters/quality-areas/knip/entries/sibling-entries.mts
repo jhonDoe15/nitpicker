@@ -5,9 +5,9 @@ import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import { GIT_TIMEOUT_MS } from '../../../../../../shared/processes/deadlines.mts';
 import { loadPackages } from '../../../../preset/unused-api/workspace/packages.mts';
 import { projectFilesUnder } from '../typed/entry-views.mts';
+import { CODE_FILE } from '../../../../../../shared/patterns/file-patterns.mts';
 
 const CODE = '{ts,tsx,mts,cts,js,jsx,mjs,cjs}';
-const SOURCE_FILE = /\.[cm]?[jt]sx?$/u;
 const TEST_FILE =
   /(?:^|\/)(?:__tests__|__mocks__|tests?|e2e)\/|\.(?:test|spec|stories|story)\.[^/]+$/u;
 const SKIPPED = new Set(['node_modules', '.git', 'dist', 'build', 'coverage']);
@@ -64,7 +64,7 @@ function gitSubpaths(workspace: Workspace, name: string): Set<string> | undefine
     result.stdout.split('\n').flatMap((line) => {
       const split = line.indexOf('\0');
       const file = line.slice(0, split);
-      if (split < 0 || !SOURCE_FILE.test(file) || TEST_FILE.test(file)) {
+      if (split < 0 || !CODE_FILE.test(file) || TEST_FILE.test(file)) {
         return [];
       }
       return [...line.slice(split + 1).matchAll(pattern)].map(([, subpath = '']) => subpath);
@@ -79,7 +79,7 @@ function scannedFiles(siblings: readonly string[]): string[] {
       skipDirectory: (_absolute, entry) => SKIPPED.has(entry.name),
     }).filter((file) => {
       const relative = path.relative(directory, file).split(path.sep).join('/');
-      return SOURCE_FILE.test(relative) && !TEST_FILE.test(relative);
+      return CODE_FILE.test(relative) && !TEST_FILE.test(relative);
     }),
   );
 }
@@ -109,7 +109,7 @@ function entryGlobs(subpath: string, sourceRoots: readonly string[]): string[] {
     ...sourceRoots.filter((root) => root !== '.').map((root) => `${root}/${clean}`),
   ];
   return bases.flatMap((base) =>
-    SOURCE_FILE.test(base) ? [base] : [`${base}.${CODE}`, `${base}/index.${CODE}`],
+    CODE_FILE.test(base) ? [base] : [`${base}.${CODE}`, `${base}/index.${CODE}`],
   );
 }
 

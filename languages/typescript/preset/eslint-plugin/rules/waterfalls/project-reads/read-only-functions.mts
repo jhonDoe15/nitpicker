@@ -9,6 +9,7 @@ import type { FunctionNode } from '../../typed/node-views.mts';
 import { isFunction } from '../../typed/syntax-views.mts';
 import { exportedFunction, type Found, type FunctionLookup } from './exported-functions.mts';
 import { isReadOnlyBody, type IsRead } from './read-only-bodies.mts';
+import { SCRIPT_FILE } from '../../../../../../../shared/patterns/file-patterns.mts';
 
 type Resolution = { readonly kind: string; readonly path?: string };
 
@@ -16,13 +17,12 @@ const resolveModuleSpecifier: (written: string, containingFile: string) => Resol
   untypedResolve;
 const MAX_CHARACTERS = 500_000;
 const MAX_HOPS = 4;
-const SOURCE = /\.(?:[cm]?[jt]s|[jt]sx)$/u;
 const programs: StampedCache<TSESTree.Program | undefined> = new Map();
 const verdicts = new WeakMap<TSESTree.Node, Map<string, { readonly readOnly: boolean }>>();
 
 function readProgram(path: string): TSESTree.Program | undefined {
   const read = readTextFile(path);
-  return read.kind === 'read' && read.text.length <= MAX_CHARACTERS && SOURCE.test(path)
+  return read.kind === 'read' && read.text.length <= MAX_CHARACTERS && SCRIPT_FILE.test(path)
     ? parseProgram(read.text, path).ast
     : undefined;
 }

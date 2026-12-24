@@ -1303,7 +1303,7 @@ The TypeScript steps run in the analyzer's own process, so they hand their notic
 `noteMissingEngine` and `noteFailedEngine` (`shared/engine/notices/notice-scope.mts`) add it to the scope that
 `withEngineNotices` opens with `AsyncLocalStorage` (one store per process, kept on `globalThis`, so a policy module
 loaded from another path shares it), one per step (failed wins). `writeAdapterReport`
-(`languages/typescript/adapters/typed/static-checks.mts`) opens that scope around every analyzer report, names each
+(`languages/typescript/adapters/typed/output/adapter-output.mts`) opens that scope around every analyzer report, names each
 notice after the analyzer (`--analyzer-name`), and adds them to the report's `runNotes` and as `engine-unavailable`
 tool errors, like the Java run. Every ESLint analyzer runs its own lint pass, so each one reports its own notice. The
 steps are `typescript-lint` (the lint pass answers every file for the engine's rules with no findings, so neither the

@@ -1,16 +1,17 @@
+import { DEPENDENCY_SEGMENT } from '../../../adapters/patterns/node-patterns.cjs';
+
 type SourceFileFacts = { readonly fileName: string; readonly isDeclarationFile: boolean };
 
 export type MemberFacts = {
   readonly declarations?: readonly { getSourceFile(): SourceFileFacts }[] | undefined;
 };
 
-const DEPENDENCY = /[\\/]node_modules[\\/]/u;
 const DEFAULT_LIBRARY = /(?:^|[\\/])lib\.[\w.]*\.d\.ts$/u;
 
 function isLibraryFile(source: SourceFileFacts): boolean {
   return (
     source.isDeclarationFile &&
-    (DEPENDENCY.test(source.fileName) || DEFAULT_LIBRARY.test(source.fileName))
+    (DEPENDENCY_SEGMENT.test(source.fileName) || DEFAULT_LIBRARY.test(source.fileName))
   );
 }
 

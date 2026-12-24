@@ -1,8 +1,8 @@
 import { textOf } from '../../../shared/values/readers.mts';
+import { COMMENT_LINE } from '../../../shared/patterns/text-patterns.mts';
 const MODULE_SPECIFIER =
   /^\s*(?:import|export)\b[^'"`]*(['"])|^[^'"`]*\b(?:require|import)\(\s*(['"])/;
 const OPENS_BLOCK = /\{\s*(?:\/\/.*)?$/;
-const COMMENT_LINE = /^\s*(?:\/\/|\/\*|\*)/;
 const PARENTHESIZED_PARAMETER = /\(\s*[A-Za-z_$][\w$]*\s*\)\s*=>/g;
 const BARE_PARAMETER =
   /(?:^|[\s,=:([{]|\?\?|&&|\|\|)(?<!\)\s*:\s*|\bis\s+)(?:async\s+)?[A-Za-z_$][\w$]*\s*=>/gm;

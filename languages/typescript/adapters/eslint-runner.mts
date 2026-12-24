@@ -1,13 +1,12 @@
 import path from 'node:path';
 import { type EslintOptions, parseArguments } from './eslint/arguments.mts';
 import { realpathSync, statSync } from 'node:fs';
+import { prepareSnapshotDependencies, removeSnapshotDependencies } from './typed/static-checks.mts';
 import {
   type AdapterOutput,
   isInvokedModule,
-  prepareSnapshotDependencies,
-  removeSnapshotDependencies,
   writeAdapterFindings,
-} from './typed/static-checks.mts';
+} from './typed/output/adapter-output.mts';
 import { PACKAGE_ROOT } from '../../../core/tooling/tool-resolution.mts';
 import { checkoutModulePath } from '../../../shared/paths/checkout-module.mts';
 import {

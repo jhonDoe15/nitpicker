@@ -8,6 +8,10 @@ import {
 } from '../../../preset/layout.mts';
 import { configFileGlobsFor as untypedConfigFileGlobsFor } from '../../../preset/eslint-config/policy/production-policy.mts';
 import type { FixContext, FixInputs, FixLayout, Project } from '../typed/project-types.mts';
+import {
+  CODE_FILE,
+  DEPENDENCY_FOLDER_PATH,
+} from '../../../../../shared/patterns/file-patterns.mts';
 
 type ProjectSettings = {
   readonly projectRoot: string;
@@ -60,7 +64,7 @@ export function createProject({ projectRoot, files, read, javascript }: ProjectS
 
   function nameOf(file: string): string | undefined {
     const relative = toPosix(path.relative(projectRoot, file));
-    return isInside(relative) && !/(?:^|\/)node_modules\//u.test(relative) ? relative : undefined;
+    return isInside(relative) && !DEPENDENCY_FOLDER_PATH.test(relative) ? relative : undefined;
   }
 
   return {
@@ -105,8 +109,6 @@ export function withProject<T>(context: FixContext, work: (project: Project) => 
 export function layoutOf(inputs: FixInputs = {}): FixLayout {
   return inputs.layout ?? resolveLayoutFor();
 }
-
-const CODE_FILE = /\.[cm]?[jt]sx?$/u;
 
 export function isCodeFile(name: string): boolean {
   return CODE_FILE.test(name);
