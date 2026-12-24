@@ -54,28 +54,34 @@ const DEPENDENCY_SELECTIONS = [
   'dependencies/no-dev-dependency-in-production',
 ];
 
+function gathered(read: () => Gathered['inputs']): Pick<Gathered, 'inputs' | 'toolErrors'> {
+  try {
+    return { inputs: read(), toolErrors: [] };
+  } catch (error) {
+    return { inputs: {}, toolErrors: [fixFailure('python-recipe-inputs', error)] };
+  }
+}
+
 function recipeInputs(
   context: ToolContext,
   files: readonly FixFile[],
   selectedRules: readonly string[],
-): Gathered {
-  try {
-    return {
-      inputs: {
-        pythonDocstrings: docstringInputs(context, files),
-        ...(selectedRules.some((rule) => DEPENDENCY_SELECTIONS.includes(rule))
-          ? { pythonDependencies: dependencyInputs(context) }
-          : {}),
-        ...(selectedRules.includes('mypy/unused-ignore')
-          ? { pythonUnusedIgnores: unusedIgnoreInputs(context, files) }
-          : {}),
-      },
-      toolErrors: [],
-      notes: [],
-    };
-  } catch (error) {
-    return { inputs: {}, toolErrors: [fixFailure('python-recipe-inputs', error)], notes: [] };
-  }
+): Pick<Gathered, 'inputs' | 'toolErrors'> {
+  const docstrings = gathered(() => ({ pythonDocstrings: docstringInputs(context, files) }));
+  const dependencies = gathered(() =>
+    selectedRules.some((rule) => DEPENDENCY_SELECTIONS.includes(rule))
+      ? { pythonDependencies: dependencyInputs(context) }
+      : {},
+  );
+  const unusedIgnores = gathered(() =>
+    selectedRules.includes('mypy/unused-ignore')
+      ? { pythonUnusedIgnores: unusedIgnoreInputs(context, files) }
+      : {},
+  );
+  return {
+    inputs: { ...docstrings.inputs, ...dependencies.inputs, ...unusedIgnores.inputs },
+    toolErrors: [docstrings, dependencies, unusedIgnores].flatMap(({ toolErrors }) => toolErrors),
+  };
 }
 
 function firstLine(error: unknown): string {
@@ -132,7 +138,7 @@ function recipeStep({
     headPolicy: settings.headPolicy,
     selectedRules,
   });
-  const gathered = recipeInputs(context, files, selectedRules);
+  const recipeData = recipeInputs(context, files, selectedRules);
   const commented = commentedCode(context, files, selectedRules);
   const recipes = runRecipes({
     projectRoot: settings.projectRoot,
@@ -142,12 +148,12 @@ function recipeStep({
     preset: settings.config.preset ?? 'python',
     selectedRules,
     accepts,
-    inputs: { ...shared.inputs, ...gathered.inputs, ...commented.inputs },
+    inputs: { ...shared.inputs, ...recipeData.inputs, ...commented.inputs },
   });
   return {
     files: recipes.files,
     fixedFindings: recipes.fixedFindings,
-    toolErrors: [...shared.toolErrors, ...gathered.toolErrors, ...recipes.toolErrors],
+    toolErrors: [...shared.toolErrors, ...recipeData.toolErrors, ...recipes.toolErrors],
     notes: [...commented.notes, ...recipes.notes],
   };
 }
