@@ -189,7 +189,9 @@ describe('a dry run that is stopped before it ends', () => {
       },
     });
 
-    await expect(running).rejects.toThrow(/^stopped$/u);
+    await expect(running).rejects.toThrow(
+      /^--fix --dry-run could not restore .*a\.txt: changed while the dry run ran, left as is$/u,
+    );
     expect(contents).toEqual([left]);
   });
 });
