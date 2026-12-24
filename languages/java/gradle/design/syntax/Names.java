@@ -1,4 +1,4 @@
-package nitpicker.designfacts;
+package nitpicker.designfacts.syntax;
 
 import com.sun.source.tree.*;
 import java.util.*;
@@ -8,7 +8,6 @@ public final class Names {
 
   public static String typeText(Tree type) {
     return switch (type) {
-      case null -> null;
       case PrimitiveTypeTree primitive ->
           primitive.getPrimitiveTypeKind().name().toLowerCase(Locale.ROOT);
       case ParameterizedTypeTree parameterized -> typeText(parameterized.getType());
@@ -44,15 +43,23 @@ public final class Names {
     return String.join(".", segments.subList(from, segments.size()));
   }
 
+  public static boolean delegates(MethodTree method) {
+    if (method.getBody() == null || method.getBody().getStatements().isEmpty()) {
+      return false;
+    }
+    return method.getBody().getStatements().get(0).toString().startsWith("this(");
+  }
+
   public static List<String> segments(Tree tree) {
-    LinkedList<String> parts = new LinkedList<>();
+    List<String> parts = new ArrayList<>();
     Tree current = tree;
     while (current instanceof MemberSelectTree select) {
-      parts.addFirst(select.getIdentifier().toString());
+      parts.add(select.getIdentifier().toString());
       current = rawType(select.getExpression());
     }
     if (current instanceof IdentifierTree identifier) {
-      parts.addFirst(identifier.getName().toString());
+      parts.add(identifier.getName().toString());
+      Collections.reverse(parts);
       return parts;
     }
     return List.of();
@@ -69,8 +76,39 @@ public final class Names {
     return current;
   }
 
+  public static Set<String> typeVars(List<? extends TypeParameterTree> declared) {
+    Set<String> names = new HashSet<>();
+    for (TypeParameterTree variable : declared) {
+      names.add(variable.getName().toString());
+    }
+    return names;
+  }
+
   public static boolean isThis(Tree tree) {
     return tree instanceof IdentifierTree identifier && identifier.getName().contentEquals("this");
+  }
+
+  public static @Nullable String returnedName(@Nullable BlockTree body) {
+    if (body == null || body.getStatements().size() != 1) {
+      return null;
+    }
+    if (!(body.getStatements().get(0) instanceof ReturnTree statement)
+        || statement.getExpression() == null) {
+      return null;
+    }
+    return ownName(unparen(statement.getExpression()));
+  }
+
+  private static @Nullable String ownName(Tree expression) {
+    if (expression instanceof IdentifierTree identifier) {
+      return identifier.getName().toString();
+    }
+    if (expression instanceof MemberSelectTree select
+        && unparen(select.getExpression()) instanceof IdentifierTree base
+        && base.getName().contentEquals("this")) {
+      return select.getIdentifier().toString();
+    }
+    return null;
   }
 
   public static Tree unparen(Tree tree) {

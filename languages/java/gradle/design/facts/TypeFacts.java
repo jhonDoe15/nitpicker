@@ -3,9 +3,9 @@ package nitpicker.designfacts.facts;
 import com.sun.source.tree.*;
 import java.util.*;
 import javax.lang.model.element.Modifier;
-import nitpicker.designfacts.*;
 import nitpicker.designfacts.model.*;
 import nitpicker.designfacts.resolve.*;
+import nitpicker.designfacts.syntax.*;
 
 public final class TypeFacts {
   private final Mutability mutability;
@@ -18,15 +18,16 @@ public final class TypeFacts {
 
   public Map<String, Object> build(TypeInfo type) {
     Map<String, Object> map = new LinkedHashMap<>();
-    map.put("id", type.id);
+    map.put("id", type.id());
     map.put("file", type.unit.file);
-    map.put("name", type.simple);
+    map.put("name", type.name.simple());
     map.put("line", type.unit.line(type.tree));
-    map.put("kind", type.designKind);
+    map.put("kind", type.designKind());
     map.put("exported", type.exported());
     map.put("fields", fields(type));
     map.put("supertypes", supertypes(type));
-    map.put("adorned", type.designKind.equals("class") && adds(type.tree) ? Boolean.TRUE : null);
+    map.put(
+        "adorned", ("class".equals(type.designKind()) && adds(type.tree)) ? Boolean.TRUE : null);
     map.put("cases", type.isEnum() ? type.cases : null);
     return map;
   }
@@ -45,13 +46,11 @@ public final class TypeFacts {
     return fields;
   }
 
-  private List<String> supertypes(TypeInfo type) {
+  private @Nullable List<String> supertypes(TypeInfo type) {
     project.link(type);
     Set<String> ids = new LinkedHashSet<>();
-    for (TypeInfo parent : type.supers) {
-      if (parent.designKind != null) {
-        ids.add(parent.id);
-      }
+    for (TypeInfo parent : type.relations.supers) {
+      ids.add(parent.id());
     }
     return ids.isEmpty() ? null : List.copyOf(ids);
   }
@@ -84,13 +83,8 @@ public final class TypeFacts {
                 annotation -> !String.valueOf(annotation.getAnnotationType()).endsWith("Override"));
   }
 
-  private static boolean built(ExpressionTree value) {
-    if (value instanceof ParenthesizedTree wrapped) {
-      return built(wrapped.getExpression());
-    }
-    if (value instanceof TypeCastTree cast) {
-      return built(cast.getExpression());
-    }
+  private static boolean built(@Nullable ExpressionTree written) {
+    Tree value = written == null ? null : Names.unwrap(written);
     return value instanceof NewClassTree || value instanceof MethodInvocationTree;
   }
 
@@ -105,7 +99,7 @@ public final class TypeFacts {
     }
     if (plain.getExpression() instanceof MethodInvocationTree call) {
       return call.getArguments().isEmpty()
-          && Names.typeText(call.getMethodSelect()).equals("super");
+          && "super".equals(Names.typeText(call.getMethodSelect()));
     }
     return plain.getExpression() instanceof AssignmentTree assigned
         && assigned.getExpression() instanceof IdentifierTree;

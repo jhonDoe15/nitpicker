@@ -2,28 +2,33 @@ package nitpicker.designfacts.scan;
 
 import java.util.*;
 import nitpicker.designfacts.model.*;
+import nitpicker.designfacts.syntax.Nullable;
 
 public final class Body {
+  public record Call(
+      MethodInfo target,
+      int line,
+      @Nullable String receiver,
+      boolean cleanup,
+      long position,
+      List<String> branch) {}
+
   public static final class CallFact {
-    public final MethodInfo target;
-    public final int line;
-    public final String receiver;
-    public final boolean cleanup;
-    public final long position;
-    public List<String> branch = List.of();
-    public String mutation;
+    public final Call call;
+    private @Nullable String mutation;
 
     public CallFact(Call call) {
-      this.target = call.target();
-      this.line = call.line();
-      this.receiver = call.receiver();
-      this.cleanup = call.cleanup();
-      this.position = call.position();
+      this.call = call;
+    }
+
+    public @Nullable String mutation() {
+      return mutation;
+    }
+
+    public void mutate(@Nullable String how) {
+      this.mutation = mutation == null ? how : mutation;
     }
   }
-
-  public record Call(
-      MethodInfo target, int line, String receiver, boolean cleanup, long position) {}
 
   public record Forward(MethodInfo target, int position) {}
 
@@ -31,10 +36,26 @@ public final class Body {
     public final int index;
     public final Set<String> fields = new LinkedHashSet<>();
     public final List<Forward> forwards = new ArrayList<>();
-    public boolean opaque;
+    private boolean opaque;
 
-    public Use(int index) {
+    private Use(int index) {
       this.index = index;
+    }
+
+    public static Use of(MethodInfo method, int index) {
+      Use use = new Use(index);
+      if (method.body() == null) {
+        use.hide();
+      }
+      return use;
+    }
+
+    public boolean isOpaque() {
+      return opaque;
+    }
+
+    public void hide() {
+      this.opaque = true;
     }
   }
 
@@ -56,5 +77,13 @@ public final class Body {
   public final List<Map<String, Object>> decisions = new ArrayList<>();
   public final Map<String, Read> reads = new LinkedHashMap<>();
   public final Set<MethodInfo> references = new LinkedHashSet<>();
-  public String returnsField;
+  private @Nullable String returnsField;
+
+  public @Nullable String returnsField() {
+    return returnsField;
+  }
+
+  public void returns(@Nullable String field) {
+    this.returnsField = field;
+  }
 }

@@ -1,18 +1,15 @@
-package nitpicker.designfacts.facts;
+package nitpicker.designfacts.syntax;
 
 import com.sun.source.tree.*;
 import java.util.*;
-import nitpicker.designfacts.*;
-import nitpicker.designfacts.model.*;
 
-final class Refusals {
-  private static final Set<String> REFUSALS =
+public final class Refusals {
+  private static final Set<String> THROWN =
       Set.of("UnsupportedOperationException", "NotImplementedException");
 
   private Refusals() {}
 
-  static boolean refuses(MethodInfo method) {
-    BlockTree block = method.tree == null ? null : method.tree.getBody();
+  public static boolean refuses(@Nullable BlockTree block) {
     if (block == null || block.getStatements().size() != 1) {
       return false;
     }
@@ -21,6 +18,6 @@ final class Refusals {
       return false;
     }
     String type = Names.typeText(creation.getIdentifier());
-    return REFUSALS.contains(type.substring(type.lastIndexOf('.') + 1));
+    return THROWN.contains(type.substring(type.lastIndexOf('.') + 1));
   }
 }
