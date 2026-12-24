@@ -33,7 +33,10 @@ const JACOCO = `<?xml version="1.0" encoding="UTF-8"?>
   </class>
   <sourcefile name="Bad.java"><line nr="9" mi="2" ci="0" mb="2" cb="0"/><counter type="LINE" missed="3" covered="1"/></sourcefile>
 </package></report>`;
-export function projectWithReports({ shift = 0 }: { readonly shift?: number } = {}): string {
+export function projectWithReports({
+  shift = 0,
+  release = '17',
+}: { readonly shift?: number; readonly release?: string } = {}): string {
   const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-java-reports-')));
   temporaryRoots.push(root);
   const reports = rootReports(root);
@@ -49,7 +52,7 @@ export function projectWithReports({ shift = 0 }: { readonly shift?: number } = 
     JSON.stringify({
       versions: {},
       sourceRoots: ['src/main/java', 'src/missing/java'],
-      compiler: { release: '17' },
+      compiler: { release },
     }),
   );
   function run(name: string, results: readonly object[]): object {
