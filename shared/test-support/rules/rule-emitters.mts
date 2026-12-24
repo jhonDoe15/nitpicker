@@ -14,6 +14,7 @@ import { HYGIENE_RULE_IDS, PACKAGE_RULE_IDS } from '../../project-rules/hygiene-
 import { LIST_FETCH_RULE_IDS } from '../../project-rules/families/list-fetch-rules.mts';
 import { STATED_RULE_IDS } from '../../project-rules/families/stated-rules.mts';
 import { byText } from '../../text-order/by-text.mts';
+import { BLOCK_COMMENT } from '../../patterns/text-patterns.mts';
 
 const repositoryRoot = path.resolve(import.meta.dirname, '../../..');
 const IGNORED_FOLDERS = new Set(['fixtures', 'test-support', '__tests__', 'e2e', '__pycache__']);
@@ -21,7 +22,6 @@ const SOURCE_FILE = /\.(?:[cm]?js|mts|py|java|kt|kts|gradle)$/u;
 const TEST_FILE = /\.test\.(?:[cm]?js|mts)$/u;
 const KOTLIN_FILE = /kotlin/iu;
 const PYTHON_FILE = /\.py$/u;
-const BLOCK_COMMENT = /\/\*[\s\S]*?\*\//gu;
 const STATED_TABLE = 'STATED_RULE_IDS';
 const LINE_COMMENT = /(^|[^:])\/\/[^\n]*/gmu;
 const HASH_COMMENT = /#[^\n]*/gu;
