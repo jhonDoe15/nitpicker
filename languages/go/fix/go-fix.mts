@@ -131,6 +131,7 @@ function formatChanged(
 ) {
   const context = fixContext(settings);
   const formatters = ORDER.filter((name) => context.formatting.formatters.includes(name));
+  const label = formatters.join(' and ');
   const outcome = rewriteFormatted({
     projectRoot: settings.projectRoot,
     repositoryRoot: settings.repositoryRoot,
@@ -139,8 +140,10 @@ function formatChanged(
     keepLineEndings: false,
     allFiles: false,
     format: goFormatter(context, formatters),
+    writer: settings.writer,
+    tool: label,
   });
-  return formatNotes(formatters.join(' and '), outcome);
+  return formatNotes(label, outcome);
 }
 
 export function fixGo(settings: GoFixSettings): FixOutcome {

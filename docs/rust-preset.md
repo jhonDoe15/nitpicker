@@ -91,7 +91,7 @@ For each snapshot (the merge base and head) the `rust` analyzer runs:
 4. The file limits over every `.rs` file under the project root, except `target/`.
 5. The function limits, near-duplicate functions and the condition rules, from the engine's
    `rust-structure` and `rust-reuse` commands on the production sources.
-6. nitpicker's own rules and `shallow-module`, from the engine's `rust` command.
+6. nitpicker's own rules, `shallow-module` and `repeated-policy-decision`, from the engine's `rust` command.
 
 Builds go to a `nitpicker` folder inside the one that `CARGO_TARGET_DIR` names when the project sets
 it, and otherwise to one folder per project under `~/.cache/nitpicker/cargo-target/`, so nothing is
@@ -116,6 +116,7 @@ diagnostics for workspace members.
 | Copied regexes (report-only)        | nitpicker engine (`stated-values`)                  | `structure/repeated-format`                                             |
 | Conditions                          | nitpicker engine (`rust-reuse`)                     | `structure/decided-condition`, `shorter-condition`                      |
 | Shallow modules (report-only)       | nitpicker engine (`rust`)                           | `structure/shallow-module`                                              |
+| Repeated decisions (report-only)    | nitpicker engine (`rust`)                           | `structure/repeated-policy-decision`                                    |
 | Feature boundaries                  | nitpicker engine (`rust`)                           | `coupling/feature-internal-import`, `shared-imports-feature`, `-cycle`  |
 | Repository hygiene                  | nitpicker (every preset)                            | `repository-hygiene/<rule>`                                             |
 | Tests                               | cargo-nextest or `cargo test`, under cargo-llvm-cov | `tests/tests-failed`, `tests/no-tests-ran`                              |
@@ -238,7 +239,7 @@ The shared limits, with Rust's test layout:
 The engine reads each function of the production sources (free functions, methods of `impl` and
 `trait` blocks, nested functions; code under `#[cfg(test)]` and `#[test]` functions are left out)
 and the preset applies the limits of the other presets: more than 50 lines, 15 statements, control
-nesting deeper than 2, more than 3 parameters (`self` counts, unlike the Java and Go receiver) and cyclomatic complexity above 15 (every branch, loop, `&&`, `||`, match arm past the first and guard)
+nesting deeper than 2, more than 3 parameters (`self` does not count, like the Java and Go receiver) and cyclomatic complexity above 15 (every branch, loop, `&&`, `||`, match arm past the first and guard)
 (`structure/function-lines-limit`, `function-statements-limit`, `function-control-nesting-limit`,
 `function-parameters-limit`, `function-complexity-limit`), with the same exceptions. Near-duplicate
 functions are found with the shared proofs (`structure/near-duplicate`). Both need the engine: with

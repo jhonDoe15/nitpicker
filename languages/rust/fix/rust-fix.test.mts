@@ -65,6 +65,7 @@ function topic(changes: Readonly<Record<string, string>>): GitRepository {
 async function fix(
   repository: GitRepository,
   headPolicy: object = { exclude: [], conventions: {} },
+  dryRun = false,
 ) {
   const tools = fakeRustfmt(repository.root);
   const result = await fixWorkingTree({
@@ -77,7 +78,7 @@ async function fix(
     config: { preset: 'rust' },
     scope: undefined,
     environment: {},
-    dryRun: false,
+    dryRun,
     selectedRules: undefined,
     allFiles: false,
     recipes: undefined,
@@ -165,5 +166,20 @@ describe('--fix for Rust', () => {
       [{ fixedFiles: [], toolErrors: [], notes: [] }, []],
       [{ fixedFiles: [], toolErrors: [], notes: [] }, []],
     ]);
+  });
+});
+
+describe('--fix --dry-run for Rust', () => {
+  it('plans the formatting in the patch and leaves every file as it was', async () => {
+    const repository = topic({ 'src/lib.rs': 'pub  fn a() {}\n' });
+
+    const { result } = await fix(repository, undefined, true);
+
+    expect(read(repository, 'src/lib.rs')).toBe('pub  fn a() {}\n');
+    expect(result.toolErrors).toEqual([]);
+    expect(result.dryRun?.fixes).toEqual([
+      { tool: 'rustfmt', safety: 'safe', files: ['src/lib.rs'] },
+    ]);
+    expect(result.dryRun?.patch.toString('utf8')).toContain('-pub  fn a() {}\n+pub fn a() {}\n');
   });
 });

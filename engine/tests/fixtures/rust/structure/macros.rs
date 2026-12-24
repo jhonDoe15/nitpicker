@@ -24,4 +24,5 @@ fn also_outside_tests() {}
 
 impl<T> Tr for <T as X>::Y {
     fn projected(&self) {}
+    fn boxed(mut self: Box<Self>, by: u8) {}
 }
