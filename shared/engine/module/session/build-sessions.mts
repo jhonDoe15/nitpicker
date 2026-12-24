@@ -3,10 +3,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { serving, SESSIONS_VARIABLE, waitUntil } from './session-launch.mts';
 import { insideFolder } from '../../../paths/contained-path.mts';
-import { TOOL_RUN_CEILING_MS } from '../../../processes/deadlines.mts';
 
 const SESSIONS_OFF_VARIABLE = 'NITPICKER_NO_ENGINE_SESSIONS';
 const FINISH_FILE = 'finish';
+const FINISH_WAIT_MS = 30_000;
 const PRIVATE_MODE = 0o700;
 
 export type BuildSessions = {
@@ -14,18 +14,20 @@ export type BuildSessions = {
   readonly stop: () => void;
 };
 
-export function stopSessions(directory: string): void {
+export function stopSessions(directory: string, waitMs: number = FINISH_WAIT_MS): void {
   const folders = existsSync(directory)
     ? readdirSync(directory, { withFileTypes: true }).filter((entry) => entry.isDirectory())
     : [];
   for (const folder of folders) {
     writeFileSync(insideFolder(directory, `${folder.name}/${FINISH_FILE}`, 'session file'), '');
   }
-  waitUntil(
+  const finished = waitUntil(
     () => !folders.some((folder) => serving(insideFolder(directory, folder.name, 'session'))),
-    TOOL_RUN_CEILING_MS,
+    waitMs,
   );
-  rmSync(directory, { recursive: true, force: true });
+  if (finished) {
+    rmSync(directory, { recursive: true, force: true });
+  }
 }
 
 export function openBuildSessions(

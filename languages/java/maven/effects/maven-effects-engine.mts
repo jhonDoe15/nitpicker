@@ -55,8 +55,8 @@ function runsOf(context: BuildContext): EffectsModuleRun[] {
 
 function compiledBy(entry: string, { outputDirectory }: MavenModule): boolean {
   const output = textOf(outputDirectory);
-  const packaged = entry.endsWith('.jar') && !entry.endsWith('-tests.jar');
-  return entry === output || (packaged && path.dirname(entry) === path.dirname(output));
+  const packaged = entry.endsWith('.jar') && path.dirname(entry) === path.dirname(output);
+  return entry === output || packaged;
 }
 
 function neededBy(classpath: readonly string[], context: BuildContext, self: string): string[] {
@@ -84,11 +84,11 @@ function sentToSession(
 }
 
 /**
- * Starts the effects rules of every module in the build's engine session, or without one in one engine process, detached, before the per-module
- * checks, and returns the join that leaves each module's `effects.json` written. The engine reads
- * only the build's class folders and class paths, which the per-module checks never write, so they
- * run meanwhile. Without a JDK for the engine to read, or without the engine, each module's
- * `effects.json` says why its rules did not run.
+ * Starts the effects rules of every module in the build's engine session, or without one in one engine process,
+ * detached, before the per-module checks, and returns the join that leaves each module's `effects.json` written.
+ * The engine reads only the build's class folders and class paths, which the per-module checks never write, so
+ * they run meanwhile. Without a JDK for the engine to read, or without the engine, each module's `effects.json`
+ * says why its rules did not run.
  */
 export function startMavenEffects(context: BuildContext): EffectsJoin {
   const runs = runsOf(context);

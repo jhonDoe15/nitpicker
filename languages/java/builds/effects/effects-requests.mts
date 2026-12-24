@@ -1,5 +1,14 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import { engineReadsJdk, findEngine } from '../../../../shared/engine/engine-binary.mts';
 import type { EngineEnvironment } from '../../../../shared/engine/engine-run.mts';
@@ -15,6 +24,7 @@ import { engineModule, type EffectsModuleRun } from './effects-engine.mts';
 const ID_LENGTH = 16;
 const REQUEST_SUFFIX = 'effects-module.json';
 const ANSWER_SUFFIX = 'answer.json';
+const FINISH_FILE = 'finish';
 
 export type SessionModule = EffectsModuleRun & { readonly needs: readonly string[] };
 type Jdk = { readonly javaHome: string; readonly environment: EngineEnvironment };
@@ -58,11 +68,23 @@ function written(output: string): boolean {
   }
 }
 
+function removeEnded(folder: string): void {
+  if (existsSync(path.join(folder, FINISH_FILE)) && !serving(folder)) {
+    rmSync(folder, { recursive: true, force: true });
+    const root = path.dirname(folder);
+    if (existsSync(root) && readdirSync(root).length === 0) {
+      rmdirSync(root);
+    }
+  }
+}
+
 export function awaitSessionEffects(folder: string, modules: readonly EffectsModuleRun[]): boolean {
   const answers = modules.map(({ id }) => path.join(folder, `${requestIdOf(id)}.${ANSWER_SUFFIX}`));
   waitUntil(
     () => answers.every((answer) => existsSync(answer)) || !serving(folder),
     TOOL_RUN_CEILING_MS,
   );
-  return modules.every(({ output }) => written(output));
+  const complete = modules.every(({ output }) => written(output));
+  removeEnded(folder);
+  return complete;
 }

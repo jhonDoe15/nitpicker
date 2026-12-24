@@ -36,18 +36,18 @@ if (!gradle.ext.has('nitpickerEffectsModules')) {
                 path   : module.path,
                 report : module.ext.nitpickerReportDir,
                 classes: module.sourceSets.main.output.classesDirs,
-                jars   : new File(module.buildDir, 'libs').absolutePath,
+                jars   : module.tasks.withType(Jar).collect { it.archiveFile },
             ]
         }
     }
 }
 def neededReports = { Collection<File> entries ->
     gradle.ext.nitpickerEffectsModules.findAll { other ->
-        def classes = other.classes.files
-        other.path != project.path && entries.any { File entry ->
-            classes.contains(entry) || (entry.parentFile?.absolutePath == other.jars &&
-                entry.name.endsWith('.jar') && !(entry.name ==~ /.*-(tests|test-fixtures)\.jar/))
+        if (other.path == project.path) {
+            return false
         }
+        def outputs = other.classes.files + other.jars.collect { it.getOrNull()?.asFile }
+        entries.any { outputs.contains(it) }
     }.collect { it.report.get().asFile.absolutePath }
 }
 
@@ -110,7 +110,8 @@ tasks.register('nitpickerEffects') {
             output  : output.absolutePath,
             javaHome: jdk.absolutePath,
         ]) + '\n'
-        if (submitScript != null && gradle.ext.has('nitpickerNodeCalls')) {
+        def sessions = gradle.startParameter.projectProperties['nitpicker.engineSessions']
+        if (sessions != null && submitScript != null && gradle.ext.has('nitpickerNodeCalls')) {
             gradle.ext.nitpickerNodeCalls.run(submitScript, 'submitGradleEffects',
                 [directory.absolutePath, neededReports(compileFiles.findAll(inBuild))])
         }

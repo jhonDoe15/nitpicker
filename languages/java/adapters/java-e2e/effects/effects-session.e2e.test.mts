@@ -13,48 +13,62 @@ import { startMavenEffects } from '../../../maven/effects/maven-effects-engine.m
 const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
 const engineOn = findEngine(process.env) !== undefined;
 const gradle = process.env['NITPICKER_GRADLE'] ?? 'gradle';
-const MODULES = ['core', 'app', 'web'];
+const MODULES = ['lib', 'core', 'app', 'web'];
 const NEEDS: Readonly<Record<string, readonly string[]>> = {
-  core: [],
+  lib: [],
+  core: ['lib'],
   app: ['core'],
   web: ['app', 'core'],
 };
 const LOOPS = [
-  'Service.all|Store.read()>Statement.executeQuery()',
-  'Page.render|Service.one()>Store.read()>Statement.executeQuery()',
+  'Service.all|Store.read()>Client.queryForObject()',
+  'Page.render|Service.one()>Store.read()>Client.queryForObject()',
 ];
 
+const RELOCATED = `tasks.jar {
+  destinationDirectory = layout.buildDirectory.dir('dist')
+  archiveBaseName = 'shared-tests'
+}
+`;
+const CONSUMES_CORE_JAR =
+  "evaluationDependsOn(':core')\ndependencies { implementation files(project(':core').tasks.named('jar')) }\n";
+
 const FILES = {
-  'settings.gradle': "include 'core', 'app', 'web'\n",
-  'core/build.gradle': "plugins { id 'java-library' }\n",
-  'app/build.gradle': "plugins { id 'java-library' }\ndependencies { api project(':core') }\n",
-  'web/build.gradle':
-    "plugins { id 'java-library' }\ndependencies { implementation project(':app') }\n",
+  'settings.gradle': "include 'lib', 'core', 'app', 'web'\n",
+  'lib/build.gradle': "plugins { id 'java-library' }\n",
+  'core/build.gradle': `plugins { id 'java-library' }\ndependencies { implementation project(':lib') }\n${RELOCATED}`,
+  'app/build.gradle': `plugins { id 'java-library' }\n${CONSUMES_CORE_JAR}`,
+  'web/build.gradle': `plugins { id 'java-library' }\n${CONSUMES_CORE_JAR}dependencies { implementation project(':app') }\n`,
+  'lib/src/main/java/org/springframework/jdbc/core/JdbcOperations.java': `package org.springframework.jdbc.core;
+public interface JdbcOperations {
+  Object queryForObject(String sql);
+}
+`,
+  'lib/src/main/java/acme/Client.java': `package acme;
+public class Client implements org.springframework.jdbc.core.JdbcOperations {
+  public Object queryForObject(String sql) { return sql; }
+}
+`,
   'core/src/main/java/c/Store.java': `package c;
-import java.sql.*;
 public class Store {
-  private Connection connection;
-  public ResultSet read(int id) throws SQLException {
-    return connection.createStatement().executeQuery("select " + id);
-  }
+  private final acme.Client client = new acme.Client();
+  public void read(int id) { client.queryForObject("select " + id); }
 }
 `,
   'app/src/main/java/a/Service.java': `package a;
 import c.Store;
-import java.sql.SQLException;
 public class Service {
-  public void all(Store store, int[] ids) throws SQLException {
+  public void all(Store store, int[] ids) {
     for (int id : ids) { store.read(id); }
   }
-  public void one(Store store) throws SQLException { store.read(1); }
+  public void one(Store store) { store.read(1); }
 }
 `,
   'web/src/main/java/w/Page.java': `package w;
 import a.Service;
 import c.Store;
-import java.sql.SQLException;
 public class Page {
-  public void render(Service service, java.util.List<Store> stores) throws SQLException {
+  public void render(Service service, java.util.List<Store> stores) {
     for (Store store : stores) { service.one(store); }
   }
 }
@@ -131,11 +145,20 @@ function gradleRun(project: string, mode: 'off' | 'on' | 'killed') {
       });
     }
     sessions?.stop();
+    const beforeRead = roots.filter((root) => existsSync(path.join(root, 'effects.json'))).length;
     finishGradleEffects(roots, { environment: process.env });
-    return { sent, found: reports(roots) };
+    return { sent, beforeRead, found: reports(roots) };
   } finally {
     sessions?.stop();
   }
+}
+
+function answers(directory: string | undefined): number {
+  if (directory === undefined) {
+    return 0;
+  }
+  const files = readdirSync(directory, { recursive: true }).map(String);
+  return files.filter((file) => file.endsWith('.answer.json')).length;
 }
 
 function mavenRun(project: string, mode: 'off' | 'on') {
@@ -149,7 +172,7 @@ function mavenRun(project: string, mode: 'off' | 'on') {
   const sessions = mode === 'off' ? undefined : openBuildSessions();
   try {
     startMavenEffects({ projectRoot: project, environment: process.env, analyzed } as never)();
-    return reports(outputs);
+    return { answered: answers(sessions?.directory), found: reports(outputs) };
   } finally {
     sessions?.stop();
   }
@@ -160,7 +183,7 @@ describe.skipIf(!enabled)('effects requests in the build session', () => {
     context.skip(!engineOn, 'this job has no engine binary');
   });
 
-  it('reports the same from Gradle and Maven with the session on, off and killed', () => {
+  it('reports from Gradle the same with the session on, off and killed', () => {
     const project = projectWith(FILES);
 
     const off = gradleRun(project, 'off');
@@ -168,13 +191,21 @@ describe.skipIf(!enabled)('effects requests in the build session', () => {
     const killed = gradleRun(project, 'killed');
 
     expect(details(off.found)).toEqual(LOOPS);
-    expect([off.sent, on.sent]).toEqual([
-      [false, false, false],
-      [true, true, true],
-    ]);
+    expect([off.sent, on.sent]).toEqual([MODULES.map(() => false), MODULES.map(() => true)]);
+    expect([off.beforeRead, on.beforeRead]).toEqual([0, MODULES.length]);
     expect(on.found).toEqual(off.found);
     expect(killed.found).toEqual(off.found);
-    expect(details(mavenRun(project, 'off'))).toEqual(LOOPS);
-    expect(mavenRun(project, 'on')).toEqual(mavenRun(project, 'off'));
-  }, 600_000);
+  }, 180_000);
+
+  it('reports from the Maven path the same with the session on and off', () => {
+    const project = projectWith(FILES);
+    compiled(project, []);
+
+    const off = mavenRun(project, 'off');
+    const on = mavenRun(project, 'on');
+
+    expect(details(off.found)).toEqual(LOOPS);
+    expect(on.answered).toBe(MODULES.length);
+    expect(on.found).toEqual(off.found);
+  }, 180_000);
 });

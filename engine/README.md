@@ -217,7 +217,8 @@ The inbox is plain files, the same on every platform and from Gradle workers, th
 
 The session also ends when nothing arrives for `--idle-seconds` (600) or the folder is removed, so a build that dies
 leaves no process behind. While a unit still waits for another it stays six times as long, since a build can take long
-between a module's compile and its request. Each unit runs on a thread and a worker pool of its own, so thread caches never cross units,
+between a module's compile and its request. A build that writes `finish` waits 30 s for the session; one still serving
+keeps its folder, and whoever needs its answers (the effects read of a Gradle run) waits for them. Each unit runs on a thread and a worker pool of its own, so thread caches never cross units,
 and its files are those of a `java-module` process of its own (`tests/java_session.rs` checks the bytes, with units
 in a shuffled order, several in flight, and two class paths that order a shadowed class differently). Class path
 entries are listed once for the session (`types::index::entries`) and kept between units, so later source sets reuse

@@ -52,11 +52,6 @@ function deferredIn(reportRoot: string): Deferred | undefined {
   };
 }
 
-/**
- * Sends the effects request of a module that `nitpickerEffects` has just prepared to the build's engine session, and
- * records that in its `effects-engine.json`. `needed` are the report folders of the modules it compiles against.
- * Without a session the module is left for `startGradleEffects`.
- */
 export function submitGradleEffects(reportRoot: string, needed: readonly string[]): boolean {
   const module = deferredIn(reportRoot);
   if (module === undefined) {
@@ -108,20 +103,18 @@ function startGroup({ javaHome, modules }: JdkGroup, finish: Finish): EffectsJoi
   const start = () =>
     startEffectsOnEngine(modules, { javaHome, environment: finish.environment }, hooks);
   const sent = modules.every((module) => module.session !== undefined);
+  const folder = modules.find((module) => module.session !== undefined)?.session;
   if (!sent) {
-    for (const { session } of modules) {
-      if (session !== undefined) {
-        awaitSessionEffects(
-          session,
-          modules.filter((module) => module.session === session),
-        );
-      }
+    if (folder !== undefined) {
+      awaitSessionEffects(
+        folder,
+        modules.filter((module) => module.session === folder),
+      );
     }
     return start();
   }
   return once(() => {
-    const [first] = modules;
-    if (first?.session !== undefined && !awaitSessionEffects(first.session, modules)) {
+    if (folder !== undefined && !awaitSessionEffects(folder, modules)) {
       start()();
     }
   });
