@@ -1,0 +1,162 @@
+use crate::rust::rules::locks::order::OppositeLockOrder;
+use crate::rust::rules::per_item::tests::run;
+
+const HEAD: &str = "use std::sync::{Arc, Mutex, RwLock};
+pub struct Pool {
+jobs: Mutex<Vec<u8>>, workers: Mutex<Vec<u8>>, names: RwLock<u8>, sizes: RwLock<u8>, gate: Mutex<()>,
+slow: tokio::sync::Mutex<u8>, late: tokio::sync::RwLock<u8>, own: custom::Mutex
+}
+mod custom { pub struct Mutex; }
+impl Pool {
+fn count(&self) -> usize { self.workers.lock().unwrap().len() }
+fn total(&self) -> usize { self.count() }
+fn maybe(&self, all: bool) { if all { self.workers.lock().unwrap().clear(); } }
+";
+
+fn found(name: &str, methods: &str) -> Vec<usize> {
+    let text = format!("{HEAD}{methods}\n}}\n");
+    let first = HEAD.lines().count();
+    let sources = [("src/lib.rs", text.as_str())];
+    let found = run(&OppositeLockOrder::default(), &format!("order-{name}"), "tokio = \"1\"\n", &sources);
+    found.into_iter().map(|(_, line)| line - first).collect()
+}
+
+fn both(name: &str, one: [&str; 2], other: [&str; 2]) -> Vec<usize> {
+    let method = |name: &str, [first, second]: [&str; 2]| format!("fn {name}(&self) {{\n{first}\n{second}\n}}\n");
+    found(name, &(method("one", one) + &method("other", other)))
+}
+
+const NONE: [usize; 0] = [];
+const JOBS: &str = "let jobs = self.jobs.lock().unwrap();";
+const WORKERS: &str = "let workers = self.workers.lock().unwrap();";
+
+#[test]
+fn two_methods_that_lock_in_opposite_orders_are_reported_once() {
+    assert_eq!(both("direct", [JOBS, WORKERS], [WORKERS, JOBS]), [7]);
+    assert_eq!(both("call", [JOBS, "self.count();"], [WORKERS, JOBS]), [7]);
+    assert_eq!(both("calls", [JOBS, "self.total();"], [WORKERS, JOBS]), [7]);
+    assert_eq!(both("temporary", [JOBS, "self.workers.lock().unwrap().clear();"], [WORKERS, JOBS]), [7]);
+}
+
+#[test]
+fn the_order_that_fewer_methods_use_is_reported() {
+    let method = |name: &str, first: &str, second: &str| format!("fn {name}(&self) {{\n{first}\n{second}\n}}\n");
+    let three = method("one", JOBS, WORKERS) + &method("two", WORKERS, JOBS) + &method("three", WORKERS, JOBS);
+    assert_eq!(found("fewer", &three), [3]);
+}
+
+#[test]
+fn one_order_everywhere_is_left_alone() {
+    assert_eq!(both("same", [JOBS, WORKERS], [JOBS, WORKERS]), NONE);
+    assert_eq!(both("dropped", [JOBS, "drop(jobs); self.count();"], [WORKERS, JOBS]), NONE);
+    assert_eq!(both("tried", [JOBS, "self.workers.try_lock();"], [WORKERS, JOBS]), NONE);
+    assert_eq!(both("told", [JOBS, "self.maybe(false);"], [WORKERS, JOBS]), NONE);
+    assert_eq!(both("closure", [JOBS, "run(|| self.count());"], [WORKERS, JOBS]), NONE);
+}
+
+#[test]
+fn locks_that_both_sides_read_do_not_wait() {
+    let (names, sizes) = ("let names = self.names.read().unwrap();", "let sizes = self.sizes.read().unwrap();");
+    let (rename, resize) = ("let names = self.names.write().unwrap();", "let sizes = self.sizes.write().unwrap();");
+    assert_eq!(both("reads", [names, sizes], [sizes, names]), NONE);
+    assert_eq!(both("one-write", [names, resize], [sizes, names]), NONE);
+    assert_eq!(both("same-side", [names, resize], [resize, rename]), [7]);
+    assert_eq!(both("read-write", [names, resize], [sizes, rename]), [7]);
+}
+
+#[test]
+fn a_common_outer_lock_keeps_the_methods_apart() {
+    let gated = |lock: &str| format!("let gate = self.gate.lock().unwrap();\n{lock}");
+    assert_eq!(both("gate", [&gated(JOBS), WORKERS], [&gated(WORKERS), JOBS]), NONE);
+    assert_eq!(both("one-gate", [&gated(JOBS), WORKERS], [WORKERS, JOBS]), [8]);
+}
+
+#[test]
+fn a_helper_that_is_always_called_under_an_outer_lock_is_kept_apart() {
+    let method = |name: &str, body: &str| format!("fn {name}(&self) {{\n{body}\n}}\n");
+    let gate = "let gate = self.gate.lock().unwrap();";
+    let helpers = method("one", &format!("{JOBS}\n{WORKERS}")) + &method("two", &format!("{WORKERS}\n{JOBS}"));
+    let under = method("run", &format!("{gate}\nself.one();\nself.two();"));
+    assert_eq!(found("helpers", &format!("{helpers}{under}")), NONE);
+    let beside = method("skip", "self.two();");
+    assert_eq!(found("helper-beside", &format!("{helpers}{under}{beside}")), [7]);
+    let open = helpers.replace("fn two", "pub fn two");
+    assert_eq!(found("helper-open", &format!("{open}{under}")), [7]);
+}
+
+#[test]
+fn a_helper_that_only_exclusive_methods_call_is_left_alone() {
+    let method = |head: &str, body: &str| format!("{head} {{\n{body}\n}}\n");
+    let pair = method("fn one(&self)", &format!("{JOBS}\n{WORKERS}"))
+        + &method("fn two(&self)", &format!("{WORKERS}\n{JOBS}"));
+    let alone = method("pub fn run(&mut self)", "self.step();") + &method("fn step(&self)", "self.two();");
+    assert_eq!(found("exclusive", &format!("{pair}{alone}")), NONE);
+    let shared = method("pub fn look(&self)", "self.step();");
+    assert_eq!(found("exclusive-or-shared", &format!("{pair}{alone}{shared}")), [7]);
+    let gate = "let gate = self.gate.lock().unwrap();";
+    let gated = method("pub fn look(&self)", &format!("{gate}\nself.one();\nself.two();"));
+    let mutable = method("pub fn run(&mut self)", "self.one();\nself.two();");
+    assert_eq!(found("exclusive-or-gated", &format!("{pair}{gated}{mutable}")), NONE);
+}
+
+#[test]
+fn a_lock_that_is_already_held_is_no_order() {
+    let twice = format!("fn one(&self) {{\n{WORKERS}\n{JOBS}\nself.count();\n}}");
+    assert_eq!(found("twice", &twice), NONE);
+    let stuck = "fn both(&self) {\nlet workers = self.workers.lock().unwrap();\nself.jobs.lock().unwrap();\n}\n";
+    let caller = format!("{stuck}fn one(&self) {{\n{JOBS}\nself.both();\n}}");
+    assert_eq!(found("stuck", &caller), NONE);
+}
+
+#[test]
+fn code_that_runs_alone_is_left_alone() {
+    let start = format!("fn initialize(&self) {{\n{JOBS}\n{WORKERS}\n}}\nfn other(&self) {{\n{WORKERS}\n{JOBS}\n}}");
+    assert_eq!(found("start", &start), NONE);
+    let browser = "fn window(&self) { web_sys::window(); }";
+    let methods = format!("fn one(&self) {{\n{JOBS}\n{WORKERS}\n}}\nfn other(&self) {{\n{WORKERS}\n{JOBS}\n}}\n");
+    assert_eq!(found("browser", &format!("{methods}{browser}")), NONE);
+}
+
+#[test]
+fn a_method_that_owns_or_borrows_self_alone_is_left_alone() {
+    for (name, receiver) in [("mutable", "&mut self"), ("owned", "self")] {
+        let methods =
+            format!("fn one({receiver}) {{\n{JOBS}\n{WORKERS}\n}}\nfn other(&self) {{\n{WORKERS}\n{JOBS}\n}}");
+        assert_eq!(found(name, &methods), NONE, "{receiver}");
+    }
+    let shared =
+        format!("fn one(self: Arc<Self>) {{\n{JOBS}\n{WORKERS}\n}}\nfn other(&self) {{\n{WORKERS}\n{JOBS}\n}}");
+    assert_eq!(found("arc", &shared), [7]);
+}
+
+#[test]
+fn tokio_locks_count_when_they_are_awaited() {
+    let method = |name: &str, first: &str, second: &str| format!("async fn {name}(&self) {{\n{first}\n{second}\n}}\n");
+    let (slow, late) = ("let slow = self.slow.lock().await;", "let late = self.late.write().await;");
+    assert_eq!(found("tokio", &(method("one", slow, late) + &method("two", late, slow))), [3]);
+    let lazy = "let slow = self.slow.lock();";
+    assert_eq!(found("lazy", &(method("one", slow, late) + &method("two", late, lazy))), NONE);
+}
+
+#[test]
+fn a_lock_of_an_unknown_type_is_left_alone() {
+    let own = "let own = self.own.lock().unwrap();";
+    assert_eq!(both("unknown", [JOBS, own], [own, JOBS]), NONE);
+}
+
+#[test]
+fn methods_in_two_files_are_compared() {
+    let pool = "use std::sync::Mutex;\npub struct Pool { pub jobs: Mutex<u8>, pub workers: Mutex<u8> }\n";
+    let file = |first: &str, second: &str, name: &str| {
+        format!("use crate::pool::Pool;\nimpl Pool {{\npub fn {name}(&self) {{\n{first}\n{second}\n}}\n}}\n")
+    };
+    let (one, other) = (file(JOBS, WORKERS, "one"), file(WORKERS, JOBS, "other"));
+    let sources = [
+        ("src/lib.rs", "mod pool;\nmod one;\nmod other;\n"),
+        ("src/pool.rs", pool),
+        ("src/one.rs", one.as_str()),
+        ("src/other.rs", other.as_str()),
+    ];
+    let found = run(&OppositeLockOrder::default(), "order-files", "", &sources);
+    assert_eq!(found, [("other.rs".to_string(), 5)]);
+}

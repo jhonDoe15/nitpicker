@@ -235,6 +235,14 @@ const RULES: readonly RuleText[] = [
       'Drop the guard first (a block or `drop`), or pass the locked value to the method instead of locking again.',
   },
   {
+    rule: 'no-opposite-lock-order',
+    summary:
+      'Two methods of one type that take the same two `Mutex` or `RwLock` fields of `self` (std, parking_lot, tokio) in opposite orders, the second while the first is held.',
+    why: 'When two threads or tasks run the two methods at the same moment, each holds the lock the other waits for, and neither goes on. Tests that run the methods one after the other pass.',
+    allowed:
+      'Take the two locks in one order in every method, or drop the first guard before the second lock. Methods with `&mut self`, locks that both sides only read, and methods that a common third lock keeps apart are not reported.',
+  },
+  {
     rule: 'no-blocking-call-in-async',
     summary:
       '`std::thread::sleep`, or a `std::process::Command` run to its end, directly inside async code that runs on Tokio.',

@@ -9,26 +9,33 @@ use crate::rust::rules::per_item::graph;
 use crate::rust::rules::per_item::shape::deferred::in_package;
 use crate::rust::rules::support::{View, attributes, callee, in_test, receiver};
 use chosen::Choice;
+use std::ops::Range;
 use std::path::{Path, PathBuf};
+
+const BROWSER: &[&str] = &["web_sys::", "js_sys::", "wasm_bindgen::"];
 
 pub struct Call {
     pub target: String,
     pub name: String,
     pub awaited: bool,
     pub choice: Choice,
+    pub at: usize,
     pub line: usize,
     pub column: usize,
 }
 
 impl Call {
     pub fn of(view: &View, call: u32, target: String, name: String) -> Call {
-        let (line, column) = view.place(&view.file.text, view.nodes[call as usize].start);
-        Call { target, name, awaited: awaited(view, call), choice: Choice::of(view, call), line, column }
+        let at = view.nodes[call as usize].start;
+        let (line, column) = view.place(&view.file.text, at);
+        Call { target, name, awaited: awaited(view, call), choice: Choice::of(view, call), at, line, column }
     }
 }
 
 pub struct Held {
     pub holder: String,
+    pub method: String,
+    pub live: Range<usize>,
     pub take: Take,
     pub takes: Vec<Take>,
     pub calls: Vec<Call>,
@@ -37,6 +44,8 @@ pub struct Held {
 pub struct Method {
     pub id: String,
     pub asynchronous: bool,
+    pub shared: bool,
+    pub private: bool,
     pub takes: Vec<(Take, Choice)>,
     pub calls: Vec<Call>,
 }
@@ -50,6 +59,7 @@ pub struct Field {
 #[derive(Default)]
 pub struct Facts {
     pub package: PathBuf,
+    pub one_thread: bool,
     pub fields: Vec<Field>,
     pub methods: Vec<Method>,
     pub held: Vec<Held>,
@@ -59,14 +69,16 @@ pub fn of(view: &View) -> Facts {
     let bindings = view.bindings();
     let typer = Typer::new(view);
     let package = in_package(view.file).0.unwrap_or(Path::new(&view.file.path));
-    let mut facts = Facts { package: package.into(), held: held::of(view, &bindings), ..Facts::default() };
+    let one_thread = BROWSER.iter().any(|name| view.file.text.contains(name));
+    let mut facts = Facts { package: package.into(), one_thread, held: held::of(view, &bindings), ..Facts::default() };
     for node in view.all() {
         match view.kind(node) {
             "struct_item" => facts.fields.extend(fields(view, &typer, node)),
             "function_item" if !in_test(view, node) => {
                 let Some(id) = graph::declared(view, node) else { continue };
                 let asynchronous = bindings.body(node + 1).is_some_and(|body| body.kind == BodyKind::AsyncFn);
-                let mut method = Method { id, asynchronous, takes: Vec::new(), calls: Vec::new() };
+                let (shared, private) = (shares_self(view, node), private(view, node));
+                let mut method = Method { id, asynchronous, shared, private, takes: Vec::new(), calls: Vec::new() };
                 let own = |inner: u32| bindings.body(inner).is_some_and(|body| body.node == node);
                 for call in view.below(node).filter(|inner| view.kind(*inner) == "call_expression" && own(*inner)) {
                     let (take, on_self) = (Take::of(view, call), called(view, call));
@@ -88,13 +100,26 @@ pub fn of(view: &View) -> Facts {
     facts
 }
 
-pub fn holder(view: &View, node: u32) -> Option<String> {
+fn private(view: &View, method: u32) -> bool {
+    let of_a_trait = view.parent(method).and_then(|list| view.parent(list)).and_then(|item| view.field(item, "trait"));
+    let named = view.children(method).iter().any(|part| view.kind(*part) == "visibility_modifier");
+    of_a_trait.is_none() && !named
+}
+
+fn shares_self(view: &View, method: u32) -> bool {
+    let first = view.field(method, "parameters").and_then(|list| view.children(list).first().copied());
+    let text = first.map(|receiver| view.text(receiver)).unwrap_or_default();
+    let shared = text.contains('&') || text.contains("Arc<");
+    shared && !text.split(|letter: char| !letter.is_alphanumeric()).any(|word| word == "mut")
+}
+
+pub fn enclosing(view: &View, node: u32) -> Option<u32> {
     let mut at = Some(node);
     while let Some(outer) = at {
         let inside_impl = view.kind(outer) == "function_item"
             && view.parent(outer).and_then(|list| view.parent(list)).is_some_and(|item| view.kind(item) == "impl_item");
         if inside_impl {
-            return graph::declared(view, outer)?.rsplit_once("::").map(|(holder, _)| holder.to_string());
+            return Some(outer);
         }
         at = view.parent(outer);
     }

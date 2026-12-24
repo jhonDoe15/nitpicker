@@ -1,4 +1,4 @@
-use super::LockTakenTwice;
+use crate::rust::rules::locks::twice::LockTakenTwice;
 use crate::rust::rules::per_item::tests::run;
 
 const HEAD: &str = "use std::sync::{Arc, Mutex, RwLock};
