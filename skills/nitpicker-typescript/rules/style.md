@@ -12,7 +12,8 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
   don't add `??`, `?.` or checks the types already rule out. Indexing (`list[0]`, `record[key]`)
   may be `undefined`: check the value you got.
 - `===` only. Early returns, no `else` after `return`, no nested ternaries, exhaustive `switch`
-  over unions, with no `default`.
+  over unions, with no `default`. When you add a member to a union or an enum, add its case to every `switch` over it
+  (`repository-hygiene/new-member-hits-default`, report-only).
 - A branch that handles a null or `undefined` value either leaves or is the whole story
   (`nitpicker/no-null-branch-fall-through`): `if (value == null) { out.append('null'); }` followed by
   `value.name` fails on the null path or handles the value twice. End the branch with `return`

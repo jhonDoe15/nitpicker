@@ -13,6 +13,9 @@ public final class JobExit {
   private final IntConsumer elsewhere;
   private OptionalInt requested = OptionalInt.empty();
   private boolean halted;
+  private boolean leftByMain;
+  private boolean hooksStarted;
+  private boolean over;
 
   public JobExit(Thread main, IntConsumer elsewhere) {
     this.main = main;
@@ -24,22 +27,30 @@ public final class JobExit {
   }
 
   void leave(int code, boolean halt) {
-    lock.lock();
-    try {
-      if (requested.isEmpty()) {
-        requested = OptionalInt.of(code);
-        halted = halt;
-      }
-    } finally {
-      lock.unlock();
-    }
-    if (!Thread.currentThread().equals(main)) {
+    boolean onMain = Thread.currentThread().equals(main);
+    if (counts(code, halt, onMain) && !onMain) {
       if (!halt) {
         runHooks();
       }
       elsewhere.accept(code);
     }
     throw new ToolExit(code);
+  }
+
+  private boolean counts(int code, boolean halt, boolean onMain) {
+    lock.lock();
+    try {
+      boolean haltsAnExit = halt && !onMain;
+      if (over || (requested.isPresent() && !haltsAnExit)) {
+        return false;
+      }
+      requested = OptionalInt.of(code);
+      halted = halt;
+      leftByMain = onMain;
+      return true;
+    } finally {
+      lock.unlock();
+    }
   }
 
   void addHook(Thread hook) {
@@ -69,7 +80,17 @@ public final class JobExit {
     }
     lock.lock();
     try {
+      over = true;
       return requested.orElse(returned);
+    } finally {
+      lock.unlock();
+    }
+  }
+
+  public boolean isLeftByMain() {
+    lock.lock();
+    try {
+      return leftByMain;
     } finally {
       lock.unlock();
     }
@@ -84,9 +105,13 @@ public final class JobExit {
     }
   }
 
-  private List<Thread> registeredHooks() {
+  private List<Thread> startedHooks() {
     lock.lock();
     try {
+      if (!hooksStarted) {
+        hooksStarted = true;
+        hooks.forEach(Thread::start);
+      }
       return List.copyOf(hooks);
     } finally {
       lock.unlock();
@@ -94,9 +119,7 @@ public final class JobExit {
   }
 
   private void runHooks() {
-    List<Thread> started = registeredHooks();
-    started.forEach(Thread::start);
-    for (Thread hook : started) {
+    for (Thread hook : startedHooks()) {
       try {
         hook.join();
       } catch (InterruptedException interrupted) {

@@ -71,6 +71,7 @@ const RULES_BUILT_FROM = new Map<string, string>([
   [STATED_RULE_IDS.repeatedConversion, STATED_TABLE],
   [PROJECT_CHECK_RULE_IDS.listItemFetch, 'listItemFetch'],
   [PROJECT_CHECK_RULE_IDS.undefinedClientEnv, 'undefinedClientEnv'],
+  [PROJECT_CHECK_RULE_IDS.serverActionWithoutAuth, 'serverActionWithoutAuth'],
   [PROJECT_CHECK_RULE_IDS.stalePropCopy, 'stalePropCopy'],
   [PROJECT_CHECK_RULE_IDS.lossyJsonType, 'lossyJsonType'],
   [PROJECT_CHECK_RULE_IDS.skippedRequestValidation, 'skippedRequestValidation'],

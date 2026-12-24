@@ -126,6 +126,11 @@
       "reason": "These failures are expected answers: an unknown encoding or locale, a file that cannot be touched or removed while the host ends, a client that left, a missing main class, a jar that was only read, a jar location that the JDK's own loader handles, a package that another thread defined first, a class file that the JVM has to judge itself, and any failure of a tool, which is sent to the client."
     },
     {
+      "rule": "errorprone/InconsistentOverloads",
+      "paths": ["gradle/host/load/Exit.java"],
+      "reason": "These methods stand in for instance methods of Runtime in a tool's bytecode, where the receiver always comes before the arguments."
+    },
+    {
       "rule": "errorprone/BanClassLoader",
       "paths": ["gradle/host/job/MainPrograms.java", "gradle/host/load/HostLoader.java"],
       "reason": "Loading a tool from the class path the build resolved is what the host is for."

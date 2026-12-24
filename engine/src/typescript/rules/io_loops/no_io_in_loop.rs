@@ -5,6 +5,7 @@ use super::advice::{Advice, advice_of, batch_form, message};
 use super::batch::Ask;
 use super::exemptions::{is_concurrent_batch, is_pushed_for_concurrency, is_unexecuted_builder, passes_chunk};
 use crate::typescript::rules::Context;
+use crate::typescript::rules::collections::leaving_calls::leaves_its_loops;
 use crate::typescript::rules::collections::loops::{Site, enclosing_loop};
 use crate::typescript::rules::contracts::infrastructure::interpolate;
 use crate::typescript::rules::effects::callees::calls::callee_origin;
@@ -193,6 +194,7 @@ impl<'a, 'v> Check<'_, 'a, 'v> {
         Some(
             passes_chunk(self.types, self.scopes, call, found)?
                 || self.is_relay_mark(call, found)?
+                || leaves_its_loops(call, self.types)?
                 || self.is_entity_factory(call)
                 || is_unexecuted_builder(self.scopes, call),
         )
