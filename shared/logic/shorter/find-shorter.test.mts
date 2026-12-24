@@ -170,3 +170,13 @@ describe('findShorter', () => {
     expect(shorter(term, { booleanContext: true })?.form).toBe('a');
   });
 });
+
+describe('the rounds of a search', () => {
+  const repeated = or(or(and(a, b), and(a, not(b))), or(and(c, u), and(c, not(u))));
+  const reasons = (rounds: number) =>
+    findShorter(skeletonOf(repeated, SOURCE), { booleanContext: true, rounds })?.reasons.length;
+
+  it('stops after the given number of them', () => {
+    expect([reasons(1), reasons(2), reasons(0)]).toEqual([1, 2, undefined]);
+  });
+});

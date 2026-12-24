@@ -1,13 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { resolveLayoutFor } from '../../../preset/layout.mts';
-import { useFixtureProjects } from '../test-support/fixture-project.mts';
+import { SCAFFOLD, useFixtureProjects } from '../test-support/fixture-project.mts';
 import { testOnlyExportRecipe as recipe } from './test-only-export.mts';
 
 const projects = useFixtureProjects();
 const RULE = 'dead-code/test-only-export';
 const CHANGED = ['src/kit.ts'];
-
-const SCAFFOLD = { 'package.json': expect.any(String), 'tsconfig.json': expect.any(String) };
 
 describe('testOnlyExportRecipe on each kind of declaration', () => {
   it('moves classes, types, interfaces and constants with the imports they use', () => {

@@ -1,5 +1,6 @@
 import { DESIGN_RULE_IDS } from '../../../project-rules/design/design-rules.mts';
 import { displayName } from '../design-index.mts';
+import { present } from '../../../near-duplicates/tree/nodes.mts';
 import type { Finding } from '../../../values/findings.mts';
 import type {
   DesignCallable,
@@ -76,11 +77,8 @@ function chainFinding(
   chain: readonly DesignCallable[],
   { index, finding }: { readonly index: DesignIndex; readonly finding: DesignFinding },
 ): Finding[] {
-  const [head] = chain;
-  if (head === undefined) {
-    return [];
-  }
-  const last = chain.at(-1) ?? head;
+  const head = present(chain[0]);
+  const last = present(chain.at(-1));
   const path = chain.map((callable) => `${displayName(callable, index)} (${callable.file})`);
   const modules = new Set(chain.map(({ file }) => file)).size;
   return finding({

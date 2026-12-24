@@ -7,6 +7,7 @@ import type {
 import { referenceLinks, withHelpUris } from '../../../shared/reference/store.mts';
 import { type MetadataMap, metadataValue } from '../execution/report/analyzer-metadata.mts';
 import { fieldOf, listOf } from '../../../shared/values/readers.mts';
+import { present } from '../../../shared/near-duplicates/tree/nodes.mts';
 
 type SortableEntry = {
   readonly tool?: unknown;
@@ -24,7 +25,7 @@ export function* helpLinkedEntries(
   reference: ReferenceLinks = referenceLinks(),
 ): Generator<ReportEntry> {
   for (const entry of entries) {
-    yield isHelped(entry) ? (withHelpUris([entry], reference)[0] ?? entry) : entry;
+    yield isHelped(entry) ? present(withHelpUris([entry], reference)[0]) : entry;
   }
 }
 

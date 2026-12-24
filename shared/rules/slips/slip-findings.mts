@@ -1,4 +1,5 @@
 import { RULE_IDS } from '../../policy.mts';
+import { present } from '../../near-duplicates/tree/nodes.mts';
 import type { TreeNode } from '../../near-duplicates/tree/tree-types.mts';
 import type { Finding } from '../../values/findings.mts';
 import { resultRangeSlips } from './result-range.mts';
@@ -11,10 +12,7 @@ type SlipUnit = {
 };
 
 function unitFindings(unit: SlipUnit, analyzerName: string): Finding[] {
-  if (unit.tree === undefined) {
-    return [];
-  }
-  return slipReports(unit, resultRangeSlips(unit.tree, unit.file), {
+  return slipReports(unit, resultRangeSlips(present(unit.tree), unit.file), {
     analyzerName,
     key: 'resultSlip',
     prefix: 'result-slip',

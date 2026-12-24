@@ -36,18 +36,23 @@ function mutatedIndexes(scope: MutationScope, fn: FunctionNode): Set<number> {
   return indexes;
 }
 
+function topLevelHelper(scope: MutationScope, callee: TSESTree.Node): FunctionNode | undefined {
+  const helper = resolveFunction(scope, callee);
+  return helper !== undefined &&
+    isFunction(helper) &&
+    isInternalFunction(helper) &&
+    !ancestorsOf(helper).some(isFunction)
+    ? helper
+    : undefined;
+}
+
 export function helperMutation(
   scope: MutationScope,
   call: TSESTree.CallExpression,
   cache: Map<FunctionNode, Set<number>>,
 ): HelperCall | undefined {
-  const helper = resolveFunction(scope, call.callee);
-  if (
-    helper === undefined ||
-    !isFunction(helper) ||
-    !isInternalFunction(helper) ||
-    ancestorsOf(helper).some(isFunction)
-  ) {
+  const helper = topLevelHelper(scope, call.callee);
+  if (helper === undefined) {
     return undefined;
   }
   const mutated = cache.get(helper) ?? mutatedIndexes(scope, helper);

@@ -100,21 +100,23 @@ function partsOf(type: TypeScript.Type, combined: boolean): readonly TypeScript.
   return combined && type.isUnionOrIntersection() ? type.types : [type];
 }
 
+function isPlainData(type: TypeScript.Type, symbol: TypeScript.Symbol): boolean {
+  return (
+    !isInstance(type) &&
+    !type.isUnionOrIntersection() &&
+    (symbol.flags & NOT_DATA) === 0 &&
+    type.getCallSignatures().length === 0 &&
+    type.getConstructSignatures().length === 0
+  );
+}
+
 function isCallerPart(
   scope: Scope,
   type: TypeScript.Type | undefined,
   property: string | undefined,
 ): boolean {
   const symbol = type?.getSymbol();
-  if (
-    type === undefined ||
-    symbol === undefined ||
-    isInstance(type) ||
-    type.isUnionOrIntersection() ||
-    (symbol.flags & NOT_DATA) !== 0 ||
-    type.getCallSignatures().length > 0 ||
-    type.getConstructSignatures().length > 0
-  ) {
+  if (type === undefined || symbol === undefined || !isPlainData(type, symbol)) {
     return false;
   }
   return ANONYMOUS.has(symbol.getName())

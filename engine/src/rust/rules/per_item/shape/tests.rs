@@ -129,3 +129,52 @@ fn all(p: &P, ids: &[i64]) { for id in ids { sqlx::query(\"x\").execute(p); } }
     let found = run(&IoInLoop::default(), "examples/demo", "sqlx = \"0.8\"\n", &sources);
     assert_eq!(found.len(), 1);
 }
+
+#[test]
+fn leaves_a_write_that_records_what_was_sent_and_a_transaction_of_its_own() {
+    let text = "
+async fn all(pool: &P, mailer: &Mailer, users: &[User], files: &[F]) {
+    for user in users {
+        mailer.send(user.mail()).await;
+        sqlx::query(\"update users set told = true\").bind(user.id).execute(pool).await;
+    }
+    for user in users {
+        mailer.send(user.mail()).await;
+        mark_told(user.id).await;
+    }
+    for file in files { import(file).await; }
+}
+async fn mark_told(id: i64) { sqlx::query(\"update x\").execute(pool()).await; }
+async fn import(file: &F) { let mut tx = pool().begin().await; sqlx::query(\"insert\").execute(&mut *tx).await; tx.commit().await; }
+";
+    assert_eq!(io("recorded", text), Vec::<usize>::new());
+}
+
+#[test]
+fn reports_what_no_send_or_transaction_explains() {
+    let text = "
+async fn all(pool: &P, mailer: &Mailer, out: &Sender<u8>, notify: &Notify, users: &[User], admin: bool) {
+    for user in users {
+        sqlx::query(\"update users set tried = true\").execute(pool).await;
+        mailer.send(user.mail()).await;
+    }
+    for user in users {
+        mailer.send(user.mail()).await;
+        sqlx::query(\"select * from users\").fetch_one(pool).await;
+        read_user(user.id).await;
+    }
+    for user in users {
+        out.send(1).await;
+        notify.notify_one();
+        sqlx::query(\"update x\").execute(pool).await;
+    }
+    for user in users {
+        if admin { mailer.send(user.mail()).await; } else { sqlx::query(\"update x\").execute(pool).await; }
+    }
+    for user in users { traced(user.id).await; }
+}
+async fn read_user(id: i64) { sqlx::query(\"select 1\").execute(pool()).await; }
+async fn traced(id: i64) { tracer.begin(\"load\"); sqlx::query(\"select 2\").execute(pool()).await; }
+";
+    assert_eq!(io("unrecorded", text), vec![4, 9, 10, 15, 18, 20]);
+}

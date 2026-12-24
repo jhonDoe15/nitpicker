@@ -29,7 +29,7 @@ function follows(
     return only !== undefined && others.length === 0 && follows(sourceCode, only, origin, links);
   }
   const { object } = value.callee;
-  const step = memberName(value.callee) ?? '';
+  const step = String(memberName(value.callee));
   const mapsOrigin =
     step === 'map' && object.type === AST_NODE_TYPES.Identifier && object.name === origin;
   return mapsOrigin || (KEEPING_STEPS.has(step) && follows(sourceCode, object, origin, links));

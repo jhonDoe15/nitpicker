@@ -4,23 +4,14 @@
     <properties>
       <property name="xpath">
         <value><![CDATA[
-let $unpinned := function($s) {
-      exists($s/self::StringLiteral[not(contains(@ConstValue, '@'))][not(starts-with(@ConstValue, 'localhost/'))]
-               [matches(@ConstValue, ':latest$')
-                or matches(@ConstValue,
-                     '^([a-zA-Z0-9.-]+(:[0-9]+)?/)?([a-z0-9._-]+/)*[a-z][a-z0-9._-]*$')])
+let $published := '^(docker\.io/(library/)?)?(adminer|alpine|amazon/dynamodb-local|apache/kafka|apache/kafka-native|apache/pulsar|axllent/mailpit|busybox|cassandra|clickhouse|clickhouse/clickhouse-server|cockroachdb/cockroach|confluentinc/cp-kafka|confluentinc/cp-schema-registry|confluentinc/cp-zookeeper|consul|couchbase|couchdb|debian|docker\.elastic\.co/elasticsearch/elasticsearch|docker\.redpanda\.com/redpandadata/redpanda|eclipse-mosquitto|elasticsearch|grafana/grafana|haproxy|hashicorp/consul|hashicorp/vault|hivemq/hivemq-ce|httpd|influxdb|jaegertracing/all-in-one|localstack/localstack|mailhog/mailhog|mariadb|mcr\.microsoft\.com/azure-storage/azurite|mcr\.microsoft\.com/mssql/server|memcached|minio/minio|mockserver/mockserver|mongo|mysql|nats|neo4j|nginx|node|pgvector/pgvector|postgis/postgis|postgres|prom/prometheus|python|qdrant/qdrant|quay\.io/keycloak/keycloak|rabbitmq|redis|redis/redis-stack|redis/redis-stack-server|redpandadata/redpanda|registry|scylladb/scylla|solr|sonarqube|timescale/timescaledb|traefik|ubuntu|valkey/valkey|wiremock/wiremock|zookeeper)',
+    $unpinned := function($s) {
+      exists($s/self::StringLiteral[matches(@ConstValue, concat($published, '(:latest)?$'))])
+        or exists($s[@ConstValue = 'latest']/parent::ArgumentList/parent::MethodCall[@MethodName = 'withTag'])
     },
     $isName := function($e) {
       exists($e/self::MethodCall[@MethodName = 'parse'][*[1][pmd-java:typeIs('org.testcontainers.utility.DockerImageName')]])
       or exists($e/self::ConstructorCall[ClassType[pmd-java:typeIs('org.testcontainers.utility.DockerImageName')]])
-    },
-    $direct := function($e) {
-      let $base := $e/descendant-or-self::*
-            [every $link in (ancestor::* intersect $e/descendant-or-self::*)
-             satisfies $link[self::MethodCall[@MethodName = 'asCompatibleSubstituteFor']]]
-      return $base/self::StringLiteral
-        | $base[$isName(.)]/ArgumentList[@Size = 1]/StringLiteral
-        | $base/self::MethodCall[@MethodName = 'withTag']/ArgumentList/StringLiteral[@ConstValue = 'latest']
     },
     $declared := function($v) {
       let $n := $v/@Name,
@@ -28,6 +19,21 @@ let $unpinned := function($s) {
           $assigned := $v/ancestor::CompilationUnit//AssignmentExpression/*[1][@Name = $n]
       return $ids[count($ids) = 1 and empty($assigned)]/parent::VariableDeclarator
         [parent::LocalVariableDeclaration or parent::FieldDeclaration[pmd-java:modifiers() = 'final']]
+    },
+    $written := function($e) {
+      let $sources := ($e, for $v in $e/descendant-or-self::VariableAccess return $declared($v))
+      return $sources/descendant-or-self::StringLiteral
+        [empty(ancestor::ArgumentList/parent::MethodCall[@MethodName = 'asCompatibleSubstituteFor'])]
+    },
+    $direct := function($e) {
+      let $base := $e/descendant-or-self::*
+            [every $link in (ancestor::* intersect $e/descendant-or-self::*)
+             satisfies $link[self::MethodCall[@MethodName = 'asCompatibleSubstituteFor']]]
+      return $base/self::StringLiteral
+        | $base[$isName(.)]/ArgumentList[@Size = 1]/StringLiteral
+        | $base/self::MethodCall[@MethodName = 'withTag']
+            [$written(*[1])[matches(@ConstValue, concat($published, '(:[^:/@]+)?$'))]]
+            /ArgumentList/StringLiteral[@ConstValue = 'latest']
     },
     $held := function($e) {
       for $v in $e/descendant-or-self::*[self::VariableAccess or self::FieldAccess[*[1][self::ThisExpression]]]

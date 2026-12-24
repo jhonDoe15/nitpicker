@@ -1,7 +1,11 @@
 import type { FactUnit } from '../facts/typed/fact-types.mts';
 import type { TreeNode } from '../../near-duplicates/tree/tree-types.mts';
 
-export type NearHole = { readonly a: TreeNode; readonly b: TreeNode };
+export type NearHole = {
+  readonly a: TreeNode;
+  readonly b: TreeNode;
+  readonly passable: boolean;
+};
 
 export type NearRun = { readonly start: number; readonly end: number };
 

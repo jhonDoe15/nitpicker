@@ -18,6 +18,7 @@ pub const PER_REQUEST: &[&str] = &[
     "--spotbugs-audit-classes",
     "--xpath-only",
     "--main-roots",
+    "--main-classpath",
     "--checkreturnvalue-packages",
     "--nullaway-packages",
     "--errorprone-quiet-generated",

@@ -6,6 +6,7 @@ import {
   type JsdocOptions,
 } from '../typed/jsdoc-views.mts';
 import { ancestorsOf, nameOf } from '../typed/node-views.mts';
+import { chainEnd } from '../../../../../../shared/traversal.mts';
 
 type FunctionLike =
   | TSESTree.FunctionDeclaration
@@ -63,17 +64,17 @@ function isTriStateUnion(node: TSESTree.TypeNode): boolean {
   );
 }
 
-function resolvedType(node: TSESTree.TypeNode): TSESTree.TypeNode {
+function resolvedTypes(node: TSESTree.TypeNode): TSESTree.TypeNode[] {
   return node.type === AST_NODE_TYPES.TSTypeReference &&
     nameOf(node.typeName) === 'Promise' &&
     node.typeArguments?.params.length === 1
-    ? (node.typeArguments.params[0] ?? node)
-    : node;
+    ? node.typeArguments.params
+    : [node];
 }
 
 function isTriState(annotation: TSESTree.TSTypeAnnotation | undefined): boolean {
   const type = annotation?.typeAnnotation;
-  return type !== undefined && isTriStateUnion(resolvedType(type));
+  return type !== undefined && resolvedTypes(type).some(isTriStateUnion);
 }
 
 const PROPS_NAME = /Props$/;
@@ -115,13 +116,9 @@ function unwrapped(parameter: ParameterWrapper): TSESTree.Node {
 }
 
 function bareParameter(parameter: TSESTree.Node): TSESTree.Node {
-  const chain = [parameter];
-  for (const current of chain) {
-    if (isParameterWrapper(current)) {
-      chain.push(unwrapped(current));
-    }
-  }
-  return chain.at(-1) ?? parameter;
+  return chainEnd(parameter, (current) =>
+    isParameterWrapper(current) ? unwrapped(current) : undefined,
+  );
 }
 
 export const rule: TSESLint.RuleModule<'triStateBoolean', JsdocOptions> = {

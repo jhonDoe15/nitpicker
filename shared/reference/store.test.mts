@@ -1,10 +1,16 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { docsRootUrl, docsUrl } from '../messages/docs-url.mts';
 import { ruleEntry } from './entry.mts';
 import { isEncodedPage } from './typed/entry-fields.mts';
 import type { EncodedPage, EntryFields, HelpedFinding, RuleEntry } from './typed/entry-types.mts';
 import {
+  buildMissingDataInCheckout,
   closestIds,
+  readPageData,
   entryForFinding,
   helpUriFor,
   indexEntries,
@@ -220,5 +226,49 @@ describe('reference pages and links', () => {
 
   it('has no link for an entry that is on no page', () => {
     expect(referenceUrl({ anchor: 'tool-rule' }, docsRootUrl())).toBeUndefined();
+  });
+});
+
+describe('the reference data of a checkout', () => {
+  const missing = new URL('./no-such-folder/', import.meta.url);
+  const generator = new URL(import.meta.url);
+  const built = (status: number, stderr: string, error?: Error) => () => {
+    buildMissingDataInCheckout({
+      data: missing,
+      generator,
+      run: () => ({ status, stderr, error }),
+    });
+  };
+
+  it('is built when pages are missing and the generator is there', () => {
+    const runs: URL[] = [];
+    buildMissingDataInCheckout({
+      data: missing,
+      generator,
+      run: (script) => {
+        runs.push(script);
+        return { status: 0, stderr: '' };
+      },
+    });
+
+    expect(runs).toEqual([generator]);
+  });
+
+  it.each([
+    ['what the generator wrote', built(1, 'bad rule'), 'bad rule'],
+    ['why it could not run', built(1, '', new Error('spawn failed')), 'spawn failed'],
+  ])('fails with %s', (_case, build, reason) => {
+    expect(build).toThrow(
+      new Error(`Building the rule reference failed (npm run gen:rules -- --data): ${reason}`),
+    );
+  });
+
+  it('refuses a data file that holds no encoded page', () => {
+    const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-reference-'));
+    writeFileSync(path.join(folder, 'broken.json'), '{}');
+    const read = () => readPageData('broken', pathToFileURL(`${folder}/`));
+
+    expect(read).toThrow(new Error('The reference data of broken is not an encoded page'));
+    rmSync(folder, { recursive: true, force: true });
   });
 });

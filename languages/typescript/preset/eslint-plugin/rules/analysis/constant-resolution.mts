@@ -71,6 +71,22 @@ export function referencesOf(
   return findVariable(context, node, name)?.references ?? [];
 }
 
+function soleDefinition(
+  context: SourceContext,
+  node: TSESTree.Identifier,
+): TSESLint.Scope.Definition | undefined {
+  const variable = findVariable(context, node, node.name);
+  return variable?.defs.length === 1 ? variable.defs[0] : undefined;
+}
+
+function constantValue(definition: TSESLint.Scope.Definition | undefined) {
+  return definition?.type === DefinitionType.Variable &&
+    definition.parent.kind === 'const' &&
+    definition.node.id.type === AST_NODE_TYPES.Identifier
+    ? (definition.node.init ?? undefined)
+    : undefined;
+}
+
 function constantInitializer(
   context: SourceContext,
   node: MaybeNode,
@@ -79,13 +95,7 @@ function constantInitializer(
   if (node?.type !== AST_NODE_TYPES.Identifier || depth > MAX_RESOLVE_DEPTH) {
     return undefined;
   }
-  const variable = findVariable(context, node, node.name);
-  const definition = variable?.defs.length === 1 ? variable.defs[0] : undefined;
-  return definition?.type === DefinitionType.Variable &&
-    definition.parent.kind === 'const' &&
-    definition.node.id.type === AST_NODE_TYPES.Identifier
-    ? (definition.node.init ?? undefined)
-    : undefined;
+  return constantValue(soleDefinition(context, node));
 }
 
 function unwrapTypes(node: TSESTree.Node): TSESTree.Node | undefined {
@@ -109,6 +119,16 @@ export function resolveConstant(context: SourceContext, node: MaybeNode, depth =
   return chain.at(-1);
 }
 
+function constantFunction(
+  definition: TSESLint.Scope.Definition | undefined,
+): FunctionNode | undefined {
+  if (definition?.type !== DefinitionType.Variable || definition.parent.kind !== 'const') {
+    return undefined;
+  }
+  const { init } = definition.node;
+  return isFunctionNode(init) ? init : undefined;
+}
+
 export function resolveFunction(
   context: SourceContext,
   node: MaybeNode,
@@ -116,16 +136,10 @@ export function resolveFunction(
   if (node?.type !== AST_NODE_TYPES.Identifier) {
     return undefined;
   }
-  const variable = findVariable(context, node, node.name);
-  const definition = variable?.defs.length === 1 ? variable.defs[0] : undefined;
-  if (definition?.type === DefinitionType.FunctionName) {
-    return definition.node;
-  }
-  if (definition?.type === DefinitionType.Variable && definition.parent.kind === 'const') {
-    const init = definition.node.init;
-    return isFunctionNode(init) ? init : undefined;
-  }
-  return undefined;
+  const definition = soleDefinition(context, node);
+  return definition?.type === DefinitionType.FunctionName
+    ? definition.node
+    : constantFunction(definition);
 }
 
 const NUMBER_OPERATORS: Readonly<Record<string, (left: number, right: number) => number>> = {
@@ -156,8 +170,8 @@ function numericEntry(context: SourceContext, { node, depth, parent }: NumericEn
   };
 }
 
-function numericEntries(context: SourceContext, root: MaybeNode, depth: number): NumericEntry[] {
-  const entries = [numericEntry(context, { node: root, depth })];
+function numericEntries(context: SourceContext, root: NumericEntry): readonly NumericEntry[] {
+  const entries = [root];
   for (const entry of entries) {
     const operands = operandNodes(entry.node).map((node) => ({
       node,
@@ -172,6 +186,22 @@ function numericEntries(context: SourceContext, root: MaybeNode, depth: number):
   return entries;
 }
 
+function combined(node: MaybeNode, left: number, right: number): number | undefined {
+  return node?.type === AST_NODE_TYPES.BinaryExpression
+    ? NUMBER_OPERATORS[node.operator]?.(left, right)
+    : undefined;
+}
+
+function applied(node: MaybeNode, [left, right]: readonly number[]): number | undefined {
+  if (left === undefined) {
+    return undefined;
+  }
+  if (node?.type === AST_NODE_TYPES.UnaryExpression) {
+    return node.operator === '-' ? -left : left;
+  }
+  return right === undefined ? undefined : combined(node, left, right);
+}
+
 function numericValue(
   node: MaybeNode,
   operands: readonly (number | undefined)[],
@@ -180,16 +210,7 @@ function numericValue(
     return node.value;
   }
   const numbers = operands.filter((value) => value !== undefined);
-  const [left, right] = numbers;
-  if (left === undefined || numbers.length < operands.length) {
-    return undefined;
-  }
-  if (node?.type === AST_NODE_TYPES.UnaryExpression) {
-    return node.operator === '-' ? -left : left;
-  }
-  return node?.type === AST_NODE_TYPES.BinaryExpression && right !== undefined
-    ? NUMBER_OPERATORS[node.operator]?.(left, right)
-    : undefined;
+  return numbers.length < operands.length ? undefined : applied(node, numbers);
 }
 
 export function constantNumber(
@@ -197,14 +218,27 @@ export function constantNumber(
   node: MaybeNode,
   depth = 0,
 ): number | undefined {
-  const entries = numericEntries(context, node, depth);
+  const root = numericEntry(context, { node, depth });
   const values = new Map<NumericEntry, number | undefined>();
+  const entries = numericEntries(context, root);
   for (const entry of entries.toReversed()) {
     const operands = entries
       .filter(({ parent }) => parent === entry)
       .map((operand) => values.get(operand));
     values.set(entry, numericValue(entry.node, operands));
   }
-  const [root] = entries;
-  return root === undefined ? undefined : values.get(root);
+  return values.get(root);
+}
+
+export function isImportedFrom(
+  context: SourceContext,
+  identifier: TSESTree.Identifier,
+  source: string,
+): boolean {
+  const definition = findVariable(context, identifier, identifier.name)?.defs[0];
+  return (
+    definition?.type === TSESLint.Scope.DefinitionType.ImportBinding &&
+    definition.parent.type === AST_NODE_TYPES.ImportDeclaration &&
+    definition.parent.source.value === source
+  );
 }

@@ -22,24 +22,33 @@ function filtersOrLists(context: SourceContext, node: TSESTree.Node | undefined)
   );
 }
 
+function constDeclarator(
+  variable: TSESLint.Scope.Variable | undefined,
+): TSESTree.VariableDeclarator | undefined {
+  const definition = variable?.defs[0];
+  return definition?.type === DefinitionType.Variable &&
+    definition.parent.kind === 'const' &&
+    definition.node.id.type === AST_NODE_TYPES.Identifier
+    ? definition.node
+    : undefined;
+}
+
+function scopeOf(context: SourceContext, node: TSESTree.Node): TSESTree.Node {
+  return enclosingFunction(node) ?? context.sourceCode.ast;
+}
+
 export function possiblyEmptyList(context: SourceContext, node: TSESTree.Node): boolean {
   if (node.type !== AST_NODE_TYPES.Identifier) {
     return filtersOrLists(context, node);
   }
   const variable = findVariable(context, node, node.name);
-  const definition = variable?.defs[0];
-  if (
-    definition?.type !== DefinitionType.Variable ||
-    definition.parent.kind !== 'const' ||
-    definition.node.id.type !== AST_NODE_TYPES.Identifier
-  ) {
+  const declarator = constDeclarator(variable);
+  if (variable === undefined || declarator === undefined) {
     return false;
   }
-  const scope = enclosingFunction(node) ?? context.sourceCode.ast;
-  const declaredHere = (enclosingFunction(definition.node) ?? context.sourceCode.ast) === scope;
   return (
-    declaredHere &&
-    filtersOrLists(context, definition.node.init ?? undefined) &&
-    variable?.references.filter((reference) => reference.isRead()).length === 1
+    scopeOf(context, declarator) === scopeOf(context, node) &&
+    filtersOrLists(context, declarator.init ?? undefined) &&
+    variable.references.filter((reference) => reference.isRead()).length === 1
   );
 }

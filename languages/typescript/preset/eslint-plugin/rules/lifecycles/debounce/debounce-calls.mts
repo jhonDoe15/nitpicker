@@ -1,7 +1,7 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { nameOf, scopeChain, type SourceCode } from '../../typed/node-views.mts';
 
-const NAMES = new Set<string>(['debounce', 'throttle']);
+const NAMES = new Set<string | undefined>(['debounce', 'throttle']);
 const LIBRARIES =
   /^(lodash([.\-/].*)?|es-toolkit(\/.*)?|throttle-debounce|just-(debounce-it|throttle)|underscore)$/u;
 const { DefinitionType } = TSESLint.Scope;
@@ -35,26 +35,43 @@ function isLocalFunction(definition: TSESLint.Scope.Definition): boolean {
   );
 }
 
+function bareDebounce(
+  sourceCode: SourceCode,
+  call: TSESTree.CallExpression,
+  callee: TSESTree.Identifier,
+): string | undefined {
+  const found = definitionsOf(sourceCode, call, callee.name);
+  return found.length > 0 &&
+    found.every((definition) => fromLibrary(definition) || isLocalFunction(definition))
+    ? callee.name
+    : undefined;
+}
+
+function memberDebounce(
+  sourceCode: SourceCode,
+  call: TSESTree.CallExpression,
+  callee: TSESTree.MemberExpression,
+): string | undefined {
+  if (
+    callee.computed ||
+    callee.object.type !== AST_NODE_TYPES.Identifier ||
+    !NAMES.has(nameOf(callee.property))
+  ) {
+    return undefined;
+  }
+  const found = definitionsOf(sourceCode, call, callee.object.name);
+  return found.length > 0 && found.every(fromLibrary) ? nameOf(callee.property) : undefined;
+}
+
 export function debounceName(
   sourceCode: SourceCode,
   call: TSESTree.CallExpression,
 ): string | undefined {
   const { callee } = call;
   if (callee.type === AST_NODE_TYPES.Identifier && NAMES.has(callee.name)) {
-    const found = definitionsOf(sourceCode, call, callee.name);
-    return found.length > 0 &&
-      found.every((definition) => fromLibrary(definition) || isLocalFunction(definition))
-      ? callee.name
-      : undefined;
+    return bareDebounce(sourceCode, call, callee);
   }
-  if (
-    callee.type === AST_NODE_TYPES.MemberExpression &&
-    !callee.computed &&
-    callee.object.type === AST_NODE_TYPES.Identifier &&
-    NAMES.has(nameOf(callee.property) ?? '')
-  ) {
-    const found = definitionsOf(sourceCode, call, callee.object.name);
-    return found.length > 0 && found.every(fromLibrary) ? nameOf(callee.property) : undefined;
-  }
-  return undefined;
+  return callee.type === AST_NODE_TYPES.MemberExpression
+    ? memberDebounce(sourceCode, call, callee)
+    : undefined;
 }

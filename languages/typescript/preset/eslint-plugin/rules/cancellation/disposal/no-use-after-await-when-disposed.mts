@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { unguardedUses, nodesOf } from './after-await-uses.mts';
+import { unguardedUses, nodesOf, type Use } from './after-await-uses.mts';
 import { flagsSetByTeardown, methodName } from './disposal-flags.mts';
 
 type Callable = TSESTree.FunctionExpression | TSESTree.ArrowFunctionExpression;
@@ -36,7 +36,7 @@ function calledFromConstructor(body: readonly TSESTree.ClassElement[]): Readonly
   );
 }
 
-const KINDS: Readonly<Record<string, string>> = {
+const KINDS: Readonly<Record<Use['kind'], string>> = {
   event: 'fires an event',
   resource: 'starts a timer or process',
 };
@@ -74,7 +74,7 @@ export const rule: TSESLint.RuleModule<'afterAwait'> = {
             context.report({
               node: use.node,
               messageId: 'afterAwait',
-              data: { flag, kind: KINDS[use.kind] ?? 'acts' },
+              data: { flag, kind: KINDS[use.kind] },
             });
           }
         }

@@ -17,6 +17,7 @@ function request(requested: readonly string[]) {
   });
   const projects = ['web', 'api', 'broken', 'one', 'two'].map((folder) => ({
     path: folder,
+    folder,
     absolute: path.join(root, folder),
     repoPath: folder,
     overlay: undefined,

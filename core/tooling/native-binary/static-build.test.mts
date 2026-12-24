@@ -1,7 +1,7 @@
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, expect, it } from 'vitest';
+import { afterAll, expect, it, vi } from 'vitest';
 import { fetchedBuild } from './static-build.mts';
 
 const cache = mkdtempSync(path.join(tmpdir(), 'nitpicker-static-build-'));
@@ -70,4 +70,60 @@ it('reports nothing when no folder can be written', () => {
   writeFileSync(path.join(root, 'file'), '');
   const blocked = path.join(root, 'file', 'cache');
   expect(fetchedBuild(build, { NITPICKER_NATIVE_CACHE: blocked }, blocked)).toBeUndefined();
+});
+
+function warningsOf(act: () => unknown): readonly unknown[] {
+  const warnings: unknown[] = [];
+  const emit = vi.spyOn(process, 'emitWarning').mockImplementation((warning) => {
+    warnings.push(warning);
+  });
+  try {
+    return [act(), ...warnings];
+  } finally {
+    emit.mockRestore();
+  }
+}
+
+it('says why a tarball could not be unpacked', () => {
+  const root = mkdtempSync(path.join(cache, 'tar-'));
+  const npm = fakeNpm('npm-tar', 'echo not-a-tarball > "$4/p.tgz" && echo p.tgz');
+  const [file, warning] = warningsOf(() =>
+    fetchedBuild(build, { NITPICKER_NATIVE_CACHE: root, NITPICKER_NPM: npm }),
+  );
+  expect([file, /\(tar: \S/u.test(String(warning))]).toEqual([undefined, true]);
+});
+
+it('says why npm could not be started', () => {
+  const root = mkdtempSync(path.join(cache, 'missing-'));
+  const npm = path.join(root, 'no-npm');
+  expect(
+    warningsOf(() => fetchedBuild(build, { NITPICKER_NATIVE_CACHE: root, NITPICKER_NPM: npm })),
+  ).toEqual([
+    undefined,
+    `could not download @tsrs/linux-x64-musl@1.0.0 (npm pack: spawnSync ${npm} ENOENT).`,
+  ]);
+});
+
+it('reports nothing when the folder in place holds no executable', () => {
+  const root = mkdtempSync(path.join(cache, 'other-'));
+  const target = path.join(root, '@tsrs+linux-x64-musl@1.0.0');
+  const npm = fakeNpm('npm-other', `mkdir -p '${target}' && : > '${target}/other' && ${OK_NPM}`);
+  const [file, warning] = warningsOf(() =>
+    fetchedBuild(build, { NITPICKER_NATIVE_CACHE: root, NITPICKER_NPM: npm }),
+  );
+  expect([file, /ENOTEMPTY|EEXIST/u.test(String(warning))]).toEqual([undefined, true]);
+});
+
+it('uses the build the fallback folder already holds', () => {
+  const root = mkdtempSync(path.join(cache, 'held-'));
+  writeFileSync(path.join(root, 'file'), '');
+  const fallback = path.join(root, 'fallback');
+  const folder = path.join(fallback, '@tsrs+linux-x64-musl@1.0.0');
+  mkdirSync(folder, { recursive: true, mode: 0o700 });
+  chmodSync(fallback, 0o700);
+  writeFileSync(path.join(folder, 'tsrs'), '');
+  const blocked = path.join(root, 'file', 'cache');
+  expect(fetchedBuild(build, { NITPICKER_NATIVE_CACHE: blocked }, fallback)).toBe(
+    path.join(folder, 'tsrs'),
+  );
 });

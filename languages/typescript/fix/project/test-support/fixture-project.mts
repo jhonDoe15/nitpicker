@@ -46,6 +46,11 @@ const TSCONFIG = {
   include: ['src', 'test'],
 };
 
+export const SCAFFOLD = {
+  'tsconfig.json': JSON.stringify(TSCONFIG),
+  'package.json': '{"type":"module"}',
+};
+
 function treeOf(root: string): [string, string][] {
   const tree: [string, string][] = [];
   for (const name of readdirSync(root, { encoding: 'utf8', recursive: true })) {
@@ -65,8 +70,7 @@ export function useFixtureProjects(): FixtureProjects {
   function create(files: FixtureFiles): string {
     const root = temporaryRoot('nitpicker-project-fix-');
     const all: FixtureFiles = {
-      'tsconfig.json': JSON.stringify(TSCONFIG),
-      'package.json': '{"type":"module"}',
+      ...SCAFFOLD,
       ...files,
     };
     for (const [name, text] of Object.entries(all)) {

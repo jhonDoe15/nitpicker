@@ -42,14 +42,15 @@ function manifestsAbove(directory: string): Manifest[] {
     if (manifest !== undefined) {
       manifests.push(manifest);
       const parent = path.dirname(path.dirname(manifest.file));
-      pending.push(parent === path.dirname(manifest.file) ? undefined : nearestManifest(parent));
+      appendAll(
+        pending,
+        [parent]
+          .filter((above) => above !== path.dirname(manifest.file))
+          .map((above) => nearestManifest(above)),
+      );
     }
   }
   return manifests;
-}
-
-function migrationFolder(directory: string, entry: Dirent): boolean {
-  return MIGRATION_FOLDERS.has(entry.name) || MIGRATION_FOLDERS.has(path.basename(directory));
 }
 
 function isMigrationEntry(root: string, directory: string, entry: Dirent): boolean {
@@ -59,12 +60,12 @@ function isMigrationEntry(root: string, directory: string, entry: Dirent): boole
   );
 }
 
-function isWalked({ directory, depth }: Frame, entry: Dirent): boolean {
+function isWalked({ depth }: Frame, entry: Dirent): boolean {
   const walked = entry.isDirectory() && depth < MAX_DEPTH && !entry.name.startsWith('.');
   return (
     walked &&
     !SKIPPED_FOLDERS.has(entry.name) &&
-    (depth < MAX_DEPTH - 1 || migrationFolder(directory, entry))
+    (depth < MAX_DEPTH - 1 || MIGRATION_FOLDERS.has(entry.name))
   );
 }
 

@@ -283,4 +283,40 @@ describe('duplicate-branch on Kotlin', () => {
 
     expect(branches(text, 'src/main/kotlin/shop/Rules.kt')).toEqual([]);
   });
+
+  const file = 'src/main/kotlin/shop/Rules.kt';
+
+  it('does not suggest a label merge with else', () => {
+    const text = [
+      'class Rules {',
+      '  fun label(code: Int): String {',
+      '    return when (code) {',
+      '      1 -> { audit(code); audit(code + 1); "low" }',
+      '      2 -> "mid"',
+      '      else -> { audit(code); audit(code + 1); "low" }',
+      '    }',
+      '  }',
+      '  fun audit(code: Int) {}',
+      '}',
+    ].join('\n');
+
+    expect(branches(text, file)).toEqual([
+      '6 enforceable: The cases on lines 4 and 6 have the same body. Check whether these cases should behave alike and change any that should differ.',
+    ]);
+  });
+
+  it('respects a guard between equal arms', () => {
+    const text = [
+      'class Rules {',
+      '  fun price(order: Order): Int {',
+      '    if (order.total > 100) { audit(order); audit(order); return 1 }',
+      '    else if (order.total > 50) { return 2 }',
+      '    else if (order.total > 10) { audit(order); audit(order); return 1 }',
+      '    return 0',
+      '  }',
+      '}',
+    ].join('\n');
+
+    expect(branches(text, file)).toEqual([]);
+  });
 });

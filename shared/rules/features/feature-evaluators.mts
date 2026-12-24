@@ -1,3 +1,4 @@
+import { present } from '../../near-duplicates/tree/nodes.mts';
 import { objectOf } from '../../values/readers.mts';
 import type { EvaluatorInput, EvaluatorOptions } from '../facts/typed/evaluate-types.mts';
 import type { FactImport, FactModule, Facts, RuleContext } from '../facts/typed/fact-types.mts';
@@ -42,7 +43,7 @@ export function featureContext(
 }
 
 export function moduleGraph(facts: Facts): GraphFacts {
-  return { ...facts, modules: facts.modules ?? [], imports: facts.imports ?? [] };
+  return { ...facts, modules: present(facts.modules), imports: present(facts.imports) };
 }
 
 function featureBoundaryRule(

@@ -1,5 +1,6 @@
 import { isOneOf, present, rebuild } from '../../../near-duplicates/tree/nodes.mts';
 import { isCollectionKind, kindOfType } from './types.mts';
+import { textOf } from '../../../values/readers.mts';
 import type { ModelName } from '../../../logic/typed/term-types.mts';
 import type { FlowNode, ModelScope } from '../typed/decided-types.mts';
 
@@ -90,7 +91,7 @@ function isMathCall(callee: FlowNode): boolean {
 }
 
 function isKotlinAbs(callee: FlowNode, scope: ModelScope): boolean {
-  const text = callee.text ?? '';
+  const text = textOf(callee.text);
   return scope.kotlin && (text === 'kotlin.math.abs' || (text === 'abs' && callee.kind === 'name'));
 }
 

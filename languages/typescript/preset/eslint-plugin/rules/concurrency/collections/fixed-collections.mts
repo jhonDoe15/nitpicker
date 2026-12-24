@@ -113,11 +113,11 @@ function sizedByLength(context: Context, node: MaybeNode): boolean {
 }
 
 function countOf(context: Context, node: MaybeNode): boolean {
-  const value = node === undefined ? undefined : resolvedValue(context, node);
+  const value = resolvedValue(context, node);
   return value !== undefined && explicitSize(value);
 }
 
-function chunkerName(call: TSESTree.CallExpression): string | undefined {
+function calledName(call: TSESTree.CallExpression): string | undefined {
   const { callee } = call;
   if (callee.type === AST_NODE_TYPES.Identifier) {
     return callee.name;
@@ -131,7 +131,7 @@ function isChunkCall(context: Context, node: TSESTree.Node): boolean {
     return false;
   }
   const [, size] = target.arguments;
-  return CHUNKERS.has(chunkerName(target) ?? '') && size !== undefined && explicitSize(size);
+  return CHUNKERS.has(calledName(target) ?? '') && size !== undefined && explicitSize(size);
 }
 
 function isChunkVariable(context: Context, identifier: TSESTree.Identifier): boolean {
@@ -141,26 +141,35 @@ function isChunkVariable(context: Context, identifier: TSESTree.Identifier): boo
   return loop?.type === AST_NODE_TYPES.ForOfStatement && isChunkCall(context, loop.right);
 }
 
-function fixedCall(context: Context, call: TSESTree.CallExpression): Step {
-  const name =
-    call.callee.type === AST_NODE_TYPES.MemberExpression
-      ? memberName(call.callee)
-      : nameOf(call.callee);
-  const owner =
-    call.callee.type === AST_NODE_TYPES.MemberExpression ? skipped(call.callee.object) : undefined;
-  if (['slice', 'splice'].includes(name ?? '')) {
-    return sizedWindow(context, call);
-  }
-  if (nameOf(owner) === 'Object' && OBJECT_VIEWS.has(name ?? '')) {
+function builtStep(
+  context: Context,
+  call: TSESTree.CallExpression,
+  { name, owner }: { readonly name: string; readonly owner: string | undefined },
+): Step | undefined {
+  if (owner === 'Object' && OBJECT_VIEWS.has(name)) {
     return { next: [call.arguments[0]] };
   }
-  if (nameOf(owner) === ARRAY && name === 'from') {
+  if (owner === ARRAY && name === 'from') {
     return sizedByLength(context, call.arguments[0]);
   }
-  if (name === ARRAY && call.arguments.length === 1) {
-    return countOf(context, call.arguments[0]);
+  return name === ARRAY && call.arguments.length === 1
+    ? countOf(context, call.arguments[0])
+    : undefined;
+}
+
+function fixedCall(context: Context, call: TSESTree.CallExpression): Step {
+  const { callee } = call;
+  const member = callee.type === AST_NODE_TYPES.MemberExpression ? callee : undefined;
+  const name = calledName(call) ?? '';
+  const owner = skipped(member?.object);
+  if (['slice', 'splice'].includes(name)) {
+    return sizedWindow(context, call);
   }
-  return KEEPS_SIZE.has(name ?? '') && owner !== undefined ? { next: [owner] } : false;
+  const built = builtStep(context, call, { name, owner: nameOf(owner) });
+  if (built !== undefined) {
+    return built;
+  }
+  return KEEPS_SIZE.has(name) && owner !== undefined ? { next: [owner] } : false;
 }
 
 function arrayStep(target: TSESTree.ArrayExpression): Step {
@@ -176,25 +185,33 @@ function arrayStep(target: TSESTree.ArrayExpression): Step {
   return spreads.length === 0 || { next: spreads };
 }
 
+function isClosedObject(target: TSESTree.ObjectExpression): boolean {
+  return (
+    target.properties.length > 0 &&
+    target.properties.every((property) => property.type === AST_NODE_TYPES.Property)
+  );
+}
+
+function isSizedArray(context: Context, target: TSESTree.NewExpression): boolean {
+  return (
+    nameOf(target.callee) === ARRAY &&
+    target.arguments.length === 1 &&
+    countOf(context, target.arguments[0])
+  );
+}
+
 function fixedStep(context: Context, target: TSESTree.Node): Step {
   if (target.type === AST_NODE_TYPES.ArrayExpression) {
     return arrayStep(target);
   }
   if (target.type === AST_NODE_TYPES.ObjectExpression) {
-    return (
-      target.properties.length > 0 &&
-      target.properties.every((property) => property.type === AST_NODE_TYPES.Property)
-    );
+    return isClosedObject(target);
   }
   if (target.type === AST_NODE_TYPES.CallExpression) {
     return fixedCall(context, target);
   }
   if (target.type === AST_NODE_TYPES.NewExpression) {
-    return (
-      nameOf(target.callee) === ARRAY &&
-      target.arguments.length === 1 &&
-      countOf(context, target.arguments[0])
-    );
+    return isSizedArray(context, target);
   }
   return (
     target.type === AST_NODE_TYPES.Identifier &&

@@ -179,6 +179,10 @@ export function declaredInPackage(
   return packages.some((name) => normalized.includes(`/node_modules/${name}/`));
 }
 
+export function keyUnder(prefix: string, name: string): string {
+  return prefix === '' ? name : `${prefix}.${name}`;
+}
+
 export function joinPaths(
   types: Types,
   root: TypeScript.Type | undefined,
@@ -193,7 +197,7 @@ export function joinPaths(
         if (owner === undefined || relation === undefined) {
           return undefined;
         }
-        const key = owner.key === '' ? segment : `${owner.key}.${segment}`;
+        const key = keyUnder(owner.key, segment);
         joined.set(key, relation.many);
         return { key, type: relation.target };
       },

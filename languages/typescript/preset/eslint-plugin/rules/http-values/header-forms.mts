@@ -4,9 +4,7 @@ import type { Context } from '../security/security-values.mts';
 import {
   type Finding,
   type Origin,
-  initOf,
   isCaseInsensitiveValue,
-  requestLike,
   isStructuredValue,
   nameOf,
   originOf,
@@ -15,25 +13,21 @@ import {
 
 type MaybeNode = TSESTree.Node | undefined;
 type HeaderOrigin = Origin & { readonly kind: 'header' };
-type Method = { readonly name: string; readonly receiver: TSESTree.Node };
-type Lookup = { readonly table: TSESTree.Node; readonly key: MaybeNode };
+export type Method = { readonly name: string; readonly receiver: TSESTree.Node };
 
 const EQUALITY = new Set(['===', '!==', '==', '!=']);
 const PREFIX_METHODS = new Set(['startsWith', 'endsWith', 'includes', 'indexOf']);
 const LOOKUP_METHODS = new Set(['has', 'get', 'includes', 'indexOf']);
-const REGEX_USERS = new Set(['test', 'exec']);
+export const REGEX_USERS: ReadonlySet<string> = new Set(['test', 'exec']);
 const REGEX_ARGUMENT_USERS = new Set(['match', 'matchAll', 'search']);
-const MIME_TABLE = /mime|content.?type/i;
-const COOKIE_PREFIX = /^__(?:Host|Secure)-/;
 const HAS_LETTER = /[a-z]/i;
 const SEPARATORS = /^[\s,;]+$/;
-const LOWERING = new Set(['toLowerCase', 'toUpperCase', 'toLocaleLowerCase', 'toLocaleUpperCase']);
 
 function hasLetters(node: MaybeNode): boolean {
   return HAS_LETTER.test(stringValue(unwrap(node)) ?? '');
 }
 
-function regexOf(
+export function regexOf(
   node: MaybeNode,
 ): { readonly pattern: string; readonly flags: string } | undefined {
   const target = unwrap(node);
@@ -44,7 +38,7 @@ function isRegex(node: MaybeNode): boolean {
   return regexOf(node) !== undefined;
 }
 
-function methodCall(call: TSESTree.CallExpression): Method | undefined {
+export function methodCall(call: TSESTree.CallExpression): Method | undefined {
   const callee = unwrap(call.callee);
   return callee.type === AST_NODE_TYPES.MemberExpression && !callee.computed
     ? { name: nameOf(callee) ?? '', receiver: callee.object }
@@ -75,14 +69,20 @@ function toleratesSpaces(origin: HeaderOrigin, pattern: string, flags: string): 
   );
 }
 
+function isNumericLimit(limit: MaybeNode): boolean {
+  return (
+    limit === undefined ||
+    (limit.type === AST_NODE_TYPES.Literal && typeof limit.value === 'number')
+  );
+}
+
 function isFirstPartRead(call: TSESTree.CallExpression, header: string): boolean {
   const [separator, limit] = call.arguments;
   const parent = call.parent;
   return (
     header === 'content-type' &&
     stringValue(unwrap(separator)) === ';' &&
-    (limit === undefined ||
-      (limit.type === AST_NODE_TYPES.Literal && typeof limit.value === 'number')) &&
+    isNumericLimit(limit) &&
     parent.type === AST_NODE_TYPES.MemberExpression &&
     parent.object === call &&
     parent.computed &&
@@ -116,6 +116,13 @@ function isTolerated(
   );
 }
 
+function splitsOnSeparators(
+  name: string,
+  argument: TSESTree.CallExpressionArgument | undefined,
+): boolean {
+  return name === 'split' && argument !== undefined && separatorsOnly(argument);
+}
+
 function splitForm(
   method: Method,
   call: TSESTree.CallExpression,
@@ -124,10 +131,10 @@ function splitForm(
   const [argument] = call.arguments;
   const regexReceiver = REGEX_USERS.has(name) && isRegex(receiver);
   const regexArgument = REGEX_ARGUMENT_USERS.has(name) && isRegex(argument);
-  const splitting = name === 'split' && argument !== undefined && separatorsOnly(argument);
+  const splitting = splitsOnSeparators(name, argument);
   const regex = regexOf(regexReceiver ? receiver : argument);
-  const parsing =
-    splitting || ((regexReceiver || regexArgument) && regexSplits(regex?.pattern ?? ''));
+  const matching = regexReceiver || regexArgument;
+  const parsing = splitting || (matching && regexSplits(String(regex?.pattern)));
   return { splitting, regexReceiver, regex, parsing };
 }
 
@@ -144,6 +151,29 @@ export function handSplit(context: Context, call: TSESTree.CallExpression): Find
     : undefined;
 }
 
+function isExactCase(regex: ReturnType<typeof regexOf>): boolean {
+  return regex !== undefined && !regex.flags.includes('i');
+}
+
+function testedPattern(
+  method: Method,
+  argument: MaybeNode,
+): { readonly value: MaybeNode } | undefined {
+  const regex = regexOf(method.receiver);
+  if (!REGEX_USERS.has(method.name) || regex === undefined || regex.flags.includes('i')) {
+    return undefined;
+  }
+  return { value: HAS_LETTER.test(regex.pattern.replaceAll(/\\./g, '')) ? argument : undefined };
+}
+
+function looksUp(context: Context, method: Method, argument: MaybeNode): boolean {
+  return (
+    LOOKUP_METHODS.has(method.name) &&
+    argument !== undefined &&
+    headerOf(context, method.receiver) === undefined
+  );
+}
+
 function valueUse(context: Context, call: TSESTree.CallExpression): MaybeNode {
   const method = methodCall(call);
   const [argument] = call.arguments;
@@ -153,23 +183,14 @@ function valueUse(context: Context, call: TSESTree.CallExpression): MaybeNode {
   if (PREFIX_METHODS.has(method.name) && hasLetters(argument)) {
     return method.receiver;
   }
-  const receiverRegex = regexOf(method.receiver);
-  if (REGEX_USERS.has(method.name) && receiverRegex && !receiverRegex.flags.includes('i')) {
-    return HAS_LETTER.test(receiverRegex.pattern.replaceAll(/\\./g, '')) ? argument : undefined;
+  const tested = testedPattern(method, argument);
+  if (tested !== undefined) {
+    return tested.value;
   }
-  const argumentRegex = regexOf(argument);
-  if (
-    REGEX_ARGUMENT_USERS.has(method.name) &&
-    argumentRegex !== undefined &&
-    !argumentRegex.flags.includes('i')
-  ) {
+  if (REGEX_ARGUMENT_USERS.has(method.name) && isExactCase(regexOf(argument))) {
     return method.receiver;
   }
-  return LOOKUP_METHODS.has(method.name) &&
-    argument !== undefined &&
-    headerOf(context, method.receiver) === undefined
-    ? argument
-    : undefined;
+  return looksUp(context, method, argument) ? argument : undefined;
 }
 
 function reportValue(
@@ -183,101 +204,33 @@ function reportValue(
     : undefined;
 }
 
+function comparedValue(context: Context, node: TSESTree.BinaryExpression): Finding | undefined {
+  if (node.operator === 'in') {
+    return reportValue(context, node, node.left);
+  }
+  if (!EQUALITY.has(node.operator)) {
+    return undefined;
+  }
+  const [subject, other] = hasLetters(node.right)
+    ? [node.left, node.right]
+    : [node.right, node.left];
+  return hasLetters(other) ? reportValue(context, node, subject) : undefined;
+}
+
+function switchedValue(context: Context, node: TSESTree.SwitchStatement): Finding | undefined {
+  const literal = node.cases.some((each) => each.test !== null && hasLetters(each.test));
+  return literal ? reportValue(context, node, node.discriminant) : undefined;
+}
+
 export function valueComparison(context: Context, node: TSESTree.Node): Finding | undefined {
   if (node.type === AST_NODE_TYPES.CallExpression) {
     return reportValue(context, node, valueUse(context, node));
   }
-  if (node.type === AST_NODE_TYPES.BinaryExpression && EQUALITY.has(node.operator)) {
-    const [subject, other] = hasLetters(node.right)
-      ? [node.left, node.right]
-      : [node.right, node.left];
-    return hasLetters(other) ? reportValue(context, node, subject) : undefined;
-  }
-  if (node.type === AST_NODE_TYPES.BinaryExpression && node.operator === 'in') {
-    return reportValue(context, node, node.left);
+  if (node.type === AST_NODE_TYPES.BinaryExpression) {
+    return comparedValue(context, node);
   }
   if (node.type === AST_NODE_TYPES.MemberExpression && node.computed) {
     return reportValue(context, node, node.property);
   }
-  if (node.type === AST_NODE_TYPES.SwitchStatement) {
-    const literal = node.cases.some((each) => each.test !== null && hasLetters(each.test));
-    return literal ? reportValue(context, node, node.discriminant) : undefined;
-  }
-  return undefined;
-}
-
-function incomingHeaders(context: Context, node: TSESTree.Node): boolean {
-  const target = unwrap(node);
-  const init = target.type === AST_NODE_TYPES.Identifier ? initOf(context, target) : target;
-  return (
-    init?.type === AST_NODE_TYPES.MemberExpression &&
-    !init.computed &&
-    nameOf(init) === 'headers' &&
-    requestLike(context, init.object)
-  );
-}
-
-function exactName(node: TSESTree.Node): {
-  readonly owner: MaybeNode;
-  readonly name: string | undefined;
-} {
-  if (node.type === AST_NODE_TYPES.MemberExpression && node.computed) {
-    return { owner: node.object, name: stringValue(node.property) };
-  }
-  if (node.type === AST_NODE_TYPES.BinaryExpression && node.operator === 'in') {
-    return { owner: node.right, name: stringValue(node.left) };
-  }
-  return { owner: undefined, name: undefined };
-}
-
-export function nameLookup(context: Context, node: TSESTree.Node): Finding | undefined {
-  const { owner, name } = exactName(node);
-  if (
-    name === undefined ||
-    owner === undefined ||
-    !/[A-Z]/.test(name) ||
-    !incomingHeaders(context, owner)
-  ) {
-    return undefined;
-  }
-  return { node, messageId: 'nameCase', data: { name, lower: name.toLowerCase() } };
-}
-
-export function cookiePrefix(call: TSESTree.CallExpression): Finding | undefined {
-  const method = methodCall(call);
-  const [argument] = call.arguments;
-  const text = stringValue(unwrap(argument));
-  const receiver = method === undefined ? undefined : unwrap(method.receiver);
-  const lowered =
-    receiver?.type === AST_NODE_TYPES.CallExpression &&
-    LOWERING.has(methodCall(receiver)?.name ?? '');
-  const prefixed = method?.name === 'startsWith' && text !== undefined && COOKIE_PREFIX.test(text);
-  const receiverRegex = method === undefined ? undefined : regexOf(method.receiver);
-  const regex =
-    method !== undefined &&
-    REGEX_USERS.has(method.name) &&
-    receiverRegex !== undefined &&
-    !receiverRegex.flags.includes('i') &&
-    /^\^__\(?(?:\?:)?(?:Host|Secure)/.test(receiverRegex.pattern);
-  return (prefixed && !lowered) || regex ? { node: call, messageId: 'cookiePrefix' } : undefined;
-}
-
-function tableLookup(node: TSESTree.Node): Lookup | undefined {
-  if (node.type === AST_NODE_TYPES.MemberExpression && node.computed) {
-    return { table: node.object, key: node.property };
-  }
-  const method = node.type === AST_NODE_TYPES.CallExpression ? methodCall(node) : undefined;
-  return node.type === AST_NODE_TYPES.CallExpression &&
-    method !== undefined &&
-    ['get', 'has'].includes(method.name)
-    ? { table: method.receiver, key: node.arguments[0] }
-    : undefined;
-}
-
-export function extensionLookup(context: Context, node: TSESTree.Node): Finding | undefined {
-  const lookup = tableLookup(node);
-  const isTable = lookup !== undefined && MIME_TABLE.test(nameOf(lookup.table) ?? '');
-  return isTable && originOf(context, lookup.key)?.kind === 'extension'
-    ? { node, messageId: 'extensionCase' }
-    : undefined;
+  return node.type === AST_NODE_TYPES.SwitchStatement ? switchedValue(context, node) : undefined;
 }

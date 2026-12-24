@@ -2,7 +2,6 @@ import { existsSync, readdirSync } from 'node:fs';
 import {
   BUSY,
   READY,
-  forgetHost,
   hostFile,
   hostPid,
   isHostProcess,
@@ -18,15 +17,10 @@ type EvictionJob = {
 };
 
 function liveHosts(job: EvictionJob): string[] {
-  const keys = readdirSync(job.dir)
+  return readdirSync(job.dir)
     .filter((name) => name.endsWith(READY))
-    .map((name) => name.slice(0, -READY.length));
-  const live = keys.filter((key) => isHostProcess(hostPid(job.dir, key)));
-  const liveKeys = new Set(live);
-  for (const key of keys.filter((candidate) => !liveKeys.has(candidate))) {
-    forgetHost(job.dir, key);
-  }
-  return live.filter((key) => key !== job.key);
+    .map((name) => name.slice(0, -READY.length))
+    .filter((key) => key !== job.key && isHostProcess(hostPid(job.dir, key)));
 }
 
 export function evictIdle(job: EvictionJob): void {

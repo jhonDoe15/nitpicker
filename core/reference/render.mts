@@ -65,7 +65,7 @@ function pageTarget(target: string): string {
 
 function markedPart(part: string): string {
   const link = LINK.exec(part);
-  return link === null ? part : `[${escaped(link[1] ?? '')}](${pageTarget(link[2] ?? '')})`;
+  return link === null ? part : `[${escaped(textOf(link[1]))}](${pageTarget(textOf(link[2]))})`;
 }
 
 function markdownText(text: string): string {
@@ -83,7 +83,7 @@ function sentence(text: string): string {
 function relativeLink({ label, path: target, anchor, url }: Link): string {
   const href =
     url ??
-    `${path.posix.relative(REFERENCE_DIRECTORY, target ?? '')}${anchor === undefined ? '' : `#${anchor}`}`;
+    `${path.posix.relative(REFERENCE_DIRECTORY, textOf(target))}${anchor === undefined ? '' : `#${anchor}`}`;
   return `[${label}](${href})`;
 }
 
@@ -126,7 +126,7 @@ function factLines({ label, text, items, code, language }: Fact): string[] {
     return [`- **${label}:**`, ...codeLines(code, language)];
   }
   return items === undefined
-    ? [`- **${label}:** ${markdownText(text ?? '')}`]
+    ? [`- **${label}:** ${markdownText(textOf(text))}`]
     : [`- **${label}:**`, ...items.map((item) => `  - ${markdownText(item)}`)];
 }
 
@@ -177,11 +177,11 @@ function pageMarkdown(
   ].join('\n');
 }
 
-function tableLines([header, ...rows]: readonly (readonly string[])[]): string[] {
-  return header === undefined ? [] : markdownTableLines(header, rows);
+function entriesOn(entries: readonly RuleEntry[], id: string): RuleEntry[] {
+  return entries.filter(({ page }) => page === id);
 }
 
-function indexMarkdown(byPage: ReadonlyMap<unknown, readonly RuleEntry[]>): string {
+function indexMarkdown(entries: readonly RuleEntry[]): string {
   return [
     '# Rule reference',
     '',
@@ -193,14 +193,14 @@ function indexMarkdown(byPage: ReadonlyMap<unknown, readonly RuleEntry[]>): stri
     '',
     'The reference covers the rules that fail the gate. Report-only measurements (metrics and coverage figures) and tool errors (a tool that could not run) are not rules and have no entry.',
     '',
-    ...tableLines([
+    ...markdownTableLines(
       ['Page', 'Rules', 'What it covers'],
-      ...pages.map((page) => [
+      pages.map((page) => [
         `[${page.title}](${page.id}.md)`,
-        String((byPage.get(page.id) ?? []).length),
+        String(entriesOn(entries, page.id).length),
         page.summary,
       ]),
-    ]),
+    ),
     '',
   ].join('\n');
 }
@@ -217,17 +217,13 @@ export function renderReference(
   notes: PageNotes = { credits: pageCredits(), exceptions: pageExceptionTexts() },
 ): Map<string, string> {
   const entries = referenceEntries.map(completeEntry);
-  const byPage = Map.groupBy(entries, ({ page }) => page);
-  for (const page of pages) {
-    byPage.set(page.id, byPage.get(page.id) ?? []);
-  }
   return new Map([
-    [`${REFERENCE_DIRECTORY}/${INDEX_FILE}`, indexMarkdown(byPage)],
+    [`${REFERENCE_DIRECTORY}/${INDEX_FILE}`, indexMarkdown(entries)],
     ...pages.map((page): [string, string] => [
       `${REFERENCE_DIRECTORY}/${page.id}.md`,
       pageMarkdown(
         page,
-        (byPage.get(page.id) ?? []).toSorted((a, b) => a.id.localeCompare(b.id)),
+        entriesOn(entries, page.id).toSorted((a, b) => a.id.localeCompare(b.id)),
         { credit: notes.credits[page.id], exceptions: notes.exceptions[page.id] },
       ),
     ]),

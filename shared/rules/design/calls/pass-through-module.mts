@@ -12,7 +12,7 @@ const RULE = DESIGN_RULE_IDS.passThroughModule;
 const MIN_MEMBERS = 3;
 
 const REPOSITORY = /(Repository|Repo|Dao)$/i;
-const WEB_EDGE = /(Controller|Resource|Resolver)(\.[\w]+)?$/i;
+const WEB_EDGE = /(Controller|Resource|Resolver)(\.\w+)?$/i;
 
 type Hop = { readonly target: DesignCallable; readonly receiver: string | undefined };
 type Wrapper = { readonly type: DesignType; readonly members: readonly DesignCallable[] };

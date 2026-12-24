@@ -38,14 +38,17 @@ function insidePromiseExecutor(node: TSESTree.Node): boolean {
   );
 }
 
+function isListenerMember(member: TSESTree.MemberExpression, emitter: TSESTree.Node): boolean {
+  return member.object === emitter && LISTENERS.has(String(memberName(member)));
+}
+
 function listenerCall(emitter: TSESTree.Node): TSESTree.CallExpression | undefined {
   const member = emitter.parent;
   const call = member?.parent;
   return member?.type === AST_NODE_TYPES.MemberExpression &&
-    member.object === emitter &&
     call?.type === AST_NODE_TYPES.CallExpression &&
     call.callee === member &&
-    LISTENERS.has(memberName(member) ?? '')
+    isListenerMember(member, emitter)
     ? call
     : undefined;
 }
@@ -67,15 +70,20 @@ function isOnceCall(context: SourceContext, use: TSESTree.Node, events: ModuleBi
   );
 }
 
+function isCallOrNew(
+  node: TSESTree.Node | undefined,
+): node is TSESTree.CallExpression | TSESTree.NewExpression {
+  return (
+    node?.type === AST_NODE_TYPES.CallExpression || node?.type === AST_NODE_TYPES.NewExpression
+  );
+}
+
 function escapes(context: SourceContext, use: TSESTree.Node, events: ModuleBindings): boolean {
   const parent = use.parent;
   if (parent?.type === AST_NODE_TYPES.MemberExpression && parent.object === use) {
     return memberName(parent) === 'kill';
   }
-  if (
-    parent?.type === AST_NODE_TYPES.CallExpression ||
-    parent?.type === AST_NODE_TYPES.NewExpression
-  ) {
+  if (isCallOrNew(parent)) {
     return parent.callee !== use && !isOnceCall(context, use, events);
   }
   return parent !== undefined && ESCAPING_PARENTS.has(parent.type);

@@ -6,6 +6,7 @@ import {
   either,
   MISSING,
   nestedState,
+  objectOptions,
   optionsOf,
   postgresOptionsState,
   referencesOfDeclaredVariable,
@@ -91,8 +92,7 @@ export function ormOptionsTimeout(
   scope: ModuleScope,
   object: TSESTree.ObjectExpression,
 ): Timeout | undefined {
-  const options = optionsOf(scope.context, object);
-  const kind = options === undefined ? undefined : ormKind(scope, options);
+  const kind = ormKind(scope, objectOptions(scope.context, object));
   if (kind === undefined || isSpreadSource(scope.context, object)) {
     return undefined;
   }

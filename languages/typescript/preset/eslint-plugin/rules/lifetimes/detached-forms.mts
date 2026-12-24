@@ -22,8 +22,13 @@ function isTimer(callee: TSESTree.Expression): boolean {
     callee.type === AST_NODE_TYPES.MemberExpression &&
     !callee.computed &&
     callee.object.type === AST_NODE_TYPES.Identifier &&
-    ((TIMER_OWNERS.has(callee.object.name) && TIMERS.has(nameOf(callee.property) ?? '')) ||
-      (callee.object.name === 'process' && nameOf(callee.property) === 'nextTick'))
+    isOwnedTimer(callee.object.name, String(nameOf(callee.property)))
+  );
+}
+
+function isOwnedTimer(owner: string, name: string): boolean {
+  return (
+    (TIMER_OWNERS.has(owner) && TIMERS.has(name)) || (owner === 'process' && name === 'nextTick')
   );
 }
 
@@ -47,7 +52,10 @@ function isAsyncCall(sourceCode: SourceCode, call: TSESTree.CallExpression): boo
   if (call.callee.type !== AST_NODE_TYPES.Identifier) {
     return false;
   }
-  const definition = variableNamed(sourceCode, call.callee)?.defs.at(0);
+  return isAsyncBinding(variableNamed(sourceCode, call.callee)?.defs.at(0));
+}
+
+function isAsyncBinding(definition: TSESLint.Scope.Definition | undefined): boolean {
   if (definition?.type === TSESLint.Scope.DefinitionType.FunctionName) {
     return definition.node.async;
   }
@@ -81,6 +89,8 @@ const FUNCTION_NODES = new Set<string>([AST_NODE_TYPES.FunctionDeclaration, ...F
 function ownerFunction(sourceCode: SourceCode, node: TSESTree.Node): TSESTree.Node | undefined {
   return sourceCode.getAncestors(node).findLast((ancestor) => FUNCTION_NODES.has(ancestor.type));
 }
+
+type MaybeNode = TSESTree.Node | undefined;
 
 const AWAITED: AwaitedForm = { messageId: undefined };
 
@@ -119,6 +129,16 @@ function settlesAwaitedPromise(
   );
 }
 
+function reportable(
+  sourceCode: SourceCode,
+  form: DetachedForm | AwaitedForm,
+  { outer, regionFunction }: { outer: readonly TSESTree.Node[]; regionFunction: MaybeNode },
+): DetachedForm | undefined {
+  const settled =
+    form.messageId === 'deferred' && settlesAwaitedPromise(sourceCode, outer, regionFunction);
+  return form.messageId === undefined || settled ? undefined : form;
+}
+
 export function detachedForm(
   sourceCode: SourceCode,
   identifier: TSESTree.Node,
@@ -126,20 +146,15 @@ export function detachedForm(
 ): DetachedForm | undefined {
   const regionFunction = ownerFunction(sourceCode, region);
   const chain = sourceCode.getAncestors(identifier).reverse();
-  const end = chain.indexOf(region);
-  const path = end < 0 ? chain : chain.slice(0, end);
+  const path = chain.slice(0, chain.indexOf(region));
+  let child = identifier;
   for (const [index, node] of path.entries()) {
-    const child = path[index - 1] ?? identifier;
     const direct = ownerFunction(sourceCode, node) === regionFunction;
     const form = formAt(sourceCode, node, { child, direct });
-    if (
-      form?.messageId === 'deferred' &&
-      settlesAwaitedPromise(sourceCode, path.slice(index + 1), regionFunction)
-    ) {
-      return undefined;
-    }
+    child = node;
     if (form !== undefined) {
-      return form.messageId === undefined ? undefined : form;
+      const outer = path.slice(index + 1);
+      return reportable(sourceCode, form, { outer, regionFunction });
     }
   }
   return undefined;

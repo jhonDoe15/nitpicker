@@ -12,7 +12,7 @@ import { misnamedConfigNotes } from '../configuration/environment/misnamed-confi
 import { presetAnalyzers } from '../configuration/preset-analyzers.mts';
 import { assertProjectPeers } from '../init/preflight/project-peers.mts';
 import { isFile } from '../../shared/filesystem.mts';
-import { fieldOf, textOf } from '../../shared/values/readers.mts';
+import { textOf } from '../../shared/values/readers.mts';
 import { checked, ok, versionFound, whenStarts } from './doctor-checks.mts';
 import type { DoctorCheck, DoctorProject } from './doctor-types.mts';
 
@@ -20,7 +20,7 @@ const ENGINE_VARIABLE = 'NITPICKER_ENGINE';
 const OWN_PREFIX = 'NITPICKER_';
 const SHORT_SHA_LENGTH = 9;
 const SKIPPED = 'skipped';
-const SET_BY_NITPICKER = new Set(['NITPICKER_RUN_MEMORY_MB']);
+const SET_BY_NITPICKER = new Set(['NITPICKER_RUN_MEMORY_MB', 'NITPICKER_TASK_MEMORY_MB']);
 
 export function nodeCheck(running: string = process.versions.node): DoctorCheck {
   return checked('node', undefined, () =>
@@ -56,12 +56,12 @@ function baseCheck({ projectRoot, config, environment }: DoctorProject): DoctorC
   });
 }
 
-function engineCheck({ environment }: DoctorProject): DoctorCheck {
+function engineCheck({ environment, engineHost }: DoctorProject): DoctorCheck {
   return checked('engine', ENGINE_VARIABLE, () => {
-    const engine = findEngine(environment);
+    const engine = findEngine(environment, engineHost);
     if (engine === undefined) {
-      const chosen = environment[ENGINE_VARIABLE] ?? '';
-      if (chosen !== '' && chosen !== 'off') {
+      const chosen = environment[ENGINE_VARIABLE];
+      if (chosen && chosen !== 'off') {
         return { status: 'problem', found: `${chosen} is not a file` };
       }
       const why =

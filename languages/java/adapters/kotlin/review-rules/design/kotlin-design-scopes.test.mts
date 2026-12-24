@@ -47,6 +47,23 @@ function calls(file: string, name: string) {
   return callsOf(callable(file, name)).map(callText);
 }
 
+describe('the objects a holder keeps for good in the recorded facts', () => {
+  it.each([
+    ['asks', 44, ['index', 'clock', 'name'], ['name']],
+    ['asksOwn@Ctx', 46, ['index', 'clock', 'name'], ['name']],
+    ['replaced', 48, ['next', 'index'], ['next']],
+    ['values', 51, ['price', 'fee', 'address', 'name'], ['price', 'fee', 'address', 'name']],
+    ['compared', 54, ['index', 'clock', 'spare'], ['index', 'clock', 'spare']],
+    ['inspected', 56, ['index'], ['index']],
+    ['asserted', 58, ['spare', 'name'], ['name']],
+    ['computed', 60, ['current', 'late', 'cents'], ['current', 'late', 'cents']],
+  ])('decides nothing in %s by asking them a question', (name, line, fields, decided) => {
+    const found = RECORDED.callables.find(({ id }) => id === `src/passes/Passes.kt#${name}`);
+
+    expect(found?.reads).toEqual([{ type: 'src/passes/Passes.kt#Ctx', fields, decided, line }]);
+  });
+});
+
 describe('the visibility of members in the recorded facts', () => {
   it.each([
     ['Base.hook', false],

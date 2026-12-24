@@ -2,7 +2,7 @@ import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint
 import { typedScopeOf, type TypedScope } from '../promises/cannot-reject.mts';
 import { type FunctionNode } from '../typed/syntax-views.mts';
 import { helperMutation } from './aliases/helper-mutations.mts';
-import { mutationAt, parameterWalk } from './aliases/mutations.mts';
+import { mutationAt, parameterWalk, type Mutation } from './aliases/mutations.mts';
 import { nestedCopyWrite } from './aliases/shallow-copies.mts';
 import { isDefaultFill } from './parameter-copies.mts';
 import { changedParameter } from './parameter-owners.mts';
@@ -17,11 +17,7 @@ type Hit = {
   readonly data: Readonly<Record<string, string>>;
 };
 
-function mutationHit(scope: Scope, node: TSESTree.Node): Hit | undefined {
-  const mutation = mutationAt(scope, node);
-  if (mutation === undefined) {
-    return undefined;
-  }
+function mutationHit(scope: Scope, node: TSESTree.Node, mutation: Mutation): Hit | undefined {
   const direct = changedParameter(parameterWalk(scope), mutation.object, node);
   const definition = direct ?? nestedCopyWrite(scope, mutation, node);
   const fills = definition !== undefined && isDefaultFill(node, definition.name, definition.node);
@@ -35,8 +31,9 @@ function findHit(
   node: TSESTree.Node,
   helpers: Map<FunctionNode, Set<number>>,
 ): Hit | undefined {
-  if (mutationAt(scope, node) !== undefined) {
-    return mutationHit(scope, node);
+  const mutation = mutationAt(scope, node);
+  if (mutation !== undefined) {
+    return mutationHit(scope, node, mutation);
   }
   const helper =
     node.type === AST_NODE_TYPES.CallExpression ? helperMutation(scope, node, helpers) : undefined;

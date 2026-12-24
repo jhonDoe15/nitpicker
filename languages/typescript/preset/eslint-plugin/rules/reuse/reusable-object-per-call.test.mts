@@ -143,3 +143,22 @@ tester.run('reusable-object-per-call', rule, {
     ),
   ],
 });
+
+const show = (body: string) => `export function show(value: number) { ${body} }`;
+
+tester.run('reusable-object-per-call argument and binding shapes', rule, {
+  valid: [
+    show('return new Intl.NumberFormat("en-US", { ...shared }).format(value);'),
+    show('return new Intl.NumberFormat(["en-US", , "de-DE"]).format(value);'),
+  ],
+  invalid: [
+    flagged(
+      show('const { format } = new Intl.NumberFormat("en-US"); return format(value);'),
+      'Intl.NumberFormat',
+    ),
+    flagged(
+      show('let format; ({ format } = new Intl.NumberFormat("en-US")); return format(value);'),
+      'Intl.NumberFormat',
+    ),
+  ],
+});

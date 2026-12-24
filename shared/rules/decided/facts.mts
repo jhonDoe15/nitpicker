@@ -4,6 +4,7 @@ import { not, term } from '../../logic/terms.mts';
 import { escapingNames } from '../../near-duplicates/canonical/effects.mts';
 import { logicTerm } from '../../near-duplicates/proof/terms.mts';
 import { nodesOf, present } from '../../near-duplicates/tree/nodes.mts';
+import { textOf } from '../../values/readers.mts';
 import type { TreeNode } from '../../near-duplicates/tree/tree-types.mts';
 import { foldTree } from '../../traversal.mts';
 import { NO_EFFECTS, afterEffectsWith, mergedEffects } from './effect-merge.mts';
@@ -55,7 +56,8 @@ export function namesOf(node: FlowNode): Set<string> {
   return new Set(
     nodesOf(node)
       .filter(({ kind }) => NAMES.has(kind))
-      .flatMap(({ value }) => (value === undefined ? [] : [value])),
+      .map(({ value }) => value)
+      .filter((value) => value !== undefined),
   );
 }
 
@@ -81,7 +83,9 @@ export function fact(
 
 function isOpaque(node: FlowNode): boolean {
   return (
-    OPAQUE_KINDS.has(node.kind) && node.children.length === 0 && OPAQUE_VALUE.test(node.value ?? '')
+    OPAQUE_KINDS.has(node.kind) &&
+    node.children.length === 0 &&
+    OPAQUE_VALUE.test(textOf(node.value))
   );
 }
 
@@ -181,6 +185,7 @@ export const afterEffects: AfterEffects = afterEffectsWith(true);
 export function mutableNames(tree: FlowNode): Set<string> {
   const free = nodesOf(tree)
     .filter((node) => node.kind === 'name' && node.binding !== 'bound')
-    .flatMap(({ value }) => (value === undefined ? [] : [value]));
+    .map(({ value }) => value)
+    .filter((value) => value !== undefined);
   return new Set([...free, ...escapingNames(tree)]);
 }

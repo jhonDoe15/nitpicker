@@ -4,6 +4,7 @@ import { isToolchainFileFor } from './toolchain-files.mts';
 import { presetChecksFile } from '../plan/preset-languages.mts';
 import type { DependencyGraph } from './dependencies/graph.mts';
 import type { PlanProject, ProjectSelection } from '../project-types.mts';
+import { present } from '../../../shared/near-duplicates/tree/nodes.mts';
 
 type Projects = readonly PlanProject[];
 type Claim = { readonly project: string; readonly own?: true; readonly reason?: string };
@@ -120,8 +121,8 @@ function touchedBy(context: ClaimContext & { readonly changed: readonly string[]
   return { touched, outside };
 }
 
-function reasonOf({ owned, reasons }: Touch): string | undefined {
-  return owned > 0 ? plural(owned, 'changed file') : reasons[0];
+function reasonOf({ owned, reasons }: Touch): string {
+  return owned > 0 ? plural(owned, 'changed file') : present(reasons[0]);
 }
 
 function unknownRequests(projects: Projects, requested: readonly string[]): void {
@@ -145,7 +146,7 @@ function changedSelection(
   return projects.map(({ path: project, configError }) => {
     const touch = touched.get(project);
     if (touch !== undefined) {
-      return withReason({ path: project, selected: true }, reasonOf(touch));
+      return { path: project, selected: true, reason: reasonOf(touch) };
     }
     if (configError !== undefined) {
       return { path: project, selected: true, reason: 'its config has an error' };
@@ -155,10 +156,6 @@ function changedSelection(
       ? { path: project, selected: false, reason: 'no changed files' }
       : { path: project, selected: true, reason: `depends on ${dependency}` };
   });
-}
-
-function withReason(entry: ProjectSelection, reason: string | undefined): ProjectSelection {
-  return reason === undefined ? entry : { ...entry, reason };
 }
 
 export function selectProjects({

@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { resolveProjectRoot } from '../configuration/project-checks/project-root.mts';
 import { GIT_OUTPUT_LIMIT_BYTES } from '../../shared/processes/deadlines.mts';
+import { present } from '../../shared/near-duplicates/tree/nodes.mts';
 
 type TargetRequest = {
   readonly options: { readonly paths?: readonly string[] | undefined };
@@ -50,7 +51,7 @@ export function resolveRunTarget({
     given,
     absolute: existingPath({ base, repositoryRoot, given, missingPathHint }),
   }));
-  const projectRoot = projectOf(targets[0]?.absolute ?? base);
+  const projectRoot = projectOf(present(targets[0]).absolute);
   const relativePaths = targets.map((target) => scopePath(projectRoot, target));
   return {
     currentProjectRoot: projectRoot,

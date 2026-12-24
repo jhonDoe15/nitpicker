@@ -1,4 +1,5 @@
 mod cli;
+mod container_images;
 mod context;
 mod custom;
 mod engine;

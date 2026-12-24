@@ -1,4 +1,8 @@
-import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
+import {
+  spawnSync,
+  type SpawnSyncOptionsWithBufferEncoding,
+  type SpawnSyncReturns,
+} from 'node:child_process';
 import {
   chmodSync,
   closeSync,
@@ -14,6 +18,12 @@ import path from 'node:path';
 import { GIT_TIMEOUT_MS } from '../../../shared/processes/deadlines.mts';
 import { containedPath } from '../tool-steps/paths/contained-path.mts';
 import type { Change, FileState } from './journal-types.mts';
+
+type Spawn = (
+  command: string,
+  args: readonly string[],
+  options: SpawnSyncOptionsWithBufferEncoding,
+) => SpawnSyncReturns<Buffer>;
 
 const DIFFERENCES_STATUS = 1;
 const PATCH_FILE = 'fix.patch';
@@ -50,12 +60,12 @@ function stage(root: string, changes: readonly Change[]): void {
   }
 }
 
-function diffOf(root: string): Buffer {
+function diffOf(root: string, spawn: Spawn): Buffer {
   const patch = containedPath(root, PATCH_FILE);
   const output = openSync(patch, 'w');
   let result: SpawnSyncReturns<Buffer>;
   try {
-    result = spawnSync('git', DIFF_ARGUMENTS, {
+    result = spawn('git', DIFF_ARGUMENTS, {
       cwd: root,
       timeout: GIT_TIMEOUT_MS,
       stdio: ['ignore', output, 'pipe'],
@@ -72,14 +82,14 @@ function diffOf(root: string): Buffer {
   return readFileSync(patch);
 }
 
-export function unifiedPatch(changes: readonly Change[]): Buffer {
+export function unifiedPatch(changes: readonly Change[], spawn: Spawn = spawnSync): Buffer {
   if (changes.length === 0) {
     return Buffer.alloc(0);
   }
   const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-fix-patch-'));
   try {
     stage(root, changes);
-    return diffOf(root);
+    return diffOf(root, spawn);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

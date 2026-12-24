@@ -42,7 +42,7 @@ const CLIENT_WRITES = new Set([
 const MAX_DEPTH = 4;
 
 function localTypeOf(node: TSESTree.Node | undefined): boolean {
-  if (node?.type === undefined) {
+  if (node === undefined) {
     return false;
   }
   const inner = unwrapped(
@@ -106,9 +106,16 @@ function isLocalOwner(owner: TSESTree.Node, context: Context): boolean {
 }
 
 function originRoot(init: TSESTree.Node): TSESTree.Node | undefined {
-  const inner = unwrapped(init);
-  const value = inner.type === AST_NODE_TYPES.AwaitExpression ? unwrapped(inner.argument) : inner;
+  const value = unwrapped(init);
   return value.type === AST_NODE_TYPES.NewExpression ? unwrapped(value.callee) : rootNode(value);
+}
+
+function aliasedRoot(identifier: TSESTree.Identifier, context: Context): TSESTree.Node | undefined {
+  const definition = findVariable(context, identifier, identifier.name)?.defs[0];
+  const declarator =
+    definition?.node.type === AST_NODE_TYPES.VariableDeclarator ? definition.node : undefined;
+  const init = declarator?.init ?? undefined;
+  return init === undefined ? undefined : originRoot(init);
 }
 
 function isClientVariable(root: TSESTree.Identifier, context: Context): boolean {
@@ -118,11 +125,7 @@ function isClientVariable(root: TSESTree.Identifier, context: Context): boolean 
     if (isCachePackage(bindings.get(current.name)?.module ?? '')) {
       return true;
     }
-    const definition = findVariable(context, current, current.name)?.defs[0];
-    const declarator =
-      definition?.node.type === AST_NODE_TYPES.VariableDeclarator ? definition.node : undefined;
-    const init = declarator?.init ?? undefined;
-    const next = init === undefined ? undefined : originRoot(init);
+    const next = aliasedRoot(current, context);
     if (next?.type === AST_NODE_TYPES.Identifier && pending.length <= MAX_DEPTH) {
       pending.push(next);
     }
@@ -139,8 +142,10 @@ function isCacheName(name: string): boolean {
     .replaceAll(/([a-z0-9])([A-Z])/gu, '$1 $2')
     .toLowerCase()
     .split(/[^a-z0-9]+/u);
-  const last = words.at(-1) ?? '';
-  return CLIENT_LAST_WORDS.has(last) && words.some((word) => CACHE_WORDS.has(word));
+  return (
+    words.slice(-1).some((last) => CLIENT_LAST_WORDS.has(last)) &&
+    words.some((word) => CACHE_WORDS.has(word))
+  );
 }
 
 function isClient(owner: TSESTree.Node, context: Context): boolean {
@@ -149,16 +154,22 @@ function isClient(owner: TSESTree.Node, context: Context): boolean {
   return imported || isCacheName(ownerName(owner));
 }
 
+function memberCall(call: TSESTree.CallExpression) {
+  const { callee } = call;
+  return callee.type === AST_NODE_TYPES.MemberExpression && !callee.computed
+    ? { method: callee.property.name, owner: unwrapped(callee.object) }
+    : undefined;
+}
+
 export function cacheKindOf(
   call: TSESTree.CallExpression,
   context: Context,
 ): { readonly kind: CacheKind; readonly method: string } | undefined {
-  const { callee } = call;
-  if (callee.type !== AST_NODE_TYPES.MemberExpression || callee.computed) {
+  const member = memberCall(call);
+  if (member === undefined) {
     return undefined;
   }
-  const method = nameOf(callee.property) ?? '';
-  const owner = unwrapped(callee.object);
+  const { method, owner } = member;
   if (isLocalOwner(owner, context)) {
     return method === 'set' ? { kind: 'local', method } : undefined;
   }

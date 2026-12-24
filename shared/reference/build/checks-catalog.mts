@@ -2,6 +2,7 @@ import { DUPLICATES_MODE, LANGUAGES, RULES } from '../../policy.mts';
 import { presetTitle, type PresetId } from '../../languages/presets.mts';
 import { largest } from '../../lists/lists.mts';
 import type { ColumnedRule } from '../../project-rules/typed/rule-types.mts';
+import { textOf } from '../../values/readers.mts';
 
 const ENFORCEMENT_TEXT: Readonly<Record<string, string>> = {
   true: 'enforced',
@@ -57,10 +58,10 @@ export function renderCustomRulesTable(): string {
     ...LANGUAGES.map((language) => escapedPipes(cellText(rule, language))),
   ]);
   const widths = header.map((title, column) =>
-    largest([title.length, ...body.map((row) => (row[column] ?? '').length)]),
+    largest([title.length, ...body.map((row) => textOf(row[column]).length)]),
   );
   function line(cells: readonly string[]): string {
-    return `| ${cells.map((cell, i) => cell.padEnd(widths[i] ?? 0)).join(' | ')} |`;
+    return `| ${cells.map((cell, i) => cell.padEnd(Number(widths[i]))).join(' | ')} |`;
   }
   const separator = `| ${widths.map((width) => '-'.repeat(width)).join(' | ')} |`;
   return `${[line(header), separator, ...body.map(line)].join('\n')}\n${notApplicableNotes()}`;

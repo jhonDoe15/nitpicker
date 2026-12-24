@@ -2175,7 +2175,9 @@ remove it. The same rules run on every preset whose column in the
   way (`card` and `paypal` as one case), a rule that belongs in one place. In Rust, the constants are
   the variants an or-pattern of a `match` or `matches!` lists; an arm that does nothing or only panics does not count.
 - `foreign-state-decision`: two or more functions outside a class with behaviour that branch on
-  the same fields of it, a question the class could answer.
+  the same fields of it, a question the class could answer. In Java, Kotlin and
+  TypeScript, calling a method on an object the class holds for good (`ctx.index.knows(name)` on a
+  `final`, `val` or `readonly` field) is no decision on the class's own state.
 - `refused-member` (Java, TypeScript and JavaScript): a member of a project interface that two or
   more implementations only refuse by throwing that it is not supported.
 - `pass-through-module` (Java, TypeScript and JavaScript): a class or module whose 3 or more

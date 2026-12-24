@@ -47,8 +47,8 @@ function blank(text: string): string {
 function attributesOf(text: string): Attributes {
   return Object.fromEntries(
     [...text.matchAll(ATTRIBUTE)].map(([, key, value]): [string, string] => [
-      key ?? '',
-      value ?? '',
+      textOf(key),
+      textOf(value),
     ]),
   );
 }
@@ -61,7 +61,7 @@ function namesIn(text: string | undefined): string[] {
 }
 
 function local(name: string): string {
-  return name.split(':').at(-1) ?? name;
+  return name.split(':').slice(-1).join('');
 }
 
 function columnConstraints(state: State, { attributes, at }: TagInfo, schema: SchemaFacts): void {
@@ -140,7 +140,7 @@ function otherDatabaseSpans(text: string): Span[] {
   for (const match of text.matchAll(CHANGE_SET)) {
     const open = match[1] !== '/';
     const last = spans.at(-1);
-    if (open && !appliesToPostgres(attributesOf(match[2] ?? '')['dbms'])) {
+    if (open && !appliesToPostgres(attributesOf(textOf(match[2]))['dbms'])) {
       spans.push({ start: match.index });
     } else if (!open && last !== undefined && last.end === undefined) {
       last.end = match.index;
@@ -182,10 +182,10 @@ export function xmlSchema(raw: string): SchemaFacts {
     }
   }
   const blocks = [...text.matchAll(SQL_BLOCK)].filter((block) =>
-    appliesToPostgres(attributesOf(block[1] ?? '')['dbms']),
+    appliesToPostgres(attributesOf(textOf(block[1]))['dbms']),
   );
   for (const block of blocks) {
-    const sql = sqlSchema(block[2] ?? '', block.index + block[0].indexOf('>') + 1);
+    const sql = sqlSchema(textOf(block[2]), block.index + block[0].indexOf('>') + 1);
     appendAll(schema.foreignKeys, sql.foreignKeys);
     appendAll(schema.indexes, sql.indexes);
   }

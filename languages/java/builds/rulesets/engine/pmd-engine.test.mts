@@ -6,13 +6,8 @@ import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../../shared/test-support/temp-projects.mts';
 import { parseJson } from '../../../../../shared/values/readers.mts';
-import {
-  ENGINE_LOG,
-  ENGINE_SARIF,
-  PRIVATE_REFLECTION_RULE,
-  enginePlanOf,
-  pmdRulesetsWithEngine,
-} from './pmd-engine.mts';
+import { ENGINE_LOG, ENGINE_SARIF, enginePlanOf, pmdRulesetsWithEngine } from './pmd-engine.mts';
+import { PRIVATE_REFLECTION_RULE, UNAWAITED_ASYNC_RULE } from './arguments/rule-arguments.mts';
 import { engineWriting, type Started } from '../../test-support/engine-writing.mts';
 import {
   engineProjectSetup,
@@ -97,7 +92,7 @@ describe('pmdRulesetsWithEngine', () => {
       'java',
       ...plan.sources,
       '--rules',
-      '_XPath,ReflectionOnPrivateMemberInTest',
+      '_XPath,ReflectionOnPrivateMemberInTest,UnawaitedAsyncVerificationInTest',
       '--classpath',
       plan.auxClasspath,
       ...['--xpath-rules', path.join(plan.reportDir, 'pmd-engine-rules.json')],
@@ -168,7 +163,10 @@ describe('pmdRulesetsWithEngine', () => {
 
     const argumentList = started[0]?.argumentList ?? [];
     expect(argumentList.slice(plan.sources.length + 1, plan.sources.length + 5)).toEqual([
-      ...['--rules', ['_XPath', PRIVATE_REFLECTION_RULE, ...MAIN_SOURCE_RULES].join(',')],
+      ...[
+        '--rules',
+        ['_XPath', PRIVATE_REFLECTION_RULE, UNAWAITED_ASYNC_RULE, ...MAIN_SOURCE_RULES].join(','),
+      ],
       ...['--main-roots', mainSources.join(path.delimiter)],
     ]);
     const sarif = parseJson(readFileSync(path.join(plan.reportDir, ENGINE_SARIF), 'utf8'));
@@ -436,6 +434,7 @@ describe('enginePlanOf', () => {
           javaHome: '/jdk',
           suppressMarker: 'X',
           mainSources: ['/src/main'],
+          mainClasspath: ['/m2/spring-boot-3.5.5.jar'],
         },
         '/report',
         ['/guards.xml'],
@@ -452,6 +451,7 @@ describe('enginePlanOf', () => {
       javaHome: '/jdk',
       suppressMarker: 'X',
       mainSources: ['/src/main'],
+      mainClasspath: ['/m2/spring-boot-3.5.5.jar'],
     });
   });
 });

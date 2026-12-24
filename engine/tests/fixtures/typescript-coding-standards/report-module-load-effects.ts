@@ -123,3 +123,4 @@ exports['key'] = 1;
 module.exports = class {
   static db = connect();
 };
+exports = { kind: 'b' };

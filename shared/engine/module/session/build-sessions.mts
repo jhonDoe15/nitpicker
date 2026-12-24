@@ -30,13 +30,14 @@ export function stopSessions(directory: string, waitMs: number = FINISH_WAIT_MS)
   }
 }
 
+export function sessionsTurnedOff(variables: NodeJS.ProcessEnv): boolean {
+  return variables[SESSIONS_OFF_VARIABLE] !== undefined;
+}
+
 export function openBuildSessions(
   variables: NodeJS.ProcessEnv = process.env,
 ): BuildSessions | undefined {
-  if (
-    variables[SESSIONS_OFF_VARIABLE] !== undefined ||
-    variables[SESSIONS_VARIABLE] !== undefined
-  ) {
+  if (sessionsTurnedOff(variables) || variables[SESSIONS_VARIABLE] !== undefined) {
     return undefined;
   }
   const directory = mkdtempSync(path.join(tmpdir(), 'nitpicker-engine-sessions-'));

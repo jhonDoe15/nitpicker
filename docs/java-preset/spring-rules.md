@@ -371,8 +371,9 @@ findFirst/...` and the `Flux` forms `filter`, `filterWhen`, `count`, `any`, `all
 - `SpringAnnotationBeforeProxy` reports `@Transactional` (Spring, jakarta or javax), `@Async`,
   `@Cacheable`, `@CachePut`, `@CacheEvict`, `@Retryable` or `@PreAuthorize` on a `@PostConstruct`
   method, on `afterPropertiesSet()` of an `InitializingBean`, or on a no-argument method that a
-  `@Bean(initMethod = ...)` of the same file names, in the class that `@Bean` method returns (or a `new` it returns, not a class it only passes to
-  that constructor). Spring
+  `@Bean(initMethod = ...)` of the same file names, in the class that `@Bean` method returns (or a `new` it returns, also through a chain of local
+  variables, not a class it only passes to that constructor). A name written with its outer classes or
+  the file's own package (`new Outer.Inner()`) counts too; a class of another package does not. Spring
   calls these on the raw bean before it wraps it in its proxy, so the annotation does nothing there:
   the start-up work runs without a transaction, blocks start-up, or skips the cache. Do the work in an
   `@EventListener(ApplicationReadyEvent.class)` method or an `ApplicationRunner`.

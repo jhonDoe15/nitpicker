@@ -65,6 +65,17 @@ tester.run('no-task-outliving-resource', noTaskOutlivingResource, {
       code: 'async function f(db) { const alias = db; try { void run(alias); } finally { await db.close(); } }',
     },
     closed('void audit();'),
+    { filename, code: 'async function f(db) { try { void run(db); } catch {} }' },
+    { filename, code: 'async function f(db) { try { void run(db); } finally { log(); } }' },
+    {
+      filename,
+      code: 'async function f(db) { try { void run(db); } finally { shared.close(); } }',
+    },
+    { filename, code: 'let run; async function f() { using db = open(); run(db); }' },
+    {
+      filename,
+      code: 'class A { async f() { using db = open(); self.#schedule(() => db.query(), 10); } }',
+    },
     { filename, code: 'async function f() { const db = open(); void run(db); }' },
     { filename, code: 'async function f(db) { try { void run(db); } finally { db.flush(); } }' },
     {

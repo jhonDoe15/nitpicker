@@ -1,6 +1,7 @@
 import { makeFact } from '../scanning/facts.mts';
 import { blankComments, lineAt } from '../scanning/scan.mts';
 import type { Fact } from '../fact-types.mts';
+import { textOf } from '../../../values/readers.mts';
 
 const SUPPORTS =
   /(\w+)\.class\s*\.\s*isAssignableFrom|isAssignableFrom\(\s*(\w+)\.class|(\w+)\.class\.equals/u;
@@ -25,14 +26,14 @@ export function springValidatorFacts(file: string, source: string): Fact[] {
   }
   const fields = new Map(
     [...text.matchAll(ASSIGNED)].map((match): [string, string] => [
-      match[1] ?? match[3] ?? '',
-      lowerFirst(match[2] ?? match[4] ?? ''),
+      textOf(match[1] ?? match[3]),
+      lowerFirst(textOf(match[2] ?? match[4])),
     ]),
   );
   return [...text.matchAll(LENGTH_CHECK)].flatMap((check) => {
     const field = fields.get(check[1] ?? '') ?? lowerFirst(check[2] ?? check[3] ?? '');
     const limit = Number(check[5]);
-    const comparator = check[4] ?? '';
+    const comparator = textOf(check[4]);
     const maxima: Readonly<Record<string, number>> = { '>': limit, '>=': limit - 1 };
     const max = Object.hasOwn(maxima, comparator) ? maxima[comparator] : undefined;
     return field === '' || (check[1] !== undefined && !fields.has(check[1])) || max === undefined

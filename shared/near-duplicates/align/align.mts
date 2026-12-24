@@ -162,7 +162,7 @@ function decide(state: AlignState, entry: Entry): Decision {
 }
 
 function run(state: AlignState, start: Entry): void {
-  for (const entry of depthFirst(start, (current) => current.next ?? [])) {
+  for (const entry of depthFirst(start, (current) => present(current.next))) {
     const { template, next } = decide(state, entry);
     entry.into.children[entry.slot] = template;
     entry.next = next;

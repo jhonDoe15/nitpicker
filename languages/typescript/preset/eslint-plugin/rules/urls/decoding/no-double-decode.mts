@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable } from '../../analysis/constant-resolution.mts';
-import { nameOf } from '../../typed/node-views.mts';
+import { nameOf, propertyName } from '../../typed/node-views.mts';
 import { NULLISH_WRAPPERS, unwrapOf } from '../../typed/syntax-views.mts';
 
 type Context = Readonly<TSESLint.RuleContext<'decoded', []>>;
@@ -45,7 +45,7 @@ function definitionOf(context: Context, node: TSESTree.Identifier) {
 }
 
 function isContainerMember(node: TSESTree.MemberExpression): boolean {
-  const property = node.computed ? '' : (nameOf(node.property) ?? '');
+  const property = String(propertyName(node));
   return (
     CONTAINER_MEMBERS.has(property) ||
     (property === 'params' &&
@@ -79,6 +79,11 @@ function variableBinding(context: Context, node: TSESTree.Identifier): Binding |
   return init === null ? undefined : { id, init };
 }
 
+function takesFirst(pattern: TSESTree.ArrayPattern, name: string): boolean {
+  const first = pattern.elements[0];
+  return first?.type === AST_NODE_TYPES.Identifier && first.name === name;
+}
+
 function containerBindingStep(context: Context, node: TSESTree.Identifier): Step {
   if (definitionOf(context, node)?.type === TSESLint.Scope.DefinitionType.Parameter) {
     return { done: CONTAINER_NAMES.has(node.name) };
@@ -89,10 +94,7 @@ function containerBindingStep(context: Context, node: TSESTree.Identifier): Step
   }
   const { id, init } = binding;
   if (id.type === AST_NODE_TYPES.ArrayPattern) {
-    const first = id.elements[0];
-    return first?.type === AST_NODE_TYPES.Identifier && first.name === node.name
-      ? { next: init }
-      : { done: false };
+    return takesFirst(id, node.name) ? { next: init } : { done: false };
   }
   return id.type === AST_NODE_TYPES.Identifier ? { next: init } : { done: false };
 }

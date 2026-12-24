@@ -3,10 +3,11 @@ import { constants as nodeConstants, tmpdir } from 'node:os';
 
 type Tracked = string | (() => void);
 
-const trackedPaths = new Set();
+const trackedPaths = new Set<Tracked>();
 const handledSignals: readonly NodeJS.Signals[] = ['SIGINT', 'SIGTERM', 'SIGHUP'];
 const handlerState = { installed: false };
 const SIGNAL_EXIT_BASE = 128;
+const REMOVAL_RETRIES = 5;
 
 export function realTemporaryDirectory(): string {
   return realpathSync.native(tmpdir());
@@ -33,15 +34,11 @@ export function removeTrackedTemporaryPaths(): void {
   for (const entry of [...trackedPaths].reverse()) {
     trackedPaths.delete(entry);
     if (typeof entry === 'string') {
-      rmSync(entry, { force: true, recursive: true });
-    } else if (isCleanup(entry)) {
+      rmSync(entry, { force: true, recursive: true, maxRetries: REMOVAL_RETRIES });
+    } else {
       entry();
     }
   }
-}
-
-function isCleanup(entry: unknown): entry is () => void {
-  return typeof entry === 'function';
 }
 
 function installHandlers(): void {

@@ -4,6 +4,7 @@ import {
   looksLikeSecretValue,
   wordsOf,
 } from '../../naming/secret-words.mts';
+import { textOf } from '../../values/readers.mts';
 
 const TEMPLATE_WORDS = new Set(['example', 'sample', 'template', 'dist', 'default', 'defaults']);
 const ENVIRONMENT_NAMES =
@@ -37,7 +38,7 @@ export function isEnvFileName(base: string): boolean {
 function isTemplate(base: string): boolean {
   const segments = base.toLowerCase().split(/[.-]/u);
   const named = segments.at(-1) === 'env' ? segments.slice(0, -1) : segments;
-  return TEMPLATE_WORDS.has(named.at(-1) ?? '');
+  return TEMPLATE_WORDS.has(named.slice(-1).join(''));
 }
 
 const REFERENCE_SCHEMES =
@@ -62,7 +63,7 @@ function hasEmbeddedSecret(value: string): boolean {
 function valueOf(rest: string): string {
   const text = rest.trim();
   const quote = /^(["'])(.*?)\1/u.exec(text);
-  return (quote === null ? text.replace(/\s+#.*$/u, '') : (quote[2] ?? '')).trim();
+  return (quote === null ? text.replace(/\s+#.*$/u, '') : textOf(quote[2])).trim();
 }
 
 function isHarmless(name: string, value: string): boolean {
@@ -82,7 +83,7 @@ export function holdsNoSecrets(content: string): boolean {
       if (match === null) {
         return false;
       }
-      const name = match[1] ?? '';
+      const name = textOf(match[1]);
       return (
         PUBLIC_PREFIXES.some((prefix) => name.startsWith(prefix)) ||
         isHarmless(name, valueOf(line.slice(match[0].length)))

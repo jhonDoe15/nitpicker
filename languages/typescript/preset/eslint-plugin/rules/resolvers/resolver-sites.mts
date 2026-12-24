@@ -129,32 +129,37 @@ function fieldFunction(property: TSESTree.Property): Callback | undefined {
   return isCallback(handler) ? handler : undefined;
 }
 
+function isObjectType(name: string | undefined): name is string {
+  return name !== undefined && !ROOT_TYPES.has(name);
+}
+
+function isUserField(name: string | undefined): boolean {
+  return name !== undefined && !name.startsWith('__');
+}
+
 function mapSite(sourceCode: SourceCode, property: TSESTree.Property): ResolverSite | undefined {
-  const typeObject = property.parent;
-  const typeProperty = typeObject.parent;
-  const map = typeProperty.type === AST_NODE_TYPES.Property ? typeProperty.parent : undefined;
-  const parent =
-    typeProperty.type === AST_NODE_TYPES.Property ? staticKey(typeProperty) : undefined;
-  const field = staticKey(property);
+  const typeProperty = property.parent.parent;
+  if (typeProperty.type !== AST_NODE_TYPES.Property) {
+    return undefined;
+  }
+  const map = typeProperty.parent;
+  const parent = staticKey(typeProperty);
   const fn = fieldFunction(property);
-  const eligible =
-    map?.type === AST_NODE_TYPES.ObjectExpression &&
-    fn !== undefined &&
-    typeof parent === 'string' &&
-    !ROOT_TYPES.has(parent) &&
-    typeof field === 'string' &&
-    !field.startsWith('__');
-  return eligible && isResolverMap(map) && usesServerPackage(sourceCode)
+  if (fn === undefined || !isObjectType(parent) || !isUserField(staticKey(property))) {
+    return undefined;
+  }
+  return map.type === AST_NODE_TYPES.ObjectExpression &&
+    isResolverMap(map) &&
+    usesServerPackage(sourceCode)
     ? { fn, parent }
     : undefined;
 }
 
 export function resolverSite(
   sourceCode: SourceCode,
-  node: TSESTree.Node,
+  node: TSESTree.MethodDefinition | TSESTree.Property,
 ): ResolverSite | undefined {
-  if (node.type === AST_NODE_TYPES.MethodDefinition) {
-    return classSite(sourceCode, node);
-  }
-  return node.type === AST_NODE_TYPES.Property ? mapSite(sourceCode, node) : undefined;
+  return node.type === AST_NODE_TYPES.MethodDefinition
+    ? classSite(sourceCode, node)
+    : mapSite(sourceCode, node);
 }

@@ -165,11 +165,10 @@ function folderMoves(
   return [...whole].map(([folder, destination]) => {
     const name = path.posix.basename(folder);
     const samePlace = [...folders].filter((other) => path.posix.basename(other) === name);
-    const allMoved = samePlace.every(
-      (other) =>
-        whole.has(other) &&
-        path.posix.basename(whole.get(other) ?? '') === path.posix.basename(destination),
-    );
+    const allMoved = samePlace.every((other) => {
+      const moved = whole.get(other);
+      return moved !== undefined && path.posix.basename(moved) === path.posix.basename(destination);
+    });
     return [name, allMoved ? path.posix.basename(destination) : undefined];
   });
 }

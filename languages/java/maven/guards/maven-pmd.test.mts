@@ -89,7 +89,7 @@ function pmd(
     },
     reportDir,
     tools: { pmd: ['/tools/pmd.jar'] },
-    classpaths: { mainCompile: [], testCompile: [] },
+    classpaths: { mainCompile: [], mainRuntime: [], testCompile: [] },
     configs: { pmd: pmdConfig },
     spring,
   });

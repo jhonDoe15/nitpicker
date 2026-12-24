@@ -1,0 +1,71 @@
+{
+  "id": "unawaited-async-verification-in-test",
+  "comparedWith": "every other engine rule",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 2,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "recovery-mail-on-virtual-thread",
+      "kind": "fix",
+      "total": 2,
+      "findings": [
+        {
+          "key": "c67ccdb2d052",
+          "rule": "UnawaitedAsyncVerificationInTest",
+          "file": "src/test/java/com/example/financas/db/NormalizeEmailCpfIT.java",
+          "line": 104,
+          "message": "The code under test calls MailService.sendResetPasswordEmail only from work it hands to another thread, and this verify does not wait for it: it can run before the work does, so the test fails by timing, and never() passes without checking anything. Wait with verify(mock, timeout(..)), or with after(..) for never().",
+          "verdict": "true"
+        },
+        {
+          "key": "d56eff083e0e",
+          "rule": "UnawaitedAsyncVerificationInTest",
+          "file": "src/test/java/com/example/financas/db/RlsHttpIT.java",
+          "line": 268,
+          "message": "The code under test calls MailService.sendResetPasswordEmail only from work it hands to another thread, and this verify does not wait for it: it can run before the work does, so the test fails by timing, and never() passes without checking anything. Wait with verify(mock, timeout(..)), or with after(..) for never().",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "financas-later",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "jhipster-mocked-async-mail",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

@@ -13,6 +13,7 @@ import { singleLine } from '../format/text.mts';
 import { ANSI, pluralize, style } from './style.mts';
 import type { ReportEntry } from '../../../../shared/values/findings.mts';
 import { textOf } from '../../../../shared/values/readers.mts';
+import { present } from '../../../../shared/near-duplicates/tree/nodes.mts';
 
 export { ANSI, pluralize, style };
 
@@ -117,7 +118,7 @@ function groupLabel(members: readonly ReportEntry[]): string {
   const spans = new Set(entries.map(({ snapshots }) => snapshots.join(' and ')));
   if (spans.size === 1) {
     const names = listNames(entries.map(({ tool }) => tool));
-    return `${names}${snapshotSuffix(entries[0]?.snapshots ?? [])}`;
+    return `${names}${snapshotSuffix(present(entries[0]).snapshots)}`;
   }
   return listNames(entries.map(({ tool, snapshots }) => `${tool}${snapshotSuffix(snapshots)}`));
 }

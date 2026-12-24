@@ -2,6 +2,11 @@
   "contracts": {
     "public-contracts": [
       {
+        "file": "destructured.ts",
+        "contract": "Reader",
+        "method": "close"
+      },
+      {
         "file": "ports.ts",
         "contract": "Clock",
         "method": "sleep"

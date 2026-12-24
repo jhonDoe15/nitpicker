@@ -218,6 +218,28 @@ describe('analyzer memory errors', () => {
     ]);
   });
 
+  it('tells each analyzer the memory it holds, never more than the ledger', async () => {
+    const seen: Array<[string, number | undefined]> = [];
+    await runTaskGraph(
+      [
+        { ...task('small'), memoryMegabytes: 300 },
+        { ...task('huge'), memoryMegabytes: 9000 },
+        task('unmeasured'),
+      ],
+      {
+        maxParallel: 1,
+        memoryMegabytes: 1000,
+        memoryLeases: '/tmp/nitpicker-mb-probe/s',
+        execute: ({ name, admittedMegabytes }: AnalyzerTask) => {
+          seen.push([name, admittedMegabytes]);
+          return Promise.resolve({ findings: [] });
+        },
+      },
+    );
+
+    expect(Object.fromEntries(seen)).toEqual({ small: 300, huge: 1000, unmeasured: 0 });
+  });
+
   it('gives a Node analyzer a heap sized from the machine, and all of it when admitted alone', async () => {
     const shared = await heapOf(undefined);
     const alone = await heapOf(Number.MAX_SAFE_INTEGER);

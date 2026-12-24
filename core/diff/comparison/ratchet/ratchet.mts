@@ -8,6 +8,7 @@ import type { RatchetedFinding, MatchedCode, TrackedFinding } from '../model/fin
 import { keepsBaseSpans } from './line-spans.mts';
 import { isHeldOnTouchedLine } from './touched-code.mts';
 import { addToGroup } from '../../../../shared/lists/lists.mts';
+import { present } from '../../../../shared/near-duplicates/tree/nodes.mts';
 
 const NO_MOVES = baseMoves(new Map());
 
@@ -121,10 +122,8 @@ function holdAgainst(
     matchedBase: context.matchedBase,
   };
   for (const headFinding of headFindings) {
-    const decision = decided.get(headFinding);
-    if (decision !== undefined) {
-      result[decision.bucket].push(decision.entry);
-    }
+    const { bucket, entry } = present(decided.get(headFinding));
+    result[bucket].push(entry);
   }
   return result;
 }
@@ -164,9 +163,11 @@ function movedFolderKey(
 ): string | undefined {
   const destinations = folders.get(normalizeGitPath(finding.path));
   const destination = mainDestination(destinations);
-  const movedFiles = destination === undefined ? 0 : (destinations?.get(destination) ?? 0);
-  return destination !== undefined &&
-    movedFiles * 2 > (finding.ratchet.folderFiles ?? finding.ratchet.value)
+  if (destination === undefined) {
+    return undefined;
+  }
+  const movedFiles = present(destinations?.get(destination));
+  return movedFiles * 2 > (finding.ratchet.folderFiles ?? finding.ratchet.value)
     ? ratchetKey({ ...finding, path: destination })
     : undefined;
 }

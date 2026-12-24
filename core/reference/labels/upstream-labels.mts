@@ -1,5 +1,5 @@
 import { REFERENCE_SOURCES } from '../../languages/reference-sources.mts';
-import { fieldOf, textOf } from '../../../shared/values/readers.mts';
+import { fieldOf, fieldsOf, listOf, textOf } from '../../../shared/values/readers.mts';
 
 const RULES = 'rules';
 const CATEGORY = 'category';
@@ -108,9 +108,7 @@ function snapshotCategories(tool: string, field: string): Categories {
 
 function checkstyleCategories(): Categories {
   const rules = fieldOf(toolText('checkstyle'), RULES);
-  const names = Object.keys(typeof rules === 'object' && rules !== null ? rules : {}).toSorted(
-    (left, right) => right.length - left.length,
-  );
+  const names = Object.keys(fieldsOf(rules)).toSorted((left, right) => right.length - left.length);
   return (rule) => {
     const name = names.find((candidate) => rule.startsWith(candidate));
     return name === undefined ? undefined : textOf(fieldOf(fieldOf(rules, name), CATEGORY));
@@ -120,10 +118,7 @@ function checkstyleCategories(): Categories {
 function ruffCategories(): Categories {
   const rules = fieldOf(ruffSnapshot(), RULES);
   const linters = new Map(
-    (Array.isArray(rules) ? rules : []).map((rule) => [
-      textOf(fieldOf(rule, 'code')),
-      textOf(fieldOf(rule, 'linter')),
-    ]),
+    listOf(rules).map((rule) => [textOf(fieldOf(rule, 'code')), textOf(fieldOf(rule, 'linter'))]),
   );
   return (rule) => linters.get(rule);
 }
@@ -133,7 +128,7 @@ function errorProneLabels(): (rule: string) => Labels | undefined {
   return (rule) => {
     const tags = fieldOf(fieldOf(rules, rule), 'tags');
     const [first] = textOf(tags ?? '').split(',');
-    return tags === undefined ? undefined : ERRORPRONE_TAGS[first ?? ''];
+    return tags === undefined ? undefined : ERRORPRONE_TAGS[textOf(first)];
   };
 }
 

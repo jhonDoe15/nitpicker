@@ -42,3 +42,45 @@ tester.run('no-read-all-before-pass', rule, {
     },
   ],
 });
+
+const texts = (init: string, use = 'for (const text of texts) summarize(text);') => ({
+  code: `${FS}export async function f(paths: string[]) { const texts = ${init}; ${use} }${DECLARE}`,
+});
+const READ = 'paths.map((path) => readFile(path, "utf8"))';
+const filled = (loop: string) => ({
+  code: `${FS}export function f(paths: string[]) { const texts: any[] = []; ${loop} for (const text of texts) summarize(text); }${DECLARE}`,
+});
+
+tester.run('no-read-all-before-pass filling shapes', rule, {
+  valid: [
+    texts('await load(paths)'),
+    texts('await Promise.all(load(paths))'),
+    texts('await Promise.race(paths.map((path) => readFile(path, "utf8")))'),
+    texts('await all(paths)'),
+    texts('await tasks[0](paths)'),
+    texts('paths[how]((path) => readFile(path, "utf8"))'),
+    texts('paths.filter((path) => readFile(path, "utf8"))'),
+    texts('paths.map((path) => path)'),
+    texts('paths.map((path) => JSON.parse())'),
+    texts('paths.map((path) => stores[0](path))'),
+    texts('paths.map(load)'),
+    texts(READ, 'show(texts);'),
+    texts(READ, 'texts.forEach(summarize, this);'),
+    texts(READ, 'const done = texts.forEach(summarize);'),
+    texts(READ, 'texts.map(summarize);'),
+    filled('flush();'),
+    filled('for (const path of ["a"]) { texts.push(fs.readFileSync(path)); }'),
+    filled('for (const path of paths) { texts.push(fs.readFileSync(path)); flush(); }'),
+    filled('for (const path of paths) flush = path;'),
+    filled('for (const path of paths) texts.push(path, path);'),
+    filled('for (const path of paths) push(fs.readFileSync(path));'),
+    filled('for (const path of paths) other.push(fs.readFileSync(path));'),
+    filled('for (const path of paths) texts.unshift(fs.readFileSync(path));'),
+  ],
+  invalid: [
+    {
+      ...texts(`await Promise.all(${READ})`, 'texts.forEach(summarize);'),
+      errors: [READ_ALL('texts')],
+    },
+  ],
+});

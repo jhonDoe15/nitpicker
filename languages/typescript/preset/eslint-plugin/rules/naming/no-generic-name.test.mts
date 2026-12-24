@@ -9,6 +9,7 @@ const type = (name: string) => ({ messageId: 'genericType', data: { name } });
 
 tester.run('no-generic-name', rule, {
   valid: [
+    { filename: '/elsewhere/utils/rates.ts', code: 'export const a = 1;' },
     { filename: 'src/main/orders/user.service.ts', code: 'export const a = 1;' },
     { filename: 'src/main/orders/session.manager.ts', code: 'export const a = 1;' },
     {

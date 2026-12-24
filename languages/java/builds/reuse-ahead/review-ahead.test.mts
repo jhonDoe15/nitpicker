@@ -1,7 +1,8 @@
 import { ChildProcess } from 'node:child_process';
+import { once } from 'node:events';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { JavaFinding, JavaPolicy } from '../../adapters/typed/java-values.mts';
 import { reviewRuleFindings } from '../project-wide.mts';
 import { computeAheadPart } from './reuse-ahead-compute.mts';
@@ -188,6 +189,38 @@ describe('the review rules computed ahead in a child process', () => {
     reviewRulesAhead(root, inputsWith(), inProcess([]));
 
     expect(existsSync(folders[0] ?? '')).toBe(true);
+  });
+});
+
+describe('stopping an ahead run', () => {
+  it('signals no process for a child that has no pid, whose signal would reach the whole group', () => {
+    const child = Object.assign(new ChildProcess(), { exitCode: null });
+    const kill = vi.spyOn(child, 'kill').mockReturnValue(false);
+    startReuseAhead(reviewRequest(walkerProject(), inputsWith()) ?? '', () => child);
+
+    stopReuseAhead();
+
+    expect(kill).not.toHaveBeenCalled();
+  });
+
+  it('ends only the child while it is still starting', async () => {
+    const parent = vi.fn();
+    process.on('SIGTERM', parent);
+    onTestFinished(() => {
+      process.off('SIGTERM', parent);
+    });
+    const children: ChildProcess[] = [];
+    startReuseAhead(reviewRequest(walkerProject(), inputsWith()) ?? '', (folder) => {
+      const child = launchReuseProcess(folder);
+      children.push(child);
+      return child;
+    });
+    const ended = children.map((child) => once(child, 'exit'));
+
+    stopReuseAhead();
+
+    expect(await Promise.all(ended)).toEqual([[null, 'SIGTERM']]);
+    expect(parent).not.toHaveBeenCalled();
   });
 });
 

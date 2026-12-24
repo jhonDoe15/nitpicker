@@ -1,6 +1,11 @@
 import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { existsSync, readFileSync } from 'node:fs';
-import { javaFilesUnder, pathInside } from '../../../../review-rules/java-sources.mts';
+import {
+  blankComments,
+  javaFilesUnder,
+  pathInside,
+  withoutTypeArguments,
+} from '../../../../review-rules/java-sources.mts';
 import { typeName } from '../spring-names.mts';
 import { escapeRegExp } from '../../../../../../../shared/paths/glob.mts';
 import type { ProjectContext, Super } from './spring-shapes.mts';
@@ -10,11 +15,13 @@ const JAVA_CONVERTER = new RegExp(
   String.raw`${AUTO_APPLY}[^{]*?\bimplements\s+(?:[\w.]+\.)?AttributeConverter\s*<\s*([\w.]+)`,
   'gu',
 );
-function javaExtends(name: string): RegExp {
-  return new RegExp(
-    String.raw`\binterface\s+${escapeRegExp(name)}\b[^{]*?\bextends\s+([^{]+)\{`,
-    'u',
-  );
+
+function extendedTypes(text: string, name: string): string[] {
+  const declaration = new RegExp(String.raw`\binterface\s+${escapeRegExp(name)}\b([^{]*)\{`, 'u');
+  const header = declaration.exec(blankComments(text))?.[1];
+  const [beforePermits] = withoutTypeArguments(header ?? '').split(/\bpermits\b/u);
+  const listed = beforePermits?.split(/\bextends\b/u)[1];
+  return listed === undefined ? [] : listed.split(',');
 }
 
 type JavaRoots = Pick<ProjectContext, 'projectRoot' | 'javaRoots'>;
@@ -50,13 +57,8 @@ export function javaSupers(context: ProjectContext, candidate: string): Super[] 
   if (text === undefined) {
     return [];
   }
-  const extended = javaExtends(simple).exec(text)?.[1];
-  if (extended === undefined) {
-    return [];
-  }
   const packageName = candidate.split('.').slice(0, -1).join('.');
-  return extended
-    .split(',')
+  return extendedTypes(text, simple)
     .map((type) => typeName(type))
     .flatMap((type) => {
       const imported = type.includes('.') ? type : javaImport(text, type);

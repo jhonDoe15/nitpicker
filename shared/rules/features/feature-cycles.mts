@@ -1,5 +1,6 @@
 import type { ExplainedCycle } from '../../graph/explained-cycles.mts';
 import { stronglyConnected } from '../../graph/strongly-connected.mts';
+import { present } from '../../near-duplicates/tree/nodes.mts';
 import { RULE_IDS } from '../../policy.mts';
 import type { Finding } from '../../values/findings.mts';
 import type { FactImport } from '../facts/typed/fact-types.mts';
@@ -89,7 +90,7 @@ function cycleFinding(
         source: source.name,
         feature: feature.name,
         targets: listed(targets),
-        cycle: listed(cycle.map((directory) => names.get(directory) ?? '')),
+        cycle: listed(cycle.map((directory) => present(names.get(directory)))),
       },
     },
     context,

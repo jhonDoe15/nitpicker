@@ -56,7 +56,7 @@ What changes the findings of a run is a flag that every command takes (`src/engi
 `nitpicker-engine --help`): `--xpath-rules`, `--suppress-marker`, `--jdk`, `--slow-files`, `--nullaway-packages`, `--checkreturnvalue-packages`,
 `--errorprone-may-report`, `--errorprone-quiet-generated`, `--errorprone-context-roots`,
 `--errorprone-audit-classes`, `--spotbugs-context-roots`, `--spotbugs-audit-classes`, `--spotbugs-low-priority`, `--spotbugs-exact`,
-`--main-roots`, `--deeply-nested-max-depth`, `--errorprone-only`, `--spotbugs-only` and `--xpath-only`. Path lists are split like a class path (`:`, `;` on Windows); a flag given twice
+`--main-roots`, `--main-classpath`, `--deeply-nested-max-depth`, `--errorprone-only`, `--spotbugs-only` and `--xpath-only`. Path lists are split like a class path (`:`, `;` on Windows); a flag given twice
 adds to the list. Debug and tracing switches go under one flag, `--debug <name>[=<value>],...` (`trace`,
 `xpath-stats`, `slow-xpath`, `resolver`, `steps`, `tree-out`, `cpd-tokens`, `errorprone-profile`, `nullness`,
 `custom-stats`, `test-panic` and more; a part that names no switch belongs to the value before it).
@@ -64,7 +64,7 @@ adds to the list. Debug and tracing switches go under one flag, `--debug <name>[
 The settings that differ between the source sets of one build are values of the request, not of the process
 (`src/engine/request/`, `PER_REQUEST`): `--errorprone-only`, `--errorprone-may-report`, `--errorprone-context-roots`,
 `--errorprone-audit-classes`, `--spotbugs-only`, `--spotbugs-context-roots`, `--spotbugs-audit-classes`,
-`--xpath-only`, `--main-roots`, `--checkreturnvalue-packages`, `--nullaway-packages`,
+`--xpath-only`, `--main-roots`, `--main-classpath`, `--checkreturnvalue-packages`, `--nullaway-packages`,
 `--errorprone-quiet-generated`, `--xpath-rules` and `--suppress-marker` (parsed rule files are kept by path, and read
 again when their length or modification time changes), with the group members `--rules` names and the
 custom Java rules (`--custom-rules-root` is an argument of the call, not a setting). The command line fills them from the same flags; they travel in `Options::request` and the
@@ -284,7 +284,9 @@ An `effects-module` line has no `files` or `parts`, and `store.effects` counts `
 #### The build index
 
 The index (`src/java/index/`, #4445) holds, for every module of a build, its types, members and references, read from
-the class files and, for names only the source shows, from the source files. No runner sends it yet.
+the class files and, for names only the source shows, from the source files. Gradle and Maven runs build it once the
+build tool is done, in one `session` run of its own that ends after the build phase (`docs/internals.md`). No rule
+reads it yet.
 
 One request per module, `<id>.index-module.json`:
 
@@ -473,7 +475,7 @@ name: a class or interface by its symbol's name, or a primitive (`string`, `numb
 `getTypeAtLocation`, with `null` and `undefined` left out unless the name is one of them. A union matches when each
 member does, an intersection when one does; `subtypeOf` also walks base classes and interfaces (from the generic
 target of an instantiation) and type parameter constraints, and takes literal types under their primitive. A rule
-with either runs in the typed pass (`--compiler`, `--project`), one file after another against one compiler
+with either runs in the typed pass (`--compiler`, `--project`), each file against one compiler
 session, and not in the untyped pass; `Selection::has_typed` counts it, so the typed pass runs for custom rules
 alone. Without a compiler, each file such a rule targets gets a `!types` row. `check-rules --json` gives each rule's
 `types`. JavaScript rules refuse both.
@@ -526,8 +528,10 @@ as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the repor
 
 - `ReflectionOnPrivateMemberInTest`, an engine rule with no PMD counterpart, runs in every such call over the
   test sources (files outside `--main-roots`) and prints as `pmd/ReflectionOnPrivateMemberInTest`.
-- Eight engine rules with no PMD counterpart run in the same engine call when the plan lists the module's main
-  source folders (`mainSources`): `--rules _XPath,ReflectionOnPrivateMemberInTest,ThreadLocalNeverRemoved,BypassedCollaborator,HttpClientWithoutBootBuilder,SelfBuiltClient,HandBuiltBean,SpringSecurityShadowedMatcher,ConfigurationPropertiesNotValidated,NestedConstraintsNotCascaded,...` and `--main-roots`.
+  `UnawaitedAsyncVerificationInTest` runs the same way and reads the main sources for how they call what a
+  `@SpringBootTest` class verifies.
+- Ten engine rules with no PMD counterpart run in the same engine call when the plan lists the module's main
+  source folders (`mainSources`): `--rules _XPath,ReflectionOnPrivateMemberInTest,UnawaitedAsyncVerificationInTest,ThreadLocalNeverRemoved,BypassedCollaborator,HttpClientWithoutBootBuilder,SelfBuiltClient,HandBuiltBean,SpringSecurityShadowedMatcher,ConfigurationPropertiesNotValidated,NestedConstraintsNotCascaded,ServiceConstraintsNotValidated,ValidationProviderMissing,...` and `--main-roots`.
   Their rows print as `pmd/ThreadLocalNeverRemoved`, `pmd/BypassedCollaborator`,
   `pmd/HttpClientWithoutBootBuilder`,
   `pmd/SelfBuiltClient`, `pmd/HandBuiltBean`, `pmd/SpringSecurityShadowedMatcher` and
@@ -541,7 +545,11 @@ as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the repor
   container. `SpringSecurityShadowedMatcher` reports an authorization rule that an earlier rule of the same chain
   shadows. `ConfigurationPropertiesNotValidated` reports constraints on configuration properties that are never
   checked. `NestedConstraintsNotCascaded` reads every main file and reports a nested object or list that validation
-  never goes into. When the engine does not run,
+  never goes into. `ServiceConstraintsNotValidated` prints as `pmd/ServiceConstraintsNotValidated` and reports constraints
+  on the parameters of a bean that is not `@Validated`.
+  `ValidationProviderMissing` (`pmd/ValidationProviderMissing`) reports a Spring Boot application whose
+  class path (`--main-classpath`, the module's compile and runtime class path, which the plan gives as
+  `mainClasspath`) has no Bean Validation provider. When the engine does not run,
   none of them runs: PMD has no
   implementation of them.
 - Vouched rules: an entry of the rule list may carry `vouch: true`. The engine then answers it only while it stays
@@ -1276,6 +1284,15 @@ type check sends the server a `{"command": "typescript-typecheck", "args": ["--c
 compiler's own diagnostics (`configErrors`, `program`, `diagnostics`, `rootFiles`, and the program's and the scoped
 tsconfig's `files`), and nitpicker turns them into findings as it does with a compiler of the check's own, which it
 opens when no answer comes.
+
+A `typescript-lint` call that runs alone starts one compiler, or up to `--typed-sessions <n>` of them
+(`src/typescript/rules/typed/sessions.rs`). A compiler answers one question at a time, so one of them leaves the other
+cores idle. Each loads the whole project, then takes the next 32 files of the list until none is left; the findings are
+the same for any `n`. One that does not open leaves its files to the others. When a compiler stops part way, the file it
+was on and the rest of its 32 get a `!types` row; the other compilers lint what is left, and when there is none, those
+files get the row too. nitpicker asks for one per 500 files, at most `NITPICKER_MAX_PARALLEL`, and only as many as fit
+in the memory the lint step was admitted with, at 1,536 MB each, plus what is free in the run's memory ledger
+(`languages/typescript/adapters/oxlint/run/typed-sessions/`).
 
 The served calls run at once. `typescript-typed-serve` reads one job line after another, each with an `id` the run's
 server adds, runs each on a thread of its own and writes each answer with the same `id` when it is done. A compiler
@@ -4663,6 +4680,11 @@ still does). `tests/javac_lint.rs` compares it with the warnings each of those j
 `tests/fixtures/javac-lint`, with the JDK of `NITPICKER_JDK_<major>`, `JAVA_HOME_<major>_X64` or `JAVA_HOME` (a
 major with no JDK is skipped, and fails the test under `CI`); `parity/javac/lint.sh` writes
 `tests/expected/javac-lint.json` (javac 21) or `javac-lint-<major>.json` again with the javac of `JAVA_HOME`.
+
+The lint of a source set that uses Lombok is still a real compile (#4517). A test in `tests/javac_lint.rs` lists what
+the engine gets wrong on the `lombok` fixtures: the builder of a `@Builder` method and generated constructors are not
+found, `@lombok.NonNull` is part of the type names Lombok's compile prints, and rows on a `@Getter(lazy = true)` field
+and on a `val` local differ. `parity/javac/lint.sh --lombok lombok.jar` writes `tests/expected/javac-lint-lombok.json`.
 
 - Anonymous and local classes (`Outer$1`, `Outer$1Local`) are numbered per enclosing class and simple name, in
   the order the compiler works through the code: members in source order, and inside a call the receiver, then
