@@ -83,7 +83,10 @@ const TYPESCRIPT_AND_JAVA: LanguageColumns = {
   rust: false,
 };
 
-const RUST_DESIGN_RULES = new Set<string>([DESIGN_RULE_IDS.repeatedPolicyDecision]);
+const RUST_DESIGN_RULES = new Set<string>([
+  DESIGN_RULE_IDS.repeatedPolicyDecision,
+  DESIGN_RULE_IDS.callerProtocol,
+]);
 
 const TYPESCRIPT_ONLY: LanguageColumns = { ...MODEL_LANGUAGES, java: false, rust: false };
 
@@ -135,7 +138,7 @@ const LIMITS: RuleKeys<typeof DESIGN_RULE_IDS> = {
   contextThreading:
     'report-only: a parameter of a project type with 5 or more fields passed whole through 2 or more callables, one in another module, that together read one field of it',
   callerProtocol:
-    'report-only: the same 3 or more steps on one value of a project class repeated by 3 or more callables in 2 or more modules',
+    'report-only: the same 3 or more steps on one value of a project class repeated by 3 or more callables in 2 or more modules; on Rust a step is a method that changes or consumes the value, and the steps are statements of one block that directly follow each other, with nothing between them that uses the value or may leave the block (a step that is optional in one caller may lie between)',
   protocolContract:
     'a call that breaks a lifecycle the project lists in `protocols`: an `open` member without a `close` member on every exit, or a listed step before `open`',
   forwardingChain:

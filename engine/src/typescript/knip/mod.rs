@@ -2,6 +2,7 @@
 //! engine's import graph: which plugins knip enables and the entry and config files they add. knip is ISC licensed;
 //! `plugins.json` is generated from its plugins and the logic follows its `WorkspaceWorker`.
 pub mod configs;
+pub mod dependencies;
 mod enable;
 pub mod files;
 mod follow;
@@ -47,8 +48,9 @@ pub fn run(args: &[String]) {
 }
 
 /// What knip's `runPlugins` answers for the workspace `dir` (knip's only workspace): `inputs` is the whole list, in
-/// knip's order, from the scripts, every plugin run and the config files they name; `plugins` shows each enabled
-/// plugin's first run. When `pending` (here or in a plugin) is not empty, the answer is incomplete.
+/// knip's order, from the scripts, every plugin run and the config files they name; `configInputs` are the config
+/// inputs that were followed; `plugins` shows each enabled plugin's first run. When `pending` (here or in a plugin)
+/// is not empty, the answer is incomplete.
 pub fn workspace_plugins(dir: &Path, config: &Value, production: bool) -> Value {
     let text = std::fs::read_to_string(dir.join("package.json")).unwrap_or_default();
     let parsed: Option<Value> = serde_json::from_str(&text).ok().filter(Value::is_object);
@@ -116,6 +118,7 @@ pub fn workspace_plugins(dir: &Path, config: &Value, production: bool) -> Value 
     }
     let mut answer = json!({ "enabled": names, "undecided": undecided, "plugins": plugins, "scripts": scripts });
     answer["inputs"] = json!(all);
+    answer["configInputs"] = json!(store.handled);
     answer["pending"] = json!(pending);
     answer
 }

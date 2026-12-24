@@ -25,14 +25,14 @@ function receivedCall(
 function groupedCalls(
   callable: DesignCallable,
   index: DesignIndex,
-  keyOf: (receiver: string, owner: DesignType) => string,
+  keyOf: (received: Received) => string,
 ): DesignCallEntry[] {
   const groups = new Map<string, DesignCallEntry>();
   for (const call of callable.calls ?? []) {
     const received = receivedCall(call, index);
     if (received !== undefined) {
       const { receiver, owner } = received;
-      const key = keyOf(receiver, owner);
+      const key = keyOf(received);
       const entry = groups.get(key) ?? { receiver, owner, calls: [] };
       entry.calls.push(received.call);
       groups.set(key, entry);
@@ -42,14 +42,16 @@ function groupedCalls(
 }
 
 export function receiverCalls(callable: DesignCallable, index: DesignIndex): DesignCallEntry[] {
-  return groupedCalls(callable, index, (receiver, owner) => `${receiver}\0${owner.id}`);
+  return groupedCalls(callable, index, ({ receiver, owner, call }) =>
+    [receiver, owner.id, call.run].join('\0'),
+  );
 }
 
 export function receiverValueCalls(
   callable: DesignCallable,
   index: DesignIndex,
 ): DesignCallEntry[] {
-  return groupedCalls(callable, index, (receiver) => receiver);
+  return groupedCalls(callable, index, ({ receiver }) => receiver);
 }
 
 export function lineage(index: DesignIndex, type: DesignType): DesignType[] {

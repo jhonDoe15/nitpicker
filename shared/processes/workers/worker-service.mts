@@ -36,7 +36,7 @@ export function serveBridge<Request>({ answer, end, errors }: Service<Request>):
 
   async function reply(request: Request & { readonly id: number }): Promise<void> {
     try {
-      replies.postMessage({ ...(await answer(request)), id: request.id });
+      replies.postMessage(await answer(request));
       signalFrom(signal, request.id);
     } catch (error) {
       errors.write(`the worker cannot answer: ${messageOf(error)}\n`);

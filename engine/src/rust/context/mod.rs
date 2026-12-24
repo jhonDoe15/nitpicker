@@ -14,6 +14,7 @@ use crate::rust::test_modules::TestModules;
 use rayon::prelude::*;
 use std::path::{Path, PathBuf};
 
+pub use declarations::visibility;
 pub use items::Collected;
 
 const PASS: &str = "context";
@@ -56,10 +57,12 @@ fn read(listed: &Listed, tests: &TestModules) -> Read {
     }
 }
 
-pub fn model(files: &[Listed]) -> Model {
-    let paths: Vec<PathBuf> = files.iter().map(|listed| listed.path.clone()).collect();
-    let tests = TestModules::of(&paths);
-    let read: Vec<Read> = files.par_iter().map(|listed| read(listed, &tests)).collect();
+pub fn tests(files: &[Listed]) -> TestModules {
+    TestModules::of(&files.iter().map(|listed| listed.path.clone()).collect::<Vec<PathBuf>>())
+}
+
+pub fn model(files: &[Listed], tests: &TestModules) -> Model {
+    let read: Vec<Read> = files.par_iter().map(|listed| read(listed, tests)).collect();
     let mut collected = Vec::new();
     let mut model = Model { units: Vec::new(), hand_backs: Vec::new(), incomplete: Default::default() };
     for result in read {

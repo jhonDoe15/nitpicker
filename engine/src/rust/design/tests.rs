@@ -1,5 +1,5 @@
 use super::facts;
-use crate::rust::context::Listed;
+use crate::rust::context::{Listed, tests};
 
 const KINDS: &str = "pub enum Method { Card, Cash, Paypal, Voucher(u8) }\n";
 
@@ -15,7 +15,7 @@ fn decided(name: &str, sources: &[(&str, &str)]) -> Vec<String> {
             Listed { path: folder.join("src").join(file), shown: (*file).to_string() }
         })
         .collect();
-    let design = serde_json::to_value(facts(&listed)).expect("json");
+    let design = serde_json::to_value(facts(&listed, &tests(&listed)).0).expect("json");
     std::fs::remove_dir_all(&folder).expect("removed");
     let mut found: Vec<String> = design["callables"]
         .as_array()
