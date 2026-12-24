@@ -55,6 +55,7 @@ pub fn all() -> Vec<Box<dyn FileRule>> {
         Box::new(unsafety::DanglingRawPointer),
         Box::new(repository::InheritedGitEnvironment),
         Box::new(tokio::unflushed::UnflushedAsyncWriter),
+        Box::new(tokio::select::CancelUnsafeSelect::default()),
     ]
 }
 

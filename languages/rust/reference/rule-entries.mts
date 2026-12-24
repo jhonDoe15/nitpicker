@@ -224,6 +224,14 @@ const RULES: readonly RuleText[] = [
     allowed:
       '`flush`, `shutdown`, `sync_all`, `sync_data` or `into_std` after the last write, `tokio::io::copy` into the writer, or handing the writer on. A `flush` on only some of the paths is accepted.',
   },
+  {
+    rule: 'no-cancel-unsafe-select-in-loop',
+    summary:
+      'A `tokio::select!` in a loop with a branch that reads or writes in several steps, such as `read_exact` or `read_line`, on a value that outlives the turn.',
+    why: 'When another branch finishes first the future is dropped with the bytes it already took, so the next turn reads from the middle of a message. A `write_all` dropped this way has sent only a part.',
+    allowed:
+      'Keep the future across turns (`pin!` it outside the loop), read in its own task and select on a channel, or use a cancellation safe call such as `read_buf`. Not reported when every other branch leaves the loop or gives the `select!` a constant such as `None`.',
+  },
 ];
 
 export const RUST_PRESET_RULE_IDS: readonly string[] = RULES.filter(

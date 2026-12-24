@@ -1,3 +1,4 @@
+use super::select::CancelUnsafeSelect;
 use super::unflushed::UnflushedAsyncWriter;
 use crate::engine::FileRule;
 use crate::rust::rules::per_item::tests::run;
@@ -78,4 +79,107 @@ fn accepts_a_writer_that_is_finished_or_handed_on() {
     for (name, source) in other.iter().enumerate() {
         assert_eq!(unflushed(&format!("other-{name}"), source), NONE, "{source}");
     }
+}
+
+fn selected(name: &str, tick: &str, future: &str) -> Vec<usize> {
+    let source = format!(
+        "use tokio::select;
+struct Conn {{ stream: TcpStream }}
+impl Conn {{
+    async fn frame(&mut self) -> u32 {{ self.length().await }}
+    async fn length(&mut self) -> u32 {{ self.stream.read_u32().await }}
+    async fn tag(&mut self) -> u8 {{ self.stream.read_u8().await }}
+}}
+async fn message(mut reader: impl AsyncRead + Unpin) -> u32 {{ reader.read_u32_le().await }}
+async fn report(url: &str, body: &[u8]) {{ let mut to = connect(url).await; to.write_all(body).await; }}
+struct Mailbox {{ next: Queue }}
+impl Mailbox {{ async fn read_line(&mut self, _: u8) {{ self.next.recv().await }} }}
+async fn serve(conn: &mut Conn, sock: &mut TcpStream, line: &mut String, maybe: &mut Option<S>, mail: &mut Mailbox) {{
+    let mut whole = pin!(sock.read_exact(&mut head));
+    loop {{
+        select! {{
+            biased;
+            _ = tick.tick() => {tick},
+            read = {future} => {{ handle(read); }}
+        }}
+    }}
+}}
+"
+    );
+    lines(&CancelUnsafeSelect::default(), name, &source)
+}
+
+#[test]
+fn reports_a_future_that_loses_data_when_another_branch_wins() {
+    let futures = [
+        "sock.read_exact(&mut head)",
+        "sock.read_u16(), if ready",
+        "sock.read_line(line)",
+        "sock.write_all(&head)",
+        "timeout(LIMIT, sock.read_to_string(line))",
+        "conn.frame()",
+        "message(&mut *sock)",
+        "maybe.as_mut().unwrap().read_exact(&mut head)",
+        "Pin::new(&mut *sock).read_u32()",
+        "sock.read_to_end(&mut Vec::new())",
+    ];
+    for (name, future) in futures.iter().enumerate() {
+        assert_eq!(selected(&format!("lost-{name}"), "{ beat().await; }", future), vec![18], "{future}");
+    }
+}
+
+#[test]
+fn accepts_a_future_that_can_be_dropped() {
+    let futures = [
+        "sock.read_u8()",
+        "sock.read(&mut head)",
+        "sock.read_until(b'\\n', line)",
+        "log.read_line()",
+        "&mut whole",
+        "conn.tag()",
+        "lock.lock()",
+        "sock.read_to_end(line)",
+        "report(line, &head)",
+        "async { let mut to = open().await; to.write_all(line).await }",
+        "mail.read_line(0)",
+        "sleep(line.read_u32::<BigEndian>())",
+    ];
+    for (name, future) in futures.iter().enumerate() {
+        assert_eq!(selected(&format!("kept-{name}"), "{ beat().await; }", future), NONE, "{future}");
+    }
+    let leaving = [
+        "return", "break", "{ stop(); return; }", "panic!()", "anyhow::bail!(1)", "{ Err(e)? }",
+        "match next { Some(_) => return, None => break }",
+    ];
+    for (name, tick) in leaving.iter().enumerate() {
+        assert_eq!(selected(&format!("left-{name}"), tick, "sock.read_exact(&mut head)"), NONE, "{tick}");
+    }
+}
+
+#[test]
+fn accepts_a_select_outside_a_loop_or_of_another_crate() {
+    let once = "async fn f(s: &mut S) { tokio::select! { _ = t.tick() => {} r = s.read_exact(b) => {} } }\n";
+    let own = "async fn f(s: &mut S) { loop { mine::select! { _ = t.tick() => {} r = s.read_exact(b) => {} } } }\n";
+    let fresh = "async fn f(b: &mut [u8]) { loop { let mut s = open().await;
+tokio::select! { _ = t.tick() => {} r = s.read_exact(b) => {} } } }\n";
+    let chosen = "async fn f(s: &mut S) { loop {
+let n = tokio::select! { _ = t.tick() => None, r = s.read_u32() => Some(r) };
+let Some(n) = n else { break }; } }\n";
+    for (name, source) in [once, own, fresh, chosen].iter().enumerate() {
+        assert_eq!(lines(&CancelUnsafeSelect::default(), &format!("apart-{name}"), source), NONE, "{source}");
+    }
+}
+
+#[test]
+fn follows_a_helper_in_another_file_and_leaves_a_name_declared_twice() {
+    let reads = "pub async fn frame(from: &mut S) -> u32 { from.read_u32().await }\n";
+    let races = "use crate::wire::frame;
+async fn f(s: &mut S) { loop { tokio::select! { _ = t.tick() => {} r = frame(s) => {} } } }\n";
+    let twice = format!("#[cfg(unix)]\n{reads}#[cfg(windows)]\n{reads}");
+    let found = |name: &str, wire: &str| {
+        let sources = [("src/lib.rs", "mod a;\nmod wire;\n"), ("src/a.rs", races), ("src/wire.rs", wire)];
+        run(&CancelUnsafeSelect::default(), name, "tokio = \"1\"\n", &sources)
+    };
+    assert_eq!(found("across", reads), vec![("a.rs".to_string(), 2)]);
+    assert_eq!(found("twice", &twice), Vec::new());
 }
