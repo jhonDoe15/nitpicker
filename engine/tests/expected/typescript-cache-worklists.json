@@ -646,5 +646,23 @@
   "Build `Intl.Collator` once and reuse it: with fixed options it is safe to share, and building it loads locale data or compiles schemas on every call. Keep it in a module-level constant or a class field, or cache it by the value that varies.",
   1,
   102
+ ],
+ [
+  "no-incomplete-cache-key/form-11.ts",
+  "nitpicker/no-incomplete-cache-key",
+  7,
+  9,
+  "The cache key does not use `tenant`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `tenant` to the key, or leave it out of the computation.",
+  7,
+  57
+ ],
+ [
+  "no-incomplete-cache-key/form-12.ts",
+  "nitpicker/no-incomplete-cache-key",
+  7,
+  9,
+  "The cache key does not use `source`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `source` to the key, or leave it out of the computation.",
+  7,
+  53
  ]
 ]
