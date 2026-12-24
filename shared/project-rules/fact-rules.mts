@@ -42,7 +42,7 @@ const FEATURE_BOUNDARY_LANGUAGES: LanguageColumns = {
   python: true,
   kotlin: true,
   go: true,
-  rust: false,
+  rust: true,
 };
 
 const FEATURE_LAYOUT_SETTINGS = ['layout.sharedRoots', 'layout.featureRoots'];
@@ -76,6 +76,7 @@ export const FACT_RULE_LANGUAGES: Readonly<Record<string, LanguageColumns>> = {
     ...JVM,
     python: true,
     go: true,
+    rust: true,
   },
   'duplicate-branch': { ...TYPESCRIPT_AND_JAVASCRIPT, ...JVM, python: true, go: true },
   'result-slip': { ...TYPESCRIPT_AND_JAVASCRIPT, ...JVM, python: true, go: true },
@@ -94,6 +95,7 @@ export const FACT_RULE_LANGUAGES: Readonly<Record<string, LanguageColumns>> = {
     ...JVM,
     python: true,
     go: true,
+    rust: true,
   },
   'shared-used-by-one-feature': { ...TYPESCRIPT_AND_JAVASCRIPT, ...JVM, python: true, go: true },
   'feature-internal-import': { ...FEATURE_BOUNDARY_LANGUAGES },

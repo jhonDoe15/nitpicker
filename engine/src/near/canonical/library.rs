@@ -1,6 +1,6 @@
 use crate::near::tree::{Node, Tree, make, none};
 use regex::Regex;
-use std::rc::Rc;
+use std::sync::Arc;
 use std::sync::LazyLock;
 
 type Predicate = (Tree, Tree);
@@ -31,7 +31,7 @@ pub fn negated(node: &Tree) -> Tree {
     if node.is("unary") && node.value_is("!") {
         return node.child(0).clone();
     }
-    Rc::new(with_value(make("unary", vec![node.clone()]), "!"))
+    Arc::new(with_value(make("unary", vec![node.clone()]), "!"))
 }
 
 fn is_member(node: Option<&Tree>, names: &[&str]) -> bool {
@@ -52,7 +52,7 @@ fn iterable_of(receiver: &Tree) -> Tree {
     }
     if is_member(callee, &["chars", "toCharArray"]) && rest == 0 {
         let inner = callee.expect("callee").child(0).clone();
-        return Rc::new(with_value(make("expression", vec![inner]), "characters"));
+        return Arc::new(with_value(make("expression", vec![inner]), "characters"));
     }
     receiver.clone()
 }
@@ -69,7 +69,7 @@ fn named(binding: &str, value: &str) -> Tree {
     let mut node = with_value(make("name", Vec::new()), value);
     node.binding = Some(binding.into());
     node.text = Some(value.into());
-    Rc::new(node)
+    Arc::new(node)
 }
 
 fn reference_parts(node: &Node) -> Option<(String, String)> {
@@ -80,8 +80,8 @@ fn reference_parts(node: &Node) -> Option<(String, String)> {
 fn reference_predicate(node: &Node) -> Option<Predicate> {
     let (owner, method) = reference_parts(node)?;
     let name = named("bound", "it");
-    let callee = Rc::new(with_value(make("member", vec![named("free", &owner)]), &method));
-    Some((name.clone(), Rc::new(make("call", vec![callee, name]))))
+    let callee = Arc::new(with_value(make("member", vec![named("free", &owner)]), &method));
+    Some((name.clone(), Arc::new(make("call", vec![callee, name]))))
 }
 
 fn predicate_of(lambda: Option<&Tree>) -> Option<Predicate> {
@@ -103,9 +103,9 @@ fn predicate_of(lambda: Option<&Tree>) -> Option<Predicate> {
 }
 
 fn lambda_of(name: Tree, value: Tree) -> Tree {
-    let parameter = Rc::new(make("parameter", vec![none(), name]));
-    let body = Rc::new(make("block", vec![Rc::new(make("return", vec![value]))]));
-    Rc::new(make("lambda", vec![Rc::new(make("parameters", vec![parameter])), body]))
+    let parameter = Arc::new(make("parameter", vec![none(), name]));
+    let body = Arc::new(make("block", vec![Arc::new(make("return", vec![value]))]));
+    Arc::new(make("lambda", vec![Arc::new(make("parameters", vec![parameter])), body]))
 }
 
 fn as_condition(node: &Tree) -> Tree {
@@ -114,12 +114,12 @@ fn as_condition(node: &Tree) -> Tree {
     if copy.is("binary") && matches!(copy.value.as_deref(), Some("&&" | "||")) {
         copy.commutes = Some(true);
     }
-    Rc::new(copy)
+    Arc::new(copy)
 }
 
 fn any_of(iterable: &Tree, (name, value): Predicate) -> Tree {
     let lambda = lambda_of(name, as_condition(&value));
-    Rc::new(with_value(make("expression", vec![iterable_of(iterable), lambda]), "any"))
+    Arc::new(with_value(make("expression", vec![iterable_of(iterable), lambda]), "any"))
 }
 
 fn match_of(kind: &str, iterable: &Tree, (name, value): Predicate) -> Tree {
@@ -140,7 +140,7 @@ fn generator_match(kind: &str, generator: &Tree) -> Option<Tree> {
     let tested = if kind == "all" { negated(element) } else { element.clone() };
     let filters = parts.iter().skip(2).cloned().chain([tested]);
     let value = filters
-        .reduce(|left, right| Rc::new(with_value(make("binary", vec![left, right]), "&&")))
+        .reduce(|left, right| Arc::new(with_value(make("binary", vec![left, right]), "&&")))
         .expect("tested");
     let name = parts.first().expect("near-duplicate tree: generator name").clone();
     let iterable = parts.get(1).expect("near-duplicate tree: generator iterable");
@@ -184,7 +184,8 @@ pub fn as_reference(node: &Tree) -> Option<Tree> {
         && argument.value == name.value;
     let owner_name = owner.text.as_deref().or(owner.value.as_deref()).unwrap_or("undefined");
     let method = callee.value.as_deref().unwrap_or("undefined");
-    is_static.then(|| Rc::new(with_value(make("expression", Vec::new()), &format!("reference:{owner_name}::{method}"))))
+    is_static
+        .then(|| Arc::new(with_value(make("expression", Vec::new()), &format!("reference:{owner_name}::{method}"))))
 }
 
 pub fn same_reference(node: &Tree) -> Option<Tree> {
@@ -192,7 +193,7 @@ pub fn same_reference(node: &Tree) -> Option<Tree> {
         return None;
     }
     let (owner, method) = reference_parts(node)?;
-    Some(Rc::new(with_value((**node).clone(), &format!("reference:{owner}::{method}"))))
+    Some(Arc::new(with_value((**node).clone(), &format!("reference:{owner}::{method}"))))
 }
 
 fn loop_predicate(found_loop: &Tree) -> Option<(Predicate, Tree, bool)> {
@@ -220,7 +221,7 @@ pub fn loop_match(found_loop: Option<&Tree>, next: &Tree) -> Option<Tree> {
     let mut node = make("return", vec![if found { matched } else { negated(&matched) }]);
     node.start = found_loop.start;
     node.end = next.end;
-    Some(Rc::new(node))
+    Some(Arc::new(node))
 }
 
 fn negation_child(node: &Tree) -> Option<&Tree> {

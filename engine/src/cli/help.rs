@@ -53,6 +53,7 @@ nitpicker-engine rust <folder or file>... [flags]
   --rules <id,custom/id,...>  the rules to run (default: every built-in rule and every rust rule of the files)
   --duplicates <tokens>       report token duplicates of at least that size
   --depth                     add the code model's depth row of each module
+  --imports                   add one row per import from a listed file to a listed file
   --out <file>
   --format json|sarif         the findings report (default) or SARIF 2.1.0
   folders named `target`, `node_modules` and hidden folders are not walked"),
@@ -149,7 +150,7 @@ nitpicker-engine migrations --root <folder> --files <list> --base <folder> --bas
   --files and --base-files name every file of the two trees, one per line, relative to their folder or absolute"),
     internal("helpers", "the helper index: functions with equal bodies and which file may call which", "\
 nitpicker-engine helpers --language java|rust|typescript --out <file> --project <folder> --files <list>
-  [--modules <file>] [--ask <file>] [--findings]"),
+  [--modules <file>] [--ask <file>] [--findings] [--rules helper-copy,helper-spelled]"),
     internal("state", "where state is written: per type, its fields, every write and the writes that run together", "\
 nitpicker-engine state --language java|rust|typescript --out <file> --project <folder> --files <list> [--findings]
     [--whole-project, java|typescript [--other <list>] [--published <list>] [java settings, as in call-sites]]"),

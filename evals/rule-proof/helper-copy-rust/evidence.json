@@ -1,0 +1,41 @@
+{
+  "id": "helper-copy-rust",
+  "comparedWith": "every other engine rule",
+  "status": "not-supported",
+  "reasons": [
+    "no case shows a problem that today's rules miss"
+  ],
+  "counts": {
+    "true": 1,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "ruff-dunder",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "d76013851154",
+          "rule": "helper-copy",
+          "file": "crates/ruff_python_semantic/src/analyze/visibility.rs",
+          "line": 122,
+          "message": "`is_magic` has the same body as `is_dunder` in crates/ruff_python_ast/src/helpers.rs, which it can call.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

@@ -1,0 +1,510 @@
+{
+  "issue": 5003,
+  "language": "java",
+  "runner": "script",
+  "command": [
+    "evals/rule-proof/needless-public-type/probe.mts",
+    "{list}",
+    "{classpath}",
+    "{dir}",
+    "{out}"
+  ],
+  "rules": ["needless-public-type"],
+  "expect": "Reports public types that only their own package uses, which javac, Error Prone and PMD cannot see. No wrong reports.",
+  "cases": [
+    {
+      "name": "spring-petclinic",
+      "kind": "sample",
+      "repo": "https://github.com/spring-projects/spring-petclinic",
+      "commit": "3be767b4d6ebde5e331302c546d31a3e6884737c",
+      "files": ["src/main", "src/test/java"],
+      "classpath": [
+        {
+          "url": "https://repo.maven.apache.org/maven2/commons-logging/commons-logging/1.4.0/commons-logging-1.4.0.jar",
+          "sha256": "d175dbd751dd782a63bde28c7a039520e971f25e84b79c19b8435edc3603e0dc"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/jakarta/persistence/jakarta.persistence-api/3.2.0/jakarta.persistence-api-3.2.0.jar",
+          "sha256": "be8a26b0e75c84c1b7600f759256fbc68d60333d89ec0ce3f784fc3ffa09aa8c"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/jakarta/validation/jakarta.validation-api/3.1.1/jakarta.validation-api-3.1.1.jar",
+          "sha256": "63ce00156388c365f3ac1be71fcfaf114682fc0c452020b5df6e7ec236e142ab"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/jakarta/xml/bind/jakarta.xml.bind-api/4.0.5/jakarta.xml.bind-api-4.0.5.jar",
+          "sha256": "5e489b6c874c4119e003ff1403db523ee3a8959ec499f3de29e77245efccf216"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/apache/tomcat/embed/tomcat-embed-core/11.0.27/tomcat-embed-core-11.0.27.jar",
+          "sha256": "b71785ff101c0df501064b3e3b8c4a02e4f9cc3047a7fa686c41fc4edc2f0cb4"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/apiguardian/apiguardian-api/1.1.2/apiguardian-api-1.1.2.jar",
+          "sha256": "b509448ac506d607319f182537f0b35d71007582ec741832a1f111e5b5b70b38"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/assertj/assertj-core/3.27.7/assertj-core-3.27.7.jar",
+          "sha256": "c4a445426c3c2861666863b842cc4ec7bbb1c4226fefd370b6d2fe83d6c4ff0f"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/hamcrest/hamcrest/3.0/hamcrest-3.0.jar",
+          "sha256": "5d66b6a4a680755cb6ed7cb104fa7835ef644667586ff0737adeb977c39ecdbc"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/junit/jupiter/junit-jupiter-api/6.1.3/junit-jupiter-api-6.1.3.jar",
+          "sha256": "555d6cf20fa1710884dd01b86cc5785397ba73e21ada2d4b784f5f1a14dcafc4"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/junit/platform/junit-platform-commons/6.1.3/junit-platform-commons-6.1.3.jar",
+          "sha256": "a4774ae923c109544034aeae7c762cf017fbcdd1342403ba90e0921984b608c3"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/mockito/mockito-core/5.24.0/mockito-core-5.24.0.jar",
+          "sha256": "97a1f835ad84075255aa37809e4379eff541273c02c6201cbad49bd5950932cd"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/mockito/mockito-junit-jupiter/5.24.0/mockito-junit-jupiter-5.24.0.jar",
+          "sha256": "904d4ba9769284739dd720eceffe3792a67e9c0e78d8a50ad46925283386e048"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/opentest4j/opentest4j/1.3.0/opentest4j-1.3.0.jar",
+          "sha256": "48e2df636cab6563ced64dcdff8abb2355627cb236ef0bf37598682ddf742f1b"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot-autoconfigure/4.2.0/spring-boot-autoconfigure-4.2.0.jar",
+          "sha256": "08457337540344ea3878ed3d20d9a576f8392b4850b3147ca42e13d10f59d488"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot-data-jpa-test/4.2.0/spring-boot-data-jpa-test-4.2.0.jar",
+          "sha256": "0c1259d2295e7801edc22988f6d15df292faa0f5e8cd39ce2f9f46473c3dbd5d"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot-hibernate/4.2.0/spring-boot-hibernate-4.2.0.jar",
+          "sha256": "a22aaa843d467b7f8567c11c22b806b1fae52400d4ab4598cf423fceaebdb84a"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot-jdbc-test/4.2.0/spring-boot-jdbc-test-4.2.0.jar",
+          "sha256": "5b694ed3098896e78b307b8d224dd62673786faef216e32750d43f34eba68ef0"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot-jdbc/4.2.0/spring-boot-jdbc-4.2.0.jar",
+          "sha256": "9d73a58cffbed2507cbbba2d8fdd92cbdbe22a6a790375d4610f201d1cc1ea8a"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot-resttestclient/4.2.0/spring-boot-resttestclient-4.2.0.jar",
+          "sha256": "338fb3091593647d59c3b62d43095fe0e4906661840a91762ec2335a3838dcd4"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot-test-autoconfigure/4.2.0/spring-boot-test-autoconfigure-4.2.0.jar",
+          "sha256": "41648749f2a6cf5d9156b3ce236180828946be808eb5d83cc5a559c6eb62a855"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot-test/4.2.0/spring-boot-test-4.2.0.jar",
+          "sha256": "052136ac95da493e5f320cceb9158cb76ca862cdfbc795d2f215be820ec2543b"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot-testcontainers/4.2.0/spring-boot-testcontainers-4.2.0.jar",
+          "sha256": "38077f31128b63de491b1e34d2b8f2e6bc214c550187980f57d9862bcaf89598"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot-webmvc-test/4.2.0/spring-boot-webmvc-test-4.2.0.jar",
+          "sha256": "360c483edc3e08a848b40b577f8e292cf38be0939d0d8de0cd502593c38ad453"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot/4.2.0/spring-boot-4.2.0.jar",
+          "sha256": "8c74737b2d6cc9fd3f7c8d0f7677fdef8e7b18ba484de571f867720e09f30661"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/data/spring-data-commons/4.2.0/spring-data-commons-4.2.0.jar",
+          "sha256": "18e269370542d133f084269d4f28f9395703e02f4fcc19276418172982d3ce19"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/data/spring-data-jpa/4.2.0/spring-data-jpa-4.2.0.jar",
+          "sha256": "4ba12dc4beda526115fd1202d3706748dc837fc8c58863eedaf48767f3c58457"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/spring-beans/7.1.0/spring-beans-7.1.0.jar",
+          "sha256": "1bca5ec9840bd3d1d3b528170161c2eb263cb2614fdf07be433a023d826d4e8a"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/spring-context/7.1.0/spring-context-7.1.0.jar",
+          "sha256": "f55ed294901b43de40a74742dd3c900241540bbcd729c561c3679f76735ddc33"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/spring-core/7.1.0/spring-core-7.1.0.jar",
+          "sha256": "f4781a7ef0eba4aa520a35d877bef72db7aa64cc7c9fe692d3bb4d1898aa778a"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/spring-orm/7.1.0/spring-orm-7.1.0.jar",
+          "sha256": "384674afd01296ec0f113cbac8e5866eda6e545417de2a9ca8403ae65efa2c67"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/spring-test/7.1.0/spring-test-7.1.0.jar",
+          "sha256": "052d1526801edee13a6a04d48ab4d6d3cb08facea39f5772675f12496d6ad1a2"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/spring-tx/7.1.0/spring-tx-7.1.0.jar",
+          "sha256": "3a0ad69661225aa20f0d824b23da86a281e6ae42d26ff79c304db3c4c211cf13"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/spring-web/7.1.0/spring-web-7.1.0.jar",
+          "sha256": "ef4359e641b60aeeb5d3d2cdb0de7d0bad1f37a5f2e47c51b908539475d5f833"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/spring-webmvc/7.1.0/spring-webmvc-7.1.0.jar",
+          "sha256": "0bff1971b95adae9a26d8f292a717912a4f9a3e0b077349f9aae7b23449255ee"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/testcontainers/testcontainers-junit-jupiter/2.0.5/testcontainers-junit-jupiter-2.0.5.jar",
+          "sha256": "d66eb7f257a85833a8cc973e3814d740967d40a7db1a0de0040653c6ed236748"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/testcontainers/testcontainers-mysql/2.0.5/testcontainers-mysql-2.0.5.jar",
+          "sha256": "1fafe80953b9b5ef947035b3ee6ae387466f54c401b6f84c6827a1126746d9b5"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/testcontainers/testcontainers/2.0.5/testcontainers-2.0.5.jar",
+          "sha256": "0466f481343d5f350a91274cd7bf984308cbaf90d706247fd1cf4b1a8010c2e1"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/thymeleaf/thymeleaf/3.1.7.RELEASE/thymeleaf-3.1.7.RELEASE.jar",
+          "sha256": "3b10820d4b81f227c26a77426b376197fe2d2572dbae8007a7c48227a3cb5c02"
+        }
+      ]
+    },
+    {
+      "name": "dddsample-core",
+      "kind": "sample",
+      "repo": "https://github.com/citerus/dddsample-core",
+      "commit": "d8b896254ed4e18ba8117dcd5bf9a54708bdeaaf",
+      "files": ["src/main", "src/test/java"],
+      "classpath": [
+        {
+          "url": "https://repo.maven.apache.org/maven2/com/fasterxml/jackson/core/jackson-annotations/2.17.3/jackson-annotations-2.17.3.jar",
+          "sha256": "2747f60343783a6ec8a68405c7c839fa0bbe30ee4e2459d21a1ac3b7365e1ed5"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/com/fasterxml/jackson/core/jackson-core/2.17.3/jackson-core-2.17.3.jar",
+          "sha256": "19e03ee71f00a86255fa3c980560b231e1305486f6482c905601209014f5870c"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/com/fasterxml/jackson/core/jackson-databind/2.17.3/jackson-databind-2.17.3.jar",
+          "sha256": "93b13e709a0b620de42019180a75bc1fc4885c81fe5b6087a4aa248f91fb9a95"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/com/google/code/findbugs/jsr305/3.0.2/jsr305-3.0.2.jar",
+          "sha256": "766ad2a0783f2687962c8ad74ceecc38a28b9f72a2d085ee438b7813e928d0c7"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/com/google/errorprone/error_prone_annotations/2.26.1/error_prone_annotations-2.26.1.jar",
+          "sha256": "de25f2d9a2156529bd765f51d8efdfc0dfa7301e04efb9cc75b7f10cf5d0e0fb"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/com/google/guava/guava/33.1.0-jre/guava-33.1.0-jre.jar",
+          "sha256": "346aec0eb8c8987360c8a264e70ff10c2fba760446eb27e8ab07e78e787a75fe"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/commons-codec/commons-codec/1.16.1/commons-codec-1.16.1.jar",
+          "sha256": "ec87bfb55f22cbd1b21e2190eeda28b2b312ed2a431ee49fbdcc01812d04a5e4"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/commons-io/commons-io/2.19.0/commons-io-2.19.0.jar",
+          "sha256": "824268919b4b62f9f40f08c54381de5993b078f58667e332d17348ae019d72b9"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/jakarta/annotation/jakarta.annotation-api/2.1.1/jakarta.annotation-api-2.1.1.jar",
+          "sha256": "5f65fdaf424eee2b55e1d882ba9bb376be93fb09b37b808be6e22e8851c909fe"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/jakarta/jms/jakarta.jms-api/3.1.0/jakarta.jms-api-3.1.0.jar",
+          "sha256": "6605e08075ab389c359451c7854808cf4b1575e1ea6317e534e9d4df088096df"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/jakarta/persistence/jakarta.persistence-api/3.1.0/jakarta.persistence-api-3.1.0.jar",
+          "sha256": "475389446d35c6f46c565728b756dc508c284644ea2690644e0d8e7e339d42fd"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/jakarta/validation/jakarta.validation-api/3.0.2/jakarta.validation-api-3.0.2.jar",
+          "sha256": "291c25e6910cc6a7ebd96d4c6baebf6d7c37676c5482c2d96146e901b62c1fc9"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/apache/activemq/activemq-client/6.1.6/activemq-client-6.1.6.jar",
+          "sha256": "4a1f08727a681fd5bb8b33f7a62c24f253c84a07c9149ccff3034a57837d1c3e"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/apache/commons/commons-lang3/3.14.0/commons-lang3-3.14.0.jar",
+          "sha256": "7b96bf3ee68949abb5bc465559ac270e0551596fa34523fddf890ec418dde13c"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/apache/tomcat/embed/tomcat-embed-core/10.1.39/tomcat-embed-core-10.1.39.jar",
+          "sha256": "1a488786e23293aef05c12c14d375b6649e85a312f8d1db23d9274196b7b0eb5"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/apiguardian/apiguardian-api/1.1.2/apiguardian-api-1.1.2.jar",
+          "sha256": "b509448ac506d607319f182537f0b35d71007582ec741832a1f111e5b5b70b38"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/assertj/assertj-core/3.25.3/assertj-core-3.25.3.jar",
+          "sha256": "7fbdffa1996d43cc08e2576e01008b07e57bbad2b4741aa6c3ab73ce8511130e"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/junit/jupiter/junit-jupiter-api/5.10.5/junit-jupiter-api-5.10.5.jar",
+          "sha256": "42251c2f1c29658c156ca0f3d9670588a051e9b6dd04f52a82de19ea32343e4c"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/junit/jupiter/junit-jupiter-params/5.10.5/junit-jupiter-params-5.10.5.jar",
+          "sha256": "9f00bf572c3e7f196091234e08e21d32facc47ad2a446bf444dc2720334baaf4"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/mockito/mockito-core/5.11.0/mockito-core-5.11.0.jar",
+          "sha256": "f076c96b1f49b8d9bc42e46b0969aaf5684c40c8b5b679d400e5d880073a0e00"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/seleniumhq/selenium/htmlunit-driver/4.13.0/htmlunit-driver-4.13.0.jar",
+          "sha256": "1253409928026cd4ded6f1feeef28c5da73144300508b4f4f50aa1758e5f5d48"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/seleniumhq/selenium/selenium-api/4.19.1/selenium-api-4.19.1.jar",
+          "sha256": "7d9ccc50fbdf4316b935428eccecc0b800c0f4d7f9d645d80b0a3e48fc3679c7"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/seleniumhq/selenium/selenium-support/4.19.1/selenium-support-4.19.1.jar",
+          "sha256": "72b0320460716a3169184f7a5c95d4d22311e6d5c7811be533c4d6dde7dd83ee"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/slf4j/slf4j-api/2.0.17/slf4j-api-2.0.17.jar",
+          "sha256": "7b751d952061954d5abfed7181c1f645d336091b679891591d63329c622eb832"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot-autoconfigure/3.3.10/spring-boot-autoconfigure-3.3.10.jar",
+          "sha256": "b816e02fa90b539be1aceff1122282c31b4529990a57ee84ea62f115bba21287"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot-test-autoconfigure/3.3.10/spring-boot-test-autoconfigure-3.3.10.jar",
+          "sha256": "08321fa257e21422a0b615bc75dd4d769ae244929b0f2d306950daa1cf8eaf11"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot-test/3.3.10/spring-boot-test-3.3.10.jar",
+          "sha256": "c627eeb3d942117d2f606effd289f971065eb7bc2b33be51c6b7a2268489794e"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot/3.3.10/spring-boot-3.3.10.jar",
+          "sha256": "56722c962e583f759d88dc16c42fba5b42737ea897a9bac1aea9d44eda70f9b8"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/data/spring-data-commons/3.3.10/spring-data-commons-3.3.10.jar",
+          "sha256": "a230814c53ef0f20d32e8f7a08dc6cebc25aa0746ea870b3f5780f1844d9aafb"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/data/spring-data-jpa/3.3.10/spring-data-jpa-3.3.10.jar",
+          "sha256": "06b38c0bf6d8da41270e2ad43387cc3712b5e78723e8d597e1b11db5bd409e30"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/spring-beans/6.1.18/spring-beans-6.1.18.jar",
+          "sha256": "5f7ce290c49f6b9e71c79255db1a0fa431b4a195a6814ac886680caaa7ef3e27"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/spring-context/6.1.18/spring-context-6.1.18.jar",
+          "sha256": "0fe6a5e47c65494df58906749c693f847969d4cdb346a326124992e1e11e16dd"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/spring-core/6.1.18/spring-core-6.1.18.jar",
+          "sha256": "c80bd13bdbf6328624e87978b027a0a2d9d8461224ade690e87f0a332166ff53"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/spring-jms/6.1.18/spring-jms-6.1.18.jar",
+          "sha256": "9f2ad46bc3f33fc684adef43a71888a080b1608cbf38e42fa33fe4a65ba7e4e4"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/spring-orm/6.1.18/spring-orm-6.1.18.jar",
+          "sha256": "aa7be24ec8d7231a851860eea0931d67d423ace2d775e6e96fb8a5cd1672ea02"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/spring-test/6.1.18/spring-test-6.1.18.jar",
+          "sha256": "48a3574d76544e280621b63be124f1864054342fa8a0fb8ae25b1ee80db6997b"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/spring-tx/6.1.18/spring-tx-6.1.18.jar",
+          "sha256": "db387ef52a31604f25ca3801275b1654d29c2f491bcef6f7d8c48dcadb4f4070"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/spring-web/6.1.18/spring-web-6.1.18.jar",
+          "sha256": "f0d987bd52dd0c5046ca58c7d24c1c77daa7bc348f9dec9b8dd7a454b8ac8981"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/spring-webmvc/6.1.18/spring-webmvc-6.1.18.jar",
+          "sha256": "60952f63418b7b537ddd933de50ce887a5fdf6532fd31dc47c1a71ecb6a4214b"
+        }
+      ]
+    },
+    {
+      "name": "petclinic-helper",
+      "kind": "seeded",
+      "repo": "https://github.com/spring-projects/spring-petclinic",
+      "commit": "3be767b4d6ebde5e331302c546d31a3e6884737c",
+      "files": ["src/main", "src/test/java"],
+      "classpath": [
+        {
+          "url": "https://repo.maven.apache.org/maven2/commons-logging/commons-logging/1.4.0/commons-logging-1.4.0.jar",
+          "sha256": "d175dbd751dd782a63bde28c7a039520e971f25e84b79c19b8435edc3603e0dc"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/jakarta/persistence/jakarta.persistence-api/3.2.0/jakarta.persistence-api-3.2.0.jar",
+          "sha256": "be8a26b0e75c84c1b7600f759256fbc68d60333d89ec0ce3f784fc3ffa09aa8c"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/jakarta/validation/jakarta.validation-api/3.1.1/jakarta.validation-api-3.1.1.jar",
+          "sha256": "63ce00156388c365f3ac1be71fcfaf114682fc0c452020b5df6e7ec236e142ab"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/jakarta/xml/bind/jakarta.xml.bind-api/4.0.5/jakarta.xml.bind-api-4.0.5.jar",
+          "sha256": "5e489b6c874c4119e003ff1403db523ee3a8959ec499f3de29e77245efccf216"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/apache/tomcat/embed/tomcat-embed-core/11.0.27/tomcat-embed-core-11.0.27.jar",
+          "sha256": "b71785ff101c0df501064b3e3b8c4a02e4f9cc3047a7fa686c41fc4edc2f0cb4"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/apiguardian/apiguardian-api/1.1.2/apiguardian-api-1.1.2.jar",
+          "sha256": "b509448ac506d607319f182537f0b35d71007582ec741832a1f111e5b5b70b38"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/assertj/assertj-core/3.27.7/assertj-core-3.27.7.jar",
+          "sha256": "c4a445426c3c2861666863b842cc4ec7bbb1c4226fefd370b6d2fe83d6c4ff0f"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/hamcrest/hamcrest/3.0/hamcrest-3.0.jar",
+          "sha256": "5d66b6a4a680755cb6ed7cb104fa7835ef644667586ff0737adeb977c39ecdbc"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/junit/jupiter/junit-jupiter-api/6.1.3/junit-jupiter-api-6.1.3.jar",
+          "sha256": "555d6cf20fa1710884dd01b86cc5785397ba73e21ada2d4b784f5f1a14dcafc4"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/junit/platform/junit-platform-commons/6.1.3/junit-platform-commons-6.1.3.jar",
+          "sha256": "a4774ae923c109544034aeae7c762cf017fbcdd1342403ba90e0921984b608c3"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/mockito/mockito-core/5.24.0/mockito-core-5.24.0.jar",
+          "sha256": "97a1f835ad84075255aa37809e4379eff541273c02c6201cbad49bd5950932cd"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/mockito/mockito-junit-jupiter/5.24.0/mockito-junit-jupiter-5.24.0.jar",
+          "sha256": "904d4ba9769284739dd720eceffe3792a67e9c0e78d8a50ad46925283386e048"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/opentest4j/opentest4j/1.3.0/opentest4j-1.3.0.jar",
+          "sha256": "48e2df636cab6563ced64dcdff8abb2355627cb236ef0bf37598682ddf742f1b"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot-autoconfigure/4.2.0/spring-boot-autoconfigure-4.2.0.jar",
+          "sha256": "08457337540344ea3878ed3d20d9a576f8392b4850b3147ca42e13d10f59d488"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot-data-jpa-test/4.2.0/spring-boot-data-jpa-test-4.2.0.jar",
+          "sha256": "0c1259d2295e7801edc22988f6d15df292faa0f5e8cd39ce2f9f46473c3dbd5d"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot-hibernate/4.2.0/spring-boot-hibernate-4.2.0.jar",
+          "sha256": "a22aaa843d467b7f8567c11c22b806b1fae52400d4ab4598cf423fceaebdb84a"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot-jdbc-test/4.2.0/spring-boot-jdbc-test-4.2.0.jar",
+          "sha256": "5b694ed3098896e78b307b8d224dd62673786faef216e32750d43f34eba68ef0"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot-jdbc/4.2.0/spring-boot-jdbc-4.2.0.jar",
+          "sha256": "9d73a58cffbed2507cbbba2d8fdd92cbdbe22a6a790375d4610f201d1cc1ea8a"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot-resttestclient/4.2.0/spring-boot-resttestclient-4.2.0.jar",
+          "sha256": "338fb3091593647d59c3b62d43095fe0e4906661840a91762ec2335a3838dcd4"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot-test-autoconfigure/4.2.0/spring-boot-test-autoconfigure-4.2.0.jar",
+          "sha256": "41648749f2a6cf5d9156b3ce236180828946be808eb5d83cc5a559c6eb62a855"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot-test/4.2.0/spring-boot-test-4.2.0.jar",
+          "sha256": "052136ac95da493e5f320cceb9158cb76ca862cdfbc795d2f215be820ec2543b"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot-testcontainers/4.2.0/spring-boot-testcontainers-4.2.0.jar",
+          "sha256": "38077f31128b63de491b1e34d2b8f2e6bc214c550187980f57d9862bcaf89598"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot-webmvc-test/4.2.0/spring-boot-webmvc-test-4.2.0.jar",
+          "sha256": "360c483edc3e08a848b40b577f8e292cf38be0939d0d8de0cd502593c38ad453"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot/4.2.0/spring-boot-4.2.0.jar",
+          "sha256": "8c74737b2d6cc9fd3f7c8d0f7677fdef8e7b18ba484de571f867720e09f30661"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/data/spring-data-commons/4.2.0/spring-data-commons-4.2.0.jar",
+          "sha256": "18e269370542d133f084269d4f28f9395703e02f4fcc19276418172982d3ce19"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/data/spring-data-jpa/4.2.0/spring-data-jpa-4.2.0.jar",
+          "sha256": "4ba12dc4beda526115fd1202d3706748dc837fc8c58863eedaf48767f3c58457"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/spring-beans/7.1.0/spring-beans-7.1.0.jar",
+          "sha256": "1bca5ec9840bd3d1d3b528170161c2eb263cb2614fdf07be433a023d826d4e8a"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/spring-context/7.1.0/spring-context-7.1.0.jar",
+          "sha256": "f55ed294901b43de40a74742dd3c900241540bbcd729c561c3679f76735ddc33"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/spring-core/7.1.0/spring-core-7.1.0.jar",
+          "sha256": "f4781a7ef0eba4aa520a35d877bef72db7aa64cc7c9fe692d3bb4d1898aa778a"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/spring-orm/7.1.0/spring-orm-7.1.0.jar",
+          "sha256": "384674afd01296ec0f113cbac8e5866eda6e545417de2a9ca8403ae65efa2c67"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/spring-test/7.1.0/spring-test-7.1.0.jar",
+          "sha256": "052d1526801edee13a6a04d48ab4d6d3cb08facea39f5772675f12496d6ad1a2"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/spring-tx/7.1.0/spring-tx-7.1.0.jar",
+          "sha256": "3a0ad69661225aa20f0d824b23da86a281e6ae42d26ff79c304db3c4c211cf13"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/spring-web/7.1.0/spring-web-7.1.0.jar",
+          "sha256": "ef4359e641b60aeeb5d3d2cdb0de7d0bad1f37a5f2e47c51b908539475d5f833"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/spring-webmvc/7.1.0/spring-webmvc-7.1.0.jar",
+          "sha256": "0bff1971b95adae9a26d8f292a717912a4f9a3e0b077349f9aae7b23449255ee"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/testcontainers/testcontainers-junit-jupiter/2.0.5/testcontainers-junit-jupiter-2.0.5.jar",
+          "sha256": "d66eb7f257a85833a8cc973e3814d740967d40a7db1a0de0040653c6ed236748"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/testcontainers/testcontainers-mysql/2.0.5/testcontainers-mysql-2.0.5.jar",
+          "sha256": "1fafe80953b9b5ef947035b3ee6ae387466f54c401b6f84c6827a1126746d9b5"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/testcontainers/testcontainers/2.0.5/testcontainers-2.0.5.jar",
+          "sha256": "0466f481343d5f350a91274cd7bf984308cbaf90d706247fd1cf4b1a8010c2e1"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/thymeleaf/thymeleaf/3.1.7.RELEASE/thymeleaf-3.1.7.RELEASE.jar",
+          "sha256": "3b10820d4b81f227c26a77426b376197fe2d2572dbae8007a7c48227a3cb5c02"
+        }
+      ],
+      "patch": "seed.patch",
+      "at": [
+        {
+          "file": "src/main/java/org/springframework/samples/petclinic/owner/PageSize.java",
+          "lines": [3, 3]
+        }
+      ]
+    }
+  ]
+}

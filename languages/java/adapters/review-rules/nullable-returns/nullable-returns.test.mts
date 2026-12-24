@@ -336,6 +336,23 @@ describe('NullableReturnUse: allowed forms', () => {
     };
   }`,
     ],
+    [
+      'keeps a null returned inside an anonymous class out of the outer method',
+      `  Object make() {
+    Object box = new Object() { Object get() { return null; } };
+    Map<String, Object> other = new HashMap<String, Object>() { Object first() { return null; } };
+    return box;
+  }
+  void use() { make().toString(); }
+  void peer() { if (make() == null) {} }`,
+    ],
+    [
+      'still reports a call inside an anonymous class to a method of the outer class',
+      `  Object make() { log(); return null; }
+  void use() { Runnable r = new Runnable() { public void run() { make().toString(); ${MARK}
+  } }; }
+  void peer() { if (make() == null) {} }`,
+    ],
   ])('%s', (_name, body) => {
     const { found, marked } = flaggedReport(sample(`${callee}${body}`));
     expect(found).toEqual(marked);

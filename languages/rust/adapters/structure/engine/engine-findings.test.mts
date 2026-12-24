@@ -4,11 +4,7 @@ import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { scratchTrees } from '../../../../../shared/test-support/scratch-trees.mts';
 import { readRustSources } from '../rust-sources.mts';
 import type { RustContext } from '../../rust-types.mts';
-import {
-  engineFunctions,
-  rustFunctionFindings,
-  rustNearDuplicateFindings,
-} from './engine-findings.mts';
+import { engineFunctions, rustFunctionFindings, rustUnitFindings } from './engine-findings.mts';
 
 const tree = scratchTrees('nitpicker-rust-engine-structure-');
 const hasEngine = findEngine({}) !== undefined;
@@ -83,7 +79,7 @@ describe.skipIf(!hasEngine)('Rust function limits and near-duplicates from the e
   });
 
   it('reports a pair of near-duplicate functions once, as near-duplicate', () => {
-    const found = rustNearDuplicateFindings(context(root, engine), sources, {
+    const found = rustUnitFindings(context(root, engine), sources, {
       policy: {},
       functions: engineFunctions(context(root, engine), sources) ?? [],
     });
@@ -108,7 +104,7 @@ describe.skipIf(!hasEngine)('test code and odd file names', () => {
     const given = context(root, engine);
     const functions = engineFunctions(given, sources) ?? [];
 
-    expect(rustNearDuplicateFindings(given, sources, { policy: {}, functions })).toEqual([]);
+    expect(rustUnitFindings(given, sources, { policy: {}, functions })).toEqual([]);
   });
 });
 
@@ -120,8 +116,8 @@ describe('without the engine', () => {
     expect(
       rustFunctionFindings(context(root, 'off'), engineFunctions(context(root, 'off'), sources)),
     ).toEqual([]);
-    expect(
-      rustNearDuplicateFindings(context(root, 'off'), sources, { policy: {}, functions: [] }),
-    ).toEqual([]);
+    expect(rustUnitFindings(context(root, 'off'), sources, { policy: {}, functions: [] })).toEqual(
+      [],
+    );
   });
 });
