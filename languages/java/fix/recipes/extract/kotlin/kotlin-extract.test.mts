@@ -325,6 +325,6 @@ describe('copies with a spread or a comment inside an argument', () => {
     );
 
     expect(fixes).toHaveLength(1);
-    expect(after).toContain('private fun sharedFirst(');
+    expect(after.match(/sharedFirst\(/gu)).toHaveLength(3);
   });
 });

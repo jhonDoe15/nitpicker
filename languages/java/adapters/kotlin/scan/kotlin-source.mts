@@ -1,6 +1,5 @@
 import { braceDepths } from './kotlin-brackets.mts';
 import {
-  blank,
   blockComment,
   backtickedName,
   characterLiteral,

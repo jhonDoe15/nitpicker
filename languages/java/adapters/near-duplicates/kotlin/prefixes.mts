@@ -14,34 +14,57 @@ export function isPrefix(node: Node): boolean {
   return node.type === 'unary_expression' && PREFIX_OPERATORS.has(operatorText(node));
 }
 
-function prefixOf(node: Node): Node | undefined {
-  if (isPrefix(node)) {
-    return node;
-  }
-  const chained =
+function isChain(node: Node): boolean {
+  return (
     POSTFIX_CHAINS.has(node.type) ||
-    (node.type === 'unary_expression' && operatorText(node) === '!!');
-  const [first] = chained ? codeChildren(node) : [];
-  return first === undefined ? undefined : prefixOf(first);
+    (node.type === 'unary_expression' && operatorText(node) === '!!')
+  );
 }
+
+function prefixOf(node: Node): Node | undefined {
+  const pending = [node];
+  for (const current of pending) {
+    if (current.hasError) {
+      return undefined;
+    }
+    if (isPrefix(current)) {
+      return current;
+    }
+    if (isChain(current)) {
+      pending.push(...codeChildren(current).slice(0, 1));
+    }
+  }
+  return undefined;
+}
+
+type Receiver = { readonly child: Node; readonly shape: ShapeNode };
+type Layer = { readonly value: string | undefined; readonly operand: Node };
 
 export function liftingPrefix(
   source: Node,
-  { child, shape }: { child: Node; shape: ShapeNode },
+  receiver: Receiver,
   build: (receiver: ShapeNode) => PlacedNode,
 ): PlacedNode {
-  const prefix = shape.kind === 'unary' ? prefixOf(child) : undefined;
-  if (prefix === undefined) {
-    return build(shape);
+  const layers: Layer[] = [];
+  const pending = [receiver];
+  for (const { child, shape } of pending) {
+    const prefix = shape.kind === 'unary' ? prefixOf(child) : undefined;
+    if (prefix !== undefined) {
+      const operand = required(prefix, 'argument');
+      layers.push({ value: shape.value, operand });
+      pending.push({ child: operand, shape: present(shape.children[0]) });
+    }
   }
-  const operand = required(prefix, 'argument');
-  const lifted = liftingPrefix(
-    source,
-    { child: operand, shape: present(shape.children[0]) },
-    build,
-  );
-  const text = source.text.slice(operand.startIndex - source.startIndex);
-  return at({ kind: 'unary', value: shape.value }, source, [
-    isPrefix(operand) ? lifted : placedWithSnippet(lifted, text),
-  ]);
+  const built = build(present(pending.at(-1)).shape);
+  const innermost = layers.at(-1);
+  if (innermost === undefined) {
+    return built;
+  }
+  const text = source.text.slice(innermost.operand.startIndex - source.startIndex);
+  return layers
+    .toReversed()
+    .reduce<PlacedNode>(
+      (lifted, { value }) => at({ kind: 'unary', value }, source, [lifted]),
+      placedWithSnippet(built, text),
+    );
 }

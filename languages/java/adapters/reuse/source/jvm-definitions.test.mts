@@ -360,8 +360,8 @@ describe('readJvmDefinitions on unfinished or unusual source', () => {
 describe('annotation lists after a use-site target', () => {
   it('keep the declaration that follows', () => {
     expect(summary('package a\n\n@field:[A B]\nval y = 1\n\nfun g() = 1\n', true)).toEqual([
-      expect.stringContaining('const y line 3'),
-      expect.stringContaining('g line 6'),
+      'const y line 3 exported literal',
+      'function g line 6 exported',
     ]);
   });
 

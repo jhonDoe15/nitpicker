@@ -228,7 +228,8 @@ function nameEnd(tokens: Tokens, from: number): number {
 }
 
 function annotationEnd(tokens: Tokens, close: Int32Array, at: number): number {
-  const list = textAt(tokens, at + 2) === ':' ? at + 3 : at + 1;
+  const targetLength = textAt(tokens, at + 2) === ':' ? 2 : 0;
+  const list = at + 1 + targetLength;
   if (textAt(tokens, list) === '[') {
     return skipNested(close, list) + 1;
   }

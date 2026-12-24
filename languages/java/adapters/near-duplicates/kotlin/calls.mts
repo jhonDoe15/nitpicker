@@ -1,6 +1,6 @@
 import type { Node } from 'web-tree-sitter';
 import type { KotlinContext, PlacedNode, ShapeNode } from '../jvm-types.mts';
-import { at, codeChildren, field, present, required, typeNode } from '../tree/nodes.mts';
+import { at, codeChildren, present, required, typeNode } from '../tree/nodes.mts';
 import { placedWithSnippet } from '../jvm-views.mts';
 import { isPrefix, liftingPrefix, operatorText } from './prefixes.mts';
 
@@ -67,6 +67,8 @@ export function callOf(source: Node, context: KotlinContext): PlacedNode {
   const rest = argumentsOf(parts, context);
   const types = typeArguments === undefined ? [] : [typeNode(typeArguments)];
   const shape = calleeOf(from, context);
-  const build = (lifted: ShapeNode): PlacedNode => at('call', source, [lifted, ...rest, ...types]);
+  function build(lifted: ShapeNode): PlacedNode {
+    return at('call', source, [lifted, ...rest, ...types]);
+  }
   return isPrefix(from) ? build(shape) : liftingPrefix(source, { child: from, shape }, build);
 }
