@@ -8,6 +8,7 @@ import { onlyFiles, renderedRuleset, sarifOf } from './pmd-render.mts';
 import {
   appliesAtPmdVersion,
   engineRule,
+  overriddenProperties,
   portablePattern,
   projectRuleOnPmd,
   ruleLevel,
@@ -100,6 +101,14 @@ describe('resolvedRulesets', () => {
   it('refuses a reference it cannot follow', () => {
     expect(() => resolved('/rules/renaming.xml')).toThrow('cannot follow');
     expect(() => resolved('/rules/missing.xml')).toThrow('no /rules/missing.xml');
+    expect(() =>
+      resolvedRulesets((reference) => {
+        if (reference === 'bad.xml') {
+          return '<ruleset><rule ref="oops"/></ruleset>';
+        }
+        throw new Error(`no ruleset "${reference}"`);
+      })('bad.xml'),
+    ).toThrow('no ruleset ""');
   });
 });
 
@@ -387,5 +396,32 @@ describe('projectRuleOnPmd', () => {
 
     expect(rules.map((rule) => engineRule(rule, scope, true))).toEqual([{ ...own, vouch: true }]);
     expect(rules.map((rule) => engineRule(rule, scope))).toEqual([own]);
+  });
+});
+
+describe('resolvedRulesets of sparse rulesets', () => {
+  const sparse: Readonly<Record<string, string>> = {
+    'base.xml': `<ruleset><exclude-pattern/>${query('Base', '//A')}</ruleset>`,
+    'both.xml': '<ruleset><rule ref="base.xml"/><rule ref="base.xml/Base"/></ruleset>',
+    'loop.xml': '<ruleset><rule ref="loop.xml"/></ruleset>',
+    'bare.xml': `<ruleset><rule name="Bare" language="java" class="${XPATH}"><properties><property/></properties></rule></ruleset>`,
+  };
+  const reading = () => resolvedRulesets((reference) => sparse[reference] ?? '');
+
+  it('reads a ruleset without a name or messages, once for every ruleset that refers to it', () => {
+    const resolve = reading();
+    const base = resolve('base.xml');
+    const bare = resolve('bare.xml').rules.map((rule) => engineRule(rule, base));
+    const overridden = resolve('bare.xml').rules.flatMap((rule) =>
+      overriddenProperties({ ...rule, overrides: [rule.definition] }),
+    );
+
+    expect([base.name, base.exclude, resolve('both.xml').rules.length]).toEqual(['', [''], 1]);
+    expect(bare).toMatchObject([{ message: '', xpath: '', properties: { '': { value: '' } } }]);
+    expect(overridden.map(({ name }) => name)).toEqual(['property']);
+  });
+
+  it('refuses a ruleset that refers to itself', () => {
+    expect(() => reading()('loop.xml')).toThrow('the PMD ruleset loop.xml refers to itself');
   });
 });

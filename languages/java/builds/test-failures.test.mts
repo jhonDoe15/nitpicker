@@ -337,3 +337,32 @@ describe('moduleName', () => {
     expect([moduleName(''), moduleName('core')]).toEqual(['.', 'core']);
   });
 });
+
+describe('failedCaseEntries of sparse reports', () => {
+  const entriesIn = (xml: string) => {
+    const file = path.join(directory(), 'TEST-x.xml');
+    writeFileSync(file, xml);
+    return failedCaseEntries(file);
+  };
+
+  it('reads each suite of a testsuites report, in the default package too', () => {
+    const trace = 'java.lang.AssertionError\n\tat CartTest.adds(CartTest.java:7)\n';
+
+    expect(
+      entriesIn(
+        `<testsuites><testsuite name="CartTest"><testcase name="adds"><failure>${trace}</failure></testcase></testsuite></testsuites>`,
+      ),
+    ).toMatchObject([
+      {
+        text: 'CartTest.adds: ',
+        detail: { name: 'CartTest.adds', file: 'CartTest.java', line: 7 },
+      },
+    ]);
+  });
+
+  it('names a case that gives no class, name or message', () => {
+    expect(entriesIn('<testsuite><testcase><error message="  "/></testcase></testsuite>')).toEqual([
+      { text: '.: ', detail: { name: '.', message: '' } },
+    ]);
+  });
+});
