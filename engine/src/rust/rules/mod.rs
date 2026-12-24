@@ -2,6 +2,7 @@
 //! code the language has a simpler form for.
 pub mod crates;
 pub mod flags;
+pub mod honesty;
 pub mod loops;
 pub mod order;
 pub mod per_item;
@@ -38,6 +39,8 @@ pub fn all() -> Vec<Box<dyn FileRule>> {
         Box::new(temp::shared_path::SharedTempPath),
         Box::new(flags::BooleanFlagParameter::default()),
         Box::new(timeouts::client::ClientWithoutTimeout),
+        Box::new(honesty::assertion::TestWithoutAssertion),
+        Box::new(honesty::sleep::SleepBeforeAssertion),
     ]
 }
 

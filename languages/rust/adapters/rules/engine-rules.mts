@@ -146,8 +146,10 @@ function ruleReport(
   return readReport(out);
 }
 
+const TEST_RULE_SUBJECT = /temp_dir\(\)|#\[(?:\w+::)*test\b/u;
+
 function holdsTests(source: RustSource): boolean {
-  return (source.test || source.testLines.length > 0) && source.text.includes('temp_dir()');
+  return (source.test || source.testLines.length > 0) && TEST_RULE_SUBJECT.test(source.text);
 }
 
 function testFindings(
