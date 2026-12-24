@@ -91,7 +91,7 @@ export async function isIgnoredByLayers(
   prettier: typeof Prettier,
   { precedence, policyIgnorePath, projectRoot, liveProjectRoot, relativePath }: IgnoreSettings,
 ): Promise<boolean> {
-  const policyInfo = await prettier.getFileInfo(path.join(projectRoot, relativePath), {
+  const policyInfo = await fileInfoOf(prettier, path.join(projectRoot, relativePath), {
     ...(policyIgnorePath === undefined ? {} : { ignorePath: policyIgnorePath }),
   });
   if (policyInfo.ignored || policyInfo.inferredParser === null) {
@@ -100,8 +100,20 @@ export async function isIgnoredByLayers(
   if (!textsOf(precedence).includes('project')) {
     return false;
   }
-  const projectInfo = await prettier.getFileInfo(path.join(liveProjectRoot, relativePath), {
+  const projectInfo = await fileInfoOf(prettier, path.join(liveProjectRoot, relativePath), {
     ignorePath: path.join(liveProjectRoot, '.prettierignore'),
   });
   return projectInfo.ignored;
+}
+
+async function fileInfoOf(
+  prettier: Pick<typeof Prettier, 'getFileInfo'>,
+  filePath: string,
+  options: Prettier.FileInfoOptions,
+): Promise<Prettier.FileInfoResult> {
+  try {
+    return await prettier.getFileInfo(filePath, options);
+  } catch {
+    return prettier.getFileInfo(filePath, { ...options, resolveConfig: false });
+  }
 }
