@@ -1,0 +1,114 @@
+{
+  "7046195e3cd5": {
+    "verdict": "false",
+    "reason": "Groups of functions that share no state: the check is expected to stay silent here, and splitting gives no deeper module."
+  },
+  "131493573021": {
+    "verdict": "false",
+    "reason": "Groups of functions that share no state: the check is expected to stay silent here, and splitting gives no deeper module."
+  },
+  "a78b48890e57": {
+    "verdict": "false",
+    "reason": "Groups of functions that share no state: the check is expected to stay silent here, and splitting gives no deeper module."
+  },
+  "bb4f213e506d": {
+    "verdict": "false",
+    "reason": "Groups of functions that share no state: the check is expected to stay silent here, and splitting gives no deeper module."
+  },
+  "f5b0ef9c2eef": {
+    "verdict": "false",
+    "reason": "Groups of functions that share no state: the check is expected to stay silent here, and splitting gives no deeper module."
+  },
+  "dd4463ac4bd4": {
+    "verdict": "false",
+    "reason": "Groups of functions that share no state: the check is expected to stay silent here, and splitting gives no deeper module."
+  },
+  "5c10c3b32ffe": {
+    "verdict": "false",
+    "reason": "Groups of functions that share no state: the check is expected to stay silent here, and splitting gives no deeper module."
+  },
+  "eb7621a3d878": {
+    "verdict": "false",
+    "reason": "Groups of functions that share no state: the check is expected to stay silent here, and splitting gives no deeper module."
+  },
+  "0dff46b733e1": {
+    "verdict": "false",
+    "reason": "Groups of functions that share no state: the check is expected to stay silent here, and splitting gives no deeper module."
+  },
+  "b7f2f98ba504": {
+    "verdict": "false",
+    "reason": "Groups of functions that share no state: the check is expected to stay silent here, and splitting gives no deeper module."
+  },
+  "1ac048cecba5": {
+    "verdict": "false",
+    "reason": "Groups of functions that share no state: the check is expected to stay silent here, and splitting gives no deeper module."
+  },
+  "c75f4887768a": {
+    "verdict": "false",
+    "reason": "Groups of functions that share no state: the check is expected to stay silent here, and splitting gives no deeper module."
+  },
+  "b661daeab0ec": {
+    "verdict": "false",
+    "reason": "Groups of functions that share no state: the check is expected to stay silent here, and splitting gives no deeper module."
+  },
+  "a68501058464": {
+    "verdict": "false",
+    "reason": "Groups of functions that share no state: the check is expected to stay silent here, and splitting gives no deeper module."
+  },
+  "afede7a63482": {
+    "verdict": "false",
+    "reason": "Groups of functions that share no state: the check is expected to stay silent here, and splitting gives no deeper module."
+  },
+  "021d9f3f2407": {
+    "verdict": "false",
+    "reason": "Groups of functions that share no state: the check is expected to stay silent here, and splitting gives no deeper module."
+  },
+  "d705109d80a4": {
+    "verdict": "false",
+    "reason": "Groups of functions that share no state: the check is expected to stay silent here, and splitting gives no deeper module."
+  },
+  "7e9c35f99174": {
+    "verdict": "false",
+    "reason": "Groups of functions that share no state: the check is expected to stay silent here, and splitting gives no deeper module."
+  },
+  "ef7170099742": {
+    "verdict": "false",
+    "reason": "Groups of functions that share no state: the check is expected to stay silent here, and splitting gives no deeper module."
+  },
+  "5fb255997475": {
+    "verdict": "false",
+    "reason": "Groups of functions that share no state: the check is expected to stay silent here, and splitting gives no deeper module."
+  },
+  "91886119ce3e": {
+    "verdict": "false",
+    "reason": "Groups of functions that share no state: the check is expected to stay silent here, and splitting gives no deeper module."
+  },
+  "d31bb1f57342": {
+    "verdict": "false",
+    "reason": "Groups of functions that share no state: the check is expected to stay silent here, and splitting gives no deeper module."
+  },
+  "1b890d4181b8": {
+    "verdict": "false",
+    "reason": "Groups of functions that share no state: the check is expected to stay silent here, and splitting gives no deeper module."
+  },
+  "bb9f3be9de7e": {
+    "verdict": "false",
+    "reason": "Groups of functions that share no state: the check is expected to stay silent here, and splitting gives no deeper module."
+  },
+  "f1460727c3da": {
+    "verdict": "false",
+    "reason": "Groups of functions that share no state: the check is expected to stay silent here, and splitting gives no deeper module."
+  },
+  "eaf16129e4e6": {
+    "verdict": "false",
+    "reason": "Groups of functions that share no state: the check is expected to stay silent here, and splitting gives no deeper module."
+  },
+  "a09edf59cd6f": {
+    "verdict": "false",
+    "reason": "Groups of functions that share no state: the check is expected to stay silent here, and splitting gives no deeper module."
+  },
+  "8562f2688ea0": {
+    "verdict": "false",
+    "reason": "Groups of functions that share no state: the check is expected to stay silent here, and splitting gives no deeper module."
+  }
+}

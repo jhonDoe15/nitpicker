@@ -1,0 +1,6 @@
+{
+  "8ee9214acc66": {
+    "verdict": "true",
+    "reason": "Three rules repeat the same test on the same two kinds, so one function on the type would own it."
+  }
+}
