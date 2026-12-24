@@ -25,19 +25,24 @@ function isAnonymousDefinition(value: TSESTree.Node): boolean {
   );
 }
 
+function isDataProperty(node: TSESTree.Node | undefined): node is EntryProperty {
+  return (
+    node?.type === AST_NODE_TYPES.Property &&
+    node.kind === 'init' &&
+    !node.method &&
+    !isAnonymousDefinition(node.value)
+  );
+}
+
 function singleEntry(site: ReduceSite): EntryProperty | undefined {
   const { result, accumulator } = site;
   if (result.type !== AST_NODE_TYPES.ObjectExpression || result.properties.length !== 2) {
     return undefined;
   }
   const [spread, entry] = result.properties;
-  const reference = accumulator.references[0]?.identifier;
   return spread?.type === AST_NODE_TYPES.SpreadElement &&
-    spread.argument === reference &&
-    entry?.type === AST_NODE_TYPES.Property &&
-    entry.kind === 'init' &&
-    !entry.method &&
-    !isAnonymousDefinition(entry.value)
+    spread.argument === accumulator.references[0]?.identifier &&
+    isDataProperty(entry)
     ? entry
     : undefined;
 }

@@ -46,7 +46,7 @@ function isListener(value: unknown): value is Rule.RuleListener & TSESLint.RuleL
   return typeof value === 'object' && value !== null;
 }
 
-function bridged<Value>(value: unknown, holds: (each: unknown) => each is Value): Value {
+export function bridged<Value>(value: unknown, holds: (each: unknown) => each is Value): Value {
   if (!holds(value)) {
     throw new TypeError('The rule context or listener has an unexpected shape.');
   }

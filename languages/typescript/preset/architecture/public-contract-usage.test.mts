@@ -1,7 +1,7 @@
 import path from 'node:path';
 import ts from 'typescript';
 import { expect, it } from 'vitest';
-import { findUnusedPublicContractMethods } from './public-contract-usage.mts';
+import { findUnusedPublicContractMethods, hasImplementingClass } from './public-contract-usage.mts';
 
 const IMPLEMENTED_PORT =
   'export interface Port { required(): void; optional(): void; } ' +
@@ -191,4 +191,26 @@ it('leaves out methods a contract inherits from a library interface', () => {
       extra: { '/lib.listing.d.ts': 'export interface Listing { values(): unknown[]; }' },
     }),
   ).toEqual([{ file: 'contract.ts', contract: 'Port', method: 'required' }]);
+});
+
+it('does not count an array binding as a use of a contract method', () => {
+  expect(
+    analyzeFixture(
+      'const port: Port = new Implementation(); port.optional(); const [required] = [1];',
+    ),
+  ).toEqual([{ file: 'contract.ts', contract: 'Port', method: 'required' }]);
+});
+
+it('reports a contract method that the implementing class does not declare', () => {
+  const contract =
+    'export interface Port { required(): void; optional(): void; } ' +
+    'export class Implementation implements Port { required() {} }';
+
+  expect(analyzeFixture('new Implementation().required();', '', { contract })).toEqual([
+    { file: 'contract.ts', contract: 'Port', method: 'optional' },
+  ]);
+});
+
+it('fails instead of passing over a listed source file that cannot be read', () => {
+  expect(() => hasImplementingClass(['/nowhere/missing.ts'], '/nowhere')).toThrow(/ENOENT/u);
 });

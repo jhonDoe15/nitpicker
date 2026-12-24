@@ -14,9 +14,15 @@ const functional = policyPlugin('eslint-plugin-functional');
 const preferImmutableTypes = policyRule('eslint-plugin-functional', 'prefer-immutable-types');
 
 type ImmutableContext = Parameters<typeof preferImmutableTypes.create>[0];
+type Listener = (...nodes: never[]) => void;
+
+function isListener(value: unknown): value is Listener {
+  return typeof value === 'function';
+}
+
 function inOwnIdentityScope(
   program: ProgramLike | undefined,
-  listener: (...nodes: never[]) => void,
+  listener: Listener,
 ): (...nodes: unknown[]) => void {
   return (...nodes) => {
     startIdentityScope(program);
@@ -77,9 +83,9 @@ export const functionalPlugin = {
         giveEachInstantiationItsOwnIdentity(program);
         const listeners = preferImmutableTypes.create(context);
         return Object.fromEntries(
-          Object.entries(listeners).flatMap(([selector, listener]) =>
-            listener === undefined ? [] : [[selector, inOwnIdentityScope(program, listener)]],
-          ),
+          Object.entries<unknown>(listeners)
+            .filter((entry): entry is [string, Listener] => isListener(entry[1]))
+            .map(([selector, listener]) => [selector, inOwnIdentityScope(program, listener)]),
         );
       },
     }),

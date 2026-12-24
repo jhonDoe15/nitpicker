@@ -13,24 +13,24 @@ import {
 type Binding = {
   readonly owner: TSESTree.Node;
   readonly name: string;
-  readonly statement: TSESTree.Node;
+  readonly container: TSESTree.Node;
 };
 
 function bindingOf(fn: TSESTree.Node): Binding | undefined {
   if (fn.type === AST_NODE_TYPES.FunctionDeclaration) {
-    return fn.id === null ? undefined : { owner: fn, name: fn.id.name, statement: fn };
+    return fn.id === null ? undefined : { owner: fn, name: fn.id.name, container: fn.parent };
   }
   const { parent } = fn;
   return parent?.type === AST_NODE_TYPES.VariableDeclarator &&
     parent.init === fn &&
     parent.id.type === AST_NODE_TYPES.Identifier &&
     parent.id.typeAnnotation === undefined
-    ? { owner: parent, name: parent.id.name, statement: parent.parent }
+    ? { owner: parent, name: parent.id.name, container: parent.parent.parent }
     : undefined;
 }
 
-function enclosingFunction(node: TSESTree.Node): TSESTree.Node | undefined {
-  const chain = node.parent === undefined ? [] : [node.parent];
+function enclosingFunction(call: TSESTree.CallExpression): TSESTree.Node | undefined {
+  const chain: TSESTree.Node[] = [call.parent];
   for (const current of chain) {
     if (isFunction(current)) {
       return current;
@@ -85,7 +85,7 @@ function requireAwaitGuard(descriptor: Descriptor, context: GuardContext): Descr
   const binding = bindingOf(fn);
   const kept =
     binding !== undefined &&
-    !isExport(binding.statement.parent ?? binding.statement) &&
+    !isExport(binding.container) &&
     !throwsInside(fn) &&
     onlyAwaited(context, binding);
   return kept ? keptFix(descriptor) : unfixed(descriptor);

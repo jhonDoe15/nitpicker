@@ -1,16 +1,15 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { cruiseWithConfig, outputText } from '../test-support/strict-cruise.mts';
 import { outsideRootsRule, type OutsideRootsOptions } from '../test-support/outside-roots-view.mts';
 import { fieldOf, listOf, parseJson, textOf } from '../../../../../shared/values/readers.mts';
 import { createQualityChecks } from '../../quality-checks.mts';
 import { gatedElsewherePattern } from './gated-elsewhere.mts';
 import { NO_IMPORT_OUTSIDE_ROOTS } from './outside-roots.mts';
+import { scratchTrees } from '../../../../../shared/test-support/scratch-trees.mts';
 
 const tsConfig = path.resolve(import.meta.dirname, '../fixtures/tsconfig.fixture.json');
-const created: string[] = [];
+const project = scratchTrees('outside-roots-');
 const createQualityChecksTyped: () => {
   readonly staticChecks: readonly { readonly name: string; readonly exclude?: string }[];
 } = createQualityChecks;
@@ -29,22 +28,6 @@ function dependencyArchitectureExclude(): string | undefined {
   return createQualityChecksTyped().staticChecks.find(
     ({ name }) => name === 'dependency-architecture',
   )?.exclude;
-}
-
-afterEach(() => {
-  for (const directory of created.splice(0)) {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
-
-function project(files: Readonly<Record<string, string>>): string {
-  const directory = mkdtempSync(path.join(tmpdir(), 'outside-roots-'));
-  created.push(directory);
-  for (const [name, content] of Object.entries(files)) {
-    mkdirSync(path.dirname(path.join(directory, name)), { recursive: true });
-    writeFileSync(path.join(directory, name), content);
-  }
-  return directory;
 }
 
 async function cruise(files: Readonly<Record<string, string>>, options: OutsideRootsOptions = {}) {

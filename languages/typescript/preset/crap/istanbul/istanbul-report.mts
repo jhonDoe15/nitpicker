@@ -124,24 +124,26 @@ function mergeEntries(
   return merged;
 }
 
-export class CoverageReportParseError extends Error {}
+type ReadReport =
+  { readonly kind: 'parsed'; readonly value: unknown } | { readonly kind: 'malformed-json' };
 
-function readJson(reportPath: string): unknown {
+function readJson(reportPath: string): ReadReport {
   try {
-    return JSON.parse(readFileSync(reportPath, 'utf8'));
-  } catch (error) {
-    throw new CoverageReportParseError(`Coverage report at ${reportPath} could not be parsed`, {
-      cause: error,
-    });
+    return { kind: 'parsed', value: JSON.parse(readFileSync(reportPath, 'utf8')) };
+  } catch {
+    return { kind: 'malformed-json' };
   }
 }
 
 export function parseCoverageReport(
   reportPath: string,
   sourceRoot: string,
-): Map<string, FileCoverage> {
-  const raw = readJson(reportPath);
-  const report = isPlainObject(raw) ? raw : {};
+): Map<string, FileCoverage> | undefined {
+  const read = readJson(reportPath);
+  if (read.kind === 'malformed-json') {
+    return undefined;
+  }
+  const report = isPlainObject(read.value) ? read.value : {};
   return mergeEntries(
     Object.entries(report)
       .map((entry) => entryOf(entry, sourceRoot))

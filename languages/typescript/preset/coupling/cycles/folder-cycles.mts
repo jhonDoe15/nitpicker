@@ -38,7 +38,7 @@ function featureView(edges: readonly ImportEdge[], options: Options): FeatureVie
   return {
     explainedCycles: cycles,
     featureOf: (file) => {
-      const role = file === undefined ? undefined : roleOf(file);
+      const [role] = [file].filter((found) => found !== undefined).map((found) => roleOf(found));
       return role !== undefined && isFeatureSide(role) ? role.directory : undefined;
     },
   };
@@ -52,6 +52,10 @@ function anchorsOf(files: readonly string[]): Map<string, string> {
     }
   }
   return anchors;
+}
+
+function anchoredMembers(members: readonly string[], anchors: ReadonlyMap<string, string>) {
+  return members.flatMap((member) => [...anchors].filter(([folder]) => folder === member));
 }
 
 function folderFinding(
@@ -91,15 +95,15 @@ export function folderCycleFindings(imports: readonly ImportEdge[], options: Opt
       (members) =>
         !isExplainedCycle(members, {
           packaged,
-          anchor: new Map(members.map((member) => [member, anchors.get(member) ?? member])),
+          anchor: new Map(anchoredMembers(members, anchors)),
           features,
         }),
     )
     .flatMap((members) =>
-      members.map((folder) => ({
+      anchoredMembers(members, anchors).map(([folder, anchor]) => ({
         folder,
         others: members.filter((other) => other !== folder),
-        anchor: anchors.get(folder) ?? folder,
+        anchor,
       })),
     )
     .filter(({ anchor }) => !options.isExcepted(RULE, anchor))

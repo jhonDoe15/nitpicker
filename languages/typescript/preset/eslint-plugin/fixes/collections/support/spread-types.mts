@@ -10,6 +10,10 @@ const SPREADABLE_FLAGS =
   ts.TypeFlags.Object |
   ts.TypeFlags.InstantiableNonPrimitive;
 
+function isBigIntLiteral(type: TypeScript.Type): type is TypeScript.BigIntLiteralType {
+  return (type.flags & ts.TypeFlags.BigIntLiteral) !== 0;
+}
+
 function isFalsyLiteral(type: TypeScript.Type): boolean {
   if ((type.flags & (ts.TypeFlags.Null | ts.TypeFlags.Undefined | ts.TypeFlags.Void)) !== 0) {
     return true;
@@ -20,9 +24,8 @@ function isFalsyLiteral(type: TypeScript.Type): boolean {
   if (type.isNumberLiteral()) {
     return type.value === 0;
   }
-  if (type.isLiteral() && (type.flags & ts.TypeFlags.BigIntLiteral) !== 0) {
-    const { value } = type;
-    return typeof value === 'object' && value.base10Value === '0';
+  if (isBigIntLiteral(type)) {
+    return type.value.base10Value === '0';
   }
   return (
     (type.flags & ts.TypeFlags.BooleanLiteral) !== 0 &&

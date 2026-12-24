@@ -40,7 +40,7 @@ export function mikroStrategyFix(
   ) {
     return undefined;
   }
-  const relations = new Set([...join.joined.keys()].map((path) => path.split('.')[0] ?? ''));
+  const relations = new Set([...join.joined.keys()].map((path) => path.split('.', 1).join('')));
   const filters = call.arguments.slice(0, -1);
   const clean =
     filters.every((argument) => isFilterSafe(context, argument, relations)) &&

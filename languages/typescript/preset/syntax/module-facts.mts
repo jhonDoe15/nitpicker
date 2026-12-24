@@ -185,18 +185,31 @@ function bindingIdentifiers(name: TypeScript.BindingName): TypeScript.Identifier
   return pending.filter(ts.isIdentifier);
 }
 
-function declarationName(
+function isNamedDeclaration(
   statement: TypeScript.Statement,
-): TypeScript.Identifier | TypeScript.StringLiteral | undefined {
-  return ts.isFunctionDeclaration(statement) ||
+): statement is
+  | TypeScript.FunctionDeclaration
+  | TypeScript.ClassDeclaration
+  | TypeScript.InterfaceDeclaration
+  | TypeScript.TypeAliasDeclaration
+  | TypeScript.EnumDeclaration
+  | TypeScript.ModuleDeclaration
+  | TypeScript.ImportEqualsDeclaration {
+  return (
+    ts.isFunctionDeclaration(statement) ||
     ts.isClassDeclaration(statement) ||
     ts.isInterfaceDeclaration(statement) ||
     ts.isTypeAliasDeclaration(statement) ||
     ts.isEnumDeclaration(statement) ||
     ts.isModuleDeclaration(statement) ||
     ts.isImportEqualsDeclaration(statement)
-    ? statement.name
-    : undefined;
+  );
+}
+
+function declarationName(
+  statement: TypeScript.Statement,
+): TypeScript.Identifier | TypeScript.StringLiteral | undefined {
+  return isNamedDeclaration(statement) ? statement.name : undefined;
 }
 
 function declaredExports(statement: TypeScript.Statement): ExportSite[] {

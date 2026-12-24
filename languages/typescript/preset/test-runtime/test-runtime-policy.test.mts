@@ -76,6 +76,25 @@ describe('resolved test runtime report', () => {
     ]);
   });
 
+  it.each([
+    ['import(name);', 'direct-production-runtime'],
+    ["import(name); import('../src/format');", 'dynamic-production-runtime'],
+  ])('reads the dynamic imports of %s', (sourceText, category) => {
+    const test = 'tests/format.test.ts';
+    const dependency = { module: '../src/format', resolved: 'src/format.ts' };
+    const graph = {
+      modules: [{ source: test, dependencies: [dependency] }, { source: 'src/format.ts' }],
+    };
+
+    const report = analyzeTestRuntime(graph, {
+      layout: resolveLayout({}),
+      productionRoots: ['src'],
+      sourceTexts: new Map([[test, sourceText]]),
+    });
+
+    expect(report.tests.map((entry) => entry.category)).toEqual([category]);
+  });
+
   it('fails visibly for a malformed analyzer graph', () => {
     expect(() => analyzeTestRuntime({ modules: undefined })).toThrow(/modules array/);
   });
