@@ -1,11 +1,20 @@
-import type {
-  ParserServicesWithTypeInformation,
-  TSESLint,
-  TSESTree,
+import {
+  AST_NODE_TYPES,
+  type ParserServicesWithTypeInformation,
+  type TSESLint,
+  type TSESTree,
 } from '@typescript-eslint/utils';
 import { typeServices } from '../../security/security-values.mts';
 import { ignoredErrors, readsError } from './error-callbacks.mts';
-import { isFunctionExpression, promiseExecutor, type ExecutorSource } from './executor-sources.mts';
+import {
+  isFunctionExpression,
+  isListenerCall,
+  nodesInside,
+  promiseExecutor,
+  type ExecutorSource,
+  type PromiseExecutor,
+} from './executor-sources.mts';
+import { isStartedProcess } from './sources/child-close.mts';
 
 type Services = ParserServicesWithTypeInformation | undefined;
 type Context = Readonly<TSESLint.RuleContext<keyof typeof MESSAGES, []>>;
@@ -13,6 +22,7 @@ type Guard = {
   readonly context: Context;
   readonly services: Services;
   readonly receivers: ReadonlySet<string>;
+  readonly closing: ReadonlySet<string>;
 };
 
 const ALLOWED =
@@ -33,9 +43,30 @@ function errorReceivers(sources: readonly ExecutorSource[]): Set<string> {
   );
 }
 
-function isGuarded({ context, services, receivers }: Guard, source: ExecutorSource): boolean {
+function errorListeners(context: Context, found: PromiseExecutor): Set<string> {
+  return new Set(
+    nodesInside(context, found.executor.body)
+      .filter(isListenerCall)
+      .filter(
+        ({ arguments: [event] }) =>
+          event?.type === AST_NODE_TYPES.Literal && event.value === 'error',
+      )
+      .map(({ callee }) => context.sourceCode.getText(callee.object)),
+  );
+}
+
+function isGuarded(
+  { context, services, receivers, closing }: Guard,
+  source: ExecutorSource,
+): boolean {
   if (source.kind !== 'callback') {
-    return source.event === 'error' || receivers.has(source.receiver);
+    return (
+      source.event === 'error' ||
+      receivers.has(source.receiver) ||
+      (source.event === 'close' &&
+        closing.has(source.receiver) &&
+        isStartedProcess(context, source.call.callee.object))
+    );
   }
   const callbacks = source.call.arguments.filter(isFunctionExpression);
   return callbacks.length > 0 && callbacks.every((fn) => readsError(context, services, fn));
@@ -44,10 +75,13 @@ function isGuarded({ context, services, receivers }: Guard, source: ExecutorSour
 function unguardedSource(
   context: Context,
   services: Services,
-  sources: readonly ExecutorSource[],
+  found: PromiseExecutor,
 ): ExecutorSource | undefined {
-  const receivers = errorReceivers(sources);
-  return sources.find((source) => !isGuarded({ context, services, receivers }, source));
+  const receivers = errorReceivers(found.sources);
+  const closing = errorListeners(context, found);
+  return found.sources.find(
+    (source) => !isGuarded({ context, services, receivers, closing }, source),
+  );
 }
 
 export const rule: TSESLint.RuleModule<keyof typeof MESSAGES> = {
@@ -70,7 +104,7 @@ export const rule: TSESLint.RuleModule<keyof typeof MESSAGES> = {
         }
         const { executor, resolve, rejects, sources } = found;
         if (!rejects) {
-          const source = unguardedSource(context, services, sources);
+          const source = unguardedSource(context, services, found);
           if (source !== undefined) {
             context.report({
               node: executor.params[1] ?? executor.params[0] ?? executor,

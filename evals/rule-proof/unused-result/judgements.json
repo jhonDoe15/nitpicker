@@ -1,0 +1,34 @@
+{
+  "6bb2a2039573": {
+    "verdict": "true",
+    "reason": "Every return is an empty list on an early exit, and both calls are bare statements: the results go into the two arrays passed in."
+  },
+  "4b73afee2792": {
+    "verdict": "true",
+    "reason": "The only return is an empty list on an early exit, and all six calls are bare statements."
+  },
+  "4ca4f43ab5ec": {
+    "verdict": "true",
+    "reason": "All three calls pass the array to fill and ignore the return, which is that same array."
+  },
+  "fa9ea5f9cbc8": {
+    "verdict": "true",
+    "reason": "The browser entry and the test setup call it as a statement; no caller takes the instance."
+  },
+  "4b2f0dda6fd5": {
+    "verdict": "true",
+    "reason": "Its one caller awaits it and drops the list of documents."
+  },
+  "4d31c18f40a8": {
+    "verdict": "true",
+    "reason": "Both services and the one test await or void it without taking the instance."
+  },
+  "611a288dc219": {
+    "verdict": "true",
+    "reason": "The test awaits it and the editor node voids it; neither reads the map."
+  },
+  "54380e41cace": {
+    "verdict": "true",
+    "reason": "The local helper has one call, inside the seed loop, which drops the envelope."
+  }
+}

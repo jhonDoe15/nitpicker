@@ -2,6 +2,7 @@
   "issue": 4967,
   "language": "java",
   "runner": "effects",
+  "fact": true,
   "engineArgs": ["--debug", "effects-starts"],
   "rules": ["_LeftoverWork"],
   "expect": "Reports each call that leaves work running when it returns: @Async calls, async event listeners and tasks handed to another thread, also through project calls. Nothing where the caller waits. No wrong rows. Known miss: the supplyAsync inside an @Async method (email-service, EmailService line 30).",

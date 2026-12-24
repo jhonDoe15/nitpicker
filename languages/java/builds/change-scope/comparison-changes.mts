@@ -86,7 +86,7 @@ function rangeOf(value: unknown): LineRange {
 }
 
 function changedSources(roots: ComparisonRoots): Map<string, LineRange[]> {
-  const parsed: unknown = parseChangedLines(diffBetween(roots, ['--unified=0', DIFF_ALGORITHM]));
+  const parsed = parseChangedLines(diffBetween(roots, ['--unified=0', DIFF_ALGORITHM]));
   const files = parsed instanceof Map ? [...parsed.values()] : [];
   return new Map(
     files

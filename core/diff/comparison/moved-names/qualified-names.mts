@@ -253,7 +253,7 @@ function remapPrefix(
   const found = ends
     .toSorted((left, right) => right - left)
     .map((end) => ({ end, key: token.slice(0, end) }))
-    .filter(({ key }) => !key.includes('$') && !key.includes(other))
+    .filter(({ key }) => !(key.includes('$') || key.includes(other)))
     .find(({ key }) => moves.has(key.replaceAll('/', '.')));
   return found === undefined
     ? undefined

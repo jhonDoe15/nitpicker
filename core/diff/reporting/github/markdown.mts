@@ -28,6 +28,7 @@ export const LISTED_NOTES = 20;
 const LISTED_RULES = 40;
 
 const TEXT_LIMIT = 400;
+const LAST_SINGLE_UNIT_CODE_POINT = 0xffff;
 
 function withoutExceptionRoute(message: unknown): string {
   const text = String(message).trimEnd();
@@ -59,7 +60,15 @@ function cellCode(value: unknown): string {
 
 export function inlineText(value: unknown, limit = TEXT_LIMIT): string {
   const text = oneLine(value);
-  return escapeMarkdown(text.length > limit ? `${text.slice(0, limit)}...` : text);
+  return escapeMarkdown(truncated(text, limit));
+}
+
+export function truncated(text: string, limit: number): string {
+  if (text.length <= limit) {
+    return text;
+  }
+  const splitsPair = (text.codePointAt(limit - 1) ?? 0) > LAST_SINGLE_UNIT_CODE_POINT;
+  return `${text.slice(0, splitsPair ? limit - 1 : limit)}...`;
 }
 
 export function pluralize(count: number, noun: string): string {
@@ -94,7 +103,7 @@ function countsByRule(findings: readonly ReportEntry[]): RuleCount[] {
   for (const finding of findings) {
     const tool = textOf(finding.tool);
     const rule = textOf(finding.rule);
-    const key = `${tool}\0${rule}`;
+    const key = JSON.stringify([tool, rule]);
     const entry = counts.get(key) ?? {
       tool,
       rule,

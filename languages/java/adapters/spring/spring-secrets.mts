@@ -70,8 +70,12 @@ function segmentWords(segment: string): string[] {
     .filter((word) => word !== '');
 }
 
+const COMPOUND_WORDS = 2;
+
 function endsWithSecretWord(words: readonly string[]): boolean {
-  return SECRET_WORDS.has(words.at(-1) ?? '') || SECRET_WORDS.has(words.slice(-2).join(''));
+  return (
+    SECRET_WORDS.has(words.at(-1) ?? '') || SECRET_WORDS.has(words.slice(-COMPOUND_WORDS).join(''))
+  );
 }
 
 export function isSecretKey(key: string): boolean {

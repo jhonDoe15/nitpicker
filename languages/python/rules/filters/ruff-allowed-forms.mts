@@ -1,4 +1,4 @@
-import { isSupportSecurityFinding } from './test-support.mts';
+import { isSupportSecurityFinding } from './test-code-security.mts';
 import type {
   FormContext,
   FormFinding,

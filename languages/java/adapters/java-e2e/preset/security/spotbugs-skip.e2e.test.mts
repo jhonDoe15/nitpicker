@@ -255,7 +255,7 @@ describe.skipIf(!enabled).each(['gradle', 'maven'] as const)(
         ].join('\n'),
       );
       chmodSync(wrapper, 0o755);
-      const failed = run(build, { NITPICKER_ENGINE: wrapper });
+      const failed = run(build, { NITPICKER_ENGINE: wrapper, NITPICKER_NO_ENGINE_SESSIONS: '1' });
 
       expect(beside.rows).toEqual([EXPECTED_ROW]);
       const [sarif] = reportFiles(beside.reports, 'spotbugs.sarif');

@@ -79,8 +79,9 @@ const TOKEN = new RegExp(
 );
 
 function numberValue(text: string): number | undefined {
-  const cleaned = text.replaceAll('_', '').replace(/[fFlLuU]+$/u, '');
-  const value = Number(cleaned);
+  const plain = text.replaceAll('_', '');
+  const suffix = /^0[xX]/u.test(plain) ? /[lLuU]+$/u : /[fFlLuU]+$/u;
+  const value = Number(plain.replace(suffix, ''));
   return Number.isFinite(value) ? value : undefined;
 }
 

@@ -1,9 +1,7 @@
 {
   "issue": 4990,
   "language": "rust",
-  "rules": [
-    "no-io-in-loop"
-  ],
+  "rules": ["no-io-in-loop"],
   "expect": "Reports a database query or HTTP request run once per loop item, directly or through a project function, where today's rules report nothing. Silent on the batched versions after each fix. No wrong reports on the sample.",
   "cases": [
     {
@@ -20,24 +18,15 @@
       "at": [
         {
           "file": "src/database/models/collection_item.rs",
-          "lines": [
-            84,
-            96
-          ]
+          "lines": [84, 96]
         },
         {
           "file": "src/database/models/thread_item.rs",
-          "lines": [
-            93,
-            108
-          ]
+          "lines": [93, 108]
         },
         {
           "file": "src/database/models/team_item.rs",
-          "lines": [
-            44,
-            63
-          ]
+          "lines": [44, 63]
         }
       ]
     },
@@ -47,16 +36,11 @@
       "repo": "https://github.com/rust-lang/crates.io",
       "commit": "3d1e38de907e13de939d454e1397c522474bdb89",
       "fixed": "6478354b56f9905a17c75bbeac5f57d715c653d8",
-      "files": [
-        "src/controllers/krate/publish.rs"
-      ],
+      "files": ["src/controllers/krate/publish.rs"],
       "at": [
         {
           "file": "src/controllers/krate/publish.rs",
-          "lines": [
-            439,
-            451
-          ]
+          "lines": [439, 451]
         }
       ]
     },
@@ -66,16 +50,11 @@
       "repo": "https://github.com/atuinsh/atuin",
       "commit": "c26234086bf1c6b2eb0618206396248bbd965d84",
       "fixed": "01c70a4719cacdc89334026f8f7b1133af00aad0",
-      "files": [
-        "crates/atuin-client/src/database.rs"
-      ],
+      "files": ["crates/atuin-client/src/database.rs"],
       "at": [
         {
           "file": "crates/atuin-client/src/database.rs",
-          "lines": [
-            426,
-            428
-          ]
+          "lines": [426, 428]
         }
       ]
     },
@@ -84,9 +63,7 @@
       "kind": "sample",
       "repo": "https://github.com/modrinth/code",
       "commit": "dfa43f3c5a4ed2344ed650bd570566ff74bcc5ac",
-      "files": [
-        "src/database/models"
-      ]
+      "files": ["src/database/models"]
     }
   ]
 }

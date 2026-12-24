@@ -11,6 +11,7 @@ export type Engine = {
   readonly binary: string;
   readonly xpathRules: string;
   readonly root: string;
+  readonly gate: string;
   readonly javac: string;
   readonly valgrind: string;
   readonly environment: Readonly<NodeJS.ProcessEnv>;

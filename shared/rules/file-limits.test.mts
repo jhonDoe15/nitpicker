@@ -164,9 +164,8 @@ describe('line length', () => {
   });
 
   it('takes the limit from thresholds and skips excepted files', () => {
-    expect(evaluate([source('src/a.ts', 'abcdef\n')], { thresholds: { lineLength: 5 } })).toEqual([
-      expect.objectContaining({ rule: 'line-length-limit' }),
-    ]);
+    const limited = evaluate([source('src/a.ts', 'abcdef\n')], { thresholds: { lineLength: 5 } });
+    expect(limited.map(({ rule }) => rule)).toEqual(['line-length-limit']);
     expect(
       evaluate([source('src/a.ts', 'abcdef\n')], {
         thresholds: { lineLength: 5 },
@@ -221,7 +220,9 @@ describe('files per folder', () => {
     ).toEqual([]);
     const [root] = evaluate(files('.', 7).map((file) => ({ ...file, path: file.path.slice(2) })));
     expect(root?.path).toBe('.');
-    expect(root?.message).toContain('"paths":["*"]');
+    expect(root?.message).toBe(
+      'Folder has 7 source files directly in it (limit 6). Group related files into subfolders (packages in Java). If this is intended, add {"rule":"folder-files-limit","paths":["*"],"reason":"..."} to "exceptions" in nitpicker.config.json.',
+    );
   });
 
   it('skips generated output under build/generated but still checks hand-written build folders', () => {

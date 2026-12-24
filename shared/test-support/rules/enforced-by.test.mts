@@ -64,6 +64,7 @@ const NOT_ENFORCED_ALTHOUGH_EMITTED: Documented = {
   kotlin: {
     'repeated-format': KOTLIN_FILES_NOT_READ,
     'restated-list': KOTLIN_FILES_NOT_READ,
+    'second-library': KOTLIN_FILES_NOT_READ,
     'type-only-production-dependency': JVM_RUNTIME_EDGES_ONLY,
   },
   go: {

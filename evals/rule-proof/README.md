@@ -13,27 +13,38 @@ npm run proof -- cost <id>      # instructions executed, needs valgrind
 
 `--engine <binary>` (or `NITPICKER_ENGINE`) picks another engine build, to compare before and after. Sources are
 fetched by commit into `~/.cache/nitpicker-rule-proof` and only parsed, except by the `effects` runner, which
-compiles them with `javac`. It needs `git`, `curl`, and a JDK for Java proofs.
+compiles them with `javac`, and by `gate`, which runs tools that run code. It needs `git`, `curl`, and a JDK for Java proofs.
 
 ## proof.json
 
 Write it before building the rule.
 
-| Field        | Meaning                                                                                                                                                                                                          |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `issue`      | The issue number, for readers.                                                                                                                                                                                   |
-| `language`   | `java`, `typescript` (or `typescript-lint`) or `rust`.                                                                                                                                                           |
-| `rules`      | Rule ids under proof.                                                                                                                                                                                            |
-| `expect`     | What should improve, for readers.                                                                                                                                                                                |
-| `runner`     | Omit for the language's engine command. `effects`: compile, run `effects`, read its violations. `command`: your own engine command. `script`: a module of this repository, for rules outside the engine.         |
+| Field        | Meaning                                                                                                                                                                                                                                           |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `issue`      | The issue number, for readers.                                                                                                                                                                                                                    |
+| `language`   | `java`, `typescript` (or `typescript-lint`) or `rust`.                                                                                                                                                                                            |
+| `fact`       | `true` for an engine fact that several rules read. Its rows are judged, nothing is compared, and a `gate` is refused.                                                                                                                             |
+| `rules`      | Rule ids under proof.                                                                                                                                                                                                                             |
+| `expect`     | What should improve, for readers.                                                                                                                                                                                                                 |
+| `runner`     | Omit for the language's engine command. `effects`: compile, run `effects`, read its violations. `command`: your own engine command. `script`: a module of this repository, for rules outside the engine.                                          |
 | `command`    | For `command` and `script`: the engine arguments, or the module and its arguments, with `{list}` (every file of the case), `{classpath}` (the pinned jars), `{dir}`, `{base}`, `{baseList}` and `{out}`. They write the engine's findings report. |
-| `engineArgs` | Extra engine flags, such as a debug switch for a fact's probe.                                                                                                                                                   |
-| `cases`      | See below.                                                                                                                                                                                                       |
+| `gate`       | Analyzer names of the gate, such as `eslint-lint`, `typescript-typecheck` or `rust` (clippy), to compare with as well.                                                                                                                            |
+| `engineArgs` | Extra engine flags, such as a debug switch for a fact's probe.                                                                                                                                                                                    |
+| `cases`      | See below.                                                                                                                                                                                                                                        |
 
 A case has `name`, `kind`, `repo` (https), `commit` and `files` (files or folders at that commit). Optional:
 `classpath` (`[{"url", "sha256"}]`), `processors: true` (`effects` runs the annotation processors of the
 `classpath`, such as Lombok, which runs code from those pinned jars), and `base` (a commit, `command` and `script` runners only) for rules that compare two
-versions.
+versions, and `gateFiles` (more files or folders the gate needs, such as `.` for a whole Rust workspace).
+
+With `gate`, each `fix` and `seeded` case also runs nitpicker itself on a copy of the case's files
+(`--all --analyzer ...`), and its findings on the `at` lines are judged `same` or `unrelated` like those of other
+rules. The copy gets the language's default preset in place of the project's `nitpicker.config.json`, so its
+exceptions hide nothing. For TypeScript every folder is a source root and `tsconfig.json` is a plain strict one; a
+problem under an example, docs, benchmark or build output folder counts as not checked. Without its own
+`node_modules` a TypeScript case borrows this repository's, so types from the project's dependencies are missing. A
+Java analyzer needs `gateFiles` that build. The tools may run code from the case, such as a Rust build script, with
+your environment variables: use `gate` only on repositories you trust with them.
 
 | Kind     | Needs                                | Passes when                                     |
 | -------- | ------------------------------------ | ----------------------------------------------- |
@@ -62,13 +73,18 @@ fixed selection of the others.
 Generated and committed; `check` fails when a run would write it differently. A problem counts as reported only by
 a finding judged `true`. `supported` needs a `fix` case whose problem the other rules miss, silence in every `fix`
 and `seeded` case without the problem, no `false` finding, nothing unjudged and no file the engine could not check.
-`supported-seeded-only` has only seeded cases that show a new problem. Everything else is `not-supported`, with the
+`supported-seeded-only` has only seeded cases that show a new problem. A fact is `fact-holds` when a row is judged
+`true`, none `false`, nothing is unjudged and every file was read: the rows are right on these samples, which says
+nothing about what a rule built on them finds. The comparison skips TypeScript rules that need types, so a file they
+alone could not check does not count against a proof. Everything else is `not-supported`, with the
 reasons. A problem that is not reported does not block support; `missed` names it.
 
 ## Limits
 
-It does not compare with tools that run outside the engine (clippy, the TypeScript lint preset, the Java tools), or
-with TypeScript rules that need types, which this runner cannot prove either.
+Without `gate` it does not compare with tools that run outside the engine (clippy, the TypeScript lint preset, the
+Java tools). This runner cannot prove TypeScript rules that need types.
+What the gate reports also depends on the installed toolchain (clippy, `tsc`, this repository's
+`node_modules`), so `check` can differ between machines.
 It cannot show that a design finding makes code better: only that the shape is there, that a reader judged it
 with a reason, and, with a `fix` case, that maintainers made that change. No false finding in n judged ones
 bounds the false share only to about 3 in n. It measures no run-time gain of a performance fix.

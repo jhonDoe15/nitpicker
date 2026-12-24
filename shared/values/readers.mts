@@ -88,3 +88,11 @@ export function textListsOf(value: unknown): Record<string, string[]> {
 export function hasField(value: Fields, key: string): boolean {
   return Object.hasOwn(value, key) && value[key] !== undefined;
 }
+
+export function parseNamedJson(text: string, name: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    throw new TypeError(`${name} is not valid JSON: ${messageOf(error)}`, { cause: error });
+  }
+}

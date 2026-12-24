@@ -48,11 +48,10 @@ describe('i18n config key', () => {
     expect(() => validateConfig({ exceptions: [exception('formatjs/enforce-id')] })).toThrow(
       `${message}. The i18n rules it runs: formatjs/enforce-default-message`,
     );
-    expect(
-      validateConfig({
-        exceptions: [exception('formatjs/enforce-description'), exception('no-debugger')],
-      }),
-    ).toBeDefined();
+    const config = {
+      exceptions: [exception('formatjs/enforce-description'), exception('no-debugger')],
+    };
+    expect(validateConfig(config)).toEqual(config);
   });
 
   it('reports the override and changes the policy hash', () => {

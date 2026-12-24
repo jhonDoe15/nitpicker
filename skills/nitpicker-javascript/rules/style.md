@@ -489,7 +489,8 @@ Part of the [nitpicker-javascript](../SKILL.md) skill. Write these forms from th
 - In a server project, a number, boolean or date read from the query string, path, headers or a
   form is converted in its schema, since the value arrives as text: `z.coerce.number()`, `z.stringbool()`,
   valibot `v.pipe(v.string(), v.toNumber(), v.number())`. Never `z.coerce.boolean()`: it turns `"false"`
-  into true, in the environment and URL search parameters too (`nitpicker/no-uncoerced-request-input`).
+  into true, in the environment and URL search parameters too, also in browser apps (Next.js, Nuxt,
+  Vite, React) (`nitpicker/no-uncoerced-request-input`).
 - A missing value is `undefined`, not falsy: test `count !== undefined`, `name !== undefined`, default with
   `value ?? fallback`, and filter with `(v) => v !== undefined`, never `if (count)`, `name || d` or
   `.filter(Boolean)` on a number, an optional string or an optional boolean (`nitpicker/strict-boolean-expressions`,

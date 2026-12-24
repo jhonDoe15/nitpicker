@@ -5,6 +5,8 @@ import { existingConfig } from '../files/config-file.mts';
 import { fieldsOf, textOf } from '../../../shared/values/readers.mts';
 import { DESCRIPTORS } from '../../languages/descriptors.mts';
 
+const KOTLIN = 'kotlin';
+
 const { buildRunsPreset, describeJavaBuild } = DESCRIPTORS.java.init;
 
 export type Detected = {
@@ -63,11 +65,11 @@ const UNSEEN_KOTLIN_PLUGIN =
 function presetFor(detected: Detected, buildTool: string): JvmPreset {
   if (
     detected.kotlinSources !== true ||
-    (detected.preset === 'kotlin' && runsPreset(buildTool, 'kotlin'))
+    (detected.preset === KOTLIN && runsPreset(buildTool, KOTLIN))
   ) {
     return { preset: detected.preset, notes: [] };
   }
-  if (runsPreset(buildTool, 'kotlin')) {
+  if (runsPreset(buildTool, KOTLIN)) {
     return { preset: 'java', notes: [UNSEEN_KOTLIN_PLUGIN] };
   }
   const label = textOf(BUILD_LABELS[buildTool]);
@@ -91,7 +93,7 @@ export function describeJvmProject(projectRoot: string, detected: Detected): Ini
   const buildTool = build.tool;
   const isNew = existingConfig(projectRoot).kind === 'missing';
   const { preset, notes } = presetFor(detected, buildTool);
-  const languages = preset === 'kotlin' ? 'Kotlin' : 'Java';
+  const languages = preset === KOTLIN ? 'Kotlin' : 'Java';
   return {
     preset,
     family: 'jvm',

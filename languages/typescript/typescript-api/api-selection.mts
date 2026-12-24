@@ -1,10 +1,12 @@
 import { createRequire, findPackageJSON } from 'node:module';
 import path from 'node:path';
 import {
+  drivesApi,
   errorCode,
   hasJavaScriptApi,
   packageHasJavaScriptApi,
   redirectTypeScriptApi,
+  supportsRedirect,
 } from './api-redirect.mts';
 
 function resolvedTypeScript(resolve: (id: string) => string): string | undefined {
@@ -38,7 +40,7 @@ export function selectTypeScriptApi(
 ): SelectedTypeScriptApi {
   const resolved = resolvedTypeScript(resolve);
   return resolved !== undefined &&
-    hasJavaScriptApi(resolved) &&
+    (supportsRedirect() ? drivesApi(resolved) : hasJavaScriptApi(resolved)) &&
     installedRoot !== undefined &&
     packageHasJavaScriptApi(installedRoot)
     ? { file: resolved, bundled: false }

@@ -6436,6 +6436,15 @@ null,
 302
 ],
 [
+"no-repeated-string-literal/astral.ts",
+"nitpicker/no-repeated-string-literal",
+5,
+5,
+"The string \"a😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀...\" is used three times or more in this file. Name it once as a constant (`const NAME = \"...\"`) and use the constant. An exception fits only for text that must stay inline.",
+5,
+98
+],
+[
 "require-moved-tsconfig-type-roots/15.ts",
 "nitpicker/require-moved-tsconfig-type-roots",
 2,

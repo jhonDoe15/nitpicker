@@ -10,6 +10,8 @@ type Component<T> = {
   readonly catalogIndex: number;
 };
 
+const DEPENDENCIES = 'dependencies';
+
 export function planAnalyzerShards<T extends Analyzer>(
   analyzers: readonly T[],
   shardCount: number,
@@ -67,7 +69,7 @@ function validateAnalyzers(analyzers: readonly unknown[]): void {
     names.add(validateAnalyzerEntry(analyzer, names));
   }
   for (const analyzer of analyzers) {
-    const missing = namesOf(analyzer, 'dependencies').find((name) => !names.has(name));
+    const missing = namesOf(analyzer, DEPENDENCIES).find((name) => !names.has(name));
     if (missing !== undefined) {
       throw new Error(
         `Analyzer ${String(fieldOf(analyzer, 'name'))} requires unknown analyzer ${missing}`,
@@ -92,7 +94,7 @@ function dependencyComponents<T extends Analyzer>(analyzers: readonly T[]): Comp
   const neighbors = new Map(analyzers.map(({ name }) => [name, new Set<string>()]));
   for (const analyzer of analyzers) {
     const companions = namesOf(analyzer, 'colocatedWith').filter((name) => neighbors.has(name));
-    for (const dependencyName of [...namesOf(analyzer, 'dependencies'), ...companions]) {
+    for (const dependencyName of [...namesOf(analyzer, DEPENDENCIES), ...companions]) {
       neighbors.get(analyzer.name)?.add(dependencyName);
       neighbors.get(dependencyName)?.add(analyzer.name);
     }
@@ -149,7 +151,7 @@ function validateAnalyzerEntry(analyzer: unknown, names: ReadonlySet<string>): s
   if (typeof weight !== 'number' || !Number.isFinite(weight) || weight <= 0) {
     throw new TypeError(`${name} shardWeight must be a positive number`);
   }
-  const dependencies = fieldOf(analyzer, 'dependencies');
+  const dependencies = fieldOf(analyzer, DEPENDENCIES);
   if (dependencies !== undefined && !isNameList(dependencies)) {
     throw new TypeError(`${name} dependencies must contain non-empty strings`);
   }

@@ -1,0 +1,138 @@
+{
+  "id": "migration-changed",
+  "comparedWith": "every other engine rule",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 4,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "comment-reworded",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "64d1c885ffbd",
+          "rule": "migration-changed",
+          "file": "java-server/src/main/resources/db/migration/V0011__blueprint_column_rename.sql",
+          "line": 9,
+          "message": "Migration java-server/src/main/resources/db/migration/V0011__blueprint_column_rename.sql is already on the base branch and this change edits it. A database that already ran it keeps the old result or refuses to start, while a new database gets the new one. Restore it and add a new migration.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "seed-edited",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "a0327d6c6bb1",
+          "rule": "migration-changed",
+          "file": "services/process-designer/src/main/resources/db/migration/V1__create_process_designer_schema.sql",
+          "line": 89,
+          "message": "Migration services/process-designer/src/main/resources/db/migration/V1__create_process_designer_schema.sql is already on the base branch and this change edits it. A database that already ran it keeps the old result or refuses to start, while a new database gets the new one. Restore it and add a new migration.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "retention-rewritten",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "8651e6527d4e",
+          "rule": "migration-changed",
+          "file": "iron-spot-api/src/main/resources/db/migration/V18__retention_pii_hardening.sql",
+          "line": 22,
+          "message": "Migration iron-spot-api/src/main/resources/db/migration/V18__retention_pii_hardening.sql is already on the base branch and this change edits it. A database that already ran it keeps the old result or refuses to start, while a new database gets the new one. Restore it and add a new migration.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "column-widened",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "4f07eac4e5bc",
+          "rule": "migration-changed",
+          "file": "src/main/resources/db/migration/V5__Add_Learning_Paths.sql",
+          "line": 6,
+          "message": "Migration src/main/resources/db/migration/V5__Add_Learning_Paths.sql is already on the base branch and this change edits it. A database that already ran it keeps the old result or refuses to start, while a new database gets the new one. Restore it and add a new migration.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "documenso-since-2024",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "calcom-since-2024",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "monitorfish-since-2024",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

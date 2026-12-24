@@ -5,6 +5,7 @@ import { importedCalleeName, type ModuleBindings } from '../subprocess-calls.mts
 import {
   hasUnsafeObjectReferences,
   isFsListing,
+  isTextList,
   safeIterationCallback,
   usesOrdinaryEncoding,
   type ListingScope,
@@ -284,4 +285,10 @@ export function isEntryOfListedBase(
       inner(segment).type === AST_NODE_TYPES.MemberExpression) ||
     sameKey(stableKey(scope, directory), stableKey(scope, base))
   );
+}
+
+export function isListedConstant(scope: Scope, segment: TSESTree.Node): boolean {
+  const entry =
+    inner(segment).type === AST_NODE_TYPES.Identifier ? entryBinding(scope, segment) : undefined;
+  return entry !== undefined && isTextList(scope.sourceCode, entry.collection);
 }

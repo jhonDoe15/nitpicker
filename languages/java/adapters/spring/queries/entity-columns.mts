@@ -19,7 +19,7 @@ const GETTER = /\b((?:get|is)\p{Lu}[\w$]*)\s*\(\s*\)/gu;
 
 function withoutNested(text: string, pattern: RegExp, replacement: string): string {
   const depth = text.split('').filter((character) => character === '(' || character === '<');
-  return [...depth, ''].reduce((current) => current.replaceAll(pattern, replacement), text);
+  return [...depth, ''].reduce((current) => current.replaceAll(pattern, () => replacement), text);
 }
 
 function withoutAnnotations(text: string): string {

@@ -32,6 +32,16 @@ describe('workflow command escaping', () => {
 });
 
 describe('annotationLines', () => {
+  it('cuts a long message without splitting a character outside the basic plane', () => {
+    const [line] = annotationLines({
+      findings: [finding({ message: `${'a'.repeat(999)}\u{1F600} tail` })],
+      toolErrors: [],
+      projectPrefix: '',
+    });
+
+    expect(line?.slice(line.lastIndexOf('::') + 2)).toBe(`${'a'.repeat(999)}...`);
+  });
+
   it('annotates a finding at its repository path, line and column', () => {
     const lines = annotationLines({
       findings: [finding({ message: 'Unexpected: 100%\nsecond line' })],

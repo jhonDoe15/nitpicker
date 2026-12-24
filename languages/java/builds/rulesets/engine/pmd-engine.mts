@@ -74,7 +74,14 @@ const ENGINE_RULES = 'pmd-engine-rules.json';
 const ENGINE_REPORT = 'pmd-engine-report.json';
 const XPATH_RULE_KIND = '_XPath';
 /** Engine-only rules about main code; one reads every main file of a module before it reports. */
-export const MAIN_SOURCE_RULES = ['ThreadLocalNeverRemoved', 'BypassedCollaborator'];
+export const MAIN_SOURCE_RULES = [
+  'ThreadLocalNeverRemoved',
+  'BypassedCollaborator',
+  'HttpClientWithoutBootBuilder',
+  'SelfBuiltClient',
+];
+/** Reads the test sources against the classes of the run, which the engine call holds together. */
+export const PRIVATE_REFLECTION_RULE = 'ReflectionOnPrivateMemberInTest';
 
 export function enginePlanOf(
   plan: unknown,
@@ -100,10 +107,11 @@ export function enginePlanOf(
 }
 
 function engineRuleArguments({ mainSources = [] }: PmdEnginePlan): string[] {
+  const always = [XPATH_RULE_KIND, PRIVATE_REFLECTION_RULE];
   return mainSources.length === 0
-    ? ['--rules', XPATH_RULE_KIND]
+    ? ['--rules', always.join(',')]
     : [
-        ...['--rules', [XPATH_RULE_KIND, ...MAIN_SOURCE_RULES].join(',')],
+        ...['--rules', [...always, ...MAIN_SOURCE_RULES].join(',')],
         ...['--main-roots', mainSources.join(path.delimiter)],
       ];
 }

@@ -195,7 +195,8 @@ function entryPointNames(
 ): Map<string, Set<string>> {
   const names = new Map<string, Set<string>>();
   for (const entryPoint of entryPoints) {
-    const [module = '', attribute = ''] = entryPoint.split(':');
+    const [module = '', ...rest] = entryPoint.split(':');
+    const attribute = rest.join(':');
     const file = resolver.fileOf(resolver.moduleStem(module));
     if (file !== undefined) {
       names.set(file, new Set([...(names.get(file) ?? []), attribute.split('.')[0] ?? '']));

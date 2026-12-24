@@ -1,0 +1,10 @@
+{
+  "76b81a4292f3": {
+    "verdict": "true",
+    "reason": "The union and the list name the same status check values, and upstream derived one from the other."
+  },
+  "81d61075fcb3": {
+    "verdict": "true",
+    "reason": "The union and the stages array name the same six stages and can drift apart."
+  }
+}

@@ -1,0 +1,96 @@
+{
+  "id": "self-built-client",
+  "comparedWith": "every other engine rule",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 4,
+    "false": 0,
+    "debatable": 1,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "imdb-clients",
+      "kind": "fix",
+      "total": 4,
+      "findings": [
+        {
+          "key": "e34ad20aedbd",
+          "rule": "SelfBuiltClient",
+          "file": "src/main/java/tech/dobler/werstreamt/services/ImdbPosterSource.java",
+          "line": 40,
+          "message": "This class builds its own `HttpClient`, so no test or configuration can give it another one. Take it as a constructor parameter.",
+          "verdict": "true"
+        },
+        {
+          "key": "49e13cd6ecf3",
+          "rule": "SelfBuiltClient",
+          "file": "src/main/java/tech/dobler/werstreamt/services/ImdbSuggestionClient.java",
+          "line": 47,
+          "message": "This class builds its own `HttpClient`, so no test or configuration can give it another one. Take it as a constructor parameter.",
+          "verdict": "true"
+        },
+        {
+          "key": "d8d496a7aaaa",
+          "rule": "SelfBuiltClient",
+          "file": "src/main/java/tech/dobler/werstreamt/services/ImdbTitleClient.java",
+          "line": 51,
+          "message": "This class builds its own `HttpClient`, so no test or configuration can give it another one. Take it as a constructor parameter.",
+          "verdict": "true"
+        },
+        {
+          "key": "5b9b9e46dbd9",
+          "rule": "SelfBuiltClient",
+          "file": "src/main/java/tech/dobler/werstreamt/services/TmdbPosterSource.java",
+          "line": 38,
+          "message": "This class builds its own `HttpClient`, so no test or configuration can give it another one. Take it as a constructor parameter.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "yaci-store-plugin",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "thingsboard-queue",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "11db88bfe365",
+          "rule": "SelfBuiltClient",
+          "file": "common/queue/src/main/java/org/thingsboard/server/queue/kafka/TbKafkaConsumerStatsService.java",
+          "line": 55,
+          "message": "This class builds its own `KafkaConsumer`, so no test or configuration can give it another one. Take it as a constructor parameter.",
+          "verdict": "debatable"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

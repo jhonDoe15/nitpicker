@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { hasProjectFile, insideProject } from '../support/inside-project.mts';
 import { installCommand } from '../peers/peer-plan.mts';
 import { requiredPythonPeers } from '../peers/python-peers.mts';
-import type { InitProject, NodeManager, WorkflowContext } from '../init-types.mts';
+import type { InitProject, NodeTooling, WorkflowContext } from '../init-types.mts';
 import { textOf } from '../../../shared/values/readers.mts';
 import { pythonVersion } from './workflow/python-version.mts';
 import {
@@ -14,6 +14,9 @@ import {
   yamlScalar,
 } from './workflow/yaml-steps.mts';
 import { DESCRIPTORS } from '../../languages/descriptors.mts';
+
+const PACKAGE_FILE = 'package.json';
+const GO_MODULE_FILE = 'go.mod';
 
 const { condaEnvironmentName, condaFile } = DESCRIPTORS.python.init;
 
@@ -67,7 +70,7 @@ const PEER_INSTALLERS: Readonly<Record<string, string>> = {
 const CONDA_ENVIRONMENT = 'nitpicker';
 const LOGIN_SHELL = { shell: 'bash -el {0}' };
 
-function lockedPnpmMajor(manager: NodeManager): number {
+function lockedPnpmMajor(manager: NodeTooling): number {
   const lockfile = insideProject(manager.root, 'pnpm-lock.yaml');
   const version = manager.locked
     ? LOCKFILE_VERSION.exec(readFileSync(lockfile, 'utf8'))?.groups?.['version']
@@ -77,23 +80,20 @@ function lockedPnpmMajor(manager: NodeManager): number {
   );
 }
 
-function pnpmSetup(manager: NodeManager, repository: string): string[] {
+function pnpmSetup(manager: NodeTooling, repository: string): string[] {
   const declaration = manager.declaration;
   if (declaration === undefined || !String(declaration.field).startsWith('pnpm@')) {
     return step('pnpm/action-setup@v4.4.0', { version: lockedPnpmMajor(manager) });
   }
-  const file = repositoryPath(repository, insideProject(declaration.directory, 'package.json'));
-  return step(
-    'pnpm/action-setup@v4.4.0',
-    file === 'package.json' ? {} : { package_json_file: file },
-  );
+  const file = repositoryPath(repository, insideProject(declaration.directory, PACKAGE_FILE));
+  return step('pnpm/action-setup@v4.4.0', file === PACKAGE_FILE ? {} : { package_json_file: file });
 }
 
-function isBerry(manager: NodeManager): boolean {
+function isBerry(manager: NodeTooling): boolean {
   return manager.name === 'yarn' && (manager.major ?? 0) > 1;
 }
 
-function nodeEnvironment(manager: NodeManager, repository: string): string[] {
+function nodeEnvironment(manager: NodeTooling, repository: string): string[] {
   const corepack = manager.declaration !== undefined || isBerry(manager);
   const tools: Readonly<Record<string, () => string[]>> = {
     pnpm: () => pnpmSetup(manager, repository),
@@ -103,7 +103,7 @@ function nodeEnvironment(manager: NodeManager, repository: string): string[] {
   return [...(corepack ? run('corepack enable') : []), ...(tool?.() ?? [])];
 }
 
-function nodeInstallCommand(manager: NodeManager): string {
+function nodeInstallCommand(manager: NodeTooling): string {
   const commands: Readonly<Record<string, readonly [string, string]>> = {
     npm: ['npm ci', 'npm install'],
     pnpm: ['pnpm install --frozen-lockfile', 'pnpm install'],
@@ -116,8 +116,8 @@ function nodeInstallCommand(manager: NodeManager): string {
   return textOf(manager.locked ? locked : unlocked);
 }
 
-function nodeInstall(root: string, manager: NodeManager): string[] {
-  return hasProjectFile(root, 'package.json') ? run(nodeInstallCommand(manager)) : [];
+function nodeInstall(root: string, manager: NodeTooling): string[] {
+  return hasProjectFile(root, PACKAGE_FILE) ? run(nodeInstallCommand(manager)) : [];
 }
 
 function installsItself(root: string): boolean {
@@ -179,7 +179,7 @@ function condaSteps(context: WorkflowContext, file: string): FamilySteps {
   };
 }
 
-function nodeManagerOf(project: InitProject): NodeManager {
+function nodeManagerOf(project: InitProject): NodeTooling {
   if (project.packageManager === undefined) {
     throw new TypeError(`A ${project.family} project has no package manager`);
   }
@@ -187,10 +187,10 @@ function nodeManagerOf(project: InitProject): NodeManager {
 }
 
 function goEnvironment(root: string, repository: string): string[] {
-  const moduleFile = repositoryPath(repository, insideProject(root, 'go.mod'));
-  const sums = hasProjectFile(root, 'go.sum') ? 'go.sum' : 'go.mod';
+  const moduleFile = repositoryPath(repository, insideProject(root, GO_MODULE_FILE));
+  const sums = hasProjectFile(root, 'go.sum') ? 'go.sum' : GO_MODULE_FILE;
   const cache =
-    moduleFile === 'go.mod'
+    moduleFile === GO_MODULE_FILE
       ? {}
       : { 'cache-dependency-path': repositoryPath(repository, insideProject(root, sums)) };
   return step('actions/setup-go@v7.1.0', { 'go-version-file': moduleFile, ...cache });
@@ -222,7 +222,7 @@ const FAMILY_STEPS: Readonly<
 
 function gateInputs(root: string, { project, version, repository }: WorkflowContext): string[] {
   const folder = repositoryPath(repository, root);
-  const ownsNodeProject = project.family === 'node' && hasProjectFile(root, 'package.json');
+  const ownsNodeProject = project.family === 'node' && hasProjectFile(root, PACKAGE_FILE);
   const inputs = {
     ...(folder === '' ? {} : { 'working-directory': folder }),
     ...(ownsNodeProject ? {} : { package: `nitpicker@${textOf(version)}` }),

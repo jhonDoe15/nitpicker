@@ -41,7 +41,7 @@ function isUnchanged(report: unknown): boolean {
 
 function consoleSummary({ cli, report, outputRoot }: Omit<Outcome, 'base'>): string {
   const color = colorEnabled(cli.stdout, cli.environment);
-  const diagnosticsPath: unknown = displayPath(absoluteTextReportPath(outputRoot));
+  const diagnosticsPath = displayPath(absoluteTextReportPath(outputRoot));
   return textOf(
     renderConsoleSummary(report, {
       color,

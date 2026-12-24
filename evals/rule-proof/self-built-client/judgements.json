@@ -1,0 +1,22 @@
+{
+  "e34ad20aedbd": {
+    "verdict": "true",
+    "reason": "An injectable service built its own HttpClient through a static factory; the fix commit passes it in through the constructor."
+  },
+  "49e13cd6ecf3": {
+    "verdict": "true",
+    "reason": "Same shape; the fix commit added a constructor that takes the HttpClient for tests."
+  },
+  "d8d496a7aaaa": {
+    "verdict": "true",
+    "reason": "Same shape; the fix commit added a constructor that takes the HttpClient for tests."
+  },
+  "5b9b9e46dbd9": {
+    "verdict": "true",
+    "reason": "Same shape; the fix commit added a constructor that takes the HttpClient for tests."
+  },
+  "11db88bfe365": {
+    "verdict": "debatable",
+    "reason": "A component builds a Kafka consumer in @PostConstruct from computed properties, only when a feature is on. It cannot be replaced, but maintainers may want it built here."
+  }
+}

@@ -11,8 +11,8 @@ function sectionName(line: string): string | undefined {
 function splitOption(line: string): { key: string; value: string } {
   const equals = line.indexOf('=');
   const colon = line.indexOf(':');
-  const cut = [equals, colon].filter((index) => index >= 0).sort((a, b) => a - b)[0];
-  return cut === undefined
+  const cut = equals < 0 || (colon >= 0 && colon < equals) ? colon : equals;
+  return cut < 0
     ? { key: line, value: '' }
     : { key: line.slice(0, cut).trim(), value: line.slice(cut + 1).trim() };
 }

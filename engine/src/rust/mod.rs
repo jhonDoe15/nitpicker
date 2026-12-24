@@ -1,10 +1,12 @@
 //! Rust on the engine: tree-sitter-rust, the structure facts of each `fn`, token duplicates, near-duplicate units
 //! and custom rules with `language: rust`. Types stay with clippy.
 pub mod bindings;
+pub mod calls;
 pub mod cli;
 pub mod context;
 pub mod crates;
 pub mod rules;
+pub mod starts;
 pub mod structure;
 pub mod test_modules;
 pub mod tree;

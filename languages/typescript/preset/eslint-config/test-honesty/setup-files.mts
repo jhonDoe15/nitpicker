@@ -88,7 +88,7 @@ function configTexts(projectRoot: string, runner: string): string[] {
 function fromRootDir(entry: string, rootDir: string | undefined): string {
   return rootDir === undefined
     ? entry.replace(ROOT_DIR, '')
-    : entry.replace(ROOT_DIR, `${rootDir}/`);
+    : entry.replace(ROOT_DIR, () => `${rootDir}/`);
 }
 
 function configEntries(projectRoot: string, runner: string): string[] {

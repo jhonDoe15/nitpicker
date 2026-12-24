@@ -93,8 +93,8 @@ export function startProbeHost(maven: string | undefined): ProbeHost {
   if (compiled.status !== 0) {
     throw new Error(compiled.stderr);
   }
-  const pinned: unknown = readPinnedTools();
-  const tools: unknown = resolveTools({
+  const pinned = readPinnedTools();
+  const tools = resolveTools({
     projectRoot: work,
     maven,
     pinned,

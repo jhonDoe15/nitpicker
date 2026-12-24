@@ -1,6 +1,6 @@
 use super::sources::many_type;
 use super::{Frame, Size, Sizes};
-use crate::java::bytecode::code::opcodes::{ALOAD, ARETURN, GETFIELD, INVOKESTATIC};
+use crate::java::bytecode::code::opcodes::{ALOAD, ARETURN, GETFIELD, INVOKESTATIC, PUTFIELD};
 use crate::java::bytecode::descriptor;
 use crate::java::bytecode::pool::{Const, Member};
 use crate::java::effects::classes::annotations::find;
@@ -16,17 +16,19 @@ use std::sync::Arc;
 const BODY: &str = "Lorg/springframework/web/bind/annotation/RequestBody;";
 
 type Sites = Vec<(Rc<MethodFlow>, usize)>;
-type Named = (Arc<str>, Arc<str>, Arc<str>);
+pub(super) type Named = (Arc<str>, Arc<str>, Arc<str>);
 
 #[derive(Default)]
 pub(super) struct Places {
     lambdas: HashMap<usize, (Rc<MethodFlow>, usize)>,
-    sites: HashMap<Named, Sites>,
-    referred: HashSet<Named>,
+    pub(super) sites: HashMap<Named, Sites>,
+    pub(super) referred: HashSet<Named>,
+    pub(super) stores: HashMap<Named, Sites>,
+    pub(super) loads: HashMap<Named, Sites>,
     implemented: HashSet<String>,
 }
 
-fn key(member: &Member) -> Named {
+pub(super) fn key(member: &Member) -> Named {
     (member.owner.clone(), member.name.clone(), member.desc.clone())
 }
 
@@ -37,7 +39,7 @@ fn request_body(flow: &MethodFlow, position: usize) -> bool {
 }
 
 impl Sizes<'_> {
-    fn places(&self) -> &Places {
+    pub(super) fn places(&self) -> &Places {
         self.places.get_or_init(|| {
             let mut places = Places::default();
             for flow in self.program.all() {
@@ -49,6 +51,16 @@ impl Sizes<'_> {
                 for at in 0..flow.len() {
                     if let Some(call) = flow.call(at) {
                         places.sites.entry(key(call)).or_default().push((flow.clone(), at));
+                    }
+                    if let Some(field) = flow.field(at) {
+                        let of = match flow.opcode(at) {
+                            opcode if opcode == i32::from(PUTFIELD) => Some(&mut places.stores),
+                            opcode if opcode == i32::from(GETFIELD) => Some(&mut places.loads),
+                            _ => None,
+                        };
+                        if let Some(of) = of {
+                            of.entry(key(field)).or_default().push((flow.clone(), at));
+                        }
                     }
                     if let Some(made) = flow.dynamic(at) {
                         let kind = descriptor::returns(&made.desc);
@@ -84,9 +96,10 @@ impl Sizes<'_> {
             let receiver = usize::from(flow.def().access & ACC_STATIC == 0);
             let captured = outer.operands(*made);
             let value = captured.get(position + receiver).copied();
-            return self.value(&Frame::root(outer.clone()), value, depth + 1);
+            let outer = Frame { flow: outer.clone(), caller: None, writing: frame.writing };
+            return self.value(&outer, value, depth + 1);
         }
-        if flow.def().access & ACC_PRIVATE == 0 && !sent {
+        if flow.def().access & ACC_PRIVATE == 0 && !sent && !(frame.writing && self.only_called_here(flow)) {
             return Size::Unknown;
         }
         let member = (flow.owner.class.name.clone(), flow.def().name.clone(), flow.def().desc.clone());
@@ -97,9 +110,16 @@ impl Sizes<'_> {
         let sites = places.sites.get(&member).map_or(&[][..], Vec::as_slice);
         let request = sent.then(|| Size::data("request body", false));
         let found = sites.iter().map(|(site, at)| {
-            self.value(&Frame::root(site.clone()), site.argument(*at, position), depth + 1)
+            let site_frame = Frame { flow: site.clone(), caller: None, writing: frame.writing };
+            self.value(&site_frame, site.argument(*at, position), depth + 1)
         });
         Size::all(request.into_iter().chain(found))
+    }
+
+    fn only_called_here(&self, flow: &MethodFlow) -> bool {
+        let def = flow.def();
+        let class = &flow.owner.class;
+        def.visible_annotations.is_empty() && self.undispatched(class, def)
     }
 
     pub(super) fn plain_getter(&self, call: &Member) -> bool {
@@ -142,7 +162,8 @@ impl Sizes<'_> {
         if declaring.method(method).code.is_none() {
             return Size::Unknown;
         }
-        let callee = Frame { flow: self.program.flow(&declaring, method), caller: Some((frame, at)) };
+        let body = self.program.flow(&declaring, method);
+        let callee = Frame { flow: body, caller: Some((frame, at)), writing: frame.writing };
         if !callee.flow.analyzed() {
             return Size::Unknown;
         }
