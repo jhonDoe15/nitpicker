@@ -1644,7 +1644,7 @@ an exception.
   `match.groups?.name ?? ''`), or the first part of a `split` by a fixed separator. The regex and the
   match must be written in the file and the array only read. An optional group, a group in an
   alternation, `match?.[1]` and `split('')` can miss, so their fallbacks still count.
-  The CRAP score still counts every arm.
+  Branch coverage and the CRAP score count the same arms.
 - A branch that is in no function or initializer cannot be named, and its finding points at
   `exclude`, which drops every finding of the file. That is code at the module level of a
   TypeScript, JavaScript or Python file, and a Kotlin property initializer that holds no block.
