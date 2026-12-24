@@ -1,5 +1,5 @@
 use super::summary::{Member, Names, Reference, Summary, Symbol, Type};
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 #[derive(Default)]
 pub struct Module {
@@ -8,6 +8,7 @@ pub struct Module {
     pub types: Vec<Type>,
     pub references: Vec<Reference>,
     pub named: HashSet<Symbol>,
+    pub mentioned: HashMap<(Symbol, Symbol), u8>,
     pub problems: Vec<String>,
 }
 
@@ -19,7 +20,7 @@ pub struct Index {
 
 impl Index {
     pub fn add(&mut self, id: String, needs: Vec<String>, published: Option<bool>, summary: Summary) {
-        let Summary { names: own, types, references, named, problems } = summary;
+        let Summary { names: own, types, references, named, mentioned, problems } = summary;
         let names = &mut self.names;
         let mut moved = |symbol: Symbol| names.intern(own.text(symbol));
         let types = types
@@ -29,6 +30,7 @@ impl Index {
                 supertypes: found.supertypes.into_iter().map(&mut moved).collect(),
                 annotations: found.annotations.into_iter().map(&mut moved).collect(),
                 enclosing: found.enclosing.map(&mut moved),
+                bridges: found.bridges.into_iter().map(|(bridge, target)| (moved(bridge), moved(target))).collect(),
                 members: found
                     .members
                     .into_iter()
@@ -47,8 +49,9 @@ impl Index {
             .collect();
         references.sort_unstable();
         references.shrink_to_fit();
-        let named = named.into_iter().map(moved).collect();
-        self.modules.insert(id, Module { needs, published, types, references, named, problems });
+        let named = named.into_iter().map(&mut moved).collect();
+        let mentioned = mentioned.into_iter().map(|((word, file), count)| ((moved(word), moved(file)), count)).collect();
+        self.modules.insert(id, Module { needs, published, types, references, named, mentioned, problems });
     }
 
     pub fn forget(&mut self, id: &str) {
@@ -68,7 +71,7 @@ impl Module {
             types.sum(),
             members.map(|member| size_of::<Member>() + list(&member.annotations)).sum(),
             self.references.len() * size_of::<Reference>(),
-            self.named.len() * size_of::<Symbol>(),
+            self.named.len() * size_of::<Symbol>() + self.mentioned.len() * size_of::<(Symbol, Symbol, u8)>(),
         ]
     }
 }

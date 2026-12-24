@@ -70,6 +70,7 @@ pub struct Type {
     pub supertypes: Vec<Symbol>,
     pub annotations: Vec<Symbol>,
     pub members: Vec<Member>,
+    pub bridges: Vec<(Symbol, Symbol)>,
     pub enclosing: Option<Symbol>,
 }
 
@@ -94,25 +95,26 @@ pub struct Summary {
     pub types: Vec<Type>,
     pub references: Vec<Reference>,
     pub named: HashSet<Symbol>,
+    pub mentioned: HashMap<(Symbol, Symbol), u8>,
     pub problems: Vec<String>,
 }
 
 mod class;
 mod text;
 
-fn files(folder: &Path) -> Vec<PathBuf> {
-    let (mut found, mut pending) = (Vec::new(), vec![folder.to_path_buf()]);
-    while let Some(folder) = pending.pop() {
-        for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
-            let path = entry.path();
-            if path.is_dir() {
-                pending.push(path);
-            } else {
-                found.push(path);
-            }
+fn files(folder: &Path, problems: &mut Vec<String>) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    if !folder.is_dir() {
+        problems.push(format!("no folder {}", folder.display()));
+        return found;
+    }
+    for entry in walkdir::WalkDir::new(folder).follow_links(true).sort_by_file_name() {
+        match entry {
+            Ok(entry) if entry.file_type().is_file() => found.push(entry.into_path()),
+            Ok(_) => {}
+            Err(problem) => problems.push(format!("unreadable folder {}: {problem}", folder.display())),
         }
     }
-    found.sort();
     found
 }
 
@@ -135,15 +137,13 @@ fn source_of(class: &ClassFile, roots: &[PathBuf]) -> Option<PathBuf> {
     roots.iter().map(|root| root.join(package).join(file)).find(|path| path.is_file())
 }
 
-pub fn read(sets: &[SourceSet], resources: &[PathBuf], libraries: &HashSet<String>) -> Summary {
-    let mut reader = class::Reader { summary: Summary::default(), libraries };
+pub fn read(sets: &[SourceSet], resources: &[PathBuf]) -> Summary {
+    let mut summary = Summary::default();
     for set in sets {
-        reader.set(set);
+        summary.set(set);
     }
-    let mut summary = reader.summary;
     summary.resources(resources);
     summary.references.sort_unstable();
     summary.references.dedup();
     summary
 }
-

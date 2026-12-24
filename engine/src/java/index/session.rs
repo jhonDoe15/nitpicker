@@ -4,11 +4,10 @@ use super::store::Index;
 use super::summary::{self, Role, SourceSet};
 use crate::cli::args;
 use crate::engine::session::{Estimate, Served, Units};
-use crate::java::effects::classes::store::Store;
 use serde::Deserialize;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
+use std::sync::{LazyLock, Mutex, MutexGuard};
 use std::time::Instant;
 
 const SUFFIX: &str = "index-module.json";
@@ -23,8 +22,6 @@ struct Request {
     sets: Vec<WrittenSet>,
     #[serde(default)]
     resources: Vec<PathBuf>,
-    #[serde(default)]
-    library: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -48,7 +45,8 @@ struct Finish {
 #[derive(Default)]
 struct State {
     index: Index,
-    store: Arc<Store>,
+    seen: HashSet<String>,
+    repeated: HashSet<String>,
 }
 
 pub struct IndexModules(LazyLock<Mutex<State>>);
@@ -76,11 +74,6 @@ impl IndexModules {
     }
 }
 
-fn classes_of(store: &Store, jars: &[String]) -> HashSet<String> {
-    let jars = jars.iter().filter_map(|jar| store.jar(Path::new(jar)));
-    jars.flat_map(|jar| jar.names.iter().filter_map(|name| name.strip_suffix(".class").map(str::to_string)).collect::<Vec<_>>()).collect()
-}
-
 impl Units for IndexModules {
     fn suffix(&self) -> &'static str {
         SUFFIX
@@ -92,33 +85,40 @@ impl Units for IndexModules {
 
     fn estimate(&self, request: &Path) -> Estimate {
         let Ok((request, sets)) = read(request) else { return Estimate::default() };
-        self.state().index.forget(&request.id);
+        let mut state = self.state();
+        if !state.seen.insert(request.id.clone()) {
+            state.repeated.insert(request.id.clone());
+        }
+        state.index.forget(&request.id);
+        drop(state);
         let folders = sets.iter().flat_map(|set| &set.classes);
-        let source_bytes = folders.map(|folder| crate::java::types::index::entries::folder_stamp(folder).0).sum();
-        Estimate { source_bytes, ..Estimate::default() }
+        let classpath_bytes = folders.map(|folder| crate::java::types::index::entries::folder_stamp(folder).0).sum();
+        Estimate { classpath_bytes, ..Estimate::default() }
     }
 
     fn serve(&self, path: &Path) -> Served {
         let started = Instant::now();
         let (request, sets) = read(path).unwrap_or_else(|problem| args::fail(&format!("index-module: {}: {problem}", path.display())));
-        let store = self.state().store.clone();
-        let libraries = classes_of(&store, &request.library);
-        let summary = summary::read(&sets, &request.resources, &libraries);
+        let mut summary = summary::read(&sets, &request.resources);
         let files = summary.types.len();
         let line = format!("index-module: {}; {files} types; {:.0} ms", request.id, started.elapsed().as_secs_f64() * 1e3);
-        self.state().index.add(request.id, request.needs, request.published, summary);
+        let mut state = self.state();
+        if state.repeated.contains(&request.id) {
+            summary.problems.push("the module was sent more than once".into());
+        }
+        state.index.add(request.id, request.needs, request.published, summary);
         Served { line, files, ..Served::default() }
     }
 
-    fn finish(&self, plan: &str) {
-        let state = self.state();
+    fn finish(&self, plan: &str) -> Result<(), String> {
         if plan.trim().is_empty() {
-            return;
+            return Ok(());
         }
-        let finish: Finish = match serde_json::from_str(plan) {
-            Ok(finish) => finish,
-            Err(problem) => return eprintln!("session: the finish file is no plan: {problem}"),
-        };
+        let finish: Finish = serde_json::from_str(plan).map_err(|problem| format!("the finish file is no plan: {problem}"))?;
+        if let Some(path) = &finish.report {
+            let _ = std::fs::remove_file(path);
+        }
+        let state = self.state();
         let view = View::new(&state.index, &finish.modules);
         if let Some(path) = &finish.report {
             args::write(path, &format!("{}\n", report::counters(&view)));
@@ -126,6 +126,7 @@ impl Units for IndexModules {
         if let Some(path) = crate::engine::settings::debug_value("build-index").filter(|path| !path.is_empty()) {
             args::write(path, &report::answers(&view));
         }
+        Ok(())
     }
 
     fn keep(&self) {}

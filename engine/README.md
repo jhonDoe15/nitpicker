@@ -200,7 +200,7 @@ to the session and exits as `java-module` would once the session has written the
 session in the folder, the session runs with another fingerprint, it ends before answering, or it answers that it
 could not serve the request, the caller serves the request in its own process and says why on stderr, so a build
 never loses a source set to the session (a request the session failed on fails the same way there, with the exit
-status of its own `java-module` call). The fingerprint is every setting and debug switch (`--debug build-stats`
+status of its own `java-module` call). The fingerprint is every setting and debug switch (`--debug build-stats` and `build-index`
 aside), the working folder (relative paths in a request) and `JAVA_HOME`.
 
 The inbox is plain files, the same on every platform and from Gradle workers, the Maven runner or Node:
@@ -279,8 +279,8 @@ An `effects-module` line has no `files` or `parts`, and `store.effects` counts `
 
 #### The build index
 
-The index (`src/java/index/`, #4445) holds, for every module of a build, its types, members and references to other
-types of the build, read from the class files. No runner sends it yet.
+The index (`src/java/index/`, #4445) holds, for every module of a build, its types, members and references, read from
+the class files and, for names only the source shows, from the source files. No runner sends it yet.
 
 One request per module, `<id>.index-module.json`:
 
@@ -290,29 +290,39 @@ One request per module, `<id>.index-module.json`:
   "needs": [":lib"],
   "published": false,
   "sets": [{ "role": "main", "classes": ["app/build/classes"], "sources": ["app/src/main/java"], "generated": [] }],
-  "resources": ["app/src/main/resources"],
-  "library": ["libs/spring-core.jar"]
+  "resources": ["app/src/main/resources"]
 }
 ```
 
 `role` is `main` or `test`. A type whose source is under a `generated` root has the role `Generated`. `published` says
-whether code outside the build uses the module; without it that question is unknown. References to the JDK and to
-classes of the `library` jars are left out. Words of resource files of up to 1 MiB and string constants are kept, as
-names reflection can use.
+whether code outside the build uses the module; without it that question is unknown for what such code could reach.
+Every folder listed must exist: a caller leaves out the folders its build does not have. References to `java.*` and
+`jdk.*` are left out. Words of resource files of up to 1 MiB and of string constants are kept, as names reflection can
+use.
 
-The `finish` file holds the plan and where the report goes:
+The `finish` file, written as `finish.part` and renamed, holds the plan and where the report goes:
 
 ```json
 { "modules": [{ "id": ":lib" }, { "id": ":app", "needs": [":lib"] }], "report": "build-index.json" }
 ```
 
-The report counts types, members, references and their bytes per module. `--debug build-index=<file>` writes every
-answer, one symbol a line.
+An empty `finish` file runs no build phase. The report counts types, members, references and their bytes per module.
+`--debug build-index=<file>` writes every answer, one symbol a line. A plan that cannot be read or a report that cannot
+be written ends the session with a non-zero exit status and leaves no earlier report behind.
 
-An answer is unknown, never "nobody", when a module that could change it is missing from the index or not whole: an
-unreadable class, or a source file without a class. A missing module hides its own symbols and those of every module it
-needs. A module the plan does not list is hidden, so without a plan every answer is unknown. The users of a
-compile-time constant are always unknown, because javac copies the value into its readers.
+An answer about who uses a symbol is unknown, never "nobody", in these cases:
+
+- A module that could change it is missing from the index or not whole: a folder that is not there, an unreadable class,
+  a source file without a class, or a module sent twice. A missing module hides its own symbols and those of every
+  module it needs. A module the plan does not list is hidden.
+- The symbol is a compile-time constant, because javac copies the value into its readers.
+- Nothing uses a type, and a source file that shows no use of it in its class files names it (a constant read, a local
+  variable, a source-only annotation).
+- Nothing uses a method the platform calls (`equals`, `main`, the serialization methods) or a public or protected method
+  of a type that extends or implements a type from outside the build.
+
+A call to a method counts as a use of every method that overrides it. A call that javac removes, inside a branch that a
+constant switches off, is not seen.
 
 ## Custom rules
 
