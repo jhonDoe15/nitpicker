@@ -151,6 +151,25 @@ describe('a process that keeps its own listing while others store newer ones', (
     });
   });
 
+  it('sees a change in a folder only the newer stored listing knows', () => {
+    const checkout = changedCheckout();
+    const { top, store } = checkout;
+    const added = path.join(top, 'src', 'added');
+    mkdirSync(added);
+    writeFileSync(path.join(added, 'e.ts'), '');
+    utimesSync(added, CHANGED_TIME, CHANGED_TIME);
+    utimesSync(path.dirname(added), CHANGED_TIME, CHANGED_TIME);
+    currentListing(top, { previous: undefined, sources: SOURCES, store });
+    writeFileSync(path.join(added, 'f.ts'), '');
+    utimesSync(added, CHANGED_TIME + 1, CHANGED_TIME + 1);
+
+    expect(lookAgain(checkout)).toEqual({
+      files: ['lib/c.ts', 'src/a.ts', 'src/added/e.ts', 'src/added/f.ts', 'src/b.ts'],
+      loads: 0,
+      relists: [[top, ['src/added']]],
+    });
+  });
+
   it('keeps its own listing when the stored one is older', () => {
     const checkout = changedCheckout();
     const { top, store, own } = checkout;

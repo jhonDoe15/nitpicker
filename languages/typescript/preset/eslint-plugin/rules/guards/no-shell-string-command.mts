@@ -52,7 +52,7 @@ function enablesShell(context: SourceContext, options: Node): boolean {
   const pending: Node[] = [options];
   for (const current of pending) {
     const object = resolveConstant(context, current);
-    if (object?.type !== AST_NODE_TYPES.ObjectExpression) {
+    if (object.type !== AST_NODE_TYPES.ObjectExpression) {
       continue;
     }
     if (object.properties.some(isShellProperty)) {
