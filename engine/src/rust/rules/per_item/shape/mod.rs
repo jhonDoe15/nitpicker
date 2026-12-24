@@ -72,7 +72,7 @@ pub fn few(view: &View, iterable: u32) -> bool {
     chain(view, iterable).into_iter().any(|link| capped(view, link) || counted(link))
 }
 
-fn fixed(view: &View, iterable: u32) -> bool {
+pub fn fixed(view: &View, iterable: u32) -> bool {
     let links = chain(view, iterable);
     let text = view.text(iterable).to_ascii_lowercase();
     if calls_any(view, iterable, BATCHES) || BATCHED.iter().any(|word| text.contains(word)) {

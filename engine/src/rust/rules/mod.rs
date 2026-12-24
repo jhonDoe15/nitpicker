@@ -3,8 +3,7 @@
 #[cfg(test)]
 mod clients;
 pub mod crates;
-#[cfg(test)]
-mod files;
+pub mod files;
 pub mod flags;
 pub mod honesty;
 pub mod http;
@@ -70,6 +69,7 @@ pub fn all() -> Vec<Box<dyn FileRule>> {
         Box::new(tokio::select::CancelUnsafeSelect::default()),
         Box::new(unused::UnusedPublicItem::default()),
         Box::new(locks::LockTakenTwice::default()),
+        Box::new(files::UnbufferedFileIo::default()),
     ]
 }
 

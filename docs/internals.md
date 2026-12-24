@@ -1577,6 +1577,21 @@ in a project function whose only work is that query and that gets the item.
 HTTP requests are not reported: the code cannot show whether the service has a batch endpoint. The TypeScript
 and Go rules for I/O in a loop do report them and do not share these limits.
 
+## Files without a buffer, Rust (`engine/src/rust/rules/files/`)
+
+`no-unbuffered-file-io` follows a file value from where it is made or declared to the calls on it.
+
+- **A file** (`value.rs`) is a `std::fs::File`, `fs_err::File`, `tempfile` file or `tokio::fs::File` that the source
+  shows: a constructor or `OpenOptions` chain, a parameter or annotated binding, or a field of `self`. A clone, a file
+  behind another type and a file a project function returns are not followed.
+- **A small piece** (`ops.rs`) is a literal, formatted text, a line of `.lines()`, a number's bytes or an array of at
+  most 512 bytes. A string or byte list of unknown size is not.
+- **A loop** (`loops.rs`) counts when the file is declared outside it. A loop waits when it awaits anything that is not
+  done on a file, sleeps, receives, or walks a channel, a child process, a connection or standard input.
+- **Another function** (`helper.rs`) is followed one call deep, for a parameter typed `impl`, `dyn` or a generic bound
+  by `Read` or `Write`. A function of the same file is found by its name when the name is declared once.
+  Methods of another value are not followed.
+
 ## Engine leftover work, Rust (`engine/src/rust/starts/`)
 
 What a Rust call leaves running when it returns, read from the sources and the crate model. A rule asks

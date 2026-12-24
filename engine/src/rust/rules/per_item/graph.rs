@@ -127,6 +127,33 @@ pub fn called(view: &View, call: u32) -> Option<String> {
     if method || wrapped { None } else { resolved(view, call) }
 }
 
+fn method(view: &View, function: u32) -> bool {
+    let holder = view.parent(function).and_then(|list| view.parent(list));
+    holder.is_some_and(|holder| view.kind(holder) == "impl_item")
+}
+
+pub fn in_file(view: &View, function: u32) -> Option<String> {
+    let name = view.text(view.field(function, "name")?);
+    let namesakes = view.all().filter(|node| {
+        view.kind(*node) == "function_item" && view.field(*node, "name").is_some_and(|other| view.text(other) == name)
+    });
+    (namesakes.count() == 1).then(|| format!("{}#{name}", view.file.path))
+}
+
+pub fn called_in_file(view: &View, call: u32) -> Option<String> {
+    let function = view.field(call, "function")?;
+    let free = view.kind(function) == "identifier";
+    let on_self = receiver(view, call).is_some_and(|on| view.text(on) == "self");
+    if !free && !on_self && !view.text(function).starts_with("Self::") {
+        return None;
+    }
+    let name = callee(view, call)?;
+    let target = view.all().find(|node| {
+        view.kind(*node) == "function_item" && view.field(*node, "name").is_some_and(|other| view.text(other) == name)
+    })?;
+    in_file(view, target).filter(|_| free != method(view, target))
+}
+
 #[derive(Default)]
 pub struct Holders(HashMap<u32, Option<String>>);
 
