@@ -102,6 +102,15 @@ export function workerBridge(
     held.bridge = undefined;
   }
 
+  function answerOf(bridge: Bridge, timeoutMs: number): BridgeAnswer {
+    try {
+      return awaitReply(bridge, { timeoutMs, startMs });
+    } catch (error) {
+      drop();
+      throw error;
+    }
+  }
+
   function live(): Bridge | undefined {
     if (held.cannotStart || isUsable(held.bridge)) {
       return held.bridge;
@@ -121,7 +130,7 @@ export function workerBridge(
       }
       bridge.next += 1;
       bridge.worker.postMessage({ ...request, id: bridge.next });
-      const answer = awaitReply(bridge, { timeoutMs, startMs });
+      const answer = answerOf(bridge, timeoutMs);
       if (answer.kind !== 'answer') {
         held.cannotStart = Atomics.load(bridge.signal, 0) === NOT_STARTED;
         drop();

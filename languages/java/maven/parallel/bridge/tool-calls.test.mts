@@ -27,7 +27,7 @@ describe('runToolCalls', () => {
     expect(runToolCalls(calls, 2)).toEqual([{}, { error: { message: 'no' } }]);
   });
 
-  it('gives up with an error when the worker dies before it answers', () => {
+  it('gives up with an error when the worker is reported dead before it answers', () => {
     const file = path.join(trees.tree(), 'marker');
     vi.spyOn(Atomics, 'wait').mockImplementation((signal, index) => {
       if (signal instanceof Int32Array) {

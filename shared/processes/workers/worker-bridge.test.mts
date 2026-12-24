@@ -16,8 +16,8 @@ function bridged(...options: Parameters<typeof workerBridge>): WorkerBridge {
   return bridge;
 }
 
-function answered(id: number, value = 'unset') {
-  return { kind: 'answer', reply: { id, count: id, value } };
+function answered(count: number, value = 'unset') {
+  return { kind: 'answer', reply: { count, value } };
 }
 
 afterEach(() => {
@@ -58,6 +58,17 @@ describe('workerBridge', () => {
       expect(bridge.ask({ mode: 'count' }, LONG_MS)).toEqual(answered(1));
     },
   );
+
+  it('starts a new worker after a wait that failed, so no late reply answers the next request', () => {
+    const bridge = bridged(PROBE);
+    bridge.ask({ mode: 'count' }, LONG_MS);
+    vi.spyOn(Atomics, 'wait').mockImplementationOnce(() => {
+      throw new Error('the wait failed');
+    });
+
+    expect(() => bridge.ask({ mode: 'silent' }, LONG_MS)).toThrow('the wait failed');
+    expect(bridge.ask({ mode: 'count' }, LONG_MS)).toEqual(answered(1));
+  });
 
   it('reports a script that no worker can run as a worker that died', () => {
     const bridge = bridged(new URL('https://localhost/worker.mjs'));
