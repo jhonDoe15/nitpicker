@@ -4,26 +4,22 @@
 //! where only the `computed` of `{ type: 'enum' }` is deprecated).
 mod discriminants;
 mod names;
+mod tags;
 
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::server::{Symbol, Type};
-use crate::typescript::types::tables::{kind, object_flags, symbol_flags, type_flags};
+use crate::typescript::types::tables::{kind, symbol_flags, type_flags};
 use discriminants::{can_be, discriminants_of, givens};
 use names::Names;
-use serde::Deserialize;
 use serde_json::json;
 use std::borrow::Cow;
+use tags::is_deprecated;
 
 /// The rule runs only when `--rules` names it: its rows are no problems, they say which reports are wrong.
 pub const RULE: &str = "_NarrowedDeprecatedKeys";
 const MESSAGE: &str = "deprecated only in union members this object is not";
-
-#[derive(Deserialize)]
-struct Tag {
-    name: String,
-}
 
 /// An object literal with a property that can tell the members of a union apart.
 struct Candidate<'v> {
@@ -37,22 +33,10 @@ fn key_of<'v>(property: Node<'v>) -> Option<(Node<'v>, Cow<'v, str>)> {
     Some((key, name?))
 }
 
-fn is_deprecated(types: &mut Types, symbol: &Symbol) -> bool {
-    let tags: Option<Vec<Tag>> = types.about("getJsDocTags", symbol.id, json!({ "symbol": symbol.id }));
-    tags.unwrap_or_default().iter().any(|tag| tag.name == "deprecated")
-}
-
-/// Whether an interface or class above the type deprecates the property: a declaration without a comment of its
-/// own takes over the one it overrides.
-fn inherits_deprecation(types: &mut Types, member: &Type, name: &str) -> bool {
-    let own = types.target(member).unwrap_or_else(|| member.clone());
-    own.object_flags & object_flags::CLASS_OR_INTERFACE != 0 && types.base_types(&own).iter().any(|base| deprecates(types, base, name) == Some(true))
-}
-
 /// Whether the type deprecates the property; `None` when it has none of that name.
 fn deprecates(types: &mut Types, member: &Type, name: &str) -> Option<bool> {
     let property = types.property(member, name)?;
-    Some(is_deprecated(types, &property) || inherits_deprecation(types, member, name))
+    Some(is_deprecated(types, &property))
 }
 
 /// Whether some member of the union deprecates the key. Each member is asked, since the union itself only has the

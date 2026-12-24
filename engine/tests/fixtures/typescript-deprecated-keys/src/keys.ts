@@ -68,6 +68,16 @@ declare function useThree(node: Member | EnumMember | Method): void;
 declare function useCall(node: { type: 'member' | 'call'; computed: boolean } | EnumMember): void;
 declare function useBare(node: Bare | Member | EnumMember): void;
 declare function useChild(node: Child<'child'> | EnumMember): void;
+class Built implements Base {
+  type = 'built' as const;
+  computed = true;
+}
+interface Left extends Child<'left'> {}
+interface Right extends Child<'left'> {}
+interface Diamond extends Left, Right {}
+declare function useAbove(
+  node: Pick<Child<'child'>, 'type' | 'computed'> | Built | Diamond | Member | EnumMember,
+): void;
 declare function useOther(node: Other | EnumMember): void;
 declare function useEither(node: Method | EnumMember): void;
 declare function useUntagged(node: Untagged): void;
@@ -84,7 +94,7 @@ declare const computed: boolean;
 
 use({ type: 'member', computed: true }); // narrowed: computed
 use({ type: 'enum', computed: true });
-use({ 'type': 'member', 'computed': true }); // narrowed: 'computed'
+use({ type: 'member', computed: true }); // narrowed: 'computed'
 use({ type: 'member' as const, computed: true }); // narrowed: computed
 use({ type: `member`, computed }); // narrowed: computed
 use({ type, computed: true }); // narrowed: computed
@@ -107,6 +117,10 @@ useThree({ type: 'method', computed: true });
 useBare({ type: 'member', computed: true }); // narrowed: computed
 useBare({ type: 'enum', computed: true });
 useChild({ type: 'child', computed: true });
+useAbove({ type: 'child', computed: true });
+useAbove({ type: 'built', computed: true });
+useAbove({ type: 'left', computed: true });
+useAbove({ type: 'member', computed: true }); // narrowed: computed
 useOther({ type: 'member', computed: true }); // narrowed: computed
 useOther({ type: 'enum', computed: true });
 useEither({ type: 'enum', computed: true });
@@ -122,5 +136,7 @@ export const failed: Result = { ok: false, reason: 'late' }; // narrowed: reason
 export const passed: Result = { ok: true, value: 1, reason: '' };
 export const second: Numbered = { version: 2, name: 'b' }; // narrowed: name
 export const first: Numbered = { version: 1, name: 'a' };
-export const nested = { inner: { type: 'member', computed: true } } satisfies { inner: Member | EnumMember }; // narrowed: computed
+export const nested = { inner: { type: 'member', computed: true } } satisfies {
+  inner: Member | EnumMember;
+}; // narrowed: computed
 export const alone: EnumMember = { type: 'enum', computed: false };
