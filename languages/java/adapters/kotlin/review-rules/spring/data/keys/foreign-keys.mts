@@ -111,7 +111,9 @@ function argumentsIn(text: string): Record<string, string> {
 function joinColumnOf(view: SpringView, member: Declaration): JoinInfo {
   const single = annotatedWith(view, member, JOIN_COLUMN);
   if (single !== undefined) {
-    const named = single.arguments.map(({ name, text }): [string, string] => [String(name), text]);
+    const named = single.arguments.flatMap(({ name, text }): [string, string][] =>
+      name === undefined ? [] : [[name, text]],
+    );
     const raw = single.arguments.map(({ text }) => text).join(',');
     return joinFrom(Object.fromEntries(named), raw);
   }
@@ -149,7 +151,9 @@ function classesByName(projectFiles: SourceFile[]): Map<string, ClassFact> {
 }
 
 function annotated(declared: ClassFact, name: string): Annotation | undefined {
-  return declared.annotations.find((annotation) => annotation.name === name);
+  return declared.annotations.find(
+    (annotation) => simpleName(annotation.type ?? annotation.name) === name,
+  );
 }
 
 function sharesParentTable(classes: Map<string, ClassFact>, declared: ClassFact): boolean {

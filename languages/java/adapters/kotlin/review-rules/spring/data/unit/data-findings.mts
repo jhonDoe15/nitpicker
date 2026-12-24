@@ -24,5 +24,5 @@ export function reportedBy(rules: SpringRule[], source: Loose): string[] {
     projectRoot: '/nonexistent',
     javaRoots: [],
     rules,
-  }).map(({ identity, location }) => `${String(identity)} @${String(location.line)}`);
+  }).map(({ identity, location }) => `${identity} @${String(location.line)}`);
 }

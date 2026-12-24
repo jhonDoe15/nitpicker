@@ -99,7 +99,8 @@ describe('Kotlin finding factory', () => {
     });
 
     expect(routeOf(made.message)).toBe(
-      'If this is intended, add {"rule":"pmd/Rule","paths":["A.kt"],"reason":"..."} to "exceptions" in nitpicker.config.json.',
+      'If this is intended, add {"rule":"pmd/Rule","paths":["A.kt"],"reason":"..."} ' +
+        'to "exceptions" in nitpicker.config.json.',
     );
   });
 });

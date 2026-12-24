@@ -8,6 +8,7 @@ import {
   sourceFile,
   type Loose,
 } from '../../spring-test-facts.mts';
+import { listOf } from '../../../../../../../../shared/values/readers.mts';
 import { collectionFetches } from '../fetches.mts';
 import { annotation, imported, reportedBy } from './data-findings.mts';
 
@@ -56,7 +57,7 @@ function fetched(overrides: Loose & { classes?: Loose[] }): string[] {
       related(TAGS, ORDER, 'List<Tag>', MANY),
       related('customer', ORDER, CUSTOMER, 'ManyToOne'),
       related(ADDRESSES, CUSTOMER, 'List<Address>', MANY),
-      ...(Array.isArray(properties) ? properties : []),
+      ...listOf(properties),
     ],
     ...rest,
   });

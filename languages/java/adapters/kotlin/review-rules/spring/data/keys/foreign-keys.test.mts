@@ -185,4 +185,14 @@ describe('JpaUnindexedForeignKey in Kotlin entities', () => {
 
     expect(reported([sourceOf([base])])).toEqual([]);
   });
+
+  it('ignores a positional @JoinColumn argument and reads an annotation with no written type', () => {
+    const written = entry('Entity');
+    const order = klass('Order', {
+      annotations: [{ name: written['name'], arguments: [] }],
+      primaryParameters: [column('billing', 2, [entry('JoinColumn', { '': '"billing_ref"' })])],
+    });
+
+    expect(reported([sourceOf([order])])).toEqual(['Order.billing:2']);
+  });
 });
