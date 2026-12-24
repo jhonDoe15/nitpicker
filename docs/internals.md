@@ -252,14 +252,14 @@ Some rules report because of what a library does, and a library changes that bet
 lists such behaviours, each once, for both the engine, which compiles the file in (`engine/src/behaviours/`), and the
 TypeScript side (`library-behaviours.mts`). An entry is keyed by an id such as `mikro-orm/find-joins-collections`:
 
-| Field | Meaning |
-| --- | --- |
-| `ecosystem` | Where the version is looked up: `npm`, `cargo`, `maven`, `jdk`, `pypi` or `go`. |
-| `library` | The package whose version decides, not always the one the code imports. |
-| `versions` | The versions that behave this way: `>=1.2.3` and `<2.0.0` bounds separated by a space, with <code>&#124;&#124;</code> between ranges. |
-| `behaviour`, `otherwise` | What the library does in these versions, and what it does in the others. |
-| `source` | The proof: the versions that were run or read. |
-| `rules` | The ids of the rules that depend on it. The rule reference prints the range under each of them. |
+| Field                    | Meaning                                                                                                                               |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `ecosystem`              | Where the version is looked up: `npm`, `cargo`, `maven`, `jdk`, `pypi` or `go`.                                                       |
+| `library`                | The package whose version decides, not always the one the code imports.                                                               |
+| `versions`               | The versions that behave this way: `>=1.2.3` and `<2.0.0` bounds separated by a space, with <code>&#124;&#124;</code> between ranges. |
+| `behaviour`, `otherwise` | What the library does in these versions, and what it does in the others.                                                              |
+| `source`                 | The proof: the versions that were run or read.                                                                                        |
+| `rules`                  | The ids of the rules that depend on it. The rule reference prints the range under each of them.                                       |
 
 A rule asks for the version one file uses, because a monorepo can hold several, and gets one of three answers:
 `holds`, `differs` or `unknown`. A rule that reports because of the behaviour reports only on `holds`. A version is
@@ -1590,8 +1590,10 @@ and Go rules for I/O in a loop do report them and do not share these limits.
   behind another type and a file a project function returns are not followed.
 - **A small piece** (`ops.rs`) is a literal, formatted text, a line of `.lines()`, a number's bytes or an array of at
   most 512 bytes. A string or byte list of unknown size is not.
-- **A loop** (`loops.rs`) counts when the file is declared outside it. A loop waits when it awaits anything that is not
-  done on a file, sleeps, receives, or walks a channel, a child process, a connection or standard input.
+- **A loop** (`loops.rs`) counts when the file is declared outside it. A write that a `return` or `break` follows runs
+  once and does not count for the loops that jump leaves. A loop waits when it awaits anything that is not done on a
+  file, sleeps, sends a request, reads a terminal event, receives, or walks a channel, a child process, a connection
+  or standard input, also through earlier `let`s or a field of `self`.
 - **Another function** (`helper.rs`) is followed one call deep, for a parameter typed `impl`, `dyn` or a generic bound
   by `Read` or `Write`. A function of the same file is found by its name when the name is declared once.
   Methods of another value are not followed.
@@ -1610,6 +1612,12 @@ and Go rules for I/O in a loop do report them and do not share these limits.
   that one of these calls. Calls are followed one level deep, to a path or to a method of `self`.
 - **Not followed**: methods of other values, retry helpers that run a closure again, and the pools of database and
   cloud libraries.
+- **Once** (`context.rs`): a pass that a `return` or `break` follows ends its loop, and a loop that sleeps until a
+  request succeeds or a time limit passes waits for one answer. Neither repeats. Command types, found by their derive
+  or an `ArgMatches` parameter, are not followed into.
+- **A method** (`callers.rs`) is silent where every caller the crate shows is named for start-up, sign-in or a
+  one-off download and none is a loop or handler. The message names a caller where one is seen, so a finding with no
+  such ending is one where no caller was found, or where several functions share the method's name.
 
 ## Engine leftover work, Rust (`engine/src/rust/starts/`)
 
