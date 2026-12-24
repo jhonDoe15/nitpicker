@@ -25,6 +25,12 @@ describe('satisfiesRange', () => {
     ['5.0.0-beta.1', '^5.0.0', false],
     ['5.7.0-rc.1', '>=5.7', false],
     ['6.1.0-rc.1', '<6.1.0', true],
+    ['0.0.3', '^0.0.3', true],
+    ['0.0.4', '^0.0.3', false],
+    ['1.9.0', '~1', true],
+    ['2.0.0', '~1', false],
+    ['1.2.3', '1.2.3', true],
+    ['1.2.4', '=1.2.3', false],
   ])('%s against %s is %s', (version, range, expected) => {
     expect(satisfiesRange(version, range)).toBe(expected);
   });

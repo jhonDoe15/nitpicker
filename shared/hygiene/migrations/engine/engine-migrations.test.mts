@@ -54,6 +54,31 @@ describe('engine migration rules', () => {
     expect(engineMigrationFindings('repository-hygiene', given, binary)).toEqual([]);
   });
 
+  it.skipIf(findEngine(engineEnvironment()) === undefined)(
+    'reads entities without migrations',
+    () => {
+      const entity = [
+        'import jakarta.persistence.*;',
+        '@Entity class Order { @Id Long id; @Enumerated Status status; }',
+      ].join('\n');
+      function tree(constants: string) {
+        const files = { 'Order.java': entity, 'Status.java': `enum Status { ${constants} }\n` };
+        return { root: createGitRepository(files).root, names: Object.keys(files) };
+      }
+      const base = tree('NEW, PAID');
+      const head = tree('PAID, NEW');
+      const findings = engineMigrationFindings('repository-hygiene', {
+        projectRoot: head.root,
+        files: head.names,
+        baselineRoot: base.root,
+        baseFiles: base.names,
+      });
+      expect(findings.map(({ rule, path }) => [rule, path])).toEqual([
+        ['persisted-enum-changed', 'Status.java'],
+      ]);
+    },
+  );
+
   it('reports nothing without a base', () => {
     const given = trees({ 'pom.xml': POM, [FIRST]: 'select 2;\n' });
     const alone = { projectRoot: given.projectRoot, files: given.files };

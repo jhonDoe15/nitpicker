@@ -197,3 +197,30 @@ describe('availabilityNotices', () => {
     ]);
   });
 });
+
+describe('co-change notices for unusual changes', () => {
+  it('reports a history git cannot list', () => {
+    const [notice] = notices(roots.amplified, [], { ref: 'no-such-ref' });
+
+    expect(notice).toBe(
+      `${UNAVAILABLE} git could not list the history (fatal: bad revision 'no-such-ref').`,
+    );
+  });
+
+  it('orders equally supported partners by name and counts several hidden modules', () => {
+    const modules = ['echo', 'delta', 'charlie', 'bravo', 'alpha'];
+    const root = historyRepository({
+      files: filesOf(['hub', ...modules]),
+      steps: repeated(22, (round) => ({ files: edit(['hub', ...modules].map(indexOf), round) })),
+    });
+
+    const described = notices(root, modules.map(indexOf));
+
+    expect(described.at(-1)).toBe(
+      '2 more changed modules have co-change partners this change leaves alone.',
+    );
+    expect(notices(root, [indexOf('hub')]).map((notice) => notice.match(/src\/\w+/gu))).toEqual([
+      ['src/hub', 'src/alpha', 'src/bravo', 'src/charlie'],
+    ]);
+  });
+});

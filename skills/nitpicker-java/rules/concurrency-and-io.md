@@ -151,6 +151,8 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
   inject the bean (`pmd/HandBuiltBean`).
 - A service, repository, controller or component takes its outbound client as a constructor parameter and does not
   build one (`pmd/SelfBuiltClient`).
+- In a Spring Security chain, write the narrower `requestMatchers` rule before the broader one: the first match wins,
+  so `"/api/**"` before `"/api/admin/**"` leaves the admin rule unused (`pmd/SpringSecurityShadowedMatcher`).
 - In a Spring Boot application with Actuator or tracing, build an HTTP client with its own timeouts from the injected
   `RestClient.Builder`, `WebClient.Builder` or `RestTemplateBuilder`, so its calls are still measured and traced
   (`pmd/HttpClientWithoutBootBuilder`).

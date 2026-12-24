@@ -1,0 +1,32 @@
+{
+  "id": "disjoint-consumer-groups",
+  "comparedWith": "every other engine rule that needs no types",
+  "status": "not-supported",
+  "reasons": [
+    "no case shows a problem that today's rules miss"
+  ],
+  "counts": {
+    "true": 0,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "nitpicker",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

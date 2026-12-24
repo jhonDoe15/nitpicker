@@ -1,0 +1,18 @@
+{
+  "c05675ff4f79": {
+    "verdict": "true",
+    "reason": "Seeded constant in the middle of an enum stored by position; the enum's own documentation says the order is what is stored."
+  },
+  "069eba516ed9": {
+    "verdict": "true",
+    "reason": "Seeded reorder of an enum stored by position."
+  },
+  "52b4466ce97f": {
+    "verdict": "unrelated",
+    "reason": "A null-marking finding on the same line."
+  },
+  "e626a208b37c": {
+    "verdict": "unrelated",
+    "reason": "A null-marking finding on the same line."
+  }
+}

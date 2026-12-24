@@ -19,6 +19,11 @@ const SHARED_PHRASES = [
 ];
 
 describe('the fix loop', () => {
+  it('refuses a preset without slots and a snippet without its heading', () => {
+    expect(() => applySkillSection('cobol')).toThrow('No fix loop slots for cobol');
+    expect(() => applySnippetSections('# Notes\n')).toThrow('Missing heading ### Run it');
+  });
+
   it('has slots for every preset', () => {
     expect(SLOTS.map((slots) => slots.preset).toSorted()).toEqual(
       [...SUPPORTED_PRESETS].toSorted(),

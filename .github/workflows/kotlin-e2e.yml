@@ -18,6 +18,7 @@ on:
       - '.github/maven-retries.txt'
       - 'nitpicker.config.json'
       - 'scripts/test-shards/**'
+      - 'scripts/test-coverage/**'
       - 'languages/typescript/adapters/test-runners/vitest/test-timeouts-setup.mts'
       - 'evals/**/*.test.mjs'
       - 'evals/**/*.test.mts'
@@ -184,8 +185,18 @@ jobs:
             echo "NITPICKER_TEST_SELECTION=$RUNNER_TEMP/selection.json" >> "$GITHUB_ENV"
           fi
       - name: Kotlin end-to-end suite
-        run: npm run test:kotlin -- --no-file-parallelism --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=json --outputFile=reports/kotlin-e2e/shard-${{ matrix.shard }}.json
+        run: >-
+          node scripts/test-coverage/e2e/run-recorded.mts reports/e2e-coverage
+          npm run test:kotlin -- --no-file-parallelism --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=json --outputFile=reports/kotlin-e2e/shard-${{ matrix.shard }}.json
+          --coverage --coverage.reporter=json --coverage.reportsDirectory=reports/e2e-coverage/coverage --coverage.reportOnFailure
         if: env.SHARD_RUNS == 'true'
+      - uses: actions/upload-artifact@v7.0.2
+        if: always() && env.SHARD_RUNS == 'true'
+        with:
+          name: e2e-coverage-kotlin-${{ matrix.shard }}
+          path: reports/e2e-coverage/e2e-coverage.json
+          overwrite: true
+          if-no-files-found: warn
       - uses: actions/cache/save@v5.1.0
         if: ${{ env.SHARD_RUNS == 'true' && (success() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.maven-cache.outputs.cache-hit != 'true') }}
         with:

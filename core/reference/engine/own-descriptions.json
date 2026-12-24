@@ -7,6 +7,7 @@
     "HandBuiltBean": "new on a Spring component of this build that has injected fields, lifecycle callbacks or proxy annotations, outside bean methods, configurations and factories.",
     "SelfBuiltClient": "A Spring stereotype class that builds its own outbound client (OkHttp, JDK or Apache HTTP, Kafka, a pool, a cloud SDK) and keeps it, with no way to pass one in.",
     "HttpClientWithoutBootBuilder": "Set-up code of a Boot application with Actuator or tracing that gives a RestClient, WebClient or RestTemplate its own timeouts without the auto-configured builder, so the client is not instrumented.",
+    "SpringSecurityShadowedMatcher": "A Spring Security authorization rule with a path that an earlier rule of the same chain already matches, with another access, so it never applies there.",
     "ThreadLocalNeverRemoved": "A private or package-private ThreadLocal, InheritableThreadLocal or Netty FastThreadLocal field that main code sets and never removes, read across every main file of the module.",
     "RequireExplicitNullMarking": "A top-level class with neither @NullMarked nor @NullUnmarked on it, its package or its module (NullAway).",
     "JSpecifyUnrecognizedAnnotationLocation": "A JSpecify @Nullable or @NonNull in a place where JSpecify gives it no meaning (NullAway).",

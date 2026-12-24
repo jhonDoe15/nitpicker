@@ -291,6 +291,15 @@ describe('field limits that disagree', () => {
     expect(requestBoundNames(['rest/Admin.java'], () => undefined)).toEqual(new Set());
   });
 
+  it('skips a listed source file that cannot be read', () => {
+    const findings = fieldLimitFindings('repository-hygiene', {
+      projectRoot: import.meta.dirname,
+      files: ['Gone.java'],
+    });
+
+    expect(findings).toEqual([]);
+  });
+
   it('reports Go structs with gorm size and validate tags', () => {
     const findings = check({
       'internal/owner.go':

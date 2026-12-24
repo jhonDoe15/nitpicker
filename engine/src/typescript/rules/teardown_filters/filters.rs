@@ -1,5 +1,5 @@
 //! The names a `where` filter reads, and whether a name is still unset when the code that assigns it never ran.
-use super::in_setup;
+use super::{in_setup, set_by_outer_setup};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::test_values::is_write;
@@ -62,7 +62,7 @@ pub fn filtered_names<'v>(scopes: &Scopes<'_, 'v>, argument: Node<'v>) -> Vec<(S
 }
 
 /// A `let` or `var` declared outside the teardown without a value, or as `undefined`, that only setup hooks and
-/// tests assign.
+/// tests assign, none of them the one-time setup of a suite around the teardown's.
 pub fn unset_until_later(scopes: &Scopes, symbol: SymbolId, teardown: Node) -> bool {
     let definitions = scopes.defs(symbol);
     let [definition] = definitions.as_slice() else { return false };
@@ -72,5 +72,7 @@ pub fn unset_until_later(scopes: &Scopes, symbol: SymbolId, teardown: Node) -> b
         return false;
     }
     let writes: Vec<_> = scopes.references(symbol).into_iter().filter(|reference| is_write(reference) && reference.identifier != definition.name).collect();
-    !writes.is_empty() && writes.iter().all(|write| !teardown.contains(write.identifier) && in_setup(write.identifier))
+    !writes.is_empty()
+        && writes.iter().all(|write| !teardown.contains(write.identifier) && in_setup(write.identifier))
+        && !writes.iter().any(|write| set_by_outer_setup(write.identifier, teardown))
 }

@@ -101,3 +101,44 @@ describe('a Play plugin imported by a wildcard', () => {
     );
   });
 });
+
+function job(name: string, annotation: string, rest = ''): string {
+  return `package quokka;
+import play.jobs.Job;
+import play.jobs.OnApplicationStart;
+${annotation}
+public class ${name} extends Job {
+  static int gear;
+  @Override public void doJob() {
+    gear = 1;
+  }
+  ${rest}
+}
+`;
+}
+
+describe('Play application-start jobs', () => {
+  it('counts the job that runs before requests', () => {
+    expect(atStartup({ Seeder: job('Seeder', '@OnApplicationStart') })).toEqual({ Seeder: true });
+  });
+
+  it('keeps asynchronous, scheduled, unmarked and constructed jobs', () => {
+    const files = {
+      Later: job('Later', '@OnApplicationStart(async = true)'),
+      Repeating: job('Repeating', '@OnApplicationStart @play.jobs.Every("1h")'),
+      Plain: job('Plain', ''),
+      Rescheduled: job('Rescheduled', '@OnApplicationStart', 'void again() { this.in(30); }'),
+      Escaping: job(
+        'Escaping',
+        '@OnApplicationStart',
+        'void share(Pool pool) { pool.take(this); }',
+      ),
+      Again: job('Again', '@OnApplicationStart', 'static void rerun() { new Again().now(); }'),
+      Parent: job('Parent', '@OnApplicationStart', 'void again() { super.in(30); }'),
+      Outer: job('Outer', '@OnApplicationStart', 'void again() { Outer.this.in(30); }'),
+      Deferred: job('Deferred', '@OnApplicationStart(async = Settings.ASYNC)'),
+    };
+
+    expect(Object.values(atStartup(files))).not.toContain(true);
+  });
+});
