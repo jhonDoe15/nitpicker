@@ -267,17 +267,18 @@ describe('Go branches the profile cannot answer', () => {
 });
 
 describe('the label of a long Go branch arm', () => {
-  it('is cut after sixty characters', () => {
+  it('is cut after sixty characters and kept whole at sixty', () => {
     const branch = {
       file: 'shop/grade.go',
       function: 'Grade',
       at: at(1, 1),
-      arms: [arm(`${'a'.repeat(60)}b`, at(1, 1))],
+      arms: [arm(`${'a'.repeat(60)}b`, at(1, 1)), arm('c'.repeat(60), at(1, 1))],
     };
     const block = { start: at(1, 1), end: at(2, 1), statements: 1, count: 2 };
 
     expect(branchOutcomes(branch, [block], { counted: true })).toEqual([
       { label: `${'a'.repeat(60)}… (line 1)`, count: 2 },
+      { label: `${'c'.repeat(60)} (line 1)`, count: 2 },
     ]);
   });
 });

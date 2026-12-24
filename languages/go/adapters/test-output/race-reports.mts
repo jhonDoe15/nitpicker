@@ -72,9 +72,9 @@ function accessFrame(lines: readonly string[], start: number, module: RaceModule
   const stack = lines.slice(start + 1, end === -1 ? lines.length : end);
   const frames = stack.flatMap((name, index) => {
     const groups = FRAME_FILE.exec(stack[index + 1] ?? '')?.groups;
-    return groups === undefined
-      ? []
-      : [frameOf(name, { file: groups['file'] ?? '', line: groups['line'] ?? '' }, module)];
+    const position =
+      groups === undefined ? undefined : { file: groups['file'] ?? '', line: groups['line'] ?? '' };
+    return position === undefined ? [] : [frameOf(name, position, module)];
   });
   return frames.find(({ file }) => file !== undefined) ?? frames[0] ?? UNKNOWN;
 }

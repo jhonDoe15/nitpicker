@@ -269,6 +269,19 @@ describe('mutant files and their runners', () => {
     expect(status).toBe('CompileError');
   });
 
+  it('counts a mutant as killed when a test of a package that built fails', () => {
+    const project = snapshot([]);
+    const failure = { Action: 'fail', Package: 'example.com/shop/shop', Test: 'TestFee' };
+    const spawn = () => ({ status: 1, stdout: JSON.stringify(failure) });
+
+    const status = runMutant(
+      { ...project, spawn, environment: {}, settings: {} },
+      { mutant: mutant({}), directory: '0', packages: [], seconds: new Map() },
+    );
+
+    expect(status).toBe('Killed');
+  });
+
   it('finds no runner for a file of no package', () => {
     const packages = { files: new Map(), tested: new Set<string>() };
     expect(runnersOf(new Map(), packages, 'shop/fee.go')).toEqual([]);
