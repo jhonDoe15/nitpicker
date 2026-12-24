@@ -155,6 +155,8 @@ nitpicker-engine call-sites --out <file> --project <folder> --files <list> [--la
 nitpicker-engine context --language java|rust|typescript --out <file> --project <folder> --files <list> [--packages <file>]"),
     internal("mirrored-expectations", "tests whose expected value repeats the code under test", "\
 nitpicker-engine mirrored-expectations --root <folder> --files <list> [--out <file>]"),
+    internal("mock-assertions", "tests that assert what a mock returns", "\
+nitpicker-engine mock-assertions --root <folder> --files <list> [--out <file>]"),
     internal("migrations", "migrations and stored enums a change breaks, read against the base", "\
 nitpicker-engine migrations --root <folder> --files <list> --base <folder> --base-files <list> [--stored-json] [--out <file>]
   --stored-json also reports persisted-json-changed, types stored as JSON that old rows no longer fit
