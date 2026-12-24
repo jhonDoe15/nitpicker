@@ -14,17 +14,23 @@ import type {
 const PRIVATE = 'private';
 const NOT_INHERITED = new Set(['abstract', PRIVATE]);
 
+function directlyAbove(view: SpringView, { file, declared }: ProjectClass): ProjectClass[] {
+  const scope = view.scopedTo(file);
+  return declared.supers
+    .map((text) => scope.projectClass(typeName(text)))
+    .filter((above) => above !== undefined);
+}
+
 function withClassesAbove(view: SpringView, declared: ClassFact): ProjectClass[] {
   const found: ProjectClass[] = [{ file: view.file, declared }];
   const seen = new Set([declared.qualified]);
-  for (const { file, declared: below } of found) {
-    const scope = view.scopedTo(file);
-    for (const text of below.supers) {
-      const above = scope.projectClass(typeName(text));
-      if (above !== undefined && !seen.has(above.declared.qualified)) {
-        seen.add(above.declared.qualified);
-        found.push(above);
-      }
+  for (const below of found) {
+    const unseen = directlyAbove(view, below).filter(
+      (above) => !seen.has(above.declared.qualified),
+    );
+    for (const above of unseen) {
+      seen.add(above.declared.qualified);
+      found.push(above);
     }
   }
   return found;
