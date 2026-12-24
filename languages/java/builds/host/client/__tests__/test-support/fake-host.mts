@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
-import { HOST_MAIN_CLASS } from '../../config/host-config.mts';
+import { HOST_MAIN_CLASS } from '../../../config/host-config.mts';
 
 const IDLE_FOREVER = 'setTimeout(() => {}, 600000)';
 

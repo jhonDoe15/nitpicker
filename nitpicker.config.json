@@ -13,7 +13,7 @@
       "languages/go/adapters/near-duplicates/go-trees-process.mts",
       "languages/java/maven/parallel/tool-supervisor.mts",
       "languages/java/maven/parallel/calls/tool-calls-worker.mts",
-      "languages/java/builds/host/client/host-connect-main.mts",
+      "languages/java/builds/host/client/host-exchange-worker.mts",
       "languages/typescript/adapters/mutation-checker/watch/watch-delays-main.mts",
       "languages/java/builds/host/gradle/host-job.mts",
       "languages/java/builds/host/calls/node-calls.mts",
@@ -77,6 +77,7 @@
       "languages/typescript/adapters/dependency-graph/graph-entry/graph-entry.mts",
       "languages/java/builds/host/calls/test-support/call-targets.mts",
       "languages/java/maven/parallel/test-support/marker-tools.mts",
+      "shared/processes/workers/test-support/probe-worker.mts",
       "languages/typescript/adapters/quality-areas/knip/runs/knip-runs.mts"
     ]
   },
@@ -1076,11 +1077,6 @@
       "rule": "nitpicker/report-module-load-effects",
       "paths": ["languages/typescript/preset/eslint-config/i18n/test-support/i18n-cases.mts"],
       "reason": "Test cases need the loaded i18n config while the test file is collected."
-    },
-    {
-      "rule": "nitpicker/no-buffered-growing-output",
-      "paths": ["languages/java/builds/host/client/host-client.mts"],
-      "reason": "The output is the one reply of the build host to one request, capped at MAX_REPLY_BYTES."
     },
     {
       "rule": "nitpicker/no-buffered-growing-output",
