@@ -1,23 +1,18 @@
 {
   "id": "rust-handwritten-derive",
   "comparedWith": "every other engine rule",
-  "status": "not-supported",
-  "reasons": [
-    "4 findings are not judged",
-    "no case shows a problem that today's rules miss"
-  ],
+  "status": "supported",
+  "reasons": [],
   "counts": {
-    "true": 0,
+    "true": 4,
     "false": 0,
     "debatable": 0,
     "same": 0,
     "unrelated": 0,
     "other": 0,
-    "unjudged": 4
+    "unjudged": 0
   },
-  "missed": [
-    "nushell-clone"
-  ],
+  "missed": [],
   "cases": [
     {
       "name": "nushell-clone",
@@ -30,7 +25,7 @@
           "file": "crates/nu-utils/src/strings/shared.rs",
           "line": 115,
           "message": "This `impl Clone for SharedString` does what `#[derive(Clone)]` does: derive it, so there is no impl to keep in step with the struct.",
-          "verdict": "unjudged"
+          "verdict": "true"
         },
         {
           "key": "4c9bdd251896",
@@ -38,7 +33,7 @@
           "file": "crates/nu-utils/src/strings/shared.rs",
           "line": 182,
           "message": "This `impl PartialEq for SharedString` does what `#[derive(PartialEq)]` does: derive it, so a field added later is not left out.",
-          "verdict": "unjudged"
+          "verdict": "true"
         },
         {
           "key": "4d97e7531cab",
@@ -46,7 +41,7 @@
           "file": "crates/nu-utils/src/strings/unique.rs",
           "line": 112,
           "message": "This `impl Clone for UniqueString` does what `#[derive(Clone)]` does: derive it, so there is no impl to keep in step with the struct.",
-          "verdict": "unjudged"
+          "verdict": "true"
         },
         {
           "key": "b95aa01af21f",
@@ -54,13 +49,13 @@
           "file": "crates/nu-utils/src/strings/unique.rs",
           "line": 179,
           "message": "This `impl PartialEq for UniqueString` does what `#[derive(PartialEq)]` does: derive it, so a field added later is not left out.",
-          "verdict": "unjudged"
+          "verdict": "true"
         }
       ],
       "after": [],
       "today": [],
-      "caught": "no",
-      "newVsToday": "no",
+      "caught": "yes",
+      "newVsToday": "yes",
       "silentAfterFix": "yes",
       "unread": []
     },

@@ -1,10 +1,8 @@
 {
   "id": "leftover-async-work-rust",
-  "comparedWith": "every other engine rule",
-  "status": "not-supported",
-  "reasons": [
-    "no case shows a problem that today's rules miss"
-  ],
+  "comparedWith": "nothing: a fact is checked for wrong rows, not for what it adds",
+  "status": "fact-holds",
+  "reasons": [],
   "counts": {
     "true": 14,
     "false": 0,

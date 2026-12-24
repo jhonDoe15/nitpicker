@@ -1,0 +1,76 @@
+{
+  "id": "message-starts",
+  "comparedWith": "nothing: a fact is checked for wrong rows, not for what it adds",
+  "status": "fact-holds",
+  "reasons": [],
+  "counts": {
+    "true": 4,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "jms-mailbox",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "872b8eb3e2e6",
+          "rule": "_LeftoverWork",
+          "file": "complete/src/main/java/hello/Application.java",
+          "line": 49,
+          "message": "Application.main|message|hello/Receiver.receiveMessage(Lhello/Email;)V|mailbox|",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "kafka-topic",
+      "kind": "sample",
+      "total": 3,
+      "findings": [
+        {
+          "key": "e0bbe7fe7f32",
+          "rule": "_LeftoverWork",
+          "file": "samples/sample-01/src/main/java/com/example/Application.java",
+          "line": 68,
+          "message": "Application.listen|executor|com/example/Application.lambda$listen$0()V|Application.exec|open",
+          "verdict": "true"
+        },
+        {
+          "key": "58dfeb405cff",
+          "rule": "_LeftoverWork",
+          "file": "samples/sample-01/src/main/java/com/example/Application.java",
+          "line": 74,
+          "message": "Application.dltListen|executor|com/example/Application.lambda$dltListen$1()V|Application.exec|open",
+          "verdict": "true"
+        },
+        {
+          "key": "4883431a856f",
+          "rule": "_LeftoverWork",
+          "file": "samples/sample-01/src/main/java/com/example/Controller.java",
+          "line": 28,
+          "message": "Controller.sendFoo|message|com/example/Application.listen(Lcom/common/Foo2;)V|topic1|",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

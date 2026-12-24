@@ -3,17 +3,16 @@
   "comparedWith": "every other engine rule that needs no types",
   "status": "not-supported",
   "reasons": [
-    "8 findings are not judged",
     "no case shows a problem that today's rules miss"
   ],
   "counts": {
-    "true": 0,
+    "true": 8,
     "false": 0,
     "debatable": 0,
     "same": 0,
     "unrelated": 0,
     "other": 0,
-    "unjudged": 8
+    "unjudged": 0
   },
   "missed": [],
   "cases": [
@@ -28,7 +27,7 @@
           "file": "packages/excalidraw/snapping.ts",
           "line": 446,
           "message": "`getGapSnaps` returns a value and all 2 calls drop it. Stop building the value, or make a caller use it.",
-          "verdict": "unjudged"
+          "verdict": "true"
         },
         {
           "key": "4b73afee2792",
@@ -36,7 +35,7 @@
           "file": "packages/excalidraw/snapping.ts",
           "line": 636,
           "message": "`getPointSnaps` returns a value and all 6 calls drop it. Stop building the value, or make a caller use it.",
-          "verdict": "unjudged"
+          "verdict": "true"
         },
         {
           "key": "4ca4f43ab5ec",
@@ -44,7 +43,7 @@
           "file": "packages/math/src/pointsOnCurve.ts",
           "line": 58,
           "message": "`getPointsOnBezierCurveWithSplitting` returns a value and all 3 calls drop it. Stop building the value, or make a caller use it.",
-          "verdict": "unjudged"
+          "verdict": "true"
         }
       ],
       "after": [],
@@ -65,7 +64,7 @@
           "file": "app/utils/i18n.ts",
           "line": 18,
           "message": "`initI18n` returns a value and all 2 calls drop it. Stop building the value, or make a caller use it.",
-          "verdict": "unjudged"
+          "verdict": "true"
         },
         {
           "key": "4b2f0dda6fd5",
@@ -73,7 +72,7 @@
           "file": "server/commands/documentDuplicator.ts",
           "line": 100,
           "message": "`documentsDuplicator` returns a value and its only call drops it. Stop building the value, or make a caller use it.",
-          "verdict": "unjudged"
+          "verdict": "true"
         },
         {
           "key": "4d31c18f40a8",
@@ -81,7 +80,7 @@
           "file": "server/utils/i18n.ts",
           "line": 28,
           "message": "`initI18n` returns a value and all 3 calls drop it. Stop building the value, or make a caller use it.",
-          "verdict": "unjudged"
+          "verdict": "true"
         },
         {
           "key": "611a288dc219",
@@ -89,7 +88,7 @@
           "file": "shared/editor/lib/emoji.ts",
           "line": 53,
           "message": "`loadEmojiData` returns a value and all 2 calls drop it. Stop building the value, or make a caller use it.",
-          "verdict": "unjudged"
+          "verdict": "true"
         }
       ],
       "after": [],
@@ -110,7 +109,7 @@
           "file": "packages/prisma/seed/analytics-seed.ts",
           "line": 585,
           "message": "`seedDocument` returns a value and its only call drops it. Stop building the value, or make a caller use it.",
-          "verdict": "unjudged"
+          "verdict": "true"
         }
       ],
       "after": [],
