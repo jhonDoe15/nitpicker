@@ -1,5 +1,5 @@
 //! `memo-key-inputs.mts`: the parameters a cached value depends on that its cache key leaves out.
-use super::entries::changed::is_changed_entry;
+use super::entries::changed::{Inputs, is_changed_entry, is_computed};
 use super::entries::stores::{receiver_text, stores_under, Store};
 use super::memo_calls::{is_cleared_in_file, member_root, outlives_call, returns_cached};
 use super::scope_names::{enclosing_function, is_auth_name, is_callee_use, reached_variables};
@@ -100,7 +100,15 @@ struct Cache<'c, 'a, 'v> {
 }
 
 impl<'v> Cache<'_, '_, 'v> {
-    fn missing_for(&self, store: &Store<'v>) -> Option<Missing<'v>> {
+    /// `isItemOfEntry`: the store changes the entry, or makes the first one with the item that another store adds.
+    fn is_item_of_entry(&self, store: &Store<'v>, stores: &[Store<'v>], inputs: Inputs) -> bool {
+        let changes = |store: &Store<'v>| is_changed_entry(self.scopes, self.function, store, inputs);
+        let receiver = receiver_text(self.text, store.setter);
+        let mut others = stores.iter().filter(|other| other.setter != store.setter && receiver_text(self.text, other.setter) == receiver);
+        changes(store) || (!is_computed(self.scopes, self.function, inputs, store.value) && others.any(changes))
+    }
+
+    fn missing_for(&self, store: &Store<'v>, stores: &[Store<'v>]) -> Option<Missing<'v>> {
         if !outlives_call(self.scopes, self.function, store.setter) || !returns_cached(self.scopes, self.function, &store.readers) {
             return None;
         }
@@ -115,7 +123,7 @@ impl<'v> Cache<'_, '_, 'v> {
             .collect();
         let silent = missing.is_empty()
             || receiver_text(self.text, store.setter).is_some_and(|receiver| is_cleared_in_file(self.view, self.text, receiver))
-            || is_changed_entry(self.scopes, self.function, store, &missing);
+            || self.is_item_of_entry(store, stores, Inputs { missing: &missing, in_key: &key_inputs });
         let names = missing.iter().map(|input| self.scopes.name(*input).to_string()).collect();
         (!silent).then_some(Missing { call: store.setter, names })
     }
@@ -139,5 +147,6 @@ pub fn missing_inputs<'v>(scopes: &Scopes<'_, 'v>, view: &View, text: &str, decl
         function,
         parameters: parameter_symbols(scopes, function),
     };
-    stores_under(scopes, text, symbol).iter().filter_map(|store| cache.missing_for(store)).collect()
+    let stores = stores_under(scopes, text, symbol);
+    stores.iter().filter_map(|store| cache.missing_for(store, &stores)).collect()
 }

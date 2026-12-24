@@ -18,7 +18,7 @@ import {
 } from './scope-names.mts';
 import type { FunctionNode } from '../typed/syntax-views.mts';
 import { receiverText, storesUnder, type MethodCall, type StoreCall } from './memo/cache-calls.mts';
-import { isChangedEntry } from './memo/changed-entry.mts';
+import { isChangedEntry, isComputed } from './memo/changed-entry.mts';
 
 export type MissingInput = { readonly call: TSESTree.CallExpression; readonly names: string[] };
 
@@ -184,6 +184,7 @@ function returnsCached(
   );
 }
 
+type Stores = { readonly store: StoreCall; readonly others: readonly StoreCall[] };
 type CacheContext = {
   readonly sourceCode: SourceCode;
   readonly fn: FunctionNode;
@@ -202,7 +203,20 @@ function isClearedInFile(sourceCode: SourceCode, receiver: string): boolean {
   );
 }
 
-function missingFor(context: CacheContext, store: StoreCall): MissingInput | undefined {
+function isItemOfEntry(
+  context: CacheContext,
+  { store, others }: Stores,
+  inputs: Parameters<typeof isChangedEntry>[2],
+): boolean {
+  return (
+    isChangedEntry(context, store, inputs) ||
+    (!isComputed(context, inputs, store.value) &&
+      others.some((other) => isChangedEntry(context, other, inputs)))
+  );
+}
+
+function missingFor(context: CacheContext, stores: Stores): MissingInput | undefined {
+  const { store } = stores;
   const { sourceCode, fn, scope, parameters } = context;
   const { setter, readers } = store;
   if (!(outlivesCall(sourceCode, setter, scope) && returnsCached(sourceCode, fn, readers))) {
@@ -219,7 +233,7 @@ function missingFor(context: CacheContext, store: StoreCall): MissingInput | und
   const isSilent =
     missing.length === 0 ||
     isClearedInFile(sourceCode, receiverText(sourceCode, setter)) ||
-    isChangedEntry(context, store, new Set(missing));
+    isItemOfEntry(context, stores, { missing: new Set(missing), inKey: keyInputs });
   return isSilent ? undefined : { call: setter, names: missing.map(({ name }) => name) };
 }
 
@@ -234,8 +248,13 @@ export function missingInputs(
   }
   const scope = sourceCode.getScope(fn);
   const context = { sourceCode, fn, scope, parameters: parameterVariables(scope) };
-  return storesUnder(sourceCode, variable).flatMap((store) => {
-    const found = missingFor(context, store);
+  const stores = storesUnder(sourceCode, variable);
+  return stores.flatMap((store) => {
+    const receiver = receiverText(sourceCode, store.setter);
+    const others = stores.filter(
+      (other) => other !== store && receiverText(sourceCode, other.setter) === receiver,
+    );
+    const found = missingFor(context, { store, others });
     return found === undefined ? [] : [found];
   });
 }

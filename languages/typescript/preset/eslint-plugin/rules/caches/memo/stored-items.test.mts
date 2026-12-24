@@ -33,6 +33,10 @@ typescriptRuleTester().run('no-incomplete-cache-key with stored items', rule, {
     inFunction(
       'const list = JSON.parse(items.get(key) ?? "[]"); items.set(key, JSON.stringify([...list, data])); return list;',
     ),
+    known('if (known) { items.set(key, { ...known, data }); } else { items.set(key, { data }); }'),
+    known('items.set(key, { ...known, total: known.total + rate(a, data) });'),
+    known('const count = known.count + 1; items.set(key, { count, late: check(a, count, data) });'),
+    known('items.set(key, append(a, known, data));'),
     'import { store } from "./store.ts"; export async function f(a: string, data: string) { const key = `item:${a}`; const known = await store.get("items", key); if (known?.closed) return known; await store.set("items", key, { ...known, data }); return known; }',
     'import { store } from "./store.ts"; export async function f(a: string, b: string) { const space = `items:${a}`; const known = await store.get(space, b); if (known) return known; const made = await load(a, b); await store.set(space, b, made); return made; }',
     'import { store } from "./store.ts"; export async function f(a: string, b: string) { const key = `item:${a}`; const known = await store.get(b, key); if (known) return known; const made = await load(a, b); await store.set(b, key, made, { ttl: 5 }); return made; }',
@@ -42,6 +46,18 @@ typescriptRuleTester().run('no-incomplete-cache-key with stored items', rule, {
   ]),
   invalid: [
     ...invalid('`data`', [
+      known(
+        'const value = convert(a, b, data); items.set(key, { value, uses: (known?.uses ?? 0) + 1 });',
+      ),
+      known('items.set(key, { ...known, value: convert(a, b, data) });'),
+      known('items.set(key, convert(a, b, data, items.get(key)));'),
+      known('items.set(key, convert(a, b, data, known));'),
+      known(
+        'if (known) { items.set(key, { ...known, data }); } else { items.set(key, load(a, data)); }',
+      ),
+      known(
+        'if (known) { items.set(key, { ...known, data }); } else { other.set(key, known); items.set(key, load(a, data)); }',
+      ),
       known('items.set(key, known ?? (await load(a, data)));'),
       known('items.set(key, known || (await load(a, data)));'),
       known('items.set(key, known ? known : await load(a, data));'),

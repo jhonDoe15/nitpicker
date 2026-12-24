@@ -7,10 +7,15 @@ import type { StoreCall } from './cache-calls.mts';
 type Part = { readonly expression: TSESTree.Node; readonly target: Variable | undefined };
 type Use = { readonly node: TSESTree.Node; readonly part: Part };
 type Names = { readonly sourceCode: SourceCode; readonly scope: TSESLint.Scope.Scope };
-type Entry = Names & {
-  readonly inputs: ReadonlySet<Variable>;
-  readonly parts: readonly Part[];
+export type Inputs = {
+  readonly missing: ReadonlySet<Variable>;
+  readonly inKey: ReadonlySet<Variable>;
 };
+type Entry = Names &
+  Inputs & {
+    readonly parts: readonly Part[];
+    readonly readers: readonly TSESTree.Node[];
+  };
 
 const COMBINED = 'combined';
 const WHOLE = 'whole';
@@ -36,9 +41,51 @@ function partsOf({ sourceCode, scope }: Names, value: TSESTree.Node): Part[] {
   ];
 }
 
-function readsInput({ sourceCode, scope, inputs }: Entry, node: TSESTree.Node): boolean {
+function reads(
+  { sourceCode, scope }: Names,
+  node: TSESTree.Node,
+  wanted: ReadonlySet<Variable>,
+): boolean {
   return [...reachedVariables(sourceCode, node, scope).keys()].some((variable) =>
-    inputs.has(variable),
+    wanted.has(variable),
+  );
+}
+
+function readsInput(entry: Entry, node: TSESTree.Node): boolean {
+  return reads(entry, node, entry.missing);
+}
+
+function readsEntry(entry: Entry, node: TSESTree.Node): boolean {
+  const { sourceCode, scope, parts, readers } = entry;
+  const reached = reachedVariables(sourceCode, node, scope);
+  const written = parts.filter(({ target }) => target !== undefined && reached.has(target));
+  return [node, ...written.map(({ expression }) => expression)].some((value) =>
+    [...depthFirst(value, nodeChildren)].some((child) => readers.includes(child)),
+  );
+}
+
+/** Whether `value` is computed from the inputs of the key and a missing one, so it is not just a new item. */
+export function isComputed(names: Names, { missing, inKey }: Inputs, value: TSESTree.Node) {
+  return reads(names, value, missing) && reads(names, value, inKey);
+}
+
+function standsBesideNewValue(entry: Entry, child: TSESTree.Node, parent: TSESTree.Node): boolean {
+  if (parent.type === AST_NODE_TYPES.ObjectExpression) {
+    return parent.properties.some(
+      (property) =>
+        property !== child && isComputed(entry, entry, property) && !readsEntry(entry, property),
+    );
+  }
+  if (parent.type !== AST_NODE_TYPES.CallExpression) {
+    return false;
+  }
+  const index = parent.arguments.findIndex((argument) => argument === child);
+  const before = parent.arguments.slice(0, Math.max(index, 0));
+  const after = parent.arguments.slice(index + 1);
+  return (
+    before.some((argument) => readsInput(entry, argument)) &&
+    before.some((argument) => reads(entry, argument, entry.inKey)) &&
+    !after.some((argument) => readsInput(entry, argument))
   );
 }
 
@@ -56,7 +103,8 @@ function placeOf(entry: Entry, { node, part }: Use): string {
       (sibling) => sibling !== child && readsInput(entry, sibling),
     );
     if (isMixed) {
-      return FALLBACKS.has(parent.type) ? APART : COMBINED;
+      const isApart = FALLBACKS.has(parent.type) || standsBesideNewValue(entry, child, parent);
+      return isApart ? APART : COMBINED;
     }
     path.push(parent);
   }
@@ -86,10 +134,10 @@ function heldUses(entry: Entry, { part }: Use): Use[] {
   return usesOf(entry, target, isAlsoComputed ? own : entry.parts);
 }
 
-function isMadeFrom(entry: Entry, readers: readonly TSESTree.Node[]): boolean {
+function isMadeFrom(entry: Entry): boolean {
   const pending = entry.parts.flatMap((part) =>
     [...depthFirst(part.expression, nodeChildren)]
-      .filter((node) => readers.includes(node))
+      .filter((node) => entry.readers.includes(node))
       .map((node): Use => ({ node, part })),
   );
   const followed = new Set<Variable | undefined>();
@@ -106,12 +154,13 @@ function isMadeFrom(entry: Entry, readers: readonly TSESTree.Node[]): boolean {
   return false;
 }
 
-export function isChangedEntry(
-  names: Names,
-  store: StoreCall,
-  inputs: ReadonlySet<Variable>,
-): boolean {
+/** Whether the store changes the entry that was read, so that the missing inputs only add to it. */
+export function isChangedEntry(names: Names, store: StoreCall, inputs: Inputs): boolean {
   const { sourceCode, scope } = names;
-  const reads = store.readers.filter(({ callee }) => sourceCode.getText(callee.property) === 'get');
-  return isMadeFrom({ sourceCode, scope, inputs, parts: partsOf(names, store.value) }, reads);
+  const readers = store.readers.filter(
+    ({ callee }) => sourceCode.getText(callee.property) === 'get',
+  );
+  const { missing, inKey } = inputs;
+  const parts = partsOf(names, store.value);
+  return isMadeFrom({ sourceCode, scope, missing, inKey, parts, readers });
 }
