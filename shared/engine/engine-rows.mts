@@ -127,6 +127,10 @@ export function isParseFailure({ rule }: EngineFinding): boolean {
   return rule === PARSE_FAILURE_RULE;
 }
 
+export function isWithoutTypes({ rule }: EngineFinding): boolean {
+  return rule === NO_TYPES_RULE;
+}
+
 export function isOutsideProject({ rule, message }: EngineFinding): boolean {
   return rule === NO_TYPES_RULE && message === OUTSIDE_PROJECT;
 }
@@ -134,7 +138,7 @@ export function isOutsideProject({ rule, message }: EngineFinding): boolean {
 function fallbackLine(finding: EngineFinding, outsideAnswered: (file: string) => boolean): string {
   const { file, rule, message } = finding;
   return isOutsideProject(finding) && outsideAnswered(file)
-    ? `nitpicker: ${file} is not in the TypeScript project, so no rule that needs types runs on it\n`
+    ? `nitpicker: ${file} is not in the TypeScript project, so no rule that cannot answer without types runs on it\n`
     : `nitpicker: ${file} falls back to ESLint (${rule}): ${message}\n`;
 }
 

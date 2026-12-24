@@ -8,12 +8,13 @@ export const STORED_LISTINGS_VARIABLE = 'NITPICKER_PROJECT_LISTINGS';
 
 export const STORED_LISTINGS_OFF = 'off';
 
-const FORMAT = 2;
+const FORMAT = 3;
 
 export type StampedListing = {
   readonly tree: TreeListing;
   readonly folders: string[];
   readonly digests: string[];
+  readonly rootFolders: string[];
   readonly paths: string[];
   readonly times: number[];
   readonly stampedAt: number;
@@ -60,17 +61,29 @@ function itemsIn<Item>(
   return Array.isArray(value) && items.every(accepts) ? items.filter(accepts) : undefined;
 }
 
-const TEXT_LISTS = ['files', 'links', 'submodules', 'gitPaths', 'folders', 'digests'];
+const TEXT_LISTS = [
+  'files',
+  'links',
+  'submodules',
+  'gitPaths',
+  'folders',
+  'digests',
+  'rootFolders',
+] as const;
+type TextLists = Readonly<Record<(typeof TEXT_LISTS)[number], string[]>>;
 const IGNORE_FILE = '.gitignore';
 
 function isStoredFor(record: unknown, top: string): boolean {
   return fieldOf(record, 'format') === FORMAT && fieldOf(record, 'top') === top;
 }
 
-function textListsOf(record: unknown): string[][] | undefined {
-  const lists = TEXT_LISTS.map((name) => itemsIn(fieldOf(record, name), isText));
-  const read = lists.filter((list) => list !== undefined);
-  return read.length === lists.length ? read : undefined;
+function textListsOf(record: unknown): TextLists | undefined {
+  const [files, links, submodules, gitPaths, folders, digests, rootFolders] = TEXT_LISTS.map(
+    (name) => itemsIn(fieldOf(record, name), isText),
+  );
+  return files && links && submodules && gitPaths && folders && digests && rootFolders
+    ? { files, links, submodules, gitPaths, folders, digests, rootFolders }
+    : undefined;
 }
 
 function listingOf(record: unknown, top: string): StampedListing | undefined {
@@ -80,18 +93,17 @@ function listingOf(record: unknown, top: string): StampedListing | undefined {
   if (lists === undefined || times === undefined || typeof stampedAt !== 'number') {
     return undefined;
   }
-  const [files = [], links = [], submodules = [], gitPaths = [], folders = [], digests = []] =
-    lists;
+  const { files, links, submodules, gitPaths, folders, digests, rootFolders } = lists;
   const tree = { files, links: new Set(links), submodules: new Set(submodules), gitPaths };
   const paths = stampedPaths(top, tree, folders);
   return times.length === paths.length && digests.length === folders.length
-    ? { tree, folders, digests, paths, times, stampedAt }
+    ? { tree, folders, digests, rootFolders, paths, times, stampedAt }
     : undefined;
 }
 
 function recordOf(
   top: string,
-  { tree, folders, digests, times, stampedAt }: StampedListing,
+  { tree, folders, digests, rootFolders, times, stampedAt }: StampedListing,
 ): object {
   return {
     format: FORMAT,
@@ -102,6 +114,7 @@ function recordOf(
     gitPaths: tree.gitPaths,
     folders,
     digests,
+    rootFolders,
     times,
     stampedAt,
   };

@@ -125,7 +125,8 @@ describe.skipIf(!enabled)('Maven guard parity and compile modes', () => {
     ).toEqual(['OptionalGet']);
     expect(
       findings
-        .filter((finding) => finding.tool === 'coupling' && finding.path.startsWith('modular/'))
+        .filter(({ tool, metric }) => tool === 'coupling' && metric !== undefined)
+        .filter((finding) => finding.path.startsWith('modular/'))
         .map(
           ({ path: file, metric }) =>
             `${file} ${String(fieldOf(metric, 'name'))} ${String(fieldOf(metric, 'value'))}`,

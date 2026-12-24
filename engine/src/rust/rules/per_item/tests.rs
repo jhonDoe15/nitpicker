@@ -5,11 +5,21 @@ use crate::rust::rules::per_item::regex::RegexPerCall;
 use std::path::PathBuf;
 
 pub fn run(rule: &dyn FileRule, name: &str, manifest: &str, sources: &[(&str, &str)]) -> Vec<(String, usize)> {
+    let file = |path: &str| path.rsplit(['/', '\\']).next().unwrap_or_default().to_string();
+    findings(rule, name, manifest, sources).iter().map(|one| (file(&one.file), one.line)).collect()
+}
+
+pub fn messages(rule: &dyn FileRule, name: &str, manifest: &str, sources: &[(&str, &str)]) -> Vec<String> {
+    findings(rule, name, manifest, sources).into_iter().map(|one| one.message).collect()
+}
+
+fn findings(rule: &dyn FileRule, name: &str, manifest: &str, sources: &[(&str, &str)]) -> Vec<Finding> {
     let root: PathBuf = std::env::temp_dir().join(format!("nitpicker-per-item-{}-{name}", std::process::id()));
     std::fs::create_dir_all(root.join("src")).expect("folder");
     let package = format!("[package]\nname = \"demo\"\nedition = \"2021\"\n[dependencies]\n{manifest}");
     std::fs::write(root.join("Cargo.toml"), package).expect("manifest");
     for (path, text) in sources {
+        std::fs::create_dir_all(root.join(path).parent().expect("parent")).expect("folder");
         std::fs::write(root.join(path), text).expect("source");
     }
     let mut found: Vec<Finding> = Vec::new();
@@ -25,8 +35,7 @@ pub fn run(rule: &dyn FileRule, name: &str, manifest: &str, sources: &[(&str, &s
     rule.finish(project.as_ref(), &mut found);
     std::fs::remove_dir_all(&root).ok();
     found.sort();
-    let file = |path: &str| path.rsplit(['/', '\\']).next().unwrap_or_default().to_string();
-    found.iter().map(|one| (file(&one.file), one.line)).collect()
+    found
 }
 
 #[test]

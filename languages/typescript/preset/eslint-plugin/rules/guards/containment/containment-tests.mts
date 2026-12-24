@@ -13,11 +13,12 @@ import {
   type SourceCode,
 } from '../../typed/node-views.mts';
 import { unwrapOf } from '../../typed/syntax-views.mts';
+import { CONTAINMENT_WRAPPERS, baseOf, isSameBase } from './bases/base-paths.mts';
 import { lastOf } from '../../../../../../../shared/lists/lists.mts';
 
 type Node = TSESTree.Node;
 export const INSIDE = 'inside';
-const OUTSIDE = 'outside';
+export const OUTSIDE = 'outside';
 const PARENT = '..';
 
 type Containment = typeof INSIDE | typeof OUTSIDE;
@@ -28,13 +29,6 @@ export type ContainmentScope = {
   readonly fs: ModuleBindings;
 };
 export type Check = ContainmentScope & { readonly variable: TSESLint.Scope.Variable };
-
-export const CONTAINMENT_WRAPPERS = [
-  AST_NODE_TYPES.TSAsExpression,
-  AST_NODE_TYPES.TSNonNullExpression,
-  AST_NODE_TYPES.TSSatisfiesExpression,
-  AST_NODE_TYPES.ChainExpression,
-];
 
 function lastPiece(scope: ContainmentScope, node: Node): Node | undefined {
   const resolved = resolveConstant(scope.context, node);
@@ -172,14 +166,69 @@ function isParentEquality(check: Check, node: Node, wanted: Containment): boolea
 }
 
 const NEGATED: Record<Containment, Containment> = { [INSIDE]: OUTSIDE, [OUTSIDE]: INSIDE };
+const SIDES: readonly Containment[] = [INSIDE, OUTSIDE];
+const OPERATORS: Record<Containment, string> = { [INSIDE]: '&&', [OUTSIDE]: '||' };
 
-function containment(check: Check, node: Node): Containment | undefined {
+function orNegated(
+  node: Node,
+  read: (test: Node) => Containment | undefined,
+): Containment | undefined {
   const opposite = negated(node);
   if (opposite === undefined) {
-    return directContainment(check, node);
+    return read(node);
   }
-  const direct = directContainment(check, opposite);
-  return direct && NEGATED[direct];
+  const stated = read(opposite);
+  return stated && NEGATED[stated];
+}
+
+function prefixContainment(check: Check, node: Node): Containment | undefined {
+  return orNegated(node, (test) => directContainment(check, test));
+}
+
+function baseTested(check: Check, node: Node, wanted: Containment): Node | undefined {
+  const test = wanted === OUTSIDE ? negated(node) : node;
+  const prefix = test && prefixTest(test)?.prefix;
+  return prefix !== undefined && prefixContainment(check, node) === wanted
+    ? baseOf(check, prefix)
+    : undefined;
+}
+
+function comparesPath(check: Check, node: Node, wanted: Containment): Node | undefined {
+  const test = unwrapOf(node, CONTAINMENT_WRAPPERS);
+  const operators = wanted === INSIDE ? ['===', '=='] : ['!==', '!='];
+  if (test.type !== AST_NODE_TYPES.BinaryExpression || !operators.includes(test.operator)) {
+    return undefined;
+  }
+  if (isPathOf(check, test.left)) {
+    return test.right;
+  }
+  return isPathOf(check, test.right) ? test.left : undefined;
+}
+
+function allowsTheBase(check: Check, node: Node, wanted: Containment): boolean {
+  const operands = logicalOperands(
+    unwrapOf(node, CONTAINMENT_WRAPPERS),
+    OPERATORS[NEGATED[wanted]],
+  );
+  const bases = operands.map((operand) => baseTested(check, operand, wanted));
+  const base = bases.find((found) => found !== undefined);
+  return (
+    base !== undefined &&
+    operands.every((operand, index) => {
+      const compared = bases[index] ?? comparesPath(check, operand, wanted);
+      return compared !== undefined && isSameBase(check.sourceCode, compared, base);
+    })
+  );
+}
+
+function statedContainment(check: Check, node: Node): Containment | undefined {
+  return (
+    prefixContainment(check, node) ?? SIDES.find((wanted) => allowsTheBase(check, node, wanted))
+  );
+}
+
+function containment(check: Check, node: Node): Containment | undefined {
+  return orNegated(node, (test) => statedContainment(check, test));
 }
 
 function logicalOperands(test: Node, operator: string): Node[] {
@@ -192,23 +241,24 @@ function logicalOperands(test: Node, operator: string): Node[] {
   return [...depthFirst<Node>(test, children)].filter((node) => !joins(node));
 }
 
-export function outsideOperands(
+export function checkOperands(
   check: Check,
   test: Node,
+  wanted: Containment,
 ): { readonly node: Node; readonly checks: boolean }[] {
-  return logicalOperands(test, '||')
+  return logicalOperands(test, OPERATORS[wanted])
     .sort((left, right) => left.range[0] - right.range[0])
     .map((node) => ({
       node,
       checks:
-        containment(check, node) === OUTSIDE ||
-        isSeparatorEscape(check, node, OUTSIDE) ||
-        isParentEquality(check, node, OUTSIDE),
+        containment(check, node) === wanted ||
+        isSeparatorEscape(check, node, wanted) ||
+        isParentEquality(check, node, wanted),
     }));
 }
 
 export function proves(check: Check, test: Node, wanted: Containment): boolean {
-  const operands = logicalOperands(test, wanted === OUTSIDE ? '||' : '&&');
+  const operands = logicalOperands(test, OPERATORS[wanted]);
   return (
     operands.some((operand) => containment(check, operand) === wanted) ||
     (operands.some((operand) => isSeparatorEscape(check, operand, wanted)) &&

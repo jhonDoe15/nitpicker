@@ -3868,7 +3868,8 @@
           "subject": "src/shop/Order.kt#Status",
           "groups": [["NEW"]],
           "line": 31,
-          "otherwise": true
+          "otherwise": true,
+          "selects": true
         }
       ],
       "reads": [
@@ -4759,7 +4760,8 @@
         {
           "subject": "src/shop/Order.kt#Status",
           "groups": [["NEW", "PAID"], ["SHIPPED"]],
-          "line": 4
+          "line": 4,
+          "selects": true
         }
       ]
     },
@@ -4790,7 +4792,8 @@
           "subject": "src/shop/Order.kt#Status",
           "groups": [["NEW"]],
           "line": 10,
-          "otherwise": true
+          "otherwise": true,
+          "selects": true
         }
       ],
       "reads": [
@@ -4829,7 +4832,8 @@
           "subject": "src/shop/Order.kt#Account.level",
           "groups": [["gold", "silver"], ["bronze"]],
           "line": 16,
-          "otherwise": true
+          "otherwise": true,
+          "selects": true
         }
       ],
       "reads": [
@@ -5185,6 +5189,152 @@
           "fields": ["note"],
           "decided": ["note"],
           "line": 88
+        }
+      ]
+    },
+    {
+      "id": "src/shop/Rules.kt#answers",
+      "file": "src/shop/Rules.kt",
+      "name": "answers",
+      "line": 94,
+      "kind": "function",
+      "owner": "src/shop/Rules.kt",
+      "exported": true,
+      "params": [
+        {
+          "name": "status",
+          "type": "src/shop/Order.kt#Status"
+        }
+      ],
+      "returns": "Boolean",
+      "decisions": [
+        {
+          "subject": "src/shop/Order.kt#Status",
+          "groups": [["NEW", "PAID"]],
+          "line": 95,
+          "otherwise": true
+        }
+      ]
+    },
+    {
+      "id": "src/shop/Rules.kt#answersInBlocks",
+      "file": "src/shop/Rules.kt",
+      "name": "answersInBlocks",
+      "line": 100,
+      "kind": "function",
+      "owner": "src/shop/Rules.kt",
+      "exported": true,
+      "params": [
+        {
+          "name": "status",
+          "type": "src/shop/Order.kt#Status"
+        }
+      ],
+      "returns": "Boolean",
+      "decisions": [
+        {
+          "subject": "src/shop/Order.kt#Status",
+          "groups": [["NEW", "PAID"]],
+          "line": 101,
+          "otherwise": true
+        }
+      ]
+    },
+    {
+      "id": "src/shop/Rules.kt#answersPartly",
+      "file": "src/shop/Rules.kt",
+      "name": "answersPartly",
+      "line": 107,
+      "kind": "function",
+      "owner": "src/shop/Rules.kt",
+      "exported": true,
+      "params": [
+        {
+          "name": "status",
+          "type": "src/shop/Order.kt#Status"
+        }
+      ],
+      "returns": "Boolean",
+      "decisions": [
+        {
+          "subject": "src/shop/Order.kt#Status",
+          "groups": [["NEW", "PAID"]],
+          "line": 108,
+          "otherwise": true,
+          "selects": true
+        }
+      ]
+    },
+    {
+      "id": "src/shop/Rules.kt#answersOrFails",
+      "file": "src/shop/Rules.kt",
+      "name": "answersOrFails",
+      "line": 113,
+      "kind": "function",
+      "owner": "src/shop/Rules.kt",
+      "exported": true,
+      "params": [
+        {
+          "name": "status",
+          "type": "src/shop/Order.kt#Status"
+        }
+      ],
+      "returns": "Boolean",
+      "decisions": [
+        {
+          "subject": "src/shop/Order.kt#Status",
+          "groups": [["NEW", "PAID"], ["SHIPPED"]],
+          "line": 114,
+          "otherwise": true
+        }
+      ]
+    },
+    {
+      "id": "src/shop/Rules.kt#answersWithIdleArms",
+      "file": "src/shop/Rules.kt",
+      "name": "answersWithIdleArms",
+      "line": 120,
+      "kind": "function",
+      "owner": "src/shop/Rules.kt",
+      "exported": true,
+      "params": [
+        {
+          "name": "status",
+          "type": "src/shop/Order.kt#Status"
+        }
+      ],
+      "returns": "Boolean",
+      "decisions": [
+        {
+          "subject": "src/shop/Order.kt#Status",
+          "groups": [["NEW", "PAID"]],
+          "line": 121,
+          "otherwise": true
+        }
+      ]
+    },
+    {
+      "id": "src/shop/Rules.kt#answersByCall",
+      "file": "src/shop/Rules.kt",
+      "name": "answersByCall",
+      "line": 128,
+      "kind": "function",
+      "owner": "src/shop/Rules.kt",
+      "exported": true,
+      "params": [
+        {
+          "name": "status",
+          "type": "src/shop/Order.kt#Status"
+        }
+      ],
+      "returns": "Boolean",
+      "decisions": [
+        {
+          "subject": "src/shop/Order.kt#Status",
+          "groups": [["NEW", "PAID"]],
+          "line": 129,
+          "otherwise": true,
+          "selects": true
         }
       ]
     },

@@ -26,6 +26,7 @@ const GOOGLE_CHECKS = [
   '  <module name="TreeWalker">',
   '    <module name="GoogleNonConstantFieldName"/>',
   '    <module name="MethodName"><property name="format" value="^[a-z]$"/></module>',
+  '    <module name="IllegalTokenText"><property name="format" value="x"/></module>',
   '    <module name="TodoComment"><property name="id" value="TodoFormat"/></module>',
   '    <module name="WhitespaceAround"/>',
   '    <module name="LeftCurly"/>',
@@ -409,7 +410,8 @@ describe('checkstyleOnEngine', () => {
   });
 
   describe('with a project configuration', () => {
-    const SUPPRESSED = '<suppressions><suppress files="B[.]java" checks="MethodName"/></suppressions>';
+    const SUPPRESSED =
+      '<suppressions><suppress files="B[.]java" checks="MethodName"/></suppressions>';
     const FILTER_MODULE = `<module name="SuppressionFilter"><property name="file" value="\${config_loc}/suppressions.xml"/></module>`;
     function projectSetup(module = '') {
       const config = covered(ALL).replace(

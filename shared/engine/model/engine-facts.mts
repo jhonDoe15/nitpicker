@@ -1,6 +1,6 @@
 import { existsSync, mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { runTemporaryFolder } from '../../processes/run-folder/run-folder.mts';
 import { findEngine } from '../engine-binary.mts';
 import {
   type EngineEnvironment,
@@ -11,6 +11,8 @@ import {
 } from '../engine-run.mts';
 import { readJson } from '../../values/json/json-read.mts';
 import { writeLines } from '../../filesystem.mts';
+import { noteFailedEngine, noteMissingEngine } from '../notices/notice-scope.mts';
+import type { NoticeStep } from '../notices/engine-notices.mts';
 import { removeQuietly } from '../../values/cleanup/remove-quietly.mts';
 
 export type EngineFactsRequest = {
@@ -30,7 +32,7 @@ export function engineAnswer(
   if (binary === undefined) {
     return { ended: NOT_FOUND };
   }
-  const work = mkdtempSync(path.join(tmpdir(), 'nitpicker-design-engine-'));
+  const work = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-design-engine-'));
   try {
     const fileList = path.join(work, 'files.txt');
     const target = path.join(work, 'facts.json');
@@ -51,4 +53,21 @@ export function engineFacts(
   hooks: EngineHooks = {},
 ): unknown {
   return engineAnswer(command, request, hooks).value;
+}
+
+export function notedFacts(
+  {
+    step,
+    command,
+  }: { readonly step: NoticeStep; readonly command: readonly [string, ...string[]] },
+  request: EngineFactsRequest,
+  hooks: EngineHooks = {},
+): unknown {
+  const { value, ended } = engineAnswer(command, request, hooks);
+  if (ended === NOT_FOUND) {
+    noteMissingEngine(step);
+  } else if (value === undefined) {
+    noteFailedEngine(step, command[0], ended);
+  }
+  return value;
 }

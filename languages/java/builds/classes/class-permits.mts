@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { classSummaries, classSummary } from './class-summary.mts';
 import { fieldOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
+import { OTHER_LANGUAGES_REPORT, sourceLines } from './other-languages.mts';
 import { writeLines } from '../../../../shared/filesystem.mts';
 
 type PermitsRun = { readonly classDirectories: unknown; readonly reportDir: string };
@@ -21,4 +22,5 @@ export function runPermits({ classDirectories, reportDir }: PermitsRun): void {
   const summaries = classSummaries(textsOf(classDirectories));
   const lines = summaries.flatMap((summary) => permitsLines(summary));
   writeLines(path.join(reportDir, 'permits.txt'), lines, textOf);
+  writeLines(path.join(reportDir, OTHER_LANGUAGES_REPORT), sourceLines(summaries), textOf);
 }

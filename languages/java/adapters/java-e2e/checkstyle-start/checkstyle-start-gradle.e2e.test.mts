@@ -40,15 +40,16 @@ describe.skipIf(!enabled)('Checkstyle in a default Gradle run of the Spring fixt
   }, 180_000);
 
   it.skipIf(findEngine(process.env) === undefined).each([
-    ['never starts when the engine has every module', [], 'engine'],
+    ['never starts when the engine has every module', [], 'engine', 56],
     [
       'runs only the modules the engine lacks',
       ['FinalClass', 'HideUtilityClassConstructor'],
       'checkstyle',
+      57,
     ],
   ])(
     'with a project config %s, and reports what Checkstyle alone reports',
-    (_label, modules, ran) => {
+    (_label, modules, ran, count) => {
       const fixture = withProjectConfig({ fixture: FIXTURE }, 'MagicNumber', modules);
       const split = checkstyleRun({ gradle }, fixture, process.env);
       runs.push(split);
@@ -56,11 +57,11 @@ describe.skipIf(!enabled)('Checkstyle in a default Gradle run of the Spring fixt
       runs.push(alone);
 
       expect(new Set(split.sets.map((set) => set.ran))).toEqual(new Set([ran]));
-      expect(split.rows.length).toBeGreaterThan(0);
+      expect(split.rows).toHaveLength(count);
       expect(split.rows.filter((row) => row.includes('MagicNumber'))).toEqual([]);
       expect(split.rows).toEqual(alone.rows);
       expect(alone.notices).toEqual([]);
     },
-    240_000,
+    180_000,
   );
 });

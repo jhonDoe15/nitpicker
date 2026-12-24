@@ -70,6 +70,7 @@
     "shared/**/*.mjs",
     "core/tooling/tree-sitter/grammar/*",
     "shared/reference/rules/*.json",
+    "shared/library-behaviours/*.json",
     "languages/**",
     "core/tooling/compilers/*.json",
     "compilers/**",

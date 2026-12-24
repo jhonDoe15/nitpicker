@@ -8,7 +8,7 @@ import { slipCandidates } from './candidates.mts';
 import { appendAll } from '../../../lists/lists.mts';
 import { textOf as valueText } from '../../../values/readers.mts';
 import { chainEnd } from '../../../traversal.mts';
-import { present } from '../../../near-duplicates/tree/nodes.mts';
+import { isOneOf, present } from '../../../near-duplicates/tree/nodes.mts';
 import type { Term } from '../../../logic/typed/term-types.mts';
 import type {
   Fact,
@@ -51,6 +51,17 @@ function shownInputs(found: string): string {
   return shown === '' ? 'some inputs' : shown;
 }
 
+function isConstant(root: Term): boolean {
+  return foldTerm<boolean>(root, (node, children) =>
+    children.length === 0 ? node.kind === 'literal' : children.every(Boolean),
+  );
+}
+
+function overflowPhrase(found: string, operands: readonly Term[]): string {
+  const overflows = 'the subtraction overflows';
+  return operands.every(isConstant) ? overflows : `${overflows} for ${shownInputs(found)}`;
+}
+
 function membersRead(found: string): string {
   return chainEnd(found, (read: string) => {
     const next = read.replaceAll(MEMBER_READ, '$<owner>.$<field>');
@@ -70,7 +81,7 @@ function differenceQuery(candidate: Candidate<'difference'>, scope: FlowScope): 
         ),
         phrase: (found: string) =>
           `\`${nodeText(candidate.node, EXPRESSION)}\` does not compare the operands: ` +
-          `the subtraction overflows for ${shownInputs(found)}`,
+          overflowPhrase(found, [left, right]),
         fix: scope.go
           ? 'Compare the operands directly, or use `cmp.Compare`.'
           : 'Compare the operands directly, or use `Integer.compare`/`Long.compare`.',
@@ -92,7 +103,7 @@ function comparerQuery(candidate: Candidate<'comparer'>, scope: FlowScope): Quer
     ]),
     phrase: (found: string) =>
       `\`${nodeText(candidate.node, EXPRESSION)}\` is not a valid comparison result: ` +
-      `the subtraction overflows for ${shownInputs(found)}`,
+      overflowPhrase(found, [left, right]),
     fix: scope.go
       ? 'Return `cmp.Compare(a, b)` instead of the difference.'
       : 'Return `Integer.compare(a, b)` (or `Long.compare`) instead of the difference.',
@@ -198,7 +209,7 @@ function readsLocal(root: FlowNode, parameters: ReadonlySet<string>): boolean {
 function isApplicable(candidate: SlipCandidate, scan: Scan): boolean {
   const isKnown =
     candidate.kind !== 'remainder' ||
-    (scan.scope.remainders && scan.parameters.has(present(candidate.dividend.value)));
+    (scan.scope.remainders && isOneOf(scan.parameters, candidate.dividend.value));
   return isKnown && !operandsOf(candidate).some((root) => readsLocal(root, scan.parameters));
 }
 

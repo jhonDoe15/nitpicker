@@ -143,31 +143,33 @@ function runsOnce(node: TSESTree.Node, context: Context): boolean {
 }
 
 function outermostLoop(loop: TSESTree.Node, context: Context): TSESTree.Node {
-  let outermost = loop;
-  let outer = enclosingLoop(loop, context)?.loop;
-  while (outer !== undefined) {
-    outermost = outer;
-    outer = enclosingLoop(outer, context)?.loop;
+  const loops = [loop];
+  for (const inner of loops) {
+    const outer = enclosingLoop(inner, context)?.loop;
+    if (outer !== undefined) {
+      loops.push(outer);
+    }
   }
-  return outermost;
+  return loops.at(-1) ?? loop;
 }
 
 function leaves(node: TSESTree.Node, context: Context): boolean {
-  let place = node;
-  let loop = enclosingLoop(node, context)?.loop;
-  while (loop !== undefined) {
+  const places = [node];
+  for (const place of places) {
+    const loop = enclosingLoop(place, context)?.loop;
+    if (loop === undefined) {
+      return runsOnce(place, context);
+    }
     const exit = exitAfter(place, loop, context.sourceCode);
     if (exit === LEAVES_FUNCTION) {
       return runsOnce(outermostLoop(loop, context), context);
     }
     const target = exit?.type === AST_NODE_TYPES.BreakStatement ? jumpTarget(exit) : undefined;
-    if (target === undefined) {
-      return false;
+    if (target !== undefined) {
+      places.push(target);
     }
-    place = target;
-    loop = enclosingLoop(place, context)?.loop;
   }
-  return runsOnce(place, context);
+  return false;
 }
 
 export function leavesItsLoops(node: TSESTree.Node, context: Context): boolean {

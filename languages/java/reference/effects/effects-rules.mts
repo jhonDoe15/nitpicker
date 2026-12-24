@@ -14,6 +14,7 @@ const PATH = ['<helper>', '<call>'];
 const ENTITY = '<Entity>';
 const SAVE = '<repository>.save()';
 const FIND = '<repository>.findBy()';
+const FIND_BY_ID = '<repository>.findById()';
 const WRITE = [SAVE];
 const SAMPLES: readonly (readonly [string, Sample])[] = [
   ['IoCallInLoop', { method: METHOD, kind: 'database', form: 'loop', path: PATH }],
@@ -76,8 +77,18 @@ const SAMPLES: readonly (readonly [string, Sample])[] = [
       entity: ENTITY,
       property: '<property>',
       query: '<repository>.updateStatus()',
-      first: '<repository>.findById()',
-      again: '<repository>.findById()',
+      first: FIND_BY_ID,
+      again: FIND_BY_ID,
+    },
+  ],
+  [
+    'AsyncReadBeforeCommit',
+    {
+      method: METHOD,
+      scope: '@Transactional',
+      entity: ENTITY,
+      write: '<repository>.save()',
+      path: ['<service>.process()', FIND_BY_ID],
     },
   ],
   ['StaticIoAccess', { method: METHOD, holder: HOLDER, kind: 'remote', path: PATH }],

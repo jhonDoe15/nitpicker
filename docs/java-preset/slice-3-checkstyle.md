@@ -76,12 +76,14 @@ legacy method does not take its base.
 
 - **Wildcard imports follow the project.** Wildcard and explicit imports are both valid, so
   the `java.wildcardImports` convention (`explicit` or `wildcard`, default `explicit`) marks a file
-  `wildcard` when it has any wildcard import except a static one in a test source set, and the plurality
-  of files wins. With `wildcard`, `checkstyle/AvoidStarImport` and `errorprone/WildcardImport` are
+  `wildcard` when it has any wildcard import except a static one in a test source set. The project counts
+  as `explicit` only when at least 75% of the files with imports are. Below that it mixes both forms, and a
+  mix is read as `wildcard`, so a few new files never turn every old wildcard into a finding (#5841). With
+  `wildcard`, `checkstyle/AvoidStarImport` and `errorprone/WildcardImport` are
   dropped on Gradle and on Maven alike (the Kotlin preset's Java files too); PMD and google-java-format
   have no such rule. Static wildcards in test sources (`import static org.assertj.core.api.Assertions.*;`)
   are their own convention, `java.testStaticImports`, measured over the test source sets
-  (`src/test`, `src/integrationTest`, ...): with `wildcard`, only star findings on a
+  (`src/test`, `src/integrationTest`, ...) with the same 75%: with `wildcard`, only star findings on a
   `import static` line of a test file are dropped, and the ban stays everywhere else. Pin either in
   `conventions` (see [Configuration](../usage.md#configuration)).
 
@@ -107,8 +109,8 @@ differs from the original tool's:
   `// must never fall through`, `// no fallthrough`) or that uses the idiom `fall through the cracks` (#4602).
 - **An escaped backslash starts no escape sequence.** Checkstyle's IllegalTokenText looks for `\u0009`, `\011` and the
   like anywhere in a literal, so it also reports `"\\u0009"`, which is a backslash followed by the text `u0009`. The engine
-  reports a match only when an even number of backslashes stands before it (#5812). Checkstyle itself, where it still
-  runs, reports both.
+  reports a match only when an even number of backslashes stands before it (#5812). Where
+  Checkstyle itself still runs, nitpicker narrows its pattern the same way.
 - **Columns of hand-written jOOQ tables.** `GoogleNonConstantFieldName` skips an UPPER_CASE instance `TableField`
   of a class that extends `TableImpl` or `CustomTable` in a file that names `org.jooq`, the form jOOQ's generator writes,
   in Checkstyle and on the engine (#4100). Static fields, other types, other classes (a table reached through a

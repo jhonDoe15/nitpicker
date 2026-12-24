@@ -49,6 +49,7 @@ const facts = withCallFacts(
     packagesInfo: loadPackages(projectRoot, layout),
     frameworks: readHeadPolicy(environment).frameworks,
     environment,
+    importers: [],
   },
 );
 const finding: DesignFinding = (found) => [found as unknown as ReturnType<DesignFinding>[number]];

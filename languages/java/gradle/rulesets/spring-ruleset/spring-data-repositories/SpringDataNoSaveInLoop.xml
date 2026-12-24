@@ -7,7 +7,7 @@ let $iterated := function($call) {
     or pmd-java:typeIs('java.util.Map') or pmd-java:typeIs('java.util.Iterator')])
 },
     $loop := function($node) {
-  exists($node/ancestor::*[self::ForStatement or self::ForeachStatement or self::WhileStatement or self::DoStatement]
+  exists($node[not(nitpicker:leavesLoops())]/ancestor::*[self::ForStatement or self::ForeachStatement or self::WhileStatement or self::DoStatement]
     [not(.//MethodCall[@MethodName = 'clear'][*[1][(pmd-java:typeIs('jakarta.persistence.EntityManager') or pmd-java:typeIs('javax.persistence.EntityManager'))]])])
   or exists($node/ancestor::LambdaExpression[not(.//MethodCall[@MethodName = 'clear'][*[1][(pmd-java:typeIs('jakarta.persistence.EntityManager') or pmd-java:typeIs('javax.persistence.EntityManager'))]])][parent::ArgumentList/parent::MethodCall
     [@MethodName = ('forEach', 'forEachOrdered', 'forEachRemaining', 'map', 'peek', 'flatMap', 'mapToObj')][$iterated(.)]])

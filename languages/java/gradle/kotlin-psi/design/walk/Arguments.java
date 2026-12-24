@@ -1,49 +1,45 @@
 package nitpicker.kotlinpsi.design.walk;
 
-import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Consumer;
 import nitpicker.kotlinpsi.design.collect.Uses;
+import nitpicker.kotlinpsi.design.lookup.Arity;
 import nitpicker.kotlinpsi.design.model.Fun;
-import nitpicker.kotlinpsi.design.resolve.Arity;
-import nitpicker.kotlinpsi.design.syntax.Ps;
-import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
-import org.jetbrains.kotlin.psi.*;
+import nitpicker.kotlinpsi.syntax.Nullable;
+import org.jetbrains.kotlin.psi.KtExpression;
+import org.jetbrains.kotlin.psi.ValueArgument;
 
 final class Arguments {
   private final Scope scope;
   private final Uses uses;
-  private final Consumer<PsiElement> visitor;
+  private final Consumer<KtExpression> visitor;
 
-  Arguments(Scope scope, Uses uses, Consumer<PsiElement> visitor) {
+  Arguments(Scope scope, Uses uses, Consumer<KtExpression> visitor) {
     this.scope = scope;
     this.uses = uses;
     this.visitor = visitor;
   }
 
-  void forward(List<? extends ValueArgument> arguments, List<Arity.Arg> args, Fun target) {
-    int[] mapping = target == null ? null : Arity.bind(target.params, args);
-    for (int i = 0; i < arguments.size(); i++) {
-      KtExpression expression = Ps.parens(arguments.get(i).getArgumentExpression());
-      int index = expression instanceof KtNameReferenceExpression
-          ? scope.parameterOf((KtNameReferenceExpression) expression)
-          : -1;
-      if (index < 0 || !uses.tracked(index)) {
+  void forward(List<? extends ValueArgument> arguments, @Nullable Fun target) {
+    List<Arity.Arg> args = Arity.args(arguments);
+    List<Integer> mapping = target == null ? List.of() : positions(target, args);
+    for (int i = 0; i < args.size(); i++) {
+      KtExpression expression = args.get(i).expression();
+      Uses.Use use = uses.of(scope.parameterOf(expression));
+      if (use == null) {
         visitor.accept(expression);
-      } else if (scope.escapes(expression) || mapping == null || arguments.get(i).getSpreadElement() != null) {
-        uses.opaque(index);
+      } else if (target == null
+          || scope.escapes(expression)
+          || arguments.get(i).getSpreadElement() != null) {
+        use.hide();
       } else {
-        uses.forward(index, target.id, mapping[i]);
+        use.forward(target, mapping.get(i));
       }
     }
   }
 
-  static List<Arity.Arg> args(List<? extends ValueArgument> arguments) {
-    List<Arity.Arg> args = new ArrayList<>();
-    for (ValueArgument argument : arguments) {
-      String name = argument.getArgumentName() == null ? null : argument.getArgumentName().getAsName().asString();
-      args.add(new Arity.Arg(name, argument instanceof KtLambdaArgument, argument.getArgumentExpression()));
-    }
-    return args;
+  private static List<Integer> positions(Fun target, List<Arity.Arg> args) {
+    return Objects.requireNonNull(Arity.bind(target.params, args));
   }
 }

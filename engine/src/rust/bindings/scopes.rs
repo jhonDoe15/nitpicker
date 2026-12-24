@@ -69,8 +69,8 @@ pub fn collect(view: &View, typer: &Typer) -> Scopes {
 
 /// The node holding the pattern a node binds names with, the pattern, and where the names are
 /// visible: the rest of the block for `let`, the body for parameters and `for`, the block for
-/// `if let` and `while let`, the arm for `match`.
-fn pattern_of(view: &View, node: u32) -> Option<(u32, u32, Range<usize>)> {
+/// `if let` and `while let`, the arm for `match` and for an `if let` in its guard.
+pub(in crate::rust) fn pattern_of(view: &View, node: u32) -> Option<(u32, u32, Range<usize>)> {
     let span = |id: u32| view.nodes[id as usize].start..view.nodes[id as usize].end;
     let after = |from: u32, to: u32| view.nodes[from as usize].end..view.nodes[to as usize].end;
     let pattern = view.field(node, "pattern");
@@ -84,8 +84,9 @@ fn pattern_of(view: &View, node: u32) -> Option<(u32, u32, Range<usize>)> {
         "let_condition" => {
             let outer = view.parent(node)?;
             let outer = if view.kind(outer) == "let_chain" { view.parent(outer)? } else { outer };
-            let block = view.field(outer, "consequence").or_else(|| view.field(outer, "body"))?;
-            Some((node, pattern?, after(node, block)))
+            let guarded = || view.parent(outer).filter(|_| view.kind(outer) == "match_pattern");
+            let reached = view.field(outer, "consequence").or_else(|| view.field(outer, "body")).or_else(guarded)?;
+            Some((node, pattern?, after(node, reached)))
         }
         "for_expression" => Some((node, pattern?, span(view.field(node, "body")?))),
         "match_arm" => {
@@ -124,9 +125,9 @@ fn local(view: &View, node: u32) -> bool {
 }
 
 /// Whether a node of a pattern binds a name: an identifier that names a local, or the shorthand
-/// of a field pattern (`Point { x, .. }`).
-fn binds(view: &View, node: u32) -> bool {
-    view.kind(node) == "shorthand_field_identifier" || local(view, node)
+/// of a field pattern (`Point { x, .. }`). A bare `None` names the variant.
+pub(in crate::rust) fn binds(view: &View, node: u32) -> bool {
+    view.kind(node) == "shorthand_field_identifier" || (local(view, node) && view.text(node) != "None")
 }
 
 /// Sets where each `let` value is surely alive: to the first read that may end it, else the end of

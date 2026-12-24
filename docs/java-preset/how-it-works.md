@@ -173,12 +173,13 @@ gradle -I languages/java/gradle/nitpicker.init.gradle nitpickerJava   (per snaps
   CPUs, `--max-workers` drops to the slot count (or to the build's own lower
   `org.gradle.workers.max`). When the daemon or a JVM runs out of memory, the tool error names
   the machine's memory and the number of tool JVMs.
-- **SpotBugs off by default.** When nitpicker's engine covers a module, no SpotBugs JVM starts:
-  the engine's rebuilt patterns are the SpotBugs findings, and the patterns of the detectors not
-  rebuilt yet are not reported (#4499). Set `NITPICKER_SPOTBUGS_JVM=1` to keep SpotBugs running
-  beside the engine for them. A module the engine does not cover (Kotlin, annotation processors
-  other than Lombok, project SpotBugs settings) still runs SpotBugs, and so does a module the engine
-  hands back. An engine that is off, missing or fails leaves its notice and starts no SpotBugs.
+- **SpotBugs off by default.** When nitpicker's engine covers a module, no SpotBugs JVM starts: the
+  engine's rebuilt patterns are the SpotBugs findings, and the patterns of the detectors not rebuilt
+  yet are not reported (#4499). Set `NITPICKER_SPOTBUGS_JVM=1` to keep SpotBugs running beside the
+  engine for them. A module the engine does not cover (Kotlin, annotation processors other than
+  Lombok, project SpotBugs settings, class folders `compileJava` does not write) still runs
+  SpotBugs, with a run note that says why, and so does a module the engine hands back. An engine
+  that is off, missing or fails leaves its notice and starts no SpotBugs.
 - **SpotBugs beside the engine.** With `NITPICKER_SPOTBUGS_JVM` set, SpotBugs starts while
   nitpicker's engine still checks the patterns it has rebuilt, with those patterns left out. When
   the engine is off, missing, cannot read the JDK or fails, SpotBugs still runs only with those

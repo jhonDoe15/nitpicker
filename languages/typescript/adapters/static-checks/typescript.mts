@@ -198,7 +198,7 @@ export function normalizeTypeScriptDiagnostics({
   const roots = { projectRoot, liveProjectRoot };
   const occurrences = new Map<string, number>();
   return diagnostics.map((diagnostic) => {
-    const { message, display } = diagnosticMessages(ts, diagnostic, roots);
+    const { identified, display } = diagnosticMessages(ts, diagnostic, roots);
     const relativePath =
       diagnostic.file === undefined
         ? configRelativePath
@@ -207,7 +207,7 @@ export function normalizeTypeScriptDiagnostics({
       diagnostic.file === undefined || diagnostic.start === undefined
         ? undefined
         : enclosingSymbol(ts, diagnostic.file, diagnostic.start);
-    const semanticKey = JSON.stringify([diagnostic.code, relativePath, symbol ?? '', message]);
+    const semanticKey = JSON.stringify([diagnostic.code, relativePath, symbol ?? '', identified]);
     const occurrence = (occurrences.get(semanticKey) ?? 0) + 1;
     occurrences.set(semanticKey, occurrence);
     const finding: Finding = {
@@ -216,7 +216,7 @@ export function normalizeTypeScriptDiagnostics({
       path: relativePath,
       identity: [
         `diagnostic:${String(diagnostic.code)}`,
-        `message:${hash(message)}`,
+        `message:${hash(identified)}`,
         `symbol:${symbol ?? ''}`,
         `occurrence:${String(occurrence)}`,
       ].join('|'),

@@ -30,7 +30,11 @@ const ARITHMETIC = new Set(['+', '-', '*']);
 const NUMERIC = new Set([...ARITHMETIC, '<', '<=', '>', '>=', '===', '!==']);
 const LEAVES = new Set(['name', 'member', 'call', 'index']);
 const PARAMETER_ATOM = /name:"\$p(?<index>\d+)"/gu;
-const VALUE_ATOM = /name:"#value (?<text>[^"]*)"/gu;
+const VALUE_ATOM = /name:(?<quoted>"#value (?:[^"\\]|\\.)*")/gu;
+const VALUE_MARK = '#value ';
+const TAGGED_LITERAL =
+  /(?<!:)"\w*:(?:[^"\\\p{Cc}]|[\u007F-\u009F]|\\(?:["\\/bfnrt]|u[\dA-Fa-f]{4}))*"/gu;
+const LITERAL_TAG = /^\w*:/u;
 const PARAMETER = /\$p(?<index>\d+)/gu;
 
 function and(left: Term, right: Term): Term {
@@ -196,7 +200,15 @@ function parameterNamer(
   return (atom, index) => names[Number(index)] ?? atom;
 }
 
-function readable(counterexample: unknown, { tree }: ProofSide): string | undefined {
+const unquoted: (quoted: string) => string = JSON.parse;
+
+function valueText(quoted: string): string {
+  return unquoted(quoted)
+    .slice(VALUE_MARK.length)
+    .replaceAll(TAGGED_LITERAL, (literal) => unquoted(literal).replace(LITERAL_TAG, ''));
+}
+
+export function readable(counterexample: unknown, { tree }: ProofSide): string | undefined {
   const names = present(tree.children[1]).children.map(({ children: [, name] }) => {
     const found = present(name);
     return found.text ?? found.value;
@@ -206,7 +218,7 @@ function readable(counterexample: unknown, { tree }: ProofSide): string | undefi
     ? counterexample
         .replaceAll(
           VALUE_ATOM,
-          (_atom: string, text: string) => `(${text.replaceAll(PARAMETER, named)})`,
+          (_atom: string, quoted: string) => `(${valueText(quoted).replaceAll(PARAMETER, named)})`,
         )
         .replaceAll(PARAMETER_ATOM, named)
     : undefined;

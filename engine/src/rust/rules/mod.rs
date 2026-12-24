@@ -3,7 +3,9 @@
 pub mod crates;
 pub mod flags;
 pub mod honesty;
+pub mod http;
 pub mod images;
+pub mod locks;
 pub mod loops;
 pub mod memory;
 pub mod order;
@@ -18,6 +20,7 @@ pub mod support;
 pub mod temp;
 pub mod text;
 pub mod timeouts;
+pub mod tokio;
 pub mod unsafety;
 pub mod unused;
 pub mod wiring;
@@ -26,7 +29,7 @@ use crate::engine::FileRule;
 
 /// Every built-in Rust rule.
 pub fn all() -> Vec<Box<dyn FileRule>> {
-    vec![
+    let mut rules: Vec<Box<dyn FileRule>> = vec![
         Box::new(text::byte_slice::UncheckedByteSlice),
         Box::new(text::pools::SkippedPoolSettings),
         Box::new(text::pools::IgnoredGlobalInit),
@@ -51,11 +54,18 @@ pub fn all() -> Vec<Box<dyn FileRule>> {
         Box::new(honesty::assertion::TestWithoutAssertion),
         Box::new(honesty::sleep::SleepBeforeAssertion),
         Box::new(sql::UncommittedTransaction),
+        Box::new(sql::formatted::FormattedQuery),
+        Box::new(http::axum_paths::AxumPathSyntax),
         Box::new(memory::UnboundedInputAllocation),
         Box::new(unsafety::DanglingRawPointer),
         Box::new(repository::InheritedGitEnvironment),
+        Box::new(tokio::blocking::BlockingCallInAsync),
+        Box::new(tokio::unflushed::UnflushedAsyncWriter),
+        Box::new(tokio::select::CancelUnsafeSelect::default()),
         Box::new(unused::UnusedPublicItem::default()),
-    ]
+    ];
+    rules.extend(locks::rules());
+    rules
 }
 
 /// The ids of the built-in rules.

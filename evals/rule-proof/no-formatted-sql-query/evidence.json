@@ -1,0 +1,373 @@
+{
+  "id": "no-formatted-sql-query",
+  "comparedWith": "every other engine rule",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 28,
+    "false": 0,
+    "debatable": 5,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "vacuum-path",
+      "kind": "fix",
+      "total": 2,
+      "findings": [
+        {
+          "key": "004141860c08",
+          "rule": "no-formatted-sql-query",
+          "file": "hiqlite/src/store/state_machine/sqlite/writer.rs",
+          "line": 761,
+          "message": "`path_temp` is put between the quotes of an SQL string as it is, so a value with a quote in it ends the string: the statement breaks, or runs what the value says. Bind it as a parameter, or double its quotes where the statement takes none.",
+          "verdict": "true"
+        },
+        {
+          "key": "394f1b581a4e",
+          "rule": "no-formatted-sql-query",
+          "file": "hiqlite/src/store/state_machine/sqlite/writer.rs",
+          "line": 794,
+          "message": "`path_temp` is put between the quotes of an SQL string as it is, so a value with a quote in it ends the string: the statement breaks, or runs what the value says. Bind it as a parameter, or double its quotes where the statement takes none.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "export-file-name",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "14c4eff6a939",
+          "rule": "no-formatted-sql-query",
+          "file": "crates/nu-command/src/database/values/sqlite.rs",
+          "line": 310,
+          "message": "`filename` is put between the quotes of an SQL string as it is, so a value with a quote in it ends the string: the statement breaks, or runs what the value says. Bind it as a parameter, or double its quotes where the statement takes none.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "file-library",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "94a0765713ea",
+          "rule": "no-formatted-sql-query",
+          "file": "src/sqlite.rs",
+          "line": 670,
+          "message": "`search_query` is put between the quotes of an SQL string as it is, so a value with a quote in it ends the string: the statement breaks, or runs what the value says. Bind it as a parameter, or double its quotes where the statement takes none.",
+          "verdict": "true"
+        },
+        {
+          "key": "2ce97a23ecc7",
+          "rule": "no-formatted-sql-query",
+          "file": "src/sqlite.rs",
+          "line": 688,
+          "message": "`search_query` is put between the quotes of an SQL string as it is, so a value with a quote in it ends the string: the statement breaks, or runs what the value says. Bind it as a parameter, or double its quotes where the statement takes none.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "migration-tool",
+      "kind": "sample",
+      "total": 4,
+      "findings": [
+        {
+          "key": "0428bf71379e",
+          "rule": "no-formatted-sql-query",
+          "file": "src/lib/database_drivers/libsql.rs",
+          "line": 119,
+          "message": "`id` is put between the quotes of an SQL string as it is, so a value with a quote in it ends the string: the statement breaks, or runs what the value says. Bind it as a parameter, or double its quotes where the statement takes none.",
+          "verdict": "debatable"
+        },
+        {
+          "key": "e046a2fd7044",
+          "rule": "no-formatted-sql-query",
+          "file": "src/lib/database_drivers/libsql.rs",
+          "line": 137,
+          "message": "`id` is put between the quotes of an SQL string as it is, so a value with a quote in it ends the string: the statement breaks, or runs what the value says. Bind it as a parameter, or double its quotes where the statement takes none.",
+          "verdict": "debatable"
+        },
+        {
+          "key": "5943ccdd0649",
+          "rule": "no-formatted-sql-query",
+          "file": "src/lib/database_drivers/sqlite.rs",
+          "line": 108,
+          "message": "`id` is put between the quotes of an SQL string as it is, so a value with a quote in it ends the string: the statement breaks, or runs what the value says. Bind it as a parameter, or double its quotes where the statement takes none.",
+          "verdict": "debatable"
+        },
+        {
+          "key": "acd2c2ca337b",
+          "rule": "no-formatted-sql-query",
+          "file": "src/lib/database_drivers/sqlite.rs",
+          "line": 127,
+          "message": "`id` is put between the quotes of an SQL string as it is, so a value with a quote in it ends the string: the statement breaks, or runs what the value says. Bind it as a parameter, or double its quotes where the statement takes none.",
+          "verdict": "debatable"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sql-catalog",
+      "kind": "sample",
+      "total": 17,
+      "findings": [
+        {
+          "key": "1878136343e0",
+          "rule": "no-formatted-sql-query",
+          "file": "catalogs/iceberg-sql-catalog/src/lib.rs",
+          "line": 160,
+          "message": "`catalog_name` is put between the quotes of an SQL string as it is, so a value with a quote in it ends the string: the statement breaks, or runs what the value says. Bind it as a parameter, or double its quotes where the statement takes none.",
+          "verdict": "true"
+        },
+        {
+          "key": "ca669c2d0faa",
+          "rule": "no-formatted-sql-query",
+          "file": "catalogs/iceberg-sql-catalog/src/lib.rs",
+          "line": 170,
+          "message": "`catalog_name` is put between the quotes of an SQL string as it is, so a value with a quote in it ends the string: the statement breaks, or runs what the value says. Bind it as a parameter, or double its quotes where the statement takes none.",
+          "verdict": "true"
+        },
+        {
+          "key": "d9d54e053d6c",
+          "rule": "no-formatted-sql-query",
+          "file": "catalogs/iceberg-sql-catalog/src/lib.rs",
+          "line": 208,
+          "message": "`&name` is put between the quotes of an SQL string as it is, so a value with a quote in it ends the string: the statement breaks, or runs what the value says. Bind it as a parameter, or double its quotes where the statement takes none.",
+          "verdict": "true"
+        },
+        {
+          "key": "25edecc7439b",
+          "rule": "no-formatted-sql-query",
+          "file": "catalogs/iceberg-sql-catalog/src/lib.rs",
+          "line": 227,
+          "message": "`name` is put between the quotes of an SQL string as it is, so a value with a quote in it ends the string: the statement breaks, or runs what the value says. Bind it as a parameter, or double its quotes where the statement takes none.",
+          "verdict": "true"
+        },
+        {
+          "key": "ddf9d89b1f74",
+          "rule": "no-formatted-sql-query",
+          "file": "catalogs/iceberg-sql-catalog/src/lib.rs",
+          "line": 251,
+          "message": "`&catalog_name` is put between the quotes of an SQL string as it is, so a value with a quote in it ends the string: the statement breaks, or runs what the value says. Bind it as a parameter, or double its quotes where the statement takes none.",
+          "verdict": "true"
+        },
+        {
+          "key": "ac871e4f34a8",
+          "rule": "no-formatted-sql-query",
+          "file": "catalogs/iceberg-sql-catalog/src/lib.rs",
+          "line": 264,
+          "message": "`&catalog_name` is put between the quotes of an SQL string as it is, so a value with a quote in it ends the string: the statement breaks, or runs what the value says. Bind it as a parameter, or double its quotes where the statement takes none.",
+          "verdict": "true"
+        },
+        {
+          "key": "064c2aeaa2ec",
+          "rule": "no-formatted-sql-query",
+          "file": "catalogs/iceberg-sql-catalog/src/lib.rs",
+          "line": 274,
+          "message": "`&catalog_name` is put between the quotes of an SQL string as it is, so a value with a quote in it ends the string: the statement breaks, or runs what the value says. Bind it as a parameter, or double its quotes where the statement takes none.",
+          "verdict": "true"
+        },
+        {
+          "key": "815ed9adee54",
+          "rule": "no-formatted-sql-query",
+          "file": "catalogs/iceberg-sql-catalog/src/lib.rs",
+          "line": 284,
+          "message": "`&catalog_name` is put between the quotes of an SQL string as it is, so a value with a quote in it ends the string: the statement breaks, or runs what the value says. Bind it as a parameter, or double its quotes where the statement takes none.",
+          "verdict": "true"
+        },
+        {
+          "key": "6afc7174849f",
+          "rule": "no-formatted-sql-query",
+          "file": "catalogs/iceberg-sql-catalog/src/lib.rs",
+          "line": 299,
+          "message": "`&catalog_name` is put between the quotes of an SQL string as it is, so a value with a quote in it ends the string: the statement breaks, or runs what the value says. Bind it as a parameter, or double its quotes where the statement takes none.",
+          "verdict": "true"
+        },
+        {
+          "key": "82055a1364c1",
+          "rule": "no-formatted-sql-query",
+          "file": "catalogs/iceberg-sql-catalog/src/lib.rs",
+          "line": 365,
+          "message": "`catalog_name` is put between the quotes of an SQL string as it is, so a value with a quote in it ends the string: the statement breaks, or runs what the value says. Bind it as a parameter, or double its quotes where the statement takes none.",
+          "verdict": "true"
+        },
+        {
+          "key": "fc133934f0e3",
+          "rule": "no-formatted-sql-query",
+          "file": "catalogs/iceberg-sql-catalog/src/lib.rs",
+          "line": 405,
+          "message": "`catalog_name` is put between the quotes of an SQL string as it is, so a value with a quote in it ends the string: the statement breaks, or runs what the value says. Bind it as a parameter, or double its quotes where the statement takes none.",
+          "verdict": "true"
+        },
+        {
+          "key": "9491dc07ff9f",
+          "rule": "no-formatted-sql-query",
+          "file": "catalogs/iceberg-sql-catalog/src/lib.rs",
+          "line": 448,
+          "message": "`catalog_name` is put between the quotes of an SQL string as it is, so a value with a quote in it ends the string: the statement breaks, or runs what the value says. Bind it as a parameter, or double its quotes where the statement takes none.",
+          "verdict": "true"
+        },
+        {
+          "key": "1419561bb38f",
+          "rule": "no-formatted-sql-query",
+          "file": "catalogs/iceberg-sql-catalog/src/lib.rs",
+          "line": 455,
+          "message": "`table_catalog_name` is put between the quotes of an SQL string as it is, so a value with a quote in it ends the string: the statement breaks, or runs what the value says. Bind it as a parameter, or double its quotes where the statement takes none.",
+          "verdict": "true"
+        },
+        {
+          "key": "35e99f885694",
+          "rule": "no-formatted-sql-query",
+          "file": "catalogs/iceberg-sql-catalog/src/lib.rs",
+          "line": 508,
+          "message": "`catalog_name` is put between the quotes of an SQL string as it is, so a value with a quote in it ends the string: the statement breaks, or runs what the value says. Bind it as a parameter, or double its quotes where the statement takes none.",
+          "verdict": "true"
+        },
+        {
+          "key": "4a34c8ff7af7",
+          "rule": "no-formatted-sql-query",
+          "file": "catalogs/iceberg-sql-catalog/src/lib.rs",
+          "line": 566,
+          "message": "`catalog_name` is put between the quotes of an SQL string as it is, so a value with a quote in it ends the string: the statement breaks, or runs what the value says. Bind it as a parameter, or double its quotes where the statement takes none.",
+          "verdict": "true"
+        },
+        {
+          "key": "69bb60b3c00e",
+          "rule": "no-formatted-sql-query",
+          "file": "catalogs/iceberg-sql-catalog/src/lib.rs",
+          "line": 622,
+          "message": "`catalog_name` is put between the quotes of an SQL string as it is, so a value with a quote in it ends the string: the statement breaks, or runs what the value says. Bind it as a parameter, or double its quotes where the statement takes none.",
+          "verdict": "true"
+        },
+        {
+          "key": "814ed3dfe300",
+          "rule": "no-formatted-sql-query",
+          "file": "catalogs/iceberg-sql-catalog/src/lib.rs",
+          "line": 658,
+          "message": "`catalog_name` is put between the quotes of an SQL string as it is, so a value with a quote in it ends the string: the statement breaks, or runs what the value says. Bind it as a parameter, or double its quotes where the statement takes none.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "rest-api",
+      "kind": "sample",
+      "total": 6,
+      "findings": [
+        {
+          "key": "12288b73e4be",
+          "rule": "no-formatted-sql-query",
+          "file": "src/requests/auth/login_user.rs",
+          "line": 207,
+          "message": "`&user_object.email` is put between the quotes of an SQL string as it is, so a value with a quote in it ends the string: the statement breaks, or runs what the value says. Bind it as a parameter, or double its quotes where the statement takes none.",
+          "verdict": "true"
+        },
+        {
+          "key": "a0fea5c5e468",
+          "rule": "no-formatted-sql-query",
+          "file": "src/requests/models/user_otp.rs",
+          "line": 95,
+          "message": "`token` is put between the quotes of an SQL string as it is, so a value with a quote in it ends the string: the statement breaks, or runs what the value says. Bind it as a parameter, or double its quotes where the statement takes none.",
+          "verdict": "true"
+        },
+        {
+          "key": "86eecd492862",
+          "rule": "no-formatted-sql-query",
+          "file": "src/requests/user/consume_user_otp.rs",
+          "line": 481,
+          "message": "`req_object.token` is put between the quotes of an SQL string as it is, so a value with a quote in it ends the string: the statement breaks, or runs what the value says. Bind it as a parameter, or double its quotes where the statement takes none.",
+          "verdict": "true"
+        },
+        {
+          "key": "f469cc4fb702",
+          "rule": "no-formatted-sql-query",
+          "file": "src/requests/user/create_user.rs",
+          "line": 226,
+          "message": "`user_object.email` is put between the quotes of an SQL string as it is, so a value with a quote in it ends the string: the statement breaks, or runs what the value says. Bind it as a parameter, or double its quotes where the statement takes none.",
+          "verdict": "true"
+        },
+        {
+          "key": "b6da30573b45",
+          "rule": "no-formatted-sql-query",
+          "file": "src/requests/user/search_users.rs",
+          "line": 257,
+          "message": "`user_email` is put between the quotes of an SQL string as it is, so a value with a quote in it ends the string: the statement breaks, or runs what the value says. Bind it as a parameter, or double its quotes where the statement takes none.",
+          "verdict": "true"
+        },
+        {
+          "key": "bff31b393c3d",
+          "rule": "no-formatted-sql-query",
+          "file": "src/requests/user/upsert_user_verification.rs",
+          "line": 105,
+          "message": "`email` is put between the quotes of an SQL string as it is, so a value with a quote in it ends the string: the statement breaks, or runs what the value says. Bind it as a parameter, or double its quotes where the statement takes none.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "news-reader",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "de3ea2fdd048",
+          "rule": "no-formatted-sql-query",
+          "file": "src/utils.rs",
+          "line": 382,
+          "message": "`module_name` is put between the quotes of an SQL string as it is, so a value with a quote in it ends the string: the statement breaks, or runs what the value says. Bind it as a parameter, or double its quotes where the statement takes none.",
+          "verdict": "debatable"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 //! Language-neutral core: a language plugs in a grammar, file rules and project passes.
+pub mod cancel;
 pub mod encoding;
 pub mod finding;
 pub mod guard;
@@ -91,6 +92,10 @@ pub trait Language: Sync + Send {
     fn facts(&self, file: &SourceFile) -> FileFacts;
     /// The text to hand to the grammar when it cannot take the file as written. Byte offsets must stay the same.
     fn grammar_text(&self, _text: &str) -> Option<String> {
+        None
+    }
+    /// The text to try when the grammar rejects the first one, kept only if it parses. Byte offsets must stay the same.
+    fn second_text(&self, _text: &str) -> Option<String> {
         None
     }
     /// The names the language reads other than as written, such as identifiers with escapes.

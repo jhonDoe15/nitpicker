@@ -52,10 +52,15 @@ pub(crate) fn parse_text(text: &str, language: &dyn Language) -> Option<tree_sit
             parser.set_language(&language.grammar()).expect("grammar");
             parser
         });
-        match language.grammar_text(text) {
+        let tree = match language.grammar_text(text) {
             Some(masked) => parser.parse(&masked, None),
             None => parser.parse(text, None),
+        }?;
+        if !tree.root_node().has_error() {
+            return Some(tree);
         }
+        let second = language.second_text(text).and_then(|second| parser.parse(&second, None));
+        Some(second.filter(|second| !second.root_node().has_error()).unwrap_or(tree))
     })
 }
 

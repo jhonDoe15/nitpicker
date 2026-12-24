@@ -1,7 +1,8 @@
 //! `find-options.mts`: the relations a TypeORM find loads (`relations`, unless `relationLoadStrategy: 'query'`)
 //! and the populate paths of a MikroORM find with the joined strategy.
-use super::relation_types::{Joined, declared_in_package, join_paths, result_entity};
-use super::{JoinSite, Joins, Orm};
+use super::relation_types::{Joined, declared_in_package, declaring_file, join_paths, result_entity};
+use super::{JoinSite, Joins, LoadStrategy, Orm};
+use crate::behaviours::{Answer, beside_declaration};
 use crate::typescript::rules::security_values::{member_name, property_named, resolved_value, static_key, string_value};
 use crate::typescript::rules::support::view::{Node, Value};
 
@@ -9,10 +10,14 @@ const TYPEORM_FINDS: [&str; 4] = ["find", "findOne", "findOneOrFail", "findAndCo
 const MIKRO_ORM_FINDS: [&str; 5] = ["find", "findOne", "findOneOrFail", "findAll", "findAndCount"];
 const MIKRO_ORM_WILDCARDS: [&str; 2] = ["*", "$infer"];
 const JOINED: &str = "joined";
-const SELECT_IN: &str = "select-in";
+const FIND_JOINS: &str = "mikro-orm/find-joins-collections";
 
 fn called_name(call: Node) -> Option<String> {
     call.node("callee").filter(|callee| callee.is("MemberExpression")).and_then(member_name)
+}
+
+fn is_undefined(node: Node) -> bool {
+    node.is("Identifier") && node.name().as_deref() == Some("undefined")
 }
 
 impl<'s> Joins<'_, '_, 's> {
@@ -78,18 +83,23 @@ impl<'s> Joins<'_, '_, 's> {
         string_value(self.named_value(options, "relationLoadStrategy")).as_deref() == Some("query")
     }
 
-    fn strategy_of(&self, options: Node<'s>) -> Option<String> {
+    /// `ownStrategy`: whether the find's own `strategy` joins, none when it sets none. One that cannot be read
+    /// does not count as joining.
+    fn own_strategy_joins(&self, options: Node<'s>) -> Option<bool> {
+        property_named(self.scopes, Some(options), "strategy").filter(|given| !is_undefined(*given))?;
         let strategy = self.named_value(options, "strategy");
-        if let Some(member) = strategy.filter(|strategy| strategy.is("MemberExpression")) {
-            return Some(if member_name(member).as_deref() == Some("JOINED") { JOINED } else { SELECT_IN }.to_string());
-        }
-        string_value(strategy)
+        Some(match strategy.filter(|strategy| strategy.is("MemberExpression")) {
+            Some(member) => member_name(member).as_deref() == Some("JOINED"),
+            None => string_value(strategy).as_deref() == Some(JOINED),
+        })
     }
 
-    fn is_joined_strategy(&self, options: Node<'s>) -> bool {
-        match self.strategy_of(options) {
-            Some(strategy) => strategy == JOINED,
-            None => self.joins_by_default,
+    /// Whether a find without a `strategy` joins, for the MikroORM that declares it.
+    fn joins_by_default(&self, declaration_file: &str) -> bool {
+        match self.load_strategy {
+            LoadStrategy::Joined => true,
+            LoadStrategy::NeverJoined | LoadStrategy::NotJoined => false,
+            LoadStrategy::VersionDefault => beside_declaration(FIND_JOINS, declaration_file) == Answer::Holds,
         }
     }
 
@@ -111,7 +121,12 @@ impl<'s> Joins<'_, '_, 's> {
 
     fn mikro_orm_joins(&self, call: Node<'s>) -> Option<JoinSite<'s>> {
         let options = self.options_with(call, "populate")?;
-        if !self.is_joined_strategy(options) || !declared_in_package(&mut self.types.borrow_mut(), call, &["@mikro-orm"]) {
+        let own = self.own_strategy_joins(options);
+        if own == Some(false) || self.load_strategy == LoadStrategy::NeverJoined {
+            return None;
+        }
+        let file = declaring_file(&mut self.types.borrow_mut(), call, &["@mikro-orm"])?;
+        if own.is_none() && !self.joins_by_default(&file) {
             return None;
         }
         Some(self.site(Orm::MikroOrm, call, options, property_named(self.scopes, Some(options), "populate")))

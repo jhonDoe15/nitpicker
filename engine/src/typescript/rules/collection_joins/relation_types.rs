@@ -204,12 +204,17 @@ pub fn result_entity(types: &mut Types, call: Node) -> Option<Type> {
     if kept.len() == 1 { list_element(types, kept.remove(0)) } else { kept.into_iter().next() }
 }
 
+/// `declaringFile`: the file that declares the signature the call resolves to, when it lies in one of these packages.
+pub fn declaring_file(types: &mut Types, call: Node, packages: &[&str]) -> Option<String> {
+    let declaration = types.resolved_declaration(kind::CALL_EXPRESSION, call.start(), call.end())?;
+    let (_, _, path) = parse_handle(&declaration)?;
+    let normalized = path.replace('\\', "/");
+    packages.iter().any(|name| normalized.contains(&format!("/node_modules/{name}/"))).then_some(normalized)
+}
+
 /// `declaredInPackage`: the signature the call resolves to is declared in one of these packages.
 pub fn declared_in_package(types: &mut Types, call: Node, packages: &[&str]) -> bool {
-    let Some(declaration) = types.resolved_declaration(kind::CALL_EXPRESSION, call.start(), call.end()) else { return false };
-    let Some((_, _, path)) = parse_handle(&declaration) else { return false };
-    let normalized = path.replace('\\', "/");
-    packages.iter().any(|name| normalized.contains(&format!("/node_modules/{name}/")))
+    declaring_file(types, call, packages).is_some()
 }
 
 /// `joinPaths`: each dotted path's relations from the root entity, keyed by the path so far.

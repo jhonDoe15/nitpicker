@@ -25,6 +25,7 @@ type Restores = {
 type StubOptions = {
   readonly runner?: string;
   readonly setupFiles?: string[];
+  readonly setupFilesBesideTests?: string[];
   readonly stubRestores?: readonly Restores[];
   readonly mockClearingScopes?: readonly string[];
   readonly testRootsOnDisk?: string[];
@@ -162,22 +163,22 @@ function mockClearingBlocks(scopes: readonly string[]) {
   ];
 }
 
-function setupFileBlocks(setupFiles: string[]) {
-  if (setupFiles.length === 0) {
-    return [];
-  }
-  return [
-    {
-      files: setupFiles,
-      plugins: { nitpicker: nitpickerRules },
-      rules: {
-        'nitpicker/no-production-imports-in-setup-files': ERROR,
-        'nitpicker/no-unhandled-request-passthrough': ERROR,
-        'nitpicker/no-moving-image-in-tests': ERROR,
-        'nitpicker/no-inherited-git-environment': ERROR,
-      },
+function setupFileBlocks(setupFiles: string[], setupFilesBesideTests: string[]) {
+  const beside = {
+    files: setupFilesBesideTests,
+    plugins: { nitpicker: nitpickerRules },
+    rules: { 'nitpicker/no-production-imports-in-setup-files': ERROR },
+  };
+  const all = {
+    files: setupFiles,
+    plugins: { nitpicker: nitpickerRules },
+    rules: {
+      'nitpicker/no-unhandled-request-passthrough': ERROR,
+      'nitpicker/no-moving-image-in-tests': ERROR,
+      'nitpicker/no-inherited-git-environment': ERROR,
     },
-  ];
+  };
+  return [beside, all].filter(({ files }) => files.length > 0);
 }
 
 export function testHonestyConfigFor(
@@ -185,6 +186,7 @@ export function testHonestyConfigFor(
   {
     runner = 'vitest',
     setupFiles = [],
+    setupFilesBesideTests = setupFiles,
     stubRestores = [],
     mockClearingScopes = [],
     testRootsOnDisk = layout.testRoots,
@@ -211,7 +213,7 @@ export function testHonestyConfigFor(
       plugins: { nitpicker: nitpickerRules },
       rules: { 'nitpicker/no-uncollected-tests': [ERROR, runnerOption] },
     },
-    ...setupFileBlocks(setupFiles),
+    ...setupFileBlocks(setupFiles, setupFilesBesideTests),
     ...mockClearingBlocks(mockClearingScopes),
   ]);
 }

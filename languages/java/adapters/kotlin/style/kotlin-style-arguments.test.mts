@@ -90,6 +90,17 @@ describe('what runs without the project', () => {
 });
 
 describe('what runs with the project listed', () => {
+  it('finds the formatter after a glob string that looks like the start of a comment', () => {
+    const root = project({
+      'build.gradle.kts':
+        'include("**/*.kt")\nplugins { id("org.jlleitschuh.gradle.ktlint") }\n/* end */\n',
+    });
+
+    expect(kotlinGradleArguments(root, {})).toEqual(
+      kotlinGradleArguments(project({ 'build.gradle.kts': 'ktlint' }), {}),
+    );
+  });
+
   it('puts the .editorconfig files of the head checkout into the ktlint style file, nested ones included, with the followed values last', () => {
     const base = project({ 'build.gradle.kts': 'ktlint', '.editorconfig': 'indent_size = 2\n' });
     const head = project({

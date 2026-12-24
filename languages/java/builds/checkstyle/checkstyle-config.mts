@@ -19,6 +19,9 @@ const CHECKER = /<module name="Checker">/u;
 const GOES_ON = '<property name="haltOnException" value="false"/>';
 const RELAXED_NAME = '^[a-z]([a-z0-9][a-zA-Z0-9]*)?$';
 const METHOD_NAME = /(<module name="MethodName">\s*<property name="format"\s+value=")[^"]*(")/u;
+const ILLEGAL_TEXT =
+  /(<module name="IllegalTokenText">(?:(?!<\/module>)[\s\S])*?<property name="format"\s+value=")([^"]*)(?=")/u;
+const UNESCAPED_BACKSLASH = '(?&lt;!\\\\)(?:\\\\\\\\)*';
 const TODO_FORMAT =
   /<module name="TodoComment">\s*<property name="id" value="TodoFormat"\/>[\s\S]*?<\/module>/u;
 const TODO_CASE =
@@ -172,6 +175,11 @@ const EDITS: readonly Edit[] = [
     pattern: METHOD_NAME,
     replacement: (_whole, head, tail) => `${head}${RELAXED_NAME}${tail}`,
     name: 'MethodName',
+  },
+  {
+    pattern: ILLEGAL_TEXT,
+    replacement: (_whole, head, format) => `${head}${UNESCAPED_BACKSLASH}(?:${format})`,
+    name: 'IllegalTokenText',
   },
   { pattern: NON_CONSTANT_FIELD_NAME, replacement: fieldNameModules, name: FIELD_RULE },
   { pattern: TODO_FORMAT, replacement: () => TODO_CASE, name: 'TodoFormat' },

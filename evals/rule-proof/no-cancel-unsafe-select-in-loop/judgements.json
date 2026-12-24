@@ -1,0 +1,22 @@
+{
+  "b61430c2f2c6": {
+    "verdict": "true",
+    "reason": "An outgoing message drops a half read frame, and the next read takes the length from the middle; the fix commit moves reading out of the select."
+  },
+  "3c5c50c88959": {
+    "verdict": "true",
+    "reason": "A message to the server drops a half read header or body; the fix commit splits the tasks."
+  },
+  "0f557aa5e367": {
+    "verdict": "true",
+    "reason": "The same select also drops a half read line of the error output; the fix commit gives it a task of its own."
+  },
+  "a69ae8ca496d": {
+    "verdict": "true",
+    "reason": "A response to send drops the part of the request line already read, so the request is cut."
+  },
+  "55736b6eb6c0": {
+    "verdict": "true",
+    "reason": "On shutdown an admin client reads the next message from the start, though the dropped future may have taken its first bytes."
+  }
+}

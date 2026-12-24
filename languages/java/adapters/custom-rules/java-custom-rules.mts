@@ -1,6 +1,6 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { runTemporaryFolder } from '../../../../shared/processes/run-folder/run-folder.mts';
 import { ruleHeaders } from '../../../../shared/custom-rules/rule-headers.mts';
 import { findEngine } from '../../../../shared/engine/engine-binary.mts';
 import { fieldOf, textsOf } from '../../../../shared/values/readers.mts';
@@ -61,7 +61,7 @@ export function withJavaCustomRules<Result>(
   if (custom.rules.length === 0) {
     return analyze(environment);
   }
-  const directory = mkdtempSync(path.join(tmpdir(), 'nitpicker-java-custom-rules-'));
+  const directory = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-java-custom-rules-'));
   try {
     const listed = path.join(directory, 'rules.json');
     writeFileSync(listed, JSON.stringify(custom));

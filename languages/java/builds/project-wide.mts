@@ -38,21 +38,15 @@ import {
 } from './typed/project-wide-views.mts';
 import { jvmReuseAhead, reviewRulesAhead } from './reuse-ahead/reuse-ahead.mts';
 import { underRoot } from './paths/module-path.mts';
+import { qualifiedClass as qualified } from '../ingest/class-names.mts';
+import { otherLanguageFiles } from '../adapters/metrics/other-languages/other-language-files.mts';
 
 const JDEPS_REPORT = 'jdeps.txt';
 const JDEPS_CLASSES = 'jdeps-classes.txt';
 const PERMITS_REPORT = 'permits.txt';
-const ROOT_PACKAGE = '(root)';
 
 function readLines(reportRoot: string, name: string): string[] {
   return readFileSync(path.join(reportRoot, name), 'utf8').split(/\r?\n/u).filter(Boolean);
-}
-
-function qualified(qualifier: string, className: string): string {
-  if (qualifier === '') {
-    return className;
-  }
-  return `${qualifier}/${className.includes('.') ? className : `${ROOT_PACKAGE}.${className}`}`;
 }
 
 function declaringProjects(projects: readonly ProjectClasses[]): Map<string, string[]> {
@@ -197,6 +191,7 @@ function couplingFindings(
   if (complete.length === 0) {
     return [];
   }
+  const otherLanguages = otherLanguageFiles(projectRoot, complete);
   function coupling(
     reportRoot: string,
     listed: readonly ReportProject[],
@@ -207,6 +202,7 @@ function couplingFindings(
       sourceRoots: manifest.sourceRoots ?? [],
       kotlin: kotlin ? kotlinNodes(listed) : undefined,
       files,
+      otherLanguages,
       layout,
       features,
     });

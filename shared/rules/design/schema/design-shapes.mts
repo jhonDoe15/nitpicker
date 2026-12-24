@@ -62,6 +62,7 @@ const NESTED = {
     groups: isGroups,
     line: isLine,
     otherwise: optional(isBoolean),
+    selects: optional(isBoolean),
   },
   reads: { type: isNonEmpty, fields: isStrings, decided: optional(isStrings), line: isLine },
   forward: {

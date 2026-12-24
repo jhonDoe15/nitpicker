@@ -37,7 +37,7 @@ export const DESIGN_NOTES: Readonly<Record<string, RuleNote>> = {
     'Give them one value type that owns their rules, and pass that instead.',
   ],
   'repeated-policy-decision': [
-    'Two decisions in different modules over the same enum or field that group its constants the same way, with an arm covering 2 or more constants.',
+    'Two decisions in different modules over the same enum or field that group its constants the same way, with an arm covering 2 or more constants. At least two of the places have to ask a yes or no question: an equality test, `matches!`, or a `switch` or `match` whose arms are just `true` and `false`. A `switch` that names every case to pick a value for each groups constants as a side effect.',
     'A grouping repeated in several places is a rule of its own; a new constant has to be added to every copy.',
     'Give the type one function that answers the question, and call it from each place.',
   ],

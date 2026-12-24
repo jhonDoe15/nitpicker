@@ -82,6 +82,7 @@ describe('entryFacts', () => {
         samples: ['structure/function-lines-limit'],
         builds: { java: ['gradle', 'maven'] },
         scope: 'Main sources.',
+        versions: '`orm` `<1.0.0`: a find joins.',
         allowedIn: { java: 'Split it into methods.' },
         example: { code: 'run();', language: 'java' },
         forms: [
@@ -99,6 +100,7 @@ describe('entryFacts', () => {
       'Analyzers',
       'Builds',
       'Scope',
+      'Library versions',
       'Why it is on',
       'Allowed form',
       'Allowed form in Java',

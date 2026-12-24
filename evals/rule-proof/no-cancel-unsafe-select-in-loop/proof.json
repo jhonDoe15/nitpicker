@@ -1,0 +1,55 @@
+{
+  "issue": 3999,
+  "language": "rust",
+  "rules": ["no-cancel-unsafe-select-in-loop"],
+  "expect": "Reports a select in a loop that drops a half finished read or write, also through a helper in another file, which nothing the engine runs today reports. No wrong reports.",
+  "cases": [
+    {
+      "name": "iroh-gossip-connection",
+      "kind": "fix",
+      "repo": "https://github.com/n0-computer/iroh",
+      "commit": "8e4e586cece3968700a13562058f3a5c152c1805",
+      "fixed": "32bb0f3be432676ca49473e75c7eb00db32a3673",
+      "files": [
+        "iroh-gossip/Cargo.toml",
+        "iroh-gossip/src/lib.rs",
+        "iroh-gossip/src/net.rs",
+        "iroh-gossip/src/net/util.rs"
+      ],
+      "at": [
+        {
+          "file": "iroh-gossip/src/net.rs",
+          "lines": [667, 667]
+        }
+      ]
+    },
+    {
+      "name": "helix-language-server",
+      "kind": "fix",
+      "repo": "https://github.com/helix-editor/helix",
+      "commit": "8714b71991010565dbbcf7aff5dead6e0a4b2f15",
+      "fixed": "385a6b5a1adddfc26e917982641530e1a7c7aa81",
+      "files": ["helix-lsp/Cargo.toml", "helix-lsp/src/lib.rs", "helix-lsp/src/transport.rs"],
+      "at": [
+        {
+          "file": "helix-lsp/src/transport.rs",
+          "lines": [218, 229]
+        }
+      ]
+    },
+    {
+      "name": "spacedrive-daemon",
+      "kind": "sample",
+      "repo": "https://github.com/spacedriveapp/spacedrive",
+      "commit": "1e867ef55bcfc7c11924d7d92da86a01a3a037b3",
+      "files": ["core/Cargo.toml", "core/src/infra/daemon/rpc.rs"]
+    },
+    {
+      "name": "pgcat-client",
+      "kind": "sample",
+      "repo": "https://github.com/postgresml/pgcat",
+      "commit": "5b038813eb14f181434ab7b5509e74d9b1fe123b",
+      "files": ["Cargo.toml", "src/lib.rs", "src/client.rs", "src/messages.rs", "src/constants.rs"]
+    }
+  ]
+}

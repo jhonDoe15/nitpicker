@@ -24,7 +24,8 @@ fn decided(name: &str, sources: &[(&str, &str)]) -> Vec<String> {
         .flat_map(|callable| {
             callable["decisions"].as_array().expect("decisions").iter().map(move |decision| {
                 let groups: Vec<String> = decision["groups"].as_array().expect("groups").iter().map(|group| group.to_string()).collect();
-                format!("{}: {}", callable["name"].as_str().expect("name"), groups.join(" "))
+                let selects = if decision["selects"] == true { " selects" } else { "" };
+                format!("{}: {}{selects}", callable["name"].as_str().expect("name"), groups.join(" "))
             })
         })
         .collect();
@@ -38,7 +39,24 @@ fn an_or_pattern_of_whole_variants_is_a_decision_wherever_the_enum_is_named_from
     let pay = "use crate::Method;\nfn fee(method: Method) -> u8 { match method { Method::Card | Method::Paypal => 2, Method::Voucher(_) | Method::Cash => 0 } }\n";
     assert_eq!(
         decided("named", &[("lib.rs", &lib), ("pay.rs", pay)]),
-        vec![r#"Method::online: ["Card","Paypal"]"#, r#"fee: ["Card","Paypal"] ["Cash","Voucher"]"#]
+        vec![r#"Method::online: ["Card","Paypal"]"#, r#"fee: ["Card","Paypal"] ["Cash","Voucher"] selects"#]
+    );
+}
+
+#[test]
+fn a_match_whose_arms_are_true_and_false_is_a_question() {
+    let lib = format!(
+        "{KINDS}fn a(m: Method) -> bool {{ match m {{ Method::Card | Method::Cash => true, _ => false }} }}
+fn b(m: Method) -> bool {{ match m {{ Method::Card | Method::Cash => {{ /* paid */ return (true); }} _ => {{ false }} }} }}
+fn c(m: Method) -> bool {{ match m {{ Method::Card | Method::Cash => true, _ => unreachable!() }} }}
+fn d(m: Method) -> bool {{ match m {{ Method::Card | Method::Cash => true, _ => ask() }} }}
+fn e(m: Method) -> bool {{ match m {{ Method::Card | Method::Cash => {{ log(); true }} _ => false }} }}
+"
+    );
+    let grouped = r#"["Card","Cash"]"#;
+    assert_eq!(
+        decided("question", &[("lib.rs", &lib)]),
+        vec![format!("a: {grouped}"), format!("b: {grouped}"), format!("c: {grouped}"), format!("d: {grouped} selects"), format!("e: {grouped} selects")]
     );
 }
 
@@ -66,7 +84,7 @@ fn block(s: State) { #[cfg(test)] { let _ = matches!(s, State::On | State::Off);
 fn arm(s: State) -> u8 { match s { #[cfg(test)] State::On | State::Off => 1, _ => 2 } }
 fn panics(s: State) { match s { State::On | State::Off => std::unreachable!(), State::Idle => go() } }
 ";
-    assert_eq!(decided("shadowed", &[("lib.rs", lib), ("x.rs", other)]), vec![r#"f: ["Off","On"]"#]);
+    assert_eq!(decided("shadowed", &[("lib.rs", lib), ("x.rs", other)]), vec![r#"f: ["Off","On"] selects"#]);
     let twins = "mod x;\n#[cfg(unix)] pub enum State { On, Off, Idle }\n#[cfg(not(unix))] pub enum State { On, Off, Idle }\n";
     assert_eq!(decided("twins", &[("lib.rs", twins), ("x.rs", other)]), Vec::<String>::new());
 }

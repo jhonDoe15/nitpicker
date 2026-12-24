@@ -21,7 +21,7 @@
   },
   "e9da92514bed": {
     "verdict": "true",
-    "reason": "Neither the desktop nor the mobile body takes `active` or `indexedEntries`; both use the values derived from them."
+    "reason": "Neither the desktop nor the mobile body takes `active`; both use the values derived from it."
   },
   "3c0c741e2eb3": {
     "verdict": "true",
@@ -73,7 +73,7 @@
   },
   "5bebd25bda11": {
     "verdict": "true",
-    "reason": "The search page takes five fields and neither of these two."
+    "reason": "The search page takes five fields and not `isPending`."
   },
   "2c2ff5adf727": {
     "verdict": "true",
@@ -90,5 +90,17 @@
   "615dbe4e708f": {
     "verdict": "true",
     "reason": "The one caller uses `stop` only."
+  },
+  "b0e2da12f32d": {
+    "verdict": "true",
+    "reason": "Neither the desktop nor the mobile body takes `indexedEntries`; both use the two lists filtered from it."
+  },
+  "fb98e74eedcd": {
+    "verdict": "true",
+    "reason": "The search page takes five fields and not `isPlaceholderData`."
+  },
+  "ac1261861a8d": {
+    "verdict": "true",
+    "reason": "The import section takes the progress, the error and the upload function; it shows the progress and never asks whether an import runs."
   }
 }

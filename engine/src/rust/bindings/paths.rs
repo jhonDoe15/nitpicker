@@ -30,7 +30,7 @@ const WRAPPERS: &[&str] = &["Arc", "Rc", "Box", "LazyLock"];
 
 /// The path a type's text names, references, lifetimes and `Arc`/`Rc`/`Box` taken off:
 /// `std::sync::Mutex` for `&'a Arc<std::sync::Mutex<Vec<u8>>>`.
-pub(super) fn head(text: &str) -> &str {
+pub fn head(text: &str) -> &str {
     let mut at = text.trim();
     loop {
         at = at.trim_start_matches('&').trim_start();

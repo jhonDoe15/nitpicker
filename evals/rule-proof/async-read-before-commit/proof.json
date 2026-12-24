@@ -1,0 +1,1058 @@
+{
+  "issue": 4975,
+  "language": "java",
+  "runner": "effects",
+  "rules": ["AsyncReadBeforeCommit"],
+  "expect": "Reports a transaction that adds a row and, before it commits, starts work on another thread that looks that row up by its id. Two projects fixed this problem by starting the work after the commit: reported before the fix, silent after it, and no other effects rule reports it. Silent where a helper of the project already waits for the commit (the last two cases). Not compared with the Java tools: the Java gate comparison builds the projects, which was not run.",
+  "cases": [
+    {
+      "name": "conversion-job",
+      "kind": "fix",
+      "repo": "https://github.com/Rivenlalala/Spotease",
+      "commit": "88828f94d008ab9f9ac702fe102cbecd4a4dd2c7",
+      "fixed": "906c2118476d9e7a82dba92162349bcb0d94813a",
+      "files": ["spotease-backend/src/main/java"],
+      "at": [
+        {
+          "file": "spotease-backend/src/main/java/com/spotease/service/ConversionService.java",
+          "lines": [95, 95]
+        }
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/com/google/code/gson/gson/2.13.1/gson-2.13.1.jar",
+          "sha256": "94855942d4992f112946d3de1c334e709237b8126d8130bf07807c018a4a2120"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/apache/httpcomponents/core5/httpcore5/5.3.4/httpcore5-5.3.4.jar",
+          "sha256": "f2b2fd7a0164e8c3120cd8437bc9fea439239e165c17262b3e907daa7e979f80"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-annotations/2.19.1/jackson-annotations-2.19.1.jar",
+          "sha256": "5a3cd7211ab26b36213f43a2a94bc052a3385af780c5c135329741b2d79a9730"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-databind/2.19.1/jackson-databind-2.19.1.jar",
+          "sha256": "0bc539401d52c6b14e668947c851dcc49f78a4ada3d1fc8e8f71440613fc26ce"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/annotation/jakarta.annotation-api/2.1.1/jakarta.annotation-api-2.1.1.jar",
+          "sha256": "5f65fdaf424eee2b55e1d882ba9bb376be93fb09b37b808be6e22e8851c909fe"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/persistence/jakarta.persistence-api/3.1.0/jakarta.persistence-api-3.1.0.jar",
+          "sha256": "475389446d35c6f46c565728b756dc508c284644ea2690644e0d8e7e339d42fd"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/validation/jakarta.validation-api/3.0.2/jakarta.validation-api-3.0.2.jar",
+          "sha256": "291c25e6910cc6a7ebd96d4c6baebf6d7c37676c5482c2d96146e901b62c1fc9"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/projectlombok/lombok/1.18.38/lombok-1.18.38.jar",
+          "sha256": "1e1e427c36ff63c44fd30ef292d9e773ea3154460ab6265d3fed7e6f5bc50fb9"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/reactivestreams/reactive-streams/1.0.4/reactive-streams-1.0.4.jar",
+          "sha256": "f75ca597789b3dac58f61857b9ac2e1034a68fa672db35055a8fb4509e325f28"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/io/projectreactor/reactor-core/3.7.7/reactor-core-3.7.7.jar",
+          "sha256": "cb5eb2fa3c1e4d279ad4f9b9b8b1bebe0ca864e1947ea975b230074174e86d36"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/slf4j/slf4j-api/2.0.17/slf4j-api-2.0.17.jar",
+          "sha256": "7b751d952061954d5abfed7181c1f645d336091b679891591d63329c622eb832"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/se/michaelthelin/spotify/spotify-web-api-java/9.4.0/spotify-web-api-java-9.4.0.jar",
+          "sha256": "3370b3b51a0f6ee56e1019e8e209381cd950cfa48c5ddf1787fb23e3f2e90fe3"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-beans/6.2.8/spring-beans-6.2.8.jar",
+          "sha256": "a6ae270c6eb06e9502aa7e47ee3fc66deb1853285b4a4e020f3d22767f2fabd3"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot/3.5.3/spring-boot-3.5.3.jar",
+          "sha256": "246c008f5a131bd12194883031d8039e1f98016400d94f80382828e1360f8965"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot-autoconfigure/3.5.3/spring-boot-autoconfigure-3.5.3.jar",
+          "sha256": "bcbc5b37d915304134af4d65603c92bb0cd1df522edbd2d7abeecb95f2c57531"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context/6.2.8/spring-context-6.2.8.jar",
+          "sha256": "1cf85780301b86f8d876a2dfbfbdd9ee187179cdb361337a2ba4ee56025f6432"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.2.8/spring-core-6.2.8.jar",
+          "sha256": "27f640340164d74a0e90ee176b75d5a18a93f82fa96f444a757acf0bf3ae7257"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-commons/3.5.1/spring-data-commons-3.5.1.jar",
+          "sha256": "139fcb68434b4188fa2363e01e8a0a150fbe69f9945c175e4992825cb0fc21d7"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-jpa/3.5.1/spring-data-jpa-3.5.1.jar",
+          "sha256": "c18353bfa941d5fd7d38fd7ddf7bf8548ea2dc6af397847b6384e8d0bb029467"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-messaging/6.2.8/spring-messaging-6.2.8.jar",
+          "sha256": "c202b58b3913a5135709f769c33af4e16349a6713893fea9db99f7c44e16567b"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/security/spring-security-config/6.5.1/spring-security-config-6.5.1.jar",
+          "sha256": "b7490dc259efc5686e1e7dcdacb424642f8f44773930ff911199c120a97f1de1"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/security/spring-security-core/6.5.1/spring-security-core-6.5.1.jar",
+          "sha256": "2da6ce414d447a8c410304b5afaa2f997f81c7cbf098e8e074e44edd8be24392"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/security/spring-security-web/6.5.1/spring-security-web-6.5.1.jar",
+          "sha256": "e72fb05eec0e029601499e7eb03fc8a9534865fc23681b1d49726eca0de092d0"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-tx/6.2.8/spring-tx-6.2.8.jar",
+          "sha256": "e2a7d229f39b79729e4fef093775d32a03c079e98e6f6c8fddf886700d9d05bf"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-web/6.2.8/spring-web-6.2.8.jar",
+          "sha256": "152405afabc056dc8007dca8ef105503c7cbbb132f7d1ab75fef3e27eaabd461"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-webflux/6.2.8/spring-webflux-6.2.8.jar",
+          "sha256": "cc1a5081a04d75b3945382ae507b9229ea0c59e15c7562e682a2e1d165b57482"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-websocket/6.2.8/spring-websocket-6.2.8.jar",
+          "sha256": "928560d8062da4eadc3830a265e290c2349e5f0b8d66577b0c6281e4ae2e450b"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/apache/tomcat/embed/tomcat-embed-core/10.1.42/tomcat-embed-core-10.1.42.jar",
+          "sha256": "c0ca6acafe5ad63cd5de16ec8894318a7b53ea11e3db1bc217fd5f2a9746a790"
+        }
+      ],
+      "processors": true
+    },
+    {
+      "name": "lead-event",
+      "kind": "fix",
+      "repo": "https://github.com/nininn94/Whatap-Picker",
+      "commit": "bab05ae18e6fbc37f19a771166b60b6f192d30a0",
+      "fixed": "3eca1bdcf390aa165d7909307a435701f6e2b5af",
+      "files": [
+        "src/main/java/io/whatap/picker/PickerApplication.java",
+        "src/main/java/io/whatap/picker/ai/LeadScore.java",
+        "src/main/java/io/whatap/picker/ai/LeadScoreRepository.java",
+        "src/main/java/io/whatap/picker/ai/LeadScoreResult.java",
+        "src/main/java/io/whatap/picker/ai/LeadScoringPipeline.java",
+        "src/main/java/io/whatap/picker/ai/client/AnthropicClient.java",
+        "src/main/java/io/whatap/picker/ai/client/LlmGateway.java",
+        "src/main/java/io/whatap/picker/ai/enums/AiStatus.java",
+        "src/main/java/io/whatap/picker/ai/enums/Grade.java",
+        "src/main/java/io/whatap/picker/ai/enums/NextAction.java",
+        "src/main/java/io/whatap/picker/ai/enums/ScoreSource.java",
+        "src/main/java/io/whatap/picker/ai/rules/RuleEngine.java",
+        "src/main/java/io/whatap/picker/ai/rules/RuleOutcome.java",
+        "src/main/java/io/whatap/picker/common/ApiException.java",
+        "src/main/java/io/whatap/picker/common/ClientIp.java",
+        "src/main/java/io/whatap/picker/common/ErrorCode.java",
+        "src/main/java/io/whatap/picker/common/rate/RateLimiter.java",
+        "src/main/java/io/whatap/picker/event/Event.java",
+        "src/main/java/io/whatap/picker/event/EventRepository.java",
+        "src/main/java/io/whatap/picker/event/EventStatus.java",
+        "src/main/java/io/whatap/picker/lead/EmailRejectionLog.java",
+        "src/main/java/io/whatap/picker/lead/EmailRejectionLogRepository.java",
+        "src/main/java/io/whatap/picker/lead/Lead.java",
+        "src/main/java/io/whatap/picker/lead/LeadProperties.java",
+        "src/main/java/io/whatap/picker/lead/LeadRepository.java",
+        "src/main/java/io/whatap/picker/lead/LeadService.java",
+        "src/main/java/io/whatap/picker/lead/dto/LeadSubmitRequest.java",
+        "src/main/java/io/whatap/picker/lead/dto/LeadSubmitResponse.java",
+        "src/main/java/io/whatap/picker/lead/enums/AdoptionBlocker.java",
+        "src/main/java/io/whatap/picker/lead/enums/CompanySize.java",
+        "src/main/java/io/whatap/picker/lead/enums/ConsultationPreference.java",
+        "src/main/java/io/whatap/picker/lead/enums/EmployeeCountRange.java",
+        "src/main/java/io/whatap/picker/lead/enums/Industry.java",
+        "src/main/java/io/whatap/picker/lead/enums/InterestProduct.java",
+        "src/main/java/io/whatap/picker/lead/enums/JobFunction.java",
+        "src/main/java/io/whatap/picker/lead/enums/JobLevel.java",
+        "src/main/java/io/whatap/picker/lead/enums/MonitoringStatus.java",
+        "src/main/java/io/whatap/picker/lead/enums/PlanWithinYear.java",
+        "src/main/java/io/whatap/picker/lead/event/LeadSubmittedEvent.java",
+        "src/main/java/io/whatap/picker/lead/payload/SurveyPayload.java",
+        "src/main/java/io/whatap/picker/lead/util/PhoneNormalizer.java",
+        "src/main/java/io/whatap/picker/setting/AppSetting.java",
+        "src/main/java/io/whatap/picker/setting/AppSettingRepository.java",
+        "src/main/java/io/whatap/picker/setting/AppSettingService.java",
+        "src/main/java/io/whatap/picker/sheets/SheetsClient.java",
+        "src/main/java/io/whatap/picker/sheets/SheetsSyncService.java"
+      ],
+      "at": [
+        {
+          "file": "src/main/java/io/whatap/picker/lead/LeadService.java",
+          "lines": [122, 122]
+        }
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/com/google/api-client/google-api-client/2.7.0/google-api-client-2.7.0.jar",
+          "sha256": "423c165813ebe63d3cbb4df12affa099c05784bace9289a5929e25d23aa2d3e2"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/google/apis/google-api-services-sheets/v4-rev20240826-2.0.0/google-api-services-sheets-v4-rev20240826-2.0.0.jar",
+          "sha256": "7c9428a8a26313a1b67d0cc342a5f4fb03d62a5d0473f8c7a0bb68565c6c8960"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/google/auth/google-auth-library-credentials/1.23.0/google-auth-library-credentials-1.23.0.jar",
+          "sha256": "d982eda20835e301dcbeec4d083289a44fdd06e9a35ce18449054f4ffd3f099f"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/google/auth/google-auth-library-oauth2-http/1.27.0/google-auth-library-oauth2-http-1.27.0.jar",
+          "sha256": "34887235c78c9221e1d95f1b4117b0bb81a0a5ef7b9e67bf005f19d73a8f74b8"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/google/http-client/google-http-client/1.45.0/google-http-client-1.45.0.jar",
+          "sha256": "8340bbaf4410bd25921842e424cac3db9c916fdf47adfe73b8cba8dba7a06103"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/google/http-client/google-http-client-gson/1.45.0/google-http-client-gson-1.45.0.jar",
+          "sha256": "44dc1da1b7914fe7df306ac79e8c04d879cbfcb2e6afc8eb106ecf0be9dce96e"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/hibernate/orm/hibernate-core/6.6.18.Final/hibernate-core-6.6.18.Final.jar",
+          "sha256": "db9534f6995ed0d6a16ebe45fdb4a4807146160aa51b7332eeb392fb4d9f020a"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-annotations/2.19.1/jackson-annotations-2.19.1.jar",
+          "sha256": "5a3cd7211ab26b36213f43a2a94bc052a3385af780c5c135329741b2d79a9730"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-core/2.19.1/jackson-core-2.19.1.jar",
+          "sha256": "c46369e1a21810100adbc92503b62f15a9ef1640427932f4fe1588ef7ce7e480"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-databind/2.19.1/jackson-databind-2.19.1.jar",
+          "sha256": "0bc539401d52c6b14e668947c851dcc49f78a4ada3d1fc8e8f71440613fc26ce"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/persistence/jakarta.persistence-api/3.1.0/jakarta.persistence-api-3.1.0.jar",
+          "sha256": "475389446d35c6f46c565728b756dc508c284644ea2690644e0d8e7e339d42fd"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/validation/jakarta.validation-api/3.0.2/jakarta.validation-api-3.0.2.jar",
+          "sha256": "291c25e6910cc6a7ebd96d4c6baebf6d7c37676c5482c2d96146e901b62c1fc9"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/projectlombok/lombok/1.18.38/lombok-1.18.38.jar",
+          "sha256": "1e1e427c36ff63c44fd30ef292d9e773ea3154460ab6265d3fed7e6f5bc50fb9"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/slf4j/slf4j-api/2.0.17/slf4j-api-2.0.17.jar",
+          "sha256": "7b751d952061954d5abfed7181c1f645d336091b679891591d63329c622eb832"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/ai/spring-ai-client-chat/1.0.0/spring-ai-client-chat-1.0.0.jar",
+          "sha256": "26ab863f6432cc0b638a2d89e42f1d42359ffa5e0e2dec38300b07456c3c3b5b"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/ai/spring-ai-model/1.0.0/spring-ai-model-1.0.0.jar",
+          "sha256": "61a4a62bc0360dfae29b8e06cd702ac65d36fd07175f4e6125ee4db4a5ac7398"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-beans/6.2.8/spring-beans-6.2.8.jar",
+          "sha256": "a6ae270c6eb06e9502aa7e47ee3fc66deb1853285b4a4e020f3d22767f2fabd3"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot/3.5.3/spring-boot-3.5.3.jar",
+          "sha256": "246c008f5a131bd12194883031d8039e1f98016400d94f80382828e1360f8965"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot-autoconfigure/3.5.3/spring-boot-autoconfigure-3.5.3.jar",
+          "sha256": "bcbc5b37d915304134af4d65603c92bb0cd1df522edbd2d7abeecb95f2c57531"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context/6.2.8/spring-context-6.2.8.jar",
+          "sha256": "1cf85780301b86f8d876a2dfbfbdd9ee187179cdb361337a2ba4ee56025f6432"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.2.8/spring-core-6.2.8.jar",
+          "sha256": "27f640340164d74a0e90ee176b75d5a18a93f82fa96f444a757acf0bf3ae7257"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-commons/3.5.1/spring-data-commons-3.5.1.jar",
+          "sha256": "139fcb68434b4188fa2363e01e8a0a150fbe69f9945c175e4992825cb0fc21d7"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-jpa/3.5.1/spring-data-jpa-3.5.1.jar",
+          "sha256": "c18353bfa941d5fd7d38fd7ddf7bf8548ea2dc6af397847b6384e8d0bb029467"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/retry/spring-retry/2.0.12/spring-retry-2.0.12.jar",
+          "sha256": "15e5b238080e05b97d7603472887d658fc018340539b3f0777bc92445bf91dad"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-tx/6.2.8/spring-tx-6.2.8.jar",
+          "sha256": "e2a7d229f39b79729e4fef093775d32a03c079e98e6f6c8fddf886700d9d05bf"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-web/6.2.8/spring-web-6.2.8.jar",
+          "sha256": "152405afabc056dc8007dca8ef105503c7cbbb132f7d1ab75fef3e27eaabd461"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/apache/tomcat/embed/tomcat-embed-core/10.1.42/tomcat-embed-core-10.1.42.jar",
+          "sha256": "c0ca6acafe5ad63cd5de16ec8894318a7b53ea11e3db1bc217fd5f2a9746a790"
+        }
+      ],
+      "processors": true
+    },
+    {
+      "name": "team-audit-log",
+      "kind": "sample",
+      "repo": "https://github.com/MahaAswin/TaskEngine",
+      "commit": "dab7c640ef3ca1449e053cb5119cb4a8b3372bfb",
+      "files": [
+        "src/main/java/com/taskengine/backend/TaskEngineApplication.java",
+        "src/main/java/com/taskengine/backend/dto/AddTeamMemberRequest.java",
+        "src/main/java/com/taskengine/backend/dto/CreateTeamRequest.java",
+        "src/main/java/com/taskengine/backend/dto/TeamActivityEntryResponse.java",
+        "src/main/java/com/taskengine/backend/dto/TeamCandidateResponse.java",
+        "src/main/java/com/taskengine/backend/dto/TeamDetailResponse.java",
+        "src/main/java/com/taskengine/backend/dto/TeamMemberResponse.java",
+        "src/main/java/com/taskengine/backend/dto/TeamResponse.java",
+        "src/main/java/com/taskengine/backend/dto/UpdateTeamMemberRoleRequest.java",
+        "src/main/java/com/taskengine/backend/entity/Organization.java",
+        "src/main/java/com/taskengine/backend/entity/OrganizationPlan.java",
+        "src/main/java/com/taskengine/backend/entity/Task.java",
+        "src/main/java/com/taskengine/backend/entity/TaskAuditAction.java",
+        "src/main/java/com/taskengine/backend/entity/TaskAuditLog.java",
+        "src/main/java/com/taskengine/backend/entity/TaskPriority.java",
+        "src/main/java/com/taskengine/backend/entity/TaskScope.java",
+        "src/main/java/com/taskengine/backend/entity/TaskStatus.java",
+        "src/main/java/com/taskengine/backend/entity/Team.java",
+        "src/main/java/com/taskengine/backend/entity/TeamAuditAction.java",
+        "src/main/java/com/taskengine/backend/entity/TeamAuditLog.java",
+        "src/main/java/com/taskengine/backend/entity/TeamMember.java",
+        "src/main/java/com/taskengine/backend/entity/TeamMemberId.java",
+        "src/main/java/com/taskengine/backend/entity/TeamMemberRole.java",
+        "src/main/java/com/taskengine/backend/entity/User.java",
+        "src/main/java/com/taskengine/backend/entity/UserRole.java",
+        "src/main/java/com/taskengine/backend/exception/BadRequestException.java",
+        "src/main/java/com/taskengine/backend/exception/ForbiddenException.java",
+        "src/main/java/com/taskengine/backend/exception/PermissionDeniedException.java",
+        "src/main/java/com/taskengine/backend/exception/ResourceNotFoundException.java",
+        "src/main/java/com/taskengine/backend/repository/TaskAuditLogRepository.java",
+        "src/main/java/com/taskengine/backend/repository/TaskRepository.java",
+        "src/main/java/com/taskengine/backend/repository/TeamAuditLogRepository.java",
+        "src/main/java/com/taskengine/backend/repository/TeamMemberRepository.java",
+        "src/main/java/com/taskengine/backend/repository/TeamRepository.java",
+        "src/main/java/com/taskengine/backend/repository/UserRepository.java",
+        "src/main/java/com/taskengine/backend/security/UserPrincipal.java",
+        "src/main/java/com/taskengine/backend/service/AuditLogService.java",
+        "src/main/java/com/taskengine/backend/service/TeamService.java",
+        "src/main/java/com/taskengine/backend/service/impl/TeamServiceImpl.java",
+        "src/main/java/com/taskengine/backend/util/SecurityUtils.java"
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/org/hibernate/orm/hibernate-core/6.6.18.Final/hibernate-core-6.6.18.Final.jar",
+          "sha256": "db9534f6995ed0d6a16ebe45fdb4a4807146160aa51b7332eeb392fb4d9f020a"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/persistence/jakarta.persistence-api/3.1.0/jakarta.persistence-api-3.1.0.jar",
+          "sha256": "475389446d35c6f46c565728b756dc508c284644ea2690644e0d8e7e339d42fd"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/validation/jakarta.validation-api/3.0.2/jakarta.validation-api-3.0.2.jar",
+          "sha256": "291c25e6910cc6a7ebd96d4c6baebf6d7c37676c5482c2d96146e901b62c1fc9"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/projectlombok/lombok/1.18.38/lombok-1.18.38.jar",
+          "sha256": "1e1e427c36ff63c44fd30ef292d9e773ea3154460ab6265d3fed7e6f5bc50fb9"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/slf4j/slf4j-api/2.0.17/slf4j-api-2.0.17.jar",
+          "sha256": "7b751d952061954d5abfed7181c1f645d336091b679891591d63329c622eb832"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot/3.5.3/spring-boot-3.5.3.jar",
+          "sha256": "246c008f5a131bd12194883031d8039e1f98016400d94f80382828e1360f8965"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot-autoconfigure/3.5.3/spring-boot-autoconfigure-3.5.3.jar",
+          "sha256": "bcbc5b37d915304134af4d65603c92bb0cd1df522edbd2d7abeecb95f2c57531"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context/6.2.8/spring-context-6.2.8.jar",
+          "sha256": "1cf85780301b86f8d876a2dfbfbdd9ee187179cdb361337a2ba4ee56025f6432"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.2.8/spring-core-6.2.8.jar",
+          "sha256": "27f640340164d74a0e90ee176b75d5a18a93f82fa96f444a757acf0bf3ae7257"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-commons/3.5.1/spring-data-commons-3.5.1.jar",
+          "sha256": "139fcb68434b4188fa2363e01e8a0a150fbe69f9945c175e4992825cb0fc21d7"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-jpa/3.5.1/spring-data-jpa-3.5.1.jar",
+          "sha256": "c18353bfa941d5fd7d38fd7ddf7bf8548ea2dc6af397847b6384e8d0bb029467"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/security/spring-security-core/6.5.1/spring-security-core-6.5.1.jar",
+          "sha256": "2da6ce414d447a8c410304b5afaa2f997f81c7cbf098e8e074e44edd8be24392"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-tx/6.2.8/spring-tx-6.2.8.jar",
+          "sha256": "e2a7d229f39b79729e4fef093775d32a03c079e98e6f6c8fddf886700d9d05bf"
+        }
+      ],
+      "processors": true,
+      "at": [
+        {
+          "file": "src/main/java/com/taskengine/backend/service/impl/TeamServiceImpl.java",
+          "lines": [85, 85]
+        },
+        {
+          "file": "src/main/java/com/taskengine/backend/service/impl/TeamServiceImpl.java",
+          "lines": [99, 99]
+        }
+      ]
+    },
+    {
+      "name": "animal-event",
+      "kind": "sample",
+      "repo": "https://github.com/capkauna/PRO3_Assignment_tracker",
+      "commit": "296b77b66153c020834f6f3cb6bdc0bb7b3cf370",
+      "files": [
+        "src/main/java/slaughterhouse/assignment/tracker/TrackerApplication.java",
+        "src/main/java/slaughterhouse/assignment/tracker/dtos/AnimalInfoResponseDTO.java",
+        "src/main/java/slaughterhouse/assignment/tracker/dtos/AnimalRegistrationRequestDTO.java",
+        "src/main/java/slaughterhouse/assignment/tracker/entities/Animal.java",
+        "src/main/java/slaughterhouse/assignment/tracker/entities/Part.java",
+        "src/main/java/slaughterhouse/assignment/tracker/entities/PartType.java",
+        "src/main/java/slaughterhouse/assignment/tracker/entities/Tray.java",
+        "src/main/java/slaughterhouse/assignment/tracker/events/AnimalArrivedEvent.java",
+        "src/main/java/slaughterhouse/assignment/tracker/events/TrayFullEvent.java",
+        "src/main/java/slaughterhouse/assignment/tracker/mappers/AnimalMapper.java",
+        "src/main/java/slaughterhouse/assignment/tracker/repository/AnimalRepository.java",
+        "src/main/java/slaughterhouse/assignment/tracker/repository/PartRepository.java",
+        "src/main/java/slaughterhouse/assignment/tracker/repository/TrayRepository.java",
+        "src/main/java/slaughterhouse/assignment/tracker/services/ButcheringService.java",
+        "src/main/java/slaughterhouse/assignment/tracker/services/ReceptionService.java"
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/persistence/jakarta.persistence-api/3.1.0/jakarta.persistence-api-3.1.0.jar",
+          "sha256": "475389446d35c6f46c565728b756dc508c284644ea2690644e0d8e7e339d42fd"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/transaction/jakarta.transaction-api/2.0.1/jakarta.transaction-api-2.0.1.jar",
+          "sha256": "50c0a7c760c13ae6c042acf182b28f0047413db95b4636fb8879bcffab5ba875"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/validation/jakarta.validation-api/3.0.2/jakarta.validation-api-3.0.2.jar",
+          "sha256": "291c25e6910cc6a7ebd96d4c6baebf6d7c37676c5482c2d96146e901b62c1fc9"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/projectlombok/lombok/1.18.38/lombok-1.18.38.jar",
+          "sha256": "1e1e427c36ff63c44fd30ef292d9e773ea3154460ab6265d3fed7e6f5bc50fb9"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot/3.5.3/spring-boot-3.5.3.jar",
+          "sha256": "246c008f5a131bd12194883031d8039e1f98016400d94f80382828e1360f8965"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot-autoconfigure/3.5.3/spring-boot-autoconfigure-3.5.3.jar",
+          "sha256": "bcbc5b37d915304134af4d65603c92bb0cd1df522edbd2d7abeecb95f2c57531"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context/6.2.8/spring-context-6.2.8.jar",
+          "sha256": "1cf85780301b86f8d876a2dfbfbdd9ee187179cdb361337a2ba4ee56025f6432"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.2.8/spring-core-6.2.8.jar",
+          "sha256": "27f640340164d74a0e90ee176b75d5a18a93f82fa96f444a757acf0bf3ae7257"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-commons/3.5.1/spring-data-commons-3.5.1.jar",
+          "sha256": "139fcb68434b4188fa2363e01e8a0a150fbe69f9945c175e4992825cb0fc21d7"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-jpa/3.5.1/spring-data-jpa-3.5.1.jar",
+          "sha256": "c18353bfa941d5fd7d38fd7ddf7bf8548ea2dc6af397847b6384e8d0bb029467"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-tx/6.2.8/spring-tx-6.2.8.jar",
+          "sha256": "e2a7d229f39b79729e4fef093775d32a03c079e98e6f6c8fddf886700d9d05bf"
+        }
+      ],
+      "processors": true,
+      "at": [
+        {
+          "file": "src/main/java/slaughterhouse/assignment/tracker/services/ReceptionService.java",
+          "lines": [50, 50]
+        }
+      ]
+    },
+    {
+      "name": "reconciliation-job",
+      "kind": "sample",
+      "repo": "https://github.com/chingoma/reconciliation-api-chris",
+      "commit": "e3af1e8ef1160935e3fdc67c4e1f031af4a2bf22",
+      "files": [
+        "src/main/java/tz/dse/trading/reconciliation/config/BrokerDistributionConfig.java",
+        "src/main/java/tz/dse/trading/reconciliation/dto/AtsComprehensiveReconciliationRequest.java",
+        "src/main/java/tz/dse/trading/reconciliation/dto/AtsComprehensiveRecord.java",
+        "src/main/java/tz/dse/trading/reconciliation/dto/ReportDistributionSummary.java",
+        "src/main/java/tz/dse/trading/reconciliation/entity/ats/DealHistory.java",
+        "src/main/java/tz/dse/trading/reconciliation/entity/csd/CobOrder.java",
+        "src/main/java/tz/dse/trading/reconciliation/entity/main/Broker.java",
+        "src/main/java/tz/dse/trading/reconciliation/entity/main/ReconciliationJob.java",
+        "src/main/java/tz/dse/trading/reconciliation/entity/main/ReconciliationRecord.java",
+        "src/main/java/tz/dse/trading/reconciliation/entity/main/SystemConfig.java",
+        "src/main/java/tz/dse/trading/reconciliation/entity/mmh/MmhOrder.java",
+        "src/main/java/tz/dse/trading/reconciliation/entity/mtp/BuyOrder.java",
+        "src/main/java/tz/dse/trading/reconciliation/entity/mtp/Company.java",
+        "src/main/java/tz/dse/trading/reconciliation/entity/mtp/Investor.java",
+        "src/main/java/tz/dse/trading/reconciliation/entity/mtp/SellOrder.java",
+        "src/main/java/tz/dse/trading/reconciliation/entity/mtp/Stakeholder.java",
+        "src/main/java/tz/dse/trading/reconciliation/exception/ReconciliationException.java",
+        "src/main/java/tz/dse/trading/reconciliation/exception/ResponseCode.java",
+        "src/main/java/tz/dse/trading/reconciliation/repository/ats/DealHistoryRepository.java",
+        "src/main/java/tz/dse/trading/reconciliation/repository/csd/CobOrderRepository.java",
+        "src/main/java/tz/dse/trading/reconciliation/repository/main/ReconciliationJobRepository.java",
+        "src/main/java/tz/dse/trading/reconciliation/repository/mmh/MmhOrderRepository.java",
+        "src/main/java/tz/dse/trading/reconciliation/repository/mtp/BuyOrderRepository.java",
+        "src/main/java/tz/dse/trading/reconciliation/repository/mtp/CompanyRepository.java",
+        "src/main/java/tz/dse/trading/reconciliation/repository/mtp/InvestorRepository.java",
+        "src/main/java/tz/dse/trading/reconciliation/repository/mtp/SellOrderRepository.java",
+        "src/main/java/tz/dse/trading/reconciliation/repository/mtp/StakeholderRepository.java",
+        "src/main/java/tz/dse/trading/reconciliation/service/AtsComprehensiveReconciliationService.java",
+        "src/main/java/tz/dse/trading/reconciliation/service/BrokerReportService.java",
+        "src/main/java/tz/dse/trading/reconciliation/service/NotificationService.java",
+        "src/main/java/tz/dse/trading/reconciliation/service/ReportGeneratorService.java",
+        "src/main/java/tz/dse/trading/reconciliation/service/SystemConfigService.java",
+        "src/main/java/tz/dse/trading/reconciliation/service/TransactionService.java",
+        "src/main/java/tz/dse/trading/reconciliation/service/impl/AtsComprehensiveReconciliationServiceImpl.java",
+        "src/main/java/tz/dse/trading/reconciliation/service/impl/EmailNotificationService.java"
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/org/hibernate/orm/hibernate-core/6.6.18.Final/hibernate-core-6.6.18.Final.jar",
+          "sha256": "db9534f6995ed0d6a16ebe45fdb4a4807146160aa51b7332eeb392fb4d9f020a"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-annotations/2.19.1/jackson-annotations-2.19.1.jar",
+          "sha256": "5a3cd7211ab26b36213f43a2a94bc052a3385af780c5c135329741b2d79a9730"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/activation/jakarta.activation-api/2.1.3/jakarta.activation-api-2.1.3.jar",
+          "sha256": "01b176d718a169263e78290691fc479977186bcc6b333487325084d6586f4627"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/eclipse/angus/jakarta.mail/2.0.3/jakarta.mail-2.0.3.jar",
+          "sha256": "efb946424933806bc6f8136752d22fdb3ba887ea0527ff849c474e51f7b3715e"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/persistence/jakarta.persistence-api/3.1.0/jakarta.persistence-api-3.1.0.jar",
+          "sha256": "475389446d35c6f46c565728b756dc508c284644ea2690644e0d8e7e339d42fd"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/validation/jakarta.validation-api/3.0.2/jakarta.validation-api-3.0.2.jar",
+          "sha256": "291c25e6910cc6a7ebd96d4c6baebf6d7c37676c5482c2d96146e901b62c1fc9"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/projectlombok/lombok/1.18.38/lombok-1.18.38.jar",
+          "sha256": "1e1e427c36ff63c44fd30ef292d9e773ea3154460ab6265d3fed7e6f5bc50fb9"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/slf4j/slf4j-api/2.0.17/slf4j-api-2.0.17.jar",
+          "sha256": "7b751d952061954d5abfed7181c1f645d336091b679891591d63329c622eb832"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-beans/6.2.8/spring-beans-6.2.8.jar",
+          "sha256": "a6ae270c6eb06e9502aa7e47ee3fc66deb1853285b4a4e020f3d22767f2fabd3"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot-autoconfigure/3.5.3/spring-boot-autoconfigure-3.5.3.jar",
+          "sha256": "bcbc5b37d915304134af4d65603c92bb0cd1df522edbd2d7abeecb95f2c57531"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context/6.2.8/spring-context-6.2.8.jar",
+          "sha256": "1cf85780301b86f8d876a2dfbfbdd9ee187179cdb361337a2ba4ee56025f6432"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context-support/6.2.8/spring-context-support-6.2.8.jar",
+          "sha256": "cd5b1a8707b69b1955889d5ad565c1fa7b21eaf392b8afd53e107af30366429a"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.2.8/spring-core-6.2.8.jar",
+          "sha256": "27f640340164d74a0e90ee176b75d5a18a93f82fa96f444a757acf0bf3ae7257"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-commons/3.5.1/spring-data-commons-3.5.1.jar",
+          "sha256": "139fcb68434b4188fa2363e01e8a0a150fbe69f9945c175e4992825cb0fc21d7"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-jpa/3.5.1/spring-data-jpa-3.5.1.jar",
+          "sha256": "c18353bfa941d5fd7d38fd7ddf7bf8548ea2dc6af397847b6384e8d0bb029467"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-tx/6.2.8/spring-tx-6.2.8.jar",
+          "sha256": "e2a7d229f39b79729e4fef093775d32a03c079e98e6f6c8fddf886700d9d05bf"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/io/swagger/core/v3/swagger-annotations/2.2.25/swagger-annotations-2.2.25.jar",
+          "sha256": "602e84c35cbf0af44ad42d71a323dd57f632179fb212b7e90ca2ac8ce472dcbc"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/apache/tomcat/embed/tomcat-embed-core/10.1.42/tomcat-embed-core-10.1.42.jar",
+          "sha256": "c0ca6acafe5ad63cd5de16ec8894318a7b53ea11e3db1bc217fd5f2a9746a790"
+        }
+      ],
+      "processors": true,
+      "at": [
+        {
+          "file": "src/main/java/tz/dse/trading/reconciliation/service/impl/AtsComprehensiveReconciliationServiceImpl.java",
+          "lines": [125, 125]
+        }
+      ]
+    },
+    {
+      "name": "outline-task",
+      "kind": "sample",
+      "repo": "https://github.com/helloweilei/LingXi",
+      "commit": "a9f34de55e1507a930d221fbffe9e8fa784e9c6e",
+      "files": [
+        "backend/src/main/java/com/lingxi/ai/AiConfig.java",
+        "backend/src/main/java/com/lingxi/ai/AiConfigRepository.java",
+        "backend/src/main/java/com/lingxi/ai/AiContext.java",
+        "backend/src/main/java/com/lingxi/ai/AiService.java",
+        "backend/src/main/java/com/lingxi/ai/AiTaskType.java",
+        "backend/src/main/java/com/lingxi/ai/ContextBuilder.java",
+        "backend/src/main/java/com/lingxi/ai/LlmClient.java",
+        "backend/src/main/java/com/lingxi/ai/LlmClientProvider.java",
+        "backend/src/main/java/com/lingxi/ai/OpenAiCompatClient.java",
+        "backend/src/main/java/com/lingxi/ai/VideoPrompt.java",
+        "backend/src/main/java/com/lingxi/ai/VideoPromptRepository.java",
+        "backend/src/main/java/com/lingxi/ai/dto/AiDtos.java",
+        "backend/src/main/java/com/lingxi/chapter/Chapter.java",
+        "backend/src/main/java/com/lingxi/chapter/ChapterRepository.java",
+        "backend/src/main/java/com/lingxi/chapter/ChapterService.java",
+        "backend/src/main/java/com/lingxi/chapter/ChapterVersion.java",
+        "backend/src/main/java/com/lingxi/chapter/ChapterVersionRepository.java",
+        "backend/src/main/java/com/lingxi/chapter/dto/ChapterDtos.java",
+        "backend/src/main/java/com/lingxi/character/CharacterRelation.java",
+        "backend/src/main/java/com/lingxi/character/CharacterRelationRepository.java",
+        "backend/src/main/java/com/lingxi/character/CharacterRepository.java",
+        "backend/src/main/java/com/lingxi/character/NovelCharacter.java",
+        "backend/src/main/java/com/lingxi/common/BizException.java",
+        "backend/src/main/java/com/lingxi/config/AiProperties.java",
+        "backend/src/main/java/com/lingxi/memory/ChapterOutline.java",
+        "backend/src/main/java/com/lingxi/memory/ChapterOutlineRepository.java",
+        "backend/src/main/java/com/lingxi/memory/Foreshadowing.java",
+        "backend/src/main/java/com/lingxi/memory/ForeshadowingRepository.java",
+        "backend/src/main/java/com/lingxi/memory/MemoryService.java",
+        "backend/src/main/java/com/lingxi/memory/OutlineTask.java",
+        "backend/src/main/java/com/lingxi/memory/OutlineTaskRepository.java",
+        "backend/src/main/java/com/lingxi/memory/OutlineTaskService.java",
+        "backend/src/main/java/com/lingxi/memory/StoryMemory.java",
+        "backend/src/main/java/com/lingxi/memory/StoryMemoryRepository.java",
+        "backend/src/main/java/com/lingxi/memory/dto/MemoryDtos.java",
+        "backend/src/main/java/com/lingxi/memory/dto/OutlineTaskDtos.java",
+        "backend/src/main/java/com/lingxi/novel/Novel.java",
+        "backend/src/main/java/com/lingxi/novel/NovelRepository.java",
+        "backend/src/main/java/com/lingxi/novel/NovelService.java",
+        "backend/src/main/java/com/lingxi/novel/dto/NovelDtos.java",
+        "backend/src/main/java/com/lingxi/user/User.java",
+        "backend/src/main/java/com/lingxi/world/WorldSetting.java",
+        "backend/src/main/java/com/lingxi/world/WorldSettingRepository.java"
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-core/2.19.1/jackson-core-2.19.1.jar",
+          "sha256": "c46369e1a21810100adbc92503b62f15a9ef1640427932f4fe1588ef7ce7e480"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-databind/2.19.1/jackson-databind-2.19.1.jar",
+          "sha256": "0bc539401d52c6b14e668947c851dcc49f78a4ada3d1fc8e8f71440613fc26ce"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/annotation/jakarta.annotation-api/2.1.1/jakarta.annotation-api-2.1.1.jar",
+          "sha256": "5f65fdaf424eee2b55e1d882ba9bb376be93fb09b37b808be6e22e8851c909fe"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/persistence/jakarta.persistence-api/3.1.0/jakarta.persistence-api-3.1.0.jar",
+          "sha256": "475389446d35c6f46c565728b756dc508c284644ea2690644e0d8e7e339d42fd"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/validation/jakarta.validation-api/3.0.2/jakarta.validation-api-3.0.2.jar",
+          "sha256": "291c25e6910cc6a7ebd96d4c6baebf6d7c37676c5482c2d96146e901b62c1fc9"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/projectlombok/lombok/1.18.38/lombok-1.18.38.jar",
+          "sha256": "1e1e427c36ff63c44fd30ef292d9e773ea3154460ab6265d3fed7e6f5bc50fb9"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/io/netty/netty-transport/4.1.122.Final/netty-transport-4.1.122.Final.jar",
+          "sha256": "89a65e5f20f49fce4856ad4ac95024b5a67453c1d9aceef7a7650e4ebf979e37"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/reactivestreams/reactive-streams/1.0.4/reactive-streams-1.0.4.jar",
+          "sha256": "f75ca597789b3dac58f61857b9ac2e1034a68fa672db35055a8fb4509e325f28"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/io/projectreactor/reactor-core/3.7.7/reactor-core-3.7.7.jar",
+          "sha256": "cb5eb2fa3c1e4d279ad4f9b9b8b1bebe0ca864e1947ea975b230074174e86d36"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/io/projectreactor/netty/reactor-netty-core/1.2.7/reactor-netty-core-1.2.7.jar",
+          "sha256": "09735d0a03d719b3a6e431ef414ef3c0dabe7b53ad597fae53e6e83667cb7bd5"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/io/projectreactor/netty/reactor-netty-http/1.2.7/reactor-netty-http-1.2.7.jar",
+          "sha256": "3ba56a3a317781607d8ee61f4fde51929c97524da46ce46b111ba93d3b2976ba"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/slf4j/slf4j-api/2.0.17/slf4j-api-2.0.17.jar",
+          "sha256": "7b751d952061954d5abfed7181c1f645d336091b679891591d63329c622eb832"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot/3.5.3/spring-boot-3.5.3.jar",
+          "sha256": "246c008f5a131bd12194883031d8039e1f98016400d94f80382828e1360f8965"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context/6.2.8/spring-context-6.2.8.jar",
+          "sha256": "1cf85780301b86f8d876a2dfbfbdd9ee187179cdb361337a2ba4ee56025f6432"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.2.8/spring-core-6.2.8.jar",
+          "sha256": "27f640340164d74a0e90ee176b75d5a18a93f82fa96f444a757acf0bf3ae7257"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-commons/3.5.1/spring-data-commons-3.5.1.jar",
+          "sha256": "139fcb68434b4188fa2363e01e8a0a150fbe69f9945c175e4992825cb0fc21d7"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-jpa/3.5.1/spring-data-jpa-3.5.1.jar",
+          "sha256": "c18353bfa941d5fd7d38fd7ddf7bf8548ea2dc6af397847b6384e8d0bb029467"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-tx/6.2.8/spring-tx-6.2.8.jar",
+          "sha256": "e2a7d229f39b79729e4fef093775d32a03c079e98e6f6c8fddf886700d9d05bf"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-web/6.2.8/spring-web-6.2.8.jar",
+          "sha256": "152405afabc056dc8007dca8ef105503c7cbbb132f7d1ab75fef3e27eaabd461"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-webflux/6.2.8/spring-webflux-6.2.8.jar",
+          "sha256": "cc1a5081a04d75b3945382ae507b9229ea0c59e15c7562e682a2e1d165b57482"
+        }
+      ],
+      "processors": true,
+      "at": [
+        {
+          "file": "backend/src/main/java/com/lingxi/memory/OutlineTaskService.java",
+          "lines": [96, 96]
+        }
+      ]
+    },
+    {
+      "name": "own-after-commit-helper",
+      "kind": "sample",
+      "repo": "https://github.com/VolkanTasbent/Nereden",
+      "commit": "6a3956ae319402cdf69d4be4bbb8ab0858a8edc3",
+      "files": [
+        "backend/src/main/java/com/nereden/api/application/dto/analysis/AnalysisRequestResponse.java",
+        "backend/src/main/java/com/nereden/api/application/dto/analysis/AnalysisResultResponse.java",
+        "backend/src/main/java/com/nereden/api/application/dto/analysis/PriceRangeResponse.java",
+        "backend/src/main/java/com/nereden/api/application/dto/analysis/ProductMatchResponse.java",
+        "backend/src/main/java/com/nereden/api/application/dto/analysis/ProductSummaryResponse.java",
+        "backend/src/main/java/com/nereden/api/application/dto/analysis/StoreSummaryResponse.java",
+        "backend/src/main/java/com/nereden/api/application/dto/history/SearchHistoryResponse.java",
+        "backend/src/main/java/com/nereden/api/application/dto/market/MarketOffer.java",
+        "backend/src/main/java/com/nereden/api/application/dto/product/ProductDetailResponse.java",
+        "backend/src/main/java/com/nereden/api/application/mapper/ProductMapper.java",
+        "backend/src/main/java/com/nereden/api/application/service/AnalysisProcessor.java",
+        "backend/src/main/java/com/nereden/api/application/service/AnalysisService.java",
+        "backend/src/main/java/com/nereden/api/application/service/HistoryService.java",
+        "backend/src/main/java/com/nereden/api/application/service/MarketSearchService.java",
+        "backend/src/main/java/com/nereden/api/domain/entity/AnalysisRequest.java",
+        "backend/src/main/java/com/nereden/api/domain/entity/AnalysisStatus.java",
+        "backend/src/main/java/com/nereden/api/domain/entity/Product.java",
+        "backend/src/main/java/com/nereden/api/domain/entity/ProductCategory.java",
+        "backend/src/main/java/com/nereden/api/domain/entity/SearchHistory.java",
+        "backend/src/main/java/com/nereden/api/domain/entity/Store.java",
+        "backend/src/main/java/com/nereden/api/domain/entity/User.java",
+        "backend/src/main/java/com/nereden/api/domain/entity/UserRole.java",
+        "backend/src/main/java/com/nereden/api/domain/repository/AnalysisRequestRepository.java",
+        "backend/src/main/java/com/nereden/api/domain/repository/ProductRepository.java",
+        "backend/src/main/java/com/nereden/api/domain/repository/SearchHistoryRepository.java",
+        "backend/src/main/java/com/nereden/api/domain/repository/StoreRepository.java",
+        "backend/src/main/java/com/nereden/api/domain/repository/UserRepository.java",
+        "backend/src/main/java/com/nereden/api/infrastructure/ai/GeminiApiService.java",
+        "backend/src/main/java/com/nereden/api/infrastructure/ai/GeminiVisionClient.java",
+        "backend/src/main/java/com/nereden/api/infrastructure/ai/OpenAiVisionClient.java",
+        "backend/src/main/java/com/nereden/api/infrastructure/ai/PriceEstimation.java",
+        "backend/src/main/java/com/nereden/api/infrastructure/ai/ProductIdentification.java",
+        "backend/src/main/java/com/nereden/api/infrastructure/ai/VisionAiClient.java",
+        "backend/src/main/java/com/nereden/api/infrastructure/ai/VisionAiService.java",
+        "backend/src/main/java/com/nereden/api/infrastructure/ai/VisionDetectionResult.java",
+        "backend/src/main/java/com/nereden/api/infrastructure/ai/VisionImageLoader.java",
+        "backend/src/main/java/com/nereden/api/infrastructure/ai/VisionResponseParser.java",
+        "backend/src/main/java/com/nereden/api/infrastructure/config/AsyncConfig.java",
+        "backend/src/main/java/com/nereden/api/infrastructure/market/ExactProductLinkResolver.java",
+        "backend/src/main/java/com/nereden/api/infrastructure/market/GeminiExactLinkFinder.java",
+        "backend/src/main/java/com/nereden/api/infrastructure/market/LensPublicImageResolver.java",
+        "backend/src/main/java/com/nereden/api/infrastructure/market/ProductPagePriceFetcher.java",
+        "backend/src/main/java/com/nereden/api/infrastructure/market/ProductPageUrlValidator.java",
+        "backend/src/main/java/com/nereden/api/infrastructure/market/ProductTitleMatcher.java",
+        "backend/src/main/java/com/nereden/api/infrastructure/market/ProductUrlMatcher.java",
+        "backend/src/main/java/com/nereden/api/infrastructure/market/SearchApiGoogleLinkFinder.java",
+        "backend/src/main/java/com/nereden/api/infrastructure/market/SearchApiLensLinkFinder.java",
+        "backend/src/main/java/com/nereden/api/infrastructure/market/StoreOfferEnricher.java",
+        "backend/src/main/java/com/nereden/api/infrastructure/market/StoreTarget.java",
+        "backend/src/main/java/com/nereden/api/infrastructure/market/TurkishPriceParser.java"
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-core/2.19.1/jackson-core-2.19.1.jar",
+          "sha256": "c46369e1a21810100adbc92503b62f15a9ef1640427932f4fe1588ef7ce7e480"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-databind/2.19.1/jackson-databind-2.19.1.jar",
+          "sha256": "0bc539401d52c6b14e668947c851dcc49f78a4ada3d1fc8e8f71440613fc26ce"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/persistence/jakarta.persistence-api/3.1.0/jakarta.persistence-api-3.1.0.jar",
+          "sha256": "475389446d35c6f46c565728b756dc508c284644ea2690644e0d8e7e339d42fd"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/projectlombok/lombok/1.18.38/lombok-1.18.38.jar",
+          "sha256": "1e1e427c36ff63c44fd30ef292d9e773ea3154460ab6265d3fed7e6f5bc50fb9"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/slf4j/slf4j-api/2.0.17/slf4j-api-2.0.17.jar",
+          "sha256": "7b751d952061954d5abfed7181c1f645d336091b679891591d63329c622eb832"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-beans/6.2.8/spring-beans-6.2.8.jar",
+          "sha256": "a6ae270c6eb06e9502aa7e47ee3fc66deb1853285b4a4e020f3d22767f2fabd3"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot-autoconfigure/3.5.3/spring-boot-autoconfigure-3.5.3.jar",
+          "sha256": "bcbc5b37d915304134af4d65603c92bb0cd1df522edbd2d7abeecb95f2c57531"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context/6.2.8/spring-context-6.2.8.jar",
+          "sha256": "1cf85780301b86f8d876a2dfbfbdd9ee187179cdb361337a2ba4ee56025f6432"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.2.8/spring-core-6.2.8.jar",
+          "sha256": "27f640340164d74a0e90ee176b75d5a18a93f82fa96f444a757acf0bf3ae7257"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-commons/3.5.1/spring-data-commons-3.5.1.jar",
+          "sha256": "139fcb68434b4188fa2363e01e8a0a150fbe69f9945c175e4992825cb0fc21d7"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-jpa/3.5.1/spring-data-jpa-3.5.1.jar",
+          "sha256": "c18353bfa941d5fd7d38fd7ddf7bf8548ea2dc6af397847b6384e8d0bb029467"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-tx/6.2.8/spring-tx-6.2.8.jar",
+          "sha256": "e2a7d229f39b79729e4fef093775d32a03c079e98e6f6c8fddf886700d9d05bf"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-web/6.2.8/spring-web-6.2.8.jar",
+          "sha256": "152405afabc056dc8007dca8ef105503c7cbbb132f7d1ab75fef3e27eaabd461"
+        }
+      ],
+      "processors": true
+    },
+    {
+      "name": "after-commit-through-service",
+      "kind": "sample",
+      "repo": "https://github.com/QuangMinhMinh/AI-Study-hub",
+      "commit": "c1d46bbe2569a270bf02676aa2b8140fb532ad1f",
+      "files": [
+        "backend/src/main/java/com/aistudyhub/backend/BackendApplication.java",
+        "backend/src/main/java/com/aistudyhub/backend/config/MailProperties.java",
+        "backend/src/main/java/com/aistudyhub/backend/dto/projection/TokenCostAggregate.java",
+        "backend/src/main/java/com/aistudyhub/backend/dto/projection/TokenUsageDailyAggregate.java",
+        "backend/src/main/java/com/aistudyhub/backend/dto/request/DocumentShareLinkCreateRequest.java",
+        "backend/src/main/java/com/aistudyhub/backend/dto/request/DocumentShareLinkUpdateRequest.java",
+        "backend/src/main/java/com/aistudyhub/backend/dto/request/ShareLinkAllowlistUpdateRequest.java",
+        "backend/src/main/java/com/aistudyhub/backend/dto/request/SharedDocumentApproveRequest.java",
+        "backend/src/main/java/com/aistudyhub/backend/dto/request/SharedDocumentRejectRequest.java",
+        "backend/src/main/java/com/aistudyhub/backend/dto/request/TokenPricingUpdateRequest.java",
+        "backend/src/main/java/com/aistudyhub/backend/dto/response/AdminActiveUserResponse.java",
+        "backend/src/main/java/com/aistudyhub/backend/dto/response/CurrentUserTodayTokenUsageResponse.java",
+        "backend/src/main/java/com/aistudyhub/backend/dto/response/DocumentResponse.java",
+        "backend/src/main/java/com/aistudyhub/backend/dto/response/DocumentShareLinkResponse.java",
+        "backend/src/main/java/com/aistudyhub/backend/dto/response/NotificationResponse.java",
+        "backend/src/main/java/com/aistudyhub/backend/dto/response/PlanResponse.java",
+        "backend/src/main/java/com/aistudyhub/backend/dto/response/PublicShareLinkResponse.java",
+        "backend/src/main/java/com/aistudyhub/backend/dto/response/SharedDocumentSubmissionResponse.java",
+        "backend/src/main/java/com/aistudyhub/backend/dto/response/SubscriptionResponse.java",
+        "backend/src/main/java/com/aistudyhub/backend/dto/response/TokenCostResponse.java",
+        "backend/src/main/java/com/aistudyhub/backend/dto/response/TokenPricingResponse.java",
+        "backend/src/main/java/com/aistudyhub/backend/entity/Category.java",
+        "backend/src/main/java/com/aistudyhub/backend/entity/CloudFile.java",
+        "backend/src/main/java/com/aistudyhub/backend/entity/Document.java",
+        "backend/src/main/java/com/aistudyhub/backend/entity/DocumentChunk.java",
+        "backend/src/main/java/com/aistudyhub/backend/entity/DocumentProcessStatus.java",
+        "backend/src/main/java/com/aistudyhub/backend/entity/DocumentShare.java",
+        "backend/src/main/java/com/aistudyhub/backend/entity/DocumentShareLink.java",
+        "backend/src/main/java/com/aistudyhub/backend/entity/DocumentShareLinkAllowedUser.java",
+        "backend/src/main/java/com/aistudyhub/backend/entity/DocumentSharePermission.java",
+        "backend/src/main/java/com/aistudyhub/backend/entity/DocumentShareStatus.java",
+        "backend/src/main/java/com/aistudyhub/backend/entity/DocumentSourceType.java",
+        "backend/src/main/java/com/aistudyhub/backend/entity/DocumentStatus.java",
+        "backend/src/main/java/com/aistudyhub/backend/entity/EmailNotificationLog.java",
+        "backend/src/main/java/com/aistudyhub/backend/entity/EmailNotificationStatus.java",
+        "backend/src/main/java/com/aistudyhub/backend/entity/EmailNotificationType.java",
+        "backend/src/main/java/com/aistudyhub/backend/entity/Folder.java",
+        "backend/src/main/java/com/aistudyhub/backend/entity/Notification.java",
+        "backend/src/main/java/com/aistudyhub/backend/entity/NotificationStatus.java",
+        "backend/src/main/java/com/aistudyhub/backend/entity/NotificationType.java",
+        "backend/src/main/java/com/aistudyhub/backend/entity/ShareLinkAccessPolicy.java",
+        "backend/src/main/java/com/aistudyhub/backend/entity/SharedDocumentSubmission.java",
+        "backend/src/main/java/com/aistudyhub/backend/entity/SharedSubmissionStatus.java",
+        "backend/src/main/java/com/aistudyhub/backend/entity/SubscriptionPlan.java",
+        "backend/src/main/java/com/aistudyhub/backend/entity/TokenPricing.java",
+        "backend/src/main/java/com/aistudyhub/backend/entity/TokenUsageLog.java",
+        "backend/src/main/java/com/aistudyhub/backend/entity/User.java",
+        "backend/src/main/java/com/aistudyhub/backend/entity/UserDailyUsage.java",
+        "backend/src/main/java/com/aistudyhub/backend/entity/UserSubscription.java",
+        "backend/src/main/java/com/aistudyhub/backend/enums/SubscriptionStatus.java",
+        "backend/src/main/java/com/aistudyhub/backend/enums/TokenUsageReportPeriod.java",
+        "backend/src/main/java/com/aistudyhub/backend/enums/UserAuthProvider.java",
+        "backend/src/main/java/com/aistudyhub/backend/enums/UserRole.java",
+        "backend/src/main/java/com/aistudyhub/backend/enums/UserStatus.java",
+        "backend/src/main/java/com/aistudyhub/backend/exception/BadRequestException.java",
+        "backend/src/main/java/com/aistudyhub/backend/exception/ConflictException.java",
+        "backend/src/main/java/com/aistudyhub/backend/exception/FileTooLargeException.java",
+        "backend/src/main/java/com/aistudyhub/backend/exception/ForbiddenException.java",
+        "backend/src/main/java/com/aistudyhub/backend/exception/NotFoundException.java",
+        "backend/src/main/java/com/aistudyhub/backend/exception/PlanRestrictionException.java",
+        "backend/src/main/java/com/aistudyhub/backend/exception/PolicyNotSupportedException.java",
+        "backend/src/main/java/com/aistudyhub/backend/exception/QuotaExceededException.java",
+        "backend/src/main/java/com/aistudyhub/backend/exception/StorageCapacityException.java",
+        "backend/src/main/java/com/aistudyhub/backend/exception/UnauthorizedException.java",
+        "backend/src/main/java/com/aistudyhub/backend/repository/CategoryRepository.java",
+        "backend/src/main/java/com/aistudyhub/backend/repository/DocumentChunkRepository.java",
+        "backend/src/main/java/com/aistudyhub/backend/repository/DocumentRepository.java",
+        "backend/src/main/java/com/aistudyhub/backend/repository/DocumentShareLinkAllowedUserRepository.java",
+        "backend/src/main/java/com/aistudyhub/backend/repository/DocumentShareLinkRepository.java",
+        "backend/src/main/java/com/aistudyhub/backend/repository/EmailNotificationLogRepository.java",
+        "backend/src/main/java/com/aistudyhub/backend/repository/FolderRepository.java",
+        "backend/src/main/java/com/aistudyhub/backend/repository/NotificationRepository.java",
+        "backend/src/main/java/com/aistudyhub/backend/repository/SharedDocumentSubmissionRepository.java",
+        "backend/src/main/java/com/aistudyhub/backend/repository/SubscriptionPlanRepository.java",
+        "backend/src/main/java/com/aistudyhub/backend/repository/TokenPricingRepository.java",
+        "backend/src/main/java/com/aistudyhub/backend/repository/TokenUsageLogRepository.java",
+        "backend/src/main/java/com/aistudyhub/backend/repository/UserDailyUsageRepository.java",
+        "backend/src/main/java/com/aistudyhub/backend/repository/UserRepository.java",
+        "backend/src/main/java/com/aistudyhub/backend/repository/UserSubscriptionRepository.java",
+        "backend/src/main/java/com/aistudyhub/backend/service/AiIntegrationService.java",
+        "backend/src/main/java/com/aistudyhub/backend/service/CloudinaryStorageService.java",
+        "backend/src/main/java/com/aistudyhub/backend/service/CurrentUserService.java",
+        "backend/src/main/java/com/aistudyhub/backend/service/DocumentProcessingAsyncService.java",
+        "backend/src/main/java/com/aistudyhub/backend/service/DocumentShareLinkService.java",
+        "backend/src/main/java/com/aistudyhub/backend/service/FileStorageService.java",
+        "backend/src/main/java/com/aistudyhub/backend/service/NotificationService.java",
+        "backend/src/main/java/com/aistudyhub/backend/service/PgvectorSearchService.java",
+        "backend/src/main/java/com/aistudyhub/backend/service/RolePolicyService.java",
+        "backend/src/main/java/com/aistudyhub/backend/service/ShareLinkAccessPolicyService.java",
+        "backend/src/main/java/com/aistudyhub/backend/service/SharedDocumentSubmissionService.java",
+        "backend/src/main/java/com/aistudyhub/backend/service/SmtpEmailService.java",
+        "backend/src/main/java/com/aistudyhub/backend/service/StorageQuotaService.java",
+        "backend/src/main/java/com/aistudyhub/backend/service/SubscriptionService.java",
+        "backend/src/main/java/com/aistudyhub/backend/service/TokenPricingService.java",
+        "backend/src/main/java/com/aistudyhub/backend/service/TokenUsageService.java"
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/org/hibernate/orm/hibernate-core/6.6.18.Final/hibernate-core-6.6.18.Final.jar",
+          "sha256": "db9534f6995ed0d6a16ebe45fdb4a4807146160aa51b7332eeb392fb4d9f020a"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-annotations/2.19.1/jackson-annotations-2.19.1.jar",
+          "sha256": "5a3cd7211ab26b36213f43a2a94bc052a3385af780c5c135329741b2d79a9730"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/eclipse/angus/jakarta.mail/2.0.3/jakarta.mail-2.0.3.jar",
+          "sha256": "efb946424933806bc6f8136752d22fdb3ba887ea0527ff849c474e51f7b3715e"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/persistence/jakarta.persistence-api/3.1.0/jakarta.persistence-api-3.1.0.jar",
+          "sha256": "475389446d35c6f46c565728b756dc508c284644ea2690644e0d8e7e339d42fd"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/validation/jakarta.validation-api/3.0.2/jakarta.validation-api-3.0.2.jar",
+          "sha256": "291c25e6910cc6a7ebd96d4c6baebf6d7c37676c5482c2d96146e901b62c1fc9"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/projectlombok/lombok/1.18.38/lombok-1.18.38.jar",
+          "sha256": "1e1e427c36ff63c44fd30ef292d9e773ea3154460ab6265d3fed7e6f5bc50fb9"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/slf4j/slf4j-api/2.0.17/slf4j-api-2.0.17.jar",
+          "sha256": "7b751d952061954d5abfed7181c1f645d336091b679891591d63329c622eb832"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-beans/6.2.8/spring-beans-6.2.8.jar",
+          "sha256": "a6ae270c6eb06e9502aa7e47ee3fc66deb1853285b4a4e020f3d22767f2fabd3"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot/3.5.3/spring-boot-3.5.3.jar",
+          "sha256": "246c008f5a131bd12194883031d8039e1f98016400d94f80382828e1360f8965"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot-autoconfigure/3.5.3/spring-boot-autoconfigure-3.5.3.jar",
+          "sha256": "bcbc5b37d915304134af4d65603c92bb0cd1df522edbd2d7abeecb95f2c57531"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context/6.2.8/spring-context-6.2.8.jar",
+          "sha256": "1cf85780301b86f8d876a2dfbfbdd9ee187179cdb361337a2ba4ee56025f6432"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context-support/6.2.8/spring-context-support-6.2.8.jar",
+          "sha256": "cd5b1a8707b69b1955889d5ad565c1fa7b21eaf392b8afd53e107af30366429a"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.2.8/spring-core-6.2.8.jar",
+          "sha256": "27f640340164d74a0e90ee176b75d5a18a93f82fa96f444a757acf0bf3ae7257"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-commons/3.5.1/spring-data-commons-3.5.1.jar",
+          "sha256": "139fcb68434b4188fa2363e01e8a0a150fbe69f9945c175e4992825cb0fc21d7"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-jpa/3.5.1/spring-data-jpa-3.5.1.jar",
+          "sha256": "c18353bfa941d5fd7d38fd7ddf7bf8548ea2dc6af397847b6384e8d0bb029467"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-jdbc/6.2.8/spring-jdbc-6.2.8.jar",
+          "sha256": "83d52866301cfba6252fde96c3fbc5912ba60c18e4884e900c70028b3629d291"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/security/spring-security-core/6.5.1/spring-security-core-6.5.1.jar",
+          "sha256": "2da6ce414d447a8c410304b5afaa2f997f81c7cbf098e8e074e44edd8be24392"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-tx/6.2.8/spring-tx-6.2.8.jar",
+          "sha256": "e2a7d229f39b79729e4fef093775d32a03c079e98e6f6c8fddf886700d9d05bf"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-web/6.2.8/spring-web-6.2.8.jar",
+          "sha256": "152405afabc056dc8007dca8ef105503c7cbbb132f7d1ab75fef3e27eaabd461"
+        }
+      ],
+      "processors": true
+    }
+  ]
+}

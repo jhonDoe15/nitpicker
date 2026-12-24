@@ -1,12 +1,8 @@
 {
   "id": "no-unused-public-item",
   "comparedWith": "every other engine rule",
-  "status": "not-supported",
-  "reasons": [
-    "linkerd-proxy-metrics: not checked: linkerd/app/outbound/src/http/logical/policy/route/backend/metrics/tests.rs (unparsed), linkerd/app/outbound/src/http/logical/policy/route/metrics/tests.rs (unparsed), linkerd/app/outbound/src/http/logical/policy/router.rs (unparsed), linkerd/app/outbound/src/opaq/logical/router.rs (unparsed)",
-    "meilisearch: not checked: crates/index-scheduler/src/lib.rs (unparsed)",
-    "vector: not checked: lib/codecs/tests/avro.rs (unparsed), lib/prometheus-parser/src/line.rs (unparsed), lib/tracing-limit/src/lib.rs (unparsed), src/config/builder.rs (unparsed), src/config/compiler.rs (unparsed)"
-  ],
+  "status": "supported",
+  "reasons": [],
   "counts": {
     "true": 113,
     "false": 0,
@@ -269,12 +265,7 @@
       "caught": "yes",
       "newVsToday": "yes",
       "silentAfterFix": "yes",
-      "unread": [
-        "linkerd/app/outbound/src/http/logical/policy/route/backend/metrics/tests.rs (unparsed)",
-        "linkerd/app/outbound/src/http/logical/policy/route/metrics/tests.rs (unparsed)",
-        "linkerd/app/outbound/src/http/logical/policy/router.rs (unparsed)",
-        "linkerd/app/outbound/src/opaq/logical/router.rs (unparsed)"
-      ]
+      "unread": []
     },
     {
       "name": "mas-is-add",
@@ -780,9 +771,7 @@
       "caught": "not-asked",
       "newVsToday": "not-asked",
       "silentAfterFix": "not-asked",
-      "unread": [
-        "crates/index-scheduler/src/lib.rs (unparsed)"
-      ]
+      "unread": []
     },
     {
       "name": "vector",
@@ -987,13 +976,7 @@
       "caught": "not-asked",
       "newVsToday": "not-asked",
       "silentAfterFix": "not-asked",
-      "unread": [
-        "lib/codecs/tests/avro.rs (unparsed)",
-        "lib/prometheus-parser/src/line.rs (unparsed)",
-        "lib/tracing-limit/src/lib.rs (unparsed)",
-        "src/config/builder.rs (unparsed)",
-        "src/config/compiler.rs (unparsed)"
-      ]
+      "unread": []
     }
   ]
 }

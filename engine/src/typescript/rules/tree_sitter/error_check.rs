@@ -1,12 +1,15 @@
 //! `require-tree-sitter-error-check`: a file that loads tree-sitter and reads children by position or by field
 //! without checking `hasError`, `isError`, `isMissing` or the type "ERROR" in the walking function, a function around
 //! it, or a function of this file that calls one of them.
+use super::converted::reads_converted_tree;
 use super::{is_tree_sitter_binding, source_of};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::handlers::walk::{enclosing_function, is_function};
 use crate::typescript::rules::signatures::name_of;
+use crate::typescript::rules::support::declared::Module;
 use crate::typescript::rules::support::view::{Node, Value};
 use std::collections::{HashMap, HashSet};
+use std::path::Path;
 
 const RULE: &str = "require-tree-sitter-error-check";
 const MESSAGE: &str = "Parsers that recover from errors put an ERROR node (or a MISSING one) in place of any expected child, and the rest of the tree looks normal. This reads the children by position or by field without checking hasError, isError, isMissing or the type \"ERROR\" here or in a caller of this file. Decide: skip the unit that has an error, or read the error node on purpose.";
@@ -111,7 +114,7 @@ impl<'v> Facts<'v> {
 }
 
 pub fn check(context: &mut Context) {
-    let Some((view, _)) = context.estree else { return };
+    let Some((view, scopes)) = context.estree else { return };
     let mut facts = Facts { checks: Vec::new(), callers: HashMap::new() };
     let (mut walks, mut uses) = (Vec::new(), false);
     for node in view.nodes() {
@@ -133,7 +136,11 @@ pub fn check(context: &mut Context) {
     }
     let mut reported: HashSet<Function> = HashSet::new();
     let mut found = Vec::new();
+    let module = Module { scopes, path: Path::new(context.file.path), imported: false };
     for walk in walks {
+        if walk.is("MemberExpression") && reads_converted_tree(module, walk) {
+            continue;
+        }
         let chain: Vec<Node> = walk.ancestors().filter(|ancestor| is_function(*ancestor)).collect();
         let outer = chain.last().map(|function| function.index);
         if reported.contains(&outer) || chain.iter().any(|function| facts.is_handled(Some(function.index), view)) {

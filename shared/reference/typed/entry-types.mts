@@ -47,6 +47,7 @@ export type EntryFields = {
   readonly samples?: readonly string[];
   readonly builds?: PresetValues<readonly string[]>;
   readonly scope?: string;
+  readonly versions?: string;
   readonly why?: string | undefined;
   readonly allowed?: string | undefined;
   readonly fix?: PresetValues<string>;

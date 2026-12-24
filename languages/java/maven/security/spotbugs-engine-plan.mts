@@ -7,7 +7,10 @@ import {
   type SpotbugsEngineStart,
   withoutSpotbugsEngineReport,
 } from '../../builds/spotbugs/spotbugs-engine.mts';
-import { leftToSpotbugs } from '../../builds/spotbugs/results/spotbugs-engine-notice.mts';
+import {
+  leftToSpotbugs,
+  processorArgumentReason,
+} from '../../builds/spotbugs/results/spotbugs-engine-notice.mts';
 import type { EngineHooks } from '../../../../shared/engine/engine-run.mts';
 import { declaredProcessorKind } from '../../builds/spotbugs/spotbugs-lombok.mts';
 import { declaredLombokVersion } from '../../builds/spotbugs/spotbugs-lombok-version.mts';
@@ -20,6 +23,7 @@ import {
   buildDirectoryOf,
   generatedRoots,
 } from '../generated/generated-roots.mts';
+import { declaresNothing } from './codeless-source.mts';
 import { walkedRoots } from '../generated/walked-roots.mts';
 import { javaFiles } from '../lint/java-files.mts';
 import { insideFolder } from '../../../../shared/paths/contained-path.mts';
@@ -96,12 +100,20 @@ function sourceNamesIn(directory: string, named: SourceNames): ReadonlySet<strin
   return names;
 }
 
+const ENGINE_LOG = process.stderr;
+
+export function noteLeftToSpotbugs(reportDir: string, reason: string): void {
+  leftToSpotbugs(reportDir, reason, { log: ENGINE_LOG });
+}
+
 function declinedReason(
   compiler: CompilerSettings,
   sources: readonly SourceFile[],
   lookup: ClassLookup,
 ): string | undefined {
-  const uncompiled = sources.find((source) => !compiledFrom(source, lookup));
+  const uncompiled = sources.find(
+    (source) => !(compiledFrom(source, lookup) || declaresNothing(source.file)),
+  );
   if (uncompiled !== undefined) {
     return `it found no class file for ${uncompiled.file}`;
   }
@@ -109,9 +121,7 @@ function declinedReason(
     compiler.proc === 'none'
       ? undefined
       : compiler.compilerArgs.find((argument) => PROCESSOR_OPTIONS.has(argument));
-  return option === undefined
-    ? undefined
-    : `the compiler arguments name annotation processors (${option})`;
+  return option === undefined ? undefined : processorArgumentReason(option);
 }
 
 const PROCESSOR_OPTIONS = new Set([
@@ -165,7 +175,7 @@ export function spotbugsEnginePlan({
   const lookup = { classes: module.outputDirectory, named };
   const reason = declinedReason(compiler, sources, lookup);
   if (reason !== undefined) {
-    leftToSpotbugs(reportDir, reason, log);
+    leftToSpotbugs(reportDir, reason, { log });
     return undefined;
   }
   return {
@@ -211,9 +221,9 @@ export function startSpotbugsEngine(
     auxiliary,
     javaHome: jdkHome(engine.environment),
     analyzeGenerated,
-    log: process.stderr,
+    log: ENGINE_LOG,
   });
   return plan === undefined
     ? undefined
-    : startSpotbugsOnEngine(plan, engine.environment, { log: process.stderr });
+    : startSpotbugsOnEngine(plan, engine.environment, { log: ENGINE_LOG });
 }

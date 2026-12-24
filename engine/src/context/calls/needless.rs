@@ -43,7 +43,7 @@ fn given(calls: &[Call], position: usize, parameter: &Parameter) -> Option<Optio
         return None;
     };
     let same = passed.all(|argument| matches!(argument, Some(Argument::Constant { value: other }) if other == value));
-    (parameter.tested && same && written_out(value)).then(|| Some(value.clone()))
+    (parameter.tested && same && written_out(value)).then(|| Some(value.to_string()))
 }
 
 fn judged(function: &Function) -> impl Iterator<Item = Needless> {

@@ -1,5 +1,5 @@
 //! Which files of the program are test sources, as the project layout says. The JavaScript side writes a
-//! file once per run: the working directory on the first line, then `1` or `0` and an absolute path for every
+//! file once per run and package: the package folder on the first line, then `1` or `0` and an absolute path for every
 //! file of the listing. A file outside the listing is a test source when its path says so; otherwise its
 //! layout is unknown and the caller leaves the file to the plugin rule, as it does every file when the listing
 //! is missing.

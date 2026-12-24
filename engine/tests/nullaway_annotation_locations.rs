@@ -52,7 +52,7 @@ fn reports_each_row_null_away_reports_as_often_as_it_does() {
     let expected = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("expected").join("nullaway-locations.json");
     let mut expected: Vec<Row> = serde_json::from_str(&std::fs::read_to_string(expected).expect("expected")).expect("rows");
     expected.sort();
-    assert_eq!(expected.len(), 149);
+    assert_eq!(expected.len(), 150);
     assert_eq!(found, expected);
 }
 

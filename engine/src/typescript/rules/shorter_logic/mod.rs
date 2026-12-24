@@ -108,8 +108,8 @@ fn is_narrowing_leaf(leaf: &Leaf, leaves: &[Rc<Leaf>]) -> bool {
     (sides.iter().any(is_nullish) && sides.iter().any(|side| bare_reference(side).is_some())) || sides.iter().any(is_typeof)
 }
 
-fn is_boolean_typed(types: &RefCell<Types>, node: Node) -> bool {
-    let mut types = types.borrow_mut();
+fn is_boolean_typed(types: Option<&RefCell<Types>>, node: Node) -> bool {
+    let Some(mut types) = types.map(RefCell::borrow_mut) else { return false };
     let Some(kind) = types.type_at(node.start(), node.end()) else {
         types.refuse("the compiler has no type for a part of a condition");
         return false;
@@ -131,7 +131,7 @@ fn ranged(built: &Built) -> Term {
     term.placed(built.range)
 }
 
-fn check_top(top: Node, scan: &Scan, types: &RefCell<Types>, comments: &[(u32, u32)]) -> Option<Report> {
+fn check_top(top: Node, scan: &Scan, types: Option<&RefCell<Types>>, comments: &[(u32, u32)]) -> Option<Report> {
     let source = scan.file.text;
     let term = ranged(&scan.condition_term(top));
     let text = |part: &Term| {
@@ -161,8 +161,10 @@ fn check_top(top: Node, scan: &Scan, types: &RefCell<Types>, comments: &[(u32, u
 }
 
 pub fn check(context: &mut Context) {
-    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else { return };
-    if types.borrow().refused.is_some() {
+    let Some((view, scopes)) = context.estree else { return };
+    let types = context.types;
+    let refused = || types.is_some_and(|types| types.borrow().refused.is_some());
+    if refused() {
         return;
     }
     let scan = Scan::new(view, scopes, context.semantic, context.file, types);
@@ -178,7 +180,7 @@ pub fn check(context: &mut Context) {
             continue;
         }
         reports.extend(check_top(top, &scan, types, &comments));
-        if types.borrow().refused.is_some() {
+        if refused() {
             return;
         }
     }

@@ -1,6 +1,6 @@
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { runTemporaryFolder } from '../../../../../shared/processes/run-folder/run-folder.mts';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { runEngineSync } from '../../../../../shared/engine/engine-run.mts';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
@@ -98,7 +98,7 @@ function checkNotRequired(environment: Environment, reason: string): void {
 }
 
 function walked(request: Request, binary: string): unknown {
-  const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-gather-sources-'));
+  const folder = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-gather-sources-'));
 
   try {
     const requestFile = path.join(folder, 'request.json');

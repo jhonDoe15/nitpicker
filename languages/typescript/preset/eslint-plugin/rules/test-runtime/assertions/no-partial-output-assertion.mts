@@ -1,3 +1,4 @@
+import { isDeclaredArray } from '../../analysis/imported/declared-arrays.mts';
 import { containedValues, isKnownArray } from '../../analysis/static-shapes.mts';
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { isExpectCall, memberName } from '../../analysis/test-code-analysis.mts';
@@ -125,7 +126,7 @@ function verdictOf(
   context: Readonly<TSESLint.RuleContext<string, readonly unknown[]>>,
 ): AssertionVerdict {
   function isArray(subject: TSESTree.Node | undefined): boolean {
-    return isKnownArray(context, subject);
+    return isKnownArray(context, subject) || isDeclaredArray(context, subject);
   }
   if (isPartialAssertion(node, isArray)) {
     return 'partialOutput';
