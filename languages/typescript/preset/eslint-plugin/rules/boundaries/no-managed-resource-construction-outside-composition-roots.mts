@@ -1,5 +1,6 @@
 import { calleeName } from '../analysis/node/call-text.mts';
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
+import { ancestorsOf, outermostWrapper } from '../typed/node-views.mts';
 import {
   compositionRootOptionsSchema,
   isCompositionRootFile,
@@ -70,18 +71,13 @@ const PATTERNS: ReadonlySet<string> = new Set([
 ]);
 
 function isParameterDefault(node: TSESTree.Node): boolean {
-  let value = node;
-  while (value.parent !== undefined && WRAPPERS.has(value.parent.type)) {
-    value = value.parent;
-  }
-  if (value.parent?.type !== AST_NODE_TYPES.AssignmentPattern || value.parent.right !== value) {
+  const value = outermostWrapper(node, WRAPPERS);
+  const { parent } = value;
+  if (parent?.type !== AST_NODE_TYPES.AssignmentPattern || parent.right !== value) {
     return false;
   }
-  let owner: TSESTree.Node | undefined = value.parent;
-  while (owner !== undefined && PATTERNS.has(owner.type)) {
-    owner = owner.parent;
-  }
-  return owner?.type.includes('Function') === true;
+  const owner = ancestorsOf(value).find(({ type }) => !PATTERNS.has(type));
+  return owner !== undefined && owner.type.includes('Function');
 }
 
 export const rule: TSESLint.RuleModule<'outsideRoot', CompositionRootOptions> = {

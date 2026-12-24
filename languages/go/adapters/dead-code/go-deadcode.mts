@@ -78,11 +78,11 @@ export function deadcode(context: GoContext): void {
 }
 
 function lastName(name: string) {
-  return name.split('.').at(-1);
+  return name.slice(name.lastIndexOf('.') + 1);
 }
 
 function isExported(name: string) {
-  return /^\p{Lu}/u.test(lastName(name) ?? '');
+  return /^\p{Lu}/u.test(lastName(name));
 }
 
 function constrainedReferences(report: Report, facts: Facts) {

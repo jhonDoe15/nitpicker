@@ -23,6 +23,7 @@ tester.run('no-handwritten-boundary-guard hand narrowing', rule, {
     "import data from './data'; export const isObject = typeof data === 'object';",
     "function f() {} export const isObject = typeof f === 'object';",
     "export const isObject = typeof missing === 'object';",
+    'function f(value: unknown, key: string) { return key in value; }',
   ]),
   invalid: reported('inlineNarrowing', [
     "function f(value: unknown) { return typeof value === 'object'; }",

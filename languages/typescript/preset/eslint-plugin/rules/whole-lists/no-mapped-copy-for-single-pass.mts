@@ -5,23 +5,15 @@ import {
   type SourceContext,
 } from '../analysis/constant-resolution.mts';
 import { ancestorsOf, nameOf } from '../typed/node-views.mts';
-import { isFunction, isNamedMember } from '../typed/syntax-views.mts';
+import { isFunction, isNamedMember, onlySpread } from '../typed/syntax-views.mts';
 import { isLoop, isUnboundedList } from './unbounded-lists.mts';
 
 const COPY_STEPS = new Set(['map', 'filter', 'flatMap']);
 
-function spreadCopy(context: SourceContext, node: TSESTree.ArrayExpression): boolean {
-  const [only] = node.elements;
-  return (
-    node.elements.length === 1 &&
-    only?.type === AST_NODE_TYPES.SpreadElement &&
-    isUnboundedList(context, only.argument)
-  );
-}
-
 function copiedList(context: SourceContext, node: TSESTree.Node): boolean {
   if (node.type === AST_NODE_TYPES.ArrayExpression) {
-    return spreadCopy(context, node);
+    const source = onlySpread(node);
+    return source !== undefined && isUnboundedList(context, source);
   }
   return (
     node.type === AST_NODE_TYPES.CallExpression &&

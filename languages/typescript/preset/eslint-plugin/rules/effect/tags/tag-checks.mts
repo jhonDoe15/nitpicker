@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { ancestorsOf } from '../../analysis/ancestry.mts';
+import { isPlainString } from '../../typed/node-views.mts';
 import { isTagRead, staticCallee } from '../effect-project.mts';
 
 export type TagCheck = TSESTree.BinaryExpression | TSESTree.SwitchStatement;
@@ -11,15 +12,8 @@ const FUNCTIONS = new Set<string>([
 ]);
 const CATCH_METHODS = new Set(['catch', 'catchAll', 'catchIf', 'catchSome', 'catchAllDefect']);
 
-function isLiteralText(node: TSESTree.Node): boolean {
-  return (
-    (node.type === AST_NODE_TYPES.Literal && typeof node.value === 'string') ||
-    (node.type === AST_NODE_TYPES.TemplateLiteral && node.expressions.length === 0)
-  );
-}
-
 function comparesTag(left: TSESTree.Node, right: TSESTree.Node): boolean {
-  return (isTagRead(left) && isLiteralText(right)) || (isTagRead(right) && isLiteralText(left));
+  return (isTagRead(left) && isPlainString(right)) || (isTagRead(right) && isPlainString(left));
 }
 
 function tagCheckOf(node: TSESTree.Node): TagCheck | undefined {

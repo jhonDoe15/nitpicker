@@ -7,6 +7,7 @@ import {
 } from '../analysis/constant-resolution.mts';
 import { isChanged } from '../analysis/mutations/changed-uses.mts';
 import { nameText, wordsOf } from './names.mts';
+import { appendAll } from '../../../../../../shared/lists/lists.mts';
 
 const BOUNDARY_CHARACTERS = '/\\.:-_@?#=&';
 const SEPARATOR_WORDS = new Set(['sep', 'separator', 'slash', 'delimiter']);
@@ -21,7 +22,11 @@ function namesSeparator(node: TSESTree.Node): boolean {
   return name !== undefined && wordsOf(name).some((word) => SEPARATOR_WORDS.has(word));
 }
 
-type Step = { readonly ends: boolean; readonly next: readonly TSESTree.Node[] };
+type Step = {
+  readonly ends: boolean;
+  readonly next: readonly TSESTree.Node[];
+  readonly elements?: readonly TSESTree.Node[] | undefined;
+};
 
 const SEPARATOR_STEP: Step = { ends: true, next: [] };
 const PLAIN_STEP: Step = { ends: false, next: [] };
@@ -96,24 +101,32 @@ function builtElements(node: TSESTree.Node): readonly TSESTree.Node[] | undefine
   return elements.length === node.elements.length ? elements : undefined;
 }
 
+function elementCallee(name: TSESTree.Node | undefined): TSESTree.MemberExpression | undefined {
+  const callback = name?.parent;
+  if (callback?.type !== AST_NODE_TYPES.ArrowFunctionExpression || callback.params[0] !== name) {
+    return undefined;
+  }
+  const { parent: call } = callback;
+  return call.type === AST_NODE_TYPES.CallExpression &&
+    call.callee.type === AST_NODE_TYPES.MemberExpression &&
+    ELEMENT_CALLBACKS.has(String(nameText(call.callee)))
+    ? call.callee
+    : undefined;
+}
+
 function iteratedElements(
   context: SourceContext,
   node: TSESTree.Identifier,
 ): readonly TSESTree.Node[] | undefined {
-  const name = findVariable(context, node, node.name)?.defs[0]?.name as TSESTree.Node | undefined;
-  const callback = name?.parent;
-  const call = callback?.parent;
-  if (
-    callback?.type !== AST_NODE_TYPES.ArrowFunctionExpression ||
-    callback.params[0] !== name ||
-    call?.type !== AST_NODE_TYPES.CallExpression ||
-    call.callee.type !== AST_NODE_TYPES.MemberExpression ||
-    !ELEMENT_CALLBACKS.has(nameText(call.callee) ?? '')
-  ) {
-    return undefined;
-  }
-  const { object } = call.callee;
-  return isChanged(context, object) ? undefined : builtElements(resolveConstant(context, object));
+  const callee = elementCallee(findVariable(context, node, node.name)?.defs[0]?.name);
+  return callee === undefined || isChanged(context, callee.object)
+    ? undefined
+    : builtElements(resolveConstant(context, callee.object));
+}
+
+function nameStep(context: SourceContext, name: TSESTree.Identifier): Step {
+  const elements = iteratedElements(context, name);
+  return elements === undefined ? assignedStep(context, name) : { ends: false, next: [], elements };
 }
 
 function boundaryStep(context: SourceContext, resolved: TSESTree.Node): Step {
@@ -134,36 +147,42 @@ function boundaryStep(context: SourceContext, resolved: TSESTree.Node): Step {
   if (namesSeparator(resolved)) {
     return SEPARATOR_STEP;
   }
-  if (resolved.type !== AST_NODE_TYPES.Identifier) {
-    return PLAIN_STEP;
-  }
-  const elements = iteratedElements(context, resolved);
-  return elements === undefined
-    ? assignedStep(context, resolved)
-    : { ends: elements.every((element) => endsWithBoundary(context, element)), next: [] };
+  return resolved.type === AST_NODE_TYPES.Identifier ? nameStep(context, resolved) : PLAIN_STEP;
 }
 
-function levelBelow(
-  context: SourceContext,
-  level: ReadonlySet<TSESTree.Node>,
-): ReadonlySet<TSESTree.Node> | undefined {
-  const steps = [...level].map((item) => boundaryStep(context, resolveConstant(context, item)));
-  return steps.some(({ ends }) => ends) ? undefined : new Set(steps.flatMap(({ next }) => next));
+type Goal = { readonly node: TSESTree.Node; ends: boolean; parts: readonly (readonly Goal[])[] };
+
+function goalOf(node: TSESTree.Node): Goal {
+  return { node, ends: false, parts: [] };
+}
+
+function walkGoal(context: SourceContext, goal: Goal): void {
+  const levels: ReadonlySet<TSESTree.Node>[] = [new Set([goal.node])];
+  for (const level of levels) {
+    const steps = [...level].map((item) => boundaryStep(context, resolveConstant(context, item)));
+    const below = new Set(steps.flatMap(({ next }) => next));
+    const iterated = steps
+      .map(({ elements }) => elements)
+      .filter((elements) => elements !== undefined);
+    goal.parts = [...goal.parts, ...iterated.map((elements) => elements.map(goalOf))];
+    goal.ends = steps.some(({ ends }) => ends) || (below.size > 0 && levels.length > MAX_DEPTH);
+    if (!goal.ends && below.size > 0) {
+      levels.push(below);
+    }
+  }
 }
 
 export function endsWithBoundary(context: SourceContext, node: TSESTree.Node): boolean {
-  const levels: ReadonlySet<TSESTree.Node>[] = [new Set([node])];
-  for (const level of levels) {
-    const below = levelBelow(context, level);
-    if (below === undefined || below.size === 0) {
-      return below === undefined;
-    }
-    if (levels.length > MAX_DEPTH) {
-      break;
-    }
-    levels.push(below);
+  const root = goalOf(node);
+  const goals = [root];
+  for (const goal of goals) {
+    walkGoal(context, goal);
+    appendAll(goals, goal.parts.flat());
   }
-  return true;
+  for (const goal of goals.toReversed()) {
+    goal.ends ||= goal.parts.some((elements) => elements.every(({ ends }) => ends));
+  }
+  return root.ends;
 }
 
 const LEADING_BOUNDARY = /^[.@/]/u;

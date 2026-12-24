@@ -1,7 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { orderedOperandsOf } from '../typed/syntax-views.mts';
 import type { SourceCode } from '../typed/node-views.mts';
-import { ancestorsOf, contains } from '../typed/node-views.mts';
+import { ancestorsOf, chainOf, contains } from '../typed/node-views.mts';
 
 const OVER = new Set(['>', '>=']);
 const UNDER = new Set(['<', '<=']);
@@ -18,11 +18,11 @@ function lengthOf(node: TSESTree.Node, receiver: string, sourceCode: SourceCode)
 
 type BoundQuery = {
   receiver: string;
-  operators: ReadonlySet<string>;
+  operators: ReadonlySet<string | undefined>;
   sourceCode: SourceCode;
 };
 
-const FLIPPED = new Map([
+const FLIPPED = new Map<string, string>([
   ['<', '>'],
   ['<=', '>='],
   ['>', '<'],
@@ -37,8 +37,7 @@ function operandBound(test: TSESTree.Node, query: BoundQuery): string | undefine
   if (lengthOf(test.left, receiver, sourceCode) && operators.has(test.operator)) {
     return sourceCode.getText(test.right);
   }
-  return lengthOf(test.right, receiver, sourceCode) &&
-    operators.has(FLIPPED.get(test.operator) ?? '')
+  return lengthOf(test.right, receiver, sourceCode) && operators.has(FLIPPED.get(test.operator))
     ? sourceCode.getText(test.left)
     : undefined;
 }
@@ -53,22 +52,15 @@ function comparedBound(test: TSESTree.Node, query: BoundQuery): string | undefin
   return undefined;
 }
 
+function lastStatement(node: TSESTree.Node): TSESTree.Node | undefined {
+  return node.type === AST_NODE_TYPES.BlockStatement ? node.body.at(-1) : undefined;
+}
+
 function leaves(node: TSESTree.Node): boolean {
-  const chain: TSESTree.Node[] = [node];
-  for (const current of chain) {
-    if (
-      current.type === AST_NODE_TYPES.ReturnStatement ||
-      current.type === AST_NODE_TYPES.ThrowStatement
-    ) {
-      return true;
-    }
-    const last = current.type === AST_NODE_TYPES.BlockStatement ? current.body.at(-1) : undefined;
-    if (last === undefined) {
-      return false;
-    }
-    chain.push(last);
-  }
-  return false;
+  const last = chainOf(node, lastStatement).at(-1);
+  return (
+    last?.type === AST_NODE_TYPES.ReturnStatement || last?.type === AST_NODE_TYPES.ThrowStatement
+  );
 }
 
 function guardTest(ancestor: TSESTree.Node, node: TSESTree.Node): TSESTree.Node | undefined {

@@ -4,10 +4,21 @@ import {
   WORD,
   namesSecret,
 } from '../../../../../../../../shared/rules/stable-keys/stable-key-names.mts';
+import { ancestorsOf } from '../../../typed/node-views.mts';
 import { isFunction } from '../../../typed/syntax-views.mts';
 
 function keyName(key: TSESTree.Node): string | undefined {
   return key.type === AST_NODE_TYPES.Identifier ? key.name : undefined;
+}
+
+type Keyed = TSESTree.Property | TSESTree.MethodDefinition | TSESTree.PropertyDefinition;
+
+function isKeyed(node: TSESTree.Node): node is Keyed {
+  return (
+    node.type === AST_NODE_TYPES.Property ||
+    node.type === AST_NODE_TYPES.MethodDefinition ||
+    node.type === AST_NODE_TYPES.PropertyDefinition
+  );
 }
 
 function functionName(fn: TSESTree.Node): string | undefined {
@@ -18,11 +29,7 @@ function functionName(fn: TSESTree.Node): string | undefined {
   if (holder?.type === AST_NODE_TYPES.VariableDeclarator) {
     return keyName(holder.id);
   }
-  return holder?.type === AST_NODE_TYPES.Property ||
-    holder?.type === AST_NODE_TYPES.MethodDefinition ||
-    holder?.type === AST_NODE_TYPES.PropertyDefinition
-    ? keyName(holder.key)
-    : undefined;
+  return holder !== undefined && isKeyed(holder) ? keyName(holder.key) : undefined;
 }
 
 const DIGEST_CALLS = new Set(['createHash', 'hash', 'digest']);
@@ -38,39 +45,33 @@ function isDigestCall(node: TSESTree.Node): boolean {
 }
 
 function declaredName(node: TSESTree.Node): string | undefined {
-  switch (node.type) {
-    case AST_NODE_TYPES.ClassDeclaration:
-    case AST_NODE_TYPES.ClassExpression:
-    case AST_NODE_TYPES.VariableDeclarator:
-      return node.id === null ? undefined : keyName(node.id);
-    case AST_NODE_TYPES.Property:
-    case AST_NODE_TYPES.MethodDefinition:
-    case AST_NODE_TYPES.PropertyDefinition:
-      return keyName(node.key);
-    default:
-      return isFunction(node) ? functionName(node) : undefined;
+  if (
+    node.type === AST_NODE_TYPES.ClassDeclaration ||
+    node.type === AST_NODE_TYPES.ClassExpression ||
+    node.type === AST_NODE_TYPES.VariableDeclarator
+  ) {
+    return node.id === null ? undefined : keyName(node.id);
   }
+  if (isKeyed(node)) {
+    return keyName(node.key);
+  }
+  return isFunction(node) ? functionName(node) : undefined;
 }
 
 function namesAround(node: TSESTree.Node): string[] {
-  const names: string[] = [];
-  for (let current: TSESTree.Node | undefined = node; current; current = current.parent) {
-    names.push(declaredName(current) ?? '');
-  }
-  return names;
+  return [node, ...ancestorsOf(node)].map((current) => declaredName(current) ?? '');
 }
 
 export function derivesStableKey(sourceCode: TSESLint.SourceCode, node: TSESTree.Node): boolean {
   if (!isDigestCall(node)) {
     return false;
   }
-  let current: TSESTree.Node | undefined = node.parent ?? undefined;
-  while (current !== undefined && !(isFunction(current) && functionName(current) !== undefined)) {
-    current = current.parent ?? undefined;
-  }
-  if (current === undefined || !STABLE_NAME.test(functionName(current) ?? '')) {
+  const current = ancestorsOf(node).find(
+    (ancestor) => isFunction(ancestor) && functionName(ancestor) !== undefined,
+  );
+  if (current === undefined || !STABLE_NAME.test(String(functionName(current)))) {
     return false;
   }
-  const text = sourceCode.getText(current);
-  return !namesSecret([...(text.match(WORD) ?? []), ...namesAround(current)]);
+  const words = [...sourceCode.getText(current).matchAll(WORD)].map(([word]) => word);
+  return !namesSecret([...words, ...namesAround(current)]);
 }
