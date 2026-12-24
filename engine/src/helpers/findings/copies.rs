@@ -1,0 +1,80 @@
+use super::layers::{proper, shared_folder};
+use super::{Rows, finding};
+use crate::helpers::{Answer, Group, Reach, Row};
+use serde_json::Value;
+
+const COPY: &str = "helper-copy";
+const WORKING: usize = 2;
+const LISTED: usize = 4;
+const CHECKABLE: &[&str] = &["string", "number", "boolean", "bigint", "symbol", "unknown", "object", "readonly"];
+
+fn checkable(guard: &str) -> bool {
+    let words = guard.split(|letter: char| !letter.is_alphanumeric()).filter(|word| !word.is_empty());
+    words.into_iter().all(|word| CHECKABLE.contains(&word) || word == "Record")
+}
+
+fn worth(row: &Row) -> bool {
+    let traits = &row.traits;
+    let skipped = traits.test || traits.generated || traits.wired || traits.variant || traits.identity;
+    let claims = traits.guard.as_deref().is_some_and(|guard| !checkable(guard));
+    !skipped && !claims && row.distinct && row.operations + row.reads >= WORKING
+}
+
+struct Choice<'r> {
+    target: &'r Row,
+    copies: Vec<&'r Row>,
+}
+
+fn covered(copy: &Row, target: &Row, reach: &Reach) -> bool {
+    let module = |row: &Row| reach.modules.owner(&row.file).map(|module| module.dir.as_str());
+    reach.language != "rust" && copy.name == target.name && module(copy) == module(target)
+}
+
+fn choice<'r>(target: &'r Row, members: &[&'r Row], group: &Group, reach: &Reach) -> Choice<'r> {
+    let may = |copy: &Row| {
+        let allowed = |call: &&crate::helpers::group::Call| call.from == copy.id && call.helper == target.id;
+        group.calls.iter().find(allowed).is_some_and(|call| matches!(call.answer, Answer::Yes { .. }))
+    };
+    let copies = members
+        .iter()
+        .copied()
+        .filter(|copy| copy.id != target.id && may(copy) && !covered(copy, target, reach))
+        .filter(|copy| proper(reach, &copy.file, &target.file))
+        .collect();
+    Choice { target, copies }
+}
+
+fn best<'r>(group: &Group, rows: &Rows<'r>, reach: &Reach) -> Option<Choice<'r>> {
+    let members: Vec<&Row> =
+        group.members.iter().filter_map(|id| rows.get(id.as_str()).copied()).filter(|row| worth(row)).collect();
+    let rank = |choice: &Choice| {
+        let depth = choice.target.file.split('/').count();
+        (choice.copies.len(), shared_folder(&choice.target.file), std::cmp::Reverse((depth, choice.target.id.clone())))
+    };
+    members
+        .iter()
+        .map(|target| choice(target, &members, group, reach))
+        .filter(|choice| !choice.copies.is_empty())
+        .max_by_key(rank)
+}
+
+fn told(choice: &Choice) -> Option<Value> {
+    let (first, others) = choice.copies.split_first()?;
+    let target = choice.target;
+    let mut message =
+        format!("`{}` has the same body as `{}` in {}, which it can call.", first.name, target.name, target.file);
+    if !others.is_empty() {
+        let places = others.iter().take(LISTED).map(|row| format!("{}:{}", row.file, row.line));
+        let more = others.len().saturating_sub(LISTED);
+        let rest = (more > 0).then(|| format!(" and {more} more"));
+        let places = places.collect::<Vec<_>>().join(", ");
+        message = format!("{message} So can the same body at {places}{}.", rest.unwrap_or_default());
+    }
+    let mut subject: Vec<&str> = choice.copies.iter().map(|row| row.id.as_str()).chain([target.id.as_str()]).collect();
+    subject.sort_unstable();
+    Some(finding((COPY, &first.file, i64::from(first.line)), message, subject.join(" ")))
+}
+
+pub fn copies(rows: &Rows, groups: &[Group], reach: &Reach) -> Vec<Value> {
+    groups.iter().filter(|group| group.exact).filter_map(|group| told(&best(group, rows, reach)?)).collect()
+}

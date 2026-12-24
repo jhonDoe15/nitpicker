@@ -13,7 +13,11 @@ fn bound(name: &'static str, one: &str, other: &str) -> Case {
 }
 
 fn alike(name: &'static str, text: &str) -> Case {
-    case(name, &[("package.json", "{\"name\":\"p\"}"), ("src/a.ts", text), ("src/b.ts", text)])
+    apart(name, text, text)
+}
+
+fn apart(name: &'static str, one: &str, other: &str) -> Case {
+    case(name, &[("package.json", "{\"name\":\"p\"}"), ("src/a.ts", one), ("src/b.ts", other)])
 }
 
 fn copies() -> Vec<Case> {
@@ -29,6 +33,11 @@ fn copies() -> Vec<Case> {
         alike(
             "constraint of another type",
             "type N = { v: number };\nexport function f<T extends N>(n: T) { return n.v * 3; }\n",
+        ),
+        apart(
+            "optional parameter",
+            "export const f = (a: string) => a.trim().length;\n",
+            "export const g = (a?: string) => a.trim().length;\n",
         ),
         alike("returns its parameter", "export const f = (a: number) => a;\n"),
         bound("import equals", "import K = require('./k1');\n", "import K = require('./k2');\n"),

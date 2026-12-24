@@ -29,6 +29,8 @@ pub struct Row {
     pub exact_key: String,
     pub origins: Vec<String>,
     pub operations: usize,
+    #[serde(skip)]
+    pub reads: usize,
     pub distinct: bool,
     pub shape: BodyShape,
     pub visibility: Visibility,
@@ -152,6 +154,7 @@ fn row(source: &Source, text: &[&str], unit: &Unit, declared: &Declared) -> Opti
         parameters: types,
         origins: body.origins.into_iter().collect(),
         operations,
+        reads: inner.iter().filter(|node| node.is("member")).count(),
         distinct: inner.iter().any(|node| distinct(node)),
         shape: shape(block),
         visibility: declared.visibility,
