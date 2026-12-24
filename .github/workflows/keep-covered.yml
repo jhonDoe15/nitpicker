@@ -60,9 +60,9 @@ jobs:
           if-no-files-found: error
           overwrite: true
 
-  # Coverage and CRAP of the whole checkout, which fails on a finding in the `coverageClean` folders of
-  # scripts/keep-clean/clean-areas.json. The end-to-end suites are left out: they run in workflows that a
-  # newer push cancels, and a missing suite would make a covered folder read as uncovered.
+  # Coverage and CRAP of the whole checkout, which fails on a finding outside the `coverageNotYetClean`
+  # files of scripts/keep-clean/clean-areas.json. The end-to-end suites are left out: they run in
+  # workflows that a newer push cancels, and a missing suite would make a covered file read as uncovered.
   keep-covered:
     needs: test-shard
     if: ${{ !cancelled() }}
@@ -91,8 +91,8 @@ jobs:
           --coverage --coverage.reportOnFailure --coverage.provider=v8 --coverage.reporter=json
           --coverage.reportsDirectory=reports/test-results
           --reporter=json --outputFile=reports/test-results/test-report.json || true
-      # nitpicker judges no coverage on a report with failed tests. A failed test still ran the code it
-      # covers, so its failure is left to its shard.
+      # nitpicker judges no coverage on a report with failed tests. A failed test mostly still ran the
+      # code it covers, so its failure is left to its shard.
       - name: Leave failed tests to the test shards
         run: >-
           node -e "const fs = require('node:fs'); const file = 'reports/test-results/test-report.json';
