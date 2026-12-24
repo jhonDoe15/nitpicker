@@ -94,7 +94,8 @@ declare const computed: boolean;
 
 use({ type: 'member', computed: true }); // narrowed: computed
 use({ type: 'enum', computed: true });
-use({ type: 'member', computed: true }); // narrowed: 'computed'
+// prettier-ignore
+use({ 'type': 'member', 'computed': true }); // narrowed: 'computed'
 use({ type: 'member' as const, computed: true }); // narrowed: computed
 use({ type: `member`, computed }); // narrowed: computed
 use({ type, computed: true }); // narrowed: computed
@@ -136,7 +137,7 @@ export const failed: Result = { ok: false, reason: 'late' }; // narrowed: reason
 export const passed: Result = { ok: true, value: 1, reason: '' };
 export const second: Numbered = { version: 2, name: 'b' }; // narrowed: name
 export const first: Numbered = { version: 1, name: 'a' };
-export const nested = { inner: { type: 'member', computed: true } } satisfies {
-  inner: Member | EnumMember;
-}; // narrowed: computed
+export const nested = {
+  inner: { type: 'member', computed: true }, // narrowed: computed
+} satisfies { inner: Member | EnumMember };
 export const alone: EnumMember = { type: 'enum', computed: false };
