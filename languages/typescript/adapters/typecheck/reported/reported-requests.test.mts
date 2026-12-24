@@ -96,16 +96,19 @@ describe('the type check diagnostics requests', () => {
     ]);
   });
 
-  it('fail when the whole program request fails too', async () => {
+  it('fail with both reasons when the whole program request fails too', async () => {
     const { program } = fakeProgram([]);
     const broken: NativeProgram = {
       ...program,
-      getSyntacticDiagnostics: () => Promise.reject(new Error('the compiler ended')),
+      getSyntacticDiagnostics: (files) =>
+        Promise.reject(new Error(files === undefined ? 'connection closed' : 'the compiler ended')),
     };
     const wanted = { files: ['/p/a.ts'], emitsDeclarations: false, asksGlobals: false };
     const [syntactic] = checkedRequests(broken, wanted);
 
-    await expect(async () => syntactic?.()).rejects.toThrow('the compiler ended');
+    await expect(async () => syntactic?.()).rejects.toThrow(
+      "connection closed (the request for the package's files failed first: the compiler ended)",
+    );
   });
 
   it('leave out the global request when nothing needs it', () => {

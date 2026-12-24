@@ -39,7 +39,7 @@ function relativeFrom(projectRoot: string, match: string): string {
 function withoutFolder(message: string, { folder, projectRoot }: Place): string {
   const spellings = [...new Set([folder, folder.split(path.sep).join('/')])].map(escapeRegExp);
   const pattern = new RegExp(
-    `(?<![\\w.\\-/])(?:${spellings.join('|')})(?:/[^\\s'"()<>\\[\\]{},;:|&]*|(?![\\w-]|\\.\\w))`,
+    `(?<![\\w.\\-/]|(?<!import\\()")(?:${spellings.join('|')})(?:/[^\\s'"()<>\\[\\]{},;:|&]*|(?![\\w-]|\\.\\w))`,
     'gu',
   );
   return message.replaceAll(pattern, (match) => relativeFrom(projectRoot, match));

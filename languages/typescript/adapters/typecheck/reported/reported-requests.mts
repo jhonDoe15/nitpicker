@@ -5,6 +5,7 @@ import type {
   NativeProgram,
   ReportsFile,
 } from '../native-api.mts';
+import { fieldOf, textOf } from '../../../../../shared/values/readers.mts';
 
 type PerFileMethod =
   | 'getSyntacticDiagnostics'
@@ -30,8 +31,26 @@ async function listedDiagnostics(
 ): Promise<readonly NativeDiagnostic[]> {
   try {
     return await program[method](files);
-  } catch {
-    return program[method]();
+  } catch (error) {
+    return wholeProgramDiagnostics(program, method, error);
+  }
+}
+
+async function wholeProgramDiagnostics(
+  program: NativeProgram,
+  method: PerFileMethod,
+  rejection: unknown,
+): Promise<readonly NativeDiagnostic[]> {
+  try {
+    return await program[method]();
+  } catch (error) {
+    const [failure, first] = [error, rejection].map((each) => textOf(fieldOf(each, 'message')));
+    throw new Error(
+      `${String(failure)} (the request for the package's files failed first: ${String(first)})`,
+      {
+        cause: rejection,
+      },
+    );
   }
 }
 

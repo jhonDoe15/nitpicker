@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { realTemporaryDirectory } from '../../../../../core/tooling/temporary-files.mts';
 import { normalizeTypeScriptDiagnostics } from '../../static-checks/typescript.mts';
 import { typescriptApi } from '../../typed/typescript-program.mts';
-import { withRelativePaths } from './snapshot-folder.mts';
+import { withRelativePaths } from './message-paths.mts';
 
 const ts = typescriptApi();
 
@@ -136,6 +136,30 @@ describe('a path in the checkout the run was started from', () => {
 
     expect(inProject(siblingMessage(root), linked)).toBe(RELATIVE_MESSAGE);
     expect(inProject(siblingMessage(link), linked)).toBe(RELATIVE_MESSAGE);
+  });
+
+  it('is left alone in a string literal type that only starts with the same text', () => {
+    const { root, projectRoot } = checkoutAt();
+    const message = `Type '"${root}/setings"' is not assignable to type '"${root}/settings"'.`;
+
+    expect(inProject(message, projectRoot)).toBe(message);
+  });
+
+  it('gives a finding of a worktree the identity it has in place', () => {
+    const { root, projectRoot: liveProjectRoot } = checkoutAt();
+    const [snapshot, live] = [worktreeAt().projectRoot, liveProjectRoot].map((projectRoot) =>
+      normalizeTypeScriptDiagnostics({
+        ts,
+        diagnostics: [diagnosticWith(siblingMessage(root))],
+        projectRoot,
+        liveProjectRoot,
+        analyzerName: 'typescript-typecheck',
+        configRelativePath: 'tsconfig.json',
+      }),
+    );
+
+    expect(snapshot?.[0]?.message).toBe(RELATIVE_MESSAGE);
+    expect(snapshot).toEqual(live);
   });
 
   it('stays absolute outside the checkout', () => {

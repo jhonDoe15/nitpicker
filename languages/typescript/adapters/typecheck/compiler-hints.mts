@@ -1,6 +1,6 @@
 import type TypeScript from 'typescript';
 import { formatDiagnostic, withoutProjectRoot } from './typescript-program.mts';
-import { type MessageRoots, withRelativePaths } from './snapshot-folder/snapshot-folder.mts';
+import { type MessageRoots, withRelativePaths } from './message-paths/message-paths.mts';
 
 const INDEX_SIGNATURE_ACCESS = 4111;
 
