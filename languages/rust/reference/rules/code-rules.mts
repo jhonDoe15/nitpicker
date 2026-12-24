@@ -166,4 +166,13 @@ export const CODE_RULES: readonly RuleText[] = [
     allowed:
       'Drop the guard first (a block or `drop`), or pass the locked value to the method instead of locking again.',
   },
+  {
+    rule: 'no-silent-error-drop',
+    summary:
+      'The error of a call made for what it changes thrown away: a file write, rename or copy, writing to a `File`, a `Command`, or a function of the project that returns a `Result`, behind `let _ =`, `.ok();`, a default, `drop`, an empty failure branch or a task nobody keeps.',
+    why: 'The change may not have happened, and nobody knows.',
+    allowed:
+      'Return it with `?`, or log it. An `Err` arm that names the expected error is left alone, and so are removing a file, creating a folder, a send on a channel, the terminal and `Drop`.',
+    reportOnly: true,
+  },
 ];

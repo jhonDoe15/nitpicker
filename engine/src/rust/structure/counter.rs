@@ -21,7 +21,9 @@ fn logical(node: Node) -> Option<&'static str> {
     if node.kind() != "binary_expression" {
         return None;
     }
-    node.child_by_field_name("operator").map(crate::rust::tree::kind).filter(|operator| matches!(*operator, "&&" | "||"))
+    node.child_by_field_name("operator")
+        .map(crate::rust::tree::kind)
+        .filter(|operator| matches!(*operator, "&&" | "||"))
 }
 
 impl<'t> Counter<'t> {
@@ -48,7 +50,10 @@ impl<'t> Counter<'t> {
             return;
         }
         if kind == "block" {
-            self.statements += named_children(node).iter().filter(|child| !SKIPPED.contains(&child.kind())).count() as u32;
+            self.statements += named_children(node)
+                .iter()
+                .filter(|child| !SKIPPED.contains(&child.kind()))
+                .count() as u32;
         }
         match kind {
             "if_expression" => self.branch(node, nesting, control, false),
@@ -68,7 +73,11 @@ impl<'t> Counter<'t> {
                 self.cyclomatic += 1;
                 let inner = self.control(control);
                 for child in named_children(node) {
-                    if child.kind() == "block" { self.visit(child, nesting + 1, inner, None) } else { self.visit(child, nesting, control, None) }
+                    if child.kind() == "block" {
+                        self.visit(child, nesting + 1, inner, None)
+                    } else {
+                        self.visit(child, nesting, control, None)
+                    }
                 }
             }
             "closure_expression" => self.children(node, nesting + 1, control),
@@ -91,7 +100,10 @@ impl<'t> Counter<'t> {
                 self.children(node, nesting, control);
             }
             "let_chain" => {
-                let ands = crate::engine::source::children(node).iter().filter(|child| child.kind() == "&&").count() as u32;
+                let ands = crate::engine::source::children(node)
+                    .iter()
+                    .filter(|child| child.kind() == "&&")
+                    .count() as u32;
                 self.cyclomatic += ands;
                 self.cognitive += u32::from(ands > 0);
                 self.children(node, nesting, control);
@@ -107,7 +119,9 @@ impl<'t> Counter<'t> {
     }
 
     fn invocation(&mut self, node: Node<'t>, nesting: u32, control: u32) {
-        let Some(tokens) = named_children(node).into_iter().find(|kid| kid.kind() == "token_tree") else { return };
+        let Some(tokens) = named_children(node).into_iter().find(|kid| kid.kind() == "token_tree") else {
+            return;
+        };
         match self.select(node, tokens) {
             Some(arms) => self.selected(&arms, nesting, control),
             None => self.arguments(tokens, nesting, control),
@@ -116,9 +130,14 @@ impl<'t> Counter<'t> {
 
     fn select(&self, node: Node, tokens: Node) -> Option<Vec<crate::rust::tree::Arm>> {
         let written = node.child_by_field_name("macro")?;
-        let path = self.text.get(self.at(written.start_byte())..self.at(written.end_byte()))?;
+        let path = self
+            .text
+            .get(self.at(written.start_byte())..self.at(written.end_byte()))?;
         let name = path.rsplit("::").next()?.trim();
-        SELECTS.contains(&name).then(|| crate::rust::tree::select_arms(self.text, tokens, self.shift)).flatten()
+        SELECTS
+            .contains(&name)
+            .then(|| crate::rust::tree::select_arms(self.text, tokens, self.shift))
+            .flatten()
     }
 
     /// The branches of a `select!`, counted as the arms of a `match`.
@@ -128,7 +147,11 @@ impl<'t> Counter<'t> {
         self.cyclomatic += arms.len() as u32 - 1;
         for arm in arms {
             self.cyclomatic += u32::from(arm.guarded);
-            if let Some(future) = arm.future.as_ref().and_then(|future| Some((future.node()?, future.shift))) {
+            if let Some(future) = arm
+                .future
+                .as_ref()
+                .and_then(|future| Some((future.node()?, future.shift)))
+            {
                 self.reread(future.1, |counter| counter.visit(future.0, nesting, control, None));
             }
             for part in &arm.inside {
@@ -141,8 +164,14 @@ impl<'t> Counter<'t> {
 
     /// The branches inside a macro's arguments, when they read as expressions.
     fn arguments(&mut self, tokens: Node, nesting: u32, control: u32) {
-        let Some((tree, shift)) = crate::rust::tree::macro_arguments(self.text, self.at(tokens.start_byte()), self.at(tokens.end_byte())) else { return };
-        let Some(array) = crate::rust::tree::array_of(&tree) else { return };
+        let Some((tree, shift)) =
+            crate::rust::tree::macro_arguments(self.text, self.at(tokens.start_byte()), self.at(tokens.end_byte()))
+        else {
+            return;
+        };
+        let Some(array) = crate::rust::tree::array_of(&tree) else {
+            return;
+        };
         self.reread(shift, |counter| counter.children(array, nesting, control));
     }
 
@@ -151,7 +180,15 @@ impl<'t> Counter<'t> {
     where
         't: 'r,
     {
-        let mut inner = Counter { text: self.text, shift, nested: Vec::new(), cyclomatic: 0, cognitive: 0, statements: 0, max_control: self.max_control };
+        let mut inner = Counter {
+            text: self.text,
+            shift,
+            nested: Vec::new(),
+            cyclomatic: 0,
+            cognitive: 0,
+            statements: 0,
+            max_control: self.max_control,
+        };
         count(&mut inner);
         self.cyclomatic += inner.cyclomatic;
         self.cognitive += inner.cognitive;
@@ -175,7 +212,9 @@ impl<'t> Counter<'t> {
         if let Some(consequence) = node.child_by_field_name("consequence") {
             self.visit(consequence, nesting + 1, inner, None);
         }
-        let Some(otherwise) = node.child_by_field_name("alternative") else { return };
+        let Some(otherwise) = node.child_by_field_name("alternative") else {
+            return;
+        };
         for child in named_children(otherwise) {
             match child.kind() {
                 "if_expression" => self.branch(child, nesting, inner, true),
@@ -198,7 +237,9 @@ impl<'t> Counter<'t> {
             }
             self.cyclomatic += u32::from(!first);
             first = false;
-            let guarded = arm.child_by_field_name("pattern").is_some_and(|pattern| pattern.child_by_field_name("condition").is_some());
+            let guarded = arm
+                .child_by_field_name("pattern")
+                .is_some_and(|pattern| pattern.child_by_field_name("condition").is_some());
             self.cyclomatic += u32::from(guarded);
             self.children(arm, nesting, control);
         }

@@ -20,15 +20,26 @@ pub struct Arm {
 /// The branches of the `select!` whose token tree lies `shift` from the file's, if all of it reads
 /// as branches.
 pub fn select_arms(text: &str, tree: TsNode, shift: isize) -> Option<Vec<Arm>> {
-    let builder = Builder { text, nodes: Vec::new(), last: Vec::new(), format: None };
+    let builder = Builder {
+        text,
+        nodes: Vec::new(),
+        last: Vec::new(),
+        format: None,
+    };
     let plan = builder.select(&builder.tokens(tree, shift))?;
     let arms: Option<Vec<Arm>> = plan.parts.into_iter().map(arm).collect();
     arms.filter(|arms| !arms.is_empty())
 }
 
 fn arm(branch: Shape) -> Option<Arm> {
-    let Shape::Group { marks, parts, .. } = branch else { return None };
-    let mut arm = Arm { future: None, inside: Vec::new(), guarded: false };
+    let Shape::Group { marks, parts, .. } = branch else {
+        return None;
+    };
+    let mut arm = Arm {
+        future: None,
+        inside: Vec::new(),
+        guarded: false,
+    };
     for part in parts {
         let Shape::Code(field, parsed) = part else { return None };
         arm.guarded |= field == Some("condition");
@@ -60,7 +71,11 @@ impl<'s> Builder<'s> {
             parts.push(branch);
             rest = after;
         }
-        Some(Plan { marks: if biased { "biased" } else { "" }, parts, format: None })
+        Some(Plan {
+            marks: if biased { "biased" } else { "" },
+            parts,
+            format: None,
+        })
     }
 
     /// `pattern = future (, if condition)? => handler`, or `else => handler`, up to a `,` or, for
@@ -93,7 +108,15 @@ impl<'s> Builder<'s> {
         parts.push(Shape::Code(Some("value"), self.parse(handler, false)?));
         let (start, _) = span(head)?;
         let (_, end) = span(handler)?;
-        Some((Shape::Group { kind: "select_branch", span: (start, end), marks, parts }, rest))
+        Some((
+            Shape::Group {
+                kind: "select_branch",
+                span: (start, end),
+                marks,
+                parts,
+            },
+            rest,
+        ))
     }
 
     /// Where a handler that is not a block ends: at the first `,` up to which it reads as one
