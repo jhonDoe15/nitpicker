@@ -7,6 +7,7 @@ import {
 } from '../analysis/constant-resolution.mts';
 import { ancestorsOf, contains, nameOf } from '../typed/node-views.mts';
 import { TYPE_WRAPPERS, unwrapOf } from '../typed/syntax-views.mts';
+import { CONSTANT_NAME } from '../urls/construction/url-values.mts';
 
 const LIST_WORDS = new Set([
   'findings',
@@ -95,13 +96,13 @@ type Pending = { readonly node: TSESTree.Node; readonly depth: number };
 const NO_EXPANSION: Expansion = { unbounded: false, next: [] };
 
 const KEEPING_STEPS = new Set(['map', 'sort', 'toSorted', 'toReversed', 'reverse', 'filter']);
-const CONSTANT_NAME = /^[A-Z][A-Z\d_]*$/u;
+function isImportedConstant(context: SourceContext, node: TSESTree.Identifier): boolean {
+  const definition = findVariable(context, node, node.name)?.defs[0];
+  return CONSTANT_NAME.test(node.name) && definition?.type === 'ImportBinding';
+}
 
 function isFixedCount(context: SourceContext, node: TSESTree.Node): boolean {
-  if (node.type === AST_NODE_TYPES.BinaryExpression && node.operator === '-') {
-    return isFixedCount(context, node.left);
-  }
-  if (node.type === AST_NODE_TYPES.Identifier && CONSTANT_NAME.test(node.name)) {
+  if (node.type === AST_NODE_TYPES.Identifier && isImportedConstant(context, node)) {
     return true;
   }
   const value = resolveConstant(context, node);

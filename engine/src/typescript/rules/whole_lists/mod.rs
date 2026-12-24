@@ -7,6 +7,7 @@ use crate::typescript::rules::patterns::syntax::unwrapped;
 use crate::typescript::rules::security_values::{resolve_constant, variable_of};
 use crate::typescript::rules::support::scope::{DefKind, Reference, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::urls::values::CONSTANT_NAME;
 use regex::Regex;
 use std::collections::HashSet;
 use std::sync::LazyLock;
@@ -67,15 +68,13 @@ fn filled_in_loop<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>, declarator: Node<
 
 const KEEPING_STEPS: &[&str] = &["map", "sort", "toSorted", "toReversed", "reverse", "filter"];
 
-fn is_constant_name(name: &str) -> bool {
-    name.starts_with(|first: char| first.is_ascii_uppercase()) && name.chars().all(|char| char.is_ascii_uppercase() || char.is_ascii_digit() || char == '_')
+fn is_imported_constant(scopes: &Scopes, node: Node) -> bool {
+    let definition = variable_of(scopes, node).and_then(|symbol| scopes.defs(symbol).into_iter().next());
+    node.name().is_some_and(|name| CONSTANT_NAME.is_match(&name)) && definition.is_some_and(|definition| definition.kind == DefKind::ImportBinding)
 }
 
 fn is_fixed_count<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> bool {
-    if node.is("BinaryExpression") && node.text("operator").as_deref() == Some("-") {
-        return node.node("left").is_some_and(|left| is_fixed_count(scopes, left));
-    }
-    if node.is("Identifier") && node.name().is_some_and(|name| is_constant_name(&name)) {
+    if node.is("Identifier") && is_imported_constant(scopes, node) {
         return true;
     }
     resolve_constant(scopes, Some(node)).is_some_and(|value| value.is("Literal") && matches!(value.get("value"), Value::Number(_)))
