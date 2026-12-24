@@ -114,6 +114,10 @@ describe('genericNames', () => {
       'a type that implements a generic one with the same ending',
       'package demo.orders\n\nclass OrderHelper(run: (Int) -> Int) : CacheHelper<Order, List<Long>>()\n',
     ],
+    [
+      'a type with a comparison in a default',
+      'package demo.orders\n\nclass OrderHelper(on: Boolean = LIMIT > 0, a: Int) : CacheHelper()\n',
+    ],
     ['a word that only ends in the letters', 'package demo.orders\n\nclass Fulfillment\n'],
     ['a plural framework role', 'package demo.orders\n\nclass TransactionManagers\n'],
     ['a framework role typealias', 'package demo.orders\n\ntypealias LockManager = Foo\n'],

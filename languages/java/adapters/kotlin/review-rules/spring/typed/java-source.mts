@@ -1,9 +1,10 @@
 import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { existsSync, readFileSync } from 'node:fs';
 import {
+  blankComments,
   javaFilesUnder,
   pathInside,
-  withoutGenerics,
+  withoutTypeArguments,
 } from '../../../../review-rules/java-sources.mts';
 import { typeName } from '../spring-names.mts';
 import { escapeRegExp } from '../../../../../../../shared/paths/glob.mts';
@@ -14,13 +15,12 @@ const JAVA_CONVERTER = new RegExp(
   String.raw`${AUTO_APPLY}[^{]*?\bimplements\s+(?:[\w.]+\.)?AttributeConverter\s*<\s*([\w.]+)`,
   'gu',
 );
-const EXTENDED_TYPES = /\bextends\s+(.+?)(?:\bpermits\b.*)?$/su;
 
 function extendedTypes(text: string, name: string): string[] {
-  const header = new RegExp(String.raw`\binterface\s+${escapeRegExp(name)}\b([^{]*)\{`, 'u').exec(
-    text,
-  )?.[1];
-  const listed = EXTENDED_TYPES.exec(withoutGenerics(header ?? ''))?.[1];
+  const declaration = new RegExp(String.raw`\binterface\s+${escapeRegExp(name)}\b([^{]*)\{`, 'u');
+  const header = declaration.exec(blankComments(text))?.[1];
+  const [beforePermits] = withoutTypeArguments(header ?? '').split(/\bpermits\b/u);
+  const listed = beforePermits?.split(/\bextends\b/u)[1];
   return listed === undefined ? [] : listed.split(',');
 }
 

@@ -75,6 +75,7 @@ describe('the supertypes of a Java interface', () => {
 
   it.each([
     ['type arguments', 'interface Orders extends CrudRepository<Order, Long> {}'],
+    ['a comment', 'interface Orders /* id -> order */ extends CrudRepository<Order, Long> {}'],
     ['nested ones', 'interface Orders extends CrudRepository<Order, Map<Long, List<Id>>> {}'],
     [
       'a bounded type parameter',

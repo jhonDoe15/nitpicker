@@ -10,7 +10,7 @@ import {
   CONTAINER_NAME_WORDS,
   GENERIC_NAME_WORDS,
 } from '../../../../../../shared/naming/smell-words.mts';
-import { withoutGenerics } from '../../../review-rules/java-sources.mts';
+import { withoutTypeArguments } from '../../../review-rules/java-sources.mts';
 import { braceDepths, closingIndex, parenDepths } from '../kotlin-source.mts';
 import { smallest } from '../../../../../../shared/lists/lists.mts';
 import type { Scanned } from '../typed/scan-shapes.mts';
@@ -184,7 +184,7 @@ export function mutableModuleState(scanned: Scanned): Flagged[] {
 }
 
 function supertypeNames(header: string): string[] {
-  const plain = withoutGenerics(header.replaceAll('->', ''));
+  const plain = withoutTypeArguments(header);
   const colon = plain.indexOf(':');
   if (colon === -1) {
     return [];

@@ -4,7 +4,7 @@ import {
   blankLiterals,
   pathInside,
   sourceFilesUnder,
-  withoutGenerics,
+  withoutTypeArguments,
 } from '../../review-rules/java-sources.mts';
 import { closingIndex } from '../../kotlin/scan/kotlin-brackets.mts';
 import { lineOf } from '../wiring/spring-wiring.mts';
@@ -50,7 +50,7 @@ function helpersOf(code: string, kotlin: boolean): Map<string, HelperInfo> {
   for (const match of code.matchAll(pattern)) {
     const open = match.index + match[0].length - 1;
     const helper = String(match[1]);
-    const parameters = withoutGenerics(String(match[2]))
+    const parameters = withoutTypeArguments(String(match[2]))
       .split(',')
       .map((part) => parameterName.exec(part)?.[1]);
     const known = isControlWord(helper) || helpers.has(helper);
