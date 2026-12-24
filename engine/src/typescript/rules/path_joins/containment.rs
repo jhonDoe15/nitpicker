@@ -195,6 +195,12 @@ impl<'s> Check<'_, '_, '_, 's> {
         [(left, right), (right, left)].into_iter().any(|(relative, parent)| self.is_parent_text(parent) && self.is_relative_of(relative))
     }
 
+    pub fn outside_operands(&self, test: Node<'s>) -> Vec<(Node<'s>, bool)> {
+        let wanted = Containment::Outside;
+        let checks = |node: Node<'s>| self.containment(node) == Some(wanted) || self.is_separator_escape(node, wanted) || self.is_parent_equality(node, wanted);
+        logical_operands(test, "||").into_iter().map(|node| (node, checks(node))).collect()
+    }
+
     fn proves(&self, test: Node<'s>, wanted: Containment) -> bool {
         let operands = logical_operands(test, if wanted == Containment::Outside { "||" } else { "&&" });
         operands.iter().any(|operand| self.containment(*operand) == Some(wanted))

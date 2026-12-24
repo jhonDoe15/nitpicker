@@ -192,6 +192,21 @@ function logicalOperands(test: Node, operator: string): Node[] {
   return [...depthFirst<Node>(test, children)].filter((node) => !joins(node));
 }
 
+export function outsideOperands(
+  check: Check,
+  test: Node,
+): { readonly node: Node; readonly checks: boolean }[] {
+  return logicalOperands(test, '||')
+    .sort((left, right) => left.range[0] - right.range[0])
+    .map((node) => ({
+      node,
+      checks:
+        containment(check, node) === OUTSIDE ||
+        isSeparatorEscape(check, node, OUTSIDE) ||
+        isParentEquality(check, node, OUTSIDE),
+    }));
+}
+
 export function proves(check: Check, test: Node, wanted: Containment): boolean {
   const operands = logicalOperands(test, wanted === OUTSIDE ? '||' : '&&');
   return (
