@@ -1639,6 +1639,12 @@ an exception.
   `function` is required, and the entry accepts the uncovered branches inside that function only;
   every other branch of the file, and every other tool's finding, is still checked. Branch coverage
   stays enforced by default.
+- In TypeScript and JavaScript the fallback of a `??` that can never run needs no test and no entry:
+  its left side is a group that every match of a regex literal fills (`match[1] ?? ''`,
+  `match.groups?.name ?? ''`), or the first part of a `split` by a fixed separator. The regex and the
+  match must be written in the file and the array only read. An optional group, a group in an
+  alternation, `match?.[1]` and `split('')` can miss, so their fallbacks still count.
+  The CRAP score still counts every arm.
 - A branch that is in no function or initializer cannot be named, and its finding points at
   `exclude`, which drops every finding of the file. That is code at the module level of a
   TypeScript, JavaScript or Python file, and a Kotlin property initializer that holds no block.
