@@ -47,9 +47,9 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'Edit the copy as well, or merge the copies into one.',
   ],
   'near-duplicate': [
-    'Two functions proved to be copies from their syntax trees: the same apart from renamed locals, apart from up to four values, sharing a run of statements, or the same logic written another way.',
+    'Two functions proved to be copies from their syntax trees: the same apart from renamed locals, apart from up to four values or types, sharing a run of statements, or the same logic written another way.',
     'A copy keeps a second place to fix every bug and grows apart from the first; agents copy a function and change one literal more often than they extract one.',
-    'Extract one function, with the differing values as parameters, and call it from both places. Java and Kotlin overloads that differ only in primitive, boxed or generic types, and Go functions that differ only in the number type, are a type-specialized family and are not reported.',
+    'Extract one function, with the differing values as parameters, and call it from both places. Where the copies differ in a type that cannot be passed as a value (a TypeScript or Python annotation, or any type in Rust, Java, Kotlin or Go), use a type parameter or a shared trait or supertype. Java and Kotlin overloads that differ only in primitive, boxed or generic types, and Go functions that differ only in the number type, are a type-specialized family and are not reported.',
   ],
   'decided-condition': [
     'A condition that the guards before it in the same function already decide: always true (a redundant check) or always false (dead code).',
@@ -262,6 +262,11 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'It is a decision about the type; when the decision changes, a copy is missed.',
     'Give the type one method that answers it and call that.',
   ],
+  'repeated-conversion': [
+    'A Java type built from another field by field where a method already converts one to the other the same way.',
+    'A field added later reaches one of the two and is missing from the other.',
+    'Call the converter.',
+  ],
   'restated-schema': [
     'A TypeScript interface or object type that writes out, field by field, what a zod schema of the same name and package already infers.',
     'A field added to one of the two is missing from the other, and an added optional field does not stop the build.',
@@ -286,16 +291,6 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'A top-level constant object literal, or an object literal directly inside one, whose values are all of one kind and whose keys are all but one or two of a key set that the tables of four or more other modules spell out in full.',
     'A closed set of names kept by hand as the keys of many tables means every new name has to be added to each table, and a missed one fails without an error.',
     'Keep the names in one registry and derive the tables from it, or type the table as `Record<Name, ...>` over a union of the names so that the compiler finds a missing key.',
-  ],
-  'pass-through-module': [
-    'A class or module whose 3 or more public functions each pass their parameters unchanged to one and the same project collaborator and return the result, while other production code already calls those functions of the collaborator directly. Left alone: a type with a supertype or a subtype, an annotation or decorator, `@deprecated`, state, static members, wiring or private members of its own, a different generic signature, a module nothing imports, and a layer between a web controller and a repository.',
-    'A layer that adds nothing has to be read, followed and changed with what it wraps.',
-    'Call the collaborator directly, or give the layer something to own.',
-  ],
-  'needless-parameter': [
-    'A parameter that no caller chooses (TypeScript and JavaScript): an optional one that no call passes, or one that gets the same constant at every call while the body branches on it. Judged only when every caller is known and there are two calls or more. Left out: functions held by a typed constant, published exports, spread arguments, destructured parameters.',
-    'Every caller and reader pays for a parameter, and the branches it guards are code that never runs.',
-    'Remove the parameter and fold what it always is into the body.',
   ],
   'shallow-module': [
     'A package (in Rust, a module with its `pub` items) whose exported interface (4 or more members, a cost of 12 or more counting one per member and one per parameter, overloads once) has under 2 statements of implementation behind each unit of cost, with 4 or more method, function and constructor bodies of which half are one statement or less and 3 in 10 pass their parameters on unchanged. Overrides, accessors, value factories, constants, data types, framework entry points (request mappings, listeners, `@Bean` methods) and abstract members that the package does not implement are left out; an override counts where it implements an interface of another package that nobody implements there. In Rust an `impl Trait for` block is an override, functions that are `main`, `extern` or exported by an attribute (`#[no_mangle]`, `wasm_bindgen`, routes and the like) are entry points, a method that forwards to a wrapped standard collection is an accessor, and test code is left out. In TypeScript and JavaScript a package is a workspace package whose entry files export something (its interface is what they export, through its own re-exports), and otherwise a folder (its interface is what its files export); decorated methods are entry points, `override` members never count, and CommonJS exports are not read.',

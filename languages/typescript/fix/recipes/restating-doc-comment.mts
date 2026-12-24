@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module';
-import { fieldOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, moduleExporting } from '../../../../shared/values/readers.mts';
 import type { TSESTree } from '@typescript-eslint/utils';
 import type { DeletionFix, PlanContext } from './typed/doc-comment-types.mts';
 import type { CommentSource } from '../../preset/eslint-plugin/rules/modules/doc-comment-content.mts';
@@ -21,10 +21,6 @@ type ParsedProgram = TSESTree.Program & {
 type Parser = {
   readonly parseForESLint: (text: string, options: object) => { readonly ast: ParsedProgram };
 };
-
-function isParser(value: unknown): value is Parser {
-  return typeof fieldOf(value, 'parseForESLint') === 'function';
-}
 
 function isAstNode(value: unknown): value is TSESTree.Node {
   return (
@@ -71,11 +67,11 @@ function sourceCodeFor(program: ParsedProgram): CommentSource {
 
 function parsed(name: string, text: string): ParsedProgram | { readonly failure: unknown } {
   try {
-    const loaded: unknown = require('typescript-eslint');
-    const parser = fieldOf(loaded, 'parser');
-    if (!isParser(parser)) {
-      throw new TypeError('typescript-eslint does not export a parser');
-    }
+    const parser = moduleExporting<Parser>(
+      fieldOf(require('typescript-eslint'), 'parser'),
+      'parseForESLint',
+      'typescript-eslint does not export a parser',
+    );
     return parser.parseForESLint(text, {
       range: true,
       loc: true,

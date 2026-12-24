@@ -9,6 +9,8 @@ function fix(files: Record<string, string>, changed: string[]): FixedProject {
   return projects.fix(files, { recipe, rule: RULE, changed });
 }
 
+const SCAFFOLD = { 'package.json': expect.any(String), 'tsconfig.json': expect.any(String) };
+
 describe('noDefaultExportRecipe on each form of default export', () => {
   it.each([
     ['a named class', 'src/thing.ts', 'export default class Thing {}\n', 'export class Thing {}\n'],
@@ -109,7 +111,7 @@ describe('noDefaultExportRecipe on each form of default export', () => {
     };
     const result = fix(files, ['src/limit.ts']);
 
-    expect(result.tree).toMatchObject(files);
+    expect(result.tree).toStrictEqual({ ...SCAFFOLD, ...files });
     expect(result.notes).toStrictEqual([
       '--fix left src/limit.ts:2 no-default-export: src/use.ts imports the default and a namespace in one statement',
     ]);
@@ -122,7 +124,7 @@ describe('noDefaultExportRecipe on each form of default export', () => {
     };
     const result = fix(files, ['src/limit.ts']);
 
-    expect(result.tree).toMatchObject(files);
+    expect(result.tree).toStrictEqual({ ...SCAFFOLD, ...files });
     expect(result.notes).toMatchInlineSnapshot(`
       [
         "--fix left src/limit.ts:2 no-default-export: src/use.ts passes the namespace import around",

@@ -3,9 +3,11 @@ import path from 'node:path';
 import { readOptional } from '../../../../shared/filesystem.mts';
 import { childrenNamed, parseXml } from '../../../../shared/ingest/report-records.mts';
 import { fieldOf, listOf, parseJson, textOf, textsOf } from '../../../../shared/values/readers.mts';
-import { type InheritedMethod, inheritedMethod, superclassOf } from './inherited-tests.mts';
+import { inheritedMethod } from './inherited-tests.mts';
 import type { Locate } from './typed/locate-type.mts';
-import { templateMethods, testMethod } from './test-methods.mts';
+import { type Baseline, isChanged } from './sources/changed-tests.mts';
+import { testClassLocator, type LocateClass } from './sources/test-class-sources.mts';
+import { testMethod } from './test-methods.mts';
 import type { JavaFinding } from '../typed/java-values.mts';
 import {
   DECLARES_KOTEST_SPEC,
@@ -22,8 +24,6 @@ import {
   slowTestBudget,
   slowestRuns,
   sourceLocator,
-  sourceOf,
-  type Method,
   type SlowOptions,
   type SlowTest,
   type TestCase,
@@ -87,12 +87,16 @@ function readTestCases(reportRoot: string): TestCase[] {
   });
 }
 
-function withContainerPath(testCase: TestCase, locate: Locate, projectRoot: string): TestCase {
+function withContainerPath(
+  testCase: TestCase,
+  locateClass: LocateClass,
+  projectRoot: string,
+): TestCase {
   const { containers, ...plain } = testCase;
   if (containers === undefined) {
     return testCase;
   }
-  const text = readOptional(projectRoot, sourceOf(locate, testCase.className));
+  const text = readOptional(projectRoot, locateClass(testCase.className));
   return text !== undefined && DECLARES_KOTEST_SPEC.test(text)
     ? { ...plain, name: [...containers, testCase.name].join('/') }
     : plain;
@@ -110,76 +114,6 @@ function isIntegration(
     }) ||
     (text !== undefined && isSpringBootTest(text, context))
   );
-}
-
-function sameUnnamedCase(baseText: string, text: string, className: string): boolean {
-  const baseTemplates = templateMethods(baseText, className);
-  const templates = templateMethods(text, className);
-  return baseTemplates === '' && templates === '' ? baseText === text : baseTemplates === templates;
-}
-
-function sameTest(
-  baseText: string,
-  { testCase, method }: { testCase: TestCase & { text: string }; method: Method | undefined },
-): boolean {
-  if (method === undefined) {
-    return sameUnnamedCase(baseText, testCase.text, testCase.className);
-  }
-  return testMethod(baseText, testCase.name, testCase.className)?.text === method.text;
-}
-
-function movedFrom(
-  baselineRoot: string,
-  { source, modulePath, testRoots, projectRoot }: SlowTest,
-): string[] {
-  const name = path.basename(String(source));
-  return testRoots.flatMap((root) => {
-    const directory = path.join(baselineRoot, inModule(modulePath, root));
-    return existsSync(directory)
-      ? readdirSync(directory, { recursive: true, encoding: 'utf8' })
-          .filter((entry) => path.basename(entry) === name)
-          .filter((entry) => !existsSync(path.join(projectRoot, root, entry)))
-          .map((entry) => readFileSync(path.join(directory, entry), 'utf8'))
-      : [];
-  });
-}
-
-function inheritedChanged(
-  slow: SlowTest,
-  declaring: InheritedMethod,
-  baselineRoot: string,
-): boolean {
-  const { modulePath, testCase, text } = slow;
-  const baseText = readOptional(baselineRoot, inModule(modulePath, String(slow.source)));
-  const owners = baseText === undefined ? movedFrom(baselineRoot, slow) : [baseText];
-  const baseDeclaring = readOptional(baselineRoot, inModule(modulePath, declaring.source));
-  return (
-    !owners.some(
-      (owner) =>
-        superclassOf(owner, testCase.className) === superclassOf(String(text), testCase.className),
-    ) ||
-    baseDeclaring === undefined ||
-    testMethod(baseDeclaring, testCase.name, declaring.className)?.text !== declaring.method.text
-  );
-}
-
-function isChanged(slow: SlowTest, baselineRoot: string): boolean {
-  const { source, text, modulePath } = slow;
-  if (slow.declaring !== undefined) {
-    return inheritedChanged(slow, slow.declaring, baselineRoot);
-  }
-  const baseText = readOptional(
-    baselineRoot,
-    source === undefined ? undefined : inModule(modulePath, source),
-  );
-  if (text === undefined) {
-    return baseText !== text;
-  }
-  const compared = { testCase: { ...slow.testCase, text }, method: slow.method };
-  if (baseText !== undefined) {
-    return !sameTest(baseText, compared);
-  }
-  return !movedFrom(baselineRoot, slow).some((moved) => sameTest(moved, compared));
 }
 
 function slowFix(task: string, integration: boolean): string {
@@ -220,6 +154,12 @@ function slowTestFinding({
   };
 }
 
+function baselineOf({ baseline, testRoots, modulePath }: SlowOptions): Baseline | undefined {
+  const root = baseline?.baselineRoot;
+  const roots = testRoots.map((testRoot) => inModule(modulePath, testRoot));
+  return root === undefined ? undefined : { root, locateClass: testClassLocator(root, roots) };
+}
+
 export function readSlowTestFindings(options: SlowOptions): JavaFinding[] {
   const { reportRoot, projectRoot, testRoots, limits, baseline, modulePath } = options;
   if (baseline?.snapshot === 'base') {
@@ -227,11 +167,15 @@ export function readSlowTestFindings(options: SlowOptions): JavaFinding[] {
   }
   const budget = slowTestBudget(limits);
   const locate = sourceLocator(projectRoot, testRoots);
+  const locateClass = testClassLocator(projectRoot, testRoots);
+  const base = baselineOf(options);
   return slowestRuns(
-    readTestCases(reportRoot).map((testCase) => withContainerPath(testCase, locate, projectRoot)),
+    readTestCases(reportRoot).map((testCase) =>
+      withContainerPath(testCase, locateClass, projectRoot),
+    ),
     (testCase) => `${testCase.className}#${testCase.name}`,
   ).flatMap((testCase) => {
-    const source = sourceOf(locate, testCase.className);
+    const source = locateClass(testCase.className);
     const text = readOptional(projectRoot, source);
     const integration = isIntegration(testCase, text, { locate, projectRoot });
     const limit = integration ? budget.integrationTestSeconds : budget.unitTestSeconds;
@@ -254,7 +198,7 @@ export function readSlowTestFindings(options: SlowOptions): JavaFinding[] {
       testRoots,
       projectRoot,
     };
-    const counted = baseline?.baselineRoot === undefined || isChanged(slow, baseline.baselineRoot);
-    return testCase.seconds > limit && counted ? [slowTestFinding(slow)] : [];
+    const counted = testCase.seconds > limit && (base === undefined || isChanged(slow, base));
+    return counted ? [slowTestFinding(slow)] : [];
   });
 }

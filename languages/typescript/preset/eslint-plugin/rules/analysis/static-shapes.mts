@@ -1,4 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
+import { findVariable, resolveConstant, type SourceContext } from './constant-resolution.mts';
+import { chainOf } from '../typed/node-views.mts';
+import { appendAll } from '../../../../../../shared/lists/lists.mts';
 type KeyOwner = { readonly computed: boolean } & (
   { readonly key: TSESTree.Node } | { readonly property: TSESTree.Node }
 );
@@ -30,4 +33,127 @@ export function logicalOperands(
     }
   }
   return operands.sort((first, second) => first.range[0] - second.range[0]);
+}
+
+export function containedValues(node: TSESTree.Node): TSESTree.Node[] {
+  if (node.type === AST_NODE_TYPES.ObjectExpression) {
+    return node.properties.map((property) =>
+      property.type === AST_NODE_TYPES.Property ? property.value : property,
+    );
+  }
+  return node.type === AST_NODE_TYPES.ArrayExpression
+    ? node.elements.filter((element) => element !== null)
+    : [];
+}
+
+const ARRAY_METHODS = new Set([
+  'map',
+  'filter',
+  'flatMap',
+  'sort',
+  'reverse',
+  'toSorted',
+  'toReversed',
+]);
+const ARRAY_FACTORIES = new Map([
+  ['Array', new Set(['from', 'of'])],
+  ['Object', new Set(['keys', 'values', 'entries'])],
+]);
+const ARRAY_TYPE_NAMES = new Set(['Array', 'ReadonlyArray']);
+const EMPTY_TYPES = new Set<string>(['TSUndefinedKeyword', 'TSNullKeyword']);
+
+type ArrayShape = 'array' | 'other' | readonly TSESTree.TypeNode[];
+
+function arrayShape(type: TSESTree.TypeNode): ArrayShape {
+  if (type.type === AST_NODE_TYPES.TSTypeOperator) {
+    return type.typeAnnotation === undefined ? 'other' : [type.typeAnnotation];
+  }
+  if (type.type === AST_NODE_TYPES.TSUnionType) {
+    return type.types.filter((member) => !EMPTY_TYPES.has(member.type));
+  }
+  if (type.type === AST_NODE_TYPES.TSTypeReference) {
+    const name = type.typeName.type === AST_NODE_TYPES.Identifier ? type.typeName.name : '';
+    const [argument] = type.typeArguments?.params ?? [];
+    if (name === 'Readonly' && argument !== undefined) {
+      return [argument];
+    }
+    return ARRAY_TYPE_NAMES.has(name) ? 'array' : 'other';
+  }
+  const written =
+    type.type === AST_NODE_TYPES.TSArrayType || type.type === AST_NODE_TYPES.TSTupleType;
+  return written ? 'array' : 'other';
+}
+
+function isArrayType(type: TSESTree.TypeNode): boolean {
+  const pending = [type];
+  let found = false;
+  for (const current of pending) {
+    const shape = arrayShape(current);
+    if (shape === 'other') {
+      return false;
+    }
+    if (shape === 'array') {
+      found = true;
+    } else {
+      appendAll(pending, shape);
+    }
+  }
+  return found;
+}
+
+function declaredAsArray(context: SourceContext, node: TSESTree.Identifier): boolean {
+  const definitions = findVariable(context, node, node.name)?.defs;
+  const name = definitions?.length === 1 ? definitions[0]?.name : undefined;
+  if (name?.type !== AST_NODE_TYPES.Identifier) {
+    return false;
+  }
+  const type = name.typeAnnotation?.typeAnnotation;
+  return (
+    name.parent.type === AST_NODE_TYPES.RestElement || (type !== undefined && isArrayType(type))
+  );
+}
+
+type MethodCall = { readonly object: TSESTree.Node; readonly method: string };
+
+function methodCall(node: TSESTree.Node): MethodCall | undefined {
+  const call = node.type === AST_NODE_TYPES.ChainExpression ? node.expression : node;
+  if (call.type !== AST_NODE_TYPES.CallExpression) {
+    return undefined;
+  }
+  const { callee } = call;
+  return callee.type === AST_NODE_TYPES.MemberExpression &&
+    !callee.computed &&
+    callee.property.type === AST_NODE_TYPES.Identifier
+    ? { object: callee.object, method: callee.property.name }
+    : undefined;
+}
+
+function splitsText(context: SourceContext, receiver: TSESTree.Node): boolean {
+  const links = chainOf<TSESTree.Node>(receiver, (link) => {
+    const call = methodCall(resolveConstant(context, link));
+    return call?.object;
+  });
+  return links.some((link) => methodCall(resolveConstant(context, link))?.method === 'split');
+}
+
+function buildsArray(context: SourceContext, node: TSESTree.Node): boolean {
+  const call = methodCall(node);
+  if (call === undefined) {
+    return false;
+  }
+  const { object, method } = call;
+  const factories =
+    object.type === AST_NODE_TYPES.Identifier ? ARRAY_FACTORIES.get(object.name) : undefined;
+  return factories?.has(method) ?? (ARRAY_METHODS.has(method) && !splitsText(context, object));
+}
+
+export function isKnownArray(context: SourceContext, node: TSESTree.Node | undefined): boolean {
+  if (node === undefined) {
+    return false;
+  }
+  if (node.type === AST_NODE_TYPES.Identifier && declaredAsArray(context, node)) {
+    return true;
+  }
+  const value = resolveConstant(context, node);
+  return value.type === AST_NODE_TYPES.ArrayExpression || buildsArray(context, value);
 }

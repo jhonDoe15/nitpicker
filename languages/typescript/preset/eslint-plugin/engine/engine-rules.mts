@@ -160,6 +160,7 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
   ['no-silent-catch', {}],
   ['no-log-and-rethrow', {}],
   ['no-unhandled-request-passthrough', {}],
+  ['no-moving-image-in-tests', {}],
   ['no-string-as-regex', TYPED],
   ['no-swapped-arguments', TYPED],
   [
@@ -208,6 +209,7 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
   ],
   ['no-slash-only-redirect-guard', {}],
   ['no-route-without-auth', { facts: jsonFacts('entries') }],
+  ['no-misplaced-middleware', {}],
   ['no-sql-string-building', { facts: optionFacts('sqlLibrary') }],
   ['no-weak-hash', {}],
   ['no-unversioned-orm-entity', TYPED],

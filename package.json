@@ -79,6 +79,12 @@
     "!**/fixtures/**",
     "!**/test-support/**",
     "!languages/java/**/__tests__/**",
+    "!languages/java/*.gradle",
+    "!languages/java/.gitignore",
+    "!languages/java/build/**",
+    "!languages/java/.gradle/**",
+    "!languages/java/helper-tests/**",
+    "!languages/java/nitpicker.config.json",
     "!**/README.md",
     "!**/__pycache__/**",
     "!**/*.pyc",
@@ -215,7 +221,7 @@
     "@types/react": "19.2.2",
     "@types/react-dom": "19.2.2",
     "@typescript/native": "npm:typescript@7.1.1-rc",
-    "@vitest/coverage-v8": "4.1.11",
+    "@vitest/coverage-v8": "4.1.12",
     "ajv": "8.20.0",
     "global-jsdom": "30.0.0",
     "jest": "30.5.2",
@@ -230,6 +236,6 @@
     "tsx": "4.23.15",
     "typescript": "6.0.3",
     "typescript-js-api": "npm:typescript@6.0.3",
-    "vitest": "4.1.11"
+    "vitest": "4.1.12"
   }
 }

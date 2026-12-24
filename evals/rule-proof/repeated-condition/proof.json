@@ -4,7 +4,16 @@
   "rules": ["repeated-condition"],
   "expect": "Reports one condition on a type of the project written in several files. No wrong reports.",
   "runner": "command",
-  "command": ["java-conditions", "--project", "{dir}", "--files", "{list}", "--out", "{out}"],
+  "command": [
+    "java-repeats",
+    "--project",
+    "{dir}",
+    "--files",
+    "{list}",
+    "--out",
+    "{out}",
+    "--lombok"
+  ],
   "cases": [
     {
       "name": "conductor-task-execution",

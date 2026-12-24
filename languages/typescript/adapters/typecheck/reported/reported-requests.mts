@@ -1,5 +1,11 @@
 import type TypeScript from 'typescript';
-import type { DiagnosticRequest, NativeProgram, ReportsFile } from '../native-api.mts';
+import type {
+  DiagnosticRequest,
+  NativeDiagnostic,
+  NativeProgram,
+  ReportsFile,
+} from '../native-api.mts';
+import { fieldOf, textOf } from '../../../../../shared/values/readers.mts';
 
 type PerFileMethod =
   | 'getSyntacticDiagnostics'
@@ -15,7 +21,35 @@ function perFile(
   if (files === undefined) {
     return () => program[method]();
   }
-  return () => (files.length === 0 ? [] : program[method](files));
+  return () => (files.length === 0 ? [] : listedDiagnostics(program, method, files));
+}
+
+async function listedDiagnostics(
+  program: NativeProgram,
+  method: PerFileMethod,
+  files: readonly string[],
+): Promise<readonly NativeDiagnostic[]> {
+  try {
+    return await program[method](files);
+  } catch (error) {
+    return wholeProgramDiagnostics(program, method, error);
+  }
+}
+
+async function wholeProgramDiagnostics(
+  program: NativeProgram,
+  method: PerFileMethod,
+  rejection: unknown,
+): Promise<readonly NativeDiagnostic[]> {
+  try {
+    return await program[method]();
+  } catch (error) {
+    const [failure, first] = [error, rejection].map((each) => textOf(fieldOf(each, 'message')));
+    throw new Error(
+      `${String(failure)} (the request for the package's files failed first: ${String(first)})`,
+      { cause: error },
+    );
+  }
 }
 
 export async function reportedFileNames(

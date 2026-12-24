@@ -91,6 +91,24 @@ describe('inconsistently locked properties in Kotlin', () => {
     ]);
   });
 
+  it('spares a private function reached under the lock only through private functions', () => {
+    const own = (name: string, from: string) => ({
+      name,
+      scopes: [{ k: 'fun', name: from }, CLASS_SCOPE],
+    });
+    const fun = (name: string, visibility: string) => ({ name, owner: 'Counter', visibility });
+    const chain = (visibility: string, openCalls: unknown[]) =>
+      counter([write(4, 'add', [locked()]), write(8, 'fillSlow')], {
+        functions: [fun('fill', 'private'), fun('fillSlow', visibility)],
+        lockedCalls: [own('fill', 'add')],
+        openCalls: [own('fillSlow', 'fill'), ...openCalls],
+      });
+
+    expect(findingsFor([chain('private', [])])).toEqual([]);
+    expect(findingsFor([chain('public', [])])).toHaveLength(1);
+    expect(findingsFor([chain('private', [own('fillSlow', 'refresh')])])).toHaveLength(1);
+  });
+
   it.each([
     ['all writes locked', [write(4, 'a', [locked()]), write(6, 'b', [locked('this.lock')])]],
     ['all writes unlocked', [write(4, 'a'), write(6, 'b')]],

@@ -120,6 +120,7 @@ function keepReports(repository: { readonly root: string }, directory: string): 
 
 export type SampleRun = Launch & {
   readonly packages?: readonly string[] | undefined;
+  readonly kotlin?: string | undefined;
   readonly sample: string;
   readonly runtime: string;
   readonly reportsDirectory: string | undefined;
@@ -130,9 +131,10 @@ export function runSample({
   runtime,
   reportsDirectory,
   packages = [],
+  kotlin,
   ...launch
 }: SampleRun): PlatformRun {
-  const repository = createSampleRepository(sample, packages);
+  const repository = createSampleRepository(sample, packages, kotlin);
   const installed = path.join(repository.root, 'node_modules/nitpicker/core/cli.mjs');
   const cli = launch.cli ?? (packages.length > 0 ? installed : undefined);
   try {
@@ -182,6 +184,7 @@ export function smokeCommand(args: readonly string[]): void {
       node: { type: 'string' },
       cli: { type: 'string' },
       install: { type: 'string', multiple: true },
+      kotlin: { type: 'string' },
     },
   });
   if (!Object.hasOwn(RUNTIMES, values.runtime)) {
@@ -197,6 +200,7 @@ export function smokeCommand(args: readonly string[]): void {
       node: values.node,
       cli: values.cli,
       packages: values.install,
+      kotlin: values.kotlin,
       reportsDirectory: containedPath(values.output, `${sample}-reports`),
     });
     writeFileSync(path.join(values.output, `${sample}.json`), `${JSON.stringify(run, null, 2)}\n`);

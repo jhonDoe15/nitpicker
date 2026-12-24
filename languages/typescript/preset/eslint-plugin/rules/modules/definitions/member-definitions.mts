@@ -1,7 +1,9 @@
+import { containedValues } from '../../analysis/static-shapes.mts';
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable, type SourceContext } from '../../analysis/constant-resolution.mts';
 import { chainOf, depthFirst } from '../../typed/node-views.mts';
 import { chainEnd } from '../../../../../../../shared/traversal.mts';
+import { calleeNameOf } from '../../typed/syntax-views.mts';
 
 const { DefinitionType } = TSESLint.Scope;
 const GLOBAL_OBJECT = 'Object';
@@ -18,6 +20,10 @@ const DEFINITION_LEAVES = new Set<AST_NODE_TYPES>([
   AST_NODE_TYPES.ClassExpression,
   AST_NODE_TYPES.Literal,
 ]);
+
+const ARITHMETIC = new Set(['+', '-', '*', '/', '%', '**', '<<', '>>', '>>>', '|', '&', '^']);
+const SIGNS = new Set(['+', '-']);
+const BELOW_ROOT = -2;
 
 type ValueWrapper =
   | TSESTree.TSAsExpression
@@ -62,16 +68,16 @@ function memberRoot(node: TSESTree.Node): TSESTree.Identifier | undefined {
   return end.type === AST_NODE_TYPES.Identifier ? end : undefined;
 }
 
-function assignedValue(node: TSESTree.Node): TSESTree.Node | undefined {
+function assignedRight(node: TSESTree.Node): TSESTree.Node | undefined {
   return node.type === AST_NODE_TYPES.AssignmentExpression ? node.right : undefined;
 }
 
 function assignmentChain(node: TSESTree.Node): TSESTree.Node[] {
-  return chainOf(node, assignedValue);
+  return chainOf(node, assignedRight);
 }
 
 function isFreshObject(init: TSESTree.Node): boolean {
-  const value = chainEnd(init, assignedValue);
+  const value = chainEnd(init, assignedRight);
   if (value.type !== AST_NODE_TYPES.CallExpression) {
     return FRESH_VALUES.has(value.type);
   }
@@ -127,12 +133,19 @@ function isDefinitionLeaf(value: TSESTree.Node): boolean {
   return DEFINITION_LEAVES.has(inner.type) || isStaticTemplate(inner);
 }
 
+function isArithmetic(node: TSESTree.Node): node is TSESTree.BinaryExpression {
+  return node.type === AST_NODE_TYPES.BinaryExpression && ARITHMETIC.has(node.operator);
+}
+
+function isSigned(node: TSESTree.Node): node is TSESTree.UnaryExpression {
+  return node.type === AST_NODE_TYPES.UnaryExpression && SIGNS.has(node.operator);
+}
+
 function nestedValues(node: TSESTree.Node): TSESTree.Node[] {
-  return node.type === AST_NODE_TYPES.ObjectExpression
-    ? node.properties.map((property) =>
-        property.type === AST_NODE_TYPES.Property ? property.value : property,
-      )
-    : [];
+  if (isArithmetic(node)) {
+    return [node.left, node.right];
+  }
+  return isSigned(node) ? [node.argument] : containedValues(node);
 }
 
 function isDefinitionPart(node: TSESTree.Node): boolean {
@@ -141,11 +154,27 @@ function isDefinitionPart(node: TSESTree.Node): boolean {
       (property) => property.type === AST_NODE_TYPES.Property && isPlainKey(property),
     );
   }
-  return isDefinitionLeaf(node);
+  return (
+    node.type === AST_NODE_TYPES.ArrayExpression ||
+    isArithmetic(node) ||
+    isSigned(node) ||
+    isDefinitionLeaf(node)
+  );
+}
+
+function definitionNodes(value: TSESTree.Node): TSESTree.Node[] {
+  return [...depthFirst(value, nestedValues)];
 }
 
 function isDefinitionValue(value: TSESTree.Node): boolean {
-  return [...depthFirst(value, nestedValues)].every((node) => isDefinitionPart(node));
+  return definitionNodes(value).every((node) => isDefinitionPart(node));
+}
+
+function isExportedValue(value: TSESTree.Node): boolean {
+  return (
+    isDefinitionValue(value) &&
+    definitionNodes(value).every((node) => node.type !== AST_NODE_TYPES.ClassExpression)
+  );
 }
 
 function isGlobalDescriptor(context: SourceContext, callee: TSESTree.Node): boolean {
@@ -181,17 +210,63 @@ function isMemberAssignmentLink(context: SourceContext, node: TSESTree.Node): bo
   return node.type === AST_NODE_TYPES.AssignmentExpression && isMemberAssignment(context, node);
 }
 
+function isGlobalName(context: SourceContext, identifier: TSESTree.Identifier): boolean {
+  return (findVariable(context, identifier, identifier.name)?.defs.length ?? 0) === 0;
+}
+
+function isExportTarget(context: SourceContext, node: TSESTree.Node): boolean {
+  const root = memberRoot(node);
+  if (root === undefined || !isGlobalName(context, root)) {
+    return false;
+  }
+  if (root.name === 'exports') {
+    return true;
+  }
+  const member = chainOf(node, (current) =>
+    current.type === AST_NODE_TYPES.MemberExpression ? current.object : undefined,
+  ).at(BELOW_ROOT);
+  return (
+    root.name === 'module' &&
+    member?.type === AST_NODE_TYPES.MemberExpression &&
+    !member.computed &&
+    calleeNameOf(member) === 'exports'
+  );
+}
+
+function isExportLink(context: SourceContext, node: TSESTree.Node): boolean {
+  return (
+    node.type === AST_NODE_TYPES.AssignmentExpression &&
+    node.operator === '=' &&
+    isExportTarget(context, node.left)
+  );
+}
+
+function assignedValue(
+  expression: TSESTree.Node,
+  isLink: (link: TSESTree.Node) => boolean,
+): TSESTree.Node | undefined {
+  const chain = assignmentChain(expression);
+  const links = chain.slice(0, -1);
+  return links.length > 0 && links.every((link) => isLink(link)) ? chain.at(-1) : undefined;
+}
+
+function writesMember(expression: TSESTree.Node): boolean {
+  return assignmentChain(expression).some(
+    (link) =>
+      link.type === AST_NODE_TYPES.AssignmentExpression &&
+      link.left.type === AST_NODE_TYPES.MemberExpression,
+  );
+}
+
+export function isConstantExport(context: SourceContext, expression: TSESTree.Node): boolean {
+  const value = assignedValue(expression, (link) => isExportLink(context, link));
+  return value !== undefined && writesMember(expression) && isExportedValue(value);
+}
+
 export function isMemberDefinition(context: SourceContext, expression: TSESTree.Node): boolean {
   if (expression.type === AST_NODE_TYPES.CallExpression) {
     return isDescriptorCall(context, expression);
   }
-  const chain = assignmentChain(expression);
-  const value = chain.at(-1);
-  const links = chain.slice(0, -1);
-  return (
-    value !== undefined &&
-    links.length > 0 &&
-    links.every((link) => isMemberAssignmentLink(context, link)) &&
-    isDefinitionValue(value)
-  );
+  const value = assignedValue(expression, (link) => isMemberAssignmentLink(context, link));
+  return value !== undefined && isDefinitionValue(value);
 }

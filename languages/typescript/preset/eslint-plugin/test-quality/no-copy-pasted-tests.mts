@@ -20,10 +20,6 @@ const LITERAL_TOKENS = new Set<string>([
   'BigInt',
 ]);
 
-type CaseStatement = TSESTree.ExpressionStatement & {
-  readonly expression: TSESTree.CallExpression;
-};
-
 function shapeOf(sourceCode: SourceCode, node: TSESTree.Node): string {
   return sourceCode
     .getTokens(node)
@@ -31,13 +27,21 @@ function shapeOf(sourceCode: SourceCode, node: TSESTree.Node): string {
     .join(' ');
 }
 
-function isPlainCase(statement: TSESTree.Node): statement is CaseStatement {
-  return (
-    statement.type === AST_NODE_TYPES.ExpressionStatement &&
-    isCaseCall(statement.expression) &&
-    !chainHasProperty(statement.expression.callee, 'each') &&
-    callbackOf(statement.expression) !== undefined
-  );
+type PlainCase = {
+  readonly call: TSESTree.CallExpression;
+  readonly callback: NonNullable<ReturnType<typeof callbackOf>>;
+};
+
+function plainCase(statement: TSESTree.Node): PlainCase[] {
+  if (statement.type !== AST_NODE_TYPES.ExpressionStatement) {
+    return [];
+  }
+  const { expression } = statement;
+  if (!isCaseCall(expression) || chainHasProperty(expression.callee, 'each')) {
+    return [];
+  }
+  const callback = callbackOf(expression);
+  return callback === undefined ? [] : [{ call: expression, callback }];
 }
 
 function copiesIn(
@@ -45,13 +49,9 @@ function copiesIn(
   statements: readonly TSESTree.Node[],
 ): TSESTree.CallExpression[][] {
   const groups = new Map<string, TSESTree.CallExpression[]>();
-  for (const statement of statements.filter(isPlainCase)) {
-    const callback = callbackOf(statement.expression);
-    if (callback === undefined) {
-      continue;
-    }
+  for (const { call, callback } of statements.flatMap(plainCase)) {
     const key = shapeOf(sourceCode, callback);
-    addToGroup(groups, key, statement.expression);
+    addToGroup(groups, key, call);
   }
   return [...groups.values()].filter((calls) => calls.length >= MIN_COPIES);
 }

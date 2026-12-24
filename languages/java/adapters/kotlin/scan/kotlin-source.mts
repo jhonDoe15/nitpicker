@@ -1,6 +1,13 @@
-import { braceDepths, matchesFrom } from './kotlin-brackets.mts';
+import { braceDepths } from './kotlin-brackets.mts';
+import {
+  blockComment,
+  backtickedName,
+  characterLiteral,
+  lineComment,
+} from './lexing/skipped-spans.mts';
 import { appendAll } from '../../../../../shared/lists/lists.mts';
 import { present } from '../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
+import type { Span } from './typed/rule-shapes.mts';
 import type { Literal, Range, ScanState, Scanned, StackEntry } from './typed/scan-shapes.mts';
 
 export {
@@ -13,9 +20,7 @@ export {
   splitArguments,
 } from './kotlin-brackets.mts';
 
-const CHARACTER_LITERAL = /'(?:\\(?:u[0-9a-fA-F]{4}|.)|[^'\\\n])'/y;
-const TOKEN = /"+|\\|'|\/\/|\/\*|\$\{|\$[A-Za-z_`]|[{}\n]/g;
-const BLOCK_COMMENT_MARK = /\/\*|\*\//g;
+const TOKEN = /"+|\\|'|\/\/|\/\*|\$\{|\$[A-Za-z_`]|[{}\n`]/g;
 const STRING_MODE = 'string';
 const RAW_QUOTES = '"""';
 const TOP_LEVEL_MAIN = /(?<![\w.])fun\s+main\s*\(/g;
@@ -24,11 +29,6 @@ const ROOT_MARKERS = [
   /@(?:[\w.]+\.)?SpringBootApplication\b/,
   /(?<![\w.])fun\s+Application\s*\.\s*\w+\s*\(/,
 ];
-
-function blank(state: ScanState, from: number, to: number): void {
-  state.ranges.push({ from, to });
-  state.contextRanges.push({ from, to });
-}
 
 function blankRanges(source: string, ranges: Range[]): string {
   const pieces: string[] = [];
@@ -42,45 +42,6 @@ function blankRanges(source: string, ranges: Range[]): string {
   }
   pieces.push(source.slice(cursor));
   return pieces.join('');
-}
-
-function blockCommentEnd(source: string, start: number): number {
-  let depth = 0;
-  for (const { index, 0: mark } of matchesFrom(source, BLOCK_COMMENT_MARK, start)) {
-    depth += mark === '/*' ? 1 : -1;
-    if (depth === 0) {
-      return index + mark.length;
-    }
-  }
-  return source.length;
-}
-
-function lineComment(state: ScanState, index: number): void {
-  const { source } = state;
-  const newline = source.indexOf('\n', index);
-  const end = newline === -1 ? source.length : newline;
-  state.comments.push({ start: index, end, kind: 'line', text: source.slice(index + 2, end) });
-  blank(state, index, end);
-  state.position = end;
-}
-
-function blockComment(state: ScanState, index: number): void {
-  const { source } = state;
-  const end = blockCommentEnd(source, index);
-  const kdoc = source.startsWith('/**', index) && !source.startsWith('/**/', index);
-  const text = source.slice(index + 2, Math.max(index + 2, end - 2));
-  state.comments.push({ start: index, end, kind: kdoc ? 'doc' : 'block', text });
-  blank(state, index, end);
-  state.position = end;
-}
-
-function characterLiteral(state: ScanState, index: number): void {
-  const literal = new RegExp(CHARACTER_LITERAL.source, 'y');
-  literal.lastIndex = index;
-  if (literal.test(state.source)) {
-    blank(state, index + 1, literal.lastIndex - 1);
-    state.position = literal.lastIndex;
-  }
 }
 
 function codeEntry(template: boolean, expressionStart: number): StackEntry {
@@ -117,6 +78,7 @@ const CODE_TOKENS: Readonly<Record<string, (state: ScanState, index: number) => 
   '//': lineComment,
   '/*': blockComment,
   "'": characterLiteral,
+  '`': backtickedName,
   '{': openBrace,
   '${': openBrace,
   '}': closeBrace,
@@ -273,6 +235,12 @@ export function literalAt(scanned: Scanned, offset: number): Literal | undefined
 
 export function literalsIn(scanned: Scanned, from: number, to: number): Literal[] {
   return scanned.literals.filter(({ start, end }) => start >= from && end <= to);
+}
+
+export function insideLiteral(scanned: Scanned, part: Span, offset: number): boolean {
+  return literalsIn(scanned, part.start, part.end).some(
+    ({ start, end }) => start < offset && offset < end,
+  );
 }
 
 export function lineAt(code: string, start: number): string {

@@ -83,6 +83,9 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   into a sibling package through; the import rules of that package do not see it.
 - `src/main/composition-root.{ts,tsx,mts,js,jsx,mjs}` and `src/main/composition-root/index.*` are knip entry
   points, since nothing imports the composition root.
+- An export that a Gradle script calls by name is used: `exports` and `test-only-export` skip it when one
+  `*.gradle` or `*.gradle.kts` file of the project quotes its file name, names its folder and passes
+  the export's name as a later argument (`nodeCalls.run(file('tools/effects.mts'), 'submit')`), outside comments.
 - Touched code is enforced by the diff engine (see "How touched code is detected").
 - Exceptions go through `exceptions` in `nitpicker.config.json`. An exception names one rule id and
   turns that rule off for the listed paths. For a dependency-cruiser boundary rule (the `domain-*`
@@ -119,7 +122,8 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
 - `class-methods-limit` (20), `class-fields-limit` (10) and `inheritance-depth-limit` (3) hold a class in the
   production sources to the same limits as the Java, Kotlin and Python presets, and the JavaScript preset runs
   them too. A class declaration or class expression counts; an object literal or a module does not. Methods
-  include accessors and static methods but not the constructor, and an overload counts once. Fields are the
+  include accessors and static methods but not the constructor, and an overload counts once. A method that only calls
+  the same method, with the same parameters, of a field typed as an interface the class `implements` does not count. Fields are the
   instance fields: class fields and constructor parameter properties, not static ones. The depth is the length of
   the `extends` chain through the project's classes; a base class outside the project (a library class or a mixin
   call) ends the chain and counts one level, as in Java. `thresholds.classMethods`, `classFields` and

@@ -16,7 +16,7 @@ import { DESIGN_RULES } from '../../../../shared/project-rules/design/design-rul
 import { registeredFactRules } from '../../../../shared/project-rules/fact-rules.mts';
 import { FEATURE_RULES } from '../imports/python-feature-facts.mts';
 import { RULE_IDS } from '../../../../shared/policy.mts';
-import { isFinding } from '../typed/report/finding-guards.mts';
+import { isFinding } from '../typed/views/finding-guards.mts';
 import { isPlainObject, listOf, parseJson } from '../../../../shared/values/readers.mts';
 import type { IngestedFinding } from '../../ingest/typed/ingest-types.mts';
 import type { ScanContext, StdoutRun } from '../analysis/typed/coupling-types.mts';

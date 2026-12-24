@@ -8,6 +8,12 @@ import type { Range, Scanned, Subjected } from '../typed/scan-shapes.mts';
 
 type Body = { start: number; text: string };
 
+const HANDLER_ANNOTATION =
+  /@(?:(?:Request|Get|Post|Put|Delete|Patch)Mapping|ModelAttribute|ExceptionHandler)\b/;
+const DECLARATION_HEAD =
+  /(?:@[\w.:]+(?:\((?:[^()]|\([^()]*\))*\))?\s*|(?:public|internal|protected|open|final|suspend)\s+)*$/;
+const MODEL_PARAMETER = /^\s*[A-Za-z_]\w*\s*:\s*MutableMap\b/;
+
 const FUNCTION = /(?<![\w.])fun\s+(?:<[^>]*>\s*)?(?:[\w.<>?]+\.)?([A-Za-z_]\w*)\s*\(/g;
 const COLLECTIONS =
   'Mutable(?:List|Set|Map|Collection|Iterable)|ArrayList|LinkedList|HashMap|HashSet|LinkedHashMap|LinkedHashSet|TreeMap|TreeSet|ArrayDeque|PriorityQueue';
@@ -152,11 +158,18 @@ function isPublicApi(code: string, enclosing: Int32Array, match: RegExpExecArray
   );
 }
 
+function isHandler(code: string, match: RegExpExecArray): boolean {
+  const head = DECLARATION_HEAD.exec(code.slice(0, match.index))?.[0] ?? '';
+  return HANDLER_ANNOTATION.test(head);
+}
+
 function mutatedParameters(code: string, match: RegExpExecArray, body: Body): Subjected[] {
   const { parts } = splitArguments(code, match.index + match[0].length - 1);
+  const handler = isHandler(code, match);
   return parts.flatMap((part) => {
     const text = code.slice(part.start, part.end);
-    const name = text.includes('@') ? undefined : MUTABLE_PARAMETER.exec(text)?.[1];
+    const model = handler && MODEL_PARAMETER.test(text);
+    const name = text.includes('@') || model ? undefined : MUTABLE_PARAMETER.exec(text)?.[1];
     if (name === undefined) {
       return [];
     }

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { createScratch } from '../../test-support/scratch.mts';
-import { isOwnModulePattern, mypyOwnModules } from '../mypy-layers.mts';
-import { parseToml } from '../project-tool-layers.mts';
+import { isOwnModulePattern, mypyOwnModules } from './mypy-layers.mts';
+import { parseToml } from './project-tool-layers.mts';
 
 const scratch = createScratch();
 

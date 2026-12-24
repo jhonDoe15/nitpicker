@@ -183,3 +183,43 @@ describe('runtime dependency boundaries', () => {
     ).toEqual(['forbidden-runtime-dependency', 'forbidden-runtime-call']);
   });
 });
+
+describe('the import, export and call forms of a module boundary', () => {
+  it.each([
+    ["import counter from 'instrumentation';", ['instrumentation']],
+    ["import * as counter from 'instrumentation';", ['instrumentation']],
+    ["export * from 'instrumentation';", ['instrumentation']],
+    ["export * as counter from 'instrumentation';", ['instrumentation']],
+    ["export {} from 'instrumentation';", ['instrumentation']],
+    ["import type counter = require('instrumentation');", []],
+    ['import alias = Telemetry.counter;', []],
+    ['export const value = 1; export { value as other };', []],
+    ['(globalThis).setTimeout(run);', ['globalThis.setTimeout']],
+    ['globalThis[timer](run); factory()(run);', []],
+  ])('reads %s', (source, targets) => {
+    expect(inspect(source).map((finding) => finding.target)).toEqual(targets);
+  });
+
+  it.each([
+    [{ roles: 'all', exclude: [] }, 'roles must be an array'],
+    [{ roles: [{ name: '' }], exclude: [] }, 'Each module role requires a name'],
+    [
+      { roles: [{ ...role, modules: [] }], exclude: [] },
+      'decision-policy.modules must select modules',
+    ],
+    [{ roles: [role, role], exclude: [] }, 'Module role names must be unique'],
+  ])('refuses the configuration %j', (configuration, message) => {
+    expect(() => analyzeRuntimeBoundaries(project({}), configuration)).toThrow(
+      new TypeError(message),
+    );
+  });
+
+  it('finds no modules under a folder that does not exist', () => {
+    const report = analyzeRuntimeBoundaries(path.join(project({}), 'absent'), {
+      roles: [role],
+      exclude: [],
+    });
+
+    expect(report.summary).toEqual({ discoveredModules: 0, classifiedModules: 0, findings: 0 });
+  });
+});

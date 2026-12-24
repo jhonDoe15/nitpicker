@@ -19,7 +19,7 @@ import {
   testsRan,
   UNITTEST_SCRIPT,
 } from './python-test-runner.mts';
-import { startDirectory } from './python-test-files.mts';
+import { startDirectory } from '../configuration/pytest/python-test-files.mts';
 import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
 import { runnerContext } from './test-support/runner-context.mts';
 import { writeFiles } from '../../../../core/diff/git/test-support/fixture-files.mts';

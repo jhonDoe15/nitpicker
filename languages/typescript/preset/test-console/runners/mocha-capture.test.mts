@@ -295,3 +295,45 @@ describe('the Mocha console tracking', () => {
     expect('unavailable' in missing ? missing.unavailable : undefined).toBeInstanceOf(Error);
   });
 });
+
+describe('the Mocha console tracking of unusual runnables', () => {
+  it('names a test without a title path by its full title, and nothing for a missing test', () => {
+    const { runner, place } = tracked();
+
+    runner.emit('test', { file: '/p/test/a.test.js', fullTitle: () => 'all of it' });
+    const named = place();
+    runner.emit('hook', { ctx: {} });
+    const fileless = place();
+    const parent = suite('', { root: true });
+    const eachHook = { parent, ctx: {} };
+    parent._beforeEach.push(eachHook);
+    runner.emit('hook', eachHook);
+
+    expect([named, fileless, place()]).toEqual([
+      { file: '/p/test/a.test.js', test: 'all of it' },
+      NO_PLACE,
+      NO_PLACE,
+    ]);
+  });
+
+  it('watches a suite and a runner once, and leaves a runner without run alone', () => {
+    const Mocha = fakeMocha(['/p/test/a.test.js']);
+    trackMocha(Mocha);
+    const mocha = new Mocha();
+    mocha.loadFiles();
+    mocha.loadFiles();
+    const runner = new Mocha.Runner();
+    runner.run();
+    runner.run();
+
+    class Bare extends EventEmitter {}
+    const BareMocha = Object.assign(fakeMocha(), { Runner: Bare });
+    trackMocha(BareMocha);
+
+    expect([
+      mocha.suite.listenerCount('pre-require'),
+      runner.listenerCount('test'),
+      Reflect.get(Bare.prototype, 'run'),
+    ]).toEqual([1, 1, undefined]);
+  });
+});

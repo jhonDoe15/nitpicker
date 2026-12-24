@@ -51,23 +51,25 @@ function countPlans(
   if (member.object !== site.awaited) {
     return undefined;
   }
-  const text = rewritten(context.sourceCode.text, site.awaited.range, edits);
-  return text === undefined ? undefined : [replacing(member.range, placed(member, text))];
+  return [rewritten(context.sourceCode.text, site.awaited.range, edits)]
+    .filter((text) => text !== undefined)
+    .map((text) => replacing(member.range, placed(member, text)));
 }
 
-export function countFix(context: Context, site: Site): CountSuggestion | undefined {
-  const { member, awaited } = site;
-  const call = awaited.argument;
-  const fits =
-    member.type === AST_NODE_TYPES.MemberExpression &&
-    !member.computed &&
-    !member.optional &&
-    memberName(member) === 'length' &&
-    call.type === AST_NODE_TYPES.CallExpression &&
-    unwrapped(call) === call;
-  if (!fits || hasCommentIn(context.sourceCode, member.range)) {
-    return undefined;
-  }
+function isLengthRead(node: TSESTree.Node): node is TSESTree.MemberExpression {
+  return (
+    node.type === AST_NODE_TYPES.MemberExpression &&
+    !node.computed &&
+    !node.optional &&
+    memberName(node) === 'length'
+  );
+}
+
+function suggestionFor(
+  context: Context,
+  site: Site,
+  { member, call }: { member: TSESTree.MemberExpression; call: TSESTree.CallExpression },
+): CountSuggestion | undefined {
   const edits = editsFor(context, call);
   const plans = edits === undefined ? undefined : countPlans(context, site, { member, edits });
   const plan = plans === undefined ? undefined : allOf(plans);
@@ -75,4 +77,18 @@ export function countFix(context: Context, site: Site): CountSuggestion | undefi
   return plan === undefined || method === undefined
     ? undefined
     : { messageId: 'useCount', data: { method }, plan };
+}
+
+export function countFix(context: Context, site: Site): CountSuggestion | undefined {
+  const { member, awaited } = site;
+  const call = awaited.argument;
+  if (
+    !isLengthRead(member) ||
+    call.type !== AST_NODE_TYPES.CallExpression ||
+    unwrapped(call) !== call ||
+    hasCommentIn(context.sourceCode, member.range)
+  ) {
+    return undefined;
+  }
+  return suggestionFor(context, site, { member, call });
 }

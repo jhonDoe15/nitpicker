@@ -32,6 +32,10 @@ describe('uselessCallRecipe', () => {
     ['make().add.call(make(), 1)', TWICE],
     ['store.inner.add.apply(store.inner, [1])', TWICE],
     ['run.call(null, 1)', TWICE],
+    [
+      'run.apply(undefined, [, 1])',
+      'the arguments are not an array literal, or a comment sits in the call',
+    ],
     ['store.add?.call(store, 1)', 'the call goes through an optional chain'],
     [
       'run.call(undefined, /* first */ 1)',

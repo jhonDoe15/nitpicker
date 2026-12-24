@@ -80,14 +80,11 @@ function entryOfType(scope: Scope, type: TypeScript.Type): TypeEntry | undefined
 
 export function entryOfNodeOrType(
   scope: Scope,
-  {
-    typeNode,
-    type,
-  }: { typeNode: TypeScript.TypeNode | undefined; type: TypeScript.Type | undefined },
+  { typeNode, type }: { typeNode: TypeScript.TypeNode | undefined; type: TypeScript.Type },
 ): TypeEntry | undefined {
   return (
     (typeNode === undefined ? undefined : entryOfTypeNode(scope, typeNode)) ??
-    (type === undefined ? undefined : entryOfType(scope, type))
+    entryOfType(scope, type)
   );
 }
 
@@ -109,8 +106,7 @@ export function withoutGenerics(text: string): string {
 export function normalizedTypeText(checker: TypeScript.TypeChecker, type: TypeScript.Type): string {
   const written = withoutGenerics(checker.typeToString(type, undefined, FORMAT_FLAGS));
   const text = withSortedUnions(written).replaceAll(/\s+/gu, '');
-  const plain = text.replaceAll(/\|undefined|undefined\|/gu, '');
-  return plain === '' ? 'undefined' : plain;
+  return text.replaceAll(/\|undefined|undefined\|/gu, '');
 }
 
 export function isUntyped(checker: TypeScript.TypeChecker, type: TypeScript.Type): boolean {

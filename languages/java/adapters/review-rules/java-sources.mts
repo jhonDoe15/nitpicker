@@ -43,7 +43,7 @@ const OUTSIDE_SOURCES = /^\.\.(?:\/|$)|(?:^|\/)build(?:\/|$)/u;
 const NOTHING_SKIPPED = new Set<string>();
 
 function blank(literal: string): string {
-  return literal.replaceAll(/[^\n]/gu, ' ');
+  return literal.replaceAll(/[^\n]+/gu, (line) => ' '.repeat(line.length));
 }
 
 export function blankLiterals(text: string): string {
@@ -71,6 +71,12 @@ export function withoutNested(text: string, open: string, close: string): string
 
 export function withoutGenerics(text: string): string {
   return withoutNested(text, '<', '>');
+}
+
+const TYPE_ARGUMENTS = /<[\w\s.,?*:&@[\]]*>/gu;
+
+export function withoutTypeArguments(text: string): string {
+  return text.split('<').reduce((flat) => flat.replaceAll(TYPE_ARGUMENTS, ''), text);
 }
 
 function blankedBlocks(text: string, keeps: (depth: number, character: string) => boolean): string {
@@ -187,9 +193,10 @@ export function sourceRootsOf(
 ): string[] {
   const java = test ? project.testSourceRoots : project.sourceRoots;
   const kotlinRoots = test ? project.kotlinTestSourceRoots : project.kotlinSourceRoots;
-  return [...(java ?? []), ...(kotlin ? (kotlinRoots ?? []) : [])].filter(
-    (root) => root !== '' && !OUTSIDE_SOURCES.test(root),
-  );
+  return [...(java ?? []), ...(kotlin ? (kotlinRoots ?? []) : [])]
+    .filter((root) => root !== '')
+    .map((root) => path.posix.normalize(root))
+    .filter((root) => !OUTSIDE_SOURCES.test(root));
 }
 
 export function testFilesUnder(

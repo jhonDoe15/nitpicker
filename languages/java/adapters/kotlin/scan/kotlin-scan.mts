@@ -81,11 +81,15 @@ function finding(
   };
 }
 
+function withTemplateCode(scanned: Scanned): Scanned {
+  return { ...scanned, code: scanned.contextCode };
+}
+
 function scannedFiles(projectRoot: string, sourceRoots: string[]): ScannedFile[] {
   return kotlinFiles(projectRoot, sourceRoots)
     .map(({ file, absolute }) => ({
       file,
-      scanned: scanKotlinSource(readFileSync(absolute, 'utf8')),
+      scanned: withTemplateCode(scanKotlinSource(readFileSync(absolute, 'utf8'))),
     }))
     .filter(({ scanned }) => !generatedFile(scanned));
 }

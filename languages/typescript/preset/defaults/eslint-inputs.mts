@@ -85,7 +85,7 @@ function isEntries(value: unknown): value is Entry[] {
   return Array.isArray(value);
 }
 
-function entriesOf(value: unknown): Entry[] {
+export function entriesOf(value: unknown): Entry[] {
   if (!isEntries(value)) {
     throw new TypeError('ESLint policy entries must be an array');
   }
@@ -96,7 +96,7 @@ function isPlugin(value: unknown): value is Plugin {
   return typeof value === 'object' && value !== null && 'rules' in value;
 }
 
-function pluginOf(value: unknown): Plugin {
+export function pluginOf(value: unknown): Plugin {
   if (!isPlugin(value)) {
     throw new TypeError('The nitpicker ESLint plugin does not load');
   }

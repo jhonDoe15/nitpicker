@@ -56,7 +56,10 @@ const NUMBER_TYPES = new Set([
 ]);
 const CASE_FOLDING_DRIVERS = ['mysql', 'mysql2', 'mariadb', 'mssql', 'tedious'];
 
-export function typeormName(checker: Checker, decorator: TypeScript.Decorator): string | undefined {
+function decoratorSymbol(
+  checker: Checker,
+  decorator: TypeScript.Decorator,
+): TypeScript.Symbol | undefined {
   const call = decorator.expression;
   if (!ts.isCallExpression(call)) {
     return undefined;
@@ -64,7 +67,11 @@ export function typeormName(checker: Checker, decorator: TypeScript.Decorator): 
   const callee = ts.isPropertyAccessExpression(call.expression)
     ? call.expression.name
     : call.expression;
-  const symbol = aliasedSymbolAt(checker, callee);
+  return aliasedSymbolAt(checker, callee);
+}
+
+export function typeormName(checker: Checker, decorator: TypeScript.Decorator): string | undefined {
+  const symbol = decoratorSymbol(checker, decorator);
   const file = symbol?.declarations?.[0]?.getSourceFile().fileName;
   const pkg = file === undefined ? undefined : packageFromPath(file);
   return pkg !== undefined && TYPEORM_PACKAGES.has(pkg) ? symbol?.name : undefined;
@@ -128,15 +135,30 @@ function readArguments(
   });
 }
 
+function soleColumn(
+  checker: Checker,
+  declaration: TypeScript.Node,
+): { readonly decorator: TypeScript.Decorator; readonly name: string } | undefined {
+  const found = decoratorsOf(declaration).flatMap((decorator) => {
+    const name = typeormName(checker, decorator);
+    return name !== undefined && COLUMNS.has(name) ? [{ decorator, name }] : [];
+  });
+  return found.length === 1 ? found[0] : undefined;
+}
+
+function staysExact(draft: Draft, name: string): boolean {
+  if (name === GENERATED_COLUMN) {
+    return draft.exact && (draft.strategy ?? INCREMENT) === INCREMENT;
+  }
+  return draft.exact && draft.strategy === undefined;
+}
+
 function columnDraft(checker: Checker, declaration: TypeScript.Node): Draft | undefined {
-  const found = decoratorsOf(declaration)
-    .map((decorator) => ({ decorator, name: typeormName(checker, decorator) }))
-    .filter(({ name }) => name !== undefined && COLUMNS.has(name));
-  const [only] = found;
-  if (found.length !== 1 || only?.name === undefined) {
+  const column = soleColumn(checker, declaration);
+  if (column === undefined) {
     return undefined;
   }
-  const { decorator, name } = only;
+  const { decorator, name } = column;
   const draft: Draft = {
     type: undefined,
     strategy: undefined,
@@ -149,11 +171,7 @@ function columnDraft(checker: Checker, declaration: TypeScript.Node): Draft | un
     return undefined;
   }
   draft.primary = draft.primary || name !== 'Column';
-  if (name === GENERATED_COLUMN) {
-    draft.exact = draft.exact && (draft.strategy ?? INCREMENT) === INCREMENT;
-  } else if (draft.strategy !== undefined) {
-    draft.exact = false;
-  }
+  draft.exact = staysExact(draft, name);
   return draft;
 }
 
@@ -162,18 +180,15 @@ function uniqueByClass(
   declaration: TypeScript.PropertyDeclaration,
   property: string,
 ): boolean {
-  const owner = declaration.parent;
-  return decoratorsOf(owner)
-    .filter((decorator) => typeormName(checker, decorator) === 'Unique')
-    .some((decorator) => {
-      const call = decorator.expression;
-      const columns = ts.isCallExpression(call)
-        ? call.arguments.filter(ts.isArrayLiteralExpression)
-        : [];
-      return columns.some(
-        ({ elements }) => elements.length === 1 && elements.every((e) => textOf(e) === property),
-      );
-    });
+  return decoratorsOf(declaration.parent)
+    .flatMap(({ expression }) =>
+      ts.isCallExpression(expression) ? [{ expression, decorator: expression.parent }] : [],
+    )
+    .filter(
+      ({ decorator }) => ts.isDecorator(decorator) && typeormName(checker, decorator) === 'Unique',
+    )
+    .flatMap(({ expression }) => expression.arguments.filter(ts.isArrayLiteralExpression))
+    .some(({ elements }) => elements.length === 1 && elements.every((e) => textOf(e) === property));
 }
 
 function scalarOf(type: TypeScript.Type): 'string' | 'number' | undefined {
@@ -220,6 +235,17 @@ function isExactType(
   return typeFits && !(scalar === STRING_TYPE && foldsCase(dependencies));
 }
 
+function declaredColumn(checker: Checker, entity: TypeScript.Type, property: string) {
+  const symbol = checker.getPropertyOfType(entity, property);
+  const declaration = symbol?.valueDeclaration;
+  if (symbol === undefined || declaration === undefined || !ts.isPropertyDeclaration(declaration)) {
+    return undefined;
+  }
+  const draft = columnDraft(checker, declaration);
+  const type = scalarOf(checker.getTypeOfSymbolAtLocation(symbol, declaration));
+  return draft === undefined || type === undefined ? undefined : { declaration, draft, type };
+}
+
 export function typeormKeyColumn(
   checker: Checker,
   entity: TypeScript.Type,
@@ -228,16 +254,11 @@ export function typeormKeyColumn(
     dependencies,
   }: { readonly property: string; readonly dependencies: ReadonlySet<string> },
 ): KeyColumn | undefined {
-  const symbol = checker.getPropertyOfType(entity, property);
-  const declaration = symbol?.valueDeclaration;
-  if (symbol === undefined || declaration === undefined || !ts.isPropertyDeclaration(declaration)) {
+  const column = declaredColumn(checker, entity, property);
+  if (column === undefined) {
     return undefined;
   }
-  const draft = columnDraft(checker, declaration);
-  const type = scalarOf(checker.getTypeOfSymbolAtLocation(symbol, declaration));
-  if (draft === undefined || type === undefined) {
-    return undefined;
-  }
+  const { declaration, draft, type } = column;
   return {
     primary: draft.primary && primaryNames(checker, entity).length === 1,
     unique: draft.unique || uniqueByClass(checker, declaration, property),

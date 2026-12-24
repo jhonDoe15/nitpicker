@@ -10,13 +10,17 @@ const DECLARATIONS = new Set([
   'class_parameter',
 ]);
 
+export function declaredName(declaration: Node): Node | undefined {
+  return codeChildren(declaration).find(({ type }) => type === 'identifier');
+}
+
 function declaredNames(node: Node): string[] {
   if (node.type === 'setter') {
     const [name] = codeChildren(node);
     return name?.type === 'identifier' ? [name.text] : [];
   }
-  const [name] = DECLARATIONS.has(node.type) ? codeChildren(node) : [];
-  return name?.type === 'identifier' ? [name.text] : [];
+  const name = DECLARATIONS.has(node.type) ? declaredName(node) : undefined;
+  return name === undefined ? [] : [name.text];
 }
 
 export function boundNames(root: Node): Set<string> {

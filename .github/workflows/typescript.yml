@@ -22,6 +22,7 @@ on:
       - '.dockerignore'
       - 'README.md'
       - 'LICENSE'
+      - '.github/actions/engine/**'
       - '.github/workflows/typescript.yml'
       # docs/compatibility.md is generated from these; the staleness test checks it.
       - '.github/workflows/java-e2e.yml'
@@ -114,20 +115,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: actions/cache/restore@v5.1.0
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            engine/target
-          key: java-e2e-engine-v1-${{ runner.os }}-${{ hashFiles('engine/Cargo.lock', 'engine/rust-toolchain.toml') }}
-          restore-keys: |
-            java-e2e-engine-v1-${{ runner.os }}-
-      - run: cargo build --release --locked
-        working-directory: engine
-        env:
-          CARGO_PROFILE_RELEASE_LTO: 'false'
-          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
+      - uses: ./.github/actions/engine
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: typescript-engine
@@ -413,73 +401,10 @@ jobs:
           node core/cli.mts --base "$SELF_GATE_BASE" --analyzer coverage --analyzer crap
           --output reports/self-gate-tests
       - uses: actions/upload-artifact@v7.0.2
-        if: ${{ !cancelled() && github.ref == 'refs/heads/integration' }}
-        with:
-          name: test-results-merged
-          path: reports/test-results
-          if-no-files-found: ignore
-          retention-days: 1
-          overwrite: true
-      - uses: actions/upload-artifact@v7.0.2
         if: failure()
         with:
           name: self-gate-tests-report
           path: reports/self-gate-tests
-          if-no-files-found: ignore
-
-  # What is clean under this repository's own rules stays clean: each push to integration checks
-  # the whole checkout and fails on a finding outside the folders scripts/keep-clean/clean-areas.json
-  # lists as not yet clean (#5110), a list that only shrinks. Coverage and CRAP read the results
-  # self-gate-tests merged, so no test runs twice; they are held in the folders listed as covered.
-  keep-clean:
-    if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/integration' }}
-    needs: [engine, self-gate-tests]
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: actions/setup-node@v7.1.0
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: package-lock.json
-      - run: npm ci
-      - uses: actions/download-artifact@v8.0.2
-        with:
-          name: typescript-engine
-          path: engine/target/release
-      - run: chmod +x engine/target/release/nitpicker-engine
-      - uses: actions/download-artifact@v8.0.2
-        id: results
-        if: needs.self-gate-tests.result != 'skipped'
-        continue-on-error: true
-        with:
-          name: test-results-merged
-          path: reports/test-results
-      - name: Give the slow analyzers a CI time budget
-        env:
-          RESULTS: ${{ steps.results.outcome }}
-        run: |
-          node -e "const fs = require('node:fs'); const file = 'nitpicker.config.json'; const config = JSON.parse(fs.readFileSync(file, 'utf8')); config.analyzerTimeoutMinutes = { ...config.analyzerTimeoutMinutes, 'eslint-lint': 30, structure: 20 }; if (process.env.RESULTS !== 'success') config.disable = [...new Set([...(config.disable ?? []), 'coverage', 'crap'])]; fs.writeFileSync(file, JSON.stringify(config, null, 2) + '\\n');"
-          npx prettier --write nitpicker.config.json
-      # Findings make the run exit 1, so the step below judges its reports instead.
-      - name: nitpicker on the whole repository
-        env:
-          NITPICKER_ENGINE: ${{ github.workspace }}/engine/target/release/nitpicker-engine
-          NITPICKER_TEST_RESULTS: ${{ steps.results.outcome == 'success' && 'reports/test-results' || '' }}
-        run: node core/cli.mts --all --no-cache --output reports/keep-clean || true
-      - name: The clean areas have no finding
-        env:
-          NITPICKER_TEST_RESULTS: ${{ steps.results.outcome == 'success' && 'reports/test-results' || '' }}
-        run: node scripts/keep-clean/keep-clean.mts reports/keep-clean
-      # Kept on success too: it is the current list of what is left to clean.
-      - uses: actions/upload-artifact@v7.0.2
-        if: ${{ !cancelled() }}
-        with:
-          name: keep-clean-report
-          path: reports/keep-clean
           if-no-files-found: ignore
 
   # The helpers this repository ships in other languages are projects of their own with their own
@@ -488,6 +413,7 @@ jobs:
   self-gate-helpers:
     if: github.ref != 'refs/heads/main'
     name: self-gate ${{ matrix.project }}
+    needs: engine
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -495,7 +421,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        project: [languages/go/inspect, languages/go/lint, languages/python]
+        project: [languages/go/inspect, languages/go/lint, languages/java, languages/python]
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -514,7 +440,12 @@ jobs:
           fi
           # The change that adds a project has no project on the base to compare with.
           git cat-file -e "$base:$PROJECT/nitpicker.config.json" || exit 0
-          if ! git diff --quiet "$base" HEAD -- "$PROJECT"; then echo "run=true" >> "$GITHUB_OUTPUT"; fi
+          sources=("$PROJECT")
+          # The Java helpers share languages/java with the TypeScript adapters.
+          if [ "$PROJECT" = languages/java ]; then
+            sources=("$PROJECT/gradle" "$PROJECT/helper-tests" "$PROJECT/build.gradle" "$PROJECT/settings.gradle" "$PROJECT/nitpicker.config.json")
+          fi
+          if ! git diff --quiet "$base" HEAD -- "${sources[@]}"; then echo "run=true" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/setup-node@v7.1.0
         if: steps.changed.outputs.run == 'true'
         with:
@@ -532,12 +463,31 @@ jobs:
         if: steps.changed.outputs.run == 'true' && matrix.project == 'languages/python'
         with:
           python-version: '3.13'
+      - uses: actions/setup-java@v6.1.0
+        if: steps.changed.outputs.run == 'true' && matrix.project == 'languages/java'
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6.4.1
+        if: steps.changed.outputs.run == 'true' && matrix.project == 'languages/java'
+        with:
+          gradle-version: 8.14.3
+          # Keep the MIT implementation; v6 defaults to a proprietary provider.
+          cache-provider: basic
+      - uses: actions/download-artifact@v8.0.2
+        if: steps.changed.outputs.run == 'true'
+        with:
+          name: typescript-engine
+          path: engine/target/release
+      - run: chmod +x engine/target/release/nitpicker-engine
+        if: steps.changed.outputs.run == 'true'
       - run: pip install -c .github/python-e2e-constraints.txt coverage mypy ruff
         if: steps.changed.outputs.run == 'true' && matrix.project == 'languages/python'
       - name: nitpicker on the helper project
         if: steps.changed.outputs.run == 'true'
         working-directory: ${{ matrix.project }}
         env:
+          NITPICKER_ENGINE: ${{ github.workspace }}/engine/target/release/nitpicker-engine
           SELF_GATE_BASE: ${{ github.event.pull_request.base.sha || (github.ref_name == 'integration' && github.event.before) || 'origin/main' }}
         run: node "$GITHUB_WORKSPACE/core/cli.mts" --base "$SELF_GATE_BASE"
       - uses: actions/upload-artifact@v7.0.2

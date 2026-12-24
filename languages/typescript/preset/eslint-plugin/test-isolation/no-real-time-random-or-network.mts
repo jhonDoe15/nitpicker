@@ -93,24 +93,29 @@ function isGlobalFetch(
   );
 }
 
-function isNetworkCall(
+function isNamedNetworkCall(
   { sourceCode, bindings }: NetworkContext,
+  callee: TSESTree.Identifier,
   node: TSESTree.CallExpression,
 ): boolean {
+  const binding = bindings.get(callee.name);
+  return (
+    isGlobalFetch(sourceCode, callee, node) ||
+    (binding?.imported !== undefined && binding.allowed.has(binding.imported))
+  );
+}
+
+function isNetworkCall(network: NetworkContext, node: TSESTree.CallExpression): boolean {
   const callee = node.callee;
   if (callee.type === AST_NODE_TYPES.Identifier) {
-    const binding = bindings.get(callee.name);
-    return (
-      isGlobalFetch(sourceCode, callee, node) ||
-      (binding?.imported !== undefined && binding.allowed.has(binding.imported))
-    );
+    return isNamedNetworkCall(network, callee, node);
   }
   if (callee.type !== AST_NODE_TYPES.MemberExpression || callee.computed) {
     return false;
   }
   const object = nameOf(callee.object);
   const property = nameOf(callee.property);
-  const binding = object === undefined ? undefined : bindings.get(object);
+  const binding = object === undefined ? undefined : network.bindings.get(object);
   return binding !== undefined && property !== undefined && binding.allowed.has(property);
 }
 

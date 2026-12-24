@@ -15,9 +15,7 @@ export function optionAccepts(
   }
   const checker = services.program.getTypeChecker();
   const node = services.esTreeNodeToTSNodeMap.get(options);
-  const contextual = ts.isObjectLiteralExpression(node)
-    ? checker.getContextualType(node)
-    : undefined;
+  const contextual = checker.getContextualType(node);
   const property =
     contextual === undefined
       ? undefined
@@ -41,7 +39,7 @@ export function hasOnlyKeys(
 ): boolean {
   return (
     isPlainObject(options) &&
-    options.properties.every((property) => allowed.has(keyName(property) ?? ''))
+    options.properties.every((property) => allowed.has(String(keyName(property))))
   );
 }
 

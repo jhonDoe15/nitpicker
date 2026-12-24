@@ -1,23 +1,11 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { variableNamed } from '../../../typed/node-views.mts';
-import { unwrapOf } from '../../../typed/syntax-views.mts';
+import { inner } from '../listing/helper-listings.mts';
 import { hasUnsafeObjectReferences, type ListingScope } from '../listed-entry-sources.mts';
 
 type Key = readonly (string | TSESLint.Scope.Variable)[];
 
 const { DefinitionType } = TSESLint.Scope;
-
-const WRAPPER_KINDS = [
-  AST_NODE_TYPES.AwaitExpression,
-  AST_NODE_TYPES.TSAsExpression,
-  AST_NODE_TYPES.TSNonNullExpression,
-  AST_NODE_TYPES.TSSatisfiesExpression,
-  AST_NODE_TYPES.ChainExpression,
-];
-
-export function inner(expression: TSESTree.Node): TSESTree.Node {
-  return unwrapOf(expression, WRAPPER_KINDS);
-}
 
 export function isUnreassigned(variable: TSESLint.Scope.Variable): boolean {
   const writes = variable.references.filter((reference) => reference.isWrite()).length;

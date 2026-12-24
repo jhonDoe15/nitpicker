@@ -209,7 +209,7 @@
             "fixable": "code",
             "schema": [],
             "messages": {
-              "nonHermeticGit": "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply."
+              "nonHermeticGit": "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command."
             }
           }
         },
@@ -2901,6 +2901,19 @@
             }
           }
         },
+        "no-misplaced-middleware": {
+          "file": "rules/middleware-order/no-misplaced-middleware.mjs",
+          "meta": {
+            "type": "problem",
+            "docs": { "description": "Register Express middleware where it takes effect" },
+            "schema": [],
+            "messages": {
+              "lateParser": "Express runs handlers in registration order: what is registered on line {{line}} reads `req.body` before this parser has run, so it sees `undefined`. Register the parser first.",
+              "earlyHandler": "This error handler is registered before the routes, so errors from the routes after it never reach it and Express answers them itself. Register it after the routes.",
+              "threeParameters": "Express tells an error handler apart by its four parameters. With three it is ordinary middleware: errors skip it, and the first parameter receives the request. Add `next` as the fourth."
+            }
+          }
+        },
         "no-mocking-subject-under-test": {
           "file": "rules/test-runtime/assertions/no-mocking-subject-under-test.mjs",
           "meta": {
@@ -2940,6 +2953,17 @@
             "messages": {
               "moduleState": "Module-level '{{name}}' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.",
               "exportedState": "Module-level '{{name}}' is an exported mutable collection that any importer can change. If importers only read it, annotate it with a readonly type (`ReadonlySet<T>`, `ReadonlyMap<K, V>`, `readonly number[]`); otherwise build it inside a function and return it, or create it in the composition root and pass it in. An exception fits only when it is a deliberate per-process singleton."
+            }
+          }
+        },
+        "no-moving-image-in-tests": {
+          "file": "rules/test-runtime/images/no-moving-image-in-tests.mjs",
+          "meta": {
+            "type": "problem",
+            "docs": { "description": "Pin the version of a container image that a test starts" },
+            "schema": [],
+            "messages": {
+              "moving": "This test starts a container image with no fixed version: the name has no tag or ends in :latest, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as postgres:17.2, or pin the digest."
             }
           }
         },

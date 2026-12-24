@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { detectorFor } from '../test-support/detect-files.mts';
 import { ROUTE_AUTH_CONVENTION, routeAuthEntries } from './route-auth.mts';
+import { authEvidence } from './route-evidence.mts';
 
 const detect = detectorFor(ROUTE_AUTH_CONVENTION);
 
@@ -107,5 +108,59 @@ describe('typescript.routeAuth', () => {
       'nest__fallback',
     ]);
     expect(routeAuthEntries({})).toEqual([]);
+  });
+});
+
+describe('the route auth evidence of a file', () => {
+  it.each([
+    ['without a route', 'export const a = 1;\n'],
+    ['that cannot be parsed', '@Controller( class'],
+  ])('is empty for text %s', (_name, text) => {
+    expect(authEvidence(text, 'a.ts')).toEqual([]);
+  });
+
+  it('counts the handlers, their shapes and the public ones', () => {
+    const text = [
+      "import { Controller, Get, UseGuards } from '@nestjs/common';",
+      "@Controller('a')",
+      'class A { @Get() @UseGuards(G) one() {}',
+      "  @Get('b') @Public() @UseGuards(G) two() {}",
+      "  @Get('c') three() {} }",
+    ].join('\n');
+
+    expect(authEvidence(text, 'a.ts')).toEqual([
+      'h:nest#1',
+      'a:nest#1',
+      's:nest:UseGuards#1',
+      'h:nest#2',
+      'a:nest#2',
+      'p:nest#2',
+      's:nest:UseGuards#2',
+      'sp:nest:UseGuards#2',
+      'h:nest#3',
+    ]);
+  });
+
+  it('marks a global guard', () => {
+    const text =
+      "import { APP_GUARD } from '@nestjs/core';\nexport const p = { provide: APP_GUARD };\n";
+
+    expect(authEvidence(text, 'a.ts')).toEqual(['g:nest']);
+  });
+});
+
+describe('the route auth convention', () => {
+  it('names the most used shape, and ignores keys of no total', () => {
+    const counts = {
+      'h:route#1': 10,
+      'x:route#1': 1,
+      's:route#1': 1,
+      's:route:a#1': 1,
+      's:route:requireUser#1': 9,
+      'p:route#1': 0,
+      'sp:route:requireUser#1': 0,
+    };
+
+    expect(ROUTE_AUTH_CONVENTION.choose(counts)).toEqual(['route__requireUser']);
   });
 });

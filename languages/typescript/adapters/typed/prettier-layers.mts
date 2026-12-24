@@ -14,7 +14,7 @@ export type PrettierLayers = {
 
 export const isIgnoredByLayers: (
   prettier: typeof Prettier,
-  layers: PrettierLayers,
+  layers: PrettierLayers & { readonly onConfigError?: (error: unknown) => void },
 ) => Promise<boolean> = isIgnoredByUntypedLayers;
 
 export const layeredPrettierOptions: (

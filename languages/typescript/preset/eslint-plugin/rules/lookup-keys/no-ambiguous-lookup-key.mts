@@ -2,6 +2,7 @@ import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint
 import { resolveConstant } from '../analysis/constant-resolution.mts';
 import { filledWithoutJoinedKeys } from './filled-keys.mts';
 import { compositeParts } from './key-shapes.mts';
+import { isPathKey } from './path-keys.mts';
 import { hasStringIndex, partKind, receiverTypeName } from './part-types.mts';
 
 const MAP_METHODS = new Set(['set', 'get', 'has', 'delete']);
@@ -30,6 +31,14 @@ function isKeyedCall(
     (type !== undefined && MAP_TYPES.has(type) && MAP_METHODS.has(method)) ||
     (type === 'Set' && SET_METHODS.has(method))
   );
+}
+
+function isStoredPath(
+  context: Parameters<typeof isPathKey>[0],
+  { callee }: TSESTree.CallExpression,
+  key: TSESTree.Node,
+): boolean {
+  return callee.type === AST_NODE_TYPES.MemberExpression && isPathKey(context, callee.object, key);
 }
 
 function isForeignLookup(
@@ -82,7 +91,8 @@ export const rule: TSESLint.RuleModule<'ambiguousKey', [], Docs> = {
           key !== undefined &&
           key.type !== AST_NODE_TYPES.SpreadElement &&
           isKeyedCall(context, node) &&
-          !isForeignLookup(context, node)
+          !isForeignLookup(context, node) &&
+          !isStoredPath(context, node, key)
         ) {
           check(key);
         }

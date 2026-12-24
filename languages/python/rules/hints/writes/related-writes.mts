@@ -4,7 +4,7 @@ import {
   CHECK_THEN_WRITE_RACE,
 } from '../../../catalog/rules/ids/data-rule-ids.mts';
 import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
-import { parseEffect } from '../effects/subject.mts';
+import { parseEffect } from '../subject/subject.mts';
 import type { RuleHint } from '../hint-types.mts';
 
 const WRITE = '<write>';

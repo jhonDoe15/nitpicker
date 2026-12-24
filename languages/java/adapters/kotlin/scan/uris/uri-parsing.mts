@@ -9,7 +9,7 @@ import {
   parenDepths,
   splitArguments,
 } from '../kotlin-source.mts';
-import { plusOperands, trimmed } from '../regexes/regex-values.mts';
+import { plusOperands, trimmed } from '../templates/plus-operands.mts';
 import type { Scanned } from '../typed/scan-shapes.mts';
 import type { Span } from '../typed/rule-shapes.mts';
 
@@ -213,7 +213,7 @@ function callsOf(file: UriFile, { pattern, caught, imported, maximum = 1 }: Call
     const argument = leadingArgument(code, match, maximum);
     return isSkipped(file, match, imported) ||
       argument === undefined ||
-      plusOperands(file.scanned.code, file.depths, argument).every((operand) =>
+      plusOperands(file.scanned, file.depths, argument).every((operand) =>
         isConstantOperand(file, operand),
       ) ||
       isHandled(file, match.index, caught)

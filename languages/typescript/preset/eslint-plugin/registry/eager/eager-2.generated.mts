@@ -15,9 +15,11 @@ import { rule as ruleNoManagedResourceConstructionOutsideCompositionRoots } from
 import { rule as ruleNoManyToManyCascadeRemove } from '../../rules/persistence/no-many-to-many-cascade-remove.mts';
 import { rule as ruleNoMappedCopyForSinglePass } from '../../rules/whole-lists/no-mapped-copy-for-single-pass.mts';
 import { rule as ruleNoMismatchedPreconditionMessage } from '../../rules/preconditions/no-mismatched-precondition-message.mts';
+import { rule as ruleNoMisplacedMiddleware } from '../../rules/middleware-order/no-misplaced-middleware.mts';
 import { rule as ruleNoMockingSubjectUnderTest } from '../../rules/test-runtime/assertions/no-mocking-subject-under-test.mts';
 import { rule as ruleNoModuleLevelLet } from '../../rules/modules/no-module-level-let.mts';
 import { rule as ruleNoModuleLevelMutableState } from '../../rules/guards/no-module-level-mutable-state.mts';
+import { rule as ruleNoMovingImageInTests } from '../../rules/test-runtime/images/no-moving-image-in-tests.mts';
 import { rule as ruleNoMultipleCollectionJoins } from '../../rules/joins/no-multiple-collection-joins.mts';
 import { rule as ruleNoMutatingMethodInDomain } from '../../rules/domain/no-mutating-method-in-domain.mts';
 import { rule as ruleNoNanOnlyCheck } from '../../rules/numbers/no-nan-only-check.mts';
@@ -96,8 +98,6 @@ import { rule as ruleNoStringAsRegex } from '../../rules/regex/no-string-as-rege
 import { rule as ruleNoStringLengthAsByteCount } from '../../rules/byte-limits/no-string-length-as-byte-count.mts';
 import { rule as ruleNoSubtreeSearchPerAncestor } from '../../rules/repeated-work/ancestors/no-subtree-search-per-ancestor.mts';
 import { rule as ruleNoSurrogateSplittingCut } from '../../rules/text-truncation/no-surrogate-splitting-cut.mts';
-import { rule as ruleNoSwappedArguments } from '../../rules/arguments/no-swapped-arguments.mts';
-import { rule as ruleNoSwitchedOffTests } from '../../test-assertions/no-switched-off-tests.mts';
 
 export const partRules = {
   'no-lazy-relation-in-loop': ruleNoLazyRelationInLoop,
@@ -118,9 +118,11 @@ export const partRules = {
   'no-many-to-many-cascade-remove': ruleNoManyToManyCascadeRemove,
   'no-mapped-copy-for-single-pass': ruleNoMappedCopyForSinglePass,
   'no-mismatched-precondition-message': ruleNoMismatchedPreconditionMessage,
+  'no-misplaced-middleware': ruleNoMisplacedMiddleware,
   'no-mocking-subject-under-test': ruleNoMockingSubjectUnderTest,
   'no-module-level-let': ruleNoModuleLevelLet,
   'no-module-level-mutable-state': ruleNoModuleLevelMutableState,
+  'no-moving-image-in-tests': ruleNoMovingImageInTests,
   'no-multiple-collection-joins': ruleNoMultipleCollectionJoins,
   'no-mutating-method-in-domain': ruleNoMutatingMethodInDomain,
   'no-nan-only-check': ruleNoNanOnlyCheck,
@@ -199,6 +201,4 @@ export const partRules = {
   'no-string-length-as-byte-count': ruleNoStringLengthAsByteCount,
   'no-subtree-search-per-ancestor': ruleNoSubtreeSearchPerAncestor,
   'no-surrogate-splitting-cut': ruleNoSurrogateSplittingCut,
-  'no-swapped-arguments': ruleNoSwappedArguments,
-  'no-switched-off-tests': ruleNoSwitchedOffTests,
 };

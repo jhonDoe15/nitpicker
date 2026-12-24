@@ -10,6 +10,8 @@ import { TYPEORM_PACKAGES } from './typeorm-columns.mts';
 
 const IOREDIS = 'ioredis';
 
+type Services = NonNullable<ReturnType<typeof typeServices>>;
+
 type Orm = 'typeorm' | 'prisma' | typeof IOREDIS | 'node-redis';
 
 export type OrmCall = {
@@ -41,14 +43,18 @@ function declaredPackage(type: TypeScript.Type): string | undefined {
   return file === undefined ? undefined : packageFromPath(file);
 }
 
+function isTypeormRepository(type: TypeScript.Type): boolean {
+  const pkg = declaredPackage(type);
+  return type.getSymbol()?.name === 'Repository' && pkg !== undefined && TYPEORM_PACKAGES.has(pkg);
+}
+
 function repositoryEntity(
   checker: TypeScript.TypeChecker,
   start: TypeScript.Type,
 ): TypeScript.Type | undefined {
   const pending = [checker.getNonNullableType(start)];
   for (const type of pending) {
-    const pkg = declaredPackage(type);
-    if (type.getSymbol()?.name === 'Repository' && pkg !== undefined && TYPEORM_PACKAGES.has(pkg)) {
+    if (isTypeormRepository(type)) {
       return isReference(type) ? checker.getTypeArguments(type)[0] : undefined;
     }
     if (pending.length < MAX_BASES && type.isClassOrInterface()) {
@@ -67,35 +73,38 @@ function isNamedClient(
   return type.getSymbol()?.name === name && pkg !== undefined && packages.has(pkg);
 }
 
-function declaredOf(
-  context: Context,
-  call: TSESTree.CallExpression,
-): { readonly declared: Declared; readonly method: string } | undefined {
+type Site = {
+  readonly services: Services;
+  readonly declared: Declared;
+  readonly method: string;
+};
+
+function declaredOf(context: Context, call: TSESTree.CallExpression): Site | undefined {
   const services = typeServices(context);
   const tsCall = services?.esTreeNodeToTSNodeMap.get(call);
-  if (services === undefined || tsCall === undefined || !ts.isCallExpression(tsCall)) {
+  if (
+    services === undefined ||
+    tsCall === undefined ||
+    !ts.isCallExpression(tsCall) ||
+    !ts.isPropertyAccessExpression(tsCall.expression)
+  ) {
     return undefined;
   }
-  const callee = tsCall.expression;
-  if (!ts.isPropertyAccessExpression(callee)) {
+  const { name } = tsCall.expression;
+  const declaration = calleeDeclaration(services.program.getTypeChecker(), name);
+  if (declaration === undefined) {
     return undefined;
   }
-  const declaration = calleeDeclaration(services.program.getTypeChecker(), callee.name);
-  const file = declaration?.getSourceFile().fileName;
-  const pkg = file === undefined ? undefined : packageFromPath(file);
-  if (declaration === undefined || file === undefined || pkg === undefined) {
-    return undefined;
-  }
-  return { declared: { file, pkg, owner: ownerOf(declaration) }, method: callee.name.text };
+  const file = declaration.getSourceFile().fileName;
+  const pkg = packageFromPath(file);
+  return pkg === undefined
+    ? undefined
+    : { services, declared: { file, pkg, owner: ownerOf(declaration) }, method: name.text };
 }
 
 type Found = Pick<OrmCall, 'orm' | 'entity' | 'model'>;
 
-function typeormFound(context: Context, receiver: TSESTree.Expression): Found | undefined {
-  const services = typeServices(context);
-  if (services === undefined) {
-    return undefined;
-  }
+function typeormFound(services: Services, receiver: TSESTree.Expression): Found | undefined {
   const entity = repositoryEntity(
     services.program.getTypeChecker(),
     services.getTypeAtLocation(receiver),
@@ -104,16 +113,11 @@ function typeormFound(context: Context, receiver: TSESTree.Expression): Found | 
 }
 
 function prismaFound(
-  context: Context,
+  services: Services,
   receiver: TSESTree.Expression,
   owner: string,
 ): Found | undefined {
-  const services = typeServices(context);
-  if (
-    services === undefined ||
-    receiver.type !== AST_NODE_TYPES.MemberExpression ||
-    receiver.computed
-  ) {
+  if (receiver.type !== AST_NODE_TYPES.MemberExpression || receiver.computed) {
     return undefined;
   }
   const client = services.getTypeAtLocation(receiver.object);
@@ -123,39 +127,33 @@ function prismaFound(
     : undefined;
 }
 
-function redisFound(
-  context: Context,
-  receiver: TSESTree.Expression,
-  pkg: string,
-): Found | undefined {
-  const services = typeServices(context);
-  if (services === undefined) {
-    return undefined;
-  }
+function redisFound(services: Services, receiver: TSESTree.Expression): Found | undefined {
   const type = services.program
     .getTypeChecker()
     .getNonNullableType(services.getTypeAtLocation(receiver));
-  const plain = pkg === IOREDIS && isNamedClient(type, 'Redis', new Set([pkg]));
+  const plain = isNamedClient(type, 'Redis', new Set([IOREDIS]));
   return plain ? { orm: IOREDIS, entity: undefined, model: undefined } : undefined;
 }
 
-function foundOf(
-  context: Context,
-  receiver: TSESTree.Expression,
-  { file, pkg, owner }: Declared,
-): Found | undefined {
-  if (TYPEORM_PACKAGES.has(pkg) && owner === 'Repository') {
-    return typeormFound(context, receiver);
-  }
-  if (PRISMA_PACKAGES.has(pkg) && owner?.endsWith('Delegate') === true) {
-    return prismaFound(context, receiver, owner);
-  }
-  if (pkg === IOREDIS) {
-    return redisFound(context, receiver, pkg);
-  }
+function commandFound({ file, pkg }: Declared): Found | undefined {
   const isClientCommand =
     REDIS_PACKAGES.has(pkg) && NODE_REDIS_COMMANDS.test(file.replaceAll('\\', '/'));
   return isClientCommand ? { orm: 'node-redis', entity: undefined, model: undefined } : undefined;
+}
+
+function foundOf(
+  services: Services,
+  receiver: TSESTree.Expression,
+  declared: Declared,
+): Found | undefined {
+  const { pkg, owner } = declared;
+  if (TYPEORM_PACKAGES.has(pkg) && owner === 'Repository') {
+    return typeormFound(services, receiver);
+  }
+  if (PRISMA_PACKAGES.has(pkg) && owner?.endsWith('Delegate') === true) {
+    return prismaFound(services, receiver, owner);
+  }
+  return pkg === IOREDIS ? redisFound(services, receiver) : commandFound(declared);
 }
 
 export function ormCall(context: Context, call: TSESTree.CallExpression): OrmCall | undefined {
@@ -164,7 +162,8 @@ export function ormCall(context: Context, call: TSESTree.CallExpression): OrmCal
     return undefined;
   }
   const site = declaredOf(context, call);
-  const found = site === undefined ? undefined : foundOf(context, callee.object, site.declared);
+  const found =
+    site === undefined ? undefined : foundOf(site.services, callee.object, site.declared);
   if (site === undefined || found === undefined) {
     return undefined;
   }

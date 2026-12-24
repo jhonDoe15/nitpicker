@@ -45,6 +45,16 @@ function propertyParts(node: TSESTree.ObjectExpression): Parts {
   return parts;
 }
 
+function isInertLeaf(node: TSESTree.Node): boolean {
+  return (
+    LEAVES.has(node.type) ||
+    (node.type === AST_NODE_TYPES.TemplateLiteral && node.expressions.length === 0) ||
+    (node.type === AST_NODE_TYPES.UnaryExpression &&
+      node.operator === '-' &&
+      node.argument.type === AST_NODE_TYPES.Literal)
+  );
+}
+
 function partsOf(node: TSESTree.Node): Parts {
   if (
     node.type === AST_NODE_TYPES.TSAsExpression ||
@@ -60,13 +70,7 @@ function partsOf(node: TSESTree.Node): Parts {
   if (node.type === AST_NODE_TYPES.ObjectExpression) {
     return propertyParts(node);
   }
-  const inert =
-    LEAVES.has(node.type) ||
-    (node.type === AST_NODE_TYPES.TemplateLiteral && node.expressions.length === 0) ||
-    (node.type === AST_NODE_TYPES.UnaryExpression &&
-      node.operator === '-' &&
-      node.argument.type === AST_NODE_TYPES.Literal);
-  return inert ? [] : undefined;
+  return isInertLeaf(node) ? [] : undefined;
 }
 
 export function isInertValue(node: TSESTree.Node): boolean {

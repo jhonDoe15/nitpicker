@@ -132,6 +132,17 @@ describe('the Stryker runner for each test runner', () => {
     },
   );
 
+  it.each([[{ arguments_: ['--ci'] }], [{ arguments_: ['--config'] }]])(
+    'leaves Jest to find its config when the command %j names none',
+    (command) => {
+      expect(configFor('jest', command)['jest']).toEqual({
+        projectType: 'custom',
+        enableFindRelatedTests: false,
+        config: { restoreMocks: true },
+      });
+    },
+  );
+
   it('builds the Jest config of a craco project the way craco test does', async () => {
     const lib = 'node_modules/@craco/craco/dist/lib';
     const root = project({

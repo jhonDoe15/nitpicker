@@ -260,4 +260,19 @@ describe('component stories', () => {
       'A has no story. Add src/A.stories.tsx. Not enforced until more than half of the components have one. If this is intended, add {"rule":"component-story-missing","paths":["src/A.tsx"],"reason":"..."} to "exceptions" in nitpicker.config.json.',
     ]);
   });
+
+  it('names the story after the file for a default export, else after the component', () => {
+    const root = project({
+      'package.json': storybookManifest,
+      ...storied('src', 'A', 'B', 'C'),
+      'src/Card.tsx': 'export default () => <div />;\n',
+      'src/kit.tsx': component('Button'),
+    });
+
+    const stories = findingsOf(root).map(
+      ({ message }) => /src\/\S+\.stories\.tsx/u.exec(message)?.[0],
+    );
+
+    expect(stories).toEqual(['src/Card.stories.tsx', 'src/Button.stories.tsx']);
+  });
 });
