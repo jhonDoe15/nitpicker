@@ -75,23 +75,37 @@ function isStdlibCall(callee: FlowNode, scope: FlowScope): boolean {
   return scope.kotlin && !scope.shadowed.has(callee.text ?? present(callee.value));
 }
 
-function guaranteeOf(call: FlowNode, scope: FlowScope): Guarantee | undefined {
-  const [rawCallee, first] = call.children;
-  const callee = present(rawCallee);
-  if (callee.kind === 'name') {
-    return (
-      importedGuarantee(callee, first) ??
-      (isStdlibCall(callee, scope)
-        ? { ...KOTLIN_CALLS.get(present(callee.value)), argument: first }
-        : undefined)
-    );
-  }
+function namedGuarantee(
+  callee: FlowNode,
+  argument: FlowNode | undefined,
+  scope: FlowScope,
+): Guarantee | undefined {
+  return (
+    importedGuarantee(callee, argument) ??
+    (isStdlibCall(callee, scope)
+      ? { ...KOTLIN_CALLS.get(present(callee.value)), argument }
+      : undefined)
+  );
+}
+
+function qualifiedGuarantee(
+  callee: FlowNode,
+  argument: FlowNode | undefined,
+): Guarantee | undefined {
   const owner = callee.kind === 'member' ? callee.children[0] : undefined;
   const method =
     owner?.kind === 'name'
       ? JAVA_LIBRARIES.get(textOf(owner.value))?.get(textOf(callee.value))
       : undefined;
-  return method === undefined ? undefined : { kind: method, argument: first };
+  return method === undefined ? undefined : { kind: method, argument };
+}
+
+function guaranteeOf(call: FlowNode, scope: FlowScope): Guarantee | undefined {
+  const [rawCallee, first] = call.children;
+  const callee = present(rawCallee);
+  return callee.kind === 'name'
+    ? namedGuarantee(callee, first, scope)
+    : qualifiedGuarantee(callee, first);
 }
 
 function assertOf(node: FlowNode): Guarantee {
@@ -110,13 +124,23 @@ function stated({ kind, argument }: Guarantee): { node: FlowNode; holds: boolean
   return { node: argument, holds: true };
 }
 
-export function preconditionFacts(node: FlowNode, flow: Flow): Fact[] {
-  let guarantee: Guarantee | undefined;
+function guaranteeAt(node: FlowNode, scope: FlowScope): Guarantee | undefined {
   if (node.kind === 'statement' && node.value === 'assert') {
-    guarantee = assertOf(node);
-  } else if (node.kind === 'evaluate' && node.children[0]?.kind === 'call') {
-    guarantee = guaranteeOf(node.children[0], flow.scope);
+    return assertOf(node);
   }
+  const call = node.kind === 'evaluate' ? node.children[0] : undefined;
+  return call?.kind === 'call' ? guaranteeOf(call, scope) : undefined;
+}
+
+function reasonOf(node: FlowNode, { assertion }: Guarantee, stating: FlowNode): string {
+  const line = String(node.start);
+  return assertion === true
+    ? `the assert on line ${line} already states this, and assertions may be off at run time`
+    : `line ${line} throws unless \`${sourceOf(stating)}\``;
+}
+
+export function preconditionFacts(node: FlowNode, flow: Flow): Fact[] {
+  const guarantee = guaranteeAt(node, flow.scope);
   if (guarantee?.kind === undefined) {
     return [];
   }
@@ -124,11 +148,7 @@ export function preconditionFacts(node: FlowNode, flow: Flow): Fact[] {
   if (found === undefined) {
     return [];
   }
-  const line = String(node.start);
-  const reason =
-    guarantee.assertion === true
-      ? `the assert on line ${line} already states this, and assertions may be off at run time`
-      : `line ${line} throws unless \`${sourceOf(found.node)}\``;
+  const reason = reasonOf(node, guarantee, found.node);
   const known = fact(found.node, flow.scope, { holds: found.holds, reason });
   return known === undefined
     ? []

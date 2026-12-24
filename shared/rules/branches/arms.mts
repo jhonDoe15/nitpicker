@@ -12,12 +12,12 @@ const SWITCHES = new Set<string | undefined>(['switch', 'when', 'select']);
 const NEVER_FALLING = new Set<string | undefined>(['when', 'select']);
 const ARM_PARTS = new Set<string | undefined>(['case', 'rule', 'else']);
 
+export function onlyStatement(block: TreeNode | undefined): TreeNode | undefined {
+  return block?.kind === 'block' && block.children.length === 1 ? block.children[0] : undefined;
+}
+
 function elseIfOf(node: TreeNode): TreeNode | undefined {
-  const otherwise = node.children[2];
-  const only =
-    otherwise?.kind === 'block' && otherwise.children.length === 1
-      ? otherwise.children[0]
-      : undefined;
+  const only = onlyStatement(node.children[2]);
   return only?.kind === 'if' ? only : undefined;
 }
 
@@ -69,27 +69,39 @@ function switchArms(node: TreeNode): Arm[] {
   }));
 }
 
+type Placed = { readonly node: TreeNode; readonly isStatement: boolean };
+
+function ifGroup(placed: Placed): BranchGroup {
+  const arms = ifArms(placed.node);
+  return { ...placed, kind: 'if', arms, complete: arms.at(-1)?.condition === undefined };
+}
+
+function ternaryGroup(placed: Placed): BranchGroup {
+  const [, then, otherwise] = placed.node.children;
+  const arms = [present(then), present(otherwise)].map((body) => ({ body, start: body.start }));
+  return { ...placed, kind: 'ternary', arms, complete: true };
+}
+
+function isSwitch(node: TreeNode): boolean {
+  return SWITCHES.has(node.value) && (node.kind === 'statement' || node.kind === 'expression');
+}
+
+function switchGroup(placed: Placed): BranchGroup {
+  const arms = switchArms(placed.node);
+  const subjectless = present(placed.node.children[0]).kind === 'none';
+  const complete = arms.some((arm) => arm.isDefault);
+  return { ...placed, kind: subjectless ? 'when' : 'switch', arms, complete };
+}
+
 function groupOf(node: TreeNode, context: GroupContext): BranchGroup | undefined {
   const placed = { node, isStatement: context.statements.has(node) };
   if (node.kind === 'if' && !context.elseIfs.has(node)) {
-    const arms = ifArms(node);
-    return { ...placed, kind: 'if', arms, complete: arms.at(-1)?.condition === undefined };
+    return ifGroup(placed);
   }
   if (node.kind === 'conditional') {
-    const [, then, otherwise] = node.children;
-    const arms = [present(then), present(otherwise)].map((body) => ({
-      body,
-      start: body.start,
-    }));
-    return { ...placed, kind: 'ternary', arms, complete: true };
+    return ternaryGroup(placed);
   }
-  if (SWITCHES.has(node.value) && (node.kind === 'statement' || node.kind === 'expression')) {
-    const arms = switchArms(node);
-    const subjectless = present(node.children[0]).kind === 'none';
-    const complete = arms.some((arm) => arm.isDefault);
-    return { ...placed, kind: subjectless ? 'when' : 'switch', arms, complete };
-  }
-  return undefined;
+  return isSwitch(node) ? switchGroup(placed) : undefined;
 }
 
 export function branchGroups(tree: TreeNode): BranchGroup[] {

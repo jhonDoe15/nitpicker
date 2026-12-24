@@ -2,6 +2,7 @@ import { ifHead, joined, negated } from './condition-text.mts';
 import { hasNoSideEffects } from './side-effects.mts';
 import { testsType } from './type-tests.mts';
 import { branchKey } from '../arm-keys.mts';
+import { onlyStatement } from '../arms.mts';
 import { digest } from '../../../near-duplicates/tree/keys.mts';
 import { isJump, nodesOf, present, sizeOf } from '../../../near-duplicates/tree/nodes.mts';
 import type { TreeNode } from '../../../near-duplicates/tree/tree-types.mts';
@@ -19,18 +20,17 @@ function hasElse(node: TreeNode): boolean {
   return node.children[2] !== undefined && node.children[2].kind !== 'none';
 }
 
+function endsInJump(body: TreeNode | undefined): boolean {
+  return body?.kind === 'block' && body.children.length > 0 && isJump(body.children.at(-1));
+}
+
+function isPlainTest(condition: TreeNode | undefined): boolean {
+  return condition !== undefined && !testsType({ condition }) && condition.text !== undefined;
+}
+
 function isGuard(node: TreeNode): boolean {
   const [condition, body] = node.children;
-  return (
-    node.kind === 'if' &&
-    !hasElse(node) &&
-    condition !== undefined &&
-    body?.kind === 'block' &&
-    body.children.length > 0 &&
-    isJump(body.children.at(-1)) &&
-    !testsType({ condition }) &&
-    condition.text !== undefined
-  );
+  return node.kind === 'if' && !hasElse(node) && endsInJump(body) && isPlainTest(condition);
 }
 
 function guardOf(node: TreeNode): Guard {
@@ -74,11 +74,16 @@ function guardFinding(run: readonly Guard[], file: string): BranchFinding {
   };
 }
 
+function hasElseBlock(node: TreeNode): boolean {
+  return hasElse(node) && node.children[2]?.kind === 'block';
+}
+
 function innerOf(node: TreeNode): TreeNode | undefined {
-  const [, then, otherwise] = node.children;
-  const only = then?.kind === 'block' && then.children.length === 1 ? then.children[0] : undefined;
-  const nested = only?.kind === 'if' && hasElse(only) && only.children[2]?.kind === 'block';
-  return hasElse(node) && otherwise?.kind === 'block' && nested ? only : undefined;
+  if (!hasElseBlock(node)) {
+    return undefined;
+  }
+  const only = onlyStatement(node.children[1]);
+  return only?.kind === 'if' && hasElseBlock(only) ? only : undefined;
 }
 
 function nestedPlan(outer: TreeNode, inner: TreeNode): NestedPlan | undefined {

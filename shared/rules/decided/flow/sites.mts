@@ -43,30 +43,35 @@ function partsBelow(node: FlowNode): FlowNode[] {
   return isArm(node) ? parts.slice(0, -1) : parts;
 }
 
+function leadSites({ node, within, extra }: Pending, root: FlowNode): Site[] {
+  if (node.kind === 'conditional' || (node !== root && node.kind === 'if')) {
+    return [{ node: present(node.children[0]), extra }];
+  }
+  return isChain(node) && within !== node.value ? [{ node, extra }] : [];
+}
+
+function armSites({ node, extra }: Pending): Site[] {
+  const arms = whenArms(node);
+  return arms.map((arm, index) => ({ node: arm, earlier: arms.slice(0, index), extra }));
+}
+
+function pendingBelow({ node, extra }: Pending, flow: Flow): Pending[] {
+  const chain = isChain(node) ? textOf(node.value) : '';
+  const branches = node.kind === 'conditional' ? branchFacts(node, flow) : [];
+  return partsBelow(node).map((child) => ({
+    node: child,
+    within: chain,
+    extra: [...extra, ...(branches[node.children.indexOf(child) - 1] ?? [])],
+  }));
+}
+
 export function sitesIn(root: FlowNode, flow: Flow): Site[] {
   const sites: Site[] = [];
   const pending: Pending[] = [{ node: root, within: '', extra: [] }];
-  for (const { node, within, extra } of pending) {
-    if (node.kind === 'conditional' || (node !== root && node.kind === 'if')) {
-      sites.push({ node: present(node.children[0]), extra });
-    } else if (isChain(node) && within !== node.value) {
-      sites.push({ node, extra });
-    }
-    const arms = whenArms(node);
-    appendAll(
-      sites,
-      arms.map((arm, index) => ({ node: arm, earlier: arms.slice(0, index), extra })),
-    );
-    const chain = isChain(node) ? textOf(node.value) : '';
-    const branches = node.kind === 'conditional' ? branchFacts(node, flow) : [];
-    appendAll(
-      pending,
-      partsBelow(node).map((child) => ({
-        node: child,
-        within: chain,
-        extra: [...extra, ...(branches[node.children.indexOf(child) - 1] ?? [])],
-      })),
-    );
+  for (const item of pending) {
+    appendAll(sites, leadSites(item, root));
+    appendAll(sites, armSites(item));
+    appendAll(pending, pendingBelow(item, flow));
   }
   return sites;
 }
