@@ -321,6 +321,7 @@ describe('the hygiene configuration hash', () => {
       'patterns/text-patterns.mts',
       'processes/deadlines.mts',
       'processes/environment.mts',
+      'processes/run-folder/run-folder.mts',
       'project-rules/hygiene-rules.mts',
       'project-rules/typed/rule-types.mts',
       'text-order/by-text.mts',
