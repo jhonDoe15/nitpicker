@@ -5,7 +5,7 @@ mod loaders;
 mod locks;
 mod permits;
 
-use crate::java::bytecode::annotations::Annotation;
+use crate::java::bytecode::annotations::{Annotation, Element};
 use crate::java::bytecode::class::ACC_STATIC;
 use crate::java::bytecode::class::{ClassFile, Method};
 use crate::java::bytecode::code::Operand;
@@ -35,7 +35,7 @@ const CALLBACKS: &[(&str, &[&str])] = &[
     ("org/jetbrains/exposed/sql/transactions/ThreadLocalTransactionManagerKt", &["transaction", "transaction$default"]),
     ("org/jetbrains/exposed/v1/jdbc/transactions/TransactionApiKt", &["transaction", "transaction$default"]),
 ];
-const RETRYABLE: &[&str] = &[
+pub(super) const RETRYABLE: &[&str] = &[
     "Lorg/springframework/retry/annotation/Retryable;",
     "Lorg/springframework/resilience/annotation/Retryable;",
     "Lio/github/resilience4j/retry/annotation/Retry;",
@@ -147,6 +147,17 @@ impl<'a> Scopes<'a> {
         }
         found.extend(self.locks.commits());
         found
+    }
+
+    /// Whether the scope surely has a transaction of its own or its caller's that may write: an annotated method is
+    /// neither read-only nor content without a transaction.
+    pub fn writes(scope: &Scope) -> bool {
+        let flow = &scope.flow;
+        let declared = || annotated(&flow.owner.class, flow.def(), TRANSACTIONAL);
+        let Some(annotation) = (scope.end > scope.start).then(declared) else { return true };
+        let read_only = matches!(annotations::value(annotation, "readOnly"), Some(Element::Boolean(true)));
+        let supports = |name: &str| annotations::enum_value(annotation, name) == Some("SUPPORTS");
+        !read_only && !supports("propagation") && !supports("value")
     }
 
     pub fn locks(&self) -> Vec<Scope> {

@@ -80,6 +80,16 @@ const SAMPLES: readonly (readonly [string, Sample])[] = [
       again: '<repository>.findById()',
     },
   ],
+  [
+    'AsyncReadBeforeCommit',
+    {
+      method: METHOD,
+      scope: '@Transactional',
+      entity: ENTITY,
+      write: '<repository>.save()',
+      path: ['<service>.process()', '<repository>.findById()'],
+    },
+  ],
   ['StaticIoAccess', { method: METHOD, holder: HOLDER, kind: 'remote', path: PATH }],
 ];
 function effectsMessage(rule: string, sample: Sample): string {

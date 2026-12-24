@@ -1,6 +1,9 @@
-import { CHECK_THEN_WRITE_WITHOUT_LOCK } from '../../../catalog/rules/effects-rule-names.mts';
-import { code } from './text.mts';
-import type { CheckThenWriteFact } from './message-facts.mts';
+import {
+  ASYNC_READ_BEFORE_COMMIT,
+  CHECK_THEN_WRITE_WITHOUT_LOCK,
+} from '../../../catalog/rules/effects-rule-names.mts';
+import { callPath, code } from './text.mts';
+import type { CheckThenWriteFact, UncommittedRowFact } from './message-facts.mts';
 
 function checkThenWrite({ method, read, write }: CheckThenWriteFact): string {
   return [
@@ -11,6 +14,16 @@ function checkThenWrite({ method, read, write }: CheckThenWriteFact): string {
   ].join(' ');
 }
 
+function uncommittedRow({ method, scope, entity, write, path }: UncommittedRowFact): string {
+  return [
+    'Start this work after the commit: publish an event that a `@TransactionalEventListener` handles, or register it',
+    `with ${code('TransactionSynchronization.afterCommit()')}. ${code(`${method}()`)} adds a new ${code(entity)} with`,
+    `${code(write)} in a transaction (${scope}) and, before it commits, ${callPath(path)} on another thread,`,
+    'which does not find the row when it runs first.',
+  ].join(' ');
+}
+
 export const RACE_MESSAGES = {
+  [ASYNC_READ_BEFORE_COMMIT]: uncommittedRow,
   [CHECK_THEN_WRITE_WITHOUT_LOCK]: checkThenWrite,
 };

@@ -135,6 +135,27 @@ describe('the messages of the base state rule', () => {
   });
 });
 
+describe('the message of the uncommitted row rule', () => {
+  it('names the row, the transaction and the calls to the lookup', () => {
+    const message = EFFECTS_MESSAGES.AsyncReadBeforeCommit({
+      method: 'Orders.place',
+      scope: '@Transactional',
+      entity: 'Order',
+      write: 'OrderRepository.save()',
+      path: ['Mailer.confirm()', 'OrderRepository.findById()'],
+    });
+
+    expect(message).toBe(
+      [
+        'Start this work after the commit: publish an event that a `@TransactionalEventListener` handles, or register',
+        'it with `TransactionSynchronization.afterCommit()`. `Orders.place()` adds a new `Order` with',
+        '`OrderRepository.save()` in a transaction (@Transactional) and, before it commits, calls `Mailer.confirm()`,',
+        'which calls `OrderRepository.findById()` on another thread, which does not find the row when it runs first.',
+      ].join(' '),
+    );
+  });
+});
+
 describe('the message of the static access rule', () => {
   it('names the holder, the call path and the kind of I/O', () => {
     const message = EFFECTS_MESSAGES.StaticIoAccess({

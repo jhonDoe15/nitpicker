@@ -8,16 +8,21 @@ use crate::java::bytecode::code::opcodes::{ATHROW, GOTO, IRETURN, JSR, RET, RETU
 /// (`Some(true)`) or never does (`Some(false)`); `None` follows both ways. A method with `ret` (old subroutines)
 /// is taken as reached everywhere, as its jumps back are not in the node list.
 pub fn reach(flow: &MethodFlow, decided: &dyn Fn(usize) -> Option<bool>) -> Vec<bool> {
-    reach_from(flow, decided, true)
+    reach_from(flow, 0, decided, true)
+}
+
+/// The nodes that can run after the one at `index`, along jumps and fall-through.
+pub fn after(flow: &MethodFlow, index: usize) -> Vec<bool> {
+    reach_from(flow, index + 1, &|_| None, false)
 }
 
 /// The nodes only a `catch` (or `finally`) handler reaches: those the entry reaches through a handler but not along
 /// jumps and fall-through alone. A `finally` body that also runs on the normal path keeps its inline copy there.
 /// A loop that starts inside the handler runs per item of its own, so its nodes are not taken as handled only.
 pub fn handled_only(flow: &MethodFlow) -> Vec<bool> {
-    let plain = reach_from(flow, &|_| None, false);
+    let plain = reach_from(flow, 0, &|_| None, false);
     let mut only: Vec<bool> =
-        reach_from(flow, &|_| None, true).into_iter().zip(plain).map(|(all, plain)| all && !plain).collect();
+        reach_from(flow, 0, &|_| None, true).into_iter().zip(plain).map(|(all, plain)| all && !plain).collect();
     for index in 0..flow.len() {
         let back = flow.jump(index).filter(|target| *target <= index && only.get(*target).copied().unwrap_or(false));
         if let Some(start) = back {
@@ -27,10 +32,10 @@ pub fn handled_only(flow: &MethodFlow) -> Vec<bool> {
     only
 }
 
-fn reach_from(flow: &MethodFlow, decided: &dyn Fn(usize) -> Option<bool>, handlers: bool) -> Vec<bool> {
+fn reach_from(flow: &MethodFlow, start: usize, decided: &dyn Fn(usize) -> Option<bool>, handlers: bool) -> Vec<bool> {
     let blocks = flow.def().code.as_ref().map_or(&[][..], |code| &code.try_catch[..]);
     let mut reached = vec![false; flow.len()];
-    let mut stack = vec![0];
+    let mut stack = vec![start];
     while let Some(index) = stack.pop() {
         if index >= reached.len() || reached[index] {
             continue;
