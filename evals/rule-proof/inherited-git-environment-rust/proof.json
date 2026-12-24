@@ -1,0 +1,125 @@
+{
+  "issue": 5416,
+  "language": "rust",
+  "rules": ["no-inherited-git-environment-in-tests"],
+  "expect": "Reports test code that runs a writing git command in another folder with the parent environment. No wrong reports.",
+  "cases": [
+    {
+      "name": "leaked-commits-into-the-repository",
+      "kind": "fix",
+      "repo": "https://github.com/fallow-rs/fallow",
+      "commit": "65840e95587ae606f8b2d062fd5119f22cea5a7f",
+      "fixed": "41ee834269bca14bcdf20ed553bc74dc450c6b39",
+      "files": ["crates/cli/tests/audit_tests.rs", "crates/cli/tests/health_tests.rs"],
+      "at": [
+        {
+          "file": "crates/cli/tests/audit_tests.rs",
+          "lines": [39, 142]
+        },
+        {
+          "file": "crates/cli/tests/health_tests.rs",
+          "lines": [30, 30]
+        }
+      ]
+    },
+    {
+      "name": "git-init-under-a-hook",
+      "kind": "fix",
+      "repo": "https://github.com/elasticdotventures/_b00t_",
+      "commit": "798cfd21aa23cf962beda2c19fc7048204b8503c",
+      "fixed": "bbe4d29c50375937081993396686fd02984b8a9a",
+      "files": ["b00t-cli/src/datum_utils.rs"],
+      "at": [
+        {
+          "file": "b00t-cli/src/datum_utils.rs",
+          "lines": [1199, 1230]
+        }
+      ]
+    },
+    {
+      "name": "hook-test-wrote-the-real-repository",
+      "kind": "fix",
+      "repo": "https://github.com/pr0d1r2/sherd",
+      "commit": "334bc84fd81717f87d30593bdb8f7f10bfb2d13e",
+      "fixed": "d78453e4f76474f008428220ae13902a28002bca",
+      "files": ["tests/install_hooks.rs"],
+      "at": [
+        {
+          "file": "tests/install_hooks.rs",
+          "lines": [21, 21]
+        }
+      ]
+    },
+    {
+      "name": "fixture-git-inherited-under-precommit",
+      "kind": "fix",
+      "repo": "https://github.com/yukineko/claude-harnesses",
+      "commit": "8b9efffec06fdc2351a476062f70a5cb1965ff1b",
+      "fixed": "81aaed3dd7fc4732055b3eead3a154009ea7866e",
+      "files": [
+        "crates/precommit-audit/src/git.rs",
+        "crates/precommit-audit/tests/backlog_9c57995e.rs",
+        "crates/precommit-audit/tests/integration.rs",
+        "crates/precommit-audit/tests/launcher_missing_binary.rs",
+        "crates/precommit-audit/tests/panic_fails_closed.rs",
+        "crates/precommit-audit/tests/trust_worktree.rs"
+      ],
+      "at": [
+        {
+          "file": "crates/precommit-audit/src/git.rs",
+          "lines": [283, 283]
+        },
+        {
+          "file": "crates/precommit-audit/tests/integration.rs",
+          "lines": [19, 19]
+        },
+        {
+          "file": "crates/precommit-audit/tests/trust_worktree.rs",
+          "lines": [27, 27]
+        }
+      ]
+    },
+    {
+      "name": "hook-exported-git-env-in-scratch-repo",
+      "kind": "fix",
+      "repo": "https://github.com/percy-raskova/babylon",
+      "commit": "c8fd9ffb2aa65788725fb4d47c5f89e8534f351c",
+      "fixed": "fc22deb29711ba62beee717bd77c5d447a33d149",
+      "files": ["rust/crates/bsl-lint/src/repo.rs", "rust/crates/bsl-lint/tests/citation_drift.rs"],
+      "at": [
+        {
+          "file": "rust/crates/bsl-lint/tests/citation_drift.rs",
+          "lines": [93, 93]
+        }
+      ]
+    },
+    {
+      "name": "convco",
+      "kind": "sample",
+      "repo": "https://github.com/convco/convco",
+      "commit": "52ba67a33683c152a8131454626154dcf6e17b43",
+      "files": ["Cargo.toml", "tests"]
+    },
+    {
+      "name": "drift",
+      "kind": "sample",
+      "repo": "https://github.com/gmr/drift",
+      "commit": "4cbd24609ed01b9660c11f345c1cb62ffe05a28c",
+      "files": ["Cargo.toml", "tests"]
+    },
+    {
+      "name": "wtree",
+      "kind": "sample",
+      "repo": "https://github.com/hve4638/wtree",
+      "commit": "0c490fd49e622e1d8bf50e97606fe20fdc01c2d2",
+      "files": ["Cargo.toml", "tests"]
+    },
+    {
+      "name": "trench",
+      "kind": "sample",
+      "repo": "https://github.com/sadiksaifi/trench",
+      "commit": "68fb486e5227e1752e8dc7a1d7b930ab3d0d1393",
+      "files": ["Cargo.toml", "src", "tests"]
+    }
+  ]
+}

@@ -55,6 +55,7 @@ typescriptRuleTester().run('no-stale-retry-after-conflict', rule, {
         `await pRetry(async () => { const row = await load(id); await orderRepo.save(row); }, ${CONFLICTS});`,
         `await pRetry(async () => { const row = await cache.get(id); await orderRepo.save(row); }, ${CONFLICTS});`,
         `await pRetry(async () => { let row; await orderRepo.save(row); }, ${CONFLICTS});`,
+        `await pRetry(async () => { const row = await loaders[0](id); await orderRepo.save(row); }, ${CONFLICTS});`,
         `await pRetry(() => orderRepo.save({ ...build(next) }), ${CONFLICTS});`,
         `function send(conn) { return pRetry(() => conn.save(order), ${CONFLICTS}); }`,
       ].map(inFunction),

@@ -57,14 +57,13 @@ function packageEnd(name: string) {
   return name.lastIndexOf('/', end) + 1;
 }
 
-function frameOf(name: string, position: Position | undefined, module: RaceModule) {
+function frameOf(name: string, position: Position, module: RaceModule) {
   const full = name.replace(/\(\)$/u, '');
-  const file =
-    position === undefined ? undefined : relativeFile(module.root, module.path, position.file);
+  const file = relativeFile(module.root, module.path, position.file);
   return {
     function: full.slice(packageEnd(full)),
     full,
-    ...(file === undefined ? {} : { file, line: Number(position?.line) }),
+    ...(file === undefined ? {} : { file, line: Number(position.line) }),
   };
 }
 
@@ -135,15 +134,15 @@ function identityName({ full }: RaceAccess) {
 }
 
 function raceFinding(accesses: readonly RaceAccess[], test: string): FindingRow {
-  const [first] = accesses;
+  const [first, second] = accesses;
   if (first === undefined) {
     throw new TypeError('A race report has no accesses');
   }
   const names = accesses.map(identityName).toSorted((left, right) => left.localeCompare(right));
   const found = test === '' ? '' : `, found by ${test}`;
   const pair =
-    accesses.length === 2
-      ? `${describe(first)} and ${describe(accesses[1] ?? first)}`
+    second !== undefined && accesses.length === 2
+      ? `${describe(first)} and ${describe(second)}`
       : describe(first);
   return {
     tool: RACE_TOOL,

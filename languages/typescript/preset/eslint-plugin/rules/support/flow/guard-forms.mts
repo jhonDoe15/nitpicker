@@ -22,6 +22,11 @@ export function unwrap(node: TSESTree.Node): TSESTree.Node {
   return lastOf(pending, node);
 }
 
+export function endsByLeaving(statement: TSESTree.Node): boolean {
+  const last = statement.type === AST_NODE_TYPES.BlockStatement ? statement.body.at(-1) : statement;
+  return last !== undefined && LEAVES.has(last.type);
+}
+
 export function leaves(statement: TSESTree.Statement): boolean {
   const pending = [statement];
   for (const current of pending) {

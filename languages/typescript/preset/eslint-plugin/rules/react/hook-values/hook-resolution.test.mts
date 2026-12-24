@@ -18,6 +18,21 @@ writeFileSync(
     'export default function useRows() { return [1]; }',
   ].join('\n'),
 );
+function hookFile(name: string, text: string): void {
+  writeFileSync(path.join(hooks, `${name}.ts`), text);
+}
+
+hookFile('by-name', 'const useOwn = () => ({});\nexport default useOwn;');
+hookFile('inline', 'export default () => ({});');
+hookFile('whole', 'const useWhole = () => ({});\nexport = useWhole;');
+hookFile(
+  'listed',
+  "import './inline';\nfunction useInner() { return {}; }\nlog();\nexport { useInner as useListed, useInner };",
+);
+hookFile('link-0', 'export function useLinked() { return {}; }');
+for (const index of Array.from({ length: 9 }).keys()) {
+  hookFile(`link-${String(index + 1)}`, `export * from './link-${String(index)}';`);
+}
 writeFileSync(
   path.join(hooks, 'index.ts'),
   [
@@ -55,11 +70,20 @@ createReactRuleTester().run('react-no-unstable-hook-dependency across files', ru
   valid: [
     { filename, code: panel("import { useGone } from '../hooks';", 'useGone') },
     { filename, code: panel("import { useFilters } from '../missing';", 'useFilters') },
+    { filename, code: panel("import * as useFilters from '../hooks';", 'useFilters') },
+    { filename, code: panel("import { useGone } from '../hooks/listed';", 'useGone') },
+    { filename, code: panel("import useWhole from '../hooks/whole';", 'useWhole') },
+    { filename, code: panel("import { useLinked } from '../hooks/link-9';", 'useLinked') },
   ],
   invalid: [
     reported("import { useFilters } from '../hooks/use-filters';", 'useFilters'),
     reported("import { useFilters } from '../hooks';", 'useFilters'),
     reported("import { useAliased } from '../hooks';", 'useAliased'),
+    reported("import useOwn from '../hooks/by-name';", 'useOwn'),
+    reported("import useInline from '../hooks/inline';", 'useInline'),
+    reported("import { useListed } from '../hooks/listed';", 'useListed'),
+    reported("import { useInner } from '../hooks/listed';", 'useInner'),
+    reported("import { useLinked } from '../hooks/link-2';", 'useLinked'),
     reported("import useRows from '../hooks/use-filters';", 'useRows', 'array'),
     reported("import { useDefaultRows } from '../hooks';", 'useDefaultRows', 'array'),
   ],

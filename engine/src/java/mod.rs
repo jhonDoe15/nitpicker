@@ -9,6 +9,7 @@ pub mod index;
 pub mod class_graph;
 pub mod jar_annotations;
 pub mod forbidden_apis;
+mod git_environment;
 pub mod spring_arch;
 pub mod reuse;
 pub mod design_facts;
@@ -66,6 +67,7 @@ impl Java {
         rules.push(Box::new(thread_locals::ThreadLocalNeverRemoved::default()));
         rules.push(Box::new(private_reflection::ReflectionOnPrivateMemberInTest));
         rules.push(Box::new(async_verify::UnawaitedAsyncVerificationInTest::default()));
+        rules.push(Box::new(git_environment::GitWithInheritedEnvironmentInTest));
         rules.push(Box::new(wiring::BypassedCollaborator));
         rules.push(Box::new(wiring::HttpClientWithoutBootBuilder));
         rules.push(Box::new(wiring::SelfBuiltClient));

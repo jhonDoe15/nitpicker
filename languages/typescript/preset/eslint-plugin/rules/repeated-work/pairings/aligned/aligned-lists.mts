@@ -7,32 +7,60 @@ const MAX_LINKS = 3;
 
 const KEEPING_STEPS = new Set(['map', 'join', 'split', 'trim']);
 
-function follows(
+type Link = { readonly node: TSESTree.Node; readonly links: number };
+
+function initializerLink(
   sourceCode: SourceCode,
-  node: TSESTree.Node,
-  origin: string,
+  name: TSESTree.Identifier,
   links: number,
-): boolean {
-  const value = unwrapped(node);
-  if (value.type === AST_NODE_TYPES.AwaitExpression) {
-    return follows(sourceCode, value.argument, origin, links);
+): Link | undefined {
+  const init = links < MAX_LINKS ? constantInitializer(sourceCode, name) : undefined;
+  return init === undefined ? undefined : { node: init, links: links + 1 };
+}
+
+function mapsOver(callee: TSESTree.Node, origin: string): boolean {
+  return (
+    callee.type === AST_NODE_TYPES.MemberExpression &&
+    memberName(callee) === 'map' &&
+    callee.object.type === AST_NODE_TYPES.Identifier &&
+    callee.object.name === origin
+  );
+}
+
+function calledOn({
+  callee,
+  arguments: given,
+}: TSESTree.CallExpression): TSESTree.Node | undefined {
+  if (callee.type === AST_NODE_TYPES.MemberExpression) {
+    return KEEPING_STEPS.has(String(memberName(callee))) ? callee.object : undefined;
   }
+  return given.length === 1 ? given[0] : undefined;
+}
+
+function nextLink(sourceCode: SourceCode, value: TSESTree.Node, links: number): Link | undefined {
   if (value.type === AST_NODE_TYPES.Identifier) {
-    const init = links < MAX_LINKS ? constantInitializer(sourceCode, value) : undefined;
-    return init !== undefined && follows(sourceCode, init, origin, links + 1);
+    return initializerLink(sourceCode, value, links);
   }
-  if (value.type !== AST_NODE_TYPES.CallExpression) {
-    return false;
+  if (value.type === AST_NODE_TYPES.AwaitExpression) {
+    return { node: value.argument, links };
   }
-  if (value.callee.type !== AST_NODE_TYPES.MemberExpression) {
-    const [only, ...others] = value.arguments;
-    return only !== undefined && others.length === 0 && follows(sourceCode, only, origin, links);
+  const node = value.type === AST_NODE_TYPES.CallExpression ? calledOn(value) : undefined;
+  return node === undefined ? undefined : { node, links };
+}
+
+function follows(sourceCode: SourceCode, start: TSESTree.Node, origin: string): boolean {
+  const trail: Link[] = [{ node: start, links: 0 }];
+  for (const { node, links } of trail) {
+    const value = unwrapped(node);
+    if (value.type === AST_NODE_TYPES.CallExpression && mapsOver(value.callee, origin)) {
+      return true;
+    }
+    const next = nextLink(sourceCode, value, links);
+    if (next !== undefined) {
+      trail.push(next);
+    }
   }
-  const { object } = value.callee;
-  const step = String(memberName(value.callee));
-  const mapsOrigin =
-    step === 'map' && object.type === AST_NODE_TYPES.Identifier && object.name === origin;
-  return mapsOrigin || (KEEPING_STEPS.has(step) && follows(sourceCode, object, origin, links));
+  return false;
 }
 
 export function isMappedFrom(
@@ -45,7 +73,7 @@ export function isMappedFrom(
   return (
     value.type === AST_NODE_TYPES.Identifier &&
     origin.type === AST_NODE_TYPES.Identifier &&
-    follows(sourceCode, value, origin.name, 0)
+    follows(sourceCode, value, origin.name)
   );
 }
 
@@ -64,8 +92,29 @@ function isElementEquality(
     operator === '===' &&
     element !== undefined &&
     sides.includes(element) &&
-    sides.includes(`${other}[${index ?? ''}]`)
+    sides.includes(`${other}[${String(index)}]`)
   );
+}
+
+function comparesLengths(
+  sourceCode: SourceCode,
+  test: TSESTree.Node,
+  names: readonly [string, string],
+): boolean {
+  if (test.type !== AST_NODE_TYPES.BinaryExpression || test.operator !== '===') {
+    return false;
+  }
+  const sides = new Set([sourceCode.getText(test.left), sourceCode.getText(test.right)]);
+  return sides.size === 2 && names.every((name) => sides.has(`${name}.length`));
+}
+
+function guardOf(call: TSESTree.CallExpression): TSESTree.Node | undefined {
+  const { parent } = call;
+  return parent.type === AST_NODE_TYPES.LogicalExpression &&
+    parent.operator === '&&' &&
+    parent.right === call
+    ? parent.left
+    : undefined;
 }
 
 export function isSequenceEquality(
@@ -75,26 +124,14 @@ export function isSequenceEquality(
 ): boolean {
   const member = calledMember(call);
   const [callback] = call.arguments;
-  const guard = call.parent;
-  if (
-    member === undefined ||
-    memberName(member) !== 'every' ||
-    callback === undefined ||
-    guard.type !== AST_NODE_TYPES.LogicalExpression ||
-    guard.operator !== '&&' ||
-    guard.right !== call
-  ) {
+  const guard = guardOf(call);
+  if (member === undefined || callback === undefined || guard === undefined) {
     return false;
   }
-  const names = [sourceCode.getText(member.object), sourceCode.getText(other)];
-  const lengths = names.map((name) => `${name}.length`);
+  const names = [sourceCode.getText(member.object), sourceCode.getText(other)] as const;
   return (
-    guard.left.type === AST_NODE_TYPES.BinaryExpression &&
-    guard.left.operator === '===' &&
-    [guard.left.left, guard.left.right].every((side) =>
-      lengths.includes(sourceCode.getText(side)),
-    ) &&
-    sourceCode.getText(guard.left.left) !== sourceCode.getText(guard.left.right) &&
-    isElementEquality(sourceCode, callback, names[1] ?? '')
+    memberName(member) === 'every' &&
+    comparesLengths(sourceCode, guard, names) &&
+    isElementEquality(sourceCode, callback, names[1])
   );
 }
