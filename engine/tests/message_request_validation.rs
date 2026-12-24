@@ -14,6 +14,8 @@ request_cases! { CASES:
     requests_and_messages_without_a_pipe_are_two_findings,
     a_websocket_message_is_not_reached_by_the_pipes_of_the_application,
     a_pipe_for_the_application_would_not_help_a_websocket_message,
+    from_nestjs_12_the_pipes_of_the_application_reach_a_gateway,
+    a_gateway_of_an_unknown_version_is_left_alone,
     nested_rules_of_a_websocket_message_are_followed_behind_its_pipe,
     a_connected_microservice_that_inherits_the_pipes_checks_messages,
     a_pipe_from_a_module_is_inherited_whatever_the_order,

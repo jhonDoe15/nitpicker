@@ -258,6 +258,8 @@ async function write(): Promise<void> {
   await app.close();
 }
 void write();
+--- node_modules/@nestjs/websockets/package.json
+{ "name": "@nestjs/websockets", "version": "11.1.6" }
 !!! libs/contracts/src/order.dto.ts @ billing?: AddressDto | unnested billing AddressDto
 !!! libs/contracts/src/refund.dto.ts @ returned!: OrderLineDto | untyped returned OrderLineDto
 !!! apps/api/src/orders/orders.controller.ts @ shipping: Partial | mapped PartialType AddressDto

@@ -197,9 +197,55 @@ export class OrdersGateway {
   @SubscribeMessage('part') part(@MessageBody('line') line: Line) {}
   @SubscribeMessage('plain') plain(client: any, second: Order) {}
 }
+--- node_modules/@nestjs/websockets/package.json
+{ "name": "@nestjs/websockets", "version": "11.1.6" }
 !!! src/orders.gateway.ts @ order: Order | gateway Order
 !!! src/orders.gateway.ts @ line: Line | gateway Line
 !!! src/orders.gateway.ts @ second: Order | gateway Order
+=== from_nestjs_12_the_pipes_of_the_application_reach_a_gateway
+--- src/main.ts
+import { NestFactory } from '@nestjs/core';
+import { ValidationPipe } from '@nestjs/common';
+import { AppModule } from './app.module';
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule);
+  app.useGlobalPipes(new ValidationPipe());
+  await app.listen(3000);
+}
+bootstrap();
+--- src/orders.gateway.ts
+import { ConnectedSocket, MessageBody, SubscribeMessage, WebSocketGateway } from '@nestjs/websockets';
+import { Line } from './line';
+import { Order } from './order';
+@WebSocketGateway()
+export class OrdersGateway {
+  @SubscribeMessage('create') create(@ConnectedSocket() client: any, @MessageBody() order: Order) {}
+  @SubscribeMessage('part') part(@MessageBody('line') line: Line) {}
+  @SubscribeMessage('plain') plain(client: any, second: Order) {}
+}
+--- node_modules/@nestjs/websockets/package.json
+{ "name": "@nestjs/websockets", "version": "12.0.0" }
+=== a_gateway_of_an_unknown_version_is_left_alone
+--- src/main.ts
+import { NestFactory } from '@nestjs/core';
+import { ValidationPipe } from '@nestjs/common';
+import { AppModule } from './app.module';
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule);
+  app.useGlobalPipes(new ValidationPipe());
+  await app.listen(3000);
+}
+bootstrap();
+--- src/orders.gateway.ts
+import { ConnectedSocket, MessageBody, SubscribeMessage, WebSocketGateway } from '@nestjs/websockets';
+import { Line } from './line';
+import { Order } from './order';
+@WebSocketGateway()
+export class OrdersGateway {
+  @SubscribeMessage('create') create(@ConnectedSocket() client: any, @MessageBody() order: Order) {}
+  @SubscribeMessage('part') part(@MessageBody('line') line: Line) {}
+  @SubscribeMessage('plain') plain(client: any, second: Order) {}
+}
 === a_pipe_for_the_application_would_not_help_a_websocket_message
 --- src/main.ts
 import { NestFactory } from '@nestjs/core';
@@ -220,6 +266,8 @@ import { Order } from './order';
 export class OrdersGateway {
   @SubscribeMessage('create') create(@MessageBody() order: Order) {}
 }
+--- node_modules/@nestjs/websockets/package.json
+{ "name": "@nestjs/websockets", "version": "11.1.6" }
 !!! src/orders.gateway.ts @ order: Order | gateway Order
 === nested_rules_of_a_websocket_message_are_followed_behind_its_pipe
 --- src/order.ts
