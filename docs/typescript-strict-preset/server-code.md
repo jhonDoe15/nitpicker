@@ -7,10 +7,11 @@ The server scope turns on when a server framework (`@nestjs/core`, `express`, `f
 `graphql-yoga`, `elysia` or `h3`) is in `dependencies` or `peerDependencies` of the head
 checkout; a dev dependency alone (a test server in a library) does not count. Full-stack
 frameworks (Next.js, SvelteKit, Remix) do not turn it on, since most of their code runs in the
-browser too. It covers production source, not tests, test support or stories, and in the
+browser too (they get one check, the boolean casts described at
+`nitpicker/no-uncoerced-request-input` below). It covers production source, not tests, test support or stories, and in the
 JavaScript preset too. When the project also has a browser framework (React, Vue, Svelte, Solid,
-Angular, Next.js), `*.tsx` and `*.jsx` files are left out, since component code runs in the
-user's browser.
+Angular), `*.tsx` and `*.jsx` files are left out, except for the boolean casts, since component code runs
+in the user's browser.
 
 - `nitpicker/no-local-time-zone`: a date computed or formatted in the server's local time zone,
   whose result changes with the host's `TZ`. It reports the local `Date` methods (`getFullYear`,
@@ -96,7 +97,8 @@ URLSearchParams()`), or a `server`, `client` or `shared` field of `createEnv` fr
   Other fields pass there, since a number schema fails at start-up instead of reading a wrong value,
   and a parsed `FormData` passes, since an unchecked box is absent and a checked one is `"on"`. A schema
   imported from another file is not followed to these sources.
-  Next.js, Nuxt, Vite, React and other browser apps get the boolean-cast part alone, in production files,
-  with no server framework needed: the rule runs with `{ castsOnly: true }` and reports no other input
+  Browser apps get the boolean-cast part alone, in production files, with no server framework needed. A
+  browser app is a package with `next`, `nuxt`, `vite`, `react`, `preact`, `vue`, `svelte`, `solid-js` or
+  `@angular/core` in `dependencies` or `devDependencies`, or with React turned on in the config. There the rule runs with `{ castsOnly: true }` and reports no other input
   ([#5100](https://github.com/jhonDoe15/nitpicker/issues/5100)). In a package with both a server framework
   and a browser framework, component files (`.tsx`, `.jsx`) get that part and the other files the whole rule.
