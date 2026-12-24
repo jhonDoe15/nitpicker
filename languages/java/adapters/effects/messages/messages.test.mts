@@ -134,3 +134,22 @@ describe('the messages of the base state rule', () => {
     );
   });
 });
+
+describe('the message of the static access rule', () => {
+  it('names the holder, the call path and the kind of I/O', () => {
+    const message = EFFECTS_MESSAGES.StaticIoAccess({
+      method: 'Orders.place',
+      holder: 'Gateway',
+      kind: 'remote',
+      path: ['Gateway.send()', 'HttpClient.send()'],
+    });
+
+    expect(message).toBe(
+      [
+        'Inject what does this I/O instead of reaching it through `Gateway`: `Orders.place()` calls',
+        '`Gateway.send()`, which calls `HttpClient.send()`, which reaches remote I/O through a static field,',
+        'so no constructor shows the dependency and no test or configuration can replace it.',
+      ].join(' '),
+    );
+  });
+});
