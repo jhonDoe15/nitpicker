@@ -5,6 +5,7 @@ import { CONFIG_FILE_NAME } from '../../../shared/config.mts';
 import { chainOf as untypedChainOf } from '../../../shared/traversal.mts';
 import { runGit } from '../../diff/git/repository/command.mts';
 import { declaresUvWorkspace as untypedDeclaresUvWorkspace } from '../../configuration/project-checks/uv-workspace.mts';
+import { CARGO_MANIFEST, declaresCargoWorkspace } from '../discovery/cargo/cargo-manifest.mts';
 import { inspectRepository } from './inspect.mts';
 import { fieldOf, withoutByteOrderMark, fieldsOf } from '../../../shared/values/readers.mts';
 import type { Inspection, PlanProject } from '../project-types.mts';
@@ -24,6 +25,7 @@ const DECLARATION_FILES = [
   'package.json',
   'pnpm-workspace.yaml',
   'pyproject.toml',
+  CARGO_MANIFEST,
   'nx.json',
   'angular.json',
   'settings.gradle',
@@ -69,6 +71,7 @@ const DECLARES: Readonly<Record<string, (text: string) => boolean>> = {
   'package.json': hasWorkspaces,
   'pnpm-workspace.yaml': listsPackages,
   'pyproject.toml': declaresUvWorkspace,
+  [CARGO_MANIFEST]: declaresCargoWorkspace,
   'nx.json': () => true,
   'angular.json': listsAngularProjects,
   'settings.gradle': includesBuilds,

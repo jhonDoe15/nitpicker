@@ -1,5 +1,6 @@
 import { realpathSync } from 'node:fs';
 import { parseRunnerArguments } from '../../../core/tooling/runner-arguments.mts';
+import { parseJsonTexts } from '../../../core/tooling/runner-options/json-options.mts';
 import { precedenceToolNames } from '../../../core/tooling/runner-language/precedence-tools.mts';
 import { applyFindingPolicy } from '../../../shared/findings/finding-policy.mts';
 import { sharedRouteRule } from '../../../shared/exceptions/routes.mts';
@@ -9,6 +10,7 @@ import { toolErrorRow } from '../../../core/tooling/runner-language/runner/runne
 import { withInternalFrames } from '../../../shared/messages/crashes/internal-error.mts';
 import {
   CARGO_DENY_TOOL,
+  NESTED_PROJECTS_OPTION,
   RUST_ANALYZER_COMMAND,
   RUST_ANALYZER_NAME,
   RUST_LINT_TOOLS,
@@ -79,19 +81,33 @@ function partOf(commandArguments: readonly string[]): { part: string; rest: stri
   return { part, rest: commandArguments.toSpliced(at, 2) };
 }
 
+function nestedProjectsOf(commandArguments: readonly string[]): {
+  nestedProjects: string[] | undefined;
+  rest: string[];
+} {
+  const at = commandArguments.indexOf(NESTED_PROJECTS_OPTION);
+  return at === -1
+    ? { nestedProjects: undefined, rest: [...commandArguments] }
+    : {
+        nestedProjects: parseJsonTexts(commandArguments[at + 1], NESTED_PROJECTS_OPTION),
+        rest: commandArguments.toSpliced(at, 2),
+      };
+}
+
 function parseRustArguments(commandArguments: readonly string[]): {
   projectRoot: string;
   policy: RustPolicy;
   part: string;
 } {
-  const { part, rest } = partOf(commandArguments);
+  const { nestedProjects, rest: own } = nestedProjectsOf(commandArguments);
+  const { part, rest } = partOf(own);
   const { projectRoot, policy } = parseRunnerArguments(rest, {
     runner: `nitpicker ${RUST_ANALYZER_COMMAND}`,
     precedenceTools: precedenceToolNames(),
   });
   return {
     projectRoot: realpathSync(textOf(projectRoot)),
-    policy,
+    policy: { ...policy, nestedProjects },
     part,
   };
 }

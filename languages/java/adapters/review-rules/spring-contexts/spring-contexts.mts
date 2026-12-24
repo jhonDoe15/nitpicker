@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { findingFactory } from '../../kotlin/review-rules/finding/review-finding.mts';
-import { pathInside, sourceFilesUnder, sourceRootsOf, testFilesUnder } from '../java-sources.mts';
+import { pathInside, projectSourceFiles, sourceRootsOf, testFilesUnder } from '../java-sources.mts';
 import type { ReviewFinding } from '../../kotlin/review-rules/typed/review-finding-types.mts';
 import type { SourceProject } from '../review-types.mts';
 import { testClassOf, type TestClass } from './test-class.mts';
@@ -192,9 +192,9 @@ function moduleFindings(
 }
 
 function severalApplications(projectRoot: string, project: SourceProject): boolean {
-  const applications = sourceRootsOf(project, { kotlin: false, test: false })
-    .flatMap((root) => sourceFilesUnder(pathInside(projectRoot, root), JAVA_EXTENSIONS))
-    .filter((file) => APPLICATION.test(readFileSync(file, 'utf8')));
+  const applications = [
+    ...projectSourceFiles(projectRoot, { projects: [project], kotlin: false, test: false }).keys(),
+  ].filter((file) => APPLICATION.test(readFileSync(pathInside(projectRoot, file), 'utf8')));
   return applications.length > 1;
 }
 

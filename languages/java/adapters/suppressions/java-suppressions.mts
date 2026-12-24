@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { ownFilesOf } from '../../builds/paths/module-path.mts';
 import path from 'node:path';
 import { exceptionRoute as untypedExceptionRoute } from '../../../../shared/exceptions/rule-names.mts';
 import { appendSentence as untypedAppendSentence } from '../../../../shared/messages/exception-sentence.mts';
@@ -63,12 +64,14 @@ export function readInlineSuppressionFindings(
   sourceRoots: readonly string[],
 ): InlineFinding[] {
   return sourceRoots.flatMap((sourceRoot) =>
-    javaFiles(path.join(projectRoot, sourceRoot)).flatMap((file) =>
-      fileFindings(
-        readFileSync(file, 'utf8'),
-        path.relative(projectRoot, file).split(path.sep).join('/'),
+    javaFiles(path.join(projectRoot, sourceRoot))
+      .filter(ownFilesOf(projectRoot, sourceRoot, sourceRoots))
+      .flatMap((file) =>
+        fileFindings(
+          readFileSync(file, 'utf8'),
+          path.relative(projectRoot, file).split(path.sep).join('/'),
+        ),
       ),
-    ),
   );
 }
 

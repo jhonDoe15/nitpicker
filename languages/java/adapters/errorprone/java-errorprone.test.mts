@@ -65,6 +65,17 @@ describe('readErrorProneFindings', () => {
     ]);
   });
 
+  it('keeps the diagnostics of a source folder that is the project folder itself', () => {
+    const { projectRoot, reportRoot } = reportRootWith((root: string) => [
+      diagnostic(path.join(root, 'demo/A.java')),
+    ]);
+    const options = { reportRoot, roots: [projectRoot], lintedRoots: [''] };
+
+    expect(readErrorProneFindings(options).map((finding) => finding['path'])).toEqual([
+      'demo/A.java',
+    ]);
+  });
+
   it('ends findings of checks that can hit intended code with the exceptions route', () => {
     const { projectRoot, reportRoot } = reportRootWith((root: string) => [
       {

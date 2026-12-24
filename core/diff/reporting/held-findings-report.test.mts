@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderConsoleSummary } from './summary.mts';
 import { renderTextReport } from './text.mts';
+import { renderDiffSummary } from './github/diff-summary.mts';
 import { finding, report } from './test-support/report-builders.mts';
 
 describe('touched, still over limit', () => {
@@ -208,5 +209,16 @@ describe('touched, still over limit', () => {
 
     expect(text).not.toContain('still over limit');
     expect(summary).not.toContain('Note:');
+  });
+
+  it('counts the held findings in the job summary', () => {
+    const markdown = renderDiffSummary(report({ unchangedFindings: [held, heldLint] }), {
+      projectPrefix: '',
+      linkBase: undefined,
+    });
+
+    expect(markdown.split('\n').filter((line) => line.includes('in touched code'))).toEqual([
+      '2 findings in touched code are still over a limit or lint rule',
+    ]);
   });
 });

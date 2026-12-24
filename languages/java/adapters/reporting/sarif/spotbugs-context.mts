@@ -1,6 +1,6 @@
 import { keepResults } from '../../jpa/jpa-source-filters.mts';
 import type { SarifLog } from '../../jpa/jpa-types.mts';
-import { maskKotlinSource } from '../../kotlin/rules/kotlin-literals.mts';
+import { maskKotlinSource } from '../../../source/kotlin/kotlin-literals.mts';
 import { classesIn } from '../../spring/unbound-keys/classes/class-members.mts';
 import { SPRING_MANAGED_CLASSES } from '../../kotlin/review-rules/spring/spring-types.mts';
 import { blankLiterals } from '../../review-rules/java-sources.mts';

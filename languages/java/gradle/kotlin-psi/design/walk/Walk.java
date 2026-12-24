@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Set;
 import nitpicker.kotlinpsi.design.Ctx;
 import nitpicker.kotlinpsi.design.collect.Branches;
+import nitpicker.kotlinpsi.design.collect.Collaborators;
 import nitpicker.kotlinpsi.design.collect.Reads;
 import nitpicker.kotlinpsi.design.collect.Uses;
 import nitpicker.kotlinpsi.design.model.Fun;
@@ -17,7 +18,6 @@ import nitpicker.kotlinpsi.design.model.Ty;
 import nitpicker.kotlinpsi.design.resolve.Arity;
 import nitpicker.kotlinpsi.design.resolve.Binding;
 import nitpicker.kotlinpsi.design.resolve.CallResolver;
-import nitpicker.kotlinpsi.design.syntax.Conditions;
 import nitpicker.kotlinpsi.design.syntax.Ps;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
 import org.jetbrains.kotlin.psi.*;
@@ -33,6 +33,7 @@ public final class Walk {
   private final Source source;
   private final Scope scope;
   private final Recorder recorder;
+  private final Collaborators collaborators;
   private final Arguments arguments;
   private final Set<String> opaque = new LinkedHashSet<>();
 
@@ -43,6 +44,7 @@ public final class Walk {
     this.uses = new Uses(ctx, function);
     this.scope = new Scope(ctx, function);
     this.recorder = new Recorder(ctx, function);
+    this.collaborators = new Collaborators(ctx);
     this.calls = recorder.calls;
     this.arguments = new Arguments(scope, uses, this::visit);
   }
@@ -234,7 +236,7 @@ public final class Walk {
     KtExpression receiver = q.getReceiverExpression();
     KtExpression selector = q.getSelectorExpression();
     if (value != null && value.type.project()) {
-      Reads.Access access = new Reads.Access(prop.name, Conditions.decided(q), source.line(selector));
+      Reads.Access access = new Reads.Access(prop.name, collaborators.decides(prop, q), source.line(selector));
       reads.record(value.id, value.type.owner, access);
     }
     if (scope.thisField(receiver) != null && prop.owner == function.owner) {
@@ -262,8 +264,8 @@ public final class Walk {
     }
     if (binding.receiver && function.receiver != null) {
       Ty receiver = ctx.names.resolve(function.receiver, source);
-      reads.record(
-          function, receiver.owner, new Reads.Access(binding.prop.name, Conditions.decided(ref), source.line(ref)));
+      boolean decided = collaborators.decides(binding.prop, ref);
+      reads.record(function, receiver.owner, new Reads.Access(binding.prop.name, decided, source.line(ref)));
     } else if (binding.prop.owner == function.owner) {
       own.add(binding.prop.name);
     }

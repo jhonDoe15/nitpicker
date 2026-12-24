@@ -1,6 +1,7 @@
 import { makeFact } from '../scanning/facts.mts';
 import { blankComments, closingIndex, lineAt } from '../scanning/scan.mts';
 import type { Bounds, Fact } from '../fact-types.mts';
+import { textOf } from '../../../values/readers.mts';
 
 const STRUCT = /\btype\s+(\w+)\s+struct\s*\{/gu;
 const FIELD = /^\s*(\w+)\s+([\w.*[\]]+)\s+`([^`]*)`/u;
@@ -48,7 +49,7 @@ function ruleBounds(tag: string, type: string): Bounds {
   return Object.fromEntries(
     parts.flatMap(([name = '', value]) => {
       const rule = Object.hasOwn(rules, name) ? rules[name] : undefined;
-      return rule !== undefined && /^\d+$/u.test(value ?? '')
+      return rule !== undefined && /^\d+$/u.test(String(value))
         ? Object.entries(rule(Number(value)))
         : [];
     }),
@@ -59,8 +60,8 @@ export function goFacts(file: string, source: string): Fact[] {
   const text = blankComments(source);
   const tables = new Map(
     [...text.matchAll(TABLE_NAME)].map((match): [string, string] => [
-      match[1] ?? '',
-      match[2] ?? '',
+      textOf(match[1]),
+      textOf(match[2]),
     ]),
   );
   return [...text.matchAll(STRUCT)].flatMap((entity) => {
@@ -75,9 +76,9 @@ export function goFacts(file: string, source: string): Fact[] {
       const bounds = ruleBounds(tag, type);
       const width = NUMERIC.test(type) ? undefined : gormWidth(tag);
       const names = {
-        entityNames: [entity[1], tables.get(entity[1] ?? '')],
+        entityNames: [entity[1], tables.get(textOf(entity[1]))],
         fieldNames: [name, gormColumn(tag), JSON_NAME.exec(tag)?.[1]],
-        label: `${entity[1] ?? ''}.${name}`,
+        label: `${textOf(entity[1])}.${name}`,
         file,
         line: lineAt(text, open + 1) + offset,
         style: 'go',

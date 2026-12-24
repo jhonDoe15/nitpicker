@@ -42,7 +42,7 @@ function differenceOf(node: FlowNode): SlipCandidate[] {
   if (isTypedDifference(left) && isZero(right)) {
     return [{ kind: 'difference', node, difference: left, operator }];
   }
-  const flipped = FLIPPED.get(operator) ?? operator;
+  const flipped = present(FLIPPED.get(operator));
   return isTypedDifference(right) && isZero(left)
     ? [{ kind: 'difference', node, difference: right, operator: flipped }]
     : [];

@@ -9,13 +9,14 @@ import {
   writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useTempProjects } from '../../../test-support/temp-projects.mts';
 import type { EngineLaunch } from '../../engine-run.mts';
 import { openBuildSessions, stopSessions } from './build-sessions.mts';
 import { SESSIONS_VARIABLE, serving, sessionLaunch, waitUntil } from './session-launch.mts';
 import { EXECUTABLE_MODE, fakeSessionEngine } from './test-support/fake-session-engine.mts';
 
+const NOW = 1_700_000_000_000;
 const projectWith = useTempProjects('nitpicker-session-launch-');
 
 function recording(): { launch: EngineLaunch; calls: string[][] } {
@@ -159,6 +160,10 @@ describe('serving and waiting', () => {
 });
 
 describe('build sessions', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('tells every session to finish and removes the folder', () => {
     const root = projectWith({ keep: '' });
     const { binary } = fakeSessionEngine(root);
@@ -190,16 +195,17 @@ describe('build sessions', () => {
   });
 
   it('keeps the folder of a session that is still serving', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: NOW });
     const sessions = openBuildSessions({});
     const directory = sessions?.directory ?? '';
     const busy = path.join(directory, 'busy');
     mkdirSync(busy);
     writeFileSync(path.join(busy, 'session.json'), JSON.stringify({ pid: process.pid }));
-    writeFileSync(path.join(busy, 'alive'), String(Date.now()));
+    writeFileSync(path.join(busy, 'alive'), String(NOW));
 
     stopSessions(directory, 100);
 
-    expect(readdirSync(busy)).toContain('finish');
+    expect(readdirSync(busy).sort()).toEqual(['alive', 'finish', 'session.json']);
     rmSync(directory, { recursive: true, force: true });
     sessions?.stop();
   });

@@ -1,4 +1,5 @@
 use super::query::{Answer, View};
+use super::settle::bounded_thread_locals;
 use super::store::Index;
 use super::summary::Symbol;
 use crate::engine::report;
@@ -22,7 +23,13 @@ pub fn counters(view: &View) -> Value {
             })
         })
         .collect();
-    let body = json!({ "findings": [], "modules": modules, "nameBytes": view.index.names.bytes() });
+    let body = json!({
+        "findings": [],
+        "modules": modules,
+        "nameBytes": view.index.names.bytes(),
+        "boundedThreadLocals": bounded_thread_locals(view),
+        "openBodies": text(view.index, &view.open_bodies()),
+    });
     report::facts("build-index", Vec::new(), body)
 }
 

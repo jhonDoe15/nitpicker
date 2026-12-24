@@ -475,3 +475,18 @@ describe('pass-through-module over modules and repositories', () => {
     expect(designRun(facts([around, through]), RULE)).toEqual([]);
   });
 });
+
+describe('a long run of forwarding hops', () => {
+  it('stops following it after ten hops', () => {
+    const modules = Array.from({ length: 14 }, (_, index) => owner(`src/hop${String(index)}/a.ts`));
+    const last = fn(store, 'load', { params, returns: 'Order' });
+    const hops = modules.reduceRight<ReturnType<typeof fn>[]>(
+      (built, module) => [forwarder(module, 'get', (built[0] ?? last).id), ...built],
+      [],
+    );
+    const facts = designFacts({ types: [...modules, store], callables: [...hops, last] });
+    const [finding] = designRun(facts, 'forwarding-chain');
+
+    expect(finding?.identity.split('>')).toHaveLength(11);
+  });
+});

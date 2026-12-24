@@ -1,6 +1,7 @@
 import { addToGroup } from '../../lists/lists.mts';
 import path from 'node:path';
 import { guidePages, guideText } from './guide-pages.mts';
+import { textOf } from '../../values/readers.mts';
 
 const TABLE_ROW = /^\|(.*)\|\s*$/u;
 const DIVIDER = /^\|[\s|:-]+\|\s*$/u;
@@ -9,7 +10,7 @@ const CODE_ID = /`([^`]+)`/gu;
 const RELATIVE_LINK = /\]\((?![a-z]+:\/\/)([^)#\s]*)(#[^)\s]*)?\)/gu;
 
 function cellsOf(line: string): string[] {
-  return (TABLE_ROW.exec(line)?.[1] ?? '')
+  return textOf(TABLE_ROW.exec(line)?.[1])
     .split(CELL_SPLIT)
     .map((cell) => cell.trim().replaceAll('\\|', '|'));
 }
@@ -51,7 +52,7 @@ function pageRows(guide: string): Record<string, string>[] {
 function readGuideTables(guide: string): Map<string, Record<string, string>[]> {
   const byId = new Map<string, Record<string, string>[]>();
   for (const row of rowsOf(guide)) {
-    const first = Object.values(row)[0] ?? '';
+    const first = Object.values(row).slice(0, 1).join('');
     for (const [, id = ''] of first.matchAll(CODE_ID)) {
       addToGroup(byId, id, row);
     }

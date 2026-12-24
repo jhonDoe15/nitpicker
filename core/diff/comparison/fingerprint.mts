@@ -16,6 +16,7 @@ import { headPlacesOf, movedFolder, remapModuleSuffix } from './moved-names/modu
 import { canonicalSpecifiers, stemMoves } from './moved-names/relative-specifiers.mts';
 import type { BaseMoves, MoveFields, Moves } from './moved-names/declared/move-types.mts';
 import type { TrackedFinding } from './model/finding-types.mts';
+import { present } from '../../../shared/near-duplicates/tree/nodes.mts';
 
 const NO_MOVES = baseMoves(new Map());
 
@@ -170,7 +171,7 @@ function parseCycleIdentity(
   const match = /^cycle:([^|]+)(\|.*)?$/.exec(identity);
   return match === null
     ? undefined
-    : { members: (match[1] ?? '').split('>'), suffix: match.at(2) ?? '' };
+    : { members: present(match[1]).split('>'), suffix: match.at(2) ?? '' };
 }
 
 function remapCycle(
@@ -188,12 +189,11 @@ function remapCycle(
     ...remapped.slice(index),
     ...remapped.slice(0, index),
   ]);
-  const canonicalMembers = rotations.reduce<readonly string[]>(
-    (best, rotation) => (rotation.join('\0').localeCompare(best.join('\0')) < 0 ? rotation : best),
-    rotations[0] ?? [],
+  const canonicalMembers = rotations.reduce((best, rotation) =>
+    rotation.join('\0').localeCompare(best.join('\0')) < 0 ? rotation : best,
   );
   return {
-    path: canonicalMembers[0] ?? '',
+    path: present(canonicalMembers[0]),
     identity: `cycle:${canonicalMembers.join('>')}${suffix}`,
   };
 }

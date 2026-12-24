@@ -10,7 +10,8 @@ import {
   pathInside,
   sourceFilesUnder,
 } from '../java-sources.mts';
-import { readProjectTexts, type ProjectText } from '../project-texts.mts';
+import { readProjectTexts, testRootsOf, type ProjectText } from '../project-texts.mts';
+import { ownFilesOf } from '../../../builds/paths/module-path.mts';
 import {
   readCompleteProjects,
   type ReadProject,
@@ -49,7 +50,11 @@ function relativeTo(projectRoot: string, file: string): string {
 function sourcesOf(projectRoot: string, project: ReadProject): Source[] {
   return project.sourceRoots
     .filter((root) => !GENERATED.test(root))
-    .flatMap((root) => codeFilesUnder(pathInside(projectRoot, root)))
+    .flatMap((root) =>
+      codeFilesUnder(pathInside(projectRoot, root)).filter(
+        ownFilesOf(projectRoot, root, testRootsOf(project)),
+      ),
+    )
     .filter((file) => file.endsWith(JAVA))
     .map((file) => ({
       ...parseSource(readFileSync(file, 'utf8')),

@@ -9,6 +9,7 @@ import {
 import { findingFactory } from '../../kotlin/review-rules/finding/review-finding.mts';
 import { readJvmDefinitions } from '../../reuse/source/jvm-definitions.mts';
 import { pathInside, sourceFilesUnder, sourceRootsOf } from '../java-sources.mts';
+import { ownFilesOf } from '../../../builds/paths/module-path.mts';
 import type { ImportEntry } from '../../reuse/jvm-reuse-types.mts';
 import type { ReviewFinding } from '../../kotlin/review-rules/typed/review-finding-types.mts';
 import type {
@@ -38,12 +39,19 @@ export const COPIED_CONSTANT_PIN = 'assertEquals({value}, {name})';
 function parsedSources(
   projectRoot: string,
   roots: readonly string[],
-  { kotlin, excluded }: { kotlin: boolean; excluded: readonly Matcher[] },
+  {
+    others,
+    kotlin,
+    excluded,
+  }: { others: readonly string[]; kotlin: boolean; excluded: readonly Matcher[] },
 ): JvmSource[] {
   const extensions = kotlin ? ['.java', '.kt'] : ['.java'];
   const files = [...new Set(roots)]
-    .flatMap((root) => sourceFilesUnder(pathInside(projectRoot, root), extensions))
-    .map((full) => path.relative(projectRoot, full).replaceAll('\\', '/'))
+    .flatMap((root) =>
+      sourceFilesUnder(pathInside(projectRoot, root), extensions)
+        .map((full) => path.relative(projectRoot, full).replaceAll('\\', '/'))
+        .filter(ownFilesOf(projectRoot, root, others)),
+    )
     .filter((file) => !excluded.some((matcher) => matcher.test(file)));
   return [...new Set(files)].map((file) => ({
     file,
@@ -230,20 +238,16 @@ export function readCopiedConstantFindings(
   },
 ): ReviewFinding[] {
   const excluded = (policy.exclude ?? []).map((glob) => matcherOf(glob));
-  const tests = parsedSources(
-    projectRoot,
-    projects.flatMap((project) => sourceRootsOf(project, { kotlin, test: true })),
-    { kotlin, excluded },
-  );
+  function rootsOf(test: boolean): string[] {
+    return projects.flatMap((project) => sourceRootsOf(project, { kotlin, test }));
+  }
+  const [main, testRoots] = [rootsOf(false), rootsOf(true)];
+  const tests = parsedSources(projectRoot, testRoots, { others: main, kotlin, excluded });
   if (tests.length === 0) {
     return [];
   }
   const constants = mainConstants(
-    parsedSources(
-      projectRoot,
-      projects.flatMap((project) => sourceRootsOf(project, { kotlin, test: false })),
-      { kotlin, excluded },
-    ),
+    parsedSources(projectRoot, main, { others: testRoots, kotlin, excluded }),
   );
   if (constants.length === 0) {
     return [];

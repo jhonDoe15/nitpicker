@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { PACKAGE_ROOT } from '../../../tooling/tool-resolution.mts';
 import { fieldOf, textsOf } from '../../../../shared/values/readers.mts';
+import { present } from '../../../../shared/near-duplicates/tree/nodes.mts';
 import { type Invocation, validateAnalyzer, validateInvocation } from '../validation/analyzers.mts';
 import type { CarriedTask, TaskCheckpoint } from '../tasks.mts';
 import {
@@ -109,7 +110,7 @@ function failedPreparation(
   return {
     kind: 'failed',
     error,
-    metadata: recoverAnalyzerVersion(analyzer, metadata) ?? metadata,
+    metadata: present(recoverAnalyzerVersion(analyzer, metadata)),
   };
 }
 

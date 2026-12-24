@@ -77,7 +77,9 @@ export function packagesOf(side: TreeSide, files: readonly string[]): Map<string
 
 function lastSegments(names: readonly string[]): string[] {
   return [
-    ...new Set(names.flatMap((name) => name.split('.').at(-1) ?? []).filter((part) => part !== '')),
+    ...new Set(
+      names.map((name) => name.slice(name.lastIndexOf('.') + 1)).filter((part) => part !== ''),
+    ),
   ];
 }
 

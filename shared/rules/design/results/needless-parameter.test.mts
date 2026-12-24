@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { sharedFactFindings } from '../../facts/evaluate.mts';
 
 const FILE = 'src/store.ts';
+const HINT =
+  ' If this is intended, add {"rule":"needless-parameter","paths":["src/store.ts"],"reason":"..."}' +
+  ' to "exceptions" in nitpicker.config.json.';
 
-function messageFor(row: object) {
-  const [finding] = sharedFactFindings(
+function findingsOf(row: object) {
+  return sharedFactFindings(
     {
       modules: [{ file: FILE, role: 'production' }],
       types: [],
@@ -13,20 +16,38 @@ function messageFor(row: object) {
     },
     { language: 'typescript', analyzerName: 'ts', policy: {}, rules: ['needless-parameter'] },
   );
-  expect(finding?.classification).toBe('descriptive');
-  return finding?.message;
+}
+
+function reported(message: string) {
+  return {
+    tool: 'ts',
+    rule: 'needless-parameter',
+    path: FILE,
+    identity: 'needless-parameter:src/store.ts:save.mode',
+    message: `${message}${HINT}`,
+    classification: 'descriptive',
+    symbol: 'save.mode',
+    location: { line: 4 },
+  };
 }
 
 describe('needless-parameter', () => {
   it('names the constant every call passes', () => {
-    expect(messageFor({ value: 'true', calls: 3 })).toContain(
-      '`save` takes `mode`, but all 3 calls pass `true`.',
-    );
+    expect(findingsOf({ value: 'true', calls: 3 })).toEqual([
+      reported(
+        '`save` takes `mode`, but all 3 calls pass `true`. ' +
+          'Remove the parameter and fold the value into the body, ' +
+          'which drops the branches no caller reaches.',
+      ),
+    ]);
   });
 
   it('says that no call passes the parameter', () => {
-    expect(messageFor({ value: null, calls: 2 })).toContain(
-      '`save` takes `mode`, but none of its 2 calls pass it.',
-    );
+    expect(findingsOf({ value: null, calls: 2 })).toEqual([
+      reported(
+        '`save` takes `mode`, but none of its 2 calls pass it. ' +
+          'Remove the parameter and keep what the body does without it.',
+      ),
+    ]);
   });
 });

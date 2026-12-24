@@ -1,3 +1,4 @@
+import type { SpawnSyncOptionsWithBufferEncoding, SpawnSyncReturns } from 'node:child_process';
 export type FixEdit =
   | { readonly type: 'delete'; readonly path: string }
   | { readonly type: 'write'; readonly path: string; readonly text: string };
@@ -121,6 +122,11 @@ export type ReadBaseRequest = {
   readonly repositoryRoot: string;
   readonly mergeBaseSha: string | undefined;
   readonly files: readonly BaseFile[];
+  readonly spawn?: (
+    command: string,
+    args: readonly string[],
+    options: SpawnSyncOptionsWithBufferEncoding,
+  ) => SpawnSyncReturns<Buffer>;
 };
 
 export type NameStatusRequest = {

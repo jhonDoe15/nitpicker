@@ -93,3 +93,11 @@ describe('the head commit of a folder outside any repository', () => {
     expect(() => headCommit(root)).toThrow(`git rev-parse --show-toplevel failed in ${root}: `);
   });
 });
+
+describe('a path the file system cannot look up', () => {
+  it('fails instead of reading as missing', () => {
+    const source = workingTreeSource(temporaryRoot('long-name-'));
+
+    expect(() => source.readMany(['x'.repeat(300)])).toThrow('ENAMETOOLONG');
+  });
+});

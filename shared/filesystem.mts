@@ -109,7 +109,7 @@ function skipNoDirectory(_absolute: string, _entry: Dirent): boolean {
   return false;
 }
 
-function isAbsent(error: unknown): boolean {
+export function isAbsent(error: unknown): boolean {
   return error instanceof Error && 'code' in error && ABSENT_CODES.has(error.code);
 }
 
@@ -144,12 +144,11 @@ export function* filesUnder(
   }
 }
 
-export function writeLines<T>(
-  file: string,
+function writeAndClose<T>(
+  descriptor: number,
   items: readonly T[],
   lineOf: (item: T) => string,
 ): void {
-  const descriptor = openSync(file, 'w');
   try {
     for (const item of items) {
       writeSync(descriptor, `${lineOf(item)}\n`);
@@ -157,6 +156,22 @@ export function writeLines<T>(
   } finally {
     closeSync(descriptor);
   }
+}
+
+export function writeLines<T>(
+  file: string,
+  items: readonly T[],
+  lineOf: (item: T) => string,
+): void {
+  writeAndClose(openSync(file, 'w'), items, lineOf);
+}
+
+export function writeNewLines<T>(
+  file: string,
+  items: readonly T[],
+  lineOf: (item: T) => string,
+): void {
+  writeAndClose(openSync(file, 'wx'), items, lineOf);
 }
 
 export function readJsonFile(file: string): unknown {

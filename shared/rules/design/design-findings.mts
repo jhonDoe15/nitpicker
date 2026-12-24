@@ -18,6 +18,8 @@ import { dataClumpFindings } from './surface/data-clump.mts';
 import { disjointConsumerGroupFindings } from './surface/disjoint-consumer-groups.mts';
 import { shallowModuleFindings } from './surface/shallow-module.mts';
 import { needlessParameterFindings } from './results/needless-parameter.mts';
+import { repeatedCallerStepFindings } from './results/callers/repeated-caller-step.mts';
+import { unreadResultFieldFindings } from './results/callers/unread-result-field.mts';
 import { unusedResultFindings } from './results/unused-result.mts';
 
 type DesignRule = (index: DesignIndex, finding: DesignFinding, policy: FactPolicy) => Finding[];
@@ -55,4 +57,8 @@ export const DESIGN_EVALUATORS: Readonly<Record<string, FactEvaluator>> = {
     unusedResultFindings(facts, designFindingFactory(context)),
   [DESIGN_RULE_IDS.needlessParameter]: ({ facts, context }: EvaluatorInput) =>
     needlessParameterFindings(facts, designFindingFactory(context)),
+  [DESIGN_RULE_IDS.repeatedCallerStep]: ({ facts, context }: EvaluatorInput) =>
+    repeatedCallerStepFindings(facts, designFindingFactory(context)),
+  [DESIGN_RULE_IDS.unreadResultField]: ({ facts, context }: EvaluatorInput) =>
+    unreadResultFieldFindings(facts, designFindingFactory(context)),
 };

@@ -1,7 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { fieldOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, messageOf } from '../../../../shared/values/readers.mts';
 import type { CliOptions, TextOutput } from '../../../cli-context.mts';
 import type { ProjectCli } from '../../project-types.mts';
+import { present } from '../../../../shared/near-duplicates/tree/nodes.mts';
 
 export type ProjectJob = {
   readonly input: {
@@ -46,7 +47,7 @@ export function labelledLines(label: string, progress: TextOutput): Labelled {
   return {
     write: (chunk) => {
       const lines = `${pending}${chunk.toString('utf8')}`.split('\n');
-      pending = lines.pop() ?? '';
+      pending = present(lines.pop());
       for (const line of lines) {
         emit(line);
       }
@@ -64,7 +65,7 @@ export function readResult(resultFile: string): ReadResult {
   try {
     return { result: JSON.parse(readFileSync(resultFile, 'utf8')) };
   } catch (error) {
-    return { unreadable: error instanceof Error ? error.message : String(error) };
+    return { unreadable: messageOf(error) };
   }
 }
 

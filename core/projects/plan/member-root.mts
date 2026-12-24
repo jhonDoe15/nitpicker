@@ -26,8 +26,7 @@ export function memberProjectOf(
     return undefined;
   }
   const around = plan.projects.filter(
-    (project) =>
-      (project.folder ?? project.path) !== '.' && isInsideFolder(project.absolute, current),
+    (project) => project.folder !== '.' && isInsideFolder(project.absolute, current),
   );
   const deepest = around.reduce<PlanProject | undefined>(
     (found, project) =>

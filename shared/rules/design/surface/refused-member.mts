@@ -1,5 +1,6 @@
 import { DESIGN_RULE_IDS } from '../../../project-rules/design/design-rules.mts';
 import { listSites, siteText } from '../design-index.mts';
+import { present } from '../../../near-duplicates/tree/nodes.mts';
 import type { Finding } from '../../../values/findings.mts';
 import type {
   DesignCallable,
@@ -9,6 +10,7 @@ import type {
 } from '../typed/design-types.mts';
 
 const RULE = DESIGN_RULE_IDS.refusedMember;
+const INTERFACE = 'interface';
 const MIN_REFUSALS = 2;
 
 type Family = { readonly type: DesignType; readonly below: readonly DesignType[] };
@@ -36,7 +38,7 @@ function answers(member: DesignCallable, declared: DesignCallable, index: Design
     return true;
   }
   const overloads = [declared.owner, member.owner].map(
-    (owner) => named(index.members(owner ?? ''), declared.name).length,
+    (owner) => named(index.members(present(owner)), declared.name).length,
   );
   const arity = (member.params ?? []).length;
   return overloads.every((count) => count === 1) && arity <= (declared.params ?? []).length;
@@ -59,7 +61,7 @@ function refusing(declared: DesignCallable, types: readonly Family[], index: Des
 
 function families(contract: DesignType, index: DesignIndex): Family[] {
   const implementers = index.types
-    .filter(({ kind }) => kind !== 'interface')
+    .filter(({ kind }) => kind !== INTERFACE)
     .filter((type) => ancestors(type, index).has(contract.id));
   return implementers.map((type) => ({
     type,
@@ -70,10 +72,10 @@ function families(contract: DesignType, index: DesignIndex): Family[] {
 function contracts(index: DesignIndex): DesignType[] {
   const extended = new Set(
     index.types
-      .filter(({ kind }) => kind === 'interface')
+      .filter(({ kind }) => kind === INTERFACE)
       .flatMap((type) => [...ancestors(type, index)]),
   );
-  return index.types.filter(({ id, kind }) => kind === 'interface' || extended.has(id));
+  return index.types.filter(({ id, kind }) => kind === INTERFACE || extended.has(id));
 }
 
 export function refusedMemberFindings(index: DesignIndex, finding: DesignFinding): Finding[] {

@@ -7,6 +7,7 @@ import { withoutSkipNotices as withoutSkips } from '../summary.mts';
 import type { LinkContext } from './markdown.mts';
 import type { SnapshotSummaryReport } from './snapshot-summary.mts';
 import type { ReportData, ReportEntry } from '../../../../shared/values/findings.mts';
+import { messageOf } from '../../../../shared/values/readers.mts';
 
 type Environment = Readonly<Record<string, string | undefined>>;
 
@@ -122,9 +123,7 @@ export function writeGithubOutput(output: GithubOutput): void {
     try {
       appendSummary(summaryPath, `${renderSummary(output, toolErrors, context)}\n`);
     } catch (error) {
-      stderr.write(
-        `nitpicker: could not write the job summary: ${error instanceof Error ? error.message : String(error)}\n`,
-      );
+      stderr.write(`nitpicker: could not write the job summary: ${messageOf(error)}\n`);
     }
   }
   if (annotate) {

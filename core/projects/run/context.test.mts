@@ -17,6 +17,7 @@ function project(root: string, folder: string, config: string): PlanProject {
   writeFileSync(path.join(absolute, 'nitpicker.config.json'), config);
   return {
     path: folder,
+    folder,
     absolute,
     repoPath: folder,
     overlay: undefined,

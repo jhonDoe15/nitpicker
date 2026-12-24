@@ -9,6 +9,7 @@ import {
   RUSTC_ON,
 } from '../../catalog/clippy-lints.mts';
 import { isTestLine } from '../structure/rust-sources.mts';
+import { projectDenials } from './denied-lints.mts';
 import type { Diagnostic, FindingRow, RustSource } from '../rust-types.mts';
 
 const ENTRY_KINDS = new Set(['bin', 'example', 'custom-build']);
@@ -80,8 +81,9 @@ function lineText(sources: ReadonlyMap<string, RustSource>, file: string, line: 
 export function lintFindings(diagnostics: readonly Diagnostic[], scope: Scope): FindingRow[] {
   const nextOccurrence = occurrenceCounter();
   const seen = new Set<string>();
+  const isDenied = projectDenials(diagnostics);
   return diagnostics
-    .filter((diagnostic) => inScope(diagnostic, scope))
+    .filter((diagnostic) => isDenied(diagnostic) || inScope(diagnostic, scope))
     .flatMap((diagnostic) => {
       const { tool, rule, file, line, column, message } = diagnostic;
       const exact = JSON.stringify([tool, rule, file, line, column, message]);

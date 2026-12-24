@@ -92,12 +92,12 @@ import { rule as ruleReactNoHardcodedColors } from '../../rules/react/theme/reac
 import { rule as ruleReactNoHydrationMismatch } from '../../rules/react/hydration/react-no-hydration-mismatch.mts';
 import { rule as ruleReactNoLeakedEffectResource } from '../../rules/react/effects/react-no-leaked-effect-resource.mts';
 import { rule as ruleReactNoLiteralIdInListComponent } from '../../rules/react/ids/react-no-literal-id-in-list-component.mts';
+import { rule as ruleReactNoOutOfOrderResponse } from '../../rules/react/responses/react-no-out-of-order-response.mts';
 import { rule as ruleReactNoRandomKey } from '../../rules/react/render/react-no-random-key.mts';
 import { rule as ruleReactNoRenderSideEffect } from '../../rules/react/purity/react-no-render-side-effect.mts';
 import { rule as ruleReactNoStaleStateUpdate } from '../../rules/react/state/react-no-stale-state-update.mts';
 import { rule as ruleReactNoUncachedUsePromise } from '../../rules/react/purity/react-no-uncached-use-promise.mts';
 import { rule as ruleReactNoUnstableHookDependency } from '../../rules/react/hook-values/react-no-unstable-hook-dependency.mts';
-import { rule as ruleReactNoUnstableMemoProps } from '../../rules/react/memo-props/react-no-unstable-memo-props.mts';
 
 export const partRules = {
   'no-swapped-arguments': ruleNoSwappedArguments,
@@ -194,10 +194,10 @@ export const partRules = {
   'react-no-hydration-mismatch': ruleReactNoHydrationMismatch,
   'react-no-leaked-effect-resource': ruleReactNoLeakedEffectResource,
   'react-no-literal-id-in-list-component': ruleReactNoLiteralIdInListComponent,
+  'react-no-out-of-order-response': ruleReactNoOutOfOrderResponse,
   'react-no-random-key': ruleReactNoRandomKey,
   'react-no-render-side-effect': ruleReactNoRenderSideEffect,
   'react-no-stale-state-update': ruleReactNoStaleStateUpdate,
   'react-no-uncached-use-promise': ruleReactNoUncachedUsePromise,
   'react-no-unstable-hook-dependency': ruleReactNoUnstableHookDependency,
-  'react-no-unstable-memo-props': ruleReactNoUnstableMemoProps,
 };

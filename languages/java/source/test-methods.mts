@@ -1,4 +1,4 @@
-import { maskKotlinSource } from '../adapters/kotlin/rules/kotlin-literals.mts';
+import { maskKotlinSource } from './kotlin/kotlin-literals.mts';
 import { closingIndex } from './brackets.mts';
 import { maskJavaSource } from './java-masking.mts';
 

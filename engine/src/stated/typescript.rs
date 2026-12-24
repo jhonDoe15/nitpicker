@@ -226,6 +226,9 @@ pub fn read(path: &str, source: &str, stated: &mut Stated) -> Result<(), String>
         let mut shapes = std::mem::take(&mut reader.stated.shapes);
         super::shapes::read(file, &|at| reader.place(at), &mut shapes);
         reader.stated.shapes = shapes;
+        let mut blocks = Vec::new();
+        super::hooks::read(path, source, &|at| reader.place(at), &mut blocks);
+        reader.stated.blocks = blocks;
         Ok(())
     })
 }

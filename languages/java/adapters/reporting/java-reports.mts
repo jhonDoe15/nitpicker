@@ -28,7 +28,8 @@ import { sarifFindings } from './sarif/sarif-reports.mts';
 import { readCustomRuleFindings } from '../custom-rules/custom-rule-findings.mts';
 import { projectWideReport, reportModuleProjects } from '../../builds/project-wide.mts';
 import { applyRuleMessages } from '../../messages/rule-messages.mts';
-import { readKotlinFindings, requireKotlinManifest, sourceLocator } from './kotlin-reports.mts';
+import { readKotlinFindings, requireKotlinManifest } from './kotlin-reports.mts';
+import { sourceLocator } from '../source-locator/source-locator.mts';
 import {
   type Findings,
   type ModuleContext,
@@ -44,7 +45,7 @@ import {
   skippedFiles,
   skippedToolFindings,
 } from './skips/skipped-tools.mts';
-import { foreignKeyGate } from '../jpa/foreign-keys/key-gate.mts';
+import { foreignKeyGate } from '../schema/key-gate.mts';
 import { sequenceGate } from '../jpa/sequence-ids.mts';
 import { withoutSourceBackedSpotbugs } from './null-findings/spotbugs-log.mts';
 import { lazyNullFacts, type NullFacts } from './null-findings/never-returns.mts';
@@ -180,6 +181,7 @@ function moduleContextFindings(projectRoot: string, module: unknown, all: Module
     ...run,
     kotlin: preset === KOTLIN && fieldOf(moduleManifest, KOTLIN) === true,
     quick: options['quick'] === true,
+    buildIndex: options['buildIndex'],
     mutationOff: options['mutationOff'] === true,
     ...reportingOf(options, module, preset),
     mainCheckstyle: callUntyped(readMainCheckstyle, projectRoot, module, preset),

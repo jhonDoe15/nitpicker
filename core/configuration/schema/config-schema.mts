@@ -1,3 +1,4 @@
+import { textsOf } from '../../../shared/values/readers.mts';
 import { SCHEMA_KEY, THRESHOLD_KEYS, TYPESCRIPT_ONLY_KEYS } from '../../../shared/config.mts';
 import { factRuleSettings } from '../../../shared/project-rules/fact-rules.mts';
 import { conventionDefinitions } from '../../conventions/definitions.mts';
@@ -32,7 +33,8 @@ import {
 const PYTHON = 'python';
 const TYPESCRIPT = 'typescript';
 import { THRESHOLD_PRESETS, type SchemaTable } from '../views/schema-views.mts';
-import { toolKeysByPreset, tools, toolsByPreset } from './tools-schema.mts';
+import { keysByTool, tools, toolsByPreset } from './tools-schema.mts';
+import { toolSettingKeysOf } from '../tool-settings.mts';
 import { MAX_TIMER_MS, MINUTE_MS } from '../../../shared/analyzer-timeouts/analyzer-timeouts.mts';
 import { DESCRIPTORS } from '../../languages/descriptors.mts';
 
@@ -200,10 +202,10 @@ function forbidding(key: string, forbidden: readonly string[]): JsonSchema {
 }
 
 function toolRestrictions(preset: string): JsonSchema {
-  const forbidden = forbid(without(toolsByPreset[preset] ?? [], Object.keys(tools.properties)));
-  const narrowed = [...(toolKeysByPreset[preset] ?? [])].flatMap(
+  const forbidden = forbid(without(textsOf(toolsByPreset[preset]), Object.keys(tools.properties)));
+  const narrowed = [...toolSettingKeysOf(preset)].flatMap(
     ([tool, keys]): [string, JsonSchema][] => {
-      const extra = without(keys, Object.keys(tools.properties[tool]?.properties ?? {}));
+      const extra = without(keys, textsOf(keysByTool.get(tool)));
       return extra.length === 0 ? [] : [[tool, { properties: forbid(extra) }]];
     },
   );

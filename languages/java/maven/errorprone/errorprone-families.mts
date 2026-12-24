@@ -16,6 +16,7 @@ import {
   prepareErrorProne,
 } from './maven-errorprone.mts';
 import { isNoFittingJdk, skipWithoutJdk } from '../jdk/maven-jdk.mts';
+import { walkedRoots } from '../generated/walked-roots.mts';
 
 const NONE: ErrorProneFamilies = { families: [], finish: () => undefined };
 
@@ -68,7 +69,7 @@ function finishedAgain(context: ErrorProneContext): void {
  * path (as `runErrorProne` does), its sets then running together on their own.
  */
 export function errorProneFamilies(context: ErrorProneContext): ErrorProneFamilies {
-  const modular = isModular(javaFiles(context.module.sourceRoots));
+  const modular = isModular(javaFiles(walkedRoots(context.module, context.module.sourceRoots)));
   const skip = {
     reportDir: context.reportDir,
     file: ERROR_PRONE_SKIPPED,

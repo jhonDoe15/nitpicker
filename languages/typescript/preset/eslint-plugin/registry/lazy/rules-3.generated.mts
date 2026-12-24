@@ -147,6 +147,8 @@ export const partLoaders: RuleLoaders = {
     import('../../rules/react/effects/react-no-leaked-effect-resource.mts'),
   'react-no-literal-id-in-list-component': () =>
     import('../../rules/react/ids/react-no-literal-id-in-list-component.mts'),
+  'react-no-out-of-order-response': () =>
+    import('../../rules/react/responses/react-no-out-of-order-response.mts'),
   'react-no-random-key': () => import('../../rules/react/render/react-no-random-key.mts'),
   'react-no-render-side-effect': () =>
     import('../../rules/react/purity/react-no-render-side-effect.mts'),
@@ -156,6 +158,4 @@ export const partLoaders: RuleLoaders = {
     import('../../rules/react/purity/react-no-uncached-use-promise.mts'),
   'react-no-unstable-hook-dependency': () =>
     import('../../rules/react/hook-values/react-no-unstable-hook-dependency.mts'),
-  'react-no-unstable-memo-props': () =>
-    import('../../rules/react/memo-props/react-no-unstable-memo-props.mts'),
 };

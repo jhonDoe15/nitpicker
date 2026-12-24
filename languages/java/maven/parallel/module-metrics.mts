@@ -5,12 +5,12 @@ import { runJava } from '../programs/java-command.mts';
 import { compiledProgram } from '../programs/helper-programs.mts';
 import { skipWithoutJdk, sourceLevel, structureJava } from '../jdk/maven-jdk.mts';
 import { STRUCTURE_SKIPPED } from '../../adapters/reporting/skips/skipped-tools.mts';
-import { relativeTo } from '../module/module-paths.mts';
+import { relativeTo } from '../paths/module-paths.mts';
 import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
 import { writeJdepsReports } from '../../builds/classes/jdeps-reports.mts';
 import { callUntyped } from '../../adapters/typed/java-values.mts';
 import { fieldOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
-import { handWrittenRoots } from '../generated/generated-roots.mts';
+import { lintedRoots } from '../generated/walked-roots.mts';
 import { mavenModuleOf } from '../typed/maven-values.mts';
 import { environmentOf } from '../../builds/cpd/cpd-engine.mts';
 import { structureSteps } from '../../builds/structure/structure-engine.mts';
@@ -22,7 +22,7 @@ type MetricsOptions = Readonly<Record<string, unknown>> & { readonly reportDir: 
 
 export function* structureTask(options: MetricsOptions): EngineSteps<void> {
   const module = mavenModuleOf(options['module']);
-  const roots = handWrittenRoots(module, textsOf(module['sourceRoots']), options['configs'])
+  const roots = lintedRoots(module, textsOf(module['sourceRoots']), options['configs'])
     .filter((root) => existsSync(root))
     .map((root) => textOf(relativeTo(module.basedir, root)));
   const environment = options['environment'];

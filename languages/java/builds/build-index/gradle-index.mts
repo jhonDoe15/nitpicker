@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import type { EngineEnvironment } from '../../../../shared/engine/engine-run.mts';
 import { fieldOf, listOf, parseJson, textOf, textsOf } from '../../../../shared/values/readers.mts';
@@ -82,6 +82,7 @@ export function indexGradleBuild(
   engine?: Runner,
 ): void {
   warnOnFailure(() => {
+    rmSync(path.join(reportBase, INDEX_REPORT), { force: true });
     sendGradleBuild(reportBase, environment, engine);
   });
 }

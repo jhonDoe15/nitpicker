@@ -169,7 +169,7 @@ function projectStyleSource(
   function accepts(file: string): boolean {
     return !excluded.some((glob) => glob.test(file));
   }
-  return lazySource(() => filteredSource((useBase() ? base : head) ?? head, accepts));
+  return lazySource(() => filteredSource(base !== undefined && useBase() ? base : head, accepts));
 }
 
 function conventionContext({
@@ -225,10 +225,14 @@ function detectedConventions(
     style.project,
     { pinned: config.conventions, followsConfig: true },
   );
-  return fromProject(measured, style.derive?.(measured) ?? {}, {
-    pinned: config.conventions,
-    followsConfig: false,
-  });
+  return fromProject(
+    measured,
+    { ...style.derive?.(measured) },
+    {
+      pinned: config.conventions,
+      followsConfig: false,
+    },
+  );
 }
 
 function votedConventions(

@@ -1,3 +1,4 @@
+import type { EngineHost } from '../../shared/engine/engine-binary.mts';
 import type { NitpickerConfig } from '../../shared/values/config-types.mts';
 import type { Environment } from '../../shared/processes/environment.mts';
 
@@ -15,4 +16,5 @@ export type DoctorProject = {
   readonly config: NitpickerConfig;
   readonly environment: Environment;
   readonly analyzers?: ReadonlySet<string> | undefined;
+  readonly engineHost?: EngineHost | undefined;
 };

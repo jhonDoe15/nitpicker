@@ -39,12 +39,22 @@ const JVM = fileNamed(
   '^(?:gradle|buildSrc)/',
 );
 
+const RUST = fileNamed([
+  'Cargo\\.(?:toml|lock)',
+  'rust-toolchain(?:\\.toml)?',
+  '\\.?rustfmt\\.toml',
+  '\\.?clippy\\.toml',
+  '\\.?deny\\.toml',
+  '\\.cargo/(?:config|deny)(?:\\.toml)?',
+]);
+
 const BY_PRESET = new Map<string, RegExp>([
   ['typescript', JAVASCRIPT],
   ['javascript', JAVASCRIPT],
   ['python', PYTHON],
   ['java', JVM],
   ['kotlin', JVM],
+  ['rust', RUST],
 ]);
 
 function fromRoot(file: string, prefix: string): string | undefined {

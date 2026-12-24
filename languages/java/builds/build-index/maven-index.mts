@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { childrenAt, parseXml } from '../../../../shared/ingest/report-records.mts';
 import type { EngineEnvironment } from '../../../../shared/engine/engine-run.mts';
@@ -101,11 +101,13 @@ function moduleOf(module: MavenModule, planned: PlannedModule): IndexModule {
   };
 }
 
-function sendMavenBuild(
-  build: MavenBuild,
-  environment: EngineEnvironment,
-  engine: Runner | undefined,
-): void {
+type Send = {
+  readonly report: string;
+  readonly environment: EngineEnvironment;
+  readonly engine: Runner | undefined;
+};
+
+function sendMavenBuild(build: MavenBuild, { report, environment, engine }: Send): void {
   const planned = plannedOf(build);
   const everyId = build.built.map((module) => idOf(build.mavenRoot, module));
   const inactive = inactiveModules(build.mavenRoot, build.reactor).map((id) => ({
@@ -116,7 +118,7 @@ function sendMavenBuild(
     {
       planned: [...build.built.map(planned), ...inactive],
       modules: build.checked.map((module) => moduleOf(module, planned(module))),
-      report: path.join(build.mavenRoot, MAVEN_REPORT_DIRECTORY, INDEX_REPORT),
+      report,
     },
     environment,
     engine,
@@ -127,8 +129,11 @@ export function indexMavenBuild(
   build: MavenBuild,
   environment: EngineEnvironment,
   engine?: Runner,
-): void {
+): string {
+  const report = path.join(build.mavenRoot, MAVEN_REPORT_DIRECTORY, INDEX_REPORT);
+  rmSync(report, { force: true });
   warnOnFailure(() => {
-    sendMavenBuild(build, environment, engine);
+    sendMavenBuild(build, { report, environment, engine });
   });
+  return report;
 }

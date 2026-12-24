@@ -46,8 +46,11 @@ export function movedFolders({ baseFiles, renames }: FolderInput): Map<string, s
 export function mapFolder(directory: string, folders: ReadonlyMap<string, string>): string {
   const parts = directory.split('/');
   const lengths = Array.from({ length: parts.length }, (_, index) => parts.length - index);
-  const length = lengths.find((candidate) => folders.has(parts.slice(0, candidate).join('/')));
-  return length === undefined
-    ? directory
-    : [folders.get(parts.slice(0, length).join('/')) ?? '', ...parts.slice(length)].join('/');
+  for (const length of lengths) {
+    const moved = folders.get(parts.slice(0, length).join('/'));
+    if (moved !== undefined) {
+      return [moved, ...parts.slice(length)].join('/');
+    }
+  }
+  return directory;
 }

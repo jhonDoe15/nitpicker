@@ -7,6 +7,7 @@ import type { PlanProject } from '../../project-types.mts';
 const git = useGitFixtures();
 const PROJECT: PlanProject = {
   path: 'web',
+  folder: 'web',
   absolute: '/repo/web',
   repoPath: 'web',
   overlay: undefined,

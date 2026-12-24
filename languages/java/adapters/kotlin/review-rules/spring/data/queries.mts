@@ -9,7 +9,7 @@ import {
   NATIVE_QUERY,
   QUERY_ANNOTATIONS,
   SUPPRESS,
-} from './data-types.mts';
+} from '../types/data-types.mts';
 import { entityReceiver, inClearedLoop, repositoryReceiver } from './loops/loop-scopes.mts';
 import { rowsInMemory } from './rows/rows.mts';
 import type {

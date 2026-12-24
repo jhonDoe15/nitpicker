@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { detectConventions, followedHelpers } from './detect.mts';
 import { ignoredChoiceNote, validateConventions } from './settings.mts';
 import type { Convention } from './convention-types.mts';
@@ -105,4 +105,23 @@ it('names the listed options, or none, of an ignored or refused choice', () => {
   expect(() => {
     validateConventions({ 'demo.choice': 'z' }, [sized]);
   }).toThrow('"conventions.demo.choice" must be one of: , or another number of ');
+});
+
+describe('a choice of a convention that declares no option', () => {
+  const unlisted = {
+    id: 'demo.unlisted',
+    label: 'Demo unlisted',
+    kind: 'other',
+    fallback: 'a',
+    files: ['**/*.demo'],
+  };
+
+  it('is refused with an empty list of allowed options', () => {
+    expect(() => {
+      validateConventions({ [unlisted.id]: 'a' }, [unlisted]);
+    }).toThrow('"conventions.demo.unlisted" must be one of: ');
+    expect(ignoredChoiceNote(unlisted, { choice: 'b', from: 'the project' })).toBe(
+      'Ignoring the demo unlisted of b from the project: it must be ',
+    );
+  });
 });

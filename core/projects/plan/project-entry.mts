@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
+import { posixRelative } from '../../../shared/project-files/tree-walk.mts';
 import { CONFIG_FILE_NAME } from '../../../shared/config.mts';
 import { presetToDeclare as untypedPresetToDeclare } from '../../configuration/project-checks/preset-detection.mts';
 import { parseConfigFile } from '../../configuration/layers/layers.mts';
@@ -102,39 +103,36 @@ type OverlayInput = {
   readonly companion: boolean;
 };
 
+function presetPart(
+  { preset, detectedPreset }: ProjectEntry,
+  absolute: string,
+): Pick<ProjectOverlay, 'preset' | 'declared'> {
+  if (preset !== undefined) {
+    return { preset, declared: true };
+  }
+  const detected = detectedPreset ?? presetToDeclare({}, absolute)?.preset;
+  return detected === undefined ? {} : { preset: detected };
+}
+
 function overlayOf(
   entry: ProjectEntry,
   { absolute, root, excludes, companion }: OverlayInput,
 ): ProjectOverlay | undefined {
-  const preset = entry.preset === undefined ? presetToDeclare({}, absolute)?.preset : entry.preset;
-  const declared = entry.preset !== undefined;
-  const inherits =
-    entry.path === '.' ? undefined : path.relative(absolute, root).split(path.sep).join('/');
   const settings = companionSettings(entry, { absolute, companion });
-  const extra = {
+  const overlay: ProjectOverlay = {
+    ...presetPart(entry, absolute),
+    ...(excludes.length === 0 ? {} : { exclude: excludes }),
+    ...(entry.path === '.' ? {} : { inherits: posixRelative(absolute, root) }),
     ...(companion ? { companion } : {}),
     ...(entry.later === true ? { repositoryChecks: false as const } : {}),
     ...(settings === undefined ? {} : { settings }),
   };
-  if (
-    preset === undefined &&
-    excludes.length === 0 &&
-    inherits === undefined &&
-    Object.keys(extra).length === 0
-  ) {
-    return undefined;
-  }
-  return {
-    ...(preset === undefined ? {} : { preset, ...(declared ? { declared } : {}) }),
-    ...(excludes.length === 0 ? {} : { exclude: excludes }),
-    ...(inherits === undefined ? {} : { inherits }),
-    ...extra,
-  };
+  return Object.keys(overlay).length === 0 ? undefined : overlay;
 }
 
 function sharedFilesOf(absolute: string, repositoryRoot: string): string[] {
   return sharedConfigFiles(absolute, { repositoryRoot }).map(({ file }) =>
-    path.relative(repositoryRoot, file).split(path.sep).join('/'),
+    posixRelative(repositoryRoot, file),
   );
 }
 

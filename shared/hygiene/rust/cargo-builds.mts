@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { chainOf } from '../../traversal.mts';
-import { hasField, isText, listOf } from '../../values/readers.mts';
+import { hasField, isText, listOf, textOf } from '../../values/readers.mts';
 import { parsedToml, readSmallText, tableOf } from './cargo-crates.mts';
 import type { CargoCrate, ManifestEntry } from './cargo-crates.mts';
 
@@ -40,11 +40,9 @@ function logicalLines(text: string): string[] {
 
 function selectorsOf(line: string, directory: string): Selectors {
   return {
-    names: [...line.matchAll(NAME_SELECTOR)].flatMap(([, name]) => name ?? []),
-    manifests: [...line.matchAll(MANIFEST_SELECTOR)].flatMap(([, manifest]) =>
-      manifest === undefined
-        ? []
-        : [path.posix.dirname(path.posix.normalize(path.posix.join(directory, manifest)))],
+    names: [...line.matchAll(NAME_SELECTOR)].map(([, name]) => textOf(name)),
+    manifests: [...line.matchAll(MANIFEST_SELECTOR)].map(([, manifest]) =>
+      path.posix.dirname(path.posix.normalize(path.posix.join(directory, textOf(manifest)))),
     ),
     wholeWorkspace: WHOLE_WORKSPACE.test(line),
   };

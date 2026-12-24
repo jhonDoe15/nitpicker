@@ -146,6 +146,12 @@ public final class TypeInfo {
     return false;
   }
 
+  public boolean definesEquality() {
+    return lombokData
+        || Names.hasAnnotation(tree.getModifiers(), "EqualsAndHashCode")
+        || methods.stream().anyMatch(MethodInfo::isEquals);
+  }
+
   public boolean exported() {
     boolean visible = flags().contains(Modifier.PUBLIC);
     return outer == null ? visible : outer.exported() && (visible || outer.isInterface());

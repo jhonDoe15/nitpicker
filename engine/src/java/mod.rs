@@ -73,6 +73,7 @@ impl Java {
         rules.push(Box::new(security_matchers::SpringSecurityShadowedMatcher));
         rules.push(Box::new(validation::ConfigurationPropertiesNotValidated::default()));
         rules.push(Box::new(validation::NestedConstraintsNotCascaded::default()));
+        rules.push(Box::new(validation::ValidationProviderMissing::default()));
         rules.push(Box::new(validation::ServiceConstraintsNotValidated::default()));
         rules.push(Box::new(errorprone::ErrorProne));
         rules.push(Box::new(errorprone::call_audit::CallAudit));

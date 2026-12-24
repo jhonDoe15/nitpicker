@@ -16,6 +16,7 @@ export type Item = {
   references?: unknown;
   params?: unknown;
   calls?: unknown;
+  reads?: unknown;
 };
 
 export type Recorded = { types: Item[]; callables: Item[] };

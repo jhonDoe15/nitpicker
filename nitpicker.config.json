@@ -111,6 +111,11 @@
   "disable": ["mutation", "test-console"],
   "exceptions": [
     {
+      "rule": "nitpicker/no-shell-string-command",
+      "paths": ["core/doctor/doctor-checks.mts"],
+      "reason": "On Windows the Gradle and Maven launchers are batch files that start only through a shell. The caller passes the command and arguments already quoted by the same target functions that run the build."
+    },
+    {
       "rule": "large-file",
       "paths": ["engine/tests/rules/all.json"],
       "reason": "Generated list of the PMD XPath rules a Java run sends to the engine, which the engine tests read as one rule selection."
@@ -1133,7 +1138,7 @@
     {
       "rule": "nitpicker/no-prefix-without-boundary",
       "paths": [
-        "languages/java/adapters/kotlin/review-rules/blocking/type-names.mts",
+        "languages/java/adapters/kotlin/review-rules/spring/types/type-names.mts",
         "languages/java/adapters/reuse/kotlin-type-aliases.mts"
       ],
       "reason": "Every prefix passed in ends with its separator, so the check compares whole segments."

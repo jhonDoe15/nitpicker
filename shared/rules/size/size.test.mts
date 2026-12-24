@@ -261,3 +261,16 @@ describe('class limits', () => {
     ]);
   });
 });
+
+describe('a message key that names no check', () => {
+  it('is refused', () => {
+    const entry = { file: 'A.java', name: 'A', kind: 'class', methods: 30, start: 1 };
+
+    expect(() =>
+      classLimitFindings([entry], {
+        analyzerName: 'structure',
+        messageKeys: { classMethods: 'nowhere' },
+      }),
+    ).toThrow('"nowhere" is not a message key');
+  });
+});

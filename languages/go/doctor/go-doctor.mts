@@ -6,7 +6,7 @@ export function goDoctor(): readonly DoctorCheck[] {
     checked('go', undefined, () => {
       const pattern = /go version go(\d+(?:\.\d+)+)/u;
       return versionFound('go', {
-        version: reportedVersion('go', { args: ['version'], pattern }),
+        version: reportedVersion('go', { args: ['version'], pattern, shell: false }),
         at: 'go',
       });
     }),

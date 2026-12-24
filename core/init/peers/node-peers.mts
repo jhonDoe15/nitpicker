@@ -74,10 +74,10 @@ function javascriptApiTypeScript(): string {
   return `${TYPESCRIPT}@${cappedRange('^6', typescriptToolRange())}`;
 }
 
-export function vitestPeers(): VitestPeerTable {
-  const own = installedManifest(PACKAGE_ROOT, VITEST);
-  const digits = /\d+/u.exec(textOf(fieldOf(own, 'version')))?.[0] ?? '';
-  const major = Number.parseInt(digits, 10);
+export function vitestPeers(
+  own: unknown = installedManifest(PACKAGE_ROOT, VITEST),
+): VitestPeerTable {
+  const major = Number.parseInt(textOf(fieldOf(own, 'version')), 10);
   const vite = fieldOf(fieldOf(own, PEER_DEPENDENCIES), 'vite');
   return typeof vite === 'string' && Number.isFinite(major)
     ? { ...OTHER_VITEST_PEERS, [major]: { vite } }

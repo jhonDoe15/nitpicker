@@ -10,7 +10,7 @@ fn module_of(file: &str) -> String {
     stem.strip_suffix("/index").unwrap_or(stem).to_string()
 }
 
-fn relative(from: &str, specifier: &str) -> Option<String> {
+pub fn module_path(from: &str, specifier: &str) -> Option<String> {
     let mut parts: Vec<&str> = from.split('/').collect();
     parts.pop();
     for part in specifier.split('/') {
@@ -32,7 +32,7 @@ fn relative(from: &str, specifier: &str) -> Option<String> {
 
 fn origin(file: &Stated, name: &str) -> (String, String) {
     if let Some(import) = file.shapes.imports.iter().find(|import| import.local == name) {
-        let module = if import.module.starts_with('.') { relative(&file.file, &import.module) } else { None };
+        let module = if import.module.starts_with('.') { module_path(&file.file, &import.module) } else { None };
         return (module.unwrap_or_else(|| import.module.clone()), import.name.clone());
     }
     let local = file.shapes.locals.iter().any(|held| held == name);

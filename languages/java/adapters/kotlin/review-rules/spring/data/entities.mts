@@ -15,7 +15,7 @@ import {
   TO_MANY,
   TO_ONE,
   VERSION,
-} from './data-types.mts';
+} from '../types/data-types.mts';
 import type {
   Annotated,
   Annotation,

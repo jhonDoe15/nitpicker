@@ -1,5 +1,6 @@
-import { existsSync, lstatSync } from 'node:fs';
+import { existsSync, lstatSync, type Stats } from 'node:fs';
 import path from 'node:path';
+import { isAbsent } from '../filesystem.mts';
 import { neutralGit } from './git-command.mts';
 import { hasRepositoryMarker, inheritedRule, posixRelative } from './tree-walk.mts';
 import { byText } from '../text-order/by-text.mts';
@@ -80,8 +81,19 @@ function ownEntries(
   return [...kinds].filter(([file]) => !(file.endsWith('/') || isNested(path.posix.dirname(file))));
 }
 
+function statsOf(file: string): Stats | undefined {
+  try {
+    return lstatSync(file);
+  } catch (error) {
+    if (isAbsent(error)) {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
 function kindOf(file: string): string | undefined {
-  const stats = lstatSync(file, { throwIfNoEntry: false });
+  const stats = statsOf(file);
   if (stats?.isFile() === true) {
     return 'file';
   }

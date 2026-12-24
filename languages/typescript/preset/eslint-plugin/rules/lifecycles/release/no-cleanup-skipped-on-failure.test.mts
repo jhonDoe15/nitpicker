@@ -89,6 +89,10 @@ tester.run('no-cleanup-skipped-on-failure', rule, {
         },
       ],
     },
+    ...['this.cache?.clear', 'this?.cache.clear', 'this.cache.clear'].map((reset) => ({
+      ...inClass(`await this.a.close(); ${reset}();`),
+      errors: [{ messageId: 'sequential', data: { release: 'this.a.close()', skipped: reset } }],
+    })),
     invalid(inClass, 'await this.a.close(); await this.b.close();', [{ messageId: 'sequential' }]),
     invalid(inClass, 'await this.a.close(); this.client = null;', [{ messageId: 'sequential' }]),
     invalid(inClass, 'await this.a?.close(); this.items.clear();', [{ messageId: 'sequential' }]),

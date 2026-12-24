@@ -25,6 +25,8 @@ export type Case = {
   readonly at: readonly Spot[];
   readonly patch: string | undefined;
   readonly classpath: readonly Jar[];
+  readonly runtimeClasspath: readonly Jar[];
+  readonly fixedRuntimeClasspath: readonly Jar[];
   readonly processors: boolean;
   readonly gateFiles: readonly string[];
 };
@@ -111,6 +113,10 @@ function jarOf(value: unknown, what: string): Jar {
   return { url, sha256 };
 }
 
+function jarsOf(value: unknown, key: string, what: string): Jar[] {
+  return listOf(fieldOf(value, key)).map((jar) => jarOf(jar, what));
+}
+
 function commitIn(value: unknown, key: string, what: string): string | undefined {
   const found = fieldOf(value, key);
   if (found === undefined) {
@@ -148,7 +154,9 @@ function caseOf(value: unknown): Case {
     files: textsOf(fieldOf(value, 'files')).map((file) => inside(file, what)),
     at: listOf(fieldOf(value, 'at')).map((spot) => spotOf(spot, what)),
     patch: patch === undefined ? undefined : inside(textOf(patch), what),
-    classpath: listOf(fieldOf(value, 'classpath')).map((jar) => jarOf(jar, what)),
+    classpath: jarsOf(value, 'classpath', what),
+    runtimeClasspath: jarsOf(value, 'runtimeClasspath', what),
+    fixedRuntimeClasspath: jarsOf(value, 'fixedRuntimeClasspath', what),
     processors: fieldOf(value, 'processors') === true,
     gateFiles: textsOf(fieldOf(value, 'gateFiles')).map((file) => inside(file, what)),
   };
