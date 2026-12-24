@@ -11,7 +11,7 @@ fn of_source(name: &str, source: &str) -> Vec<String> {
 // names, `node` and `bun` and the workspace's own name are never unlisted.
 #[test]
 fn a_package_no_list_names_is_unlisted_once_per_file() {
-    let source = "import a from 'ghost/sub';\nimport 'ghost';\nimport 'node:fs';\nimport 'fs/promises';\n\
+    let source = "import a from 'ghost/sub';\nimport 'ghost';\nimport 'node:fs';\nimport '_http_agent';\n\
 import 'virtual:x';\nimport 'bun';\nimport 'fixture';\nexport * from '@scope/pkg/deep';\n";
     let wanted = ["src/index.ts unlisted ghost:1:15:14", "src/index.ts unlisted @scope/pkg:8:15:149"];
     assert_eq!(of_source("unlisted", source), wanted);
@@ -98,6 +98,7 @@ fn constructs_that_name_more_go_back() {
     assert!(of("template", "const a = require(`ghost`);\n").starts_with("a template literal in require()"));
     assert!(of("shell", "await $`tool run`;\n").starts_with("a shell script in a $ template"));
     assert!(of("through", "import '../node_modules/ghost/x';\n").starts_with("an import through node_modules"));
+    assert!(of("comment", "const a = /** @type {import('ghost').X} */ (0);\n").starts_with("an import in a comment"));
     assert!(of("inherited", "import 'constructor';\n").contains("which every JavaScript object has"));
 }
 
@@ -107,6 +108,54 @@ fn a_path_mapping_that_finds_nothing_goes_back() {
     let files = |source: &'static str| [PRIVATE, ("tsconfig.json", tsconfig), ("src/index.ts", source)];
     assert!(hand_back("mapped", &none(), &files("import '@/nope';\n")).contains("with tsconfig paths"));
     assert_eq!(issues("unmapped", &none(), &files("import 'ghost';\n")), ["src/index.ts unlisted ghost:1:8:7"]);
+}
+
+// knip maps names by the paths of the workspace's tsconfig in every file, one below another tsconfig too.
+#[test]
+fn a_name_only_the_outer_tsconfig_maps_goes_back() {
+    let files = [
+        PRIVATE,
+        ("tsconfig.json", r#"{"compilerOptions":{"paths":{"@app/*":["./src/*"]}}}"#),
+        ("src/index.ts", "import '../test/a';\n"),
+        ("test/tsconfig.json", r#"{"compilerOptions":{}}"#),
+        ("test/a.ts", "import '@app/x';\n"),
+        ("src/x.ts", ""),
+    ];
+    assert!(hand_back("outer-paths", &none(), &files).contains("with tsconfig paths"));
+}
+
+// knip also tries a relative name in each of the `rootDirs`.
+#[test]
+fn a_missing_name_with_root_dirs_goes_back() {
+    let tsconfig = ("tsconfig.json", r#"{"compilerOptions":{"rootDirs":["src","gen"]}}"#);
+    let files = |source: &'static str| [PRIVATE, tsconfig, ("src/index.ts", source), ("gen/b.ts", "")];
+    assert_eq!(hand_back("roots", &none(), &files("import './nope';\n")), "a tsconfig with rootDirs");
+}
+
+// knip parses a .js file without JSX, which leaves it the imports above the first element.
+#[test]
+fn jsx_in_a_js_file_goes_back() {
+    let manifest = r#"{"private":true,"main":"src/index.js"}"#;
+    let of =
+        |name: &str, source: &str| hand_back(name, &none(), &[("package.json", manifest), ("src/index.js", source)]);
+    assert!(of("jsx", "const a = <div/>;\nimport 'ghost';\n").starts_with("JSX in a file without"));
+    assert!(of("fragment", "const a = <>x</>;\n").starts_with("JSX in a file without"));
+}
+
+#[test]
+fn a_listed_package_that_is_a_project_file_is_used() {
+    let manifest = r#"{"name":"fixture","private":true,"main":"src/index.ts","dependencies":{"core":"1"}}"#;
+    let tsconfig = r#"{"compilerOptions":{"paths":{"core":["./src/core.ts"]}}}"#;
+    let files = [("package.json", manifest), ("tsconfig.json", tsconfig), ("src/index.ts", "import 'core';\n")];
+    let files: Vec<_> = files.into_iter().chain([("src/core.ts", "")]).collect();
+    assert!(issues("local", &none(), &files).is_empty());
+}
+
+#[test]
+fn a_name_through_the_own_exports_map_goes_back() {
+    let manifest = r#"{"name":"fixture","private":true,"main":"src/index.ts","exports":{".":"./src/index.ts"}}"#;
+    let files = [("package.json", manifest), ("src/index.ts", "import 'fixture/nope';\n")];
+    assert!(hand_back("own-map", &none(), &files).contains("through the package's own map"));
 }
 
 // The walk over the import graph follows no name with a query; knip follows it without one.

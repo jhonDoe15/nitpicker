@@ -230,7 +230,7 @@ fn unsupported(dir: &Path, config: &Value, manifest: &Value, plugins: &Value) ->
 }
 
 fn dependency_names(manifest: &Value) -> impl Iterator<Item = String> + '_ {
-    ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"]
+    handle::DEPENDENCY_LISTS
         .into_iter()
         .filter_map(|field| manifest.get(field).and_then(Value::as_object))
         .flat_map(|map| map.keys().cloned())
@@ -294,7 +294,7 @@ fn resolved_entry(tree: &Tree, manifest: &Value, input: &Value) -> Result<Option
     let Some(containing) = input["containingFile"].as_str() else { return Ok(None) };
     let kind = input["type"].as_str().unwrap_or_default();
     let specifier = input["specifier"].as_str().unwrap_or_default();
-    if matches!(specifier, "node" | "bun" | "deno") {
+    if handle::IGNORED_RUNTIME.contains(&specifier) {
         return Ok(None);
     }
     let containing = text_join(&tree.cwd, containing);
@@ -330,9 +330,7 @@ fn file_entry(tree: &Tree, input: &Value, specifier: &str, containing: &str) -> 
         Some(Value::String(dir)) if dir.starts_with('/') => Some(dir.as_str()),
         Some(_) => return hand("input with a relative dir"),
     };
-    let base_dir = dir.map_or_else(|| dirname(containing), str::to_string);
-    let file_path = if specifier.starts_with('/') { specifier.to_string() } else { text_join(&base_dir, specifier) };
-    let base_path = dir.map_or_else(|| containing.to_string(), |dir| text_join(dir, "file.ts"));
+    let (file_path, base_path) = handle::placed(specifier, containing, dir);
     let Some(found) = handle::resolve(&file_path, &base_path).filter(|found| !found.contains("node_modules")) else {
         return Ok(None);
     };
@@ -340,14 +338,6 @@ fn file_entry(tree: &Tree, input: &Value, specifier: &str, containing: &str) -> 
         Some(false) => Ok(Some(found)),
         Some(true) => Ok(None),
         None => hand("gitignore"),
-    }
-}
-
-fn dirname(path: &str) -> String {
-    match path.rfind('/') {
-        Some(0) => "/".to_string(),
-        Some(slash) => path[..slash].to_string(),
-        None => ".".to_string(),
     }
 }
 

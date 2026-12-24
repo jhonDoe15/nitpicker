@@ -126,6 +126,10 @@ pub(super) struct Issues {
 impl Issues {
     pub(super) fn new(cwd: &str, config: &Value) -> Result<Issues, Hand> {
         let read = |key: &str, production: bool| -> Result<Vec<Ignored>, Hand> {
+            let is_list = |value: &Value| value.as_array().is_some_and(|items| items.iter().all(Value::is_string));
+            if config.get(key).is_some_and(|value| !is_list(value)) {
+                return hand(format!("config {key} that is no list of texts"));
+            }
             let entries = listed(config, key, Vec::new());
             entries
                 .iter()
@@ -143,18 +147,6 @@ impl Issues {
             seen: HashSet::new(),
             issues: Vec::new(),
         })
-    }
-
-    /// An `ignore` input of a plugin (`addIgnoredDependencies` and its siblings).
-    pub(super) fn ignore(&mut self, input: &Value) -> Result<(), Hand> {
-        let entry = Ignored::new(input["specifier"].as_str().unwrap_or_default())?;
-        match input["issueType"].as_str() {
-            Some("dependencies" | "unlisted") => self.dependencies.push(entry),
-            Some("binaries") => self.binaries.push(entry),
-            Some("unresolved") => self.unresolved.push(entry),
-            _ => {}
-        }
-        Ok(())
     }
 
     pub(super) fn add(&mut self, issue: Issue) -> Result<(), Hand> {

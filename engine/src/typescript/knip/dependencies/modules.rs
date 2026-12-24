@@ -4,6 +4,7 @@
 //! workspace back.
 use super::issues::{Place, known};
 use super::manifest::Manifest;
+use crate::typescript::knip::configs::package_from_path;
 use crate::typescript::knip::files::{Globber, paths};
 use crate::typescript::knip::follow::handle::{self, package_name};
 use crate::typescript::knip::unused_exports::imports::Named;
@@ -43,7 +44,8 @@ pub(super) struct Resolver<'a> {
     globber: &'a Globber,
     manifest: &'a Manifest,
     reached: &'a HashSet<PathBuf>,
-    maps_paths: bool,
+    /// A file of the workspace folder: knip maps names by its `paths` in every file, below other tsconfigs too.
+    root: PathBuf,
 }
 
 /// `extensionAlias` of `util/resolve.ts`, without the extension itself.
@@ -64,12 +66,8 @@ impl<'a> Resolver<'a> {
         if tsconfig.contains("rootDirs") {
             return hand("a tsconfig with rootDirs");
         }
-        Ok(Resolver {
-            globber: &analysed.globber,
-            manifest,
-            reached: &analysed.reached,
-            maps_paths: tsconfig.contains("\"paths\""),
-        })
+        let root = Path::new(&analysed.cwd).join("package.json");
+        Ok(Resolver { globber: &analysed.globber, manifest, reached: &analysed.reached, root })
     }
 
     pub(super) fn imports(&self, file: &Path, named: &[Named]) -> Result<Imports, Hand> {
@@ -136,9 +134,6 @@ impl<'a> Resolver<'a> {
             }
             Found::Package(_) | Found::Nothing => followed.is_none(),
         };
-        if matches!(&found, Found::Package(name) if name == ".store") {
-            return hand("a package in a Yarn store");
-        }
         if agrees { Ok(found) } else { hand(format!("import {raw} resolves differently in {}", file.display())) }
     }
 
@@ -150,11 +145,12 @@ impl<'a> Resolver<'a> {
         let containing = file.to_string_lossy();
         if let Some(path) = handle::resolve(specifier, &containing) {
             return Ok(match path.contains("node_modules") {
-                true => Found::Package(attributed(specifier, file, &path)),
+                true => Found::Package(known(attributed(specifier, file, &path), "a package in a Yarn store")?),
                 false => Found::File(path),
             });
         }
-        if self.maps_paths && Modules::shared().is_mapped(specifier, file) {
+        let modules = Modules::shared();
+        if modules.is_mapped(specifier, file) || modules.is_mapped(specifier, &self.root) {
             return hand(format!("import {raw} with tsconfig paths in {}", file.display()));
         }
         let own = package_name(specifier).is_some_and(|name| self.manifest.name() == Some(name));
@@ -205,21 +201,14 @@ fn extension_of(path: &str) -> &str {
 
 /// `getAttributedPackageName`: the package a file in `node_modules` belongs to, or the name it is installed under
 /// where the import looks first, for a package installed as an alias.
-fn attributed(specifier: &str, containing: &Path, resolved: &str) -> String {
-    let installed = installed_package(resolved);
-    let Some(name) = package_name(specifier).filter(|name| *name != installed) else { return installed };
+fn attributed(specifier: &str, containing: &Path, resolved: &str) -> Option<String> {
+    let installed = package_from_path(resolved)?;
+    let Some(name) = package_name(specifier).filter(|name| *name != installed) else { return Some(installed) };
     for dir in containing.ancestors().skip(1) {
         let Ok(root) = std::fs::canonicalize(dir.join("node_modules").join(name)) else { continue };
-        return if Path::new(resolved).starts_with(&root) { name.to_string() } else { installed };
+        return Some(if Path::new(resolved).starts_with(&root) { name.to_string() } else { installed });
     }
-    installed
-}
-
-/// `getPackageNameFromFilePath` for a file below `node_modules/`.
-fn installed_package(path: &str) -> String {
-    let Some((_, rest)) = path.rsplit_once("node_modules/") else { return path.to_string() };
-    let count = if rest.starts_with('@') { 2 } else { 1 };
-    rest.split('/').take(count).collect::<Vec<_>>().join("/")
+    Some(installed)
 }
 
 /// `sanitizeSpecifier` of `util/modules.ts`: without a leading `!` or `-`, a loader suffix, a query, a fragment and

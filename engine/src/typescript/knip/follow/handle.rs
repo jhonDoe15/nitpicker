@@ -31,10 +31,8 @@ pub fn handle(input: &Value, cwd: &str, manifest: &Value) -> Handled {
     if specifier.contains("node_modules") || specifier.contains(['?', '#']) {
         return Handled::Pending("config input in node_modules, with a query or an import alias");
     }
-    let joinable = !matches!(specifier.chars().next(), Some('#' | '~' | '@' | '/'));
-    let base_dir = dir.map_or_else(|| dirname(&containing), str::to_string);
-    let file_path = if joinable { text_join(&base_dir, specifier) } else { specifier.to_string() };
-    let base_path = dir.map_or_else(|| containing.clone(), |dir| text_join(dir, "file.ts"));
+    let joinable = !specifier.starts_with(['#', '~', '@', '/']);
+    let (file_path, base_path) = placed(specifier, &containing, dir);
     if let Some(name) = package_name(specifier) {
         if manifest.get("name").and_then(Value::as_str) == Some(name) {
             return Handled::Pending("config input names the workspace itself");
@@ -61,6 +59,15 @@ pub fn handle(input: &Value, cwd: &str, manifest: &Value) -> Handled {
         Some(found) => found_file(found, cwd),
         None => Handled::Nothing,
     }
+}
+
+/// Where `handleInput` looks for `specifier`: its path, joined to the input's `dir` or to the folder of the file that
+/// names it unless it is absolute or an alias, and the file the path is resolved from.
+pub fn placed(specifier: &str, containing: &str, dir: Option<&str>) -> (String, String) {
+    let base_dir = dir.map_or_else(|| dirname(containing), str::to_string);
+    let is_whole = specifier.starts_with(['#', '~', '@', '/']);
+    let file_path = if is_whole { specifier.to_string() } else { text_join(&base_dir, specifier) };
+    (file_path, dir.map_or_else(|| containing.to_string(), |dir| text_join(dir, "file.ts")))
 }
 
 /// What knip does with a resolved path: a file inside the workspace that is not gitignored is the config file.
@@ -147,12 +154,14 @@ pub const OBJECT_KEYS: [&str; 12] = [
     "__proto__", "__defineGetter__", "__defineSetter__", "__lookupGetter__", "__lookupSetter__",
 ];
 
+pub const DEPENDENCY_LISTS: [&str; 4] =
+    ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"];
+
 pub fn is_listed(manifest: &Value, name: &str) -> bool {
-    let fields = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"];
     let listed =
         |field: &&str| manifest.get(*field).and_then(Value::as_object).is_some_and(|names| names.contains_key(name));
     let engine = manifest.get("engines").and_then(|engines| engines.get(name));
-    fields.iter().any(listed) || engine.is_some_and(truthy)
+    DEPENDENCY_LISTS.iter().any(listed) || engine.is_some_and(truthy)
 }
 
 fn truthy(value: &Value) -> bool {

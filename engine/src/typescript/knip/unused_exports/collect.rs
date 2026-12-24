@@ -11,12 +11,12 @@ use oxc_ast::ast::{
     Argument, ArrayExpressionElement, BindingPattern, Class, ClassType, ComputedMemberExpression, Declaration,
     ExportAllDeclaration, ExportDeclaration, ExportDefaultDeclaration, ExportDefaultDeclarationKind,
     ExportFromDeclaration, ExportNamedDeclaration, Expression, ExpressionStatement, ForInStatement, ForOfStatement,
-    Function, FunctionType, ImportDeclaration, ImportDeclarationSpecifier, ImportExpression, JSXMemberExpression,
-    JSXMemberExpressionObject, ModuleExportName, ObjectPropertyKind, Program, PropertyKey, Statement,
-    StaticMemberExpression, TSEnumDeclaration, TSEnumMemberName, TSExportAssignment, TSExternalModuleDeclaration,
-    TSGlobalDeclaration, TSImportEqualsDeclaration, TSImportType, TSNamespaceDeclaration, TSNamespaceExportDeclaration,
-    TSQualifiedName, TSTypeName, TSTypeQuery, TSTypeQueryExprName, TSTypeReference, TaggedTemplateExpression,
-    VariableDeclaration, VariableDeclarator,
+    Function, FunctionType, ImportDeclaration, ImportDeclarationSpecifier, ImportExpression, JSXElement, JSXFragment,
+    JSXMemberExpression, JSXMemberExpressionObject, ModuleExportName, ObjectPropertyKind, Program, PropertyKey,
+    Statement, StaticMemberExpression, TSEnumDeclaration, TSEnumMemberName, TSExportAssignment,
+    TSExternalModuleDeclaration, TSGlobalDeclaration, TSImportEqualsDeclaration, TSImportType, TSNamespaceDeclaration,
+    TSNamespaceExportDeclaration, TSQualifiedName, TSTypeName, TSTypeQuery, TSTypeQueryExprName, TSTypeReference,
+    TaggedTemplateExpression, VariableDeclaration, VariableDeclarator,
 };
 use oxc_ast_visit::{Visit, walk};
 use oxc_span::GetSpan;
@@ -319,7 +319,7 @@ impl<'s> Collector<'s> {
             lines: Lines::new(text),
             tags: Tags::new(program, text),
             locals: HashMap::new(),
-            facts: Facts::default(),
+            facts: Facts { names: Names::new(program, text), ..Facts::default() },
             aliased: Vec::new(),
             specifier_names: HashSet::new(),
             declared: HashMap::new(),
@@ -350,13 +350,6 @@ impl<'s> Collector<'s> {
     fn hand_back(&mut self, reason: &str) {
         if !self.facts.unclassified.iter().any(|name| name == reason) {
             self.facts.unclassified.push(reason.to_string());
-        }
-    }
-
-    /// A construct that names a package or a script in a way the dependency checks do not read.
-    fn gap(&mut self, reason: &'static str) {
-        if !self.facts.names.gaps.contains(&reason) {
-            self.facts.names.gaps.push(reason);
         }
     }
 
@@ -397,12 +390,10 @@ impl<'s> Collector<'s> {
         if specifier.is_empty() {
             return;
         }
-        let resolution = self.modules.classify(specifier, self.file);
-        if resolution == Resolution::Builtin {
-            return;
+        if !is_builtin(specifier) {
+            self.name(specifier, site);
         }
-        self.name(specifier, site);
-        let target = match resolution {
+        let target = match self.modules.classify(specifier, self.file) {
             Resolution::Builtin => return,
             Resolution::Project(target) => target,
             Resolution::Package(found) => {
@@ -934,7 +925,7 @@ impl<'s> Collector<'s> {
             && let [Argument::TemplateLiteral(_)] = call.arguments.as_slice()
         {
             self.hand_back(TEMPLATE_REQUIRE);
-            self.gap(TEMPLATE_REQUIRE);
+            self.facts.names.gap(TEMPLATE_REQUIRE);
             return;
         }
         if let Expression::Identifier(callee) = &call.callee
@@ -1073,7 +1064,7 @@ impl<'s> Collector<'s> {
             }
             (Expression::Identifier(callee), [Argument::TemplateLiteral(_)]) if callee.name == "require" => {
                 self.hand_back(TEMPLATE_REQUIRE);
-                self.gap(TEMPLATE_REQUIRE);
+                self.facts.names.gap(TEMPLATE_REQUIRE);
                 return;
             }
             _ => return self.destructure(declarator, init),
@@ -1242,9 +1233,19 @@ impl<'a> Visit<'a> for Collector<'_> {
 
     fn visit_tagged_template_expression(&mut self, it: &TaggedTemplateExpression<'a>) {
         if matches!(&it.tag, Expression::Identifier(tag) if tag.name == "$") {
-            self.gap("a shell script in a $ template");
+            self.facts.names.gap("a shell script in a $ template");
         }
         walk::walk_tagged_template_expression(self, it);
+    }
+
+    fn visit_jsx_element(&mut self, it: &JSXElement<'a>) {
+        self.facts.names.jsx(self.file);
+        walk::walk_jsx_element(self, it);
+    }
+
+    fn visit_jsx_fragment(&mut self, it: &JSXFragment<'a>) {
+        self.facts.names.jsx(self.file);
+        walk::walk_jsx_fragment(self, it);
     }
 
     fn visit_import_expression(&mut self, it: &ImportExpression<'a>) {

@@ -2,6 +2,7 @@
 //! `PackagePeeker` finds a dependency in the text.
 use super::issues::{Kind, Place};
 use crate::typescript::knip::enable::truthy;
+use crate::typescript::knip::follow::handle::DEPENDENCY_LISTS;
 use crate::typescript::knip::unused_files::{Hand, hand};
 use serde_json::{Map, Value};
 use std::collections::BTreeSet;
@@ -11,8 +12,6 @@ pub(super) struct Manifest {
     pub json: Value,
     text: String,
 }
-
-const LISTS: [&str; 4] = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"];
 
 impl Manifest {
     pub(super) fn read(dir: &Path) -> Result<Manifest, Hand> {
@@ -24,8 +23,13 @@ impl Manifest {
         };
         let manifest = Manifest { json, text };
         let is_map = |field: &str| manifest.json.get(field).is_none_or(|value| value.is_null() || value.is_object());
-        if let Some(field) = LISTS.iter().chain(&["peerDependenciesMeta", "engines"]).find(|field| !is_map(field)) {
+        if let Some(field) =
+            DEPENDENCY_LISTS.iter().chain(&["peerDependenciesMeta", "engines"]).find(|field| !is_map(field))
+        {
             return hand(format!("{field} of the manifest is not an object"));
+        }
+        if manifest.json.get("name").is_some_and(|name| !name.is_string()) {
+            return hand("a name of the manifest that is not text");
         }
         if manifest.json.get("workspaces").is_some() || dir.join("pnpm-workspace.yaml").exists() {
             return hand("a workspace with workspaces");
@@ -46,7 +50,7 @@ impl Manifest {
     }
 
     pub(super) fn lists(&self, name: &str) -> bool {
-        LISTS.iter().any(|field| self.has(field, name))
+        DEPENDENCY_LISTS.iter().any(|field| self.has(field, name))
     }
 
     /// `pkgName` of the workspace.

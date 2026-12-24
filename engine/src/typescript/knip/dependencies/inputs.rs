@@ -4,7 +4,6 @@
 use super::deputy::{Deputy, Reference};
 use super::issues::{Issue, Issues, Kind, known};
 use super::manifest::Manifest;
-use crate::typescript::knip::files::paths;
 use crate::typescript::knip::follow::handle::{self, IGNORED_RUNTIME};
 use crate::typescript::knip::scripts::text_join;
 use crate::typescript::knip::unused_files::{Analysed, Hand, hand};
@@ -20,7 +19,7 @@ pub(super) fn handle_all(
     for input in inputs("configInputs").chain(inputs("inputs")) {
         match input["type"].as_str().unwrap_or_default() {
             "entry" | "project" | "catalog" => {}
-            "ignore" => issues.ignore(input)?,
+            "ignore" => return hand("an ignore input of a plugin"),
             _ => handle_input(analysed, manifest, input, deputy, issues)?,
         }
     }
@@ -66,11 +65,8 @@ fn handle_input(
         return Ok(());
     }
     let dir = input.get("dir").and_then(Value::as_str);
-    let base_dir = dir.map_or_else(|| paths::dirname(&containing), str::to_string);
     let aliased = specifier.starts_with(['#', '~', '@']);
-    let path =
-        if aliased || specifier.starts_with('/') { specifier.to_string() } else { text_join(&base_dir, specifier) };
-    let base_path = dir.map_or_else(|| containing.clone(), |dir| text_join(dir, "file.ts"));
+    let (path, base_path) = handle::placed(specifier, &containing, dir);
     if handle::resolve(&path, &base_path).is_some_and(|found| !found.contains("node_modules")) {
         return Ok(());
     }

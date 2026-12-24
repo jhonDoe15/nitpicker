@@ -1,3 +1,4 @@
+mod config;
 mod imports;
 mod unused;
 

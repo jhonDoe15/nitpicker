@@ -2,6 +2,8 @@
 //! `imports.external` and `imports.unresolved`: where each one is written, whether it is type-only and whether the
 //! resolver found a file.
 use super::collect::SIDE_EFFECTS;
+use oxc_ast::ast::Program;
+use std::path::Path;
 
 /// Which loop of `getImportsAndExports` adds an import; knip runs `staticImports`, then `staticExports`, then walks
 /// the syntax tree.
@@ -57,6 +59,36 @@ pub(in crate::typescript::knip) struct Named {
 pub(in crate::typescript::knip) struct Names {
     pub named: Vec<Named>,
     pub gaps: Vec<&'static str>,
+}
+
+impl Names {
+    /// The gaps to see before the walk: knip reads imports from comments wherever they are.
+    pub(super) fn new(program: &Program, text: &str) -> Names {
+        let mut names = Names::default();
+        let comments = program.comments.iter();
+        if comments.filter_map(|it| text.get(it.span.start as usize..it.span.end as usize)).any(names_a_module) {
+            names.gap("an import in a comment");
+        }
+        names
+    }
+
+    /// A construct that names a package or a script in a way the dependency checks do not read.
+    pub(super) fn gap(&mut self, reason: &'static str) {
+        if !self.gaps.contains(&reason) {
+            self.gaps.push(reason);
+        }
+    }
+
+    /// JSX in a file knip parses without it: knip reads no more than the imports above it.
+    pub(super) fn jsx(&mut self, file: &Path) {
+        if file.extension().is_some_and(|extension| ["js", "mjs", "cjs"].iter().any(|plain| extension == *plain)) {
+            self.gap("JSX in a file without a JSX extension");
+        }
+    }
+}
+
+fn names_a_module(comment: &str) -> bool {
+    comment.contains("import(")
 }
 
 pub(super) fn identifier_of(identifier: Option<&str>) -> String {
