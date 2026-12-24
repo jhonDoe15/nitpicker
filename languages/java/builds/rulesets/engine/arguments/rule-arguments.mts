@@ -15,7 +15,6 @@ export const UNAWAITED_ASYNC_RULE = 'UnawaitedAsyncVerificationInTest';
 export const ENGINE_RUN = 'pmd-engine-run.json';
 const XPATH_RULE_KIND = '_XPath';
 
-/** A class path can be longer than a command line may be, so it goes into a run file. */
 function classpathArguments(reportDir: string, mainClasspath: readonly string[]): string[] {
   return mainClasspath.length === 0
     ? []

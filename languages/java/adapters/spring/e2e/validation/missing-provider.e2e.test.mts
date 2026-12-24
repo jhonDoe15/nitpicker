@@ -64,7 +64,7 @@ function addSources(module: string): void {
 }
 
 describe.skipIf(!enabled)('a Spring Boot application and its validation provider', () => {
-  let root = '';
+  let root: string;
 
   beforeAll(() => {
     root = mkdtempSync(path.join(tmpdir(), 'nitpicker-provider-'));
