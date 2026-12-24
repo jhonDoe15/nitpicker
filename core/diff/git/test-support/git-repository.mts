@@ -25,13 +25,20 @@ const HERMETIC_GIT_ENVIRONMENT = {
 export function fixtureGit(
   repositoryRoot: string,
   gitArguments: readonly string[],
-  { input }: { readonly input?: string | undefined } = {},
+  {
+    input,
+    indexFile,
+  }: { readonly input?: string | undefined; readonly indexFile?: string | undefined } = {},
 ): string {
   return execFileSync('git', gitArguments, {
     cwd: repositoryRoot,
     encoding: 'utf8',
     input,
-    env: { ...environmentWithoutGit(), ...HERMETIC_GIT_ENVIRONMENT },
+    env: {
+      ...environmentWithoutGit(),
+      ...HERMETIC_GIT_ENVIRONMENT,
+      ...(indexFile === undefined ? {} : { GIT_INDEX_FILE: indexFile }),
+    },
     maxBuffer: GIT_OUTPUT_BYTES,
     timeout: GIT_TIMEOUT_MS,
   });

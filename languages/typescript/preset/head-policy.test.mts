@@ -18,6 +18,7 @@ import {
   withHeadPolicyFile as untypedWithHeadPolicyFile,
 } from './head-policy.mts';
 import { useTemporaryProjects } from './test-support/temporary-projects.mts';
+import { environmentWithoutGit } from '../../../shared/test-support/git-free-environment.mts';
 
 type Section = Readonly<Record<string, unknown>>;
 type PolicySections = {
@@ -281,7 +282,7 @@ const { emptyProject: temporaryDirectory, projectWith } = useTemporaryProjects(
 );
 
 const gitFixtureEnvironment = {
-  ...process.env,
+  ...environmentWithoutGit(),
   GIT_CONFIG_GLOBAL: '/dev/null',
   GIT_CONFIG_NOSYSTEM: '1',
 };

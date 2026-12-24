@@ -81,18 +81,25 @@ fn is_process_member(node: Node, member: &str) -> bool {
 }
 
 fn is_current_folder(node: Node) -> bool {
-    node.is("CallExpression") && node.node("callee").is_some_and(|callee| is_process_member(callee, "cwd"))
+    let call = node.is("CallExpression") && node.node("callee").is_some_and(|callee| is_process_member(callee, "cwd"));
+    let here = node.is("Literal") && node.text("value").as_deref() == Some(".");
+    call || here || is_undefined(node)
+}
+
+fn is_undefined(node: Node) -> bool {
+    node.is("Identifier") && node.name().as_deref() == Some("undefined")
 }
 
 /// Whether the `env` option still carries the caller's variables: execa adds them unless told not to, Node only when
 /// the object spreads them.
-fn inherits(options: Node, execa: bool) -> bool {
+fn inherits<'v>(env: Env<'_, '_, 'v>, options: Node<'v>, execa: bool) -> bool {
     let extends = execa
         && property(options, "extendEnv")
             .and_then(|extend| extend.node("value"))
             .is_none_or(|value| value.get("value") != crate::typescript::rules::support::view::Value::Bool(false));
-    let Some(environment) = property(options, "env").and_then(|env| env.node("value")) else { return true };
-    if is_process_member(environment, "env") {
+    let value = property(options, "env").and_then(|entry| env.resolve_constant(entry.node("value")));
+    let Some(environment) = value else { return true };
+    if is_process_member(environment, "env") || is_undefined(environment) {
         return true;
     }
     environment.is("ObjectExpression")
@@ -106,12 +113,15 @@ fn inherits(options: Node, execa: bool) -> bool {
 /// Whether the call moves git to another folder and leaves it the caller's environment.
 fn moves_with_inherited_environment<'v>(env: Env<'_, '_, 'v>, run: &Run<'v>) -> bool {
     let Some(options) = env.resolve_constant(run.options) else { return run.command.moved && run.options.is_none() };
+    if options.is("ArrowFunctionExpression") || options.is("FunctionExpression") {
+        return run.command.moved;
+    }
     if !options.is("ObjectExpression") || options.nodes("properties").iter().any(|entry| entry.is("SpreadElement")) {
         return false;
     }
-    let folder = property(options, "cwd").and_then(|cwd| cwd.node("value"));
+    let folder = property(options, "cwd").and_then(|cwd| env.resolve_constant(cwd.node("value")));
     let moved = run.command.moved || folder.is_some_and(|folder| !is_current_folder(folder));
-    moved && inherits(options, run.execa)
+    moved && inherits(env, options, run.execa)
 }
 
 pub fn check(context: &mut Context) {
@@ -121,8 +131,7 @@ pub fn check(context: &mut Context) {
         return;
     }
     let temporary = TEMPORARY_FOLDER.is_match(source);
-    let test = TEST_CODE.is_match(context.display());
-    if !temporary && !test {
+    if !TEST_CODE.is_match(context.display()) {
         return;
     }
     let env = Env { scopes, source };
@@ -134,7 +143,7 @@ pub fn check(context: &mut Context) {
         let Some(run) = run(env, call, &method) else { continue };
         let changes = match run.command.verdict {
             Verdict::Writes => true,
-            Verdict::Unknown => temporary && test,
+            Verdict::Unknown => temporary,
             Verdict::Reads => false,
         };
         if changes && moves_with_inherited_environment(env, &run) {

@@ -57,9 +57,19 @@ function leaksEnvironment(context: SourceContext, run: Run): boolean {
   if (options === undefined) {
     return run.command.moved;
   }
+  if (
+    options.type === AST_NODE_TYPES.ArrowFunctionExpression ||
+    options.type === AST_NODE_TYPES.FunctionExpression
+  ) {
+    return run.command.moved;
+  }
   return (
     options.type === AST_NODE_TYPES.ObjectExpression &&
-    movesWithInheritedEnvironment(options, { moved: run.command.moved, execa: run.execa })
+    movesWithInheritedEnvironment(options, {
+      moved: run.command.moved,
+      execa: run.execa,
+      resolve: (node) => resolveConstant(context, node),
+    })
   );
 }
 
@@ -80,12 +90,11 @@ export const rule: TSESLint.RuleModule<'inherited'> = {
     if (!text.includes('git') || HANDLES_GIT_VARIABLES.test(text)) {
       return {};
     }
-    const temporary = TEMPORARY_FOLDER.test(text);
     const relative = path.relative(context.cwd, context.filename).split(path.sep).join('/');
-    const testCode = TEST_CODE.test(relative);
-    if (!temporary && !testCode) {
+    if (!TEST_CODE.test(relative)) {
       return {};
     }
+    const temporary = TEMPORARY_FOLDER.test(text);
     return trackedBindings('promisified-imports', (bindings) => ({
       CallExpression(node) {
         const method = calleeMethod(node.callee, bindings());
@@ -94,7 +103,7 @@ export const rule: TSESLint.RuleModule<'inherited'> = {
           return;
         }
         const { verdict } = run.command;
-        const changes = verdict === 'writes' || (verdict === 'unknown' && temporary && testCode);
+        const changes = verdict === 'writes' || (verdict === 'unknown' && temporary);
         if (changes && leaksEnvironment(context, run)) {
           context.report({ node, messageId: 'inherited' });
         }

@@ -24,15 +24,29 @@ function isProcessMember(node: TSESTree.Node, member: string): boolean {
   );
 }
 
-function isCurrentFolder(node: TSESTree.Node): boolean {
-  return node.type === AST_NODE_TYPES.CallExpression && isProcessMember(node.callee, 'cwd');
+function isUndefined(node: TSESTree.Node): boolean {
+  return node.type === AST_NODE_TYPES.Identifier && node.name === 'undefined';
 }
 
-function inherits(options: TSESTree.ObjectExpression, execa: boolean): boolean {
+function isCurrentFolder(node: TSESTree.Node): boolean {
+  return (
+    (node.type === AST_NODE_TYPES.CallExpression && isProcessMember(node.callee, 'cwd')) ||
+    (node.type === AST_NODE_TYPES.Literal && node.value === '.') ||
+    isUndefined(node)
+  );
+}
+
+type Resolve = (node: TSESTree.Node | undefined) => TSESTree.Node | undefined;
+
+function inherits(options: TSESTree.ObjectExpression, execa: boolean, resolve: Resolve): boolean {
   const extend = property(options, 'extendEnv');
   const extends_ = execa && !(extend?.type === AST_NODE_TYPES.Literal && extend.value === false);
-  const environment = property(options, 'env');
-  if (environment === undefined || isProcessMember(environment, 'env')) {
+  const environment = resolve(property(options, 'env'));
+  if (
+    environment === undefined ||
+    isProcessMember(environment, 'env') ||
+    isUndefined(environment)
+  ) {
     return true;
   }
   return (
@@ -47,11 +61,18 @@ function inherits(options: TSESTree.ObjectExpression, execa: boolean): boolean {
 
 export function movesWithInheritedEnvironment(
   options: TSESTree.ObjectExpression,
-  { moved, execa }: { readonly moved: boolean; readonly execa: boolean },
+  {
+    moved,
+    execa,
+    resolve,
+  }: { readonly moved: boolean; readonly execa: boolean; readonly resolve: Resolve },
 ): boolean {
   if (options.properties.some((entry) => entry.type === AST_NODE_TYPES.SpreadElement)) {
     return false;
   }
-  const folder = property(options, 'cwd');
-  return (moved || (folder !== undefined && !isCurrentFolder(folder))) && inherits(options, execa);
+  const folder = resolve(property(options, 'cwd'));
+  return (
+    (moved || (folder !== undefined && !isCurrentFolder(folder))) &&
+    inherits(options, execa, resolve)
+  );
 }

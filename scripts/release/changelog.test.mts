@@ -5,11 +5,12 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { writeReleaseChangelog } from './changelog.mts';
 import { temporaryRepositories } from '../test-support/temporary-repositories.mts';
+import { environmentWithoutGit } from '../../shared/test-support/git-free-environment.mts';
 
 const repository = temporaryRepositories('release-changelog-');
 const GIT_TIMEOUT_MS = 10_000;
 const HERMETIC_GIT = {
-  ...process.env,
+  ...environmentWithoutGit(),
   GIT_CONFIG_GLOBAL: '/dev/null',
   GIT_CONFIG_NOSYSTEM: '1',
   GIT_AUTHOR_NAME: 'Test',
