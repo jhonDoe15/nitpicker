@@ -167,3 +167,16 @@ describe('co-change dependencies', () => {
     );
   });
 });
+
+describe('imports from a file at the root', () => {
+  it('belong to no module', () => {
+    const run = joined({
+      'change-history': historyReport(),
+      coupling: publisher([{ from: 'main.ts', to: 'src/invoicing' }]),
+    });
+
+    expect(sentenceOf(run)).toBe(
+      'Neither imports the other, so what they share is not visible as a dependency.',
+    );
+  });
+});

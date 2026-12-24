@@ -6,6 +6,7 @@ import {
   sourceInputs,
   touchesInputs,
 } from './inputs.mts';
+import { hashConfigurationFiles } from './configuration-hash.mts';
 
 const modified = (path: string) => ({ path, kind: 'modified' });
 const typescript = sourceInputs(['ts', 'tsx']);
@@ -109,5 +110,13 @@ describe('touchesInputs', () => {
 
   it('treats an analyzer without declared inputs as reading everything', () => {
     expect(touchesInputs(undefined, modified('README.md'))).toBe(true);
+  });
+});
+
+describe('hashConfigurationFiles', () => {
+  it('refuses a file outside the package', () => {
+    expect(() => hashConfigurationFiles(import.meta.dirname, {}, ['../policy.mts'])).toThrow(
+      new Error('Configuration file ../policy.mts is outside the package'),
+    );
   });
 });
