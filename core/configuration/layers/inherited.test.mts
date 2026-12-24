@@ -2,6 +2,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useGitFixtures } from '../../diff/git/test-support/git-repository.mts';
 import { readLayeredConfig } from './read-layered.mts';
+import { inheritedLayers } from './inherited.mts';
 import type { FileMap } from '../../diff/git/test-support/fixture-files.mts';
 import type { NitpickerConfig, ProjectOverlay } from '../../../shared/values/config-types.mts';
 
@@ -139,5 +140,67 @@ describe('the root config of a monorepo as the base layer of each member', () =>
     });
 
     expect(member(root)).toEqual({ preset: 'javascript' });
+  });
+});
+
+describe('root configs a member does not inherit whole', () => {
+  it('leaves a root config that is not an object as it is', () => {
+    const root = repository({ 'nitpicker.config.json': '[]', 'packages/a/a.ts': '' });
+
+    expect(
+      inheritedLayers(path.join(root, 'packages/a'), { inherits: '../..' }).layers.map(
+        ({ config }) => config,
+      ),
+    ).toEqual([[]]);
+  });
+
+  it('labels a file the root extends by its own name', () => {
+    const root = repository({
+      'base.json': '{"thresholds":{"fileLines":250}}',
+      'nitpicker.config.json': '{"extends":"base.json","preset":"java"}',
+      'packages/a/a.ts': '',
+    });
+    const { layers, preset } = inheritedLayers(path.join(root, 'packages/a'), {
+      inherits: '../..',
+      memberPreset: 'java',
+    });
+
+    expect([preset, layers.map(({ label }) => label)]).toEqual([
+      'java',
+      ['base.json', '../../nitpicker.config.json'],
+    ]);
+  });
+});
+
+describe('root settings only partly valid for the member preset', () => {
+  const rule = { rule: 'file-lines-limit', paths: ['packages/a/x'], reason: 'r' };
+  const react = { rule: 'react-hooks/rules-of-hooks', paths: ['packages/a/x'], reason: 'r' };
+
+  function configFor(settings: object) {
+    const root = repository({
+      'nitpicker.config.json': JSON.stringify(settings),
+      'packages/a/a.py': '',
+    });
+    return inheritedLayers(path.join(root, 'packages/a'), {
+      inherits: '../..',
+      memberPreset: 'python',
+    }).layers.map(({ config }) => config);
+  }
+
+  it('keeps the list entries and table keys the preset knows', () => {
+    const precedence = ['project'];
+
+    expect(
+      configFor({
+        exceptions: [rule, react],
+        tools: { jscpd: { precedence }, knip: { precedence } },
+      }),
+    ).toEqual([{ exceptions: [{ ...rule, paths: ['x'] }], tools: { jscpd: { precedence } } }]);
+  });
+
+  it('drops a list or table of which nothing is left', () => {
+    expect(
+      configFor({ exceptions: [react], tools: { knip: { precedence: ['project'] } } }),
+    ).toEqual([{}]);
   });
 });

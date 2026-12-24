@@ -96,6 +96,15 @@ describe('changelogSection', () => {
   });
 });
 
+describe('the last section of a changelog without link definitions', () => {
+  it('runs to the end of the file', () => {
+    expect(changelogSection('## [1.0.0]\n\n- first\n- second\n', '1.0.0')).toEqual({
+      heading: '## [1.0.0]',
+      body: '- first\n- second',
+    });
+  });
+});
+
 describe('CHANGELOG.md', () => {
   const versions = changelogVersions(text);
   const lines = text.split('\n');

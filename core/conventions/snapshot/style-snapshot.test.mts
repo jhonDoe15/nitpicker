@@ -146,3 +146,15 @@ describe('the copy of the style files of the merge base', () => {
     snapshot.dispose();
   });
 });
+
+describe('a style file that extends a file the merge base lacks', () => {
+  it('is copied alone, and a named file is read inside the project folder', () => {
+    const snapshot = snapshotOf(
+      { 'app/ruff.toml': 'extend = "missing.toml"\n', 'app/house.xml': '<a/>' },
+      { projectDirectory: 'app', named: ['house.xml'] },
+    );
+
+    expect(copiedFiles(snapshot.get().path)).toEqual(['house.xml', 'ruff.toml']);
+    snapshot.dispose();
+  });
+});

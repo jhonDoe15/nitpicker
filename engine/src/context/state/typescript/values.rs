@@ -8,13 +8,27 @@ fn capital(name: &str) -> bool {
     name.starts_with(|c: char| c.is_ascii_uppercase())
 }
 
+pub(super) fn member_name(node: Node) -> Option<String> {
+    let property = node.node("property").filter(|_| node.is("MemberExpression"))?;
+    if node.flag("computed") {
+        let text = property.text("value").filter(|_| property.is("Literal"));
+        return text.map(|text| text.into_owned());
+    }
+    property.text("name").map(|name| name.into_owned())
+}
+
 impl Lower<'_> {
     pub(super) fn field_of(&self, node: Node) -> Option<(String, bool)> {
         if self.component {
             let name = node.text("name").filter(|_| node.is("Identifier"))?.into_owned();
             return (!self.local(&name) && self.fields.contains(&name)).then_some((name, false));
         }
-        let object = node.node("object").filter(|_| node.is("MemberExpression") && !node.flag("computed"))?;
+        if let Some(other) = self.known.get(&node.index) {
+            let name = member_name(node)?;
+            return self.fields.contains(&name).then_some((name, *other));
+        }
+        let member = node.is("MemberExpression") && !node.flag("computed") && !self.foreign;
+        let object = node.node("object").filter(|_| member)?;
         let property = node.node("property")?;
         let plain = property.text("name")?;
         let private = property.is("PrivateIdentifier");

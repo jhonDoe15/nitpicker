@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { nestedCheckout, useGitCheckouts } from '../diff/git/test-support/git-checkout.mts';
 import { useGitFixtures } from '../diff/git/test-support/git-repository.mts';
-import { staleExceptionLines } from './stale-exceptions.mts';
+import { renderClosingSections, staleExceptionLines } from './stale-exceptions.mts';
 
 const { createGitRepository } = useGitFixtures();
 const { gitCheckout } = useGitCheckouts();
@@ -109,5 +109,40 @@ describe('staleExceptionLines', () => {
       'exceptions[0] (duplicate-clone) matches no file: scratch/**',
       'exceptions[1] (duplicate-clone) matches no file: agent/**',
     ]);
+  });
+});
+
+describe('renderClosingSections', () => {
+  const report = {
+    summary: {},
+    newFindings: [],
+    resolvedFindings: [],
+    unchangedFindings: [],
+    changedMetrics: [],
+    toolErrors: [],
+  };
+  const rendered = (root: string, paths: string[]) =>
+    renderClosingSections(
+      {
+        options: { ruleFilters: [] },
+        config: { exceptions: paths.map((glob) => entry('duplicate-clone', [glob])) },
+        currentProjectRoot: root,
+      },
+      report,
+    );
+
+  it('words the note for one stale exception or several', () => {
+    const root = repository(['src/a.ts']);
+
+    expect(rendered(root, ['gone/**'])).toBe(
+      'Note: 1 exception matching no file (not failing; remove or fix it):\n' +
+        '  exceptions[0] (duplicate-clone) matches no file: gone/**\n',
+    );
+    expect(rendered(root, ['gone/**', 'lost/**'])).toBe(
+      'Note: 2 exceptions matching no file (not failing; remove or fix them):\n' +
+        '  exceptions[0] (duplicate-clone) matches no file: gone/**\n' +
+        '  exceptions[1] (duplicate-clone) matches no file: lost/**\n',
+    );
+    expect(rendered(root, [])).toBe('');
   });
 });

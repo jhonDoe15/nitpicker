@@ -38,7 +38,7 @@ export const SCENARIOS = [
   },
   {
     branch: 'threading',
-    title: 'reports a context passed whole through callables that read two of its six fields',
+    title: 'reports a context passed whole through callables that read one of its six fields',
     files: THREADING_FILES,
     expected: ['context-threading internal/orders/place.go descriptive'],
   },
