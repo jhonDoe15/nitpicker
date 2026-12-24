@@ -78,6 +78,16 @@ describe('Java HTML strings', () => {
     expect(java('String compare(String left) {\n  return "if a<b then " + left;\n}')).toEqual([]);
     expect(java('String row(String name) {\n  return "name: " + name;\n}')).toEqual([]);
   });
+
+  it('reads a word in angle brackets after a flag in usage text as a placeholder', () => {
+    const usage = (text: string) => java(`String usage(String name) {\n  return ${text};\n}`);
+
+    expect(usage('"usage: " + name + " --label <label>"')).toEqual([]);
+    expect(usage('String.format("%s --title=<title> --form <form>", name)')).toEqual([]);
+    expect(usage('"--label <label> <b>" + name + "</b>"')).toEqual([4]);
+    expect(kotlin('fun usage(name: String) = "$name --label <label>"')).toEqual([]);
+    expect(kotlin('fun usage(name: String) = "<label>$name</label>"')).not.toEqual([]);
+  });
 });
 
 describe('Java HTML strings with values that cannot hold user data', () => {
