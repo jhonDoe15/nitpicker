@@ -6,6 +6,7 @@ import { calleeName, literalValue } from '../../typed/syntax-views.mts';
 import { namesIn, referencedNames } from '../repeats/loop-names.mts';
 import type { EnclosingLoop } from '../shapes/loop-shapes.mts';
 import { changingNames, ownNames, passNodes } from '../bounded/pass-changes.mts';
+import { measuresItem } from './slice-bounds.mts';
 
 type Slice = TSESTree.CallExpression & { readonly callee: TSESTree.MemberExpression };
 
@@ -72,10 +73,11 @@ function movesAlong(slice: Slice, found: EnclosingLoop, context: Context): boole
   const sourceNames = referencedNames(source, visitorKeys);
   const changing = changingNames(found, context);
   const walked = walksOver(source, found);
-  const moves = slice.arguments.some((bound, position) =>
-    [...referencedNames(bound, visitorKeys)].some(
-      (name) => !sourceNames.has(name) && ((position === 0 && walked) || changing.has(name)),
-    ),
+  const moves = slice.arguments.some(
+    (bound, position) =>
+      [...referencedNames(bound, visitorKeys)].some(
+        (name) => !sourceNames.has(name) && ((position === 0 && walked) || changing.has(name)),
+      ) && !measuresItem(bound, source, found, context),
   );
   if (!moves) {
     return false;

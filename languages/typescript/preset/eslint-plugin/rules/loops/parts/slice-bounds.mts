@@ -1,0 +1,119 @@
+import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
+import ts from 'typescript';
+import type { Context } from '../../security/security-values.mts';
+import { hasOnlyTypeFlags } from '../../support/checked-types.mts';
+import { calleeName } from '../../typed/syntax-views.mts';
+import { passNodes, targetNames, writtenTarget } from '../bounded/pass-changes.mts';
+import { isReference, patternNames } from '../repeats/loop-names.mts';
+import {
+  assignedBindings,
+  type Binding,
+  declaredBindings,
+  picksItem,
+  takesPicked,
+} from '../repeats/picked-items.mts';
+import type { EnclosingLoop } from '../shapes/loop-shapes.mts';
+
+type Found = (node: TSESTree.Node) => boolean;
+
+const CONVERSIONS = new Set(['Number', 'parseInt', 'parseFloat', 'get']);
+const ARITHMETIC = 'Math';
+
+function itemPatterns({ callback, loop }: EnclosingLoop): readonly TSESTree.Node[] {
+  if (callback !== undefined) {
+    return callback.params.slice(0, 1);
+  }
+  const walks =
+    loop.type === AST_NODE_TYPES.ForOfStatement || loop.type === AST_NODE_TYPES.ForInStatement;
+  return walks && loop.left.type === AST_NODE_TYPES.VariableDeclaration
+    ? loop.left.declarations.map(({ id }) => id)
+    : [];
+}
+
+function counterPatterns({ callback, loop }: EnclosingLoop): readonly TSESTree.Node[] {
+  if (callback !== undefined) {
+    return callback.params.slice(1);
+  }
+  return loop.type === AST_NODE_TYPES.ForStatement &&
+    loop.init?.type === AST_NODE_TYPES.VariableDeclaration
+    ? loop.init.declarations.map(({ id }) => id)
+    : [];
+}
+
+function isMeasure(node: TSESTree.Node): boolean {
+  if (node.type === AST_NODE_TYPES.MemberExpression) {
+    return calleeName(node) === 'length';
+  }
+  if (node.type !== AST_NODE_TYPES.CallExpression) {
+    return false;
+  }
+  const { callee } = node;
+  const computes =
+    callee.type === AST_NODE_TYPES.MemberExpression && calleeName(callee.object) === ARITHMETIC;
+  return !computes && !CONVERSIONS.has(calleeName(callee));
+}
+
+function isStep(node: TSESTree.Node): boolean {
+  return node.type !== AST_NODE_TYPES.AssignmentExpression || node.operator !== '=';
+}
+
+function isReadOf(node: TSESTree.Node, name: string): boolean {
+  const { parent } = node;
+  const written = parent?.type === AST_NODE_TYPES.AssignmentExpression && parent.left === node;
+  return !written && calleeName(node) === name;
+}
+
+function steppedNames(
+  nodes: readonly TSESTree.Node[],
+  bindings: readonly Binding[],
+  context: Context,
+): string[] {
+  const { visitorKeys } = context.sourceCode;
+  return nodes.flatMap((node) => {
+    const target = writtenTarget(node);
+    const names = target === undefined ? [] : targetNames(target);
+    return isStep(node)
+      ? names
+      : names.filter((name) =>
+          takesPicked([node], bindings, {
+            picks: (each) => isReadOf(each, name),
+            visitorKeys,
+          }),
+        );
+  });
+}
+
+function isIndex(node: TSESTree.Node): boolean {
+  const { parent } = node;
+  return (
+    parent?.type === AST_NODE_TYPES.MemberExpression && parent.computed && parent.property === node
+  );
+}
+
+export function measuresItem(
+  bound: TSESTree.Node,
+  source: TSESTree.Node,
+  found: EnclosingLoop,
+  context: Context,
+): boolean {
+  const { visitorKeys } = context.sourceCode;
+  const nodes = passNodes(found, visitorKeys);
+  const bindings = [...declaredBindings(nodes), ...assignedBindings(nodes)];
+  const holds = (node: TSESTree.Node, picks: Found): boolean =>
+    takesPicked([node], bindings, { picks, visitorKeys });
+  const items = new Set(itemPatterns(found).flatMap(patternNames));
+  const isItem: Found = (node) =>
+    picksItem(node) ||
+    (isReference(node) &&
+      items.has(node.name) &&
+      !hasOnlyTypeFlags(context, node, ts.TypeFlags.NumberLike));
+  if (!holds(bound, (node) => isMeasure(node) && holds(node, isItem))) {
+    return false;
+  }
+  const moving = new Set([
+    ...counterPatterns(found).flatMap(patternNames),
+    ...steppedNames(nodes, bindings, context),
+    ...targetNames(source),
+  ]);
+  return !holds(bound, (node) => moving.has(calleeName(node)) && !isIndex(node));
+}

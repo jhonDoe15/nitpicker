@@ -1,5 +1,6 @@
 //! `part-slices.mts`: a slice that moves along a list from pass to pass, or cuts the list down, and holds more than
 //! one item. A slice of the text of one item is none.
+use super::bounds::measures_item;
 use super::has_array_type;
 use crate::typescript::rules::collections::loops::Site;
 use crate::typescript::rules::loop_repeats::bounded::pass_changes::{changing_names, own_names, pass_nodes};
@@ -67,9 +68,8 @@ fn moves_along(types: &RefCell<Types>, slice: &Slice, found: &Site) -> Option<bo
     let changing = changing_names(types, found)?;
     let walked = walks_over(slice.source, found);
     let moves = slice.bounds.iter().enumerate().any(|(position, bound)| {
-        referenced_names(*bound)
-            .iter()
-            .any(|name| !source_names.contains(name) && ((position == 0 && walked) || changing.contains(name)))
+        let changes = |name| !source_names.contains(name) && ((position == 0 && walked) || changing.contains(name));
+        referenced_names(*bound).iter().any(changes) && !measures_item(types, *bound, slice.source, found)
     });
     if !moves {
         return Some(false);
