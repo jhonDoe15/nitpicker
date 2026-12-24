@@ -6,6 +6,7 @@ import { type Logger } from './origins/logger-origins.mts';
 import { logReceiver, presentLibraries, presentLogger } from './logger-calls.mts';
 import { literalText as messageText } from '../analysis/node/call-text.mts';
 import { placeholderCount } from './placeholders.mts';
+import { clippedText } from '../text-truncation/clipped-text.mts';
 
 type MessageId = 'droppedValues' | 'missingValues' | 'winstonSplat' | 'winstonExtra';
 type RuleContext = Readonly<TSESLint.RuleContext<MessageId, []>>;
@@ -17,7 +18,7 @@ function valuesText(context: RuleContext, values: Arguments): string {
   return values
     .map((value) => {
       const text = context.sourceCode.getText(value);
-      return `\`${text.length > MAX_VALUE_TEXT ? `${text.slice(0, MAX_VALUE_TEXT)}...` : text}\``;
+      return `\`${clippedText(text, MAX_VALUE_TEXT)}\``;
     })
     .join(', ');
 }

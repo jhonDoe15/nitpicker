@@ -26,14 +26,13 @@ export function optionAccepts(
     return false;
   }
   const type = checker.getTypeOfSymbolAtLocation(property, node);
-  const accepts: unknown = Reflect.get(checker, 'isTypeAssignableTo');
-  const literalType: unknown = Reflect.get(checker, 'getStringLiteralType');
+  const accepts = Reflect.get(checker, 'isTypeAssignableTo');
+  const literalType = Reflect.get(checker, 'getStringLiteralType');
   if (typeof accepts !== 'function' || typeof literalType !== 'function') {
     return true;
   }
-  return Boolean(
-    Reflect.apply(accepts, checker, [Reflect.apply(literalType, checker, [literal]), type]),
-  );
+  const literalOfText: unknown = Reflect.apply(literalType, checker, [literal]);
+  return Object.is(Reflect.apply(accepts, checker, [literalOfText, type]), true);
 }
 
 export function hasOnlyKeys(

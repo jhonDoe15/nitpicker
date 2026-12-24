@@ -21,9 +21,13 @@ function propsPasses(props: TypeScript.Expression | undefined): Passes {
 
 function factoryPasses(call: TypeScript.CallExpression): Passes {
   const [, props, ...children] = call.arguments;
-  if (call.arguments.some(ts.isSpreadElement)) return allPasses();
+  if (call.arguments.some(ts.isSpreadElement)) {
+    return allPasses();
+  }
   const passes = propsPasses(props);
-  if (children.length > 0) passes.names.add('children');
+  if (children.length > 0) {
+    passes.names.add('children');
+  }
   return passes;
 }
 
@@ -31,7 +35,9 @@ function handleFactory(call: TypeScript.CallExpression, state: ReferenceState): 
   const first = call.arguments[0];
   const type = first && unwrapExpression(first);
   const target = referencedComponent(type, state);
-  if (target === undefined || type === undefined) return;
+  if (target === undefined || type === undefined) {
+    return;
+  }
   consume(type, state);
   record({ target, state, kind: 'call', passes: factoryPasses(call) });
 }
@@ -50,8 +56,11 @@ export function handleElementCall(
   name: string | undefined,
   state: ReferenceState,
 ): void {
-  if (name === CLONE_ELEMENT) handleCloneForAnyComponent(call, state);
-  else handleFactory(call, state);
+  if (name === CLONE_ELEMENT) {
+    handleCloneForAnyComponent(call, state);
+  } else {
+    handleFactory(call, state);
+  }
 }
 
 export function handleDefaultProps(

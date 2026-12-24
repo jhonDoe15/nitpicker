@@ -185,10 +185,11 @@ function helperClears(
   if (owner === undefined) {
     return [];
   }
+  const wanted = new Set<string | undefined>(names);
   return nodesIn(owner)
     .filter(
       (node): node is FunctionNode =>
-        isFunctionNode(node) && node !== fn && names.includes(functionName(node)),
+        isFunctionNode(node) && node !== fn && wanted.has(functionName(node)),
     )
     .flatMap((helper) => clearsIn(sourceCode, helper.body, binding));
 }

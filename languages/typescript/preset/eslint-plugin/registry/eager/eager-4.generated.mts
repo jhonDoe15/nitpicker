@@ -1,3 +1,4 @@
+import { rule as ruleReleaseListenersOnClose } from '../../rules/lifecycles/handles/release-listeners-on-close.mts';
 import { rule as ruleReportModuleLoadEffects } from '../../rules/modules/report-module-load-effects.mts';
 import { rule as ruleRequireAbortSignalForwarding } from '../../rules/cancellation/abort-signal/require-abort-signal-forwarding.mts';
 import { rule as ruleRequireAtomicUpdates } from '../../rules/wrapped/require-atomic-updates.mts';
@@ -29,6 +30,7 @@ import { rule as ruleUnboundedReactiveFanOut } from '../../rules/concurrency/rea
 import { rule as ruleUntestedRoundTrip } from '../../rules/round-trips/untested-round-trip.mts';
 
 export const partRules = {
+  'release-listeners-on-close': ruleReleaseListenersOnClose,
   'report-module-load-effects': ruleReportModuleLoadEffects,
   'require-abort-signal-forwarding': ruleRequireAbortSignalForwarding,
   'require-atomic-updates': ruleRequireAtomicUpdates,

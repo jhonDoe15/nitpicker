@@ -17,6 +17,7 @@ import {
   timeoutBindings,
   timeoutOf,
 } from './operations/timeout-entries.mts';
+import { clippedText } from '../text-truncation/clipped-text.mts';
 
 type Scope = ClientScope & TimeoutBindings;
 type RaceTimeout = Race & { readonly timeout: string; readonly losers: readonly TSESTree.Node[] };
@@ -29,7 +30,7 @@ const ADVICE =
 
 function calleeText(context: Context, call: TSESTree.CallExpression): string {
   const text = context.sourceCode.getText(call.callee).replaceAll(/\s+/gu, ' ');
-  return text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}...` : text;
+  return clippedText(text, MAX_TEXT);
 }
 
 function isAbandoned(scope: Scope, call: TSESTree.CallExpression, race: Race): boolean {

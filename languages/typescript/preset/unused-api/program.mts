@@ -50,7 +50,9 @@ function configError(diagnostics: readonly TypeScript.Diagnostic[]): Error {
 
 function parseConfig(configPath: string, projectRoot: string): TypeScript.ParsedCommandLine {
   const configFile = ts.readConfigFile(configPath, (file) => ts.sys.readFile(file));
-  if (configFile.error !== undefined) throw configError([configFile.error]);
+  if (configFile.error !== undefined) {
+    throw configError([configFile.error]);
+  }
   const parsed = ts.parseJsonConfigFileContent(
     configFile.config,
     ts.sys,
@@ -59,7 +61,9 @@ function parseConfig(configPath: string, projectRoot: string): TypeScript.Parsed
     configPath,
   );
   const errors = parsed.errors.filter(({ code }) => code !== NO_INPUTS);
-  if (errors.length > 0) throw configError(errors);
+  if (errors.length > 0) {
+    throw configError(errors);
+  }
   return parsed;
 }
 

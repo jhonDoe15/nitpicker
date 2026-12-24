@@ -1,3 +1,4 @@
+import { exceptionHint } from '../../../../../../shared/rules/exceptions.mts';
 import { describe, expect, it } from 'vitest';
 import {
   type ProjectFiles,
@@ -73,8 +74,10 @@ describe('duplicate-definition', () => {
     expect(rows(findings)).toEqual(
       names.map((name) => ['duplicate-definition', `src/${name}.ts`, 'duplicate:LIMIT']),
     );
-    expect(findings[0]?.message).toMatch(
-      /^LIMIT is also defined with the same value in src\/b\.ts, src\/c\.ts, src\/d\.ts and 1 more\./u,
+    expect(findings[0]?.message).toBe(
+      `LIMIT is also defined with the same value in src/b.ts, src/c.ts, src/d.ts and 1 more. ` +
+        `Keep one definition and import it. ` +
+        exceptionHint('duplicate-definition', 'src/a.ts'),
     );
   });
 
@@ -149,8 +152,9 @@ describe('duplicate-definition', () => {
       ['src/b.ts', 'duplicate:double'],
       ['src/b.ts', 'duplicate:total'],
     ]);
-    expect(findings[0]?.message).toMatch(
-      /^double is also defined with the same code in src\/b\.ts\./u,
+    expect(findings[0]?.message).toBe(
+      `double is also defined with the same code in src/b.ts. Keep one definition and import it. ` +
+        exceptionHint('duplicate-definition', 'src/a.ts'),
     );
   });
 

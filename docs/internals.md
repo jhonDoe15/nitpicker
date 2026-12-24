@@ -289,6 +289,7 @@ a flag.
 
 - **Identities.** `file:<path>`, so a file already on the base stays unchanged and only an added one is new.
 - **Migrations.** `migrations/` holds the migration rules. `createHygieneAnalyzers` adds `--baseline-root <base project root>` to the head run only, so the base side (and a cached base result) never reports `migration-order`. The head run lists the base's tracked files with the same `exclude`, groups migrations by folder (`migrationSets`: Flyway, Prisma and numbered or dated (`2024_01_01_...`) files in a `migrations`, `migration` or `drizzle` folder, keyed by file or folder name, `.up.sql`/`.down.sql` as one) and compares an added name against the newest base name the head still has, part by part as integers. Alembic (`versions/*.py`) and Django (`<app>/migrations/NNNN_*.py`; parents are the dependencies on the app's own label, which is the folder name unless the folder's dependencies name its migrations under another label) become revision graphs (`revisionGraphs`, read from both checkouts). When the head graph has more leaves than the base (at least two), an added node with one parent, or none, whose parent already has a child on the base and on the head is reported, while merge nodes, Alembic `branch_labels` and Django `replaces` are skipped. Identities are `migration-order|<folder>|<name>` and `migration-hardcoded-name|<path>|<form>`.
+- **Migrations on the engine.** `migration-changed` and `migration-not-null` are `nitpicker-engine migrations` (`engine/src/migrations/`), called by `migrations/engine/` with the tracked files of both checkouts when the base has a migration file. `migration-not-null` replays each migration folder in version order, so a table counts as holding rows only when a migration that the base already has created it, and it reports only for PostgreSQL: a `postgres` folder decides first, then another database's folder or syntax, then the drivers of the nearest manifest above the migration, else PostgreSQL syntax in the folder. A code migration between two SQL files counts as filling the columns added before it. Identities are `<rule>|<path>|<message>`.
 - **Schema.** `schema/` holds `foreign-key-index`: `migration-schema.mjs` turns each migration file into the foreign keys and indexes it creates (`statements/` reads SQL through a small tokenizer, Liquibase XML and YAML, and Alembic operations; code migrations contribute their string literals as SQL), `prisma-schema.mjs` reads Prisma models, `sources/sqlc-schemas.mjs` finds the schema files sqlc configs name, and `database-kind.mjs` skips migrations whose nearest manifests with a database driver name only MySQL or MariaDB drivers.
 - **Field limits.** `limits/` holds `field-limit-mismatch`: the extractors turn each source into facts (`columns/` for SQL, Liquibase XML, Alembic, Prisma and Drizzle; `classes/` for JVM, TypeScript decorator, Python and Go models; `validators/` for zod-style schemas and Spring validators; `spec/` for OpenAPI and JSON Schema), `compare.mjs` joins facts that share an entity and field name (union-find over normalised names), and `field-limits.mjs` reports unbounded, loose and spec-versus-validation cases. `request-bound.mjs` approximates request binding by the names a write-handling file mentions. The identity carries the compared limits.
 - **Sizes.** `git ls-files -s` and `git cat-file --batch-check` size the committed blob of each regular file, so an LFS pointer is small and a symlink or submodule is not sized.
@@ -687,12 +688,13 @@ defect, and their thresholds are explicit here.
 ## Engine call sites (`engine/src/context/calls/`)
 
 What every caller does around each call, for rules that judge an interface from all of its callers.
-`nitpicker-engine call-sites --out <file> --project <folder> --files <list> [--language typescript|java]
-[--tests <list>] [--entries <list>]` reads TypeScript and JavaScript (the default) or Java (Rust follows, #4998).
+`nitpicker-engine call-sites --out <file> --project <folder> --files <list> [--language typescript|java|rust]
+[--tests <list>] [--entries <list>]` reads TypeScript and JavaScript (the default), Java or Rust.
 `--files` must list every source file of the project: a caller in a file that is not listed cannot be seen.
 `--tests` lists the test files and `--entries` the files whose functions a framework or a tool calls by name. The output
 is the engine header with `handBacks`, then `language`, `functions` and `library`. TypeScript also takes `--packages`,
-the file the code model takes. Java is described under [Java call sites](#java-call-sites); the fields below are shared.
+the file the code model takes. See [Java call sites](#java-call-sites) and [Rust call sites](#rust-call-sites); the fields
+below are shared.
 
 - `functions`: function declarations and functions held by a variable. Methods of classes and objects are not listed.
   Each is `{ file, line, name, exported, params, returnType, asynchronous, incomplete, calls }`. `params` holds
@@ -767,6 +769,37 @@ listed neither in `--files` nor in `--other` are not seen.
 `evals/rule-proof/call-sites/oracle-java.mts <classes> <facts>` checks the answers against the invoke instructions of
 the compiled classes (compile with `-g`): every instruction that calls a method with a complete caller list must be one
 of its calls, and every listed call must have an instruction.
+
+### Rust call sites
+
+Rust takes `--published <list>` (files whose `pub` functions code outside the project may call) and `--other <list>`.
+Modules and `use` paths are read from the sources and `Cargo.toml`; nothing is compiled.
+
+- `functions`: free functions of modules. Methods and associated functions are not listed, and neither is a function
+  declared inside another function. `exported` is any `pub`, `asynchronous` an `async fn`, `catch` always `null`.
+- `uses`: a `?` is a `method` named `?`, followed by what happens to the value. A block's last expression takes the
+  block's use; in a function body it is `returned`. A `match`, `if let` or `let ... else` that binds part of the
+  value is `opaque`; one that binds nothing is a `check`.
+- `incomplete` reasons: `annotated` (any attribute but lint, `cfg`, `inline`, documentation and similar), `called from
+  outside Rust`, `called by a framework or tool` (`main` of a crate root and `--entries`), `published`, `its module is
+  not found`, `declared more than once`, `used as a value`, `named in a string` (in an attribute), `named in a macro`,
+  `named in another file`, `named by a file that was not read`, `a use of it does not resolve` and `only tests call
+  it`.
+- `library`: calls by path into crates outside the sources: `package` is the crate, `member` the rest of the path and
+  `constructs` a tuple struct or variant. Method calls are not listed, and neither are calls into path
+  dependencies.
+- Calls written in the arguments of the usual expression macros (`assert!`, `format!`, `vec!`, `matches!` and the
+  like) are read, with literal `args` only and `uses` `opaque`. A function named in another macro is incomplete.
+
+Functions of the same name in separate crates of a package are kept apart. A file that no module declaration reaches
+has no known module, and a path into a crate or module the model cannot place leaves the functions of that name
+incomplete.
+
+Known limits: code a procedural or declarative macro writes is not seen, and the time grows with the square of the
+statements in one function, so generated functions with thousands of them take tens of seconds.
+
+`evals/rule-proof/call-sites/oracle-rust.mts <project> <facts> <lsif>` checks the answers against the references of
+`rust-analyzer lsif <project>`.
 
 ## Engine code model (`engine/src/context/`)
 

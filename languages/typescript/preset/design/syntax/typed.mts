@@ -11,7 +11,7 @@ export const syntaxChildren: (node: TypeScript.Node) => TypeScript.Node[] = unty
 
 const effectiveFlags: unknown = Reflect.get(api, 'getEffectiveModifierFlags');
 
-const combinedFlags: unknown = Reflect.get(api, 'getCombinedModifierFlags');
+const combinedFlags = Reflect.get(api, 'getCombinedModifierFlags');
 
 function combinedModifierFlags(node: TypeScript.Node): number {
   const flags: unknown =
