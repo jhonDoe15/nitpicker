@@ -1,5 +1,5 @@
   <rule name="UnclosedInlineResource" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
-        message="This closeable (a stream, reader, writer, channel, JAR or ZIP file, class loader or JDBC connection) is opened and used in the same expression, as the receiver of a call, an argument or a loop source, so nothing closes it: each call leaks a file handle or a connection, and on Windows the file stays locked. Open it in a try-with-resources header and use the variable (try (InputStream in = resource.getInputStream()) ... in.readAllBytes()). Returning it, storing it in a field of a closeable class, or passing it to a closeable wrapper (new BufferedReader(new InputStreamReader(in))) that is itself owned also matches. In-memory types (ByteArrayInputStream, StringReader, StringWriter, a closeable built from a byte or char array, with int offsets or lengths at most), streams owned elsewhere (System.in, a Socket, a Process, a servlet response), connections the framework binds to the transaction (the borrowedFactories property) and calls that close their argument (the closingSinks property) are not reported.">
+        message="This closeable (a stream, reader, writer, channel, JAR or ZIP file, class loader or JDBC connection) is opened and used in the same expression, as the receiver of a call, an argument or a loop source, so nothing closes it: each call leaks a file handle or a connection, and on Windows the file stays locked. Open it in a try-with-resources header and use the variable (try (InputStream in = resource.getInputStream()) ... in.readAllBytes()). Returning it, storing it in a field of a closeable class, or passing it to a closeable wrapper (new BufferedReader(new InputStreamReader(in))) that is itself owned also matches. In-memory types (ByteArrayInputStream, StringReader, StringWriter, a closeable built from a byte or char array, with int offsets or lengths at most), streams owned elsewhere (System.in, a Socket, a Process, a servlet response), clients handed to the constructor of an object that is returned or stored in a field, connections the framework binds to the transaction (the borrowedFactories property) and calls that close their argument (the closingSinks property) are not reported.">
     <priority>3</priority>
     <properties>
       <property name="borrowedFactories" type="List[String]"
@@ -18,6 +18,11 @@ let $closeable := 'java.lang.AutoCloseable',
                 'com.fasterxml.jackson.core.JsonGenerator', 'tools.jackson.core.JsonParser',
                 'tools.jackson.core.JsonGenerator', 'java.util.concurrent.ExecutorService',
                 'java.net.http.HttpClient'),
+    (: a closeable of these is read by the constructor it is handed to; any other is kept by a returned or stored object :)
+    $consumed := ('java.io.InputStream', 'java.io.OutputStream', 'java.io.Reader', 'java.io.Writer',
+                  'java.io.RandomAccessFile', 'java.nio.channels.Channel', 'java.nio.file.DirectoryStream',
+                  'java.sql.Statement', 'java.sql.ResultSet', 'java.util.Scanner', 'java.util.Formatter',
+                  'java.util.zip.ZipFile'),
     $owners := ('java.lang.Process', 'java.net.Socket', 'java.util.zip.ZipFile',
                 'javax.servlet.ServletRequest', 'javax.servlet.ServletResponse',
                 'jakarta.servlet.ServletRequest', 'jakarta.servlet.ServletResponse'),
@@ -49,6 +54,14 @@ let $closeable := 'java.lang.AutoCloseable',
     }
 return //(MethodCall | ConstructorCall)[$fresh(., $fresh)]
   [not(self::MethodCall/*[1][$fresh(., $fresh)])]
+  [not(parent::ArgumentList/parent::ConstructorCall[
+         parent::ReturnStatement
+         or parent::VariableDeclarator/parent::FieldDeclaration
+         or parent::AssignmentExpression/*[1]
+              [self::FieldAccess[*[1][self::ThisExpression]]
+               or self::VariableAccess[@Name = ancestor::ClassBody[1]/FieldDeclaration/VariableDeclarator/VariableId/@Name]
+                   [not(@Name = ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration]//VariableId/@Name)]]
+       ]) or (some $t in $consumed satisfies pmd-java:typeIs($t))]
   [parent::MethodCall[not(@MethodName = 'close')]
    or parent::ForeachStatement
    or parent::ArgumentList[not(parent::ExplicitConstructorInvocation)]

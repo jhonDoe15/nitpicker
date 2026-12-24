@@ -293,7 +293,7 @@ fn a_wait_bounded_by_a_visible_timeout_an_await_or_its_callback_is_not_reported(
 /// sockets built from a port.
 #[test]
 fn inline_resources_bound_sunk_or_in_memory_are_not_reported() {
-    let expected = [44, 44, 50, 57, 57, 58, 59, 59, 63, 63, 64, 65, 65, 70, 70, 72, 76, 83, 90, 90, 94, 98];
+    let expected = [50, 58, 63, 63, 64, 65, 65, 70, 70, 72, 76, 83, 90, 90, 94, 98];
     assert_eq!(lines_of("UnclosedInlineResource", "inline-resources"), expected);
 }
 
