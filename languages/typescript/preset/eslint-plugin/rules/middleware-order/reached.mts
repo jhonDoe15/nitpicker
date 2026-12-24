@@ -192,14 +192,18 @@ function singleText(sources: Sources, argument: TSESTree.Node): string | undefin
     : namedText(sources, argument, root);
 }
 
+function enqueueElements(pending: TSESTree.Node[], array: TSESTree.ArrayExpression): void {
+  for (const element of array.elements.filter((element) => element !== null)) {
+    pending.push(element);
+  }
+}
+
 function textOf(sources: Sources, argument: TSESTree.Node): string | undefined {
   const pending = [argument];
   const texts: (string | undefined)[] = [];
   for (const node of pending) {
     if (node.type === AST.ArrayExpression) {
-      for (const element of node.elements.filter((element) => element !== null)) {
-        pending.push(element);
-      }
+      enqueueElements(pending, node);
     } else {
       texts.push(singleText(sources, node));
     }
