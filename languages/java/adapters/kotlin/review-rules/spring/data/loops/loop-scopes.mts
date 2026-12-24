@@ -1,7 +1,7 @@
 import { present } from '../../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { ENTITY_MANAGER, group } from '../../spring-types.mts';
 import { elementOf, isCollectionType } from '../../view/member-types.mts';
-import { ENTITY_WRITES } from '../data-types.mts';
+import { ENTITY_WRITES } from '../../types/data-types.mts';
 import type { InvocationFact, ScopeFact, SpringView } from '../../typed/spring-shapes.mts';
 
 export const ITERATING: Set<string | undefined> = group([

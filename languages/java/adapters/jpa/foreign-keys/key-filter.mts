@@ -4,7 +4,7 @@ import type { JpaFilterOptions, SourceIndex } from '../jpa-types.mts';
 import { blankLiterals } from '../../review-rules/java-sources.mts';
 import { braceDepths } from '../fetches/graph-texts.mts';
 import { classIndex, readSource, superclassOf } from '../jpa-source-filters.mts';
-import { FOREIGN_KEY_RULE, foreignKeyGate } from './key-gate.mts';
+import { FOREIGN_KEY_RULE, foreignKeyGate } from '../../schema/key-gate.mts';
 import { CLASS_DECLARATION_NAME } from '../../../../../shared/patterns/text-patterns.mts';
 
 const pathInside: (root: string, file: string) => string | undefined = insideProject;

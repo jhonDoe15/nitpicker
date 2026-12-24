@@ -2,16 +2,16 @@ import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { byCodeUnits } from '../../../core/scope/mutation-scope.mts';
-import { compareFindings } from '../../../core/diff/comparison/compare.mts';
-import { parseAnalyzerReport } from '../../../core/diff/comparison/finding-schema.mts';
-import { fieldOf, parseJson, textOf } from '../../../shared/values/readers.mts';
-import { withoutRouteFields } from '../../../core/exceptions/test-support/route-check.mts';
-import type { TrackedFinding } from '../../../core/diff/comparison/model/finding-types.mts';
-import { findingsOf, trackedFindingsOf, type JavaFinding } from '../adapters/typed/java-values.mts';
-import { defined } from './test-support/defined.mts';
-import { prefixedFinding, readModuleFindings, readModuleReport } from './java-modules.mts';
-import { registerTemporaryRoots } from '../../../core/test-support/temporary-roots.mts';
+import { byCodeUnits } from '../../../../core/scope/mutation-scope.mts';
+import { compareFindings } from '../../../../core/diff/comparison/compare.mts';
+import { parseAnalyzerReport } from '../../../../core/diff/comparison/finding-schema.mts';
+import { fieldOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
+import { withoutRouteFields } from '../../../../core/exceptions/test-support/route-check.mts';
+import type { TrackedFinding } from '../../../../core/diff/comparison/model/finding-types.mts';
+import { findingsOf, trackedFindingsOf, type JavaFinding } from '../typed/java-values.mts';
+import { defined } from '../../builds/test-support/defined.mts';
+import { prefixedFinding, readModuleFindings, readModuleReport } from './module-report.mts';
+import { registerTemporaryRoots } from '../../../../core/test-support/temporary-roots.mts';
 
 const ROUTE =
   'If this is intended, add {"rule":"function-lines-limit","paths":["src/main/java/demo/Big.java"],"function":"Big.big","reason":"..."} to "exceptions" in nitpicker.config.json.';

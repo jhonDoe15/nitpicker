@@ -1,6 +1,6 @@
 import { WRITE_VERB } from '../../transactions/writes.mts';
 import { report, symbolOf } from '../../spring-scopes.mts';
-import { BATCH_WRITES, STANDARD_WRITES } from '../data-types.mts';
+import { BATCH_WRITES, STANDARD_WRITES } from '../../types/data-types.mts';
 import { saveInLoopHelpers } from './saves-in-loop.mts';
 import { loopVariable, oneElement, oneElementSource, queryUpdate } from './updates.mts';
 import {

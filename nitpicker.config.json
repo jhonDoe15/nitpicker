@@ -1138,7 +1138,7 @@
     {
       "rule": "nitpicker/no-prefix-without-boundary",
       "paths": [
-        "languages/java/adapters/kotlin/review-rules/blocking/type-names.mts",
+        "languages/java/adapters/kotlin/review-rules/spring/types/type-names.mts",
         "languages/java/adapters/reuse/kotlin-type-aliases.mts"
       ],
       "reason": "Every prefix passed in ends with its separator, so the check compares whole segments."

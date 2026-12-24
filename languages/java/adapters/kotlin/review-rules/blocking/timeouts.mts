@@ -12,7 +12,7 @@ import type {
 import type { FindingFactory, ReviewFinding } from '../typed/review-finding-types.mts';
 import { NON_SUSPENDING_STANDARD } from './blocking-catalog.mts';
 import { classifyBlocking } from './classify.mts';
-import { resolverFor } from './type-names.mts';
+import { resolverFor } from '../spring/types/type-names.mts';
 
 const COOPERATIVE_REFERENCES = new Set(['isActive', 'coroutineContext']);
 const COROUTINES_PACKAGE = 'kotlinx.coroutines.';

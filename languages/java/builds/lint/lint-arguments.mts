@@ -3,7 +3,7 @@ import path from 'node:path';
 import { factOrThrow, jarFacts } from '../jar-facts/jar-facts.mts';
 import type { LintPlan } from '../typed/lint-plan.mts';
 import { optionalText } from '../../../../shared/values/readers.mts';
-import { languageLevel, lintCompatible, lintCompiler } from './javac-options.mts';
+import { languageLevel, lintCompatible, lintCompiler } from '../javac/javac-options.mts';
 
 export const MAIN_CATEGORIES = '-Xlint:rawtypes,unchecked,deprecation,removal,cast';
 export const TEST_CATEGORIES = '-Xlint:rawtypes,unchecked,removal,cast';

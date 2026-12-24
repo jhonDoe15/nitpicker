@@ -1,5 +1,5 @@
 import type { LintPlan } from '../../typed/lint-plan.mts';
-import { lintCompiler } from '../javac-options.mts';
+import { lintCompiler } from '../../javac/javac-options.mts';
 
 const CHANGES_OUTPUT = ['-XD', '-Xdiags:', '-Xplugin:'];
 

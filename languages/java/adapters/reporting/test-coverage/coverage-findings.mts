@@ -17,12 +17,8 @@ import {
   sourceTextReader,
   structureFunctions,
 } from '../function-locator.mts';
-import {
-  jacocoSourceRoots,
-  kotlinGeneratedFilter,
-  sourceFileOf,
-  sourceLocator,
-} from '../kotlin-reports.mts';
+import { jacocoSourceRoots, kotlinGeneratedFilter } from '../kotlin-reports.mts';
+import { sourceFileOf, sourceLocator } from '../../source-locator/source-locator.mts';
 import { callUntyped } from '../../typed/java-values.mts';
 import { fieldOf, listOf, textOf, textsOf } from '../../../../../shared/values/readers.mts';
 

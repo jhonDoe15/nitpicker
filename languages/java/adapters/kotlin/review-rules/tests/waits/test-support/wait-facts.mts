@@ -3,7 +3,7 @@ import {
   wait as baseWait,
   type FunctionFact,
   type WaitFact,
-} from '../test-support/facts.mts';
+} from '../../../test-support/facts.mts';
 
 type LooseParameter = { name: string; type: string; inlining?: string | undefined };
 

@@ -74,6 +74,7 @@ export const LATER_GROUPS: readonly Group[] = [
     typescript: 'nitpicker/no-unchecked-response-json',
     python: 'unchecked-response-json',
     go: 'go-rules/unchecked-response-json',
+    rust: 'no-unchecked-response-json',
   },
   {
     jvm: 'NanOnlyGuard',

@@ -6,7 +6,7 @@ import { inModule } from '../../../builds/paths/module-path.mts';
 import { isGeneratedSourcePath } from '../../generated/generated-sources.mts';
 import { readSpringArchFindings } from '../../spring-arch/spring-arch.mts';
 import { featureFaceMatcher } from '../../spring-arch/contract-types.mts';
-import { sourceFileOf, sourceLocator } from '../kotlin-reports.mts';
+import { sourceFileOf, sourceLocator } from '../../source-locator/source-locator.mts';
 import { callUntyped } from '../../typed/java-values.mts';
 import { insideFolder } from '../../../../../shared/paths/contained-path.mts';
 import {

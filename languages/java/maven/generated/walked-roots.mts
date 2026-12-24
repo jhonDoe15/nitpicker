@@ -1,6 +1,7 @@
 import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { isDirectory } from '../../../../shared/filesystem.mts';
+import { depthFirst } from '../../../../shared/traversal.mts';
 import { textsOf } from '../../../../shared/values/readers.mts';
 import {
   buildDirectoryOf,
@@ -21,15 +22,18 @@ function isWalked(entry: string): boolean {
 }
 
 function withoutInner(root: string, apart: readonly string[]): string[] {
-  const inner = apart.filter((directory) => strictlyInside(root, directory));
-  if (inner.length === 0 || !existsSync(root)) {
-    return [root];
+  function holdsInner(directory: string): boolean {
+    return apart.some((inner) => strictlyInside(directory, inner)) && existsSync(directory);
   }
-  return readdirSync(root)
-    .map((name) => path.join(root, name))
-    .filter((child) => isWalked(child) && !inner.includes(child))
-    .toSorted()
-    .flatMap((child) => withoutInner(child, inner));
+  function childrenOf(directory: string): string[] {
+    return holdsInner(directory)
+      ? readdirSync(directory)
+          .map((name) => path.join(directory, name))
+          .filter((child) => isWalked(child) && !apart.includes(child))
+          .toSorted()
+      : [];
+  }
+  return [...depthFirst(root, childrenOf)].filter((directory) => !holdsInner(directory));
 }
 
 export function walkedRoots(module: SourceLocation, roots: readonly string[]): string[] {

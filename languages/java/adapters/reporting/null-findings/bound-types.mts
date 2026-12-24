@@ -1,4 +1,4 @@
-import { lastSegment } from '../../kotlin/review-rules/blocking/type-names.mts';
+import { lastSegment } from '../../kotlin/review-rules/spring/types/type-names.mts';
 import {
   PARENTHESES as PARENTHESES_UNTYPED,
   balancedEnd as balancedEndUntyped,

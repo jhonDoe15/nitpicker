@@ -10,7 +10,7 @@ import { CATCH_LOG_MESSAGE, catchLogViolations } from '../../../source/catch-log
 import { hasAssertion } from '../../../source/assertions.mts';
 import { testMethods } from '../../../source/test-methods.mts';
 import { swallowedCatchBlocks } from '../scan/rules/catches.mts';
-import { maskKotlinSource } from './kotlin-literals.mts';
+import { maskKotlinSource } from '../../../source/kotlin/kotlin-literals.mts';
 import { kotlinFiles } from './kotlin-suppressions.mts';
 
 export const TEST_ASSERTION_MESSAGE =

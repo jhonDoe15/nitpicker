@@ -7,7 +7,7 @@ import {
 } from '../../../../core/scope/mutation-scope.mts';
 import { sourceFileOf } from '../kotlin/java-classes.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
-import { posix } from '../../builds/lint/lint-staging.mts';
+import { posix } from '../../builds/javac/lint-staging.mts';
 import { appendAll } from '../../../../shared/lists/lists.mts';
 
 type PitScope = {

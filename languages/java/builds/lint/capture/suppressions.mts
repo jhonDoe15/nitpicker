@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { SUPPRESS_WARNINGS } from '../lint-staging.mts';
+import { SUPPRESS_WARNINGS } from '../../javac/lint-staging.mts';
 
 const LATIN1 = 'latin1';
 const STRING_LITERAL = /"((?:[^"\\]|\\.)*)"/gu;

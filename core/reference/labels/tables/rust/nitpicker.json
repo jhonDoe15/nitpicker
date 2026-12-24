@@ -11,6 +11,7 @@
   "rust-rules/no-moving-image-in-tests": ["tests", "reliability"],
   "rust-rules/no-shared-temp-path-in-tests": ["tests", "reliability"],
   "rust-rules/no-http-client-without-timeout": ["reliability"],
+  "rust-rules/no-unchecked-response-json": ["bug", "reliability"],
   "rust-rules/no-test-without-assertion": ["tests"],
   "rust-rules/no-inherited-git-environment-in-tests": ["tests", "bug"],
   "rust-rules/no-sleep-before-assertion-in-tests": ["tests", "reliability"],

@@ -61,30 +61,23 @@ pub fn first_release(statement: Node) -> Option<Node> {
     release_call(awaited(expression_of(statement)?)?)
 }
 
-fn is_reset(expression: Node) -> bool {
+/// `resetTarget`: what an assignment of an empty value or a `clear()` call resets.
+fn reset_target(expression: Node) -> Option<Node> {
     if expression.is("AssignmentExpression") {
-        let Some(right) = expression.node("right") else { return false };
-        return (right.is("Identifier") && right.name().as_deref() == Some("undefined")) || RESET_VALUES.contains(&right.kind());
+        let right = expression.node("right")?;
+        let is_undefined = right.is("Identifier") && right.name().as_deref() == Some("undefined");
+        return if is_undefined || RESET_VALUES.contains(&right.kind()) { expression.node("left") } else { None };
     }
     let call = unwrap_expression(expression);
-    call.is("CallExpression")
-        && call.node("callee").is_some_and(|callee| callee.is("MemberExpression") && name_of(callee.node("property")).as_deref() == Some("clear"))
+    let callee = call.node("callee").filter(|callee| call.is("CallExpression") && callee.is("MemberExpression"))?;
+    (name_of(callee.node("property")).as_deref() == Some("clear")).then_some(callee)
 }
 
-/// `laterStep`: what a later statement releases or resets, as written. `text` reads the source of a node, and of
-/// the whole file when given none, as `SourceCode#getText` does.
-pub fn later_step(statement: Node, text: &dyn Fn(Option<Node>) -> String) -> Option<String> {
+/// `laterStep`: what a later statement releases or resets, as written. `text` reads the source of a node.
+pub fn later_step(statement: Node, text: &dyn Fn(Node) -> String) -> Option<String> {
     let expression = expression_of(statement)?;
     if let Some(call) = awaited(expression).and_then(release_call) {
-        return Some(format!("{}()", text(call.node("callee"))));
+        return Some(format!("{}()", text(call.node("callee")?)));
     }
-    if !is_reset(expression) {
-        return None;
-    }
-    let target = match expression.kind() {
-        "AssignmentExpression" => expression.node("left"),
-        "CallExpression" => expression.node("callee"),
-        _ => None,
-    };
-    Some(text(target))
+    reset_target(expression).map(text)
 }
