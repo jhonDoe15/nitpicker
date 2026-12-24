@@ -1,0 +1,544 @@
+{
+  "id": "unused-method",
+  "comparedWith": "every other engine rule",
+  "status": "not-supported",
+  "reasons": [
+    "60 findings are not judged",
+    "zuul-proxy-utils: not checked: zuul-core/src/main/java/com/netflix/zuul/netty/ssl/BaseSslContextFactory.java (not-answered)",
+    "no case shows a problem that today's rules miss"
+  ],
+  "counts": {
+    "true": 0,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 60
+  },
+  "missed": [
+    "zuul-proxy-utils"
+  ],
+  "cases": [
+    {
+      "name": "zuul-proxy-utils",
+      "kind": "fix",
+      "total": 65,
+      "findings": [
+        {
+          "key": "2d29b1f3bcd2",
+          "rule": "unused-method",
+          "file": "zuul-core/src/main/java/com/netflix/netty/common/metrics/EventLoopGroupMetrics.java",
+          "line": 54,
+          "message": "Method com.netflix.netty.common.metrics.EventLoopGroupMetrics#httpRequestsPerEventLoop() is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"zuul-core/src/main/java/com/netflix/netty/common/metrics/EventLoopGroupMetrics.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "4e2698417b4e",
+          "rule": "unused-method",
+          "file": "zuul-core/src/main/java/com/netflix/netty/common/ssl/ServerSslConfig.java",
+          "line": 148,
+          "message": "Method com.netflix.netty.common.ssl.ServerSslConfig#withDefaultCiphers(File, File, String[]) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"zuul-core/src/main/java/com/netflix/netty/common/ssl/ServerSslConfig.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "48d9dd8c7187",
+          "rule": "unused-method",
+          "file": "zuul-core/src/main/java/com/netflix/netty/common/throttle/RejectionUtils.java",
+          "line": 166,
+          "message": "Method com.netflix.netty.common.throttle.RejectionUtils#handleRejection(ChannelHandlerContext, Object, RejectionType, StatusCategory, String, Integer, HttpResponseStatus, String, Map) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"zuul-core/src/main/java/com/netflix/netty/common/throttle/RejectionUtils.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "03053d1c1147",
+          "rule": "unused-method",
+          "file": "zuul-core/src/main/java/com/netflix/zuul/FilterCategory.java",
+          "line": 56,
+          "message": "Method com.netflix.zuul.FilterCategory#toString() is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"zuul-core/src/main/java/com/netflix/zuul/FilterCategory.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "45b212ec1d38",
+          "rule": "unused-method",
+          "file": "zuul-core/src/main/java/com/netflix/zuul/context/Debug.java",
+          "line": 37,
+          "message": "Method com.netflix.zuul.context.Debug#setDebugRequest(SessionContext, boolean) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"zuul-core/src/main/java/com/netflix/zuul/context/Debug.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "67452613a00e",
+          "rule": "unused-method",
+          "file": "zuul-core/src/main/java/com/netflix/zuul/context/Debug.java",
+          "line": 49,
+          "message": "Method com.netflix.zuul.context.Debug#setDebugRouting(SessionContext, boolean) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"zuul-core/src/main/java/com/netflix/zuul/context/Debug.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "0c39aa8adf04",
+          "rule": "unused-method",
+          "file": "zuul-core/src/main/java/com/netflix/zuul/context/Debug.java",
+          "line": 66,
+          "message": "Method com.netflix.zuul.context.Debug#addRequestDebugForMessage(SessionContext, ZuulMessage, String) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"zuul-core/src/main/java/com/netflix/zuul/context/Debug.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "23903c65a778",
+          "rule": "unused-method",
+          "file": "zuul-core/src/main/java/com/netflix/zuul/message/Headers.java",
+          "line": 202,
+          "message": "Method com.netflix.zuul.message.Headers#setAndValidate(String, String) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"zuul-core/src/main/java/com/netflix/zuul/message/Headers.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "46e122a74a76",
+          "rule": "unused-method",
+          "file": "zuul-core/src/main/java/com/netflix/zuul/message/Headers.java",
+          "line": 214,
+          "message": "Method com.netflix.zuul.message.Headers#setAndValidate(HeaderName, String) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"zuul-core/src/main/java/com/netflix/zuul/message/Headers.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "1663863e7a94",
+          "rule": "unused-method",
+          "file": "zuul-core/src/main/java/com/netflix/zuul/message/Headers.java",
+          "line": 224,
+          "message": "Method com.netflix.zuul.message.Headers#setIfValid(HeaderName, String) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"zuul-core/src/main/java/com/netflix/zuul/message/Headers.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "5027f7532c73",
+          "rule": "unused-method",
+          "file": "zuul-core/src/main/java/com/netflix/zuul/message/Headers.java",
+          "line": 237,
+          "message": "Method com.netflix.zuul.message.Headers#setIfValid(String, String) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"zuul-core/src/main/java/com/netflix/zuul/message/Headers.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "23786bd71beb",
+          "rule": "unused-method",
+          "file": "zuul-core/src/main/java/com/netflix/zuul/message/Headers.java",
+          "line": 300,
+          "message": "Method com.netflix.zuul.message.Headers#setIfAbsent(String, String) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"zuul-core/src/main/java/com/netflix/zuul/message/Headers.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "3421616db5fb",
+          "rule": "unused-method",
+          "file": "zuul-core/src/main/java/com/netflix/zuul/message/Headers.java",
+          "line": 382,
+          "message": "Method com.netflix.zuul.message.Headers#addAndValidate(String, String) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"zuul-core/src/main/java/com/netflix/zuul/message/Headers.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "6de7b0d11dd6",
+          "rule": "unused-method",
+          "file": "zuul-core/src/main/java/com/netflix/zuul/message/Headers.java",
+          "line": 393,
+          "message": "Method com.netflix.zuul.message.Headers#addAndValidate(HeaderName, String) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"zuul-core/src/main/java/com/netflix/zuul/message/Headers.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "543725f9207f",
+          "rule": "unused-method",
+          "file": "zuul-core/src/main/java/com/netflix/zuul/message/Headers.java",
+          "line": 402,
+          "message": "Method com.netflix.zuul.message.Headers#addIfValid(String, String) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"zuul-core/src/main/java/com/netflix/zuul/message/Headers.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "27f84f670bb0",
+          "rule": "unused-method",
+          "file": "zuul-core/src/main/java/com/netflix/zuul/message/Headers.java",
+          "line": 460,
+          "message": "Method com.netflix.zuul.message.Headers#removeIf(Predicate) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"zuul-core/src/main/java/com/netflix/zuul/message/Headers.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "04687fdb3c2d",
+          "rule": "unused-method",
+          "file": "zuul-core/src/main/java/com/netflix/zuul/message/http/HttpQueryParams.java",
+          "line": 131,
+          "message": "Method com.netflix.zuul.message.http.HttpQueryParams#containsIgnoreCase(String) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"zuul-core/src/main/java/com/netflix/zuul/message/http/HttpQueryParams.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "5785a6a9a42a",
+          "rule": "unused-method",
+          "file": "zuul-core/src/main/java/com/netflix/zuul/message/http/HttpQueryParams.java",
+          "line": 151,
+          "message": "Method com.netflix.zuul.message.http.HttpQueryParams#clear() is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"zuul-core/src/main/java/com/netflix/zuul/message/http/HttpQueryParams.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "29af91a1c26c",
+          "rule": "unused-method",
+          "file": "zuul-core/src/main/java/com/netflix/zuul/monitoring/ConnCounter.java",
+          "line": 131,
+          "message": "Method com.netflix.zuul.monitoring.ConnCounter#decrement(String) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"zuul-core/src/main/java/com/netflix/zuul/monitoring/ConnCounter.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "59045d55875d",
+          "rule": "unused-method",
+          "file": "zuul-core/src/main/java/com/netflix/zuul/netty/SpectatorUtils.java",
+          "line": 41,
+          "message": "Method com.netflix.zuul.netty.SpectatorUtils#newTimer(String, String, String[]) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"zuul-core/src/main/java/com/netflix/zuul/netty/SpectatorUtils.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "052eee6ae989",
+          "rule": "unused-method",
+          "file": "zuul-core/src/main/java/com/netflix/zuul/netty/server/http2/Http2Configuration.java",
+          "line": 59,
+          "message": "Method com.netflix.zuul.netty.server.http2.Http2Configuration#configureSSLWithH2Disabled(SslContextFactory, String) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"zuul-core/src/main/java/com/netflix/zuul/netty/server/http2/Http2Configuration.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "09bfc6c8b1f1",
+          "rule": "unused-method",
+          "file": "zuul-core/src/main/java/com/netflix/zuul/netty/server/push/PushConnection.java",
+          "line": 95,
+          "message": "Method com.netflix.zuul.netty.server.push.PushConnection#sendPing() is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"zuul-core/src/main/java/com/netflix/zuul/netty/server/push/PushConnection.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "5aaab85c6e88",
+          "rule": "unused-method",
+          "file": "zuul-core/src/main/java/com/netflix/zuul/netty/server/push/PushConnection.java",
+          "line": 99,
+          "message": "Method com.netflix.zuul.netty.server.push.PushConnection#closeConnection(WebSocketCloseStatus, String) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"zuul-core/src/main/java/com/netflix/zuul/netty/server/push/PushConnection.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "1d26d706ed8a",
+          "rule": "unused-method",
+          "file": "zuul-core/src/main/java/com/netflix/zuul/passport/CurrentPassport.java",
+          "line": 220,
+          "message": "Method com.netflix.zuul.passport.CurrentPassport#calculateTimeBetweenButIfNoEndThenUseNow(StartAndEnd) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"zuul-core/src/main/java/com/netflix/zuul/passport/CurrentPassport.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "11a5bd8de329",
+          "rule": "unused-method",
+          "file": "zuul-core/src/main/java/com/netflix/zuul/stats/status/StatusCategoryUtils.java",
+          "line": 42,
+          "message": "Method com.netflix.zuul.stats.status.StatusCategoryUtils#getStatusCategoryReason(SessionContext) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"zuul-core/src/main/java/com/netflix/zuul/stats/status/StatusCategoryUtils.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "60fa6c27a770",
+          "rule": "unused-method",
+          "file": "zuul-core/src/main/java/com/netflix/zuul/stats/status/StatusCategoryUtils.java",
+          "line": 66,
+          "message": "Method com.netflix.zuul.stats.status.StatusCategoryUtils#getOriginStatusCategoryReason(SessionContext) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"zuul-core/src/main/java/com/netflix/zuul/stats/status/StatusCategoryUtils.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "2f24eba2bbff",
+          "rule": "unused-method",
+          "file": "zuul-core/src/main/java/com/netflix/zuul/stats/status/StatusCategoryUtils.java",
+          "line": 79,
+          "message": "Method com.netflix.zuul.stats.status.StatusCategoryUtils#clearOriginStatusCategory(SessionContext) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"zuul-core/src/main/java/com/netflix/zuul/stats/status/StatusCategoryUtils.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "1861afb1da17",
+          "rule": "unused-method",
+          "file": "zuul-core/src/main/java/com/netflix/zuul/util/ProxyUtils.java",
+          "line": 55,
+          "message": "Method com.netflix.zuul.util.ProxyUtils#isValidRequestHeader(HeaderName) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"zuul-core/src/main/java/com/netflix/zuul/util/ProxyUtils.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "4eab5b88ec18",
+          "rule": "unused-method",
+          "file": "zuul-core/src/main/java/com/netflix/zuul/util/ProxyUtils.java",
+          "line": 59,
+          "message": "Method com.netflix.zuul.util.ProxyUtils#isValidResponseHeader(HeaderName) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"zuul-core/src/main/java/com/netflix/zuul/util/ProxyUtils.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "6d19a91df368",
+          "rule": "unused-method",
+          "file": "zuul-core/src/main/java/com/netflix/zuul/util/VipUtils.java",
+          "line": 34,
+          "message": "Method com.netflix.zuul.util.VipUtils#extractAppNameFromVIP(String) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"zuul-core/src/main/java/com/netflix/zuul/util/VipUtils.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "no",
+      "newVsToday": "no",
+      "silentAfterFix": "yes",
+      "unread": [
+        "zuul-core/src/main/java/com/netflix/zuul/netty/ssl/BaseSslContextFactory.java (not-answered)"
+      ]
+    },
+    {
+      "name": "spring-petclinic",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "rocketmq",
+      "kind": "sample",
+      "total": 120,
+      "findings": [
+        {
+          "key": "39e24d425caa",
+          "rule": "unused-method",
+          "file": "auth/src/main/java/org/apache/rocketmq/auth/authorization/context/AuthorizationContext.java",
+          "line": 46,
+          "message": "Method org.apache.rocketmq.auth.authorization.context.AuthorizationContext#setExtInfo(String, Object) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"auth/src/main/java/org/apache/rocketmq/auth/authorization/context/AuthorizationContext.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "33523e62cf94",
+          "rule": "unused-method",
+          "file": "auth/src/main/java/org/apache/rocketmq/auth/authorization/context/AuthorizationContext.java",
+          "line": 56,
+          "message": "Method org.apache.rocketmq.auth.authorization.context.AuthorizationContext#hasExtInfo(String) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"auth/src/main/java/org/apache/rocketmq/auth/authorization/context/AuthorizationContext.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "051b9ad36ee9",
+          "rule": "unused-method",
+          "file": "client/src/main/java/org/apache/rocketmq/client/impl/consumer/ConsumeMessageOrderlyService.java",
+          "line": 402,
+          "message": "Method org.apache.rocketmq.client.impl.consumer.ConsumeMessageOrderlyService#resetNamespace(List) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"client/src/main/java/org/apache/rocketmq/client/impl/consumer/ConsumeMessageOrderlyService.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "2c1d418e7dd3",
+          "rule": "unused-method",
+          "file": "client/src/main/java/org/apache/rocketmq/client/impl/consumer/DefaultMQPullConsumerImpl.java",
+          "line": 92,
+          "message": "Method org.apache.rocketmq.client.impl.consumer.DefaultMQPullConsumerImpl#registerConsumeMessageHook(ConsumeMessageHook) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"client/src/main/java/org/apache/rocketmq/client/impl/consumer/DefaultMQPullConsumerImpl.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "2b3dea22f175",
+          "rule": "unused-method",
+          "file": "common/src/main/java/org/apache/rocketmq/common/MixAll.java",
+          "line": 520,
+          "message": "Method org.apache.rocketmq.common.MixAll#compareLong(long, long) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"common/src/main/java/org/apache/rocketmq/common/MixAll.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "303a18ee034b",
+          "rule": "unused-method",
+          "file": "common/src/main/java/org/apache/rocketmq/common/UtilAll.java",
+          "line": 432,
+          "message": "Method org.apache.rocketmq.common.UtilAll#asInt(String, int) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"common/src/main/java/org/apache/rocketmq/common/UtilAll.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "12a6127094e7",
+          "rule": "unused-method",
+          "file": "common/src/main/java/org/apache/rocketmq/common/UtilAll.java",
+          "line": 440,
+          "message": "Method org.apache.rocketmq.common.UtilAll#asLong(String, long) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"common/src/main/java/org/apache/rocketmq/common/UtilAll.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "0d5db494c8c2",
+          "rule": "unused-method",
+          "file": "common/src/main/java/org/apache/rocketmq/common/filter/impl/Operator.java",
+          "line": 66,
+          "message": "Method org.apache.rocketmq.common.filter.impl.Operator#isSpecifiedOp(String) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"common/src/main/java/org/apache/rocketmq/common/filter/impl/Operator.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "0bdd19b33eeb",
+          "rule": "unused-method",
+          "file": "common/src/main/java/org/apache/rocketmq/common/message/MessageAccessor.java",
+          "line": 33,
+          "message": "Method org.apache.rocketmq.common.message.MessageAccessor#setTransferFlag(Message, String) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"common/src/main/java/org/apache/rocketmq/common/message/MessageAccessor.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "38d14b443f09",
+          "rule": "unused-method",
+          "file": "common/src/main/java/org/apache/rocketmq/common/message/MessageAccessor.java",
+          "line": 45,
+          "message": "Method org.apache.rocketmq.common.message.MessageAccessor#setCorrectionFlag(Message, String) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"common/src/main/java/org/apache/rocketmq/common/message/MessageAccessor.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "1f423b75f933",
+          "rule": "unused-method",
+          "file": "common/src/main/java/org/apache/rocketmq/common/message/MessageAccessor.java",
+          "line": 49,
+          "message": "Method org.apache.rocketmq.common.message.MessageAccessor#getCorrectionFlag(Message) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"common/src/main/java/org/apache/rocketmq/common/message/MessageAccessor.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "20e1876bbe31",
+          "rule": "unused-method",
+          "file": "common/src/main/java/org/apache/rocketmq/common/utils/AbstractStartAndShutdown.java",
+          "line": 53,
+          "message": "Method org.apache.rocketmq.common.utils.AbstractStartAndShutdown#appendStart(Start) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"common/src/main/java/org/apache/rocketmq/common/utils/AbstractStartAndShutdown.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "067f6610b5c1",
+          "rule": "unused-method",
+          "file": "common/src/main/java/org/apache/rocketmq/common/utils/MessageUtils.java",
+          "line": 46,
+          "message": "Method org.apache.rocketmq.common.utils.MessageUtils#getShardingKeyIndexes(Collection, int) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"common/src/main/java/org/apache/rocketmq/common/utils/MessageUtils.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "09fe80d4e672",
+          "rule": "unused-method",
+          "file": "container/src/main/java/org/apache/rocketmq/container/BrokerContainer.java",
+          "line": 253,
+          "message": "Method org.apache.rocketmq.container.BrokerContainer#registerClientRPCHook(RPCHook) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"container/src/main/java/org/apache/rocketmq/container/BrokerContainer.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "306d3657c0f8",
+          "rule": "unused-method",
+          "file": "proxy/src/main/java/org/apache/rocketmq/proxy/common/utils/GrpcUtils.java",
+          "line": 38,
+          "message": "Method org.apache.rocketmq.proxy.common.utils.GrpcUtils#getAttribute(ServerCall, Key) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"proxy/src/main/java/org/apache/rocketmq/proxy/common/utils/GrpcUtils.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "384be4bb9417",
+          "rule": "unused-method",
+          "file": "remoting/src/main/java/org/apache/rocketmq/remoting/protocol/NamespaceUtil.java",
+          "line": 118,
+          "message": "Method org.apache.rocketmq.remoting.protocol.NamespaceUtil#wrapNamespaceAndRetry(String, String) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"remoting/src/main/java/org/apache/rocketmq/remoting/protocol/NamespaceUtil.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "216af07f84d5",
+          "rule": "unused-method",
+          "file": "remoting/src/main/java/org/apache/rocketmq/remoting/protocol/statictopic/TopicQueueMappingUtils.java",
+          "line": 119,
+          "message": "Method org.apache.rocketmq.remoting.protocol.statictopic.TopicQueueMappingUtils#findMaxEpochAndQueueNum(List) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"remoting/src/main/java/org/apache/rocketmq/remoting/protocol/statictopic/TopicQueueMappingUtils.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "3c37248a534a",
+          "rule": "unused-method",
+          "file": "store/src/main/java/org/apache/rocketmq/store/MappedFileQueue.java",
+          "line": 166,
+          "message": "Method org.apache.rocketmq.store.MappedFileQueue#getMappedFileByTime(long) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"store/src/main/java/org/apache/rocketmq/store/MappedFileQueue.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "0e1cc7a24b79",
+          "rule": "unused-method",
+          "file": "store/src/main/java/org/apache/rocketmq/store/kv/CompactionPositionMgr.java",
+          "line": 56,
+          "message": "Method org.apache.rocketmq.store.kv.CompactionPositionMgr#isCompaction(String, int, long) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"store/src/main/java/org/apache/rocketmq/store/kv/CompactionPositionMgr.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "1395e95b9092",
+          "rule": "unused-method",
+          "file": "store/src/main/java/org/apache/rocketmq/store/stats/BrokerStatsManager.java",
+          "line": 403,
+          "message": "Method org.apache.rocketmq.store.stats.BrokerStatsManager#incProducerRegisterTime(int) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"store/src/main/java/org/apache/rocketmq/store/stats/BrokerStatsManager.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "0643e88cc351",
+          "rule": "unused-method",
+          "file": "store/src/main/java/org/apache/rocketmq/store/timer/TimerMetrics.java",
+          "line": 179,
+          "message": "Method org.apache.rocketmq.store.timer.TimerMetrics#cleanMetrics(Set) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"store/src/main/java/org/apache/rocketmq/store/timer/TimerMetrics.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "0fa1b96fed53",
+          "rule": "unused-method",
+          "file": "test/src/main/java/org/apache/rocketmq/test/factory/MessageFactory.java",
+          "line": 53,
+          "message": "Method org.apache.rocketmq.test.factory.MessageFactory#getRandomMessageListByTag(String, String, int) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"test/src/main/java/org/apache/rocketmq/test/factory/MessageFactory.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "207f41cb82db",
+          "rule": "unused-method",
+          "file": "test/src/main/java/org/apache/rocketmq/test/listener/AbstractListener.java",
+          "line": 61,
+          "message": "Method org.apache.rocketmq.test.listener.AbstractListener#stopRecv() is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"test/src/main/java/org/apache/rocketmq/test/listener/AbstractListener.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "2245432d19af",
+          "rule": "unused-method",
+          "file": "test/src/main/java/org/apache/rocketmq/test/util/RandomUtil.java",
+          "line": 133,
+          "message": "Method org.apache.rocketmq.test.util.RandomUtil#getStringShortenThan(int) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"test/src/main/java/org/apache/rocketmq/test/util/RandomUtil.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "0e1b63cc7e6e",
+          "rule": "unused-method",
+          "file": "test/src/main/java/org/apache/rocketmq/test/util/RandomUtil.java",
+          "line": 179,
+          "message": "Method org.apache.rocketmq.test.util.RandomUtil#getStringWithBoth(int, String, String) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"test/src/main/java/org/apache/rocketmq/test/util/RandomUtil.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "1954096c717f",
+          "rule": "unused-method",
+          "file": "test/src/main/java/org/apache/rocketmq/test/util/RandomUtil.java",
+          "line": 252,
+          "message": "Method org.apache.rocketmq.test.util.RandomUtil#getRandomArray(int, int, int) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"test/src/main/java/org/apache/rocketmq/test/util/RandomUtil.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "29cc76034dac",
+          "rule": "unused-method",
+          "file": "test/src/main/java/org/apache/rocketmq/test/util/TestUtil.java",
+          "line": 43,
+          "message": "Method org.apache.rocketmq.test.util.TestUtil#parseStringToInteger(String, Integer) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"test/src/main/java/org/apache/rocketmq/test/util/TestUtil.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "0aed8ae1a3ec",
+          "rule": "unused-method",
+          "file": "test/src/main/java/org/apache/rocketmq/test/util/TestUtil.java",
+          "line": 75,
+          "message": "Method org.apache.rocketmq.test.util.TestUtil#waitForMinutes(long) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"test/src/main/java/org/apache/rocketmq/test/util/TestUtil.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "1a11dbe4b21f",
+          "rule": "unused-method",
+          "file": "test/src/main/java/org/apache/rocketmq/test/util/TestUtil.java",
+          "line": 83,
+          "message": "Method org.apache.rocketmq.test.util.TestUtil#waitForInputQuit() is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"test/src/main/java/org/apache/rocketmq/test/util/TestUtil.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "3b9cfa741d7d",
+          "rule": "unused-method",
+          "file": "test/src/main/java/org/apache/rocketmq/test/util/data/collect/DataCollectorManager.java",
+          "line": 50,
+          "message": "Method org.apache.rocketmq.test.util.data.collect.DataCollectorManager#fetchMapDataCollector(String) is not used: nothing in the build calls it. Delete it, with any test of it. Code outside this build is not seen. If this is intended, add {\"rule\":\"coupling/unused-method\",\"paths\":[\"test/src/main/java/org/apache/rocketmq/test/util/data/collect/DataCollectorManager.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unjudged"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

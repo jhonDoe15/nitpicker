@@ -29,6 +29,10 @@ impl View<'_> {
         self.above(name).iter().all(known)
     }
 
+    pub fn direct_users(&self, method: Symbol) -> Answer<&[User]> {
+        self.answer(method, self.users.get(&method).map_or(&[][..], Vec::as_slice))
+    }
+
     pub fn getter_users(&self, getter: Symbol) -> Answer<&[User]> {
         let Some(owner) = self.owner_of(getter) else { return self.users(getter) };
         if !self.only_known_parents(owner) {

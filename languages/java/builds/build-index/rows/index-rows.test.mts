@@ -8,9 +8,9 @@ import { buildIndexFindings } from './index-rows.mts';
 const projectWith = useTempProjects('nitpicker-index-rows-');
 const SOURCE = 'core/src/main/java/app/Shop.java';
 
-function findingsFor(rows: readonly object[]) {
-  const projectRoot = projectWith({ [SOURCE]: '' });
-  const report = path.join(projectRoot, INDEX_REPORT);
+function findingsFor(rows: readonly object[], files: Readonly<Record<string, string>> = {}) {
+  const projectRoot = projectWith({ [SOURCE]: '', '.nitpicker/kept.txt': '', ...files });
+  const report = path.join(projectRoot, '.nitpicker', INDEX_REPORT);
   const placed = rows.map((row) => ({ source: path.join(projectRoot, SOURCE), ...row }));
   writeFileSync(report, JSON.stringify({ findings: placed }));
   return buildIndexFindings({ projectRoot, report });
@@ -45,6 +45,35 @@ describe('buildIndexFindings', () => {
         allowedForm: ALLOWED,
       },
     ]);
+  });
+
+  it.each([
+    ['nothing in the build calls it', 'app.Shop#stale(int)'],
+    ['only tests call it', 'app.Shop$Till#stale(int)'],
+  ])('words an unused method as "%s"', (callers, symbol) => {
+    const row = { rule: 'coupling/unused-method', line: 7, symbol, values: { callers } };
+    const [finding] = findingsFor([row]);
+
+    expect(finding).toMatchObject({
+      tool: 'coupling',
+      rule: 'unused-method',
+      path: SOURCE,
+      symbol,
+    });
+    expect(finding?.message).toContain(`Method ${symbol} is not used: ${callers}. Delete it`);
+  });
+
+  it('drops an unused method that another file of the project calls', () => {
+    const row = {
+      rule: 'coupling/unused-method',
+      line: 7,
+      symbol: 'app.Shop#stale(int)',
+      values: { callers: 'nothing in the build calls it' },
+    };
+
+    expect(findingsFor([row, ROW], { 'samples/Demo.java': 'new Shop().stale(1);' })).toHaveLength(
+      1,
+    );
   });
 
   it('leaves out a row that names no values', () => {

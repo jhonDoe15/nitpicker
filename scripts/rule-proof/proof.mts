@@ -62,6 +62,7 @@ function seen(session: Session, wanted: Wanted, selections: readonly Selection[]
       const observed = observe(
         { engine: setup.engine, proof, found, processors: wanted.one.processors },
         selection,
+        wanted.one.at.map(({ file }) => file),
       );
       return { findings: keyed(observed, lineOf), unread: observed.unread };
     });

@@ -58,16 +58,20 @@ function reported(found: Checkout, file: string): string {
   return `base/${based}`;
 }
 
-function knownLimit(handBack: unknown): boolean {
+function changesNoAnswer(handBack: unknown, problemFiles: readonly string[]): boolean {
+  const handed = `/${textOf(fieldOf(handBack, 'file'))}`;
+  const elsewhere = !problemFiles.some((file) => handed.endsWith(`/${file}`));
   return (
-    textOf(fieldOf(handBack, 'reason')) === 'no-types' &&
+    (elsewhere || textOf(fieldOf(handBack, 'reason')) === 'no-types') &&
     !textsOf(fieldOf(handBack, 'rules')).includes(EVERY_RULE)
   );
 }
 
-function unreadOf(report: unknown, proven: boolean): string[] {
+function unreadOf(report: unknown, problemFiles: readonly string[] | undefined): string[] {
   return listOf(fieldOf(report, 'handBacks'))
-    .filter((handBack) => proven || !knownLimit(handBack))
+    .filter(
+      (handBack) => problemFiles === undefined || !changesNoAnswer(handBack, problemFiles),
+    )
     .map(
       (handBack) => `${textOf(fieldOf(handBack, 'file'))} (${textOf(fieldOf(handBack, 'reason'))})`,
     )
@@ -116,7 +120,11 @@ function withCall<Result>(
   }
 }
 
-export function observe(target: Target, selection: Selection): Observation {
+export function observe(
+  target: Target,
+  selection: Selection,
+  problemFiles: readonly string[],
+): Observation {
   const { engine, proof, found } = target;
   return withCall(target, selection, ({ args, out, binary }) => {
     const run = spawnSync(binary ?? engine.binary, [...args], {
@@ -134,7 +142,7 @@ export function observe(target: Target, selection: Selection): Observation {
     const findings = read(found, report, proof.rules).filter(
       (finding) => proof.rules.includes(finding.rule) === proven,
     );
-    return { findings, unread: unreadOf(report, proven) };
+    return { findings, unread: unreadOf(report, proven ? undefined : problemFiles) };
   });
 }
 
