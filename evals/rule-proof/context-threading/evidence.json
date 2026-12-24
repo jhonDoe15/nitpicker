@@ -3,13 +3,12 @@
   "comparedWith": "every other engine rule that needs no types",
   "status": "not-supported",
   "reasons": [
-    "15 findings are false",
     "no case shows a problem that today's rules miss"
   ],
   "counts": {
     "true": 2,
-    "false": 15,
-    "debatable": 5,
+    "false": 0,
+    "debatable": 20,
     "same": 0,
     "unrelated": 0,
     "other": 0,
@@ -28,7 +27,7 @@
           "file": "core/command/comparison/run-context.mts",
           "line": 33,
           "message": "writePresetHint takes the whole NitpickerConfig (23 fields) as `config` and passes it on through javascriptPresetHint, scriptProjectPreset, projectScripts, firstJsxFile, which together read only `exclude`, `layout` and `preset`. Pass those values, or a small type with just them, so callers need not build a whole NitpickerConfig. If this is intended, add {\"rule\":\"context-threading\",\"paths\":[\"core/command/comparison/run-context.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
-          "verdict": "false"
+          "verdict": "debatable"
         },
         {
           "key": "c89e658890ef",
@@ -44,7 +43,7 @@
           "file": "languages/java/adapters/kotlin/review-rules/spring/web/outbound.mts",
           "line": 56,
           "message": "urlArgument takes the whole InvocationFact (24 fields) as `invocation` and passes it on through isUrlSink, typed, inUriLambda, inferredType, which together read only `arguments`, `line`, `name`, `receiver` and `scope`. Pass those values, or a small type with just them, so callers need not build a whole InvocationFact. If this is intended, add {\"rule\":\"context-threading\",\"paths\":[\"languages/java/adapters/kotlin/review-rules/spring/web/outbound.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
-          "verdict": "false"
+          "verdict": "debatable"
         },
         {
           "key": "81d039d462d6",
@@ -52,7 +51,7 @@
           "file": "languages/java/adapters/kotlin/review-rules/spring/web/redirects.mts",
           "line": 65,
           "message": "redirectTarget takes the whole InvocationFact (24 fields) as `invocation` and passes it on through typed, inferredType, which together read only `arguments`, `assign`, `line`, `name`, `receiver` and `scope`. Pass those values, or a small type with just them, so callers need not build a whole InvocationFact. If this is intended, add {\"rule\":\"context-threading\",\"paths\":[\"languages/java/adapters/kotlin/review-rules/spring/web/redirects.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
-          "verdict": "false"
+          "verdict": "debatable"
         },
         {
           "key": "c59930831417",
@@ -60,7 +59,7 @@
           "file": "languages/java/adapters/kotlin/review-rules/spring/web/requests/helper-calls.mts",
           "line": 39,
           "message": "visibleTo takes the whole InvocationFact (24 fields) as `invocation` and passes it on through inClass, isSelfCall, ownerOf, which together read only `assign`, `index`, `receiver`, `reference` and `scope`. Pass those values, or a small type with just them, so callers need not build a whole InvocationFact. If this is intended, add {\"rule\":\"context-threading\",\"paths\":[\"languages/java/adapters/kotlin/review-rules/spring/web/requests/helper-calls.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
-          "verdict": "false"
+          "verdict": "debatable"
         },
         {
           "key": "35a26832e03c",
@@ -100,7 +99,7 @@
           "file": "languages/python/adapters/analysis/test-runtime/runtime-graph.mts",
           "line": 37,
           "message": "resolvesBesideTest takes the whole ImportStatement (9 fields) as `statement` and passes it on through importedModules, statementTargets, relativeBase, which together read only `level`, `module` and `names`. Pass those values, or a small type with just them, so callers need not build a whole ImportStatement. If this is intended, add {\"rule\":\"context-threading\",\"paths\":[\"languages/python/adapters/analysis/test-runtime/runtime-graph.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
-          "verdict": "false"
+          "verdict": "debatable"
         },
         {
           "key": "c59a933ffb66",
@@ -116,7 +115,7 @@
           "file": "shared/hygiene/limits/field-limits.mts",
           "line": 144,
           "message": "specFinding takes the whole Fact (9 fields) as `validation` and passes it on through specMessage, where, which together read only `file`, `label` and `line`. Pass those values, or a small type with just them, so callers need not build a whole Fact. If this is intended, add {\"rule\":\"context-threading\",\"paths\":[\"shared/hygiene/limits/field-limits.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
-          "verdict": "false"
+          "verdict": "debatable"
         },
         {
           "key": "96b4b88c9f6c",
@@ -124,7 +123,7 @@
           "file": "shared/logic/decide.mts",
           "line": 122,
           "message": "connective takes the whole Term (12 fields) as `node` and passes it on through isNot, isLogical, which together read only `kind` and `value`. Pass those values, or a small type with just them, so callers need not build a whole Term. If this is intended, add {\"rule\":\"context-threading\",\"paths\":[\"shared/logic/decide.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
-          "verdict": "false"
+          "verdict": "debatable"
         },
         {
           "key": "756b5626308c",
@@ -132,7 +131,7 @@
           "file": "shared/logic/encoding/atoms.mts",
           "line": 83,
           "message": "literalValue takes the whole Term (12 fields) as `node` and passes it on through isExactNumber, isIntegerLiteral, which together read only `kind` and `value`. Pass those values, or a small type with just them, so callers need not build a whole Term. If this is intended, add {\"rule\":\"context-threading\",\"paths\":[\"shared/logic/encoding/atoms.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
-          "verdict": "false"
+          "verdict": "debatable"
         },
         {
           "key": "9f81c8ea948a",
@@ -140,7 +139,7 @@
           "file": "shared/logic/propositional.mts",
           "line": 28,
           "message": "literalChoice takes the whole Term (12 fields) as `node` and passes it on through operatorPairOf, pairOf, which together read only `children`, `kind` and `value`. Pass those values, or a small type with just them, so callers need not build a whole Term. If this is intended, add {\"rule\":\"context-threading\",\"paths\":[\"shared/logic/propositional.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
-          "verdict": "false"
+          "verdict": "debatable"
         },
         {
           "key": "5526ab984ffa",
@@ -148,7 +147,7 @@
           "file": "shared/logic/propositional.mts",
           "line": 65,
           "message": "connective takes the whole Term (12 fields) as `node` and passes it on through isBooleanLiteral, isNot, isLogical, junction, which together read only `kind` and `value`. Pass those values, or a small type with just them, so callers need not build a whole Term. If this is intended, add {\"rule\":\"context-threading\",\"paths\":[\"shared/logic/propositional.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
-          "verdict": "false"
+          "verdict": "debatable"
         },
         {
           "key": "952ada8395c2",
@@ -156,7 +155,7 @@
           "file": "shared/logic/rewrites/expressions.mts",
           "line": 62,
           "message": "constantOperands takes the whole Term (12 fields) as `node` and passes it on through isLogical, pairOf, which together read only `children`, `kind`, `range` and `value`. Pass those values, or a small type with just them, so callers need not build a whole Term. If this is intended, add {\"rule\":\"context-threading\",\"paths\":[\"shared/logic/rewrites/expressions.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
-          "verdict": "false"
+          "verdict": "debatable"
         },
         {
           "key": "2c0953c890c0",
@@ -164,7 +163,7 @@
           "file": "shared/logic/rewrites/ordering.mts",
           "line": 18,
           "message": "comparisonOrientation takes the whole Term (12 fields) as `node` and passes it on through operatorPairOf, pairOf, which together read only `children`, `kind`, `range` and `value`. Pass those values, or a small type with just them, so callers need not build a whole Term. If this is intended, add {\"rule\":\"context-threading\",\"paths\":[\"shared/logic/rewrites/ordering.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
-          "verdict": "false"
+          "verdict": "debatable"
         },
         {
           "key": "002b0edc2a82",
@@ -172,7 +171,7 @@
           "file": "shared/logic/shorter/skeleton.mts",
           "line": 31,
           "message": "isConnective takes the whole Term (12 fields) as `term` and passes it on through isLogical, isNot, which together read only `kind` and `value`. Pass those values, or a small type with just them, so callers need not build a whole Term. If this is intended, add {\"rule\":\"context-threading\",\"paths\":[\"shared/logic/shorter/skeleton.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
-          "verdict": "false"
+          "verdict": "debatable"
         },
         {
           "key": "d695bc6b8c64",
@@ -180,7 +179,7 @@
           "file": "shared/rules/shorter/unboxing.mts",
           "line": 12,
           "message": "nullChecked takes the whole Term (12 fields) as `term` and passes it on through isEquality, operandsOf, which together read only `children`, `kind` and `value`. Pass those values, or a small type with just them, so callers need not build a whole Term. If this is intended, add {\"rule\":\"context-threading\",\"paths\":[\"shared/rules/shorter/unboxing.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
-          "verdict": "false"
+          "verdict": "debatable"
         },
         {
           "key": "a29b792faaa9",
@@ -188,7 +187,7 @@
           "file": "shared/rules/shorter/unboxing.mts",
           "line": 17,
           "message": "unboxed takes the whole Term (12 fields) as `term` and passes it on through isEquality, isComparison, operandsOf, which together read only `children`, `kind` and `value`. Pass those values, or a small type with just them, so callers need not build a whole Term. If this is intended, add {\"rule\":\"context-threading\",\"paths\":[\"shared/rules/shorter/unboxing.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
-          "verdict": "false"
+          "verdict": "debatable"
         },
         {
           "key": "eb1e6067bc58",

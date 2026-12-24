@@ -7,9 +7,9 @@
     "no case shows a problem that today's rules miss"
   ],
   "counts": {
-    "true": 1,
+    "true": 0,
     "false": 5,
-    "debatable": 5,
+    "debatable": 6,
     "same": 0,
     "unrelated": 0,
     "other": 0,
@@ -44,7 +44,7 @@
           "file": "languages/java/adapters/kotlin/review-rules/tests/coroutines/coroutine-reports.mts",
           "line": 106,
           "message": "The parameters `project: languages/java/adapters/kotlin/review-rules/tests/typed/report-types.mts#ProjectFlags`, `scanned: TestScanned` and `suites: Suite[]` travel together through 4 functions: coroutineReports (languages/java/adapters/kotlin/review-rules/tests/coroutines/coroutine-reports.mts:106), honestyReports (languages/java/adapters/kotlin/review-rules/tests/honesty/honesty-reports.mts:53), skippedTests (languages/java/adapters/kotlin/review-rules/tests/honesty/skipped-tests.mts:96), sharedStateReports (languages/java/adapters/kotlin/review-rules/tests/shared-state/shared-state.mts:57). Give them one value type that owns their rules and pass that instead. If this is intended, add {\"rule\":\"data-clump\",\"paths\":[\"languages/java/adapters/kotlin/review-rules/tests/coroutines/coroutine-reports.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
-          "verdict": "true"
+          "verdict": "debatable"
         },
         {
           "key": "6de56b8410b6",

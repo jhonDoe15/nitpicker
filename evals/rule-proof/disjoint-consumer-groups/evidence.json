@@ -3,12 +3,13 @@
   "comparedWith": "every other engine rule that needs no types",
   "status": "not-supported",
   "reasons": [
+    "28 findings are false",
     "no case shows a problem that today's rules miss"
   ],
   "counts": {
     "true": 0,
-    "false": 0,
-    "debatable": 28,
+    "false": 28,
+    "debatable": 0,
     "same": 0,
     "unrelated": 0,
     "other": 0,
@@ -27,7 +28,7 @@
           "file": "core/diff/reporting/format/text.mts",
           "line": 1,
           "message": "text serves 2 separate groups of callers that share no state or helper inside it: `formatSeconds` and `sumToolCount` (used by core/diff/reporting/text.mts); `printable` and `singleLine` (used by core/diff/reporting/console/tool-errors.mts, core/diff/reporting/format/design-notes.mts, core/diff/reporting/format/held-findings.mts and 6 more). Each caller still depends on all of text; give each group its own smaller module or interface. If this is intended, add {\"rule\":\"disjoint-consumer-groups\",\"paths\":[\"core/diff/reporting/format/text.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
-          "verdict": "debatable"
+          "verdict": "false"
         },
         {
           "key": "131493573021",
@@ -35,7 +36,7 @@
           "file": "core/diff/reporting/report-model.mts",
           "line": 1,
           "message": "report-model serves 2 separate groups of callers that share no state or helper inside it: `analyzerMetadata`, `analyzerName`, `policyHash`, `sortByToolAndPath` and `summaryFields` (used by core/diff/cache/publish-cache.mts, core/diff/comparison/base-red/compare-analyzers.mts, core/diff/comparison/results.mts and 4 more); `heldFindingsOf` and `withHelpLinks` (used by core/diff/reporting/json-output/json-output.mts, core/diff/reporting/sarif.mts). Each caller still depends on all of report-model; give each group its own smaller module or interface. If this is intended, add {\"rule\":\"disjoint-consumer-groups\",\"paths\":[\"core/diff/reporting/report-model.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
-          "verdict": "debatable"
+          "verdict": "false"
         },
         {
           "key": "a78b48890e57",
@@ -43,7 +44,7 @@
           "file": "core/projects/run/context.mts",
           "line": 1,
           "message": "context serves 2 separate groups of callers that share no state or helper inside it: `analyzersByProject` and `unlistedFolders` (used by core/projects/run/monorepo.mts); `comparisonBase` and `rootConfigFiles` (used by core/projects/run/selection-plan.mts). Each caller still depends on all of context; give each group its own smaller module or interface. If this is intended, add {\"rule\":\"disjoint-consumer-groups\",\"paths\":[\"core/projects/run/context.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
-          "verdict": "debatable"
+          "verdict": "false"
         },
         {
           "key": "bb4f213e506d",
@@ -51,7 +52,7 @@
           "file": "core/scope/scope-findings.mts",
           "line": 1,
           "message": "scope-findings serves 2 separate groups of callers that share no state or helper inside it: `isInScope`, `scopeNotes`, `scopeOutcomes` and `scopeSummary` (used by core/diff/comparison/results.mts, core/fix/all-files/project-files.mts, core/fix/tool-steps/fix-files.mts and 3 more); `projectLine` and `scopeLine` (used by core/diff/reporting/github/diff-summary.mts, core/diff/reporting/github/snapshot-summary.mts, core/diff/reporting/summary.mts and 2 more). Each caller still depends on all of scope-findings; give each group its own smaller module or interface. If this is intended, add {\"rule\":\"disjoint-consumer-groups\",\"paths\":[\"core/scope/scope-findings.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
-          "verdict": "debatable"
+          "verdict": "false"
         },
         {
           "key": "f5b0ef9c2eef",
@@ -59,7 +60,7 @@
           "file": "languages/java/adapters/kotlin/review-rules/tests/coroutines/escapes/escape-waits.mts",
           "line": 1,
           "message": "escape-waits serves 2 separate groups of callers that share no state or helper inside it: `isTornDown` and `waitsAfter` (used by languages/java/adapters/kotlin/review-rules/tests/coroutines/escapes/escaping-launches.mts); `syncNames` and `teardownFor` (used by languages/java/adapters/kotlin/review-rules/tests/coroutines/coroutine-reports.mts). Each caller still depends on all of escape-waits; give each group its own smaller module or interface. If this is intended, add {\"rule\":\"disjoint-consumer-groups\",\"paths\":[\"languages/java/adapters/kotlin/review-rules/tests/coroutines/escapes/escape-waits.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
-          "verdict": "debatable"
+          "verdict": "false"
         },
         {
           "key": "dd4463ac4bd4",
@@ -67,7 +68,7 @@
           "file": "languages/java/adapters/near-duplicates/tree/names.mts",
           "line": 1,
           "message": "names serves 2 separate groups of callers that share no state or helper inside it: `boundNames` and `classScope` (used by languages/java/adapters/near-duplicates/extract/class-shape.mts, languages/java/adapters/near-duplicates/extract/java-extract.mts, languages/java/adapters/near-duplicates/extract/partial/flow.mts and 2 more); `methodNode` and `nameNode` (used by languages/java/adapters/near-duplicates/tree/unit-driver.mts). Each caller still depends on all of names; give each group its own smaller module or interface. If this is intended, add {\"rule\":\"disjoint-consumer-groups\",\"paths\":[\"languages/java/adapters/near-duplicates/tree/names.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
-          "verdict": "debatable"
+          "verdict": "false"
         },
         {
           "key": "5c10c3b32ffe",
@@ -75,7 +76,7 @@
           "file": "languages/java/adapters/tool-config/declared/declared-build.mts",
           "line": 1,
           "message": "declared-build serves 2 separate groups of callers that share no state or helper inside it: `declarationText`, `gradlePath`, `gradleSettings`, `mavenPath`, `mavenPluginDeclarations`, `mavenText` and `quotedStrings` (used by languages/java/adapters/tool-config/declared/errorprone/errorprone-declared.mts, languages/java/adapters/tool-config/declared/pit-declared.mts, languages/java/adapters/tool-config/declared/spotbugs-declared.mts and 1 more); `directorySource` and `readDeclaredBuild` (used by languages/java/adapters/tool-config/declared/declared-choices.mts). Each caller still depends on all of declared-build; give each group its own smaller module or interface. If this is intended, add {\"rule\":\"disjoint-consumer-groups\",\"paths\":[\"languages/java/adapters/tool-config/declared/declared-build.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
-          "verdict": "debatable"
+          "verdict": "false"
         },
         {
           "key": "eb7621a3d878",
@@ -83,7 +84,7 @@
           "file": "languages/java/catalog/java-build.mts",
           "line": 1,
           "message": "java-build serves 2 separate groups of callers that share no state or helper inside it: `buildRunsPreset`, `describeBuildFiles`, `describeJavaBuild` and `detectJavaBuild` (used by languages/java/adapters/collect/build-findings.mts, languages/java/adapters/facts/head-facts.mts, languages/java/adapters/gradle-wrapper/prestart/gradle-prestart.mts and 6 more); `readPinnedTools` and `readPitMutators` (used by languages/java/adapters/java-analyzer.mts, languages/java/adapters/tool-config/declared/pit-declared.mts, languages/java/builds/host/gradle/gradle-hosts.mts and 5 more). Each caller still depends on all of java-build; give each group its own smaller module or interface. If this is intended, add {\"rule\":\"disjoint-consumer-groups\",\"paths\":[\"languages/java/catalog/java-build.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
-          "verdict": "debatable"
+          "verdict": "false"
         },
         {
           "key": "0dff46b733e1",
@@ -91,7 +92,7 @@
           "file": "languages/java/fix/recipes/source/java-text.mts",
           "line": 1,
           "message": "java-text serves 2 separate groups of callers that share no state or helper inside it: `closing`, `depthsOf`, `maskedOf`, `methodsOf` and `typeBlocksOf` (used by languages/java/fix/recipes/http-timeout/http-calls.mts, languages/java/fix/recipes/source/java-source.mts, languages/java/fix/recipes/unrun-tests/gradle-task.mts and 1 more); `compact` and `splitTopLevel` (used by languages/java/fix/recipes/forwarders/forwarder-parse.mts, languages/java/fix/recipes/forwarders/forwarder-target.mts, languages/java/fix/recipes/http-timeout/http-timeout.mts). Each caller still depends on all of java-text; give each group its own smaller module or interface. If this is intended, add {\"rule\":\"disjoint-consumer-groups\",\"paths\":[\"languages/java/fix/recipes/source/java-text.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
-          "verdict": "debatable"
+          "verdict": "false"
         },
         {
           "key": "b7f2f98ba504",
@@ -99,7 +100,7 @@
           "file": "languages/java/messages/generated-members/lombok-members.mts",
           "line": 1,
           "message": "lombok-members serves 2 separate groups of callers that share no state or helper inside it: `equalsWithoutSuper` and `generatedMember` (used by languages/java/messages/generated-members/generated-members.mts); `lombokConfig` and `lombokImports` (used by languages/java/messages/generated-members/java-project.mts). Each caller still depends on all of lombok-members; give each group its own smaller module or interface. If this is intended, add {\"rule\":\"disjoint-consumer-groups\",\"paths\":[\"languages/java/messages/generated-members/lombok-members.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
-          "verdict": "debatable"
+          "verdict": "false"
         },
         {
           "key": "1ac048cecba5",
@@ -107,7 +108,7 @@
           "file": "languages/python/adapters/execution/python-test-files.mts",
           "line": 1,
           "message": "python-test-files serves 2 separate groups of callers that share no state or helper inside it: `coverageTestOmits` and `mutmutTestPatterns` (used by languages/python/adapters/configuration/coverage-config/python-coverage-config.mts, languages/python/adapters/project-tools/mutmut/mutmut-config.mts); `existingTestFiles` and `startDirectory` (used by languages/python/adapters/execution/python-test-runner.mts). Each caller still depends on all of python-test-files; give each group its own smaller module or interface. If this is intended, add {\"rule\":\"disjoint-consumer-groups\",\"paths\":[\"languages/python/adapters/execution/python-test-files.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
-          "verdict": "debatable"
+          "verdict": "false"
         },
         {
           "key": "c75f4887768a",
@@ -115,7 +116,7 @@
           "file": "languages/python/adapters/formatting/format-options.mts",
           "line": 1,
           "message": "format-options serves 2 separate groups of callers that share no state or helper inside it: `blackProject`, `projectConfigFor` and `ruffProject` (used by languages/python/adapters/formatting/format-command.mts, languages/python/fix/python-fix-commands.mts); `followed` and `shellCommand` (used by languages/python/adapters/formatting/black-format-plan.mts, languages/python/adapters/formatting/ruff-format-plan.mts, languages/python/adapters/project-tools/ruff/ruff-lint-config.mts). Each caller still depends on all of format-options; give each group its own smaller module or interface. If this is intended, add {\"rule\":\"disjoint-consumer-groups\",\"paths\":[\"languages/python/adapters/formatting/format-options.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
-          "verdict": "debatable"
+          "verdict": "false"
         },
         {
           "key": "b661daeab0ec",
@@ -123,7 +124,7 @@
           "file": "languages/typescript/adapters/test-runners/test-run.mts",
           "line": 1,
           "message": "test-run serves 2 separate groups of callers that share no state or helper inside it: `coverageGlobs`, `coverageOutputFile`, `coverageSourceFiles`, `finishedRun`, `readRun`, `removeTemporary`, `runnableTestFiles`, `temporaryProjectPath`, `testTimeoutMs`, `testTimeouts`, `uncoveredRun` and `workerCount` (used by languages/typescript/adapters/quality-areas/runners/mutation.mts, languages/typescript/adapters/test-runners/jest/jest-coverage.mts, languages/typescript/adapters/test-runners/jest/jest.mts and 5 more); `hasProjectTests` and `projectTestFiles` (used by languages/typescript/adapters/quality-areas-runner.mts, languages/typescript/adapters/quality-areas/runners/tests.mts). Each caller still depends on all of test-run; give each group its own smaller module or interface. If this is intended, add {\"rule\":\"disjoint-consumer-groups\",\"paths\":[\"languages/typescript/adapters/test-runners/test-run.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
-          "verdict": "debatable"
+          "verdict": "false"
         },
         {
           "key": "a68501058464",
@@ -131,7 +132,7 @@
           "file": "languages/typescript/adapters/typed/static-checks.mts",
           "line": 1,
           "message": "static-checks serves 2 separate groups of callers that share no state or helper inside it: `isInvokedModule`, `writeAdapterFindings` and `writeAdapterReport` (used by languages/typescript/adapters/entry-points-runner.mts, languages/typescript/adapters/eslint-runner.mts, languages/typescript/adapters/oxlint/oxlint-plan.mts and 1 more); `reachModuleOf` and `sharedReachPath` (used by languages/typescript/adapters/quality-areas/typed/repository.mts, languages/typescript/adapters/static-checks-runner.mts). Each caller still depends on all of static-checks; give each group its own smaller module or interface. If this is intended, add {\"rule\":\"disjoint-consumer-groups\",\"paths\":[\"languages/typescript/adapters/typed/static-checks.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
-          "verdict": "debatable"
+          "verdict": "false"
         },
         {
           "key": "afede7a63482",
@@ -139,7 +140,7 @@
           "file": "languages/typescript/preset/eslint-config/i18n/i18n-filters.mts",
           "line": 1,
           "message": "i18n-filters serves 2 separate groups of callers that share no state or helper inside it: `dropCodeSamples`, `dropSpacelessScriptMessages`, `dropStaticJsxValues`, `dropTagIgnoringCalls` and `dropTextWithoutLetters` (used by languages/typescript/preset/eslint-config/i18n/i18n-rules.mts); `dropParseErrors` and `reportOncePerNode` (used by languages/typescript/preset/eslint-config/i18n/i18n-plugin.mts). Each caller still depends on all of i18n-filters; give each group its own smaller module or interface. If this is intended, add {\"rule\":\"disjoint-consumer-groups\",\"paths\":[\"languages/typescript/preset/eslint-config/i18n/i18n-filters.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
-          "verdict": "debatable"
+          "verdict": "false"
         },
         {
           "key": "021d9f3f2407",
@@ -147,7 +148,7 @@
           "file": "languages/typescript/preset/eslint-config/registry/lazy-loading.mts",
           "line": 1,
           "message": "lazy-loading serves 2 separate groups of callers that share no state or helper inside it: `loadedValue` and `preloadValue` (used by languages/typescript/preset/eslint-config/registry/lazy-rules.mts); `pickField` and `pickHolder` (used by languages/typescript/preset/eslint-config/registry/plugin-sources.mts, scripts/reference/rule-meta/rule-meta.mts). Each caller still depends on all of lazy-loading; give each group its own smaller module or interface. If this is intended, add {\"rule\":\"disjoint-consumer-groups\",\"paths\":[\"languages/typescript/preset/eslint-config/registry/lazy-loading.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
-          "verdict": "debatable"
+          "verdict": "false"
         },
         {
           "key": "d705109d80a4",
@@ -155,7 +156,7 @@
           "file": "languages/typescript/preset/eslint-plugin/rules/api-shape/forwarding-signatures.mts",
           "line": 1,
           "message": "forwarding-signatures serves 2 separate groups of callers that share no state or helper inside it: `hasSameFunctionSignature` and `isAsyncCallee` (used by languages/typescript/preset/eslint-plugin/rules/api-shape/no-forwarding-wrapper.mts); `hasSameSignature`, `inheritsMember`, `isAsync`, `isVoidResult`, `targetDeclaration` and `visibilityOf` (used by languages/typescript/preset/eslint-plugin/rules/api-shape/no-forwarding-method-alias.mts). Each caller still depends on all of forwarding-signatures; give each group its own smaller module or interface. If this is intended, add {\"rule\":\"disjoint-consumer-groups\",\"paths\":[\"languages/typescript/preset/eslint-plugin/rules/api-shape/forwarding-signatures.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
-          "verdict": "debatable"
+          "verdict": "false"
         },
         {
           "key": "7e9c35f99174",
@@ -163,7 +164,7 @@
           "file": "languages/typescript/preset/eslint-plugin/rules/presence/conditions.mts",
           "line": 1,
           "message": "conditions serves 2 separate groups of callers that share no state or helper inside it: `conditionRoot` and `presenceRoot` (used by languages/typescript/preset/eslint-plugin/rules/empty-lists/no-empty-every-signal.mts, languages/typescript/preset/eslint-plugin/rules/presence/lookups/index-lookups.mts); `enclosingStatement` and `siblingsAfter` (used by languages/typescript/preset/eslint-plugin/rules/presence/in-guards.mts, languages/typescript/preset/eslint-plugin/rules/presence/lookups/no-lookup-as-presence.mts). Each caller still depends on all of conditions; give each group its own smaller module or interface. If this is intended, add {\"rule\":\"disjoint-consumer-groups\",\"paths\":[\"languages/typescript/preset/eslint-plugin/rules/presence/conditions.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
-          "verdict": "debatable"
+          "verdict": "false"
         },
         {
           "key": "ef7170099742",
@@ -171,7 +172,7 @@
           "file": "languages/typescript/preset/eslint-plugin/rules/service-locator/container-apis.mts",
           "line": 1,
           "message": "container-apis serves 2 separate groups of callers that share no state or helper inside it: `containerApiOf`, `isFactoryHolderName`, `isFactoryHolderSymbol`, `isFactoryProperty`, `isLookupMemberName`, `isRegistrationName`, `isRegistrationProperty` and `isRegistrationSymbol` (used by languages/typescript/preset/eslint-plugin/rules/service-locator/lookup-sites.mts, languages/typescript/preset/eslint-plugin/rules/service-locator/summaries/registrations.mts); `displayedLibrary` and `isModeledPackage` (used by languages/typescript/preset/eslint-plugin/rules/service-locator/no-service-locator.mts). Each caller still depends on all of container-apis; give each group its own smaller module or interface. If this is intended, add {\"rule\":\"disjoint-consumer-groups\",\"paths\":[\"languages/typescript/preset/eslint-plugin/rules/service-locator/container-apis.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
-          "verdict": "debatable"
+          "verdict": "false"
         },
         {
           "key": "5fb255997475",
@@ -179,7 +180,7 @@
           "file": "languages/typescript/preset/eslint-plugin/rules/typed/node-views.mts",
           "line": 1,
           "message": "node-views serves 2 separate groups of callers that share no state or helper inside it: `blockTail`, `childrenExcept`, `compositeOperands`, `functionBinding`, `isNode`, `memberRoot`, `nameOf`, `nodeChildren`, `nodesWithoutNested`, `plainText`, `propertyName`, `requiredLiteral`, `soleBodyValue`, `stringSourceBinding` and `valueIdentifiersIn` (used by languages/typescript/conventions/measures/parsing/estree-program.mts, languages/typescript/fix/recipes/core/core-rule-recipe.mts, languages/typescript/preset/eslint-config/fix-guards/guard-types.mts and 304 more); `isIdentifierNamed` and `receiverOfChain` (used by languages/typescript/preset/eslint-plugin/fixes/concurrency/facts/map-shape.mts, languages/typescript/preset/eslint-plugin/rules/config/env-reads.mts, languages/typescript/preset/eslint-plugin/rules/repeated-work/merges/no-replacing-collection-merge.mts and 5 more). Each caller still depends on all of node-views; give each group its own smaller module or interface. If this is intended, add {\"rule\":\"disjoint-consumer-groups\",\"paths\":[\"languages/typescript/preset/eslint-plugin/rules/typed/node-views.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
-          "verdict": "debatable"
+          "verdict": "false"
         },
         {
           "key": "91886119ce3e",
@@ -187,7 +188,7 @@
           "file": "languages/typescript/preset/project-configs/stryker-project-config.mts",
           "line": 1,
           "message": "stryker-project-config serves 2 separate groups of callers that share no state or helper inside it: `layeredStrykerConfig` and `withoutProjectIgnoredMutants` (used by languages/typescript/adapters/quality-areas/typed/mutation.mts); `mutationDisabled` and `strykerProjectFile` (used by languages/typescript/preset/project-configs/ignored-notices.mts). Each caller still depends on all of stryker-project-config; give each group its own smaller module or interface. If this is intended, add {\"rule\":\"disjoint-consumer-groups\",\"paths\":[\"languages/typescript/preset/project-configs/stryker-project-config.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
-          "verdict": "debatable"
+          "verdict": "false"
         },
         {
           "key": "d31bb1f57342",
@@ -195,7 +196,7 @@
           "file": "languages/typescript/preset/test-runner/test-files/test-file-patterns.mts",
           "line": 1,
           "message": "test-file-patterns serves 3 separate groups of callers that share no state or helper inside it: `defaultTestFiles`, `mergedTestFiles`, `normalizedGlob`, `policyTestFiles`, `testFileMatcher` and `testFilePatterns` (used by languages/typescript/preset/eslint-plugin/rules/runner-apis/runner-option.mts, languages/typescript/preset/eslint-plugin/test-isolation/collected-elsewhere.mts, languages/typescript/preset/layout.mts and 4 more); `escapedGlob` and `withRunnerTestPaths` (used by languages/typescript/preset/defaults/eslint-inputs.mts, languages/typescript/preset/test-environment/dom-code/dom-code.mts); `rootScopedGlobs` and `sourceRootGlobs` (used by languages/typescript/preset/layout/path-patterns.mts). Each caller still depends on all of test-file-patterns; give each group its own smaller module or interface. If this is intended, add {\"rule\":\"disjoint-consumer-groups\",\"paths\":[\"languages/typescript/preset/test-runner/test-files/test-file-patterns.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
-          "verdict": "debatable"
+          "verdict": "false"
         },
         {
           "key": "1b890d4181b8",
@@ -203,7 +204,7 @@
           "file": "shared/config.mts",
           "line": 1,
           "message": "config serves 2 separate groups of callers that share no state or helper inside it: `configError`, `filesFix`, `isNonEmptyString`, `validateDuplicates`, `validateFactRuleSettings`, `validateFileGlobs`, `validateFolderGlobs`, `validateGlobs`, `validateProjectRelativePath` and `validateStringArray` (used by core/command/reference/reference.mts, core/configuration/config.mts, core/configuration/configure-analyzers.mts and 32 more); `isCount`, `isStringList`, `listOf` and `picked` (used by languages/typescript/adapters/dependency-graph/project-config/dependency-cruiser-layers.mts, languages/typescript/adapters/quality-areas/knip/knip-layers.mts, languages/typescript/preset/eslint-config/i18n/i18n-engine.mts and 7 more). Each caller still depends on all of config; give each group its own smaller module or interface. If this is intended, add {\"rule\":\"disjoint-consumer-groups\",\"paths\":[\"shared/config.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
-          "verdict": "debatable"
+          "verdict": "false"
         },
         {
           "key": "bb9f3be9de7e",
@@ -211,7 +212,7 @@
           "file": "shared/engine/engine-rows.mts",
           "line": 1,
           "message": "engine-rows serves 2 separate groups of callers that share no state or helper inside it: `byteChunks` and `readEngineLinesSync` (used by languages/java/adapters/reuse/units/engine-units.mts, languages/rust/adapters/structure/engine/engine-facts.mts, languages/typescript/preset/structure/engine/engine-reuse.mts and 4 more); `engineFindingOf`, `fallbackLines`, `isOutsideProject`, `isParseFailure`, `parsedFiles`, `readEngineFindings`, `traceArguments`, `traceLines` and `typedFiles` (used by languages/java/builds/errorprone/engine-diagnostics.mts, languages/java/builds/errorprone/skip/plan-rows.mts, languages/java/builds/rulesets/engine/pmd-engine.mts and 8 more). Each caller still depends on all of engine-rows; give each group its own smaller module or interface. If this is intended, add {\"rule\":\"disjoint-consumer-groups\",\"paths\":[\"shared/engine/engine-rows.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
-          "verdict": "debatable"
+          "verdict": "false"
         },
         {
           "key": "f1460727c3da",
@@ -219,7 +220,7 @@
           "file": "shared/logic/bitvectors/values.mts",
           "line": 1,
           "message": "values serves 2 separate groups of callers that share no state or helper inside it: `hasExactArithmetic` and `hasVectorOperations` (used by shared/logic/sync/solve-facts.mts); `vectorBounds` and `vectorNumber` (used by shared/logic/decide.mts). Each caller still depends on all of values; give each group its own smaller module or interface. If this is intended, add {\"rule\":\"disjoint-consumer-groups\",\"paths\":[\"shared/logic/bitvectors/values.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
-          "verdict": "debatable"
+          "verdict": "false"
         },
         {
           "key": "eaf16129e4e6",
@@ -227,7 +228,7 @@
           "file": "shared/messages/exception-sentence.mts",
           "line": 1,
           "message": "exception-sentence serves 2 separate groups of callers that share no state or helper inside it: `appendSentence`, `hasExceptionRoute`, `insertBeforeRoute`, `isExceptionEntry`, `routeFields` and `withoutExceptionRoute` (used by core/diff/comparison/model/advice-views.mts, core/diff/comparison/positions/touched-lines.mts, core/diff/reporting/json-output/json-output.mts and 12 more); `escapeGlob`, `exceptionEntryText`, `exceptionSentence` and `retargetSentence` (used by core/diff/reporting/format/rule-groups/rule-groups.mts, languages/java/builds/java-modules.mts, shared/exceptions/rule-names.mts and 11 more). Each caller still depends on all of exception-sentence; give each group its own smaller module or interface. If this is intended, add {\"rule\":\"disjoint-consumer-groups\",\"paths\":[\"shared/messages/exception-sentence.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
-          "verdict": "debatable"
+          "verdict": "false"
         },
         {
           "key": "a09edf59cd6f",
@@ -235,7 +236,7 @@
           "file": "shared/near-duplicates/search/tokens.mts",
           "line": 1,
           "message": "tokens serves 2 separate groups of callers that share no state or helper inside it: `bagOf`, `createVocabulary`, `matchMasks` and `tokenLabel` (used by shared/near-duplicates/engine-search.mts, shared/near-duplicates/engine.mts, shared/near-duplicates/search/hashes.mts); `bagOverlap`, `lcsLength` and `similarEnough` (used by shared/near-duplicates/search/similarity.mts). Each caller still depends on all of tokens; give each group its own smaller module or interface. If this is intended, add {\"rule\":\"disjoint-consumer-groups\",\"paths\":[\"shared/near-duplicates/search/tokens.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
-          "verdict": "debatable"
+          "verdict": "false"
         },
         {
           "key": "8562f2688ea0",
@@ -243,7 +244,7 @@
           "file": "shared/paths/contained-path.mts",
           "line": 1,
           "message": "contained-path serves 2 separate groups of callers that share no state or helper inside it: `containedPath` and `insideFolder` (used by core/command/policy-review/unchecked-languages.mts, core/conventions/style-snapshot.mts, core/projects/plan/project-entry.mts and 25 more); `isInsideDirectory` and `isOutsideDirectory` (used by languages/java/builds/spotbugs/processors/spotbugs-generated.mts, languages/java/maven/generated/generated-roots.mts, languages/java/maven/kotlin/kotlin-roots.mts and 3 more). Each caller still depends on all of contained-path; give each group its own smaller module or interface. If this is intended, add {\"rule\":\"disjoint-consumer-groups\",\"paths\":[\"shared/paths/contained-path.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
-          "verdict": "debatable"
+          "verdict": "false"
         }
       ],
       "after": [],

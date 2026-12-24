@@ -1,12 +1,14 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { analyzeDesignSignals } from '../../../languages/typescript/preset/design/analyze.mts';
+import { runTypedCheckParts } from '../../../languages/typescript/adapters/typed-engine/typed-checks.mts';
+import { designPlan } from '../../../languages/typescript/preset/design/analyze.mts';
 import {
   headPolicyEnvironment,
   withHeadPolicyFile,
 } from '../../../languages/typescript/preset/head-policy.mts';
 import { resolveLayoutFor } from '../../../languages/typescript/preset/layout.mts';
 import { layoutTransformFor } from '../../../languages/typescript/preset/tool-configs.mts';
+import { isUnanswered } from '../../../shared/engine/notices/notice-scope.mts';
 
 const TEMPLATE = 'languages/typescript/preset/defaults/tsconfig.quality.json';
 const [directory = '', rule = '', out = ''] = process.argv.slice(2);
@@ -25,14 +27,16 @@ if (added) {
 try {
   const transform = layoutTransformFor(TEMPLATE, resolveLayoutFor(policy));
   writeFileSync(configPath, transform?.(template, configPath) ?? template);
-  const found = withHeadPolicyFile(policy, (policyFile: string) =>
-    analyzeDesignSignals({
-      projectRoot: root,
-      configPath,
-      environment: { ...process.env, ...headPolicyEnvironment(policyFile) },
-      analyzerName: 'structure',
-    }),
-  );
+  const found = withHeadPolicyFile(policy, (policyFile: string) => {
+    const environment = { ...process.env, ...headPolicyEnvironment(policyFile) };
+    const request = { projectRoot: root, configPath, environment, analyzerName: 'structure' };
+    const plan = designPlan(request);
+    const [result] = plan.part === undefined ? [] : runTypedCheckParts([plan.part], environment);
+    if (isUnanswered(result)) {
+      throw new Error('the engine did not answer, so an empty result would read as clean');
+    }
+    return plan.finish(result);
+  });
   const findings = found
     .filter((finding) => finding.rule === rule)
     .map((finding) => ({
