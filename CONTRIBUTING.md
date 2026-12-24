@@ -409,7 +409,7 @@ and then takes the newest push. It has no test results, so coverage and CRAP are
 `integration` and fails on a coverage or CRAP finding in a file that `coverageNotYetClean` does not
 name. It leaves out what the end-to-end suites reach, so a file is clean only when the test suite itself
 covers it. Its `keep-covered-report` artifact lists what is left. A failing test fails its own shard;
-coverage is still judged.
+coverage is still judged, so fix the test first: code it did not reach reads as uncovered.
 
 ### Which tests a pull request runs
 
