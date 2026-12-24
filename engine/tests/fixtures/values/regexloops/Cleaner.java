@@ -77,10 +77,10 @@ public class Cleaner {
     return out;
   }
 
-  public List<String> runtimePattern(List<String> lines, String pattern) {
+  public List<String> runtimePattern(List<String> lines, String needle) {
     List<String> out = new ArrayList<>();
     for (String line : lines) {
-      out.add(line.replaceAll(pattern, ""));
+      out.add(line.replaceAll(needle, ""));
     }
     return out;
   }
