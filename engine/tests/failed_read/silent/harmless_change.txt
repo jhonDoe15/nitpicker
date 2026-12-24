@@ -1,0 +1,125 @@
+=== a cache that cannot be read is filled again
+--- src/rates.ts
+import { redis } from './redis';
+import { fetchRates } from './bank';
+export async function rates() {
+  const cached = await redis.get('rates').catch(() => null);
+  if (cached) return JSON.parse(cached);
+  const fresh = await fetchRates();
+  await redis.set('rates', JSON.stringify(fresh));
+  return fresh;
+}
+=== a cache with a create of its own
+--- src/rates.ts
+import { rateCache } from './cache';
+import { fetchRates } from './bank';
+export async function rates() {
+  const rate = await rateCache.get('rates').catch(() => null);
+  if (!rate) await rateCache.add('rates', await fetchRates());
+}
+=== the store refuses the second row and the code expects it
+--- src/customers.ts
+import { db } from './db';
+export async function customerFor(email: string) {
+  const customer = await db.customer.findUnique({ where: { email } }).catch(() => null);
+  if (customer) return customer;
+  try {
+    return await db.customer.create({ data: { email } });
+  } catch (error) {
+    if (error.code === 'P2002') return db.customer.findUniqueOrThrow({ where: { email } });
+    throw error;
+  }
+}
+=== an upsert of a value that is right either way
+--- src/users.ts
+import { db } from './db';
+export async function sync(email: string, name: string) {
+  const user = await db.user.findUnique({ where: { email } }).catch(() => null);
+  if (user?.name === name) return;
+  await db.user.upsert({ where: { email }, create: { email, name }, update: { name } });
+}
+=== a second message is accepted and the failure is logged
+--- src/reminders.ts
+import { logger } from './logger';
+import { wasReminderSent, sendReminder } from './reminders-store';
+export async function remind(orderId: string) {
+  const alreadySent = await wasReminderSent(orderId).catch((error) => {
+    logger.warn('Could not check the reminder, sending it again', error);
+    return false;
+  });
+  if (alreadySent) return;
+  await sendReminder(orderId);
+}
+=== a clean-up that claims nothing runs again
+--- src/clean-up.ts
+import { listExpired, removeFile } from './files';
+export async function cleanUp() {
+  const expired = await listExpired().catch(() => []);
+  for (const file of expired) await removeFile(file.id);
+}
+=== work beside the list that does not rely on it
+--- src/welcome.ts
+import { listInvites, acceptInvite } from './invites';
+import { sendWelcome } from './mail';
+export async function welcome(email: string) {
+  const invites = await listInvites(email).catch(() => []);
+  for (const invite of invites) await acceptInvite(invite.id);
+  await sendWelcome(email);
+}
+=== the work is done before the list is read
+--- src/orders.ts
+import { saveOrder, listWatchers, notify } from './orders-store';
+export async function order(id: string) {
+  await saveOrder(id);
+  const watchers = await listWatchers(id).catch(() => []);
+  await Promise.all(watchers.map((watcher) => notify(watcher)));
+}
+=== the same thing is read again before it is made
+--- src/years.ts
+import { hasYear, listYears, createYear } from './ledger';
+export async function ensureYear(year: number) {
+  const known = await hasYear(year).catch(() => false);
+  if (known) return;
+  const years = await listYears();
+  if (!years.includes(year)) await createYear(year);
+}
+=== the success is about the work before the list
+--- src/comments.ts
+import { createComment, listWatchers, notifyWatcher } from './comments-store';
+export async function comment(id: string, text: string) {
+  await createComment(id, text);
+  const watchers = await listWatchers(id).catch(() => []);
+  await Promise.all(watchers.map((watcher) => notifyWatcher(watcher.id)));
+  return { success: true };
+}
+=== an update after the loop that marks nothing as done
+--- src/login.ts
+import { db } from './db';
+import { listInvites, acceptInvite } from './invites';
+export async function login(email: string) {
+  const invites = await listInvites(email).catch(() => []);
+  for (const invite of invites) await acceptInvite(invite.id);
+  await db.user.update({ where: { email }, data: { lastLoginAt: new Date() } });
+}
+=== a clean-up of expired rows runs again although its route answers success
+--- src/route.ts
+import { listExpiredSessions, removeSession } from './sessions';
+export async function GET() {
+  const expired = await listExpiredSessions().catch(() => []);
+  for (const session of expired) await removeSession(session.id);
+  return Response.json({ ok: true });
+}
+=== a collection of that name can exist only once
+--- src/vectors.ts
+import { qdrant } from './qdrant';
+export async function ensureCollection(name: string) {
+  const found = await qdrant.getCollection(name).catch(() => null);
+  if (!found) await qdrant.createCollection(name);
+}
+=== an update leaves the columns alone that it is not given
+--- src/users.ts
+import { db } from './db';
+export async function rename(id: string, name: string) {
+  const user = await db.user.findUnique({ where: { id } }).catch(() => null);
+  await db.user.update({ where: { id }, data: { ...user, name } });
+}
