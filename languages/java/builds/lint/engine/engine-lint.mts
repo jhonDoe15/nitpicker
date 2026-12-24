@@ -19,6 +19,7 @@ import {
 } from '../../../../../shared/values/readers.mts';
 import type { LintPlan } from '../../typed/lint-plan.mts';
 import { lintCompatible, lintCompiler } from '../../javac/javac-options.mts';
+import { lombokVersionOf } from '../../spotbugs/spotbugs-lombok-version.mts';
 import { lombokPath } from '../lint-arguments.mts';
 import { posix } from '../../javac/lint-staging.mts';
 import { engineLevel, unsupportedArgument } from './engine-options.mts';
@@ -70,8 +71,8 @@ export function engineLintReason(plan: LintPlan): string | undefined {
     const runs = major === undefined ? 'an unknown javac' : `javac ${String(major)}`;
     return `the lint compile runs ${runs}, and the engine matches javac ${matchedJavac()}`;
   }
-  if (lombokPath(plan).length > 0) {
-    return 'Lombok runs in the lint compile';
+  if (lombokPath(plan).length > 0 && !existsSync(plan.classDirectory)) {
+    return 'Lombok runs in the lint compile, and there are no class files with what it writes';
   }
   const unsupported = unsupportedArgument(lintCompatible(lintCompiler(plan).args));
   return unsupported === undefined
@@ -89,6 +90,18 @@ function warningLine(
   return `${file}:${line}: warning: [${category}] ${textOf(fieldOf(finding, 'message'))}`;
 }
 
+function lombokArguments(plan: LintPlan): string[] {
+  const lombok = lombokPath(plan);
+  if (lombok.length === 0) {
+    return [];
+  }
+  const version = lombokVersionOf(lombok);
+  return [
+    ...['--lombok', '--classes', plan.classDirectory],
+    ...(version === undefined ? [] : ['--lombok-version', version]),
+  ];
+}
+
 function engineArguments(
   plan: LintPlan,
   { sources, home, work }: { sources: readonly string[]; home: string; work: string },
@@ -104,6 +117,7 @@ function engineArguments(
     ...engineLevel(lintCompiler(plan)),
     ...['--encoding', plan.compiler.encoding ?? 'UTF-8'],
     ...['--jdk', home],
+    ...lombokArguments(plan),
     ...['--out', path.join(work, REPORT)],
   ];
 }

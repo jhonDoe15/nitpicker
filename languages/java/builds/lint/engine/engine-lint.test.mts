@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { zipOf } from '../../../../../shared/test-support/archives/zip-writer.mts';
 import type { EngineStart } from '../../../../../shared/engine/engine-run.mts';
 import { buildWideOf } from '../../../../../shared/engine/module/module-settings.mts';
 import type { LintPlan } from '../../typed/lint-plan.mts';
@@ -193,7 +194,7 @@ describe('engineLint', () => {
     expect(existsSync(path.join(plan.cacheDirectory, 'engine-lint'))).toBe(false);
   });
 
-  it('does not stand in for another javac version, Lombok or an option it does not model', () => {
+  it('does not stand in for another javac version, Lombok without classes or an option it does not model', () => {
     const lombok = project();
     writeFiles(lombok.basedir, { 'lib/lombok-1.18.36.jar': '' });
 
@@ -210,7 +211,7 @@ describe('engineLint', () => {
         ...lombok,
         processorPath: [path.join(lombok.basedir, 'lib/lombok-1.18.36.jar')],
       }),
-    ).toBe('Lombok runs in the lint compile');
+    ).toBe('Lombok runs in the lint compile, and there are no class files with what it writes');
     const preview = project();
     expect(
       engineLintReason({
@@ -280,5 +281,26 @@ describe('engineLint', () => {
       handed: [],
       needed: [],
     });
+  });
+
+  it.each([
+    ['with its version', { 'META-INF/MANIFEST.MF': 'Lombok-Version: 1.18.36\n' }, '1.18.36'],
+    ['without a version', { 'META-INF/MANIFEST.MF': 'Manifest-Version: 1.0\n' }, undefined],
+  ])('answers a Lombok source set from its class files, %s', (_name, entries, version) => {
+    const plan = project();
+    const jar = 'lib/lombok.jar';
+    writeFiles(plan.basedir, { [jar]: zipOf(entries), 'target/classes/demo/A.class': '' });
+    const seen: string[][] = [];
+    const answer = engineLint(
+      { ...plan, processorPath: [path.join(plan.basedir, jar)] },
+      [file(plan, 'A.java')],
+      { environment: ENGINE, run: reporting(report(plan), seen), log: () => undefined },
+    );
+
+    expect(answer?.handed).toEqual([]);
+    expect(seen[0]?.slice(seen[0].indexOf('--lombok'), -2)).toEqual([
+      ...['--lombok', '--classes', plan.classDirectory],
+      ...(version === undefined ? [] : ['--lombok-version', version]),
+    ]);
   });
 });
