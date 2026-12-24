@@ -1,6 +1,7 @@
 mod defaults;
 pub mod facts;
 mod formats;
+mod hooks;
 mod libraries;
 mod lists;
 mod shapes;
@@ -15,7 +16,7 @@ use serde_json::{Map, Value, json};
 use std::path::Path;
 
 const COMMAND: &str = "stated-values";
-const RULES: &[&str] = &[formats::RULE, lists::RULE, libraries::RULE, shapes::RULE, defaults::RULE];
+const RULES: &[&str] = &[formats::RULE, lists::RULE, libraries::RULE, shapes::RULE, defaults::RULE, hooks::RULE];
 
 fn finding(file: &str, (line, column): (usize, usize), rule: &str, subject: String, message: String) -> Finding {
     Finding {
@@ -130,6 +131,9 @@ pub fn run(args: &[String]) {
     }
     if rules.iter().any(|rule| rule == defaults::RULE) {
         found.extend(defaults::findings(&stated));
+    }
+    if rules.iter().any(|rule| rule == hooks::RULE) {
+        found.extend(hooks::findings(&stated));
     }
     found.sort();
     let findings: Vec<Value> = found

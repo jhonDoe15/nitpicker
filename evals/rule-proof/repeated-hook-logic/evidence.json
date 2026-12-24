@@ -1,0 +1,398 @@
+{
+  "id": "repeated-hook-logic",
+  "comparedWith": "every other engine rule that needs no types, and what the gate reports with eslint-lint, typescript-typecheck, structure, duplicates, dead-code, repository-hygiene",
+  "status": "supported-seeded-only",
+  "reasons": [],
+  "counts": {
+    "true": 21,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 15,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "formbricks-survey-elements",
+      "kind": "sample",
+      "total": 9,
+      "findings": [
+        {
+          "key": "1c730bbfaf01",
+          "rule": "repeated-hook-logic",
+          "file": "packages/surveys/src/components/elements/consent-element.tsx",
+          "line": 33,
+          "message": "The state logic in `startTime`, `handleSubmit` of `ConsentElement` repeats `AddressElement` (packages/surveys/src/components/elements/address-element.tsx:33). Move it into one custom hook that both call.",
+          "verdict": "true"
+        },
+        {
+          "key": "416849cb487b",
+          "rule": "repeated-hook-logic",
+          "file": "packages/surveys/src/components/elements/contact-info-element.tsx",
+          "line": 34,
+          "message": "The state logic in `startTime`, `handleSubmit` of `ContactInfoElement` repeats `AddressElement` (packages/surveys/src/components/elements/address-element.tsx:33). Move it into one custom hook that both call.",
+          "verdict": "true"
+        },
+        {
+          "key": "4b8a342fb9b8",
+          "rule": "repeated-hook-logic",
+          "file": "packages/surveys/src/components/elements/date-element.tsx",
+          "line": 38,
+          "message": "The state logic in `startTime`, `handleSubmit` of `DateElement` repeats `AddressElement` (packages/surveys/src/components/elements/address-element.tsx:33). Move it into one custom hook that both call.",
+          "verdict": "true"
+        },
+        {
+          "key": "fcd6b2580f60",
+          "rule": "repeated-hook-logic",
+          "file": "packages/surveys/src/components/elements/file-upload-element.tsx",
+          "line": 39,
+          "message": "The state logic in `startTime`, `handleSubmit` of `FileUploadElement` repeats `AddressElement` (packages/surveys/src/components/elements/address-element.tsx:33). Move it into one custom hook that both call.",
+          "verdict": "true"
+        },
+        {
+          "key": "0cc0647247f8",
+          "rule": "repeated-hook-logic",
+          "file": "packages/surveys/src/components/elements/matrix-element.tsx",
+          "line": 34,
+          "message": "The state logic in `startTime`, `handleSubmit` of `MatrixElement` repeats `AddressElement` (packages/surveys/src/components/elements/address-element.tsx:33). Move it into one custom hook that both call.",
+          "verdict": "true"
+        },
+        {
+          "key": "b2f5d6af843c",
+          "rule": "repeated-hook-logic",
+          "file": "packages/surveys/src/components/elements/open-text-element.tsx",
+          "line": 34,
+          "message": "The state logic in `startTime`, `handleOnSubmit` of `OpenTextElement` repeats `AddressElement` (packages/surveys/src/components/elements/address-element.tsx:33). Move it into one custom hook that both call.",
+          "verdict": "true"
+        },
+        {
+          "key": "d3e04a02ecf4",
+          "rule": "repeated-hook-logic",
+          "file": "packages/surveys/src/components/elements/picture-selection-element.tsx",
+          "line": 33,
+          "message": "The state logic in `startTime`, `handleSubmit` of `PictureSelectionElement` repeats `AddressElement` (packages/surveys/src/components/elements/address-element.tsx:33). Move it into one custom hook that both call.",
+          "verdict": "true"
+        },
+        {
+          "key": "2e46809b7b95",
+          "rule": "repeated-hook-logic",
+          "file": "packages/surveys/src/components/elements/rating-element.tsx",
+          "line": 36,
+          "message": "The state logic in `startTime`, `handleChange`, `handleSubmit` of `RatingElement` repeats `NPSElement` (packages/surveys/src/components/elements/nps-element.tsx:34). Move it into one custom hook that both call.",
+          "verdict": "true"
+        },
+        {
+          "key": "de8c9663c752",
+          "rule": "repeated-hook-logic",
+          "file": "packages/surveys/src/components/elements/signature-element.tsx",
+          "line": 67,
+          "message": "The state logic in `startTime`, `handleSubmit` of `SignatureElement` repeats `AddressElement` (packages/surveys/src/components/elements/address-element.tsx:33). Move it into one custom hook that both call.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "formbricks-workspace-menus",
+      "kind": "sample",
+      "total": 3,
+      "findings": [
+        {
+          "key": "5f47a3b364ae",
+          "rule": "repeated-hook-logic",
+          "file": "apps/web/app/(app)/workspaces/[workspaceId]/components/workspace-breadcrumb.tsx",
+          "line": 60,
+          "message": "The state logic in `isWorkspaceDropdownOpen`, `handleWorkspaceChange` of `WorkspaceBreadcrumb` repeats `MainNavigation` (apps/web/app/(app)/workspaces/[workspaceId]/components/MainNavigation.tsx:310). Move it into one custom hook that both call.",
+          "verdict": "true"
+        },
+        {
+          "key": "e0c7f596f297",
+          "rule": "repeated-hook-logic",
+          "file": "apps/web/app/(app)/workspaces/[workspaceId]/components/workspace-breadcrumb.tsx",
+          "line": 61,
+          "message": "The state logic in `openCreateWorkspaceModal`, `openLimitModal`, `handleAddWorkspace` of `WorkspaceBreadcrumb` repeats `MainNavigation` (apps/web/app/(app)/workspaces/[workspaceId]/components/MainNavigation.tsx:322). Move it into one custom hook that both call.",
+          "verdict": "true"
+        },
+        {
+          "key": "715afc2310e7",
+          "rule": "repeated-hook-logic",
+          "file": "apps/web/modules/ee/sso/components/sso-options.tsx",
+          "line": 36,
+          "message": "The state logic in `lastLoggedInWith` of `SSOOptions` repeats `LoginForm` (apps/web/modules/auth/login/components/login-form.tsx:219). Move it into one custom hook that both call.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "documenso-remix-components",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "9557b17a4f8e",
+          "rule": "repeated-hook-logic",
+          "file": "apps/remix/app/components/dialogs/document-preferences-reset-dialog.tsx",
+          "line": 29,
+          "message": "The state logic in `open`, `isResetting`, `handleResetToDefaults` of `DocumentPreferencesResetDialog` repeats `BrandingPreferencesResetDialog` (apps/remix/app/components/dialogs/branding-preferences-reset-dialog.tsx:29). Move it into one custom hook that both call.",
+          "verdict": "true"
+        },
+        {
+          "key": "5d9d6ac9dba3",
+          "rule": "repeated-hook-logic",
+          "file": "apps/remix/app/routes/_profile+/_layout.tsx",
+          "line": 25,
+          "message": "The state logic in `scrollY` of `PublicProfileLayout` repeats `Header` (apps/remix/app/components/general/app-header.tsx:27). Move it into one custom hook that both call.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "documenso-recipient-forms",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "c3b16665b308",
+          "rule": "repeated-hook-logic",
+          "file": "packages/ui/primitives/template-flow/add-template-placeholder-recipients.tsx",
+          "line": 198,
+          "message": "The state logic in `alwaysShowAdvancedSettings`, `showAdvancedSettings` of `AddTemplatePlaceholderRecipientsFormPartial` repeats `AddSignersFormPartial` (packages/ui/primitives/document-flow/add-signers.tsx:155). Move it into one custom hook that both call.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "dub-link-modals",
+      "kind": "sample",
+      "total": 3,
+      "findings": [
+        {
+          "key": "02bc716c6b6c",
+          "rule": "repeated-hook-logic",
+          "file": "apps/web/ui/modals/link-builder/ab-testing/traffic-split-slider.tsx",
+          "line": 12,
+          "message": "The state logic in `isDragging`, `containerRef`, `handleMouseDown`, `handleMouseMove`, `handleMouseUp` of `TrafficSplitSlider` repeats `TrafficSplitSlider` (apps/web/ui/modals/link-builder/ab-testing-modal.tsx:570). Move it into one custom hook that both call.",
+          "verdict": "true"
+        },
+        {
+          "key": "8a4a1f321a3e",
+          "rule": "repeated-hook-logic",
+          "file": "apps/web/ui/modals/link-builder/password-modal.tsx",
+          "line": 41,
+          "message": "The state logic in `inputRef` of `PasswordModalInner` repeats `ExpirationModal` (apps/web/ui/modals/link-builder/expiration-modal.tsx:59). Move it into one custom hook that both call.",
+          "verdict": "true"
+        },
+        {
+          "key": "72dddbd4a551",
+          "rule": "repeated-hook-logic",
+          "file": "apps/web/ui/support/embedded-chat.tsx",
+          "line": 10,
+          "message": "The state logic in `resetKey`, `handleReset` of `EmbeddedSupportChat` repeats `SupportChatBubble` (apps/web/ui/support/chat-bubble.tsx:14). Move it into one custom hook that both call.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "umami-heatmaps",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "4e5a939dc92e",
+          "rule": "repeated-hook-logic",
+          "file": "src/app/(main)/websites/[websiteId]/(reports)/heatmaps/Heatmap.tsx",
+          "line": 818,
+          "message": "The state logic in `snapshotReady`, `handleSnapshotReady` of `ScrollHeatmapView` repeats `ClickHeatmapView` (src/app/(main)/websites/[websiteId]/(reports)/heatmaps/Heatmap.tsx:648). Move it into one custom hook that both call.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "umami-third-tooltip-chart",
+      "kind": "seeded",
+      "total": 2,
+      "findings": [
+        {
+          "key": "fcd06fdc3653",
+          "rule": "repeated-hook-logic",
+          "file": "src/components/charts/DotChart.tsx",
+          "line": 6,
+          "message": "The state logic in `shown`, `showTooltip` of `DotChart` repeats `BubbleChart` (src/components/charts/BubbleChart.tsx:10). Move it into one custom hook that both call.",
+          "verdict": "true"
+        },
+        {
+          "key": "c9e45ae552c6",
+          "rule": "repeated-hook-logic",
+          "file": "src/components/charts/PieChart.tsx",
+          "line": 10,
+          "message": "The state logic in `tooltip`, `handleTooltip` of `PieChart` repeats `BubbleChart` (src/components/charts/BubbleChart.tsx:10). Move it into one custom hook that both call.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "c75d966c7087",
+          "rule": "eslint-lint/nitpicker/no-null",
+          "file": "src/components/charts/DotChart.tsx",
+          "line": 6,
+          "message": "Use `undefined` for an absent value, and an optional field or parameter (`value?: T`) where it may be missing. `null` is only for strict comparison with a library value and as a value in the data passed to `JSON.stringify` (an object field, an array element, or its replacer argument), where it is the JSON value for nothing, and the `useRef` and `createContext` argument. An exception fits only when a framework or library requires it. If this is intended, add {\"rule\":\"nitpicker/no-null\",\"paths\":[\"src/components/charts/DotChart.tsx\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "6f1cb875b794",
+          "rule": "eslint-lint/no-restricted-syntax",
+          "file": "src/components/charts/DotChart.tsx",
+          "line": 9,
+          "message": "Declare named functions with the `function` keyword (`function name() {}`). Arrow functions are only for inline callbacks. If this is intended, add {\"rule\":\"no-restricted-syntax\",\"paths\":[\"src/components/charts/DotChart.tsx\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "10a95bdb3d47",
+          "rule": "structure/function-structure",
+          "file": "src/components/charts/DotChart.tsx",
+          "line": 9,
+          "message": "parameters for DotChart.showTooltip",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "8e405c32dcf5",
+          "rule": "structure/function-structure",
+          "file": "src/components/charts/DotChart.tsx",
+          "line": 9,
+          "message": "lines for DotChart.showTooltip",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "b40c22c464b8",
+          "rule": "structure/function-structure",
+          "file": "src/components/charts/DotChart.tsx",
+          "line": 9,
+          "message": "maxControlNesting for DotChart.showTooltip",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "dcce124a0ecd",
+          "rule": "structure/function-structure",
+          "file": "src/components/charts/DotChart.tsx",
+          "line": 9,
+          "message": "statements for DotChart.showTooltip",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "5cb840ecd766",
+          "rule": "eslint-lint/@typescript-eslint/no-unsafe-assignment",
+          "file": "src/components/charts/DotChart.tsx",
+          "line": 10,
+          "message": "Unsafe assignment of an any value. If the value is a legacy `any`, read it through one reader function whose parameter is `unknown` and that returns a typed object, kept in adapters/; fix any TypeScript error on the line first. If this is intended, add {\"rule\":\"@typescript-eslint/no-unsafe-assignment\",\"paths\":[\"src/components/charts/DotChart.tsx\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "66f2e0c8b63c",
+          "rule": "eslint-lint/@typescript-eslint/no-unsafe-assignment",
+          "file": "src/components/charts/DotChart.tsx",
+          "line": 15,
+          "message": "Unsafe assignment of an any value. If the value is a legacy `any`, read it through one reader function whose parameter is `unknown` and that returns a typed object, kept in adapters/; fix any TypeScript error on the line first. If this is intended, add {\"rule\":\"@typescript-eslint/no-unsafe-assignment\",\"paths\":[\"src/components/charts/DotChart.tsx\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "0c6fb0f6fb5a",
+          "rule": "eslint-lint/@typescript-eslint/no-unsafe-member-access",
+          "file": "src/components/charts/DotChart.tsx",
+          "line": 15,
+          "message": "Unsafe use of an `any` value in DotChart.showTooltip: it affects 2 places. If the value is a legacy `any`, read it through one reader function whose parameter is `unknown` and that returns a typed object, kept in adapters/; fix any TypeScript error on the line first. If this is intended, add {\"rule\":\"@typescript-eslint/no-unsafe-member-access\",\"paths\":[\"src/components/charts/DotChart.tsx\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "66d971ec45fa",
+          "rule": "nitpicker/no-magic-numbers",
+          "file": "src/components/charts/DotChart.tsx",
+          "line": 15,
+          "message": "No magic number: 0. Name it with a module-level constant: `const SECONDS_PER_DAY = 24 * 60 * 60;` (-1, 0, 1, 2, 10, 100 and 1000, an HTTP status code such as `res.status(404)` and the digits of `toFixed(2)` are allowed). An exception fits only when the number is clear where it is.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "3b197e806630",
+          "rule": "typescript-typecheck/TS2353",
+          "file": "src/components/charts/DotChart.tsx",
+          "line": 15,
+          "message": "Object literal may only specify known properties, and 'color' does not exist in type '(prevState: null) => null'.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "1bd20da1bed4",
+          "rule": "eslint-lint/@typescript-eslint/restrict-template-expressions",
+          "file": "src/components/charts/DotChart.tsx",
+          "line": 16,
+          "message": "Invalid type used in template literal expression. If this is intended, add {\"rule\":\"@typescript-eslint/restrict-template-expressions\",\"paths\":[\"src/components/charts/DotChart.tsx\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "7081e834218d",
+          "rule": "eslint-lint/@typescript-eslint/restrict-template-expressions",
+          "file": "src/components/charts/DotChart.tsx",
+          "line": 16,
+          "message": "Invalid type used in template literal expression. If this is intended, add {\"rule\":\"@typescript-eslint/restrict-template-expressions\",\"paths\":[\"src/components/charts/DotChart.tsx\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "37d3e96c7820",
+          "rule": "nitpicker/no-magic-numbers",
+          "file": "src/components/charts/DotChart.tsx",
+          "line": 16,
+          "message": "No magic number: 0. Name it with a module-level constant: `const SECONDS_PER_DAY = 24 * 60 * 60;` (-1, 0, 1, 2, 10, 100 and 1000, an HTTP status code such as `res.status(404)` and the digits of `toFixed(2)` are allowed). An exception fits only when the number is clear where it is.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "ce787e06c17d",
+          "rule": "eslint-lint/nitpicker/no-null",
+          "file": "src/components/charts/DotChart.tsx",
+          "line": 18,
+          "message": "Use `undefined` for an absent value, and an optional field or parameter (`value?: T`) where it may be missing. `null` is only for strict comparison with a library value and as a value in the data passed to `JSON.stringify` (an object field, an array element, or its replacer argument), where it is the JSON value for nothing, and the `useRef` and `createContext` argument. An exception fits only when a framework or library requires it. If this is intended, add {\"rule\":\"nitpicker/no-null\",\"paths\":[\"src/components/charts/DotChart.tsx\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    }
+  ]
+}
