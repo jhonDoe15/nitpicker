@@ -7,7 +7,8 @@ import {
   unwrapOf,
   type FunctionNode,
 } from '../../typed/syntax-views.mts';
-import { branchesOf, freshValue } from '../stores/fresh-values.mts';
+import { propBranches } from '../derived-values/fallbacks.mts';
+import { freshValue } from '../stores/fresh-values.mts';
 import { functionLabel } from '../support/component-names.mts';
 
 export type UnstableKind = 'object' | 'array' | 'emptyArray' | 'function' | 'element';
@@ -113,7 +114,7 @@ function branchKind(search: Search, branch: TSESTree.Node): UnstableKind | undef
 }
 
 function valueKind(search: Search, value: TSESTree.Node): UnstableKind | undefined {
-  const branches = branchesOf(value);
+  const branches = propBranches(search.sourceCode, value);
   const kinds = branches.flatMap((branch) => {
     const kind = branchKind(search, branch);
     if (kind === undefined) {

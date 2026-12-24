@@ -95,8 +95,8 @@ pub fn check(context: &mut Context) {
         let advice = if render_functions.len() > 1 { LIST_ADVICE } else { BODY_ADVICE };
         let props: Vec<String> = unstable.iter().map(|(prop, kind)| format!("`{prop}` ({})", stable_form(*kind))).collect();
         let text = format!(
-            "`{component}` is wrapped in `memo`, but it is given a new value on every render for {}, so the \
-             comparison never succeeds and `memo` only adds cost. {advice} When the component should render every \
+            "`{component}` is wrapped in `memo`, but it is given a new value for {} on each render that makes it \
+             (a fallback is made whenever the value is missing), so the comparison then fails and `memo` only adds cost. {advice} When the component should render every \
              time its parent does, remove `memo` from it.",
             props.join(", ")
         );

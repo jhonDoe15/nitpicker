@@ -3,7 +3,8 @@
 use crate::typescript::rules::react::names::{function_label, is_component_name};
 use crate::typescript::rules::react::variable_scope::variable_scope_block;
 use crate::typescript::rules::react::is_function;
-use crate::typescript::rules::react::stores::fresh_values::{branches_of, fresh_value};
+use super::fallbacks::prop_branches;
+use crate::typescript::rules::react::stores::fresh_values::fresh_value;
 use crate::typescript::rules::security_values::{defs, variable_of};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
@@ -89,7 +90,7 @@ impl<'s> Search<'_, 's> {
     }
 
     fn value_kind(&mut self, value: Node<'s>) -> Option<UnstableKind> {
-        let branches = branches_of(value);
+        let branches = prop_branches(self.scopes, value);
         let chosen = branches.len() > 1;
         let kinds: Vec<UnstableKind> = branches
             .into_iter()

@@ -1,12 +1,8 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { nameOf, variableNamed, type SourceCode } from '../../typed/node-views.mts';
 import type { FunctionNode } from '../../typed/syntax-views.mts';
-import {
-  branchesOf,
-  freshBranch,
-  plainExpression,
-  returnedExpressions,
-} from '../stores/fresh-values.mts';
+import { plainExpression, returnedExpressions } from '../stores/fresh-values.mts';
+import { freshStored, isEmptyLiteral } from './fallbacks.mts';
 import { functionOf } from './named-functions.mts';
 
 export type ConnectedProp = {
@@ -51,13 +47,19 @@ function keyName(property: TSESTree.Property): string | undefined {
     : undefined;
 }
 
+function isOff(node: TSESTree.Node): boolean {
+  return node.type === AST_NODE_TYPES.Literal && node.value === false;
+}
+
 function comparesItself(options: TSESTree.Node): boolean {
   const plain = plainExpression(options);
   return (
     plain.type !== AST_NODE_TYPES.ObjectExpression ||
     plain.properties.some(
       (property) =>
-        property.type !== AST_NODE_TYPES.Property || keyName(property) === 'areStatePropsEqual',
+        property.type !== AST_NODE_TYPES.Property ||
+        keyName(property) === 'areStatePropsEqual' ||
+        (keyName(property) === 'pure' && isOff(property.value)),
     )
   );
 }
@@ -95,29 +97,43 @@ function freshProperty(
   source: Source,
   property: TSESTree.ObjectLiteralElement,
   owner: FunctionNode,
+  guarded: boolean,
 ): ConnectedProp[] {
   if (property.type !== AST_NODE_TYPES.Property || property.kind !== 'init' || property.method) {
     return [];
   }
   const prop = keyName(property);
   const value = ownConstant(source, property.value, owner);
-  const what = freshBranch(value);
+  const what = guarded && isEmptyLiteral(value) ? undefined : freshStored(source.sourceCode, value);
   return prop === undefined || what === undefined ? [] : [{ value, prop, what }];
 }
 
+function sidesOf(node: TSESTree.Node): TSESTree.Node[] {
+  const plain = plainExpression(node);
+  if (plain.type === AST_NODE_TYPES.ConditionalExpression) {
+    return [...sidesOf(plain.consequent), ...sidesOf(plain.alternate)];
+  }
+  return plain.type === AST_NODE_TYPES.LogicalExpression
+    ? [...sidesOf(plain.left), ...sidesOf(plain.right)]
+    : [plain];
+}
+
 function pickedProps(source: Source, picker: FunctionNode, isFactory: boolean): ConnectedProp[] {
-  return returnedExpressions(picker)
-    .flatMap((returned) => branchesOf(returned))
-    .flatMap((branch) => {
-      const made = isFactory ? functionOf(source.sourceCode, branch) : undefined;
+  const returned = returnedExpressions(picker);
+  return returned.flatMap((expression) => {
+    const sides = sidesOf(expression);
+    const guarded = returned.length > 1 || sides.length > 1;
+    return sides.flatMap((side) => {
+      const made = isFactory ? functionOf(source.sourceCode, side) : undefined;
       if (made !== undefined) {
         return pickedProps(source, made, false);
       }
-      const object = ownConstant(source, branch, picker);
+      const object = ownConstant(source, side, picker);
       return object.type === AST_NODE_TYPES.ObjectExpression
-        ? object.properties.flatMap((property) => freshProperty(source, property, picker))
+        ? object.properties.flatMap((property) => freshProperty(source, property, picker, guarded))
         : [];
     });
+  });
 }
 
 export function connectedProps(source: Source, call: TSESTree.CallExpression): ConnectedProp[] {

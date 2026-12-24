@@ -42,46 +42,6 @@ pub fn fresh_value(node: Node) -> Option<String> {
     }
 }
 
-/// `branchesOf`: the values `??`, `||` and `? :` choose between.
-pub fn branches_of(node: Node) -> Vec<Node> {
-    let plain = plain_expression(node);
-    let sides = match plain.kind() {
-        "ConditionalExpression" => ["consequent", "alternate"],
-        "LogicalExpression" if plain.text("operator").as_deref() != Some("&&") => ["left", "right"],
-        _ => return vec![plain],
-    };
-    sides.into_iter().filter_map(|side| plain.node(side)).flat_map(branches_of).collect()
-}
-
-fn is_function_result(node: Node) -> bool {
-    let plain = plain_expression(node);
-    if plain.is("LogicalExpression") {
-        return plain.node("right").is_some_and(is_function_result);
-    }
-    let keyed = plain.node("callee").map(plain_expression).is_some_and(|callee| {
-        callee.is("MemberExpression") && callee.node("property").is_some_and(|property| property.is("Identifier") && property.name().as_deref() == Some("get"))
-    });
-    plain.is("CallExpression") && !keyed
-}
-
-fn selected_branches(node: Node) -> Vec<Node> {
-    let plain = plain_expression(node);
-    let sides: Vec<Node> = match plain.kind() {
-        "LogicalExpression" if plain.text("operator").as_deref() != Some("&&") => {
-            let fallback = plain.node("right").filter(|_| !plain.node("left").is_some_and(is_function_result));
-            plain.node("left").into_iter().chain(fallback).collect()
-        }
-        "ConditionalExpression" => ["consequent", "alternate"].into_iter().filter_map(|side| plain.node(side)).collect(),
-        _ => return vec![plain],
-    };
-    sides.into_iter().flat_map(selected_branches).collect()
-}
-
-/// `freshBranch`.
-pub fn fresh_branch(node: Node) -> Option<String> {
-    selected_branches(node).into_iter().find_map(fresh_value)
-}
-
 pub fn returned_expressions(function: Node) -> Vec<Node> {
     let Some(body) = function.node("body") else { return Vec::new() };
     if !body.is("BlockStatement") {

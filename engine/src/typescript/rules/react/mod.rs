@@ -9,7 +9,7 @@ mod hydration;
 mod i18n;
 mod ids;
 mod jsx;
-mod memo_props;
+pub mod memo_props;
 pub mod module_values;
 pub mod mutations;
 pub mod names;

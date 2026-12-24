@@ -24,6 +24,21 @@ export function Page({ user, tags, limit, pick }) {
   );
 }
 
+export function Loaded({ id, byId }) {
+  const { data } = useQuery();
+  const found = api.useTags();
+  return (
+    <>
+      <Row tags={data?.items ?? []} />
+      <Row tags={data ? data.items : []} />
+      <Row tags={found[id] ?? []} />
+      <Row tags={byId?.tags || []} />
+      <Row tags={data?.items.filter(Boolean) ?? []} />
+    </>
+  );
+}
+
+const SLICE = 'features/base';
 const useShop = create((set) => ({ filters: undefined }));
 const selectOpen = (state) => state.users.filter(isOpen);
 function selectNames(state) { return state.users.map((user) => user.name); }
@@ -35,6 +50,21 @@ export const useAll = (id) => [
   useSelector(selectOpen),
   useSelector((state) => selectList(state) ?? []),
   useSelector((state) => state.byId.get(id) ?? []),
+  useSelector((state) => state.todos ?? []),
+  useSelector((state) => state['todos'] ?? []),
+  useSelector((state) => state.byId[id]?.tags ?? []),
+  useSelector((state) => getApp(state)?.rights ?? []),
+  useSelector((state) => getAll(state)[id] ?? []),
+  useSelector((state) => state.items.get('fixed') ?? []),
+  useSelector((state) => state[SLICE] || {}),
+  useSelector((state) => {
+    const entry = state.byId[id];
+    return entry?.tags ?? [];
+  }),
+  useSelector((state) => {
+    if (!state.on) return [];
+    return state.list;
+  }),
   useSelector(selectNames),
   useSelector(selectUsers),
   useSelector(selectOpen, shallowEqual),
@@ -62,3 +92,9 @@ export const F = connect(mapState, null, merge)(Row);
 export const G = connect(mapState, null, null, { areStatePropsEqual: same })(Row);
 export const H = connect(mapState, null, null, options)(Row);
 export const I = other(mapState)(Row);
+function guarded(state) {
+  if (!state.channel) return { members: [], channel: {}, all: state.all.filter(Boolean) };
+  return { members: state.members };
+}
+export const J = connect(guarded)(Row);
+export const K = connect(mapState, null, null, { pure: false })(Row);

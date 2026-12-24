@@ -54,49 +54,6 @@ export function freshValue(node: TSESTree.Node): string | undefined {
   return plain.type === AST_NODE_TYPES.CallExpression ? freshCall(plain) : undefined;
 }
 
-export function branchesOf(node: TSESTree.Node): TSESTree.Node[] {
-  const plain = plainExpression(node);
-  if (plain.type === AST_NODE_TYPES.ConditionalExpression) {
-    return [...branchesOf(plain.consequent), ...branchesOf(plain.alternate)];
-  }
-  return plain.type === AST_NODE_TYPES.LogicalExpression && plain.operator !== '&&'
-    ? [...branchesOf(plain.left), ...branchesOf(plain.right)]
-    : [plain];
-}
-
-function isFunctionResult(node: TSESTree.Node): boolean {
-  const plain = plainExpression(node);
-  if (plain.type === AST_NODE_TYPES.LogicalExpression) {
-    return isFunctionResult(plain.right);
-  }
-  if (plain.type !== AST_NODE_TYPES.CallExpression) {
-    return false;
-  }
-  const callee = plainExpression(plain.callee);
-  return !(
-    callee.type === AST_NODE_TYPES.MemberExpression &&
-    callee.property.type === AST_NODE_TYPES.Identifier &&
-    callee.property.name === 'get'
-  );
-}
-
-function selectedBranches(node: TSESTree.Node): TSESTree.Node[] {
-  const plain = plainExpression(node);
-  if (plain.type === AST_NODE_TYPES.LogicalExpression && plain.operator !== '&&') {
-    const fallback = isFunctionResult(plain.left) ? [] : selectedBranches(plain.right);
-    return [...selectedBranches(plain.left), ...fallback];
-  }
-  return plain.type === AST_NODE_TYPES.ConditionalExpression
-    ? [...selectedBranches(plain.consequent), ...selectedBranches(plain.alternate)]
-    : [plain];
-}
-
-export function freshBranch(node: TSESTree.Node): string | undefined {
-  return selectedBranches(node)
-    .map((branch) => freshValue(branch))
-    .find((described) => described !== undefined);
-}
-
 export function returnedExpressions(fn: FunctionNode): TSESTree.Node[] {
   if (fn.body.type !== AST_NODE_TYPES.BlockStatement) {
     return [fn.body];

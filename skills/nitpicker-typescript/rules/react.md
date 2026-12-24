@@ -57,7 +57,7 @@ exception route in the message: write that form, don't work around the rule.
   (`structure/stale-prop-copy`, report-only).
 - A `useSelector` or Zustand selector returns a stored value or a primitive; for several values use one call each,
   `createSelector`, `shallowEqual` or `useShallow(...)`, never `(s) => ({ a: s.a, b: s.b })`, `s.items.filter(...)`
-  or `s.items ?? []` alone, and no new list or object in the props of `mapStateToProps`
+  or `s.byId[id] ?? []` alone, and no new list or object in the props of `mapStateToProps`
   (`nitpicker/react-no-unstable-selector-result`).
 - `useSyncExternalStore` gets a `subscribe` declared at module level (or in `useCallback`) and a `getSnapshot` that
   returns a value the store keeps, not a new object or array (`nitpicker/react-no-unstable-store-subscribe`).

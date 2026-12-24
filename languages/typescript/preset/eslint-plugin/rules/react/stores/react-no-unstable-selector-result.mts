@@ -1,7 +1,7 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { connectedProps } from '../derived-values/connect-props.mts';
+import { freshSelected } from '../derived-values/fallbacks.mts';
 import { functionOf } from '../derived-values/named-functions.mts';
-import { freshBranch, freshReturn } from './fresh-values.mts';
 import { storeHookOf, type StoreHook } from './store-hooks.mts';
 
 type MessageId = 'reduxSelector' | 'zustandSelector' | 'connectSelector';
@@ -26,11 +26,11 @@ export const rule: TSESLint.RuleModule<MessageId> = {
     schema: [],
     messages: {
       reduxSelector:
-        'This `useSelector` selector returns {{what}} on every call, so the component renders again after every dispatched action, whatever it changed. Select each stored value with its own `useSelector` call, move the work into a `createSelector` selector, or pass `shallowEqual` as the second argument. An exception fits only when the component must render on every action.',
+        'This `useSelector` selector returns {{what}}, made anew on each call that reaches it (a fallback is reached whenever the value is missing), so the component then renders again after every dispatched action, whatever it changed. Select each stored value with its own `useSelector` call, move the work into a `createSelector` selector, or pass `shallowEqual` as the second argument. An exception fits only when the component must render on every action.',
       zustandSelector:
-        'This store selector returns {{what}} on every call: Zustand 5 throws "Maximum update depth exceeded" and Zustand 4 renders the component on every store change. Select each stored value with its own call or wrap the selector in `useShallow(...)`. An exception fits only when the component must render on every store change.',
+        'This store selector returns {{what}}, made anew on each call that reaches it (a fallback is reached whenever the value is missing): Zustand 5 then throws "Maximum update depth exceeded" and Zustand 4 renders the component on every store change. Select each stored value with its own call or wrap the selector in `useShallow(...)`. An exception fits only when the component must render on every store change.',
       connectSelector:
-        '`{{prop}}` is {{what}} on every call of this function for `connect`, so the component renders again after every dispatched action, whatever it changed. Pick the stored value and work the rest out in the component with `useMemo`, or move the work into a `createSelector` selector made once for each component.',
+        '`{{prop}}` is {{what}}, made anew on each call of this function for `connect` that reaches it (a fallback is reached whenever the value is missing), so the component then renders again after every dispatched action, whatever it changed. Pick the stored value and work the rest out in the component with `useMemo`, or move the work into a `createSelector` selector made once for each component.',
     },
   },
   create(context) {
@@ -51,7 +51,7 @@ export const rule: TSESLint.RuleModule<MessageId> = {
           return;
         }
         const written = functionOf(context.sourceCode, selector);
-        const what = written === undefined ? undefined : freshReturn(written, freshBranch);
+        const what = written === undefined ? undefined : freshSelected(context.sourceCode, written);
         const hook = what === undefined ? undefined : storeHookOf(context, node.callee);
         if (
           what !== undefined &&

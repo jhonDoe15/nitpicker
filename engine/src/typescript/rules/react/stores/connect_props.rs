@@ -1,10 +1,11 @@
 //! `derived-values/connect-props.mts`: the props a `mapState` of `connect` makes anew on every call.
-use super::fresh_values::{branches_of, fresh_branch, function_of, plain_expression, returned_expressions};
+use super::fresh_values::{function_of, plain_expression, returned_expressions};
+use crate::typescript::rules::react::memo_props::fallbacks::{fresh_stored, is_empty_literal};
 use crate::typescript::rules::react::variable_scope::variable_scope_block;
 use crate::typescript::rules::react::{name_of, string_of};
 use crate::typescript::rules::security_values::{defs, variable_of};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
-use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::support::view::{Node, Value};
 
 pub struct ConnectedProp<'s> {
     pub value: Node<'s>,
@@ -41,10 +42,19 @@ fn key_name(property: Node) -> Option<String> {
     string_of(key)
 }
 
+fn is_off(node: Node) -> bool {
+    node.is("Literal") && node.get("value") == Value::Bool(false)
+}
+
 fn compares_itself(options: Node) -> bool {
     let plain = plain_expression(options);
     !plain.is("ObjectExpression")
-        || plain.nodes("properties").into_iter().any(|property| !property.is("Property") || key_name(property).as_deref() == Some("areStatePropsEqual"))
+        || plain.nodes("properties").into_iter().any(|property| {
+            let name = key_name(property);
+            !property.is("Property")
+                || name.as_deref() == Some("areStatePropsEqual")
+                || (name.as_deref() == Some("pure") && property.node("value").is_some_and(is_off))
+        })
 }
 
 fn keeps_state_props(arguments: &[Option<Node>]) -> bool {
@@ -65,26 +75,42 @@ fn own_constant<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>, owner: Node<'s>) ->
     definition.node.node("init").filter(|_| own).unwrap_or(node)
 }
 
-fn fresh_property<'s>(scopes: &Scopes<'_, 's>, property: Node<'s>, owner: Node<'s>) -> Option<ConnectedProp<'s>> {
+fn fresh_property<'s>(scopes: &Scopes<'_, 's>, property: Node<'s>, owner: Node<'s>, guarded: bool) -> Option<ConnectedProp<'s>> {
     if !property.is("Property") || property.text("kind").as_deref() != Some("init") || property.flag("method") {
         return None;
     }
     let prop = key_name(property)?;
     let value = own_constant(scopes, property.node("value")?, owner);
-    let what = fresh_branch(value)?;
+    let what = fresh_stored(scopes, value).filter(|_| !(guarded && is_empty_literal(value)))?;
     Some(ConnectedProp { value, prop, what })
+}
+
+fn sides_of(node: Node) -> Vec<Node> {
+    let plain = plain_expression(node);
+    let names = match plain.kind() {
+        "ConditionalExpression" => ["consequent", "alternate"],
+        "LogicalExpression" => ["left", "right"],
+        _ => return vec![plain],
+    };
+    names.into_iter().filter_map(|name| plain.node(name)).flat_map(sides_of).collect()
 }
 
 fn picked_props<'s>(scopes: &Scopes<'_, 's>, picker: Node<'s>, is_factory: bool) -> Vec<ConnectedProp<'s>> {
     let mut found = Vec::new();
-    for branch in returned_expressions(picker).into_iter().flat_map(branches_of) {
-        if let Some(made) = function_of(scopes, branch).filter(|_| is_factory) {
-            found.extend(picked_props(scopes, made, false));
-            continue;
-        }
-        let object = own_constant(scopes, branch, picker);
-        if object.is("ObjectExpression") {
-            found.extend(object.nodes("properties").into_iter().filter_map(|property| fresh_property(scopes, property, picker)));
+    let returned = returned_expressions(picker);
+    let several = returned.len() > 1;
+    for expression in returned {
+        let sides = sides_of(expression);
+        let guarded = several || sides.len() > 1;
+        for side in sides {
+            if let Some(made) = function_of(scopes, side).filter(|_| is_factory) {
+                found.extend(picked_props(scopes, made, false));
+                continue;
+            }
+            let object = own_constant(scopes, side, picker);
+            if object.is("ObjectExpression") {
+                found.extend(object.nodes("properties").into_iter().filter_map(|property| fresh_property(scopes, property, picker, guarded)));
+            }
         }
     }
     found

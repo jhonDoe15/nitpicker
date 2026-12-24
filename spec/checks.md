@@ -203,7 +203,8 @@ reports a JSX element of a component made with `memo(...)` and no comparison fun
 is imported from) that is rendered in a component body with a prop that is new on every render: an object or array
 literal, a function, a `.bind(...)` call, a JSX element, a list worked out there (`filter`, `map`, `flatMap`,
 `toSorted`, `toReversed`, a sorted or reversed spread copy, `Object.keys`, `values`, `entries`, `fromEntries`), a
-branch of `??`, `||` or `? :` that is one of those, or a `const` or function declared in that body to one of them.
+branch of `??`, `||` or `? :` that is one of those (not a fallback on a value from a `use*` call, unless it follows a
+lookup by a changing key), or a `const` or function declared in that body to one of them.
 `key`, `ref`, `children`, elements with JSX or expression children, elements built outside render, `async`
 components, components with no parameters and no hook call, components from packages and projects with the React
 Compiler are left alone.
@@ -217,11 +218,12 @@ left alone.
 React store selectors: `nitpicker/react-no-unstable-selector-result` (production source in a React project, in
 `eslint-lint`) reports a selector, inline or declared in the same file, that returns an object or array literal,
 `Object.keys`, `values`, `entries` or `fromEntries`, the result of `filter`, `map`, `flatMap`, `toSorted` or
-`toReversed`, a sorted or reversed spread copy, or a branch of `??`, `||` or `? :` that is one of those (not
-a fallback behind a function call other than `.get(key)`), passed
+`toReversed`, a sorted or reversed spread copy, a branch of `? :` that is one of those, or the fallback of `??` or
+`||` after a lookup by a key that changes (`byId[id]`, `byId.get(id)`; not a written or constant key), passed
 without an equality argument to react-redux `useSelector` (also typed hooks made from it), to a hook made with Zustand
 `create`, or to Zustand `useStore(store, selector)`. It also reports such a property of the object returned by the
-`mapStateToProps` of react-redux `connect` without `mergeProps` or `areStatePropsEqual`. Hooks are resolved to the
+`mapStateToProps` of react-redux `connect` without `mergeProps`, `areStatePropsEqual` or `pure: false`. An empty list
+or object literal in a branch or early return is not read. Hooks are resolved to the
 project file that creates them; `createWithEqualityFn` stores, wrapped hooks, hooks from packages and selectors from
 other files are left alone.
 
