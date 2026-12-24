@@ -1,0 +1,80 @@
+{
+  "id": "bypassed-collaborator",
+  "comparedWith": "every other engine rule",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 1,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 2,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "injected-mapper",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "8f6826a7f8da",
+          "rule": "BypassedCollaborator",
+          "file": "server/src/main/java/com/yolov8/security/service/AlertService.java",
+          "line": 191,
+          "message": "This class passes `objectMapper` to its superclass but uses `new com.fasterxml.jackson.databind.ObjectMapper()` here. Use what it passes on, so that what the caller passes in, a test's fake included, also applies to this call.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "ddc45ec66257",
+          "rule": "ReusableObjectPerCall",
+          "file": "server/src/main/java/com/yolov8/security/service/AlertService.java",
+          "line": 191,
+          "message": "Build this once and reuse it: once built it is safe to share between threads, and building it costs far more than using it. Keep it in a static final constant, a final field set in the constructor, or a @Bean.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "40fd6ab462eb",
+          "rule": "UnnecessarilyFullyQualified",
+          "file": "server/src/main/java/com/yolov8/security/service/AlertService.java",
+          "line": 191,
+          "message": "[UnnecessarilyFullyQualified] The fully qualified name 'com.fasterxml.jackson.databind.ObjectMapper' is unambiguous to the compiler if imported, prefer using the name 'ObjectMapper'.\n  Did you mean 'DetectionData det = new ObjectMapper().readValue(reader, DetectionData.class);'?",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "shenyu-admin-services",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "pulsar-delayed-delivery",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

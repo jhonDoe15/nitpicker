@@ -1,0 +1,14 @@
+{
+  "3bbb63427a82": {
+    "verdict": "true",
+    "reason": "The type is given a time source and reads the wall clock here; the fix commit uses self.time."
+  },
+  "480636647646": {
+    "verdict": "true",
+    "reason": "The type is given a time source and reads the wall clock here; the fix commit uses self.time."
+  },
+  "40f750f7cd2f": {
+    "verdict": "true",
+    "reason": "The type is given a time source and reads the wall clock here; the fix commit uses self.time."
+  }
+}
