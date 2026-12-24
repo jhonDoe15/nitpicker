@@ -8,6 +8,7 @@ import {
 } from '../scanning/scan.mts';
 import { annotationBounds, combineBounds, hasBounds, isUnresolved, number } from './bounds.mts';
 import type { Bounds, Fact, ParsedArguments } from '../fact-types.mts';
+import { textOf } from '../../../values/readers.mts';
 
 const NAMESPACES = 'z|v|yup|Joi|valibot|Yup';
 const OBJECT = new RegExp(
@@ -46,7 +47,7 @@ function chainBounds(chain: string): Bounds[] {
   return [...chain.matchAll(CALL)].map((call) => {
     const open = call.index + call[0].length - 1;
     const args = parseArguments(chain.slice(open + 1, closingIndex(chain, open)));
-    const name = (call[1] ?? '').toLowerCase();
+    const name = textOf(call[1]).toLowerCase();
     const bounds = callBounds(name, args, numeric);
     return isUnresolved(args) ? { ...bounds, unresolved: true } : bounds;
   });
@@ -69,7 +70,7 @@ export function schemaObjectFacts(file: string, source: string): Fact[] {
               kind: 'validation',
               entityNames: [object[1]],
               fieldNames: [field[1]],
-              label: `${object[1] ?? ''}.${field[1] ?? ''}`,
+              label: `${textOf(object[1])}.${textOf(field[1])}`,
               file,
               line: lineAt(text, open + 1 + offset + property.search(/\S/u)),
               style: 'schema',

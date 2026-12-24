@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { checkoutModulePath } from './paths/checkout-module.mts';
+import { textOf } from './values/readers.mts';
 
 const RELATIVE_SPECIFIER =
   /(?:\bfrom\s*|\bimport\s*\(\s*|^\s*import\s*)(['"])(\.{1,2}\/[^'"]+)\1/gmu;
@@ -18,8 +19,8 @@ type Visit = (relativePath: string) => VisitedFile;
 
 export function importedFiles(relativePath: string, source: string, root: string): string[] {
   return [...blankComments(source).matchAll(RELATIVE_SPECIFIER)]
-    .map((match) => match[2] ?? '')
-    .map((name) => path.resolve(root, path.dirname(relativePath), name.split(/[?#]/u)[0] ?? ''))
+    .map((match) => textOf(match[2]))
+    .map((name) => path.resolve(root, path.dirname(relativePath), name.split(/[?#]/u, 1).join('')))
     .filter((absolute) => existsSync(absolute) && statSync(absolute).isFile())
     .map((absolute) => path.relative(root, absolute).split(path.sep).join('/'))
     .filter((relative) => relative !== '..' && !relative.startsWith('../'));

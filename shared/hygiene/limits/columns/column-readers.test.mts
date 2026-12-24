@@ -83,3 +83,14 @@ describe('column widths of SQL, Drizzle and Prisma sources', () => {
     expect(facts(found)).toStrictEqual([['Owner.city', 40, 2, ['owner']]]);
   });
 });
+
+describe('column widths of MySQL modifications', () => {
+  it('reads the width of a modified column', () => {
+    const columns = sqlColumnDeclarations(
+      ['V2__modify.sql'],
+      () => 'ALTER TABLE owners MODIFY COLUMN city VARCHAR(70);',
+    );
+
+    expect(declared(columns)).toStrictEqual([['owners', 'city', 70, 1]]);
+  });
+});

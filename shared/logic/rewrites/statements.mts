@@ -8,7 +8,7 @@ import {
   term,
   withRange,
 } from '../terms.mts';
-import { pairOf, tripleOf } from '../typed/term-parts.mts';
+import { required, pairOf, tripleOf } from '../typed/term-parts.mts';
 import type { BlockRewrite, Range, StatementRewrite, Term } from '../typed/term-types.mts';
 
 type Replacement = { readonly count: number; readonly statements: Term[] };
@@ -117,10 +117,7 @@ function negatedBranches(block: Term): BlockRewrite | undefined {
       return undefined;
     }
     const [test, consequent, alternate] = parts;
-    const negated = test.children[0];
-    if (negated === undefined) {
-      return undefined;
-    }
+    const negated = required(test.children[0], 'negated operand');
     const swapped = term('if', undefined, [negated, alternate, consequent]);
     return { count: 1, statements: [withRange(swapped, statement.range)] };
   });

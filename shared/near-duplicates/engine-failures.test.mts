@@ -8,6 +8,7 @@ import { COPIES } from './test-support/copies.mts';
 import { javascriptUnits } from './test-support/javascript.mts';
 
 const UNREADABLE = 'copies.js#alignTop';
+const SWITCH = 'NITPICKER_NEAR_DUPLICATE_ENGINE';
 
 function failingOn(id: string): ProveLogic {
   return (sides) => {
@@ -69,5 +70,16 @@ describe('the engine search without a usable engine run', () => {
         'The near-duplicate check did not run: the engine failed: its input could not be written: TypeError: no json',
       ],
     ]);
+  });
+});
+
+describe('a required engine search that fails', () => {
+  it('fails after checking that every function could be compared', () => {
+    const units = javascriptUnits(COPIES, { file: 'copies.js' });
+    const required = { NITPICKER_ENGINE: process.execPath, [SWITCH]: 'required' };
+
+    expect(() => findNearDuplicates(units, { environment: required })).toThrow(
+      /near-duplicate-search ended with status/u,
+    );
   });
 });

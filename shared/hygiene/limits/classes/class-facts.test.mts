@@ -138,3 +138,30 @@ describe('Python class facts', () => {
     ]);
   });
 });
+
+describe('the table of a TypeScript entity', () => {
+  it('is the string given to its decorator, else its name option', () => {
+    const classes = typescriptClasses(
+      'entities.ts',
+      [
+        "@Entity('people')",
+        'class Person {',
+        '  @Column() name: string;',
+        '}',
+        "@Table({ tableName: 'animals' })",
+        'class Pet {',
+        '  @Column() name: string;',
+        '}',
+      ].join('\n'),
+    );
+
+    expect(
+      typescriptFacts(classes)
+        .filter(({ kind }) => kind === 'field')
+        .map(({ label, entities }) => [label, entities]),
+    ).toStrictEqual([
+      ['Person.name', ['person', 'people']],
+      ['Pet.name', ['pet', 'animal']],
+    ]);
+  });
+});

@@ -19,6 +19,7 @@ import type {
   StatementRewrite,
   Term,
 } from '../typed/term-types.mts';
+import { required } from '../typed/term-parts.mts';
 
 type ExpressionAccept = (node: Term, result: Term, context: RewriteContext) => boolean;
 type StatementAccept = (consumed: Term[], result: Term) => boolean;
@@ -47,13 +48,8 @@ export function sameRange(left: Range | undefined, right: Range | undefined): bo
 }
 
 function isElseIf(block: Term | undefined): boolean {
-  const [only] = block?.children ?? [];
-  return (
-    block !== undefined &&
-    block.children.length === 1 &&
-    only?.kind === 'if' &&
-    sameRange(block.range, only.range)
-  );
+  const only = block?.children[0];
+  return block?.children.length === 1 && only?.kind === 'if' && sameRange(block.range, only.range);
 }
 
 function andOperands(node: Term): Term[] {
@@ -68,19 +64,20 @@ function leftAssociated(test: Term): Term {
 }
 
 function mergedTest(merged: Term): Term {
-  const [test, ...branches] = merged.children;
-  return test === undefined ? merged : withChildren(merged, [leftAssociated(test), ...branches]);
+  return withChildren(
+    merged,
+    merged.children.map((child, index) => (index === 0 ? leftAssociated(child) : child)),
+  );
 }
 
 function rewriteNamed<Rewrite>(
   list: readonly { readonly name: string; readonly rewrite: Rewrite }[],
   name: string,
 ): Rewrite {
-  const entry = list.find((candidate) => candidate.name === name);
-  if (entry === undefined) {
-    throw new Error(`No rewrite named ${name}`);
-  }
-  return entry.rewrite;
+  return required(
+    list.find((candidate) => candidate.name === name),
+    `rewrite ${name}`,
+  ).rewrite;
 }
 
 const EXPRESSION_CHECKS = new Map<string, ExpressionAccept>([

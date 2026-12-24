@@ -1,5 +1,6 @@
 import path from 'node:path';
 import type { GraphCandidate, Migration } from './migration-types.mts';
+import { textOf } from '../../values/readers.mts';
 
 const FLYWAY = /^V(?<version>\d+(?:[._]\d+)*)__[^/]+\.(?:sql|java|kt|groovy|scala)$/u;
 const NUMBERED = /^(?<version>\d+(?:[-_]\d+)*)[-_][^/]*\.(?:[cm]?[jt]s|sql|go)$/u;
@@ -59,22 +60,22 @@ function folderMigration(file: string, folder: string, base: string): Migration 
         file,
         set: folder,
         name: base.replace(UP_OR_DOWN, ''),
-        label: match.groups?.['version'] ?? '',
+        label: textOf(match.groups?.['version']),
       });
 }
 
 function orderedMigration(file: string): Migration | undefined {
   const prisma = PRISMA.exec(file);
   if (prisma !== null) {
-    const { set = '', name = '', version = '' } = prisma.groups ?? {};
-    return migration({ file, set, name, label: version });
+    const { set, name, version } = { ...prisma.groups };
+    return migration({ file, set: textOf(set), name: textOf(name), label: textOf(version) });
   }
   const folder = path.posix.dirname(file);
   const base = path.posix.basename(file);
   const flyway = FLYWAY.exec(base);
   return flyway === null
     ? folderMigration(file, folder, base)
-    : migration({ file, set: folder, name: base, label: flyway.groups?.['version'] ?? '' });
+    : migration({ file, set: folder, name: base, label: textOf(flyway.groups?.['version']) });
 }
 
 export function graphCandidate(file: string): GraphCandidate | undefined {

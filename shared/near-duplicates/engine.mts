@@ -94,8 +94,8 @@ function oriented([left, right]: Pair, cachedKey: KeyCache): [PreparedUnit, Prep
 
 function spanOf(statements: readonly TreeNode[]): { start: number; end: number } {
   return {
-    start: smallest(statements.map(({ start }) => start ?? Number.NaN)),
-    end: largest(statements.map(({ end }) => end ?? Number.NaN)),
+    start: smallest(statements.map(({ start }) => Number(start))),
+    end: largest(statements.map(({ end }) => Number(end))),
   };
 }
 

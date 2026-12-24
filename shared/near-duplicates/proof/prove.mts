@@ -56,7 +56,7 @@ function sameValue(left: Term, right: Term): Term {
 
 function integralOf(node: Term, children: readonly Facts[]): boolean {
   if (node.kind === 'literal') {
-    return INTEGER.test(node.value ?? '');
+    return INTEGER.test(String(node.value));
   }
   if (LEAVES.has(node.kind)) {
     return node.integer === true;

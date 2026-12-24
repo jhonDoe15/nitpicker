@@ -95,7 +95,7 @@ export function conventionChoices(
 }
 
 function filesToRead(definition: Convention, samples: ReadonlyMap<string, string[]>): string[] {
-  const sample = samples.get(definition.id) ?? [];
+  const sample = textsOf(samples.get(definition.id));
   if (definition.nameOnly !== true) {
     return sample;
   }
@@ -201,9 +201,9 @@ function detectedEntry(
 function chosenNames(definition: Convention, counts: Counts): string[] {
   return (
     definition.choose?.(counts, definition) ??
-    Object.keys(counts).filter(
-      (name) => (counts[name] ?? 0) >= (definition.minFiles ?? Number.POSITIVE_INFINITY),
-    )
+    Object.entries(counts)
+      .filter(([, count]) => count >= (definition.minFiles ?? Number.POSITIVE_INFINITY))
+      .map(([name]) => name)
   ).toSorted();
 }
 
@@ -247,9 +247,10 @@ export function followedHelpers(
   counts: Counts,
   { minFiles }: { readonly minFiles?: number },
 ): string[] {
-  return Object.keys(counts)
-    .filter((key) => key.startsWith('use:'))
-    .map((key) => key.slice('use:'.length))
-    .filter((name) => (counts[`use:${name}`] ?? 0) >= (minFiles ?? Number.POSITIVE_INFINITY))
+  return Object.entries(counts)
+    .filter(
+      ([key, count]) => key.startsWith('use:') && count >= (minFiles ?? Number.POSITIVE_INFINITY),
+    )
+    .map(([key]) => key.slice('use:'.length))
     .filter((name) => (counts[`def:${name}`] ?? 0) > 0);
 }
