@@ -1,3 +1,4 @@
+import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { annotationIn, argumentOf, typeName } from '../spring-names.mts';
 import { joinsTransaction, runningTransactions } from './joining-transactions.mts';
 import {
@@ -77,7 +78,9 @@ function validates(view: SpringView, fn: FunctionFact): boolean {
     ...(getter ? [] : entriesOf(fn).map((entry) => entry.type ?? entry.name)),
     ...fn.parameters.flatMap((parameter) => [
       ...(parameter.annotationEntries ?? []).map((entry) => entry.type ?? entry.name),
-      ...[...(parameter.type ?? '').matchAll(TYPE_USE_ANNOTATION)].map((match) => match[1] ?? ''),
+      ...[...(parameter.type ?? '').matchAll(TYPE_USE_ANNOTATION)].map((match) =>
+        present(match[1]),
+      ),
     ]),
   ];
   return names.some((name) => isConstraint(view, name));

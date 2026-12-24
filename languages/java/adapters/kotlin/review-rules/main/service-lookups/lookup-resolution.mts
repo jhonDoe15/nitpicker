@@ -69,9 +69,11 @@ function visibleTypes(file: KotlinFile, name: string, lookup: LookupFact): strin
   const ids = scopeIds(lookup);
   const visible = (file.typed ?? [])
     .filter((entry) => entry.name === name)
-    .map((entry) => ({ entry, depth: scopeDepth(ids, entry) }))
-    .filter(({ depth }) => depth !== undefined);
-  const nearest = smallest(visible.map(({ depth }) => depth ?? Infinity));
+    .flatMap((entry) => {
+      const depth = scopeDepth(ids, entry);
+      return depth === undefined ? [] : [{ entry, depth }];
+    });
+  const nearest = smallest(visible.map(({ depth }) => depth));
   return visible.filter(({ depth }) => depth === nearest).map(({ entry }) => entry.type);
 }
 
@@ -94,8 +96,11 @@ function qualifierTypes(
   return [CALLED_NAME.exec(qualifier)?.[1]];
 }
 
-export function receiverTypes(file: KotlinFile, lookup: LookupFact): string[] {
-  return qualifierTypes(file, lookup.qualifier ?? '', lookup)
+export function receiverTypes(
+  file: KotlinFile,
+  lookup: LookupFact & { qualifier: string },
+): string[] {
+  return qualifierTypes(file, lookup.qualifier, lookup)
     .filter((type) => type !== undefined)
     .flatMap((type) => fqnsOf(file, type))
     .flatMap((candidate) => [candidate, producedType(candidate)])

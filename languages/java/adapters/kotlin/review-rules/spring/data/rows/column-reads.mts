@@ -1,3 +1,4 @@
+import { present } from '../../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { blankBlocks } from '../../../../../review-rules/java-sources.mts';
 import { typeName } from '../../spring-names.mts';
 import { lambdaParts, normalized } from '../../view/expressions.mts';
@@ -109,7 +110,7 @@ function pureBody(view: SpringView, entity: string, { params, body }: LambdaPart
   if (code.includes('{') || code.includes('::')) {
     return false;
   }
-  const calls = [...code.matchAll(CALL)].map((match) => match[1] ?? '');
+  const calls = [...code.matchAll(CALL)].map((match) => present(match[1]));
   if (!calls.every((name) => NEUTRAL_CALLS.has(name))) {
     return false;
   }

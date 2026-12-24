@@ -1,3 +1,4 @@
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { SURROGATE_SPLITTING_CUT } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import type { Ruled, Scanned } from '../typed/scan-shapes.mts';
 
@@ -27,7 +28,7 @@ function cutAfter(window: string, name: string): { index: number; end: string } 
   const match = cut.exec(window);
   return match === null
     ? undefined
-    : { index: match.index, end: (match[1] ?? match[2] ?? match[3] ?? '').trim() };
+    : { index: match.index, end: present(match[1] ?? match[2] ?? match[3]).trim() };
 }
 
 export function surrogateSplittingCuts(scanned: Scanned): Ruled[] {
@@ -38,7 +39,7 @@ export function surrogateSplittingCuts(scanned: Scanned): Ruled[] {
   return [...code.matchAll(GUARD)].flatMap((guard) => {
     const [text = '', name = '', bound = ''] = guard;
     const start = guard.index + text.length;
-    const window = code.slice(start, start + WINDOW).split(/\n\s*\n/)[0] ?? '';
+    const window = present(code.slice(start, start + WINDOW).split(/\n\s*\n/)[0]);
     const cut = ASCII_NAME.test(name) ? undefined : cutAfter(window, name);
     return cut !== undefined && !FIRST_CHARACTERS.has(cut.end) && cut.end.includes(bound)
       ? [{ rule: SURROGATE_SPLITTING_CUT, offset: start + cut.index }]

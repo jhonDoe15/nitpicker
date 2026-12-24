@@ -327,3 +327,32 @@ class MathTest {
     expect(performance.now() - started).toBeLessThan(2000);
   });
 });
+
+describe('float equality outside a test function', () => {
+  it('names the class for its initializer and nothing for a top-level one', () => {
+    const text = `${JUNIT_HEAD}val ready = run { assertEquals(0.1, total) }
+
+class MathTest {
+    init {
+        assertEquals(0.2, total)
+    }
+}
+`;
+
+    expect(floats(text).map((entry) => entry.split('@')[0])).toEqual(['', 'MathTest']);
+  });
+
+  it('reads a receiver chain that has no call before the assertion', () => {
+    const text = `${JUNIT_HEAD}import org.assertj.core.api.Assertions.assertThat
+
+class ChainTest {
+    @Test
+    fun reads() {
+        result.value.isEqualTo(0.1)
+    }
+}
+`;
+
+    expect(floats(text).map((entry) => entry.split('@')[0])).toEqual(['ChainTest.reads']);
+  });
+});

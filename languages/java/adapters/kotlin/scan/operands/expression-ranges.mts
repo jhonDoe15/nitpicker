@@ -7,6 +7,7 @@ import type {
   Token,
   TokenState,
 } from '../typed/operand-shapes.mts';
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 type SplitState = TokenState & {
   lines: boolean;
@@ -90,13 +91,16 @@ function isSeparator(tokens: Token[], item: Item): boolean {
   if (item.close !== undefined) {
     return false;
   }
-  const { kind = '', text = '' } = tokens[item.token] ?? {};
-  const isMember = MEMBER_MARKS.has(tokens[item.token - 1]?.text ?? '');
+  const { text } = present(tokens[item.token]);
+  return SEPARATORS.has(text) || COMPOUND.has(text) || startsStatement(tokens, item.token);
+}
+
+function startsStatement(tokens: Token[], index: number): boolean {
+  const { kind, text } = present(tokens[index]);
+  const before = tokens[index - 1]?.text ?? '';
   return (
-    SEPARATORS.has(text) ||
-    COMPOUND.has(text) ||
-    (kind === 'at' && !LABELLED.has(tokens[item.token - 1]?.text ?? '')) ||
-    (STATEMENT_KEYWORDS.has(text) && !isMember)
+    (kind === 'at' && !LABELLED.has(before)) ||
+    (STATEMENT_KEYWORDS.has(text) && !MEMBER_MARKS.has(before))
   );
 }
 
@@ -106,12 +110,12 @@ function breaksLine(state: SplitState, previous: Item | undefined, item: Item): 
   if (!state.lines || current?.newline !== true || previous === undefined) {
     return false;
   }
-  const before = previous.close === undefined ? (tokens[previous.token]?.text ?? '') : ')';
+  const before = previous.close === undefined ? present(tokens[previous.token]).text : ')';
   return !(LINE_ENDS.has(before) || LINE_STARTS.has(current.text));
 }
 
 function headGroup(tokens: Token[], items: Item[], position: number): boolean {
-  const keyword = tokens[items[position]?.token ?? -1]?.text ?? '';
+  const keyword = present(tokens[present(items[position]).token]).text;
   const next = items[position + 1];
   return HEADED.has(keyword) && next?.close !== undefined && tokens[next.token]?.text === '(';
 }
@@ -127,19 +131,18 @@ function closeRange(state: SplitState): ExpressionRange | undefined {
   return range;
 }
 
-function splitStep(state: SplitState, position: number): void {
+function compoundAfter(text: string, target: ExpressionRange | undefined): Compound | undefined {
+  return target === undefined ? undefined : { operator: text.slice(0, 1), target };
+}
+
+function splitStep(state: SplitState, position: number, item: Item): void {
   const { tokens, items } = state;
-  const item = items[position];
-  if (item === undefined) {
-    return;
-  }
   const separates = isSeparator(tokens, item);
   const closed =
     separates || breaksLine(state, items[position - 1], item) ? closeRange(state) : undefined;
-  const text = tokens[item.token]?.text ?? '';
+  const { text } = present(tokens[item.token]);
   if (separates && COMPOUND.has(text)) {
-    state.compound =
-      closed === undefined ? undefined : { operator: text.slice(0, 1), target: closed };
+    state.compound = compoundAfter(text, closed);
   }
   if (separates) {
     state.closeAfter = headGroup(tokens, items, position) ? position + 1 : undefined;
@@ -154,8 +157,8 @@ function splitStep(state: SplitState, position: number): void {
 function splitItems(tokens: Token[], items: Item[], opener: string | undefined): ExpressionRange[] {
   const lines = opener === '{' || opener === undefined;
   const state: SplitState = { tokens, items, lines, ranges: [], current: [], compound: undefined };
-  for (const position of items.keys()) {
-    splitStep(state, position);
+  for (const [position, item] of items.entries()) {
+    splitStep(state, position, item);
   }
   closeRange(state);
   return state.ranges;

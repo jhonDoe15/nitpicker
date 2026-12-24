@@ -213,3 +213,13 @@ describe('disabledTlsVerification', () => {
     expect(found(disabledTlsVerification, lines)).toEqual([]);
   });
 });
+
+describe('an algorithm that cannot be read', () => {
+  it.each([
+    'val digest = MessageDigest.getInstance("MD$suffix")',
+    'val digest = MessageDigest.getInstance(name())',
+    'val digest = MessageDigest.getInstance()',
+  ])('passes %s', (line) => {
+    expect(found(weakHashes, [line])).toEqual([]);
+  });
+});

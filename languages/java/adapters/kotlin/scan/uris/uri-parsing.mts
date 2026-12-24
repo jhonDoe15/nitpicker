@@ -1,3 +1,4 @@
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { textOf } from '../../../../../../shared/values/readers.mts';
 import { URI_CREATE_DYNAMIC } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { escapeRegExp } from '../typed/typed-scan.mts';
@@ -159,13 +160,13 @@ function isConstantOperand(file: UriFile, part: Span): boolean {
   );
 }
 
-function caughtTypes(code: string, tryOpen: number): (string | undefined)[] {
-  const types: (string | undefined)[] = [];
+function caughtTypes(code: string, tryOpen: number): string[] {
+  const types: string[] = [];
   const cursors = [closingIndex(code, tryOpen) + 1];
   for (const cursor of cursors) {
     const clause = CATCH_AFTER.exec(code.slice(cursor));
     if (clause !== null) {
-      types.push(textOf(clause[1]).split('.').at(-1));
+      types.push(present(textOf(clause[1]).split('.').at(-1)));
       cursors.push(closingIndex(code, cursor + clause[0].length - 1) + 1);
     }
   }
@@ -184,7 +185,7 @@ function isHandled(file: UriFile, offset: number, caught: Set<string>): boolean 
     if (RESULT_BEFORE.test(before)) {
       return true;
     }
-    if (TRY_BEFORE.test(before) && caughtTypes(code, open).some((type) => caught.has(type ?? ''))) {
+    if (TRY_BEFORE.test(before) && caughtTypes(code, open).some((type) => caught.has(type))) {
       return true;
     }
     if (FUNCTION_BEFORE.test(before)) {

@@ -1,3 +1,4 @@
+import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { closingIndex, scanKotlinSource } from '../../../scan/kotlin-source.mts';
 import type { Argument, LambdaParts, Section, Selector, Source } from '../typed/spring-shapes.mts';
 
@@ -11,7 +12,7 @@ const ANGLE = /[<>]/gu;
 const LEADING_SPACES = /^ */u;
 const IDENTIFIER = /^[\p{L}_][\p{L}\p{N}_]*/u;
 const NAMED_ARGUMENT = /^[\p{L}_][\p{L}\p{N}_]*\s*=(?!=)\s*/u;
-const DIGIT = /\d/u;
+const DECIMAL_POINT = /^\d\.\d$/u;
 const CLOSING = new Set(OPENING.values());
 
 function sourceOf(text: string): Source {
@@ -38,7 +39,7 @@ function memberDot(text: string, index: number): boolean {
     text[index] === '.' &&
     text[index - 1] !== '.' &&
     text[index + 1] !== '.' &&
-    !(DIGIT.test(text[index - 1] ?? '') && DIGIT.test(text[index + 1] ?? ''))
+    !DECIMAL_POINT.test(text.slice(Math.max(index - 1, 0), index + 2))
   );
 }
 
@@ -59,7 +60,7 @@ export function splitArguments(text: string): Argument[] {
   const bounds = [-1, ...(topLevelMarks(text, ',') ?? []), text.length];
   return bounds
     .slice(1)
-    .map((end, index) => text.slice((bounds[index] ?? 0) + 1, end).trim())
+    .map((end, index) => text.slice(present(bounds[index]) + 1, end).trim())
     .filter((part) => part !== '')
     .map((part) => {
       const value = part.replace(NAMED_ARGUMENT, '');
@@ -79,7 +80,7 @@ function closingAngle(code: string, from: number): number {
 }
 
 function section(source: Source, start: number, open: string): Section | undefined {
-  const from = start + (LEADING_SPACES.exec(source.text.slice(start))?.[0] ?? '').length;
+  const from = start + present(LEADING_SPACES.exec(source.text.slice(start)))[0].length;
   if (source.text[from] !== open) {
     return { end: start };
   }
@@ -158,7 +159,7 @@ export function lambdaParts(text: string | undefined): LambdaParts | undefined {
   const params =
     head === undefined
       ? ['it']
-      : splitArguments(head).map((parameter) => (parameter.text.split(':')[0] ?? '').trim());
+      : splitArguments(head).map((parameter) => parameter.text.split(':', 1).join('').trim());
   const from = arrow === undefined ? 0 : arrow.index + arrow.length;
   const code = inner.code.slice(from);
   const last = topLevelSplits(code, /[;\n]|[()[\]{}]/gu).at(-1);

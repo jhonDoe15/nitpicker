@@ -1,3 +1,4 @@
+import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { FLOAT_EQUALITY_RULE } from '../../../../../catalog/kotlin/rules/review-rule-names.mts';
 import type { Span, Suite, TestScanned } from '../typed/discovery-types.mts';
 import type { Report } from '../typed/report-types.mts';
@@ -50,7 +51,7 @@ function isExactComparison(args: NamedArg[]): boolean {
   }
   const positional = args.filter(({ name }) => name === undefined);
   const leading =
-    positional.length >= MESSAGE_FIRST_COUNT && MESSAGE_START.test(positional[0]?.text ?? '')
+    positional.length >= MESSAGE_FIRST_COUNT && MESSAGE_START.test(present(positional[0]).text)
       ? 1
       : 0;
   const values = [
@@ -76,7 +77,7 @@ function callHits(
 }
 
 function isSingleFraction(args: NamedArg[]): boolean {
-  return args.length === 1 && isFractional(args[0]?.text ?? '');
+  return args.length === 1 && isFractional(present(args[0]).text);
 }
 
 function infixHits(scanned: TestScanned): FloatHit[] {
@@ -106,10 +107,7 @@ function contains(range: Span, offset: number): boolean {
 function innermost<T extends { range: Span }>(candidates: T[], offset: number): T | undefined {
   return candidates
     .filter(({ range }) => contains(range, offset))
-    .reduce<T | undefined>(
-      (best, entry) => (best === undefined || entry.range.start > best.range.start ? entry : best),
-      undefined,
-    );
+    .toSorted((left, right) => right.range.start - left.range.start)[0];
 }
 
 function symbolFinder(scanned: TestScanned, suites: Suite[]): (offset: number) => string {

@@ -1,3 +1,4 @@
+import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { TIME_UNIT_RULE } from '../../../../../catalog/kotlin/rules/source-rule-names.mts';
 import {
   argumentUnitOfCallName as untypedArgumentUnitOfCallName,
@@ -36,8 +37,9 @@ function textOf(file: UnitBase, value: UnitValue): string {
   if (value.from === undefined || value.to === undefined || value.to < value.from) {
     return value.name ?? 'value';
   }
-  const start = file.tokens[value.from]?.start ?? 0;
-  const end = file.tokens[value.to]?.end ?? 0;
+  const spanned = file.tokens.slice(value.from, value.to + 1);
+  const { start } = present(spanned[0]);
+  const { end } = present(spanned.at(-1));
   return shortened(file.code.slice(start, end).replaceAll(/\s+/gu, ' '));
 }
 
@@ -105,7 +107,7 @@ export function reportArgument(
   }
   const text = textOf(file, value);
   report(file, {
-    offset: file.tokens[value.from ?? nameIndex]?.start ?? 0,
+    offset: present(file.tokens[value.from ?? nameIndex]).start,
     kind: 'argument',
     values: { callee, parameter, value: text, ...convertedValues(value.unit, unit, text) },
   });
@@ -121,7 +123,7 @@ export function reportAssigned(
   }
   const text = textOf(file, value);
   report(file, {
-    offset: file.tokens[index]?.start ?? 0,
+    offset: present(file.tokens[index]).start,
     kind: 'assigned',
     values: { target, value: text, ...convertedValues(value.unit, unit, text) },
   });
@@ -132,7 +134,7 @@ export function reportNarrowed(
   { index, value, operator }: { index: number; value: UnitValue; operator: string },
 ): void {
   report(file, {
-    offset: file.tokens[index]?.start ?? 0,
+    offset: present(file.tokens[index]).start,
     kind: 'narrowed',
     values: { value: textOf(file, value), operator },
   });
@@ -175,14 +177,9 @@ export function checkCall(
     reportArgument(file, { nameIndex, callee, unit: known, value, parameter: name });
   }
   checkPositional(file, { name, nameIndex, callee, positional });
-  for (const arg of args.filter(({ name: argName }) => argName !== undefined)) {
-    const parameter = arg.name ?? '';
-    reportArgument(file, {
-      nameIndex,
-      callee,
-      unit: unitOfName(parameter),
-      value: arg.value,
-      parameter,
-    });
+  for (const { name: parameter, value } of args) {
+    if (parameter !== undefined) {
+      reportArgument(file, { nameIndex, callee, unit: unitOfName(parameter), value, parameter });
+    }
   }
 }

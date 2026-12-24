@@ -42,18 +42,8 @@ export const MERGED_LISTS: [ListSpec, ListSpec, ListSpec, ListSpec] = [
   },
 ];
 
-function isYaml(value: unknown): value is Yaml {
-  return (
-    typeof fieldOf(value, 'parse') === 'function' &&
-    typeof fieldOf(value, 'stringify') === 'function'
-  );
-}
-
 function yaml(): Yaml {
-  const loaded: unknown = createRequire(import.meta.url)('yaml');
-  if (!isYaml(loaded)) {
-    throw new TypeError('yaml module is unusable');
-  }
+  const loaded: Yaml = createRequire(import.meta.url)('yaml');
   return loaded;
 }
 

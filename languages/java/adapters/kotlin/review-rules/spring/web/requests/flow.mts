@@ -4,6 +4,7 @@ import { typeArguments } from '../../spring-names.mts';
 import { bindingIndex } from './bindings.mts';
 import { helperEdges } from './helper-calls.mts';
 import { DIRECT, memberTainted, seeds } from './sources.mts';
+import { ALIAS, ELEMENT, scopeTargets } from './targets/scope-targets.mts';
 import type { InvocationFact, Read, ScopeFact, SpringView } from '../../typed/spring-shapes.mts';
 import type {
   BindingIndex,
@@ -16,7 +17,6 @@ import type {
 } from '../../typed/request-types.mts';
 
 type Site = Place & { scope: number | undefined };
-type Target = { target: string; mode: Mode };
 
 const TEMPLATE_CALLS = new Set([
   'buildAndExpand',
@@ -29,46 +29,6 @@ const TEMPLATE_CALLS = new Set([
   'replaceQueryParam',
   'uriVariables',
 ]);
-const VALUE_HOSTS = new Set(['let', 'also', 'takeIf', 'takeUnless', 'use']);
-const RECEIVER_HOSTS = new Set(['apply', 'run', 'with']);
-const ELEMENT_HOSTS = new Set([
-  'all',
-  'any',
-  'associate',
-  'associateBy',
-  'associateWith',
-  'count',
-  'distinctBy',
-  'filter',
-  'filterIndexed',
-  'filterNot',
-  'find',
-  'first',
-  'firstNotNullOf',
-  'firstNotNullOfOrNull',
-  'firstOrNull',
-  'flatMap',
-  'forEach',
-  'forEachIndexed',
-  'groupBy',
-  'last',
-  'lastOrNull',
-  'map',
-  'mapIndexed',
-  'mapIndexedNotNull',
-  'mapNotNull',
-  'none',
-  'onEach',
-  'partition',
-  'single',
-  'singleOrNull',
-  'sortedBy',
-  'sortedByDescending',
-  'sumOf',
-]);
-const LOOPS = new Set(['loop', 'foreach']);
-const ALIAS: Mode = 'alias';
-const ELEMENT: Mode = 'element';
 
 function strength(state: Taint | undefined): number {
   if (state === undefined) {
@@ -93,36 +53,6 @@ function resolved(index: BindingIndex, reads: Read[] | undefined, site: Site): F
   });
 }
 
-function parameterOf(scope: ScopeFact, position: number): string | undefined {
-  const declared = scope.params?.[position]?.name ?? (position === 0 ? 'it' : undefined);
-  return declared === undefined ? undefined : `${String(scope.id)}:${declared}`;
-}
-
-function scopeTargets(scope: ScopeFact): Target[] {
-  const host = scope.host ?? '';
-  if (LOOPS.has(scope.k)) {
-    return (scope.params ?? []).map(({ name }) => ({
-      target: `${String(scope.id)}:${name}`,
-      mode: ELEMENT,
-    }));
-  }
-  if (scope.k !== 'lambda') {
-    return [];
-  }
-  if (RECEIVER_HOSTS.has(host) && (scope.qualifier ?? scope.argument) !== undefined) {
-    return [{ target: `${String(scope.id)}:this`, mode: ALIAS }];
-  }
-  const position = scope.host?.includes('Indexed') ? 1 : 0;
-  const target = parameterOf(scope, position);
-  if (target === undefined) {
-    return [];
-  }
-  if (VALUE_HOSTS.has(host)) {
-    return [{ target, mode: ALIAS }];
-  }
-  return ELEMENT_HOSTS.has(host) ? [{ target, mode: ELEMENT }] : [];
-}
-
 function readsOfScope(scope: ScopeFact): Read[] {
   return [...(scope.reads ?? [])].filter((read) => typeof read !== 'string');
 }
@@ -141,6 +71,15 @@ function scopeHolders(view: SpringView, index: BindingIndex): Holder[] {
   );
 }
 
+function memberAssigned(index: BindingIndex, invocation: InvocationFact): string | undefined {
+  if (invocation.receiver !== 'this') {
+    return undefined;
+  }
+  const read = { name: 'this', member: invocation.name };
+  const found = index.resolve(read, invocation.scope, { line: invocation.line });
+  return found?.member === undefined ? found?.node : undefined;
+}
+
 function assignmentTarget(index: BindingIndex, invocation: InvocationFact): string | undefined {
   const place = { line: invocation.line };
   if (invocation.receiver === undefined) {
@@ -149,11 +88,7 @@ function assignmentTarget(index: BindingIndex, invocation: InvocationFact): stri
   if (invocation.name === 'plusAssign' || invocation.name === 'minusAssign') {
     return index.declaration(invocation.scope, invocation.receiver, place)?.key;
   }
-  if (invocation.receiver !== 'this') {
-    return undefined;
-  }
-  const found = index.resolve({ name: 'this', member: invocation.name }, invocation.scope, place);
-  return found?.member === undefined ? found?.node : undefined;
+  return memberAssigned(index, invocation);
 }
 
 function assignmentHolders(view: SpringView, index: BindingIndex): Holder[] {
@@ -223,27 +158,32 @@ function makeTaints(view: SpringView, states: Map<string, Taint>): (found: Found
   };
 }
 
+function carried({ mode, type }: Holder, state: Taint | undefined): Taint | undefined {
+  if (state === undefined || state === DIRECT) {
+    return state;
+  }
+  if (mode === ELEMENT) {
+    const element = typeArguments(state.type)[0];
+    return element === undefined ? undefined : { type: element };
+  }
+  return type === undefined ? state : { type };
+}
+
+function aliased({ reads, mode }: Holder): string | undefined {
+  const [only] = reads;
+  return reads.length === 1 && mode !== undefined && only?.member === undefined
+    ? only?.node
+    : undefined;
+}
+
 function evaluate(
   holder: Holder,
   states: Map<string, Taint>,
   taints: (found: Found) => boolean,
 ): Taint | undefined {
-  const [only] = holder.reads;
-  if (
-    only !== undefined &&
-    holder.reads.length === 1 &&
-    only.member === undefined &&
-    holder.mode !== undefined
-  ) {
-    const state = states.get(only.node);
-    if (state === undefined || state === DIRECT) {
-      return state;
-    }
-    if (holder.mode === ELEMENT) {
-      const element = typeArguments(state.type)[0];
-      return element === undefined ? undefined : { type: element };
-    }
-    return holder.type === undefined ? state : { type: holder.type };
+  const node = aliased(holder);
+  if (node !== undefined) {
+    return carried(holder, states.get(node));
   }
   return holder.reads.some((read) => taints(read)) ? DIRECT : undefined;
 }

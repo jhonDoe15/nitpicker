@@ -15,6 +15,7 @@ import {
 import type { Scanned } from '../typed/scan-shapes.mts';
 import type { Reported } from '../typed/rule-shapes.mts';
 import type { Forest, Node, Tree } from '../typed/operand-shapes.mts';
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 type Slip = Required<Reported>;
 type Sources = 'main' | 'test';
@@ -36,18 +37,21 @@ const MESSAGES = {
 };
 
 function report(forest: Forest, node: Tree, message: string): Slip {
-  const offset = forest.tokens[node.first]?.start ?? 0;
+  const offset = present(forest.tokens[node.first]).start;
   return { rule: OPERAND_SLIP, offset, subject: `${message}\0${nodeText(forest, node)}`, message };
+}
+
+function sameStableValue(forest: Forest, { left, right }: Node): boolean {
+  return (
+    nodeSize(forest, left) === nodeSize(forest, right) &&
+    isStable(forest, left) &&
+    nodeKey(forest, left) === nodeKey(forest, right)
+  );
 }
 
 function sameOperandMessage(forest: Forest, node: Node): string | undefined {
   const checked = SELF_OPERATORS.has(node.operator) || EQUALITIES.has(node.operator);
-  if (
-    !checked ||
-    nodeSize(forest, node.left) !== nodeSize(forest, node.right) ||
-    !isStable(forest, node.left) ||
-    nodeKey(forest, node.left) !== nodeKey(forest, node.right)
-  ) {
+  if (!checked || !sameStableValue(forest, node)) {
     return undefined;
   }
   const operand = nodeText(forest, node.left);
@@ -62,7 +66,7 @@ function isZero(forest: Forest, node: Tree): boolean {
   return (
     inner.operator === undefined &&
     inner.items.length === 1 &&
-    ZEROS.has(forest.tokens[inner.items[0]?.token ?? -1]?.text ?? '')
+    ZEROS.has(present(forest.tokens[present(inner.items[0]).token]).text)
   );
 }
 
@@ -146,7 +150,7 @@ function verdictMessage({ verdict, redundant, deciding }: Verdict): string {
     implied: `\`${redundant?.text ?? ''}\` already follows from \`${deciding?.text ?? ''}\`, so it checks nothing. Remove it, or fix its constant or operator.`,
     covered: `\`${redundant?.text ?? ''}\` adds nothing: \`${deciding?.text ?? ''}\` holds whenever it does. Remove it, or fix its constant or operator.`,
   };
-  return messages[verdict] ?? '';
+  return present(messages[verdict]);
 }
 
 function comparisonMessages(forest: Forest, operator: string, run: Tree[]): string[] {
@@ -202,8 +206,7 @@ function compoundOperands(forest: Forest, value: Tree, operator: string): Tree[]
       return inner.operator === operator ? [inner.left] : [];
     }),
   ].map((node) => unwrapped(forest, node));
-  const leftmost = spine.at(-1);
-  const leftmostNodes = leftmost === undefined ? [] : [leftmost];
+  const leftmostNodes = [present(spine.at(-1))];
   if (!COMMUTATIVE.has(operator)) {
     return leftmostNodes;
   }

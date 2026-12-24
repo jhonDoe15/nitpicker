@@ -103,11 +103,8 @@ function literalPair(
   if (elseMatch !== null) {
     return elsePair(code, afterFirst.slice(elseMatch[0].length), first);
   }
-  const next =
-    first.returns && isBlockStatement(code, start)
-      ? (NEXT_RETURN.exec(afterFirst) ?? undefined)
-      : undefined;
-  return next !== undefined && ends(afterFirst.slice(next[0].length))
+  const next = first.returns && isBlockStatement(code, start) ? NEXT_RETURN.exec(afterFirst) : null;
+  return next !== null && ends(afterFirst.slice(next[0].length))
     ? { first, second: { literal: next[1] }, returns: true }
     : undefined;
 }
@@ -143,13 +140,17 @@ function thenBranchEnd(code: string, close: number): { end: number; block: boole
   return elseAt === -1 || STOPS.test(between) ? undefined : { end: start + elseAt, block: false };
 }
 
+function hasPlainElse(rest: string): boolean {
+  return ELSE.test(rest) && !ELSE_IF.test(rest);
+}
+
 function swappedIf(scanned: PrintScan, open: number, close: number): Report | undefined {
   const { code } = scanned;
   const operand = negatedOperand(view(scanned, open + 1, close));
   const branch =
     operand === undefined || !foldable(operand) ? undefined : thenBranchEnd(code, close);
   const rest = branch === undefined ? '' : code.slice(branch.end);
-  if (operand === undefined || branch === undefined || !ELSE.test(rest) || ELSE_IF.test(rest)) {
+  if (operand === undefined || branch === undefined || !hasPlainElse(rest)) {
     return undefined;
   }
   const head = `if (${printed(bare(operand))})`;

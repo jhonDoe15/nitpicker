@@ -1,5 +1,6 @@
 import { chainFrom } from '../typed/typed-scan.mts';
 import type { Item, Leaf, Node, Token, TokenState, Tree } from '../typed/operand-shapes.mts';
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 type Operator = { text: string; precedence: number; position: number; token: number };
 type Operand = { from: number; to: number; type?: true };
@@ -39,9 +40,9 @@ const TYPE_OPERATORS = new Set(['as', 'as?', 'is', '!is']);
 const PREFIXES = new Set(['-', '+', '!', '++', '--', '::']);
 const ATOMS = new Set(['word', 'number', 'string', 'char']);
 const MEMBER_MARKS = new Set(['.', '?.', '::']);
+const POSTFIXES = new Set(['!!', '++', '--']);
 const TYPE_MARKS = new Set(['.', '?', '*', ',', '<', '>', '->', '?.']);
 const GENERIC_FOLLOWERS = new Set(['(', '{', '::']);
-const LABELLED = new Set(['this', 'super']);
 const RANGE_PREFIXES = new Set(['in', '!in', 'is', '!is']);
 
 function tokenOf(state: TokenState, item: Item): Token | undefined {
@@ -59,11 +60,8 @@ function isAttached(state: TokenState, position: number): boolean {
 }
 
 function isGlued(state: TokenState, position: number): boolean {
-  const before = state.items[position - 1];
-  const item = state.items[position];
-  if (before === undefined || item === undefined) {
-    return false;
-  }
+  const before = present(state.items[position - 1]);
+  const item = present(state.items[position]);
   return state.tokens[item.token]?.start === state.tokens[before.close ?? before.token]?.end;
 }
 
@@ -87,25 +85,32 @@ function genericEnd(state: TokenState, position: number): number | undefined {
   return closed && GENERIC_FOLLOWERS.has(textAt(state, end.index)) ? end.index : undefined;
 }
 
+function memberEnd(state: TokenState, position: number): number | undefined {
+  const member = state.items[position + 1];
+  return member !== undefined && tokenOf(state, member)?.kind === 'word' ? position + 2 : undefined;
+}
+
+function suffixEnd(state: TokenState, item: Item, position: number): number | undefined {
+  const text = textAt(state, position);
+  if (item.close !== undefined || POSTFIXES.has(text)) {
+    return isAttached(state, position) || text === '!!' ? position + 1 : undefined;
+  }
+  return MEMBER_MARKS.has(text) ? memberEnd(state, position) : undefined;
+}
+
+function markedEnd(state: TokenState, item: Item, position: number): number | undefined {
+  if (tokenOf(state, item)?.kind === 'at') {
+    return position + 1;
+  }
+  return textAt(state, position) === '<' ? genericEnd(state, position) : undefined;
+}
+
 function postfixEnd(state: TokenState, position: number): number | undefined {
   const item = state.items[position];
-  const text = textAt(state, position);
   if (item === undefined) {
     return undefined;
   }
-  if (item.close !== undefined || text === '!!' || text === '++' || text === '--') {
-    return isAttached(state, position) || text === '!!' ? position + 1 : undefined;
-  }
-  if (MEMBER_MARKS.has(text)) {
-    const member = state.items[position + 1];
-    return member !== undefined && tokenOf(state, member)?.kind === 'word'
-      ? position + 2
-      : undefined;
-  }
-  if (tokenOf(state, item)?.kind === 'at') {
-    return LABELLED.has(textAt(state, position - 1)) ? position + 1 : undefined;
-  }
-  return text === '<' ? genericEnd(state, position) : undefined;
+  return suffixEnd(state, item, position) ?? markedEnd(state, item, position);
 }
 
 function isPrefix(state: TokenState, position: number): boolean {
@@ -113,25 +118,24 @@ function isPrefix(state: TokenState, position: number): boolean {
 }
 
 function readOperand(state: TokenState, start: number): Operand | undefined {
-  const atomAt =
+  const atomAt = present(
     chainFrom<{ position: number }>({ position: start }, ({ position }: { position: number }) =>
       isPrefix(state, position) ? { position: position + 1 } : undefined,
-    ).at(-1)?.position ?? start;
+    ).at(-1),
+  ).position;
   const atom = state.items[atomAt];
   if (
     atom === undefined ||
-    (atom.close === undefined && !ATOMS.has(tokenOf(state, atom)?.kind ?? ''))
+    (atom.close === undefined && !ATOMS.has(present(tokenOf(state, atom)).kind))
   ) {
     return undefined;
   }
-  const end = chainFrom<number>(atomAt + 1, (position: number) => postfixEnd(state, position)).at(
-    -1,
-  );
-  return { from: start, to: end ?? atomAt + 1 };
+  const ends = chainFrom<number>(atomAt + 1, (position: number) => postfixEnd(state, position));
+  return { from: start, to: present(ends.at(-1)) };
 }
 
 function isTypeItem(state: TokenState, item: Item): boolean {
-  const { kind = '', text = '' } = state.tokens[item.token] ?? {};
+  const { kind, text } = present(state.tokens[item.token]);
   return item.close !== undefined || kind === 'word' || TYPE_MARKS.has(text);
 }
 
@@ -153,21 +157,22 @@ function typeAdvance(state: TokenState, { position, depth }: TypeStep): TypeStep
     return undefined;
   }
   const next = typeStep(state, position, depth);
-  return next === undefined || next < 0 ? undefined : { position: position + 1, depth: next };
+  return next === undefined ? undefined : { position: position + 1, depth: next };
 }
 
 function readType(state: TokenState, start: number): Operand | undefined {
-  const end =
+  const end = present(
     chainFrom<TypeStep>({ position: start, depth: 0 }, (step: TypeStep) =>
       typeAdvance(state, step),
-    ).at(-1)?.position ?? start;
+    ).at(-1),
+  ).position;
   return end === start ? undefined : { from: start, to: end, type: true };
 }
 
 function readOperator(state: TokenState, position: number): Operator | undefined {
-  const item = state.items[position];
+  const item = present(state.items[position]);
   const text = textAt(state, position);
-  if (item === undefined || item.close !== undefined) {
+  if (item.close !== undefined) {
     return undefined;
   }
   const precedence = PRECEDENCE.get(text);
@@ -206,17 +211,14 @@ function leaf(state: TokenState, { from, to, type }: Operand): Leaf {
   return {
     items,
     type,
-    first: items[0]?.token ?? -1,
-    last: last === undefined ? -1 : (last.close ?? last.token),
+    first: present(items[0]).token,
+    last: present(last).close ?? present(last).token,
   };
 }
 
 function reduce(output: Tree[], operator: Operator): void {
-  const right = output.pop();
-  const left = output.pop();
-  if (left === undefined || right === undefined) {
-    return;
-  }
+  const right = present(output.pop());
+  const left = present(output.pop());
   const node: Node = {
     operator: operator.text,
     left,
@@ -241,19 +243,12 @@ function reduceFrom(output: Tree[], pending: Operator[], precedence: number): vo
 }
 
 function treeOf(state: TokenState, sequence: Sequence): Tree | undefined {
-  const [firstOperand] = sequence.operands;
-  if (firstOperand === undefined) {
-    return undefined;
-  }
-  const output: Tree[] = [leaf(state, firstOperand)];
+  const output: Tree[] = [leaf(state, present(sequence.operands[0]))];
   const pending: Operator[] = [];
   for (const [index, operator] of sequence.operators.entries()) {
     reduceFrom(output, pending, operator.precedence);
     pending.push(operator);
-    const operand = sequence.operands[index + 1];
-    if (operand !== undefined) {
-      output.push(leaf(state, operand));
-    }
+    output.push(leaf(state, present(sequence.operands[index + 1])));
   }
   for (const operator of pending.toReversed()) {
     reduce(output, operator);
@@ -262,13 +257,7 @@ function treeOf(state: TokenState, sequence: Sequence): Tree | undefined {
 }
 
 export function rangeTree(tokens: Token[], items: Item[]): Tree | undefined {
-  const [head] = items;
-  const skip =
-    head !== undefined &&
-    RANGE_PREFIXES.has(tokens[head.token]?.text ?? '') &&
-    head.close === undefined
-      ? 1
-      : 0;
+  const skip = RANGE_PREFIXES.has(present(tokens[present(items[0]).token]).text) ? 1 : 0;
   const state: TokenState = { tokens, items: items.slice(skip) };
   if (state.items.length === 0) {
     return undefined;

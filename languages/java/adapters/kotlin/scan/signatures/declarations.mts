@@ -1,3 +1,4 @@
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { textOf } from '../../../../../../shared/values/readers.mts';
 import { escapeRegExp } from '../typed/typed-scan.mts';
 const MODIFIER_WORDS =
@@ -111,10 +112,10 @@ export function typeHeaderAt(code: string, open: number): number | undefined {
     return undefined;
   }
   const keywords = [...window.matchAll(CLASS_KEYWORD)];
-  return keywords.length === 0 ? undefined : from + (keywords.at(-1)?.index ?? 0);
+  return from + present(keywords.at(-1)).index;
 }
 
 export function isMemberLevel(code: string, enclosing: Int32Array, offset: number): boolean {
-  const open = enclosing[offset] ?? -1;
+  const open = present(enclosing[offset]);
   return open === -1 || typeHeaderAt(code, open) !== undefined;
 }

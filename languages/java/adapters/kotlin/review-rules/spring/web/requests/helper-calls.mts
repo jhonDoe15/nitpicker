@@ -36,6 +36,24 @@ function inClass(view: SpringView, invocation: InvocationFact, qualified: string
     .some((scope) => scope.k === 'class' && scope.qualified === qualified);
 }
 
+function visibleInCompanion(view: SpringView, owner: string, invocation: InvocationFact): boolean {
+  const outer = owner.replace(COMPANION, '');
+  return (
+    (invocation.receiver === undefined || invocation.receiver === outer.split('.').at(-1)) &&
+    (inClass(view, invocation, owner) || inClass(view, invocation, outer))
+  );
+}
+
+function ownedVisible(view: SpringView, owner: string, invocation: InvocationFact): boolean {
+  if (owner === '') {
+    return invocation.receiver === undefined;
+  }
+  if (COMPANION.test(owner)) {
+    return visibleInCompanion(view, owner, invocation);
+  }
+  return isSelfCall(view, invocation) && ownerOf(view, invocation) === owner;
+}
+
 function visibleTo(
   view: SpringView,
   { fn, scope }: FunctionInScope,
@@ -52,17 +70,7 @@ function visibleTo(
       invocation.receiver !== undefined && (fn.owner === '' || inClass(view, invocation, fn.owner))
     );
   }
-  if (fn.owner === '') {
-    return invocation.receiver === undefined;
-  }
-  if (COMPANION.test(fn.owner)) {
-    const outer = fn.owner.replace(COMPANION, '');
-    return (
-      (invocation.receiver === undefined || invocation.receiver === outer.split('.').at(-1)) &&
-      (inClass(view, invocation, fn.owner) || inClass(view, invocation, outer))
-    );
-  }
-  return isSelfCall(view, invocation) && ownerOf(view, invocation) === fn.owner;
+  return ownedVisible(view, fn.owner, invocation);
 }
 
 function argumentType(

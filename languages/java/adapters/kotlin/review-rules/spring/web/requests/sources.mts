@@ -60,6 +60,12 @@ export function sourceKind(view: SpringView, parameter: SeedParameter): Taint | 
   return type === '' || isValueType(type) || type.includes('->') ? undefined : { type };
 }
 
+function readsTextMap(type: string, member: string): boolean {
+  return (
+    MAPS.has(simpleTypeName(type)) && MAP_GETTERS.has(member) && isText(typeArguments(type).at(-1))
+  );
+}
+
 export function memberTainted(view: SpringView, type: string, member: string): boolean {
   const memberType = view.memberTypeOf(type, member);
   if (memberType !== undefined && isValueType(memberType)) {
@@ -71,9 +77,7 @@ export function memberTainted(view: SpringView, type: string, member: string): b
   if (view.is(type, SERVLET_REQUESTS)) {
     return REQUEST_GETTERS.has(member);
   }
-  return (
-    MAPS.has(simpleTypeName(type)) && MAP_GETTERS.has(member) && isText(typeArguments(type).at(-1))
-  );
+  return readsTextMap(type, member);
 }
 
 function seedsOf(view: SpringView, scope: ScopeFact, parameters: SeedParameter[]): Seed[] {

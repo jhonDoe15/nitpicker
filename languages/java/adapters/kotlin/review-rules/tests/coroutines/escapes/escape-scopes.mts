@@ -68,9 +68,13 @@ export function kindOfText(text: string, context: ScopeContext): ScopeKind | und
   return name === undefined ? undefined : namedKind(name, text, context);
 }
 
+function androidKind({ project }: Pick<ScopeContext, 'project'>): ScopeKind {
+  return project.mainReplaced ? 'test' : 'real';
+}
+
 function namedKind(name: string, text: string, context: ScopeContext): ScopeKind | undefined {
   if (ANDROID_SCOPE.test(name)) {
-    return context.project.mainReplaced ? 'test' : 'real';
+    return androidKind(context);
   }
   if (context.aliases.has(name)) {
     return 'real';
@@ -159,8 +163,7 @@ export function receiverOf(context: ReceiverContext, dotIndex: number): ScopeRec
   }
   const { word: name, start } = wordBefore(context, end);
   if (ANDROID_SCOPE.test(name)) {
-    const kind = namedKind(name, name, context);
-    return kind === undefined ? undefined : { kind };
+    return { kind: androidKind(context) };
   }
   const before = code.slice(Math.max(0, start - DOT_WINDOW), start).trimEnd();
   if (name === '' || (before.endsWith('.') && !before.endsWith('this.'))) {

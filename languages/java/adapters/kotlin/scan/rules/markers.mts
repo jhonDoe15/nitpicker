@@ -7,6 +7,7 @@ import {
 import { hasGeneratorHeader } from '../../../../../../shared/conventions/generated/generator-marker.mts';
 import { afterGroup } from '../kotlin-source.mts';
 import type { Comment, Scanned } from '../typed/scan-shapes.mts';
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 type Marker = {
   rule: string;
@@ -127,7 +128,7 @@ function annotatesDeclaration(code: string, start: number): boolean {
       steps.push(nextStep(code, next));
     }
   }
-  return DECLARATION_KEYWORD.test(steps.at(-1)?.rest ?? '');
+  return DECLARATION_KEYWORD.test(present(steps.at(-1)).rest);
 }
 
 function hidesFromCoverage(name: string): string | undefined {
@@ -247,7 +248,7 @@ function confidentlyCode(lines: string[]): boolean {
   return (
     shapes.length > 0 &&
     !shapes.includes(-1) &&
-    shapes.some((shape, at) => isStrongShape(shape, texts[at] ?? ''))
+    shapes.some((shape, at) => isStrongShape(shape, present(texts[at])))
   );
 }
 
@@ -284,7 +285,7 @@ export function commentedOutCode(scanned: Scanned): CodeMarker[] {
           {
             rule: COMMENTED_OUT_CODE,
             offset: head.start,
-            subject: lines[index] ?? '',
+            subject: present(lines[index]),
             end: tail.end,
             confident: confidentlyCode(lines),
           },

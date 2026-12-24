@@ -1,3 +1,4 @@
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { ancestorsOf } from '../kotlin-facts.mts';
 import { SPRING_MANAGED_CLASSES } from './spring-types.mts';
 import type { Annotation, Fqns, Import, Resolve, SourceFile } from './typed/spring-shapes.mts';
@@ -139,7 +140,8 @@ export function typeName(text: string | undefined): string {
 const DEPTH_STEP: Record<string, number> = { '<': 1, '>': -1 };
 
 export function simpleTypeName(text: string | undefined): string {
-  return typeName(text).split('.').at(-1) ?? '';
+  const name = typeName(text);
+  return name.slice(name.lastIndexOf('.') + 1);
 }
 
 export function typeArguments(text: string | undefined): string[] {
@@ -155,7 +157,7 @@ export function typeArguments(text: string | undefined): string[] {
     if (character === ',' && depth === 0) {
       parts.push('');
     } else {
-      parts[parts.length - 1] = (parts.at(-1) ?? '') + character;
+      parts[parts.length - 1] = present(parts.at(-1)) + character;
     }
   }
   return parts;
@@ -194,7 +196,7 @@ export function stringValue(text: string | undefined): string | undefined {
   const match = STRING_LITERAL.exec((text ?? '').trim());
   return match === null
     ? undefined
-    : (match[1] ?? '').replaceAll(
+    : present(match[1]).replaceAll(
         ESCAPE,
         (_, character: string) => ESCAPES[character] ?? character,
       );
