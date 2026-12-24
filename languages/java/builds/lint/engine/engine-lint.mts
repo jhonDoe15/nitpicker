@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { engineReadsJdk, findEngine } from '../../../../../shared/engine/engine-binary.mts';
+import { filesEndingWith } from '../../../../../shared/filesystem.mts';
 import {
   startEngine,
   writtenFile,
@@ -71,7 +72,10 @@ export function engineLintReason(plan: LintPlan): string | undefined {
     const runs = major === undefined ? 'an unknown javac' : `javac ${String(major)}`;
     return `the lint compile runs ${runs}, and the engine matches javac ${matchedJavac()}`;
   }
-  if (lombokPath(plan).length > 0 && !existsSync(plan.classDirectory)) {
+  if (
+    lombokPath(plan).length > 0 &&
+    filesEndingWith([plan.classDirectory], '.class').length === 0
+  ) {
     return 'Lombok runs in the lint compile, and there are no class files with what it writes';
   }
   const unsupported = unsupportedArgument(lintCompatible(lintCompiler(plan).args));
