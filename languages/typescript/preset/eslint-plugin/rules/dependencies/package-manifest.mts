@@ -9,6 +9,7 @@ export type Manifest =
       readonly kind: 'manifest';
       readonly file: string;
       readonly bundledApp: boolean;
+      readonly leavesScriptsOut: boolean;
       readonly development: ReadonlySet<string>;
       readonly runtime: ReadonlySet<string>;
       readonly moduleType: string | undefined;
@@ -25,11 +26,32 @@ const DEPENDENCY_SECTIONS = [
   'optionalDependencies',
 ];
 const PUBLISHED_ENTRY_FIELDS = ['main', 'module', 'exports', 'bin'];
+const SCRIPTS_FOLDER = 'scripts/';
+const MAY_PUBLISH_SCRIPTS = /^(?:\.\/|\/)?(?:scripts(?:\/|$)|[*{[?]|\.?$)/u;
 const BUNDLER_CONFIG =
   /^(?:vite|webpack|next|rsbuild|rspack|astro|nuxt|svelte|remix|vue)\.config\./u;
 const BUNDLER_PROJECT_FILES = new Set(['.parcelrc', 'angular.json']);
 const BUNDLER_COMMAND =
   /(?:^|[\s;&|])(?:vite|webpack|next|rsbuild|rspack|parcel|astro|nuxt|ng|react-scripts|vue-cli-service)(?:\s|$)/u;
+
+function leavesScriptsOut(manifest: ManifestObject): boolean {
+  const { files } = manifest;
+  return (
+    Array.isArray(files) &&
+    !files.some((entry) => MAY_PUBLISH_SCRIPTS.test(String(entry))) &&
+    !PUBLISHED_ENTRY_FIELDS.some((field) =>
+      JSON.stringify(manifest[field] ?? null).includes(SCRIPTS_FOLDER),
+    )
+  );
+}
+
+export function isUnpublishedScript(manifest: Manifest, filename: string): boolean {
+  if (manifest.kind !== 'manifest' || !manifest.leavesScriptsOut) {
+    return false;
+  }
+  const inPackage = path.relative(path.dirname(manifest.file), filename);
+  return inPackage.split(path.sep).join('/').startsWith(SCRIPTS_FOLDER);
+}
 
 export function nearestManifest(directory: string): Manifest | undefined {
   for (const current of ancestorDirectories(directory)) {
@@ -57,6 +79,7 @@ function manifestAt(directory: string): Manifest | undefined {
     kind: 'manifest',
     file,
     bundledApp: isBundledApp(directory, value),
+    leavesScriptsOut: leavesScriptsOut(value),
     development: new Set(dependencyNames(value, DEVELOPMENT_SECTION)),
     runtime: new Set(runtimeSections().flatMap((section) => dependencyNames(value, section))),
     moduleType: typeof value['type'] === 'string' ? value['type'] : undefined,

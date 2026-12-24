@@ -40,7 +40,8 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   `devDependencies` is reported. Move the package to `dependencies` (zod included). Type-only imports
   are not reported. An app a bundler builds (a bundler config or `build` script, and no `main`,
   `module`, `exports` or `bin` in package.json) and test support files (`setupTests.*`,
-  `test-utils`, `testing/`, `test-support/`, `__mocks__/`, stories) are skipped. The nearest package.json that lists
+  `test-utils`, `testing/`, `test-support/`, `__mocks__/`, stories) are skipped. So is a file under `scripts/` when the package's `files` list leaves
+  that folder out and no `main`, `module`, `exports` or `bin` points into it. The nearest package.json that lists
   dependencies is used; one that is not a JSON object is reported. Unlisted packages and unused dependencies are reported by the
   `dead-code` analyzer, see [Dependency and repository checks](../usage.md#dependency-and-repository-checks).
 - `nitpicker/no-unvalidated-schema-field` (all production code): a schema field that accepts any

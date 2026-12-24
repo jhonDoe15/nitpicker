@@ -57,6 +57,20 @@ const arrayManifest = project('array', '[1]');
 const viteApp = project('vite-app', JSON.stringify({ devDependencies: { react: '^19.0.0' } }), {
   'vite.config.ts': 'export default {};\n',
 });
+function publishing(name: string, manifest: Record<string, unknown>) {
+  const devDependencies = { zod: '^4.0.0' };
+  const source = project(name, JSON.stringify({ ...manifest, devDependencies }));
+  return path.join(source, '../../../scripts/seed.ts');
+}
+
+const leftOut = publishing('left-out', { files: ['dist', '!dist/test'] });
+const publishedScripts = [
+  publishing('lists-scripts', { files: ['dist', 'scripts'] }),
+  publishing('lists-everything', { files: ['**/*.js'] }),
+  publishing('runs-a-script', { files: ['dist'], bin: './scripts/seed.js' }),
+  publishing('lists-nothing', {}),
+];
+
 const scriptedApp = project(
   'scripted-app',
   JSON.stringify({
@@ -97,6 +111,7 @@ const ruleTester = typescriptRuleTester();
 
 ruleTester.run('no-dev-dependency-in-production', rule, {
   valid: [
+    { code: "import { z } from 'zod';", filename: leftOut },
     { filename: app, code: "import express from 'express';" },
     { filename: app, code: "import { useState } from 'react';" },
     { filename: app, code: "import { join } from 'node:path';" },
@@ -124,6 +139,11 @@ ruleTester.run('no-dev-dependency-in-production', rule, {
     { filename: inProject(app, '../test-support/render.ts'), code: "import { z } from 'zod';" },
   ],
   invalid: [
+    ...publishedScripts.map((filename) => ({
+      code: "import { z } from 'zod';",
+      filename,
+      errors: [{ messageId: 'devDependency' as const }],
+    })),
     { filename: app, code: "import { z } from 'zod';", errors: [message('zod')] },
     { filename: app, code: "import { z } from 'zod/v4';", errors: [message('zod')] },
     {
