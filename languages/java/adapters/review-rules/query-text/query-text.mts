@@ -1,3 +1,4 @@
+import { textAt } from '../../reuse/source/jvm-members.mts';
 import { QUERY_TEXT_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { forward, startsNewLine } from '../max-value-sums/source/source-file.mts';
 import {
@@ -41,17 +42,26 @@ const QUERY_CALLS = new Set([
 const KEY_LENGTH = 40;
 const BLOCK_STARTS = new Set(['if', 'for', 'while', 'try', 'synchronized', 'switch', 'when']);
 
+function endsStatement(
+  { tokens, kotlin }: BareSource,
+  { from, index, group }: { from: number; index: number; group: boolean },
+): boolean {
+  if (kotlin) {
+    return index > from && startsNewLine(tokens, index);
+  }
+  return textAt(tokens, index) === ';' && !group;
+}
+
 function statementEnd(
   source: BareSource,
-  { from, index, end, group }: { from: number; index: number; end: number; group: boolean },
+  step: { from: number; index: number; end: number; group: boolean },
 ): number | undefined {
   const { tokens, kotlin } = source;
-  const text = tokens[index]?.text ?? '';
-  if (text === '{' && group && BLOCK_STARTS.has(tokens[from]?.text ?? '')) {
+  const { from, index, end, group } = step;
+  if (textAt(tokens, index) === '{' && group && BLOCK_STARTS.has(textAt(tokens, from))) {
     return end;
   }
-  const ends = kotlin ? index > from && startsNewLine(tokens, index) : text === ';' && !group;
-  if (!ends) {
+  if (!endsStatement(source, step)) {
     return undefined;
   }
   return kotlin ? index : end;
@@ -85,11 +95,11 @@ function isComplete(
   { start, end, text }: { start: number; end: number; text: string },
 ): boolean {
   const { tokens } = source;
-  const before = tokens[start - 1]?.text;
+  const before = textAt(tokens, start - 1);
   if (
     before === '(' &&
-    QUERY_CALLS.has(tokens[start - 2]?.text ?? '') &&
-    [')', ','].includes(tokens[end]?.text ?? '')
+    QUERY_CALLS.has(textAt(tokens, start - 2)) &&
+    [')', ','].includes(textAt(tokens, end))
   ) {
     return true;
   }
@@ -100,7 +110,7 @@ function isComplete(
   const next =
     name === undefined
       ? undefined
-      : nextStatement(source, tokens[end]?.text === ';' ? end + 1 : end);
+      : nextStatement(source, textAt(tokens, end) === ';' ? end + 1 : end);
   return (
     next !== undefined && !tokens.slice(next.from, next.to).some((token) => token.text === name)
   );
@@ -187,7 +197,7 @@ export function findMalformedQueries(source: SourceFile): MinedItem[] {
 export const queryTextRule: MinedRule = {
   id: QUERY_TEXT_RULE,
   find: findMalformedQueries,
-  message: ({ problem }) => queryProblemMessage(problem ?? { kind: '' }),
+  message: ({ kind, problem }) => queryProblemMessage({ kind: String(kind), ...problem }),
 };
 
 export const QUERY_TEXT_ALLOWED = queryProblemMessage({

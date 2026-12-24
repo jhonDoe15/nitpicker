@@ -11,6 +11,7 @@ pub mod structure;
 pub mod test_modules;
 pub mod tree;
 pub mod units;
+mod unstable;
 #[cfg(test)]
 mod tests;
 

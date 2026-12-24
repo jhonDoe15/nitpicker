@@ -13,6 +13,13 @@ export function isTrue(text: string | undefined): boolean {
   return text?.trim().toLowerCase() === 'true';
 }
 
+function skipsDeploy(project: XmlElement, plugins: ReadonlyMap<string, XmlElement>): boolean {
+  return (
+    isTrue(childAt(project, 'properties', 'maven.deploy.skip')?.text) ||
+    isTrue(childAt(plugins.get(DEPLOY), 'configuration', 'skip')?.text)
+  );
+}
+
 export function isPublished(
   project: XmlElement,
   plugins: ReadonlyMap<string, XmlElement>,
@@ -21,10 +28,5 @@ export function isPublished(
   const deploys =
     childAt(project, 'distributionManagement') !== undefined ||
     PUBLISHING_PLUGINS.some((name) => plugins.has(name));
-  return (
-    LIBRARY_PACKAGING.has(packaging) &&
-    deploys &&
-    !isTrue(childAt(project, 'properties', 'maven.deploy.skip')?.text) &&
-    !isTrue(childAt(plugins.get(DEPLOY), 'configuration', 'skip')?.text)
-  );
+  return LIBRARY_PACKAGING.has(packaging) && deploys && !skipsDeploy(project, plugins);
 }

@@ -1,0 +1,14 @@
+{
+  "60a16869aa2d": {
+    "verdict": "true",
+    "reason": "The constructor rejects numExecutors of zero or less, and the data-bound setter stores any value."
+  },
+  "e04a1dbcd52a": {
+    "verdict": "true",
+    "reason": "The constructor rejects a period of zero or less, and the setter the management bean calls stores any value."
+  },
+  "5d09a7fb2023": {
+    "verdict": "true",
+    "reason": "The added setter stores zero, which the constructor rejects for this field."
+  }
+}

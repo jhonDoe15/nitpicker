@@ -1,5 +1,6 @@
 import { kotlinRecipe } from '../shared/kotlin-recipe.mts';
-import { enclosingBodyKind, kindOfBody } from '../shared/body-kind.mts';
+import { captured } from '../shared/captured.mts';
+import { enclosingBodyKind } from '../shared/body-kind.mts';
 import { closingIndex, enclosingOpen } from '../shared/kotlin-scan.mts';
 import type { KotlinFound, ScannedKotlin, Span } from '../shared/kotlin-scan.mts';
 import { indicesDown, removalSpan } from '../../shared/spans.mts';
@@ -112,8 +113,8 @@ function emptyFinallyBlocks({ code, source }: ScannedKotlin): KotlinFound[] {
 
 function initOnlyBody(code: string, source: string, index: number): Span | undefined {
   const open = enclosingOpen(code, index);
-  const close = open === -1 ? -1 : closingIndex(code, open);
-  if (open === -1 || close >= code.length || kindOfBody(code, open) === 'other') {
+  const close = closingIndex(code, open);
+  if (close >= code.length) {
     return undefined;
   }
   const onlyInit =
@@ -159,11 +160,15 @@ function emptyDefaultConstructors({ code }: ScannedKotlin): KotlinFound[] {
         sameDeclaration(code, index, BLOCKED_CONSTRUCTOR) && !/\bconstructor\s*\(/u.test(inner)
       );
     })
-    .map(({ index, 0: text, 1: parens }) => ({
+    .map((match) => ({
       rule: 'detekt.empty-blocks.EmptyDefaultConstructor',
-      offset: index,
+      offset: match.index,
       edits: [
-        { start: index + text.length - (parens?.length ?? 0), end: index + text.length, text: '' },
+        {
+          start: match.index + match[0].length - captured(match, 1).length,
+          end: match.index + match[0].length,
+          text: '',
+        },
       ],
     }));
 }

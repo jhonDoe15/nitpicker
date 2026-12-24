@@ -10,6 +10,7 @@ import {
   type DependencyFinding,
   type DependencyReport,
   type Entry,
+  type ParsedReport,
 } from './typed/dependency-report.mts';
 
 const DEPENDENCIES_TOOL = 'dependencies';
@@ -84,7 +85,7 @@ function isQuarkusExtension(classDirectories: readonly string[]): boolean {
   );
 }
 
-function withUsage(report: DependencyReport): DependencyReport {
+function withUsage(report: ParsedReport): DependencyReport {
   if (report.classDirectories === undefined) {
     return report;
   }
@@ -92,9 +93,9 @@ function withUsage(report: DependencyReport): DependencyReport {
   return {
     ...report,
     ...(isQuarkusExtension(report.classDirectories) ? { quarkusExtension: true } : {}),
-    declared: (report.declared ?? []).map((entry) => ({
+    declared: report.declared.map((entry) => ({
       ...entry,
-      used: (entry.archivePaths ?? []).some((archive) => archiveUsed(archive, names)),
+      used: entry.archivePaths.some((archive) => archiveUsed(archive, names)),
     })),
   };
 }

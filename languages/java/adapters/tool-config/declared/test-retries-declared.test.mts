@@ -105,3 +105,32 @@ describe('the test retries a build declares', () => {
     ).toEqual([]);
   });
 });
+
+describe('the notice about test retries', () => {
+  const build = (gradle: string) => ({ 'build.gradle': gradle });
+  const notices = (files: Readonly<Record<string, string>>, precedence: string[]) =>
+    declaredToolNotices({ tools: { tests: { precedence } } }, sourceOf(files));
+  const CONDITIONAL_RETRY = 'test { retry { if (ci) { maxRetries = 2 } } }\n';
+
+  it('names a retry declared under a condition, which the run does not apply', () => {
+    expect(declarationsOf(build(CONDITIONAL_RETRY))).toEqual([
+      { setting: 'maxRetries', value: 2, file: 'build.gradle', conditional: true },
+    ]);
+    expect(notices(build(CONDITIONAL_RETRY), ['project'])).toEqual([
+      expect.stringMatching(/not applied from your build: maxRetries 2 \(build\.gradle\)$/u),
+    ]);
+  });
+
+  it('says nothing when every retry applies, or when nitpicker is first', () => {
+    expect([
+      notices(build('test { retry { maxRetries = 2 } }\n'), ['project']),
+      notices(build(CONDITIONAL_RETRY), ['nitpicker', 'project']),
+    ]).toEqual([[], []]);
+  });
+
+  it('reads no retries from a pom that sets none or is not XML', () => {
+    const poms = ['<project><artifactId>a</artifactId></project>', '<project><build></project>'];
+
+    expect(poms.map((pom) => declarationsOf({ 'pom.xml': pom }))).toEqual([[], []]);
+  });
+});

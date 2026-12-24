@@ -20,13 +20,9 @@ export type BareSource = {
 
 export type SourceFile = BareSource & { readonly frames: Frame[] };
 
-export type Mark = {
-  readonly callee: string | undefined;
-  readonly name?: string;
-  readonly position?: number;
-  readonly count?: number;
-  readonly kind: NumberKind;
-};
+export type Mark = { readonly callee: string | undefined; readonly kind: NumberKind } & (
+  { readonly name: string } | { readonly position: number; readonly count: number }
+);
 
 export type KindMap = Map<string, NumberKind>;
 

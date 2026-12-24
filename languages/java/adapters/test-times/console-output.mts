@@ -43,7 +43,7 @@ function blocksOf(text: string): string[] {
       continue;
     }
     if (blocks.length > 0 && continues(line, lines[index - 1])) {
-      blocks.push(`${blocks.pop() ?? ''} ${line.trim()}`);
+      blocks.push(`${String(blocks.pop())} ${line.trim()}`);
     } else {
       blocks.push(line.trim());
     }
@@ -80,7 +80,7 @@ export function consoleEntriesOf(xml: string): ConsoleEntry[] {
 
 function redirectedEntry(name: string, text: string): ConsoleEntry {
   return {
-    className: REDIRECTED_OUTPUT.exec(name)?.[1] ?? '',
+    className: name.replace(REDIRECTED_OUTPUT, '$1'),
     test: '',
     messages: consoleMessages({ out: text }),
   };

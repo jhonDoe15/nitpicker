@@ -59,23 +59,25 @@ function sharedLength(prefix: readonly string[], other: readonly string[]): numb
   return mismatch === -1 ? prefix.length : mismatch;
 }
 
-function moduleRoots(
-  entries: readonly PackageEntry[],
-  baseline: readonly PackageEntry[],
-): (entry: PackageEntry) => readonly string[] {
-  const based = Map.groupBy(baseline, moduleOf);
-  const roots = new Map(
-    [...Map.groupBy(entries, moduleOf)].map(([module, own]) => [
-      module,
-      dominantPrefix(based.get(module) ?? own),
-    ]),
-  );
-  return (entry) => roots.get(moduleOf(entry)) ?? [];
-}
-
 function depthBelow(root: readonly string[], packagePath: string): number {
   const parts = segments(packagePath);
   return parts.length - Math.min(sharedLength(root, parts), parts.length);
+}
+
+function moduleDepths(
+  entries: readonly PackageEntry[],
+  baseline: readonly PackageEntry[],
+): ReadonlyMap<PackageEntry, number> {
+  const based = Map.groupBy(baseline, moduleOf);
+  return new Map(
+    [...Map.groupBy(entries, moduleOf)].flatMap(([module, own]) => {
+      const root = dominantPrefix(based.get(module) ?? own);
+      return own.map((entry): [PackageEntry, number] => [
+        entry,
+        depthBelow(root, entry.packagePath),
+      ]);
+    }),
+  );
 }
 
 export function javaFolderDepthFindings(
@@ -87,13 +89,13 @@ export function javaFolderDepthFindings(
     return [];
   }
   const baseline = rootEntries.filter(({ path: file }) => !isGeneratedOutput(file));
-  const rootOf = moduleRoots(hand, baseline);
+  const depths = moduleDepths(hand, baseline);
   const findings: unknown = callUntyped(folderDepthFindings, hand, {
     analyzerName,
     limit: fieldOf(thresholds, 'folderDepth') ?? FOLDER_DEPTH_DEFAULTS.java,
     exceptions,
     wording: WORDING,
-    depthOf: (entry: PackageEntry) => depthBelow(rootOf(entry), entry.packagePath),
+    depthOf: (entry: PackageEntry) => depths.get(entry),
   });
   return findingsOf(findings);
 }

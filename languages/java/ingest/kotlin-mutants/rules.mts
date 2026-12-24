@@ -123,11 +123,12 @@ function suspendLambdaResult({ mutant, file }: RuleContext): boolean {
   if (lambda === undefined) {
     return true;
   }
-  if (lambda.returnLines.includes(mutant.line)) {
-    return false;
-  }
+  return !lambda.returnLines.includes(mutant.line) && dropsValue(lambda, mutant.line);
+}
+
+function dropsValue(lambda: LambdaFacts, line: number): boolean {
   return (
-    !lambda.valueLines.includes(mutant.line) ||
+    !lambda.valueLines.includes(line) ||
     lambda.discarded ||
     lambda.unitCallee ||
     (!lambda.projectCallee && UNIT_BUILDERS.has(lambda.callee))

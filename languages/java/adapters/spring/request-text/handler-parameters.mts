@@ -56,7 +56,7 @@ function afterAnnotations(code: string, start: number): number {
 function parseParameter(text: string, kotlin: boolean): ParsedParameter | undefined {
   const annotations: string[] = [];
   const bare = text.replaceAll(ANNOTATION_TEXT, (_: string, name: string) => {
-    annotations.push(name.split('.').at(-1) ?? '');
+    annotations.push(name.replace(/^.*\./su, ''));
     return ' ';
   });
   const words = bare.replaceAll(WHITESPACE, ' ').trim();
@@ -66,7 +66,7 @@ function parseParameter(text: string, kotlin: boolean): ParsedParameter | undefi
   }
   const [, one = '', two = ''] = match;
   const [name, type] = kotlin ? [one, two] : [two, one];
-  return { annotations, name, type: type.split('.').at(-1) ?? '' };
+  return { annotations, name, type: type.replace(/^.*\./su, '') };
 }
 
 function bodyOf(code: string, close: number, kotlin: boolean): string | undefined {
@@ -93,14 +93,18 @@ function classify({ annotations, type }: ParsedParameter): ParameterKind | undef
 function handlerAt(code: string, mapping: RegExpExecArray, kotlin: boolean): Handler | undefined {
   const afterMapping = afterAnnotations(code, mapping.index);
   const open = code.indexOf('(', afterMapping);
-  const name =
-    open === -1 ? undefined : (FUNCTION_NAME.exec(code.slice(afterMapping, open)) ?? undefined);
-  const split = open === -1 ? undefined : splitArguments(code, open);
-  const body =
-    name === undefined || split === undefined ? undefined : bodyOf(code, split.close + 1, kotlin);
-  return body === undefined || name === undefined || split === undefined
+  if (open === -1) {
+    return undefined;
+  }
+  const name = FUNCTION_NAME.exec(code.slice(afterMapping, open));
+  const split = splitArguments(code, open);
+  if (name === null) {
+    return undefined;
+  }
+  const body = bodyOf(code, split.close + 1, kotlin);
+  return body === undefined
     ? undefined
-    : { method: name[1] ?? name[2] ?? '', parts: split.parts, body };
+    : { method: String(name[1] ?? name[2]), parts: split.parts, body };
 }
 
 function parametersOf(handler: Handler, code: string, kotlin: boolean): HandlerParameter[] {

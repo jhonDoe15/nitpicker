@@ -86,7 +86,7 @@ function configurationOf(chain: readonly Located[], localConfiguration: boolean)
   const own = chain.filter(({ ownContext }) => ownContext).map(({ name }) => `own:${name}`);
   const searched =
     localConfiguration && !annotations.some((text) => EXPLICIT_CLASSES.test(text))
-      ? [`package:${chain[0]?.packageName ?? ''}`]
+      ? chain.slice(0, 1).map(({ packageName }) => `package:${packageName}`)
       : [];
   const written = annotations.filter((text) => !OUTSIDE_CONTEXT.test(text));
   return [...new Set(written), ...own, ...searched].toSorted().join('\n');

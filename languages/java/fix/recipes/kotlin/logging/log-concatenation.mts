@@ -60,12 +60,7 @@ function rewritten(scanned: ScannedKotlin, message: Span): string | undefined {
   const spans = operands(scanned.code, message);
   const parts = spans.map((operand, index) => piecesOf(scanned, operand, index === 0));
   const resolved = parts.filter((part) => part !== undefined);
-  const [head] = spans;
-  if (head === undefined || resolved.length < parts.length) {
-    return undefined;
-  }
-  const first = trimmed(scanned.source, head);
-  if (literalAt(scanned, first.start) === undefined) {
+  if (resolved.length < parts.length) {
     return undefined;
   }
   const pieces = resolved.flat();

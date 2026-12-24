@@ -1,5 +1,16 @@
+import { writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { argumentFileTokens, languageLevel, lintCompatible } from './javac-options.mts';
+import { temporaryRootMaker } from '../../../../core/test-support/temporary-roots.mts';
+import {
+  argumentFileTokens,
+  languageLevel,
+  lintCompatible,
+  lintCompiler,
+  targetRelease,
+} from './javac-options.mts';
+
+const temporary = temporaryRootMaker('nitpicker-javac-options-');
 
 const NO_SETTINGS = { release: undefined, source: undefined, target: undefined, args: [] };
 
@@ -103,5 +114,28 @@ describe('argumentFileTokens', () => {
       String.raw`-Araw=a\b`,
       '-Along=first second',
     ]);
+  });
+});
+
+describe('targetRelease', () => {
+  it.each([
+    ['the release', { ...NO_SETTINGS, release: '21', target: '11' }, '21'],
+    ['the release argument', { ...NO_SETTINGS, args: ['--release', '17', '-target', '11'] }, '17'],
+    ['the last target argument', { ...NO_SETTINGS, args: ['-target', '11', '--target=15'] }, '15'],
+    ['the target', { ...NO_SETTINGS, target: '11' }, '11'],
+    ['the compiler default', NO_SETTINGS, '8'],
+  ])('reads %s', (_, compiler, expected) => {
+    expect(targetRelease(compiler)).toBe(expected);
+  });
+});
+
+describe('lintCompiler', () => {
+  it('reads an escaped at sign as one, and a last token without a line end', () => {
+    const basedir = temporary();
+    writeFileSync(path.join(basedir, 'options'), '-parameters "-Aname=a b"');
+
+    expect(
+      lintCompiler({ compiler: { ...NO_SETTINGS, args: ['@@name', '@options'] }, basedir }).args,
+    ).toEqual(['@name', '-parameters', '-Aname=a b']);
   });
 });

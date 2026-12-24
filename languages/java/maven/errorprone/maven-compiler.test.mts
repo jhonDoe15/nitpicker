@@ -307,3 +307,18 @@ describe('processorTool', () => {
     expect(processorTool({ processorPaths: undefined })).toBeUndefined();
   });
 });
+
+describe('a processor path with a classifier', () => {
+  it('keeps the classifier in the coordinate it resolves', () => {
+    const settings = compilerSettings(
+      project(
+        '<build><plugins><plugin><artifactId>maven-compiler-plugin</artifactId><configuration>' +
+          '<annotationProcessorPaths><path><groupId>org.hibernate</groupId><artifactId>jpamodelgen</artifactId>' +
+          '<version>6.6</version><classifier>jakarta</classifier></path></annotationProcessorPaths>' +
+          '</configuration></plugin></plugins></build>',
+      ),
+    );
+
+    expect(settings.processorPaths).toEqual(['org.hibernate:jpamodelgen:6.6:jakarta']);
+  });
+});

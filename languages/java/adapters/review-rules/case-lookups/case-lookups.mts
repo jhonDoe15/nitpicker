@@ -1,3 +1,5 @@
+import { textAt } from '../../reuse/source/jvm-members.mts';
+import { partnerAt } from '../max-value-sums/source/positions.mts';
 import { CASE_LOOKUP_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { frameAt, splitTopLevel } from '../max-value-sums/source/source-file.mts';
 import { methodCalls, shortText, textOf } from '../token-calls/calls.mts';
@@ -39,16 +41,21 @@ const LITERAL_FACTORIES = new Set([
   'LinkedHashSet',
   'TreeSet',
 ]);
-const COPIES = new Set(['HashSet', 'ArrayList', 'LinkedHashSet', 'asList', 'copyOf']);
+const QUALIFIER_TOKENS = 4;
+const COPIES: ReadonlySet<string | undefined> = new Set([
+  'HashSet',
+  'ArrayList',
+  'LinkedHashSet',
+  'asList',
+  'copyOf',
+]);
 
 function normalizedKey(source: BareSource, range: Span): Normalized | undefined {
-  const { tokens, partner } = source;
+  const { tokens } = source;
   const close = range.to - 1;
-  const open = partner[close] ?? -1;
+  const open = partnerAt(source, close);
   const casing =
-    tokens[close]?.text === ')' && open > 1
-      ? NORMALIZERS.get(tokens[open - 1]?.text ?? '')
-      : undefined;
+    tokens[close]?.text === ')' && open > 1 ? NORMALIZERS.get(textAt(tokens, open - 1)) : undefined;
   return casing !== undefined && tokens[open - 2]?.text === '.'
     ? { casing, inner: { from: range.from, to: open - 2 } }
     : undefined;
@@ -58,8 +65,13 @@ function hasCase(text: string, casing: string): boolean {
   return text !== (casing === LOWER ? text.toLowerCase() : text.toUpperCase());
 }
 
+function unqualified(source: BareSource, { from, to }: Span): number {
+  const start = textOf(source, { from, to: Math.min(from + QUALIFIER_TOKENS, to) });
+  return start === 'java.util.' ? from + QUALIFIER_TOKENS : from;
+}
+
 function literalElements(source: BareSource, range: Span): (string | undefined)[] | undefined {
-  const tokens = source.tokens.slice(range.from, range.to);
+  const tokens = source.tokens.slice(unqualified(source, range), range.to);
   const strings = tokens.filter(({ kind }) => kind === 'string');
   const others = tokens.filter(
     ({ kind, text }) =>
@@ -72,29 +84,42 @@ function literalElements(source: BareSource, range: Span): (string | undefined)[
     : undefined;
 }
 
+function soleArgument(source: BareSource, open: number): string | undefined {
+  const args =
+    open === -1 ? [] : splitTopLevel(source, { from: open + 1, to: partnerAt(source, open) });
+  const [only] = args;
+  return args.length === 1 && only !== undefined && only.to - only.from === 1
+    ? source.tokens[only.from]?.text
+    : undefined;
+}
+
 function copiedParameter(source: BareSource, range: Span, frame: Frame | undefined): boolean {
   const { tokens } = source;
-  const open = tokens.findIndex((token, index) => index >= range.from && token.text === '(');
-  const callee = tokens.slice(range.from, open).filter(({ kind }) => kind === 'identifier');
-  const copies = COPIES.has(callee.at(-1)?.text ?? '');
-  const args =
-    open === -1 ? [] : splitTopLevel(source, { from: open + 1, to: source.partner[open] ?? open });
-  const [only] = args;
-  const arg =
-    args.length === 1 && only !== undefined && only.to - only.from === 1
-      ? tokens[only.from]
-      : undefined;
-  return (
-    copies && arg !== undefined && frame?.params.some(({ name }) => name === arg.text) === true
+  const open = tokens.findIndex(
+    (token, index) => index >= range.from && index < range.to && token.text === '(',
   );
+  const callee = tokens.slice(range.from, open).filter(({ kind }) => kind === 'identifier');
+  const argument = soleArgument(source, open);
+  return (
+    COPIES.has(callee.at(-1)?.text) && frame?.params.some(({ name }) => name === argument) === true
+  );
+}
+
+function receiverInitializer(source: SourceFile, { from, to }: Span): Span | undefined {
+  const { tokens } = source;
+  const own = tokens[from]?.text === 'this' && tokens[from + 1]?.text === '.';
+  const at = own ? from + 2 : from;
+  const name = to - at === 1 ? tokens[at]?.text : undefined;
+  const range = name === undefined ? undefined : initializerOf(source, name);
+  const local = own && range !== undefined && frameAt(source, range.from) !== undefined;
+  return local ? undefined : range;
 }
 
 function lookupOriginal(
   source: SourceFile,
   { call, receiver, normalized }: { call: TokenCall; receiver: Span; normalized: Normalized },
 ): boolean {
-  const single = receiver.to - receiver.from === 1 ? source.tokens[receiver.from]?.text : undefined;
-  const range = single === undefined ? undefined : initializerOf(source, single);
+  const range = receiverInitializer(source, receiver);
   if (range === undefined) {
     return false;
   }
@@ -105,20 +130,25 @@ function lookupOriginal(
   return copiedParameter(source, range, frameAt(source, call.index));
 }
 
+function fillsReceiver(source: SourceFile, scope: Scope, other: TokenCall): boolean {
+  const { frame, receiverText } = scope;
+  const { receiver } = other;
+  return (
+    receiver !== undefined &&
+    FILLS.has(other.name) &&
+    textOf(source, receiver) === receiverText &&
+    (receiverText.startsWith('this.') || frameAt(source, other.index) === frame)
+  );
+}
+
 function fillMatches(source: SourceFile, scope: Scope, other: TokenCall): Normalized | undefined {
-  const { frame, receiverText, key } = scope;
-  const fill =
-    other.receiver !== undefined && FILLS.has(other.name)
-      ? normalizedKey(source, other.args[0] ?? { from: 0, to: 0 })
-      : undefined;
-  const sameScope = receiverText.startsWith('this.') || frameAt(source, other.index) === frame;
-  const matches =
-    fill !== undefined &&
-    sameScope &&
-    other.receiver !== undefined &&
-    textOf(source, other.receiver) === receiverText &&
-    textOf(source, fill.inner) === textOf(source, key);
-  return matches ? fill : undefined;
+  if (!fillsReceiver(source, scope, other)) {
+    return undefined;
+  }
+  const fill = normalizedKey(source, other.args[0] ?? { from: 0, to: 0 });
+  return fill !== undefined && textOf(source, fill.inner) === textOf(source, scope.key)
+    ? fill
+    : undefined;
 }
 
 function filledCasing(
@@ -185,7 +215,7 @@ export function findCaseLookups(source: SourceFile): MinedItem[] {
             collection,
             symbol: call.name,
             key: `${collection}:${call.name}`,
-            name: source.tokens[key.from]?.text ?? '',
+            name: textAt(source.tokens, key.from),
           },
         ];
   });

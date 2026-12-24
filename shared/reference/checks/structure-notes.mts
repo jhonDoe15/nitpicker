@@ -24,7 +24,7 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
   'feature-internal-import': [
     'A production module outside a feature that imports a module behind the public face of that feature.',
     'A feature that others reach into cannot change its internals without breaking them.',
-    "Import the feature's public face (its index file or package `__init__`), or export what you need from it.",
+    "Import the feature's public face (its index file, package `__init__` or Rust root module), or export what you need from it.",
   ],
   'shared-imports-feature': [
     'A production module under a shared root that imports a feature module.',

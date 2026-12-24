@@ -53,3 +53,11 @@ describe('validationTargetRecipe', () => {
     expect(applyRecipe(validationTargetRecipe, text, 'src/test/kotlin/A.kt')).toBe(text);
   });
 });
+
+describe('validationTargetRecipe nested annotations', () => {
+  it('targets the outer annotation only, not one inside its arguments', () => {
+    expect(fix('class A(@Size(payload = [@NotBlank]) val a: String)')).toBe(
+      'class A(@field:Size(payload = [@NotBlank]) val a: String)',
+    );
+  });
+});

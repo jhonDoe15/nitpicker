@@ -189,12 +189,9 @@ export function projectRuleOnPmd(rule: ResolvedRule): string | undefined {
 }
 
 export function portablePattern(javaPattern: string): string {
-  return javaPattern.replaceAll(QUOTED_SECTION, (...match) => {
-    const groups: unknown = match.at(-1);
-    const literal =
-      typeof groups === 'object' && groups !== null && 'literal' in groups ? groups.literal : '';
-    return String(literal).replaceAll(REGEX_SPECIAL, (special) => `\\${special}`);
-  });
+  return javaPattern.replaceAll(QUOTED_SECTION, (_: string, literal: string) =>
+    literal.replaceAll(REGEX_SPECIAL, (special) => `\\${special}`),
+  );
 }
 
 export function engineRule(

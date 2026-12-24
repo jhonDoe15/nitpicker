@@ -123,17 +123,25 @@ function enabledState(global: ReadonlySet<string>): State {
   return { severities, disabled: new Set(enableAll ? [] : OFF_BY_DEFAULT) };
 }
 
+function loweredOrRaised(global: ReadonlySet<string>, check: string): boolean {
+  const original = defaultSeverity(check);
+  const lowered = global.has(ALL_ERRORS_AS_WARNINGS) && original === ERROR;
+  const raised = global.has(SUGGESTIONS_AS_WARNINGS) && original === 'SUGGESTION';
+  return (lowered && !NOT_DISABLEABLE.has(check)) || raised;
+}
+
+function turnedOff(global: ReadonlySet<string>, check: string): boolean {
+  const asWarning = global.has(DISABLE_WARNINGS) && defaultSeverity(check) === WARNING;
+  return asWarning || (global.has(DISABLE_ALL) && !NOT_DISABLEABLE.has(check));
+}
+
 function globalState(global: ReadonlySet<string>): State {
   const { severities, disabled } = enabledState(global);
   for (const check of ALL) {
-    const original = defaultSeverity(check);
-    const dropped = global.has(ALL_ERRORS_AS_WARNINGS) && original === ERROR;
-    const raised = global.has(SUGGESTIONS_AS_WARNINGS) && original === 'SUGGESTION';
-    if ((dropped && !NOT_DISABLEABLE.has(check)) || raised) {
+    if (loweredOrRaised(global, check)) {
       severities.set(check, WARNING);
     }
-    const offAsWarning = global.has(DISABLE_WARNINGS) && original === WARNING;
-    if (offAsWarning || (global.has(DISABLE_ALL) && !NOT_DISABLEABLE.has(check))) {
+    if (turnedOff(global, check)) {
       disabled.add(check);
     }
   }
@@ -174,9 +182,9 @@ export function checkLevels(flags: readonly string[]): CheckLevels | undefined {
     return undefined;
   }
   return new Map(
-    ALL.filter((check) => !state.disabled.has(check)).map((check) => [
-      check,
-      state.severities.get(check) ?? defaultSeverity(check),
-    ]),
+    ALL.flatMap((check): [string, Severity][] => {
+      const severity = state.severities.get(check);
+      return severity === undefined || state.disabled.has(check) ? [] : [[check, severity]];
+    }),
   );
 }

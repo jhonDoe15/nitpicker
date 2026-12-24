@@ -1,4 +1,5 @@
 import { smallest as untypedSmallest } from '../../../../shared/lists/items.mjs';
+import { required } from '../../../../shared/logic/typed/term-parts.mts';
 import type {
   Counts,
   CoveragePools,
@@ -26,7 +27,6 @@ type PoolSelection = {
 const smallest: (values: readonly number[]) => number = untypedSmallest;
 const MEASURES: readonly Measure[] = ['lines', 'branches'];
 const LAMBDA_OWNER_SEGMENT = -2;
-const NO_COUNTS: Counts = { covered: 0, total: 0 };
 
 function isInside(inner: Span, outer: Span): boolean {
   return (
@@ -85,13 +85,12 @@ function lowestCoverage(
   lentMatches: readonly CoverageUnit[],
 ): number | undefined {
   const own = MEASURES.map((key) => sum(matches, key));
-  const lent = MEASURES.map((key) => sum(lentMatches, key));
-  const remaining = own.map((measure, index) => remainder(measure, lent[index] ?? NO_COUNTS));
+  const remaining = MEASURES.map((key) => remainder(sum(matches, key), sum(lentMatches, key)));
   return percentOf(remaining) ?? percentOf(own);
 }
 
 function siblingsOf(state: LookupState, fn: FunctionUnit): readonly FunctionUnit[] {
-  return state.siblings.get(fn.file) ?? [];
+  return required(state.siblings.get(fn.file), `functions parsed from ${fn.file}`);
 }
 
 function selectIn(
