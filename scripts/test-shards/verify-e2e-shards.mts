@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { readFileSync, realpathSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { parse } from 'yaml';
 import { createVitest, parseCLI } from 'vitest/node';
@@ -21,6 +20,7 @@ import { type Selection, suitePlan, verifyArguments } from './selection/selectio
 import { fieldsOf } from '../json/fields.mts';
 import { containedPath } from '../../shared/paths/contained-path.mts';
 import { TOOL_RUN_CEILING_MS } from '../../shared/processes/deadlines.mts';
+import { whenInvoked } from '../../shared/entry/when-invoked.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const VITEST_CONFIG = path.join(root, 'vitest.config.mts');
@@ -41,7 +41,7 @@ type ShardPlan = {
 
 type Shard = { readonly index: number; readonly count: number };
 
-function failureText(failure: unknown): string {
+export function failureText(failure: unknown): string {
   const output = fieldsOf(failure) ?? {};
   const text = [output['stderr'], output['stdout'], output['message']].find(
     (part) => typeof part === 'string' && part !== '',
@@ -49,7 +49,7 @@ function failureText(failure: unknown): string {
   return typeof text === 'string' ? text : String(failure);
 }
 
-function listedCases(stdout: string): ListedCase[] {
+export function listedCases(stdout: string): ListedCase[] {
   const listed: unknown = JSON.parse(stdout);
   if (!Array.isArray(listed)) {
     throw new TypeError('vitest list --json must print an array of cases');
@@ -63,7 +63,7 @@ function listedCases(stdout: string): ListedCase[] {
   });
 }
 
-async function listCases(args: readonly string[], flag?: string): Promise<ListedCase[]> {
+export async function listCases(args: readonly string[], flag?: string): Promise<ListedCase[]> {
   const unset = SUITES.flatMap((suite) => ['-u', suiteFlag(suite)]);
   const command = [
     ...unset,
@@ -106,14 +106,13 @@ async function scriptCases(language: string): Promise<ListedCase[]> {
 async function suiteGates(): Promise<Record<string, string[]>> {
   const candidates = gateCandidates(root);
   const filters = ['--config', VITEST_CONFIG, ...candidates.map(({ file }) => file)];
-  const [baseline, ...listed] = await Promise.all([
+  const [baseline, listed] = await Promise.all([
     listCases(filters),
-    ...SUITES.map((suite) => listCases(filters, suiteFlag(suite))),
+    Promise.all(
+      SUITES.map(async (suite) => [suite, await listCases(filters, suiteFlag(suite))] as const),
+    ),
   ]);
-  const listings = {
-    baseline,
-    listed: Object.fromEntries(SUITES.map((suite, i) => [suite, listed[i] ?? []])),
-  };
+  const listings = { baseline, listed: Object.fromEntries(listed) };
   const gates = classifyGates(candidates, listings);
   assert.deepEqual(
     gates.problems,
@@ -197,15 +196,15 @@ async function verifyLanguage(
   return { cases, files, matrix, loads };
 }
 
-function requestedLanguages(args: readonly string[]): readonly string[] {
+export function requestedLanguages(args: readonly string[]): readonly string[] {
   const languages = args.length > 0 ? args : SUITES;
   const unknown = languages.filter((language) => !SUITES.includes(language));
   assert.deepEqual(unknown, [], `the E2E suites are ${SUITES.join(', ')}`);
   return languages;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
-  const { languages: requested, selection } = verifyArguments(process.argv.slice(2));
+await whenInvoked(import.meta.url, async (args) => {
+  const { languages: requested, selection } = verifyArguments(args);
   const languages = requestedLanguages(requested);
   const gates = suiteGates();
   for (const language of languages) {
@@ -220,4 +219,4 @@ if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.ar
       }),
     );
   }
-}
+});

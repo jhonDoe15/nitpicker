@@ -33,7 +33,7 @@ async function nulSeparated(stream: Readable): Promise<string[]> {
   let rest = '';
   for await (const chunk of stream.setEncoding('utf8')) {
     const parts = `${rest}${String(chunk)}`.split('\0');
-    rest = parts.pop() ?? '';
+    rest = String(parts.pop());
     appendAll(entries, parts);
   }
   return entries;
@@ -117,7 +117,7 @@ function unwrappedReferences(root: string, file: string): string[] {
   const lines = readFileSync(repositoryFile(root, file), 'utf8').split(/\r?\n/u);
   return lines.flatMap((line, index) =>
     [...line.matchAll(MODULE_URL)].flatMap((match) => {
-      const specifier = match.groups?.['specifier'] ?? '';
+      const specifier = String(match.groups?.['specifier']);
       const target = path.posix.normalize(path.posix.join(path.posix.dirname(file), specifier));
       const source = target.replace(/\.mjs$/u, '.mts');
       const breaks =

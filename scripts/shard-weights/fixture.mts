@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { writeFiles } from '../../core/diff/git/test-support/fixture-files.mts';
 import { containedPath } from '../../core/fix/tool-steps/paths/contained-path.mts';
-import { type Fields, fieldsOf } from '../json/fields.mts';
+import { type Fields, requiredFields } from '../json/fields.mts';
 import {
   CONSUMER_SOURCE,
   CONSUMER_TEST,
@@ -63,11 +63,11 @@ function write(root: string, relative: string, contents: string): void {
 
 function readManifest(): Fields {
   const parsed: unknown = JSON.parse(readFileSync(path.join(packageRoot, 'package.json'), 'utf8'));
-  return fieldsOf(parsed) ?? {};
+  return requiredFields(parsed, 'package.json');
 }
 
 function fixtureManifest(kind: FixtureKind, tarball: string, manifest: Fields): string {
-  const development = fieldsOf(manifest['devDependencies']) ?? {};
+  const development = requiredFields(manifest['devDependencies'], 'devDependencies');
   const devDependencies = {
     nitpicker: `file:${tarball}`,
     ...Object.fromEntries(DEVELOPMENT_PACKAGES.map((name) => [name, development[name]])),
@@ -111,10 +111,8 @@ function writeSelf(root: string): string[] {
 }
 
 function writeSources(kind: FixtureKind, root: string): string[] {
-  if (kind === 'consumer') {
-    return writeConsumer(root);
-  }
-  return kind === 'generated' ? writeGenerated(root) : writeSelf(root);
+  const writers = { consumer: writeConsumer, generated: writeGenerated, self: writeSelf };
+  return writers[kind](root);
 }
 
 function packTarball(shell: Shell, manifest: Fields): { root: string; tarball: string } {

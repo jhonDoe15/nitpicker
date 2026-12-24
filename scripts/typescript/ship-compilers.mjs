@@ -30,6 +30,10 @@ export function cleanCompilers(root = PACKAGE_ROOT) {
   rmSync(path.join(root, SHIPPED_ROOT), { recursive: true, force: true });
 }
 
+export function compilersCommand(args, root = PACKAGE_ROOT) {
+  (args.includes('--clean') ? cleanCompilers : shipCompilers)(root);
+}
+
 whenInvoked(import.meta.url, (args) => {
-  (args.includes('--clean') ? cleanCompilers : shipCompilers)();
+  compilersCommand(args);
 });

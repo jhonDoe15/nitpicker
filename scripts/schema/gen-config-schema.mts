@@ -9,7 +9,7 @@ const repositoryRoot = path.resolve(import.meta.dirname, '../..');
 const SCHEMA_FILE = path.join(repositoryRoot, 'spec/config.schema.json');
 
 export async function renderConfigSchema(): Promise<string> {
-  const options = (await resolveConfig(SCHEMA_FILE)) ?? {};
+  const options = await resolveConfig(SCHEMA_FILE);
   return format(JSON.stringify(buildConfigSchema()), { ...options, parser: 'json' });
 }
 

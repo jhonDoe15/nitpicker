@@ -17,7 +17,7 @@ export function isShippedPath(relative) {
   return SHIPPED_FOLDER.test(relative) && !UNSHIPPED_PATH.test(relative);
 }
 
-function folderIn(root, folder) {
+export function folderIn(root, folder) {
   const base = path.resolve(root);
   const full = path.resolve(base, folder);
   if (!full.startsWith(`${base}${path.sep}`)) {
@@ -94,6 +94,10 @@ export function clean(root = PACKAGE_ROOT) {
   }
 }
 
+export function emitCommand(args, root = PACKAGE_ROOT) {
+  (args.includes('--clean') ? clean : emit)(root);
+}
+
 whenInvoked(import.meta.url, (args) => {
-  (args.includes('--clean') ? clean : emit)();
+  emitCommand(args);
 });

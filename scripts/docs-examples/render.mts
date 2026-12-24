@@ -22,7 +22,7 @@ function command(text: string, line = 'npx nitpicker'): string {
   return `$ ${line}\n${text.replace(/\n$/u, '')}`;
 }
 
-const shortReport = sampleReport([SAMPLE_FINDINGS[0] ?? {}, SAMPLE_FINDINGS[3] ?? {}]);
+const shortReport = sampleReport(SAMPLE_FINDINGS.filter((_, index) => index === 0 || index === 3));
 
 export const EXAMPLE_BLOCKS: Readonly<Record<string, { language: string; text: string }>> = {
   'typescript-failing': { language: CONSOLE, text: command(console(sampleReport())) },

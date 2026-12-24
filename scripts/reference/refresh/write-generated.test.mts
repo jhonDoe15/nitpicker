@@ -35,6 +35,22 @@ describe('writing generated files', () => {
     expect(readdirSync(root)).toEqual(['target']);
   });
 
+  it('keeps a target that Windows holds open and reports a missing one', () => {
+    const root = temporaryRoot();
+    const target = path.join(root, 'target');
+    writeFileSync(target, 'old');
+    const held = () => {
+      throw Object.assign(new Error('held'), { code: 'EPERM' });
+    };
+
+    replaceFile(path.join(root, 'new.tmp'), target, held);
+
+    expect(readFileSync(target, 'utf8')).toBe('old');
+    expect(() => replaceFile(path.join(root, 'new.tmp'), path.join(root, 'gone'), held)).toThrow(
+      'held',
+    );
+  });
+
   it('removes the registry parts that are no longer generated', () => {
     const root = temporaryRoot();
     const [folder = ''] = ESLINT_REGISTRY_PART_FOLDERS;

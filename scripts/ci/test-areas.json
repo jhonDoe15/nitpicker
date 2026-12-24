@@ -631,7 +631,7 @@
       "file": "scripts/reference/gen-rules.mjs",
       "kind": "repo-files",
       "calls": [
-        "import(pathToFileURL(opened).href)",
+        "import(pathToFileURL(referenceModuleFile(repositoryRoot, STRIPS_TYPES)).href)",
         "import(pathToFileURL(RULE_META_SOURCE).href)"
       ],
       "loads": ["core/reference/generate.m?s", "scripts/reference/rule-meta/rule-meta.mts"],

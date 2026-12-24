@@ -44,7 +44,7 @@ function isAccepted(reference: unknown, pinned: readonly RegExp[]): boolean {
 
 function yamlDocuments(file: string, text: string): string[] {
   return file.endsWith('.md')
-    ? [...text.matchAll(yamlFence)].map((match) => match[2] ?? '')
+    ? [...text.matchAll(yamlFence)].map((match) => String(match[2]))
     : [text];
 }
 

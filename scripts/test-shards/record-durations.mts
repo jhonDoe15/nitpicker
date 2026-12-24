@@ -44,10 +44,13 @@ export function mergeDurations(
   );
 }
 
-async function recordDurations(argv: readonly string[]): Promise<void> {
-  const file = durationFile(process.env);
-  const { parseCLI, startVitest } = await import('vitest/node');
-  const { filter, options } = parseCLI(['vitest', 'run', ...argv]);
+type TestRun = (argv: readonly string[], reporter: Reporter) => Promise<boolean>;
+
+export async function recordDurations(
+  argv: readonly string[],
+  file: string,
+  runTests: TestRun,
+): Promise<void> {
   const modules: MeasuredModule[] = [];
   const reporter: Reporter = {
     onTestRunEnd: (testModules) => {
@@ -60,6 +63,16 @@ async function recordDurations(argv: readonly string[]): Promise<void> {
       );
     },
   };
+  if (!(await runTests(argv, reporter))) {
+    return;
+  }
+  const durations = mergeDurations(readDurations(file), modules, repositoryRoot);
+  writeFileSync(file, `${JSON.stringify(durations, null, 2)}\n`);
+}
+
+async function runVitest(argv: readonly string[], reporter: Reporter): Promise<boolean> {
+  const { parseCLI, startVitest } = await import('vitest/node');
+  const { filter, options } = parseCLI(['vitest', 'run', ...argv]);
   const vitest = await startVitest('test', filter, {
     ...options,
     config: path.join(repositoryRoot, 'vitest.config.mts'),
@@ -67,11 +80,9 @@ async function recordDurations(argv: readonly string[]): Promise<void> {
     reporters: ['default', reporter],
   });
   await vitest.close();
-  if (process.exitCode !== undefined && process.exitCode !== 0) {
-    return;
-  }
-  const durations = mergeDurations(readDurations(file), modules, repositoryRoot);
-  writeFileSync(file, `${JSON.stringify(durations, null, 2)}\n`);
+  return !process.exitCode;
 }
 
-await whenInvoked(import.meta.url, recordDurations);
+await whenInvoked(import.meta.url, (argv) =>
+  recordDurations(argv, durationFile(process.env), runVitest),
+);

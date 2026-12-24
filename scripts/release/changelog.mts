@@ -83,7 +83,11 @@ export function writeReleaseChangelog(options: ChangelogOptions): string {
   ].join('\n');
 }
 
-function main(args: readonly string[]): void {
+export function changelogCommand(
+  args: readonly string[],
+  root: string,
+  stdout: { write(text: string): unknown },
+): void {
   const { values, positionals } = parseArgs({
     args: [...args],
     allowPositionals: true,
@@ -97,8 +101,9 @@ function main(args: readonly string[]): void {
   if (version === undefined || positionals.length > 1) {
     throw new Error(USAGE);
   }
-  const root = path.resolve(import.meta.dirname, '../..');
-  process.stdout.write(`${writeReleaseChangelog({ root, version, ...values })}\n`);
+  stdout.write(`${writeReleaseChangelog({ root, version, ...values })}\n`);
 }
 
-whenInvoked(import.meta.url, main);
+whenInvoked(import.meta.url, (args) => {
+  changelogCommand(args, path.resolve(import.meta.dirname, '../..'), process.stdout);
+});

@@ -54,7 +54,7 @@ function writeAll({ reference }) {
   return 0;
 }
 
-function reportStale(registry, reference, stderr) {
+export function reportStale(registry, reference, stderr) {
   const generated = new Map([...registry, ...reference.referenceDataFiles(repositoryRoot)]);
   const stale = reference.staleReferenceFiles(repositoryRoot, generated);
   if (stale.length > 0) {

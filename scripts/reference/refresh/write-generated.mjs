@@ -2,9 +2,9 @@ import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync }
 import path from 'node:path';
 import { ESLINT_REGISTRY_PART_FOLDERS } from '../eslint-registry.mjs';
 
-export function replaceFile(temporary, target) {
+export function replaceFile(temporary, target, rename = renameSync) {
   try {
-    renameSync(temporary, target);
+    rename(temporary, target);
   } catch (error) {
     rmSync(temporary, { force: true });
     if (error.code !== 'EPERM' || !existsSync(target)) {

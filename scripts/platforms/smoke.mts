@@ -100,7 +100,7 @@ function evidenceEnvironmentFile(coverageEvidence: string): string {
 function runNitpicker(run: NitpickerRun): number | undefined {
   const { runtime, root, args, coverageEvidence } = run;
   const [command, ...prefix] = commandLine(runtime, run);
-  const cli = prefix.pop() ?? CLI;
+  const cli = String(prefix.pop());
   const envFile = `--env-file=${evidenceEnvironmentFile(coverageEvidence)}`;
   const result = spawnSync(command, [...prefix, envFile, cli, ...args], {
     cwd: root,
@@ -115,9 +115,7 @@ function runNitpicker(run: NitpickerRun): number | undefined {
 
 function keepReports(repository: { readonly root: string }, directory: string): void {
   const reports = path.join(repository.root, 'reports');
-  if (existsSync(reports)) {
-    cpSync(reports, directory, { recursive: true });
-  }
+  cpSync(reports, directory, { recursive: true });
 }
 
 export type SampleRun = Launch & {
@@ -174,7 +172,7 @@ export function runSample({
   }
 }
 
-function main(args: readonly string[]): void {
+export function smokeCommand(args: readonly string[]): void {
   const { values, positionals } = parseArgs({
     args: [...args],
     allowPositionals: true,
@@ -205,4 +203,4 @@ function main(args: readonly string[]): void {
   }
 }
 
-whenInvoked(import.meta.url, main);
+whenInvoked(import.meta.url, smokeCommand);

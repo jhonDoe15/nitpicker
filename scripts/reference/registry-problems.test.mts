@@ -5,7 +5,7 @@ import {
   temporaryRootMaker,
 } from '../../core/test-support/temporary-roots.mts';
 import { eslintPluginRules, eslintRegistrySources } from './eslint-registry.mjs';
-import { referenceModuleFile } from './gen-rules.mjs';
+import { main, referenceModuleFile, reportStale } from './gen-rules.mjs';
 import { prepareReference } from './global-setup.mts';
 import { kotlinScanModules, kotlinScanRegistrySource } from './kotlin-scan-registry.mjs';
 import { pmdRulesetSources } from './pmd-rulesets.mjs';
@@ -118,5 +118,35 @@ describe('preparing the rule reference for a test run', () => {
 
     expect(() => prepareReference(run, stripsTypes)).toThrow(message);
     expect(run).toHaveBeenCalledTimes(calls);
+  });
+});
+
+describe('gen-rules', () => {
+  it('prints its usage for an option it does not know', async () => {
+    const write = vi.fn<(text: string) => void>();
+
+    expect(await main(['--nope'], { stderr: { write } })).toBe(2);
+    expect(write).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('Usage:'));
+  });
+
+  it('finds the committed registries and data current', async () => {
+    const write = vi.fn<(text: string) => void>();
+
+    expect(await main(['--check'], { stderr: { write } })).toBe(0);
+    expect(write).not.toHaveBeenCalled();
+  }, 120_000);
+
+  it.each([
+    [['a.json'], 1, [['Stale (run npm run gen:rules): a.json\n']]],
+    [[], 0, []],
+  ])('reports the stale files %o', (stale, code, lines) => {
+    const write = vi.fn<(text: string) => void>();
+    const reference = {
+      referenceDataFiles: () => new Map<string, string>(),
+      staleReferenceFiles: () => stale,
+    };
+
+    expect(reportStale(new Map(), reference, { write })).toBe(code);
+    expect(write.mock.calls).toEqual(lines);
   });
 });

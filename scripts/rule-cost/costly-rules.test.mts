@@ -107,3 +107,17 @@ describe('what rules:cost prints', () => {
     });
   });
 });
+
+describe('timings with gaps', () => {
+  it('counts a pass without rules and a rule without a total as no time', () => {
+    const result = { stats: { times: { passes: [{}, { rules: { a: {} } }] } } };
+
+    expect(ruleTimes([result])).toEqual([{ rule: 'a', ms: 0 }]);
+  });
+
+  it('calls no rule costly when none took any time', () => {
+    expect(ruleCosts([{ rule: 'a', ms: 0 }])).toEqual([
+      { rule: 'a', ms: 0, timesMean: 0, costly: false },
+    ]);
+  });
+});

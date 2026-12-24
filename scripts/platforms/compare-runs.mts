@@ -51,7 +51,7 @@ function changedPaths(sample: string): string[] {
   return [...Object.keys(files), ...Object.keys(append)];
 }
 
-function applies(expected: ExpectedDifference, run: PlatformRun): boolean {
+export function applies(expected: ExpectedDifference, run: PlatformRun): boolean {
   return (
     expected.sample === run.sample &&
     (expected.runtime === undefined || expected.runtime === run.runtime) &&
@@ -269,7 +269,7 @@ function compareDirectories(
   };
 }
 
-function main(args: string[]): void {
+export function compareCommand(args: string[]): void {
   const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,
@@ -288,4 +288,4 @@ function main(args: string[]): void {
   }
 }
 
-whenInvoked(import.meta.url, main);
+whenInvoked(import.meta.url, compareCommand);
