@@ -376,12 +376,12 @@ to call it (with `!` when it answers the opposite), or to make it reachable when
 and types, types declared twice and tests are not reported. The run passes `--lombok`, so accessors that Lombok
 annotations in the sources add resolve.
 
-## Repeated formats, restated lists and second libraries (`engine/src/stated/`)
+## Repeated formats, restated lists, second libraries and defaults (`engine/src/stated/`)
 
 `nitpicker-engine stated-values --out <file> --project <folder> --files <list> [--rules <ids>]` reads the listed
-TypeScript, JavaScript, Java and Rust files and writes `repeated-format`, `restated-list`, `second-library` and
-`restated-schema` findings; each carries
-`data.subject` (the `/pattern/flags` or the restating declaration's name), which the finding's identity hashes.
+TypeScript, JavaScript, Java and Rust files and writes `repeated-format`, `restated-list`, `second-library`,
+`restated-schema` and `conflicting-default` findings; each carries `data.subject` (the `/pattern/flags`, the restating
+declaration's name, or the module, key and default), which the finding's identity hashes.
 Test folders and files, generated files and Rust `#[cfg(test)]` and test-attributed items are not read, and files compare only within one
 language family and one package (the nearest folder with a `package.json`, `pom.xml`, Gradle build file or
 `Cargo.toml`).
@@ -411,6 +411,15 @@ language family and one package (the nearest folder with a `package.json`, `pom.
   `*.config.*` files, files named or filed as adapters (`adapters`, `backends`, `interop`, `resolvers`, `scripts`) are
   not counted, and a date library that a picker of the package requires (antd with Day.js, the MUI adapters) is never
   reported. Declared dependencies are not read: an unused one is the unused-dependency check's finding.
+- A default is a `${key:default}` of an `@Value` string, or the literal fallback of `System.getProperty`,
+  `System.getenv().getOrDefault` or `getProperty` on a variable or field declared with Spring's `Environment`
+  (imported from `org.springframework.core.env`). Environment variables and properties are separate keys. A default
+  with a `{` in it is computed or nested and is not read.
+- Reads compare within one module: the folder above `src/main/`, else the package above. Source sets other than
+  `main`, `*ITCase` files and `example`, `examples` and `samples` folders above `src` are not read.
+- Values are compared by meaning: letter case, `-` and `_`, `on`/`yes` and `off`/`no`, numbers, durations (`5s`,
+  `PT5S`, `5000`), sizes and spaces in lists. The default most reads use is the usual one; on a tie it is the
+  first by file and line. One finding names the first read of each other default.
 
 ## Facts schema (`shared/rules/facts/`)
 
