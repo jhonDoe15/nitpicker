@@ -246,3 +246,61 @@ pub async fn probe(urls: &[String]) {
         reqwest::Client::new().get(url).send().await;
     }
 }
+== a token fetched only when the stored one has run out
+use std::time::Instant;
+pub struct Auth { token: Option<String>, expires_at: Instant }
+impl Auth {
+    pub async fn token(&mut self) -> reqwest::Result<String> {
+        if let Some(token) = &self.token {
+            if Instant::now() < self.expires_at {
+                return Ok(token.clone());
+            }
+        }
+        let token = reqwest::Client::new().post(URL).send().await?.text().await?;
+        self.token = Some(token.clone());
+        Ok(token)
+    }
+}
+== a request refused when the input has run out
+pub struct Api { expired: bool }
+impl Api {
+    pub async fn call(&self) -> anyhow::Result<()> {
+        if self.expired {
+            return Err(anyhow::anyhow!("expired"));
+        }
+        reqwest::Client::new().get(URL).send().await?; //~
+        Ok(())
+    }
+}
+== a loop that waits for the user to type
+pub async fn chat(url: &str) -> anyhow::Result<()> {
+    loop {
+        let mut line = String::new();
+        std::io::stdin().read_line(&mut line)?;
+        reqwest::Client::new().post(url).body(line).send().await?;
+    }
+}
+== a loop that waits for a prompt to be answered
+pub async fn chat(url: &str, mut editor: Editor) -> anyhow::Result<()> {
+    while let Ok(line) = editor.readline("> ") {
+        reqwest::Client::new().post(url).body(line).send().await?;
+    }
+    Ok(())
+}
+== a module declared for tests only
+#[cfg(test)]
+mod probe;
+@@ src/a/probe.rs
+pub async fn probe(urls: &[String]) {
+    for url in urls {
+        reqwest::Client::new().get(url).send().await;
+    }
+}
+== a module declared for every build
+mod probe;
+@@ src/a/probe.rs
+pub async fn probe(urls: &[String]) {
+    for url in urls {
+        reqwest::Client::new().get(url).send().await; //~
+    }
+}
