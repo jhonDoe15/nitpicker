@@ -1,5 +1,6 @@
 //! `handleVariableDeclarator` of `typescript/visitors/imports.ts`: what a declaration takes from `import()` and
 //! `require()`, the aliases it gives to imports, and the members it destructures from them.
+use super::members::Path;
 use super::{Collector, DEFAULT, How, Local, STAR, string_value};
 use crate::typescript::knip::unused_exports::imports::{Phase, Site};
 use oxc_ast::ast::{
@@ -154,7 +155,7 @@ impl Collector<'_> {
     /// `const { a } = imported` and `const { a } = imported.b.c` use the members `a`; the defaults of the pattern use
     /// imported names.
     fn destructured_import(&mut self, pattern: &ObjectPattern, init: &Expression) {
-        if let Some((name, parts)) = member_path(init)
+        if let Some(Path { root: name, parts, .. }) = Path::of(init)
             && let Some(found) = self.locals.get(&name)
         {
             let (namespace, dynamic) = (found.namespace, found.dynamic);
@@ -213,17 +214,6 @@ fn promise_all<'b, 'a>(value: &'b Expression<'a>) -> Option<&'b ArrayExpression<
         Some(Argument::ArrayExpression(list)) if is_promise && member.property.name == "all" => Some(list),
         _ => None,
     }
-}
-
-fn member_path(expression: &Expression) -> Option<(String, Vec<String>)> {
-    let mut parts = Vec::new();
-    let mut current = expression;
-    while let Expression::StaticMemberExpression(member) = current {
-        parts.insert(0, member.property.name.to_string());
-        current = &member.object;
-    }
-    let Expression::Identifier(root) = current else { return None };
-    Some((root.name.to_string(), parts))
 }
 
 /// The name of a key knip's tree holds as an `Identifier`, which `[key]` is too.

@@ -14,7 +14,7 @@ fn workspace(name: &str, files: &[(&str, &str)]) -> PathBuf {
     dir
 }
 
-fn answer(name: &str, files: &[(&str, &str)], config: Value) -> Value {
+pub(super) fn answer(name: &str, files: &[(&str, &str)], config: Value) -> Value {
     let dir = workspace(name, files);
     let answer = unused_exports(&dir, &config);
     std::fs::remove_dir_all(&dir).expect("clean");

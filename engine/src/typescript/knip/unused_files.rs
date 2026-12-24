@@ -133,8 +133,8 @@ pub(super) struct Analysed {
     pub entries: BTreeSet<String>,
     pub project: BTreeSet<String>,
     pub reached: HashSet<PathBuf>,
-    /// What each reached project file imports and exports, or why this port does not know.
-    pub facts: BTreeMap<PathBuf, Result<Facts, String>>,
+    /// What each reached project file imports and exports.
+    pub facts: BTreeMap<PathBuf, Facts>,
     /// Why the exports of a file that a `child_process` call names are not known: knip reads it as an entry only from
     /// that call on, and here that makes a difference.
     pub unsettled: Vec<String>,
@@ -551,17 +551,19 @@ fn declarations(tree: &Tree, dir: &Path, project: &BTreeSet<String>) -> Result<(
     }
 }
 
+/// `more_reads` of the file, or that it imports `module` and has the word `register`.
 fn reads_more(file: &Path) -> Option<&'static str> {
     let text = std::fs::read_to_string(file).ok()?;
     let names_module = || Modules::shared().sources(file).iter().any(|name| name == "module" || name == "node:module");
-    more_reads(&text).or_else(|| (text.contains("register") && names_module()).then_some("module register"))
+    let joined: String = text.split_whitespace().collect();
+    more_reads(&joined).or_else(|| (text.contains("register") && names_module()).then_some("module register"))
 }
 
-/// What makes knip read more from a file than the modules it names, next to a `register` of `node:module`: files
-/// named by glob (`import.meta.glob`, `require.context`), the entries of `handleCallExpression` and
+/// What makes knip read more from a file, given without its whitespace, than the modules it names: files named by glob
+/// (`import.meta.glob`, `require.context`), the entries of `handleCallExpression` and
 /// `handleNewExpression` (`require.resolve`, `import.meta.resolve`, `new URL(.., import.meta.url)`, a `worker_threads`
-/// Worker) and the imports `extractImportsFromComments` reads from comments. Read from the text, so a file that only
-/// mentions one goes back to knip too.
+/// Worker) and what `extractImportsFromComments` reads from comments, but for the `import()` types that the facts of a
+/// file look for. Read from the text, so a file that only mentions one goes back to knip too.
 fn more_reads(text: &str) -> Option<&'static str> {
     let plain = [
         ("import.meta.glob", "import glob"),
@@ -576,12 +578,9 @@ fn more_reads(text: &str) -> Option<&'static str> {
     if let Some((_, reason)) = plain.iter().find(|(needle, _)| text.contains(needle)) {
         return Some(reason);
     }
-    let both = [("new URL(", "import.meta.url", "URL entry"), ("Worker(", "worker_threads", "worker entry")];
-    if let Some((_, _, reason)) = both.iter().find(|(call, module, _)| text.contains(call) && text.contains(module)) {
-        return Some(reason);
-    }
-    let comment = |line: &str| ["*", "/*", "//"].iter().any(|start| line.trim_start().starts_with(start));
-    text.lines().any(|line| line.contains("import(") && comment(line)).then_some("import type in a comment")
+    let both = [("newURL(", "import.meta.url", "URL entry"), ("Worker(", "worker_threads", "worker entry")];
+    let names = |(call, module, _): &&(&str, &str, &'static str)| text.contains(call) && text.contains(module);
+    both.iter().find(names).map(|(_, _, reason)| *reason)
 }
 
 /// The matchers of knip's `IssueCollector`: files matching `ignore` or `ignoreFiles` are not reported as unused

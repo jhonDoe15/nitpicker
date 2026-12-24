@@ -1,4 +1,4 @@
-use super::tests::{MANIFEST, names};
+use super::tests::{MANIFEST, answer, names};
 use serde_json::{Value, json};
 
 /// The issues of `src/a.ts` when the entry `src/index.ts` is `index`. The expected ones are knip 6.32.3's.
@@ -17,8 +17,8 @@ const NUMBERS: &str = "export const a = 1;\nexport const b = 2;\n";
 const WITH_DEFAULT: &str = "export const a = 1;\nexport const b = 2;\nexport default 3;\n";
 const LETTERS: &str = "export enum E { A, B }\n";
 
-// A pattern or a local that holds `import()` names what it reads and a loader takes the default export; knip counts
-// every export as used when the call is read on the spot, by a member or a `then` callback.
+// What `import()` is bound to decides which names are used: a pattern, a member, a `then` callback, a whole namespace
+// or a loader, which takes the default export.
 #[test]
 fn bindings_of_dynamic_imports_name_what_they_read() {
     check(&[
@@ -123,6 +123,12 @@ fn a_local_name_hides_the_import_it_shares() {
             json!({"exports": ["b"]}),
         ),
         (
+            "hidden-enum",
+            "import { E } from './a';\nconsole.log(E.A);\nfunction f(E) { E.B; }\n",
+            LETTERS,
+            json!({"enumMembers": ["B"]}),
+        ),
+        (
             "hidden-block",
             "import * as ns from './a';\nns.a();\n{ const ns = 1; ns.b(); }\n",
             NUMBERS,
@@ -153,6 +159,56 @@ fn namespaces_report_the_members_nothing_reads() {
             "import { N } from './a';\nuse(N);\n",
             "export namespace N { export const x = 1; }\n",
             json!({"namespaceMembers": ["x"]}),
+        ),
+    ]);
+}
+
+// A computed member, a rest, a loop or an exported object use a namespace import whole; types name members.
+#[test]
+fn whole_and_partial_uses_of_a_namespace_import() {
+    check(&[
+        (
+            "whole-heritage",
+            "import * as ns from './a';\ninterface P extends ns.I {}\nclass Q implements ns.J {}\nuse(P, Q);\n",
+            "export interface I {}\nexport interface J {}\nexport interface K {}\n",
+            json!({"types": ["K"]}),
+        ),
+        ("whole-computed", "import * as ns from './a';\nns[key];\n", NUMBERS, json!(null)),
+        ("whole-rest", "import * as ns from './a';\nconst { a, ...rest } = ns;\nuse(a, rest);\n", NUMBERS, json!(null)),
+        ("whole-loop", "import * as ns from './a';\nfor (const key in ns) use(key);\n", NUMBERS, json!(null)),
+        (
+            "whole-conditional",
+            "import * as ns from './a';\nconst p = test ? ns : other;\np.a();\n",
+            NUMBERS,
+            json!({"exports": ["b"]}),
+        ),
+        ("whole-spread-export", "import * as ns from './a';\nexport const all = { ...ns };\n", NUMBERS, json!(null)),
+        (
+            "whole-default-export",
+            "import * as ns from './a';\nexport default ns;\n",
+            NUMBERS,
+            json!({"exports": ["a", "b"]}),
+        ),
+        ("whole-assignment", "import * as ns from './a';\nexport = ns;\n", NUMBERS, json!(null)),
+        ("whole-require", "import ns = require('./a');\nns.a();\n", NUMBERS, json!({"exports": ["a", "b"]})),
+    ]);
+}
+
+// A namespace declared twice, or next to a class, lists each unused member once.
+#[test]
+fn declarations_that_share_a_name_report_once() {
+    check(&[
+        (
+            "merged-twice",
+            "import { N } from './a';\nN.x;\n",
+            "export namespace N { export const x = 1; export type y = 1; }\nexport namespace N { export type y = 2; export const z = 1; }\n",
+            json!({"namespaceMembers": ["y", "z"]}),
+        ),
+        (
+            "merged-class",
+            "import { N } from './a';\nnew N();\nN.x;\n",
+            "export class N {}\nexport namespace N { export const x = 1; export const y = 1; }\n",
+            json!({"namespaceMembers": ["y"]}),
         ),
     ]);
 }
@@ -199,4 +255,26 @@ fn a_knex_client_imports_its_driver() {
     std::fs::remove_dir_all(&dir).expect("clean");
     assert_eq!(on, ["knex", "pg"]);
     assert_eq!(off, ["knex"]);
+}
+
+// knip reads an overload of a default function as an unknown default export at `function`, not at its name.
+#[test]
+fn an_overloaded_default_export_starts_at_function() {
+    let library = "export default function f(a: string): void;\nexport default function f(a: any) {}\n";
+    let files = [("package.json", MANIFEST), ("src/index.ts", "import './a';\n"), ("src/a.ts", library)];
+    let found = answer("flow-overload", &files, json!({}));
+    let expected = json!([{ "name": "default", "line": 1, "col": 16, "pos": 15 }]);
+    assert_eq!(found["issues"][0]["exports"], expected);
+}
+
+// knip's parser takes neither JSX nor types in a `.js` file and answers from what is left of it, which goes back.
+#[test]
+fn jsx_in_a_js_file_goes_back() {
+    let files = [
+        ("package.json", MANIFEST),
+        ("src/index.ts", "import './a.js';\n"),
+        ("src/a.js", "export const App = () => <p />;\n"),
+    ];
+    let found = answer("flow-jsx", &files, json!({}));
+    assert!(found["handBack"][0].as_str().is_some_and(|reason| reason.starts_with("not parsed")), "{found}");
 }

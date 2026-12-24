@@ -15,8 +15,8 @@ mod package_tests;
 mod tests;
 
 use super::files::paths;
-use super::unused_files::{Analysed, Hand, analysed, hand, ignore_matchers, is_ignored};
-pub(super) use collect::{Facts, Reading, facts};
+use super::unused_files::{Hand, analysed, hand, ignore_matchers, is_ignored};
+pub(super) use collect::{Facts, Reading, comments_import, facts};
 use collect::{Kind, Maps, Spot};
 use explore::{Graph, has_strictly_enum_references, has_strictly_ns_references, is_member_referenced, is_referenced};
 use serde_json::{Value, json};
@@ -75,23 +75,12 @@ fn member_issue(parent: &str, spot: &Spot) -> Value {
     json!({ "namespace": parent, "name": spot.name, "line": spot.line, "col": spot.col, "pos": spot.pos })
 }
 
-/// What `getImportsAndExports` reads from every project file the entries reach.
-fn read_facts(dir: &Path, config: &Value) -> Result<(Analysed, BTreeMap<PathBuf, Facts>), Hand> {
-    let mut analysed = analysed(dir, config, false)?;
-    if !analysed.unsettled.is_empty() {
-        return Err(analysed.unsettled);
-    }
-    let facts: Result<BTreeMap<PathBuf, Facts>, String> =
-        std::mem::take(&mut analysed.facts).into_iter().map(|(path, found)| Ok((path, found?))).collect();
-    Ok((analysed, facts.map_err(|reason| vec![reason])?))
-}
-
 /// `typescript-knip-unused-exports --imports`: knip's `imports.external` and `imports.unresolved` of every project
 /// file, in knip's order.
 pub fn packages(dir: &Path, config: &Value) -> Value {
-    match read_facts(dir, config) {
-        Ok((analysed, facts)) => {
-            let files: Vec<Value> = facts.iter().map(|(path, found)| {
+    match analysed(dir, config, false) {
+        Ok(analysed) => {
+            let files: Vec<Value> = analysed.facts.iter().map(|(path, found)| {
                 json!({ "file": path.to_string_lossy(), "imports": imports::to_json(&found.packages), "unclassified": found.unclassified })
             }).collect();
             json!({ "files": files, "cwd": analysed.cwd, "handBack": null })
@@ -100,6 +89,7 @@ pub fn packages(dir: &Path, config: &Value) -> Value {
     }
 }
 
+/// The issues per file. `IssueCollector` keeps one issue per member name, so a member declared twice counts once.
 fn find(dir: &Path, config: &Value) -> Result<Vec<Value>, Hand> {
     for key in ["ignoreExportsUsedInFile", "include", "exclude", "tags", "ignoreMembers"] {
         if config.get(key).is_some() {
@@ -107,7 +97,11 @@ fn find(dir: &Path, config: &Value) -> Result<Vec<Value>, Hand> {
         }
     }
     let include_entry = config.get("includeEntryExports").and_then(Value::as_bool).unwrap_or(false);
-    let (analysed, facts) = read_facts(dir, config)?;
+    let analysed = analysed(dir, config, false)?;
+    if !analysed.unsettled.is_empty() {
+        return Err(analysed.unsettled);
+    }
+    let facts = &analysed.facts;
     let mut imported_by: HashMap<PathBuf, Maps> = HashMap::new();
     for found in facts.values() {
         for (target, maps) in &found.internal {
@@ -121,26 +115,25 @@ fn find(dir: &Path, config: &Value) -> Result<Vec<Value>, Hand> {
     let hidden = ignore_matchers(&analysed.cwd, config, &["ignore"])?;
     let off: Vec<&str> = TYPES.into_iter().filter(|kind| config["rules"][*kind] == "off").collect();
     let mut issues = Vec::new();
-    for (path, found) in &facts {
+    for (path, found) in facts {
         let file = path.to_string_lossy();
         if is_ignored(&hidden, &file)? {
             continue;
         }
         let mut by_type: BTreeMap<&str, Vec<Value>> = BTreeMap::new();
         if include_entry || !entries.contains(path) {
-            let unused = unused_in(&graph, &facts, path, found, include_entry)?;
+            let unused = unused_in(&graph, facts, path, found, include_entry)?;
             for item in unused.exports {
                 let kind = if item.kind.is_type() { "types" } else { "exports" };
                 by_type.entry(kind).or_default().push(issue(&item.spot));
             }
+            let mut listed = HashSet::new();
             for (parent, member) in unused.members {
-                let kind = if parent.kind == Kind::Enum { "enumMembers" } else { "namespaceMembers" };
-                let item = member_issue(&parent.spot.name, &member.spot);
-                let listed = by_type.entry(kind).or_default();
-                let is_new = |other: &Value| other["namespace"] != item["namespace"] || other["name"] != item["name"];
-                if listed.iter().all(is_new) {
-                    listed.push(item);
+                if !listed.insert((&parent.spot.name, &member.spot.name)) {
+                    continue;
                 }
+                let kind = if parent.kind == Kind::Enum { "enumMembers" } else { "namespaceMembers" };
+                by_type.entry(kind).or_default().push(member_issue(&parent.spot.name, &member.spot));
             }
         }
         let duplicates = found.duplicates.iter().filter(|spots| spots.len() > 1);

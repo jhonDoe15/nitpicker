@@ -11,7 +11,7 @@ mod scopes;
 
 use super::imports::{Package, Phase, Site, identifier_of};
 use super::refs::{Finder, Pending, RefCollector};
-use crate::typescript::resolve::{Modules, Resolution, with_side_parsed};
+use crate::typescript::resolve::{Modules, Resolution, with_named_parsed};
 use calls::Callers;
 use declarators::spread_names;
 use members::Last;
@@ -63,7 +63,7 @@ pub(in crate::typescript::knip) struct Maps {
 
 impl Maps {
     /// `updateImportMaps` of `util/module-graph.ts`.
-    pub(in crate::typescript::knip) fn merge(&mut self, other: &Maps) {
+    pub(super) fn merge(&mut self, other: &Maps) {
         self.refs.extend(other.refs.iter().cloned());
         self.enumerated.extend(other.enumerated.iter().cloned());
         for (into, from) in [
@@ -111,7 +111,7 @@ pub(in crate::typescript::knip) enum Kind {
 
 impl Kind {
     /// The types `analyze` reports as `types` rather than `exports`.
-    pub(in crate::typescript::knip) fn is_type(self) -> bool {
+    pub(super) fn is_type(self) -> bool {
         matches!(self, Kind::Enum | Kind::Type | Kind::Interface)
     }
 }
@@ -155,6 +155,7 @@ pub(in crate::typescript::knip) struct Facts {
     /// The files that `child_process` calls name (`imports.entryFiles`) and the scripts they run (`scripts`).
     pub entries: Vec<PathBuf>,
     pub scripts: Vec<String>,
+    /// What the import list does not cover, so the dependency checks go back to knip.
     pub unclassified: Vec<String>,
 }
 
@@ -286,7 +287,10 @@ pub(in crate::typescript::knip) fn facts(file: &Path, options: Reading, modules:
     if text.contains("customElement") || text.contains("CustomElementRegistry") {
         return Err(format!("custom elements in {path}"));
     }
-    let answer = with_side_parsed(&path, &text, |parsed| {
+    let answer = with_named_parsed(&path, &text, |parsed| {
+        if comments_import(parsed.program, parsed.text) {
+            return Err(format!("import type in a comment in {path}"));
+        }
         let mut collector = Collector::new(file, parsed.text, modules, options, parsed.program);
         collector.static_imports(parsed.program);
         collector.visit_program(parsed.program);
@@ -294,6 +298,15 @@ pub(in crate::typescript::knip) fn facts(file: &Path, options: Reading, modules:
         collector.finish()
     });
     answer.unwrap_or_else(|| Err(format!("not parsed {path}")))
+}
+
+/// Whether a block comment holds an `import()` type, which `extractImportsFromComments` reads.
+pub(in crate::typescript::knip) fn comments_import(program: &Program, text: &str) -> bool {
+    let mut blocks = program.comments.iter().filter(|comment| comment.is_block());
+    blocks.any(|comment| {
+        text.get(comment.span.start as usize..comment.span.end as usize)
+            .is_some_and(|comment| comment.contains("import("))
+    })
 }
 
 struct Collector<'s> {
@@ -760,9 +773,6 @@ impl<'s> Collector<'s> {
             let local = identifier_name(&specifier.local);
             let Some(exported) = identifier_name(&specifier.exported).or_else(|| local.clone()) else { continue };
             let type_only = export.export_kind.is_type() || specifier.export_kind.is_type();
-            if local.as_ref().is_some_and(|local| self.package_locals.contains(local)) {
-                self.facts.unclassified.push("an export of an imported package binding".to_string());
-            }
             let re_export = local.as_ref().is_some_and(|local| self.re_export_local(local, &exported));
             let kind = if type_only { Kind::Type } else { Kind::Unknown };
             self.add_export(&exported, kind, specifier.exported.span().start, re_export, tags.clone(), Vec::new());
@@ -775,7 +785,11 @@ impl<'s> Collector<'s> {
     fn recorded_exports(&mut self, export: &ExportNamedDeclaration) {
         let file = self.file;
         for specifier in &export.specifiers {
-            let Some((imported, target)) = self.recorded.get(&export_name(&specifier.local)) else { continue };
+            let local = export_name(&specifier.local);
+            if self.package_locals.contains(&local) {
+                self.facts.unclassified.push("an export of an imported package binding".to_string());
+            }
+            let Some((imported, target)) = self.recorded.get(&local) else { continue };
             let exported = export_name(&specifier.exported);
             let maps = self.facts.internal.entry(target.clone()).or_default();
             match *imported == exported {
@@ -818,7 +832,7 @@ impl<'s> Collector<'s> {
     fn export_default(&mut self, export: &ExportDefaultDeclaration) {
         let tags = self.tags.at(export.span.start);
         let (kind, at) = match &export.declaration {
-            ExportDefaultDeclarationKind::FunctionDeclaration(function) => {
+            ExportDefaultDeclarationKind::FunctionDeclaration(function) if function.body.is_some() => {
                 let signature_only = function.return_type.is_some();
                 let flags = ScopeFlags::Function;
                 self.collect(DEFAULT, signature_only, |collector| collector.visit_function(function, flags));

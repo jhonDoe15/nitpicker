@@ -163,8 +163,8 @@ fn declaration_files_are_handed_back() {
 // `child_process` calls and shell scripts name entry files: a path below `__dirname` and the scripts of a command.
 #[test]
 fn files_that_calls_run_are_used() {
-    let index = "import { exec, fork } from 'child_process';\nimport { join } from 'path';
-fork(join(__dirname, 'worker.ts'));\nexec('node ./job.ts --all');\nawait $`node ./shell.ts`;\n";
+    let index = "import { execFile, fork } from 'child_process';\nimport { join } from 'path';
+fork(join(__dirname, 'worker.ts'));\nexecFile('node', ['./job.ts', '--all']);\nawait $`node ./shell.ts`;\n";
     let files = [
         ("package.json", MANIFEST),
         ("src/index.ts", index),
@@ -191,4 +191,36 @@ fn only_a_file_that_imports_module_registers_hooks() {
     ];
     let reason = answer("register-hooks", &hooks, json!({}))["handBack"][0].clone();
     assert!(reason.as_str().is_some_and(|text| text.starts_with("module register")), "{reason}");
+}
+
+// An `import()` type in any block comment, and a file whose exports knip has to read, send the workspace back.
+#[test]
+fn files_the_port_reads_in_part_go_back() {
+    let cases = [
+        ("comment", "src/a.ts", "const a = /** @type {import('./b').T} */ (y);\n", "import type in a comment"),
+        ("commonjs", "src/a.js", "module.exports = 1;\n$ `node ./b.ts`;\n", "CommonJS exports"),
+        ("url", "src/a.ts", "new URL ('./b.ts', import.meta.url);\n", "URL entry"),
+    ];
+    for (name, file, text, reason) in cases {
+        let index = format!("import '{}';\n// import('./c')\n", file.replace("src/a", "./a").replace(".ts", ""));
+        let files = [("package.json", MANIFEST), ("src/index.ts", &index), (file, text), ("src/b.ts", "")];
+        let found = answer(name, &files, json!({}));
+        assert!(found["handBack"][0].as_str().is_some_and(|text| text.starts_with(reason)), "{name}: {found}");
+    }
+}
+
+// A file outside the project that a call makes an entry is read whole only from then on; when another file imports it
+// too, the order decides.
+#[test]
+fn an_entry_of_a_call_outside_the_project_that_is_imported_goes_back() {
+    let index = "import { fork } from 'child_process';\nimport { join } from 'path';
+import './a';\nfork(join(__dirname, '../lib/job.ts'));\n";
+    let files = [
+        ("package.json", MANIFEST),
+        ("src/index.ts", index),
+        ("src/a.ts", "import '../lib/job';\n"),
+        ("lib/job.ts", ""),
+    ];
+    let found = answer("call-outside", &files, json!({ "project": ["src/**"] }));
+    assert!(found["handBack"][0].as_str().is_some_and(|text| text.ends_with("and imported")), "{found}");
 }

@@ -5,9 +5,9 @@
 use super::super::files::paths;
 use super::super::follow::handle::{Handled, handle};
 use super::super::scripts::{ScriptsOrigin, inputs_from_scripts};
-use super::super::unused_exports::{Facts, Reading, facts};
+use super::super::unused_exports::{Facts, Reading, comments_import, facts};
 use super::{Hand, Tree, accepted, hand, reads_more, resolved_entry};
-use crate::typescript::resolve::{Modules, take_unread};
+use crate::typescript::resolve::{Modules, take_unread, with_named_parsed};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
@@ -26,7 +26,7 @@ pub(super) struct Start<'s> {
 pub(super) struct Walked {
     pub reached: HashSet<PathBuf>,
     pub added: BTreeSet<String>,
-    pub facts: BTreeMap<PathBuf, Result<Facts, String>>,
+    pub facts: BTreeMap<PathBuf, Facts>,
     pub unsettled: Vec<String>,
 }
 
@@ -70,34 +70,23 @@ impl Walk<'_> {
         let path = file.to_string_lossy();
         let is_added = self.walked.added.contains(path.as_ref());
         if !is_added && !self.start.project.contains(path.as_ref()) {
-            self.follow_names(file);
-            return Ok(());
+            return self.follow_names(file);
         }
         let skip_exports = is_added || self.start.skip_exports.contains(path.as_ref());
-        match self.facts_of(file, skip_exports) {
-            Ok(found) => {
-                self.add_entries(file, &found)?;
-                for target in found.internal.keys() {
-                    if !found.entries.contains(target) {
-                        self.named.insert(target.clone());
-                    }
-                    self.reach(target.clone());
-                }
-                self.walked.facts.insert(file.to_path_buf(), Ok(found));
+        let found = self.facts_of(file, skip_exports)?;
+        self.add_entries(file, &found)?;
+        for target in found.internal.keys() {
+            if !found.entries.contains(target) {
+                self.named.insert(target.clone());
             }
-            Err(reason) => {
-                if names_scripts(file) {
-                    return hand(reason);
-                }
-                self.follow_names(file);
-                self.walked.facts.insert(file.to_path_buf(), Err(reason));
-            }
+            self.reach(target.clone());
         }
+        self.walked.facts.insert(file.to_path_buf(), found);
         Ok(())
     }
 
-    fn facts_of(&self, file: &Path, skip_exports: bool) -> Result<Facts, String> {
-        facts(file, Reading { skip_exports, knex: self.start.knex }, Modules::shared())
+    fn facts_of(&self, file: &Path, skip_exports: bool) -> Result<Facts, Hand> {
+        facts(file, Reading { skip_exports, knex: self.start.knex }, Modules::shared()).map_err(|reason| vec![reason])
     }
 
     fn reach(&mut self, file: PathBuf) {
@@ -106,13 +95,23 @@ impl Walk<'_> {
         }
     }
 
-    /// `extractSpecifiers`: every module the file names.
-    fn follow_names(&mut self, file: &Path) {
+    /// `extractSpecifiers`: every module the file names. knip passes over an `import()` of a name with `$` or `+` and
+    /// what a `declare module` holds, which `sources` does not tell apart, so a file with either goes back.
+    fn follow_names(&mut self, file: &Path) -> Result<(), Hand> {
+        let Ok(text) = std::fs::read_to_string(file) else { return hand(format!("unread {}", file.display())) };
+        let path = file.to_string_lossy();
+        let is_plain = with_named_parsed(&path, &text, |parsed| !comments_import(parsed.program, parsed.text));
         let modules = Modules::shared();
-        for target in modules.sources(file).iter().filter_map(|specifier| modules.followed(specifier, file)) {
+        let sources = modules.sources(file);
+        let is_dynamic = sources.iter().any(|specifier| specifier.contains(['$', '+']));
+        if is_plain != Some(true) || is_dynamic || text.contains("declare") {
+            return hand(format!("modules named by {path}, which is outside the project"));
+        }
+        for target in sources.iter().filter_map(|specifier| modules.followed(specifier, file)) {
             self.named.insert(target.clone());
             self.reach(target);
         }
+        Ok(())
     }
 
     /// `addEntryPath` for the files that calls name and the scripts they run lead to.
@@ -136,7 +135,8 @@ impl Walk<'_> {
     }
 
     /// The part of `analyzeSourceFile` that reads `file.scripts`: the scripts run in the folder of the file, and what
-    /// they name is resolved from there.
+    /// they name is resolved from there. A script knows a pnpm workspace only from its own folder, so one that changes
+    /// folder there goes back.
     fn script_entries(&self, file: &Path, scripts: &[String]) -> Result<Vec<String>, Hand> {
         let unread = || vec![format!("a script in {}", file.display())];
         let dir = file.parent().ok_or_else(unread)?;
@@ -169,32 +169,30 @@ impl Walk<'_> {
     /// knip reads a file once, when the walk comes to it. A file that something else names too may be read before a
     /// call makes it an entry, and then its exports count; the workspace is only answered when that changes nothing.
     fn settle(&mut self) -> Result<(), Hand> {
-        for entry in self.walked.added.clone() {
-            let path = PathBuf::from(&entry);
-            if !self.named.contains(&path) && !self.start.entries.contains(&entry) {
+        for entry in &self.walked.added {
+            let path = PathBuf::from(entry);
+            if !self.named.contains(&path) && !self.start.entries.contains(entry) {
                 continue;
             }
-            if !self.start.project.contains(&entry) {
+            if !self.start.project.contains(entry) {
                 return hand(format!("{entry} is an entry of a call and imported"));
             }
-            if !self.start.skip_exports.contains(&entry) && !self.reads_the_same(&path) {
+            if self.start.skip_exports.contains(entry) {
+                continue;
+            }
+            let (plain, skipped) = (self.facts_of(&path, false)?, self.facts_of(&path, true)?);
+            if plain.packages != skipped.packages || plain.unclassified != skipped.unclassified {
+                return hand(format!("packages of {entry}, an entry of a call"));
+            }
+            let has_exports = !plain.exports.is_empty() && self.start.entry_exports;
+            let is_same = plain.internal == skipped.internal
+                && plain.duplicates.is_empty()
+                && plain.export("default").is_none()
+                && !has_exports;
+            if !is_same {
                 self.walked.unsettled.push(format!("exports of {entry}, an entry of a call"));
             }
         }
         Ok(())
     }
-
-    fn reads_the_same(&self, file: &Path) -> bool {
-        let (Ok(plain), Ok(skipped)) = (self.facts_of(file, false), self.facts_of(file, true)) else { return false };
-        let has_exports = !plain.exports.is_empty() && self.start.entry_exports;
-        plain.internal == skipped.internal
-            && plain.duplicates.is_empty()
-            && plain.export("default").is_none()
-            && !has_exports
-    }
-}
-
-/// Whether a file that is not read whole may name scripts or entry files.
-fn names_scripts(file: &Path) -> bool {
-    std::fs::read_to_string(file).is_ok_and(|text| text.contains("child_process") || text.contains("$`"))
 }

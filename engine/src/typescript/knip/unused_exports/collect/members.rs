@@ -19,9 +19,9 @@ pub(super) enum Last {
 
 /// What a member expression is read from: an identifier and the plain properties after it.
 pub(super) struct Path {
-    root: String,
+    pub(super) root: String,
     at: u32,
-    parts: Vec<String>,
+    pub(super) parts: Vec<String>,
 }
 
 impl Path {
@@ -114,11 +114,11 @@ impl Collector<'_> {
         } else if !is_hidden && let Last::Static(property) = last {
             self.member_refs.insert((name.to_string(), property.clone()));
         }
-        let Some(aliases) = self.aliases.get(name).cloned() else { return };
+        let Some(aliases) = self.aliases.get(name) else { return };
         self.accessed.insert(name.to_string());
         let Some(property) = named.filter(|property| !property.is_empty()) else { return };
         for (id, target) in aliases {
-            if let Some(maps) = self.facts.internal.get_mut(&target) {
+            if let Some(maps) = self.facts.internal.get_mut(target) {
                 maps.refs.insert(format!("{id}.{property}"));
             }
         }
