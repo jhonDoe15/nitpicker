@@ -41,7 +41,7 @@ describe('request text reaching a lookup', () => {
         '@RestController',
         'class Users {',
         '  @GetMapping("/{name}")',
-        '  User one(@PathVariable String name, String... more, @RequestParam String q) {',
+        '  User one(@PathVariable String name, int[][] grid, @RequestParam String q) {',
         '    users.findByName(name);',
         '    return users.findByName(q);',
         '  }',
@@ -86,6 +86,19 @@ describe('request text reaching a lookup', () => {
         '}',
       ]),
     ).toEqual(['raw.name']);
+  });
+
+  it('stops following a helper that calls itself', () => {
+    expect(
+      reported('Users.java', [
+        '@RestController',
+        'class Users {',
+        '  @GetMapping("/a")',
+        '  User raw(@RequestParam String name) { return search(name); }',
+        '  private User search(String text) { return search(text); }',
+        '}',
+      ]),
+    ).toEqual([]);
   });
 });
 
