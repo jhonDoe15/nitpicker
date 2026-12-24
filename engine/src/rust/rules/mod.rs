@@ -50,6 +50,7 @@ pub fn all() -> Vec<Box<dyn FileRule>> {
         Box::new(honesty::assertion::TestWithoutAssertion),
         Box::new(honesty::sleep::SleepBeforeAssertion),
         Box::new(sql::UncommittedTransaction),
+        Box::new(sql::formatted::FormattedQuery),
         Box::new(memory::UnboundedInputAllocation),
         Box::new(unsafety::DanglingRawPointer),
         Box::new(repository::InheritedGitEnvironment),

@@ -116,6 +116,8 @@ To learn why a rule is on and what form it allows before you write or change cod
   (`rust-rules/no-moving-image-in-tests`).
 - Check the status of a `reqwest` answer before you decode it: `.send().await?.error_for_status()?.json().await?`
   (`rust-rules/no-unchecked-response-json`).
+- Bind values in SQL (`$1`, `?1`), never put them between quotes with `format!`. Where a statement takes no
+  parameters (`CREATE ROLE ... PASSWORD`), double the quotes: `value.replace('\'', "''")` (`rust-rules/no-formatted-sql-query`).
 - A test that runs git in a temporary repository removes git's variables first: `env_remove("GIT_DIR")`,
   `GIT_INDEX_FILE`, `GIT_WORK_TREE` and the others of `git rev-parse --local-env-vars`. Under a git
   hook they point git at your own repository (`rust-rules/no-inherited-git-environment-in-tests`).
