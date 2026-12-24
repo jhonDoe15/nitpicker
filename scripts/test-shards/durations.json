@@ -146,7 +146,7 @@
   "core/help/usage-text.test.mts": 6,
   "core/import-time-reads.test.mts": 18,
   "core/init/detection/detect-project.test.mts": 2,
-  "core/init/detection/install-commands.test.mts": 2,
+  "core/init/support/install-commands.test.mts": 2,
   "core/init/detection/jvm/both-builds.test.mts": 2,
   "core/init/files/agents-md.test.mts": 2,
   "core/init/files/ci-workflow.test.mts": 2,

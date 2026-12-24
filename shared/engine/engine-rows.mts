@@ -1,10 +1,9 @@
-import { closeSync, createReadStream, openSync, readFileSync, readSync } from 'node:fs';
+import { closeSync, createReadStream, openSync, readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { StringDecoder } from 'node:string_decoder';
+import { byteChunks } from '../file-chunks/byte-chunks.mts';
 import { textOf } from '../values/readers.mts';
 import { lintRows } from './report/engine-report.mts';
-
-const CHUNK_BYTES = 1024 * 1024;
 
 function parsed(text: string): unknown {
   const value: unknown = JSON.parse(text);
@@ -191,22 +190,6 @@ export async function* readEngineLines(file: string): AsyncGenerator<unknown, vo
       yield parsed(line);
     }
   }
-}
-
-export function byteChunks(descriptor: number): Iterable<Buffer> {
-  const buffer = Buffer.alloc(CHUNK_BYTES);
-  const reached = { position: 0 };
-  return {
-    [Symbol.iterator]: () => ({
-      next: (): IteratorResult<Buffer> => {
-        const read = readSync(descriptor, buffer, 0, buffer.length, reached.position);
-        reached.position += read;
-        return read > 0
-          ? { done: false, value: buffer.subarray(0, read) }
-          : { done: true, value: undefined };
-      },
-    }),
-  };
 }
 
 function* textChunks(descriptor: number): Generator<string, void> {

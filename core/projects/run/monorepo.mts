@@ -17,7 +17,7 @@ import {
   derivedLayoutHint,
   unlistedHint,
   writeUndeclaredProjects,
-} from './messages.mts';
+} from '../messages/messages.mts';
 import {
   comparisonOf,
   selectedPaths,
