@@ -80,6 +80,11 @@ let $scope := function($n) {
       else if ($n[self::StringLiteral]) then concat('s:', $n/@Image)
       else if ($n[self::NumericLiteral]) then concat('n:', $n/@Image)
       else if ($n[self::BooleanLiteral]) then concat('b:', $n/@Image)
+      else if ($n[self::CharLiteral]) then concat('h:', $n/@Image)
+      else if ($n[self::NullLiteral]) then 'null'
+      else if ($n[self::ClassLiteral]) then
+        let $type := concat($n/*[1]/@SimpleName, $n/*[1]/@Kind)
+        return if ($type != '') then concat('k:', $type) else ''
       else if ($n[self::MethodCall]) then
         let $hasRecv := exists($n/*[1][not(self::ArgumentList)]),
             $recv := if ($hasRecv) then $self($n/*[1], $self) else '',
@@ -232,6 +237,9 @@ let $scope := function($n) {
               [*[1][($base != '' and self::VariableAccess[@Name = $base])
                     or (some $k in $subKeys satisfies $k != '' and $exprKey(., $exprKey) = $k)]]
               [. >> $weak][. << $later])
+      and empty($enclosing//UnaryExpression[@Operator = ('++', '--')]
+                  [*[1][some $k in $subKeys satisfies $k != '' and $exprKey(., $exprKey) = $k]]
+                  [. >> $weak][. << $later])
     },
     $blockers := function($n) {
       $n/ancestor::*[self::IfStatement or self::CatchClause or self::ForStatement or self::WhileStatement
@@ -250,7 +258,7 @@ let $scope := function($n) {
                        return empty($enclosing//AssignmentExpression
                                       [*[1][self::VariableAccess[@Name = $v]]][. >> $d])]
        return concat('v:', $decl/VariableId/@Name),
-       for $fe in $enclosing//ForeachStatement
+       for $fe in $enclosing//ForeachStatement[not(starts-with($keys[1], 'm:'))]
                     [. >> $weak]
                     [$notReassigned($base, $subKeys, $weak, ., $enclosing)]
                     [$usesKey(*[2], $keys)]
@@ -355,6 +363,54 @@ let $scope := function($n) {
       then concat('f:this.', $name)
       else ()
     },
+    $reads := function($subject) {
+      every $call in $subject/descendant-or-self::MethodCall
+      satisfies not(matches($call/@MethodName, '^(poll|take|remove|pop|next|run|call|execute|send|submit|receive|create|build|new|add|acquire|advance|allocate|apply|await|claim|compute|consume|copy|decrement|delete|dequeue|dispatch|drain|draw|emit|fetch|generate|handle|increment|insert|invoke|issue|load|make|merge|offer|open|perform|process|produce|publish|push|put|random|read|refresh|register|reload|request|reserve|reset|save|set|spawn|start|subscribe|tick|update|write|now|nanoTime|currentTimeMillis)($|[A-Z0-9_])')
+                    or matches($call/@MethodName, 'And(Add|Clear|Decrement|Delete|Increment|Remove|Reset|Set|Update)'))
+    },
+    $onPath := function($e, $keys, $self) {
+      if (empty($e)) then false()
+      else if ($exprKey($e, $exprKey) = $keys) then true()
+      else if ($e[self::CastExpression]) then $self($e/*[last()], $keys, $self)
+      else if ($e[self::FieldAccess or self::ArrayAccess or self::MethodCall]) then
+        $self($e/*[1][not(self::ArgumentList)], $keys, $self)
+      else false()
+    },
+    $namedCheck := function($call) {
+      matches($call/@MethodName, '^(assert|verify|check|expect|require)')
+      and not(matches($call/@MethodName, '(NotNull|NonNull|NotEmpty|NotBlank|Present|Exists)'))
+      and not($call[@MethodName = 'assertThat'])
+      and not($call[@MethodName = 'verify'][parent::MethodCall])
+      and not($call[pmd-java:matchesSig('org.junit.Assert#_(_*)')
+                    or pmd-java:matchesSig('org.junit.jupiter.api.Assertions#_(_*)')
+                    or pmd-java:matchesSig('org.testng.Assert#_(_*)')
+                    or pmd-java:matchesSig('java.util.Objects#_(_*)')
+                    or pmd-java:matchesSig('com.google.common.base.Preconditions#_(_*)')])
+    },
+    $handedToCheck := function($call, $keys, $depth, $self) {
+      let $name := $call/@MethodName,
+          $args := $call/ArgumentList/*,
+          $receiver := $call/*[1][not(self::ArgumentList)],
+          $local := if (empty($receiver) or exists($receiver[self::ThisExpression])
+                        or $receiver[self::TypeExpression]/ClassType/@SimpleName
+                           = $call/ancestor::ClassDeclaration/@SimpleName)
+                    then $call/ancestor::ClassBody/MethodDeclaration
+                           [@Name = $name][FormalParameters/@Size = count($args)]
+                    else ()
+      return some $i in (1 to count($args)) satisfies
+        ($onPath($args[$i], $keys, $onPath)
+         and (if (empty($local)) then $namedCheck($call)
+              else $depth > 0
+                   and (some $helper in $local satisfies
+                          (let $own := concat('v:', $helper/FormalParameters/FormalParameter[$i]/VariableId/@Name),
+                               $parameter := ($own,
+                                 for $copy in $helper/Block//LocalVariableDeclaration/VariableDeclarator
+                                                [*[2]][$usesKey(*[2], $own)]
+                                 return concat('v:', $copy/VariableId/@Name))
+                           return some $inner in $helper/Block//MethodCall[empty($blockers(.) except $blockers($helper))]
+                                  satisfies ($exactAssertionOn($inner, $parameter, $helper)
+                                             or $self($inner, $parameter, $depth - 1, $self))))))
+    },
     $guardedByExact := function($weak) {
       let $enclosing := $scope($weak),
           $subject := $guardSubject($weak),
@@ -362,7 +418,7 @@ let $scope := function($n) {
           $base := $baseVar($subject, $baseVar),
           $spelled := $fieldSpellings($k0, $enclosing),
           $subKeys := ($subjectKeys($subject), $spelled)
-      return $k0 != '' and not(starts-with($k0, 'm:'))
+      return $k0 != '' and $reads($subject)
         and (let $hop1 := $derivedFrom(($k0, $spelled), $base, $subKeys, $weak, $enclosing),
                  $keys1 := ($k0, $spelled, $hop1),
                  $hop2 := if (exists($hop1)) then $derivedFrom($keys1, $base, $subKeys, $weak, $enclosing) else (),
@@ -370,7 +426,8 @@ let $scope := function($n) {
              return exists($weak/ancestor::Block[1]//MethodCall[. >> $weak]
                       [$notReassigned($base, $subKeys, $weak, ., $enclosing)]
                       [empty($blockers(.) except $blockers($weak))]
-                      [$exactAssertionOn(., $keys, $enclosing)]))
+                      [$exactAssertionOn(., $keys, $enclosing)
+                       or $handedToCheck(., $keys, 3, $handedToCheck)]))
     }
 return
 (

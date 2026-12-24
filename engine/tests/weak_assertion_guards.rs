@@ -74,6 +74,13 @@ fn a_read_that_nothing_pins_is_reported() {
     check("StillWeak.java");
 }
 
+/// A helper may pin a copy of its parameter. A class literal is an argument like any other, and an argument that
+/// moved on, a loop over the value or a presence check by another name leave the guard weak.
+#[test]
+fn helpers_and_arguments_are_followed_no_further_than_they_prove() {
+    check("HelpersAndArguments.java");
+}
+
 #[test]
 fn a_realistic_test_class_mixes_both() {
     check("OrderImportTest.java");
