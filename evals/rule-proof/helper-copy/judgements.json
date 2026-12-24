@@ -31,8 +31,8 @@
     "verdict": "true",
     "reason": "Both are the same string type guard and isText is exported for it."
   },
-  "4cb65cc5bc1b": {
+  "81970bf967bf": {
     "verdict": "true",
-    "reason": "Both are the same plain object guard with the same asserted type."
+    "reason": "All three are the same plain object guard with the same asserted type, and isPlainObject is exported."
   }
 }

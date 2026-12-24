@@ -258,7 +258,7 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'Derive one from the other: `type Role = (typeof ROLES)[number]`, or build the Java list from `values()`.',
   ],
   'helper-copy': [
-    'A small function written again under another name, with the same body, parameter types and free names as one it can call.',
+    'A small function written again under another name or in another package, with the same body, parameter types and free names as one it can call.',
     'A fix or a new case reaches one copy and not the others.',
     'Delete the copy and call the named function.',
   ],

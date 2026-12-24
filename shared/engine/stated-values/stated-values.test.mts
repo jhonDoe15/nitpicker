@@ -47,7 +47,7 @@ describe('stated value findings', () => {
     ]);
   });
 
-  it('asks the helper index once for each language among the files', () => {
+  it('asks the helper index about the TypeScript and JavaScript files', () => {
     const asked: string[] = [];
     const hooks: EngineHooks = {
       run: (argumentList) => {
@@ -64,12 +64,8 @@ describe('stated value findings', () => {
     };
     const files = ['src/a.tsx', 'src/b.mjs', 'src/C.java', 'src/d.rs', 'src/E.kt'];
     const found = statedValueFindings({ ...request, files }, hooks);
-    expect(asked).toEqual(['typescript', 'java', 'rust']);
-    expect(found.map((finding) => finding.path)).toEqual([
-      'copy.typescript',
-      'copy.java',
-      'copy.rust',
-    ]);
+    expect(asked).toEqual(['typescript']);
+    expect(found.map((finding) => finding.path)).toEqual(['copy.typescript']);
   });
 
   it('leaves out an excepted file', () => {
@@ -86,7 +82,7 @@ describe('stated value findings', () => {
       { typescript: true, kotlin: false, rust: true },
       { javascript: false, java: true, python: false },
       { javascript: true, kotlin: false, rust: true },
-      { typescript: true, java: true, go: false },
+      { typescript: true, java: false, rust: false },
     ]);
   });
 

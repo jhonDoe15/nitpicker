@@ -169,7 +169,16 @@ pub fn qualified(source: &Source, scope: Option<&str>, written: &str) -> String 
     for (at, token) in tokens.iter().enumerate() {
         let after = |mark: &str| at > 0 && matches!(tokens.get(at - 1), Some(Token::Mark(one)) if *one == mark);
         let doubled = at > 1 && matches!(tokens.get(at - 2), Some(Token::Mark(":")));
+        let rooted = source.language == "rust" && !(after(":") && doubled);
         match token {
+            Token::Word(name @ ("crate" | "super" | "self")) if rooted => {
+                let module = scope.unwrap_or_default();
+                found.push_str(&match *name {
+                    "crate" => module.split("::").next().unwrap_or_default().to_string(),
+                    "super" => module.rsplit_once("::").map_or(module, |(parent, _)| parent).to_string(),
+                    _ => module.to_string(),
+                });
+            }
             Token::Word(name) if !after(".") && !(after(":") && doubled) && !after("'") => {
                 let globbed =
                     source.unresolved && name.starts_with(char::is_uppercase) && !builtin(source.language, name);

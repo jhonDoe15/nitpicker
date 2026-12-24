@@ -8,16 +8,16 @@ use crate::typescript::structure::reuse::definitions::{self, Declared as Top};
 use crate::typescript::structure::reuse::file_facts;
 use crate::typescript::{ParsedFile, with_tokens};
 use oxc_ast::ast::{
-    BindingPattern, ClassElement, Expression, FormalParameters, Function, TSAccessibility, TSType, TSTypeName,
-    TSTypeParameterDeclaration,
+    BindingPattern, ClassElement, Expression, FormalParameters, Function, Statement, TSAccessibility, TSType,
+    TSTypeName, TSTypeParameterDeclaration,
 };
 use oxc_span::GetSpan;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 fn test_file(name: &str) -> bool {
-    let folders = ["/test/", "/tests/", "/__tests__/", "/__mocks__/", "/e2e/", "/fixtures/"];
+    let folders = ["/test/", "/tests/", "/__tests__/", "/__mocks__/", "/__fixtures__/", "/e2e/", "/fixtures/"];
     let rooted = format!("/{name}");
-    [".test.", ".spec.", ".stories."].iter().any(|mark| name.contains(mark))
+    [".test.", ".spec.", ".stories.", ".cy.", ".e2e."].iter().any(|mark| name.contains(mark))
         || folders.iter().any(|folder| rooted.contains(folder))
 }
 
@@ -25,6 +25,30 @@ fn guard(function_result: Option<&TSType>, text: &str) -> Option<String> {
     let TSType::TSTypePredicate(predicate) = function_result? else { return None };
     let span = predicate.span();
     Some(text[span.start as usize..span.end as usize].split(" is ").nth(1).unwrap_or("asserts").to_string())
+}
+
+fn generated(text: &str) -> bool {
+    text.lines().take(5).any(|line| line.contains("@generated") || line.contains("DO NOT EDIT"))
+}
+
+fn framework_file(file: &ParsedFile) -> bool {
+    let directives = file.program.directives.iter();
+    directives.map(|one| one.directive.as_str()).any(|one| matches!(one, "use client" | "use server"))
+}
+
+fn runs_on_import(file: &ParsedFile) -> bool {
+    file.program.body.iter().any(|statement| match statement {
+        Statement::ExpressionStatement(one) => !matches!(one.expression, Expression::StringLiteral(_)),
+        _ => false,
+    })
+}
+
+fn overloaded(file: &ParsedFile) -> HashSet<String> {
+    let bodiless = |top: &Top| match top {
+        Top::Function(function) if function.body.is_none() => function.id.as_ref().map(|id| id.name.to_string()),
+        _ => None,
+    };
+    definitions::tops(file).iter().filter_map(|top| bodiless(&top.declared)).collect()
 }
 
 fn is_reference(kind: &TSType) -> bool {
@@ -51,7 +75,8 @@ impl Found<'_> {
     fn traits(&self, generic: bool, is_async: bool, result: Option<&TSType>) -> Traits {
         Traits {
             test: test_file(self.name),
-            generated: self.file.text.lines().take(5).any(|line| line.contains("@generated")),
+            generated: generated(self.file.text),
+            wired: framework_file(self.file),
             generic,
             is_async,
             guard: guard(result, self.file.text),
@@ -116,6 +141,10 @@ impl Found<'_> {
                     if method.r#static {
                         let unit = format!("{holder}.{name}");
                         self.function(unit, &name, &method.value, method.span.start);
+                        let decorated = !method.decorators.is_empty() || !class.decorators.is_empty();
+                        if let Some(added) = self.declared.last_mut() {
+                            added.traits.wired |= decorated;
+                        }
                         if let Some(added) = self.declared.last_mut().filter(|_| hidden) {
                             added.visibility = Visibility::File;
                             added.exported_as = Vec::new();
@@ -156,6 +185,9 @@ pub fn read(listing: &Listing, name: &str, text: &str) -> Result<Source, String>
         for top in definitions::tops(file) {
             found.top(&top.declared, top.span.0);
         }
+        let overloads = overloaded(file);
+        found.declared.iter_mut().for_each(|one| one.traits.wired |= overloads.contains(&one.name));
+        source.runs = runs_on_import(file);
         let mut units: HashMap<String, _> =
             std::mem::take(&mut facts.near_duplicate_units).into_iter().map(|unit| (unit.name.clone(), unit)).collect();
         source.units =

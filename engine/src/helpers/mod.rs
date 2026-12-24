@@ -77,6 +77,7 @@ pub struct Source {
     pub modules: HashMap<String, Visibility>,
     pub unresolved: bool,
     pub test: bool,
+    pub runs: bool,
     pub exported: HashSet<String>,
     pub suffix: Option<String>,
     pub reexports: Vec<Reexport>,

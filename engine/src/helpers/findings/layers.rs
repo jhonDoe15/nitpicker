@@ -30,7 +30,8 @@ fn parts<'r>(reach: &'r Reach, file: &'r str) -> Vec<&'r str> {
 
 fn imports(reach: &Reach, from: &[&str], to: &[&str]) -> bool {
     let separator = if reach.language == "java" { '.' } else { '/' };
-    reach.imports.crosses(&|one| under(one, from, separator), &|other| under(other, to, separator))
+    let outside = |one: &str| under(one, from, separator) && !under(one, to, separator);
+    reach.imports.crosses(&outside, &|other| under(other, to, separator))
 }
 
 fn first<'p, 'a>(parts: &'p [&'a str], count: usize) -> &'p [&'a str] {

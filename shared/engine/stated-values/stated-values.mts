@@ -23,11 +23,7 @@ const COPY_STEP = {
   unchecked: 'Small functions written again under another name',
 };
 
-const HELPER_LANGUAGES = [
-  ['typescript', /\.[cm]?[jt]sx?$/u],
-  ['java', /\.java$/u],
-  ['rust', /\.rs$/u],
-] as const;
+const HELPER_LANGUAGES = [['typescript', /\.[cm]?[jt]sx?$/u]] as const;
 
 export type StatedValuesRequest = {
   readonly projectRoot: string;

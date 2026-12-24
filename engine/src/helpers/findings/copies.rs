@@ -8,16 +8,40 @@ const WORKING: usize = 2;
 const LISTED: usize = 4;
 const CHECKABLE: &[&str] = &["string", "number", "boolean", "bigint", "symbol", "unknown", "object", "readonly"];
 
-fn checkable(guard: &str) -> bool {
-    let words = guard.split(|letter: char| !letter.is_alphanumeric()).filter(|word| !word.is_empty());
-    words.into_iter().all(|word| CHECKABLE.contains(&word) || word == "Record")
+fn javascript(file: &str) -> bool {
+    [".js", ".jsx", ".mjs", ".cjs"].iter().any(|end| file.ends_with(end))
 }
 
-fn worth(row: &Row) -> bool {
+fn body(row: &Row, reach: &Reach) -> String {
+    let Some(source) = reach.sources.get(row.file.as_str()) else { return String::new() };
+    let lines = source.text.lines().skip(row.line as usize - 1).take((row.end - row.line) as usize + 1);
+    lines.collect::<Vec<_>>().join("\n").replace('"', "'")
+}
+
+fn checked(guard: &str, body: &str) -> bool {
+    let words: Vec<&str> =
+        guard.split(|letter: char| !letter.is_alphanumeric()).filter(|one| !one.is_empty()).collect();
+    let known = words.iter().all(|word| CHECKABLE.contains(word) || *word == "Record");
+    let tested = |word: &&str| match *word {
+        "string" | "number" | "boolean" | "bigint" | "symbol" => body.contains(&format!("'{word}'")),
+        "object" => body.contains("'object'"),
+        _ => true,
+    };
+    let record = words.contains(&"Record");
+    let list = guard.contains("[]");
+    let inside = if record { &words[..0] } else { &words[..] };
+    known
+        && inside.iter().all(tested)
+        && (!record || body.contains("'object'") && body.contains("null") && body.contains("Array.isArray"))
+        && (!list || body.contains("Array.isArray") && (words.contains(&"unknown") || body.contains(".every(")))
+}
+
+fn worth(row: &Row, reach: &Reach) -> bool {
     let traits = &row.traits;
     let skipped = traits.test || traits.generated || traits.wired || traits.variant || traits.identity;
-    let claims = traits.guard.as_deref().is_some_and(|guard| !checkable(guard));
-    !skipped && !claims && row.distinct && row.operations + row.reads >= WORKING
+    let typed = reach.language != "typescript" || javascript(&row.file) || row.parameters.iter().all(Option::is_some);
+    let claims = traits.guard.as_deref().is_some_and(|guard| !checked(guard, &body(row, reach)));
+    !skipped && typed && !claims && row.distinct && row.operations + row.reads >= WORKING
 }
 
 struct Choice<'r> {
@@ -40,13 +64,15 @@ fn choice<'r>(target: &'r Row, members: &[&'r Row], group: &Group, reach: &Reach
         .copied()
         .filter(|copy| copy.file != target.file && may(copy) && !covered(copy, target, reach))
         .filter(|copy| proper(reach, &copy.file, &target.file))
+        .filter(|copy| javascript(&target.file) || !javascript(&copy.file))
+        .filter(|_| reach.sources.get(target.file.as_str()).is_some_and(|source| !source.runs))
         .collect();
     Choice { target, copies }
 }
 
 fn best<'r>(group: &Group, rows: &Rows<'r>, reach: &Reach) -> Option<Choice<'r>> {
     let members: Vec<&Row> =
-        group.members.iter().filter_map(|id| rows.get(id.as_str()).copied()).filter(|row| worth(row)).collect();
+        group.members.iter().filter_map(|id| rows.get(id.as_str()).copied()).filter(|row| worth(row, reach)).collect();
     let rank = |choice: &Choice| {
         let depth = choice.target.file.split('/').count();
         (choice.copies.len(), shared_folder(&choice.target.file), std::cmp::Reverse((depth, choice.target.id.clone())))

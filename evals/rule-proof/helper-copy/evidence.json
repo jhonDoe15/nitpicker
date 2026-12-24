@@ -1,10 +1,8 @@
 {
   "id": "helper-copy",
   "comparedWith": "every other engine rule that needs no types",
-  "status": "not-supported",
-  "reasons": [
-    "excalidraw-clamp-again: not checked by the engine: packages/math/src/angle.ts (no-types), packages/math/src/constants.ts (no-types), packages/math/src/curve.ts (no-types), packages/math/src/curveToBezier.ts (no-types), packages/math/src/ellipse.ts (no-types), packages/math/src/index.ts (no-types), packages/math/src/line.ts (no-types), packages/math/src/pca.ts (no-types), packages/math/src/point.ts (no-types), packages/math/src/pointsOnCurve.ts (no-types), packages/math/src/polygon.ts (no-types), packages/math/src/random.ts (no-types), packages/math/src/range.ts (no-types), packages/math/src/rectangle.ts (no-types), packages/math/src/segment.ts (no-types), packages/math/src/triangle.ts (no-types), packages/math/src/types.ts (no-types), packages/math/src/utils.ts (no-types), packages/math/src/vector.ts (no-types)"
-  ],
+  "status": "supported-seeded-only",
+  "reasons": [],
   "counts": {
     "true": 9,
     "false": 0,
@@ -35,27 +33,7 @@
       "caught": "yes",
       "newVsToday": "yes",
       "silentAfterFix": "yes",
-      "unread": [
-        "packages/math/src/angle.ts (no-types)",
-        "packages/math/src/constants.ts (no-types)",
-        "packages/math/src/curve.ts (no-types)",
-        "packages/math/src/curveToBezier.ts (no-types)",
-        "packages/math/src/ellipse.ts (no-types)",
-        "packages/math/src/index.ts (no-types)",
-        "packages/math/src/line.ts (no-types)",
-        "packages/math/src/pca.ts (no-types)",
-        "packages/math/src/point.ts (no-types)",
-        "packages/math/src/pointsOnCurve.ts (no-types)",
-        "packages/math/src/polygon.ts (no-types)",
-        "packages/math/src/random.ts (no-types)",
-        "packages/math/src/range.ts (no-types)",
-        "packages/math/src/rectangle.ts (no-types)",
-        "packages/math/src/segment.ts (no-types)",
-        "packages/math/src/triangle.ts (no-types)",
-        "packages/math/src/types.ts (no-types)",
-        "packages/math/src/utils.ts (no-types)",
-        "packages/math/src/vector.ts (no-types)"
-      ]
+      "unread": []
     },
     {
       "name": "backstage-child-path",
@@ -108,6 +86,14 @@
           "verdict": "true"
         },
         {
+          "key": "81970bf967bf",
+          "rule": "helper-copy",
+          "file": "shared/head-policy.mts",
+          "line": 131,
+          "message": "`isPolicyObject` has the same body as `isPlainObject` in shared/values/readers.mts, which it can call. So can the same body at shared/rules/facts/checks.mts:50.",
+          "verdict": "true"
+        },
+        {
           "key": "bbe1aa676acf",
           "rule": "helper-copy",
           "file": "shared/history/co-change/evidence/evidence.mts",
@@ -129,14 +115,6 @@
           "file": "shared/rules/facts/checks.mts",
           "line": 8,
           "message": "`isString` has the same body as `isText` in shared/values/readers.mts, which it can call.",
-          "verdict": "true"
-        },
-        {
-          "key": "4cb65cc5bc1b",
-          "rule": "helper-copy",
-          "file": "shared/rules/facts/checks.mts",
-          "line": 50,
-          "message": "`isRecord` has the same body as `isPlainObject` in shared/values/readers.mts, which it can call.",
           "verdict": "true"
         }
       ],

@@ -75,6 +75,25 @@ fn two_names_for_one_body_in_one_file_are_left_alone() {
 }
 
 #[test]
+fn copies_a_call_would_not_fit_are_left_alone() {
+    let typed = "type F = (p: string) => string;\nexport const fa: F = (p) => p.split('\\\\').join('/');\n";
+    let guard = |name: &str| format!("export const {name} = (v: unknown): v is string => typeof v === 'object';\n");
+    let entry = format!("{}process.exit(0);\n", copy("posix"));
+    let hosted = format!("'use server';\n{}", copy("posix"));
+    let cases: [(&str, [(&str, String); 2]); 6] = [
+        ("contextual", [("src/a.ts", typed.to_string()), ("src/x/b.ts", typed.replace("fa", "fb"))]),
+        ("guard", [("src/a.ts", guard("isText")), ("src/x/b.ts", guard("isName"))]),
+        ("runs", [("src/main.ts", entry), ("src/x/b.ts", copy("slashed"))]),
+        ("server", [("src/a.ts", hosted), ("src/x/b.ts", copy("slashed"))]),
+        ("fixture", [("src/posix.ts", copy("posix")), ("src/__fixtures__/b.ts", copy("slashed"))]),
+        ("script", [("src/posix.ts", copy("posix")), ("src/x/b.js", copy("slashed").replace(": string", ""))]),
+    ];
+    for (name, files) in cases {
+        assert_eq!(reported(name, &files), Vec::<String>::new(), "{name}");
+    }
+}
+
+#[test]
 fn tests_small_bodies_and_unchecked_guards_are_left_alone() {
     let guard = |name: &str| {
         format!("export type Id = string;\nexport const {name} = (v: unknown): v is Date => typeof v === 'object';\n")
