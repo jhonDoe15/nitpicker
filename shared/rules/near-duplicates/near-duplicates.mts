@@ -54,6 +54,10 @@ function unitIdOf({ file, name }: { readonly file: string; readonly name: string
   return `${file}#${name}`;
 }
 
+function valueText({ value }: TreeNode): string {
+  return value ?? '';
+}
+
 function withoutSharedPrefix(value: string, other: string): string {
   const own = value.replace(/^[a-z]+:/u, '');
   const theirs = other.replace(/^[a-z]+:/u, '');
@@ -68,7 +72,7 @@ function placeOf({ kind, start }: TreeNode): string {
 
 function nodeText(node: TreeNode, other: TreeNode): string {
   if (node.kind === 'name' && node.text === other.text) {
-    return withoutSharedPrefix(node.value ?? '', other.value ?? '');
+    return withoutSharedPrefix(valueText(node), valueText(other));
   }
   return node.text === undefined ? placeOf(node) : shortText(node.text, SHOWN_TEXT);
 }
@@ -78,17 +82,17 @@ function holeText(node: TreeNode, other: TreeNode): string {
     return 'nothing';
   }
   if (node.kind === 'literal') {
-    return shortText(node.value ?? '', SHOWN_TEXT);
+    return shortText(valueText(node), SHOWN_TEXT);
   }
   if (node.kind === 'type') {
-    return shortText((node.value ?? '').replace(TYPE_HOME, '$<pointers>'), SHOWN_TEXT);
+    return shortText(valueText(node).replace(TYPE_HOME, '$<pointers>'), SHOWN_TEXT);
   }
   return nodeText(node, other);
 }
 
 function textFromDifference(node: TreeNode, other: TreeNode): string {
-  const own = Array.from(node.value ?? '');
-  const theirs = Array.from(other.value ?? '');
+  const own = Array.from(valueText(node));
+  const theirs = Array.from(valueText(other));
   const first = own.findIndex((character, index) => character !== theirs[index]);
   const start = Math.max(0, (first === -1 ? own.length : first) - SHOWN_BEFORE);
   return `...${shortText(own.slice(start).join(''), SHOWN_TEXT)}`;

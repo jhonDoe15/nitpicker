@@ -1,1 +1,1 @@
-no-multiple-collection-joins.joins-by-default=false
+no-multiple-collection-joins.load-strategy=not-joined

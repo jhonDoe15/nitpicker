@@ -150,7 +150,7 @@ nitpicker-engine rust-starts --files <list> [--out <file>]"),
     internal("call-sites", "what every caller does around each call, and which library members are called", "\
 nitpicker-engine call-sites --out <file> --project <folder> --files <list> [--language typescript|java|rust]
   [--tests <list>] [--entries <list>]
-  typescript: [--packages <file>]
+  typescript: [--packages <file>] [--callers <list>]
   java: [--published <list>] [--other <list>] [--library <prefixes>] [--classpath <entries>] [--module-path <entries>]
         [--release <n>] [--source <n>] [--lombok]
   rust: [--published <list>] [--other <list>]"),

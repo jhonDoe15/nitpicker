@@ -1644,7 +1644,7 @@ an exception.
   `match.groups?.name ?? ''`), or the first part of a `split` by a fixed separator. The regex and the
   match must be written in the file and the array only read. An optional group, a group in an
   alternation, `match?.[1]` and `split('')` can miss, so their fallbacks still count.
-  The CRAP score still counts every arm.
+  Branch coverage and the CRAP score count the same arms.
 - A branch that is in no function or initializer cannot be named, and its finding points at
   `exclude`, which drops every finding of the file. That is code at the module level of a
   TypeScript, JavaScript or Python file, and a Kotlin property initializer that holds no block.
@@ -2171,9 +2171,9 @@ so a `disable` list written before the check existed keeps working.
 ## Design signals
 
 Some design problems are not wrong code, so a rule cannot simply forbid them, but a reviewer wants
-to see them. nitpicker reports these as design notes: they are listed under "Design notes for
+to see them. nitpicker reports most of these as design notes: they are listed under "Design notes for
 review (not failing)" in the console summary, in the full report and as SARIF notes, and they
-never fail the gate. Each note names the code it is about and the smaller contract that would
+never fail the gate. The five at the end of this list do fail. Each note names the code it is about and the smaller contract that would
 remove it. The same rules run on every preset whose column in the
 [checks table](../spec/checks.md#custom-rules) says so; a language only extracts the facts.
 
@@ -2205,12 +2205,8 @@ remove it. The same rules run on every preset whose column in the
 - `caller-protocol`: three or more callers that repeat the same steps on one class, which could
   own the whole operation. Steps are calls that directly follow each other. Outside Rust, only
   calls whose results nothing uses count, and a method named like a setter (`setName`) does not.
-- `needless-parameter` (TypeScript and JavaScript): a parameter no caller chooses, because no call
-  passes it or every call passes the same constant that the body branches on.
 - `repeated-caller-step` (TypeScript and JavaScript): a function whose callers all do the same one
   thing to its result, such as the same fallback or the same second call, so it could do it itself.
-- `unread-result-field` (TypeScript and JavaScript): a field of the object a function or hook
-  returns that none of its callers reads.
 - `unused-result` (TypeScript and JavaScript): a function that builds a value none of its callers
   reads, such as a result with an `error` member that every call drops. A function that returns only a
   function, such as one that hands back an unsubscribe callback, is left out.
@@ -2228,7 +2224,6 @@ remove it. The same rules run on every preset whose column in the
   of a package. Each copy can change on its own.
 - `restated-list` (TypeScript and Java): a union or list that writes out the same strings as a list
   or enum it could be derived from.
-- `repeated-condition` (Java and Rust): one condition on a type of the project written in several files.
 - `repeated-conversion` (Java): a type built from another by hand where a converter already does it.
 - `repeated-hook-logic` (TypeScript and JavaScript): state, handlers and effects of a React
   component written again in another. One custom hook can hold them.
@@ -2267,8 +2262,14 @@ remove it. The same rules run on every preset whose column in the
   run, because a nested field lacks `@ValidateNested` or `@Type`, a handler takes a list of the class, or the
   application registers no pipe. JavaScript has no written types to start from.
 
-Two of them do fail, because they are not a guess:
+These five do fail, because they are not a guess:
 
+- `unread-result-field` (TypeScript and JavaScript): a field of the object a function or hook
+  returns that none of its callers reads. Remove it, or handle the failure it reports.
+- `needless-parameter` (TypeScript and JavaScript): a parameter no caller chooses, because no call
+  passes it or every call passes the same constant that the body branches on. Remove it.
+- `repeated-condition` (Java and Rust): one condition on a type of the project written in several files.
+  Give the type one method that answers it.
 - `mutable-state-escape`: a caller in another module changes the private mutable collection a
   public member returned (`cart.lines().push(item)`), so the owner no longer controls its state.
   Return a copy or a read-only view, or add the operation to the owner.

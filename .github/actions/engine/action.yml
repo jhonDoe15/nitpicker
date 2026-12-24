@@ -19,7 +19,7 @@ runs:
         SOURCES: >-
           ${{ hashFiles('.github/actions/engine/action.yml', 'engine/Cargo.toml', 'engine/Cargo.lock',
           'engine/rust-toolchain.toml', 'engine/src/**', 'engine/tests/rules/**', 'languages/java/gradle/*.xml',
-          'languages/java/gradle/errorprone/*.json') }}
+          'languages/java/gradle/errorprone/*.json', 'shared/library-behaviours/**/*.json') }}
         CRATES: ${{ hashFiles('.github/actions/engine/action.yml', 'engine/Cargo.lock', 'engine/rust-toolchain.toml') }}
       run: |
         test -n "$SOURCES"
