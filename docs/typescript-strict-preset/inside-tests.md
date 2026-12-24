@@ -111,12 +111,14 @@ counts code of another workspace package.
   `await new Promise((resolve) => setTimeout(resolve, n))`, it also flags
   `setTimeout(() => resolve(), n)`, `await setTimeout(n)` from `node:timers/promises` and
   `scheduler.wait(n)`, and a call named `sleep`, `delay` or `pause` (also as the start of the name,
-  `sleepMs`) with one positive number, alone, on an imported object or on `Bun`. A timer the test
+  `sleepMs` or `delaySeconds`) with one positive number, alone, or (not `pause`) on an imported object or on `Bun`. A timer the test
   joins in `Promise.all`, keeps and awaits, or returns is a sleep too, and so is a `setTimeout` whose
-  callback asserts while the test waits for `done`. A helper of the file that returns the timer is
+  callback asserts while the test waits for `done`, or is `done` itself (a timer that calls `done`
+  with an error is a limit). A helper of the file that returns the timer is
   reported once, at its timer, when a test waits for it. A sleep in a function handed to other code
-  (an argument, an object property, a local function passed by name, also inside `vi.fn`) plays slow
-  work and is silent, unless that function holds assertions; callbacks of the runner and of `act`
+  (an argument, an object property, an array element, a returned function, a local function passed by
+  name, a class member or a generator) plays slow work and is silent, unless an assertion follows it
+  in that function and the function is no `vi.fn` or mock; callbacks of the runner and of `act`
   still count as the test. The forms without `await new Promise` or `await sleep()` are silent in a
   file that uses fake timers. Wait on a condition with `vi.waitFor` or `expect.poll` (a Jest project is
   pointed at Testing Library's `waitFor` or `jest.advanceTimersByTimeAsync`, a `node:test` project
@@ -345,7 +347,8 @@ counts code of another workspace package.
 - `nitpicker/no-shared-test-state`: no `let` with a value at module level or directly in a `describe`
   callback. Keep the state in the test, or declare it without a value and set it in `beforeEach`. A `const` array, object, `Map` or `Set` declared there is reported too when one test changes it
   (a mutating method, a property or element write, `delete`, also through a function of the file)
-  and another test reads it, unless a `beforeEach` or `afterEach` empties or writes it.
+  and another test reads it, unless a `beforeEach` or `afterEach` empties or writes it, or the tests empty it themselves, first or
+  in a `finally`.
 - `nitpicker/no-copy-pasted-tests`: three `it`/`test` calls in one block whose callbacks are the same
   once literals are ignored are reported from the third on. Write one `it.each` table (on
   `node:test` and Mocha, one `for...of` over the cases with an `it` per case).
