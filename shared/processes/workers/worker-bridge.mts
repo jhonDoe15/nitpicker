@@ -96,12 +96,12 @@ function awaitReply(bridge: Bridge, { id, timeoutMs, startMs }: Wait): BridgeAns
   return { kind: 'timeout' };
 }
 
-async function ended(worker: Worker): Promise<'ended' | 'failed'> {
+async function ended(worker: Worker): Promise<{ readonly kind: 'ended' | 'failed' }> {
   try {
     await worker.terminate();
-    return 'ended';
+    return { kind: 'ended' };
   } catch {
-    return 'failed';
+    return { kind: 'failed' };
   }
 }
 
