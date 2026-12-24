@@ -50,7 +50,7 @@ function groupedAnnotations(scanned: TestScanned, classes: ClassInfo[]): Keyed[]
   return [...scanned.code.matchAll(ANNOTATION_GROUP)]
     .filter((match) => {
       const group = groupOf(match, 1);
-      const names = (group.match(WORD) ?? []).map(resolve);
+      const names = [...group.matchAll(WORD)].map(([word]) => resolve(word));
       const testNg = names.includes('Test') && RETRY_ANALYZER_ARGUMENT.test(group);
       return testNg || names.some((name) => RETRY_ANNOTATIONS.has(name));
     })

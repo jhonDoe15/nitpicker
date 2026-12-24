@@ -1,3 +1,4 @@
+import { largest } from '../../../../../shared/lists/lists.mts';
 import { fieldOf, fieldsOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
 import { boundTypes, classesByName } from '../null-findings/bound-types.mts';
 import { viewOf } from '../source-facts/finding-view.mts';
@@ -29,7 +30,7 @@ function publicClass(index: SourceIndex, binary: string): boolean {
   const wanted = `${top.replaceAll('.', '/')}.java`;
   const file = index.files().find((found) => found === wanted || found.endsWith(`/${wanted}`));
   const source = file === undefined ? undefined : index.source(file);
-  return [top.split('.').at(-1) ?? '', ...nested].every((name) => {
+  return [top.slice(top.lastIndexOf('.') + 1), ...nested].every((name) => {
     const found = source?.classes.find((candidate) => candidate.name === name);
     return source !== undefined && found !== undefined && declaredPublic(source, found);
   });
@@ -59,7 +60,7 @@ function reachedOutside(result: unknown, facts: Facts): boolean {
   }
   const dotted = textOf(listOf(fieldOf(fieldOf(result, 'message'), 'arguments'))[0]);
   const binary = dotted.slice(0, dotted.lastIndexOf('.'));
-  const owner = binary.split(/[.$]/u).at(-1) ?? '';
+  const owner = binary.slice(Math.max(binary.lastIndexOf('.'), binary.lastIndexOf('$')) + 1);
   return (
     (rule === UNREAD && facts.serialised().has(owner)) ||
     (facts.published && publicClass(facts.index, binary))

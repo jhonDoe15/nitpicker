@@ -1,3 +1,4 @@
+import { lastSegment } from '../../../../scan/typed/last-segment.mts';
 import type { Span, TestScanned } from '../../typed/discovery-types.mts';
 import type { BodyRange, Construct } from '../../typed/rule-types.mts';
 import { groupOf } from '../../typed/indexing.mts';
@@ -157,7 +158,7 @@ function catchClauses(scanned: TestScanned, from: number): { clauses: Clause[]; 
       return true;
     }
     const body = bodyRange(scanned, state.at + found[0].length);
-    clauses.push({ type: groupOf(found, 1).split('.').at(-1) ?? '', body });
+    clauses.push({ type: lastSegment(groupOf(found, 1)), body });
     state.at = body.next;
     return false;
   });

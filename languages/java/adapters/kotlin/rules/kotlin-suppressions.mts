@@ -2,6 +2,7 @@ import { textOf } from '../../../../../shared/values/readers.mts';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { exceptionHint as untypedExceptionHint } from '../../../../../shared/rules/exceptions.mts';
+import { insideFolder } from '../../../../../shared/paths/contained-path.mts';
 import { createIdentityCounter as untypedCreateIdentityCounter } from '../../../../../shared/ingest/report-records.mts';
 import type { Finding } from '../../../../../shared/values/findings.mts';
 import { closingIndex } from '../scan/kotlin-source.mts';
@@ -162,7 +163,7 @@ export function readSuppressionFindings(
   const compiled = new Set(filesOf(projectRoot, sourceRoots));
   return filesOf(projectRoot, [...sourceRoots, ...testRoots]).flatMap((file) => {
     const next = createIdentityCounter();
-    return suppressionUses(readFileSync(path.join(projectRoot, file), 'utf8'))
+    return suppressionUses(readFileSync(insideFolder(projectRoot, file, 'Kotlin source'), 'utf8'))
       .filter((use) => isBanned(use, compiled.has(file)))
       .map(({ token }) => suppressionFinding(file, token, next(`suppress:${token}`)));
   });

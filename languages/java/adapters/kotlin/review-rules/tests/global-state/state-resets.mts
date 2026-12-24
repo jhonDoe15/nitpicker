@@ -18,8 +18,7 @@ function at(pattern: RegExp, code: string, from: number): boolean {
 }
 
 function memberEnd(code: string, { offset, member }: Access): number {
-  const found = code.indexOf(member, offset);
-  return found < 0 ? -1 : found + member.length;
+  return code.indexOf(member, offset) + member.length;
 }
 
 function beforeEachZones(scanned: TestScanned): Zone[] {
@@ -44,9 +43,6 @@ export function resetsBeforeEachTest(scanned: TestScanned): (access: Access) => 
   const { code } = scanned;
   return (access) => {
     const end = memberEnd(code, access);
-    if (end < 0) {
-      return false;
-    }
     if (access.kind === 'call') {
       return (
         insideMain(scanned, access.offset) ||

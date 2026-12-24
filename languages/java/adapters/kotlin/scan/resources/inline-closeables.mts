@@ -4,7 +4,7 @@ import { afterGroup, closingIndex, inImport } from '../kotlin-source.mts';
 import { LOOKBEHIND, chainStart, openedCloseables, segmentBefore } from './closeable-calls.mts';
 import type { Scanned } from '../typed/scan-shapes.mts';
 import type { Span } from '../typed/rule-shapes.mts';
-import type { Opened } from './closeable-calls.mts';
+import type { Opened, Segment } from './closeable-calls.mts';
 
 type Use = { kind: string; span?: Span };
 
@@ -88,16 +88,20 @@ function argumentOwner(code: string, span: Span): Use {
       span: { start: chainStart(code, callee.start), end: closingIndex(code, open) + 1 },
     };
   }
+  return { kind: takesOwnership(code, callee, open) ? 'owned' : 'argument' };
+}
+
+function takesOwnership(code: string, callee: Segment, open: number): boolean {
   const delegated = /(?<!\?):\s*$/.test(
     code.slice(Math.max(0, callee.start - LOOKBEHIND), callee.start),
   );
   const closedResult = NEXT_MEMBER.exec(code.slice(closingIndex(code, open) + 1))?.[1] === 'use';
-  const owned =
+  return (
     delegated ||
     closedResult ||
     OWNERS.test(callee.name) ||
-    CLOSING_OWNERS.has(callee.qualifier ?? '');
-  return { kind: owned ? 'owned' : 'argument' };
+    CLOSING_OWNERS.has(callee.qualifier ?? '')
+  );
 }
 
 function memberEnd(code: string, from: number): number {

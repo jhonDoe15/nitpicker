@@ -33,13 +33,18 @@ function functionNames(view: SpringView, scope: ScopeFact, names: Names): void {
 }
 
 function lambdaNames(scope: ScopeFact, names: Names): void {
-  const receiver = scope.qualifier ?? scope.argument;
   const receiving = RECEIVER_HOSTS.has(scope.host ?? '');
   const implicit = scope.k === 'lambda' && !receiving ? [{ name: 'it', type: undefined }] : [];
   for (const { name, type } of scope.params ?? implicit) {
     names.append(name, { key: `${String(scope.id)}:${name}`, type });
   }
-  if (scope.k === 'lambda' && receiving && receiver !== undefined) {
+  if (receiving) {
+    receiverName(scope, names);
+  }
+}
+
+function receiverName(scope: ScopeFact, names: Names): void {
+  if (scope.k === 'lambda' && (scope.qualifier ?? scope.argument) !== undefined) {
     names.append('this', { key: `${String(scope.id)}:this` });
   }
 }

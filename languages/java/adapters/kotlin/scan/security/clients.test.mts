@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type Check, type Ruled } from '../typed/typed-scan.mts';
+import { type Check, type Ruled, lineOf, scanKotlinSource } from '../typed/typed-scan.mts';
 import { foundWrappedLines } from '../typed/scan-found.mts';
 import {
   httpWithoutTimeout as untypedHttpWithoutTimeout,
@@ -178,5 +178,13 @@ describe('unsafeDeserialization', () => {
     ],
   ])('passes %s', (_name, lines) => {
     expect(found(unsafeDeserialization, lines)).toEqual([]);
+  });
+});
+
+describe('a client built outside any block', () => {
+  it('is reported when nothing in the file gives it a timeout', () => {
+    const scanned = scanKotlinSource('val client = ClientBuilder.newClient()\n');
+
+    expect(httpWithoutTimeout(scanned).map(({ offset }) => lineOf(scanned, offset))).toEqual([1]);
   });
 });

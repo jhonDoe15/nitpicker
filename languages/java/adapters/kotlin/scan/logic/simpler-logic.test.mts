@@ -179,3 +179,31 @@ describe('simplerBooleanLogic', () => {
     expect(found(source)).toEqual([]);
   });
 });
+
+describe('boolean forms at the edges of an if and of a value', () => {
+  it.each([
+    [
+      'a plain name as the condition of a negated result',
+      'fun f(ready: Boolean): Boolean {\n    if (ready) return false\n    return true\n}\n',
+      [simpler('return !ready', 2)],
+    ],
+    ['an else that computes its value', 'fun f(a: Boolean) = if (a) true else other()\n', []],
+    [
+      'a return of true that no second return follows',
+      'fun f(a: Boolean): Boolean {\n    if (a) return true\n    log()\n    return false\n}\n',
+      [],
+    ],
+    [
+      'a value followed by another argument',
+      'fun f(a: Boolean, b: Boolean) {\n    g(x = !a && !b, y = 1)\n}\n',
+      [simpler('!(a || b)', 2)],
+    ],
+    [
+      'a value closed by its call',
+      'fun f(a: Boolean, b: Boolean) {\n    g(x = !a && !b)\n}\n',
+      [simpler('!(a || b)', 2)],
+    ],
+  ])('judges %s', (_name, source, expected) => {
+    expect(found(source)).toEqual(expected);
+  });
+});

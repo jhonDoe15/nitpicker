@@ -13,3 +13,14 @@ export function shapeNodesOf(tree: ShapeNode): ShapeNode[] {
   }
   return pending;
 }
+
+export function shownShape(tree: ShapeNode): string {
+  const shown = new Map<ShapeNode, string>();
+  for (const node of shapeNodesOf(tree).toReversed()) {
+    const { kind, value, children } = node;
+    const head = value === undefined ? kind : `${kind}=${value}`;
+    const inner = children.map((child) => shown.get(child)).join(' ');
+    shown.set(node, children.length === 0 ? head : `${head}(${inner})`);
+  }
+  return String(shown.get(tree));
+}

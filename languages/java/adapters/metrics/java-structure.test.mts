@@ -8,6 +8,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { RULE_IDS } from '../../../../shared/policy.mts';
 import { readJavaFileLimitFindings, readJavaStructureFindings } from './java-structure.mts';
+import { existingRoot } from './duplicate-views.mts';
 import type { JavaFinding } from '../typed/java-values.mts';
 
 const FILE = 'src/main/java/demo/Big.java';
@@ -452,5 +453,41 @@ describe('Java files measured in a Git checkout', () => {
     });
 
     expect(found.map(({ path: file }) => file)).toEqual(['src/main/java/demo/A.java']);
+  });
+});
+
+describe('source roots outside the project', () => {
+  const made: string[] = [];
+
+  afterEach(() => {
+    for (const folder of made.splice(0)) {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  });
+
+  it('are no roots, though the project folder itself and a folder in it are', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-roots-'));
+    made.push(root);
+
+    expect(['.', '..', 'gone'].map((folder) => existingRoot(root, folder))).toEqual([
+      true,
+      false,
+      false,
+    ]);
+  });
+
+  it('have no long lines counted', () => {
+    const outer = mkdtempSync(path.join(tmpdir(), 'nitpicker-outside-'));
+    made.push(outer);
+    mkdirSync(path.join(outer, 'app'));
+    mkdirSync(path.join(outer, 'other'));
+    writeFileSync(path.join(outer, 'other/Long.java'), `// ${'x'.repeat(200)}\n`);
+
+    expect(
+      readJavaFileLimitFindings(path.join(outer, 'app'), {
+        manifest: { sourceRoots: ['../other'] },
+        kotlin: false,
+      }),
+    ).toEqual([]);
   });
 });

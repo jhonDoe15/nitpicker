@@ -24,6 +24,11 @@ export const javaExtractInProcess = extractionRecipe(
   read,
 );
 
+export const javaPartialInProcess = extractionRecipe(
+  { id: 'java-extract-partial-run', mode: 'partial' },
+  read,
+);
+
 export function plannedNotes(files: readonly RecipeSource[]): unknown[] {
   const { fixes, notes = [] } = javaExtractInProcess.plan({ files, projectRoot: '/nonexistent' });
   return [fixes.length, notes.map((note) => note.split('near-duplicate: ').at(-1))];

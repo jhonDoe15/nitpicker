@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { RecipeSource } from '../../../../../../core/fix/typed/fix-types.mts';
 import { fieldOf, listOf } from '../../../../../../shared/values/readers.mts';
-import { javaExtractInProcess as recipe } from '../test-support/in-process/java-recipe.mts';
+import { javaExtractInProcess } from '../test-support/in-process/java-recipe.mts';
 import {
   type AdapterOverrides,
   BASE,
@@ -9,6 +9,8 @@ import {
   filesOf,
 } from '../test-support/cross-sources.mts';
 import { compileFilesStatus, javacAvailable } from '../test-support/javac.mts';
+
+const recipe = javaExtractInProcess;
 
 const FOLDER = 'src/main/java/demo';
 const COVER = 'the code uses a value of the differing type in a way a type parameter cannot cover';

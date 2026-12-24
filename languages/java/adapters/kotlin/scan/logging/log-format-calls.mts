@@ -4,6 +4,7 @@ import { splitArguments } from '../kotlin-source.mts';
 import type { Scanned } from '../typed/scan-shapes.mts';
 import type { Span } from '../typed/rule-shapes.mts';
 import type { ApiEntry, FileContext, FormatCall, RawCall } from './log-format-types.mts';
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 const LEVELS = ['trace', 'debug', 'info', 'warn', 'error', 'fatal'];
 const JBOSS_PRINTF = new Set([...LEVELS.map((level) => `${level}f`), 'logf']);
@@ -40,9 +41,7 @@ export function declaredTypes(code: string, name: string): Set<string> {
     String.raw`(?<![\w.])${escapeRegExp(name)}\s*:\s*([\w.]+)(?:<[^>]*>)?\??(?![\w.<])`,
     'gu',
   );
-  return new Set(
-    [...code.matchAll(typed)].flatMap(([, type]) => (type === undefined ? [] : [type])),
-  );
+  return new Set([...code.matchAll(typed)].map(([, type]) => present(type)));
 }
 
 export function soleType(code: string, name: string): string | undefined {
@@ -77,14 +76,18 @@ function throwableAt(code: string, texts: string[], index: number): boolean {
   return isThrowable(code, texts[index] ?? '');
 }
 
-function jbossFormat(code: string, method: string, texts: string[]): number {
-  if (!method.startsWith('log')) {
-    return throwableAt(code, texts, 0) ? 1 : 0;
-  }
+function levelledFormat(code: string, texts: string[]): number {
   if (JBOSS_LEVEL.test(texts[0] ?? '')) {
     return throwableAt(code, texts, 1) ? 2 : 1;
   }
   return JBOSS_LEVEL.test(texts[1] ?? '') && throwableAt(code, texts, 2) ? FQCN_FORMAT : -1;
+}
+
+function jbossFormat(code: string, method: string, texts: string[]): number {
+  if (!method.startsWith('log')) {
+    return throwableAt(code, texts, 0) ? 1 : 0;
+  }
+  return levelledFormat(code, texts);
 }
 
 function log4jFormat(texts: string[]): number {
@@ -93,22 +96,32 @@ function log4jFormat(texts: string[]): number {
   return index === -1 ? leading.length : index;
 }
 
-function apiOf(context: FileContext, call: RawCall): ApiEntry | undefined {
-  const { receiver, method } = call;
-  if ((JBOSS_PRINTF.has(method) || JBOSS_MESSAGE.has(method)) && context.jboss) {
-    return { api: 'jboss', printf: JBOSS_PRINTF.has(method), formats: true };
-  }
+function jbossApi(context: FileContext, method: string): ApiEntry | undefined {
+  const printf = JBOSS_PRINTF.has(method);
+  return context.jboss && (printf || JBOSS_MESSAGE.has(method))
+    ? { api: 'jboss', printf, formats: true }
+    : undefined;
+}
+
+function log4jApi(context: FileContext, { receiver, method }: RawCall): ApiEntry | undefined {
   if (method === 'printf' && context.log4j) {
     return { api: 'log4j', printf: true, formats: true };
   }
-  if (LOG4J_METHODS.has(method) && context.formatters.has(receiver)) {
-    return { api: 'log4j', printf: true, formats: false };
-  }
+  return LOG4J_METHODS.has(method) && context.formatters.has(receiver)
+    ? { api: 'log4j', printf: true, formats: false }
+    : undefined;
+}
+
+function julApi(context: FileContext, call: RawCall): ApiEntry | undefined {
   return context.jul &&
-    call.parts.length === JUL_ARITY[method] &&
-    JUL_LEVEL.test(call.texts[0] ?? '')
+    call.parts.length === JUL_ARITY[call.method] &&
+    JUL_LEVEL.test(present(call.texts[0]))
     ? { api: 'jul', printf: false, formats: true }
     : undefined;
+}
+
+function apiOf(context: FileContext, call: RawCall): ApiEntry | undefined {
+  return jbossApi(context, call.method) ?? log4jApi(context, call) ?? julApi(context, call);
 }
 
 function formatIndex(scanned: Scanned, entry: ApiEntry, call: RawCall): number {
@@ -126,9 +139,7 @@ function fileContext(scanned: Scanned): FileContext {
     jboss: JBOSS_IMPORT.test(code),
     jul: JUL_IMPORT.test(code) && !LOG4J_LEVEL_IMPORT.test(code),
     log4j: LOG4J_IMPORT.test(code),
-    formatters: new Set(
-      [...code.matchAll(FORMATTER)].flatMap(([, name]) => (name === undefined ? [] : [name])),
-    ),
+    formatters: new Set([...code.matchAll(FORMATTER)].map(([, name]) => present(name))),
     declared: loggerNames(code),
   };
 }

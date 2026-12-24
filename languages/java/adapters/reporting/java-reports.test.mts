@@ -457,3 +457,33 @@ describe('ingestFormatCheck', () => {
     ]);
   });
 });
+
+describe('readJavaFindings of a build that skipped tools', () => {
+  it('reads neither Checkstyle nor the structure reports, nor the project-wide checks', () => {
+    const root = projectWithReports();
+    const rules = (options: Options) => [
+      ...new Set(
+        readJavaFindings(root, options).findings.map(({ tool, rule }) => `${tool}/${rule}`),
+      ),
+    ];
+    const all = rules({});
+    writeFileSync(path.join(rootReports(root), 'checkstyle-skipped.txt'), 'no JDK 21\n');
+    writeFileSync(path.join(rootReports(root), 'structure-skipped.txt'), 'no JDK 21\n');
+
+    const left = rules({ projectWide: false });
+
+    expect([
+      all.filter((rule) => !left.includes(rule)),
+      left.filter((rule) => !all.includes(rule)),
+    ]).toEqual([
+      [
+        'checkstyle/Indentation',
+        'checkstyle/LineLength',
+        'crap/crap-score-limit',
+        'duplicates/duplicate-clone',
+        'duplicates/duplicate-clone-size',
+      ],
+      ['checkstyle/tool-skipped', 'structure/tool-skipped', 'crap/tool-skipped'],
+    ]);
+  });
+});

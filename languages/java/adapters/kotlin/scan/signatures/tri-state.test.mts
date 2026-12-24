@@ -23,6 +23,11 @@ describe('triStateBooleans', () => {
     ],
     ['a return type', 'fun find(): Boolean? = null\n', [['TriStateBoolean', 1, 'find()']]],
     [
+      'a property on a last line without a newline',
+      'class P { var on: Boolean? = null }',
+      [['TriStateBoolean', 1, 'on']],
+    ],
+    [
       'a constructor property',
       'data class Options(val verbose: Boolean?, val quiet: Boolean)\n',
       [['TriStateBoolean', 1, 'Options(verbose)']],

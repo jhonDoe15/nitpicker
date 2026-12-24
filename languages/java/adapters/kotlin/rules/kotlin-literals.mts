@@ -1,9 +1,11 @@
-type Frame =
-  | { mode: 'code'; template: boolean; depth: number }
-  | { mode: 'block'; depth: number }
-  | { mode: 'string'; start: number };
+import { present } from '../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
+
+type CodeFrame = { mode: 'code'; template: boolean; depth: number };
+type BlockFrame = { mode: 'block'; depth: number };
+type StringFrame = { mode: 'string'; start: number };
+type Frame = CodeFrame | BlockFrame | StringFrame;
 type Mask = { source: string; code: string; literals: string[]; stack: Frame[] };
-type Reader = (state: Mask, index: number) => number;
+type Reader = (state: Mask, index: number, frame: CodeFrame) => number;
 
 const RAW_QUOTES = 3;
 const STRING_MODE = 'string';
@@ -43,7 +45,7 @@ function openRawString(state: Mask, index: number): number {
   const end = closing === -1 ? state.source.length : closing;
   openMode(state, { mode: STRING_MODE, start });
   closeString(state, start, end);
-  const quotes = /^"*/.exec(state.source.slice(end + RAW_QUOTES))?.[0] ?? '';
+  const quotes = present(/^"*/.exec(state.source.slice(end + RAW_QUOTES)))[0];
   return end + RAW_QUOTES + quotes.length;
 }
 
@@ -71,24 +73,17 @@ function readCharacter(state: Mask, index: number): number {
   return matched ? CHARACTER_LITERAL.lastIndex : index + 1;
 }
 
-function openBrace(state: Mask, index: number): number {
-  const top = state.stack.at(-1);
-  if (top?.mode === 'code') {
-    top.depth += 1;
-  }
+function openBrace(state: Mask, index: number, frame: CodeFrame): number {
+  frame.depth += 1;
   emit(state, '{');
   return index + 1;
 }
 
-function closeBrace(state: Mask, index: number): number {
-  const top = state.stack.at(-1);
-  if (top?.mode !== 'code') {
-    return index + 1;
-  }
-  if (top.template && top.depth === 0) {
+function closeBrace(state: Mask, index: number, frame: CodeFrame): number {
+  if (frame.template && frame.depth === 0) {
     state.stack.pop();
   } else {
-    top.depth -= 1;
+    frame.depth -= 1;
     emit(state, '}');
   }
   return index + 1;
@@ -104,27 +99,23 @@ const CODE_TOKENS: readonly (readonly [string, Reader])[] = [
   ['}', closeBrace],
 ];
 
-function readCode(state: Mask, index: number): number {
+function readCode(state: Mask, index: number, frame: CodeFrame): number {
   const token = CODE_TOKENS.find(([text]) => startsWith(state, index, text));
   if (token === undefined) {
-    emit(state, state.source[index] ?? '');
+    emit(state, state.source.charAt(index));
     return index + 1;
   }
-  return token[1](state, index);
+  return token[1](state, index, frame);
 }
 
-function readBlockComment(state: Mask, index: number): number {
-  const top = state.stack.at(-1);
-  if (top?.mode !== 'block') {
-    return index + 1;
-  }
+function readBlockComment(state: Mask, index: number, frame: BlockFrame): number {
   if (startsWith(state, index, '/*')) {
-    top.depth += 1;
+    frame.depth += 1;
     return index + 2;
   }
   if (startsWith(state, index, '*/')) {
-    top.depth -= 1;
-    if (top.depth === 0) {
+    frame.depth -= 1;
+    if (frame.depth === 0) {
       state.stack.pop();
     }
     return index + 2;
@@ -132,12 +123,7 @@ function readBlockComment(state: Mask, index: number): number {
   return index + 1;
 }
 
-function readStringBody(state: Mask, index: number): number {
-  const top = state.stack.at(-1);
-  if (top?.mode !== STRING_MODE) {
-    return index + 1;
-  }
-  const { start } = top;
+function readStringBody(state: Mask, index: number, { start }: StringFrame): number {
   if (startsWith(state, index, '\\')) {
     return index + 2;
   }
@@ -152,11 +138,15 @@ function readStringBody(state: Mask, index: number): number {
   return index + 1;
 }
 
-const READERS: Readonly<Record<Frame['mode'], Reader>> = {
-  code: readCode,
-  block: readBlockComment,
-  string: readStringBody,
-};
+function readFrame(state: Mask, index: number): number {
+  const frame = present(state.stack.at(-1));
+  if (frame.mode === 'code') {
+    return readCode(state, index, frame);
+  }
+  return frame.mode === 'block'
+    ? readBlockComment(state, index, frame)
+    : readStringBody(state, index, frame);
+}
 
 export function maskKotlinSource(source: string): { code: string; literals: string[] } {
   const state: Mask = {
@@ -168,7 +158,7 @@ export function maskKotlinSource(source: string): { code: string; literals: stri
   let next = 0;
   for (const { index } of source.matchAll(EVERY_CHARACTER)) {
     if (index >= next) {
-      next = READERS[state.stack.at(-1)?.mode ?? 'code'](state, index);
+      next = readFrame(state, index);
     }
   }
   return { code: state.code, literals: state.literals };
