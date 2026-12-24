@@ -1,0 +1,457 @@
+=== common
+--- src/main.ts
+import { NestFactory } from '@nestjs/core';
+import { ValidationPipe } from '@nestjs/common';
+import { Transport } from '@nestjs/microservices';
+import { AppModule } from './app.module';
+async function bootstrap() {
+  const app = await NestFactory.createMicroservice(AppModule, { transport: Transport.TCP });
+  app.useGlobalPipes(new ValidationPipe());
+  await app.listen();
+}
+bootstrap();
+--- src/app.module.ts
+import { Module } from '@nestjs/common';
+import { OrdersController } from './orders.controller';
+import { OrdersGateway } from './orders.gateway';
+@Module({ controllers: [OrdersController], providers: [OrdersGateway] })
+export class AppModule {}
+--- src/line.ts
+import { IsInt } from 'class-validator';
+export class Line {
+  @IsInt() amount: number;
+}
+--- src/order.ts
+import { IsString } from 'class-validator';
+export class Order {
+  @IsString() name: string;
+}
+--- src/orders.controller.ts
+import { Controller } from '@nestjs/common';
+import { MessagePattern, Payload } from '@nestjs/microservices';
+import { Order } from './order';
+@Controller()
+export class OrdersController {
+  @MessagePattern('create') create(@Payload() order: Order) {}
+}
+--- src/orders.gateway.ts
+import { WebSocketGateway } from '@nestjs/websockets';
+@WebSocketGateway()
+export class OrdersGateway {}
+=== a_microservice_without_a_pipe_checks_no_message
+--- src/main.ts
+import { NestFactory } from '@nestjs/core';
+import { MicroserviceOptions, Transport } from '@nestjs/microservices';
+import { AppModule } from './app.module';
+async function bootstrap() {
+  const app = await NestFactory.createMicroservice<MicroserviceOptions>(AppModule, { transport: Transport.TCP });
+  await app.listen();
+}
+bootstrap();
+!!! src/main.ts @ NestFactory.createMicroservice | unpiped Order
+=== nested_rules_of_a_message_are_followed
+--- src/order.ts
+import { IsArray, IsString } from 'class-validator';
+import { Line } from './line';
+export class Order {
+  @IsArray() lines: Line[];
+}
+export class Bill {
+  @IsArray() items: Line[];
+}
+export class Note {
+  @IsArray() parts: Line[];
+}
+--- src/orders.controller.ts
+import { Controller } from '@nestjs/common';
+import { Ctx, EventPattern, MessagePattern, Payload, RmqContext } from '@nestjs/microservices';
+import { Bill, Note, Order } from './order';
+@Controller()
+export class OrdersController {
+  @MessagePattern('create') create(@Payload() order: Order, @Ctx() context: RmqContext) {}
+  @EventPattern('billed') billed(@Payload('bill') bill: Bill) {}
+  @EventPattern({ name: 'noted' }) noted(note: Note) {}
+}
+!!! src/order.ts @ lines: Line | unnested lines Line list
+!!! src/order.ts @ items: Line | unnested items Line list
+!!! src/order.ts @ parts: Line | unnested parts Line list
+=== a_message_that_is_a_list_or_no_class_loses_its_rules
+--- src/orders.controller.ts
+import { Controller } from '@nestjs/common';
+import { MessagePattern, Payload } from '@nestjs/microservices';
+import { Line } from './line';
+import { Order } from './order';
+@Controller()
+export class OrdersController {
+  @MessagePattern('add') add(@Payload() lines: Line[]) {}
+  @MessagePattern('change') change(@Payload() changes: Partial<Order>) {}
+}
+!!! src/orders.controller.ts @ lines: Line | list Line
+!!! src/orders.controller.ts @ changes: Partial | mapped PartialType Order
+=== a_connected_microservice_does_not_take_over_the_pipes
+--- src/main.ts
+import { NestFactory } from '@nestjs/core';
+import { ValidationPipe } from '@nestjs/common';
+import { Transport } from '@nestjs/microservices';
+import { AppModule } from './app.module';
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule);
+  app.useGlobalPipes(new ValidationPipe());
+  app.connectMicroservice({ transport: Transport.TCP });
+  await app.startAllMicroservices();
+  await app.listen(3000);
+}
+bootstrap();
+!!! src/main.ts @ app.connectMicroservice | connected Order
+=== a_connected_microservice_that_refuses_the_settings_has_no_pipe
+--- src/main.ts
+import { NestFactory } from '@nestjs/core';
+import { ValidationPipe } from '@nestjs/common';
+import { MicroserviceOptions, Transport } from '@nestjs/microservices';
+import { AppModule } from './app.module';
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule);
+  app.useGlobalPipes(new ValidationPipe());
+  app.connectMicroservice<MicroserviceOptions>({ transport: Transport.TCP }, { inheritAppConfig: false });
+  await app.startAllMicroservices();
+}
+bootstrap();
+!!! src/main.ts @ app.connectMicroservice | connected Order
+=== a_pipe_provided_in_a_module_does_not_reach_a_connected_microservice
+--- src/app.module.ts
+import { Module, ValidationPipe } from '@nestjs/common';
+import { APP_PIPE } from '@nestjs/core';
+import { OrdersController } from './orders.controller';
+@Module({ controllers: [OrdersController], providers: [{ provide: APP_PIPE, useClass: ValidationPipe }] })
+export class AppModule {}
+--- src/main.ts
+import { NestFactory } from '@nestjs/core';
+import { Transport } from '@nestjs/microservices';
+import { AppModule } from './app.module';
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule);
+  app.connectMicroservice({ transport: Transport.TCP });
+  await app.startAllMicroservices();
+  await app.listen(3000);
+}
+bootstrap();
+!!! src/main.ts @ app.connectMicroservice | connected Order
+=== a_pipe_registered_after_the_connection_comes_too_late
+--- src/main.ts
+import { NestFactory } from '@nestjs/core';
+import { ValidationPipe } from '@nestjs/common';
+import { Transport } from '@nestjs/microservices';
+import { AppModule } from './app.module';
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule);
+  app.connectMicroservice({ transport: Transport.TCP }, { inheritAppConfig: true });
+  app.useGlobalPipes(new ValidationPipe());
+  await app.startAllMicroservices();
+  await app.listen(3000);
+}
+bootstrap();
+!!! src/main.ts @ app.connectMicroservice | late Order
+=== requests_and_messages_without_a_pipe_are_two_findings
+--- src/main.ts
+import { NestFactory } from '@nestjs/core';
+import { Transport } from '@nestjs/microservices';
+import { AppModule } from './app.module';
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule);
+  app.connectMicroservice({ transport: Transport.TCP });
+  await app.startAllMicroservices();
+  await app.listen(3000);
+}
+bootstrap();
+--- src/orders.controller.ts
+import { Body, Controller, Post } from '@nestjs/common';
+import { EventPattern, MessagePattern, Payload } from '@nestjs/microservices';
+import { Line } from './line';
+import { Order } from './order';
+@Controller()
+export class OrdersController {
+  @Post() add(@Body() line: Line) {}
+  @MessagePattern('create') create(@Payload() order: Order) {}
+  @EventPattern('counted') counted(@Payload() line: Line) {}
+}
+!!! src/main.ts @ NestFactory.create | unpiped Line
+!!! src/main.ts @ app.connectMicroservice | connected Line Order
+=== a_websocket_message_is_not_reached_by_the_pipes_of_the_application
+--- src/main.ts
+import { NestFactory } from '@nestjs/core';
+import { ValidationPipe } from '@nestjs/common';
+import { AppModule } from './app.module';
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule);
+  app.useGlobalPipes(new ValidationPipe());
+  await app.listen(3000);
+}
+bootstrap();
+--- src/orders.gateway.ts
+import { ConnectedSocket, MessageBody, SubscribeMessage, WebSocketGateway } from '@nestjs/websockets';
+import { Line } from './line';
+import { Order } from './order';
+@WebSocketGateway()
+export class OrdersGateway {
+  @SubscribeMessage('create') create(@ConnectedSocket() client: any, @MessageBody() order: Order) {}
+  @SubscribeMessage('part') part(@MessageBody('line') line: Line) {}
+  @SubscribeMessage('plain') plain(client: any, second: Order) {}
+}
+!!! src/orders.gateway.ts @ order: Order | gateway Order
+!!! src/orders.gateway.ts @ line: Line | gateway Line
+!!! src/orders.gateway.ts @ second: Order | gateway Order
+=== a_pipe_for_the_application_would_not_help_a_websocket_message
+--- src/main.ts
+import { NestFactory } from '@nestjs/core';
+import { AppModule } from './app.module';
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule);
+  await app.listen(3000);
+}
+bootstrap();
+--- src/orders.controller.ts
+import { Controller } from '@nestjs/common';
+@Controller()
+export class OrdersController {}
+--- src/orders.gateway.ts
+import { MessageBody, SubscribeMessage, WebSocketGateway } from '@nestjs/websockets';
+import { Order } from './order';
+@WebSocketGateway({ namespace: 'orders' })
+export class OrdersGateway {
+  @SubscribeMessage('create') create(@MessageBody() order: Order) {}
+}
+!!! src/orders.gateway.ts @ order: Order | gateway Order
+=== nested_rules_of_a_websocket_message_are_followed_behind_its_pipe
+--- src/order.ts
+import { IsArray } from 'class-validator';
+import { Line } from './line';
+export class Order {
+  @IsArray() lines: Line[];
+}
+--- src/orders.gateway.ts
+import { UsePipes, ValidationPipe } from '@nestjs/common';
+import { MessageBody, SubscribeMessage, WebSocketGateway } from '@nestjs/websockets';
+import { Order } from './order';
+@UsePipes(new ValidationPipe())
+@WebSocketGateway()
+export class OrdersGateway {
+  @SubscribeMessage('create') create(@MessageBody() order: Order) {}
+}
+!!! src/order.ts @ lines: Line | unnested lines Line list
+=== a_connected_microservice_that_inherits_the_pipes_checks_messages
+--- src/main.ts
+import { NestFactory } from '@nestjs/core';
+import { ValidationPipe } from '@nestjs/common';
+import { Transport } from '@nestjs/microservices';
+import { AppModule } from './app.module';
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule);
+  app.useGlobalPipes(new ValidationPipe());
+  app.connectMicroservice({ transport: Transport.TCP }, { inheritAppConfig: true });
+  await app.startAllMicroservices();
+  await app.listen(3000);
+}
+bootstrap();
+=== a_pipe_from_a_module_is_inherited_whatever_the_order
+--- src/app.module.ts
+import { Module, ValidationPipe } from '@nestjs/common';
+import { APP_PIPE } from '@nestjs/core';
+import { OrdersController } from './orders.controller';
+@Module({ controllers: [OrdersController], providers: [{ provide: APP_PIPE, useClass: ValidationPipe }] })
+export class AppModule {}
+--- src/main.ts
+import { NestFactory } from '@nestjs/core';
+import { Transport } from '@nestjs/microservices';
+import { AppModule } from './app.module';
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule);
+  app.connectMicroservice({ transport: Transport.TCP }, { inheritAppConfig: true });
+  await app.startAllMicroservices();
+}
+bootstrap();
+=== a_pipe_on_the_connected_microservice_itself_is_left_alone
+--- src/main.ts
+import { NestFactory } from '@nestjs/core';
+import { ValidationPipe } from '@nestjs/common';
+import { Transport } from '@nestjs/microservices';
+import { AppModule } from './app.module';
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule);
+  app.useGlobalPipes(new ValidationPipe());
+  const messages = app.connectMicroservice({ transport: Transport.TCP });
+  messages.useGlobalPipes(new ValidationPipe({ transform: true }));
+  await app.startAllMicroservices();
+}
+bootstrap();
+=== settings_that_stand_in_a_variable_are_unclear
+--- src/main.ts
+import { NestFactory } from '@nestjs/core';
+import { ValidationPipe } from '@nestjs/common';
+import { AppModule } from './app.module';
+import { hybrid, tcp } from './options';
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule);
+  app.useGlobalPipes(new ValidationPipe());
+  app.connectMicroservice(tcp, hybrid);
+  app.connectMicroservice(tcp, { ...hybrid });
+  await app.startAllMicroservices();
+}
+bootstrap();
+--- src/options.ts
+export const tcp = { transport: 0 };
+export const hybrid = { inheritAppConfig: true };
+=== a_message_handler_with_its_own_pipe_needs_no_other
+--- src/main.ts
+import { NestFactory } from '@nestjs/core';
+import { Transport } from '@nestjs/microservices';
+import { AppModule } from './app.module';
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule);
+  app.connectMicroservice({ transport: Transport.TCP });
+  await app.startAllMicroservices();
+}
+bootstrap();
+--- src/orders.controller.ts
+import { Controller, UsePipes, ValidationPipe } from '@nestjs/common';
+import { MessagePattern, Payload } from '@nestjs/microservices';
+import { Order } from './order';
+import { OrderPipe } from './order.pipe';
+@Controller()
+export class OrdersController {
+  @UsePipes(new ValidationPipe()) @MessagePattern('a') a(@Payload() order: Order) {}
+  @MessagePattern('b') b(@Payload(new ValidationPipe()) order: Order) {}
+  @MessagePattern('c') c(@Payload(OrderPipe) order: Order) {}
+}
+--- src/order.pipe.ts
+export class OrderPipe {
+  transform(value: unknown) { return value; }
+}
+=== a_connected_microservice_without_rules_to_run_is_left_alone
+--- src/main.ts
+import { NestFactory } from '@nestjs/core';
+import { ValidationPipe } from '@nestjs/common';
+import { Transport } from '@nestjs/microservices';
+import { AppModule } from './app.module';
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule);
+  app.useGlobalPipes(new ValidationPipe());
+  app.connectMicroservice({ transport: Transport.TCP });
+  await app.startAllMicroservices();
+  await app.listen(3000);
+}
+bootstrap();
+--- src/orders.controller.ts
+import { Body, Controller, Post } from '@nestjs/common';
+import { MessagePattern, Payload } from '@nestjs/microservices';
+import { Order } from './order';
+@Controller()
+export class OrdersController {
+  @Post() create(@Body() order: Order) {}
+  @MessagePattern('one') one(@Payload() data: { id: string }) {}
+  @MessagePattern('two') two(@Payload('id') id: string, second: Order) {}
+}
+=== a_websocket_handler_with_its_own_pipe_needs_no_other
+--- src/order.pipe.ts
+import { ValidationPipe } from '@nestjs/common';
+export class SocketValidationPipe extends ValidationPipe {}
+--- src/orders.gateway.ts
+import { UsePipes, ValidationPipe } from '@nestjs/common';
+import { MessageBody, SubscribeMessage, WebSocketGateway } from '@nestjs/websockets';
+import { Order } from './order';
+import { SocketValidationPipe } from './order.pipe';
+@WebSocketGateway()
+export class OrdersGateway {
+  @SubscribeMessage('a') @UsePipes(new ValidationPipe()) a(@MessageBody() order: Order) {}
+  @SubscribeMessage('b') @UsePipes(SocketValidationPipe) b(@MessageBody() order: Order) {}
+  @SubscribeMessage('c') c(@MessageBody(new ValidationPipe()) order: Order) {}
+}
+=== only_the_message_of_a_websocket_handler_is_read
+--- src/orders.gateway.ts
+import { ConnectedSocket, MessageBody, SubscribeMessage, WebSocketGateway } from '@nestjs/websockets';
+import { Order } from './order';
+@WebSocketGateway()
+export class OrdersGateway {
+  @SubscribeMessage('a') a(first: Order) {}
+  @SubscribeMessage('b') b(@MessageBody('id') id: string, other: Order) {}
+  @SubscribeMessage('c') c(@ConnectedSocket() client: Order) {}
+  handleConnection(client: any, order: Order) {}
+}
+=== jobs_and_events_inside_the_application_are_not_messages
+--- src/orders.gateway.ts
+import { Process, Processor } from '@nestjs/bull';
+import { OnEvent } from '@nestjs/event-emitter';
+import { Order } from './order';
+@Processor('orders')
+export class OrdersGateway {
+  @Process('create') create(order: Order) {}
+  @OnEvent('order.created') created(order: Order) {}
+}
+=== a_message_handler_without_a_pipe_is_reported_where_another_has_one
+--- src/main.ts
+import { NestFactory } from '@nestjs/core';
+import { Transport } from '@nestjs/microservices';
+import { AppModule } from './app.module';
+async function bootstrap() {
+  const app = await NestFactory.createMicroservice(AppModule, { transport: Transport.TCP });
+  await app.listen();
+}
+bootstrap();
+--- src/orders.controller.ts
+import { Controller, UsePipes, ValidationPipe } from '@nestjs/common';
+import { MessagePattern, Payload } from '@nestjs/microservices';
+import { Line } from './line';
+import { Order } from './order';
+@Controller()
+export class OrdersController {
+  @MessagePattern('create') @UsePipes(new ValidationPipe()) create(@Payload() order: Order) {}
+  @MessagePattern('add') add(@Payload() line: Line) {}
+}
+!!! src/orders.controller.ts @ line: Line | handler Line
+=== a_connection_that_waits_for_the_start_takes_a_later_pipe
+--- src/main.ts
+import { NestFactory } from '@nestjs/core';
+import { ValidationPipe } from '@nestjs/common';
+import { Transport } from '@nestjs/microservices';
+import { AppModule } from './app.module';
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule);
+  app.connectMicroservice({ transport: Transport.TCP }, { inheritAppConfig: true, deferInitialization: true });
+  app.useGlobalPipes(new ValidationPipe());
+  await app.startAllMicroservices();
+}
+bootstrap();
+=== a_pipe_set_up_in_another_file_may_come_before_the_connection
+--- src/setup.ts
+import { INestApplication, ValidationPipe } from '@nestjs/common';
+export const setup = (app: INestApplication) => app.useGlobalPipes(new ValidationPipe());
+--- src/main.ts
+import { NestFactory } from '@nestjs/core';
+import { Transport } from '@nestjs/microservices';
+import { AppModule } from './app.module';
+import { setup } from './setup';
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule);
+  setup(app);
+  app.connectMicroservice({ transport: Transport.TCP }, { inheritAppConfig: true });
+  await app.startAllMicroservices();
+}
+bootstrap();
+=== a_connection_made_in_another_file_may_come_after_the_pipe
+--- src/connect.ts
+import { INestApplication } from '@nestjs/common';
+import { Transport } from '@nestjs/microservices';
+export function connect(app: INestApplication) {
+  app.connectMicroservice({ transport: Transport.TCP }, { inheritAppConfig: true });
+}
+--- src/main.ts
+import { NestFactory } from '@nestjs/core';
+import { ValidationPipe } from '@nestjs/common';
+import { AppModule } from './app.module';
+import { connect } from './connect';
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule);
+  app.useGlobalPipes(new ValidationPipe());
+  connect(app);
+  await app.startAllMicroservices();
+}
+bootstrap();

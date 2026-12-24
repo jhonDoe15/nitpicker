@@ -1,0 +1,378 @@
+=== a_repository_with_four_applications_and_shared_request_classes
+--- tsconfig.json
+{
+  "compilerOptions": {
+    "strict": true,
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "baseUrl": ".",
+    "paths": { "@shop/contracts": ["libs/contracts/src/index.ts"], "@shop/common": ["libs/common/src/index.ts"] }
+  }
+}
+--- libs/common/src/index.ts
+export * from './current-user';
+export * from './configure';
+export { OrderDto as LegacyOrderDto } from '@shop/contracts';
+--- libs/common/src/current-user.ts
+import { createParamDecorator, ExecutionContext } from '@nestjs/common';
+export const CurrentUser = createParamDecorator(
+  (field: string | undefined, context: ExecutionContext) => {
+    const user = context.switchToHttp().getRequest().user;
+    return field ? user?.[field] : user;
+  },
+);
+--- libs/common/src/configure.ts
+import helmet from 'helmet';
+import { INestApplication } from '@nestjs/common';
+/** Security headers. Each application registers its own `new ValidationPipe()` with `useGlobalPipes`. */
+export function secure(app: INestApplication): void {
+  app.use(helmet());
+  app.enableCors({ origin: true });
+}
+--- libs/contracts/src/index.ts
+export * from './address.dto';
+export * from './order.dto';
+export * from './refund.dto';
+--- libs/contracts/src/address.dto.ts
+import { IsOptional, IsString, Length } from 'class-validator';
+export class AddressDto {
+  @IsString() street!: string;
+  @IsString() @Length(2, 2) country!: string;
+  @IsOptional() @IsString() note?: string;
+}
+--- libs/contracts/src/order.dto.ts
+import { ArrayNotEmpty, IsArray, IsInt, IsOptional, IsString, Min, ValidateNested } from 'class-validator';
+import { Type } from 'class-transformer';
+import { ApiProperty, OmitType, PartialType } from '@nestjs/swagger';
+import { AddressDto } from './address.dto';
+export class OrderLineDto {
+  @IsString() sku!: string;
+  @IsInt() @Min(1) amount!: number;
+}
+export class OrderDto {
+  @ApiProperty({ type: [OrderLineDto] })
+  @IsArray()
+  @ArrayNotEmpty()
+  @ValidateNested({ each: true })
+  @Type(() => OrderLineDto)
+  lines!: OrderLineDto[];
+
+  @ApiProperty({ type: AddressDto })
+  @ValidateNested()
+  @Type(() => AddressDto)
+  shipping!: AddressDto;
+
+  @ApiProperty({ type: AddressDto, required: false })
+  @IsOptional()
+  billing?: AddressDto;
+}
+export class UpdateOrderDto extends PartialType(OmitType(OrderDto, ['lines'] as const)) {
+  @IsOptional() @IsString() reason?: string;
+}
+--- libs/contracts/src/refund.dto.ts
+import { IsInt, IsString, Min, ValidateNested } from 'class-validator';
+import { OrderLineDto } from './order.dto';
+export class RefundDto {
+  @IsString() orderId!: string;
+  @IsInt() @Min(1) cents!: number;
+  @ValidateNested({ each: true }) returned!: OrderLineDto[];
+}
+export class RefundDecidedDto {
+  @IsString() refundId!: string;
+}
+--- apps/api/src/main.ts
+import { ValidationPipe } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+import { secure } from '@shop/common';
+import { ApiModule } from './api.module';
+async function bootstrap(): Promise<void> {
+  const app = await NestFactory.create(ApiModule, { bufferLogs: true });
+  secure(app);
+  app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
+  await app.listen(process.env.PORT ?? 3000);
+}
+void bootstrap();
+--- apps/api/src/api.module.ts
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { OrdersModule } from './orders/orders.module';
+@Module({ imports: [ConfigModule.forRoot(), OrdersModule] })
+export class ApiModule {}
+--- apps/api/src/orders/orders.module.ts
+import { Module } from '@nestjs/common';
+import { OrdersController } from './orders.controller';
+import { OrdersGateway } from './orders.gateway';
+@Module({ controllers: [OrdersController], providers: [OrdersGateway] })
+export class OrdersModule {}
+--- apps/api/src/orders/orders.controller.ts
+import { Body, Controller, Get, Param, ParseArrayPipe, Patch, Post, Put, Query } from '@nestjs/common';
+import { CurrentUser } from '@shop/common';
+import { AddressDto, OrderDto, OrderLineDto, UpdateOrderDto } from '@shop/contracts';
+@Controller('orders')
+export class OrdersController {
+  @Post()
+  create(@CurrentUser('id') userId: string, @Body() order: OrderDto) {
+    return { userId, order };
+  }
+  @Patch(':id')
+  update(@Param('id') id: string, @Body() changes: UpdateOrderDto) {
+    return { id, changes };
+  }
+  @Patch(':id/shipping')
+  move(@Param('id') id: string, @Body() shipping: Partial<AddressDto>) {
+    return { id, shipping };
+  }
+  @Put(':id/lines')
+  replace(@Param('id') id: string, @Body(new ParseArrayPipe({ items: OrderLineDto })) lines: OrderLineDto[]) {
+    return { id, lines };
+  }
+  @Get()
+  list(@Query('page') page: string | undefined, @Query() near?: AddressDto) {
+    return { page, near };
+  }
+  @Get('search')
+  search(@Query() wanted: AddressDto | undefined) {
+    return wanted;
+  }
+}
+--- apps/api/src/orders/orders.gateway.ts
+import { ConnectedSocket, MessageBody, SubscribeMessage, WebSocketGateway } from '@nestjs/websockets';
+import { UsePipes, ValidationPipe } from '@nestjs/common';
+import { OrderLineDto, RefundDecidedDto } from '@shop/contracts';
+@WebSocketGateway({ namespace: 'orders' })
+export class OrdersGateway {
+  @SubscribeMessage('reserve')
+  reserve(@ConnectedSocket() client: { id: string }, @MessageBody() line: OrderLineDto) {
+    return { client: client.id, line };
+  }
+  @UsePipes(new ValidationPipe())
+  @SubscribeMessage('decided')
+  decided(@MessageBody() decision: RefundDecidedDto) {
+    return decision;
+  }
+}
+--- apps/worker/src/main.ts
+import { ValidationPipe } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+import { MicroserviceOptions, Transport } from '@nestjs/microservices';
+import { WorkerModule } from './worker.module';
+async function bootstrap(): Promise<void> {
+  const app = await NestFactory.create(WorkerModule);
+  app.useGlobalPipes(new ValidationPipe({ forbidUnknownValues: true }));
+  app.connectMicroservice<MicroserviceOptions>({
+    transport: Transport.RMQ,
+    options: { urls: ['amqp://localhost'], queue: 'refunds' },
+  });
+  await app.startAllMicroservices();
+  await app.listen(3002);
+}
+void bootstrap();
+--- apps/worker/src/worker.module.ts
+import { Module } from '@nestjs/common';
+import { RefundsController } from './refunds.controller';
+@Module({ controllers: [RefundsController] })
+export class WorkerModule {}
+--- apps/worker/src/refunds.controller.ts
+import { Controller, Get } from '@nestjs/common';
+import { Ctx, EventPattern, MessagePattern, Payload, RmqContext } from '@nestjs/microservices';
+import { RefundDecidedDto, RefundDto } from '@shop/contracts';
+@Controller()
+export class RefundsController {
+  @Get('health') health() {
+    return 'ok';
+  }
+  @MessagePattern('refund.create')
+  create(@Payload() refund: RefundDto, @Ctx() context: RmqContext) {
+    return { refund, context };
+  }
+  @EventPattern('refund.decided')
+  decided(@Payload() decision: RefundDecidedDto) {
+    return decision;
+  }
+}
+--- apps/refunds/src/main.ts
+import { ValidationPipe } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+import { Transport } from '@nestjs/microservices';
+import { RefundsModule } from './refunds.module';
+async function bootstrap(): Promise<void> {
+  const app = await NestFactory.createMicroservice(RefundsModule, { transport: Transport.TCP });
+  app.useGlobalPipes(new ValidationPipe());
+  await app.listen();
+}
+void bootstrap();
+--- apps/refunds/src/refunds.module.ts
+import { Module } from '@nestjs/common';
+import { MessagePattern, Payload } from '@nestjs/microservices';
+import { Controller } from '@nestjs/common';
+import { RefundDto } from '@shop/contracts';
+@Controller()
+export class RefundsController {
+  @MessagePattern('refund.check') check(@Payload() refund: RefundDto) {
+    return refund.cents > 0;
+  }
+}
+@Module({ controllers: [RefundsController] })
+export class RefundsModule {}
+--- apps/admin/src/main.ts
+import { NestFactory } from '@nestjs/core';
+import { secure } from '@shop/common';
+import { AdminModule } from './admin.module';
+async function bootstrap(): Promise<void> {
+  const app = await NestFactory.create(AdminModule);
+  secure(app);
+  await app.listen(3003);
+}
+void bootstrap();
+--- apps/admin/src/admin.module.ts
+import { Module } from '@nestjs/common';
+import { AdminController } from './admin.controller';
+@Module({ controllers: [AdminController] })
+export class AdminModule {}
+--- apps/admin/src/admin.controller.ts
+import { Body, Controller, Delete, Param, Post } from '@nestjs/common';
+import { CurrentUser } from '@shop/common';
+import { AddressDto, RefundDecidedDto } from '@shop/contracts';
+@Controller('admin')
+export class AdminController {
+  @Post('refunds')
+  decide(@CurrentUser() user: { id: string }, @Body() decision: RefundDecidedDto) {
+    return { user, decision };
+  }
+  @Post('warehouses')
+  add(@Body('address') address: AddressDto) {
+    return address;
+  }
+  @Delete(':id')
+  remove(@Param('id') id: string) {
+    return id;
+  }
+}
+--- tools/openapi.ts
+import { writeFileSync } from 'node:fs';
+import { NestFactory } from '@nestjs/core';
+import { AdminModule } from '../apps/admin/src/admin.module';
+async function write(): Promise<void> {
+  const app = await NestFactory.create(AdminModule, { logger: false });
+  writeFileSync('admin.json', '{}');
+  await app.close();
+}
+void write();
+!!! libs/contracts/src/order.dto.ts @ billing?: AddressDto | unnested billing AddressDto
+!!! libs/contracts/src/refund.dto.ts @ returned!: OrderLineDto | untyped returned OrderLineDto
+!!! apps/api/src/orders/orders.controller.ts @ shipping: Partial | mapped PartialType AddressDto
+!!! apps/api/src/orders/orders.controller.ts @ wanted: AddressDto | nullish AddressDto
+!!! apps/api/src/orders/orders.gateway.ts @ line: OrderLineDto | gateway OrderLineDto
+!!! apps/worker/src/main.ts @ app.connectMicroservice | connected RefundDecidedDto RefundDto
+!!! apps/admin/src/main.ts @ NestFactory.create | unpiped AddressDto RefundDecidedDto
+=== an_application_that_puts_its_pipes_on_single_handlers
+--- src/main.ts
+import { NestFactory } from '@nestjs/core';
+import cookieParser from 'cookie-parser';
+import { AppModule } from './app.module';
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule);
+  app.use(cookieParser());
+  await app.listen(3000);
+}
+bootstrap();
+--- src/app.module.ts
+import { Module } from '@nestjs/common';
+import { UsersModule } from './users/users.module';
+@Module({ imports: [UsersModule] })
+export class AppModule {}
+--- src/auth.decorator.ts
+import { applyDecorators, SetMetadata, UseGuards } from '@nestjs/common';
+import { AuthGuard } from '@nestjs/passport';
+export const Auth = (...roles: string[]) => applyDecorators(SetMetadata('roles', roles), UseGuards(AuthGuard('jwt')));
+--- src/users/users.module.ts
+import { forwardRef, Module } from '@nestjs/common';
+import { AppModule } from '../app.module';
+import { ProfilesResolver } from './profiles.resolver';
+import { UsersController } from './users.controller';
+@Module({ imports: [forwardRef(() => AppModule)], controllers: [UsersController], providers: [ProfilesResolver] })
+export class UsersModule {}
+--- src/users/user.dto.ts
+import { IsArray, IsEmail, IsIn, IsOptional, IsString, MinLength, ValidateNested } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+export class PhoneDto {
+  @IsString() number: string;
+}
+export class RoleDto {
+  @IsIn(['admin', 'reader']) name: string;
+}
+export class ProfileDto {
+  @IsOptional() @IsString() bio?: string;
+  @IsArray() numbers: PhoneDto[];
+}
+export class CreateUserDto {
+  @IsEmail() email: string;
+  @MinLength(12) password: string;
+  @ValidateNested({ each: true }) @Type(() => RoleDto) roles: RoleDto[];
+  @IsArray() @Transform(({ value }) => value.map(readPhone)) phones: PhoneDto[];
+}
+export class LoginDto {
+  @IsEmail() email: string;
+  @IsString() password: string;
+}
+function readPhone(number: string): PhoneDto {
+  return Object.assign(new PhoneDto(), { number });
+}
+--- src/users/users.controller.ts
+import { Body, Controller, Param, Post, Put, UsePipes, ValidationPipe } from '@nestjs/common';
+import { Auth } from '../auth.decorator';
+import { CreateUserDto, LoginDto, ProfileDto, RoleDto } from './user.dto';
+import { UserPipe } from './user.pipe';
+@Controller('users')
+export class UsersController {
+  @Post()
+  @UsePipes(new ValidationPipe({ transform: true }))
+  create(@Body() user: CreateUserDto) {
+    return user.email;
+  }
+  @Post('login')
+  login(@Body(new ValidationPipe()) credentials: LoginDto) {
+    return credentials.email;
+  }
+  @Auth('admin')
+  @Put(':id/role')
+  setRole(@Param('id') id: string, @Body() role: RoleDto) {
+    return { id, role };
+  }
+  @Put(':id/profile')
+  @UsePipes(ValidationPipe)
+  setProfile(@Param('id') id: string, @Body() profile: ProfileDto) {
+    return { id, profile };
+  }
+  @Post('import')
+  @UsePipes(UserPipe)
+  importOne(@Body() user: CreateUserDto) {
+    return user;
+  }
+}
+--- src/users/user.pipe.ts
+import { Injectable, PipeTransform } from '@nestjs/common';
+@Injectable()
+export class UserPipe implements PipeTransform {
+  transform(value: { email?: string }) {
+    return { ...value, email: value.email?.toLowerCase() };
+  }
+}
+--- src/users/profiles.resolver.ts
+import { Args, Mutation, Resolver } from '@nestjs/graphql';
+import { IsUrl } from 'class-validator';
+import { Field, InputType } from '@nestjs/graphql';
+@InputType()
+export class AvatarInput {
+  @Field() @IsUrl() url: string;
+}
+@Resolver()
+export class ProfilesResolver {
+  @Mutation(() => Boolean)
+  setAvatar(@Args('avatar') avatar: AvatarInput) {
+    return avatar.url.length > 0;
+  }
+}
+!!! src/users/user.dto.ts @ numbers: PhoneDto | unnested numbers PhoneDto list
+!!! src/users/users.controller.ts @ role: RoleDto | handler RoleDto
+!!! src/users/profiles.resolver.ts @ avatar: AvatarInput | handler AvatarInput

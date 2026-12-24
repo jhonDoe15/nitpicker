@@ -1,5 +1,8 @@
 //! Small NestJS applications for the tests of `skipped-request-validation`.
 #![allow(dead_code)]
+pub mod cases;
+pub mod messages;
+
 use std::path::PathBuf;
 use std::process::Command;
 
