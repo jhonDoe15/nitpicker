@@ -15,6 +15,7 @@ export const HYGIENE_RULE_IDS = {
   migrationChanged: 'migration-changed',
   migrationNotNull: 'migration-not-null',
   persistedEnumChanged: 'persisted-enum-changed',
+  testMirrorsImplementation: 'test-mirrors-implementation',
   startSchemaPush: 'start-schema-push',
   foreignKeyIndex: 'foreign-key-index',
   fieldLimitMismatch: 'field-limit-mismatch',
@@ -142,6 +143,13 @@ export const HYGIENE_RULES: RuleEntry[] = [
     check: REPOSITORY_HYGIENE,
     limit:
       'an enum that a Java JPA entity stores, changed so that stored rows read as another constant or no longer load, with no migration of the change rewriting the column',
+    enforcedBy: EVERY_LANGUAGE,
+  },
+  {
+    id: HYGIENE_RULE_IDS.testMirrorsImplementation,
+    check: REPOSITORY_HYGIENE,
+    limit:
+      'a Java test whose expected value repeats the expression the method under test returns, with two or more operations',
     enforcedBy: EVERY_LANGUAGE,
   },
   {
