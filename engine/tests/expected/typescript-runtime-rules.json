@@ -6748,5 +6748,122 @@
   "Give execFile a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
   25,
   49
+ ],
+ [
+  "no-inherited-git-environment/07.test.ts",
+  "nitpicker/require-process-timeout",
+  10,
+  1,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  10,
+  57
+ ],
+ [
+  "no-inherited-git-environment/07.test.ts",
+  "nitpicker/require-process-timeout",
+  11,
+  1,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  11,
+  71
+ ],
+ [
+  "no-inherited-git-environment/07.test.ts",
+  "nitpicker/require-process-timeout",
+  12,
+  1,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  12,
+  53
+ ],
+ [
+  "no-inherited-git-environment/07.test.ts",
+  "nitpicker/require-process-timeout",
+  13,
+  1,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  13,
+  74
+ ],
+ [
+  "no-inherited-git-environment/07.test.ts",
+  "nitpicker/require-process-timeout",
+  14,
+  1,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  14,
+  63
+ ],
+ [
+  "no-inherited-git-environment/07.test.ts",
+  "nitpicker/require-process-timeout",
+  3,
+  1,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  3,
+  45
+ ],
+ [
+  "no-inherited-git-environment/07.test.ts",
+  "nitpicker/require-process-timeout",
+  4,
+  1,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  4,
+  54
+ ],
+ [
+  "no-inherited-git-environment/07.test.ts",
+  "nitpicker/require-process-timeout",
+  5,
+  1,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  5,
+  69
+ ],
+ [
+  "no-inherited-git-environment/07.test.ts",
+  "nitpicker/require-process-timeout",
+  6,
+  1,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  6,
+  66
+ ],
+ [
+  "no-inherited-git-environment/07.test.ts",
+  "nitpicker/require-process-timeout",
+  7,
+  1,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  7,
+  45
+ ],
+ [
+  "no-inherited-git-environment/07.test.ts",
+  "nitpicker/require-process-timeout",
+  8,
+  1,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  8,
+  52
+ ],
+ [
+  "no-inherited-git-environment/07.test.ts",
+  "nitpicker/require-process-timeout",
+  9,
+  1,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  9,
+  66
+ ],
+ [
+  "no-inherited-git-environment/08.test.ts",
+  "nitpicker/require-process-timeout",
+  3,
+  1,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  3,
+  44
  ]
 ]
