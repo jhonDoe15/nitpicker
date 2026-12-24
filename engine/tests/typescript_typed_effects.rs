@@ -158,6 +158,11 @@ fn loop_rules_match_the_plugin_on_the_fixture_project() {
 }
 
 #[test]
+fn fan_out_rule_follows_a_helper_into_another_file() {
+    compare("typescript-typed-fan-out", &["unbounded-fan-out"]);
+}
+
+#[test]
 fn batch_suggestions_match_the_plugin_on_the_fixture_project() {
     compare("typescript-typed-batches", &["no-io-in-loop"]);
 }

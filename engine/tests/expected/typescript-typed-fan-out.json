@@ -1,0 +1,38 @@
+[
+ [
+  "f01/src/imported-function.ts",
+  "nitpicker/unbounded-fan-out",
+  4,
+  9,
+  "Promise.all starts sendMail() (which calls `fetch()`) for every element of `addresses` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  4,
+  67
+ ],
+ [
+  "f01/src/renamed-export.ts",
+  "nitpicker/unbounded-fan-out",
+  4,
+  9,
+  "Promise.all starts deliver() (which calls `fetch()`) for every element of `addresses` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  4,
+  44
+ ],
+ [
+  "f01/src/injected-client.ts",
+  "nitpicker/unbounded-fan-out",
+  11,
+  12,
+  "Promise.all starts this.position() (which calls `this.geo.locate()`) for every element of `addresses` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  11,
+  75
+ ],
+ [
+  "f01/src/collected-in-a-loop.ts",
+  "nitpicker/unbounded-fan-out",
+  8,
+  9,
+  "Promise.all starts sendMail() (which calls `fetch()`) for every element of `addresses` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  8,
+  29
+ ]
+]
