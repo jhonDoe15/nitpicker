@@ -6,10 +6,16 @@ import { engineEnvironment } from '../../../engine/engine-environment.config.mts
 import { runEngineSync, writtenFile } from '../../../engine/engine-run.mts';
 import { TOOL_RUN_CEILING_MS } from '../../../processes/deadlines.mts';
 import { fieldOf, listOf, parseJson, textOf } from '../../../values/readers.mts';
+import { HYGIENE_RULE_IDS } from '../../../project-rules/hygiene-rules.mts';
 import { exceptionHint } from '../../rules.mts';
 import { isMigrationFile } from '../migration-files.mts';
 import type { RepositoryContext } from '../../check-types.mts';
 import type { Finding } from '../../../values/findings.mts';
+
+const FORWARDED = new Set<string>([
+  HYGIENE_RULE_IDS.migrationChanged,
+  HYGIENE_RULE_IDS.migrationNotNull,
+]);
 
 type Trees = Required<
   Pick<RepositoryContext, 'projectRoot' | 'files' | 'baselineRoot' | 'baseFiles'>
@@ -60,7 +66,10 @@ export function engineMigrationFindings(
   ) {
     return [];
   }
-  return engineRows(binary, { projectRoot, files, baselineRoot, baseFiles }).map((row) => {
+  const rows = engineRows(binary, { projectRoot, files, baselineRoot, baseFiles }).filter((row) =>
+    FORWARDED.has(textOf(fieldOf(row, 'rule'))),
+  );
+  return rows.map((row) => {
     const rule = textOf(fieldOf(row, 'rule'));
     const file = textOf(fieldOf(row, 'file'));
     const message = textOf(fieldOf(row, 'message'));
