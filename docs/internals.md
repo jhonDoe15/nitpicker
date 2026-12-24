@@ -962,6 +962,12 @@ row.
   `constant` is a `const` or `readonly` value that is no function. A `readonly` property without a value is a
   `constant`.
 
+For Rust, the same `rust --depth` call also writes `design: { types, callables }`, which `repeated-policy-decision`
+reads (`engine/src/rust/design/`). `types` are the enums declared in modules outside test code. `callables` are the
+functions with an or-pattern, in a `match` arm or a `matches!`, whose alternatives are all whole variants of one of
+those enums, found through the [crate model](#engine-code-model-enginesrccontext). An arm with a guard, a literal or
+constant inside a variant, or a name that does not resolve is left out, as are matches inside other macros.
+
 The Java design facts bundle (`produceDesignFacts`) carries the rows as `depth`, from one `context` call over the
 same main files as the design program (paths normalized as the program writes them), for Gradle and Maven alike.
 With the engine off or missing, or when the call fails, the list is empty, so `shallow-module` makes no finding and

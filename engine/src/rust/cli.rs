@@ -115,7 +115,9 @@ pub fn run(rest: &[String]) {
         extra.insert("functions".into(), serde_json::to_value(functions).expect("json"));
         extra.insert("duplicates".into(), duplicates.into());
         if modelled {
-            extra.insert("depth".into(), serde_json::to_value(depth(&given.files)).expect("json"));
+            let listed = listed(&given.files);
+            extra.insert("depth".into(), serde_json::to_value(depth(&listed)).expect("json"));
+            extra.insert("design".into(), serde_json::to_value(super::design::facts(&listed)).expect("json"));
         }
         if graphed {
             extra.insert("imports".into(), imports(&given.files).into());
@@ -126,12 +128,12 @@ pub fn run(rest: &[String]) {
     eprintln!("{} files, {} lines, {} findings, {} functions, {} duplicates; {:.0} ms", result.files, result.lines, result.findings.len(), result.functions.len(), result.duplicates.len(), started.elapsed().as_secs_f64() * 1e3);
 }
 
-fn depth(files: &[(String, String)]) -> Vec<crate::context::depth::Depth> {
-    let listed: Vec<super::context::Listed> = files
-        .iter()
-        .map(|(path, shown)| super::context::Listed { path: PathBuf::from(path), shown: shown.clone() })
-        .collect();
-    let model = super::context::model(&listed);
+fn listed(files: &[(String, String)]) -> Vec<super::context::Listed> {
+    files.iter().map(|(path, shown)| super::context::Listed { path: PathBuf::from(path), shown: shown.clone() }).collect()
+}
+
+fn depth(listed: &[super::context::Listed]) -> Vec<crate::context::depth::Depth> {
+    let model = super::context::model(listed);
     crate::context::depth::depths(&model.units, &model.incomplete)
 }
 
