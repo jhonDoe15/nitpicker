@@ -123,3 +123,12 @@ export async function rename(id: string, name: string) {
   const user = await db.user.findUnique({ where: { id } }).catch(() => null);
   await db.user.update({ where: { id }, data: { ...user, name } });
 }
+=== a status that does not say done
+--- src/runs.ts
+import { db } from './db';
+import { cancelStep, listSteps } from './steps';
+export async function fail(id: string) {
+  const steps = await listSteps(id).catch(() => []);
+  for (const step of steps) await cancelStep(step.id);
+  await db.run.update({ where: { id }, data: { status: 'failed' } });
+}
