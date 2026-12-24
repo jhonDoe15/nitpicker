@@ -1,8 +1,13 @@
 package nitpicker.designfacts;
 
 import java.nio.file.Path;
-import java.util.*;
-import javax.tools.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import javax.tools.Diagnostic;
+import javax.tools.DiagnosticListener;
+import javax.tools.FileObject;
+import javax.tools.JavaFileObject;
 
 public final class ParseErrors implements DiagnosticListener<JavaFileObject> {
   private final Path root;
