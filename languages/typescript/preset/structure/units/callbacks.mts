@@ -147,6 +147,15 @@ function isMethodOfObject(node: FunctionLike): boolean {
   return ts.isMethodDeclaration(node) && ts.isObjectLiteralExpression(node.parent);
 }
 
+function isJsxValue(node: TypeScript.Node): boolean {
+  const holder = parentOf(node);
+  return (
+    ts.isJsxExpression(node) &&
+    holder !== undefined &&
+    (ts.isJsxAttribute(holder) || ts.isJsxElement(holder) || ts.isJsxFragment(holder))
+  );
+}
+
 function surroundingsOf(node: FunctionLike): Surroundings | undefined {
   if (isMethodOfObject(node)) {
     return { declared: undefined, checked: [] };
@@ -162,7 +171,7 @@ function surroundingsOf(node: FunctionLike): Surroundings | undefined {
   if (ts.isCallExpression(parent) || ts.isNewExpression(parent)) {
     return parent.expression === top ? undefined : { declared: undefined, checked };
   }
-  if (ts.isPropertyAssignment(parent) && parent.initializer === top) {
+  if (isJsxValue(parent) || (ts.isPropertyAssignment(parent) && parent.initializer === top)) {
     return { declared: undefined, checked };
   }
   if (

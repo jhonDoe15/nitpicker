@@ -133,6 +133,8 @@ fn surroundings<'a>(shape: &Shape<'_, 'a>, index: u32) -> Option<Surroundings<'a
         AstKind::CallExpression(call) if !is_top(call.callee.span()) => {}
         AstKind::NewExpression(call) if !is_top(call.callee.span()) => {}
         AstKind::ObjectProperty(property) if is_top(property.value.span()) => {}
+        AstKind::JSXExpressionContainer(_)
+            if matches!(shape.parent_kind(parent), Some(AstKind::JSXAttribute(_) | AstKind::JSXElement(_) | AstKind::JSXFragment(_))) => {}
         AstKind::VariableDeclarator(declarator) => {
             found.declared = declarator.type_annotation.as_ref().map(|written| &written.type_annotation);
         }

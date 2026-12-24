@@ -117,7 +117,7 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   function. The message of each finding prints the entry. See [Exceptions for rules nitpicker
   adds](../usage.md#exceptions-for-rules-nitpicker-adds).
 - `function-parameters-limit` leaves alone a parameter list that somebody else's type fixes. In a TypeScript file, an
-  arrow function, function expression or object method given to a call, held by an object, or assigned to a variable or
+  arrow function, function expression or object method given to a call or to a JSX prop, held by an object, or assigned to a variable or
   class property is not counted when none of its parameters has a type, a default or `...`, or when the variable or
   property is annotated with a named type (`: ErrorRequestHandler`). An annotation written out in place, or naming a
   type alias or interface of the same file, is still counted, since it can be changed there. A four-parameter function
