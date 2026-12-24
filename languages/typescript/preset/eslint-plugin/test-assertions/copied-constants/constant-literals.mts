@@ -24,7 +24,10 @@ function isWrapper(
 }
 
 function unwrapped(node: TypeScript.Node): TypeScript.Node {
-  return chainOf(node, (link) => (isWrapper(link) ? link.expression : undefined)).at(-1) ?? node;
+  return chainOf(node, (link) => (isWrapper(link) ? link.expression : undefined)).reduce(
+    (_, link) => link,
+    node,
+  );
 }
 
 function numberOf(node: TypeScript.Node): number | undefined {

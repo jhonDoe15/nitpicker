@@ -47,16 +47,11 @@ function isProcessEnv(node: Target | undefined): node is ProcessEnv {
   );
 }
 
-export function targetKey(sourceCode: SourceCode, target: Target | undefined): string | undefined {
-  if (isProcessEnv(target)) {
-    return isUnshadowed(sourceCode, target.object) ? ENV_KEY : undefined;
-  }
-  if (target?.type !== AST_NODE_TYPES.MemberExpression) {
-    return undefined;
-  }
-  if (isProcessEnv(target.object)) {
-    return isUnshadowed(sourceCode, target.object.object) ? ENV_KEY : undefined;
-  }
+function envKey(sourceCode: SourceCode, env: ProcessEnv): string | undefined {
+  return isUnshadowed(sourceCode, env.object) ? ENV_KEY : undefined;
+}
+
+function memberTargetKey(sourceCode: SourceCode, target: SyntheticMember): string | undefined {
   const { object } = target;
   if (object.type !== AST_NODE_TYPES.Identifier || !isUnshadowed(sourceCode, object)) {
     return undefined;
@@ -67,6 +62,18 @@ export function targetKey(sourceCode: SourceCode, target: Target | undefined): s
   return OVERRIDDEN_OBJECTS.has(object.name)
     ? `${object.name}.${memberKeyOf(target, COMPUTED_KEY)}`
     : undefined;
+}
+
+export function targetKey(sourceCode: SourceCode, target: Target | undefined): string | undefined {
+  if (isProcessEnv(target)) {
+    return envKey(sourceCode, target);
+  }
+  if (target?.type !== AST_NODE_TYPES.MemberExpression) {
+    return undefined;
+  }
+  return isProcessEnv(target.object)
+    ? envKey(sourceCode, target.object)
+    : memberTargetKey(sourceCode, target);
 }
 
 const WRITING_CALLS = new Set([
