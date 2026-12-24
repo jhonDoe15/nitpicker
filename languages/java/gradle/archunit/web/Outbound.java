@@ -34,7 +34,8 @@ final class Outbound {
   static Set<JavaCodeUnit> of(JavaClass type, boolean entity) {
     Set<JavaCodeUnit> senders =
         type.getCodeUnits().stream()
-            .filter(unit -> sends(unit, entity) || handsOver(unit, entity))
+            .filter(
+                unit -> sends(unit, entity) || handsOver(unit, entity) || sendsAbove(unit, entity))
             .collect(Collectors.toSet());
     if (senders.isEmpty()) {
       return Set.of();
@@ -91,6 +92,17 @@ final class Outbound {
         .map(JavaCodeUnitAccess::getTargetOwner)
         .filter(made -> !made.equals(type) && Spring.owner(made).equals(Spring.owner(type)))
         .anyMatch(made -> made.getCodeUnits().stream().anyMatch(inner -> sends(inner, entity)));
+  }
+
+  private static boolean sendsAbove(JavaCodeUnit unit, boolean entity) {
+    JavaClass type = unit.getOwner();
+    Set<JavaClass> related = new HashSet<>(type.getAllRawSuperclasses());
+    related.add(type);
+    return targets(unit)
+        .filter(call -> related.contains(call.getTargetOwner()))
+        .flatMap(call -> call.getTarget().resolveMember().stream())
+        .filter(target -> !target.getOwner().equals(type) && related.contains(target.getOwner()))
+        .anyMatch(target -> of(target.getOwner(), entity).contains(target));
   }
 
   private static boolean runs(JavaCodeUnit from, JavaCodeUnit to) {

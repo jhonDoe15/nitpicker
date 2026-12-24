@@ -10,6 +10,10 @@ public class ReferringRepository {
     return keep(LookupService::name);
   }
 
+  Supplier<MadeService> constructor() {
+    return MadeService::new;
+  }
+
   Supplier<String> helper() {
     return LookupService::constant;
   }

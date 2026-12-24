@@ -159,7 +159,7 @@ fn held_types(classes: &Classes, name: &str, class: &CompiledClass) -> Vec<Strin
         }
     }
     for method in world::code_units(class) {
-        types.extend(method.calls.iter().filter(|call| call.name == "<init>").map(|call| call.owner.clone()));
+        types.extend(method.calls.iter().chain(&method.handles).filter(|call| call.name == "<init>").map(|call| call.owner.clone()));
     }
     types
 }
@@ -215,7 +215,8 @@ fn own_signature_types(classes: &Classes, name: &str, class: &CompiledClass) -> 
     for field in class.fields.iter().filter(|_| sent.is_empty()) {
         world::involved(classes, name, &[], &world::field_type(field), &mut types, &mut HashSet::new());
     }
-    for method in world::code_units(class).filter(|method| !sent.iter().any(|found| std::ptr::eq(*found, *method))) {
+    let own = world::code_units(class).filter(|method| method.access & ACC_SYNTHETIC == 0);
+    for method in own.filter(|method| !sent.iter().any(|found| std::ptr::eq(*found, *method))) {
         types.extend(signature_types(classes, name, method));
     }
     types

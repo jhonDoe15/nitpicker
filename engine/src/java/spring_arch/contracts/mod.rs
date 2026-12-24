@@ -6,7 +6,7 @@ mod infrastructure;
 mod methods;
 
 use super::layers::{Roles, RESPONSE_ENTITY};
-use super::web::outbound::{is_outbound, Sends};
+use super::web::outbound::{Outbound, Sends};
 use super::signature::{self, JType};
 use super::world::{self, ACC_STATIC};
 use super::{add, is_generated, layout, package_of, Classes, Found, CONFIGURATION};
@@ -30,10 +30,11 @@ struct Contracts<'a> {
     classes: &'a Classes,
     root: Option<&'a str>,
     roles: &'a Roles,
+    outbound: Outbound,
 }
 
 pub fn check(classes: &Classes, root: Option<&str>, roles: &Roles, sink: &mut Vec<Found>) {
-    let contracts = Contracts { classes, root, roles };
+    let contracts = Contracts { classes, root, roles, outbound: Outbound::default() };
     for (name, class) in &classes.main {
         let Some(face) = contracts.face_of(name, class) else { continue };
         for method in methods::of(classes, name, class) {
@@ -50,7 +51,7 @@ impl Contracts<'_> {
         let owner = self.classes.owner(name);
         let handler = self.takes_request_first(method) || simple_name(self.classes, owner).ends_with(CLIENT_SUFFIX);
         let client_entity = matches!(leaked, RESPONSE_ENTITY | "org.springframework.http.HttpEntity")
-            && self.classes.class(name).is_some_and(|class| is_outbound(self.classes, name, class, method, entity_kind(leaked)));
+            && self.outbound.has(self.classes, name, method, entity_kind(leaked));
         if client_entity || (handler && kind == TRANSPORT) || self.covered_elsewhere(face, kind, owner, leaked) {
             return;
         }
