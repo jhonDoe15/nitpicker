@@ -11,9 +11,7 @@ import { lazyStartupFacts, readJavaFindings } from '../reporting/java-reports.mt
 import { withoutRefutedFormat } from '../reporting/format-findings.mts';
 import { readProjectDuplicateFindings } from '../kotlin/kotlin-duplicates.mts';
 import { retargetSentence } from '../../../../shared/messages/exception-sentence.mts';
-
 import { projectWideReport } from '../../builds/project-wide.mts';
-
 import {
   fieldOf,
   fieldsOf,

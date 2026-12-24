@@ -1,4 +1,4 @@
-import { formatterFindings } from './kotlin-format-reports.mts';
+import { detektFindings, formatterFindings } from './kotlin-format-reports.mts';
 import { readKotlinNotes } from './kotlin-notes/kotlin-notes.mts';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -8,7 +8,6 @@ import { KOTLIN_REPORTS } from '../kotlin/report-names/kotlin-report-names.mts';
 import { readKotlinClassLimitFindings } from '../kotlin/kotlin-class-limits.mts';
 import { withDetektCountRatchets } from '../kotlin/detekt/detekt-counts.mts';
 import { functionUnitLocator } from './function-locator.mts';
-import { detektFindings } from './kotlin-format-reports.mts';
 import { kotlinFormatAdvice } from '../kotlin/style/kotlin-format-advice.mts';
 import {
   readKotlinCrapFindings,
@@ -30,7 +29,6 @@ import {
   readKotlinReviewFindings,
 } from '../kotlin/review-rules/review-findings.mts';
 import { withoutCoveredFindings } from '../kotlin/review-rules/finding/review-finding.mts';
-
 import { withoutTransactionAwareCacheWrites } from '../spring/transactions/transaction-aware.mts';
 import { springRoots } from '../spring/transactions/transaction-filters.mts';
 import { withoutTransactionalCallers } from '../spring/transactions/transactional-callers.mts';
@@ -43,7 +41,6 @@ import {
   parseJson,
   textsOf,
 } from '../../../../shared/values/readers.mts';
-
 type KotlinContext = Readonly<Record<string, unknown>> & {
   readonly reportRoot: string;
   readonly projectRoot: string;
@@ -51,9 +48,7 @@ type KotlinContext = Readonly<Record<string, unknown>> & {
 type GeneratedFilter = (
   mutants: readonly object[],
 ) => (mutant: object, filePath: string | undefined) => unknown;
-
 const DEFAULT_ADVICE: unknown = callUntyped(kotlinFormatAdvice, { ktfmtStyle: 'meta' }, {});
-
 export function requireKotlinManifest(manifest: unknown): void {
   if (fieldOf(manifest, 'kotlin') !== true) {
     throw new Error(
@@ -61,7 +56,6 @@ export function requireKotlinManifest(manifest: unknown): void {
     );
   }
 }
-
 export function jacocoSourceRoots({
   sourceRoots,
   manifest,
@@ -75,9 +69,7 @@ export function jacocoSourceRoots({
     ? [...new Set([...sourceRoots, ...textsOf(fieldOf(manifest, 'kotlinSourceRoots'))])]
     : sourceRoots;
 }
-
 const generatedFilter: (facts: unknown) => GeneratedFilter = createGeneratedFilter;
-
 export function kotlinGeneratedFilter({ reportRoot }: { reportRoot: string }): GeneratedFilter {
   const name = KOTLIN_REPORTS.mutationFacts;
   const report = path.join(reportRoot, name);
@@ -99,7 +91,6 @@ export function kotlinGeneratedFilter({ reportRoot }: { reportRoot: string }): G
     );
   }
 }
-
 function reviewViews(context: KotlinContext): Record<string, unknown> {
   const { reportRoot, projectRoot } = context;
   const assertionHelpers = fieldOf(context['conventions'], 'kotlin.assertionHelpers') ?? [];
@@ -115,16 +106,13 @@ function reviewViews(context: KotlinContext): Record<string, unknown> {
     assertionHelpers,
   };
 }
-
 function kotlinRoots(manifest: unknown): { testRoots: string[]; sourceRoots: string[] } {
   return {
     testRoots: textsOf(fieldOf(manifest, 'kotlinTestSourceRoots')),
     sourceRoots: textsOf(fieldOf(manifest, 'kotlinSourceRoots')),
   };
 }
-
 type RuleInputs = { readonly metrics: unknown; readonly views: unknown; readonly advice: unknown };
-
 function kotlinRuleFindings(
   context: KotlinContext,
   { metrics, views, advice }: RuleInputs,
@@ -155,7 +143,6 @@ function kotlinRuleFindings(
     functionUnitLocator({ ...context, kotlin: true }),
   );
 }
-
 export function readKotlinFindings(context: KotlinContext, crapLimit: unknown): unknown {
   const { reportRoot, projectRoot } = context;
   const manifest = context['manifest'];
@@ -190,7 +177,6 @@ export function readKotlinFindings(context: KotlinContext, crapLimit: unknown): 
     roots: callUntyped(springRoots, context),
   });
 }
-
 function withoutTransactionFindings(findings: unknown, options: Record<string, unknown>): unknown {
   return callUntyped(
     withoutTransactionalCallers,
@@ -198,5 +184,4 @@ function withoutTransactionFindings(findings: unknown, options: Record<string, u
     options,
   );
 }
-
 export { ktfmtMessage, ktlintAdvice } from './kotlin-format-reports.mts';

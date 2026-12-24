@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { maskKotlinSource } from '../../../../source/kotlin/kotlin-literals.mts';
+import { maskKotlinSource } from './kotlin-literals.mts';
 
 describe('maskKotlinSource', () => {
   it.each([

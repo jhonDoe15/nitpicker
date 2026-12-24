@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-
 import { inModule } from './paths/module-path.mts';
 import { reportModuleProjects } from './project-wide.mts';
 import { resolveInside } from '../../../shared/conventions/read-inside.mts';
