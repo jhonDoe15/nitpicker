@@ -1910,7 +1910,10 @@ row.status = next; return repo.save(row);`). A retry that does not name the conf
   the variable in an earlier statement and throws when the path is outside (an `async` one must be
   awaited); a function imported from another file is not followed. `const real =
   realpathSync(path.join(base, name))` (also `await realpath(...)`) is accepted when the check on `real`
-  comes next, with nothing in between but `const` values derived by `path` or `realpath` calls. A parameter as the first segment is the base and is fine
+  comes next, with nothing in between but `const` values derived by `path` or `realpath` calls. The same goes
+  for a `let real;` without a value that the last statement of a `try` sets, when there is no `finally` and the
+  `catch` leaves. The check leaves when `real` is outside, or it is an `if` that proves it inside and holds every
+  other use of `real` and of the values derived from it. A parameter as the first segment is the base and is fine
   (`path.join(dir, 'package.json')`). An entry of a directory listing is a single name, so it is
   fine when it is joined onto the directory that was listed
   (`readdirSync(dir).map((name) => path.join(dir, name))`, also `for (const name of

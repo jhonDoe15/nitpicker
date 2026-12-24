@@ -1,9 +1,17 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { importedCalleeName } from '../../analysis/subprocess-calls.mts';
 import { variableNamed } from '../../typed/node-views.mts';
-import { outsideOperands, type Check, type ContainmentScope } from './containment-tests.mts';
+import {
+  INSIDE,
+  OUTSIDE,
+  checkOperands,
+  proves,
+  type Check,
+  type ContainmentScope,
+} from './containment-tests.mts';
 import { expandsFully } from '../../../../../../../shared/traversal.mts';
 import { exitsWhenOutside, statementsIn } from './checked-statements.mts';
+import { boundOnce } from './resolved-bindings.mts';
 
 type Node = TSESTree.Node;
 
@@ -64,41 +72,67 @@ function isHandedOn(identifier: Node): boolean {
   );
 }
 
-function usesBeforeKnownInside(check: Check, guard: Node): boolean {
-  if (guard.type !== AST_NODE_TYPES.IfStatement) {
-    return false;
-  }
-  const operands = outsideOperands(check, guard.test);
+function usesEarly(check: Check, test: Node, wanted: typeof INSIDE | typeof OUTSIDE): boolean {
+  const operands = checkOperands(check, test, wanted);
   const lastCheck = operands.findLastIndex(({ checks }) => checks);
   const early = operands.slice(0, lastCheck).filter(({ checks }) => !checks);
-  return check.variable.references.some(
-    ({ identifier }) =>
-      early.some(({ node }) => within(identifier, node)) ||
-      (within(identifier, guard.consequent) && isHandedOn(identifier)),
+  return check.variable.references.some(({ identifier }) =>
+    early.some(({ node }) => within(identifier, node)),
   );
 }
 
-function boundConstant(
+function usesBeforeKnownInside(check: Check, guard: Node): boolean {
+  return (
+    guard.type === AST_NODE_TYPES.IfStatement &&
+    (usesEarly(check, guard.test, OUTSIDE) ||
+      check.variable.references.some(
+        ({ identifier }) => within(identifier, guard.consequent) && isHandedOn(identifier),
+      ))
+  );
+}
+
+function derivedFrom(
   scope: ContainmentScope,
-  sink: TSESTree.CallExpression,
-):
-  | {
-      readonly variable: TSESLint.Scope.Variable;
-      readonly declaration: TSESTree.VariableDeclaration;
+  variable: TSESLint.Scope.Variable,
+  statements: readonly Node[],
+): TSESLint.Scope.Variable[] {
+  const derived = [variable];
+  const declarators = statements.flatMap((statement) =>
+    statement.type === AST_NODE_TYPES.VariableDeclaration ? statement.declarations : [],
+  );
+  for (const { id, init } of declarators) {
+    const reads = derived.some(({ references }) =>
+      references.some(({ identifier }) => init !== null && within(identifier, init)),
+    );
+    const declared =
+      id.type === AST_NODE_TYPES.Identifier ? variableNamed(scope.sourceCode, id) : undefined;
+    if (reads && declared !== undefined) {
+      derived.push(declared);
     }
-  | undefined {
-  const value = sink.parent.type === AST_NODE_TYPES.AwaitExpression ? sink.parent : sink;
-  const declarator = value.parent;
-  if (
-    declarator.type !== AST_NODE_TYPES.VariableDeclarator ||
-    declarator.id.type !== AST_NODE_TYPES.Identifier ||
-    declarator.parent.kind !== 'const' ||
-    declarator.parent.declarations.length !== 1
-  ) {
-    return undefined;
   }
-  const variable = variableNamed(scope.sourceCode, declarator.id);
-  return variable && { variable, declaration: declarator.parent };
+  return derived;
+}
+
+function usedOnlyInside(
+  check: Check,
+  guard: Node,
+  derived: readonly TSESLint.Scope.Variable[],
+  resolved: Node,
+): boolean {
+  if (
+    guard.type !== AST_NODE_TYPES.IfStatement ||
+    !proves(check, guard.test, INSIDE) ||
+    usesEarly(check, guard.test, INSIDE)
+  ) {
+    return false;
+  }
+  const { test, consequent } = guard;
+  const elsewhere = derived
+    .flatMap(({ references }) => references)
+    .filter(
+      ({ identifier: { range } }) => range[0] >= test.range[1] || range[0] < resolved.range[0],
+    );
+  return elsewhere.every(({ identifier }) => within(identifier, consequent));
 }
 
 export function isCheckedOnceResolved(
@@ -109,16 +143,21 @@ export function isCheckedOnceResolved(
   if (realpathName(scope, sink) === undefined || sink.arguments[0] !== argument) {
     return false;
   }
-  const bound = boundConstant(scope, sink);
-  const statements = bound && statementsIn(bound.declaration.parent);
+  const bound = boundOnce(scope, sink);
+  const statements = bound && statementsIn(bound.statement.parent);
   if (bound === undefined || statements === undefined) {
     return false;
   }
-  const later = statements.slice(statements.indexOf(bound.declaration) + 1);
-  const guard = later.find((statement) => !onlyDerivesPaths(scope, statement));
+  const later = statements.slice(statements.indexOf(bound.statement) + 1);
+  const at = later.findIndex((statement) => !onlyDerivesPaths(scope, statement));
+  const guard = later[at];
   if (guard === undefined) {
     return false;
   }
   const check = { ...scope, variable: bound.variable };
-  return exitsWhenOutside(check, guard) && !usesBeforeKnownInside(check, guard);
+  if (exitsWhenOutside(check, guard)) {
+    return !usesBeforeKnownInside(check, guard);
+  }
+  const derived = derivedFrom(scope, bound.variable, later.slice(0, at));
+  return usedOnlyInside(check, guard, derived, bound.statement);
 }

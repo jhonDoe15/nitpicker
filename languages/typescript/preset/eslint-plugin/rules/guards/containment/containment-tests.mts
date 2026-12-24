@@ -17,7 +17,7 @@ import { lastOf } from '../../../../../../../shared/lists/lists.mts';
 
 type Node = TSESTree.Node;
 export const INSIDE = 'inside';
-const OUTSIDE = 'outside';
+export const OUTSIDE = 'outside';
 const PARENT = '..';
 
 type Containment = typeof INSIDE | typeof OUTSIDE;
@@ -172,6 +172,7 @@ function isParentEquality(check: Check, node: Node, wanted: Containment): boolea
 }
 
 const NEGATED: Record<Containment, Containment> = { [INSIDE]: OUTSIDE, [OUTSIDE]: INSIDE };
+const OPERATORS: Record<Containment, string> = { [INSIDE]: '&&', [OUTSIDE]: '||' };
 
 function containment(check: Check, node: Node): Containment | undefined {
   const test = unwrapOf(node, CONTAINMENT_WRAPPERS);
@@ -192,23 +193,24 @@ function logicalOperands(test: Node, operator: string): Node[] {
   return [...depthFirst<Node>(test, children)].filter((node) => !joins(node));
 }
 
-export function outsideOperands(
+export function checkOperands(
   check: Check,
   test: Node,
+  wanted: Containment,
 ): { readonly node: Node; readonly checks: boolean }[] {
-  return logicalOperands(test, '||')
+  return logicalOperands(test, OPERATORS[wanted])
     .sort((left, right) => left.range[0] - right.range[0])
     .map((node) => ({
       node,
       checks:
-        containment(check, node) === OUTSIDE ||
-        isSeparatorEscape(check, node, OUTSIDE) ||
-        isParentEquality(check, node, OUTSIDE),
+        containment(check, node) === wanted ||
+        isSeparatorEscape(check, node, wanted) ||
+        isParentEquality(check, node, wanted),
     }));
 }
 
 export function proves(check: Check, test: Node, wanted: Containment): boolean {
-  const operands = logicalOperands(test, wanted === OUTSIDE ? '||' : '&&');
+  const operands = logicalOperands(test, OPERATORS[wanted]);
   return (
     operands.some((operand) => containment(check, operand) === wanted) ||
     (operands.some((operand) => isSeparatorEscape(check, operand, wanted)) &&
