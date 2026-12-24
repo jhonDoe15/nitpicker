@@ -24,7 +24,7 @@ async function fix(
   repository: GitRepository,
   tools: ReturnType<typeof fakeGoFormat>,
   headPolicy: object = {},
-  dryRun = false,
+  options: { dryRun?: boolean; allFiles?: boolean; selectedRules?: readonly string[] } = {},
 ) {
   return fixWorkingTree({
     repositoryRoot: repository.root,
@@ -36,12 +36,13 @@ async function fix(
     config: { preset: 'go' },
     scope: undefined,
     environment: {},
-    dryRun,
+    dryRun: false,
     selectedRules: undefined,
     allFiles: false,
     recipes: undefined,
     analyzeFixes: undefined,
     verifyMode: 'narrow',
+    ...options,
   });
 }
 
@@ -161,6 +162,17 @@ describe('--fix for Go', () => {
   });
 });
 
+describe('--fix for Go outside the checked files', () => {
+  it('leaves a changed vendored file as it is', async () => {
+    const repository = topic({}, { 'vendor/x/x.go': 'package  x\n' });
+
+    const result = await fix(repository, fakeGoFormat());
+
+    expect(result.fixedFiles).toEqual([]);
+    expect(read(repository, 'vendor/x/x.go')).toBe('package  x\n');
+  });
+});
+
 describe('--fix for Go with a formatter that fails', () => {
   it('reports an exit status that is not a syntax error', async () => {
     const repository = topic({}, { 'a.go': 'package  a\n' });
@@ -186,11 +198,66 @@ describe('--fix --dry-run for Go', () => {
   it('plans the formatting in the patch and leaves every file as it was', async () => {
     const repository = topic({ 'a.go': 'package a\n' }, { 'a.go': 'package  a\n' });
 
-    const { dryRun, toolErrors } = await fix(repository, fakeGoFormat(), {}, true);
+    const { dryRun, toolErrors } = await fix(repository, fakeGoFormat(), {}, { dryRun: true });
 
     expect(read(repository, 'a.go')).toBe('package  a\n');
     expect(toolErrors).toEqual([]);
     expect(dryRun?.fixes).toEqual([{ tool: 'gofmt', safety: 'safe', files: ['a.go'] }]);
     expect(dryRun?.patch.toString('utf8')).toContain('-package  a\n+package a\n');
+  });
+});
+
+describe('--fix --rule for Go', () => {
+  it('formats nothing when no named rule is a formatter rule', async () => {
+    const repository = topic({}, { 'a.go': 'package  a\n' });
+    const tools = fakeGoFormat();
+
+    const result = await fix(repository, tools, {}, { selectedRules: ['errcheck/unchecked'] });
+
+    expect([result.fixedFiles, tools.formatterCalls()]).toEqual([[], []]);
+    expect(read(repository, 'a.go')).toBe('package  a\n');
+  });
+
+  it('formats the changed files when the rule of the project formatter is named', async () => {
+    const repository = topic({ 'old.go': 'package  a\n' }, { 'a.go': 'package  a\n' });
+
+    const named = await fix(repository, fakeGoFormat(), {}, { selectedRules: ['gofmt/format'] });
+
+    expect(named.fixedFiles).toEqual(['a.go']);
+    expect(read(repository, 'old.go')).toBe('package  a\n');
+  });
+
+  it('formats nothing when the named formatter is not the one of the project', async () => {
+    const repository = topic({}, { 'a.go': 'package  a\n' });
+
+    const result = await fix(repository, fakeGoFormat(), {}, { selectedRules: ['gofumpt/format'] });
+
+    expect(result.fixedFiles).toEqual([]);
+    expect(read(repository, 'a.go')).toBe('package  a\n');
+  });
+
+  it('formats every file the format check covers with --all, and no other', async () => {
+    const unchecked = {
+      'vendor/x/x.go': 'package  x\n',
+      'testdata/golden.go': 'package  golden\n',
+      '_old/o.go': 'package  o\n',
+      '.hidden.go': 'package  a\n',
+      'nested/go.mod': GO_MOD,
+      'nested/deep/n.go': 'package  n\n',
+    };
+    const repository = topic(
+      { 'old.go': 'package  a\n', ...unchecked },
+      { 'a.go': 'package  a\n' },
+    );
+
+    const result = await fix(
+      repository,
+      fakeGoFormat(),
+      {},
+      { selectedRules: ['gofmt/format'], allFiles: true },
+    );
+
+    expect(result.fixedFiles).toEqual(['a.go', 'old.go']);
+    expect(read(repository, 'old.go')).toBe('package a\n');
   });
 });

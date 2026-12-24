@@ -2722,6 +2722,9 @@ own, so it never rewrites findings you did not name:
   `skills/nitpicker-python/SOURCES.md`) also gets a second pass with `--unsafe-fixes`.
 - Prettier, the Python formatter and the Java and Kotlin formatters run only on the files the
   selected fixes changed, so a file nothing fixed is not reformatted.
+- The Go and Rust presets have no fixes besides the formatter. It runs when you name its rule
+  (`gofmt/format`, `gofumpt/format`, `goimports/format` or `rustfmt/format`), and with `--all` on
+  every file the format check reports, also one that was unformatted on the base.
 
 Combine both to preview one rule: `nitpicker --fix --dry-run --rule checkstyle/UpperEll`.
 
@@ -2736,7 +2739,7 @@ on stderr.
 - The fixers take every project file they cover. Recipes see all of them, and a recipe that works
   on one file may edit any of them.
 - Formatters do not skip files that were unformatted on the base. They still run only on the files
-  the selected fixes changed.
+  the selected fixes changed, except in the Go and Rust presets when you name the formatter's rule.
 - Only the fixes of the named rules apply, as with `--fix --rule`.
 - Findings that the legacy inventory (`nitpicker.legacy.json`) allows are fixed too. After the fix
   and the verification, the allowance of the fixed rule is lowered by the number of findings fixed
