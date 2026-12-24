@@ -47,6 +47,10 @@ const UNIONS_ONLY_IN_TYPESCRIPT = {
   file: 'engine/src/stated/typescript.rs',
   evidence: /fn visit_ts_type_alias_declaration/u,
 };
+const SCHEMAS_READ_ONLY_IN_TYPESCRIPT = {
+  file: 'engine/src/stated/typescript.rs',
+  evidence: /super::shapes::read/u,
+};
 const KOTLIN_FILES_NOT_READ = {
   file: 'languages/java/adapters/reuse/jvm-reuse-facts.mts',
   evidence: /kotlin \? \[\] : facts\.modules/u,
@@ -59,11 +63,13 @@ const NOT_ENFORCED_ALTHOUGH_EMITTED: Documented = {
   rust: {
     ...RUST_STRUCTURE_NOT_RUN,
     'restated-list': NO_UNION_OR_ENUM_READ,
+    'restated-schema': SCHEMAS_READ_ONLY_IN_TYPESCRIPT,
     'helper-copy': HELPERS_READ_ONLY_TYPESCRIPT,
   },
   typescript: { 'function-complexity-limit': TS_COMPLEXITY_IS_AN_ESLINT_RULE },
   java: {
     'helper-copy': HELPERS_READ_ONLY_TYPESCRIPT,
+    'restated-schema': SCHEMAS_READ_ONLY_IN_TYPESCRIPT,
     'public-alternative-bypass': {
       file: 'languages/java/adapters/reuse/jvm-reuse-facts.mts',
       evidence: /kotlin \? kotlinEntryPointFindings/u,
@@ -73,6 +79,7 @@ const NOT_ENFORCED_ALTHOUGH_EMITTED: Documented = {
   kotlin: {
     'repeated-format': KOTLIN_FILES_NOT_READ,
     'restated-list': KOTLIN_FILES_NOT_READ,
+    'restated-schema': KOTLIN_FILES_NOT_READ,
     'second-library': KOTLIN_FILES_NOT_READ,
     'helper-copy': KOTLIN_FILES_NOT_READ,
     'type-only-production-dependency': JVM_RUNTIME_EDGES_ONLY,
@@ -94,6 +101,7 @@ const NOT_ENFORCED_ALTHOUGH_EMITTED: Documented = {
   },
   javascript: {
     'restated-list': UNIONS_ONLY_IN_TYPESCRIPT,
+    'restated-schema': SCHEMAS_READ_ONLY_IN_TYPESCRIPT,
     'function-complexity-limit': TS_COMPLEXITY_IS_AN_ESLINT_RULE,
     'unused-prop': {
       file: 'languages/typescript/preset/unused-api/analyze.mts',

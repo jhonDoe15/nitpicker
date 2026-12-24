@@ -103,12 +103,65 @@ describe('timeUnitMismatches', () => {
     ['division by a whole second', 'val nowSeconds = System.currentTimeMillis() / 1000'],
     ['division of a millisecond name', 'val elapsedSecs = elapsedMs / 1000.0'],
     ['a second name times a thousand', 'val timeoutMs = timeoutSecs * 1000'],
+    ['a thousand times a second name', 'val timeoutMs = 1000 * timeoutSecs'],
+    [
+      'a factor computed from two constants',
+      'fun at(ttlSeconds: Long) = System.currentTimeMillis() + ttlSeconds * (10 * 100)',
+    ],
+    ['a time unit call without arguments', 'val name = TimeUnit.SECONDS.lowercase()'],
+    [
+      'a time unit call with a named argument',
+      'val x = TimeUnit.SECONDS.sleep(duration = timeoutMs)',
+    ],
+    ['an exact narrowing of a count', 'val total = Math.toIntExact(count)'],
+    ['a remainder of seconds', 'val timeoutMs = ttlSeconds % 60'],
+    ['an element of a named list', 'val timeoutMs = ttlSeconds[0]'],
+    ['a negative pause', 'fun stop() { Thread.sleep(-1) }'],
+    ['a declaration with no value yet', 'val timeoutMs ='],
+    ['a non-null assertion on a named value', 'val timeoutMs = timeoutMillis!!'],
+    ['a thousand times a count', 'val timeoutMs = 1000 * attempts'],
+    ['a dot with no member name', 'val x = items.(timeoutMs)'],
+    ['a cast with no type before a closing bracket', 'val x = outer(a as) + inner(b)'],
     [
       'chained on a new line',
       'fun ms(ttlSeconds: Long) = Duration\n        .ofSeconds(ttlSeconds)\n        .toMillis()',
     ],
   ])('passes %s', (_name, line) => {
     expect(found([line])).toEqual([]);
+  });
+
+  it('flags a toDuration call that names another unit', () => {
+    expect(found(['val wait = timeoutMs.toDuration(DurationUnit.SECONDS)'])).toEqual([1]);
+  });
+
+  it('still checks calls beside a fun interface that declares no function', () => {
+    expect(
+      found([
+        'fun pause(pauseSeconds: Long) { Thread.sleep(pauseSeconds) }',
+        'fun interface Marker',
+      ]),
+    ).toEqual([1]);
+  });
+
+  it('reports nothing for an assignment that the file ends on', () => {
+    expect(messages(['val timeoutMs ='])).toEqual([]);
+  });
+
+  it('checks an argument of a call that is never closed', () => {
+    const source = 'fun pause(pauseSeconds: Long) { Thread.sleep(pauseSeconds;';
+    expect(timeUnitMismatches(scanKotlinSource(source)).map(({ offset }) => offset)).toEqual([
+      source.lastIndexOf('pauseSeconds'),
+    ]);
+  });
+
+  it('shortens a long operand in the message', () => {
+    expect(
+      messages([
+        'fun at(realm: Realm) = System.currentTimeMillis() + realm.configuration.maximumSessionLifetimeSeconds',
+      ]),
+    ).toEqual([
+      '`System.currentTimeMillis()` is in milliseconds and `realm.configuration.maximumSessionLif...` is in seconds, so the result is off by 1000x. Bring both sides to one unit first: convert the value once where it enters (`realm.configuration.maximumSessionLif... * 1000`), and name the result with its unit.',
+    ]);
   });
 
   it('checks kotlin.time units only where the extension is imported', () => {
@@ -154,6 +207,30 @@ describe('timeUnitMismatches', () => {
     const values = kotlinTokens('0x1F 0xFFL 0x0fu 1.5f 10L 1_000F')
       .filter(({ kind }) => kind === 'num')
       .map(({ value }) => value);
-    expect(values).toEqual([31, 255, 15, 1.5, 10, 1000]);
+    expect(values).toEqual([31, 255, 15, expect.closeTo(1.5), 10, 1000]);
+  });
+
+  it('gives no value to a number too large to hold', () => {
+    expect(kotlinTokens('1e999').map(({ value }) => value)).toEqual([undefined]);
+  });
+});
+
+describe('timeUnitMismatches through other expression forms', () => {
+  it.each([
+    ['a negated comparison', 'val stale = !(timeoutMs > ttlSeconds)'],
+    ['a cast', 'val timeoutMs = ttlSeconds as Long'],
+    ['a safe cast', 'val timeoutMs = ttlSeconds as? Long'],
+    ['a widening conversion', 'val timeoutMs = ttlSeconds.toLong()'],
+    [
+      'a named argument after an elvis',
+      'val x = connect(cached ?: load(), timeoutMs = ttlSeconds)',
+    ],
+    [
+      'a positional argument of a function of the file',
+      'fun pause(timeoutMs: Long) = Unit; fun run(ttlSeconds: Long) = pause(ttlSeconds)',
+    ],
+    ['a call with only a trailing lambda', 'val timeoutSecs = measureNanoTime { work() }'],
+  ])('flags %s', (_name, line) => {
+    expect(found([line])).toEqual([1]);
   });
 });

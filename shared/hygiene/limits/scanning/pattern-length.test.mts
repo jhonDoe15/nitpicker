@@ -53,6 +53,38 @@ describe('the length a pattern allows', () => {
     expect(patternLength('a|bcd', { implicitAnchors: true })).toEqual({ min: 1, max: 3 });
   });
 
+  it.each([
+    String.raw`^(ab)\1$`,
+    String.raw`^(?<pair>ab)\k<pair>$`,
+    '^(?P<pair>ab)(?P=pair)$',
+    String.raw`^((a)\2){3}$`,
+    String.raw`^(a)$|^(b)\2$`,
+  ])('gives no length to %s, which repeats what a group matched', (pattern) => {
+    expect(patternLength(pattern)).toBeUndefined();
+  });
+
+  it.each([
+    [String.raw`^(?=(\w)\1)\w{5}$`, 5, 5],
+    [String.raw`^[\1]{2}$`, 2, 2],
+    [String.raw`^\\1$`, 2, 2],
+  ])('counts %s, which consumes no back reference, as %i to %i', (pattern, min, max) => {
+    expect(patternLength(pattern)).toEqual({ min, max });
+  });
+
+  it.each([
+    ['^a{,3}$', 0, 3],
+    ['^a{,3}?b$', 1, 4],
+    ['^a{,}$', 0, UNBOUNDED],
+    [String.raw`^a\{,3}$`, 5, 5],
+    ['^[{,3}]$', 1, 1],
+  ])('counts the Python pattern %s as %i to %i characters', (pattern, min, max) => {
+    expect(patternLength(pattern, { python: true })).toEqual({ min, max });
+  });
+
+  it('reads {,3} as literal text outside Python', () => {
+    expect(patternLength('^a{,3}$')).toEqual({ min: 5, max: 5 });
+  });
+
   it('gives no length for a pattern whose spaces are ignored', () => {
     expect(patternLength('^(?x)a b$')).toBeUndefined();
   });

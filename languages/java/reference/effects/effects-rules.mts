@@ -68,6 +68,7 @@ const SAMPLES: readonly (readonly [string, Sample])[] = [
   ],
   ['HandlerWithoutAuth', { shape: '@PreAuthorize', declared: 9, total: 10 }],
   ['OverrideDropsBaseState', { method: METHOD, field: '<field>', reader: '<reader>' }],
+  ['StaticIoAccess', { method: METHOD, holder: HOLDER, kind: 'remote', path: PATH }],
 ];
 function effectsMessage(rule: string, sample: Sample): string {
   return textOf(callUntyped(fieldOf(EFFECTS_MESSAGES, rule), sample, 'java'));

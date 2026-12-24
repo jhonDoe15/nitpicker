@@ -1,3 +1,4 @@
+import { present } from '../../../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import type {
   ClassInfo,
   FunctionInfo,
@@ -150,7 +151,8 @@ function assertingHelpers(scanned: TestScanned, index: HelperIndex): Asserting {
   const asserting = new Set(helpers.filter((fn) => assertsIn(scanned, fn.body.start, fn.body.end)));
   repeatUntil(helpers.length + 1, () => {
     const grown = helpers.filter(
-      (fn) => !asserting.has(fn) && (callees.get(fn) ?? []).some((callee) => asserting.has(callee)),
+      (fn) =>
+        !asserting.has(fn) && present(callees.get(fn)).some((callee) => asserting.has(callee)),
     );
     for (const fn of grown) {
       asserting.add(fn);
@@ -166,7 +168,7 @@ function reachedHelpers(found: Asserting, start: HelperFn[]): HelperFn[] {
   for (const fn of pending) {
     if (!reached.has(fn)) {
       reached.add(fn);
-      appendAll(pending, found.callees.get(fn) ?? []);
+      appendAll(pending, present(found.callees.get(fn)));
     }
   }
   return [...reached];
@@ -208,7 +210,7 @@ function loopsIn(
         (range) => assertsIn(scanned, range.start, range.end) || callsAsserting(range, fn.owner),
       ),
   );
-  return outermost(loops.toSorted((left, right) => left.from - right.from || right.to - left.to));
+  return outermost(loops.toSorted((left, right) => left.from - right.from));
 }
 
 export function loopScope(scanned: TestScanned, tests: TestNode[]): LoopScope {

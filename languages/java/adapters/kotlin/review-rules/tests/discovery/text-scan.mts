@@ -1,4 +1,5 @@
 export { matchesFrom as marksFrom } from '../../../scan/kotlin-brackets.mts';
+import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { slotOf } from '../typed/indexing.mts';
 import type { TextSource, TextTables } from '../typed/discovery-types.mts';
 const OPENER_OF: Record<string, string | undefined> = { ')': '(', ']': '[', '}': '{' };
@@ -25,7 +26,7 @@ function pairTable(code: string): Pick<TextTables, 'openFor' | 'closeFor'> {
     if (OPENERS.has(mark)) {
       stacks[mark]?.push(index);
     } else {
-      const open = stacks[OPENER_OF[mark] ?? '(']?.pop();
+      const open = stacks[present(OPENER_OF[mark])]?.pop();
       openFor[index] = open ?? -1;
       closeFor[open ?? code.length] = index;
     }

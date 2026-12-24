@@ -172,6 +172,19 @@ describe('buildFindings report cleanup', () => {
 
     expect(report.findings).toEqual([]);
   });
+
+  it('returns findings for a budget without a command timeout', () => {
+    const report = buildFindings(gradleProject(), {
+      gradle: 'gradle',
+      budget: {},
+      spawn: (_command, _args, options) => {
+        writeEmptyModuleReport(reportDirFrom(options));
+        return spawnReturn({ status: 0 });
+      },
+    });
+
+    expect(report.findings).toEqual([]);
+  });
 });
 
 const SOURCE_FOLDER = 'src/main/java/demo';

@@ -9,10 +9,12 @@ import type { SarifLog } from '../jpa/jpa-types.mts';
 import type { JavaFinding } from '../typed/java-values.mts';
 import { fieldOf, optionalText, textOf } from '../../../../shared/values/readers.mts';
 
+type SarifFinding = JavaFinding & { readonly message: string };
+
 const ingestSarif: (
   log: SarifLog,
   options: { readonly tool: string },
-) => { readonly findings: JavaFinding[] } = untypedIngestSarif;
+) => { readonly findings: SarifFinding[] } = untypedIngestSarif;
 const ingestFormatCheck: (
   text: string,
   options: { readonly tool: string; readonly message: string },
@@ -51,11 +53,11 @@ function readSarif(reportRoot: string, file: string): SarifLog {
   return identifiedBySubject(readSarifReport(path.join(reportRoot, file)));
 }
 
-function withProjectConfigRoute(finding: JavaFinding, advice: unknown): JavaFinding {
+function withProjectConfigRoute(finding: SarifFinding, advice: unknown): JavaFinding {
   const detekt = optionalText(fieldOf(advice, 'detekt'));
   return detekt === undefined || ONE_WAY_RULE_IDS.includes(finding.rule)
     ? finding
-    : { ...finding, message: appendSentence(finding.message ?? '', detekt) };
+    : { ...finding, message: appendSentence(finding.message, detekt) };
 }
 
 export function detektFindings(reportRoot: string, advice: unknown): JavaFinding[] {
@@ -86,7 +88,7 @@ function ktlintFindings(reportRoot: string, advice: unknown): JavaFinding[] {
     (finding) => ({
       ...finding,
       rule: `${KTLINT_PREFIX}${finding.rule}`,
-      message: `${finding.message ?? ''}. ${ktlintAdvice(advice, finding.rule)}`,
+      message: `${finding.message}. ${ktlintAdvice(advice, finding.rule)}`,
     }),
   );
 }

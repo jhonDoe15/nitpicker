@@ -222,19 +222,26 @@ function createRun({ projectRoot, roots }: TransactionOptions): TransactionRun {
   return { calls, textOf, stackAt, templateOf };
 }
 
-function transactionalAt(
-  site: CallSite,
-  run: TransactionRun,
-  proxy: boolean,
-  seen: Set<string>,
-): boolean {
+type Walk = { readonly proxy: boolean; readonly firstVisit: (method: string) => boolean };
+
+function firstVisits(): Walk['firstVisit'] {
+  const seen = new Set<string>();
+  return (method) => {
+    const first = !seen.has(method);
+    seen.add(method);
+    return first;
+  };
+}
+
+function transactionalAt(site: CallSite, run: TransactionRun, walk: Walk): boolean {
+  const { proxy, firstVisit } = walk;
   const { file, offset, reference } = site;
   const kotlin = file.endsWith('.kt');
   const calls = {
     sitesOf: (name: string) => run.calls.get(name) ?? [],
     textOf: run.textOf,
-    transactional: (inner: CallSite, names: Set<string>) =>
-      transactionalAt(inner, run, proxy, names),
+    transactional: (inner: CallSite) => transactionalAt(inner, run, walk),
+    firstVisit,
   };
   return siteTransactional({
     text: run.textOf(file),
@@ -245,7 +252,7 @@ function transactionalAt(
     kotlin,
     proxied: (header, annotated) =>
       !proxy ||
-      (!READ_ONLY.test(annotated) && reachedThroughProxy({ header, file, kotlin }, calls, seen)),
+      (!READ_ONLY.test(annotated) && reachedThroughProxy({ header, file, kotlin }, calls)),
   });
 }
 
@@ -265,7 +272,10 @@ function runsInTransactions(
     (site) => site.file !== file || site.offset < body.begin || site.offset > body.end,
   );
   const proxy = finding.rule === PROXIED_RULE;
-  return sites.length > 0 && sites.every((site) => transactionalAt(site, run, proxy, new Set()));
+  return (
+    sites.length > 0 &&
+    sites.every((site) => transactionalAt(site, run, { proxy, firstVisit: firstVisits() }))
+  );
 }
 
 export function withoutTransactionalCallers<T extends JavaFinding>(

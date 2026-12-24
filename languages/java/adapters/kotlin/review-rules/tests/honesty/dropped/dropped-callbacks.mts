@@ -1,6 +1,7 @@
 import type { Span, Suite, TestScanned } from '../../typed/discovery-types.mts';
 import type { Keyed } from '../../typed/report-types.mts';
 import type { DroppedCall } from '../../typed/rule-types.mts';
+import { present } from '../../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { groupOf } from '../../typed/indexing.mts';
 
 import { testBodies } from '../../discovery/test-units.mts';
@@ -107,6 +108,11 @@ function opensStatements(scanned: TestScanned, brace: number, body: Span): Step 
   return VALUE_HEADS.has(head.word) ? { start: chainStart(scanned, head.start) } : { result: true };
 }
 
+function afterArrow(scanned: TestScanned, arrow: number, body: Span): Step {
+  const brace = enclosingBrace(scanned, arrow, body.start - 1);
+  return brace >= 0 ? opensStatements(scanned, brace, body) : { result: false };
+}
+
 function statementStep(scanned: TestScanned, start: number, body: Span): Step {
   const { code } = scanned;
   const before = lastSignificant(code, start, body.start);
@@ -118,10 +124,9 @@ function statementStep(scanned: TestScanned, start: number, body: Span): Step {
     return opensStatements(scanned, before, body);
   }
   if (mark === '>' && code[before - 1] === '-') {
-    const brace = enclosingBrace(scanned, before, body.start - 1);
-    return brace >= 0 ? opensStatements(scanned, brace, body) : { result: false };
+    return afterArrow(scanned, before, body);
   }
-  return { result: PREVIOUS_ENDS.test(mark ?? '') && code.slice(before, start).includes('\n') };
+  return { result: PREVIOUS_ENDS.test(present(mark)) && code.slice(before, start).includes('\n') };
 }
 
 function startsStatement(scanned: TestScanned, start: number, body: Span): boolean {

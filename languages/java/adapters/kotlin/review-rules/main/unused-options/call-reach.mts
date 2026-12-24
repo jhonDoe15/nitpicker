@@ -18,7 +18,7 @@ export function declarationOf(
 ): Declaration {
   return {
     packageName: file.package,
-    top: owner === '' ? name : (owner.split('.')[0] ?? owner),
+    top: owner === '' ? name : owner.split('.', 1).join(''),
     owner,
     kind,
     extension,
@@ -71,7 +71,7 @@ function objectReach(
   declaration: Declaration,
 ): boolean {
   const { short, full } = ownerQualifiers(declaration);
-  if (THIS.test(text) || full.has(text) || typeAliases.has(text.split('.')[0] ?? '')) {
+  if (THIS.test(text) || full.has(text) || typeAliases.has(text.split('.', 1).join(''))) {
     return true;
   }
   return short.has(text) ? visibleFrom(file, declaration) : !TYPE_PATH.test(text);

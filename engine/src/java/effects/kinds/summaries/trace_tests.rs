@@ -4,7 +4,6 @@
 use super::{Read, Seen, Summaries, Trace, each};
 use std::borrow::Cow;
 use crate::java::effects::build::Build;
-use crate::java::effects::build::release::Held;
 use crate::java::effects::classes::store::Store;
 use crate::java::effects::flow::method::Budget;
 use crate::java::effects::flow::program::Program;
@@ -21,8 +20,7 @@ fn program(main: &str) -> Program {
     let folder = |name: &str| root.join(name).to_string_lossy().into_owned();
     let module = Module { main: vec![folder(main)], classpath: vec![folder("stubs")], ..Module::default() };
     let (store, build) = (Arc::new(Store::default()), Build::apart(1));
-    let held = Held::new(&build, std::slice::from_ref(&module));
-    let view = View { build: &build, at: 0, held: &held };
+    let view = View { build: &build, at: 0, summaries: &|_| None };
     let index = Rc::new(index_of(&store, &module, &view, &mut Report::default()));
     prepare(&index);
     Program::new(index, Rc::new(Budget::begin(0)))

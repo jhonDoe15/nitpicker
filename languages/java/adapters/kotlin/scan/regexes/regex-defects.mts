@@ -11,6 +11,7 @@ import type { RegexSite } from './regex-values.mts';
 import type { Scanned, Subjected } from '../typed/scan-shapes.mts';
 import { callUntyped } from '../../../../../../shared/values/boundaries/untyped-call.mts';
 import { fieldOf, listOf, textOf } from '../../../../../../shared/values/readers.mts';
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 const RULE_OF_KIND: Readonly<Record<string, string>> = JVM_REGEX_RULES;
 
@@ -31,7 +32,7 @@ function siteDefects(scanned: Scanned, site: RegexSite): (Subjected & { message:
   }
   const found = callUntyped(patternDefects, pattern, { flags, dialect: REGEX_DIALECTS.java });
   return listOf(fieldOf(found, 'defects')).map((defect) => ({
-    rule: RULE_OF_KIND[textOf(fieldOf(defect, 'kind'))] ?? '',
+    rule: present(RULE_OF_KIND[textOf(fieldOf(defect, 'kind'))]),
     offset: site.start,
     subject: `${textOf(fieldOf(defect, 'rule'))} ${pattern}`,
     message: textOf(fieldOf(defect, 'message')),

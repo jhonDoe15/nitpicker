@@ -1,6 +1,7 @@
 import { annotationsEnd, textAt, topLevelIndexes } from '../jvm-members.mts';
 import type { Token } from '../../jvm-reuse-types.mts';
 import type { Range, Structure } from '../jvm-source-types.mts';
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 type Tokens = readonly Token[];
 
@@ -13,7 +14,7 @@ function parameterRanges(tokens: Tokens, close: Int32Array, paren: number): Rang
   const ranges: Range[] = [];
   let from = paren + 1;
   let depth = 0;
-  const closing = close[paren] ?? -1;
+  const closing = present(close[paren]);
   for (const index of topLevelIndexes(close, { from: paren + 1, to: closing })) {
     depth += ANGLE_DEPTH.get(textAt(tokens, index)) ?? 0;
     if (textAt(tokens, index) === ',' && depth === 0) {
@@ -33,7 +34,7 @@ function javaParameterStart(tokens: Tokens, close: Int32Array, from: number): nu
       positions.push(annotationsEnd(tokens, close, index));
     }
   }
-  return positions.at(-1) ?? from;
+  return present(positions.at(-1));
 }
 
 function parameterType(
@@ -56,7 +57,7 @@ export function signature(
   kotlin: boolean,
 ): string {
   const { tokens, close } = structure;
-  if (paren === undefined || (close[paren] ?? -1) < 0) {
+  if (paren === undefined || present(close[paren]) < 0) {
     return '';
   }
   return parameterRanges(tokens, close, paren)

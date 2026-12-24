@@ -1,5 +1,6 @@
 import type { ClassInfo, FunctionInfo, TestScanned } from '../typed/discovery-types.mts';
 import type { ConditionIndex } from '../typed/rule-types.mts';
+import { lastSegment } from '../../../scan/typed/last-segment.mts';
 import { groupOf } from '../typed/indexing.mts';
 import { classesOf } from '../discovery/declarations.mts';
 import { functionOwners, functionsOf } from '../discovery/functions.mts';
@@ -62,17 +63,23 @@ function lambdaBody(text: string): string {
   return trimmed.slice(LAMBDA_PARAMS.exec(trimmed)?.[0].length ?? 0).trim();
 }
 
-export function disablesByConfig(config: string, constants: Map<string, boolean>): boolean {
-  const assigned = ENABLED_ASSIGNMENT.exec(config)?.[1];
-  const enabledIf = ENABLED_IF.exec(config)?.[1];
-  const lambda = enabledIf === undefined ? undefined : lambdaBody(enabledIf);
+function constantlyFalse(text: string | undefined, constants: Map<string, boolean>): boolean {
+  return text !== undefined && constantBoolean(text, constants) === FALSE;
+}
+
+function disabledReason(config: string): boolean {
   const reason = REASON_IF.exec(config)?.[1];
+  return reason !== undefined && DISABLED_REASON.test(lambdaBody(reason));
+}
+
+export function disablesByConfig(config: string, constants: Map<string, boolean>): boolean {
+  const enabledIf = ENABLED_IF.exec(config)?.[1];
   return (
     POSITIONAL_FALSE.test(config) ||
     NO_INVOCATIONS.test(config) ||
-    (reason !== undefined && DISABLED_REASON.test(lambdaBody(reason))) ||
-    (assigned !== undefined && constantBoolean(assigned, constants) === FALSE) ||
-    (lambda !== undefined && constantBoolean(lambda, constants) === FALSE)
+    disabledReason(config) ||
+    constantlyFalse(ENABLED_ASSIGNMENT.exec(config)?.[1], constants) ||
+    constantlyFalse(enabledIf === undefined ? undefined : lambdaBody(enabledIf), constants)
   );
 }
 
@@ -118,23 +125,29 @@ export function conditionIndex(scanned: TestScanned): ConditionIndex {
   return { methods, enabled };
 }
 
+function namedCondition(
+  text: string,
+  { index, chain }: { index: ConditionIndex; chain: ClassInfo[] },
+): Constant | undefined {
+  const literal = CONSTANT_TEXT.exec(text.trim());
+  if (literal !== null) {
+    return asConstant(literal[1] === 'true');
+  }
+  const found = chain
+    .map((klass) => index.methods.get(`${String(klass.offset)}:${text}`))
+    .find((value) => value !== undefined);
+  return found === undefined ? undefined : asConstant(found);
+}
+
 export function conditionValue(
   args: string,
   context: { index: ConditionIndex; chain: ClassInfo[] },
 ): Constant | undefined {
-  const { index, chain } = context;
   const text = STRING_ARGUMENT.exec(args)?.[1];
   if (text !== undefined) {
-    const literal = CONSTANT_TEXT.exec(text.trim());
-    const named = chain.map((klass) => index.methods.get(`${String(klass.offset)}:${text}`));
-    const found = named.find((value) => value !== undefined);
-    if (literal === null) {
-      return found === undefined ? undefined : asConstant(found);
-    }
-    return asConstant(literal[1] === 'true');
+    return namedCondition(text, context);
   }
   const klass = CLASS_ARGUMENT.exec(args)?.[1];
-  const enabled =
-    klass === undefined ? undefined : index.enabled.get(klass.split('.').at(-1) ?? '');
+  const enabled = klass === undefined ? undefined : context.index.enabled.get(lastSegment(klass));
   return enabled === undefined ? undefined : asConstant(enabled);
 }

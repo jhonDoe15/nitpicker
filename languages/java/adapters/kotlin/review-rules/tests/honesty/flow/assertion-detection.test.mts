@@ -116,3 +116,35 @@ describe('a branch that calls an asserting helper of the same file', () => {
     expect(flow(inTest(body, JUNIT_HEAD, quiet))).toEqual([]);
   });
 });
+
+describe('calls that end a branch or assert through a holder', () => {
+  const branches = (first: string): string =>
+    `        if (ready()) {\n            ${first}\n        } else {\n            assertEquals(1, 1)\n        }`;
+
+  it.each(['assumeTrue(flag)', 'Assertions.fail("never")'])('lets %s end a branch', (call) => {
+    expect(flow(inTest(branches(call)))).toEqual([]);
+  });
+
+  it.each([
+    { call: 'Mockito.verify(repository).save(order)', head: '', lines: ['OrderTest.checks@12'] },
+    {
+      call: 'expect(order).toBe(1)',
+      head: 'import strikt.api.expect\n',
+      lines: ['OrderTest.checks@13'],
+    },
+  ])('counts $call', ({ call, head, lines }) => {
+    expect(flow(inTest(IN_LOOP(call), `${JUNIT_HEAD}${head}`))).toEqual(lines);
+  });
+
+  it.each([
+    '        items?.forEach { assertEquals(1, it) }',
+    '        if (ready()) {\n            assertEquals(1, 1)\n            return\n        }\n        assertEquals(2, 2)',
+    '        when {\n            (a in listOf(1)) -> assertEquals(1, 1)\n        }',
+  ])('reports one construct for %s', (body) => {
+    expect(flow(inTest(body))).toEqual(['OrderTest.checks@12']);
+  });
+
+  it('reads a repeat without a lambda as no loop', () => {
+    expect(flow(inTest('        repeat(3, ::assertOrder)'))).toEqual([]);
+  });
+});

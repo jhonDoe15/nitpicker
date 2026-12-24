@@ -193,3 +193,53 @@ describe('unboundedQueryArrays', () => {
     expect(lines(unboundedQueryArrays, source)).toEqual([]);
   });
 });
+
+describe('a page call at the edges of a statement', () => {
+  it.each([
+    [
+      'a query held but never created',
+      `${REPOSITORY}    fun f(query: Query) = query.setMaxResults(10).resultList\n}\n`,
+      [],
+    ],
+    [
+      'a held value that creates no query',
+      `${REPOSITORY}    fun f() {\n        val query = build()\n        query.setMaxResults(10)\n    }\n}\n`,
+      [],
+    ],
+    [
+      'a limit with no argument, on the last line',
+      `${REPOSITORY}    fun f() = em.createQuery("select a from Account a").setMaxResults()`,
+      [2],
+    ],
+  ])('judges %s', (_name, source, expected) => {
+    expect(lines(unorderedQueries, source)).toEqual(expected);
+  });
+});
+
+describe('a page request handed to findAll', () => {
+  it.each([
+    ['one that is sorted afterwards', 'accounts.findAll(PageRequest.of(0, 10).withSort(sort))', []],
+    ['one passed straight on', 'accounts.findAll(PageRequest.of(0, 10))', [2]],
+    ['one that is not passed on', 'count(PageRequest.of(0, 10))', []],
+  ])('judges %s', (_name, call, expected) => {
+    expect(lines(unorderedQueries, `${REPOSITORY}    fun f() = ${call}\n}\n`)).toEqual(expected);
+  });
+});
+
+describe('unorderedQueries around a limited query object', () => {
+  it('reads a query that is declared and limited on a single unterminated line', () => {
+    const source = 'fun f() { val q = em.createQuery("select a from A a"); q.setMaxResults(10) }';
+    expect(lines(unorderedQueries, source)).toEqual([1]);
+  });
+
+  it('passes a probe on a last line without a newline', () => {
+    const source =
+      'fun none() = em.createQuery("select a from A a").setMaxResults(1).resultList.isEmpty()';
+    expect(lines(unorderedQueries, source)).toEqual([]);
+  });
+
+  it('passes a limit on an object that no name holds', () => {
+    const source = 'fun f() {\n    factory().setMaxResults(10)\n}\n';
+    expect(lines(unorderedQueries, source)).toEqual([]);
+  });
+});

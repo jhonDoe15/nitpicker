@@ -1,14 +1,10 @@
 import type { Node } from 'web-tree-sitter';
 import type { KotlinContext, PlacedNode, ShapeNode } from '../jvm-types.mts';
-import { at, codeChildren, field, present, typeNode } from '../tree/nodes.mts';
+import { at, codeChildren, field, present, required, typeNode } from '../tree/nodes.mts';
 import { placedWithSnippet } from '../jvm-views.mts';
 
-export function operatorText(source: Node): string | undefined {
-  const operator = field(source, 'operator');
-  if (operator !== undefined) {
-    return operator.type;
-  }
-  return source.children.find((child) => !child.isNamed)?.type;
+export function operatorText(source: Node): string {
+  return present(field(source, 'operator')).type;
 }
 
 function argumentOf(argument: Node, context: KotlinContext): ShapeNode {
@@ -47,11 +43,11 @@ const PREFIX_OPERATORS = new Set(['!', '-', '+']);
 const CALLEES = new Set(['identifier', 'navigation_expression']);
 
 function prefixedOperand(callee: Node | undefined): Node | undefined {
-  if (callee?.type !== 'unary_expression' || !PREFIX_OPERATORS.has(operatorText(callee) ?? '')) {
+  if (callee?.type !== 'unary_expression' || !PREFIX_OPERATORS.has(operatorText(callee))) {
     return undefined;
   }
-  const operand = field(callee, 'argument') ?? codeChildren(callee)[0];
-  return operand !== undefined && CALLEES.has(operand.type) ? operand : undefined;
+  const operand = required(callee, 'argument');
+  return CALLEES.has(operand.type) ? operand : undefined;
 }
 
 function prefixedCall(

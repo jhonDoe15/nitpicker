@@ -1,5 +1,6 @@
 import type { TestScanned } from '../typed/discovery-types.mts';
 import type { Access } from '../typed/rule-types.mts';
+import { groupOf } from '../typed/indexing.mts';
 import { closeOf, escapeRegExp } from '../discovery/text-scan.mts';
 import { familyOf, memberFamily, stateChanges } from './state-changes.mts';
 import { functionAround } from './state-restores.mts';
@@ -13,7 +14,7 @@ function argumentsOf(scanned: TestScanned, { offset }: Access): string {
 }
 
 function firstArgument(text: string): string {
-  return text.split(',')[0]?.trim() ?? '';
+  return text.split(',', 1).join('').trim();
 }
 
 function savedRead(name: string): RegExp {
@@ -37,7 +38,8 @@ export function putsBackSaved(scanned: TestScanned, change: Access): boolean {
   if (saved === null) {
     return false;
   }
-  const [, type = '', getter, key = '', member = ''] = saved;
+  const [, , getter, key = '', member = ''] = saved;
+  const type = groupOf(saved, 1);
   const read = getter === undefined ? member : `set${getter}`;
   const family = familyOf(change);
   if (`${type}.${memberFamily(type, read)}` !== family) {

@@ -1,3 +1,4 @@
+import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { TIME_UNIT_RULE } from '../../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { closingIndex, isOperator, kotlinTokens } from './kotlin-tokens.mts';
 import { expression, isCallOpen, MAX_DEPTH, parseArguments } from './unit-expressions.mts';
@@ -61,7 +62,7 @@ function declaredValues(tokens: UnitToken[]): Map<string, number> {
   const declarations = [...tokens.keys()].filter((index) => isDeclaration(tokens, index));
   const values = uniquely(
     declarations.map((index): [string, number | undefined] => [
-      tokens[index + 1]?.text ?? '',
+      present(tokens[index + 1]).text,
       tokens[index]?.text === 'val' ? initializerOf(tokens, index) : undefined,
     ]),
   );
@@ -97,7 +98,7 @@ function declaredFunctions(tokens: UnitToken[]): Map<string, string[]> {
     .filter((open): open is number => open !== undefined && tokens[open - 1]?.kind === 'id');
   return uniquely(
     opens.map((open): [string, string[]] => [
-      tokens[open - 1]?.text ?? '',
+      present(tokens[open - 1]).text,
       parameterNames(tokens, open),
     ]),
   );
@@ -124,15 +125,14 @@ function assignmentTarget(tokens: UnitToken[], index: number): Target | undefine
   return { name: before.text, named };
 }
 
-function startsExpression(tokens: UnitToken[], index: number): boolean {
-  const previous = tokens[index - 1];
+function isBoundary({ kind, text }: UnitToken): boolean {
   return (
-    tokens[index]?.kind !== 'nl' &&
-    (index === 0 ||
-      previous?.kind === 'nl' ||
-      (previous?.kind === 'op' && STARTS.has(previous.text)) ||
-      (previous?.kind === 'id' && START_WORDS.has(previous.text)))
+    kind === 'nl' || (kind === 'op' && STARTS.has(text)) || (kind === 'id' && START_WORDS.has(text))
   );
+}
+
+function startsExpression(tokens: UnitToken[], index: number): boolean {
+  return tokens[index]?.kind !== 'nl' && (index === 0 || isBoundary(present(tokens[index - 1])));
 }
 
 function levelValues(file: UnitBase, { depth, declared, opens }: Level): Levels {
@@ -159,7 +159,7 @@ function unitLevels(file: UnitBase): Levels {
   const { tokens } = file;
   const opens = [...tokens.keys()]
     .filter((index) => isOperator(tokens[index], GROUPING))
-    .toSorted((left, right) => (tokens[right]?.nesting ?? 0) - (tokens[left]?.nesting ?? 0));
+    .toSorted((left, right) => present(tokens[right]).nesting - present(tokens[left]).nesting);
   const depths = [...Array.from({ length: MAX_DEPTH + 1 }).keys()].toReversed();
   const seed: Levels = { regions: new Map(), declared: new Map(), values: new Map() };
   return depths.reduce(

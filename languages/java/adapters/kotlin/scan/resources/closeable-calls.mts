@@ -1,4 +1,5 @@
 import { closingIndex } from '../kotlin-source.mts';
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 const RESOURCE = 'resource';
 
@@ -128,21 +129,21 @@ function declaredKinds(code: string): Kinds {
   return kinds;
 }
 
-function receiverKind(code: string, dot: number, kinds: Kinds): string | undefined {
-  const segment = segmentBefore(code, dot);
-  if (segment === undefined) {
-    return undefined;
+function callKind({ name, qualifier }: Segment): string | undefined {
+  if (
+    FILE_CALLS.has(name) ||
+    (name === 'of' && qualifier === 'Path') ||
+    (name === 'get' && qualifier === 'Paths')
+  ) {
+    return 'file';
   }
+  return RESOURCE_CALLS.has(name) ? RESOURCE : undefined;
+}
+
+function receiverKind(segment: Segment, kinds: Kinds): string | undefined {
   const { name, call, qualifier } = segment;
   if (call) {
-    if (
-      FILE_CALLS.has(name) ||
-      (name === 'of' && qualifier === 'Path') ||
-      (name === 'get' && qualifier === 'Paths')
-    ) {
-      return 'file';
-    }
-    return RESOURCE_CALLS.has(name) ? RESOURCE : undefined;
+    return callKind(segment);
   }
   return qualifier === undefined || qualifier === 'this' ? kinds.get(name) : undefined;
 }
@@ -159,7 +160,7 @@ function constructors(code: string): Opened[] {
     const empty = code.slice(match.index + match[0].length, end - 1).trim() === '';
     if (
       /(?:\b(?:fun|class|constructor)\s+|:\s*)$/.test(before) ||
-      (NEEDS_ARGUMENTS.has(match[1] ?? '') && empty)
+      (NEEDS_ARGUMENTS.has(present(match[1])) && empty)
     ) {
       return [];
     }
@@ -195,15 +196,7 @@ export function openedCloseables(code: string): Opened[] {
       DATA_SOURCE_CONNECTION,
       ({ name, call }) => !call && /datasource$/i.test(name),
     ),
-    ...members(
-      code,
-      FILE_MEMBER,
-      (_segment, match) => receiverKind(code, match.index, kinds) === 'file',
-    ),
-    ...members(
-      code,
-      RESOURCE_MEMBER,
-      (_segment, match) => receiverKind(code, match.index, kinds) === RESOURCE,
-    ),
+    ...members(code, FILE_MEMBER, (segment) => receiverKind(segment, kinds) === 'file'),
+    ...members(code, RESOURCE_MEMBER, (segment) => receiverKind(segment, kinds) === RESOURCE),
   ].toSorted((left, right) => left.start - right.start);
 }

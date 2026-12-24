@@ -1,7 +1,7 @@
 //! The counters of `--debug build-stats=<file>`: one JSON line per unit, one per eviction and one for the session.
 //! The memory numbers are the process's; with several units in flight, a unit's peak and classes read include what
 //! the others did meanwhile (`inFlight` says how many ran at once).
-use super::{Running, Served, Units, budget};
+use super::{Kinds, Running, Served, budget, units};
 use crate::engine::stop::Stop;
 use serde_json::{Value, json};
 use std::io::Write;
@@ -9,7 +9,7 @@ use std::io::Write;
 pub struct Stats {
     file: Option<std::fs::File>,
     evicted: (usize, u64),
-    units: &'static dyn Units,
+    kinds: Kinds,
 }
 
 fn mb(bytes: Option<u64>) -> Value {
@@ -17,12 +17,12 @@ fn mb(bytes: Option<u64>) -> Value {
 }
 
 impl Stats {
-    pub fn open(units: &'static dyn Units) -> Stats {
+    pub fn open(kinds: Kinds) -> Stats {
         let path = crate::engine::settings::debug_value("build-stats").filter(|path| !path.is_empty());
         let file = path.map(|path| {
             std::fs::File::create(path).unwrap_or_else(|problem| crate::cli::args::fail(&format!("session: cannot write {path}: {problem}")))
         });
-        Stats { file, evicted: (0, 0), units }
+        Stats { file, evicted: (0, 0), kinds }
     }
 
     fn line(&mut self, value: Value) {
@@ -41,6 +41,7 @@ impl Stats {
         };
         self.line(json!({
             "unit": unit.id,
+            "kind": self.kinds[unit.kind].suffix(),
             "status": status,
             "line": line,
             "waitedMs": unit.waited.as_millis() as u64,
@@ -53,8 +54,8 @@ impl Stats {
             "rssEndMb": mb(budget::resident()),
             "peakMb": mb(unit.peak_rss),
             "budgetMb": limit >> 20,
-            "classesRead": self.units.classes_read().saturating_sub(unit.classes),
-            "store": self.units.store(),
+            "classesRead": units::classes_read(self.kinds).saturating_sub(unit.classes),
+            "store": units::store(self.kinds),
         }));
     }
 
@@ -74,7 +75,7 @@ impl Stats {
             "peakMb": mb(budget::peak()),
             "evicted": evicted.0,
             "freedMb": evicted.1 >> 20,
-            "store": self.units.store(),
+            "store": units::store(self.kinds),
         }));
     }
 }

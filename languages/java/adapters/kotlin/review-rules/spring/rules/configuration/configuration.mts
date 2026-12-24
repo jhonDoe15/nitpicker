@@ -49,7 +49,8 @@ function parametersWithOwners(
 }
 
 function configurationClass(view: SpringView, qualified: string): boolean {
-  const declared = view.classes.get(qualified.split('.')[0] ?? '') ?? view.classes.get(qualified);
+  const declared =
+    view.classes.get(qualified.split('.', 1).join('')) ?? view.classes.get(qualified);
   return (
     declared !== undefined &&
     (annotationIn(view.resolve, declared.annotations, CONFIGURATION_CLASSES) !== undefined ||
