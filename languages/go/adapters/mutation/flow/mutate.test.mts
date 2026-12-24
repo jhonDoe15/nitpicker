@@ -159,7 +159,7 @@ describe('mutating next to weaker tests', () => {
       tool: 'mutation',
       rule: 'mutant-survived',
       path: 'shop/fee.go',
-      identity: expect.any(String),
+      identity: expect.any(String) as unknown,
       message: weakening('(`>` replaced with `>=`), but it survives now'),
       allowedForm: ALLOWED_FORM,
       classification: 'enforceable',
