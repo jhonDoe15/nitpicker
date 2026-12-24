@@ -39,6 +39,9 @@ pub trait Units: Sync {
     fn store_line(&self) -> String;
     /// The classes read so far by the whole process.
     fn classes_read(&self) -> u64;
+    /// The build phase of this kind, once every request is answered and the build has said it is over, with the text
+    /// of the `finish` file.
+    fn finish(&self, _plan: &str) {}
 }
 
 pub type Kinds = &'static [&'static dyn Units];

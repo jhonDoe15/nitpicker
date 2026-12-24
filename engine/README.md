@@ -212,8 +212,9 @@ The inbox is plain files, the same on every platform and from Gradle workers, th
 | `<id>.java-module.json` | caller | a `java-module` request file; written as `<id>.java-module.json.part` and renamed, so the session never reads half a file |
 | `<id>.java-module.json.taken` | session | the request, renamed when the session claims it; removed after the answer |
 | `<id>.effects-module.json` | caller | one module of an `effects` request (with `id` and `output`) and `needs`, the ids of the modules it reads from; written like the request above |
+| `<id>.index-module.json` | caller | one module for the build index (see "The build index"); written like the requests above |
 | `<id>.answer.json` | session | `{"status": "done"}`, or `{"status": "failed", "exit", "reason"}` with the exit status `java-module` would have stopped with; renamed from `.part` once whole; the caller removes it |
-| `finish` | the build | the session serves every request already in the inbox, removes its files, answers a request that arrived meanwhile as failed (its caller serves it) and exits 0 |
+| `finish` | the build | empty, or the plan of the build index. The session serves every request already in the inbox, runs the build phase, removes its files, answers a request that arrived meanwhile as failed (its caller serves it) and exits 0 |
 
 The session also ends when nothing arrives for `--idle-seconds` (600) or the folder is removed, so a build that dies
 leaves no process behind. Each unit runs on a thread and a worker pool of its own, so thread caches never cross units,
@@ -275,6 +276,43 @@ listed classes plus four times the bytes of the class files decoded), `classesPa
 numbers are the process's (Linux), so with several units in flight a unit's peak and classes read include the others'.
 An `effects-module` line has no `files` or `parts`, and `store.effects` counts `classesDecoded`, `decodedAgain` and
 `summariesKept`.
+
+#### The build index
+
+The index (`src/java/index/`, #4445) holds, for every module of a build, its types, members and references to other
+types of the build, read from the class files. No runner sends it yet.
+
+One request per module, `<id>.index-module.json`:
+
+```json
+{
+  "id": ":app",
+  "needs": [":lib"],
+  "published": false,
+  "sets": [{ "role": "main", "classes": ["app/build/classes"], "sources": ["app/src/main/java"], "generated": [] }],
+  "resources": ["app/src/main/resources"],
+  "library": ["libs/spring-core.jar"]
+}
+```
+
+`role` is `main` or `test`. A type whose source is under a `generated` root has the role `Generated`. `published` says
+whether code outside the build uses the module; without it that question is unknown. References to the JDK and to
+classes of the `library` jars are left out. Words of resource files of up to 1 MiB and string constants are kept, as
+names reflection can use.
+
+The `finish` file holds the plan and where the report goes:
+
+```json
+{ "modules": [{ "id": ":lib" }, { "id": ":app", "needs": [":lib"] }], "report": "build-index.json" }
+```
+
+The report counts types, members, references and their bytes per module. `--debug build-index=<file>` writes every
+answer, one symbol a line.
+
+An answer is unknown, never "nobody", when a module that could change it is missing from the index or not whole: an
+unreadable class, or a source file without a class. A missing module hides its own symbols and those of every module it
+needs. A module the plan does not list is hidden, so without a plan every answer is unknown. The users of a
+compile-time constant are always unknown, because javac copies the value into its readers.
 
 ## Custom rules
 

@@ -95,6 +95,11 @@ impl Inbox {
         self.folder.join(FINISH).exists()
     }
 
+    /// What the build wrote in the `finish` file.
+    pub fn plan(&self) -> String {
+        std::fs::read_to_string(self.folder.join(FINISH)).unwrap_or_default()
+    }
+
     /// Takes the session's files away: callers that come later run on their own.
     pub fn close(&self) {
         self.beating.store(false, Ordering::Relaxed);

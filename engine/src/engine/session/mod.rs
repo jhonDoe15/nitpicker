@@ -144,6 +144,14 @@ pub fn run(rest: &[String], kinds: Kinds) {
         }
         std::thread::sleep(Duration::from_millis(if running.is_empty() { 5 } else { 10 }));
     }
+    if open.finishing() {
+        let plan = open.plan();
+        for units in kinds {
+            if let Err(stopped) = stop::family(|| units.finish(&plan)) {
+                eprintln!("session: the build phase of {} failed: {}", units.suffix(), stopped.line);
+            }
+        }
+    }
     open.close();
     for (id, request) in kinds.iter().flat_map(|units| open.take(units.suffix())) {
         open.answer(&id, &request, &Err::<(), _>(stop::Stop { status: args::USAGE, line: "the session ended".into() }));
