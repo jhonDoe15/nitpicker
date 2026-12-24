@@ -1,12 +1,12 @@
-import { hash } from '../finding-parts.mts';
+import { hash } from '../../finding-parts.mts';
 import type {
   FactDefinition,
   FactImport,
   FactModule,
   FactPackage,
   Facts,
-} from './typed/fact-types.mts';
-import type { ReuseDefinition, ReuseModule } from './typed/reuse-module-types.mts';
+} from '../typed/fact-types.mts';
+import type { ReuseDefinition, ReuseModule } from '../typed/reuse-module-types.mts';
 
 type RoleModule = Pick<FactModule, 'file' | 'role'>;
 
