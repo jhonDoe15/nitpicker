@@ -1,0 +1,180 @@
+{
+  "issue": 5843,
+  "language": "rust",
+  "rules": ["no-lock-taken-twice"],
+  "expect": "Reports a lock of a field of self that is taken again while its guard is held, in the same method or through methods it calls on self, where today's rules report nothing. Silent after each fix. No wrong reports on the samples; two of them hold reentrant locks or pass the guard down and stay silent.",
+  "cases": [
+    {
+      "name": "gst-transcriberbin-settings",
+      "kind": "fix",
+      "repo": "https://github.com/GStreamer/gst-plugins-rs",
+      "commit": "ebfa0fb89070380f1ff2de40ef2bc06f0028cbaf",
+      "fixed": "35a621a53be93bd1eba021b829e2d85a299e521e",
+      "files": [
+        "video/closedcaption/src/transcriberbin/imp.rs",
+        "video/closedcaption/src/transcriberbin/mod.rs",
+        "video/closedcaption/src/lib.rs",
+        "video/closedcaption/Cargo.toml",
+        "Cargo.toml"
+      ],
+      "at": [
+        {
+          "file": "video/closedcaption/src/transcriberbin/imp.rs",
+          "lines": [754, 754]
+        }
+      ]
+    },
+    {
+      "name": "gst-aws-transcriber-stop",
+      "kind": "fix",
+      "repo": "https://github.com/GStreamer/gst-plugins-rs",
+      "commit": "f7c02cb3b0d75ac96ae1f39a69e0d97d5d4788f8",
+      "fixed": "2ea9f147aba44b14a70284324a4e6c5207724f05",
+      "files": [
+        "net/aws/src/transcriber/imp.rs",
+        "net/aws/src/transcriber/mod.rs",
+        "net/aws/src/lib.rs",
+        "net/aws/Cargo.toml",
+        "Cargo.toml"
+      ],
+      "at": [
+        {
+          "file": "net/aws/src/transcriber/imp.rs",
+          "lines": [854, 854]
+        }
+      ]
+    },
+    {
+      "name": "gst-fallbacksrc-custom-source",
+      "kind": "fix",
+      "repo": "https://github.com/GStreamer/gst-plugins-rs",
+      "commit": "90cc11709551540c8bedbdc86b188f3958ad5abe",
+      "fixed": "6fb729d7715ecb5d69406c118c64ab9c95c5b4a1",
+      "files": [
+        "utils/fallbackswitch/src/fallbacksrc/custom_source/imp.rs",
+        "utils/fallbackswitch/src/fallbacksrc/custom_source/mod.rs",
+        "utils/fallbackswitch/src/fallbacksrc/mod.rs",
+        "utils/fallbackswitch/src/lib.rs",
+        "utils/fallbackswitch/Cargo.toml",
+        "Cargo.toml"
+      ],
+      "at": [
+        {
+          "file": "utils/fallbackswitch/src/fallbacksrc/custom_source/imp.rs",
+          "lines": [507, 507]
+        }
+      ]
+    },
+    {
+      "name": "iroh-console-config",
+      "kind": "fix",
+      "repo": "https://github.com/n0-computer/iroh",
+      "commit": "e7af74da01d3608f2e1b23e53308702da50dd63f",
+      "fixed": "fea92ac1b47083c99015925c0a8079088c7dac16",
+      "files": [
+        "iroh/src/config.rs",
+        "iroh/src/lib.rs",
+        "iroh/src/main.rs",
+        "iroh/Cargo.toml",
+        "Cargo.toml"
+      ],
+      "at": [
+        {
+          "file": "iroh/src/config.rs",
+          "lines": [277, 277]
+        }
+      ]
+    },
+    {
+      "name": "qdrant-aliases",
+      "kind": "fix",
+      "repo": "https://github.com/qdrant/qdrant",
+      "commit": "a58b74e1d435abdf0ea3e4f123b1b4f1830932bb",
+      "fixed": "cca7839e18178606f630d50e778c64d6a4637230",
+      "files": [
+        "lib/storage/src/content_manager/toc.rs",
+        "lib/storage/src/content_manager/mod.rs",
+        "lib/storage/src/lib.rs",
+        "lib/storage/Cargo.toml",
+        "Cargo.toml"
+      ],
+      "at": [
+        {
+          "file": "lib/storage/src/content_manager/toc.rs",
+          "lines": [239, 239]
+        },
+        {
+          "file": "lib/storage/src/content_manager/toc.rs",
+          "lines": [240, 240]
+        }
+      ]
+    },
+    {
+      "name": "qdrant-snapshot-create",
+      "kind": "fix",
+      "repo": "https://github.com/qdrant/qdrant",
+      "commit": "8f3f7ca33669b4ea0def81e967fded3a421b6f59",
+      "fixed": "08b8de869204c753a5ee0634292f0f3f9189c378",
+      "files": [
+        "lib/storage/src/content_manager/toc.rs",
+        "lib/storage/src/content_manager/mod.rs",
+        "lib/storage/src/lib.rs",
+        "lib/storage/Cargo.toml",
+        "Cargo.toml"
+      ],
+      "at": [
+        {
+          "file": "lib/storage/src/content_manager/toc.rs",
+          "lines": [824, 824]
+        }
+      ]
+    },
+    {
+      "name": "servo-image-cache",
+      "kind": "fix",
+      "repo": "https://github.com/servo/servo",
+      "commit": "30525b4f5fe71a18c7d9520b6509fd1dd75464f8",
+      "fixed": "1552e1baa27577c0aa9a69545112d281823ebc6f",
+      "files": [
+        "components/net/image_cache.rs",
+        "components/net/Cargo.toml",
+        "components/net/lib.rs",
+        "Cargo.toml"
+      ],
+      "at": [
+        {
+          "file": "components/net/image_cache.rs",
+          "lines": [555, 555]
+        }
+      ]
+    },
+    {
+      "name": "pilgrimage-broker",
+      "kind": "sample",
+      "repo": "https://github.com/mila411/pilgrimage",
+      "commit": "5dcc240833362985aca8a7b495083a283407e6b7",
+      "files": ["src", "Cargo.toml"]
+    },
+    {
+      "name": "oxirs-cluster",
+      "kind": "sample",
+      "repo": "https://github.com/cool-japan/oxirs",
+      "commit": "8a322740f820f94a509c888d8e3d0357ffd6010b",
+      "files": ["storage/oxirs-cluster/src", "storage/oxirs-cluster/Cargo.toml", "Cargo.toml"]
+    },
+    {
+      "name": "epics-reentrant",
+      "kind": "sample",
+      "repo": "https://github.com/epics-rs/epics-rs",
+      "commit": "4f79c28bf406ff902169e39748001654128dbd7c",
+      "files": ["crates/epics-seq-rs/src", "crates/epics-seq-rs/Cargo.toml", "Cargo.toml"]
+    },
+    {
+      "name": "ide-host-plugins",
+      "kind": "sample",
+      "repo": "https://github.com/l0ng-ai/openidea",
+      "commit": "295c8c71764d39beae2e37e08d1ef343ee95d984",
+      "files": ["crates/ide-host/src", "crates/ide-host/Cargo.toml", "Cargo.toml"]
+    }
+  ]
+}

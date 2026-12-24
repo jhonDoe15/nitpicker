@@ -227,6 +227,14 @@ const RULES: readonly RuleText[] = [
       'Not run by the preset: no real bug fix that it reports has been found yet, only a seeded one (#3992).',
   },
   {
+    rule: 'no-lock-taken-twice',
+    summary:
+      'A method that locks a `Mutex` or `RwLock` field of `self` (std, parking_lot, tokio) while it, or a method that reaches it through calls on `self`, still holds the guard.',
+    why: 'These locks cannot be taken twice by one thread or task: the second call waits for the first guard, which is never dropped, so the method never returns.',
+    allowed:
+      'Drop the guard first (a block or `drop`), or pass the locked value to the method instead of locking again.',
+  },
+  {
     rule: 'no-blocking-call-in-async',
     summary:
       '`std::thread::sleep`, or a `std::process::Command` run to its end, directly inside async code that runs on Tokio.',

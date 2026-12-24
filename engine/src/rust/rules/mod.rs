@@ -4,6 +4,7 @@ pub mod crates;
 pub mod flags;
 pub mod honesty;
 pub mod images;
+pub mod locks;
 pub mod loops;
 pub mod memory;
 pub mod order;
@@ -59,6 +60,7 @@ pub fn all() -> Vec<Box<dyn FileRule>> {
         Box::new(tokio::unflushed::UnflushedAsyncWriter),
         Box::new(tokio::select::CancelUnsafeSelect::default()),
         Box::new(unused::UnusedPublicItem::default()),
+        Box::new(locks::LockTakenTwice::default()),
     ]
 }
 
