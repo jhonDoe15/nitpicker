@@ -1,6 +1,7 @@
 use super::value::{Context, Key, bare};
 use crate::rust::bindings::Hint;
 use crate::rust::rules::crates::resolved;
+use crate::rust::rules::per_item::shape::exits::jump_after;
 use crate::rust::rules::per_item::shape::fixed;
 use crate::rust::rules::support::{PER_ELEMENT, View, callee, holder_value, receiver};
 use std::collections::HashSet;
@@ -65,24 +66,6 @@ fn over(view: &View, around: u32) -> Option<u32> {
     }
 }
 
-fn jumps(view: &View, statement: u32) -> Option<&'static str> {
-    let inner = view.children(statement).first().copied().filter(|_| view.kind(statement) == "expression_statement");
-    let kind = view.kind(inner.unwrap_or(statement));
-    ["return_expression", "break_expression"].into_iter().find(|jump| kind == *jump)
-}
-
-pub fn leaves(view: &View, at: u32) -> Option<&'static str> {
-    let parent = view.parent(at)?;
-    if view.kind(parent) == "return_expression" {
-        return Some("return_expression");
-    }
-    if view.kind(parent) != "block" {
-        return None;
-    }
-    let later = view.children(parent).iter().skip_while(|statement| **statement != at);
-    later.filter_map(|statement| jumps(view, *statement)).next()
-}
-
 pub fn around(view: &View, node: u32, born: Option<u32>) -> Vec<u32> {
     let mut found = Vec::new();
     let mut at = node;
@@ -91,7 +74,7 @@ pub fn around(view: &View, node: u32, born: Option<u32>) -> Vec<u32> {
         if view.kind(outer) == "function_item" || born.is_some_and(|born| view.below(outer).contains(&born)) {
             break;
         }
-        left = left.or_else(|| leaves(view, at));
+        left = left.or_else(|| jump_after(view, at));
         let turns = match view.kind(outer) {
             "while_expression" | "loop_expression" => true,
             "for_expression" => {

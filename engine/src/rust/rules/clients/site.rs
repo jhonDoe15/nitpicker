@@ -159,6 +159,23 @@ fn fate_of_binding(view: &View, bindings: &Bindings, binding: u32) -> Fate {
     fate.unwrap_or(Fate::Kept)
 }
 
+fn has_a_loop(view: &View, name: &str) -> bool {
+    view.all().any(|function| {
+        view.kind(function) == "function_item"
+            && view.field(function, "name").is_some_and(|other| view.text(other) == name)
+            && view
+                .below(function)
+                .any(|node| matches!(view.kind(node), "for_expression" | "while_expression" | "loop_expression"))
+    })
+}
+
+pub fn lent_to_a_loop(view: &View, used: u32) -> bool {
+    let reference = view.parent(used).filter(|parent| view.kind(*parent) == "reference_expression");
+    let list = reference.and_then(|reference| view.parent(reference)).filter(|list| view.kind(*list) == "arguments");
+    let call = list.and_then(|list| view.parent(list));
+    call.and_then(|call| callee(view, call)).is_some_and(|name| has_a_loop(view, name))
+}
+
 pub fn fate(view: &View, bindings: &Bindings, made: u32) -> (Fate, Option<u32>) {
     let value = hands_on(view, made);
     if method_on(view, value).is_some() {
@@ -204,6 +221,10 @@ fn filled(view: &View, bindings: &Bindings, binding: u32) -> Vec<u32> {
         let assigned = view.kind(parent) == "assignment_expression" && view.field(parent, "left") == Some(used);
         let called = method_on(view, used).and(view.parent(parent));
         let changed = if assigned { Some(parent) } else { called };
+        let lent = view.kind(parent) == "reference_expression" && view.text(parent).starts_with("&mut ");
+        if let Some(list) = view.parent(parent).filter(|list| lent && view.kind(*list) == "arguments") {
+            with.push(list);
+        }
         let Some(changed) = changed else { continue };
         with.extend(view.field(changed, "right"));
         with.extend(view.field(changed, "arguments"));

@@ -1,15 +1,31 @@
 use crate::rust::rules::crates::resolved;
 use crate::rust::rules::per_item::graph::{declared, in_file};
+use crate::rust::rules::per_item::shape::exits::jump_after;
 use crate::rust::rules::per_item::shape::{fixed, per_element};
 use crate::rust::rules::serde::model::Serde;
-use crate::rust::rules::support::{View, arguments, attributes, callee, receiver};
+use crate::rust::rules::support::{View, arguments, attributes, callee, calls, receiver};
 use crate::rust::rules::wiring::fields::{self, Kind};
 
 const CONSTRUCTORS: &[&str] = &["main", "new", "default", "build", "init", "setup", "connect"];
 const PREFIXES: &[&str] = &["new_", "with_", "from_", "init_", "build_", "connect_"];
-const ROUTES: &[&str] = &["get", "post", "put", "delete", "patch", "head", "options", "trace", "any", "on", "to"];
+const ROUTES: &[&str] = &[
+    "get",
+    "post",
+    "put",
+    "delete",
+    "patch",
+    "head",
+    "options",
+    "trace",
+    "any",
+    "on",
+    "to",
+    "fallback",
+    "default_service",
+];
+const ROUTERS: &[&str] = &["axum::routing::", "axum::Router::", "actix_web::"];
 const VERBS: &[&str] = &["get", "post", "put", "delete", "patch", "head", "options", "route"];
-const COMMANDS: &[&str] = &["Args", "Parser", "Subcommand"];
+const COMMANDS: &[&str] = &["Args", "Parser", "Subcommand", "StructOpt"];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Repeat {
@@ -19,15 +35,17 @@ pub enum Repeat {
 
 pub fn repeated(view: &View, node: u32) -> Option<Repeat> {
     let mut at = node;
+    let mut left = None;
     while let Some(outer) = view.parent(at) {
+        left = left.or_else(|| jump_after(view, at));
         match view.kind(outer) {
             "function_item" => return None,
-            "while_expression" | "loop_expression" => return Some(Repeat::Loop),
-            "for_expression" if view.nodes[at as usize].field == Some("body") => {
-                if view.field(outer, "value").is_some_and(|over| !fixed(view, over)) {
-                    return Some(Repeat::Loop);
-                }
-            }
+            "while_expression" | "loop_expression" | "for_expression" => match left {
+                Some("return_expression") => return None,
+                Some(_) => left = None,
+                None if turns(view, outer, at) => return Some(Repeat::Loop),
+                None => {}
+            },
             "closure_expression" => {
                 let call = view.parent(outer).and_then(|list| view.parent(list));
                 if call.is_some_and(|call| per_element(view, call, outer) || streams(view, call)) {
@@ -41,20 +59,50 @@ pub fn repeated(view: &View, node: u32) -> Option<Repeat> {
     None
 }
 
+fn turns(view: &View, around: u32, from: u32) -> bool {
+    if view.kind(around) == "for_expression" {
+        let over = view.field(around, "value");
+        return view.nodes[from as usize].field == Some("body") && over.is_some_and(|over| !fixed(view, over));
+    }
+    !awaits_an_answer(view, around)
+}
+
+fn awaits_an_answer(view: &View, around: u32) -> bool {
+    let sleeps = calls(view, around).into_iter().any(|call| callee(view, call) == Some("sleep"));
+    let condition = view.field(around, "condition").map_or("", |condition| view.text(condition));
+    let limited = ["elapsed", "deadline", "Instant::now"].iter().any(|word| condition.contains(word));
+    let answered = view.below(around).filter(|node| view.kind(*node) == "if_expression").any(|branch| {
+        let asked = view.field(branch, "condition").map_or("", |condition| view.text(condition));
+        let success = ["is_ok", "Ok(", "is_success"].iter().any(|word| asked.contains(word));
+        let done = |node: u32| matches!(view.kind(node), "return_expression" | "break_expression");
+        success && view.field(branch, "consequence").is_some_and(|body| view.below(body).any(done))
+    });
+    sleeps && (limited || answered)
+}
+
 fn streams(view: &View, call: u32) -> bool {
     let each = matches!(callee(view, call), Some("map" | "for_each" | "then" | "for_each_concurrent"));
     each && receiver(view, call).is_some_and(|on| view.text(on).contains("stream::iter(") && !fixed(view, on))
 }
 
-fn command(view: &View, function: u32) -> bool {
+pub fn holder_of<'f>(view: &View<'f>, function: u32) -> &'f str {
     let holder = view.parent(function).and_then(|list| view.parent(list));
-    let Some(written) = holder.and_then(|holder| view.field(holder, "type")) else { return false };
-    let name = view.text(written).split('<').next().unwrap_or_default();
-    view.all().any(|item| {
-        matches!(view.kind(item), "struct_item" | "enum_item")
-            && view.field(item, "name").is_some_and(|found| view.text(found) == name)
-            && attributes(view, item).iter().any(|one| COMMANDS.iter().any(|word| one.contains(word)))
-    })
+    let written = holder.and_then(|holder| view.field(holder, "type"));
+    written.and_then(|written| view.text(written).split('<').next()).unwrap_or_default()
+}
+
+pub fn command_types(view: &View) -> Vec<String> {
+    view.all()
+        .filter(|item| matches!(view.kind(*item), "struct_item" | "enum_item"))
+        .filter(|item| attributes(view, *item).iter().any(|one| COMMANDS.iter().any(|word| one.contains(word))))
+        .filter_map(|item| view.field(item, "name").map(|name| view.text(name).to_string()))
+        .collect()
+}
+
+fn command(view: &View, function: u32) -> bool {
+    let parameters = view.field(function, "parameters").map_or("", |list| view.text(list));
+    let name = holder_of(view, function);
+    parameters.contains("ArgMatches") || command_types(view).iter().any(|command| command == name)
 }
 
 fn given_a_client(view: &View, function: u32) -> bool {
@@ -107,7 +155,19 @@ fn routes(view: &View, call: u32) -> bool {
     while let Some(inner) = receiver(view, root) {
         root = inner;
     }
-    resolved(view, root).is_some_and(|path| path.starts_with("axum::routing::") || path.starts_with("actix_web::"))
+    resolved(view, root).is_some_and(|path| ROUTERS.iter().any(|router| path.starts_with(router)))
+}
+
+pub fn given_to_a_route(view: &View, node: u32) -> bool {
+    let mut at = node;
+    while let Some(outer) = view.parent(at).filter(|_| view.kind(at) != "function_item") {
+        let call = view.parent(outer).filter(|_| view.kind(outer) == "arguments");
+        if view.kind(at) == "closure_expression" && call.is_some_and(|call| routes(view, call)) {
+            return true;
+        }
+        at = outer;
+    }
+    false
 }
 
 pub fn registered(view: &View, call: u32) -> Vec<String> {

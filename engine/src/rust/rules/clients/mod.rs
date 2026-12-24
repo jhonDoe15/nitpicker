@@ -1,3 +1,4 @@
+mod callers;
 mod context;
 mod site;
 #[cfg(test)]
@@ -9,6 +10,7 @@ use crate::engine::source::SourceFile;
 use crate::rust::rules::per_item::graph::{called, called_in_file, declared_twice};
 use crate::rust::rules::per_item::shape::deferred::{once, skipped_file};
 use crate::rust::rules::support::{View, in_test, outer_function};
+use callers::MethodCall;
 use context::Repeat;
 use site::{Creation, Fate};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -22,6 +24,7 @@ struct Function {
     name: String,
     method: bool,
     plain: bool,
+    holder: String,
 }
 
 struct Call {
@@ -40,6 +43,7 @@ struct Site {
     repeat: Option<Repeat>,
     within: Function,
     built_once_for_its_loop: bool,
+    in_a_route: bool,
 }
 
 #[derive(Default)]
@@ -48,6 +52,8 @@ struct PerFile {
     calls: Vec<Call>,
     handlers: Vec<String>,
     functions: Vec<Function>,
+    methods: Vec<MethodCall>,
+    commands: Vec<String>,
 }
 
 #[derive(Default)]
@@ -55,22 +61,28 @@ pub struct HttpClientPerCall(Mutex<BTreeMap<String, PerFile>>);
 
 fn function(view: &View, node: u32) -> Function {
     let Some(item) = outer_function(view, node) else {
-        return Function { keys: Vec::new(), name: String::new(), method: false, plain: false };
+        let (keys, name, holder) = (Vec::new(), String::new(), String::new());
+        return Function { keys, name, method: false, plain: false, holder };
     };
     Function {
         keys: context::keys(view, item),
         name: context::name_of(view, item).to_string(),
         method: context::serving_method(view, item),
         plain: !context::set_up(view, item) && !context::borrows_self(view, item),
+        holder: context::holder_of(view, item).to_string(),
     }
+}
+
+fn serves_a_loop(view: &View, binding: u32) -> bool {
+    let bindings = view.bindings();
+    site::uses(view, &bindings, binding)
+        .into_iter()
+        .any(|used| context::repeated(view, used).is_some() || site::lent_to_a_loop(view, used))
 }
 
 fn site(view: &View, creation: &Creation) -> Site {
     let (line, column) = view.place(&view.file.text, view.nodes[creation.node as usize].start);
-    let bindings = view.bindings();
-    let looped = creation.binding.is_some_and(|binding| {
-        site::uses(view, &bindings, binding).into_iter().any(|used| context::repeated(view, used).is_some())
-    });
+    let looped = creation.binding.is_some_and(|binding| serves_a_loop(view, binding));
     Site {
         line,
         column,
@@ -80,11 +92,13 @@ fn site(view: &View, creation: &Creation) -> Site {
         repeat: context::repeated(view, creation.node),
         within: function(view, creation.node),
         built_once_for_its_loop: looped,
+        in_a_route: context::given_to_a_route(view, creation.node),
     }
 }
 
 fn read(view: &View, found: &mut PerFile) {
     let bindings = view.bindings();
+    found.commands = context::command_types(view);
     for node in view.all() {
         if view.kind(node) == "function_item" {
             if !in_test(view, node) {
@@ -99,11 +113,16 @@ fn read(view: &View, found: &mut PerFile) {
             continue;
         }
         found.handlers.extend(context::registered(view, node));
+        if let Some(name) = callers::method_name(view, node) {
+            let from = function(view, node);
+            found.methods.push(MethodCall { name, repeats: context::repeated(view, node).is_some(), from });
+        }
         if let Some(creation) = site::creation(view, &bindings, node).filter(|_| !once(view, node)) {
             found.sites.push(site(view, &creation));
         }
         if let Some(target) = called_in_file(view, node).or_else(|| called(view, node)) {
-            let used = site::fate(view, &bindings, node).0 == Fate::Used;
+            let (fate, binding) = site::fate(view, &bindings, node);
+            let used = fate == Fate::Used && !binding.is_some_and(|binding| serves_a_loop(view, binding));
             let from = function(view, node);
             found.calls.push(Call { target, repeat: context::repeated(view, node), from, used });
         }
@@ -133,6 +152,9 @@ fn looping(repeat: Repeat) -> &'static str {
 struct Project<'p> {
     handlers: HashSet<&'p String>,
     calls: HashMap<&'p String, Vec<&'p Call>>,
+    methods: HashMap<&'p str, Vec<&'p MethodCall>>,
+    shared_names: HashSet<String>,
+    commands: HashSet<&'p String>,
 }
 
 impl Project<'_> {
@@ -153,6 +175,26 @@ impl Project<'_> {
         reasons.next()
     }
 
+    fn method(&self, site: &Site) -> Option<String> {
+        if site.built_once_for_its_loop {
+            return None;
+        }
+        let name = site.within.name.as_str();
+        let seen = self.methods.get(name).filter(|_| !self.shared_names.contains(name));
+        let seen = seen.map(Vec::as_slice).unwrap_or_default();
+        let repeating = seen.iter().find_map(|call| {
+            let handler = || self.handles(&call.from).then(|| format!("the handler `{}`", call.from.name));
+            if call.repeats { Some("a loop".to_string()) } else { handler() }
+        });
+        if repeating.is_none() && !seen.is_empty() && seen.iter().all(|call| callers::runs_rarely(&call.from.name)) {
+            return None;
+        }
+        let other = || seen.iter().find(|call| !callers::runs_rarely(&call.from.name));
+        let by = repeating.or_else(|| other().map(|call| format!("`{}`", call.from.name)));
+        let by = by.map_or_else(String::new, |by| format!(", which {by} calls"));
+        Some(format!("on every call of the method `{name}`{by}"))
+    }
+
     fn reason(&self, site: &Site) -> Option<String> {
         if site.fate == Fate::Kept {
             return None;
@@ -160,13 +202,18 @@ impl Project<'_> {
         if let Some(repeat) = site.repeat {
             return (site.fate == Fate::Used).then(|| looping(repeat).to_string());
         }
+        if self.commands.contains(&site.within.holder) {
+            return None;
+        }
+        if site.in_a_route {
+            return Some("on every request to the route's handler".to_string());
+        }
         if site.fate == Fate::Used {
             if self.handles(&site.within) {
                 return Some(format!("on every request to the handler `{}`", site.within.name));
             }
             if site.within.method {
-                return (!site.built_once_for_its_loop)
-                    .then(|| format!("on every call of the method `{}`", site.within.name));
+                return self.method(site);
             }
         }
         self.caller(site).filter(|_| site.within.plain || site.fate == Fate::Returned)
@@ -203,7 +250,18 @@ impl FileRule for HttpClientPerCall {
         for call in files.values().flat_map(|file| &file.calls).filter(|call| !twice.contains(&call.target)) {
             calls.entry(&call.target).or_default().push(call);
         }
-        let project = Project { handlers: files.values().flat_map(|file| &file.handlers).collect(), calls };
+        let mut methods: HashMap<&str, Vec<&MethodCall>> = HashMap::new();
+        for call in files.values().flat_map(|file| &file.methods) {
+            methods.entry(&call.name).or_default().push(call);
+        }
+        let defined = files.values().flat_map(|file| &file.functions).map(|one| &one.name);
+        let project = Project {
+            handlers: files.values().flat_map(|file| &file.handlers).collect(),
+            calls,
+            methods,
+            shared_names: declared_twice(defined),
+            commands: files.values().flat_map(|file| &file.commands).collect(),
+        };
         for (path, file) in &files {
             for site in &file.sites {
                 let Some(reason) = project.reason(site) else { continue };
