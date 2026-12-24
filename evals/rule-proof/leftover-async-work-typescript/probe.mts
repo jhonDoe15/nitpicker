@@ -83,7 +83,7 @@ if (import.meta.main) {
   );
   const files = readFileSync(list, 'utf8')
     .split('\n')
-    .filter((file) => file !== '' && !file.endsWith('.json'));
+    .filter((file) => /\.[cm]?[jt]sx?$/u.test(file));
   const rows = probe(path.resolve(root), files, engine, compiler);
   const unanswered = rows.find(([, rule]) => rule.startsWith('!'));
   if (unanswered !== undefined) {
