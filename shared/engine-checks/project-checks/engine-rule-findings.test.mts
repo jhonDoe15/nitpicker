@@ -33,6 +33,7 @@ async function notices(ended: EngineRun): Promise<unknown> {
   };
   const check = {
     ids: [],
+    reportOnly: [],
     subjectOf: () => '',
     runs: [{ step: STEP, command: ['helpers'], files: ['a.ts'] }],
   };

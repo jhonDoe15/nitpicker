@@ -25,7 +25,7 @@ function reported(message: string) {
     path: FILE,
     identity: 'needless-parameter:src/store.ts:save.mode',
     message: `${message}${HINT}`,
-    classification: 'descriptive',
+    classification: 'enforceable',
     symbol: 'save.mode',
     location: { line: 4 },
   };

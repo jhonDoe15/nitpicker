@@ -2187,12 +2187,8 @@ remove it. The same rules run on every preset whose column in the
   already calls directly.
 - `caller-protocol`: three or more callers that repeat the same steps on one class, which could
   own the whole operation.
-- `needless-parameter` (TypeScript and JavaScript): a parameter no caller chooses, because no call
-  passes it or every call passes the same constant that the body branches on.
 - `repeated-caller-step` (TypeScript and JavaScript): a function whose callers all do the same one
   thing to its result, such as the same fallback or the same second call, so it could do it itself.
-- `unread-result-field` (TypeScript and JavaScript): a field of the object a function or hook
-  returns that none of its callers reads.
 - `unused-result` (TypeScript and JavaScript): a function that builds a value none of its callers
   reads, such as a result with an `error` member that every call drops.
 - `shallow-module` (Java, Rust, TypeScript and JavaScript): a package (in Rust, a module) whose
@@ -2209,7 +2205,6 @@ remove it. The same rules run on every preset whose column in the
   of a package. Each copy can change on its own.
 - `restated-list` (TypeScript and Java): a union or list that writes out the same strings as a list
   or enum it could be derived from.
-- `repeated-condition` (Java and Rust): one condition on a type of the project written in several files.
 - `repeated-conversion` (Java): a type built from another by hand where a converter already does it.
 - `repeated-hook-logic` (TypeScript and JavaScript): state, handlers and effects of a React
   component written again in another. One custom hook can hold them.
@@ -2242,8 +2237,14 @@ remove it. The same rules run on every preset whose column in the
   run, because a nested field lacks `@ValidateNested` or `@Type`, a handler takes a list of the class, or the
   application registers no pipe. JavaScript has no written types to start from.
 
-Two of them do fail, because they are not a guess:
+Five of them do fail, because they are not a guess:
 
+- `unread-result-field` (TypeScript and JavaScript): a field of the object a function or hook
+  returns that none of its callers reads. Remove it, or handle the failure it reports.
+- `needless-parameter` (TypeScript and JavaScript): a parameter no caller chooses, because no call
+  passes it or every call passes the same constant that the body branches on. Remove it.
+- `repeated-condition` (Java and Rust): one condition on a type of the project written in several files.
+  Give the type one method that answers it.
 - `mutable-state-escape`: a caller in another module changes the private mutable collection a
   public member returned (`cart.lines().push(item)`), so the owner no longer controls its state.
   Return a copy or a read-only view, or add the operation to the owner.

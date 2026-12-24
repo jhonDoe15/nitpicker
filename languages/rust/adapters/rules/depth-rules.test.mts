@@ -113,7 +113,7 @@ describe('rustDepthFindings', () => {
         '`a.on() || a.off()` decides the same thing. If this is intended, add ' +
         '{"rule":"repeated-condition","paths":["src/service.rs"],"reason":"..."} ' +
         'to "exceptions" in nitpicker.config.json.',
-      classification: 'descriptive',
+      classification: 'enforceable',
       location: { line: 7 },
     });
     const exceptions = [{ rule: row.rule, paths: [SERVICE.path], reason: 'two owners' }];

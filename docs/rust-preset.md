@@ -167,7 +167,7 @@ they have in common builds once. The merge base and head each get their own subf
 | Conditions                          | nitpicker engine (`rust-reuse`)                     | `structure/decided-condition`, `shorter-condition`                      |
 | Shallow modules (report-only)       | nitpicker engine (`rust`)                           | `structure/shallow-module`                                              |
 | Repeated decisions (report-only)    | nitpicker engine (`rust`)                           | `structure/repeated-policy-decision`                                    |
-| Repeated conditions (report-only)   | nitpicker engine (`rust`)                           | `structure/repeated-condition`                                          |
+| Repeated conditions                 | nitpicker engine (`rust`)                           | `structure/repeated-condition`                                          |
 | Repeated steps (report-only)        | nitpicker engine (`rust`)                           | `structure/caller-protocol`                                             |
 | Feature boundaries                  | nitpicker engine (`rust`)                           | `coupling/feature-internal-import`, `shared-imports-feature`, `-cycle`  |
 | Repository hygiene                  | nitpicker (every preset)                            | `repository-hygiene/<rule>`                                             |

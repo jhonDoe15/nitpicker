@@ -7,12 +7,12 @@ function exceptionHint(rule: string) {
   return ` If this is intended, add {"rule":"${rule}","paths":["${FILE}"],"reason":"..."} to "exceptions" in nitpicker.config.json.`;
 }
 
-function messageFor(rule: string, rows: object) {
+function messageFor(rule: string, rows: object, classification = 'descriptive') {
   const [finding] = sharedFactFindings(
     { modules: [{ file: FILE, role: 'production' }], types: [], callables: [], ...rows },
     { language: 'typescript', analyzerName: 'ts', policy: {}, rules: [rule] },
   );
-  expect(finding?.classification).toBe('descriptive');
+  expect(finding?.classification).toBe(classification);
   return finding?.message;
 }
 
@@ -23,7 +23,7 @@ function stepMessage(step: object) {
 
 function unreadMessage(fields: readonly string[], calls: number) {
   const row = { file: FILE, line: 4, name: 'useOrders', fields, calls };
-  return messageFor('unread-result-field', { unread: [row] });
+  return messageFor('unread-result-field', { unread: [row] }, 'enforceable');
 }
 
 describe('repeated-caller-step', () => {

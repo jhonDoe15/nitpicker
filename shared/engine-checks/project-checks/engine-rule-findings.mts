@@ -35,6 +35,7 @@ export type ProjectCheckRun = {
 
 export type ProjectCheckRules = {
   readonly ids: readonly string[];
+  readonly reportOnly: readonly string[];
   readonly subjectOf: (row: unknown) => string;
 };
 
@@ -70,12 +71,12 @@ function engineRows(
 
 export function rowFindings(
   { analyzerName, exceptions }: Pick<ProjectCheckRequest, 'analyzerName' | 'exceptions'>,
-  { ids, subjectOf }: ProjectCheckRules,
+  { ids, reportOnly, subjectOf }: ProjectCheckRules,
   rows: readonly unknown[],
 ): Finding[] {
   const finding = ruleFindingFactory(
     { analyzerName, isExcepted: exceptionMatcher(exceptions) },
-    (rule) => ids.includes(rule),
+    (rule) => reportOnly.includes(rule),
   );
   return rows.flatMap((row) => {
     const rule = textOf(fieldOf(row, 'rule'));
@@ -117,5 +118,9 @@ export function singleRuleFindings(
 ): Finding[] {
   const step = { step: rule, tool: 'structure', label, unchecked };
   const runs = [{ step, command: [rule], files: request.files }];
-  return engineRuleFindings(request, { ids: [rule], subjectOf: messageOf, runs }, hooks);
+  return engineRuleFindings(
+    request,
+    { ids: [rule], reportOnly: [rule], subjectOf: messageOf, runs },
+    hooks,
+  );
 }
