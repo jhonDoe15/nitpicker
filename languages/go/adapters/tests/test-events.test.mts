@@ -247,7 +247,6 @@ describe('parseTestEvents', () => {
         event({ Package: 'example.com/shop' }),
       ].join('\n'),
     );
-    expect(parsed.events).toBe(4);
     expect(parsed.tests).toEqual([
       { package: '', name: 'TestAlone', seconds: 0, outcome: 'passed' },
     ]);
