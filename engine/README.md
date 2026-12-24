@@ -469,12 +469,13 @@ as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the repor
 
 - `ReflectionOnPrivateMemberInTest`, an engine rule with no PMD counterpart, runs in every such call over the
   test sources (files outside `--main-roots`) and prints as `pmd/ReflectionOnPrivateMemberInTest`.
-- Seven engine rules with no PMD counterpart run in the same engine call when the plan lists the module's main
-  source folders (`mainSources`): `--rules _XPath,ReflectionOnPrivateMemberInTest,ThreadLocalNeverRemoved,BypassedCollaborator,HttpClientWithoutBootBuilder,SelfBuiltClient,HandBuiltBean,SpringSecurityShadowedMatcher,ConfigurationPropertiesNotValidated,...` and `--main-roots`.
+- Eight engine rules with no PMD counterpart run in the same engine call when the plan lists the module's main
+  source folders (`mainSources`): `--rules _XPath,ReflectionOnPrivateMemberInTest,ThreadLocalNeverRemoved,BypassedCollaborator,HttpClientWithoutBootBuilder,SelfBuiltClient,HandBuiltBean,SpringSecurityShadowedMatcher,ConfigurationPropertiesNotValidated,NestedConstraintsNotCascaded,...` and `--main-roots`.
   Their rows print as `pmd/ThreadLocalNeverRemoved`, `pmd/BypassedCollaborator`,
   `pmd/HttpClientWithoutBootBuilder`,
   `pmd/SelfBuiltClient`, `pmd/HandBuiltBean`, `pmd/SpringSecurityShadowedMatcher` and
-  `pmd/ConfigurationPropertiesNotValidated`. `ThreadLocalNeverRemoved` reads
+  `pmd/ConfigurationPropertiesNotValidated`; `NestedConstraintsNotCascaded` prints as
+  `pmd/NestedConstraintsNotCascaded`. `ThreadLocalNeverRemoved` reads
   every main file of the module before it reports a private or package-private `ThreadLocal` field that is set and
   never removed. `BypassedCollaborator` reports a class that uses an ambient clock, random source, executor, HTTP
   client or JSON mapper although it is given one. `HttpClientWithoutBootBuilder` reports a client with its own
@@ -482,7 +483,8 @@ as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the repor
   outbound client and keeps it. `HandBuiltBean` reports `new` on a Spring component that relies on the
   container. `SpringSecurityShadowedMatcher` reports an authorization rule that an earlier rule of the same chain
   shadows. `ConfigurationPropertiesNotValidated` reports constraints on configuration properties that are never
-  checked. When the engine does not run,
+  checked. `NestedConstraintsNotCascaded` reads every main file and reports a nested object or list that validation
+  never goes into. When the engine does not run,
   none of them runs: PMD has no
   implementation of them.
 - Vouched rules: an entry of the rule list may carry `vouch: true`. The engine then answers it only while it stays
