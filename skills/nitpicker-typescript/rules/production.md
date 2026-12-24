@@ -56,7 +56,9 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
   `promisify(pbkdf2)`), never `readFileSync`, `execSync`, `pbkdf2Sync` and the other `*Sync` calls of
   `fs`, `child_process`, `crypto` and `zlib`: they block the event loop for every other request
   (`nitpicker/no-sync-node-api-in-async`, entry points included). Module top level, a worker thread
-  and a CLI `main` that is only called from startup code stay synchronous.
+  and a CLI `main` that is only called from startup code stay synchronous. This also holds for an exported handler typed
+  with `express`, `fastify` or `next` types, for `bcrypt.hashSync` and `compareSync`, and for a function of the file
+  that a handler calls.
 - Split `key:value` text at the first separator (`indexOf` and `slice`, or `[key, ...rest]` with `rest.join(':')`),
   not with `const [key, value] = text.split(':')` or `text.split('=')[1]`, which drop what follows the second
   separator (`nitpicker/no-truncating-pair-split`).

@@ -2,6 +2,7 @@ import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/util
 import { findVariable, isFunctionNode, resolveFunction } from '../analysis/constant-resolution.mts';
 import type { ModuleBindings } from '../security/imported-names.mts';
 import { memberName, unwrapped, type Context } from '../security/security-values.mts';
+import { isTypedHandler, type FrameworkTypes } from './request-handlers/typed-handlers.mts';
 import { ancestorsOf } from '../typed/node-views.mts';
 import {
   FRAMEWORK_MODULES,
@@ -48,7 +49,7 @@ export function isDirectlyIn(node: TSESTree.Node, fn: FunctionNode): boolean {
   return nearestFunction(node) === fn;
 }
 
-function isCallbackOf(fn: FunctionNode, methods: ReadonlySet<string>): boolean {
+export function isCallbackOf(fn: FunctionNode, methods: ReadonlySet<string>): boolean {
   const call = fn.parent;
   return (
     call.type === AST_NODE_TYPES.CallExpression &&
@@ -160,7 +161,10 @@ export function routeHandlers(
   return handlers;
 }
 
-function boundVariable(context: Context, fn: FunctionNode): TSESLint.Scope.Variable | undefined {
+export function boundVariable(
+  context: Context,
+  fn: FunctionNode,
+): TSESLint.Scope.Variable | undefined {
   if (fn.type === AST_NODE_TYPES.FunctionDeclaration && fn.id !== null) {
     return findVariable(context, fn.id, fn.id.name);
   }
@@ -230,13 +234,18 @@ export function enclosingContext(
   {
     handlers,
     nestBindings,
-  }: { readonly handlers: ReadonlySet<Handler>; readonly nestBindings: ModuleBindings },
+    types,
+  }: {
+    readonly handlers: ReadonlySet<Handler>;
+    readonly nestBindings: ModuleBindings;
+    readonly types: FrameworkTypes;
+  },
 ): EnclosingContext | undefined {
   for (const fn of ancestorsOf(call).filter(isFunctionNode)) {
     if (fn.async) {
       return { kind: 'async', fn };
     }
-    if (handlers.has(fn) || isNestHandler(fn, nestBindings)) {
+    if (handlers.has(fn) || isNestHandler(fn, nestBindings) || isTypedHandler(types, fn)) {
       return { kind: 'handler', fn };
     }
     if (!isCallbackOf(fn, CALLBACK_METHOD_NAMES)) {

@@ -18,6 +18,8 @@ import {
   routeHandlers,
   type EnclosingContext,
 } from './async-contexts.mts';
+import { reachedThroughCall } from './request-handlers/helper-calls.mts';
+import { frameworkTypes, type FrameworkTypes } from './request-handlers/typed-handlers.mts';
 import {
   FRAMEWORK_MODULES,
   SYNC_FAMILIES,
@@ -32,6 +34,7 @@ type FileScope = {
   readonly frameworks: ReadonlySet<string>;
   readonly nestBindings: ModuleBindings;
   readonly workerBindings: ModuleBindings;
+  readonly types: FrameworkTypes;
 };
 type Candidate = {
   readonly node: TSESTree.CallExpression;
@@ -138,6 +141,7 @@ function fileScope(program: TSESTree.Program, text: string): FileScope | undefin
     frameworks: frameworkNames(program, bindingsOf(program, FRAMEWORK_MODULE_NAMES)),
     nestBindings: bindingsOf(program, NEST_MODULES),
     workerBindings,
+    types: frameworkTypes(program),
   };
 }
 
@@ -147,7 +151,7 @@ type Surroundings = Parameters<typeof enclosingContext>[1] & {
 
 function blockedContext(
   context: Context,
-  node: TSESTree.CallExpression,
+  node: TSESTree.Node,
   surroundings: Surroundings,
 ): EnclosingContext | undefined {
   const found = enclosingContext(node, surroundings);
@@ -164,10 +168,13 @@ function blockedContext(
 function reportBlocking(
   context: Context,
   { node, name, family }: Candidate,
-  found: EnclosingContext,
+  { found, inHelper }: { readonly found: EnclosingContext; readonly inHelper: boolean },
 ): void {
   const alternative = family.alternative(name);
-  const fix = found.kind === 'async' ? syncFsFix(context, { call: node, fn: found.fn }) : undefined;
+  const fix =
+    found.kind === 'async' && !inHelper
+      ? syncFsFix(context, { call: node, fn: found.fn })
+      : undefined;
   const descriptor: TSESLint.ReportDescriptor<MessageIds> = {
     node,
     messageId: 'blocking',
@@ -199,11 +206,21 @@ function reportCandidates(
     handlers,
     nestBindings: scope.nestBindings,
     workerBindings: scope.workerBindings,
+    types: scope.types,
   };
+  const blocked = (node: TSESTree.Node) => blockedContext(context, node, surroundings);
   for (const candidate of candidates) {
-    const found = blockedContext(context, candidate.node, surroundings);
-    if (found !== undefined) {
-      reportBlocking(context, candidate, found);
+    const direct = blocked(candidate.node);
+    if (direct !== undefined) {
+      reportBlocking(context, candidate, { found: direct, inHelper: false });
+      continue;
+    }
+    const reached = isWorkerBranch(candidate.node, scope.workerBindings)
+      ? undefined
+      : reachedThroughCall(context, candidate.node, blocked);
+    if (reached !== undefined) {
+      const found = { kind: reached.kind, fn: reached.helper };
+      reportBlocking(context, candidate, { found, inHelper: true });
     }
   }
 }

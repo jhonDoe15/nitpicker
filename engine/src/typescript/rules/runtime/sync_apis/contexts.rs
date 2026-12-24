@@ -1,5 +1,6 @@
 //! `async-contexts.mts`, the other half: the function a call runs in, worker branches and start-up code.
 use super::families::SYNCHRONOUS_CALLBACK_METHODS;
+use super::followed::typed::{FrameworkTypes, is_typed_handler};
 use super::handlers::is_nest_handler;
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::module_values::Bindings;
@@ -26,7 +27,7 @@ pub fn is_directly_in(node: Node, function: Node) -> bool {
     nearest_function(node) == Some(function)
 }
 
-fn is_callback_of(function: Node) -> bool {
+pub fn is_callback_of(function: Node) -> bool {
     let Some(call) = function.parent().filter(|call| call.is("CallExpression")) else { return false };
     call.list("arguments").iter().any(|argument| *argument == Some(function))
         && call.node("callee").is_some_and(|callee| {
@@ -35,12 +36,17 @@ fn is_callback_of(function: Node) -> bool {
 }
 
 /// `enclosingContext`.
-pub fn enclosing_context<'v>(call: Node<'v>, handlers: &HashSet<u32>, nest_bindings: &Bindings) -> Option<Enclosing<'v>> {
+pub fn enclosing_context<'v>(
+    call: Node<'v>,
+    handlers: &HashSet<u32>,
+    nest_bindings: &Bindings,
+    types: &FrameworkTypes,
+) -> Option<Enclosing<'v>> {
     for function in call.ancestors().filter(|ancestor| FUNCTIONS.contains(&ancestor.kind())) {
         if function.flag("async") {
             return Some(Enclosing { is_async: true, function });
         }
-        if handlers.contains(&function.index) || is_nest_handler(function, nest_bindings) {
+        if handlers.contains(&function.index) || is_nest_handler(function, nest_bindings) || is_typed_handler(types, function) {
             return Some(Enclosing { is_async: false, function });
         }
         if !is_callback_of(function) {
@@ -89,7 +95,7 @@ fn is_exported(function: Node) -> bool {
         .is_some_and(|parent| matches!(parent.kind(), "ExportNamedDeclaration" | "ExportDefaultDeclaration"))
 }
 
-fn bound_variable<'v>(env: Env<'_, '_, 'v>, function: Node<'v>) -> Option<oxc_semantic::SymbolId> {
+pub fn bound_variable<'v>(env: Env<'_, '_, 'v>, function: Node<'v>) -> Option<oxc_semantic::SymbolId> {
     let id = if function.is("FunctionDeclaration") {
         function.node("id")
     } else {

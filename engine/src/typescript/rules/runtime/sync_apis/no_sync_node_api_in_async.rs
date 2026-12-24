@@ -1,6 +1,8 @@
 //! `no-sync-node-api-in-async`: a synchronous Node API called inside an async function or a request handler.
 //! Ported from `no-sync-node-api-in-async.mts`; the suggestions of the rule are not carried.
 use super::contexts::{enclosing_context, is_directly_in, is_startup_function, is_worker_branch};
+use super::followed::helpers::reached_through_call;
+use super::followed::typed::framework_types;
 use super::families::{FamilyBindings, FAMILIES, FRAMEWORK_MODULES, NEST_MODULES, WORKER_MODULES};
 use super::handlers::{framework_names, route_handlers};
 use crate::typescript::rules::fan_out::resolve::Env;
@@ -92,11 +94,16 @@ pub fn check(context: &mut Context) {
     let handlers = route_handlers(scopes, &calls, &frameworks);
     let env = Env { scopes, source: text };
     let mut found = Vec::new();
+    let types = framework_types(program);
+    let blocked = |node| {
+        let enclosing = enclosing_context(node, &handlers, &nest_bindings, &types)?;
+        let skipped = is_worker_branch(node, &worker_bindings) || (enclosing.is_async && is_startup_function(env, enclosing.function));
+        (!skipped).then_some(enclosing)
+    };
     for (node, name, entry) in candidates {
-        let Some(enclosing) = enclosing_context(node, &handlers, &nest_bindings) else { continue };
-        if is_worker_branch(node, &worker_bindings) || (enclosing.is_async && is_startup_function(env, enclosing.function)) {
-            continue;
-        }
+        let direct = blocked(node);
+        let reached = || reached_through_call(env, node, blocked).filter(|_| !is_worker_branch(node, &worker_bindings));
+        let Some(enclosing) = direct.or_else(reached) else { continue };
         let alternative = entry.family.alternative(&name);
         let alternative = if is_directly_in(node, enclosing.function) { alternative } else { format!("{CALLBACK_ADVICE}{alternative}") };
         let place = if enclosing.is_async { "an async function" } else { "a request handler" };

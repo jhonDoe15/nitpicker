@@ -2,5 +2,6 @@
 //! `async-contexts.mts`.
 mod contexts;
 mod families;
+mod followed;
 mod handlers;
 pub mod no_sync_node_api_in_async;

@@ -2004,7 +2004,8 @@ ListObjectsV2Command(input)`, `ListObjectsCommand` and `ListObjectVersionsComman
   `graceful-fs` (also `realpathSync.native` and `fs["readFileSync"]`), `execSync`, `execFileSync`
   and `spawnSync` of `child_process`, `pbkdf2Sync`, `scryptSync`, `hkdfSync`, `generateKeySync`,
   `generateKeyPairSync`, `generatePrimeSync` and `checkPrimeSync` of `crypto`, every `*Sync`
-  function of `zlib`, and `execaSync`/`execaCommandSync` of `execa`, found through the imports
+  function of `zlib`, `hashSync`, `compareSync` and `genSaltSync` of `bcrypt` and `bcryptjs`, and
+  `execaSync`/`execaCommandSync` of `execa`, found through the imports
   (named, default, namespace, renamed, `require` and destructured `require`, and
   `const { x } = fs`). A parameter or local that shadows the imported name is not the import. The
   module lists are shared with `nitpicker/report-module-load-effects`, which reports the same
@@ -2017,7 +2018,14 @@ express()`, `express.Router()`, `new Router()`, also through a chain such as
   `@Post`, `@Put`, `@Patch`, `@Delete`, `@All`, `@Head` or `@Options`. A route method on any other
   receiver (a `Map`, an untyped parameter) is not a handler. Synchronous array callbacks (`map`,
   `forEach`, `filter`, ...) are looked through; any other nested function (a stored callback, an
-  event listener, a returned closure) is not inspected. Not reported: module top level, an `async`
+  event listener, a returned closure) is not inspected. A handler registered in another file is
+  known by its types: it has both a request and a response parameter typed with imports from
+  `express`, `fastify` or `next` (`Request` and `Response`, `FastifyRequest` and `FastifyReply`,
+  `NextApiRequest` and `NextApiResponse`), or it is typed, or returned by a function typed to
+  return, `RequestHandler`, `ErrorRequestHandler` or `NextApiHandler`. A function of the same file
+  that makes the call and is called from a handler or an `async` function is followed one call
+  deep, unless the call is the right side of `??=` or `||=` or the function writes state outside
+  itself (it keeps what it read). Not reported: module top level, an `async`
   function invoked in place at module top level (`(async () => { ... })()`), a file that has a
   shebang, a worker script (a file that reads `parentPort` or `workerData` from
   `node:worker_threads`), the worker branch of an `isMainThread` test
