@@ -302,7 +302,9 @@ The report's `findings` are the rows of rules that ask the whole build, each wit
 line, the symbol, and the values its message names. They are empty when any module is unknown. `structure/unread-setting`
 (`unread_settings/`, #5052) is the first: `shapes/` follows `@ConfigurationProperties` types to their fields and keys,
 `escapes/` finds the types whose objects are handed on whole, with the frames of the effects analysis over every class
-that handles one, and `names.rs` the keys that code or resources spell out. To add a rule, append its rows in
+that handles one, and `names.rs` the keys that code or resources spell out. `coupling/unused-method` (`unused_methods/`,
+#5004) lists the methods without a use: `framework.rs` holds what may call a method without naming it and `place.rs`
+finds its line; Node then drops the ones that other project files name. To add a rule, append its rows in
 `report.rs` and its message in `languages/java/builds/build-index/rows/`.
 
 One request per module, `<id>.index-module.json`:
@@ -1648,7 +1650,7 @@ own position back afterwards: a finding on such a member is inside generated cod
 with a written field, and NullAway's findings on it stay at the member's own position (#2819). The member's start
 stays where it was and counts as generated (Error Prone reports a copied doc comment there), and trees inside a
 member marked `@SuppressWarnings("all")` do not count. Both runners share this code
-(`ErrorProneReport.recordGenerated`); a finding on a written Lombok annotation at a generated member's start (none in
+(`GeneratedCode.record`); a finding on a written Lombok annotation at a generated member's start (none in
 the corpus) still counts as generated. The kinds; the
 first three are in `tests/fixtures/errorprone-lombok` (`tests/errorprone_lombok.rs`), the others were seen only in
 the corpus below:

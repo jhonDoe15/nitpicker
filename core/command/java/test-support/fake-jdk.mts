@@ -113,7 +113,7 @@ const HANDLERS: Readonly<Record<string, (context: ToolContext) => void>> = {
 
 const PROGRAMS: ReadonlySet<string> = new Set([
   'StructureMetrics',
-  'ErrorProneReport',
+  'nitpicker.errorprone.ErrorProneReport',
   'CpdReport',
 ]);
 
@@ -133,7 +133,7 @@ function java({ args, cwd }: Omit<FakeJdkRun, 'tool'>): FakeAnswer {
   if (program === 'StructureMetrics') {
     put(after(program), '[]');
     put(after(program, 2), '{"files":{},"classes":[]}');
-  } else if (program === 'ErrorProneReport') {
+  } else if (program === 'nitpicker.errorprone.ErrorProneReport') {
     put(after(program), '[]\n');
   } else if (program === 'GeneratedClasses') {
     put(after(program), '');

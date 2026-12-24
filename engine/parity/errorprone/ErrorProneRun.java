@@ -11,6 +11,7 @@ import java.nio.file.*;
 import java.util.*;
 import java.util.regex.*;
 import javax.tools.*;
+import nitpicker.errorprone.generated.*;
 
 /** ErrorProneRun <mode ep|javac> <out.json> <checks.json> <classpath file> <sources file> [extra javac options...]; -Dep.test=true compiles as test-only code */
 public class ErrorProneRun {
@@ -63,14 +64,14 @@ public class ErrorProneRun {
     StringBuilder out = new StringBuilder("{\"findings\":[\n");
     int[] n = {0, 0};
     Pattern name = Pattern.compile("^\\[(\\w+)\\] ");
-    List<Map<String, ErrorProneReport.Added>> generated = new ArrayList<>(List.of(Map.of()));
+    List<Map<String, Added>> generated = new ArrayList<>(List.of(Map.of()));
     DiagnosticListener<JavaFileObject> l = found -> {
       Diagnostic<? extends JavaFileObject> d = found;
-      ErrorProneReport.Added added = d.getSource() == null ? null : generated.get(0).get(ErrorProneReport.sourcePath(d.getSource()));
+      Added added = d.getSource() == null ? null : generated.get(0).get(SourceFiles.path(d.getSource()));
       Long own = added == null ? null : added.moved().get(d.getPosition());
       boolean inside = own != null || (added != null && added.places().get(d.getPosition()) == Boolean.FALSE);
       boolean shared = own == null && added != null && added.places().get(d.getPosition()) == Boolean.TRUE;
-      if (own != null && d.getMessage(Locale.ROOT).startsWith("[NullAway]")) d = ErrorProneReport.movedTo(d, own);
+      if (own != null && d.getMessage(Locale.ROOT).startsWith("[NullAway]")) d = MovedDiagnostic.of(d, own);
       String msg = d.getMessage(Locale.ROOT);
       Matcher m = name.matcher(msg);
       if (d.getKind() == Diagnostic.Kind.ERROR) { n[1]++; if (n[1] <= 30) { System.err.println(d); try { Files.writeString(Path.of(a[1] + ".error" + n[1]), d.toString()); } catch (Exception e) { } } }
@@ -92,7 +93,7 @@ public class ErrorProneRun {
     };
     long t0 = System.nanoTime();
     JavacTask task = (JavacTask) c.getTask(null, fm, l, opts, null, fm.getJavaFileObjectsFromStrings(sources));
-    generated.set(0, ErrorProneReport.recordGenerated(task, List.of("-proc:none", "-encoding", opts.get(opts.indexOf("-encoding") + 1))));
+    generated.set(0, GeneratedCode.record(task, List.of("-proc:none", "-encoding", opts.get(opts.indexOf("-encoding") + 1))));
     com.sun.tools.javac.util.Context ctx = ((BasicJavacTask) task).getContext();
     boolean ok = task.call();
     long wall = (System.nanoTime() - t0) / 1_000_000;
