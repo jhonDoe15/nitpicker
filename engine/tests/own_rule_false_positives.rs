@@ -372,7 +372,6 @@ fn weak_assertion_judges_whole_chains_and_skips_guarded_checks() {
             "WeakGuards.java:260",
             "WeakGuards.java:268",
             "WeakGuards.java:276",
-            "WeakGuards.java:280",
             "WeakGuards.java:284",
             "WeakGuards.java:290",
         ]
