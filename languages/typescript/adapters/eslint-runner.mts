@@ -5,11 +5,8 @@ import {
   prepareSnapshotDependencies,
   removeSnapshotDependencies,
 } from './static-checks/dependencies.mts';
-import {
-  type AdapterOutput,
-  isInvokedModule,
-  writeAdapterFindings,
-} from './typed/output/adapter-output.mts';
+import { type AdapterOutput, writeAdapterFindings } from './typed/output/adapter-output.mts';
+import { isInvokedModule } from './typed/output/invoked-module.mts';
 import { PACKAGE_ROOT } from '../../../core/tooling/tool-resolution.mts';
 import { checkoutModulePath } from '../../../shared/paths/checkout-module.mts';
 import {

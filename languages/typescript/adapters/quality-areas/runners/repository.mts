@@ -225,9 +225,8 @@ function withSpawnedEntries(config: KnipConfig, projectRoot: string): KnipConfig
 const withPackageEntries: (config: KnipConfig, projectRoot: string, layout: Layout) => KnipConfig =
   untypedWithPackageEntries;
 
-export function runDeadCode(options: QualityAreaOptions): Finding[] {
-  const layout = readLayout();
-  const config = withPackageEntries(
+function deadCodeConfig(options: QualityAreaOptions, layout: Layout): KnipConfig {
+  return withPackageEntries(
     withProjectKnipConfig(
       withSpawnedEntries(
         layoutKnipConfig(
@@ -247,8 +246,16 @@ export function runDeadCode(options: QualityAreaOptions): Finding[] {
     options.projectRoot,
     layout,
   );
+}
+
+export async function runDeadCode(options: QualityAreaOptions): Promise<Finding[]> {
+  const layout = readLayout();
+  const config = deadCodeConfig(options, layout);
   const testOnly = testOnlyRuns(options, config);
-  const [normalOutcome, ...testOnlyOutcomes] = knipReports(options, [config, ...testOnly.configs]);
+  const [normalOutcome, ...testOnlyOutcomes] = await knipReports(options, [
+    config,
+    ...testOnly.configs,
+  ]);
   const normal = knipReportOf(normalOutcome);
   const isRootListed = rootListedConfigDependency(options.projectRoot);
   const isCalledFromGradle = calledFromGradle(options.projectRoot);

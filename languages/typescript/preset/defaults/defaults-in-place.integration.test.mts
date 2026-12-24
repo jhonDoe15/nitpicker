@@ -83,6 +83,8 @@ const POLICY_PATHS = [
   'languages/typescript/adapters/eslint',
   'languages/typescript/adapters/immutable-types',
   'languages/typescript/adapters/test-runners/jest',
+  'languages/typescript/adapters/typecheck/project-defaults',
+  'languages/typescript/adapters/typecheck/removed-options',
   'languages/typescript/adapters/typed',
   'languages/typescript/adapters/typecheck/removed-options',
   'languages/typescript/adapters/dependency-graph/cruiser-hooks',
