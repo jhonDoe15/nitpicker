@@ -6,7 +6,7 @@ import type { RepositoryContext } from '../check-types.mts';
 import type { Finding } from '../../values/findings.mts';
 
 const FORWARDED = new Set<string>([HYGIENE_RULE_IDS.testMirrorsImplementation]);
-const JAVA_TEST = /(?:^|\/)src\/(?:test|integrationTest|testFixtures)\/.*\.java$/u;
+const JAVA_TEST = /(?:^|\/)src\/(?:[^/]*[tT]est|testFixtures)\/.*\.java$/u;
 
 export function engineTestFindings(
   tool: string,

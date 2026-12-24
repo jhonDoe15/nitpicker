@@ -37,17 +37,21 @@ function engineRows({ binary, commandArguments }: EngineRequest): readonly unkno
 }
 
 export function engineHygieneFindings(request: EngineRequest): Finding[] {
+  const seen = new Map<string, number>();
   return engineRows(request)
     .filter((row) => request.rules.has(textOf(fieldOf(row, 'rule'))))
     .map((row) => {
       const rule = textOf(fieldOf(row, 'rule'));
       const file = textOf(fieldOf(row, 'file'));
       const message = textOf(fieldOf(row, 'message'));
+      const key = `${rule}|${file}|${message}`;
+      const count = (seen.get(key) ?? 0) + 1;
+      seen.set(key, count);
       return {
         tool: request.tool,
         rule,
         path: file,
-        identity: `${rule}|${file}|${message}`,
+        identity: count === 1 ? key : `${key}|#${String(count)}`,
         message: `${message} ${exceptionHint(rule, file)}`,
         classification: 'enforceable',
         location: { line: Number(fieldOf(row, 'line')) },

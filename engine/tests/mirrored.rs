@@ -73,3 +73,23 @@ fn a_value_worked_out_another_way_is_silent() {
         assert_eq!(reported(case, body), 0, "{case}");
     }
 }
+
+#[test]
+fn other_assertion_forms_and_receivers_are_read() {
+    for (case, body) in [
+        (
+            "variable",
+            "Price price = new Price();\nassertEquals(100 + 100 * 0.17, price.total(100, 0.17));",
+        ),
+        (
+            "described",
+            "assertThat(Price.total(100, 0.17)).as(\"sum\").isEqualTo(100 + 100 * 0.17);",
+        ),
+        (
+            "swapped",
+            "assertEquals(Price.total(100, 0.17), 100 + 100 * 0.17);",
+        ),
+    ] {
+        assert_eq!(reported(case, body), 1, "{case}");
+    }
+}

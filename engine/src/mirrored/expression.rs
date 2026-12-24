@@ -16,6 +16,25 @@ impl Expr {
         }
     }
 
+    pub fn has_operator(&self) -> bool {
+        match self {
+            Expr::Node(kind, parts) => {
+                !(kind.starts_with("call ") || kind.starts_with("new "))
+                    || parts.iter().any(Expr::has_operator)
+            }
+            _ => false,
+        }
+    }
+
+    pub fn has_call(&self) -> bool {
+        match self {
+            Expr::Node(kind, parts) => {
+                kind.starts_with("call ") || parts.iter().any(Expr::has_call)
+            }
+            _ => false,
+        }
+    }
+
     pub fn size(&self) -> usize {
         match self {
             Expr::Node(_, parts) => 1 + parts.iter().map(Expr::size).sum::<usize>(),
