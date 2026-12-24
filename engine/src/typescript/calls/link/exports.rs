@@ -5,7 +5,7 @@ use crate::typescript::resolve::{Modules, is_builtin};
 use serde_json::Value;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 #[derive(Clone)]
 pub enum Target {
@@ -21,6 +21,8 @@ pub struct Project<'p> {
     targets: RefCell<HashMap<(usize, String), Target>>,
     exports: Vec<BTreeMap<String, (usize, String)>>,
     spaces: Vec<BTreeMap<String, Vec<usize>>>,
+    /// The names the project's own manifests give, which a registry package of the same name does not stand for.
+    own: HashSet<String>,
 }
 
 pub fn package_of(source: &str) -> String {
@@ -44,10 +46,21 @@ fn local_version(version: &Value) -> bool {
 
 fn installed(source: &str, containing: &Path) -> bool {
     let name = package_of(source);
+    let outside = |found: PathBuf| found.components().any(|part| part.as_os_str() == "node_modules");
     is_builtin(source)
         || containing.ancestors().skip(1).any(|folder| {
-            folder.join("node_modules").join(&name).exists() || declares(&folder.join("package.json"), &name)
+            folder.join("node_modules").join(&name).canonicalize().is_ok_and(outside) || declares(&folder.join("package.json"), &name)
         })
+}
+
+fn own_names(project: &Path, files: &[Scanned]) -> HashSet<String> {
+    let folders: HashSet<&Path> = files.iter().flat_map(|file| Path::new(&file.file).ancestors().skip(1)).collect();
+    let manifests = folders.into_iter().map(|folder| project.join(folder).join("package.json"));
+    let named = manifests.filter_map(|manifest| {
+        let manifest: Value = serde_json::from_str(&std::fs::read_to_string(manifest).ok()?).ok()?;
+        manifest["name"].as_str().map(str::to_string)
+    });
+    named.collect()
 }
 
 fn implementations(path: &str) -> impl Iterator<Item = String> + '_ {
@@ -64,6 +77,7 @@ impl<'p> Project<'p> {
             targets: RefCell::new(HashMap::new()),
             exports: vec![BTreeMap::new(); files.len()],
             spaces: vec![BTreeMap::new(); files.len()],
+            own: own_names(request.project, files),
         };
         project.spread();
         project
@@ -85,7 +99,7 @@ impl<'p> Project<'p> {
             return if source == name && !entries.is_empty() { Target::Project(entries) } else { Target::Unknown };
         }
         let local = source.starts_with('.') || source.starts_with('/');
-        if !local && installed(source, &containing) { Target::Library } else { Target::Unknown }
+        if !local && !self.own.contains(&name) && installed(source, &containing) { Target::Library } else { Target::Unknown }
     }
 
     pub fn target(&self, from: usize, source: &str) -> Target {

@@ -1,4 +1,8 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { resolveHeadPolicy } from '../../../languages/typescript/preset/head-policy.mts';
+import { HEAD_POLICY_ENV } from '../../../shared/head-policy.mts';
 import { withCallFacts } from '../../../languages/typescript/preset/design/model/call-facts.mts';
 import type { DesignFacts } from '../../../languages/typescript/preset/design/design-types.mts';
 import {
@@ -11,20 +15,30 @@ import { unusedResultFindings } from '../../../shared/rules/design/results/unuse
 import type { DesignFinding } from '../../../shared/rules/design/typed/design-types.mts';
 
 const [projectRoot = '', list = '', out = '', rule = ''] = process.argv.slice(2);
-const layout = readLayout(process.env);
+const policy = path.join(mkdtempSync(path.join(tmpdir(), 'rule-proof-policy-')), 'policy.json');
+writeFileSync(policy, JSON.stringify(resolveHeadPolicy({}, projectRoot)));
+const environment = { ...process.env, [HEAD_POLICY_ENV]: policy };
+const layout = readLayout(environment);
 const facts = withCallFacts(
   {
     modules: readFileSync(list, 'utf8')
       .split('\n')
-      .filter((file) => file !== '')
+      .filter(
+        (file) =>
+          file !== '' &&
+          layout.isSourceFile(file) &&
+          !layout.isGeneratedPath(file) &&
+          !layout.isTestPath(file) &&
+          !layout.isTestFile(file),
+      )
       .map((file) => ({ file })),
   } as unknown as DesignFacts,
   {
     projectRoot,
     layout,
     packagesInfo: loadPackages(projectRoot, layout),
-    frameworks: readHeadPolicy(process.env).frameworks,
-    environment: process.env,
+    frameworks: readHeadPolicy(environment).frameworks,
+    environment,
   },
 );
 const finding: DesignFinding = (found) => [found as unknown as ReturnType<DesignFinding>[number]];

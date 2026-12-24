@@ -16,11 +16,8 @@ fn does_not_take_an_unlisted_workspace_package_for_a_library() {
         "import { greet } from '@x/a';\nexport const said = greet(true);\n",
     )
     .expect("b source");
-    std::fs::write(
-        work.join("b/package.json"),
-        r#"{"dependencies":{"@x/a":"workspace:*"}}"#,
-    )
-    .expect("manifest");
+    std::fs::write(work.join("b/package.json"), r#"{"dependencies":{"@x/a":"*"}}"#).expect("manifest");
+    std::fs::write(work.join("a/package.json"), r#"{"name":"@x/a"}"#).expect("a manifest");
     std::fs::write(work.join("files.txt"), "a/index.ts\nb/use.ts").expect("list");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .args([
