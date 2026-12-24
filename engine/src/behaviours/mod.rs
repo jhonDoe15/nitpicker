@@ -37,7 +37,6 @@ fn npm_behaviour(id: &str) -> &'static Behaviour {
 }
 
 /// The answer for the version of the npm package that this source file uses, for a rule without types.
-#[allow(dead_code)]
 pub fn for_source(id: &str, source_file: &Path) -> Answer {
     let behaviour = npm_behaviour(id);
     npm::source::answer(source_file, &Wanted { library: &behaviour.library, versions: &behaviour.versions, through: None })
