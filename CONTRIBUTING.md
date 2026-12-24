@@ -71,6 +71,9 @@ plain JavaScript.
   `.mjs` files first (`node scripts/typescript/emit.mjs`, cleaned with `--clean`). Their own
   scripts, `scripts/typescript/emit.mjs` and `scripts/reference/gen-rules.mjs` with the
   `scripts/reference/` modules it imports and `shared/lists/items.mjs`, stay JavaScript.
+- `npm pack` also copies nitpicker's own TypeScript compilers into `compilers/`
+  (`scripts/typescript/ship-compilers.mjs`). See "Shipped compilers" in
+  [docs/internals.md](docs/internals.md).
 
 ## Adding a language
 

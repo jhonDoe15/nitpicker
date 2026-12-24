@@ -1,5 +1,6 @@
 import { createRequire, findPackageJSON } from 'node:module';
 import path from 'node:path';
+import { resolveTool } from '../../../core/tooling/tool-resolution.mts';
 import {
   drivesApi,
   errorCode,
@@ -34,8 +35,16 @@ function installedTypeScriptRoot(): string | undefined {
 
 export type SelectedTypeScriptApi = { file: string; bundled: boolean };
 
+const BUNDLED_API = 'typescript-js-api';
+
+function ownResolve(id: string): string {
+  return id === BUNDLED_API
+    ? path.join(resolveTool(BUNDLED_API).root, 'lib/typescript.js')
+    : createRequire(import.meta.url).resolve(id);
+}
+
 export function selectTypeScriptApi(
-  resolve: (id: string) => string = createRequire(import.meta.url).resolve,
+  resolve: (id: string) => string = ownResolve,
   installedRoot: string | undefined = installedTypeScriptRoot(),
 ): SelectedTypeScriptApi {
   const resolved = resolvedTypeScript(resolve);
@@ -44,7 +53,7 @@ export function selectTypeScriptApi(
     installedRoot !== undefined &&
     packageHasJavaScriptApi(installedRoot)
     ? { file: resolved, bundled: false }
-    : { file: resolve('typescript-js-api'), bundled: true };
+    : { file: resolve(BUNDLED_API), bundled: true };
 }
 
 export function redirectToBundledTypeScriptApi(
