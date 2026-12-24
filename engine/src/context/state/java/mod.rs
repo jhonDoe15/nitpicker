@@ -121,7 +121,9 @@ impl<'f> Lower<'f> {
         self.unstable = unstable(self.file, block);
         let parameters = item.child_by_field_name("parameters").map_or(0, |list| list.named_child_count());
         let body = self.body(format!("{prefix}{name}"), self.file.line(item), construction, block, Vec::new());
-        Some(Body { parameters, ..body })
+        let plain = expressions::uses::plain_parameters(self.file, item, block);
+        let tested = expressions::uses::tested(self.file, block);
+        Some(Body { parameters, plain, tested, ..body })
     }
 
     fn parameters(&mut self, item: Node) {

@@ -23,8 +23,8 @@ const root: string = untypedPackageRoot;
 const PAGE_IDS: readonly string[] = UNTYPED_PAGE_IDS;
 const REFERENCE_DATA_DIRECTORY: string = UNTYPED_DATA_DIRECTORY;
 const EMIT = 'scripts/typescript/emit.mjs';
-const RULE_DATA = PAGE_IDS.map((id) => `${REFERENCE_DATA_DIRECTORY}/${id}.json`);
 const SHIP_COMPILERS = 'scripts/typescript/ship-compilers.mjs';
+const RULE_DATA = PAGE_IDS.map((id) => `${REFERENCE_DATA_DIRECTORY}/${id}.json`);
 const PREPACK = `node ${EMIT} && node scripts/reference/gen-rules.mjs --data && node ${SHIP_COMPILERS}`;
 
 const TEST_ONLY_PATH =
@@ -41,9 +41,13 @@ const GENERATOR_ONLY_PATH = new RegExp(
   ].join('|'),
   'u',
 );
+const REPOSITORY_CHECK_PATH =
+  /^languages\/(?:go\/[^/]+\/nitpicker\.config\.json$|python\/(?:nitpicker\.config\.json$|mypy\.ini$|tests\/))/u;
 
 function isNotShipped(relative: string): boolean {
-  return TEST_ONLY_PATH.test(relative) || GENERATOR_ONLY_PATH.test(relative);
+  return [TEST_ONLY_PATH, GENERATOR_ONLY_PATH, REPOSITORY_CHECK_PATH].some((pattern) =>
+    pattern.test(relative),
+  );
 }
 
 function sourceFiles(directory: string): string[] {
@@ -132,9 +136,17 @@ describe('npm package contents', () => {
 
   beforeAll(() => {
     inCopy('Emitting the JavaScript', (packed) => {
-      for (const step of [EMIT, SHIP_COMPILERS]) {
-        execFileSync(process.execPath, [step], { cwd: packed, stdio: 'pipe', timeout: 120_000 });
-      }
+      execFileSync(process.execPath, [EMIT], { cwd: packed, stdio: 'pipe', timeout: 120_000 });
+    });
+  });
+
+  beforeAll(() => {
+    inCopy('Shipping the compilers', (packed) => {
+      execFileSync(process.execPath, [SHIP_COMPILERS], {
+        cwd: packed,
+        stdio: 'pipe',
+        timeout: 120_000,
+      });
     });
   });
 

@@ -989,6 +989,21 @@ handed to another file is already `passed-on`.
 Not seen: a computed write, or `Object.assign` of names that are not literals, through a receiver that is not known to
 be the class.
 
+### Skipped construction checks (`engine/src/context/calls/skipped_check.rs`)
+
+A type has a condition on a field only when every constructor that stores the field does so on every path that
+completes, and holds each stored value to a condition. So a branch that merely picks a value, or a second constructor
+that stores anything unchecked, means there is no condition; a constructor that leaves the field alone does not count.
+Null checks, and conditions on a length or another derived value, are left out.
+
+A writer is reported when it stores one of its parameters as it is and uses that parameter for nothing else, calls no
+method of its own class and does not always throw, no method of the class tests the field (in a condition, an `assert`
+or a call named `check`, `require`, `validate`, `verify` or `ensure`), and something uses it: a caller outside
+`src/test`, or an annotation or framework call. Writers in `src/test` are not reported.
+
+Not seen: a writer that overrides or implements a method, a writer in a lambda, and a write to another instance. Java
+only.
+
 ## Collection sizes (`engine/src/java/effects/size/`)
 
 The effects analysis can answer, for a collection at a point in a compiled method, whether its size comes from data: `data` (with the call it came from, and whether that query had a filter), `fixed` or `unknown`. A rule asks through `Sizes::of` and treats `unknown` as `fixed`. The answer is `data` only when every value that can reach the point is data, and only what is proven is answered.
