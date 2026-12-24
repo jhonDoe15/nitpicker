@@ -3,6 +3,7 @@
 //! type predicate called on a value TypeScript already knows to be of the predicate's type.
 mod annotations;
 mod predicates;
+mod uses;
 
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
@@ -66,19 +67,35 @@ impl<'s> Widened<'_, '_, 's> {
         parent.list("arguments").first().copied().flatten() == Some(identifier) && parent.node("callee").is_some_and(|callee| self.text_of(callee) == "Object.assign")
     }
 
-    fn uses_open_keys(&self, id: Node) -> bool {
-        let Some(symbol) = self.scopes.variable_named(id) else { return false };
-        self.scopes.references(symbol).into_iter().any(|reference| {
-            let identifier = reference.identifier;
-            let member = identifier.parent().filter(|parent| parent.is("MemberExpression") && parent.node("object") == Some(identifier));
-            let opens_keys = member.is_some_and(|member| {
-                Self::is_written_member(member) || (member.flag("computed") && !member.node("property").is_some_and(|property| property.is("Literal")))
-            });
-            opens_keys || (identifier.is("Identifier") && self.is_assign_target(identifier))
-        })
+    fn opens_keys_at(&self, identifier: Node) -> bool {
+        let member = identifier.parent().filter(|parent| parent.is("MemberExpression") && parent.node("object") == Some(identifier));
+        let opens_keys = member.is_some_and(|member| {
+            Self::is_written_member(member) || (member.flag("computed") && !member.node("property").is_some_and(|property| property.is("Literal")))
+        });
+        opens_keys || (identifier.is("Identifier") && self.is_assign_target(identifier))
     }
 
-    fn dictionary_holds(&self, declarator: Node, id: Node, init: Node) -> bool {
+    fn uses_open_keys(&self, id: Node<'s>) -> bool {
+        let mut names = vec![id];
+        let mut index = 0;
+        while index < names.len() {
+            let symbol = self.scopes.variable_named(names[index]);
+            index += 1;
+            for reference in symbol.into_iter().flat_map(|symbol| self.scopes.references(symbol)) {
+                if self.opens_keys_at(reference.identifier) {
+                    return true;
+                }
+                if let Some(alias) = uses::alias_of(reference.identifier)
+                    && !names.contains(&alias)
+                {
+                    names.push(alias);
+                }
+            }
+        }
+        false
+    }
+
+    fn dictionary_holds(&self, declarator: Node, id: Node<'s>, init: Node) -> bool {
         let exported = declarator.parent().and_then(|declaration| declaration.parent()).is_some_and(|holder| holder.is("ExportNamedDeclaration"));
         !exported && has_written_keys(init) && !self.uses_open_keys(id)
     }
@@ -94,7 +111,7 @@ impl<'s> Widened<'_, '_, 's> {
             Widening::Dictionary => self.dictionary_holds(declarator, id, init),
             Widening::Opaque => self.has_known_type(init),
         };
-        holds.then_some((kind, id, annotation))
+        (holds && !self.is_needed_by_use(id, init)).then_some((kind, id, annotation))
     }
 }
 

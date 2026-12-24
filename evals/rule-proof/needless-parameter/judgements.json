@@ -1,0 +1,70 @@
+{
+  "e03957c8dd5b": {
+    "verdict": "true",
+    "reason": "Both calls pass true for move, and the body branches on it."
+  },
+  "c8c06dfcc6fc": {
+    "verdict": "true",
+    "reason": "All four calls pass null for closePoint, so the closing line is never drawn."
+  },
+  "5ab114b6c61a": {
+    "verdict": "true",
+    "reason": "None of the ten calls passes onlyTruthy, so its early return never runs."
+  },
+  "7c8e711dfbc2": {
+    "verdict": "true",
+    "reason": "Both calls are empty. The instanceof check elsewhere names a different symbol of a library."
+  },
+  "38d3df443f25": {
+    "verdict": "true",
+    "reason": "Both calls are empty. The constructor call elsewhere is a different class of the same name."
+  },
+  "31fdda348ad5": {
+    "verdict": "true",
+    "reason": "Both calls are empty."
+  },
+  "d95cae8d13c4": {
+    "verdict": "true",
+    "reason": "Every call passes only the actor, and the body ignores both parameters."
+  },
+  "4ccf3c5c0da2": {
+    "verdict": "true",
+    "reason": "Every call passes two arguments, the tests passing undefined for the first one."
+  },
+  "86bf5309b054": {
+    "verdict": "true",
+    "reason": "The route and the tests all pass only the text."
+  },
+  "16dee1a1b9bd": {
+    "verdict": "true",
+    "reason": "Both calls are empty."
+  },
+  "0c7c960df2d2": {
+    "verdict": "true",
+    "reason": "One call passes four arguments and the other three, so the default true always holds."
+  },
+  "1f111c1f6333": {
+    "verdict": "true",
+    "reason": "Every call passes the pattern and the mark type only."
+  },
+  "b782f661da5b": {
+    "verdict": "true",
+    "reason": "The three server calls and four test calls pass only the document."
+  },
+  "3a7e6513efce": {
+    "verdict": "true",
+    "reason": "The seven calls of this function pass only the position; the tree helper of the same name is another function."
+  },
+  "b368c9d625bd": {
+    "verdict": "true",
+    "reason": "All ten calls pass the radius only."
+  },
+  "6083a841cd56": {
+    "verdict": "true",
+    "reason": "The seven calls in the file pass one or two arguments, never the base."
+  },
+  "2c01f24ff9d8": {
+    "verdict": "true",
+    "reason": "Both calls pass only the title, so the length is always 16."
+  }
+}

@@ -19,6 +19,7 @@ import {
   typescript7Overrides,
   withTypescript7Options,
 } from './removed-options/typescript7-config.mts';
+import { knownToCompiler } from './removed-options/older-compiler.mts';
 import {
   type ProgramFiles,
   type ReportsFile,
@@ -198,7 +199,8 @@ function projectDiagnostics(
     undefined,
     configPath,
   );
-  const fatalErrors = parsedConfig.errors.filter(
+  const configErrors = knownToCompiler(ts, parsedConfig.errors);
+  const fatalErrors = configErrors.filter(
     (error) => !isNonFatalConfigCode(error.code) && error.code !== NO_INPUTS_CODE,
   );
   if (fatalErrors.length > 0) {
@@ -206,7 +208,7 @@ function projectDiagnostics(
   }
   if (parsedConfig.fileNames.length === 0) {
     return ts.sortAndDeduplicateDiagnostics(
-      parsedConfig.errors.filter((error) => error.code !== NO_INPUTS_CODE),
+      configErrors.filter((error) => error.code !== NO_INPUTS_CODE),
     );
   }
   const program = ts.createProgram({
@@ -215,7 +217,7 @@ function projectDiagnostics(
     ...(parsedConfig.projectReferences === undefined
       ? {}
       : { projectReferences: parsedConfig.projectReferences }),
-    configFileParsingDiagnostics: parsedConfig.errors,
+    configFileParsingDiagnostics: configErrors,
   });
   return reportedPreEmitDiagnostics(ts, program, reportsFile);
 }

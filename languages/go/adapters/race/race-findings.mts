@@ -8,6 +8,7 @@ import {
 } from '../typed/go-readers.mts';
 import type { RaceCheck } from '../typed/go-readers.mts';
 import type { FindingRow, TestRun } from '../go-types.mts';
+import { addToGroup } from '../../../../shared/lists/lists.mts';
 
 function raceOnlyIds(check: RaceCheck) {
   return new Set((check.raceOnly ?? []).map(({ id }) => id));
@@ -26,7 +27,7 @@ function unexplainedFailures(check: RaceCheck, testRun: Pick<TestRun, 'raceOutpu
   const byPackage = new Map<string, string[]>();
   for (const { id, package: name } of check.raceOnly ?? []) {
     if (!raced.has(name)) {
-      byPackage.set(name, [...(byPackage.get(name) ?? []), id.slice(name.length + 1) || name]);
+      addToGroup(byPackage, name, id.slice(name.length + 1) || name);
     }
   }
   return [...byPackage].map(([name, tests]) => raceOnlyFailureFinding(name, tests));

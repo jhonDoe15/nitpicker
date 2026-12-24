@@ -91,7 +91,7 @@ export function declaredNames(projectRoot: string, declared: DeclaredNames): Set
 
 export function isDeclared(names: ReadonlySet<string>, top: string): boolean {
   const name = normalizeRequirementName(top);
-  if (DECLARED_FORMS.some((form) => names.has(form.replace('*', name)))) {
+  if (DECLARED_FORMS.some((form) => names.has(form.replace('*', () => name)))) {
     return true;
   }
   const prefixes = DISTRIBUTION_PREFIXES.filter(([pattern]) => pattern.test(top)).flatMap(

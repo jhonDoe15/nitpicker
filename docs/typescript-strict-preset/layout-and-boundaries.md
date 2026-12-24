@@ -120,7 +120,8 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   or `Emitter`, on `Redis`, `Stripe`, `Octokit`, `OpenAI`, `Socket` and `WebSocket`, and the factory
   calls `createServer`, `createClient`, `createPool`, `createConnection`, `createWorker` and
   `axios.create`. Value types (`Map`, `Set`, `URL`, `Date`, `Error`, `RegExp`, `*Request`,
-  `*Response`, `*Command`) are fine anywhere.
+  `*Response`, `*Command`) are fine anywhere. So is the default of a parameter
+  (`client: PaymentsClient = new PaymentsClient()`): a caller can pass another one.
 - `nitpicker/no-service-locator` (type-aware): a dependency is received as a parameter, not looked
   up in a dependency-injection container. It reports a call that resolves a service from the
   container APIs it models, wherever the code is not composition: inversify `Container`

@@ -91,7 +91,7 @@ describe('running the tools', () => {
     expect(runPythonTools(context)).toEqual([]);
 
     expect(fieldOf(runsOf(readReport(reportRoot, 'ruff.sarif'))[0], 'results')).toHaveLength(1);
-    expect(readReport(reportRoot, 'format.txt')).toBe('src/demo/a.py');
+    expect(readReport(reportRoot, 'format.txt')).toBe('src/demo/a.py\n');
     expect(readReport(reportRoot, 'coverage.json')).toBe('{"files":{}}');
     expect(JSON.parse(readReport(reportRoot, 'type-check.json'))).toEqual({
       checker: 'mypy',
@@ -117,7 +117,7 @@ describe('running the tools', () => {
 
     expect(runPythonTools(context)).toEqual([]);
 
-    expect(readReport(reportRoot, 'format.txt')).toBe(path.join(root, 'src/demo/a.py'));
+    expect(readReport(reportRoot, 'format.txt')).toBe(`${path.join(root, 'src/demo/a.py')}\n`);
   });
   it('measures branches without honoring pragmas, the report settings of the project or test files', () => {
     const root = project({

@@ -132,28 +132,31 @@ describeRules('catch-log-without-exception', () => {
     expect(logged(`${STDLIB_LOGGER}def f(error):\n    logger.error(f"{error}")\n`)).toEqual([]);
   });
 
-  it('reports a call that uses both variables of nested handlers once', () => {
-    const code = `${STDLIB_LOGGER}try:\n    run()\nexcept ValueError as outer:\n    try:\n        run()\n    except KeyError as inner:\n        logger.error(f"{inner} {outer}")\n        recover()\n`;
-
-    expect(logged(code)).toEqual(['catch-log-without-exception src/mod.py:11 logger.error(...)']);
-  });
-
-  it('flags a call made after the nested handler for the outer variable', () => {
-    const code = `${STDLIB_LOGGER}try:\n    run()\nexcept ValueError as outer:\n    try:\n        run()\n    except KeyError:\n        pass\n    logger.error(f"{outer}")\n    recover()\n`;
-
-    expect(logged(code)).toEqual(['catch-log-without-exception src/mod.py:12 logger.error(...)']);
-  });
-
-  it('flags a call in a nested handler that uses only the outer variable', () => {
-    const code = `${STDLIB_LOGGER}try:\n    run()\nexcept ValueError as outer:\n    try:\n        run()\n    except KeyError as inner:\n        logger.error(f"{outer}")\n        logger.error("%s", inner, exc_info=inner)\n        recover()\n`;
-
-    expect(logged(code)).toEqual(['catch-log-without-exception src/mod.py:11 logger.error(...)']);
-  });
-
-  it('does not take a raise in a nested handler as a re-raise of the outer error', () => {
-    const code = `${STDLIB_LOGGER}try:\n    run()\nexcept ValueError as outer:\n    logger.error(f"{outer}")\n    try:\n        run()\n    except KeyError:\n        raise\n`;
-
-    expect(logged(code)).toEqual(['catch-log-without-exception src/mod.py:8 logger.error(...)']);
+  it.each([
+    [
+      'reports a call that uses both variables of nested handlers once',
+      `${STDLIB_LOGGER}try:\n    run()\nexcept ValueError as outer:\n    try:\n        run()\n    except KeyError as inner:\n        logger.error(f"{inner} {outer}")\n        recover()\n`,
+      11,
+    ],
+    [
+      'flags a call made after the nested handler for the outer variable',
+      `${STDLIB_LOGGER}try:\n    run()\nexcept ValueError as outer:\n    try:\n        run()\n    except KeyError:\n        pass\n    logger.error(f"{outer}")\n    recover()\n`,
+      12,
+    ],
+    [
+      'flags a call in a nested handler that uses only the outer variable',
+      `${STDLIB_LOGGER}try:\n    run()\nexcept ValueError as outer:\n    try:\n        run()\n    except KeyError as inner:\n        logger.error(f"{outer}")\n        logger.error("%s", inner, exc_info=inner)\n        recover()\n`,
+      11,
+    ],
+    [
+      'does not take a raise in a nested handler as a re-raise of the outer error',
+      `${STDLIB_LOGGER}try:\n    run()\nexcept ValueError as outer:\n    logger.error(f"{outer}")\n    try:\n        run()\n    except KeyError:\n        raise\n`,
+      8,
+    ],
+  ])('%s', (_name, code, line) => {
+    expect(logged(code)).toEqual([
+      `catch-log-without-exception src/mod.py:${String(line)} logger.error(...)`,
+    ]);
   });
 
   it('leaves a handler that only logs to swallowed-exception, so the site is reported once', () => {

@@ -4404,7 +4404,14 @@
             "docs": {
               "description": "Disallow number, bigint, boolean and date fields read from the query string, path, headers or a multipart form without converting the text, and booleans cast from environment or URL text"
             },
-            "schema": [],
+            "schema": [
+              {
+                "type": "object",
+                "properties": { "castsOnly": { "type": "boolean" } },
+                "required": ["castsOnly"],
+                "additionalProperties": false
+              }
+            ],
             "messages": {
               "rejected": "{{field}} arrives from the {{source}} as text, so {{form}} rejects every request that sets it. Convert the text where the field is declared: {{fix}}.",
               "unconverted": "{{field}} arrives from the {{source}} as text, but {{form}} claims otherwise and nothing at the declaration converts it. Convert it there with {{fix}}.",

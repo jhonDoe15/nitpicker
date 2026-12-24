@@ -14,6 +14,17 @@ const REMOVED_ENUM_VALUES: Readonly<Record<string, ReadonlySet<unknown>>> = {
 };
 const REMOVED_FALSE_OPTIONS = ['esModuleInterop', 'allowSyntheticDefaultImports', 'alwaysStrict'];
 const REMOVED_OPTIONS = ['downlevelIteration', 'outFile', 'out'];
+export const REMOVED_IN_5_5 = [
+  'charset',
+  'importsNotUsedAsValues',
+  'keyofStringsOnly',
+  'noImplicitUseStrict',
+  'noStrictGenericChecks',
+  'out',
+  'preserveValueImports',
+  'suppressExcessPropertyErrors',
+  'suppressImplicitAnyIndexErrors',
+];
 const UNMAPPED_OPTIONS = new Set(['module', 'outFile', 'out']);
 const LOWEST_TARGET = 'ES2015';
 

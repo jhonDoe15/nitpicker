@@ -147,3 +147,36 @@ tester.run('no-known-value-widening with types', rule, {
     },
   ],
 });
+
+tester.run('no-known-value-widening where the annotation is needed', rule, {
+  valid: [
+    [
+      "type Row = { readonly severity: 'error' | 'warn' };",
+      'declare function cruise(set: { rows: Row[] }): void;',
+      "export function a() { const set: object = { rows: [{ severity: 'error' }] }; cruise(set as never); cruise(set); }",
+    ].join('\n'),
+    [
+      'export function b(key: string, given?: Record<string, string>) {',
+      "  const HOSTS: Record<string, string> = { a: 'a' };",
+      '  const hosts = given ?? HOSTS;',
+      '  return hosts[key];',
+      '}',
+    ].join('\n'),
+  ].map((code) => typed(code)),
+  invalid: [
+    {
+      ...typed(
+        'declare function log(value: object): void; export function c(port: number) { const config: object = { port }; log(config); }',
+      ),
+      errors: [{ messageId: 'opaque', data: { name: 'config', annotation: 'object' } }],
+    },
+    {
+      ...typed(
+        "export function d() { const HOSTS: Record<string, string> = { a: 'a' }; const hosts = HOSTS; return hosts.a; }",
+      ),
+      errors: [
+        { messageId: 'dictionary', data: { name: 'HOSTS', annotation: 'Record<string, string>' } },
+      ],
+    },
+  ],
+});
