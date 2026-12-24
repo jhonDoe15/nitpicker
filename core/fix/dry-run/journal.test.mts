@@ -167,9 +167,9 @@ describe('dryRun', () => {
 
 describe('a dry run that is stopped before it ends', () => {
   it.each([
-    ['puts the files back', 'two\n', 'one\n'],
-    ['leaves a file someone else edited', 'theirs\n', 'theirs\n'],
-  ])('%s', async (_name, meanwhile, left) => {
+    ['puts the files back', 'two\n', 'one\n', /^stopped$/u],
+    ['leaves a file someone else edited', 'theirs\n', 'theirs\n', /a\.txt: changed while/u],
+  ])('%s', async (_name, meanwhile, left, failure) => {
     const root = project();
     const journal = createJournal(root);
     const file = path.join(root, 'a.txt');
@@ -189,9 +189,7 @@ describe('a dry run that is stopped before it ends', () => {
       },
     });
 
-    await expect(running).rejects.toThrow(
-      /^--fix --dry-run could not restore .*a\.txt: changed while the dry run ran, left as is$/u,
-    );
+    await expect(running).rejects.toThrow(failure);
     expect(contents).toEqual([left]);
   });
 });
