@@ -1,4 +1,5 @@
 import { forward } from '../max-value-sums/source/source-file.mts';
+import { openerAt, partnerAt } from '../max-value-sums/source/positions.mts';
 import { statementStart } from '../type-declarations/member-fields.mts';
 import type { Frame, SourceFile, Span } from '../max-value-sums/sum-types.mts';
 
@@ -29,13 +30,7 @@ export function lineAt(source: SourceFile, index: number, fallback: number): num
   return source.tokens[index]?.line ?? fallback;
 }
 
-export function partnerAt(source: SourceFile, index: number): number {
-  return source.partner[index] ?? -1;
-}
-
-export function openerAt(source: SourceFile, index: number): number {
-  return source.opener[index] ?? -1;
-}
+export { openerAt, partnerAt };
 
 export function inside(spans: readonly Span[], index: number): boolean {
   return spans.some(({ from, to }) => index >= from && index < to);

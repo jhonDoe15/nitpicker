@@ -1,3 +1,4 @@
+import { openerAt } from './source/positions.mts';
 import { between, frameAt, startsNewLine } from './source/source-file.mts';
 import { spanBack, spanForward } from './spans.mts';
 import { accessorName, lookup, refAt, valueKind } from './values/values.mts';
@@ -42,11 +43,14 @@ function widened(source: SourceFile, { from, to }: Span): boolean {
 
 function statementTexts(source: SourceFile, from: number): string[] {
   const { tokens } = source;
-  const rest = tokens.slice(from);
-  const stop = rest.findIndex(
-    (token, offset) => token.text === ';' || (offset > 0 && startsNewLine(tokens, from + offset)),
-  );
-  return rest.slice(0, stop === -1 ? rest.length : stop).map(({ text }) => text);
+  const texts: string[] = [];
+  for (const [offset, { text }] of tokens.slice(from).entries()) {
+    if (text === ';' || (offset > 0 && startsNewLine(tokens, from + offset))) {
+      break;
+    }
+    texts.push(text);
+  }
+  return texts;
 }
 
 function sentinelSide(state: CarrierState, context: Context, side: Span): boolean {
@@ -56,13 +60,11 @@ function sentinelSide(state: CarrierState, context: Context, side: Span): boolea
 }
 
 function chainStart(tokens: readonly Token[], index: number): number {
-  const starts = [index];
-  for (const start of starts) {
-    if (tokens[start - 1]?.text === '.' && tokens[start - 2]?.kind === 'identifier') {
-      starts.push(start - 2);
-    }
+  let start = index;
+  while (tokens[start - 1]?.text === '.' && tokens[start - 2]?.kind === 'identifier') {
+    start -= 2;
   }
-  return starts.at(-1) ?? index;
+  return start;
 }
 
 function boundCompared(
@@ -85,7 +87,7 @@ function accessorEnd(tokens: readonly Token[], index: number, name: string): num
   if (tokens[index]?.text === name) {
     return index;
   }
-  return call && accessorName(tokens[index]?.text ?? '') === name ? index + 2 : undefined;
+  return call && accessorName(textAt(tokens, index)) === name ? index + 2 : undefined;
 }
 
 function guardedAt(
@@ -95,8 +97,8 @@ function guardedAt(
 ): boolean {
   const { source } = context;
   const { tokens } = source;
-  const open = source.opener[index] ?? -1;
-  const clamped = open >= 0 && CLAMPS.has(tokens[open - 1]?.text ?? '');
+  const open = openerAt(source, index);
+  const clamped = open >= 0 && CLAMPS.has(textAt(tokens, open - 1));
   const reassigned =
     tokens[index + 1]?.text === '=' &&
     statementTexts(source, index + 2).some((text) => CLAMPS.has(text));
@@ -111,10 +113,10 @@ function guardedAt(
 
 function guarded(
   state: CarrierState,
-  context: Context,
+  context: Scope,
   { name, before }: { name: string; before: number },
 ): boolean {
-  return between(context.frame?.open ?? 0, before).some((index) =>
+  return between(context.frame.open, before).some((index) =>
     guardedAt(state, context, { index, name }),
   );
 }
@@ -134,7 +136,7 @@ function storedAs(source: SourceFile, expression: Span): string | undefined {
 
 function reported(
   source: SourceFile,
-  { frame, expression }: { frame: Context['frame']; expression: Span },
+  { frame, expression }: { frame: Frame; expression: Span },
 ): boolean {
   if (usedAsBound(source, expression)) {
     return true;
@@ -142,7 +144,7 @@ function reported(
   const stored = storedAs(source, expression);
   return (
     stored !== undefined &&
-    usedLater(source, { name: stored, from: expression.to, to: frame?.body.to ?? 0 })
+    usedLater(source, { name: stored, from: expression.to, to: frame.body.to })
   );
 }
 
@@ -163,7 +165,7 @@ function firstOperand(
 
 function isSafeOperand(
   state: CarrierState,
-  context: Context,
+  context: Scope,
   { operand, other, before }: Found & { before: number },
 ): boolean {
   return (
@@ -242,16 +244,22 @@ function isBinary(source: SourceFile, index: number): boolean {
   );
 }
 
+function sumAt(state: CarrierState, source: SourceFile, index: number): Sum | undefined {
+  const operator = textAt(source.tokens, index);
+  const binary = (operator === '+' || operator === '*') && isBinary(source, index);
+  const compound = operator === '+=' || operator === '*=';
+  if (!(binary || compound)) {
+    return undefined;
+  }
+  const frame = frameAt(source, index);
+  const read = compound ? assignedSum : simpleSum;
+  return frame === undefined ? undefined : read(state, { source, frame }, index);
+}
+
 export function findSums(state: CarrierState, source: SourceFile): FoundSum[] {
   const found: FoundSum[] = [];
   for (const [index, token] of source.tokens.entries()) {
-    const frame = frameAt(source, index);
-    const binary = (token.text === '+' || token.text === '*') && isBinary(source, index);
-    const compound = token.text === '+=' || token.text === '*=';
-    const sum =
-      frame !== undefined && (binary || compound)
-        ? (compound ? assignedSum : simpleSum)(state, { source, frame }, index)
-        : undefined;
+    const sum = sumAt(state, source, index);
     if (sum !== undefined) {
       found.push({ line: token.line, ...sum });
     }
