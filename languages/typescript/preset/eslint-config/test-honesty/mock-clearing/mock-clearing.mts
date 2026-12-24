@@ -1,6 +1,7 @@
 import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { projectFilePaths } from '../../typed/files/file-views.mts';
+import { firstCaptures } from '../../../../../../shared/values/text/captures.mts';
 
 const RUNNER_CONFIG =
   /^(?:vite(?:st)?(?:\.[\w-]+)?\.config|vitest\.(?:workspace|projects)|jest\.config(?:\.[\w-]+)?)\.[cm]?[jt]s(?:on)?$/u;
@@ -56,10 +57,6 @@ function readText(file: string): string | undefined {
     : undefined;
 }
 
-function matchesOf(text: string, pattern: RegExp): string[] {
-  return [...text.matchAll(pattern)].map(([, value]) => String(value));
-}
-
 type Related = { readonly file: string; readonly text: string };
 
 function resolvedFile(candidates: readonly string[]): Related | undefined {
@@ -71,8 +68,8 @@ function resolvedFile(candidates: readonly string[]): Related | undefined {
 
 function directlyRelated(file: string, text: string, projectRoot: string): Related[] {
   const directory = path.dirname(file);
-  const relative = matchesOf(text, SPECIFIERS).filter((specifier) => specifier.startsWith('.'));
-  const literals = matchesOf(text, PATH_LITERALS);
+  const relative = firstCaptures(text, SPECIFIERS).filter((specifier) => specifier.startsWith('.'));
+  const literals = firstCaptures(text, PATH_LITERALS);
   return [
     ...relative.map((specifier) => resolvedFile([path.resolve(directory, specifier)])),
     ...literals.map((literal) =>
@@ -100,7 +97,7 @@ function relatedTexts(configFile: string, text: string, projectRoot: string): st
 }
 
 function hasUnknownBase(text: string): boolean {
-  const packages = matchesOf(text, SPECIFIERS).filter(
+  const packages = firstCaptures(text, SPECIFIERS).filter(
     (specifier) => !(specifier.startsWith('.') || specifier.startsWith('/')),
   );
   return (
@@ -108,7 +105,7 @@ function hasUnknownBase(text: string): boolean {
       (specifier) =>
         PROJECT_ALIAS.test(specifier) ||
         (SHARED_CONFIG.test(specifier) && !TOOLING.test(specifier)),
-    ) || matchesOf(text, PRESETS).some((preset) => !KNOWN_PRESETS.test(preset))
+    ) || firstCaptures(text, PRESETS).some((preset) => !KNOWN_PRESETS.test(preset))
   );
 }
 
