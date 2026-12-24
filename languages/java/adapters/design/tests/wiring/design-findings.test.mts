@@ -47,7 +47,12 @@ afterEach(() => {
   }
 });
 
-const TYPESCRIPT_RULES = new Set(['unused-result', 'needless-parameter']);
+const TYPESCRIPT_RULES = new Set([
+  'unused-result',
+  'needless-parameter',
+  'repeated-caller-step',
+  'unread-result-field',
+]);
 const anyText: unknown = expect.any(String);
 const anyList: unknown = expect.any(Array);
 

@@ -19,6 +19,9 @@ struct Returned {
     names: Vec<String>,
     other: bool,
     members: Vec<String>,
+    /// The fields of each object written out, and whether a returned value is anything else.
+    objects: Vec<Vec<String>>,
+    unlisted: bool,
 }
 
 /// What each function of a file returns, by the offset the function starts at.
@@ -63,7 +66,21 @@ fn members(value: &Expression) -> Vec<String> {
     object.properties.iter().filter_map(named).collect()
 }
 
+/// The fields of an object written out; none when a spread or a computed name adds others.
+fn keys(value: &Expression) -> Option<Vec<String>> {
+    let Expression::ObjectExpression(object) = value.get_inner_expression() else { return None };
+    let listed = members(value);
+    (listed.len() == object.properties.len()).then_some(listed)
+}
+
 impl Returned {
+    /// The fields every returned object has.
+    fn keys(&self) -> Option<Vec<String>> {
+        let first = self.objects.first()?;
+        let same = |other: &Vec<String>| other.len() == first.len() && other.iter().all(|key| first.contains(key));
+        (!self.unlisted && self.objects.iter().all(same)).then(|| first.clone())
+    }
+
     fn take(&mut self, value: &Expression) {
         let inner = value.get_inner_expression();
         let nothing = matches!(inner, Expression::Identifier(it) if it.name == "undefined")
@@ -76,6 +93,10 @@ impl Returned {
             _ => self.other |= !nothing,
         }
         self.members.extend(members(value));
+        match keys(value) {
+            Some(keys) => self.objects.push(keys),
+            None => self.unlisted |= !nothing && !matches!(inner, Expression::NullLiteral(_)),
+        }
     }
 }
 
@@ -217,12 +238,11 @@ impl Returns {
             },
             None => returned.plain,
         };
-        let failure = FAILURES
-            .iter()
-            .find(|failure| listed.iter().any(|name| name == *failure));
+        let failure = FAILURES.iter().find(|failure| listed.iter().any(|name| name == *failure));
         let chained = listed.iter().any(|name| name == "then" || name == "catch");
         (valued && !chained).then(|| Built {
             failure: failure.map(ToString::to_string),
+            keys: annotation.map_or_else(|| returned.keys(), |_| None),
         })
     }
 }

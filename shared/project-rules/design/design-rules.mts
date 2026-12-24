@@ -14,6 +14,8 @@ export const DESIGN_RULE_IDS = {
   refusedMember: 'refused-member',
   unusedResult: 'unused-result',
   needlessParameter: 'needless-parameter',
+  repeatedCallerStep: 'repeated-caller-step',
+  unreadResultField: 'unread-result-field',
   passThroughModule: 'pass-through-module',
 };
 
@@ -21,6 +23,8 @@ export const MODEL_DESIGN_RULES: string[] = [
   DESIGN_RULE_IDS.shallowModule,
   DESIGN_RULE_IDS.unusedResult,
   DESIGN_RULE_IDS.needlessParameter,
+  DESIGN_RULE_IDS.repeatedCallerStep,
+  DESIGN_RULE_IDS.unreadResultField,
 ];
 
 export const DESIGN_RULES: string[] = Object.values(DESIGN_RULE_IDS).filter(
@@ -36,6 +40,8 @@ const MODEL_LISTS: Readonly<Record<string, readonly string[]>> = {
   [DESIGN_RULE_IDS.shallowModule]: ['modules', 'depth'],
   [DESIGN_RULE_IDS.unusedResult]: ['modules', 'unused'],
   [DESIGN_RULE_IDS.needlessParameter]: ['modules', 'needless'],
+  [DESIGN_RULE_IDS.repeatedCallerStep]: ['modules', 'steps'],
+  [DESIGN_RULE_IDS.unreadResultField]: ['modules', 'unread'],
 };
 
 export const DESIGN_RULE_LISTS: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
@@ -84,6 +90,8 @@ const OWN_LANGUAGE_COLUMNS: Readonly<Record<string, LanguageColumns>> = {
   [DESIGN_RULE_IDS.passThroughModule]: TYPESCRIPT_AND_JAVA,
   [DESIGN_RULE_IDS.unusedResult]: TYPESCRIPT_ONLY,
   [DESIGN_RULE_IDS.needlessParameter]: TYPESCRIPT_ONLY,
+  [DESIGN_RULE_IDS.repeatedCallerStep]: TYPESCRIPT_ONLY,
+  [DESIGN_RULE_IDS.unreadResultField]: TYPESCRIPT_ONLY,
 };
 
 export const DESIGN_RULE_LANGUAGES: Readonly<Record<string, LanguageColumns>> = Object.fromEntries(
@@ -130,7 +138,7 @@ const LIMITS: RuleKeys<typeof DESIGN_RULE_IDS> = {
   forwardingChain:
     'report-only: 2 or more forwarding hops in a row, each into another module, that pass the same parameters in order and return the result unchanged, with the same parameter and return types',
   disjointConsumerGroups:
-    'report-only: the exported members of one class, used from other modules, split into 2 or more groups of 2 or more members that no caller module uses together, that share no field or helper and that each use a field',
+    'report-only: the exported members of one class, used from other modules, split into 2 or more groups of 2 or more members that no caller module uses together, that share no field or helper, that each use a field and that each have 2 or more members calling other project code',
   dataClump:
     'report-only: the same 3 or more typed parameters (names and types) in 3 or more exported functions of 2 or more modules',
   repeatedPolicyDecision:
@@ -143,6 +151,10 @@ const LIMITS: RuleKeys<typeof DESIGN_RULE_IDS> = {
     'report-only: a member of a project interface that 2 or more production implementations answer only by throwing that it is not supported',
   unusedResult:
     'report-only: a function that builds a value none of its callers reads, judged only when every caller is known',
+  repeatedCallerStep:
+    'report-only: a function whose 3 or more callers, in 2 or more files, all do the same one thing to its result (the same fallback constant, or the same call into a function that mostly serves it), judged only when every caller is known',
+  unreadResultField:
+    'report-only: a field of the object a function returns that none of its callers reads, judged only when every caller is known',
   needlessParameter:
     'report-only: a parameter that no caller chooses (never passed, or one constant the body branches on), judged only when every caller is known',
   passThroughModule:

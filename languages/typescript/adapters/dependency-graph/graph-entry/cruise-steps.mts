@@ -55,8 +55,7 @@ async function resummarized(result: Options, options: Options, cruiser: Cruiser)
 }
 
 async function analysisSteps(cruiser: Cruiser) {
-  const [options, ruleSet, validRuleSet, files, resolve, extract, analyze] = await Promise.all([
-    cruiser.module('main/options/normalize.mjs'),
+  const [ruleSet, validRuleSet, files, resolve, extract, analyze] = await Promise.all([
     cruiser.exported('main/rule-set/normalize.mjs'),
     cruiser.exported('main/rule-set/assert-validity.mjs'),
     cruiser.exported('main/files-and-dirs/normalize.mjs'),
@@ -64,8 +63,7 @@ async function analysisSteps(cruiser: Cruiser) {
     cruiser.exported('extract/index.mjs'),
     cruiser.exported('analyze/index.mjs'),
   ]);
-  const normalizeOptions = property(options, 'normalizeCruiseOptions');
-  return { normalizeOptions, ruleSet, validRuleSet, files, resolve, extract, analyze };
+  return { ruleSet, validRuleSet, files, resolve, extract, analyze };
 }
 
 async function cruisedText(inputs: CruiseInputs, options: Options, cruiser: Cruiser) {

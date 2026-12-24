@@ -1,0 +1,64 @@
+diff --git a/app/components/primitives/Form.tsx b/app/components/primitives/Form.tsx
+index 2209f1b54..e36cda7e6 100644
+--- a/app/components/primitives/Form.tsx
++++ b/app/components/primitives/Form.tsx
+@@ -16,7 +16,7 @@ export const Form = ({
+   const handleSubmit = useCallback(
+     (event: React.SubmitEvent<HTMLFormElement>) => {
+       if (tokenRef.current) {
+-        tokenRef.current.value = getCSRFToken();
++        tokenRef.current.value = getCSRFToken() ?? "";
+       }
+       onSubmit?.(event);
+     },
+@@ -29,7 +29,7 @@ export const Form = ({
+         ref={tokenRef}
+         type="hidden"
+         name={CSRF.fieldName}
+-        defaultValue={getCSRFToken()}
++        defaultValue={getCSRFToken() ?? ""}
+       />
+       {children}
+     </form>
+diff --git a/app/scenes/Login/components/PasskeyAuthenticationProvider.tsx b/app/scenes/Login/components/PasskeyAuthenticationProvider.tsx
+index 64aef1279..07a8f6d30 100644
+--- a/app/scenes/Login/components/PasskeyAuthenticationProvider.tsx
++++ b/app/scenes/Login/components/PasskeyAuthenticationProvider.tsx
+@@ -130,7 +130,7 @@ export function PasskeyAuthenticationProvider(props: Props) {
+       const formFields = flattenFormFields({
+         ...authResp,
+         challengeId,
+-        [CSRF.fieldName]: getCSRFToken(),
++        [CSRF.fieldName]: getCSRFToken() ?? "",
+         client: verifyClient,
+       });
+ 
+diff --git a/app/utils/ApiClient.ts b/app/utils/ApiClient.ts
+index c530caab9..2c77c74bf 100644
+--- a/app/utils/ApiClient.ts
++++ b/app/utils/ApiClient.ts
+@@ -211,7 +211,7 @@ class ApiClient {
+     // rotation of the cookie since the request was prepared.
+     const fetchWithFreshCsrfToken: typeof fetch = (input, init) => {
+       if (requiresCsrfToken) {
+-        const csrfToken = getCSRFToken();
++        const csrfToken = getCSRFToken() ?? "";
+         if (csrfToken) {
+           headers.set(CSRF.headerName, csrfToken);
+         }
+diff --git a/app/utils/csrf.ts b/app/utils/csrf.ts
+index 1a865a312..4d2bd4d46 100644
+--- a/app/utils/csrf.ts
++++ b/app/utils/csrf.ts
+@@ -5,8 +5,8 @@ import { CSRF } from "@shared/constants";
+  * Reads the CSRF token that the server attached to the current document,
+  * preferring the host-bound cookie when present.
+  *
+- * @returns The token, or an empty string when no CSRF cookie is present.
++ * @returns The token, or null when no CSRF cookie is present.
+  */
+-export function getCSRFToken(): string {
+-  return getCookie(CSRF.secureCookieName) ?? getCookie(CSRF.cookieName) ?? "";
++export function getCSRFToken(): string | null {
++  return getCookie(CSRF.secureCookieName) ?? getCookie(CSRF.cookieName);
+ }

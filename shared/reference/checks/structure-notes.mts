@@ -223,7 +223,7 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'Call the last function directly, or give the middle layers work of their own.',
   ],
   'disjoint-consumer-groups': [
-    'The exported members of one class, used from other modules, that split into 2 or more groups that no caller module uses together, that share no field or helper and that each use a field.',
+    'The exported members of one class, used from other modules, that split into 2 or more groups that no caller module uses together, that share no field or helper, that each use a field and that each have 2 or more members calling other project code.',
     'A class that serves unrelated groups of callers with separate state is several classes in one, so a change for one group touches the others.',
     'Split the class along the groups.',
   ],
@@ -291,6 +291,16 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'A class or module whose 3 or more public functions each pass their parameters unchanged to one and the same project collaborator and return the result, while other production code already calls those functions of the collaborator directly. Left alone: a type with a supertype or a subtype, an annotation or decorator, `@deprecated`, state, static members, wiring or private members of its own, a different generic signature, a module nothing imports, and a layer between a web controller and a repository.',
     'A layer that adds nothing has to be read, followed and changed with what it wraps.',
     'Call the collaborator directly, or give the layer something to own.',
+  ],
+  'repeated-caller-step': [
+    'A function whose callers all finish its work the same way (TypeScript and JavaScript): 3 or more calls in 2 or more files, and each one only falls back to the same constant (`safePath(url) ?? "/"`) or only hands the result to the same project function (`remembered(parse(text))`). Judged only when every caller is known. Left out: a fallback to `null` or `undefined`, a second function that mostly serves others or gives nothing back, a second function that also takes a value of the caller, a result used in a loop or a callback, published exports.',
+    'Each caller has to know the second step, and the one that forgets it is a bug.',
+    'Do the step inside the function and return the finished result.',
+  ],
+  'unread-result-field': [
+    'A field of the object a function or hook returns that none of its callers reads (TypeScript and JavaScript). Judged only when every caller is known and only reads fields. Left out: a written return type, returned objects with different fields, a spread, a result that is passed on, kept whole or taken with a rest pattern, a field a test reads, callers in Vue, Svelte, Astro and MDX files, published exports.',
+    'The field is part of what every caller has to understand, and the code that fills it is kept alive for nobody.',
+    'Remove the field and what only it needs. When it reports a failure, consider reading it instead.',
   ],
   'needless-parameter': [
     'A parameter that no caller chooses (TypeScript and JavaScript): an optional one that no call passes, or one that gets the same constant at every call while the body branches on it. Judged only when every caller is known and there are two calls or more. Left out: functions held by a typed constant, published exports, spread arguments, destructured parameters.',

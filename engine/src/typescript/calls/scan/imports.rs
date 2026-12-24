@@ -55,6 +55,7 @@ pub(super) fn imported(site: &Site, source: &str, imported: Option<String>, symb
                     uses: Vec::new(),
                     catch: None,
                     awaited: false,
+                    apart: false,
                 };
                 built(site, parent, &mut import.built);
                 import.uses.push((None, Found::Call(Box::new(constructed), true)));

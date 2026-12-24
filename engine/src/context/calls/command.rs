@@ -1,3 +1,4 @@
+use crate::context::calls::callers::{repeated, unread};
 use crate::context::calls::{needless, unused};
 use crate::engine::{Options, report};
 use crate::typescript::calls::{self, Request};
@@ -110,12 +111,16 @@ pub fn run(args: &[String]) {
     let unused = unused::results(&facts.functions, &tests);
     let functions = if language == "typescript" { facts.functions.as_slice() } else { &[] };
     let needless = needless::parameters(functions, &tests);
+    let repeated = repeated::steps(functions, &tests);
+    let unread = unread::fields(functions, &tests);
     let body = json!({
         "language": language,
         "functions": facts.functions,
         "library": facts.library,
         "unusedResults": unused,
         "needlessParameters": needless,
+        "repeatedSteps": repeated,
+        "unreadFields": unread,
     });
     let output = report::facts(PASS, hand_backs, body);
     crate::cli::args::write(&out, &format!("{}\n", serde_json::to_string(&output).expect("json")));

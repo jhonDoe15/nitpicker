@@ -10,12 +10,31 @@ struct Walk {
     uses: Vec<Use>,
     catch: Option<Catch>,
     followed: Vec<SymbolId>,
+    home: Option<NodeId>,
+    apart: bool,
 }
 
-pub fn of(site: &Site, call: NodeId) -> (Vec<Use>, Option<Catch>) {
-    let mut walk = Walk { uses: Vec::new(), catch: None, followed: Vec::new() };
+/// The innermost loop or function a node runs in.
+fn runs_in(site: &Site, node: NodeId) -> Option<NodeId> {
+    site.semantic.nodes().ancestor_ids(node).find(|above| {
+        matches!(
+            site.kind(*above),
+            AstKind::Function(_)
+                | AstKind::ArrowFunctionExpression(_)
+                | AstKind::ForStatement(_)
+                | AstKind::ForOfStatement(_)
+                | AstKind::ForInStatement(_)
+                | AstKind::WhileStatement(_)
+                | AstKind::DoWhileStatement(_)
+        )
+    })
+}
+
+pub fn of(site: &Site, call: NodeId) -> (Vec<Use>, Option<Catch>, bool) {
+    let home = runs_in(site, call);
+    let mut walk = Walk { uses: Vec::new(), catch: None, followed: Vec::new(), home, apart: false };
     walk.value(site, call);
-    (walk.uses, walk.catch)
+    (walk.uses, walk.catch, walk.apart)
 }
 
 fn written(site: &Site, child: NodeId, parent: NodeId) -> bool {
@@ -167,6 +186,7 @@ impl Walk {
             if reference.is_write() || !reference.is_value() {
                 self.uses.push(Use::Opaque);
             } else {
+                self.apart |= runs_in(site, reference.node_id()) != self.home;
                 self.value(site, reference.node_id());
             }
         }

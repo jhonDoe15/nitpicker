@@ -1277,7 +1277,9 @@
         "functions",
         "library",
         "unusedResults",
-        "needlessParameters"
+        "needlessParameters",
+        "repeatedSteps",
+        "unreadFields"
       ],
       "properties": {
         "schemaVersion": {
@@ -1310,6 +1312,62 @@
               "parameter": { "type": "string" },
               "value": { "type": ["string", "null"] },
               "calls": { "type": "integer", "minimum": 2 },
+              "exported": { "type": "boolean" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "repeatedSteps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["file", "line", "name", "step", "calls", "files", "exported"],
+            "properties": {
+              "file": { "type": "string" },
+              "line": { "type": "integer", "minimum": 0 },
+              "name": { "type": "string" },
+              "step": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "required": ["kind", "operator", "value"],
+                    "properties": {
+                      "kind": { "const": "default" },
+                      "operator": { "enum": ["??", "||"] },
+                      "value": { "type": "string" }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": ["kind", "into", "file"],
+                    "properties": {
+                      "kind": { "const": "passed" },
+                      "into": { "type": "string" },
+                      "file": { "type": "string" }
+                    },
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "calls": { "type": "integer", "minimum": 3 },
+              "files": { "type": "integer", "minimum": 2 },
+              "exported": { "type": "boolean" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "unreadFields": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["file", "line", "name", "fields", "calls", "exported"],
+            "properties": {
+              "file": { "type": "string" },
+              "line": { "type": "integer", "minimum": 0 },
+              "name": { "type": "string" },
+              "fields": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+              "calls": { "type": "integer", "minimum": 1 },
               "exported": { "type": "boolean" }
             },
             "additionalProperties": false

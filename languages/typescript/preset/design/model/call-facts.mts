@@ -53,5 +53,11 @@ export function withCallFacts(facts: DesignFacts, request: Request): DesignFacts
       const file = textOf(fieldOf(row, 'file'));
       return judged.has(file) && !(fieldOf(row, 'exported') === true && published(file));
     });
-  return { ...facts, unused: kept(rows.unused), needless: kept(rows.needless) };
+  return {
+    ...facts,
+    unused: kept(rows.unused),
+    needless: kept(rows.needless),
+    steps: kept(rows.steps),
+    unread: kept(rows.unread),
+  };
 }
