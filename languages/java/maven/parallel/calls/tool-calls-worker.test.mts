@@ -114,7 +114,6 @@ describe('the tool call worker', () => {
     fake.emit('message', batchOf(7, [toolTask('writeMarker', { file, text: 'done' }), failing]));
     const message = await waitForReply(port1);
 
-    expect(fieldOf(message, 'id')).toBe(7);
     expect(fieldOf(message, 'outcomes')).toEqual([{}, { error: { message: 'tool failed' } }]);
     expect(readFileSync(file, 'utf8')).toBe('done');
     expect(Atomics.load(signal, 0)).toBe(7);

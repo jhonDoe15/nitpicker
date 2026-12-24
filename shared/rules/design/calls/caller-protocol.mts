@@ -39,7 +39,9 @@ function stepsOf({ owner, calls }: DesignCallEntry): string[] {
 function slices(steps: readonly string[]): string[][] {
   const kept = steps.filter((step, at) => step !== steps[at - 1]).slice(0, MAX_STEPS);
   return kept.flatMap((_, from) =>
-    kept.map((__, to) => kept.slice(from, to + 1)).filter((found) => new Set(found).size >= MIN_STEPS),
+    kept
+      .map((__, to) => kept.slice(from, to + 1))
+      .filter((found) => new Set(found).size >= MIN_STEPS),
   );
 }
 
