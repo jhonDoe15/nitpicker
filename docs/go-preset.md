@@ -1071,7 +1071,8 @@ type of the project (`case pay.Card, pay.Paypal:`), or literals and named consta
 struct of the project (`o.Status == "open"`, subject `Order.Status`). A subject that has an enum
 type is the enum, whether it is a variable or a field. A decision with any other arm (a variable,
 a call, `!=`, `&&`) is not listed, nor is a `switch` on a type. `default` and the last `else` are
-`otherwise`.
+`otherwise`. At least two of the places have to ask a yes or no question: an equality test, or a
+`switch` whose cases only `return true` or `return false`.
 
 **`foreign-state-decision`.** Report-only. Two functions in other files than a struct with methods
 that branch on the same 2 or more of its fields. A field is decided when it is selected on a

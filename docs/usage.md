@@ -2189,7 +2189,9 @@ remove it. The same rules run on every preset whose column in the
   two or more modules (coordinates and other numeric kernels are left out, and so are a scanned
   text with its positions and delimiters, such as `code`, `start` and `end`).
 - `repeated-policy-decision`: two modules that group the constants of one enum or field the same
-  way (`card` and `paypal` as one case), a rule that belongs in one place. In Rust, the constants are
+  way (`card` and `paypal` as one case), a rule that belongs in one place. At least two of the places
+  have to ask a yes or no question (`x == A || x == B`, `matches!`, a `switch` that returns `true` or
+  `false`), so a `switch` that has to name every case does not count by itself. In Rust, the constants are
   the variants an or-pattern of a `match` or `matches!` lists; an arm that does nothing or only panics does not count.
 - `foreign-state-decision`: two or more functions outside a class with behaviour that branch on
   the same fields of it, a question the class could answer. In Java, Kotlin and
