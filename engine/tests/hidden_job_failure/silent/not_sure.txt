@@ -1,0 +1,102 @@
+=== functions_that_no_queue_calls
+import { db, logger } from './services';
+export async function save(job: { data: object }) {
+  try { await db.order.create({ data: job.data }); } catch (error) { logger.error(error); }
+}
+export class Orders {
+  async process(job: { data: object }) {
+    try { await db.order.create({ data: job.data }); } catch (error) { logger.error(error); }
+  }
+}
+=== a_worker_or_queue_of_something_else
+import { Worker } from 'node:worker_threads';
+import { Worker as Pool } from './pool';
+import { db, logger } from './services';
+const queue = { process: (run: () => Promise<void>) => run() };
+queue.process(async () => {
+  try { await db.order.deleteMany({}); } catch (error) { logger.error(error); }
+});
+new Pool('orders', async () => {
+  try { await db.order.deleteMany({}); } catch (error) { logger.error(error); }
+});
+new Worker('./task.js');
+--- src/pool.ts
+export class Worker { constructor(name: string, run: () => Promise<void>) { void run(); } }
+=== events_whose_transport_the_code_does_not_show
+import { Controller, Logger } from '@nestjs/common';
+import { EventPattern, MessagePattern } from '@nestjs/microservices';
+import { MailService } from './mail.service';
+@Controller()
+export class OrdersController {
+  private readonly logger = new Logger(OrdersController.name);
+  constructor(private readonly mail: MailService) {}
+  @EventPattern('order.created')
+  async created(order: { email: string }) {
+    try { await this.mail.send(order.email, 'order'); } catch (error) { this.logger.error(error); }
+  }
+  @MessagePattern('order.resend')
+  async resend(order: { email: string }) {
+    try { await this.mail.send(order.email, 'order'); return { ok: true }; } catch (error) { return { ok: false }; }
+  }
+}
+=== a_consumer_that_asked_for_no_acknowledgement
+import { connect } from 'amqplib';
+import { db, logger } from './services';
+const channel = await (await connect(process.env.AMQP_URL)).createChannel();
+await channel.consume('ticks', async (msg) => {
+  try { await db.tick.create({ data: JSON.parse(msg.content.toString()) }); } catch (error) { logger.error(error); }
+}, { noAck: true });
+=== a_timer_and_a_request_are_no_queue
+import { Cron } from '@nestjs/schedule';
+import { RabbitRPC } from '@golevelup/nestjs-rabbitmq';
+import { db, logger } from './services';
+export class Tasks {
+  @Cron('0 3 * * *')
+  async clean() {
+    try { await db.session.deleteMany({}); } catch (error) { logger.error(error); }
+  }
+  @RabbitRPC({ exchange: 'orders', routingKey: 'order.get', queue: 'get' })
+  async create(order: object) {
+    try { await db.order.create({ data: order }); return { ok: true }; } catch (error) { return { ok: false }; }
+  }
+}
+=== a_helper_that_cannot_be_read_or_that_does_more_than_the_part_it_hides @bullmq
+import { deliver } from '@acme/mail';
+import { place } from './place';
+new Worker('a', async (job) => { await deliver(job.data); });
+new Worker('b', async (job) => { await place(job.data); });
+--- src/place.ts
+import { db, logger, mailer } from './services';
+export async function place(order) {
+  await db.order.create({ data: order });
+  try { await mailer.sendMail({ to: order.email }); } catch (error) { logger.warn(error); }
+}
+=== a_lambda_for_something_other_than_a_queue
+import type { APIGatewayProxyEvent } from 'aws-lambda';
+import { db, logger } from './services';
+export async function handler(event: APIGatewayProxyEvent) {
+  try { await db.order.create({ data: JSON.parse(event.body) }); return { statusCode: 201 }; } catch (error) {
+    logger.error(error);
+    return { statusCode: 500 };
+  }
+}
+=== an_acknowledgement_in_finally_without_a_catch
+import { connect } from 'amqplib';
+import { db } from './services';
+const channel = await (await connect(process.env.AMQP_URL)).createChannel();
+await channel.consume('orders', async (msg) => {
+  try { await db.order.create({ data: JSON.parse(msg.content.toString()) }); } finally { channel.ack(msg); }
+});
+=== a_message_acknowledged_before_the_work_may_be_lost_on_purpose
+import { PubSub } from '@google-cloud/pubsub';
+import { connect } from 'amqplib';
+import { db, logger } from './services';
+const channel = await (await connect(process.env.AMQP_URL)).createChannel();
+await channel.consume('ticks', async (msg) => {
+  channel.ack(msg);
+  try { await db.tick.create({ data: JSON.parse(msg.content.toString()) }); } catch (error) { logger.error(error); }
+});
+new PubSub().subscription('ticks').on('message', async (message) => {
+  message.ack();
+  try { await db.tick.create({ data: JSON.parse(message.data.toString()) }); } catch (error) { logger.error(error); }
+});

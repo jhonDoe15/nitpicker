@@ -1,0 +1,127 @@
+=== the_failure_is_saved_where_someone_finds_it @bullmq
+new Worker('mail', async (job) => {
+  try {
+    await mailer.sendMail(job.data);
+    await db.mail.update({ where: { id: job.data.id }, data: { status: 'sent' } });
+  } catch (error) {
+    logger.error(error);
+    await db.mail.update({ where: { id: job.data.id }, data: { status: 'failed', reason: error.message } });
+  }
+}, { connection });
+=== the_work_is_put_on_another_queue @bullmq
+import { Queue } from 'bullmq';
+const dead = new Queue('mail-dead');
+new Worker('mail', async (job) => {
+  try { await mailer.sendMail(job.data); } catch (error) { await dead.add('mail', { data: job.data, reason: error.message }); }
+}, { connection });
+=== a_kafka_message_goes_to_a_dead_letter_topic
+import { Kafka } from 'kafkajs';
+import { db, logger } from './services';
+const kafka = new Kafka({ brokers: ['kafka:9092'] });
+const producer = kafka.producer();
+await kafka.consumer({ groupId: 'orders' }).run({
+  eachMessage: async ({ message }) => {
+    try {
+      await db.order.create({ data: JSON.parse(message.value.toString()) });
+    } catch (error) {
+      logger.error(error);
+      await producer.send({ topic: 'orders.dead', messages: [message] });
+    }
+  },
+});
+=== another_way_does_the_work_when_the_first_fails @bullmq
+import { sms } from './sms';
+new Worker('code', async (job) => {
+  try { await mailer.sendMail(job.data); } catch (error) { logger.warn(error); await sms.send(job.data); }
+}, { connection });
+new Worker('upload', async (job) => {
+  let url: string;
+  try { url = await cdn.upload(job.data.file); } catch { url = job.data.fallbackUrl; }
+  await db.file.update({ where: { id: job.data.id }, data: { url } });
+}, { connection });
+=== an_error_tracker_or_a_metric_tells_someone @bullmq
+import * as Sentry from '@sentry/node';
+import { metrics } from './metrics';
+new Worker('a', async (job) => {
+  try { await mailer.sendMail(job.data); } catch (error) { Sentry.captureException(error); }
+}, { connection });
+new Worker('b', async (job) => {
+  try { await mailer.sendMail(job.data); } catch (error) { logger.error(error); metrics.increment('mail.failed'); }
+}, { connection });
+=== an_unknown_function_gets_the_error @bullmq
+import { onJobError } from '@acme/jobs';
+new Worker('a', async (job) => {
+  try { await mailer.sendMail(job.data); } catch (error) { onJobError(job, error); }
+}, { connection });
+new Worker('b', (job) => mailer.sendMail(job.data).catch(onJobError));
+=== the_code_that_waits_for_the_job_reads_the_result @bullmq
+new Worker('quote', async (job) => {
+  try { return { ok: true, id: (await db.quote.create({ data: job.data })).id }; } catch (error) {
+    logger.error(error);
+    return { ok: false };
+  }
+}, { connection });
+--- src/route.ts
+import { Queue, QueueEvents } from 'bullmq';
+const queue = new Queue('quote');
+const events = new QueueEvents('quote');
+export async function quote(data: object) {
+  const job = await queue.add('quote', data);
+  const result = await job.waitUntilFinished(events);
+  if (!result.ok) throw new Error('no quote');
+  return result.id;
+}
+=== a_listener_reads_the_result_of_the_job @bullmq
+const worker = new Worker('quote', async (job) => {
+  try { await db.quote.create({ data: job.data }); return { ok: true }; } catch (error) { return { ok: false, error }; }
+}, { connection });
+worker.on('completed', (job, result) => {
+  if (!result.ok) void db.failure.create({ data: { id: job.id } });
+});
+=== the_result_is_read_from_the_stored_job @bullmq
+new Worker('quote', async (job) => {
+  try { await db.quote.create({ data: job.data }); return { ok: true }; } catch (error) { return { ok: false }; }
+}, { connection });
+--- src/route.ts
+import { Queue } from 'bullmq';
+const queue = new Queue('quote');
+export async function status(id: string) {
+  const job = await queue.getJob(id);
+  return { state: await job?.getState(), result: job?.returnvalue };
+}
+=== a_nest_listener_reads_the_result @nest-bullmq
+@Processor('mail')
+export class MailProcessor extends WorkerHost {
+  constructor(private readonly mail: MailService) { super(); }
+  async process(job: Job) {
+    try { await this.mail.send(job.data.email, 'welcome'); return { ok: true }; } catch (error) { return { ok: false }; }
+  }
+  @OnWorkerEvent('completed')
+  async done(job: Job, result: { ok: boolean }) {
+    if (!result.ok) await this.mail.send('owner@example.com', 'mail-failed');
+  }
+}
+=== the_logger_of_the_project_tells_an_error_tracker @bullmq
+import { log } from './log';
+new Worker('mail', async (job) => {
+  try { await mailer.sendMail(job.data); } catch (error) { log.error(error); }
+}, { connection });
+--- src/log.ts
+import * as Sentry from '@sentry/node';
+export const log = {
+  error(error: unknown) {
+    console.error(error);
+    Sentry.captureException(error);
+  },
+};
+=== a_rollback_or_a_cleanup_in_the_catch_is_more_than_a_log @bullmq
+import { pool } from './pool';
+new Worker('mail', async (job) => {
+  const client = await pool.connect();
+  try {
+    await client.query('INSERT INTO mail (id) VALUES ($1)', [job.data.id]);
+  } catch (error) {
+    logger.error(error);
+    await client.query('ROLLBACK');
+  }
+}, { connection });

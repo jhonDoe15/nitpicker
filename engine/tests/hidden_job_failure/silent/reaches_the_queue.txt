@@ -1,0 +1,270 @@
+=== the_error_is_thrown_again_as_it_is_or_wrapped @bullmq
+import { UnrecoverableError } from 'bullmq';
+new Worker('a', async (job) => {
+  try { await mailer.sendMail(job.data); } catch (error) { logger.error(error); throw error; }
+}, { connection });
+new Worker('b', async (job) => {
+  try { await mailer.sendMail(job.data); } catch (error) { throw new UnrecoverableError('mail', { cause: error }); }
+}, { connection });
+new Worker('c', (job) => mailer.sendMail(job.data).catch((error) => { logger.error(error); throw error; }));
+new Worker('d', (job) => mailer.sendMail(job.data).catch((error) => Promise.reject(error)));
+new Worker('e', async (job) => {
+  try { await mailer.sendMail(job.data); } finally { logger.info('finished'); }
+}, { connection });
+=== an_error_that_can_never_succeed_ends_the_job_and_others_are_thrown @bullmq
+new Worker('a', async (job) => {
+  try {
+    await mailer.sendMail(job.data);
+  } catch (error) {
+    if (error.code === 'EENVELOPE') {
+      logger.warn('no such address');
+      return;
+    }
+    throw error;
+  }
+}, { connection });
+new Worker('b', async (job) => {
+  try {
+    await mailer.sendMail(job.data);
+  } catch (error) {
+    if (job.attemptsMade < 3) throw error;
+    logger.error(error, 'gave up');
+  }
+}, { connection });
+=== the_failure_is_kept_and_thrown_after_the_try @bullmq
+new Worker('a', async (job) => {
+  let failure: unknown;
+  try { await mailer.sendMail(job.data); } catch (error) { failure = error; }
+  await job.updateProgress(100);
+  if (failure) throw failure;
+}, { connection });
+new Worker('b', async (job) => {
+  let sent = false;
+  try { await mailer.sendMail(job.data); sent = true; } catch (error) { logger.error(error); }
+  if (!sent) throw new Error('not sent');
+}, { connection });
+=== a_callback_that_is_given_the_error
+import Bull from 'bull';
+import { logger, mailer } from './services';
+const queue = new Bull('mail');
+queue.process((job, done) => {
+  mailer.sendMail(job.data).then(() => done()).catch((error) => { logger.error(error); done(error); });
+});
+queue.process('welcome', (job, done) => {
+  mailer.sendMail(job.data).then(() => done(), done);
+});
+queue.process('digest', (job, done) => {
+  mailer.sendMail(job.data).then(() => done()).catch(done);
+});
+=== the_job_is_marked_as_failed_or_moved_by_hand @bullmq
+import { DelayedError } from 'bullmq';
+new Worker('a', async (job, token) => {
+  try { await mailer.sendMail(job.data); } catch (error) { logger.error(error); await job.moveToFailed(error, token); }
+}, { connection });
+new Worker('b', async (job, token) => {
+  try { await mailer.sendMail(job.data); } catch (error) {
+    await job.moveToDelayed(Date.now() + 60_000, token);
+    throw new DelayedError();
+  }
+}, { connection });
+=== jobs_of_other_libraries_whose_failure_is_set_by_hand
+import { PgBoss } from 'pg-boss';
+import { Agenda } from 'agenda';
+import { backend } from './agenda-backend';
+import { logger, mailer } from './services';
+const boss = new PgBoss(process.env.DATABASE_URL);
+const agenda = new Agenda({ backend });
+boss.work('mail', async ([job]) => {
+  try { await mailer.sendMail(job.data); } catch (error) { logger.error(error); await boss.fail('mail', job.id, error); }
+});
+agenda.define('mail', async (job) => {
+  try { await mailer.sendMail(job.attrs.data); } catch (error) { logger.error(error); job.fail(error); await job.save(); }
+});
+=== a_message_that_is_not_acknowledged_after_a_failure
+import { connect } from 'amqplib';
+import { db, logger } from './services';
+const channel = await (await connect(process.env.AMQP_URL)).createChannel();
+await channel.consume('orders', async (msg) => {
+  try {
+    await db.order.create({ data: JSON.parse(msg.content.toString()) });
+    channel.ack(msg);
+  } catch (error) {
+    logger.error(error);
+    channel.nack(msg, false, false);
+  }
+});
+await channel.consume('refunds', async (msg) => {
+  try {
+    await db.refund.create({ data: JSON.parse(msg.content.toString()) });
+    channel.ack(msg);
+  } catch (error) {
+    logger.error(error);
+  }
+});
+await channel.consume('returns', async (msg) => {
+  try {
+    await db.return.create({ data: JSON.parse(msg.content.toString()) });
+  } catch (error) {
+    logger.error(error);
+    channel.reject(msg, false);
+    return;
+  }
+  channel.ack(msg);
+});
+=== a_subscriber_that_returns_a_nack
+import { Nack, RabbitSubscribe } from '@golevelup/nestjs-rabbitmq';
+import { logger, mailer } from './services';
+export class Orders {
+  @RabbitSubscribe({ exchange: 'orders', routingKey: 'order.created', queue: 'mail' })
+  async created(order: { email: string }) {
+    try {
+      await mailer.sendMail({ to: order.email });
+    } catch (error) {
+      logger.error(error);
+      return new Nack();
+    }
+  }
+}
+=== lambda_is_told_which_messages_failed
+import type { SQSBatchResponse, SQSEvent } from 'aws-lambda';
+import { db, logger } from './services';
+export async function handler(event: SQSEvent): Promise<SQSBatchResponse> {
+  const batchItemFailures = [];
+  for (const record of event.Records) {
+    try {
+      await db.order.create({ data: JSON.parse(record.body) });
+    } catch (error) {
+      logger.error(error);
+      batchItemFailures.push({ itemIdentifier: record.messageId });
+    }
+  }
+  return { batchItemFailures };
+}
+export async function mapped(event: SQSEvent): Promise<SQSBatchResponse> {
+  const failed = await Promise.all(event.Records.map(async (record) => {
+    try {
+      await db.order.create({ data: JSON.parse(record.body) });
+      return undefined;
+    } catch (error) {
+      logger.error(error);
+      return { itemIdentifier: record.messageId };
+    }
+  }));
+  return { batchItemFailures: failed.filter((item) => item !== undefined) };
+}
+=== sqs_consumer_keeps_a_message_that_is_not_returned
+import { Consumer } from 'sqs-consumer';
+import { db, logger } from './services';
+Consumer.create({
+  queueUrl: process.env.QUEUE_URL,
+  handleMessage: async (message) => {
+    try {
+      await db.order.create({ data: JSON.parse(message.Body) });
+      return message;
+    } catch (error) {
+      logger.error(error);
+    }
+  },
+}).start();
+=== messages_that_are_handed_back_for_another_try
+import { PubSub } from '@google-cloud/pubsub';
+import { Kafka } from 'kafkajs';
+import { db, logger } from './services';
+new PubSub().subscription('orders').on('message', async (message) => {
+  try {
+    await db.order.create({ data: JSON.parse(message.data.toString()) });
+    message.ack();
+  } catch (error) {
+    logger.error(error);
+    message.nack();
+  }
+});
+export default {
+  async queue(batch: MessageBatch<{ id: string }>) {
+    for (const message of batch.messages) {
+      try {
+        await db.order.create({ data: message.body });
+        message.ack();
+      } catch (error) {
+        console.error(error);
+        message.retry();
+      }
+    }
+  },
+};
+const consumer = new Kafka({ brokers: ['kafka:9092'] }).consumer({ groupId: 'orders' });
+await consumer.run({
+  autoCommit: false,
+  eachMessage: async ({ topic, partition, message }) => {
+    try {
+      await db.order.create({ data: JSON.parse(message.value.toString()) });
+      await consumer.commitOffsets([{ topic, partition, offset: String(Number(message.offset) + 1) }]);
+    } catch (error) {
+      logger.error(error);
+      consumer.seek({ topic, partition, offset: message.offset });
+    }
+  },
+});
+=== a_helper_that_throws_or_whose_answer_is_checked @bullmq
+import { deliver, fail } from './deliver';
+new Worker('a', async (job) => {
+  const result = await deliver(job.data);
+  if (!result.ok) throw new Error(result.error);
+}, { connection });
+new Worker('b', async (job) => {
+  try { await mailer.sendMail(job.data); } catch (error) { fail(job, error); }
+}, { connection });
+new Worker('c', async (job) => {
+  const { ok } = await deliver(job.data);
+  await db.mail.update({ where: { id: job.data.id }, data: { sent: ok } });
+}, { connection });
+--- src/deliver.ts
+import { logger, mailer } from './services';
+export async function deliver(data) {
+  try { await mailer.sendMail(data); return { ok: true }; } catch (error) { return { ok: false, error: error.message }; }
+}
+export function fail(job, error): never {
+  logger.error(`job ${job.id} failed`);
+  throw error;
+}
+=== pg_boss_is_told_the_state_of_each_job
+import { PgBoss } from 'pg-boss';
+import { logger, mailer } from './services';
+await new PgBoss(process.env.DATABASE_URL).work('mail', { batchSize: 10, perJobResults: true }, (jobs) =>
+  Promise.all(jobs.map(async (job) => {
+    try {
+      await mailer.sendMail(job.data);
+      return { id: job.id, status: 'completed' };
+    } catch (error) {
+      logger.error(error);
+      return { id: job.id, status: 'failed' };
+    }
+  })));
+=== a_batch_that_stops_before_the_offset_of_the_failed_message
+import { Kafka } from 'kafkajs';
+import { db, logger } from './services';
+await new Kafka({ brokers: ['kafka:9092'] }).consumer({ groupId: 'orders' }).run({
+  eachBatchAutoResolve: false,
+  eachBatch: async ({ batch, resolveOffset }) => {
+    for (const message of batch.messages) {
+      try {
+        await db.order.create({ data: JSON.parse(message.value.toString()) });
+      } catch (error) {
+        logger.error(error);
+        break;
+      }
+      resolveOffset(message.offset);
+    }
+  },
+});
+=== sqs_consumer_that_never_deletes
+import { Consumer } from 'sqs-consumer';
+import { db, logger } from './services';
+Consumer.create({
+  queueUrl: process.env.QUEUE_URL,
+  shouldDeleteMessages: false,
+  handleMessage: async (message) => {
+    try { await db.order.create({ data: JSON.parse(message.Body) }); } catch (error) { logger.error(error); }
+    return message;
+  },
+}).start();

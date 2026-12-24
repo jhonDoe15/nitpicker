@@ -1,0 +1,147 @@
+=== a_service_that_hides_the_failure_hides_it_from_the_queue @nest-bullmq
+import { Newsletter } from './newsletter';
+@Processor('newsletter')
+export class NewsletterProcessor extends WorkerHost {
+  constructor(private readonly newsletter: Newsletter) { super(); }
+  async process(job: Job<{ email: string }>) {
+    await «this.newsletter.deliver(job.data.email);
+  }
+}
+--- src/newsletter.ts
+import { Injectable, Logger } from '@nestjs/common';
+import { MailService } from './mail.service';
+@Injectable()
+export class Newsletter {
+  private readonly logger = new Logger(Newsletter.name);
+  constructor(private readonly mail: MailService) {}
+  async deliver(email: string) {
+    try {
+      await this.mail.send(email, 'newsletter');
+    } catch (error) {
+      this.logger.error(error);
+    }
+  }
+}
+=== a_failure_result_that_the_job_ignores_or_passes_on @bullmq
+import { deliver } from './deliver';
+new Worker('a', async (job) => { await «deliver(job.data); });
+new Worker('b', async (job) => «deliver(job.data));
+new Worker('c', async (job) => { return «deliver(job.data); });
+new Worker('d', async (job) => {
+  const result = await «deliver(job.data);
+  logger.info({ result }, 'delivered');
+  return result;
+}, { connection });
+--- src/deliver.ts
+import { mailer } from './services';
+export async function deliver(data: { to: string }) {
+  try {
+    await mailer.sendMail(data);
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error: (error as Error).message };
+  }
+}
+=== a_catch_around_a_function_that_never_throws_does_not_help @bullmq
+import { deliver } from './deliver';
+new Worker('mail', async (job) => {
+  try {
+    await «deliver(job.data);
+  } catch (error) {
+    logger.error(error);
+    throw error;
+  }
+}, { connection });
+--- src/deliver.ts
+import { logger, mailer } from './services';
+export const deliver = (data) => mailer.sendMail(data).catch((error) => { logger.error(error); });
+=== a_failure_hidden_three_calls_down_through_a_barrel @bullmq
+import { handleOrder } from './orders';
+new Worker('orders', async (job) => {
+  await «handleOrder(job.data.id);
+}, { connection });
+--- src/orders/index.ts
+export { handleOrder } from './handle';
+--- src/orders/handle.ts
+import { confirm } from './confirm';
+export const handleOrder = async (id: string) => confirm(id);
+--- src/orders/confirm.ts
+import { store } from './store';
+export async function confirm(id: string) {
+  await store(id);
+}
+--- src/orders/store.ts
+import { db, logger } from '../services';
+export async function store(id: string) {
+  try {
+    await db.order.update({ where: { id }, data: { confirmed: true } });
+  } catch (error) {
+    logger.error(error);
+  }
+}
+=== a_handler_in_another_file_is_reported_where_its_catch_is @bullmq
+import { processOrder } from './process-order';
+new Worker('orders', processOrder);
+--- src/process-order.ts
+import { db, logger } from './services';
+export async function processOrder(job) {
+  try {
+    await db.order.create({ data: job.data });
+  } «catch (error) {
+    logger.error(error);
+  }
+}
+=== a_method_of_the_class_that_the_handler_calls @nest-bullmq
+@Processor('mail')
+export class MailProcessor extends WorkerHost {
+  private readonly logger = new Logger(MailProcessor.name);
+  constructor(private readonly mail: MailService) { super(); }
+  async process(job: Job) {
+    switch (job.name) {
+      case 'welcome': return «this.welcome(job);
+      case 'reset': return this.reset(job);
+    }
+  }
+  private async welcome(job: Job) {
+    try { await this.mail.send(job.data.email, 'welcome'); } catch (error) { this.logger.error(error); }
+  }
+  private async reset(job: Job) {
+    await this.mail.send(job.data.email, 'reset');
+  }
+}
+=== an_error_helper_that_only_logs_is_a_log @bullmq
+import { report } from './report';
+new Worker('mail', async (job) => {
+  try { await mailer.sendMail(job.data); } «catch (error) { report(job, error); }
+}, { connection });
+--- src/report.ts
+import { logger } from './services';
+export function report(job, error) {
+  const message = error instanceof Error ? error.message : String(error);
+  logger.error(`job ${job.id}: ${message}`);
+}
+=== a_helper_called_for_each_message_hides_each_failure
+import type { SQSEvent } from 'aws-lambda';
+import { save } from './save';
+export async function handler(event: SQSEvent) {
+  for (const record of event.Records) await «save(record.body);
+}
+export async function atOnce(event: SQSEvent) {
+  await Promise.all(event.Records.map((record) => «save(record.body)));
+}
+--- src/save.ts
+import { db, logger } from './services';
+export async function save(body: string) {
+  try { await db.order.create({ data: JSON.parse(body) }); } catch (error) { logger.error(error); }
+}
+=== a_result_that_is_checked_only_to_log_it @bullmq
+import { deliver } from './deliver';
+new Worker('mail', async (job) => {
+  const result = await «deliver(job.data);
+  if (!result.ok) logger.error(result.error);
+}, { connection });
+--- src/deliver.ts
+import { mailer } from './services';
+export async function deliver(data) {
+  try { await mailer.sendMail(data); return { ok: true }; } catch (error) { return { ok: false, error: error.message }; }
+}
