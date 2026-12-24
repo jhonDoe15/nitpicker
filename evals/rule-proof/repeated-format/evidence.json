@@ -1,10 +1,8 @@
 {
   "id": "repeated-format",
   "comparedWith": "every other engine rule that needs no types",
-  "status": "not-supported",
-  "reasons": [
-    "vite-asset-url: not checked by the engine: packages/vite/src/node/optimizer/rolldownDepPlugin.ts (no-types), packages/vite/src/node/plugins/assetImportMetaUrl.ts (no-types)"
-  ],
+  "status": "supported",
+  "reasons": [],
   "counts": {
     "true": 11,
     "false": 0,
@@ -100,10 +98,7 @@
       "caught": "yes",
       "newVsToday": "yes",
       "silentAfterFix": "yes",
-      "unread": [
-        "packages/vite/src/node/optimizer/rolldownDepPlugin.ts (no-types)",
-        "packages/vite/src/node/plugins/assetImportMetaUrl.ts (no-types)"
-      ]
+      "unread": []
     },
     {
       "name": "vite-plugins",
