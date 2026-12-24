@@ -147,8 +147,7 @@ export const CODE_RULES: readonly RuleText[] = [
     why: 'rustc reports dead code only when no other crate could use it, so an unused `pub` item of a workspace library stays unseen. It is read, compiled and kept working for nobody.',
     allowed:
       'Delete it. Any mention of the name in another place of the repository silences the rule, and so do an attribute that may use the item (`#[no_mangle]`, `#[tauri::command]`), `#[allow(dead_code)]` and three or more constants of one type in a module.',
-    heldBack:
-      'Not run by the preset yet: some files of the projects it was tried on do not parse in the engine, so its proof is not complete (#4513, #5889).',
+    reportOnly: true,
   },
   {
     rule: 'no-dangling-raw-pointer',

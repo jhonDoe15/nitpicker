@@ -11,6 +11,11 @@ export const RUST_PRESET_RULE_IDS: readonly string[] = RULES.filter(
   ({ heldBack }) => heldBack === undefined,
 ).map(({ rule }) => rule);
 
+/** The rules whose findings are listed and never fail the run. */
+export const RUST_REPORT_ONLY_RULE_IDS: readonly string[] = RULES.filter(
+  ({ reportOnly }) => reportOnly === true,
+).map(({ rule }) => rule);
+
 /** The rules that judge test code, which every other rule leaves out. */
 export const RUST_TEST_RULE_IDS: readonly string[] = [
   'no-moving-image-in-tests',
@@ -21,14 +26,15 @@ export const RUST_TEST_RULE_IDS: readonly string[] = [
 ];
 
 export function rustRuleEntries(): RuleEntry[] {
-  return RULES.map(({ rule, summary, why, allowed, heldBack }) => {
+  return RULES.map(({ rule, summary, why, allowed, heldBack, reportOnly }) => {
     const run = heldBack === undefined;
+    const listed = reportOnly === true ? `Report-only. ${summary}` : summary;
     return ruleEntry({
       tool: RUST_RULES_TOOL,
       rule,
       page: 'rust-nitpicker',
       analyzers: { rust: [RUST_ANALYZER_NAME] },
-      summary: run ? summary : `Not run by the preset yet. ${summary}`,
+      summary: run ? listed : `Not run by the preset yet. ${summary}`,
       why: heldBack ?? why,
       allowed,
       exception: run

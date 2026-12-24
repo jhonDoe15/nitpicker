@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { messageOf } from '../../../../shared/values/readers.mts';
 import { reportedRuleKey } from './oxlint-translation.mts';
 import { TROUBLESHOOTING_ANCHORS } from '../../../../shared/messages/troubleshooting.mts';
 import { troubleshootingError } from '../lint-engine/typed/tools.mts';
@@ -82,6 +83,11 @@ function fileResult({
 
 const TSCONFIG_REJECTED =
   'oxlint rejected the tsconfig nitpicker derives from the project tsconfig, so it ran no type-aware lint rule';
+
+/** Whether a pass failed on the project's tsconfig, which every type-aware linter rejects. */
+export function isTsconfigRejection(error: unknown): boolean {
+  return messageOf(error).startsWith(TSCONFIG_REJECTED);
+}
 
 function rejectTsconfigErrors(stage: string, diagnostics: readonly OxlintDiagnostic[]): void {
   const rejections = diagnostics

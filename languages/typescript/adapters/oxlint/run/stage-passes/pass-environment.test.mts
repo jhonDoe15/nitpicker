@@ -22,6 +22,7 @@ async function collectorsWith(environment: Environment) {
     naming,
     environment,
     timeoutMs: undefined,
+    unfilteredKeys: true,
     configs,
     spawnReport: (command, { env }) => {
       collectors[command.includes('--type-aware') ? 'typed' : 'plain'] = env?.['GOGC'];

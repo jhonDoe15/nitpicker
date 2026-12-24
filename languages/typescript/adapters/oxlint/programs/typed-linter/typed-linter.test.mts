@@ -23,24 +23,47 @@ function linterOf(environment: Environment): string {
   return path.basename(environment[VARIABLE] ?? '');
 }
 
+function environmentWith(policy: unknown): Environment {
+  const file = path.join(stage, 'policy.json');
+  writeFileSync(file, JSON.stringify(policy));
+  return { [HEAD_POLICY_ENV]: file };
+}
+
 beforeEach(() => {
-  stage = projectWith({
-    'policy.json': JSON.stringify(POLICY),
-  });
-  environment = { [HEAD_POLICY_ENV]: path.join(stage, 'policy.json') };
+  stage = projectWith({});
+  environment = environmentWith(POLICY);
   mkdirSync(path.join(stage, STAGE_DIRECTORY));
 });
 
-async function linterUsed(settings: Environment) {
+async function linterUsed(settings: Environment, unfilteredKeys = false) {
   const { value, runNotes } = await withEngineNotices(() =>
-    withTypedLinter({ stage, environment: settings }, (linter) => Promise.resolve(linter)),
+    withTypedLinter({ stage, environment: settings, unfilteredKeys }, (linter) =>
+      Promise.resolve(linter),
+    ),
   );
   return { linter: value, notes: runNotes.map(({ message }) => message) };
 }
 
 describe('the linter of the type-aware pass', () => {
-  it('is tsgolint unless the config names another', async () => {
-    const { linter, notes } = await linterUsed({});
+  it.each([
+    { tools: { eslint: { typedLinter: 'tsgolint' } } },
+    { tools: { typescript: { compiler: 'tsgo' } } },
+  ])('is tsgolint when the config is %j', async (policy) => {
+    const { linter, notes } = await linterUsed(environmentWith(policy));
+
+    expect(linter[VARIABLE]).toBe(tsgolintBinary());
+    expect(notes).toEqual([]);
+  });
+
+  it('is tsgolint by default where the engine did not filter the deprecated keys', async () => {
+    const { linter, notes } = await linterUsed({}, true);
+
+    expect(linter[VARIABLE]).toBe(tsgolintBinary());
+    expect(notes).toEqual([]);
+  });
+
+  it('is tsgolint by default, without a note, when no build of tsrs is there', async () => {
+    const { linter, notes } = await linterUsed({ TSRS_BINARY: '/missing/tsrs' });
 
     expect(linter[VARIABLE]).toBe(tsgolintBinary());
     expect(notes).toEqual([]);
@@ -59,6 +82,19 @@ describe('the linter of the type-aware pass', () => {
 });
 
 describe.skipIf(process.platform === 'win32')('the linter inside tsrs', () => {
+  it('is the default', async () => {
+    const { linter, notes } = await linterUsed({});
+
+    expect(linterOf(linter)).toBe('tsrs-lint');
+    expect(notes).toEqual([]);
+  });
+
+  it('runs where the engine did not filter the deprecated keys when the config names it', async () => {
+    const { linter } = await linterUsed(environment, true);
+
+    expect(linterOf(linter)).toBe('tsrs-lint');
+  });
+
   it('starts, in the order of the TypeScript compiler', async () => {
     const { linter, notes } = await linterUsed(environment);
 
@@ -107,10 +143,12 @@ describe.skipIf(process.platform === 'win32')('the linter inside tsrs', () => {
     const cause = new Error('oxlint failed: no report');
     const lint = vi.fn(() => Promise.reject(cause));
 
-    await expect(withTypedLinter({ stage, environment }, lint)).rejects.toThrow(
+    await expect(
+      withTypedLinter({ stage, environment, unfilteredKeys: false }, lint),
+    ).rejects.toThrow(
       expect.objectContaining({
         message:
-          'oxlint failed: no report\nThe type-aware rules ran in the linter inside tsrs. To run them in tsgolint, take "typedLinter": "tsrs" out of "tools.eslint" in nitpicker.config.json.',
+          'oxlint failed: no report\nThe type-aware rules ran in the linter inside tsrs. To run them in tsgolint, set "typedLinter": "tsgolint" under "tools.eslint" in nitpicker.config.json.',
         cause,
       }),
     );
@@ -134,6 +172,7 @@ describe('the linter on Windows', () => {
       name: 'tsgolint',
       insteadOfTsrs: 'the linter inside tsrs cannot start on Windows',
     });
+    expect(typedLinterOf({}, {}, 'win32')).toEqual({ name: 'tsgolint' });
   });
 });
 

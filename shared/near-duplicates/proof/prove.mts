@@ -32,7 +32,8 @@ const LEAVES = new Set(['name', 'member', 'call', 'index']);
 const PARAMETER_ATOM = /name:"\$p(?<index>\d+)"/gu;
 const VALUE_ATOM = /name:(?<quoted>"#value (?:[^"\\]|\\.)*")/gu;
 const VALUE_MARK = '#value ';
-const TAGGED_LITERAL = /(?<!:)"\w*:(?:[^"\\\u0000-\u001F]|\\(?:["\\/bfnrt]|u[\dA-Fa-f]{4}))*"/gu;
+const TAGGED_LITERAL =
+  /(?<!:)"\w*:(?:[^"\\\p{Cc}]|[\u007F-\u009F]|\\(?:["\\/bfnrt]|u[\dA-Fa-f]{4}))*"/gu;
 const LITERAL_TAG = /^\w*:/u;
 const PARAMETER = /\$p(?<index>\d+)/gu;
 

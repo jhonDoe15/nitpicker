@@ -127,6 +127,10 @@ export function isParseFailure({ rule }: EngineFinding): boolean {
   return rule === PARSE_FAILURE_RULE;
 }
 
+export function isWithoutTypes({ rule }: EngineFinding): boolean {
+  return rule === NO_TYPES_RULE;
+}
+
 export function isOutsideProject({ rule, message }: EngineFinding): boolean {
   return rule === NO_TYPES_RULE && message === OUTSIDE_PROJECT;
 }
