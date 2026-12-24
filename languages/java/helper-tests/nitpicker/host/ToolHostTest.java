@@ -65,6 +65,13 @@ class ToolHostTest {
   }
 
   @Test
+  void waitsForAThreadThatOutlivesMain() throws IOException, InterruptedException {
+    start(ProcessHandle.current().pid());
+
+    assertEquals(List.of("0", "late\n", ""), job("thread"));
+  }
+
+  @Test
   void answersBusyWhileAJobRuns() throws IOException, InterruptedException {
     start(ProcessHandle.current().pid());
     Path gate = directory.resolve("gate");

@@ -42,7 +42,11 @@ final class MainPrograms {
     try {
       applyProperties(request);
       MainThread main = new MainThread(loader, request, output.leaving(leave));
-      return output.endedWith(main.run());
+      JobResult result = output.endedWith(main.run());
+      if (!main.endsInTime()) {
+        leave.accept(result);
+      }
+      return result;
     } finally {
       JobStreams.end();
       Exit.finish();
