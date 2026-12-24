@@ -35,6 +35,16 @@ function mappedColumn(read: TSESTree.Node): MappedField | undefined {
   return mapped?.call.arguments.length === 1 ? mapped : undefined;
 }
 
+function soleColumn(
+  context: Context,
+  awaited: TSESTree.AwaitExpression,
+  query: TSESTree.CallExpression,
+): MappedField | undefined {
+  const rows = loadedRows(context, awaited);
+  const read = rows?.reads.length === 1 ? rows.reads[0] : undefined;
+  return read === undefined || isProjection(query) ? undefined : mappedColumn(read);
+}
+
 export function columnUse(
   context: Context,
   scope: QueryScope,
@@ -48,9 +58,7 @@ export function columnUse(
   ) {
     return undefined;
   }
-  const rows = loadedRows(context, awaited);
-  const read = rows?.reads.length === 1 ? rows.reads[0] : undefined;
-  const mapped = read === undefined || isProjection(query) ? undefined : mappedColumn(read);
+  const mapped = soleColumn(context, awaited, query);
   const eligible =
     mapped !== undefined &&
     !isIdsWrite(context, mapped.call, query) &&
@@ -71,18 +79,17 @@ function plainCall(awaited: TSESTree.AwaitExpression): MemberCall | undefined {
   return eligible ? call : undefined;
 }
 
+function isWholeRowRead(context: Context, call: TSESTree.CallExpression): boolean {
+  return !(isProjection(call) || isLocking(context, call) || isForeignCall(context, call));
+}
+
 export function existenceUse(
   context: Context,
   scope: QueryScope,
   awaited: TSESTree.AwaitExpression,
 ): ColumnUse | undefined {
   const call = plainCall(awaited);
-  if (
-    call === undefined ||
-    isProjection(call) ||
-    isLocking(context, call) ||
-    isForeignCall(context, call)
-  ) {
+  if (call === undefined || !isWholeRowRead(context, call)) {
     return undefined;
   }
   const site = singleRead(context, awaited);

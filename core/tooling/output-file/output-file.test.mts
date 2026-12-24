@@ -8,6 +8,7 @@ import {
   spawnSyncWithOutputFile as untypedSpawnSyncWithOutputFile,
 } from './output-file.mts';
 import { removeTrackedTemporaryPaths } from '../temporary-files.mts';
+import { environmentWithoutGit } from '../../../shared/test-support/environment/git-free-environment.mts';
 
 type Collected = {
   error?: Error & {
@@ -41,7 +42,7 @@ const REPORT_BYTES = 3 * 1024 * 1024;
 const GIT_TIMEOUT_MS = 30_000;
 const LARGE_BUFFER = 16 * 1024 * 1024;
 const GIT_ENVIRONMENT = {
-  ...process.env,
+  ...environmentWithoutGit(),
   GIT_CONFIG_GLOBAL: '/dev/null',
   GIT_CONFIG_NOSYSTEM: '1',
 };

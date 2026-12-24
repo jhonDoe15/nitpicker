@@ -21,23 +21,34 @@ type Element = {
 
 const { DefinitionType } = TSESLint.Scope;
 
-function loopElement(
-  found: EnclosingLoop | undefined,
-  sourceCode: SourceCode,
-): Element | undefined {
-  if (found?.loop?.type === AST_NODE_TYPES.ForOfStatement) {
-    const { left, right } = found.loop;
-    const variables =
-      left.type === AST_NODE_TYPES.VariableDeclaration ? sourceCode.getDeclaredVariables(left) : [];
-    return { variables, iterable: right, scope: found.loop };
-  }
-  const callback = found?.callback;
+type MaybeCallback = EnclosingLoop['callback'];
+
+function forOfElement(loop: TSESTree.ForOfStatement, sourceCode: SourceCode): Element {
+  const { left, right } = loop;
+  const variables =
+    left.type === AST_NODE_TYPES.VariableDeclaration ? sourceCode.getDeclaredVariables(left) : [];
+  return { variables, iterable: right, scope: loop };
+}
+
+function iteratedBy(callback: MaybeCallback): TSESTree.Expression | undefined {
   const call = callback?.parent;
   const callee =
     call?.type === AST_NODE_TYPES.CallExpression || call?.type === AST_NODE_TYPES.NewExpression
       ? call.callee
       : undefined;
-  if (callback === undefined || callee?.type !== AST_NODE_TYPES.MemberExpression) {
+  return callee?.type === AST_NODE_TYPES.MemberExpression ? callee.object : undefined;
+}
+
+function loopElement(
+  found: EnclosingLoop | undefined,
+  sourceCode: SourceCode,
+): Element | undefined {
+  if (found?.loop?.type === AST_NODE_TYPES.ForOfStatement) {
+    return forOfElement(found.loop, sourceCode);
+  }
+  const callback = found?.callback;
+  const iterable = iteratedBy(callback);
+  if (callback === undefined || iterable === undefined) {
     return undefined;
   }
   const [param] = callback.params;
@@ -46,7 +57,7 @@ function loopElement(
     .filter((variable) =>
       variable.defs.some((def) => param !== undefined && contains(param, def.name)),
     );
-  return { variables, iterable: callee.object, scope: callback };
+  return { variables, iterable, scope: callback };
 }
 
 function initOf(variable: Variable | undefined): MaybeNode {

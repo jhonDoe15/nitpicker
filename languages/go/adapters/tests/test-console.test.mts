@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { consoleMessages, goConsoleFacts } from './test-console.mts';
-import { parseTestEvents } from '../typed/go-readers.mts';
+import { parseTestEvents } from '../test-output/test-events.mts';
 
 const CART = 'example.com/shop/cart';
 

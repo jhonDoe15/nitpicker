@@ -18,6 +18,7 @@ type RouteState = {
 
 const HTTP_METHODS = new Set(['get', 'post', 'put', 'patch', 'delete', 'all', 'options', 'head']);
 const ROUTER_MODULES = ['express', 'fastify', 'koa-router', '@koa/router', 'restify', 'hono'];
+const SCOPE_METHODS = new Set(['use', 'addHook']);
 const FACTORIES = new Set(['express', 'Router', 'fastify', 'Fastify', 'Hono', 'createServer']);
 const FRAMEWORK_TYPES = new Set([
   'Express',
@@ -75,18 +76,18 @@ function calleeLeaf(callee: TSESTree.Node): string | undefined {
   return callee.type === AST_NODE_TYPES.MemberExpression ? nameOf(callee.property) : nameOf(callee);
 }
 
+function isFrameworkCallee(callee: TSESTree.Node, bindings: Bindings): boolean {
+  const root = rootIdentifier(callee);
+  const module = root === undefined ? undefined : bindings.get(root.name)?.module;
+  return module !== undefined && isFrameworkModule(module);
+}
+
 function isRouterFactory(init: MaybeNode, bindings: Bindings): boolean {
   const call = unwrapped(init);
   if (call?.type !== AST_NODE_TYPES.CallExpression && call?.type !== AST_NODE_TYPES.NewExpression) {
     return false;
   }
-  const root = rootIdentifier(call.callee);
-  const module = root === undefined ? undefined : bindings.get(root.name)?.module;
-  return (
-    module !== undefined &&
-    isFrameworkModule(module) &&
-    FACTORIES.has(calleeLeaf(call.callee) ?? '')
-  );
+  return isFrameworkCallee(call.callee, bindings) && FACTORIES.has(String(calleeLeaf(call.callee)));
 }
 
 function isTypedReceiver(node: TSESTree.Node): node is TSESTree.Identifier {
@@ -146,16 +147,21 @@ function isOpenPath(node: MaybeNode): boolean {
   return node?.type === AST_NODE_TYPES.Literal && OPEN_PATH.test(String(node.value).toLowerCase());
 }
 
-function routeOf(node: MemberCall, { receivers, scoped }: RouteState): Route | undefined {
-  const { callee } = node;
-  const receiver = receiverName(callee);
-  const method = nameOf(callee.property) ?? '';
-  const isScope = method === 'use' || method === 'addHook';
-  const isRoute =
+function isRegistration(node: MemberCall, method: string): boolean {
+  return (
     HTTP_METHODS.has(method) &&
     node.arguments.length >= 2 &&
     isPath(node.arguments[0]) &&
-    isRouteHandler(node.arguments.at(-1));
+    isRouteHandler(node.arguments.at(-1))
+  );
+}
+
+function routeOf(node: MemberCall, { receivers, scoped }: RouteState): Route | undefined {
+  const { callee } = node;
+  const receiver = receiverName(callee);
+  const method = String(nameOf(callee.property));
+  const isScope = SCOPE_METHODS.has(method);
+  const isRoute = isRegistration(node, method);
   if (receiver === undefined || !receivers.has(receiver) || !(isScope || isRoute)) {
     return undefined;
   }
@@ -163,11 +169,11 @@ function routeOf(node: MemberCall, { receivers, scoped }: RouteState): Route | u
   const names = candidates
     .flatMap((arg) => (isPath(arg) ? [] : middlewareIn(arg)))
     .filter(isAuthName);
+  const shared = scoped.get(receiver) ?? [];
   if (isScope) {
-    scoped.set(receiver, [...(scoped.get(receiver) ?? []), ...names]);
+    scoped.set(receiver, [...shared, ...names]);
     return undefined;
   }
-  const shared = scoped.get(receiver) ?? [];
   return {
     node,
     shapes: new Set([...names, ...shared]),

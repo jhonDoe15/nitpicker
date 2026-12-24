@@ -105,3 +105,31 @@ tester.run('no-union-order-dependence', rule, {
       })),
     ),
 });
+
+tester.run('no-union-order-dependence on reads that cannot depend on the order', rule, {
+  valid: [
+    'use(new Set(union.types.flatMap((member) => member.getProperties())));',
+    'use(Object.keys(union.types.flatMap((member) => member.getProperties())));',
+    'if (union.types.at(0)) use(1);',
+    'use(union.types.find((member) => TypeFlags.Null & member.flags));',
+    'const owner = { member: union }; use(union.types.find((member) => member === owner.member));',
+  ].map((body) => typed(source(body))),
+  invalid: [
+    {
+      ...typed(source('use(union.types.find((member) => member === member.getProperties()));')),
+      errors: [{ messageId: 'memberPick', data: { form: '`.types.find(...)`' } }],
+    },
+    {
+      ...typed(source('use(union.types.find((member) => member.flags < 1));')),
+      errors: [{ messageId: 'memberPick', data: { form: '`.types.find(...)`' } }],
+    },
+    {
+      ...typed(source('use(union.types.find(isObject)); function isObject() { return true; }')),
+      errors: [{ messageId: 'memberPick', data: { form: '`.types.find(...)`' } }],
+    },
+    {
+      ...typed(`${HEADER}\nuse(union.types[0]);\n`),
+      errors: [{ messageId: 'memberPick', data: { form: '`.types[0]`' } }],
+    },
+  ],
+});

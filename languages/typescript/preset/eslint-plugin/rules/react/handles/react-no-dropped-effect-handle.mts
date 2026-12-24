@@ -17,34 +17,38 @@ export const rule = typeCheckedRule({
     unused:
       '`{{handle}}` keeps the handle returned by {{name}}(...) but the effect returns no cleanup and never calls or closes it, so the listener stays registered after the component unmounts and every run of the effect adds another one. Return a cleanup that releases `{{handle}}`. An exception fits only when the source dies with the component.',
   },
-  listeners: ({ context, sourceCode, checker, nodeMap }) => ({
-    CallExpression(node: TSESTree.CallExpression) {
-      const [effect] = node.arguments;
-      if (
-        effect === undefined ||
-        !isEffectCallback(sourceCode, effect) ||
-        effect.body.type !== AST_NODE_TYPES.BlockStatement
-      ) {
-        return;
+  listeners: ({ context, sourceCode, checker, nodeMap }) => {
+    function returnsHandle(call: TSESTree.CallExpression): boolean {
+      const name = subscribingName(call);
+      if (name === undefined || name.startsWith('register') || boundedReceiver(sourceCode, call)) {
+        return false;
       }
-      for (const { call, kept } of unreleasedCalls(effect.body, sourceCode)) {
-        const name = subscribingName(call);
-        const registers = name?.startsWith('register') === true;
-        const tsNode = nodeMap.get(call);
+      const tsNode = nodeMap.get(call);
+      return isReleaseHandle(checker, checker.getTypeAtLocation(tsNode), tsNode);
+    }
+    function reportHandle({ call, kept }: ReturnType<typeof unreleasedCalls>[number]): void {
+      if (returnsHandle(call)) {
+        context.report({
+          node: call,
+          messageId: kept === undefined ? 'dropped' : 'unused',
+          data: { name: sourceCode.getText(call.callee), handle: kept?.name ?? '' },
+        });
+      }
+    }
+    return {
+      CallExpression(node: TSESTree.CallExpression) {
+        const [effect] = node.arguments;
         if (
-          name !== undefined &&
-          !registers &&
-          !boundedReceiver(sourceCode, call) &&
-          isReleaseHandle(checker, checker.getTypeAtLocation(tsNode), tsNode)
+          effect === undefined ||
+          !isEffectCallback(sourceCode, effect) ||
+          effect.body.type !== AST_NODE_TYPES.BlockStatement
         ) {
-          const data = { name: sourceCode.getText(call.callee), handle: kept?.name ?? '' };
-          context.report({
-            node: call,
-            messageId: kept === undefined ? 'dropped' : 'unused',
-            data,
-          });
+          return;
         }
-      }
-    },
-  }),
+        for (const unreleased of unreleasedCalls(effect.body, sourceCode)) {
+          reportHandle(unreleased);
+        }
+      },
+    };
+  },
 });

@@ -9,6 +9,21 @@ function flagged(code: string, messageId: 'decoder' | 'file') {
 
 tester.run('no-lossy-utf8-decode', rule, {
   valid: [
+    ...[
+      'export const v = JSON.parse(new TextDecoder("utf-8", opts).decode(bytes));',
+      'export const v = JSON.parse(new TextDecoder("utf-8", { ...opts }).decode(bytes));',
+      'export function f(d: TextDecoder) { return JSON.parse(d.decode(bytes)); }',
+      'declare const d: TextDecoder; export const v = JSON.parse(d.decode(bytes));',
+      'export const v = JSON.parse(makeDecoder().decode(bytes));',
+      'export function f(p: string) { writeFileSync(p, readFileSync(p, { flag: "r" })); }',
+      'export function f(p: string) { writeFileSync(p, fs[method](p).toString()); }',
+      'export function f(p: string) { writeFileSync(p, fs[method](p, "utf8")); }',
+      'export const { length } = new TextDecoder().decode(bytes);',
+      'let text = new TextDecoder().decode(bytes); text = "{}"; export const v = JSON.parse(text);',
+      'export const v = sinks[name](new TextDecoder().decode(bytes));',
+      'export const v = parse(new TextDecoder().decode(bytes));',
+      'export const ok = "ping" === new TextDecoder().decode(bytes);',
+    ].map((code) => ({ code })),
     {
       code:
         'import { readFileSync, writeFileSync } from "node:fs"; export function f() { ' +
@@ -75,6 +90,11 @@ tester.run('no-lossy-utf8-decode', rule, {
     },
   ],
   invalid: [
+    flagged('export const same = expected === new TextDecoder().decode(bytes);', 'decoder'),
+    flagged(
+      'export function f(p: string) { writeFileSync(p, readFileSync(p, { encoding: "utf8" })); }',
+      'file',
+    ),
     flagged('export const v = JSON.parse(new TextDecoder().decode(bytes));', 'decoder'),
     flagged(
       'const d = new TextDecoder("utf-8"); export const v = JSON.parse(d.decode(bytes));',

@@ -89,6 +89,18 @@ function readsOnlyKnown(fn: FunctionNode, { sourceCode, site }: Context): boolea
   );
 }
 
+type Closure = Omit<PredicateDefinition, 'name'> & { readonly fn: FunctionNode };
+
+function closureOf(variable: TSESLint.Scope.Variable | undefined): Closure | undefined {
+  const fn = variable === undefined ? undefined : functionOf(variable);
+  if (fn === undefined) {
+    return undefined;
+  }
+  const body = returnedExpression(fn);
+  const params = parameterNames(fn);
+  return body === undefined || params === undefined ? undefined : { fn, body, params };
+}
+
 function helperOf(
   call: TSESTree.CallExpression,
   context: Context,
@@ -97,17 +109,12 @@ function helperOf(
   if (callee.type !== AST_NODE_TYPES.Identifier || call.optional) {
     return undefined;
   }
-  const variable = variableAt(context.sourceCode.getScope(call), callee.name);
-  const fn = variable === undefined ? undefined : functionOf(variable);
-  const body = fn === undefined ? undefined : returnedExpression(fn);
-  const params = fn === undefined ? undefined : parameterNames(fn);
+  const closure = closureOf(variableAt(context.sourceCode.getScope(call), callee.name));
   const isClosed =
-    fn !== undefined &&
-    body !== undefined &&
-    params !== undefined &&
-    params.length === call.arguments.length &&
-    readsOnlyKnown(fn, context);
-  return isClosed ? { name: callee.name, params, body } : undefined;
+    closure !== undefined &&
+    closure.params.length === call.arguments.length &&
+    readsOnlyKnown(closure.fn, context);
+  return isClosed ? { name: callee.name, params: closure.params, body: closure.body } : undefined;
 }
 
 function substituted(body: Term, params: readonly string[], args: readonly Term[]): Term {

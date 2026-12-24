@@ -138,6 +138,10 @@ function isGlobalTimer(context: SourceContext, callee: TSESTree.Node): callee is
       TIMER_FUNCTIONS.has(callee.name) && (variable === undefined || variable.defs.length === 0)
     );
   }
+  return isGlobalThisTimer(callee);
+}
+
+function isGlobalThisTimer(callee: TSESTree.Node): boolean {
   return (
     callee.type === AST_NODE_TYPES.MemberExpression &&
     !callee.computed &&
@@ -168,6 +172,20 @@ function timerOf(
     : undefined;
 }
 
+function longDelay(
+  context: SourceContext,
+  node: TSESTree.Node | undefined,
+): { readonly name: string; readonly value: number } | undefined {
+  const constant = delayConstant(context, node);
+  if (constant === undefined) {
+    return undefined;
+  }
+  const value = constantNumber(context, node);
+  return value === undefined || value < MIN_UNINJECTABLE_DELAY_MS
+    ? undefined
+    : { name: constant.name, value };
+}
+
 export const rule: TSESLint.RuleModule<'uninjectableDelay'> = {
   meta: {
     type: 'problem',
@@ -185,12 +203,8 @@ export const rule: TSESLint.RuleModule<'uninjectableDelay'> = {
         if (timer === undefined) {
           return;
         }
-        const constant = delayConstant(context, node.arguments[timer.delayIndex]);
-        if (constant === undefined) {
-          return;
-        }
-        const value = constantNumber(context, node.arguments[timer.delayIndex]);
-        if (value === undefined || value < MIN_UNINJECTABLE_DELAY_MS) {
+        const delay = longDelay(context, node.arguments[timer.delayIndex]);
+        if (delay === undefined) {
           return;
         }
         const found = topLevelFunction(node);
@@ -205,8 +219,8 @@ export const rule: TSESLint.RuleModule<'uninjectableDelay'> = {
           messageId: 'uninjectableDelay',
           data: {
             timer: timer.timer,
-            name: constant.name,
-            value: String(value),
+            name: delay.name,
+            value: String(delay.value),
             owner: found.name ?? 'default',
           },
         });

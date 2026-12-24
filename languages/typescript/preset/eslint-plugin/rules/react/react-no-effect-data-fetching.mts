@@ -63,14 +63,14 @@ function isTimerCallback(fn: FunctionNode): boolean {
   );
 }
 
-function isPromiseCallback(fn: FunctionNode): boolean {
+function promiseOrigin(fn: FunctionNode): TSESTree.Node | undefined {
   const call = fn.parent;
-  return (
-    call.type === AST_NODE_TYPES.CallExpression &&
+  return call.type === AST_NODE_TYPES.CallExpression &&
     call.arguments.some((argument) => argument === fn) &&
     call.callee.type === AST_NODE_TYPES.MemberExpression &&
     promiseCallbacks.has(calleeNameOf(call.callee))
-  );
+    ? call.callee.object
+    : undefined;
 }
 
 function bindingOf(
@@ -106,7 +106,7 @@ function startingFunction(sourceCode: SourceCode, fn: FunctionNode): FunctionNod
   if (outer === undefined) {
     return undefined;
   }
-  if (isTimerCallback(fn) || isPromiseCallback(fn)) {
+  if (isTimerCallback(fn) || promiseOrigin(fn) !== undefined) {
     return outer;
   }
   const calledHere = directCallsOf(sourceCode, fn).some(
@@ -128,20 +128,12 @@ function ownerChain(sourceCode: SourceCode, node: TSESTree.Node): FunctionNode[]
   }
   const effect = chain.at(-1);
   return effect !== undefined && isEffectCallback(sourceCode, effect)
-    ? chain.flatMap((fn) => fn ?? [])
+    ? chain.filter((fn) => fn !== undefined)
     : [];
 }
 
 function isStateSetter(node: TSESTree.Node | undefined): boolean {
   return node?.type === AST_NODE_TYPES.Identifier && stateSetter.test(node.name);
-}
-
-function promiseOrigin(callback: FunctionNode): TSESTree.Node | undefined {
-  const call = callback.parent;
-  return call.type === AST_NODE_TYPES.CallExpression &&
-    call.callee.type === AST_NODE_TYPES.MemberExpression
-    ? call.callee.object
-    : undefined;
 }
 
 function asyncOrigin({
@@ -150,13 +142,14 @@ function asyncOrigin({
   awaitsIn,
 }: SetterCall & Pick<State, 'awaitsIn'>): TSESTree.Node | undefined {
   for (const [index, fn] of chain.entries()) {
-    const before = index === 0 ? anchor : (chain[index - 1] ?? anchor);
+    const before = chain[index - 1] ?? anchor;
     const awaited = (awaitsIn.get(fn) ?? []).find((node) => node.range[0] < before.range[1]);
     if (awaited !== undefined) {
       return awaited;
     }
-    if (isPromiseCallback(fn)) {
-      return promiseOrigin(fn);
+    const origin = promiseOrigin(fn);
+    if (origin !== undefined) {
+      return origin;
     }
   }
   return undefined;

@@ -88,6 +88,10 @@ function stepsOf(step: Step, context: Context, walk: Walk): Step[] {
   if (node.type === AST_NODE_TYPES.NewExpression) {
     return childSteps(node.arguments, sensitive);
   }
+  return valueSteps(step, context, walk);
+}
+
+function valueSteps({ node, sensitive }: Step, context: Context, walk: Walk): Step[] {
   if (node.type === AST_NODE_TYPES.Identifier) {
     return identifierSteps(node, sensitive, { context, walk });
   }

@@ -64,12 +64,15 @@ function numberConstant(node: Term): Constant | undefined {
   if (literal?.kind !== 'literal' || typeof literal.value !== 'string') {
     return undefined;
   }
-  const isText = literal.value.startsWith('"') || literal.value.trim() === '';
-  const value = isText ? Number.NaN : Number(literal.value);
+  const value = numberOf(literal.value);
   if (!Number.isFinite(value)) {
     return undefined;
   }
   return { kind: 'number', value: negated ? -value : value };
+}
+
+function numberOf(written: string): number {
+  return written.startsWith('"') || written.trim() === '' ? Number.NaN : Number(written);
 }
 
 function constantOf(node: Term): Constant | undefined {
@@ -81,11 +84,10 @@ function constantOf(node: Term): Constant | undefined {
   if (node.kind !== 'literal' || text === undefined || !text.startsWith('"')) {
     return undefined;
   }
-  const parsed: unknown = JSON.parse(text);
-  return typeof parsed === 'string' ? { kind: 'string', value: parsed } : undefined;
+  return { kind: 'string', value: String(JSON.parse(text)) };
 }
 
-function oriented(node: Term, operator: string): TermComparison | undefined {
+function oriented(node: Term, operator: string, mirrored: string): TermComparison | undefined {
   const [left, right] = node.children;
   if (left === undefined || right === undefined) {
     return undefined;
@@ -97,22 +99,28 @@ function oriented(node: Term, operator: string): TermComparison | undefined {
   const onLeft = constantOf(left);
   return onLeft === undefined
     ? undefined
-    : { subject: right, operator: MIRRORED.get(operator) ?? operator, constant: onLeft };
+    : { subject: right, operator: mirrored, constant: onLeft };
 }
 
 export function constantComparison(term: Term): ConstantComparison | undefined {
-  const operator = term.value;
-  if (term.kind !== 'binary' || operator === undefined || !MIRRORED.has(operator)) {
-    return undefined;
-  }
-  const comparison = oriented(term, operator);
-  if (comparison === undefined || !isStable(comparison.subject)) {
+  const comparison = stableComparison(term);
+  if (comparison === undefined) {
     return undefined;
   }
   if (isRelation(comparison.operator) && comparison.constant.kind !== 'number') {
     return undefined;
   }
   return { ...comparison, subjectKey: key(comparison.subject) };
+}
+
+function stableComparison(term: Term) {
+  const operator = term.value;
+  const mirrored = operator === undefined ? undefined : MIRRORED.get(operator);
+  if (term.kind !== 'binary' || operator === undefined || mirrored === undefined) {
+    return undefined;
+  }
+  const comparison = oriented(term, operator, mirrored);
+  return comparison !== undefined && isStable(comparison.subject) ? comparison : undefined;
 }
 
 function samplesFor(first: Constant, second: Constant): Sample[] {

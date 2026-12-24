@@ -28,10 +28,18 @@ typescriptRuleTester().run('no-route-without-auth nest majority', rule, {
     ),
     valid(controller('@Get() list() {}'), []),
     valid('class Plain { @Get() list() {} }', SHAPE),
+    valid(controller("@Get() @Authenticated({ 'permission': Read }) list() {}"), SHAPE),
+    { code: controller('@Get() list() {}'), options: [] },
     valid(controller('helper() {}'), SHAPE),
   ],
   invalid: [
     invalid(controller('@Get() list() {}'), SHAPE, 'missingShape'),
+    invalid(controller('@Get() @Authenticated({ ...defaults }) list() {}'), SHAPE, 'missingShape'),
+    {
+      code: controller('@Get() list() {}'),
+      options: [{ entries: ['nest__Authenticated'] }],
+      errors: [{ messageId: 'missingShape', data: { shape: '`@Authenticated()`' } }],
+    },
     invalid(controller('@Post() @Authenticated() create() {}'), SHAPE, 'missingShape'),
     invalid(controller('@Post() @UseGuards(JwtGuard) create() {}'), SHAPE, 'missingShape'),
   ],
@@ -46,10 +54,18 @@ typescriptRuleTester().run('no-route-without-auth nest fallback', rule, {
     ),
     valid(controller('@Get() @Public() health() {}'), FALLBACK),
     valid(controller('@Get() @Roles("admin") list() {}'), FALLBACK),
+    valid(controller('@Get() @Authenticated list() {}'), FALLBACK),
+    valid(controller('@Get() @SkipAuth() list() {}'), FALLBACK),
     valid(controller('@Get() @ApiOperation({}) list() {}'), []),
   ],
   invalid: [
     invalid(controller('@Get() list() {}'), FALLBACK, 'missingGuard'),
+    invalid(controller('@Get() @(wrap())() list() {}'), FALLBACK, 'missingGuard'),
+    invalid(
+      `${common}@Controller\nclass OrdersController { @Get list() {} }`,
+      FALLBACK,
+      'missingGuard',
+    ),
     invalid(controller('@Get() @UseGuards(ThrottlerGuard) list() {}'), FALLBACK, 'missingGuard'),
     invalid(controller('@Get() @ApiBearerAuth() list() {}'), FALLBACK, 'missingGuard'),
     invalid(controller('@Get() @ApiOperation({}) list() {}'), FALLBACK, 'missingGuard'),
@@ -61,6 +77,23 @@ const express = "import express from 'express';\nconst app = express();\n";
 typescriptRuleTester().run('no-route-without-auth express and fastify', rule, {
   valid: [
     valid(`${express}app.get('/orders', requireAuth, (req, res) => {});`, MIDDLEWARE),
+    valid(`${express}getApp().get('/orders', (req, res) => {});`, MIDDLEWARE),
+    valid(
+      "import express from 'express';\nconst app = express[0]();\napp.get('/a', () => {});",
+      MIDDLEWARE,
+    ),
+    valid(
+      "import express from 'express';\nconst app = new (pick())();\napp.get('/a', () => {});",
+      MIDDLEWARE,
+    ),
+    valid(
+      `${express}function mount(api: Types.Api) { api.get('/orders', (req, res) => {}); }`,
+      MIDDLEWARE,
+    ),
+    valid(
+      "import Fastify from 'fastify';\nconst app = Fastify();\napp.get('/orders', { 'schema': {}, preHandler: requireAuth }, async () => {});",
+      MIDDLEWARE,
+    ),
     valid(`${express}app.use(requireAuth);\napp.get('/orders', (req, res) => {});`, MIDDLEWARE),
     valid(
       `${express}app.use('/api', requireAuth);\napp.post('/api/orders', (req, res) => {});`,
@@ -95,6 +128,11 @@ typescriptRuleTester().run('no-route-without-auth express and fastify', rule, {
   ],
   invalid: [
     invalid(`${express}app.get('/admin', (req, res) => {});`, MIDDLEWARE, 'missingMiddleware'),
+    invalid(
+      "import { z } from 'zod';\nimport autoload from '@fastify/autoload';\nimport express from 'express';\nlet pending;\nconst app = express() as Express;\napp.get('/admin', () => {});",
+      MIDDLEWARE,
+      'missingMiddleware',
+    ),
     invalid(
       `${express}app.get('/orders', limiter, (req, res) => {});`,
       MIDDLEWARE,

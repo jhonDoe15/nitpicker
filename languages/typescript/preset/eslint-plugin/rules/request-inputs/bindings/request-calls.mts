@@ -6,6 +6,7 @@ import type { Checker, Located } from '../problem-types.mts';
 import { nameOf } from './import-bindings.mts';
 import { castProblems, type ParseOperands } from './text-sources.mts';
 import { importOf, isFromPackage } from './ts-nodes.mts';
+import { lastOf } from '../../../../../../../shared/lists/lists.mts';
 
 type Names = Readonly<Record<string, string>>;
 type Binding = {
@@ -44,7 +45,7 @@ const HONO_TARGETS: Names = {
 };
 const FASTIFY_PARTS: Names = { querystring: QUERY_STRING, params: 'path', headers: HEADERS };
 
-export function unwrapped(node: TypeScript.Expression): TypeScript.Node | undefined {
+export function unwrapped(node: TypeScript.Expression): TypeScript.Node {
   const chain: TypeScript.Node[] = [node];
   for (const current of chain) {
     if (
@@ -55,7 +56,7 @@ export function unwrapped(node: TypeScript.Expression): TypeScript.Node | undefi
       chain.push(current.expression);
     }
   }
-  return chain.at(-1);
+  return lastOf<TypeScript.Node>(chain, node);
 }
 
 export function isRequest(node: TypeScript.Node): boolean {
@@ -76,10 +77,10 @@ function honoAccessor(node: TypeScript.CallExpression): string | undefined {
 }
 
 export function transportSource(expression: TypeScript.Expression | undefined): string | undefined {
-  const node = expression === undefined ? undefined : unwrapped(expression);
-  if (node === undefined) {
+  if (expression === undefined) {
     return undefined;
   }
+  const node = unwrapped(expression);
   if (ts.isPropertyAccessExpression(node)) {
     return isRequest(node.expression) ? REQUEST_FIELDS[node.name.text] : undefined;
   }

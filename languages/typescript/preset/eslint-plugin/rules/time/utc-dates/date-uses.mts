@@ -105,6 +105,5 @@ function carrier(node: TSESTree.Node): TSESTree.Node | undefined {
 
 /** How the value of `node` is used as a calendar date a person sees or enters, if it is. */
 export function dateUseOf(node: TSESTree.Node): Use | undefined {
-  const reached = chainOf(node, carrier).at(-1);
-  return reached === undefined ? undefined : useAt(reached);
+  return chainOf(node, carrier).slice(-1).map(useAt)[0];
 }

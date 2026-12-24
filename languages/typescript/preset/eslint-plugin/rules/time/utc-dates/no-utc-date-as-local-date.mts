@@ -19,10 +19,10 @@ function heldIn(node: TSESTree.Node): TSESTree.Identifier | undefined {
 }
 
 function usesOfVariable(code: TSESLint.SourceCode, name: TSESTree.Identifier): Use[] {
-  const variable = code
+  return code
     .getDeclaredVariables(name.parent)
-    .find((declared) => declared.name === name.name);
-  return (variable?.references ?? [])
+    .filter((declared) => declared.name === name.name)
+    .flatMap((declared) => declared.references)
     .filter((reference) => reference.identifier !== name)
     .flatMap((reference) => dateUseOf(reference.identifier) ?? []);
 }

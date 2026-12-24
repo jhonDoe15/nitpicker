@@ -1,4 +1,4 @@
-import { WARNING, withoutRaceReports } from '../race/race-reports.mts';
+import { WARNING, withoutRaceReports } from './race-reports.mts';
 import { fieldOf, messageOf, optionalText, parseJson } from '../../../../shared/values/readers.mts';
 import type { ParsedTestRun, TestEvent } from '../go-types.mts';
 

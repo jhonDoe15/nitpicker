@@ -63,6 +63,17 @@ tester.run('no-utc-date-as-local-date', rule, {
     component(`return <input type="date" name={${TODAY}} />;`),
     component(`return <input type={kind} max={${TODAY}} />;`),
     component(`track(${TODAY});`),
+    component(`handlers[0](${TODAY});`),
+    'function Filter(now) { const [day, setDay] = useState(now.toISOString().slice(0, 10)); return null; }',
+    component(
+      'declare const now: Date; const [day, setDay] = useState(now.toISOString().slice(0, 10));',
+    ),
+    component(
+      'var at = new Date(); var at = new Date(); const [day, setDay] = useState(at.toISOString().slice(0, 10));',
+    ),
+    component(
+      'const at = loadedAt(); const [day, setDay] = useState(at.toISOString().slice(0, 10));',
+    ),
   ],
   invalid: [
     { code: component(`const [startDate, setStartDate] = useState(${TODAY});`), errors: UTC },

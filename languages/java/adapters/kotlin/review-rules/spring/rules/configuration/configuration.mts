@@ -35,6 +35,10 @@ function isFallback(value: string): boolean {
   return value !== '' && !/^[#$]/u.test(value) && !FLAG_VALUE.test(value);
 }
 
+function notFlag({ type }: { type?: string | undefined }): boolean {
+  return !FLAG_TYPE.test(type ?? '');
+}
+
 function parametersWithOwners(
   view: SpringView,
 ): { parameter: ParameterFact; owner: string; fn?: FunctionFact }[] {
@@ -49,8 +53,7 @@ function parametersWithOwners(
 }
 
 function configurationClass(view: SpringView, qualified: string): boolean {
-  const declared =
-    view.classes.get(qualified.split('.', 1).join('')) ?? view.classes.get(qualified);
+  const declared = view.classes.get(qualified.split('.', 1).join(''));
   return (
     declared !== undefined &&
     (annotationIn(view.resolve, declared.annotations, CONFIGURATION_CLASSES) !== undefined ||
@@ -137,9 +140,7 @@ function declarationsWithEntries(view: SpringView): { entry: Annotated; owner: s
 }
 
 function secretDefaults(view: SpringView): Reported[] {
-  const declarations = declarationsWithEntries(view).filter(
-    ({ entry }) => !FLAG_TYPE.test(entry.type ?? ''),
-  );
+  const declarations = declarationsWithEntries(view).filter(({ entry }) => notFlag(entry));
   const annotated = declarations.flatMap(({ entry, owner }) => {
     const value = annotationIn(view.resolve, entriesOf(entry), VALUE);
     const placeholder = SECRET_DEFAULT.exec(stringValue(value?.arguments[0]?.text) ?? '');
@@ -180,7 +181,7 @@ function propertiesDefaults(view: SpringView): Reported[] {
       argumentOf(properties, 'prefix') ?? argumentOf(properties, 'value', { positional: true }),
     );
     return declared.primaryParameters
-      .filter(({ type }) => !FLAG_TYPE.test(type ?? ''))
+      .filter((parameter) => notFlag(parameter))
       .filter(({ name, defaultValue }) =>
         secretFallback(
           [prefix, name].filter((part) => part !== undefined && part !== '').join('.'),

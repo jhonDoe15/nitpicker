@@ -45,7 +45,7 @@ function memberCall(
 ): { object: TSESTree.Expression; name: string } | undefined {
   const { callee } = call;
   return callee.type === AST_NODE_TYPES.MemberExpression && !callee.computed
-    ? { object: callee.object, name: nameOf(callee.property) ?? '' }
+    ? { object: callee.object, name: callee.property.name }
     : undefined;
 }
 
@@ -153,18 +153,22 @@ export function feedsPipe(call: TSESTree.CallExpression): boolean {
 export function resultUsed(call: TSESTree.CallExpression): boolean {
   const parent = call.parent;
   if (parent.type === AST_NODE_TYPES.MemberExpression && parent.object === call) {
-    const listener = parent.parent;
-    const [event] = listener.type === AST_NODE_TYPES.CallExpression ? listener.arguments : [];
-    return (
-      LISTENERS.has(nameOf(parent.property) ?? '') &&
-      event?.type === AST_NODE_TYPES.Literal &&
-      COMPLETION_EVENTS.has(String(event.value))
-    );
+    return listensForCompletion(parent);
   }
   return (
     parent.type !== AST_NODE_TYPES.ExpressionStatement &&
     !isPipe(parent) &&
     parent.type !== AST_NODE_TYPES.ChainExpression
+  );
+}
+
+function listensForCompletion(member: TSESTree.MemberExpression): boolean {
+  const listener = member.parent;
+  const [event] = listener.type === AST_NODE_TYPES.CallExpression ? listener.arguments : [];
+  return (
+    LISTENERS.has(String(nameOf(member.property))) &&
+    event?.type === AST_NODE_TYPES.Literal &&
+    COMPLETION_EVENTS.has(String(event.value))
   );
 }
 

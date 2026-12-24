@@ -90,10 +90,14 @@ function isExpensive(node: CallLike): boolean {
   if (node.type === AST_NODE_TYPES.NewExpression) {
     return !cheapConstructors.has(name);
   }
-  if (cheapCalls.has(name) || hookCall.test(name) || cheapNamespaces.has(owner ?? '')) {
+  return isExpensiveCall(String(owner), name);
+}
+
+function isExpensiveCall(owner: string, name: string): boolean {
+  if (cheapCalls.has(name) || hookCall.test(name) || cheapNamespaces.has(owner)) {
     return false;
   }
-  return expensiveName.test(name) || storageOwners.has(owner ?? '');
+  return expensiveName.test(name) || storageOwners.has(owner);
 }
 
 function eagerArgument(call: TSESTree.CallExpression): CallLike | undefined {
