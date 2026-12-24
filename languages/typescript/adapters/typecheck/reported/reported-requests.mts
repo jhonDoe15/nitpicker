@@ -1,5 +1,10 @@
 import type TypeScript from 'typescript';
-import type { DiagnosticRequest, NativeProgram, ReportsFile } from '../native-api.mts';
+import type {
+  DiagnosticRequest,
+  NativeDiagnostic,
+  NativeProgram,
+  ReportsFile,
+} from '../native-api.mts';
 
 type PerFileMethod =
   | 'getSyntacticDiagnostics'
@@ -15,7 +20,19 @@ function perFile(
   if (files === undefined) {
     return () => program[method]();
   }
-  return () => (files.length === 0 ? [] : program[method](files));
+  return () => (files.length === 0 ? [] : listedDiagnostics(program, method, files));
+}
+
+async function listedDiagnostics(
+  program: NativeProgram,
+  method: PerFileMethod,
+  files: readonly string[],
+): Promise<readonly NativeDiagnostic[]> {
+  try {
+    return await program[method](files);
+  } catch {
+    return program[method]();
+  }
 }
 
 export async function reportedFileNames(

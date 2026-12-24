@@ -73,6 +73,41 @@ describe('the type check diagnostics requests', () => {
     expect(await askedFor([], false)).toEqual([['global', undefined]]);
   });
 
+  it('ask the whole program when the compiler rejects a list of files', async () => {
+    const { program, asked } = fakeProgram([]);
+    const found: NativeDiagnostic = { pos: 0, end: 1, code: 2322, category: 1, text: 'wrong' };
+    const older: NativeProgram = {
+      ...program,
+      getSemanticDiagnostics: (files) => {
+        asked.push(['semantic', files]);
+        if (files !== undefined) {
+          throw new Error('api: invalid request: cannot unmarshal into Go api.DocumentIdentifier');
+        }
+        return [found];
+      },
+    };
+    const wanted = { files: ['/p/a.ts'], emitsDeclarations: false, asksGlobals: false };
+    const answers = await Promise.all(checkedRequests(older, wanted).map((request) => request()));
+
+    expect(answers).toEqual([[], [], [found]]);
+    expect(asked.filter((entry) => Array.isArray(entry) && entry[0] === 'semantic')).toEqual([
+      ['semantic', ['/p/a.ts']],
+      ['semantic', undefined],
+    ]);
+  });
+
+  it('fail when the whole program request fails too', async () => {
+    const { program } = fakeProgram([]);
+    const broken: NativeProgram = {
+      ...program,
+      getSyntacticDiagnostics: () => Promise.reject(new Error('the compiler ended')),
+    };
+    const wanted = { files: ['/p/a.ts'], emitsDeclarations: false, asksGlobals: false };
+    const [syntactic] = checkedRequests(broken, wanted);
+
+    await expect(async () => syntactic?.()).rejects.toThrow('the compiler ended');
+  });
+
   it('leave out the global request when nothing needs it', () => {
     const { program } = fakeProgram([]);
     const wanted = { files: [], emitsDeclarations: false, asksGlobals: false };
