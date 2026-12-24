@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import type { SourceCode } from '../../typed/node-views.mts';
+import { chainOf, type SourceCode } from '../../typed/node-views.mts';
 import { afterEffects, effectsOf, type FlowContext } from '../effects.mts';
 import { fact, type Fact } from '../facts.mts';
 import { isFunction, syntaxChildren } from '../syntax.mts';
@@ -28,39 +28,80 @@ function branchFacts(node: TSESTree.ConditionalExpression, scan: SiteScan, holds
   return afterEffects([known], effectsOf([node.test], flow), flow.mutable);
 }
 
-function childSites(node: TSESTree.Node, extra: readonly Fact[], scan: SiteScan): Site[] {
-  const children = syntaxChildren(node);
-  if (node.type !== AST_NODE_TYPES.ConditionalExpression) {
-    return children.map((child) => ({ node: child, extra }));
+function afterRunning(
+  nodes: readonly TSESTree.Node[],
+  facts: readonly Fact[],
+  flow: FlowContext,
+): readonly Fact[] {
+  const run = nodes.filter((node) => !isFunction(node));
+  if (facts.length === 0 || run.length === 0) {
+    return facts;
   }
-  const whenTrue = branchFacts(node, scan, true);
-  const whenFalse = branchFacts(node, scan, false);
-  return children.map((child) => {
-    if (child === node.consequent) {
-      return { node: child, extra: [...extra, ...whenTrue] };
-    }
-    return { node: child, extra: child === node.alternate ? [...extra, ...whenFalse] : extra };
-  });
+  const kept = afterEffects(facts, effectsOf(run, flow), flow.mutable);
+  return kept.length === facts.length ? facts : kept;
+}
+
+function childrenInOrder(node: TSESTree.Node): TSESTree.Node[] {
+  return syntaxChildren(node).toSorted((left, right) => left.range[0] - right.range[0]);
+}
+
+export function factsAtEnd(
+  node: TSESTree.Node,
+  facts: readonly Fact[],
+  flow: FlowContext,
+): readonly Fact[] {
+  const lastParts = chainOf(node, (each) =>
+    isFunction(each) ? undefined : childrenInOrder(each).at(-1),
+  );
+  const ran = lastParts
+    .filter((each) => !isFunction(each))
+    .flatMap((each) => childrenInOrder(each).slice(0, -1));
+  return afterRunning(ran, facts, flow);
+}
+
+function sitesInOrder({ node, extra }: Site, flow: FlowContext): Site[] {
+  const sites: Site[] = [];
+  let known = extra;
+  for (const child of childrenInOrder(node)) {
+    sites.push({ node: child, extra: known });
+    known = afterRunning([child], known, flow);
+  }
+  return sites;
+}
+
+function childSites(site: Site, scan: SiteScan): Site[] {
+  const { node, extra } = site;
+  if (node.type !== AST_NODE_TYPES.ConditionalExpression) {
+    return sitesInOrder(site, scan.flow);
+  }
+  const { test, consequent, alternate } = node;
+  const kept = afterRunning([test], extra, scan.flow);
+  return [
+    { node: test, extra },
+    { node: consequent, extra: [...kept, ...branchFacts(node, scan, true)] },
+    { node: alternate, extra: [...kept, ...branchFacts(node, scan, false)] },
+  ];
 }
 
 /**
  * The conditions of one expression that are checked on their own, outside nested functions: the
  * test of a conditional and each `&&`/`||` chain, with the facts of the conditional branch they
- * sit in.
+ * sit in that still hold where they run.
  */
 export function sitesIn(expression: TSESTree.Node, scan: SiteScan): Site[] {
   const sites: Site[] = [];
   const pending: Site[] = [{ node: expression, extra: [] }];
-  for (const { node, extra } of pending) {
+  for (const site of pending) {
+    const { node } = site;
     if (isFunction(node)) {
       continue;
     }
     if (node.type === AST_NODE_TYPES.ConditionalExpression) {
-      sites.push({ node: node.test, extra });
+      sites.push({ node: node.test, extra: site.extra });
     } else if (node.type === AST_NODE_TYPES.LogicalExpression && isChainHead(node)) {
-      sites.push({ node, extra });
+      sites.push(site);
     }
-    appendAll(pending, childSites(node, extra, scan));
+    appendAll(pending, childSites(site, scan));
   }
   return sites;
 }

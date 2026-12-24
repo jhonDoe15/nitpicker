@@ -4,7 +4,7 @@ import { nodeText } from './exits.mts';
 import { textOf } from '../../../values/readers.mts';
 import { appendAll } from '../../../lists/lists.mts';
 import { isOneOf, present } from '../../../near-duplicates/tree/nodes.mts';
-import { depthFirst } from '../../../traversal.mts';
+import { chainOf, depthFirst } from '../../../traversal.mts';
 import type { Fact, Flow, FlowNode, Site } from '../typed/decided-types.mts';
 
 type Pending = {
@@ -52,29 +52,73 @@ function partsBelow(node: FlowNode): FlowNode[] {
   return isArm(node) ? parts.slice(0, -1) : parts;
 }
 
+function afterRunning(
+  nodes: readonly FlowNode[],
+  facts: readonly Fact[],
+  flow: Flow,
+): readonly Fact[] {
+  const run = nodes.filter(({ kind }) => kind !== 'lambda');
+  if (facts.length === 0 || run.length === 0) {
+    return facts;
+  }
+  const kept = afterEffects(facts, effectsOf(run, flow), flow.mutable);
+  return kept.length === facts.length ? facts : kept;
+}
+
+export function factsAtEnd(node: FlowNode, facts: readonly Fact[], flow: Flow): readonly Fact[] {
+  const lastParts = chainOf(node, ({ kind, children }) =>
+    kind === 'lambda' ? undefined : children.at(-1),
+  );
+  const ran = lastParts
+    .filter(({ kind }) => kind !== 'lambda')
+    .flatMap(({ children }) => children.slice(0, -1));
+  return afterRunning(ran, facts, flow);
+}
+
+function placesBelow({ node, extra }: Site, flow: Flow): Site[] {
+  const parts = new Set(partsBelow(node));
+  const isBranching = node.kind === 'conditional' || node.kind === 'if';
+  const places: Site[] = [];
+  let known = extra;
+  for (const [index, child] of node.children.entries()) {
+    if (parts.has(child)) {
+      places.push({ node: child, extra: known });
+    }
+    if (!isBranching || index === 0) {
+      known = afterRunning(isArm(child) ? child.children.slice(0, -1) : [child], known, flow);
+    }
+  }
+  return places;
+}
+
+function armSites({ node, extra }: Site, flow: Flow): Site[] {
+  const arms = whenArms(node);
+  return arms.map((arm, index) => {
+    const earlier = arms.slice(0, index);
+    return { node: arm, earlier, extra: afterRunning(earlier, extra, flow) };
+  });
+}
+
 export function sitesIn(root: FlowNode, flow: Flow): Site[] {
   const sites: Site[] = [];
   const pending: Pending[] = [{ node: root, within: '', extra: [] }];
-  for (const { node, within, extra } of pending) {
+  for (const site of pending) {
+    const { node, within, extra } = site;
     if (node.kind === 'conditional' || (node !== root && node.kind === 'if')) {
       sites.push({ node: present(node.children[0]), extra });
     } else if (isChain(node) && within !== node.value) {
       sites.push({ node, extra });
     }
-    const arms = whenArms(node);
-    appendAll(
-      sites,
-      arms.map((arm, index) => ({ node: arm, earlier: arms.slice(0, index), extra })),
-    );
+    appendAll(sites, armSites(site, flow));
     const chain = isChain(node) ? textOf(node.value) : '';
     const branches = node.kind === 'conditional' ? branchFacts(node, flow) : [];
     appendAll(
       pending,
-      partsBelow(node).map((child) => ({
-        node: child,
-        within: chain,
-        extra: [...extra, ...(branches[node.children.indexOf(child) - 1] ?? [])],
-      })),
+      placesBelow(site, flow).map((place) => {
+        const told = branches[node.children.indexOf(place.node) - 1] ?? [];
+        const known = told.length === 0 ? place.extra : [...place.extra, ...told];
+        return { node: place.node, within: chain, extra: known };
+      }),
     );
   }
   return sites;

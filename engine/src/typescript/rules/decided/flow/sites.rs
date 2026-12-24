@@ -3,10 +3,11 @@
 use crate::typescript::rules::decided::facts::Fact;
 use crate::typescript::rules::decided::scan::{is_function, Scan};
 use crate::typescript::rules::support::view::Node;
+use std::rc::Rc;
 
 pub struct Site<'s> {
     pub node: Node<'s>,
-    pub extra: Vec<Fact>,
+    pub extra: Rc<Vec<Fact>>,
 }
 
 #[derive(Clone, Copy)]
@@ -80,6 +81,12 @@ pub fn coercion_sites(root: Node) -> Vec<CoercionSite> {
     sites
 }
 
+fn children_in_order(node: Node) -> Vec<Node> {
+    let mut children = node.children();
+    children.sort_by_key(|child| child.start());
+    children
+}
+
 impl<'s> Scan<'s, '_> {
     fn branch_facts(&self, test: Node<'s>, holds: bool) -> Vec<Fact> {
         let branch = if holds { "true" } else { "false" };
@@ -88,42 +95,63 @@ impl<'s> Scan<'s, '_> {
         self.after_effects(&[known], &self.effects_of(&[Some(test)]))
     }
 
-    fn child_sites(&self, node: Node<'s>, extra: &[Fact]) -> Vec<Site<'s>> {
-        let children = node.children();
-        let test = node.node("test").filter(|_| node.is("ConditionalExpression"));
-        let Some(test) = test else { return children.into_iter().map(|child| Site { node: child, extra: extra.to_vec() }).collect() };
-        let when_true = self.branch_facts(test, true);
-        let when_false = self.branch_facts(test, false);
-        children
-            .into_iter()
-            .map(|child| {
-                let mut facts = extra.to_vec();
-                if Some(child) == node.node("consequent") {
-                    facts.extend(when_true.iter().cloned());
-                } else if Some(child) == node.node("alternate") {
-                    facts.extend(when_false.iter().cloned());
-                }
-                Site { node: child, extra: facts }
-            })
-            .collect()
+    fn after_running(&self, nodes: &[Node<'s>], facts: &Rc<Vec<Fact>>) -> Rc<Vec<Fact>> {
+        let run: Vec<Option<Node<'s>>> = nodes.iter().filter(|node| !is_function(**node)).map(|node| Some(*node)).collect();
+        if facts.is_empty() || run.is_empty() {
+            return Rc::clone(facts);
+        }
+        let kept = self.after_effects(facts, &self.effects_of(&run));
+        if kept.len() == facts.len() { Rc::clone(facts) } else { Rc::new(kept) }
+    }
+
+    /// `factsAtEnd`: the facts that no part of `node` running before its last one changes.
+    pub fn facts_at_end(&self, node: Node<'s>, facts: Vec<Fact>) -> Rc<Vec<Fact>> {
+        let mut ran = Vec::new();
+        let mut last = Some(node).filter(|node| !is_function(*node));
+        while let Some(at) = last {
+            let mut parts = children_in_order(at);
+            last = parts.pop().filter(|part| !is_function(*part));
+            ran.append(&mut parts);
+        }
+        self.after_running(&ran, &Rc::new(facts))
+    }
+
+    fn sites_in_order(&self, node: Node<'s>, extra: &Rc<Vec<Fact>>) -> Vec<Site<'s>> {
+        let mut known = Rc::clone(extra);
+        let mut sites = Vec::new();
+        for child in children_in_order(node) {
+            let after = self.after_running(&[child], &known);
+            sites.push(Site { node: child, extra: std::mem::replace(&mut known, after) });
+        }
+        sites
+    }
+
+    fn child_sites(&self, node: Node<'s>, extra: &Rc<Vec<Fact>>) -> Vec<Site<'s>> {
+        if !node.is("ConditionalExpression") {
+            return self.sites_in_order(node, extra);
+        }
+        let (Some(test), Some(consequent), Some(alternate)) = (node.node("test"), node.node("consequent"), node.node("alternate")) else { return Vec::new() };
+        let kept = self.after_running(&[test], extra);
+        let branch = |holds: bool| Rc::new(kept.iter().cloned().chain(self.branch_facts(test, holds)).collect());
+        vec![Site { node: test, extra: Rc::clone(extra) }, Site { node: consequent, extra: branch(true) }, Site { node: alternate, extra: branch(false) }]
     }
 
     /// `sitesIn`: the test of each conditional and each `&&`/`||` chain, outside nested functions.
     pub fn sites_in(&self, expression: Node<'s>) -> Vec<Site<'s>> {
         let mut sites = Vec::new();
-        let mut pending = vec![Site { node: expression, extra: Vec::new() }];
+        let mut pending = vec![Site { node: expression, extra: Rc::new(Vec::new()) }];
         let mut at = 0;
         while at < pending.len() {
             let node = pending[at].node;
-            let extra = pending[at].extra.clone();
+            let extra = Rc::clone(&pending[at].extra);
             at += 1;
             if is_function(node) {
                 continue;
             }
             if node.is("ConditionalExpression") && let Some(test) = node.node("test") {
-                sites.push(Site { node: test, extra: extra.clone() });
+                sites.push(Site { node: test, extra: Rc::clone(&extra) });
             } else if node.is("LogicalExpression") && is_chain_head(node) {
-                sites.push(Site { node, extra: extra.clone() });
+                sites.push(Site { node, extra: Rc::clone(&extra) });
             }
             let children = self.child_sites(node, &extra);
             pending.extend(children);

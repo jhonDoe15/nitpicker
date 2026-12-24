@@ -11,7 +11,7 @@ import { conditionChecks } from './flow.mts';
 import { enumConstants } from './flow/arms/arms.mts';
 import { withValueEquality } from './flow/values/equals.mts';
 import { lambdaStatements } from './flow/nested.mts';
-import { chainOperands, isChain, sitesIn } from './flow/sites.mts';
+import { chainOperands, factsAtEnd, isChain, sitesIn } from './flow/sites.mts';
 import { stableNames } from './flow/stability.mts';
 import { declaredTypes } from './models/types.mts';
 import { shadowedNames } from './predicate-reading/shadowing.mts';
@@ -167,15 +167,15 @@ function operandFact(scan: Scan, chain: FlowNode, operand: FlowNode): Fact[] {
 }
 
 function checkChain(scan: Scan, node: FlowNode, facts: readonly Fact[]): void {
-  if (check(scan, node, { facts }) || !isChain(node)) {
+  if (check(scan, node, { facts: factsAtEnd(node, facts, scan.flow) }) || !isChain(node)) {
     return;
   }
-  let left: Fact[] = [];
+  let left = facts;
   const repeated = new Set<string>();
   for (const operand of chainOperands(node)) {
     const operandKey = key(conditionTerm(operand, scan.scope) ?? NO_TERM);
     if (!repeated.has(operandKey)) {
-      check(scan, operand, { facts: [...facts, ...left], part: 'operand' });
+      check(scan, operand, { facts: factsAtEnd(operand, left, scan.flow), part: 'operand' });
     }
     repeated.add(operandKey);
     const effects = effectsOf([operand], scan.flow);
