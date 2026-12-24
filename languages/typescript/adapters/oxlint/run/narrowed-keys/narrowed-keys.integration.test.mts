@@ -65,16 +65,13 @@ describe.skipIf(process.platform === 'win32' || findEngine(process.env) === unde
       });
 
       const places = results.flatMap(({ filePath, messages }) =>
-        messages.map(({ ruleId, line, column }) => [
-          path.relative(root, filePath),
-          ruleId,
-          line,
-          column,
-        ]),
+        messages.map(({ ruleId, line, column }) =>
+          [path.relative(root, filePath), line, column, ruleId].join(' | '),
+        ),
       );
-      expect(places.sort()).toEqual([
-        ['src/domain/keys.ts', '@typescript-eslint/no-deprecated', 9, 21],
-        ['src/keys.ts', '@typescript-eslint/no-deprecated', 9, 21],
+      expect(places.toSorted((left, right) => left.localeCompare(right))).toEqual([
+        'src/domain/keys.ts | 9 | 21 | @typescript-eslint/no-deprecated',
+        'src/keys.ts | 9 | 21 | @typescript-eslint/no-deprecated',
       ]);
     });
   },

@@ -63,7 +63,7 @@ type EnginePass = {
   readonly requests: EngineRequests;
   readonly trace?: Trace | undefined;
   readonly parityOracle?: 'javascript-rules' | undefined;
-  readonly oxlintFollows?: boolean;
+  readonly next?: 'oxlint';
 };
 
 type EngineLint = {
@@ -138,7 +138,7 @@ function engineRulesOf(pass: EnginePass): EngineRules {
   );
   const wanted = new Set(groups.flatMap((group) => residualRules(plan, group)));
   const types = wanted.size > 0 ? typesSource(pass) : undefined;
-  const narrows = types !== undefined && pass.oxlintFollows === true;
+  const narrows = types !== undefined && pass.next === 'oxlint';
   const usable = plugin.filter(
     (ruleId) => !requests.isTypedOnEngine(ruleId) || (types !== undefined && wanted.has(ruleId)),
   );
@@ -292,7 +292,7 @@ export async function withEngineLint<Result>(
     await mkdtemp(path.join(runTemporaryFolder(), 'nitpicker-engine-lint-')),
   );
   try {
-    return await lint(await engineReplay({ ...pass, directory, oxlintFollows: true }));
+    return await lint(await engineReplay({ ...pass, directory, next: 'oxlint' }));
   } finally {
     await rm(directory, { recursive: true, force: true });
     untrackTemporaryPath(directory);

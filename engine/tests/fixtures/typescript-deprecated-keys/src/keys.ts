@@ -16,6 +16,15 @@ type Method = {
   /** @deprecated never set */
   computed: boolean;
 };
+type Bare = { type: 'bare' };
+interface Base {
+  /** @deprecated of every child */
+  computed: boolean;
+}
+interface Child<T> extends Base {
+  type: T;
+  computed: boolean;
+}
 type Other = { type: string; computed: boolean };
 type ByEnum =
   | {
@@ -57,6 +66,8 @@ type Untagged =
 declare function use(node: Member | EnumMember | undefined): void;
 declare function useThree(node: Member | EnumMember | Method): void;
 declare function useCall(node: { type: 'member' | 'call'; computed: boolean } | EnumMember): void;
+declare function useBare(node: Bare | Member | EnumMember): void;
+declare function useChild(node: Child<'child'> | EnumMember): void;
 declare function useOther(node: Other | EnumMember): void;
 declare function useEither(node: Method | EnumMember): void;
 declare function useUntagged(node: Untagged): void;
@@ -93,6 +104,9 @@ export function spread<T extends object>(more: T) {
 }
 useThree({ type: 'member', computed: true }); // narrowed: computed
 useThree({ type: 'method', computed: true });
+useBare({ type: 'member', computed: true }); // narrowed: computed
+useBare({ type: 'enum', computed: true });
+useChild({ type: 'child', computed: true });
 useOther({ type: 'member', computed: true }); // narrowed: computed
 useOther({ type: 'enum', computed: true });
 useEither({ type: 'enum', computed: true });

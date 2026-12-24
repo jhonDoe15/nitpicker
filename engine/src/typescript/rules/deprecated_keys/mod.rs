@@ -8,7 +8,7 @@ use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::server::{Symbol, Type};
-use crate::typescript::types::tables::{kind, symbol_flags, type_flags};
+use crate::typescript::types::tables::{kind, object_flags, symbol_flags, type_flags};
 use discriminants::{can_be, discriminants_of, givens};
 use serde::Deserialize;
 use serde_json::json;
@@ -40,10 +40,31 @@ fn is_deprecated(types: &mut Types, symbol: &Symbol) -> bool {
     tags.unwrap_or_default().iter().any(|tag| tag.name == "deprecated")
 }
 
-/// Whether some member of the union deprecates the key. The union's property has the declarations of every
-/// member, and one declaration for all of them leaves nothing to tell apart.
+/// Whether an interface or class above the type deprecates the property: a declaration without a comment of its
+/// own takes over the one it overrides.
+fn inherits_deprecation(types: &mut Types, member: &Type, name: &str) -> bool {
+    let own = types.target(member).unwrap_or_else(|| member.clone());
+    own.object_flags & object_flags::CLASS_OR_INTERFACE != 0 && types.base_types(&own).iter().any(|base| deprecates(types, base, name) == Some(true))
+}
+
+/// Whether the type deprecates the property; `None` when it has none of that name.
+fn deprecates(types: &mut Types, member: &Type, name: &str) -> Option<bool> {
+    let property = types.property(member, name)?;
+    Some(is_deprecated(types, &property) || inherits_deprecation(types, member, name))
+}
+
+/// Whether some member of the union deprecates the key. Each member is asked, since the union itself only has the
+/// properties that all of its members have.
 fn is_deprecated_in_some(types: &mut Types, union: &Type, name: &str) -> bool {
-    types.property(union, name).is_some_and(|property| property.declarations.len() > 1 && is_deprecated(types, &property))
+    let question = format!("{RULE} {} {name}", union.id);
+    if let Some(known) = types.kept.get(&question) {
+        return *known;
+    }
+    let found = types.parts(union).iter().any(|member| deprecates(types, member, name) == Some(true));
+    if types.refused.is_none() {
+        types.kept.insert(question, found);
+    }
+    found
 }
 
 /// Whether `{ name }` reads a variable that is deprecated itself, which stays a correct report.
@@ -68,15 +89,8 @@ fn reads_deprecated_variable(types: &mut Types, property: Node) -> bool {
 
 /// Whether the members the literal can be have the key, and none of them deprecates it.
 fn is_current_in(types: &mut Types, members: &[Type], name: &str) -> bool {
-    let mut found = false;
-    for member in members {
-        let Some(property) = types.property(member, name) else { continue };
-        if is_deprecated(types, &property) {
-            return false;
-        }
-        found = true;
-    }
-    found
+    let answers: Vec<bool> = members.iter().filter_map(|member| deprecates(types, member, name)).collect();
+    !answers.is_empty() && !answers.contains(&true)
 }
 
 fn candidates<'v>(types: &mut Types, nodes: impl Iterator<Item = Node<'v>>) -> Vec<Candidate<'v>> {
