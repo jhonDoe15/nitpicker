@@ -92,7 +92,10 @@ describe('the supertypes of a Java interface', () => {
     ]);
   });
 
-  it.each([undefined, 'interface Orders {}'])('reads none from the source %s', (text) => {
-    expect(javaSupers(context(text), 'demo.Orders')).toEqual([]);
-  });
+  it.each([undefined, 'interface Orders {}', 'class Orders {}'])(
+    'reads none from the source %s',
+    (text) => {
+      expect(javaSupers(context(text), 'demo.Orders')).toEqual([]);
+    },
+  );
 });

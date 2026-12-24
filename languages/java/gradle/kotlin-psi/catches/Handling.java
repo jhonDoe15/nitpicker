@@ -1,6 +1,6 @@
 package nitpicker.kotlinpsi.catches;
 
-import static nitpicker.kotlinpsi.common.Psi.nameOf;
+import static nitpicker.kotlinpsi.syntax.Psi.nameOf;
 
 import java.util.List;
 import java.util.Set;

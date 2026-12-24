@@ -10,11 +10,11 @@ const OPTION = 'onUnhandledRequest';
 const PASSES = new Set(['warn', 'bypass']);
 const OWN_REQUESTS = /['"]supertest['"]/u;
 
-function keyOf(property: TSESTree.Property): string | undefined {
+function keyOf(property: TSESTree.PropertyNonComputedName): string {
   if (property.key.type === AST_NODE_TYPES.Identifier) {
     return property.key.name;
   }
-  return property.key.type === AST_NODE_TYPES.Literal ? String(property.key.value) : undefined;
+  return String(property.key.value);
 }
 
 function passes(options: TSESTree.CallExpressionArgument | undefined): boolean {

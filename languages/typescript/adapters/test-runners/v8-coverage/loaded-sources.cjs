@@ -295,4 +295,5 @@ module.exports = {
   RUNNER_VARIABLE,
   captureNodeTest,
   recordConsole,
+  recordLoadedSources,
 };

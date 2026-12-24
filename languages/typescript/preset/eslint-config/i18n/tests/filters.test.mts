@@ -39,6 +39,7 @@ describe('dropping text without letters', () => {
   it.each([
     ["'&nbsp;&AMP;';", 0],
     ["'&bogus;';", 1],
+    ["'&constructor;';", 1],
     ["'&#65;';", 1],
     ["'&#x41;';", 1],
     ["'&#9;&#x9;';", 0],

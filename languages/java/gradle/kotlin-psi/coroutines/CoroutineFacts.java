@@ -1,12 +1,14 @@
 package nitpicker.kotlinpsi.coroutines;
 
-import static nitpicker.kotlinpsi.common.Psi.clip;
-import static nitpicker.kotlinpsi.common.Psi.m;
-import static nitpicker.kotlinpsi.common.Psi.nameOf;
+import static nitpicker.kotlinpsi.syntax.Psi.clip;
+import static nitpicker.kotlinpsi.syntax.Psi.m;
+import static nitpicker.kotlinpsi.syntax.Psi.nameOf;
+import static nitpicker.kotlinpsi.syntax.Psi.receiverOf;
 
 import java.util.*;
-import nitpicker.kotlinpsi.common.Lines;
+import nitpicker.kotlinpsi.syntax.Lines;
 import nitpicker.kotlinpsi.coroutines.CoroutineScopes.Scope;
+import nitpicker.kotlinpsi.syntax.Nullable;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
 import org.jetbrains.kotlin.lexer.KtTokens;
 import org.jetbrains.kotlin.psi.*;
@@ -90,8 +92,8 @@ public final class CoroutineFacts {
     }
   }
 
-  private Map<String, Object> record(KtCallExpression call, String name, Scope scope) {
-    KtExpression receiver = CoroutineScopes.receiverOf(call);
+  private Map<String, Object> record(KtCallExpression call, @Nullable String name, Scope scope) {
+    KtExpression receiver = receiverOf(call);
     return m(
         "line", lines.index(call.getTextOffset()) + 1, "name", name, "owner", scope.owner(),
         "function", scope.function(),
@@ -99,7 +101,7 @@ public final class CoroutineFacts {
         "receiverType", ReceiverTypes.of(receiver), "arguments", call.getValueArguments().size());
   }
 
-  private static String staticOwner(KtExpression receiver) {
+  private static @Nullable String staticOwner(@Nullable KtExpression receiver) {
     if (receiver instanceof KtNameReferenceExpression name) {
       return name.getReferencedName();
     }

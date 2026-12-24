@@ -30,11 +30,15 @@ function reversed(
   sites: readonly MemberSite[],
   { outer, inner }: { outer: MemberSite; inner: MemberSite },
 ): MemberSite | undefined {
-  const byMember = Map.groupBy(sites, (site) => site.member);
-  return sites.find((site) => {
-    const held = holding(byMember.get(site.member) ?? [], site.at).map(({ key }) => key);
-    return site.key === outer.key && !held.includes(site.key) && held.includes(inner.key);
-  });
+  const inverse = new Set(
+    [...Map.groupBy(sites, (site) => site.member).values()].flatMap((own) =>
+      own.filter((site) => {
+        const held = holding(own, site.at).map(({ key }) => key);
+        return site.key === outer.key && !held.includes(site.key) && held.includes(inner.key);
+      }),
+    ),
+  );
+  return sites.find((site) => inverse.has(site));
 }
 
 function orderEvidence(facts: Facts, place: Place, at: number): Evidence | undefined {

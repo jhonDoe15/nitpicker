@@ -27,6 +27,13 @@ function savedRead(name: string): RegExp {
   );
 }
 
+function readFamily(
+  type: string,
+  { getter, member }: { getter: string | undefined; member: string },
+): string {
+  return `${type}.${memberFamily(type, getter === undefined ? member : `set${getter}`)}`;
+}
+
 export function putsBackSaved(scanned: TestScanned, change: Access): boolean {
   const body = functionAround(scanned, change.offset)?.body;
   const written = argumentsOf(scanned, change);
@@ -39,23 +46,27 @@ export function putsBackSaved(scanned: TestScanned, change: Access): boolean {
     return false;
   }
   const [, , getter, key = '', member = ''] = saved;
-  const type = groupOf(saved, 1);
-  const read = getter === undefined ? member : `set${getter}`;
   const family = familyOf(change);
-  if (`${type}.${memberFamily(type, read)}` !== family) {
+  if (readFamily(groupOf(saved, 1), { getter, member }) !== family) {
     return false;
   }
   function sameKey(passed: string): boolean {
     return family !== PROPERTY_FAMILY || firstArgument(passed) === firstArgument(key);
   }
-  return (
-    sameKey(written) &&
-    stateChanges(scanned).some(
-      (redirect) =>
-        redirect.offset > body.start + saved.index &&
-        redirect.offset < change.offset &&
-        familyOf(redirect) === family &&
-        sameKey(argumentsOf(scanned, redirect)),
-    )
+  const between = { from: body.start + saved.index, to: change.offset };
+  return sameKey(written) && redirectedWithin(scanned, between, { family, sameKey });
+}
+
+function redirectedWithin(
+  scanned: TestScanned,
+  { from, to }: { from: number; to: number },
+  { family, sameKey }: { family: string; sameKey: (passed: string) => boolean },
+): boolean {
+  return stateChanges(scanned).some(
+    (redirect) =>
+      redirect.offset > from &&
+      redirect.offset < to &&
+      familyOf(redirect) === family &&
+      sameKey(argumentsOf(scanned, redirect)),
   );
 }

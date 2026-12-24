@@ -71,7 +71,7 @@ impl Tracker<'_, '_, '_> {
     }
 
     fn report_step(&mut self, step: &Step, message: Message) {
-        let callee = step.call.node("callee").filter(|callee| callee.is("MemberExpression"));
+        let callee = step.call.node("callee").map(unwrapped).filter(|callee| callee.is("MemberExpression"));
         if let Some(property) = callee.and_then(|callee| callee.node("property")) {
             let form = self.step_form(step);
             self.report(property, message, form);
@@ -151,7 +151,7 @@ fn check_call<'s>(tracker: &mut Tracker<'_, '_, 's>, node: Node<'s>) {
         let form = String::from_utf16_lossy(&tracker.source(page).encode_utf16().take(FORM_LENGTH).collect::<Vec<u16>>());
         tracker.report(page, Message::Page, form);
     }
-    if node.node("callee").is_some_and(|callee| callee.is("MemberExpression")) && is_outermost_step(node) {
+    if node.node("callee").map(unwrapped).is_some_and(|callee| callee.is("MemberExpression")) && is_outermost_step(node) {
         check_chain(tracker, node);
     }
 }

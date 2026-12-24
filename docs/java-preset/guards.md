@@ -85,7 +85,10 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
   non-private methods and constructors only, so a private helper called with fixed names is fine,
   and names a parameter used on its own or in a `+` expression (`resolve(name + ".txt")`); only a
   `normalize()`, a real-path call or a `startsWith` on a `Path` counts as the check, not
-  `name.startsWith("x")`.
+  `name.startsWith("x")`. In a Gradle or Maven run that holds every caller, a line is not reported when
+  every call outside tests passes a literal, a constant or a system property or environment variable of a literal name
+  (`fixedPaths` in the engine README lists the conditions). A published library's callers are not in view, so
+  its methods stay reported.
   `SignatureDeclareThrowsException` skips overriding
   methods, a method that takes Spring Security's `HttpSecurity`, `WebSecurity`,
   `AuthenticationConfiguration` or `AuthenticationManagerBuilder` (whose methods declare

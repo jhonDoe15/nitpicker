@@ -113,6 +113,10 @@ export function withRuleMessage(
   };
 }
 
+export function isLayoutRule(tool: string, rule: string): boolean {
+  return catalogEntryOf(tool, rule)?.layout === true;
+}
+
 function kotlinExceptionRule(finding: RoutedFinding): string | undefined {
   const qualified = `${finding.tool}/${finding.rule}`;
   if (finding.tool === DETEKT && SOURCE_RULE_IDS.includes(finding.rule)) {

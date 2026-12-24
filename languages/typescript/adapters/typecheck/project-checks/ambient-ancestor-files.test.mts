@@ -1,5 +1,7 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { AMBIENT_FILES_VARIABLE } from '../../../../../shared/engine/ambient-files/ambient-files-folder.mts';
 import {
   removeTypecheckProjects,
   ruleLines,
@@ -76,5 +78,18 @@ describe('ambient declarations a parent tsconfig loads outside the package', () 
     const shop = repository({ include: ['tests', 'types'] });
 
     expect(ruleLines(await typecheckFindings(shop))).toEqual(EXPECTED);
+  });
+
+  it('are left in the folder of the run for its other packages', async () => {
+    const shop = repository({ include: ['tests', 'types'] });
+    const folder = path.join(path.dirname(shop), 'run');
+
+    await typecheckFindings(shop, {}, { [AMBIENT_FILES_VARIABLE]: folder });
+
+    const lists = readdirSync(folder).map((name) => readFileSync(path.join(folder, name), 'utf8'));
+    const kept = ['tests/setup.ts', 'types/http.d.ts'].map((file) =>
+      JSON.stringify(path.join(path.dirname(shop), file)),
+    );
+    expect(lists).toEqual([`${kept.join('\n')}\n`]);
   });
 });

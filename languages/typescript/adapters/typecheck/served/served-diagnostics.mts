@@ -18,6 +18,7 @@ import {
   withoutConfigLocation,
   withoutRootConfigLocation,
 } from '../native-api.mts';
+import { type AmbientRequest, withAmbientRequest } from './ambient-request.mts';
 
 export const TYPECHECK_COMMAND = 'typescript-typecheck';
 
@@ -111,7 +112,11 @@ function firstAnswerLine(
   });
 }
 
-function jobLine(compiler: string, request: ServedRequest): string {
+function jobLine(
+  compiler: string,
+  request: ServedRequest,
+  ambient: AmbientRequest | undefined,
+): string {
   const { configPath, scopedConfigPath, reportedRoot } = request;
   const scoped = scopedConfigPath === undefined ? [] : ['--scoped', path.resolve(scopedConfigPath)];
   const reported = reportedRoot === undefined ? [] : ['--reported', path.resolve(reportedRoot)];
@@ -122,6 +127,7 @@ function jobLine(compiler: string, request: ServedRequest): string {
     path.resolve(configPath),
     ...scoped,
     ...reported,
+    ...(ambient === undefined ? [] : ['--ambient', JSON.stringify(ambient)]),
   ];
   return JSON.stringify({ command: TYPECHECK_COMMAND, args });
 }
@@ -138,11 +144,13 @@ export async function servedCollected(request: ServedRequest): Promise<Collected
   if (address === undefined || compiler === undefined) {
     return undefined;
   }
-  const line = jobLine(compiler, request);
-  const [exchange] = await Promise.allSettled([
-    firstAnswerLine(address, line, request.limitMs ?? QUEUED_CALL_LIMIT_MS),
-  ]);
-  const answer = exchange.status === 'fulfilled' ? exchange.value : undefined;
+  const answer = await withAmbientRequest(request, async (ambient) => {
+    const line = jobLine(compiler, request, ambient);
+    const [exchange] = await Promise.allSettled([
+      firstAnswerLine(address, line, request.limitMs ?? QUEUED_CALL_LIMIT_MS),
+    ]);
+    return exchange.status === 'fulfilled' ? exchange.value : undefined;
+  });
   return answer === undefined
     ? undefined
     : collectedFrom(

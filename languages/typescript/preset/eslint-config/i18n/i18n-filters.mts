@@ -19,45 +19,45 @@ const chainOf: (
 
 const JSX_ATTRIBUTE = 'JSXAttribute';
 
-const SYMBOL_ENTITIES: Readonly<Record<string, string>> = {
-  nbsp: ' ',
-  ensp: ' ',
-  emsp: ' ',
-  thinsp: ' ',
-  amp: '&',
-  lt: '<',
-  gt: '>',
-  quot: '"',
-  apos: "'",
-  copy: '©',
-  reg: '®',
-  trade: '™',
-  middot: '·',
-  bull: '•',
-  mdash: '—',
-  ndash: '–',
-  hellip: '…',
-  laquo: '«',
-  raquo: '»',
-  lsquo: '‘',
-  rsquo: '’',
-  ldquo: '“',
-  rdquo: '”',
-  times: '×',
-  divide: '÷',
-  deg: '°',
-  plusmn: '±',
-  euro: '€',
-  pound: '£',
-  yen: '¥',
-  cent: '¢',
-  sect: '§',
-  para: '¶',
-  larr: '←',
-  rarr: '→',
-  uarr: '↑',
-  darr: '↓',
-};
+const SYMBOL_ENTITIES: ReadonlyMap<string, string> = new Map([
+  ['nbsp', ' '],
+  ['ensp', ' '],
+  ['emsp', ' '],
+  ['thinsp', ' '],
+  ['amp', '&'],
+  ['lt', '<'],
+  ['gt', '>'],
+  ['quot', '"'],
+  ['apos', "'"],
+  ['copy', '©'],
+  ['reg', '®'],
+  ['trade', '™'],
+  ['middot', '·'],
+  ['bull', '•'],
+  ['mdash', '—'],
+  ['ndash', '–'],
+  ['hellip', '…'],
+  ['laquo', '«'],
+  ['raquo', '»'],
+  ['lsquo', '‘'],
+  ['rsquo', '’'],
+  ['ldquo', '“'],
+  ['rdquo', '”'],
+  ['times', '×'],
+  ['divide', '÷'],
+  ['deg', '°'],
+  ['plusmn', '±'],
+  ['euro', '€'],
+  ['pound', '£'],
+  ['yen', '¥'],
+  ['cent', '¢'],
+  ['sect', '§'],
+  ['para', '¶'],
+  ['larr', '←'],
+  ['rarr', '→'],
+  ['uarr', '↑'],
+  ['darr', '↓'],
+]);
 const ENTITY = /&(?:#(?<decimal>\d+)|#x(?<hexadecimal>[\da-f]+)|(?<name>[a-z][a-z\d]*));/giu;
 const LETTER = /\p{L}/u;
 const SPACELESS_SCRIPTS = [
@@ -79,7 +79,7 @@ const CODE_ELEMENTS = new Set(['code', 'pre', 'kbd', 'samp']);
 
 function decodeEntity(match: string, { decimal, hexadecimal, name }: Groups): string {
   if (name !== undefined) {
-    return SYMBOL_ENTITIES[name.toLowerCase()] ?? match;
+    return SYMBOL_ENTITIES.get(name.toLowerCase()) ?? match;
   }
   const codePoint = Number(decimal ?? `0x${String(hexadecimal)}`);
   return codePoint > MAX_CODE_POINT ? match : String.fromCodePoint(codePoint);

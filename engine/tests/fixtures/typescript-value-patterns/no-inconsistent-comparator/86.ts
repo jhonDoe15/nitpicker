@@ -1,0 +1,1 @@
+rows.sort((a, b) => (!a.v && b.v && ready ? 1 : a.v - b.v));

@@ -281,7 +281,13 @@ describe('the calls before a call in its chain', () => {
     };
     const view = factsView({
       scopes: [{ id: 0, k: FUNCTION, line: 1 }],
-      invocations: [filter('orders.all()'), filter(REPOSITORY_FIELD, [MAP]), nearest, start],
+      invocations: [
+        filter('orders.all()'),
+        filter(REPOSITORY_FIELD, [MAP]),
+        nearest,
+        filter(REPOSITORY_FIELD, [MAP]),
+        start,
+      ],
     });
 
     expect(chainOf(view, view.file.invocations.at(-1))).toEqual([start, nearest]);

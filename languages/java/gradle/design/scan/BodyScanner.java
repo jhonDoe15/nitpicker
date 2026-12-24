@@ -1,12 +1,43 @@
 package nitpicker.designfacts.scan;
 
-import com.sun.source.tree.*;
+import com.sun.source.tree.BinaryTree;
+import com.sun.source.tree.BlockTree;
+import com.sun.source.tree.CaseTree;
+import com.sun.source.tree.ConditionalExpressionTree;
+import com.sun.source.tree.ExpressionTree;
+import com.sun.source.tree.IdentifierTree;
+import com.sun.source.tree.IfTree;
+import com.sun.source.tree.MemberReferenceTree;
+import com.sun.source.tree.MemberSelectTree;
+import com.sun.source.tree.MethodInvocationTree;
+import com.sun.source.tree.MethodTree;
+import com.sun.source.tree.NewClassTree;
+import com.sun.source.tree.ReturnTree;
+import com.sun.source.tree.SwitchExpressionTree;
+import com.sun.source.tree.SwitchTree;
+import com.sun.source.tree.Tree;
+import com.sun.source.tree.TryTree;
+import com.sun.source.tree.VariableTree;
 import com.sun.source.util.TreePath;
-import java.util.*;
-import nitpicker.designfacts.model.*;
-import nitpicker.designfacts.resolve.*;
-import nitpicker.designfacts.scope.*;
-import nitpicker.designfacts.syntax.*;
+import java.util.ArrayDeque;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.Deque;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import nitpicker.designfacts.model.FieldInfo;
+import nitpicker.designfacts.model.MethodInfo;
+import nitpicker.designfacts.model.Ty;
+import nitpicker.designfacts.model.TypeInfo;
+import nitpicker.designfacts.resolve.Arity;
+import nitpicker.designfacts.resolve.Calls;
+import nitpicker.designfacts.scope.Branches;
+import nitpicker.designfacts.scope.Local;
+import nitpicker.designfacts.scope.Statements;
+import nitpicker.designfacts.syntax.Names;
+import nitpicker.designfacts.syntax.Nullable;
 
 public final class BodyScanner extends ScopeScanner {
   private final Body body;
@@ -18,6 +49,7 @@ public final class BodyScanner extends ScopeScanner {
   private final Set<Tree> consumed = Collections.newSetFromMap(new IdentityHashMap<>());
   private final Deque<Integer> finallyDepths = new ArrayDeque<>();
   private final Branches branches;
+  private final Statements statements = new Statements();
 
   public BodyScanner(Usage usage, MethodTree method, BlockTree block) {
     super(usage, block);
@@ -40,6 +72,18 @@ public final class BodyScanner extends ScopeScanner {
     }
     scan(new TreePath(new TreePath(path, method), block), null);
     body.calls.sort(Comparator.comparingLong(fact -> fact.call.position()));
+  }
+
+  @Override
+  public Void visitBlock(BlockTree tree, Void unused) {
+    statements.enter(tree, tree.getStatements());
+    return super.visitBlock(tree, null);
+  }
+
+  @Override
+  public Void visitCase(CaseTree tree, Void unused) {
+    statements.enter(tree, tree.getStatements());
+    return super.visitCase(tree, null);
   }
 
   @Override
@@ -136,7 +180,7 @@ public final class BodyScanner extends ScopeScanner {
     if (close != null) {
       int line = ctx.unit.line(resource);
       Body.Call call = new Body.Call(close, line, key, true, ctx.unit.end(block), branch());
-      body.calls.add(new Body.CallFact(call));
+      body.calls.add(new Body.CallFact(call, null));
     }
   }
 
@@ -195,7 +239,7 @@ public final class BodyScanner extends ScopeScanner {
   }
 
   private void record(Tree tree, Body.Call call) {
-    Body.CallFact fact = new Body.CallFact(call);
+    Body.CallFact fact = new Body.CallFact(call, statements.placeOf(tree));
     mutations.register(tree, fact);
     body.calls.add(fact);
   }

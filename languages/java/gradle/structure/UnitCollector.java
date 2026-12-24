@@ -17,14 +17,18 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import javax.lang.model.element.Modifier;
 import nitpicker.structure.measure.Measure;
+import nitpicker.structure.signature.DerivedQuery;
 
 final class UnitCollector extends TreeScanner<Void, String> {
   private static final String INITIALIZER = "\"initializer\":true";
+  private static final String DERIVED_QUERY = ",\"derivedQuery\":true";
 
   private final SourceFile file;
   private final List<String> entries;
   private final Deque<List<? extends TypeParameterTree>> typeScopes = new ArrayDeque<>();
+  private final Deque<ClassTree> owners = new ArrayDeque<>();
 
   UnitCollector(SourceFile file, List<String> entries) {
     this.file = file;
@@ -37,29 +41,37 @@ final class UnitCollector extends TreeScanner<Void, String> {
     String name = simple.isEmpty() ? "<anonymous>" : simple;
     String qualified = owner.isEmpty() ? name : owner + "." + name;
     typeScopes.push(tree.getTypeParameters());
+    owners.push(tree);
     for (Tree member : tree.getMembers()) {
       scan(member, qualified);
     }
+    owners.pop();
     typeScopes.pop();
     return null;
   }
 
   @Override
   public Void visitMethod(MethodTree tree, String owner) {
-    if (tree.getBody() != null) {
-      String scope = owner + "." + MethodFacts.name(tree, owner);
-      typeScopes.push(tree.getTypeParameters());
-      add(
-          tree,
-          new Unit(
-              scope,
-              MethodFacts.signature(scope, tree),
-              Measure.ofBlock(tree.getBody()),
-              tree.getParameters().size(),
-              MethodFacts.json(tree, typeVariables(), file.unit())));
-      nested(tree.getBody(), owner, scope);
-      typeScopes.pop();
+    if (tree.getModifiers().getFlags().contains(Modifier.NATIVE)
+        || owners.element().getKind() == Tree.Kind.ANNOTATION_TYPE) {
+      return null;
     }
+    String scope = owner + "." + MethodFacts.name(tree, owner);
+    BlockTree body = tree.getBody();
+    typeScopes.push(tree.getTypeParameters());
+    add(
+        tree,
+        new Unit(
+            scope,
+            MethodFacts.signature(scope, tree),
+            body == null ? Measure.NOTHING : Measure.ofBlock(body),
+            tree.getParameters().size(),
+            MethodFacts.json(tree, typeVariables(), file.unit())
+                + (DerivedQuery.isDerived(tree, owners.element()) ? DERIVED_QUERY : "")));
+    if (body != null) {
+      nested(body, owner, scope);
+    }
+    typeScopes.pop();
     return null;
   }
 

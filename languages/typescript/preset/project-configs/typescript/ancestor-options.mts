@@ -1,10 +1,9 @@
-import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { lazyTypeScriptApi } from '../../../typescript-api/lazy-typescript-api.mts';
-import { isAmbientStatement } from '../../../typescript-api/ambient-statement.mts';
+import type { Environment } from '../../../../../shared/processes/environment.mts';
 import { fieldsOf, listOf, parseJson } from '../../../../../shared/values/readers.mts';
-import { configFileNames, libNames, parsedTsconfig } from '../../modules/tsconfig-files.mts';
-import { nearestAncestorTsconfig } from './ancestor-tsconfig.mts';
+import { libNames, parsedTsconfig } from '../../modules/tsconfig-files.mts';
+import { ambientFilesOf } from './ambient/ambient-files.mts';
+import { coveringAncestorTsconfig, nearestAncestorTsconfig } from './ancestor-tsconfig.mts';
 
 const JSX_NAMES: ReadonlyMap<number, string> = new Map([
   [1, 'preserve'],
@@ -13,12 +12,6 @@ const JSX_NAMES: ReadonlyMap<number, string> = new Map([
   [4, 'react-jsx'],
   [5, 'react-jsxdev'],
 ]);
-
-const DECLARATION_FILE = /\.d\.[cm]?ts$/u;
-
-const AMBIENT_BLOCK = /^declare\s+(?:global\b|module\s+['"])/mu;
-
-const MODULE_WORD = /\b(?:import|export)\b/u;
 
 function ancestorOptions(file: string): Record<string, unknown> {
   const { options } = parsedTsconfig(file);
@@ -45,36 +38,28 @@ export function withAncestorSourceOptions(text: string, projectDirectory: string
   return `${JSON.stringify({ ...config, compilerOptions }, null, 2)}\n`;
 }
 
-function isAmbientDeclaration(file: string, text: string): boolean {
-  if (!MODULE_WORD.test(text)) {
-    return true;
+/** The parent tsconfig whose ambient files a project without a tsconfig of its own is checked with. */
+export function ambientAncestor(projectDirectory: string): string | undefined {
+  const covering = coveringAncestorTsconfig(projectDirectory);
+  return covering === undefined
+    ? nearestAncestorTsconfig(projectDirectory)
+    : path.resolve(projectDirectory, covering.extended);
+}
+
+/** The parent tsconfig's ambient files outside the project, in the order in which that tsconfig loads them. */
+export function ancestorAmbientFiles(
+  projectDirectory: string,
+  environment?: Environment,
+): string[] {
+  const ancestor = ambientAncestor(projectDirectory);
+  if (ancestor === undefined) {
+    return [];
   }
-  const ts = lazyTypeScriptApi();
-  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false);
-  return (
-    !ts.isExternalModule(source) ||
-    source.statements.some((statement) => isAmbientStatement(ts, statement))
-  );
-}
-
-function isAmbient(file: string): boolean {
-  const text = readFileSync(file, 'utf8');
-  return DECLARATION_FILE.test(file) ? isAmbientDeclaration(file, text) : AMBIENT_BLOCK.test(text);
-}
-
-export function ancestorAmbientFiles(projectDirectory: string, ancestor: string): string[] {
   const directory = path.resolve(projectDirectory);
-  return configFileNames(path.resolve(directory, ancestor))
+  return ambientFilesOf(ancestor, environment)
     .map((file) => path.relative(directory, file))
     .filter((relative) => relative.startsWith(`..${path.sep}`))
-    .filter((relative) => isAmbient(path.join(directory, relative)))
-    .map((relative) => relative.split(path.sep).join('/'))
-    .toSorted();
-}
-
-export function nearestAncestorAmbientFiles(projectDirectory: string): string[] {
-  const ancestor = nearestAncestorTsconfig(projectDirectory);
-  return ancestor === undefined ? [] : ancestorAmbientFiles(projectDirectory, ancestor);
+    .map((relative) => relative.split(path.sep).join('/'));
 }
 
 export function withRootFiles(text: string, files: readonly string[]): string {

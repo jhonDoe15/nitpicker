@@ -1,12 +1,28 @@
 package nitpicker.designfacts.facts;
 
-import com.sun.source.tree.*;
-import java.util.*;
-import nitpicker.designfacts.model.*;
-import nitpicker.designfacts.resolve.*;
-import nitpicker.designfacts.scan.*;
-import nitpicker.designfacts.scope.*;
-import nitpicker.designfacts.syntax.*;
+import com.sun.source.tree.BlockTree;
+import com.sun.source.tree.ExpressionStatementTree;
+import com.sun.source.tree.IdentifierTree;
+import com.sun.source.tree.MemberSelectTree;
+import com.sun.source.tree.MethodInvocationTree;
+import com.sun.source.tree.ReturnTree;
+import com.sun.source.tree.Tree;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import nitpicker.designfacts.model.MethodInfo;
+import nitpicker.designfacts.model.Ty;
+import nitpicker.designfacts.resolve.Typer;
+import nitpicker.designfacts.scan.Body;
+import nitpicker.designfacts.scan.BodyScanner;
+import nitpicker.designfacts.scan.Usage;
+import nitpicker.designfacts.scope.Ctx;
+import nitpicker.designfacts.syntax.Names;
+import nitpicker.designfacts.syntax.Nullable;
+import nitpicker.designfacts.syntax.Refusals;
 
 public final class CallableFacts {
   private final Typer typer;
@@ -173,6 +189,7 @@ public final class CallableFacts {
     map.put("cleanup", fact.call.cleanup() ? Boolean.TRUE : null);
     map.put("branch", fact.call.branch().isEmpty() ? null : fact.call.branch());
     map.put("mutation", fact.mutation());
+    map.put("statement", fact.call.receiver() == null ? null : fact.statement);
     return map;
   }
 

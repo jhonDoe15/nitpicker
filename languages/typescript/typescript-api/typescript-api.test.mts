@@ -75,13 +75,12 @@ function notFound(code: string): Error {
   return Object.assign(new Error(code), { code });
 }
 
-function resolverOf(files: Readonly<Record<string, string>>): NodeJS.RequireResolve {
-  function resolve(specifier: string): string {
+function resolverOf(files: Readonly<Record<string, string>>): (specifier: string) => string {
+  return function resolve(specifier) {
     const found = files[specifier];
     if (found === undefined) throw notFound('MODULE_NOT_FOUND');
     return found;
-  }
-  return Object.assign(resolve, { paths: (): string[] => [] });
+  };
 }
 
 function olderTypeScript(version: string): string {
@@ -165,6 +164,32 @@ describe('choosing the TypeScript API nitpicker reads source files with', () => 
     expect(selectTypeScriptApi(resolve, nativeRoot)).toEqual({ file: bundledFile, bundled: true });
     expect(drivesApi(old)).toBe(false);
     expect(drivesApi(olderTypeScript('5.7.0'))).toBe(true);
+  });
+
+  it('finds the bundled API by its own name where the installed one cannot be driven', () => {
+    expect(selectTypeScriptApi(undefined, nativeRoot)).toEqual({
+      file: bundledFile,
+      bundled: true,
+    });
+  });
+
+  it('takes the bundled API from inside the package where the compiler ships there', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'nitpicker shipped compiler-'));
+    mkdirSync(path.join(root, 'compilers/typescript6'), { recursive: true });
+    writeFileSync(path.join(root, 'compilers/typescript6/package.json'), '{}');
+
+    expect(selectTypeScriptApi(undefined, nativeRoot, root)).toEqual({
+      file: path.join(root, 'compilers/typescript6/lib/typescript.js'),
+      bundled: true,
+    });
+  });
+
+  it('keeps an older installed TypeScript where Node.js cannot redirect', () => {
+    vi.spyOn(process, 'versions', 'get').mockReturnValue({ ...process.versions, node: '20.0.0' });
+    const old = olderTypeScript('5.4.5');
+    const resolve = resolverOf({ typescript: old, 'typescript-js-api': bundledFile });
+
+    expect(selectTypeScriptApi(resolve, bundledRoot)).toEqual({ file: old, bundled: false });
   });
 
   it('uses the bundled TypeScript 6 when no typescript is installed', () => {

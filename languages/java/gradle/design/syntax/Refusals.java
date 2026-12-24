@@ -1,7 +1,9 @@
 package nitpicker.designfacts.syntax;
 
-import com.sun.source.tree.*;
-import java.util.*;
+import com.sun.source.tree.BlockTree;
+import com.sun.source.tree.NewClassTree;
+import com.sun.source.tree.ThrowTree;
+import java.util.Set;
 
 public final class Refusals {
   private static final Set<String> THROWN =

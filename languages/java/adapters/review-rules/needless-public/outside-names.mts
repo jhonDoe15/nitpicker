@@ -1,3 +1,4 @@
+import { lastOf } from '../../../../../shared/lists/lists.mts';
 import { firstGroups } from '../../../../../shared/lists/match-pairs.mts';
 import { packageOf } from '../java-sources.mts';
 import type { ProjectText } from '../project-texts.mts';
@@ -29,7 +30,7 @@ function namedInCode(
   const literals = firstGroups(named, LITERAL);
   const handedOut = new Set([
     ...firstGroups(code, CLASS_LITERAL),
-    ...literals.map((literal) => literal.split('.').at(-1) ?? ''),
+    ...literals.map((literal) => lastOf(literal.split('.'), literal)),
   ]);
   const spelledInText = new Set(
     literals.flatMap((literal) => (literal.match(DOTTED) ?? []).flatMap(prefixesOf)),

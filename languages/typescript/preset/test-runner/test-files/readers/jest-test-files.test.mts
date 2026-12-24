@@ -39,14 +39,19 @@ describe('the test files Jest shows', () => {
       {
         rootDir: 'ROOT/web',
         roots: ['ROOT/web/src', 'ROOT/..'],
-        testMatch: ['ROOT/web/src/a.test.js', 'ROOT/other/b.test.js', 'ROOT/web/src'],
+        testMatch: [
+          'ROOT/web/src/a.test.js',
+          'ROOT/other/b.test.js',
+          'ROOT/web/src',
+          'ROOT/web/*/c.js',
+        ],
         testRegex: ['^ROOT/web/x'],
         runner: 'ROOT/node_modules/jest-light-runner/index.js',
       },
     ]);
 
     expect([testFiles.include, testFiles.includeRegexes]).toEqual([
-      ['web/src/a.test.js', 'web/src'],
+      ['web/src/a.test.js', 'web/src', 'web/*/c.js'],
       ['^(?=/web/src/)[\\s\\S]*?(?:^/web/x)'],
     ]);
   });

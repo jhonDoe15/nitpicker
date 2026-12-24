@@ -1,12 +1,18 @@
 package nitpicker.designfacts.facts;
 
-import com.sun.source.tree.*;
-import java.util.*;
+import com.sun.source.tree.AnnotationTree;
+import com.sun.source.tree.MethodTree;
+import com.sun.source.tree.ModifiersTree;
+import com.sun.source.tree.Tree;
+import java.util.List;
+import java.util.Set;
 import javax.lang.model.element.Modifier;
-import nitpicker.designfacts.model.*;
-import nitpicker.designfacts.resolve.*;
-import nitpicker.designfacts.scope.*;
-import nitpicker.designfacts.syntax.*;
+import nitpicker.designfacts.model.MethodInfo;
+import nitpicker.designfacts.model.TypeInfo;
+import nitpicker.designfacts.resolve.Lookup;
+import nitpicker.designfacts.resolve.Project;
+import nitpicker.designfacts.scope.Site;
+import nitpicker.designfacts.syntax.Names;
 
 public final class Surface {
   private static final Set<String> QUIET =
