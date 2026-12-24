@@ -320,6 +320,11 @@ impl<'a> Resolver<'a> {
         Some(self.field_type(owner, declaring, field))
     }
 
+    /// The type a `var` that goes over the elements of a type gets.
+    pub fn loop_element(&self, iterated: Type) -> Option<Type> {
+        self.element_as_declared(&iterated).or_else(|| self.element(iterated))
+    }
+
     fn element(&self, iterated: Type) -> Option<Type> {
         match iterated {
             Type::Array(element) => Some(*element),
@@ -401,7 +406,7 @@ impl<'a> Resolver<'a> {
                     if named(node) && node.field("value") != Some(inner) {
                         let inferred = node.field("type").is_none_or(|kind| self.inferred_local(self.file.text_of(kind)));
                         let kind = if inferred {
-                            node.field("value").and_then(|value| self.type_of(value)).and_then(|kind| self.element(kind))
+                            node.field("value").and_then(|value| self.type_of(value)).and_then(|kind| self.loop_element(kind))
                         } else {
                             self.declared_type(node, None)
                         };

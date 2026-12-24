@@ -3,10 +3,12 @@ use crate::engine::source::{SourceFile, parent};
 use super::Lint;
 use super::shown::{class_shown, outer};
 use crate::java::types::index::TypeIndex;
+use crate::java::types::model::Type;
 use crate::java::types::scope::{Resolver, type_parameter};
 use tree_sitter::Node;
 
 pub fn check(lint: &Lint) {
+    loop_variables(lint);
     crate::engine::source::walk(lint.file.tree.root_node(), |node| {
         if node.kind() == "method_reference" && raw_qualifier(lint, node) {
             lint.hand_back(&[RAWTYPES], node, "javac reports a raw method reference qualifier only when inference keeps it raw");
@@ -31,6 +33,65 @@ pub fn check(lint: &Lint) {
             lint.report(line, RAWTYPES, format!("found raw type: {name}"));
         }
     });
+}
+
+/// The first javac that checks the type it infers for the `var` of a `for` over elements.
+const LOOP_VARIABLES_CHECKED_FROM: u32 = 25;
+
+/// `for (var row : rows)` over the elements of a `List<List>`.
+fn loop_variables(lint: &Lint) {
+    if crate::java::types::project::jdk_major() < LOOP_VARIABLES_CHECKED_FROM {
+        return;
+    }
+    let resolver = lint.resolver.linting();
+    crate::engine::source::walk(lint.file.tree.root_node(), |node| {
+        if node.kind() != "enhanced_for_statement" {
+            return;
+        }
+        let (Some(written), Some(name), Some(value)) = (node.child_by_field_name("type"), node.child_by_field_name("name"), node.child_by_field_name("value")) else { return };
+        if !resolver.inferred_local(lint.file.text_of(written)) {
+            return;
+        }
+        let Some(iterated) = resolver.type_of(value) else {
+            return lint.hand_back(&[RAWTYPES], node, "the type of the elements is not known");
+        };
+        if raw(lint.index, &iterated) {
+            return;
+        }
+        let Some(element) = resolver.loop_element(iterated) else {
+            return lint.hand_back(&[RAWTYPES], node, "the type of the elements is not known");
+        };
+        let mut found = Vec::new();
+        raw_parts(lint.index, &element, true, &mut found);
+        if !found.is_empty() && super::cast::inferred(lint.resolver, value) {
+            return lint.hand_back(&[RAWTYPES], node, "javac infers the type of the elements");
+        }
+        for class in found {
+            lint.report(written.start_position().row + 1, RAWTYPES, format!("found raw type: {}", class_shown(lint.index, &class)));
+        }
+    });
+}
+
+fn array_element(kind: &Type) -> &Type {
+    if let Type::Array(element) = kind { array_element(element) } else { kind }
+}
+
+fn raw(index: &TypeIndex, kind: &Type) -> bool {
+    matches!(kind, Type::Class(class, given) if given.is_empty() && index.generic(class))
+}
+
+/// The raw classes in a type, one for each place. The argument of a whole `Class<List>` is left out (`argument_of_class`).
+fn raw_parts(index: &TypeIndex, kind: &Type, whole: bool, found: &mut Vec<String>) {
+    match kind {
+        Type::Class(class, _) if raw(index, kind) => found.push(class.clone()),
+        Type::Class(class, given) => {
+            let bare = |argument: &Type| raw(index, array_element(argument));
+            given.iter().filter(|argument| !(whole && class == "java.lang.Class" && bare(argument))).for_each(|argument| raw_parts(index, argument, false, found));
+        }
+        Type::Array(element) => raw_parts(index, element, whole, found),
+        Type::Bounded(_, bound) => raw_parts(index, bound, false, found),
+        _ => {}
+    }
 }
 
 pub const RAWTYPES: &str = "rawtypes";

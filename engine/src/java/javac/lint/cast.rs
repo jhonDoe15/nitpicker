@@ -95,7 +95,7 @@ pub(super) fn captured(kind: &Type) -> bool {
 
 /// Whether javac can infer another type for a value than the captured variable the engine gives it: through a generic
 /// method, a diamond, a conditional or a `var` local.
-fn inferred(resolver: &Resolver, value: Node) -> bool {
+pub(super) fn inferred(resolver: &Resolver, value: Node) -> bool {
     let mut found = false;
     crate::engine::source::walk(value, |node| {
         found |= match node.kind() {

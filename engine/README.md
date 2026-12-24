@@ -4779,6 +4779,7 @@ them, and `parity/javac/run.sh` writes it again. `--rules _JavacNames` lists the
 javac keeps on by default from the type index instead of a second compile (#2430), without honoring
 `@SuppressWarnings`, and hands a file back for the categories it cannot settle. It matches javac 17, 21 and 25, the
 major of the `--jdk` JDK: javac 25 names the value-based lock category `identity` instead of `synchronization`, and
+javac 25 also checks the type of the `var` in `for (var row : rows)` for raw types, and
 javac 17 does not take `? extends Object` as `?` when it checks whether a type is reifiable (a cast to a class type
 still does). `tests/javac_lint.rs` compares it with the warnings each of those javacs gives for
 `tests/fixtures/javac-lint`, with the JDK of `NITPICKER_JDK_<major>`, `JAVA_HOME_<major>_X64` or `JAVA_HOME` (a
