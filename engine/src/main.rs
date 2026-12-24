@@ -11,6 +11,7 @@ mod mirrored;
 mod mocked;
 mod persisted;
 mod near;
+mod repeated;
 mod rust;
 mod solver;
 mod stated;

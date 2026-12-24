@@ -4,6 +4,7 @@ import { fieldOf, textOf } from '../../values/readers.mts';
 import type { EngineHooks } from '../../engine/engine-run.mts';
 import {
   engineRuleFindings,
+  rowFindings,
   type ProjectCheckRequest,
   type ProjectCheckRun,
 } from '../project-checks/engine-rule-findings.mts';
@@ -59,6 +60,13 @@ function repeatRuns(files: readonly string[]): ProjectCheckRun[] {
 
 function subjectOf(row: unknown): string {
   return textOf(fieldOf(fieldOf(row, 'data'), 'subject'));
+}
+
+export function repeatFindings(
+  request: Pick<StatedValuesRequest, 'analyzerName' | 'exceptions'>,
+  rows: readonly unknown[],
+): Finding[] {
+  return rowFindings(request, { ids: [STATED_RULE_IDS.repeatedCondition], subjectOf }, rows);
 }
 
 export function statedValueFindings(
