@@ -107,18 +107,6 @@ function filesIn(dir: string): string[] {
     .toSorted();
 }
 
-function commitOf(one: Case, version: Version): string {
-  switch (version) {
-    case 'fixed':
-      return one.fixed ?? one.commit;
-    case 'base':
-      return one.base ?? one.commit;
-    case 'commit':
-    case 'patched':
-      return one.commit;
-  }
-}
-
 function listedFiles(store: Store, pinned: Pinned, { one, version }: Wanted): readonly string[] {
   if (version === 'commit' || version === 'patched') {
     return one.files;
@@ -165,9 +153,9 @@ function typedProject(
   return writeTypedProject(dir, one, files);
 }
 
-function single(store: Store, wanted: Wanted): Checkout {
+function single(store: Store, wanted: Wanted, commit: string): Checkout {
   const { proof, one, version } = wanted;
-  const pinned = fetched(store, one.repo, commitOf(one, version));
+  const pinned = fetched(store, one.repo, commit);
   const dir = unpack(store, pinned, listedFiles(store, pinned, wanted));
   if (version === 'patched' && one.patch !== undefined) {
     const patch = insideFolder(proof.folder, one.patch, CACHED_FILE);
@@ -191,10 +179,11 @@ function single(store: Store, wanted: Wanted): Checkout {
 }
 
 export function checkout(store: Store, wanted: Wanted): Checkout {
-  const found = single(store, wanted);
-  return wanted.one.base === undefined
+  const { one, version } = wanted;
+  const found = single(store, wanted, version === 'fixed' ? one.fixed : one.commit);
+  return one.base === undefined
     ? found
-    : { ...found, base: single(store, { ...wanted, version: 'base' }) };
+    : { ...found, base: single(store, { ...wanted, version: 'base' }, one.base) };
 }
 
 export function lineReader(found: Checkout): (file: string, line: number) => string {

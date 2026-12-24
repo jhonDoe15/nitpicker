@@ -39,6 +39,7 @@ const LOOKUP_BEFORE =
 const LOOKUP_AFTER = /^\s*(?:[)\]]|in\s+\w+)/;
 const IGNORE_CASE = /,\s*(?:ignoreCase\s*=\s*)?true\b/;
 const SEPARATORS = /^[\s,;]+$/;
+const LIST_MARK = /[,;]/;
 
 function literalWithLetters(scanned: Scanned, index: number): boolean {
   const literal = literalAt(scanned, index);
@@ -106,14 +107,9 @@ function splitsByHand(scanned: Scanned, position: number, header: string | undef
 }
 
 function splitsOnList(text: string): boolean {
-  const separator = /^\s*["'](?<body>[^"']*)["']/.exec(text);
-  const pattern = /Regex\s*\(\s*"(?<body>[^"]*)"/.exec(text);
-  const separatorBody = separator?.groups?.['body'] ?? '';
-  const patternBody = pattern?.groups?.['body'] ?? '';
-  return (
-    (separator !== null && SEPARATORS.test(separatorBody) && /[,;]/.test(separatorBody)) ||
-    (pattern !== null && /[,;]/.test(patternBody))
-  );
+  const [, separator = ''] = /^\s*["']([^"']*)["']/.exec(text) ?? [];
+  const [, pattern = ''] = /Regex\s*\(\s*"([^"]*)"/.exec(text) ?? [];
+  return (SEPARATORS.test(separator) && LIST_MARK.test(separator)) || LIST_MARK.test(pattern);
 }
 
 function useOf(scanned: Scanned, source: HttpSource): string | undefined {

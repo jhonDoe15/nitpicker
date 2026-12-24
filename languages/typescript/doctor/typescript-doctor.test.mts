@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { noteReplacedTool } from '../../../core/tooling/native-binary/replaced-tool-notice.mts';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
 import { tsgolintBinary } from '../adapters/oxlint/oxlint-process.mts';
@@ -101,6 +101,10 @@ describe('the TypeScript checks of nitpicker doctor', () => {
 });
 
 describe('the versions nitpicker doctor reads for TypeScript', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   function installed(project: string, name: string, version: string): void {
     mkdirSync(path.join(project, 'node_modules', name), { recursive: true });
     writeFileSync(
@@ -123,6 +127,34 @@ describe('the versions nitpicker doctor reads for TypeScript', () => {
     expect(versionsOf('5.0.0-beta', '3.1.0').get('TypeScript')?.status).toBe('problem');
     expect(versionsOf('5.7.2', '3.1.0').get('Vitest')?.status).toBe('problem');
     expect(versionsOf('5.7.2', '3.2.0').get('Vitest')?.status).toBe('ok');
+  });
+
+  it('names the Node.js an older TypeScript needs where nitpicker cannot redirect to its own', () => {
+    vi.spyOn(process, 'versions', 'get').mockReturnValue({ ...process.versions, node: '20.0.0' });
+    const found = versionsOf('5.0.4', '3.2.0').get('TypeScript');
+
+    expect([found?.status, found?.found.replace(/\(.*\)/u, '(folder)')]).toEqual([
+      'problem',
+      '5.0.4 (folder); below 5.7 nitpicker needs Node.js 22.19 or newer',
+    ]);
+  });
+
+  it('checks no package for a test runner nitpicker does not version', () => {
+    const project = mkdtempSync(path.join(root, 'node-runner-'));
+    writeFileSync(path.join(project, 'package.json'), '{}');
+    const config = { tools: { tests: { runner: 'node' } } };
+    const found = typescriptDoctor({ projectRoot: project, config, environment: {} });
+
+    expect(
+      found.filter(({ name }) => ['test runner', 'Vitest', 'Jest', 'Mocha'].includes(name)),
+    ).toEqual([
+      {
+        name: 'test runner',
+        status: 'ok',
+        found: 'node',
+        override: '"tools.tests.runner" in the config',
+      },
+    ]);
   });
 
   it('leaves out a test runner the project does not run its tests with', () => {

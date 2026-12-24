@@ -381,7 +381,7 @@ describe('matching a function to what coverage.py measured', () => {
     ).toEqual(['f ?', 'g 2.00']);
   });
 
-  it('takes the first of several functions of one name that lie inside the entry', () => {
+  it('takes only the function of exactly its own name', () => {
     const functions = {
       f: measured(0, [5]),
       'f ': measured(2, [2]),

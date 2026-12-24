@@ -12,3 +12,11 @@ describe('javaOutline on an enum', () => {
     ]);
   });
 });
+
+describe('javaOutline on a module declaration', () => {
+  it('finds no type and no member in module-info.java', () => {
+    const { members, types } = javaOutline('module shop {\n  requires java.sql;\n}\n');
+
+    expect({ members, types }).toEqual({ members: [], types: [] });
+  });
+});

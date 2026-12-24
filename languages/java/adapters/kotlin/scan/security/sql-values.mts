@@ -1,6 +1,7 @@
 import { escapeRegExp } from '../typed/typed-scan.mts';
 import { DYNAMIC } from '../../../../../../shared/rules/security/sql-text.mts';
 import { literalAt, splitArguments } from '../kotlin-source.mts';
+import { declaresConstant, typeMemberOf } from '../signatures/type-constants.mts';
 import type { Literal, Scanned } from '../typed/scan-shapes.mts';
 import type { KotlinDeclarations, Span } from '../typed/rule-shapes.mts';
 import type {
@@ -136,10 +137,18 @@ export function isConstantExpression(expression: string, scanned: Scanned): bool
   if (NUMBER.test(expression) || PLAIN_LITERAL.test(expression) || CONSTANT.test(expression)) {
     return true;
   }
-  if (!/^[A-Za-z_]\w*$/.test(expression)) {
-    return false;
-  }
-  return isConstantName(expression, scanned);
+  return /^[A-Za-z_]\w*$/.test(expression)
+    ? isConstantName(expression, scanned)
+    : isConstantMember(expression, scanned);
+}
+
+function isConstantMember(expression: string, scanned: Scanned): boolean {
+  const member = typeMemberOf(expression);
+  return (
+    member !== undefined &&
+    isConstantName(member.name, scanned) &&
+    declaresConstant(scanned.code, member)
+  );
 }
 
 function isConstantName(name: string, scanned: Scanned): boolean {
@@ -255,8 +264,9 @@ function isInertExpression(expression: string, scanned: Scanned, context: InertC
     return isInertName(expression, scanned, context);
   }
   return (
-    /^[A-Za-z_]\w*(?:\s*\??\.\s*[A-Za-z_]\w*)+$/.test(expression) &&
-    isInertMember(expression, { ...context, scanned })
+    isConstantMember(expression, scanned) ||
+    (/^[A-Za-z_]\w*(?:\s*\??\.\s*[A-Za-z_]\w*)+$/.test(expression) &&
+      isInertMember(expression, { ...context, scanned }))
   );
 }
 
