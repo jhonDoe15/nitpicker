@@ -2225,6 +2225,9 @@ remove it. The same rules run on every preset whose column in the
   a job that most of the package does with another one, such as Day.js beside date-fns.
 - `list-item-fetch` (TypeScript and JavaScript): a list whose rows each ask TanStack Query or SWR for
   their own entry's data, often several components down, so 100 rows send 100 requests.
+- `undefined-client-env` (TypeScript and JavaScript): code that runs in the browser of a Next.js or Vite app
+  and reads an environment variable that the bundler leaves undefined there, often in a shared module that
+  a client component imports.
 
 Two of them do fail, because they are not a guess:
 

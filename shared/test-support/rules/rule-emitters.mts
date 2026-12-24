@@ -11,7 +11,7 @@ import {
 } from '../../policy.mts';
 import { DESIGN_RULES, MODELLED_DESIGN_RULES } from '../../project-rules/design/design-rules.mts';
 import { HYGIENE_RULE_IDS, PACKAGE_RULE_IDS } from '../../project-rules/hygiene-rules.mts';
-import { LIST_FETCH_RULE_IDS } from '../../project-rules/families/list-fetch-rules.mts';
+import { PROJECT_CHECK_RULE_IDS } from '../../project-rules/families/project-check-rules.mts';
 import { STATED_RULE_IDS } from '../../project-rules/families/stated-rules.mts';
 import { byText } from '../../text-order/by-text.mts';
 import { BLOCK_COMMENT } from '../../patterns/text-patterns.mts';
@@ -69,7 +69,8 @@ const RULES_BUILT_FROM = new Map<string, string>([
   [STATED_RULE_IDS.repeatedHookLogic, STATED_TABLE],
   [STATED_RULE_IDS.repeatedCondition, STATED_TABLE],
   [STATED_RULE_IDS.repeatedConversion, STATED_TABLE],
-  [LIST_FETCH_RULE_IDS.listItemFetch, 'LIST_FETCH_RULE_IDS'],
+  [PROJECT_CHECK_RULE_IDS.listItemFetch, 'listItemFetch'],
+  [PROJECT_CHECK_RULE_IDS.undefinedClientEnv, 'undefinedClientEnv'],
   [STATED_RULE_IDS.conflictingDefault, STATED_TABLE],
   [STATED_RULE_IDS.libraryCopy, STATED_TABLE],
   [RULE_IDS.featureInternalImport, 'feature-internals-only-through-index'],

@@ -363,6 +363,43 @@ render yet (dialog, tooltip, menu, tabs, details and similar); for `enabled` tha
 value; for `initialData`, `placeholderData` or `fallbackData`; and in files that fill the query cache or batch
 lookups. It does not see requests made in effects, render props, class components or other query libraries.
 
+## Environment variables in browser code (`engine/src/typescript/client_env/`)
+
+`nitpicker-engine undefined-client-env --out <file> --project <folder> --files <list>` reads the listed files of each
+app and reports, at the read, an environment variable that is undefined in the browser. The app of a file is the
+nearest folder above it with a `next.config.*`, a `vite.config.*` or a `package.json`; without a bundler config, it is
+a Next.js app when the `package.json` lists `next` in `dependencies`, and otherwise nothing is read.
+
+In Next.js it starts at every `'use client'` module and at the default export of every page of the pages router. It
+follows, through up to 7 imports, only what the browser code uses: a named export, a member of an exported object, a
+function or class, and what those refer to in turn. It reports:
+
+- a name without the `NEXT_PUBLIC_` prefix;
+- a public name that is destructured from `process.env`, put together in a template, looked up by a computed name (at
+  the call that hands over the name, also when the helper is in another module), or missing from a `process.env` that
+  is passed on whole while the module names the variable as a key.
+
+In a Vite app it looks only at `import.meta.env`, in every module, and reports a name without the `VITE_` prefix.
+
+It stays silent for:
+
+- modules with `'use server'`, or that import `server-only` or `next/headers`;
+- code behind a test that only the server passes, such as `typeof window === 'undefined'`, `NEXT_RUNTIME`, or a name
+  like `isServer` or `req`;
+- names the bundler configuration mentions other than by reading them, and the whole app when that configuration loads,
+  merges or inherits variables in a way it cannot read;
+- a read next to a public variable or a browser value, a read held in a variable that is set again later, and a
+  lookup helper that asks `window` first or spells the variable out;
+- tools' own names (`NODE_ENV`, `CI`, `LOG_LEVEL`, test runners' names) and other bundlers' prefixes.
+
+In code that a client module imports, and in pages, it also leaves alone a private read with another value for when it
+is missing, one after an `if` that already returned a public variable or browser value, an entry of a settings object
+or of the object a function returns, and the default of a parameter, because the caller can hand in the browser's value.
+
+It does not see names that are not all upper case, private names handed to a lookup helper, `import()` and `require()`,
+`globalThis.process.env`, and `.vue` or `.svelte` files. Other Vite frameworks (Astro, SvelteKit, Nuxt and similar)
+have their own rules for names and are not read.
+
 ## Repeated conditions and conversions (`engine/src/java/repeats/`)
 
 `nitpicker-engine java-repeats --out <file> --project <folder> --files <list>` (with the Java settings flags of
