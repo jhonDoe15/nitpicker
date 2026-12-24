@@ -691,12 +691,14 @@ counts code of another workspace package.
   file is always reported.
 - `nitpicker/no-production-imports-in-setup-files`: a setup file may not import production code (a
   setup file runs before every test file, so calls made there would count as covered). The setup
-  files come from the runner's own config: Vitest's or Vite's `setupFiles` and `globalSetup`, Jest's
-  `setupFiles`, `setupFilesAfterEnv`, `globalSetup` and `globalTeardown` (in `jest.config.*` or the
-  `jest` key of `package.json`, `<rootDir>/` read as the config's `rootDir`), Mocha's `require` and
-  `file` (in `.mocharc.*`, the `mocha` key of `package.json`, or the test script's `--require` and
-  `--file`), and the `--import`/`--require`/`--test-global-setup` preloads of a `node --test`
-  script, also inside `NODE_OPTIONS`. The test scripts are `test`, the `test:*` scripts and the
+  files come from the runner's own config: Vitest's or Vite's `setupFiles`, Jest's `setupFiles` and
+  `setupFilesAfterEnv` (in `jest.config.*` or the `jest` key of `package.json`, `<rootDir>/` read as
+  the config's `rootDir`), Mocha's `require` and `file` (in `.mocharc.*`, the `mocha` key of
+  `package.json`, or the test script's `--require` and `--file`), and the `--import`/`--require`
+  preloads of a `node --test` script, also inside `NODE_OPTIONS`. Global setup files may import
+  production code, because coverage does not count what they run: Vitest's `globalSetup`, Jest's
+  `globalSetup` and `globalTeardown`, and Node's `--test-global-setup`. With
+  `--test-isolation=none` Node counts it, so there the file is checked. The test scripts are `test`, the `test:*` scripts and the
   scripts they run (`npm run test:unit`). The configs of Vitest and Jest `projects` named by a path
   or a `dir/*` glob are read for their packages. An entry without an extension counts when it names
   a project file or a folder with an `index` file. Commented-out keys are ignored. They are read
