@@ -109,11 +109,16 @@ function placeOf(callbacks: Callbacks, fn: TSESTree.Node): Place | undefined {
   return callbacks.lastHooks.has(fn) ? 'elsewhere' : undefined;
 }
 
-function places(scan: Scan, node: TSESTree.Node, depth = 0): Place[] {
+interface Placed {
+  readonly place: Place;
+  readonly position: number;
+}
+
+function places(scan: Scan, node: TSESTree.Node, depth = 0): Placed[] {
   for (let fn = enclosingFunction(node); fn !== undefined; fn = enclosingFunction(fn)) {
     const place = placeOf(scan.callbacks, fn);
     if (place !== undefined) {
-      return [place];
+      return [{ place, position: node.range[0] }];
     }
     const id = declaredName(fn);
     if (id !== undefined && findVariable(scan.context, id, id.name) !== undefined) {
@@ -122,7 +127,17 @@ function places(scan: Scan, node: TSESTree.Node, depth = 0): Place[] {
         : [];
     }
   }
-  return ['elsewhere'];
+  return [{ place: 'elsewhere', position: node.range[0] }];
+}
+
+interface Step {
+  readonly test: Place;
+  readonly order: readonly [number, number];
+  readonly use: Use;
+  readonly property: string | undefined;
+  readonly changes: boolean;
+  readonly whole: boolean;
+  readonly last: boolean;
 }
 
 interface Tests {
@@ -135,15 +150,7 @@ interface Tests {
   readonly setFirst: Map<Place, Set<string>>;
 }
 
-interface Touch {
-  readonly use: Use;
-  readonly property: string | undefined;
-  readonly changes: boolean;
-  readonly whole: boolean;
-  readonly finally: boolean;
-}
-
-function setsItself(tests: Tests, test: Place, { use, property }: Touch): boolean {
+function setsItself(tests: Tests, { test, use, property }: Step): boolean {
   if (property === undefined) {
     return false;
   }
@@ -157,23 +164,24 @@ function setsItself(tests: Tests, test: Place, { use, property }: Touch): boolea
   return own.has(property);
 }
 
-function record(tests: Tests, test: Place, touch: Touch): void {
-  if (!tests.used.has(test) && touch.whole) {
+function record(tests: Tests, step: Step): void {
+  const { test } = step;
+  if (!tests.used.has(test) && step.whole) {
     tests.ownStart.add(test);
   }
   tests.used.add(test);
-  if (touch.whole && touch.finally) {
+  if (step.whole && step.last) {
     tests.cleaned.add(test);
   }
-  if (touch.changes) {
+  if (step.changes) {
     tests.changing.add(test);
   }
-  if (!setsItself(tests, test, touch) && (!touch.changes || !discarded(touch.use))) {
+  if (!setsItself(tests, step) && (!step.changes || !discarded(step.use))) {
     tests.reading.add(test);
   }
 }
 
-function shared(scan: Scan, id: TSESTree.Identifier, kind: Kind): boolean {
+function depends(steps: readonly Step[]): boolean {
   const tests: Tests = {
     changing: new Set(),
     reading: new Set(),
@@ -183,28 +191,42 @@ function shared(scan: Scan, id: TSESTree.Identifier, kind: Kind): boolean {
     touched: new Map(),
     setFirst: new Map(),
   };
-  const references = referencesTo(scan, id).toSorted((a, b) => a.range[0] - b.range[0]);
-  for (const reference of references) {
-    const use = useOf(reference);
-    const assigned = assignsInto(reference);
-    const changes = assigned || mutates(kind, use);
-    const emptied = changes && !assigned;
-    const at = places(scan, reference);
-    if (at.includes('reset-hook') && (assigned || (emptied && empties(use)))) {
-      return false;
-    }
-    const whole = emptied && emptiesWhole(use);
-    const property = propertyOf(reference);
-    const touch = { use, property, changes, whole, finally: inFinally(reference) };
-    for (const test of at.filter((place) => typeof place !== 'string')) {
-      record(tests, test, touch);
-    }
+  for (const step of steps.toSorted((a, b) => a.order[0] - b.order[0] || a.order[1] - b.order[1])) {
+    record(tests, step);
   }
   return [...tests.changing]
     .filter((changer) => !tests.cleaned.has(changer))
     .some((changer) =>
       [...tests.reading].some((reader) => reader !== changer && !tests.ownStart.has(reader)),
     );
+}
+
+function shared(scan: Scan, id: TSESTree.Identifier, kind: Kind): boolean {
+  const steps: Step[] = [];
+  for (const reference of referencesTo(scan, id)) {
+    const use = useOf(reference);
+    const assigned = assignsInto(reference);
+    const changes = assigned || mutates(kind, use);
+    const emptied = changes && !assigned;
+    const at = places(scan, reference);
+    const hooked = at.some(({ place }) => place === 'reset-hook');
+    if (hooked && (assigned || (emptied && empties(use)))) {
+      return false;
+    }
+    const step = {
+      use,
+      changes,
+      property: propertyOf(reference),
+      whole: emptied && emptiesWhole(use),
+      last: inFinally(reference),
+    };
+    for (const { place, position } of at) {
+      if (typeof place !== 'string') {
+        steps.push({ ...step, test: place, order: [position, reference.range[0]] });
+      }
+    }
+  }
+  return depends(steps);
 }
 
 export function sharedConstants(

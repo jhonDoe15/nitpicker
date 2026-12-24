@@ -24,3 +24,29 @@ it('gives a helper a zero delay', async () => {
 it('asserts in a timer it does not wait for', () => {
   setTimeout(() => expect(ready()).toBe(true), 10);
 });
+
+it('runs a watchdog', (t, done) => {
+  const limit = setTimeout(() => expect.fail('too slow'), 5000);
+  ready();
+  done();
+});
+
+it('defers with a value', async () => {
+  const later = new Promise((resolve) => {
+    setTimeout(() => resolve(ready()), 5);
+  });
+  expect(await later).toBe(true);
+});
+
+it('registers a slow plugin', async () => {
+  const app = { after: run };
+  await app.after(async () => {
+    await tick(5);
+  });
+});
+
+declare function wait(host: string): Promise<void>;
+
+it('asks a function called wait', async () => {
+  await Promise.all(['a'].map((host) => wait(host)));
+});

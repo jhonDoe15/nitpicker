@@ -72,7 +72,12 @@ function given(owner: Call): Given {
   }
   const name = calleeName(owner) ?? '';
   const runner = isTestFunctionChain(owner.callee) && !chainHasProperty(owner.callee, 'extend');
-  if (runner || HOOKS.has(name)) {
+  const { callee } = owner;
+  const hook =
+    HOOKS.has(name) &&
+    (callee.type === AST_NODE_TYPES.Identifier ||
+      (callee.type === AST_NODE_TYPES.MemberExpression && nameOf(callee.object) === 't'));
+  if (runner || hook) {
     return 'runner';
   }
   return FLOW_METHODS.has(name) ? 'flow' : 'away';

@@ -55,3 +55,25 @@ it('empties at the end too', () => {
     emptiedLast.length = 0;
   }
 });
+
+const calls: string[] = [];
+const pending = { left: 0 };
+
+function call(name: string): void {
+  calls.push(name);
+  pending.left -= 1;
+}
+
+it('clears before the helper records', () => {
+  calls.length = 0;
+  pending.left = 1;
+  call('a');
+  expect([calls, pending.left]).toEqual([['a'], 0]);
+});
+
+it('clears before the helper records again', () => {
+  calls.length = 0;
+  pending.left = 2;
+  call('b');
+  expect([calls, pending.left]).toEqual([['b'], 1]);
+});

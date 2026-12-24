@@ -39,7 +39,9 @@ fn given(owner: Node) -> Given {
     }
     let Some(callee) = owner.node("callee") else { return Given::Away };
     let name = callee_name(owner).unwrap_or_default();
-    if is_test_function_chain(callee) && !chain_has_property(callee, "extend") || HOOKS.contains(&name.as_str()) {
+    let hook = HOOKS.contains(&name.as_str())
+        && (callee.is("Identifier") || is_identifier_in(callee.node("object"), &["t"]));
+    if is_test_function_chain(callee) && !chain_has_property(callee, "extend") || hook {
         return Given::ToRunner;
     }
     if FLOW_METHODS.contains(&name.as_str()) { Given::ToFlow } else { Given::Away }

@@ -147,12 +147,15 @@ function testCallbackAround(node: TSESTree.Node): TSESTree.Node | undefined {
 
 function doneParameter(node: TSESTree.Node): string | undefined {
   const callback = testCallbackAround(node);
-  const first = isFunctionNode(callback) ? callback.params[0] : undefined;
-  return first === undefined ? undefined : nameOf(first);
+  const last = isFunctionNode(callback) ? callback.params.at(-1) : undefined;
+  return last === undefined ? undefined : nameOf(last);
 }
 
 function failsOrChecks(node: TSESTree.Node, done: string): boolean {
   if (node.type !== AST_NODE_TYPES.CallExpression) {
+    return false;
+  }
+  if (memberName(node.callee) === 'fail') {
     return false;
   }
   const name = rootName(node.callee);
@@ -183,12 +186,27 @@ export function fakesTimers(program: TSESTree.Program): boolean {
   );
 }
 
-function isSleeping(sleeps: Sleeps, node: TSESTree.Node): boolean {
-  const call =
-    node.type === AST_NODE_TYPES.NewExpression || node.type === AST_NODE_TYPES.CallExpression;
+function resolvesWithValue(timer: TSESTree.NewExpression): boolean {
+  const [executor] = timer.arguments;
+  const first = isFunctionNode(executor) ? executor.params[0] : undefined;
+  const resolve = first === undefined ? undefined : nameOf(first);
+  return descendantsOf(timer).some(
+    (node) =>
+      node.type === AST_NODE_TYPES.CallExpression &&
+      node.arguments.length > 0 &&
+      nameOf(node.callee) === resolve,
+  );
+}
+
+function isBlind(sleeps: Sleeps, node: TSESTree.Node): boolean {
+  if (node.type === AST_NODE_TYPES.NewExpression) {
+    return isPromiseExecutorSleep(node, sleeps.timerPromises) && !resolvesWithValue(node);
+  }
   return (
-    call &&
-    (isLibrarySleep(sleeps.context, node) || isPromiseExecutorSleep(node, sleeps.timerPromises))
+    node.type === AST_NODE_TYPES.CallExpression &&
+    (isLibrarySleep(sleeps.context, node) ||
+      (isPromiseExecutorSleep(node, sleeps.timerPromises) &&
+        (constantNumber(sleeps.context, node.arguments[0]) ?? 0) > 0))
   );
 }
 
@@ -197,7 +215,7 @@ function isUnawaitedForm(sleeps: Sleeps, node: TSESTree.Node): boolean {
   if (checksInATimer(node)) {
     return !handedOver(context, node);
   }
-  if (!isSleeping(sleeps, node)) {
+  if (!isBlind(sleeps, node)) {
     return false;
   }
   const helper = helperOf(node);

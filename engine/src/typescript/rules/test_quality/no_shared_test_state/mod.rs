@@ -1,4 +1,5 @@
 mod collections;
+mod depends;
 
 use super::test_calls::{callback_owner, enclosing_function, is_suite_call};
 use collections::shared_constants;

@@ -86,7 +86,7 @@ fn done_parameter(node: Node) -> Option<String> {
         let owner = function.parent().filter(|parent| parent.is("CallExpression"));
         owner.and_then(|owner| owner.node("callee")).is_some_and(is_test_function_chain)
     })?;
-    function.list("params").first().copied().flatten()?.name().map(|name| name.into_owned())
+    function.list("params").last().copied().flatten()?.name().map(|name| name.into_owned())
 }
 
 fn in_test(node: Node) -> bool {
@@ -116,6 +116,9 @@ fn checks_in_a_timer(call: Node) -> bool {
         let root = std::iter::successors(callee, |link| link.node("object").or_else(|| link.node("callee"))).last();
         let name = root.and_then(|root| root.name()).map(|name| name.into_owned());
         let failed = || !node.list("arguments").is_empty();
+        if callee.is_some_and(|callee| property_name(Some(callee)).as_deref() == Some("fail")) {
+            return false;
+        }
         name.is_some_and(|name| name == "expect" || name == "assert" || name == done && !failed())
     })
 }
@@ -124,13 +127,34 @@ pub fn fakes_timers(view: &View) -> bool {
     view.nodes().any(|node| node.is("MemberExpression") && property_name(Some(node)).as_deref() == Some("useFakeTimers"))
 }
 
+/// A timer that resolves with a value hands the test what it waits for.
+fn resolves_with_value(timer: Node) -> bool {
+    let executor = argument(timer, 0);
+    let resolve = executor.and_then(|executor| executor.list("params").first().copied().flatten()).and_then(|param| param.name());
+    let Some(resolve) = resolve else { return false };
+    timer.descendants().into_iter().any(|node| {
+        let callee = node.node("callee").filter(|_| node.is("CallExpression"));
+        is_identifier_in(callee, &[&resolve]) && !node.list("arguments").is_empty()
+    })
+}
+
+/// A sleep that says nothing of what it waits for: a bare timer, or a call with a fixed time.
+fn blind(scopes: &Scopes, node: Node, timer_promises: &ModuleBindings) -> bool {
+    match node.kind() {
+        "NewExpression" => is_promise_executor_sleep(node, timer_promises) && !resolves_with_value(node),
+        "CallExpression" => {
+            let fixed = || constant_number(scopes, argument(node, 0)).is_some_and(|delay| delay > 0.0);
+            is_library_sleep(scopes, node) || is_promise_executor_sleep(node, timer_promises) && fixed()
+        }
+        _ => false,
+    }
+}
+
 fn unawaited_form<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>, timer_promises: &ModuleBindings) -> bool {
     if node.is("CallExpression") && checks_in_a_timer(node) {
         return !handed_over(scopes, node);
     }
-    let sleeps = (node.is("NewExpression") || node.is("CallExpression"))
-        && (is_library_sleep(scopes, node) || is_promise_executor_sleep(node, timer_promises));
-    if !sleeps {
+    if !blind(scopes, node, timer_promises) {
         return false;
     }
     if let Some(helper) = helper_of(node) {

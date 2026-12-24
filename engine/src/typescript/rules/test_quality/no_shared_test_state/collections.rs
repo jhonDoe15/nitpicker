@@ -1,4 +1,5 @@
 //! A `const` list, map, set or object that one test changes and another reads is shared like a `let`.
+use super::depends::{Step, depends};
 use super::super::test_calls::{enclosing_function, resolve_function, test_callback};
 use super::{callee_parts, identifier_name, is_top_level_or_suite_level};
 use crate::typescript::rules::security_values::{is_function_node, variable_of};
@@ -81,16 +82,17 @@ fn declared_name(function: Node) -> Option<Node> {
 }
 
 /// The tests and hooks that run the code at `node`, through the functions of the file that hold it.
-fn places<'s>(scopes: &Scopes<'_, 's>, callbacks: &Callbacks, node: Node<'s>, depth: usize, found: &mut HashSet<Place>) {
+fn places<'s>(scopes: &Scopes<'_, 's>, callbacks: &Callbacks, node: Node<'s>, depth: usize, found: &mut HashSet<(Place, u32)>) {
     let mut holder = enclosing_function(node);
     while let Some(function) = holder {
         let start = function.start();
         if callbacks.tests.contains(&start) {
-            found.insert(Place::Test(start));
+            found.insert((Place::Test(start), node.start()));
             return;
         }
         if callbacks.reset_hooks.contains(&start) || callbacks.last_hooks.contains(&start) {
-            found.insert(if callbacks.reset_hooks.contains(&start) { Place::ResetHook } else { Place::Elsewhere });
+            let hook = if callbacks.reset_hooks.contains(&start) { Place::ResetHook } else { Place::Elsewhere };
+            found.insert((hook, node.start()));
             return;
         }
         if let Some(symbol) = declared_name(function).and_then(|id| variable_of(scopes, id)) {
@@ -103,7 +105,7 @@ fn places<'s>(scopes: &Scopes<'_, 's>, callbacks: &Callbacks, node: Node<'s>, de
         }
         holder = enclosing_function(function);
     }
-    found.insert(Place::Elsewhere);
+    found.insert((Place::Elsewhere, node.start()));
 }
 
 struct Use<'v> {
@@ -214,52 +216,34 @@ fn in_finally(node: Node) -> bool {
 
 fn shared<'s>(scopes: &Scopes<'_, 's>, callbacks: &Callbacks, id: Node<'s>, kind: Kind) -> bool {
     let Some(symbol) = variable_of(scopes, id) else { return false };
-    let mut changing = HashSet::new();
-    let mut reading = HashSet::new();
-    let (mut used, mut own_start, mut cleaned) = (HashSet::new(), HashSet::new(), HashSet::new());
-    let (mut touched, mut set_first) = (HashSet::new(), HashSet::new());
-    let mut references: Vec<_> = scopes.references(symbol).into_iter().filter(|reference| reference.read).collect();
-    references.sort_by_key(|reference| reference.identifier.start());
-    for reference in references {
+    let mut steps = Vec::new();
+    for reference in scopes.references(symbol).into_iter().filter(|reference| reference.read) {
         let found = use_of(reference.identifier);
         let assigned = assigns_into(reference.identifier);
         let changes = assigned || mutates(kind, &found);
         let emptying = changes && !assigned && empties(&found);
-        let whole = changes && !assigned && empties_whole(&found);
-        let mut at = HashSet::new();
+        let mut at: HashSet<(Place, u32)> = HashSet::new();
         places(scopes, callbacks, reference.identifier, 0, &mut at);
-        if at.contains(&Place::ResetHook) && (emptying || assigned) {
+        if at.iter().any(|(place, _)| *place == Place::ResetHook) && (emptying || assigned) {
             return false;
         }
-        let tests = at.into_iter().filter_map(|place| match place {
-            Place::Test(test) => Some(test),
-            _ => None,
-        });
-        for test in tests {
-            if used.insert(test) && whole {
-                own_start.insert(test);
-            }
-            if whole && in_finally(reference.identifier) {
-                cleaned.insert(test);
-            }
-            if changes {
-                changing.insert(test);
-            }
-            let property = property_of(reference.identifier).map(|property| (test, property));
-            let own = property.is_some_and(|property| {
-                if touched.insert(property.clone()) && sets_property(&found) {
-                    set_first.insert(property.clone());
-                }
-                set_first.contains(&property)
-            });
-            if !own && (!changes || !discarded(&found)) {
-                reading.insert(test);
+        for (place, position) in at {
+            if let Place::Test(test) = place {
+                let step = Step {
+                    test,
+                    changes,
+                    whole: changes && !assigned && empties_whole(&found),
+                    sets: sets_property(&found),
+                    property: property_of(reference.identifier),
+                    last: in_finally(reference.identifier),
+                    read: !changes || !discarded(&found),
+                };
+                steps.push(((position, reference.identifier.start()), step));
             }
         }
     }
-    changing
-        .difference(&cleaned)
-        .any(|changer| reading.difference(&own_start).any(|reader| reader != changer))
+    steps.sort_by_key(|(order, _)| *order);
+    depends(steps.into_iter().map(|(_, step)| step))
 }
 
 /// The declarators of the constant collections the tests of the file share.
