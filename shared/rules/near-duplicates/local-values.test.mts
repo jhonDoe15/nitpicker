@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { javascriptUnits } from '../../near-duplicates/test-support/javascript.mts';
 import { nearDuplicateFindings } from './near-duplicates.mts';
 
-const PASSED = 'Extract one function that takes the differing values as parameters';
+const PASSED =
+  'Extract one function that takes the differing values as parameters, and call it from both places.';
+
+function asFunction(names: string): string {
+  return `${PASSED} Pass the value that reads ${names} as a function, because only the extracted function has it.`;
+}
 
 function functionOf(signature: string, body: string): string {
   return `function ${signature} {\n${body}\n}\n`;
@@ -23,7 +28,7 @@ function adviceFor(source: string): string {
   const context = { analyzerName: 'reuse', isExcepted: () => false };
   const messages = nearDuplicateFindings(units, context).map(({ message }) => message);
   expect(messages).toHaveLength(1);
-  return messages.join('').replace(/ If this is intended.*$/u, '');
+  return messages.join('').replace(/^.*?\. (?=Extract )| If this is intended.*$/gu, '');
 }
 
 function step(index: string): string {
@@ -70,9 +75,7 @@ describe('the advice for values that a caller cannot pass', () => {
         functionOf('previousAsset(assets, current)', step('index - 1')),
     );
 
-    expect(advice).toContain(
-      `${PASSED}, and call it from both places. Pass the value that reads index as a function, because only the extracted function has it.`,
-    );
+    expect(advice).toBe(asFunction('index'));
   });
 
   it('asks for a function where the value reads the variable of a loop', () => {
@@ -81,7 +84,7 @@ describe('the advice for values that a caller cannot pass', () => {
         functionOf('toCelsius(values, sink)', converted('((value - 32) * 5) / 9')),
     );
 
-    expect(advice).toContain('Pass the value that reads value as a function');
+    expect(advice).toBe(asFunction('value'));
   });
 
   it('asks for a function where the value reads the parameter of a function around it', () => {
@@ -90,7 +93,7 @@ describe('the advice for values that a caller cannot pass', () => {
         functionOf('byOwner(rows, sink)', shownRows('(row) => row.owner.id')),
     );
 
-    expect(advice).toContain('Pass the value that reads row as a function');
+    expect(advice).toBe(asFunction('row'));
   });
 
   it('names each such variable once, in the order of the copy it reports', () => {
@@ -99,7 +102,7 @@ describe('the advice for values that a caller cannot pass', () => {
         functionOf('paidTotals(orders, sink)', totals("'paid'", 'total / chosen.length')),
     );
 
-    expect(advice).toContain('Pass the value that reads total and chosen as a function');
+    expect(advice).toBe(asFunction('total and chosen'));
   });
 
   it('keeps the short advice where the value reads only parameters, which the caller has', () => {
@@ -108,7 +111,7 @@ describe('the advice for values that a caller cannot pass', () => {
         functionOf('zoomOut(elements, state)', zoom('state.zoom - STEP')),
     );
 
-    expect(advice.endsWith(`${PASSED}, and call it from both places.`)).toBe(true);
+    expect(advice).toBe(PASSED);
   });
 
   it('keeps the short advice where the value is a function that reads only its own parameter', () => {
@@ -117,6 +120,6 @@ describe('the advice for values that a caller cannot pass', () => {
         functionOf('byOwner(rows, sink)', shownRows('ownerOf')),
     );
 
-    expect(advice.endsWith(`${PASSED}, and call it from both places.`)).toBe(true);
+    expect(advice).toBe(PASSED);
   });
 });

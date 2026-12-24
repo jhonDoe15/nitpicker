@@ -42,28 +42,20 @@ afterEach(() => {
 });
 
 describe('the duplicates of a project whose source folder is the project itself', () => {
-  it('are found in a named folder, which is what the project folder is compared with', () => {
-    expect(copiedUnder('lib', 'lib/web.ts', 'lib/mail.ts')).toEqual(['duplicate-clone']);
+  it.each([
+    ['in a named folder, to compare with', 'lib', 'lib/web.ts', 'lib/mail.ts'],
+    ['next to package.json', '.', 'web.ts', 'mail.ts'],
+    ['in its folders', '.', 'lib/web.ts', 'jobs/mail.ts'],
+  ])('are found %s', (_place, sourceRoot, first, second) => {
+    expect(copiedUnder(sourceRoot, first, second)).toEqual(['duplicate-clone']);
   });
 
-  it('are found next to package.json', () => {
-    expect(copiedUnder('.', 'web.ts', 'mail.ts')).toEqual(['duplicate-clone']);
-  });
-
-  it('are found in its folders', () => {
-    expect(copiedUnder('.', 'lib/web.ts', 'jobs/mail.ts')).toEqual(['duplicate-clone']);
-  });
-
-  it('are not looked for in a hidden folder, which holds tool output', () => {
-    expect(copiedUnder('.', 'web.ts', '.cache/web.ts')).toEqual([]);
-  });
-
-  it('are not looked for in a hidden folder further down', () => {
-    expect(copiedUnder('.', 'lib/web.ts', 'lib/.cache/web.ts')).toEqual([]);
-  });
-
-  it('are not looked for in installed packages', () => {
-    expect(copiedUnder('.', 'web.ts', 'node_modules/web/index.ts')).toEqual([]);
+  it.each([
+    ['a hidden folder, which holds tool output', 'web.ts', '.cache/web.ts'],
+    ['a hidden folder further down', 'lib/web.ts', 'lib/.cache/web.ts'],
+    ['installed packages', 'web.ts', 'node_modules/web/index.ts'],
+  ])('are not looked for in %s', (_place, first, second) => {
+    expect(copiedUnder('.', first, second)).toEqual([]);
   });
 });
 
