@@ -4,7 +4,8 @@ import { jscpdBinary } from '../../../../../../core/tooling/native-binary/jscpd-
 import { readFileSync, writeFileSync, realpathSync, unlinkSync } from 'node:fs';
 import type { Finding } from '../../../static-checks/shared.mts';
 import type { QualityAreaOptions } from '../../typed/area-types.mts';
-import { fieldOf, fieldsOf, listOf } from '../../../../../../shared/values/readers.mts';
+import { fieldOf, fieldsOf, listOf, textOf } from '../../../../../../shared/values/readers.mts';
+import { jscpdIgnoreGlobs } from '../../../../preset/layout/source-root/root-paths.mts';
 import { existingRoots } from '../../../typed/checks/static-checks.mts';
 import { readLayout } from '../../../typed/head-policy.mts';
 import { trackTemporaryPath } from '../../../typed/tooling.mts';
@@ -21,6 +22,7 @@ import {
   rootsPattern,
 } from '../../typed/repository.mts';
 
+import { requireSourcesRead } from './read-nothing.mts';
 import { jsonFile } from '../../../../../../shared/values/json/json-file.mts';
 
 function duplicatesJscpdConfig(options: QualityAreaOptions): JscpdConfig {
@@ -73,16 +75,21 @@ function runDuplicatesReport(
   trackTemporaryPath(configPath);
   const settings = {
     ...config,
+    ignore: jscpdIgnoreGlobs(config.path, listOf(config['ignore']).map(textOf)),
     path: ['.'],
     pattern: rootsPattern(config.path),
     absolute: false,
     reporters: ['json'],
     output: outputDirectory,
   };
-  writeFileSync(configPath, `${JSON.stringify(settings)}\n`);
-  try {
+  const scan = (limits: object): unknown => {
+    writeFileSync(configPath, `${JSON.stringify({ ...settings, ...limits })}\n`);
     runJscpd({ configPath: configName });
-    const report: unknown = jsonFile(path.join(outputDirectory, 'jscpd-report.json'));
+    return jsonFile(path.join(outputDirectory, 'jscpd-report.json'));
+  };
+  try {
+    const report = scan({});
+    requireSourcesRead({ projectRoot: options.projectRoot, config, report, scanEveryFile: scan });
     const renamed = renamedDuplicatesReport({
       projectRoot: options.projectRoot,
       config,

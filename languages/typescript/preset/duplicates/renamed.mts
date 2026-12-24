@@ -1,6 +1,7 @@
 import { realpathSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { parseJson } from '../../../../shared/values/readers.mts';
+import { listOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
+import { jscpdIgnoreGlobs } from '../layout/source-root/root-paths.mts';
 import { trackTemporaryPath, untrackTemporaryPath } from '../../adapters/typed/tooling.mts';
 import { typescriptApi } from '../../adapters/typed/typescript-program.mts';
 import {
@@ -41,6 +42,7 @@ export function renamedDuplicatesReport({
       const configName = '.nitpicker-renamed-jscpd.json';
       const settings = {
         ...renamedJscpdSettings(config, RENAMED_SETTINGS),
+        ignore: jscpdIgnoreGlobs(config.path, listOf(config['ignore']).map(textOf)),
         path: ['.'],
         absolute: false,
         reporters: ['json'],

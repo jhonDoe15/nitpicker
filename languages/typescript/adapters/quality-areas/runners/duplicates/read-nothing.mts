@@ -1,0 +1,41 @@
+import { globMatcher } from '../../../../../../shared/paths/glob.mts';
+import { fieldOf, listOf, textOf } from '../../../../../../shared/values/readers.mts';
+import { codeExtensionNames, sourceFilesUnder } from '../../../../preset/duplicates/typed.mts';
+import { type JscpdConfig } from '../../typed/repository.mts';
+
+const EXTENSIONS = codeExtensionNames.map((name) => `.${name}`);
+const EVERY_FILE_COUNTS = { minTokens: 1, minLines: 1 };
+
+function readNoFile(report: unknown): boolean {
+  return fieldOf(fieldOf(fieldOf(report, 'statistics'), 'total'), 'sources') === 0;
+}
+
+function expectedFiles(projectRoot: string, config: JscpdConfig): string[] {
+  const ignored = listOf(config['ignore']).map((glob) => globMatcher(textOf(glob)));
+  return sourceFilesUnder(projectRoot, config.path, EXTENSIONS).filter(
+    (file) => !ignored.some((pattern) => pattern.test(file)),
+  );
+}
+
+export function requireSourcesRead({
+  projectRoot,
+  config,
+  report,
+  scanEveryFile,
+}: {
+  readonly projectRoot: string;
+  readonly config: JscpdConfig;
+  readonly report: unknown;
+  readonly scanEveryFile: (limits: typeof EVERY_FILE_COUNTS) => unknown;
+}): void {
+  if (!readNoFile(report)) {
+    return;
+  }
+  const expected = expectedFiles(projectRoot, config);
+  if (expected.length > 0 && readNoFile(scanEveryFile(EVERY_FILE_COUNTS))) {
+    throw new Error(
+      `duplicates: jscpd read none of the ${String(expected.length)} source files under ` +
+        `${config.path.join(', ')} (${expected.slice(0, 3).join(', ')}), so nothing was checked for copies`,
+    );
+  }
+}
