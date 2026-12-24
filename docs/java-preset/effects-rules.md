@@ -51,7 +51,10 @@ A project method has the kinds of the calls in its body, its lambdas and its ano
 plus those of the project methods it calls (a fixed point, so `loadOrder()` that calls
 `orderRepository.findById()` is a `database` helper, and so is its caller); an interface or
 abstract method has a kind when every project implementation has it
-(#426). File system calls have no kind. Each
+(#426), and so does a concrete method of an unannotated class that the module's view (its own classes and
+those of the build's modules it depends on) never makes and whose constructor or class literal it never
+names, when every subclass that may run in its place has it (#4324); a `super.` call only has the kinds of
+the method it names. File system calls have no kind. Each
 message names the path, as in "calls `OrderLoader.load()`, which calls `OrderRepository.findById()`",
 leads with the allowed form, and ends with the exception route
 `{ "rule": "effects/<Rule>", "paths": [...], "reason": "..." }`, where `<Rule>` is one of

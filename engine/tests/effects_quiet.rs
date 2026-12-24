@@ -300,3 +300,14 @@ fn the_last_mode_of_a_stream_decides_whether_its_calls_run_at_once() {
     check("IoCallInLoop", "Pipelines", &quiet, &loud);
     assert!(reported("IoCallInLoop", "Pipelines.otherParallelEach"), "{:?}", rows());
 }
+
+/// A concrete method that every subclass replaces with a query is I/O for its callers when nothing makes the class
+/// itself (#4324). Not reported: a class the code makes, whose constructor or class literal it names or that
+/// carries an annotation, a method one subclass keeps in memory, and a `super.` call, which runs the method it names.
+/// `SiteRepository`, whose subclass queries, is such a class too.
+#[test]
+fn a_method_every_subclass_replaces_with_a_query_is_io_when_nothing_makes_the_class() {
+    let quiet = ["madeEach", "referencedEach", "markedEach", "namedEach", "halfwayEach", "Queried.plainEach"];
+    check("IoCallInLoop", "Branches", &quiet, &["unmadeEach"]);
+    assert!(reported("IoCallInLoop", "Remembered.knownEach"), "{:?}", rows());
+}
