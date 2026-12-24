@@ -2,7 +2,7 @@ import { term } from '../../logic/terms.mts';
 import type { Term } from '../../logic/typed/term-types.mts';
 import { isPure } from '../canonical/effects.mts';
 import { KEY_MODES, keyOf, parameterPositions, shapeMode } from '../tree/keys.mts';
-import { contains, isBound, isJump, present, tripleOf } from '../tree/nodes.mts';
+import { contains, isBound, isJump, onlyStatement, present, tripleOf } from '../tree/nodes.mts';
 import type { KeyMode, NearUnit, TreeNode } from '../tree/tree-types.mts';
 import { isIntegerType, logicTerm } from './terms.mts';
 import type { TermContext } from './terms.mts';
@@ -51,13 +51,9 @@ function assignmentOf(statement: TreeNode): Assignment | undefined {
     : undefined;
 }
 
-function soleStatement(block: TreeNode | undefined): TreeNode | undefined {
-  return block?.kind === 'block' && block.children.length === 1 ? block.children[0] : undefined;
-}
-
 function conditionalAssignment(statement: TreeNode): Step | undefined {
   const [condition, then, otherwise] = statement.kind === 'if' ? statement.children : [];
-  const only = soleStatement(then);
+  const only = onlyStatement(then);
   const assigned = only === undefined ? undefined : assignmentOf(only);
   return condition !== undefined && otherwise?.kind === 'none' && assigned !== undefined
     ? { condition, target: assigned.target, value: assigned.value }
@@ -152,8 +148,7 @@ function usesLocals(node: TreeNode, parameters: ReadonlyMap<string, Term>): bool
 }
 
 function outcomeKey(body: TreeNode, mode: KeyMode): string {
-  const [only] = body.kind === 'block' && body.children.length === 1 ? body.children : [body];
-  return keyOf(present(only), mode);
+  return keyOf(onlyStatement(body) ?? body, mode);
 }
 
 export function programOf(unit: Pick<NearUnit, 'file'>, tree: TreeNode): Program {

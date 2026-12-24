@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { renameFile, writeFiles } from '../../../git/test-support/fixture-files.mts';
 import { commit, fixtureGit, useGitFixtures } from '../../../git/test-support/git-repository.mts';
+import { MAX_CANDIDATES } from '../declared/git-sources.mts';
 import { readMovedPackages } from './read-moved-packages.mts';
 
 const { createGitRepository } = useGitFixtures();
@@ -67,7 +68,10 @@ describe('packages and names read from the files of a move', () => {
   it('claims no package moves when too many files mention the packages to read them all', () => {
     const { before, after, renames } = wholeMove('old.place', 'new.place');
     const mentions = Object.fromEntries(
-      Array.from({ length: 20_001 }, (_, index) => [`m/M${String(index)}.java`, '// place\n']),
+      Array.from({ length: MAX_CANDIDATES + 1 }, (_, index) => [
+        `m/M${String(index)}.java`,
+        '// place\n',
+      ]),
     );
 
     expect(movedRepository({ before, after, renames }).packages).toEqual(

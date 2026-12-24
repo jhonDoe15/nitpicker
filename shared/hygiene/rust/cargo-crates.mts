@@ -1,9 +1,8 @@
 import path from 'node:path';
 import { readBoundedText } from '../../filesystem.mts';
-import { appendAll } from '../../lists/lists.mts';
+import { addToGroup, appendAll } from '../../lists/lists.mts';
 import { parseWithModule } from '../../values/parse-module.mts';
 import { fieldsOf, hasField, isText, listOf } from '../../values/readers.mts';
-import { addToGroup } from '../../lists/lists.mts';
 
 export type TomlTable = {
   readonly [key: string]: unknown;

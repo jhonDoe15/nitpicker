@@ -2,9 +2,14 @@ import { ifHead, joined, negated } from './condition-text.mts';
 import { hasNoSideEffects } from './side-effects.mts';
 import { testsType } from './type-tests.mts';
 import { branchKey } from '../arm-keys.mts';
-import { onlyStatement } from '../arms.mts';
 import { digest } from '../../../near-duplicates/tree/keys.mts';
-import { isJump, nodesOf, present, sizeOf } from '../../../near-duplicates/tree/nodes.mts';
+import {
+  isJump,
+  nodesOf,
+  onlyStatement,
+  present,
+  sizeOf,
+} from '../../../near-duplicates/tree/nodes.mts';
 import type { TreeNode } from '../../../near-duplicates/tree/tree-types.mts';
 import { listNames } from '../../../messages/messages.mts';
 import type { BranchFinding } from '../arm-types.mts';

@@ -12,7 +12,7 @@ import {
   memberOf,
   outline,
 } from '../test-support/trees.mts';
-import { canonicalTree } from './canonical.mts';
+import { MAX_ROUNDS, canonicalTree } from './canonical.mts';
 import { collapsedNegation, libraryMatch, loopMatch } from './library.mts';
 import { asReference, sameReference } from './library/references.mts';
 import { rewriteExpression } from './expressions.mts';
@@ -418,8 +418,8 @@ describe('canonical order of bitwise operands', () => {
 });
 
 describe('a tree that keeps changing', () => {
-  it('stops after eight rounds, each of which drops one negation of a branch', () => {
-    const source = `function f(a) { if (${'!'.repeat(10)}a) { x(); } else { y(); } }`;
+  it('stops after the most rounds, each of which drops one negation of a branch', () => {
+    const source = `function f(a) { if (${'!'.repeat(MAX_ROUNDS + 2)}a) { x(); } else { y(); } }`;
     const [unit] = javascriptUnits(source);
 
     expect(outline(canonicalTree(present(unit).tree).tree)).toBe(

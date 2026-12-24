@@ -1,4 +1,4 @@
-import { isJump, nodesOf, present } from '../../near-duplicates/tree/nodes.mts';
+import { isJump, nodesOf, onlyStatement, present } from '../../near-duplicates/tree/nodes.mts';
 import type { TreeNode } from '../../near-duplicates/tree/tree-types.mts';
 import { chainOf } from '../../traversal.mts';
 import type { Arm, BranchGroup } from './arm-types.mts';
@@ -11,10 +11,6 @@ type GroupContext = {
 const SWITCHES = new Set<string | undefined>(['switch', 'when', 'select']);
 const NEVER_FALLING = new Set<string | undefined>(['when', 'select']);
 const ARM_PARTS = new Set<string | undefined>(['case', 'rule', 'else']);
-
-export function onlyStatement(block: TreeNode | undefined): TreeNode | undefined {
-  return block?.kind === 'block' && block.children.length === 1 ? block.children[0] : undefined;
-}
 
 function elseIfOf(node: TreeNode): TreeNode | undefined {
   const only = onlyStatement(node.children[2]);
