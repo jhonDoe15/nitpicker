@@ -14,6 +14,6 @@ public class PriceFeed {
   }
 
   public ResponseEntity<String> fetch(HttpServletRequest request) {
-    return null;
+    return client.retrieve("/prices").toEntity(String.class).join();
   }
 }

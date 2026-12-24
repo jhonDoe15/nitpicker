@@ -60,7 +60,7 @@ pub struct Limits {
     pub files: usize,
 }
 
-fn pattern_matches(pattern: &str, specifier: &str) -> bool {
+pub(in crate::typescript) fn pattern_matches(pattern: &str, specifier: &str) -> bool {
     match pattern.split_once('*') {
         None => specifier == pattern,
         Some(("", "")) => false,

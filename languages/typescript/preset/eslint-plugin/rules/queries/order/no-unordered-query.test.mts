@@ -238,9 +238,50 @@ typedTester.run('no-unordered-query handles named only by a type alias', rule, {
   ],
 });
 
-tester.run('no-unordered-query: another name for the database is not traced', rule, {
+const inFunction = (code: string) => `${KYSELY} export const f = (db, sort) => { ${code} };`;
+
+tester.run('no-unordered-query: other names for the database', rule, {
   valid: [
-    `${KYSELY} export const f = (db) => { const reader = db; return reader.selectFrom("asset").selectAll().limit(10).execute(); };`,
+    inFunction(
+      'const reader = db; return reader.selectFrom("asset").orderBy("id").limit(10).execute();',
+    ),
+    inFunction(
+      'const reader = db; let query = reader.selectFrom("asset").limit(10); if (sort) { query = query.orderBy("id"); } return query.execute();',
+    ),
+    inFunction('const query = sort; return query.limit(10);'),
   ],
-  invalid: [],
+  invalid: [
+    inFunction(
+      'const reader = db; return reader.selectFrom("asset").selectAll().limit(10).execute();',
+    ),
+    inFunction(
+      'const reader = db; use(reader); await reader.selectFrom("a").orderBy("id").execute(); return reader.selectFrom("asset").limit(10).execute();',
+    ),
+    inFunction('const reader = db; return reader.withSchema("s").selectFrom("asset").limit(10);'),
+    inFunction('const reader = db; use(reader.selectFrom("asset").limit(10).compile);'),
+    inFunction('const reader = new Kysely(sort); return reader.selectFrom("asset").limit(10);'),
+  ].map((code) => ({ code, errors: page('limit(10)') })),
+});
+
+tester.run('no-unordered-query: steps behind type assertions', rule, {
+  valid: [
+    inFunction('return db.selectFrom("a").limit!(1).orderBy("id");'),
+    inFunction('return db.selectFrom("a").limit(1).orderBy!("id");'),
+    inFunction('return db.selectFrom("a").limit(1)!.orderBy("id");'),
+    inFunction('const query = db.selectFrom("a").limit(1)!; query.orderBy("id"); return query;'),
+  ],
+  invalid: [
+    inFunction('return db.selectFrom("a").selectAll().limit!(1);'),
+    inFunction('return db.selectFrom("a").selectAll().limit!(1).execute();'),
+  ].map((code) => ({ code, errors: page('limit(1)') })),
+});
+
+tester.run('no-unordered-query: SQL with an escape JavaScript does not know', rule, {
+  valid: [`${TAGGED} sql\`select name from a where name ~ '\\xZ' order by id limit 10\`;`],
+  invalid: [
+    {
+      code: `${TAGGED} sql\`select name from a where name ~ '\\xZ' limit 10\`;`,
+      errors: page('LIMIT 10'),
+    },
+  ],
 });

@@ -1,0 +1,1 @@
+import { Kysely, sql } from "kysely"; export const f = (db, sort) => { return db.selectFrom("a").limit(1).orderBy!("id"); };

@@ -36,14 +36,18 @@ export function* childNodes(root: TSESTree.Node, keys: Keys): Generator<TSESTree
   }
 }
 
-function requiredModule(init: TSESTree.Node | undefined): string | undefined {
+function innermostObject(init: TSESTree.Node | undefined): TSESTree.Node | undefined {
   const chain = [init];
   for (const node of chain) {
     if (node?.type === AST.MemberExpression) {
       chain.push(node.object);
     }
   }
-  const call = chain.at(-1);
+  return chain.at(-1);
+}
+
+function requiredModule(init: TSESTree.Node | undefined): string | undefined {
+  const call = innermostObject(init);
   if (call?.type !== AST.CallExpression || call.callee.type !== AST.Identifier) {
     return undefined;
   }

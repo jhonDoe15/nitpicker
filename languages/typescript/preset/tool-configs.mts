@@ -26,13 +26,13 @@ import { filesOutsideRootDir } from './project-configs/typescript/solution-resol
 import { coveringAncestorTsconfig } from './project-configs/typescript/ancestor-tsconfig.mts';
 import {
   ancestorAmbientFiles,
-  nearestAncestorAmbientFiles,
   withAncestorSourceOptions,
   withRootFiles as withAddedRootFiles,
 } from './project-configs/typescript/ancestor-options.mts';
 import { selectedProjectTsconfig } from './modules/selected-project-tsconfig.mts';
 import { withSelfPackagePaths } from './project-configs/self-package/self-package-paths.mts';
 import { fieldsOf, parseJson } from '../../../shared/values/readers.mts';
+import type { Environment } from '../../../shared/processes/environment.mts';
 import { withoutMutantStrictness } from './typed/mutant-strictness.mts';
 import {
   jscpdConfigOf,
@@ -66,6 +66,7 @@ type TsconfigTransform = {
   readonly layoutTransform: ((text: string) => string) | undefined;
   readonly strictMutants: boolean;
   readonly withRootFiles: boolean;
+  readonly environment: Environment | undefined;
 };
 
 const NULLED_OUTPUT_OPTIONS = fieldsOf(parseJson('{"rootDir":null,"declarationDir":null}'));
@@ -98,7 +99,7 @@ function extendedTsconfigText(
 function ancestorTsconfigText(
   text: string,
   projectDirectory: string,
-  { name, layout, withRootFiles }: TsconfigTransform,
+  { name, layout, withRootFiles, environment }: TsconfigTransform,
 ): string | undefined {
   const ancestor =
     name === QUALITY_TSCONFIG ? coveringAncestorTsconfig(projectDirectory) : undefined;
@@ -112,7 +113,7 @@ function ancestorTsconfigText(
     forTypecheck: withRootFiles,
   });
   const files = ancestor.hasFiles ? { files: [] } : {};
-  const ambient = withRootFiles ? ancestorAmbientFiles(projectDirectory, ancestor.extended) : [];
+  const ambient = withRootFiles ? ancestorAmbientFiles(projectDirectory, environment) : [];
   const compilerOptions = {
     ...fieldsOf(layered['compilerOptions']),
     ...NULLED_OUTPUT_OPTIONS,
@@ -123,14 +124,14 @@ function ancestorTsconfigText(
 function policyTsconfigText(
   text: string,
   projectDirectory: string,
-  { name, layout, layoutTransform, strictMutants, withRootFiles }: TsconfigTransform,
+  { name, layout, layoutTransform, strictMutants, withRootFiles, environment }: TsconfigTransform,
 ): string {
   const transformed = layoutTransform?.(text) ?? text;
   const sourced =
     name === QUALITY_TSCONFIG
       ? withAddedRootFiles(
           withAncestorSourceOptions(transformed, projectDirectory),
-          withRootFiles ? nearestAncestorAmbientFiles(projectDirectory) : [],
+          withRootFiles ? ancestorAmbientFiles(projectDirectory, environment) : [],
         )
       : transformed;
   const rewritten = withProjectStrictness(
@@ -157,7 +158,11 @@ function transformedTsconfig(text: string, targetPath: string, transform: Tsconf
 export function layoutTransformFor(
   policyFileName: string,
   layout: ToolLayout,
-  { strictMutants = true, projectRootFiles: withRootFiles = false }: TransformOptions = {},
+  {
+    strictMutants = true,
+    projectRootFiles: withRootFiles = false,
+    environment,
+  }: TransformOptions = {},
 ): ((text: string, targetPath: string) => string) | undefined {
   const name = policyFileName.slice(policyFileName.lastIndexOf('/') + 1);
   const rewrite = REWRITES.get(name);
@@ -165,7 +170,7 @@ export function layoutTransformFor(
   if (!TSCONFIG_POLICY_FILES.has(name)) {
     return layoutTransform;
   }
-  const transform = { name, layout, layoutTransform, strictMutants, withRootFiles };
+  const transform = { name, layout, layoutTransform, strictMutants, withRootFiles, environment };
   return (text, targetPath) => transformedTsconfig(text, targetPath, transform);
 }
 

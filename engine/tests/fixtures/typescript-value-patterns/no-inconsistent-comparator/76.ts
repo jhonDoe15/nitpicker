@@ -1,0 +1,1 @@
+rows.sort((a, b) => { const { v } = a; if (a.v !== b.v) return 1; return 0; });

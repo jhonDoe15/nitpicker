@@ -3,11 +3,13 @@
 use super::libraries::{Library, QueryScope, chain_library};
 use crate::typescript::rules::security_values::leaves::{assigned_writes, declared_writes};
 use crate::typescript::rules::security_values::{member_name, unwrapped};
+use crate::typescript::rules::support::nodes::{TYPE_WRAPPERS, outermost};
 use crate::typescript::rules::support::scope::{DefKind, Reference, Scopes};
 use crate::typescript::rules::support::view::Node;
 use oxc_semantic::SymbolId;
 
 const ORDER_STEPS: [&str; 3] = ["orderBy", "addOrderBy", "orderByRaw"];
+const START_STEPS: [&str; 2] = ["selectFrom", "createQueryBuilder"];
 const OPAQUE_STEPS: [&str; 7] = ["$call", "$if", "modify", "$dynamic", "call", "apply", "pipe"];
 const WRITE_STEPS: [&str; 13] =
     ["insert", "insertInto", "update", "updateTable", "delete", "deleteFrom", "del", "softDelete", "restore", "replaceInto", "mergeInto", "truncate", "relation"];
@@ -54,10 +56,17 @@ pub fn chain_steps(node: Node) -> ChainShape {
     ChainShape { root: current, steps }
 }
 
+/// `nextStep`: the call of a member of `node`, through type assertions and `!`.
+fn next_step(node: Node) -> Option<Node> {
+    let object = outermost(node, TYPE_WRAPPERS);
+    let member = object.parent().filter(|parent| parent.is("MemberExpression") && parent.node("object") == Some(object))?;
+    let callee = outermost(member, TYPE_WRAPPERS);
+    callee.parent().filter(|call| call.is("CallExpression") && call.node("callee") == Some(callee))
+}
+
 /// `isOutermostStep`: the call is not the object of a further call on it.
 pub fn is_outermost_step(node: Node) -> bool {
-    let Some(member) = node.parent().filter(|parent| parent.is("MemberExpression") && parent.node("object") == Some(node)) else { return true };
-    !member.parent().is_some_and(|call| call.is("CallExpression") && call.node("callee") == Some(member))
+    next_step(node).is_none()
 }
 
 /// `assignedTarget`: the variable or target a declarator or assignment gives `node` to.
@@ -88,11 +97,8 @@ fn read_chain(identifier: Node) -> Option<ChainShape> {
     let Some(mut call) = member.parent().filter(|call| call.is("CallExpression") && call.node("callee") == Some(member)) else {
         return Some(ChainShape { root: identifier, steps: Vec::new() });
     };
-    while !is_outermost_step(call) {
-        match call.parent().and_then(|member| member.parent()).filter(|next| next.is("CallExpression")) {
-            Some(next) => call = next,
-            None => break,
-        }
+    while let Some(next) = next_step(call) {
+        call = next;
     }
     Some(chain_steps(call))
 }
@@ -111,12 +117,14 @@ fn variable_chains<'s>(scopes: &Scopes<'_, 's>, variable: SymbolId) -> Option<Ve
 
 fn expanded_chain<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Option<Expanded<'s>> {
     let own = chain_steps(node);
-    let variables: Vec<SymbolId> = [Some(own.root), assigned_target(node)].into_iter().flatten().filter_map(|identifier| builder_variable(scopes, identifier)).collect();
+    let starts_query = own.steps.iter().any(|step| step.name.as_deref().is_some_and(|name| START_STEPS.contains(&name)));
+    let root = if starts_query { None } else { Some(own.root) };
+    let variables: Vec<SymbolId> = [root, assigned_target(outermost(node, TYPE_WRAPPERS))].into_iter().flatten().filter_map(|identifier| builder_variable(scopes, identifier)).collect();
     let mut related = Vec::new();
     for variable in &variables {
         related.extend(variable_chains(scopes, *variable)?.into_iter().flat_map(|chain| chain.steps));
     }
-    let Some(root_variable) = builder_variable(scopes, own.root) else { return Some(Expanded { root: own.root, steps: own.steps, related }) };
+    let Some(root_variable) = root.and_then(|root| builder_variable(scopes, root)) else { return Some(Expanded { root: own.root, steps: own.steps, related }) };
     let init = scopes.defs(root_variable).into_iter().next().and_then(|definition| definition.node.node("init"))?;
     let declared = chain_steps(init);
     if declared.steps.is_empty() {

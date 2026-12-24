@@ -55,3 +55,15 @@ func Link(target *url.URL) string {
 func Page(writer http.ResponseWriter, name string) (int, error) {
 	return fmt.Fprintf(writer, "<h1>%s</h1>", name)
 }
+
+func Usage(name string) string {
+	return "usage: " + name + " --label <label>"
+}
+
+func FormattedUsage(name string, count int) string {
+	return fmt.Sprintf("%s --title=<title> --form <form> (%d forms)", name, count)
+}
+
+func UsageInMarkup(name string) string {
+	return "--label <label> <b>" + name + "</b>" // want unescaped-html-value
+}
