@@ -7,8 +7,12 @@ import {
   chooseErrorProneJdk,
   chooseFormatterJdk,
   chooseToolJdk,
+  detektJava,
   sourceLevel,
+  structureJava,
 } from './maven-jdk.mts';
+import { javaCommand } from '../programs/java-command.mts';
+import { spawnResult } from '../../adapters/test-support/spawn-result.mts';
 import { featureVersion, jdkHomes } from './jdk-probe.mts';
 import type { FeatureJdk, Installed } from './jdk-probe.mts';
 
@@ -217,5 +221,26 @@ describe('the Java level a Maven module compiles at', () => {
         '/usr/lib/jvm or /Library/Java/JavaVirtualMachines. Install one there; the project keeps ' +
         'compiling for its own release',
     ]);
+  });
+});
+
+describe('the choice between several installed JDKs', () => {
+  it('takes the lowest that fits a tool and the newest that fits the formatter, in any order', () => {
+    const installed = [jdk(25), jdk(21)];
+    const ascending = [jdk(21), jdk(25)];
+
+    expect([
+      chooseToolJdk({ tool: 'Checkstyle', project: jdk(17), installed: ascending }),
+      chooseFormatterJdk({ tool: 'google-java-format', project: jdk(17), installed }),
+    ]).toStrictEqual([{ java: '/jdk21/bin/java' }, { java: '/jdk25/bin/java' }]);
+  });
+
+  it('runs detekt and the structure metrics on the project JDK when it serves them', () => {
+    const spawn = () => spawnResult({ status: 0, stderr: VERSION_OUTPUT('17.0.2') });
+
+    expect(detektJava({ spawn, environment: {} })).toBe(javaCommand('java'));
+    expect(structureJava({ level: undefined, spawn, environment: {} })).toStrictEqual({
+      java: javaCommand('java'),
+    });
   });
 });

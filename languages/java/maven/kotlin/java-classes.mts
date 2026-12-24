@@ -128,15 +128,6 @@ function isJavaClass(file: string): boolean {
   }
 }
 
-function destinationOf(classDirectory: string, target: string, file: string): string {
-  const base = path.resolve(target);
-  const destination = path.resolve(base, path.relative(classDirectory, file));
-  if (!destination.startsWith(base + path.sep)) {
-    throw new Error(`nitpicker will not copy the class file ${file} outside ${target}`);
-  }
-  return destination;
-}
-
 export function copyJavaClasses(classDirectory: string, target: string): string[] {
   rmSync(target, { recursive: true, force: true });
   if (!existsSync(classDirectory)) {
@@ -144,7 +135,7 @@ export function copyJavaClasses(classDirectory: string, target: string): string[
   }
   const copied = classFilesIn(classDirectory).filter(isJavaClass);
   for (const file of copied) {
-    const destination = destinationOf(classDirectory, target, file);
+    const destination = path.join(target, path.relative(classDirectory, file));
     mkdirSync(path.dirname(destination), { recursive: true });
     copyFileSync(file, destination);
   }
