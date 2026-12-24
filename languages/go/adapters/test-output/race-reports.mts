@@ -57,14 +57,13 @@ function packageEnd(name: string) {
   return name.lastIndexOf('/', end) + 1;
 }
 
-function frameOf(name: string, position: Position | undefined, module: RaceModule) {
+function frameOf(name: string, position: Position, module: RaceModule) {
   const full = name.replace(/\(\)$/u, '');
-  const file =
-    position === undefined ? undefined : relativeFile(module.root, module.path, position.file);
+  const file = relativeFile(module.root, module.path, position.file);
   return {
     function: full.slice(packageEnd(full)),
     full,
-    ...(file === undefined ? {} : { file, line: Number(position?.line) }),
+    ...(file === undefined ? {} : { file, line: Number(position.line) }),
   };
 }
 
@@ -73,9 +72,9 @@ function accessFrame(lines: readonly string[], start: number, module: RaceModule
   const stack = lines.slice(start + 1, end === -1 ? lines.length : end);
   const frames = stack.flatMap((name, index) => {
     const groups = FRAME_FILE.exec(stack[index + 1] ?? '')?.groups;
-    const position =
-      groups === undefined ? undefined : { file: groups['file'] ?? '', line: groups['line'] ?? '' };
-    return position === undefined ? [] : [frameOf(name, position, module)];
+    return groups === undefined
+      ? []
+      : [frameOf(name, { file: groups['file'] ?? '', line: groups['line'] ?? '' }, module)];
   });
   return frames.find(({ file }) => file !== undefined) ?? frames[0] ?? UNKNOWN;
 }
@@ -135,15 +134,15 @@ function identityName({ full }: RaceAccess) {
 }
 
 function raceFinding(accesses: readonly RaceAccess[], test: string): FindingRow {
-  const [first] = accesses;
+  const [first, second] = accesses;
   if (first === undefined) {
     throw new TypeError('A race report has no accesses');
   }
   const names = accesses.map(identityName).toSorted((left, right) => left.localeCompare(right));
   const found = test === '' ? '' : `, found by ${test}`;
   const pair =
-    accesses.length === 2
-      ? `${describe(first)} and ${describe(accesses[1] ?? first)}`
+    second !== undefined && accesses.length === 2
+      ? `${describe(first)} and ${describe(second)}`
       : describe(first);
   return {
     tool: RACE_TOOL,

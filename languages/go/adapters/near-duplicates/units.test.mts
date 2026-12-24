@@ -358,6 +358,16 @@ describe('less common Go shapes', () => {
       'function(none parameters block(declare(none name:a none) declare(none name:b none) evaluate(assign:=(expression:tuple(name:a name:b) call(name:g))) declare(none name:c none) evaluate(assign:=(expression:tuple(name:a name:c) call(name:g))) evaluate(call(name:h name:a name:b name:c))))',
     ],
     [
+      'a switch with no subject and a default',
+      'func F(n int) { switch { case n > 0: g(); default: h() } }',
+      'function(none parameters(parameter(type:int name:n)) block(statement:when(none statement:case(binary:>(name:n literal:0) block(evaluate(call(name:g)))) statement:else(block(evaluate(call(name:h)))))))',
+    ],
+    [
+      'a three-part loop without its first and last part',
+      'func F(n int) { for ; n > 0; { g() } }',
+      'function(none parameters(parameter(type:int name:n)) block(for(block binary:>(name:n literal:0) block block(evaluate(call(name:g))))))',
+    ],
+    [
       'named results',
       'func F() (a, b int) { return }',
       'function(type:int,int parameters block(return(none)))',

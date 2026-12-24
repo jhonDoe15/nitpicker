@@ -257,6 +257,18 @@ describe('mutant files and their runners', () => {
     ).toThrow(`../fee.go is outside ${project.projectRoot}`);
   });
 
+  it('counts a run that printed nothing as a compile error', () => {
+    const project = snapshot([]);
+    const spawn = () => ({ status: 1 });
+
+    const status = runMutant(
+      { ...project, spawn, environment: {}, settings: {} },
+      { mutant: mutant({}), directory: '0', packages: [], seconds: new Map() },
+    );
+
+    expect(status).toBe('CompileError');
+  });
+
   it('finds no runner for a file of no package', () => {
     const packages = { files: new Map(), tested: new Set<string>() };
     expect(runnersOf(new Map(), packages, 'shop/fee.go')).toEqual([]);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 import { parseCoverProfile } from './coverage-profile.mts';
-import { goBranchFindings } from './go-branch-coverage.mts';
+import { branchOutcomes, goBranchFindings } from './go-branch-coverage.mts';
 import { goCrapFindings } from './go-crap.mts';
 import type { FindingRow, Position } from '../go-types.mts';
 
@@ -263,5 +263,21 @@ describe('Go branches the profile cannot answer', () => {
       sourceLines: () => SOURCE,
     });
     expect(new Set(findings.map(({ identity }) => identity)).size).toBe(2);
+  });
+});
+
+describe('the label of a long Go branch arm', () => {
+  it('is cut after sixty characters', () => {
+    const branch = {
+      file: 'shop/grade.go',
+      function: 'Grade',
+      at: at(1, 1),
+      arms: [arm(`${'a'.repeat(60)}b`, at(1, 1))],
+    };
+    const block = { start: at(1, 1), end: at(2, 1), statements: 1, count: 2 };
+
+    expect(branchOutcomes(branch, [block], { counted: true })).toEqual([
+      { label: `${'a'.repeat(60)}… (line 1)`, count: 2 },
+    ]);
   });
 });
