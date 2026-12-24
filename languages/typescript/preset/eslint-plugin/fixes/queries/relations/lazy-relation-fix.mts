@@ -17,21 +17,6 @@ function nameOfElement(element: TSESTree.Node | undefined): string | undefined {
     : undefined;
 }
 
-function loadedNames(relations: TSESTree.Node | undefined): string[] | undefined {
-  if (relations === undefined) {
-    return [];
-  }
-  if (relations.type === AST_NODE_TYPES.ArrayExpression) {
-    const names = relations.elements.map((element) => nameOfElement(element ?? undefined));
-    return names.every((name) => name !== undefined) ? names : undefined;
-  }
-  if (isPlainObject(relations)) {
-    const names = relations.properties.map((property) => keyName(property));
-    return names.every((name) => name !== undefined) ? names : undefined;
-  }
-  return undefined;
-}
-
 function crowded(relation: Relation, loaded: readonly string[]): boolean {
   const { shape } = relation;
   if (shape === undefined) {
@@ -50,8 +35,9 @@ function arrayPlan(
   name: string,
 ): FixPlan | undefined {
   const last = relations.elements.at(-1);
-  const quote = last === null || last === undefined ? "'" : context.sourceCode.getText(last)[0];
-  const text = `${quote ?? "'"}${name}${quote ?? "'"}`;
+  const quote =
+    last === null || last === undefined ? "'" : context.sourceCode.getText(last).charAt(0);
+  const text = `${quote}${name}${quote}`;
   if (last === null || last === undefined) {
     return hasCommentIn(context.sourceCode, relations.range)
       ? undefined
@@ -60,40 +46,58 @@ function arrayPlan(
   return inserting(last.range[1], `, ${text}`);
 }
 
-function relationsPlan(
-  context: Context,
-  relations: TSESTree.Node,
-  name: string,
-): FixPlan | undefined {
-  if (relations.type === AST_NODE_TYPES.ArrayExpression) {
-    return arrayPlan(context, relations, name);
-  }
-  return isPlainObject(relations)
-    ? addingProperty(context.sourceCode, relations, `${name}: true`)
-    : undefined;
-}
+type Extension = {
+  readonly loaded: readonly string[];
+  readonly plan: FixPlan | undefined;
+};
 
-function optionsPlan(
+function extension(
   context: Context,
   options: TSESTree.ObjectExpression,
   name: string,
-): FixPlan | undefined {
-  const keys = options.properties.map((property) => keyName(property));
-  if (keys.some((key) => key === undefined || BLOCKING_KEYS.has(key))) {
+): Extension | undefined {
+  const { sourceCode } = context;
+  const value = options.properties.find(
+    (each): each is TSESTree.Property => keyName(each) === RELATIONS,
+  )?.value;
+  if (value === undefined) {
+    const plan = addingProperty(sourceCode, options, `${RELATIONS}: ['${name}']`);
+    return { loaded: [], plan };
+  }
+  if (value.type === AST_NODE_TYPES.ArrayExpression) {
+    const loaded = value.elements.map((element) => nameOfElement(element ?? undefined));
+    return loaded.every((each) => each !== undefined)
+      ? { loaded, plan: arrayPlan(context, value, name) }
+      : undefined;
+  }
+  if (!isPlainObject(value)) {
     return undefined;
   }
-  const property = options.properties.find((each) => keyName(each) === RELATIONS);
-  if (property === undefined) {
-    return addingProperty(context.sourceCode, options, `${RELATIONS}: ['${name}']`);
-  }
-  return property.type === AST_NODE_TYPES.Property
-    ? relationsPlan(context, property.value, name)
-    : undefined;
+  const loaded = value.properties.map((property) => String(keyName(property)));
+  return { loaded, plan: addingProperty(sourceCode, value, `${name}: true`) };
 }
 
-function relationsOf(options: TSESTree.ObjectExpression): TSESTree.Node | undefined {
-  const property = options.properties.find((each) => keyName(each) === RELATIONS);
-  return property?.type === AST_NODE_TYPES.Property ? property.value : undefined;
+function isBlocked({ properties }: TSESTree.ObjectExpression): boolean {
+  return properties.some((property) => BLOCKING_KEYS.has(String(keyName(property))));
+}
+
+function isEligible({ call, method, options }: QueryOrigin, name: string): boolean {
+  return (
+    FINDERS.has(method) &&
+    IDENTIFIER.test(name) &&
+    call.arguments.length <= options + 1 &&
+    call.arguments.every((argument) => argument.type !== AST_NODE_TYPES.SpreadElement)
+  );
+}
+
+function appendedOptions(
+  context: Context,
+  { call, options }: QueryOrigin,
+  relation: Relation,
+): FixPlan | undefined {
+  return call.arguments.length === options && !crowded(relation, [])
+    ? appendingArgument(context.sourceCode, call, `{ ${RELATIONS}: ['${relation.relation}'] }`)
+    : undefined;
 }
 
 export function lazyRelationFix(
@@ -101,22 +105,18 @@ export function lazyRelationFix(
   query: QueryOrigin,
   relation: Relation,
 ): FixPlan | undefined {
-  const { call, method, options: index } = query;
+  const { call, options: index } = query;
   const name = relation.relation;
-  if (!FINDERS.has(method) || !IDENTIFIER.test(name) || call.arguments.length > index + 1) {
-    return undefined;
-  }
-  if (call.arguments.some((argument) => argument.type === AST_NODE_TYPES.SpreadElement)) {
+  if (!isEligible(query, name)) {
     return undefined;
   }
   const options = call.arguments[index];
   if (options === undefined) {
-    return call.arguments.length === index && !crowded(relation, [])
-      ? appendingArgument(context.sourceCode, call, `{ ${RELATIONS}: ['${name}'] }`)
-      : undefined;
+    return appendedOptions(context, query, relation);
   }
-  const loaded = isPlainObject(options) ? loadedNames(relationsOf(options)) : undefined;
-  return !isPlainObject(options) || loaded === undefined || crowded(relation, loaded)
-    ? undefined
-    : optionsPlan(context, options, name);
+  if (!isPlainObject(options) || isBlocked(options)) {
+    return undefined;
+  }
+  const found = extension(context, options, name);
+  return found === undefined || crowded(relation, found.loaded) ? undefined : found.plan;
 }

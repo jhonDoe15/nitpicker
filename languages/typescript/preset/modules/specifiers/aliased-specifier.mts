@@ -11,13 +11,11 @@ type Captures = {
 
 function capturesOf(match: string, rest: readonly unknown[]): Captures {
   const at = rest.findIndex((value) => typeof value === 'number');
-  const offset = rest[at];
-  const text = rest[at + 1];
   return {
     match,
     groups: rest.slice(0, at),
-    offset: typeof offset === 'number' ? offset : 0,
-    text: typeof text === 'string' ? text : '',
+    offset: Number(rest[at]),
+    text: String(rest[at + 1]),
   };
 }
 

@@ -61,3 +61,7 @@ describe('source paths under the project root', () => {
     expect(layout.isSourceFile('scripts/build.js')).toBe(true);
   });
 });
+
+it('keeps the longer root when a shorter one that also holds the file follows it', () => {
+  expect(rootOf(['src/main', 'src'], 'src/main/a.ts')).toBe('src/main');
+});

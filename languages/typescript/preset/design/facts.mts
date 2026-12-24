@@ -20,7 +20,7 @@ import type { DesignContext, DesignLayout, Frameworks } from './typed/views.mts'
 import type { PackagesInfo } from '../unused-api/workspace/workspace-types.mts';
 
 function projectModuleTest(options: TypeScript.CompilerOptions): (specifier: string) => boolean {
-  const patterns = Object.keys(options.paths ?? {}).map((pattern) =>
+  const patterns = Object.keys({ ...options.paths }).map((pattern) =>
     pattern.endsWith('*') ? pattern.slice(0, -1) : pattern,
   );
   return (specifier: string) =>

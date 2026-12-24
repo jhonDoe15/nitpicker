@@ -88,3 +88,22 @@ describe('the vitest console reporter', () => {
     expect(existsSync(reportPath)).toBe(false);
   });
 });
+
+describe('what the vitest console reporter leaves out', () => {
+  it('ignores output logged before the run starts and output without a message', () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'reporter-empty-'));
+    const reportPath = path.join(directory, 'report.json');
+    vi.stubEnv(REPORT_VARIABLE, reportPath);
+    const reporter = testConsoleReporter();
+
+    reporter.onUserConsoleLog({ type: 'stderr', content: 'too early' });
+    reporter.onInit({ config: { root: ROOT }, state: { getReportedEntityById: () => undefined } });
+    reporter.onUserConsoleLog({ type: 'stderr', content: '-----\n' });
+    reporter.onTestRunEnd();
+    const written = parseJson(readFileSync(reportPath, 'utf8'));
+    vi.unstubAllEnvs();
+    rmSync(directory, { recursive: true, force: true });
+
+    expect(listOf(fieldOf(written, 'entries'))).toEqual([]);
+  });
+});

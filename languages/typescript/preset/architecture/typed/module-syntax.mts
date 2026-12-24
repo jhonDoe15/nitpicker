@@ -60,6 +60,19 @@ export function staticCallName(expression: TypeScript.Expression): string | unde
   return undefined;
 }
 
+function requireAssignmentOf(
+  node: TypeScript.Node,
+): { readonly specifier: TypeScript.Node | undefined; readonly form: string } | undefined {
+  if (
+    ts.isImportEqualsDeclaration(node) &&
+    !node.isTypeOnly &&
+    ts.isExternalModuleReference(node.moduleReference)
+  ) {
+    return { specifier: node.moduleReference.expression, form: REQUIRE };
+  }
+  return undefined;
+}
+
 export function moduleDependencyOf(
   node: TypeScript.Node,
 ): { readonly specifier: TypeScript.Node | undefined; readonly form: string } | undefined {
@@ -73,12 +86,5 @@ export function moduleDependencyOf(
   ) {
     return { specifier: node.moduleSpecifier, form: 'export' };
   }
-  if (
-    ts.isImportEqualsDeclaration(node) &&
-    !node.isTypeOnly &&
-    ts.isExternalModuleReference(node.moduleReference)
-  ) {
-    return { specifier: node.moduleReference.expression, form: REQUIRE };
-  }
-  return undefined;
+  return requireAssignmentOf(node);
 }

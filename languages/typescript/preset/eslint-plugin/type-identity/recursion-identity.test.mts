@@ -71,4 +71,18 @@ describe('giveEachInstantiationItsOwnIdentity', () => {
     expect(identityOf(checker, type)).not.toBe(before);
     expect(identityOf(checker, type)).toBe(identityOf(checker, type));
   });
+
+  it('still answers after the checker lost its scope', () => {
+    const program = programOf('export const n = 1;\n');
+    const checker = program.getTypeChecker();
+    const [type] = typesOf(program);
+    giveEachInstantiationItsOwnIdentity(program);
+    for (const key of Object.getOwnPropertySymbols(checker)) {
+      if (Reflect.get(checker, key) instanceof WeakMap) {
+        Reflect.deleteProperty(checker, key);
+      }
+    }
+
+    expect(identityOf(checker, type)).not.toBe(identityOf(checker, type));
+  });
 });

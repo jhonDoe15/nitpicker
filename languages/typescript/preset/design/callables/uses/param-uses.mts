@@ -1,6 +1,6 @@
 import type TypeScript from 'typescript';
 import { fieldOf } from '../../../../../../shared/values/readers.mts';
-import { ts, chainOf } from '../../syntax/typed.mts';
+import { ts, chainEnd } from '../../syntax/typed.mts';
 import { accessedName, enclosingClosure, isWrapper, staticName } from '../../syntax/nodes.mts';
 import { acceptsPosition, declaredParameters, parameterInfo } from '../signature/params.mts';
 import { symbolOf } from '../scope.mts';
@@ -14,10 +14,7 @@ type Use = { field?: string; opaque?: true; pattern?: Pattern; forward?: Forward
 const TRACKED_KINDS = new Set(['class', 'data', 'interface']);
 
 function skipWrappers(node: TypeScript.Node): TypeScript.Node {
-  return (
-    chainOf(node, (current) => (isWrapper(current.parent) ? current.parent : undefined)).at(-1) ??
-    node
-  );
+  return chainEnd(node, (current) => (isWrapper(current.parent) ? current.parent : undefined));
 }
 
 function patternFields(pattern: TypeScript.ObjectBindingPattern): Pattern {
@@ -48,12 +45,28 @@ function forwardUse(
   return known && acceptsPosition(site, position) ? { target: site.id, position } : undefined;
 }
 
+function memberUse(
+  access: TypeScript.PropertyAccessExpression | TypeScript.ElementAccessExpression,
+  node: TypeScript.Node,
+): Use {
+  const name = accessedName(access);
+  return access.expression === node && name !== undefined ? { field: name } : { opaque: true };
+}
+
+function argumentUse(
+  scope: Scope,
+  call: TypeScript.CallExpression | TypeScript.NewExpression,
+  node: TypeScript.Node,
+): Use {
+  const forward = forwardUse(scope, call, node);
+  return forward === undefined ? { opaque: true } : { forward };
+}
+
 function classify(scope: Scope, reference: TypeScript.Node): Use {
   const node = skipWrappers(reference);
   const parent = node.parent;
-  const name = accessedName(parent);
   if (ts.isPropertyAccessExpression(parent) || ts.isElementAccessExpression(parent)) {
-    return parent.expression === node && name !== undefined ? { field: name } : { opaque: true };
+    return memberUse(parent, node);
   }
   if (
     ts.isVariableDeclaration(parent) &&
@@ -63,8 +76,7 @@ function classify(scope: Scope, reference: TypeScript.Node): Use {
     return { pattern: patternFields(parent.name) };
   }
   if (ts.isCallExpression(parent) || ts.isNewExpression(parent)) {
-    const forward = forwardUse(scope, parent, node);
-    return forward === undefined ? { opaque: true } : { forward };
+    return argumentUse(scope, parent, node);
   }
   return { opaque: true };
 }
@@ -79,30 +91,28 @@ function referencesTo(scope: Scope, symbol: TypeScript.Symbol): TypeScript.Ident
   );
 }
 
+function fieldsUsed({ field, pattern }: Use): string[] {
+  return [...(field === undefined ? [] : [field]), ...(pattern?.fields ?? [])];
+}
+
+function hidesFields({ opaque, pattern }: Use): boolean {
+  return opaque === true || pattern?.opaque === true;
+}
+
 function summarize(scope: Scope, references: readonly TypeScript.Node[]) {
-  const fields = new Set<string>();
-  const forwards: Forward[] = [];
-  let opaque = false;
-  for (const reference of references) {
-    const use = classify(scope, reference);
-    opaque = opaque || use.opaque === true || enclosingClosure(reference) !== scope.site.node;
-    if (use.field !== undefined) {
-      fields.add(use.field);
-    }
-    for (const field of use.pattern?.fields ?? []) {
-      fields.add(field);
-    }
-    opaque = opaque || use.pattern?.opaque === true;
-    if (use.forward !== undefined) {
-      forwards.push(use.forward);
-    }
-  }
+  const uses = references.map((reference) => classify(scope, reference));
+  const escaped = references.some((reference) => enclosingClosure(reference) !== scope.site.node);
+  const forwards = uses.flatMap(({ forward }) => (forward === undefined ? [] : [forward]));
   const unique = [
     ...new Map(
       forwards.map((forward) => [`${forward.target}@${String(forward.position)}`, forward]),
     ).values(),
   ];
-  return { fields: [...fields], forwards: unique, opaque };
+  return {
+    fields: [...new Set(uses.flatMap(fieldsUsed))],
+    forwards: unique,
+    opaque: escaped || uses.some(hidesFields),
+  };
 }
 
 function isParameterProperty(parameter: TypeScript.ParameterDeclaration): boolean {

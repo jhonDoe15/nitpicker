@@ -97,6 +97,15 @@ describe('guarded upstream fixes', () => {
     expect(copy).not.toBe(original);
   });
 
+  it.each([
+    ['has no rules', { meta: { name: 'demo' } }],
+    ['does not have the guarded rule', { rules: {} }],
+  ])('keeps the rules of a plugin that %s', (_case, original) => {
+    const [entry] = guardedEntries([{ plugins: { demo: original } }], TABLE);
+
+    expect(demoOf(entry)).toStrictEqual({ rules: undefined, ...original });
+  });
+
   it('leaves the plugins of other namespaces and entries without plugins alone', () => {
     const other = plugin();
     expect(guardedEntries([{ plugins: { other } }, { rules: {} }], TABLE)).toEqual([

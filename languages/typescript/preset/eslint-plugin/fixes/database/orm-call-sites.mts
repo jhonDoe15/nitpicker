@@ -37,16 +37,16 @@ export function boundFamily(scope: ModuleScope, callee: TSESTree.Node): Family |
   return fromPackage ? family : undefined;
 }
 
-function superClassOf(node: TSESTree.Node): TSESTree.Node | undefined {
-  const owner = ancestorsOf(node).find(
-    (ancestor) =>
-      ancestor.type === AST_NODE_TYPES.ClassDeclaration ||
-      ancestor.type === AST_NODE_TYPES.ClassExpression,
+function isClass(
+  node: TSESTree.Node,
+): node is TSESTree.ClassDeclaration | TSESTree.ClassExpression {
+  return (
+    node.type === AST_NODE_TYPES.ClassDeclaration || node.type === AST_NODE_TYPES.ClassExpression
   );
-  return owner?.type === AST_NODE_TYPES.ClassDeclaration ||
-    owner?.type === AST_NODE_TYPES.ClassExpression
-    ? (owner.superClass ?? undefined)
-    : undefined;
+}
+
+function superClassOf(node: TSESTree.Node): TSESTree.Node | undefined {
+  return ancestorsOf(node).find(isClass)?.superClass ?? undefined;
 }
 
 export function optionsFamily(

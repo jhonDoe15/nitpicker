@@ -19,10 +19,10 @@ export type ClassMeasure = {
 
 type ClassNode = TypeScript.ClassDeclaration | TypeScript.ClassExpression;
 
-function hasModifier(node: TypeScript.Node, kind: TypeScript.SyntaxKind): boolean {
-  return (ts.canHaveModifiers(node) ? (ts.getModifiers(node) ?? []) : []).some(
-    (modifier) => modifier.kind === kind,
-  );
+type KeywordMember = TypeScript.MethodDeclaration | TypeScript.PropertyDeclaration;
+
+function hasKeyword(member: KeywordMember, kind: TypeScript.SyntaxKind): boolean {
+  return member.modifiers?.some((modifier) => modifier.kind === kind) === true;
 }
 
 function isOverloadSignature(
@@ -32,7 +32,7 @@ function isOverloadSignature(
   return (
     ts.isMethodDeclaration(member) &&
     member.body === undefined &&
-    !hasModifier(member, ts.SyntaxKind.AbstractKeyword) &&
+    !hasKeyword(member, ts.SyntaxKind.AbstractKeyword) &&
     next !== undefined &&
     ts.isMethodDeclaration(next) &&
     next.name.getText() === member.name.getText()
@@ -64,7 +64,7 @@ function isParameterProperty(parameter: TypeScript.ParameterDeclaration): boolea
 function instanceFields(members: readonly TypeScript.ClassElement[]): number {
   const declared = members.filter(
     (member) =>
-      ts.isPropertyDeclaration(member) && !hasModifier(member, ts.SyntaxKind.StaticKeyword),
+      ts.isPropertyDeclaration(member) && !hasKeyword(member, ts.SyntaxKind.StaticKeyword),
   );
   const constructors = members.filter(
     (member): member is TypeScript.ConstructorDeclaration =>

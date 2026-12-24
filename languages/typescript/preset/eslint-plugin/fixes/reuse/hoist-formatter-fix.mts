@@ -122,21 +122,18 @@ function isModuleFile(program: TSESTree.Program): boolean {
   );
 }
 
-export function hoistFormatterFix(sourceCode: SourceCode, call: Call): Hoist | undefined {
-  const type = formatterType(call);
-  const base = type === undefined ? undefined : NAMES[type];
+function isHoistable(sourceCode: SourceCode, call: Call, type: string): boolean {
+  return (
+    isModuleFile(sourceCode.ast) &&
+    !hasCommentIn(sourceCode, call.range) &&
+    !insideTry(call) &&
+    validArguments(type, call) &&
+    intlOnlyConstructed(sourceCode)
+  );
+}
+
+function hoisted(sourceCode: SourceCode, call: Call, base: string): Hoist | undefined {
   const program = sourceCode.ast;
-  if (
-    type === undefined ||
-    base === undefined ||
-    !isModuleFile(program) ||
-    hasCommentIn(sourceCode, call.range) ||
-    insideTry(call) ||
-    !validArguments(type, call) ||
-    !intlOnlyConstructed(sourceCode)
-  ) {
-    return undefined;
-  }
   const uses = usesOf(sourceCode, call);
   const name =
     uses === undefined
@@ -156,4 +153,13 @@ export function hoistFormatterFix(sourceCode: SourceCode, call: Call): Hoist | u
     ...(uses.removal === undefined ? [] : [uses.removal]),
   ]);
   return plan === undefined ? undefined : { name, plan };
+}
+
+export function hoistFormatterFix(sourceCode: SourceCode, call: Call): Hoist | undefined {
+  const type = formatterType(call);
+  const base = type === undefined ? undefined : NAMES[type];
+  if (type === undefined || base === undefined || !isHoistable(sourceCode, call, type)) {
+    return undefined;
+  }
+  return hoisted(sourceCode, call, base);
 }

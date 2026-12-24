@@ -94,7 +94,7 @@ function filesSettingDefaults(projectRoot: string): string[] {
 
 function setsAxiosDefaults(text: string): boolean {
   return [...text.matchAll(AXIOS_BINDING)].some((match) => {
-    const name = match[1] ?? match[2] ?? '';
+    const name = String(match[1] ?? match[2]);
     return new RegExp(
       `\\b${escapeRegExp(name)}\\.defaults\\.timeout\\s*=\\s*${NOT_ZERO}`,
       'u',

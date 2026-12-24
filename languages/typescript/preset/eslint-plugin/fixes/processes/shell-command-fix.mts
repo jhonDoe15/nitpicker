@@ -58,7 +58,7 @@ function pushPieces(words: Word[], text: string): void {
 function wordsOf(template: TSESTree.TemplateLiteral): Word[] {
   const words: Word[] = [[]];
   for (const [index, quasi] of template.quasis.entries()) {
-    pushPieces(words, quasi.value.cooked ?? '');
+    pushPieces(words, String(quasi.value.cooked));
     const expression = template.expressions[index];
     if (expression !== undefined) {
       words.at(-1)?.push({ expression });
@@ -114,6 +114,17 @@ function acceptsRest(call: TSESTree.CallExpression): boolean {
   });
 }
 
+function cleanWords(
+  sourceCode: SourceCode,
+  call: TSESTree.CallExpression,
+  template: TSESTree.TemplateLiteral,
+): Word[] | undefined {
+  const words = wordsOf(template);
+  return words.length > 0 && isCleanText(words) && !hasCommentIn(sourceCode, call.range)
+    ? words
+    : undefined;
+}
+
 export function execFileFix(
   sourceCode: SourceCode,
   call: TSESTree.CallExpression,
@@ -128,12 +139,9 @@ export function execFileFix(
   ) {
     return undefined;
   }
-  const words = wordsOf(template);
+  const words = cleanWords(sourceCode, call, template);
   const callee = renamedCallee(sourceCode, call.callee, { name, target });
-  if (words.length === 0 || !isCleanText(words) || callee === undefined) {
-    return undefined;
-  }
-  if (hasCommentIn(sourceCode, call.range)) {
+  if (words === undefined || callee === undefined) {
     return undefined;
   }
   const [program = [], ...rest] = words;
@@ -145,12 +153,17 @@ export function execFileFix(
   ];
 }
 
-function literalWords(command: TSESTree.Node | undefined): string[] | undefined {
-  const text = command?.type === AST_NODE_TYPES.Literal ? command.value : undefined;
+type LiteralCommand = { readonly range: TSESTree.Range; readonly words: readonly string[] };
+
+function literalCommand(command: TSESTree.Node | undefined): LiteralCommand | undefined {
+  if (command?.type !== AST_NODE_TYPES.Literal) {
+    return undefined;
+  }
+  const { value: text, range } = command;
   if (typeof text !== 'string' || SHELL_SYNTAX.test(text) || text.trim() === '') {
     return undefined;
   }
-  return text.trim().split(/\s+/u);
+  return { range, words: text.trim().split(/\s+/u) };
 }
 
 function shellProperty(options: TSESTree.Node | undefined): TSESTree.Property | undefined {
@@ -181,37 +194,39 @@ function isPlainList(list: TSESTree.Node | undefined): boolean {
   );
 }
 
+function keepsProgram(words: readonly string[], list: TSESTree.Node | undefined): boolean {
+  const hasList = list?.type === AST_NODE_TYPES.ArrayExpression;
+  return (
+    isPlainList(list) &&
+    !words.slice(0, 1).some((program) => program.includes('=')) &&
+    (!hasList || words.length === 1)
+  );
+}
+
 export function dropShellFix(
   sourceCode: SourceCode,
   call: TSESTree.CallExpression,
 ): ReportFix | undefined {
   const [command, second, third] = call.arguments;
-  const words = literalWords(command);
+  const literal = literalCommand(command);
   const hasList = second?.type === AST_NODE_TYPES.ArrayExpression;
   const options = hasList ? third : second;
-  const listIsPlain = isPlainList(second);
-  const program = words?.[0];
-  const keepsProgram =
-    words !== undefined &&
-    program !== undefined &&
-    !program.includes('=') &&
-    (!hasList || words.length === 1);
   const removal = shellRemoval(sourceCode, options);
   if (
     removal === undefined ||
     !isPlainObject(options) ||
-    !listIsPlain ||
-    !keepsProgram ||
-    command === undefined
+    literal === undefined ||
+    !keepsProgram(literal.words, second)
   ) {
     return undefined;
   }
-  if (hasList || words.length === 1) {
+  if (literal.words.length === 1) {
     return removal;
   }
-  const list = words.slice(1).map(quoted).join(', ');
+  const program = literal.words.slice(0, 1).map(quoted).join('');
+  const list = literal.words.slice(1).map(quoted).join(', ');
   return (fixer) => [
-    fixer.replaceTextRange(command.range, `${quoted(program)}, [${list}]`),
+    fixer.replaceTextRange(literal.range, `${program}, [${list}]`),
     ...[removal(fixer)].flat(),
   ];
 }

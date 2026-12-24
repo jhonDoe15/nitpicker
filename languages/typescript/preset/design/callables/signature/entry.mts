@@ -1,7 +1,7 @@
 import type TypeScript from 'typescript';
 import { ts } from '../../syntax/typed.mts';
 import { heritageClausesOf } from '../../syntax/nodes.mts';
-import type { Site, State } from '../../design-types.mts';
+import type { Site, SiteMember, State } from '../../design-types.mts';
 
 const OBJECT_MEMBERS = new Set(['toString', 'toJSON', 'valueOf', 'equals']);
 
@@ -10,8 +10,9 @@ function hasDecorators(node: TypeScript.Node): boolean {
 }
 
 function inheritsMember({ checker }: Pick<State, 'checker'>, site: Site): boolean {
-  const clauses = site.classEntry === undefined ? [] : heritageClausesOf(site.classEntry.node);
-  return clauses
+  return [site.classEntry]
+    .filter((entry) => entry !== undefined)
+    .flatMap((entry) => heritageClausesOf(entry.node))
     .flatMap(({ types }) => types)
     .some((type) => checker.getTypeAtLocation(type).getProperty(site.name) !== undefined);
 }
@@ -20,11 +21,7 @@ function isLanguageHook(site: Site): boolean {
   return site.name.startsWith('[Symbol.');
 }
 
-function isMemberEntry(state: State, site: Site): boolean {
-  const { member } = site;
-  if (member === undefined) {
-    return false;
-  }
+function isMemberEntry(state: State, site: Site, member: SiteMember): boolean {
   if (ts.getEffectiveModifierFlags(member) & ts.ModifierFlags.Override) {
     return true;
   }
@@ -56,7 +53,7 @@ export function isEntry(state: State, site: Site): boolean {
     return true;
   }
   if (site.member !== undefined) {
-    return isMemberEntry(state, site);
+    return isMemberEntry(state, site, site.member);
   }
   return site.name === 'main' || isFrameworkDefault(state, site);
 }

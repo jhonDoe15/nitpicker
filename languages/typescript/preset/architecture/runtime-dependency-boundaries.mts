@@ -232,6 +232,10 @@ export function analyzeRuntimeBoundaries(
   };
 }
 
+export function boundaryExitCode(findings: readonly unknown[]): number {
+  return findings.length === 0 ? 0 : 1;
+}
+
 if (
   process.argv[1] !== undefined &&
   pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url
@@ -241,7 +245,7 @@ if (
       path.resolve(process.argv[2] ?? defaultResolvedLayout.sourceRoot),
     );
     process.stdout.write(formatOutput(JSON.stringify(report, null, 2)) + '\n');
-    process.exitCode = report.findings.length === 0 ? 0 : 1;
+    process.exitCode = boundaryExitCode(report.findings);
   } catch (error) {
     process.stderr.write(formatOutput(error) + '\n');
     process.exitCode = 2;

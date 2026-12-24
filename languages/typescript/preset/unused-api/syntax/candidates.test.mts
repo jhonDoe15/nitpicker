@@ -61,7 +61,10 @@ describe('the syntax pre-pass', () => {
       ),
       checkable('run.ts', 'export const run = (config: RunConfig) => config;\n'),
       checkable('run.ts', 'export const sum = (a: number, b: number) => a + b;\n'),
-    ]).toEqual([true, true, true, false]);
+      checkable('run.ts', 'export const run = (input: api.RunOptions) => input;\n'),
+      checkable('run.ts', 'export const run = (input: RunOptions) => input;\n'),
+      checkable('run.ts', 'export const run = (input: number) => input;\n'),
+    ]).toEqual([true, true, true, false, true, true, false]);
   });
 
   it('lists the function a default export names, and not an export equals', () => {

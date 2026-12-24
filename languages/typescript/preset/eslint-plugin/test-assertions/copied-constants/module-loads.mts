@@ -25,28 +25,36 @@ function keyName(key: TSESTree.Node): string {
   return key.type === AST_NODE_TYPES.Identifier ? key.name : String(Reflect.get(key, 'value'));
 }
 
+function destructuringPattern(
+  load: TSESTree.CallExpression | TSESTree.ImportExpression,
+): TSESTree.ObjectPattern | undefined {
+  const holder = load.parent.type === AST_NODE_TYPES.AwaitExpression ? load.parent : load;
+  const { parent } = holder;
+  if (parent.type !== AST_NODE_TYPES.VariableDeclarator) {
+    return undefined;
+  }
+  return parent.id.type === AST_NODE_TYPES.ObjectPattern ? parent.id : undefined;
+}
+
+function boundEntry(
+  property: TSESTree.ObjectPattern['properties'][number],
+): readonly [string, string] | undefined {
+  if (property.type !== AST_NODE_TYPES.Property || property.computed) {
+    return undefined;
+  }
+  const { value } = property;
+  const bound = value.type === AST_NODE_TYPES.AssignmentPattern ? value.left : value;
+  return bound.type === AST_NODE_TYPES.Identifier ? [keyName(property.key), bound.name] : undefined;
+}
+
 function boundNames(
   load: TSESTree.CallExpression | TSESTree.ImportExpression,
 ): Map<string, string[]> {
-  const holder = load.parent.type === AST_NODE_TYPES.AwaitExpression ? load.parent : load;
-  const { parent } = holder;
-  if (parent.type !== AST_NODE_TYPES.VariableDeclarator || parent.init !== holder) {
-    return new Map();
-  }
-  if (parent.id.type !== AST_NODE_TYPES.ObjectPattern) {
-    return new Map();
-  }
   const names = new Map<string, string[]>();
-  for (const property of parent.id.properties) {
-    const local = property.type === AST_NODE_TYPES.Property ? property.value : undefined;
-    const bound = local?.type === AST_NODE_TYPES.AssignmentPattern ? local.left : local;
-    if (
-      bound?.type === AST_NODE_TYPES.Identifier &&
-      property.type === AST_NODE_TYPES.Property &&
-      !property.computed
-    ) {
-      const name = keyName(property.key);
-      addToGroup(names, name, bound.name);
+  for (const property of destructuringPattern(load)?.properties ?? []) {
+    const entry = boundEntry(property);
+    if (entry !== undefined) {
+      addToGroup(names, ...entry);
     }
   }
   return names;
@@ -54,6 +62,15 @@ function boundNames(
 
 function boundLoad(specifier: string, names: Map<string, string[]>): ModuleLoad {
   return { specifier, names, whole: names.size === 0 };
+}
+
+function importEqualsLoad(node: TSESTree.TSImportEqualsDeclaration): ModuleLoad | undefined {
+  const reference = node.moduleReference;
+  const specifier =
+    reference.type === AST_NODE_TYPES.TSExternalModuleReference && node.importKind !== 'type'
+      ? literalText(reference.expression)
+      : undefined;
+  return specifier === undefined ? undefined : { specifier, names: new Map(), whole: true };
 }
 
 export function loadedModule(
@@ -64,12 +81,7 @@ export function loadedModule(
     return specifier === undefined ? undefined : boundLoad(specifier, boundNames(node));
   }
   if (node.type === AST_NODE_TYPES.TSImportEqualsDeclaration) {
-    const reference = node.moduleReference;
-    const specifier =
-      reference.type === AST_NODE_TYPES.TSExternalModuleReference && node.importKind !== 'type'
-        ? literalText(reference.expression)
-        : undefined;
-    return specifier === undefined ? undefined : { specifier, names: new Map(), whole: true };
+    return importEqualsLoad(node);
   }
   const specifier = isLoadCall(node.callee) ? literalText(node.arguments[0]) : undefined;
   return specifier === undefined ? undefined : boundLoad(specifier, boundNames(node));

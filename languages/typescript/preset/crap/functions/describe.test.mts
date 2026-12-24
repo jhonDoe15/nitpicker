@@ -66,6 +66,31 @@ describe('function descriptors', () => {
     ]);
   });
 
+  it('names functions assigned to this, super, a variable and nested object containers', () => {
+    const source = [
+      'class Child extends Base {',
+      '  bind() { this.handler = () => 1; super.hook = () => 2; }',
+      '  map = { run() { return 3; } };',
+      '}',
+      'let later;',
+      'later = () => 4;',
+      "unknownCall()['key'] = () => 5;",
+      'holder.config = { run() { return 6; } };',
+      'namespace Space { export function inner() { return 7; } }',
+    ].join('\n');
+
+    expect(describeSource(source).map(([name]) => name)).toEqual([
+      'Child.bind',
+      'this.handler',
+      'super.hook',
+      'Child.map.run',
+      'later',
+      '<assigned>',
+      'holder.config.run',
+      'inner',
+    ]);
+  });
+
   it('counts branches, loops, catches, cases, short circuits and optional chains but not nested functions', () => {
     const source = [
       'function measured(a, b, items) {',

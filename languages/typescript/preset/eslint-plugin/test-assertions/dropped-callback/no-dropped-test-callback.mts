@@ -86,16 +86,13 @@ function declaredOutsideTests(
   { checker, services }: Views,
   call: TSESTree.CallExpression,
 ): boolean {
-  const declaration = checker.getResolvedSignature(
-    services.esTreeNodeToTSNodeMap.get(call),
-  )?.declaration;
-  if (declaration === undefined) {
-    return false;
-  }
+  const source = checker
+    .getResolvedSignature(services.esTreeNodeToTSNodeMap.get(call))
+    ?.declaration?.getSourceFile().fileName;
   const config = services.program.getCompilerOptions()['configFilePath'];
   const root =
     typeof config === 'string' ? path.dirname(config) : services.program.getCurrentDirectory();
-  return isOutsideTests(path.relative(root, declaration.getSourceFile().fileName));
+  return source !== undefined && isOutsideTests(path.relative(root, source));
 }
 
 function isPlainFunction(type: TypeScript.Type): boolean {
@@ -111,6 +108,18 @@ function returnsVoid(contextual: TypeScript.Type | undefined): boolean {
   );
 }
 
+function handsBackNothingToCall(
+  views: Views,
+  call: TSESTree.CallExpression,
+  returned: TypeScript.Type,
+): boolean {
+  return (
+    CLEANUP_TYPES.test(returned.aliasSymbol?.name ?? '') ||
+    (isVoidThunk(returned) && takesCallback(views, call)) ||
+    declaredOutsideTests(views, call)
+  );
+}
+
 function returnsFunction(views: Views, call: TSESTree.CallExpression): boolean {
   const { checker, services } = views;
   if (
@@ -120,12 +129,7 @@ function returnsFunction(views: Views, call: TSESTree.CallExpression): boolean {
     return false;
   }
   const returned = checker.getTypeAtLocation(services.esTreeNodeToTSNodeMap.get(call));
-  return (
-    isPlainFunction(returned) &&
-    !CLEANUP_TYPES.test(returned.aliasSymbol?.name ?? '') &&
-    !(isVoidThunk(returned) && takesCallback(views, call)) &&
-    !declaredOutsideTests(views, call)
-  );
+  return isPlainFunction(returned) && !handsBackNothingToCall(views, call, returned);
 }
 
 export const rule: TSESLint.RuleModule<'dropped', [], Docs> = {

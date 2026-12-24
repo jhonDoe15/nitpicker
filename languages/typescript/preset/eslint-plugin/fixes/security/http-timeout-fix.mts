@@ -35,29 +35,39 @@ function withDeadline(
   return hasDeadline ? undefined : addingProperty(sourceCode, options, property);
 }
 
-export function httpTimeoutFix(
-  sourceCode: SourceCode,
-  call: TSESTree.CallExpression,
+function fetchFix(sourceCode: SourceCode, call: TSESTree.CallExpression): FixPlan | undefined {
+  const property = `signal: AbortSignal.timeout(${String(HTTP_TIMEOUT_MS)})`;
+  return call.callee.type === AST_NODE_TYPES.Identifier ||
+    call.callee.type === AST_NODE_TYPES.MemberExpression
+    ? withDeadline(sourceCode, call, { index: 1, property })
+    : undefined;
+}
+
+function axiosIndex(
+  { callee }: TSESTree.CallExpression,
   { found, axiosPosition }: HttpFixSite,
-): FixPlan | undefined {
-  if (call.arguments.some((argument) => argument.type === AST_NODE_TYPES.SpreadElement)) {
-    return undefined;
-  }
-  if (found.client === 'fetch') {
-    const property = `signal: AbortSignal.timeout(${String(HTTP_TIMEOUT_MS)})`;
-    return call.callee.type === AST_NODE_TYPES.Identifier ||
-      call.callee.type === AST_NODE_TYPES.MemberExpression
-      ? withDeadline(sourceCode, call, { index: 1, property })
-      : undefined;
-  }
-  const { callee } = call;
+): number | undefined {
   const isMethodCall =
     found.client === 'axios' &&
     found.call.startsWith('axios.') &&
     found.call !== 'axios.create()' &&
     callee.type === AST_NODE_TYPES.MemberExpression &&
     !callee.computed;
-  const index = isMethodCall ? axiosPosition(callee.property.name) : undefined;
+  return isMethodCall ? axiosPosition(callee.property.name) : undefined;
+}
+
+export function httpTimeoutFix(
+  sourceCode: SourceCode,
+  call: TSESTree.CallExpression,
+  site: HttpFixSite,
+): FixPlan | undefined {
+  if (call.arguments.some((argument) => argument.type === AST_NODE_TYPES.SpreadElement)) {
+    return undefined;
+  }
+  if (site.found.client === 'fetch') {
+    return fetchFix(sourceCode, call);
+  }
+  const index = axiosIndex(call, site);
   return index === undefined
     ? undefined
     : withDeadline(sourceCode, call, { index, property: `timeout: ${String(HTTP_TIMEOUT_MS)}` });

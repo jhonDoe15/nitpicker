@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { typescriptApi } from '../../../../adapters/typed/typescript-program.mts';
 import { findNearDuplicates } from '../../../../../../shared/near-duplicates/engine.mts';
 import type { TreeNode } from '../../../../../../shared/near-duplicates/tree/tree-types.mts';
-import { fieldOf, listOf, textOf } from '../../../../../../shared/values/readers.mts';
+import { fieldOf } from '../../../../../../shared/values/readers.mts';
+import { outline, unitsOf } from './test-support/outline.mts';
 import { COPIES } from '../../../../../../shared/near-duplicates/test-support/copies.mts';
 import { javascriptUnits } from '../../../../../../shared/near-duplicates/test-support/javascript.mts';
 import { nearDuplicateUnitNodes, nearDuplicateUnits } from './units.mts';
@@ -12,10 +13,6 @@ const ts = typescriptApi();
 
 type Unit = ReturnType<typeof nearDuplicateUnits>[number];
 type NearFinding = ReturnType<typeof findNearDuplicates>[number];
-
-function unitsOf(text: string, file: string): Unit[] {
-  return nearDuplicateUnits(ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true), file);
-}
 
 function isTree(value: unknown): value is TreeNode {
   const children = fieldOf(value, 'children');
@@ -50,13 +47,6 @@ function withoutLines(tree: unknown): unknown {
     ),
   );
   return stripped;
-}
-
-function outline(tree: unknown): string[] {
-  const kind = String(fieldOf(tree, 'kind'));
-  const value = fieldOf(tree, 'value');
-  const own = value === undefined ? kind : `${kind}:${textOf(value)}`;
-  return [own, ...listOf(fieldOf(tree, 'children')).flatMap(outline)];
 }
 
 function outlineOf(text: string): string[] {

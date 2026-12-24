@@ -1,5 +1,4 @@
 import { replacing } from '../../../../support/ranges.mts';
-import { allOf } from '../../../../edits/plans.mts';
 import { prismaInsert } from './prisma-insert.mts';
 import { typeormInsert } from './typeorm-insert.mts';
 import { chunkedLoop, type WriteSite, type WriteSuggestion } from '../write-loop.mts';
@@ -17,6 +16,11 @@ export function insertSuggestion(site: WriteSite): WriteSuggestion | undefined {
     prelude: [],
     statement: (part) => `await ${insertion.callText(part)};`,
   });
-  const plan = block === undefined ? undefined : allOf([replacing(site.statement.range, block)]);
-  return plan === undefined ? undefined : { messageId: 'batchInsert', plan };
+  if (block === undefined) {
+    return undefined;
+  }
+  return {
+    messageId: 'batchInsert',
+    plan: (fixer) => [replacing(site.statement.range, block)(fixer)],
+  };
 }
