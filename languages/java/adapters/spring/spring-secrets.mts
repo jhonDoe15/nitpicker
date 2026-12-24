@@ -32,6 +32,7 @@ const KEY_OWNER_WORDS = new Set([
   'private',
 ]);
 const PLACEHOLDER = /^\$\{[^}:]*(?::(.*))?\}$/;
+const DEFAULTED = /\$\{[^${}:]*:((?:[^{}]|\$\{[^${}:]*\})*)\}/g;
 const ENUM_WORD = /^[a-z]+(?:[-_][a-z]+)*$/;
 const NOT_LITERAL = [
   /^(?:null|~)$/i,
@@ -93,6 +94,15 @@ export function placeholderDefault(value: string): string {
     }
   }
   return String(pending.at(-1));
+}
+
+export function resolveDefaults(value: string): string {
+  let text = value;
+  for (let next = text.replaceAll(DEFAULTED, '$1'); next !== text;) {
+    text = next;
+    next = text.replaceAll(DEFAULTED, '$1');
+  }
+  return text;
 }
 
 function isLiteralValue(value: string, isLabel: boolean): boolean {
