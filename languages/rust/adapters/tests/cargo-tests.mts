@@ -17,7 +17,8 @@ export type TestRun = {
 const CARGO = 'cargo';
 const NEXTEST = 'nextest';
 const TEST_RULE = 'cargo-llvm-cov-failed';
-const CLEAN_COMMAND = [CARGO, 'llvm-cov', 'clean', '--workspace'];
+const LLVM_COV = 'llvm-cov';
+const CLEAN_COMMAND = [CARGO, LLVM_COV, 'clean', '--workspace'];
 const PROFILE = 'default-nitpicker';
 const JUNIT_FILE = 'nextest-junit.xml';
 const TOOL_CONFIG_FILE = 'nitpicker-nextest.toml';
@@ -66,7 +67,7 @@ function testCommand(
 ): string[] {
   return [
     CARGO,
-    'llvm-cov',
+    LLVM_COV,
     nextest ? NEXTEST : 'test',
     '--no-report',
     ...workspaceArguments(context, workspace),
@@ -91,7 +92,7 @@ function testsOf(
 function coverageReport(context: RustContext, branch: boolean): string | undefined {
   const file = path.join(context.targetDirectory, COVERAGE_FILE);
   rmSync(file, { force: true });
-  const base = [CARGO, 'llvm-cov', 'report', '--json', '--output-path', file];
+  const base = [CARGO, LLVM_COV, 'report', '--json', '--output-path', file];
   const command = branch ? [...base, '--branch'] : base;
   const result = execute(context, command);
   if (!succeeded(result) && NO_FUNCTIONS.test(result.stderr)) {
