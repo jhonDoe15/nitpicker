@@ -144,3 +144,50 @@ describe('normalizeUri', () => {
     expect(normalizeUri('C:\\x.js')).toBeUndefined();
   });
 });
+
+describe('ingestSarif fallbacks', () => {
+  function run(result: unknown, driver: unknown = {}): unknown {
+    return { runs: [{ tool: { driver }, results: [result] }] };
+  }
+
+  it('names the tool sarif and takes the rule from the rule index', () => {
+    const result = { ruleIndex: 0, locations: at('a.js').locations };
+    const [finding] = ingestSarif(run(result, { rules: [{ id: 'indexed' }] })).findings;
+
+    expect([finding?.tool, finding?.rule]).toEqual(['sarif', 'indexed']);
+  });
+
+  it.each([
+    ['a result without a rule', { locations: at('a.js').locations }, 'no rule'],
+    ['a result without a location', { ruleId: 'R' }, 'no usable path'],
+    ['a fractional rule index', { ruleIndex: 0.5, locations: at('a.js').locations }, 'no rule'],
+  ])('skips %s', (_, result, reason) => {
+    expect(ingestSarif(run(result)).skipped).toEqual([{ context: 'runs[0].results[0]', reason }]);
+  });
+
+  it.each([0, 1.5, '3'])('drops the location of a result whose start line is %j', (startLine) => {
+    const region = { startLine };
+    const physicalLocation = { artifactLocation: { uri: 'a.js' }, region };
+    const [finding] = ingestSarif(run({ ruleId: 'R', locations: [{ physicalLocation }] })).findings;
+
+    expect(Object.hasOwn(finding ?? {}, 'location')).toBe(false);
+  });
+
+  it('leaves empty fingerprints out and orders the rest by name', () => {
+    const partialFingerprints = { b: '2', empty: '', a: '1' };
+    const [finding] = ingestSarif(run(at('a.js', { partialFingerprints }))).findings;
+
+    expect(finding?.identity).toBe('fp:a=1;b=2');
+  });
+
+  it.each([
+    ['src/100%.js', 'src/100%.js'],
+    ['src/a%20b.js', 'src/a b.js'],
+  ])('reads the uri %s as %s', (uri, path) => {
+    expect(normalizeUri(uri)).toBe(path);
+  });
+
+  it('reads a Windows file uri against its drive root', () => {
+    expect(normalizeUri('file:///C:/work/repo/src/a.js', 'C:/work/repo')).toBe('src/a.js');
+  });
+});

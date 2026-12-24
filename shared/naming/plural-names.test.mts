@@ -59,3 +59,9 @@ describe('plural names', () => {
     expect(missing(javaPairs)).toEqual([]);
   });
 });
+
+describe('a name that ends without a word', () => {
+  it('has only the regular plurals', () => {
+    expect(pluralsOf('V2')).toEqual(['V2s', 'V2es']);
+  });
+});

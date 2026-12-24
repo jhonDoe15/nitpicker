@@ -166,3 +166,25 @@ describe('test timeout policy', () => {
     });
   });
 });
+
+describe('timeout sections that are not objects or projects', () => {
+  const timeouts = (settings: unknown) => ({ tools: { tests: { timeouts: settings } } });
+  const projects = { e2e: { language: 'java', include: ['e2e/**'] } };
+
+  it.each([
+    [[], '"tools.tests.timeouts" must be an object'],
+    [{ projects: [] }, '"tools.tests.timeouts.projects" must be an object'],
+  ])('refuses %j', (settings, message) => {
+    expect(() => resolveTestTimeouts(timeouts(settings))).toThrow(message);
+  });
+
+  it.each([
+    [{ project: 'other' }, 'unknown timeout project "other"'],
+    [
+      { project: 'e2e', file: 'src/a.test.mts' },
+      'test file "src/a.test.mts" does not belong to timeout project "e2e"',
+    ],
+  ])('refuses the context %j', (context, message) => {
+    expect(() => resolveTestTimeouts(timeouts({ projects }), context)).toThrow(message);
+  });
+});

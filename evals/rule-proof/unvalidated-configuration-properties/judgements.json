@@ -1,0 +1,22 @@
+{
+  "bf3bc9d24726": {
+    "verdict": "true",
+    "reason": "The class has @NotBlank and @Min and no @Validated; the fix commit adds it and says the constraints were inert."
+  },
+  "f2c1c1e29413": {
+    "verdict": "unrelated",
+    "reason": "A null-marking report, not about validation."
+  },
+  "1e1ea98220d7": {
+    "verdict": "true",
+    "reason": "A jakarta constraint on a bound record with no @Validated, so Boot 3 never checks it."
+  },
+  "8a4b132b886e": {
+    "verdict": "true",
+    "reason": "@Min on the page size of a bound record with no @Validated."
+  },
+  "437e8e0ad49d": {
+    "verdict": "true",
+    "reason": "@NotBlank on a bound mail setting with no @Validated."
+  }
+}
