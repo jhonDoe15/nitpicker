@@ -2,7 +2,7 @@ import { existsSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { importEntryPointAnalyzer, toEntryPointDiffFindings } from './typed/entry-points.mts';
-import { type CruiseReport, existingRoots } from './typed/static-checks.mts';
+import { type CruiseReport, existingRoots } from './typed/checks/static-checks.mts';
 import { type AdapterOutput, writeAdapterFindings } from './typed/output/adapter-output.mts';
 import { isInvokedModule } from './typed/output/invoked-module.mts';
 import { applyAreaExceptions } from './exceptions/area-exceptions.mts';

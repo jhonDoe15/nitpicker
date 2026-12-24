@@ -1,16 +1,19 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { resolveInside as untypedResolveInside } from '../../../../shared/conventions/read-inside.mts';
+import { isDirectory, isFile } from '../../../../shared/filesystem.mts';
+import { declaredPackage } from '../../../../core/diff/comparison/moved-names/declared/declared-package.mts';
 import { underRoot } from '../../builds/paths/module-path.mts';
 
 type Locate = (packageDirectory: string, fileName: string) => string | undefined;
-type KotlinFile = { readonly path: string; readonly packageName: string };
+type SourceFile = { readonly path: string; readonly full: string };
+type DeclaredLookup = (packageName: string, fileName: string) => string | undefined;
 
-const PACKAGE_DECLARATION = /^\s*package\s+([\w.`]+)/m;
+const SOURCE_FILE = /\.(?:java|kt)$/u;
 const resolveInside: (root: string, relative: string) => string | undefined = untypedResolveInside;
 
 export function sourceLocator(projectRoot: string, sourceRoots: readonly string[]): Locate {
-  let kotlinFiles: KotlinFile[] | undefined;
+  const declared = declaredLookup(projectRoot, sourceRoots);
   return (packageDirectory, fileName) => {
     const direct = sourceRoots
       .map((sourceRoot) => [sourceRoot, packageDirectory, fileName].filter(Boolean).join('/'))
@@ -18,14 +21,10 @@ export function sourceLocator(projectRoot: string, sourceRoots: readonly string[
         const full = resolveInside(projectRoot, candidate);
         return full !== undefined && existsSync(full);
       });
-    if (direct !== undefined || !fileName.endsWith('.kt')) {
+    if (direct !== undefined || !SOURCE_FILE.test(fileName)) {
       return direct;
     }
-    kotlinFiles ??= declaredKotlinFiles(projectRoot, sourceRoots);
-    const packageName = packageDirectory.replaceAll('/', '.');
-    return kotlinFiles.find(
-      (file) => file.packageName === packageName && file.path.endsWith(`/${fileName}`),
-    )?.path;
+    return declared(packageDirectory.replaceAll('/', '.'), fileName);
   };
 }
 
@@ -42,24 +41,38 @@ export function sourceFileOf(
     : locate(directory, fileName);
 }
 
-function declaredKotlinFiles(projectRoot: string, sourceRoots: readonly string[]): KotlinFile[] {
+function declaredLookup(projectRoot: string, sourceRoots: readonly string[]): DeclaredLookup {
+  const packages = new Map<string, string | undefined>();
+  let byName: Map<string, SourceFile[]> | undefined;
+  function packageOf({ full }: SourceFile): string | undefined {
+    if (!packages.has(full)) {
+      packages.set(full, isFile(full) ? sourcePackage(readFileSync(full, 'utf8')) : undefined);
+    }
+    return packages.get(full);
+  }
+  return (packageName, fileName) => {
+    byName ??= Map.groupBy(sourceFiles(projectRoot, sourceRoots), ({ full }) =>
+      path.basename(full),
+    );
+    return byName.get(fileName)?.find((file) => packageOf(file) === packageName)?.path;
+  };
+}
+
+function sourceFiles(projectRoot: string, sourceRoots: readonly string[]): SourceFile[] {
   return sourceRoots.flatMap((sourceRoot) => {
     const directory = resolveInside(projectRoot, sourceRoot);
-    if (directory === undefined || !existsSync(directory)) {
+    if (directory === undefined || !isDirectory(directory)) {
       return [];
     }
     return readdirSync(directory, { recursive: true, encoding: 'utf8' })
-      .filter((entry) => entry.endsWith('.kt'))
-      .map((entry) => {
-        const relative = underRoot(sourceRoot, entry.replaceAll('\\', '/'));
-        return {
-          path: relative,
-          packageName: declaredPackage(readFileSync(path.join(directory, entry), 'utf8')),
-        };
-      });
+      .filter((entry) => SOURCE_FILE.test(entry))
+      .map((entry) => ({
+        path: underRoot(sourceRoot, entry.replaceAll('\\', '/')),
+        full: path.join(directory, entry),
+      }));
   });
 }
 
-export function declaredPackage(text: string): string {
-  return PACKAGE_DECLARATION.exec(text)?.[1]?.replaceAll('`', '') ?? '';
+export function sourcePackage(text: string | undefined): string | undefined {
+  return declaredPackage(text?.replaceAll('\uFFFD', '_'));
 }

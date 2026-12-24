@@ -12,7 +12,7 @@ import {
   type JoinSite,
   type Relation,
   type Types,
-} from './relation-types.mts';
+} from './relations/relation-types.mts';
 
 type MemberCall = TSESTree.CallExpression & { readonly callee: TSESTree.MemberExpression };
 type AliasEntry = { readonly key: string; readonly type: TypeScript.Type | undefined };

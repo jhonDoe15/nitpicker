@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import type TypeScript from 'typescript';
-import { TYPEORM } from '../../database/orm-modules.mts';
+import { TYPEORM } from '../../database/orm/orm-modules.mts';
 import { calleeDeclaration, calleeFamily } from '../../queries/receivers/orm-callee.mts';
 import { typeServices, type Context } from '../../security/security-values.mts';
 import { estreeCallView, ownerName } from '../../support/io/call-views.mts';

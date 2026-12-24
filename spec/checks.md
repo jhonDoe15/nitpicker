@@ -560,7 +560,7 @@ a `null` status, and `process.exit(null)` exits with 0.
 
 Git in another folder: `nitpicker/no-inherited-git-environment` (in `eslint-lint`) reports a `git` child process that changes a
 repository, moved to another folder, that keeps the caller's environment, in test code. With `GIT_DIR` or `GIT_INDEX_FILE` set, as under a git hook, git writes to that repository
-instead. A file that handles git's variables, and options or an `env` the file does not spell out, pass.
+instead. A file that handles git's variables, or has a function named after cleaning them, `git init --bare <folder>`, and options or an `env` the file does not spell out, pass.
 `pmd/GitWithInheritedEnvironmentInTest` (Java) and `rust-rules/no-inherited-git-environment-in-tests` report the same in Java and Rust test code.
 
 Buffered output that grows: `nitpicker/no-buffered-growing-output` (production source, in `eslint-lint`) reports
@@ -1069,6 +1069,10 @@ held (`runExclusive`, `async-lock`, Web Locks, redlock). The finding names the c
 A fill-once block under a lock (`if (!token) token = await refresh()`) is left alone, and an early rollback or
 release in a guard clause does not end the scope for the calls after it. Broker publishes belong to the
 dual-write rule.
+
+Nested retries: `nitpicker/no-nested-client-retry` (production source, in `eslint-lint`) reports an OpenAI,
+Anthropic or AWS SDK call inside a retry wrapper or a hand-written retry loop that repeats the same failures (rate
+limits and server errors) as the client, when the client is built in the same file with its own retries still on.
 
 Retried writes: `nitpicker/no-retry-without-idempotency` (production source, in `eslint-lint`, type-aware)
 reports a Stripe `create` without an idempotency key, a broker publish without a deduplication id or a plain

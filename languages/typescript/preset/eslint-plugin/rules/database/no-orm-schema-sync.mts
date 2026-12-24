@@ -17,7 +17,7 @@ import {
   shortText,
   TYPEORM,
   type ModuleScope,
-} from './orm-modules.mts';
+} from './orm/orm-modules.mts';
 import {
   hasKey,
   hasOpaqueSpread,
@@ -25,7 +25,7 @@ import {
   isSwitchedOn,
   objectOf,
   propertyKey,
-} from './orm-options.mts';
+} from './orm/orm-options.mts';
 
 const SEQUELIZE_TEXT = /sequelize/iu;
 const DATA_SOURCE_TEXT = /data_?source|connection|database|\borm\b|^(?:this\.)?db$/iu;

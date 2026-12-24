@@ -26,7 +26,7 @@ public final class Arity {
   }
 
   private static void register(int arity, String names) {
-    for (String name : names.split(" ")) {
+    for (String name : names.split(" ", -1)) {
       LIBRARY.put(name, arity);
     }
   }
@@ -80,11 +80,11 @@ public final class Arity {
         };
     int index = arguments.indexOf(leaf);
     MethodInfo target = index < 0 ? null : typer.calls.resolve(call, ctx).target();
-    if (target == null || index >= target.params.size() || target.params.get(index).varargs) {
+    if (target == null || index >= target.params.size() || target.params.get(index).varargs()) {
       return UNKNOWN;
     }
-    Tree type = target.params.get(index).type;
-    return ofTy(typer.tyOf(type, new Ctx(target.owner, target.typeVars)));
+    Tree type = target.params.get(index).type();
+    return ofTy(typer.tyOf(type, Ctx.forSignature(target)));
   }
 
   private int ofTy(Ty ty) {
@@ -104,7 +104,7 @@ public final class Arity {
 
   private static void addAbstracts(TypeInfo member, Map<String, MethodInfo> abstracts) {
     for (MethodInfo method : member.methods) {
-      if (method.tree != null && !method.isStatic && method.tree.getBody() == null) {
+      if (method.tree != null && !method.isStatic() && method.body() == null) {
         abstracts.putIfAbsent(method.name + "(" + Lookup.signature(method), method);
       }
     }

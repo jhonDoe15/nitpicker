@@ -9,7 +9,7 @@ import { depthFirst, nodeChildren } from '../typed/node-views.mts';
 import { callbackReceiverOf } from '../typed/callback-receivers.mts';
 import { unwrapped } from '../typed/syntax-views.mts';
 import { isDirectoryName, nameText } from './names.mts';
-import { ancestorsOf, outermostWrapper } from '../analysis/ancestry.mts';
+import { ancestorsOf, outermostWrapper } from '../analysis/ancestry/ancestry.mts';
 
 type MessageId = 'suffix' | 'prefix';
 type Node = TSESTree.Node;

@@ -1,7 +1,10 @@
 import path from 'node:path';
 import { type EslintOptions, parseArguments } from './eslint/arguments.mts';
 import { realpathSync, statSync } from 'node:fs';
-import { prepareSnapshotDependencies, removeSnapshotDependencies } from './typed/static-checks.mts';
+import {
+  prepareSnapshotDependencies,
+  removeSnapshotDependencies,
+} from './static-checks/dependencies.mts';
 import { type AdapterOutput, writeAdapterFindings } from './typed/output/adapter-output.mts';
 import { isInvokedModule } from './typed/output/invoked-module.mts';
 import { PACKAGE_ROOT } from '../../../core/tooling/tool-resolution.mts';

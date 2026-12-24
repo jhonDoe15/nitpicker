@@ -3,7 +3,7 @@ import { findVariable, stringValue } from '../analysis/constant-resolution.mts';
 import { plainName } from '../encoding/plain-names.mts';
 import { memberName, unwrapped, type Context } from '../security/security-values.mts';
 import { chainEnd } from '../../../../../../shared/traversal.mts';
-import { contains } from '../analysis/ancestry.mts';
+import { contains } from '../analysis/ancestry/ancestry.mts';
 
 export type Taint = 'response' | 'body' | 'text';
 

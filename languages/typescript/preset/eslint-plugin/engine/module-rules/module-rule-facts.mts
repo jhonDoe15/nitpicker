@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { isCompositionRootFile } from '../../rules/boundaries/composition-root-files.mts';
+import { isCompositionRootFile } from '../../rules/boundaries/composition/composition-root-files.mts';
 import { exceptionHint as untypedExceptionHint } from '../../../../../../shared/hygiene/rules.mts';
 import { folderCasing as untypedFolderCasing } from '../../../../conventions/file-name-casing.mts';
 import { validationBehavior as untypedValidationBehavior } from '../../../libraries/project-libraries.mts';

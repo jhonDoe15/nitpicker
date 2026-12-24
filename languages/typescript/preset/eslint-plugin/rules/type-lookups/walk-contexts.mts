@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf, contains } from '../analysis/ancestry.mts';
+import { ancestorsOf, contains } from '../analysis/ancestry/ancestry.mts';
 import { isFunctionNode } from '../analysis/constant-resolution.mts';
 import { calleeName } from '../null-branches/branch-calls/leaving-calls.mts';
 import { functionBinding, nodeChildren, type FunctionNode } from '../typed/node-views.mts';

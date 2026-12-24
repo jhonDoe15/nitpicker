@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { fieldOf, fieldsOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
 import { compareFindings } from '../../../../../core/diff/comparison/compare.mts';
 import { normalizeEslintResults } from '../../../adapters/eslint/normalize.mts';
-import { lintFixture } from '../typed/lint-fixture.mts';
+import { lintFixture } from '../../failure-messages/test-support/typed/lint-fixture.mts';
 import { defaultResolvedLayout } from '../../layout.mts';
 import { isTypescriptStrictRule, mustMeetOnEditedLines } from '../../strict-rules.mts';
 import { UNUSED_PARAMETER_ADVICE } from './unused-parameters.mts';

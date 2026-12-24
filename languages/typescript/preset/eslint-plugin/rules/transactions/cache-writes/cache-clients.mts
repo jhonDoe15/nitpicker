@@ -3,7 +3,7 @@ import { findVariable } from '../../analysis/constant-resolution.mts';
 import { importedBindings } from '../../security/imported-names.mts';
 import type { Context } from '../../security/security-values.mts';
 import { unwrapped } from '../../secrets/secret-nodes.mts';
-import { isCachePackage } from '../../support/io/packages.mts';
+import { isCachePackage } from '../../support/io/packages/packages.mts';
 import { rootNode } from '../../support/orm/chains.mts';
 import { ancestorsOf, nameOf } from '../../typed/node-views.mts';
 

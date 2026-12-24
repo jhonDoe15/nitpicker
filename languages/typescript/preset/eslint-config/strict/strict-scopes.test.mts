@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { failureMessagesFor } from '../typed/lint-fixture.mts';
+import { failureMessagesFor } from '../../failure-messages/test-support/typed/lint-fixture.mts';
 import { strictSyntaxConfig } from '../strict.mts';
 
 const asserted = 'export const value = input as string;';

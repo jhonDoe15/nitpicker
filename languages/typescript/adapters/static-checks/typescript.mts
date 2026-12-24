@@ -1,10 +1,8 @@
 import { existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import type TypeScript from 'typescript';
 import path from 'node:path';
-import {
-  prepareSnapshotDependencies,
-  removeSnapshotDependencies,
-} from '../typed/static-checks.mts';
+import { prepareSnapshotDependencies, removeSnapshotDependencies } from './dependencies.mts';
+import { hash } from '../../../../shared/rules/finding-parts.mts';
 import {
   type Layout,
   layoutTransformFor,
@@ -13,7 +11,7 @@ import {
   typecheckEngine,
 } from '../typed/head-policy.mts';
 import type { StaticCheckOptions, TypecheckOptions } from './arguments.mts';
-import { type Finding, projectFile, hash, policyFile } from './shared.mts';
+import { type Finding, projectFile, policyFile } from './shared.mts';
 import {
   type DiagnosticFilter,
   isReportedDiagnostic,

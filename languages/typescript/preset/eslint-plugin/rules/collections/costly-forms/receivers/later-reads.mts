@@ -6,7 +6,7 @@ import {
   variableNamed,
 } from '../../../typed/node-views.mts';
 import { enclosingFunction, isFunction } from '../../../typed/syntax-views.mts';
-import { LOOP_TYPES, plainAssignmentStatement } from '../../spread-shapes.mts';
+import { LOOP_TYPES, plainAssignmentStatement } from '../../spreads/spread-shapes.mts';
 
 function loopsAround(node: TSESTree.Node): TSESTree.Node[] {
   const loops: TSESTree.Node[] = [];

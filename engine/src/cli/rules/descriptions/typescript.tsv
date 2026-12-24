@@ -161,6 +161,7 @@ no-moving-image-in-tests	eslint/nitpicker/no-moving-image-in-tests	Pin the versi
 no-mutating-method-in-domain	eslint/nitpicker/no-mutating-method-in-domain	Disallow mutating methods of arrays, Set, Map, Date, typed arrays, Buffer and URLSearchParams in domain code.
 no-nan-only-check	eslint/nitpicker/no-nan-only-check	Check a parsed or computed number with isFinite, not only isNaN.
 no-negative-count	eslint/nitpicker/no-negative-count	Do not pass a subtraction to repeat or Array without a non-negative guard.
+no-nested-client-retry	eslint/nitpicker/no-nested-client-retry	Do not retry a client call that the client already retries.
 no-newline-only-line-split	eslint/nitpicker/no-newline-only-line-split	Require text read from a file or a comment to be split on every line terminator.
 no-node-process-per-test	eslint/nitpicker/no-node-process-per-test	Do not start a Node process (process.execPath, node, npx or a node_modules/.bin script) from a test or beforeEach.
 no-non-latin1-header-value	eslint/nitpicker/no-non-latin1-header-value	Disallow HTTP header values built from paths, user names or serialized data without encoding.

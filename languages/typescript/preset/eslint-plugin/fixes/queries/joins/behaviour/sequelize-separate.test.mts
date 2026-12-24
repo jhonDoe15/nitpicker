@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { relationTypes } from '../../../../rules/joins/relation-types.mts';
+import { relationTypes } from '../../../../rules/joins/relations/relation-types.mts';
 import { sequelizeSeparateFix } from '../sequelize-separate.mts';
 import { callOf, fixedBy } from '../../../support/test-support/probe.mts';
 import { joinProject } from '../test-support/join-project.mts';

@@ -4,22 +4,19 @@ import { appendAll } from '../../../../../../shared/lists/lists.mts';
 
 const MAX_DEPTH = 8;
 
-function objectFlagsOf(type: TypeScript.Type): number {
-  return 'objectFlags' in type && typeof type.objectFlags === 'number' ? type.objectFlags : 0;
+function isObject(type: TypeScript.Type): type is TypeScript.ObjectType {
+  return (type.flags & ts.TypeFlags.Object) !== 0;
 }
 
 function isReference(type: TypeScript.Type): type is TypeScript.TypeReference {
-  return (
-    (type.flags & ts.TypeFlags.Object) !== 0 &&
-    (objectFlagsOf(type) & ts.ObjectFlags.Reference) !== 0
-  );
+  return isObject(type) && (type.objectFlags & ts.ObjectFlags.Reference) !== 0;
 }
 
 function isAnonymousObject(type: TypeScript.Type): boolean {
   const symbol = type.getSymbol();
   return (
-    (type.flags & ts.TypeFlags.Object) !== 0 &&
-    (objectFlagsOf(type) & ts.ObjectFlags.Anonymous) !== 0 &&
+    isObject(type) &&
+    (type.objectFlags & ts.ObjectFlags.Anonymous) !== 0 &&
     (symbol === undefined || symbol.name.startsWith('__'))
   );
 }

@@ -12,6 +12,7 @@ function conditions(source: string): string[] {
   const root = tree({ 'src/lib.rs': source });
   const context = {
     projectRoot: root,
+    liveRoot: root,
     environment: { NITPICKER_ENGINE: engine },
     timeoutMs: 60_000,
     targetDirectory: path.join(root, 'target'),

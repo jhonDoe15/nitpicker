@@ -1,3 +1,4 @@
+import { rule as ruleNoSurrogateSplittingCut } from '../../rules/text-truncation/no-surrogate-splitting-cut.mts';
 import { rule as ruleNoSwappedArguments } from '../../rules/arguments/no-swapped-arguments.mts';
 import { rule as ruleNoSwitchedOffTests } from '../../test-assertions/no-switched-off-tests.mts';
 import { rule as ruleNoSyncNodeApiInAsync } from '../../rules/async/no-sync-node-api-in-async.mts';
@@ -97,9 +98,9 @@ import { rule as ruleReactNoRandomKey } from '../../rules/react/render/react-no-
 import { rule as ruleReactNoRenderSideEffect } from '../../rules/react/purity/react-no-render-side-effect.mts';
 import { rule as ruleReactNoStaleStateUpdate } from '../../rules/react/state/react-no-stale-state-update.mts';
 import { rule as ruleReactNoUncachedUsePromise } from '../../rules/react/purity/react-no-uncached-use-promise.mts';
-import { rule as ruleReactNoUnstableHookDependency } from '../../rules/react/hook-values/react-no-unstable-hook-dependency.mts';
 
 export const partRules = {
+  'no-surrogate-splitting-cut': ruleNoSurrogateSplittingCut,
   'no-swapped-arguments': ruleNoSwappedArguments,
   'no-switched-off-tests': ruleNoSwitchedOffTests,
   'no-sync-node-api-in-async': ruleNoSyncNodeApiInAsync,
@@ -199,5 +200,4 @@ export const partRules = {
   'react-no-render-side-effect': ruleReactNoRenderSideEffect,
   'react-no-stale-state-update': ruleReactNoStaleStateUpdate,
   'react-no-uncached-use-promise': ruleReactNoUncachedUsePromise,
-  'react-no-unstable-hook-dependency': ruleReactNoUnstableHookDependency,
 };

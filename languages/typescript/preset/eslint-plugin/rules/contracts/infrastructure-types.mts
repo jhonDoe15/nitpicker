@@ -79,8 +79,7 @@ export function infrastructureOf(
   symbol: TypeScript.Symbol | undefined,
 ): Infrastructure | undefined {
   const declaration = symbol?.declarations?.[0];
-  const packageName =
-    declaration === undefined ? undefined : packageOf(declaration.getSourceFile().fileName);
+  const packageName = declaration && packageOf(declaration.getSourceFile().fileName);
   if (symbol === undefined || packageName === undefined) {
     return undefined;
   }

@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { stringValue } from '../../analysis/constant-resolution.mts';
-import { DRIZZLE, type ModuleScope } from '../../database/orm-modules.mts';
+import { DRIZZLE, type ModuleScope } from '../../database/orm/orm-modules.mts';
 import {
   memberName,
   typeServices,

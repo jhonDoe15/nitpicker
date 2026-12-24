@@ -3,14 +3,15 @@ package nitpicker.designfacts.scan;
 import com.sun.source.tree.*;
 import com.sun.source.util.TreePath;
 import java.util.*;
-import nitpicker.designfacts.*;
 import nitpicker.designfacts.model.*;
 import nitpicker.designfacts.resolve.*;
 import nitpicker.designfacts.scope.*;
+import nitpicker.designfacts.syntax.*;
 
 public final class BodyScanner extends ScopeScanner {
   private final Body body;
-  private final MethodInfo method;
+  private final MethodTree method;
+  private final BlockTree block;
   private final Decisions decisions;
   private final Arity arity;
   private final Set<Tree> chainTails = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -18,26 +19,27 @@ public final class BodyScanner extends ScopeScanner {
   private final Deque<Integer> finallyDepths = new ArrayDeque<>();
   private final Branches branches;
 
-  public BodyScanner(Body body, Typer typer, Ctx ctx) {
-    super(typer, ctx, new Usage(body, typer, ctx));
-    this.body = body;
-    this.method = ctx.method;
+  public BodyScanner(Usage usage, MethodTree method, BlockTree block) {
+    super(usage, block);
+    this.body = usage.body;
+    this.method = method;
+    this.block = block;
     this.decisions = new Decisions(typer, ctx);
     this.arity = new Arity(typer, ctx);
-    this.branches = new Branches(ctx.method.tree.getBody());
+    this.branches = new Branches(block);
   }
 
   public void run() {
     TreePath path = new TreePath(ctx.unit.tree);
     Deque<TypeInfo> owners = new ArrayDeque<>();
-    for (TypeInfo type = method.owner; type != null; type = type.outer) {
+    for (TypeInfo type = ctx.owner; type != null; type = type.outer) {
       owners.push(type);
     }
     for (TypeInfo type : owners) {
       path = new TreePath(path, type.tree);
     }
-    scan(new TreePath(new TreePath(path, method.tree), method.tree.getBody()), null);
-    body.calls.sort(Comparator.comparingLong(fact -> fact.position));
+    scan(new TreePath(new TreePath(path, method), block), null);
+    body.calls.sort(Comparator.comparingLong(fact -> fact.call.position()));
   }
 
   @Override
@@ -49,7 +51,8 @@ public final class BodyScanner extends ScopeScanner {
         type == null || (type instanceof IdentifierTree id && id.getName().contentEquals("var"));
     String name = tree.getName().toString();
     Ty ty = inferred ? typer.typeOf(initializer, ctx) : typer.tyOf(type, ctx);
-    mutations.declared(name, ctx.declare(name, ty, -1), initializer);
+    ctx.declare(name, ty);
+    mutations.declared(name, initializer);
     return null;
   }
 
@@ -96,9 +99,12 @@ public final class BodyScanner extends ScopeScanner {
         body.decisions.add(decision);
       }
     }
-    usage.conditionDepth += logical ? 1 : 0;
-    super.visitBinary(tree, unused);
-    usage.conditionDepth -= logical ? 1 : 0;
+    if (!logical) {
+      return super.visitBinary(tree, null);
+    }
+    ctx.nesting.enterCondition();
+    super.visitBinary(tree, null);
+    ctx.nesting.leaveCondition();
     return null;
   }
 
@@ -113,7 +119,7 @@ public final class BodyScanner extends ScopeScanner {
     ctx.pop();
     scan(tree.getCatches(), null);
     if (tree.getFinallyBlock() != null) {
-      finallyDepths.push(usage.closureDepth);
+      finallyDepths.push(ctx.nesting.closures());
       scan(tree.getFinallyBlock(), null);
       finallyDepths.pop();
     }
@@ -125,82 +131,72 @@ public final class BodyScanner extends ScopeScanner {
         resource instanceof VariableTree variable
             ? ctx.lookup(variable.getName().toString())
             : null;
-    Ty ty = resource instanceof VariableTree ? tyOf(local) : typer.typeOf(resource, ctx);
+    Ty ty = local != null ? local.ty() : typer.typeOf(resource, ctx);
     String key = local != null ? local.key : typer.keyOf(resource, ctx);
     MethodInfo close =
         ty.type() == null ? null : typer.lookup.method(ty.type(), "close", 0).method();
     if (close != null) {
       int line = ctx.unit.line(resource);
-      Body.Call call = new Body.Call(close, line, key, true, ctx.unit.end(block));
-      Body.CallFact fact = new Body.CallFact(call);
-      fact.branch = branches.of(getCurrentPath());
-      body.calls.add(fact);
+      Body.Call call = new Body.Call(close, line, key, true, ctx.unit.end(block), branch());
+      body.calls.add(new Body.CallFact(call));
     }
   }
 
-  private static Ty tyOf(Local local) {
-    return local == null ? Ty.UNKNOWN : local.ty;
+  private List<String> branch() {
+    return branches.of(getCurrentPath());
   }
 
   @Override
   public Void visitReturn(ReturnTree tree, Void unused) {
-    if (usage.closureDepth == 0 && tree.getExpression() != null && body.returnsField == null) {
-      body.returnsField = returned(tree.getExpression());
+    boolean open = ctx.nesting.closures() == 0 && body.returnsField() == null;
+    if (open && tree.getExpression() != null) {
+      body.returns(returned(tree.getExpression()));
     }
-    return super.visitReturn(tree, unused);
+    return super.visitReturn(tree, null);
   }
 
-  private String returned(Tree expression) {
+  private @Nullable String returned(Tree expression) {
     Tree e = Names.unwrap(expression);
     if (e instanceof ConditionalExpressionTree conditional) {
       String found = returned(conditional.getTrueExpression());
       return found != null ? found : returned(conditional.getFalseExpression());
     }
     FieldInfo field = typer.fieldRef(e, ctx);
-    boolean own = field != null && field.owner == ctx.owner && !field.isStatic;
-    return own && (e instanceof IdentifierTree || e instanceof MemberSelectTree)
-        ? field.name
-        : null;
+    if (field == null || field.owner != ctx.owner || field.isStatic) {
+      return null;
+    }
+    return e instanceof IdentifierTree || e instanceof MemberSelectTree ? field.name : null;
   }
 
   @Override
   public Void visitMethodInvocation(MethodInvocationTree tree, Void unused) {
-    boolean ownCall =
-        ctx.classDepth > 0
-            && (tree.getMethodSelect() instanceof IdentifierTree
-                || tree.getMethodSelect() instanceof MemberSelectTree select
-                    && Calls.isSelf(Names.unparen(select.getExpression())));
+    boolean ownCall = ctx.insideClass() && Calls.onSelf(tree);
     Calls.Resolved resolved = ownCall ? Calls.Resolved.NONE : typer.calls.resolve(tree, ctx);
     if (resolved.target() != null) {
-      record(tree, resolved, positionOf(tree));
+      record(tree, callTo(resolved.target(), resolved.receiver(), ctx.unit.callStart(tree)));
     }
     mutations.invoked(tree);
-    return super.visitMethodInvocation(tree, unused);
+    return super.visitMethodInvocation(tree, null);
   }
 
   @Override
   public Void visitNewClass(NewClassTree tree, Void unused) {
     Calls.Resolved resolved = typer.calls.resolve(tree, ctx);
     if (resolved.target() != null) {
-      record(tree, resolved, ctx.unit.start(tree));
+      record(tree, callTo(resolved.target(), resolved.receiver(), ctx.unit.start(tree)));
     }
-    return super.visitNewClass(tree, unused);
+    return super.visitNewClass(tree, null);
   }
 
-  private long positionOf(MethodInvocationTree tree) {
-    if (tree.getMethodSelect() instanceof MemberSelectTree select) {
-      return ctx.unit.end(select) - select.getIdentifier().length();
-    }
-    return ctx.unit.start(tree);
-  }
-
-  private void record(Tree tree, Calls.Resolved resolved, long position) {
+  private Body.Call callTo(MethodInfo target, @Nullable String receiver, long position) {
     Integer finallyDepth = finallyDepths.peek();
-    boolean cleanup = finallyDepth != null && finallyDepth == usage.closureDepth;
+    boolean cleanup = finallyDepth != null && finallyDepth == ctx.nesting.closures();
     int line = ctx.unit.lineAt(position);
-    Body.Call call = new Body.Call(resolved.target(), line, resolved.receiver(), cleanup, position);
+    return new Body.Call(target, line, receiver, cleanup, position, branch());
+  }
+
+  private void record(Tree tree, Body.Call call) {
     Body.CallFact fact = new Body.CallFact(call);
-    fact.branch = branches.of(getCurrentPath());
     mutations.register(tree, fact);
     body.calls.add(fact);
   }
@@ -211,7 +207,7 @@ public final class BodyScanner extends ScopeScanner {
     if (target != null) {
       body.references.add(target);
     }
-    return super.visitMemberReference(tree, unused);
+    return super.visitMemberReference(tree, null);
   }
 
   @Override
@@ -225,6 +221,6 @@ public final class BodyScanner extends ScopeScanner {
   public Void visitMemberSelect(MemberSelectTree tree, Void unused) {
     usage.member(tree, getCurrentPath());
     body.references.addAll(typer.references.table(typer.fieldRef(tree, ctx)));
-    return super.visitMemberSelect(tree, unused);
+    return super.visitMemberSelect(tree, null);
   }
 }

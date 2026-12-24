@@ -30,6 +30,11 @@ impl SourceText {
         &self.text
     }
 
+    /// Bytes held.
+    pub fn size(&self) -> usize {
+        self.text.len() + self.bytes_of_units.as_ref().map_or(0, |offsets| offsets.len() * size_of::<u32>())
+    }
+
     fn byte(&self, unit: u32) -> usize {
         match &self.bytes_of_units {
             Some(offsets) => offsets[(unit as usize).min(offsets.len() - 1)] as usize,

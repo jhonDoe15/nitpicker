@@ -2,7 +2,7 @@ import { LOOSE_STATEMENT as untypedLooseStatement } from '../../../../../../../s
 import { wordsOf as untypedWordsOf } from '../../../../../../../shared/naming/secret-words.mts';
 import type { CallArgument, CallView } from './call-views.mts';
 import { isPlainCall } from './names/plain-calls.mts';
-import { isCachePackage, type IoKind } from './packages.mts';
+import { isCachePackage, type IoKind } from './packages/packages.mts';
 
 export type Effects = Map<string, string[]>;
 

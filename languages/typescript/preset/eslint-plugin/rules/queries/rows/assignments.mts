@@ -2,7 +2,7 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { isFunctionNode } from '../../analysis/constant-resolution.mts';
 import { unwrapped, namespaceMember } from '../../security/security-values.mts';
 import { expandsFully } from '../../../../../../../shared/traversal.mts';
-import { methodCallOn } from '../columns/sole-field.mts';
+import { methodCallOn } from '../columns/fields/sole-field.mts';
 import { lastOf } from '../../../../../../../shared/lists/lists.mts';
 
 type Children = readonly TSESTree.Node[] | undefined;

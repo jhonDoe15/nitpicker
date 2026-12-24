@@ -1,0 +1,1 @@
+import OpenAI from "openai"; import pRetry, { AbortError } from "p-retry"; const client = new OpenAI({ apiKey }); async function* run() { while (true) { try { const events = await client.responses.create({ model, stream: true }); yield* events; return; } catch (error) { await sleep(1); } } }

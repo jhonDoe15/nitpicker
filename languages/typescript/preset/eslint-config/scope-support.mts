@@ -7,7 +7,7 @@ import {
 import { fieldOf, fieldsOf } from '../../../../shared/values/readers.mts';
 import type { ResolvedLayout } from '../typed/layout-types.mts';
 import { codeExtensions } from '../layout.mts';
-import { projectConfigFile } from '../test-environment/config-files.mts';
+import { projectConfigFile } from '../test-environment/files/config-files.mts';
 import { nestEntryPoints } from './nest/nest-project.mts';
 import { startedFiles } from './started-files/started-files.mts';
 import { detectedMajor, lowestPeerMajor } from '../dependency-versions/detected-version.mts';

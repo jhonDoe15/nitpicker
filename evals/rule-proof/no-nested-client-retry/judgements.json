@@ -1,0 +1,62 @@
+{
+  "f85767572afb": {
+    "verdict": "true",
+    "reason": "The client is built with no maxRetries, so it already sends a failing request three times, and this loop repeats that three times: up to nine requests. The fix's own comment counts the nine calls and turns the client's retries off."
+  },
+  "0beb0d4b08ba": {
+    "verdict": "true",
+    "reason": "The client is built with no maxRetries, so it already sends a failing request three times, and this loop repeats 429, 5xx and network failures. Apart from an answer cut off while it is read, the client has already repeated all of those. The fix sets maxRetries to 0 on the client."
+  },
+  "bbf1d11dbd78": {
+    "verdict": "true",
+    "reason": "The client is built with no maxRetries, so it already sends a failing request three times, and the loop waits and repeats only 429 and 529, both of which the client has already retried by then."
+  },
+  "1ee634bde190": {
+    "verdict": "true",
+    "reason": "The client is built with no maxRetries, so it already sends a failing request three times. The loop repeats only 429, reading the reset header itself, after the client has already waited and retried."
+  },
+  "7ef2c0335f45": {
+    "verdict": "true",
+    "reason": "The client is built with no maxRetries, so it already sends a failing request three times. Same loop as for one text: only 429 is repeated, after the client has already retried it."
+  },
+  "fe85615a359d": {
+    "verdict": "true",
+    "reason": "The Bedrock client is built with region and credentials only, so it makes three attempts on throttling by default. The loop repeats throttling alone up to three more times: twelve requests in place of four."
+  },
+  "f5f441733582": {
+    "verdict": "true",
+    "reason": "The client is built with no maxRetries, so it already sends a failing request three times. The loop repeats 429 and 503 and paces every attempt because retries count against the per-minute limit, but the client's own retries skip that pacing."
+  },
+  "c6a3adf2de43": {
+    "verdict": "true",
+    "reason": "The client is built with no maxRetries, so it already sends a failing request three times. pRetry repeats every failure twice more and the attempt only sends the request, so a rate limit or server error costs nine requests."
+  },
+  "e19a33a321a6": {
+    "verdict": "true",
+    "reason": "The client is built with no maxRetries, so it already sends a failing request three times. pRetry repeats every failure twice more and the attempt only sends the request, so a rate limit or server error costs nine requests."
+  },
+  "71aaa2b1a4eb": {
+    "verdict": "true",
+    "reason": "The client is built with no maxRetries, so it already sends a failing request three times. pRetry skips 4xx and repeats server errors and lost connections three times, which the client has already retried."
+  },
+  "45b3ddefa342": {
+    "verdict": "true",
+    "reason": "The client is built with no maxRetries, so it already sends a failing request three times. pRetry aborts on everything but rate limits and repeats those seven times: up to 24 requests against a limit that is already reached."
+  },
+  "47d462cc1599": {
+    "verdict": "true",
+    "reason": "The client is built with no maxRetries, so it already sends a failing request three times. pRetry aborts on everything but rate limits and repeats those seven times: up to 24 requests against a limit that is already reached."
+  },
+  "2d3fd0e50538": {
+    "verdict": "true",
+    "reason": "The client is built with no maxRetries, so it already sends a failing request three times. The loop repeats every failure once more and only sends the request, so a failing service gets six requests in place of two."
+  },
+  "e9634917bdcb": {
+    "verdict": "true",
+    "reason": "The client is built with no maxRetries, so it already sends a failing request three times. The loop repeats every failure once more and only sends the request, so a failing service gets six requests in place of two."
+  },
+  "447fa3b9cb6b": {
+    "verdict": "unrelated",
+    "reason": "It names the temperature literal and says nothing about the retry."
+  }
+}

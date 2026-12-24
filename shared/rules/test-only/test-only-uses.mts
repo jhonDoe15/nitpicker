@@ -1,5 +1,5 @@
 import { groupBy, reexportSteps } from '../facts/graph/fact-graph.mts';
-import { packageLookup, roleLookup } from '../facts/reuse-modules.mts';
+import { packageLookup, roleLookup } from '../facts/graph/reuse-modules.mts';
 import { NEUTRAL_TEST_ONLY_MESSAGES, testOnlyFindings } from './test-only-judgement.mts';
 import type { Finding } from '../../values/findings.mts';
 import { appendAll } from '../../lists/lists.mts';

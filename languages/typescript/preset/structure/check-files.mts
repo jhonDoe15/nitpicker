@@ -64,7 +64,7 @@ export const STRUCTURE_CHECK_FILES = [
   'shared/unused-api/unused-api-policy.mjs',
   'shared/rules/file-limits.mjs',
   'shared/rules/finding-parts.mjs',
-  'shared/rules/facts/reuse-modules.mjs',
+  'shared/rules/facts/graph/reuse-modules.mjs',
   'shared/rules/reuse/copy-groups.mjs',
   'shared/rules/reuse/duplicate-definitions.mjs',
   'shared/rules/reuse/name-collisions.mjs',

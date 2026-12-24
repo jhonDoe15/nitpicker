@@ -24,6 +24,7 @@ tester.run('sorting a fresh array', rule, {
     fixes("Object.keys(o)['sort']()", "Object.keys(o)['toSorted']()"),
     fixes("o.map()['sort']()", "o.map()['toSorted']()"),
     fixes("xs.slice()['sort']()", "xs.slice()['toSorted']()"),
+    fixes("o.list.slice()['sort']()", "o.list.slice()['toSorted']()"),
     declines("o.list['sort']()"),
     declines("xs['sort']()"),
     declines('[...xs][`sort`]()'),
