@@ -98,7 +98,6 @@ import { rule as ruleReactNoUnstableSelectorResult } from '../../rules/react/sto
 import { rule as ruleReactNoUnstableStoreSubscribe } from '../../rules/react/stores/react-no-unstable-store-subscribe.mts';
 import { rule as ruleReactPureStateUpdater } from '../../rules/react/state/react-pure-state-updater.mts';
 import { rule as ruleReactSingleStylingApproach } from '../../rules/react/react-single-styling-approach.mts';
-import { rule as ruleReactTestNoImplementationDetails } from '../../rules/react-tests/react-test-no-implementation-details.mts';
 
 export const partRules = {
   'no-task-outliving-resource': ruleNoTaskOutlivingResource,
@@ -201,5 +200,4 @@ export const partRules = {
   'react-no-unstable-store-subscribe': ruleReactNoUnstableStoreSubscribe,
   'react-pure-state-updater': ruleReactPureStateUpdater,
   'react-single-styling-approach': ruleReactSingleStylingApproach,
-  'react-test-no-implementation-details': ruleReactTestNoImplementationDetails,
 };
