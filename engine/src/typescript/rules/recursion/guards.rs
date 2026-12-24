@@ -126,6 +126,8 @@ pub mod cache_after_guard_fallback {
 pub mod unguarded_recursion_entry {
     use super::*;
     use crate::typescript::rules::Context;
+    use crate::typescript::rules::security_values::variable_of;
+    use crate::typescript::rules::support::scope::Scopes;
 
     const RULE: &str = "no-unguarded-recursion-entry";
 
@@ -147,8 +149,28 @@ pub mod unguarded_recursion_entry {
 
     use super::super::file_calls::reachable;
 
+    /// The identifier a function declared at the top of the file is called by.
+    fn declared_name<'v>(node: Node<'v>) -> Option<Node<'v>> {
+        let top = |node: Option<Node>| node.is_some_and(|node| node.is("Program"));
+        if node.is("FunctionDeclaration") {
+            return node.node("id").filter(|_| top(node.parent()));
+        }
+        let declarator = node.parent().filter(|declarator| declarator.is("VariableDeclarator"))?;
+        declarator.node("id").filter(|id| id.is("Identifier") && top(declarator.parent().and_then(|declaration| declaration.parent())))
+    }
+
+    /// `isCalledOnlyBy`: whether every use of the entry is a call in the guarded function or in itself.
+    fn is_called_only_by<'v>(scopes: &Scopes<'_, 'v>, entry: &FileFunction<'v>, guarded: &FileFunction<'v>) -> bool {
+        let Some(name) = declared_name(entry.node) else { return false };
+        let Some(symbol) = variable_of(scopes, name) else { return false };
+        let uses: Vec<Node> = scopes.references(symbol).into_iter().map(|reference| reference.identifier).filter(|used| *used != name).collect();
+        uses.iter().all(|used| used.parent().is_some_and(|call| call.is("CallExpression") && call.node("callee") == Some(*used)))
+            && uses.iter().any(|used| guarded.node.contains(*used))
+            && uses.iter().all(|used| guarded.node.contains(*used) || entry.node.contains(*used))
+    }
+
     pub fn check(context: &mut Context) {
-        let Some((view, _)) = context.estree else { return };
+        let Some((view, scopes)) = context.estree else { return };
         let program = view.program();
         let guards = shared_guards(program);
         if guards.is_empty() {
@@ -162,7 +184,7 @@ pub mod unguarded_recursion_entry {
         let mut reports = Vec::new();
         for entry in &functions {
             let uses = touched(entry);
-            let found = guarded_ones.iter().find(|(function, guard)| function.key != entry.key && !uses.contains(guard) && shares_cycle(&calls, function, entry));
+            let found = guarded_ones.iter().find(|(function, guard)| function.key != entry.key && !uses.contains(guard) && shares_cycle(&calls, function, entry) && !is_called_only_by(scopes, entry, function));
             if let Some((guarded, guard)) = found {
                 let message = format!("'{}' enters the same recursion as '{}' (both call a function that calls them back), but only '{}' checks '{}' before going on. A turn that comes in through '{}' is never refused, so nested input makes each turn redo the whole recursion and the work grows exponentially. Check the same guard in '{}', or route it through '{}'.", entry.name, guarded.name, guarded.name, guard, entry.name, entry.name, guarded.name);
                 reports.push((entry.node.start(), entry.node.end(), message));
