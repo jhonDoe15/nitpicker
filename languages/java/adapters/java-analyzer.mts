@@ -55,21 +55,14 @@ const ENTRY_FILES = [
   'languages/java/adapters/java-analyzer.mjs',
   'languages/java/adapters/java-runner.mjs',
 ];
-<<<<<<< HEAD
-const ARCHUNIT_DIRECTORY = 'languages/java/gradle/archunit';
-const KOTLIN_PSI_DIRECTORY = 'languages/java/gradle/kotlin-psi';
-const DESIGN_DIRECTORY = 'languages/java/gradle/design';
-const HOST_DIRECTORY = 'languages/java/gradle/host';
-const ERROR_PRONE_DIRECTORY = 'languages/java/gradle/errorprone/report';
-=======
 const PROGRAM_DIRECTORIES = [
   'languages/java/gradle/kotlin-psi',
   'languages/java/gradle/archunit',
   'languages/java/gradle/design',
   'languages/java/gradle/host',
   'languages/java/gradle/structure',
+  'languages/java/gradle/errorprone/report',
 ];
->>>>>>> origin/integration
 const RESOURCE_FILES = [
   'languages/java/adapters/gradle-wrapper/gradle-supervisor.mjs',
   'languages/java/gradle/nitpicker.init.gradle',
@@ -144,41 +137,8 @@ function javaSources(directory: string): string[] {
 }
 
 function configurationContents(): Map<string, string> {
-<<<<<<< HEAD
-  const kotlinPsi = readdirSync(path.join(packageRoot, KOTLIN_PSI_DIRECTORY), {
-    recursive: true,
-    encoding: 'utf8',
-  });
-  const archunit = readdirSync(path.join(packageRoot, ARCHUNIT_DIRECTORY), {
-    recursive: true,
-    encoding: 'utf8',
-  });
-  const design = readdirSync(path.join(packageRoot, DESIGN_DIRECTORY), {
-    recursive: true,
-    encoding: 'utf8',
-  });
-  const host = readdirSync(path.join(packageRoot, HOST_DIRECTORY), {
-    recursive: true,
-    encoding: 'utf8',
-  });
-  const errorProne = readdirSync(path.join(packageRoot, ERROR_PRONE_DIRECTORY), {
-    recursive: true,
-    encoding: 'utf8',
-  });
-  return closureOf(
-    [
-      ...ENTRY_FILES,
-      ...RESOURCE_FILES,
-      ...javaSources(KOTLIN_PSI_DIRECTORY, kotlinPsi),
-      ...javaSources(ARCHUNIT_DIRECTORY, archunit),
-      ...javaSources(DESIGN_DIRECTORY, design),
-      ...javaSources(HOST_DIRECTORY, host),
-      ...javaSources(ERROR_PRONE_DIRECTORY, errorProne),
-    ],
-=======
   return closureOf(
     [...ENTRY_FILES, ...RESOURCE_FILES, ...PROGRAM_DIRECTORIES.flatMap(javaSources)],
->>>>>>> origin/integration
     packageRoot,
   );
 }
