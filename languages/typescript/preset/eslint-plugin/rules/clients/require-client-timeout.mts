@@ -1,5 +1,5 @@
 import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
-import { moduleScope } from '../database/orm-modules.mts';
+import { moduleScope } from '../database/orm/orm-modules.mts';
 import { clientTimeout } from './client-calls.mts';
 import { ormOptionsTimeout, sequelizeUrlTimeout } from './orm-timeouts.mts';
 import { MISSING, type Timeout } from './timeout-options.mts';

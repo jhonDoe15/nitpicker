@@ -3,7 +3,7 @@ import {
   compositionRootOptionsSchema,
   isCompositionRootFile,
   type CompositionRootOptions,
-} from '../../boundaries/composition-root-files.mts';
+} from '../../boundaries/composition/composition-root-files.mts';
 import { nameOf, type SourceCode } from '../../typed/node-views.mts';
 import { closeScope, type CloseScope } from '../scope/close-owners.mts';
 import { functionName, type FunctionNode } from '../scope/close-scopes.mts';

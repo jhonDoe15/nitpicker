@@ -1,8 +1,8 @@
 import type { TSESLint } from '@typescript-eslint/utils';
 import type TypeScript from 'typescript';
 import { ts } from '../typed/typescript-views.mts';
-import { handlerProblems } from './bindings/nest-handlers.mts';
-import { callProblems, routeSchemaProblems } from './bindings/request-calls.mts';
+import { handlerProblems } from './sources/nest-handlers.mts';
+import { callProblems, routeSchemaProblems } from './sources/request-calls.mts';
 import { sourceOf } from './bindings/ts-nodes.mts';
 import type { Checker, Kind, Library, Located, Problem } from './problem-types.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';

@@ -14,12 +14,11 @@ import {
 import {
   type TargetOrigin,
   type WrapperDeclaration,
-  importSpecifier,
-  removalEdit,
   targetOrigin,
   wrapperDeclaration,
-} from '../typed/wrapper-views.mts';
-import { keptImport } from '../imports/retarget.mts';
+} from './wrapper-target.mts';
+import { importSpecifier, keptImport } from '../imports/retarget.mts';
+import { removalEdit } from '../reuse/declarations.mts';
 import { appendAll } from '../../../../../shared/lists/lists.mts';
 
 import { quoted } from '../../recipes/core/expressions/string-literals.mts';

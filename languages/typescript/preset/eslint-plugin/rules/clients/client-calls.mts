@@ -4,7 +4,7 @@ import {
   constructedName,
   type ModuleScope,
   type OrmBinding,
-} from '../database/orm-modules.mts';
+} from '../database/orm/orm-modules.mts';
 import { findVariable, stringValue } from '../analysis/constant-resolution.mts';
 import { nameOf } from '../typed/node-views.mts';
 import {

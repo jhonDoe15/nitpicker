@@ -4,7 +4,7 @@ import { inModule } from './paths/module-path.mts';
 import { reportModuleProjects } from './project-wide.mts';
 import { resolveInside } from '../../../shared/conventions/read-inside.mts';
 import { fieldOf, listOf, textsOf } from '../../../shared/values/readers.mts';
-import { type JavaFinding, callUntyped } from '../adapters/typed/java-values.mts';
+import { callUntyped } from '../adapters/typed/java-values.mts';
 
 type ModuleRoots = Readonly<Record<string, string[]>>;
 export type ModuleProject = {

@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { childrenOf } from '../../loops/loop-shapes.mts';
+import { childrenOf } from '../../loops/shapes/loop-shapes.mts';
 import { ancestorsOf, contains, nameOf, type SourceCode } from '../../typed/node-views.mts';
 import { appendAll } from '../../../../../../../shared/lists/lists.mts';
 

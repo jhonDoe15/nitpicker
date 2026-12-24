@@ -11,13 +11,13 @@ import type {
 } from '../typed/project-types.mts';
 import { isReactProject } from '../typed/policy-views.mts';
 import { declined, replaceEdit, verifyEdits } from '../typed/project-views.mts';
+import { recordPlan } from '../plan/record-plan.mts';
 import {
   collectReferences,
   collectTargets,
   createContext,
   exceptionMatcher,
   loadPackages,
-  recordPlan,
   registerWrapperAliases,
   unusedApiFindings,
   withSymbol,

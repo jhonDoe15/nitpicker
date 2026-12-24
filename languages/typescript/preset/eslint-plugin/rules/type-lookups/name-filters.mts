@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf, contains } from '../analysis/ancestry.mts';
+import { ancestorsOf, contains } from '../analysis/ancestry/ancestry.mts';
 import {
   findVariable,
   referencesOf,

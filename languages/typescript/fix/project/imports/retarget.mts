@@ -3,7 +3,7 @@ import type TypeScript from 'typescript';
 import { typescriptApi } from '../../../adapters/typed/typescript-program.mts';
 import { moduleReferences } from '../model/module-references.mts';
 import type { ModuleReference } from '../model/reference-types.mts';
-import { reachable } from '../reuse/reachable.mts';
+import { reachable } from '../graph/reachable.mts';
 import type { ProjectGraph } from '../typed/reuse-views.mts';
 import { declined, replaceEdit, verifyEdits } from '../typed/project-views.mts';
 import type { FixContext, Project, ReplaceEdit } from '../typed/project-types.mts';

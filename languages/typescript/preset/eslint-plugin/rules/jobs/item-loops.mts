@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { callsWithin } from '../effects/held-scopes.mts';
-import type { LoopNode } from '../loops/loop-shapes.mts';
+import type { LoopNode } from '../loops/shapes/loop-shapes.mts';
 import type { Context } from '../security/security-values.mts';
 import { isEstreeConsumed } from '../support/flow/consumed.mts';
 import { callEffects } from '../support/io-effects.mts';

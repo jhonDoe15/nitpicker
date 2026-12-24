@@ -1,6 +1,4 @@
-import { indentationStyle, winner } from '../typed/measure-views.mts';
-
-import { indentOf } from '../layout-measures.mts';
+import { indentOf, indentationStyle, winner } from '../layout-measures.mts';
 
 const TWO = 2;
 const FOUR = 4;

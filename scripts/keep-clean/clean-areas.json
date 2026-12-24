@@ -1,5 +1,5 @@
 {
-  "pendingRules": ["package-cycle"],
+  "pendingRules": [],
   "notYetClean": [
     "core/diff/tests/",
     "core/doctor/*",

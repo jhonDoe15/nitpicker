@@ -3,7 +3,7 @@ import { isFunctionNode } from '../../analysis/constant-resolution.mts';
 import { unwrapped, type Context } from '../../security/security-values.mts';
 import { type MemberCall } from '../../events/emitter-creations.mts';
 import { isOrmCall, isQueryResult, type QueryScope } from '../query-calls.mts';
-import { mappedField, type MappedField } from './sole-field.mts';
+import { mappedField, type MappedField } from './fields/sole-field.mts';
 import { isIdsWrite } from '../rows/row-writes.mts';
 import { isModelField } from './model-fields.mts';
 import { isBooleanUse, isCountTest } from './boolean-uses.mts';

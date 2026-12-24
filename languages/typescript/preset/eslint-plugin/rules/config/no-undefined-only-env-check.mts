@@ -4,7 +4,7 @@ import {
   compositionRootOptionsSchema,
   isCompositionRootFile,
   type CompositionRootOptions,
-} from '../boundaries/composition-root-files.mts';
+} from '../boundaries/composition/composition-root-files.mts';
 import { chainOf, nameOf } from '../typed/node-views.mts';
 import { lastOf } from '../../../../../../shared/lists/lists.mts';
 import { bare, destructuredKey, envSubject, isEnvObject } from './env-reads.mts';

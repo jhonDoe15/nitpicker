@@ -7,8 +7,8 @@ import type {
   TestFileRequest,
 } from '../typed/command-types.mts';
 import type { LayoutTestFiles } from '../../layout/layout-types.mts';
-import { projectConfigFile } from '../../test-environment/config-files.mts';
-import { hasDomEnvironment } from '../../test-environment/environments.mts';
+import { projectConfigFile } from '../../test-environment/files/config-files.mts';
+import { hasDomEnvironment } from '../../test-environment/files/environments.mts';
 import {
   globalDomEnvironments,
   nodeSetupEntries,

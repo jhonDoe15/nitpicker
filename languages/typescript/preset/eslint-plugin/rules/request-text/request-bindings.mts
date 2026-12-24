@@ -2,12 +2,8 @@ import type TypeScript from 'typescript';
 import { ts } from '../typed/typescript-views.mts';
 import { chainEnd } from '../lifecycles/scope/close-scopes.mts';
 import { nameOf } from '../request-inputs/bindings/import-bindings.mts';
-import { transportOf } from '../request-inputs/bindings/nest-handlers.mts';
-import {
-  isRequest,
-  transportSource,
-  unwrapped,
-} from '../request-inputs/bindings/request-calls.mts';
+import { transportOf } from '../request-inputs/sources/nest-handlers.mts';
+import { isRequest, transportSource, unwrapped } from '../request-inputs/sources/request-calls.mts';
 import {
   decoratorCall,
   decoratorsOf,

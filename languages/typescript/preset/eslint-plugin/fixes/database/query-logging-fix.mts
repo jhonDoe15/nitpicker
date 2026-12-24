@@ -6,8 +6,8 @@ import {
   SEQUELIZE,
   TYPEORM,
   type ModuleScope,
-} from '../../rules/database/orm-modules.mts';
-import { factoryCall, isEnvRead } from '../../rules/database/orm-options.mts';
+} from '../../rules/database/orm/orm-modules.mts';
+import { factoryCall, isEnvRead } from '../../rules/database/orm/orm-options.mts';
 import { unwrapped } from '../../rules/security/security-values.mts';
 import { depthFirst, nodeChildren } from '../../rules/typed/node-views.mts';
 import { appendingArgument } from '../support/calls.mts';

@@ -3,11 +3,11 @@ import { moduleReferences } from '../model/module-references.mts';
 import { withProject } from '../model/project-model.mts';
 import type { FixContext, Planned, Project, ProjectRecipe } from '../typed/project-types.mts';
 import { planFileMove } from '../typed/project-views.mts';
+import { recordPlan } from '../plan/record-plan.mts';
 import {
   fullLayoutOf,
   productionFilter,
   projectGraph,
-  recordPlan,
   sharedUsedByOneFeature,
 } from '../typed/reuse-views.mts';
 import type { FullLayout, PlanResult } from '../typed/reuse-views.mts';
