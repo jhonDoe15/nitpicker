@@ -184,8 +184,7 @@ pub fn run(args: &[String]) {
         web::check(&classes, &roles, &mut found);
         beans::check(&classes, &mut found);
         state::check(&classes, &mut found);
-        let test_dirs = [unit_dirs.as_slice(), &other_dirs].concat();
-        tests::check(&classes, &compiled::read(&unit_dirs), &compiled::read(&other_dirs), &test_dirs, &mut found);
+        tests::check(&classes, &compiled::read(&unit_dirs), &compiled::read(&other_dirs), &mut found);
     }
     ddd::check(&classes, &mut found);
     contracts::check(&classes, root.as_deref(), &roles, &mut found);

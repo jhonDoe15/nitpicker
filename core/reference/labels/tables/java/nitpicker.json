@@ -15,7 +15,6 @@
   "archunit/spring-scope-capture": ["bug", "spring"],
   "archunit/spring-service-web": ["maintainability", "spring"],
   "archunit/spring-shared-pure": ["maintainability", "spring"],
-  "archunit/spring-test-context-too-wide": ["tests", "performance", "spring"],
   "archunit/spring-test-placement": ["tests", "spring"],
   "archunit/spring-typed-request-field": ["maintainability", "spring"],
   "archunit/spring-unmapped-exception": ["reliability", "spring"],

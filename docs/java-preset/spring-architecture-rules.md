@@ -306,7 +306,6 @@ base classes are not tests themselves and are never placed.
 | Rule                        | Fails when                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `spring-test-placement`     | such a test is in the unit test source set (`test` on Gradle, the one test source directory on Maven) and is not an integration test by the shared rule of the [slow-test check](slow-tests.md): a class named `*IT`, `*ITCase`, `*IntegrationTest(s)`, `*IntegrationSpec` or `*ISpec`, or a package with an `integration`, `it` or `e2e` segment. The message offers the forms that keep the package (an `*IT` name, an integration test source set), so a slice test of a package-private controller still compiles; plain unit tests live anywhere. A nested class that is not `@Nested` and has no tests of its own, inherited or in a `@Nested` class of its own is a fixture and is not reported, which ArchUnit would do |
-| `spring-test-context-too-wide` | a `@SpringBootTest` class takes nothing from the application but some of its own classes, so a context that names them, or `new`, runs the same test (below) |
 | `spring-no-dirties-context` | a test class or method has `@DirtiesContext`, unless the class owns its context (below)                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 
 `spring-no-dirties-context` reads every test source set, a separate one such as
@@ -318,15 +317,6 @@ class-level `@DirtiesContext` without a per-method `classMode`, on a class that 
 `@MockitoSpyBean`, `@MockBean` or `@SpyBean` field, or a `@DynamicPropertySource` method. Nothing is
 rebuilt there; the annotation only releases what the context holds when the class ends. A
 `@DirtiesContext` on a method is always reported.
-
-`spring-test-context-too-wide` reads every test source set and follows the constructor and field
-injection of each injected class until it reaches a mock bean. It stays silent when anything could make
-the narrow context differ: a web environment with a server, `classes`, properties, profiles or another
-context annotation on the test; an injected or needed type that is not a component of the application
-(a library type, a repository, a `@Bean` method); `@Value`, `@Qualifier`, a lifecycle or event
-callback on a needed class; an aspect that advises it or whose reach the classes do not show; a bean
-post processor or `ApplicationContextAware` in the application; a test method that only loads the
-context; and a test with nested classes. The engine reports it; the ArchUnit fallback does not.
 
 **Limits.** The rules read bytecode, so generated classes without a source file are skipped (no
 finding can be placed), and a use of another package's compile-time constant (`static final` of a

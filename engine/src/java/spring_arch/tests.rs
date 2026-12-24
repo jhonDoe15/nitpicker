@@ -1,13 +1,10 @@
 //! `tests/TestRules.java`: rule `spring-test-placement` (a concrete unit-test class that starts a Spring context
 //! through its own annotations or a superclass's) and rule `spring-no-dirties-context` (`@DirtiesContext` on a test
 //! method, or on a test class that does not both close its context once and own that context).
-mod width;
-
 use super::world::{self, ACC_ANNOTATION};
 use super::{Classes, Found};
 use crate::java::types::compiled::{CompiledClass, Value};
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
 
 const PLACEMENT: &str = "spring-test-placement";
 const DIRTIES_CONTEXT: &str = "spring-no-dirties-context";
@@ -45,13 +42,12 @@ const DYNAMIC_PROPERTIES: &str = "org.springframework.test.context.DynamicProper
 /// The classes of one group of test directories, as ArchRules imports each group on its own.
 pub type TestClasses = HashMap<String, CompiledClass>;
 
-pub fn check(classes: &Classes, unit: &TestClasses, other: &TestClasses, test_dirs: &[PathBuf], sink: &mut Vec<Found>) {
+pub fn check(classes: &Classes, unit: &TestClasses, other: &TestClasses, sink: &mut Vec<Found>) {
     for (name, class) in unit {
         if is_concrete_class(class) && !is_fixture(classes, unit, class) && starts_context(classes, unit, name) {
             add(sink, classes, unit, PLACEMENT, name);
         }
     }
-    width::check(classes, unit, other, test_dirs, sink);
     for tests in [unit, other] {
         for (name, class) in tests {
             if dirties_context(classes, tests, name, class) {
