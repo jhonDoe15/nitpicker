@@ -1,0 +1,74 @@
+[
+ [
+  "app/src/ui/edges.tsx",
+  "nitpicker/react-no-unstable-hook-dependency",
+  21,
+  13,
+  "`useListed` returns a new object on every render, so `listed` changes every time and this effect, which calls `fetch`, runs after every render. Wrap the value in `useMemo` inside `useListed`, or depend on the fields the effect reads.",
+  21,
+  19
+ ],
+ [
+  "app/src/ui/edges.tsx",
+  "nitpicker/react-no-unstable-hook-dependency",
+  21,
+  21,
+  "`useOwn` returns a new object on every render, so `own` changes every time and this effect, which calls `fetch`, runs after every render. Wrap the value in `useMemo` inside `useOwn`, or depend on the fields the effect reads.",
+  21,
+  24
+ ],
+ [
+  "app/src/ui/edges.tsx",
+  "nitpicker/react-no-unstable-hook-dependency",
+  21,
+  7,
+  "`useCast` returns a new object on every render, so `cast` changes every time and this effect, which calls `fetch`, runs after every render. Wrap the value in `useMemo` inside `useCast`, or depend on the fields the effect reads.",
+  21,
+  11
+ ],
+ [
+  "app/src/ui/panel.tsx",
+  "nitpicker/react-no-unstable-hook-dependency",
+  19,
+  24,
+  "`useQueryObject` returns a new object on every render, so `query` changes every time and this effect, which calls `then`, runs after every render. Wrap the value in `useMemo` inside `useQueryObject`, or depend on the fields the effect reads.",
+  19,
+  29
+ ],
+ [
+  "app/src/ui/panel.tsx",
+  "nitpicker/react-no-unstable-hook-dependency",
+  19,
+  31,
+  "`useRows` returns a new array on every render, so `rows` changes every time and this effect, which calls `then`, runs after every render. Wrap the value in `useMemo` inside `useRows`, or depend on the fields the effect reads.",
+  19,
+  35
+ ],
+ [
+  "app/src/ui/panel.tsx",
+  "nitpicker/react-no-unstable-hook-dependency",
+  19,
+  7,
+  "`useAliased` returns a new object on every render, so `filters` changes every time and this effect, which calls `then`, runs after every render. Wrap the value in `useMemo` inside `useAliased`, or depend on the fields the effect reads.",
+  19,
+  14
+ ],
+ [
+  "app/src/ui/panel.tsx",
+  "nitpicker/react-no-unstable-hook-dependency",
+  23,
+  26,
+  "`useDefaultRows` returns a new array on every render, so `others` changes every time and this effect, which calls `setFound`, runs after every render. Wrap the value in `useMemo` inside `useDefaultRows`, or depend on the fields the effect reads.",
+  23,
+  32
+ ],
+ [
+  "app/src/ui/panel.tsx",
+  "nitpicker/react-no-unstable-hook-dependency",
+  23,
+  7,
+  "`useActions` returns a new function on every render, so `add` changes every time and this effect, which calls `setFound`, runs after every render. Wrap the value in `useCallback` inside `useActions`, or depend on the fields the effect reads.",
+  23,
+  10
+ ]
+]

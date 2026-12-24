@@ -4,6 +4,7 @@ use super::entries::{combined_entries, operations_in};
 use super::lifetime::{cleans_up, closes_over_signal, passes_lifetime_owner, signal_parameter_of, Race};
 use super::syntax::{global_member_call, is_global_timer_call};
 use super::timers::{is_timer, timeout_of, TimerScope};
+use crate::typescript::rules::support::clipped_points;
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::module_values::{imported_function, Bindings};
 use crate::typescript::rules::security_values::{member_name, unwrapped};
@@ -36,8 +37,7 @@ fn callee_text(source: &str, callee: Node) -> String {
             spaced = false;
         }
     }
-    let units: Vec<u16> = text.encode_utf16().collect();
-    if units.len() > MAX_TEXT { format!("{}...", String::from_utf16_lossy(&units[..MAX_TEXT])) } else { text }
+    clipped_points(&text, MAX_TEXT)
 }
 
 fn is_direct_call(callee: Node, bindings: &Bindings) -> bool {

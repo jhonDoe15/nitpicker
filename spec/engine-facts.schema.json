@@ -1296,7 +1296,7 @@
           }
         },
         "language": {
-          "enum": ["java", "typescript"]
+          "enum": ["java", "rust", "typescript"]
         },
         "needlessParameters": {
           "type": "array",

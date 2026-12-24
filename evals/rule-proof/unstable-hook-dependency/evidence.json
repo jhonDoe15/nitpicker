@@ -1,0 +1,89 @@
+{
+  "id": "unstable-hook-dependency",
+  "comparedWith": "every other engine rule that needs no types",
+  "status": "supported-seeded-only",
+  "reasons": [],
+  "counts": {
+    "true": 4,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "cal-com-router-query",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "8c87c66ab260",
+          "rule": "react-no-unstable-hook-dependency",
+          "file": "packages/lib/hooks/useTypedQuery.ts",
+          "line": 59,
+          "message": "`useRouterQuery` returns a new object on every render, so `unparsedQuery` changes every time and this effect, which calls `replace`, runs after every render. Wrap the value in `useMemo` inside `useRouterQuery`, or depend on the fields the effect reads.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "backstage-log-viewer",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "a102b2a9a824",
+          "rule": "react-no-unstable-hook-dependency",
+          "file": "packages/core-components/src/components/LogViewer/RealLogViewer.tsx",
+          "line": 164,
+          "message": "`useLogViewerSelection` returns a new object on every render, so `selection` changes every time and this effect, which calls `replaceState`, runs after every render. Wrap the value in `useMemo` inside `useLogViewerSelection`, or depend on the fields the effect reads.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sentry-tour-overlay-ref",
+      "kind": "seeded",
+      "total": 2,
+      "findings": [
+        {
+          "key": "3630f40cafca",
+          "rule": "react-no-unstable-hook-dependency",
+          "file": "static/app/components/tours/components.tsx",
+          "line": 518,
+          "message": "`useOverlay` returns a new object on every render, so `overlayRef` changes every time and this effect, which calls `addEventListener`, runs after every render. Wrap the value in `useMemo` inside `useOverlay`, or depend on the fields the effect reads.",
+          "verdict": "true"
+        },
+        {
+          "key": "9770f7e7d1f7",
+          "rule": "react-no-unstable-hook-dependency",
+          "file": "static/app/components/tours/components.tsx",
+          "line": 580,
+          "message": "`useOverlay` returns a new object on every render, so `overlayRef` changes every time and this effect, which calls `setIsFocusRingVisible`, runs after every render. Wrap the value in `useMemo` inside `useOverlay`, or depend on the fields the effect reads.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    }
+  ]
+}

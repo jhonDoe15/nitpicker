@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { isExport } from '../../typed/syntax-views.mts';
+import { addToGroup } from '../../../../../../../shared/lists/lists.mts';
 
 type FunctionValue =
   | TSESTree.FunctionDeclaration
@@ -72,12 +73,18 @@ function declaredNames(node: TSESTree.Node): (readonly [string, FunctionValue[]]
     : [];
 }
 
+function addFunctions(locals: Locals, name: string, functions: readonly FunctionValue[]): void {
+  for (const each of functions) {
+    addToGroup(locals, name, each);
+  }
+}
+
 function localFunctions(program: TSESTree.Program): Locals {
   const locals: Locals = new Map();
   for (const statement of program.body) {
     const declaration = isExport(statement) ? statement.declaration : statement;
     for (const [name, functions] of declaration === null ? [] : declaredNames(declaration)) {
-      locals.set(name, [...(locals.get(name) ?? []), ...functions]);
+      addFunctions(locals, name, functions);
     }
   }
   return locals;

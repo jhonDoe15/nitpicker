@@ -1,0 +1,6 @@
+diff --git a/packages/prisma/migrations/29990101000000_add_channel/migration.sql b/packages/prisma/migrations/29990101000000_add_channel/migration.sql
+new file mode 100644
+--- /dev/null
++++ b/packages/prisma/migrations/29990101000000_add_channel/migration.sql
+@@ -0,0 +1 @@
++ALTER TABLE "Booking" ADD COLUMN "channel" TEXT NOT NULL;
