@@ -85,11 +85,11 @@ describe('data-clump', () => {
   });
 });
 
-const orders = owner('src/orders/orders.ts');
-const create = fn(orders, 'create');
-const cancel = fn(orders, 'cancel');
-const exportCsv = fn(orders, 'exportCsv');
-const exportPdf = fn(orders, 'exportPdf');
+const orders = owner('src/orders/orders.ts', 'Orders');
+const create = fn(orders, 'create', { ownFields: ['drafts'] });
+const cancel = fn(orders, 'cancel', { ownFields: ['drafts'] });
+const exportCsv = fn(orders, 'exportCsv', { ownFields: ['format'] });
+const exportPdf = fn(orders, 'exportPdf', { ownFields: ['format'] });
 const members = [create, cancel, exportCsv, exportPdf];
 const usage: readonly (readonly [string, readonly DesignCallable[]])[] = [
   ['src/checkout/buy.ts', [create, cancel]],
@@ -108,31 +108,41 @@ function consumers(extra: readonly Fields[] = []) {
 }
 
 describe('disjoint-consumer-groups', () => {
-  it('reports a module whose callers split into groups that share nothing inside it', () => {
+  it('reports a class whose callers split into groups that share nothing inside it', () => {
     const findings = designRun(consumers(), 'disjoint-consumer-groups');
     expect(summaries(findings)).toEqual([
       {
         rule: 'disjoint-consumer-groups',
         path: 'src/orders/orders.ts',
-        identity: 'src/orders/orders.ts',
+        identity: orders.id,
         classification: 'descriptive',
         line: 1,
       },
     ]);
     expect(findings[0]?.message.split('. ')[0]).toBe(
-      'orders serves 2 separate groups of callers that share no state or helper inside it: `cancel` and `create` (used by src/admin/undo.ts, src/checkout/buy.ts); `exportCsv` and `exportPdf` (used by src/reports/export.ts)',
+      'Orders serves 2 separate groups of callers that each hold state of their own and share none of it: `cancel` and `create` (used by src/admin/undo.ts, src/checkout/buy.ts); `exportCsv` and `exportPdf` (used by src/reports/export.ts)',
     );
   });
 
   it.each<[string, readonly Fields[]]>([
     ['a shared field', [{ ownFields: ['cache'] }, {}, { ownFields: ['cache'] }, {}]],
-    [
-      'a shared helper',
-      [{ calls: [{ target: 'src/orders/orders.ts#exportPdf', line: 4 }] }, {}, {}, {}],
-    ],
-    ['a helper used as a value', [{ references: ['src/orders/orders.ts#exportPdf'] }, {}, {}, {}]],
+    ['a shared helper', [{ calls: [{ target: exportPdf.id, line: 4 }] }, {}, {}, {}]],
+    ['a helper used as a value', [{ references: [exportPdf.id] }, {}, {}, {}]],
   ])('passes groups linked by %s', (_, extra) => {
     expect(designRun(consumers(extra), 'disjoint-consumer-groups')).toEqual([]);
+  });
+
+  it('passes groups of functions that hold no state', () => {
+    const stateless = [{ ownFields: [] }, { ownFields: [] }];
+    expect(designRun(consumers(stateless), 'disjoint-consumer-groups')).toEqual([]);
+  });
+
+  it('passes a module of functions, whatever state its groups hold', () => {
+    const facts = consumers();
+    const types = facts.types.map((type) =>
+      type.id === orders.id ? { ...type, kind: 'module' } : type,
+    );
+    expect(designRun({ ...facts, types }, 'disjoint-consumer-groups')).toEqual([]);
   });
 
   it.each<[string, 'callables' | 'types']>([
