@@ -61,6 +61,20 @@ fn a_helper_does_io_through_a_library_only_its_own_module_sees() {
     assert!(found[1].is_empty() && found[2].is_empty(), "{found:?}");
 }
 
+/// A client named like an I/O client in a module this one depends on, whose body calls only the JDK, does no I/O
+/// (#4531); one whose body calls a library is left unknown.
+#[test]
+fn a_client_of_another_module_that_calls_only_the_jdk_is_recorded_as_no_io() {
+    let folder = work("named");
+    rows(&folder, &three(&folder, &classes("homes/helper")), &[]);
+    let text = std::fs::read_to_string(folder.join("helper.json")).expect("report");
+    let report: Value = serde_json::from_str(&text).expect("json");
+    let covered = report["covered"].as_array().expect("covered");
+    let exempt: Vec<i64> =
+        covered.iter().filter(|row| row["kind"] == "none").filter_map(|row| row["line"].as_i64()).collect();
+    assert_eq!(exempt, vec![11], "{covered:?}");
+}
+
 #[test]
 fn every_module_on_its_own_misses_it_as_the_java_pass_does() {
     let folder = work("consumer");
