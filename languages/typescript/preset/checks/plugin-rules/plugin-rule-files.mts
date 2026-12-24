@@ -222,6 +222,7 @@ export const PLUGIN_RULE_FILES = [
   `${PLUGIN}/rules/processes/arguments/no-unguarded-option-list.mjs`,
   `${PLUGIN}/rules/processes/arguments/possibly-empty.mjs`,
   `${PLUGIN}/rules/processes/arguments/no-growing-process-arguments.mjs`,
+  `${PLUGIN}/rules/processes/repository/no-inherited-git-environment.mjs`,
   `${PLUGIN}/rules/processes/arguments/list-sources.mjs`,
   `${PLUGIN}/rules/processes/wrappers/no-wrapper-only-timeout.mjs`,
   `${PLUGIN}/rules/processes/messages/no-head-cut-error-output.mjs`,

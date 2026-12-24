@@ -5,6 +5,7 @@ import path from 'node:path';
 import { INIT_SCRIPT } from '../../catalog/java-build.mts';
 import { collectJavaFindings } from '../java-diff.mts';
 import type { JavaFinding, JavaPolicy } from '../typed/java-values.mts';
+import { environmentWithoutGit } from '../../../../shared/test-support/git-free-environment.mts';
 
 export const GRADLE_STEP_TIMEOUT_MS = 3 * 60 * 1000;
 const GIT_TIMEOUT_MS = 30_000;
@@ -22,7 +23,7 @@ export function runGitIn(repository: string, ...args: string[]): void {
   const result = spawnSync('git', args, {
     cwd: repository,
     encoding: 'utf8',
-    env: { ...process.env, ...GIT_ENVIRONMENT },
+    env: { ...environmentWithoutGit(), ...GIT_ENVIRONMENT },
     timeout: GIT_TIMEOUT_MS,
   });
   if (result.status !== 0) {

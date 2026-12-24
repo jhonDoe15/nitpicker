@@ -553,6 +553,11 @@ or `process.exitCode`, put into a message, or tested so that `null` counts as su
 `error` nor `signal` of that result. A child that could not start, timed out, overflowed `maxBuffer` or was killed has
 a `null` status, and `process.exit(null)` exits with 0.
 
+Git in another folder: `nitpicker/no-inherited-git-environment` (in `eslint-lint`) reports a `git` child process that changes a
+repository, moved there with `cwd` or `-C`, that keeps the caller's environment, in test code or in a file that makes
+a temporary folder. With `GIT_DIR` or `GIT_INDEX_FILE` set, as under a git hook, git writes to that repository
+instead. A file that handles git's variables, and options or an `env` the file does not spell out, pass.
+
 Buffered output that grows: `nitpicker/no-buffered-growing-output` (production source, in `eslint-lint`) reports
 a buffered `child_process` or `execa` call whose output is read when the command's output grows with the project
 (`git ls-files`, `git diff`, `git log`, `find`, `rg`, `npm ls` and the like) and `maxBuffer` is left out or a

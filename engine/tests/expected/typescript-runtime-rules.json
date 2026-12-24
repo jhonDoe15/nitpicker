@@ -6325,5 +6325,212 @@
   "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
   2,
   60
+ ],
+ [
+  "no-inherited-git-environment/01.ts",
+  "nitpicker/no-inherited-git-environment",
+  5,
+  1,
+  "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+  5,
+  44
+ ],
+ [
+  "no-inherited-git-environment/01.ts",
+  "nitpicker/no-inherited-git-environment",
+  6,
+  1,
+  "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+  6,
+  61
+ ],
+ [
+  "no-inherited-git-environment/01.ts",
+  "nitpicker/no-inherited-git-environment",
+  7,
+  1,
+  "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+  7,
+  45
+ ],
+ [
+  "no-inherited-git-environment/01.ts",
+  "nitpicker/no-inherited-git-environment",
+  8,
+  1,
+  "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+  8,
+  89
+ ],
+ [
+  "no-inherited-git-environment/01.ts",
+  "nitpicker/require-process-timeout",
+  5,
+  1,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  5,
+  44
+ ],
+ [
+  "no-inherited-git-environment/01.ts",
+  "nitpicker/require-process-timeout",
+  6,
+  1,
+  "Give execSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  6,
+  61
+ ],
+ [
+  "no-inherited-git-environment/01.ts",
+  "nitpicker/require-process-timeout",
+  7,
+  1,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  7,
+  45
+ ],
+ [
+  "no-inherited-git-environment/01.ts",
+  "nitpicker/require-process-timeout",
+  8,
+  1,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  8,
+  89
+ ],
+ [
+  "no-inherited-git-environment/02.test.ts",
+  "nitpicker/no-inherited-git-environment",
+  5,
+  36,
+  "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+  5,
+  75
+ ],
+ [
+  "no-inherited-git-environment/02.test.ts",
+  "nitpicker/no-inherited-git-environment",
+  6,
+  1,
+  "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+  6,
+  51
+ ],
+ [
+  "no-inherited-git-environment/02.test.ts",
+  "nitpicker/require-process-timeout",
+  5,
+  36,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  5,
+  75
+ ],
+ [
+  "no-inherited-git-environment/02.test.ts",
+  "nitpicker/require-process-timeout",
+  6,
+  1,
+  "Give execSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  6,
+  51
+ ],
+ [
+  "no-inherited-git-environment/03.ts",
+  "nitpicker/no-inherited-git-environment",
+  4,
+  7,
+  "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+  4,
+  38
+ ],
+ [
+  "no-inherited-git-environment/03.ts",
+  "nitpicker/no-inherited-git-environment",
+  5,
+  7,
+  "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+  5,
+  63
+ ],
+ [
+  "no-inherited-git-environment/03.ts",
+  "nitpicker/require-process-timeout",
+  4,
+  7,
+  "Give execa a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  4,
+  38
+ ],
+ [
+  "no-inherited-git-environment/03.ts",
+  "nitpicker/require-process-timeout",
+  5,
+  7,
+  "Give execa a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  5,
+  63
+ ],
+ [
+  "no-inherited-git-environment/03.ts",
+  "nitpicker/require-process-timeout",
+  6,
+  7,
+  "Give execa a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  6,
+  66
+ ],
+ [
+  "no-inherited-git-environment/04.ts",
+  "nitpicker/require-process-timeout",
+  10,
+  1,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  10,
+  54
+ ],
+ [
+  "no-inherited-git-environment/04.ts",
+  "nitpicker/require-process-timeout",
+  5,
+  1,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  5,
+  46
+ ],
+ [
+  "no-inherited-git-environment/04.ts",
+  "nitpicker/require-process-timeout",
+  6,
+  1,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  6,
+  68
+ ],
+ [
+  "no-inherited-git-environment/04.ts",
+  "nitpicker/require-process-timeout",
+  7,
+  1,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  7,
+  55
+ ],
+ [
+  "no-inherited-git-environment/04.ts",
+  "nitpicker/require-process-timeout",
+  8,
+  1,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  8,
+  56
+ ],
+ [
+  "no-inherited-git-environment/05.ts",
+  "nitpicker/require-process-timeout",
+  6,
+  1,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  6,
+  44
  ]
 ]

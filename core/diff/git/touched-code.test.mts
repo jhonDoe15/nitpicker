@@ -19,6 +19,7 @@ import {
   parseChangedLines,
   readChangedLines,
 } from './test-support/projects/changed-lines-views.mts';
+import { environmentWithoutGit } from '../../../shared/test-support/git-free-environment.mts';
 
 const temporaryRoots: string[] = [];
 
@@ -227,7 +228,11 @@ describe('changed line ranges', () => {
         cwd: root,
         encoding: 'utf8',
         timeout: 30_000,
-        env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
+        env: {
+          ...environmentWithoutGit(),
+          GIT_CONFIG_GLOBAL: '/dev/null',
+          GIT_CONFIG_NOSYSTEM: '1',
+        },
       }).trim();
     copyGitTemplate(gitTemplateRoot, root);
     mkdirSync(path.join(root, 'src'));

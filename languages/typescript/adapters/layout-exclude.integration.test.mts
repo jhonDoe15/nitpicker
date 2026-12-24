@@ -19,6 +19,7 @@ import {
   resolveHeadPolicy,
 } from './dependency-graph/typed/head-policy-views.mts';
 import { withHeadPolicyFileAsync as untypedWithHeadPolicyFileAsync } from '../preset/head-policy.mts';
+import { environmentWithoutGit } from '../../../shared/test-support/git-free-environment.mts';
 
 type PresetAnalyzer = PackageAnalyzer;
 
@@ -480,7 +481,7 @@ function createGitProject(files: Record<string, string>, templateRoot: string): 
     execFileSync('git', arguments_, {
       cwd: projectRoot,
       timeout: 10_000,
-      env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
+      env: { ...environmentWithoutGit(), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
     });
   copyGitTemplate(templateRoot, projectRoot);
   git('config', 'user.name', 'Layout Fixture');

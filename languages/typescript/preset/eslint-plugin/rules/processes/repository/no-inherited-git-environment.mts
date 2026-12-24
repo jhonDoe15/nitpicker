@@ -1,0 +1,104 @@
+import path from 'node:path';
+import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
+import { resolveConstant, type SourceContext } from '../../analysis/constant-resolution.mts';
+import { staticText } from '../../child-heaps/child-calls.mts';
+import { calleeMethod, trackedBindings } from '../process-callees.mts';
+import { ofLine, ofList, type GitCommand } from './git-command.mts';
+import { movesWithInheritedEnvironment } from './git-options.mts';
+
+const NODE_FILE_FORMS = new Set(['spawn', 'spawnSync', 'execFile', 'execFileSync']);
+const NODE_SHELL_FORMS = new Set(['exec', 'execSync']);
+const EXECA_FILE_FORMS = new Set(['execa', 'execaSync']);
+const EXECA_SHELL_FORMS = new Set(['execaCommand', 'execaCommandSync']);
+
+const TEST_CODE =
+  /(?:^|\/)(?:__tests__|test|test-support|tests|e2e|testing)\/|\.(?:test|spec|e2e)\.[cm]?[jt]sx?$/u;
+const TEMPORARY_FOLDER =
+  /\b(?:mkdtemp(?:Sync)?|tmpdir|temporaryDirectory|tempy|getTempDir|tmp-promise)\b/u;
+const HANDLES_GIT_VARIABLES =
+  /GIT_(?:DIR|INDEX_FILE|WORK_TREE|COMMON_DIR)\b|local-env-vars|["'`^/]GIT_["'`/)]/u;
+
+type Run = {
+  readonly command: GitCommand;
+  readonly options: TSESTree.Node | undefined;
+  readonly execa: boolean;
+};
+
+function lineOf(context: SourceContext, node: TSESTree.Node | undefined): string | undefined {
+  return staticText(context, node, ' ${} ');
+}
+
+function runOf(
+  context: SourceContext,
+  call: TSESTree.CallExpression,
+  method: string,
+): Run | undefined {
+  const [first, second, third] = call.arguments;
+  const execa = EXECA_FILE_FORMS.has(method) || EXECA_SHELL_FORMS.has(method);
+  if (NODE_SHELL_FORMS.has(method) || EXECA_SHELL_FORMS.has(method)) {
+    const line = lineOf(context, first);
+    const command = line === undefined ? undefined : ofLine(line);
+    return command && { command, options: second, execa };
+  }
+  const fileForm = NODE_FILE_FORMS.has(method) || EXECA_FILE_FORMS.has(method);
+  if (!fileForm || staticText(context, first) !== 'git') {
+    return undefined;
+  }
+  const listless = resolveConstant(context, second)?.type === AST_NODE_TYPES.ObjectExpression;
+  return {
+    command: ofList(context, listless ? undefined : second),
+    options: listless ? second : third,
+    execa,
+  };
+}
+
+function leaksEnvironment(context: SourceContext, run: Run): boolean {
+  const options = resolveConstant(context, run.options);
+  if (options === undefined) {
+    return run.command.moved;
+  }
+  return (
+    options.type === AST_NODE_TYPES.ObjectExpression &&
+    movesWithInheritedEnvironment(options, { moved: run.command.moved, execa: run.execa })
+  );
+}
+
+export const rule: TSESLint.RuleModule<'inherited'> = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description: 'Disallow running git in another folder with the inherited git variables',
+    },
+    schema: [],
+    messages: {
+      inherited:
+        "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+    },
+  },
+  create(context) {
+    const { text } = context.sourceCode;
+    if (!text.includes('git') || HANDLES_GIT_VARIABLES.test(text)) {
+      return {};
+    }
+    const temporary = TEMPORARY_FOLDER.test(text);
+    const relative = path.relative(context.cwd, context.filename).split(path.sep).join('/');
+    const testCode = TEST_CODE.test(relative);
+    if (!temporary && !testCode) {
+      return {};
+    }
+    return trackedBindings('promisified-imports', (bindings) => ({
+      CallExpression(node) {
+        const method = calleeMethod(node.callee, bindings());
+        const run = method === undefined ? undefined : runOf(context, node, method);
+        if (run === undefined) {
+          return;
+        }
+        const { verdict } = run.command;
+        const changes = verdict === 'writes' || (verdict === 'unknown' && temporary && testCode);
+        if (changes && leaksEnvironment(context, run)) {
+          context.report({ node, messageId: 'inherited' });
+        }
+      },
+    }));
+  },
+};

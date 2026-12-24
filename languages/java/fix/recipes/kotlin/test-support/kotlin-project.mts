@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { FixRecipe } from '../../../../../../core/fix/typed/fix-types.mts';
 import { applyRecipe } from './apply-recipe.mts';
+import { environmentWithoutGit } from '../../../../../../shared/test-support/git-free-environment.mts';
 
 const GIT_TIMEOUT = 10_000;
 
@@ -21,7 +22,11 @@ export function kotlinProject(files: Readonly<Record<string, string>>): {
   readonly remove: () => void;
 } {
   const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-kotlin-project-'));
-  spawnSync('git', ['init', '-q'], { cwd: root, timeout: GIT_TIMEOUT });
+  spawnSync('git', ['init', '-q'], {
+    cwd: root,
+    env: environmentWithoutGit(),
+    timeout: GIT_TIMEOUT,
+  });
   for (const [name, text] of Object.entries(files)) {
     const file = path.resolve(root, name);
     if (!file.startsWith(root + path.sep)) {
