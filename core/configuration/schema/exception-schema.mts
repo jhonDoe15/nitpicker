@@ -4,6 +4,7 @@ import {
   EXCEPTION_PARENT_SEGMENT,
   WINDOWS_SEPARATOR,
 } from '../../../shared/exceptions/validation.mts';
+import { rulesUnreportedBy } from '../../../shared/exceptions/presets/preset-rules.mts';
 import { GLOB_PROBLEMS } from '../../../shared/globs/glob-problems.mts';
 import { WORD_CHARACTER } from '../../../shared/messages/exception-sentence.mts';
 import {
@@ -11,6 +12,7 @@ import {
   FUNCTION_REQUIRED_RULES,
   NAME_EXCEPTION_RULES,
 } from '../../../shared/policy.mts';
+import type { PresetId } from '../../../shared/languages/presets.mts';
 import { PACKAGE_EXCEPTION_RULES } from '../../../shared/project-rules/hygiene-rules.mts';
 import { NITPICKER_RULES, RENAMED_TYPESCRIPT_RULES } from '../validate.mts';
 import {
@@ -159,11 +161,17 @@ const ownGlobChecks = GLOB_PROBLEMS.flatMap(({ pattern }) =>
 
 const javaFinding: JsonSchema = { pattern: `^(?:${JAVA_TOOLS.join('|')})/[\\s\\S]` };
 
+function neverUnreportedBy(preset: PresetId): JsonSchema {
+  return { not: { enum: ruleSpellings(rulesUnreportedBy(preset)) } };
+}
+
 export const javaRestriction = ruleIs({
+  ...neverUnreportedBy('java'),
   anyOf: [{ enum: ruleSpellings(JAVA_EXCEPTION_RULES) }, javaFinding],
 });
 
 export const kotlinRestriction = ruleIs({
+  ...neverUnreportedBy('kotlin'),
   anyOf: [
     { enum: ruleSpellings(KOTLIN_EXCEPTION_RULES) },
     {
@@ -196,6 +204,7 @@ export const pathProblemRestriction: JsonSchema = {
 
 export const typescriptRestrictions: readonly JsonSchema[] = [
   ruleIs({ not: { enum: RENAMED_TYPESCRIPT_RULES } }),
+  ruleIs(neverUnreportedBy('typescript')),
   {
     if: { required: ['rule'], properties: { rule: { pattern: '^formatjs/' } } },
     then: ruleIs({ enum: DESCRIPTORS.typescript.settings.i18nRuleIds }),
