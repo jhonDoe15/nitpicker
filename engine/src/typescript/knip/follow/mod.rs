@@ -19,11 +19,14 @@ pub struct Store<'a> {
     waiting: Vec<(String, Vec<String>)>,
     seen: BTreeMap<String, BTreeSet<String>>,
     pub pending: Vec<String>,
+    /// Every config input given to `handleInput`, for the packages they name.
+    pub handled: Vec<Value>,
 }
 
 impl<'a> Store<'a> {
     pub fn new(cwd: String, manifest: &'a Value, monorepo: bool) -> Store<'a> {
-        Store { cwd, manifest, monorepo, waiting: Vec::new(), seen: BTreeMap::new(), pending: Vec::new() }
+        let (waiting, seen, pending, handled) = (Vec::new(), BTreeMap::new(), Vec::new(), Vec::new());
+        Store { cwd, manifest, monorepo, waiting, seen, pending, handled }
     }
 
     /// The config files of one plugin already read, lent to one of its runs and given back with `keep_seen`.
@@ -41,6 +44,7 @@ impl<'a> Store<'a> {
             self.pending.push("config input without a plugin".to_string());
             return;
         };
+        self.handled.push(input.clone());
         let file = match handle(input, &self.cwd, self.manifest) {
             Handled::File(file) => file,
             Handled::Nothing => return,
