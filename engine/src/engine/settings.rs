@@ -38,7 +38,7 @@ pub const SETTINGS: &[Setting] = &[
     setting("--spotbugs-audit-classes", "NP_SB_AUDIT_CLASSES", Some("<paths>"), "as --errorprone-audit-classes, for SpotBugs"),
     setting("--spotbugs-low-priority", "NP_SB_LOW", None, "report SpotBugs patterns at low priority too"),
     setting("--spotbugs-exact", "", None, "report what SpotBugs reports, without the engine's false-positive hardening (parity checks)"),
-    setting("--main-roots", "", Some("<paths>"), "the main source folders: ThreadLocalNeverRemoved reads only the files under them (default: every file), and BypassedCollaborator and HttpClientWithoutBootBuilder too (default: every file outside a test source folder)"),
+    setting("--main-roots", "", Some("<paths>"), "the main source folders: ThreadLocalNeverRemoved reads only the files under them (default: every file), and BypassedCollaborator, HttpClientWithoutBootBuilder and SelfBuiltClient too (default: every file outside a test source folder)"),
     setting("--deeply-nested-max-depth", "NP_DEEPLY_NESTED_MAX_DEPTH", Some("<n>"), "Error Prone DeeplyNested's maxDepth"),
 ];
 

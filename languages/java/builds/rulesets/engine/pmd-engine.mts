@@ -78,6 +78,7 @@ export const MAIN_SOURCE_RULES = [
   'ThreadLocalNeverRemoved',
   'BypassedCollaborator',
   'HttpClientWithoutBootBuilder',
+  'SelfBuiltClient',
 ];
 
 export function enginePlanOf(
