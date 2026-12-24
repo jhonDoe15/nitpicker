@@ -248,19 +248,19 @@ const commonJs = [{ commonJsExports: true }];
 
 tester.run('report-module-load-effects with CommonJS exports', reportModuleLoadEffects, {
   valid: [
-    { code: 'module.exports = { pad };', options: commonJs },
-    { code: 'module.exports.pad = pad;', options: commonJs },
-    { code: 'exports.pad = pad;', options: commonJs },
-    { code: 'exports.nested.pad = pad;', options: commonJs },
+    { code: 'module.exports = { pad: load() };', options: commonJs },
+    { code: 'module.exports.pad = load();', options: commonJs },
+    { code: 'exports.pad = load();', options: commonJs },
+    { code: 'exports.nested.pad = load();', options: commonJs },
   ],
   invalid: [
-    { code: 'module.exports = { pad };', errors: [{ messageId: 'topLevelExpression' }] },
+    { code: 'module.exports = { pad: load() };', errors: [{ messageId: 'topLevelExpression' }] },
     {
-      code: 'module.exports = { pad };',
+      code: 'module.exports = { pad: load() };',
       options: [{ commonJsExports: false }],
       errors: [{ messageId: 'topLevelExpression' }],
     },
-    { code: 'exports.pad = pad;', errors: [{ messageId: 'topLevelExpression' }] },
+    { code: 'exports.pad = load();', errors: [{ messageId: 'topLevelExpression' }] },
     { code: 'module.exports();', options: commonJs, errors: [{ messageId: 'topLevelExpression' }] },
     {
       code: 'module.exports += pad;',
@@ -272,7 +272,7 @@ tester.run('report-module-load-effects with CommonJS exports', reportModuleLoadE
       options: commonJs,
       errors: [{ messageId: 'topLevelExpression' }],
     },
-    { code: 'exports = pad;', options: commonJs, errors: [{ messageId: 'topLevelExpression' }] },
+    { code: 'exports = load();', options: commonJs, errors: [{ messageId: 'topLevelExpression' }] },
     {
       code: 'registry.exports = pad;',
       options: commonJs,
