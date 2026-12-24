@@ -91,6 +91,16 @@ const SAMPLES: readonly (readonly [string, Sample])[] = [
       path: ['<service>.process()', FIND_BY_ID],
     },
   ],
+  [
+    'SwallowedRollback',
+    {
+      method: METHOD,
+      scope: '@Transactional',
+      transaction: METHOD,
+      path: ['<service>.add()', SAVE],
+      caught: 'Exception',
+    },
+  ],
   ['StaticIoAccess', { method: METHOD, holder: HOLDER, kind: 'remote', path: PATH }],
 ];
 function effectsMessage(rule: string, sample: Sample): string {

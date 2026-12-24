@@ -27,6 +27,30 @@ describe('the messages of the check-then-write rule', () => {
   });
 });
 
+describe('the message of the swallowed rollback rule', () => {
+  it('names the call, the transaction it marks, the catch and the ways out', () => {
+    const message = EFFECTS_MESSAGES.SwallowedRollback({
+      method: 'Attempts.tryCheck',
+      scope: '@Transactional',
+      transaction: 'Imports.importAll',
+      path: ['Catalog.store()', 'ItemRepository.save()'],
+      caught: 'Exception',
+    });
+
+    expect(message).toBe(
+      [
+        'Throw this failure on, or keep it out of the transaction: `Attempts.tryCheck()` calls `Catalog.store()`,',
+        'which calls `ItemRepository.save()` inside the transaction of `Imports.importAll()` (@Transactional),',
+        'catches its `Exception` and goes on. The failure has already marked that transaction for rollback, so the',
+        'commit fails and everything in it is lost. To go on after a failure, run each call in a transaction of its',
+        'own: drop the outer transaction when the called method opens one, or make the call in a',
+        '`TransactionTemplate` with `REQUIRES_NEW`. For a business exception thrown before any write, `noRollbackFor`',
+        'on the called method is enough.',
+      ].join(' '),
+    );
+  });
+});
+
 describe('the messages of the job loop rule', () => {
   it('names the job, the call path and both allowed forms', () => {
     const message = EFFECTS_MESSAGES.JobLoopWithoutItemIsolation({

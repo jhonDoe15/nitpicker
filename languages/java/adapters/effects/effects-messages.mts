@@ -3,6 +3,7 @@ import { STATE_MESSAGES } from './messages/state.mts';
 import { DELETED_MESSAGES } from './messages/deleted.mts';
 import { JOB_MESSAGES } from './messages/jobs.mts';
 import { RACE_MESSAGES } from './messages/races.mts';
+import { ROLLBACK_MESSAGES } from './messages/rollbacks.mts';
 import { callPath, code } from './messages/text.mts';
 import type { Language } from '../reuse/source/jvm-source-types.mts';
 import type {
@@ -277,6 +278,7 @@ export const EFFECTS_MESSAGES = {
   [effectsRules.ENTITY_LOADED_FOR_ONE_COLUMN]: oneColumn,
   [effectsRules.ENTITY_LOADED_FOR_EXISTENCE]: existence,
   ...RACE_MESSAGES,
+  ...ROLLBACK_MESSAGES,
   [effectsRules.ASYNC_METHOD_DOES_BLOCKING_WORK]: asyncBlocking,
   [effectsRules.WAIT_ON_ASYNC_TWIN]: asyncTwin,
   ...JOB_MESSAGES,

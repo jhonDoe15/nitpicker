@@ -42,6 +42,7 @@
   "effects/RetryWithoutIdempotency": ["reliability"],
   "effects/RowsChangedInMemory": ["performance", "persistence"],
   "effects/SoftDeleteFilterMissing": ["bug", "persistence"],
+  "effects/SwallowedRollback": ["bug", "persistence", "spring"],
   "effects/WaitOnAsyncTwin": ["bug", "async"],
   "errorprone/InlineSuppression": ["maintainability"],
   "forbiddenapis/clock-now": ["maintainability"],
