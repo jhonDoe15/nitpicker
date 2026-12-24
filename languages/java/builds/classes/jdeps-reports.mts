@@ -68,7 +68,7 @@ export function classNamesIn(directory: unknown): string[] {
 }
 
 function sourceOf(line: string): string {
-  return EDGE.exec(line)?.[1] ?? '';
+  return textOf(EDGE.exec(line)?.[1]);
 }
 
 function linesOf(selected: readonly string[]): string {
@@ -113,11 +113,7 @@ function runJdeps(context: JdepsCommand): void {
   const staged = mkdtempSync(path.join(tmpdir(), 'nitpicker-jdeps-'));
   try {
     const directories = context.directories.map((directory, index) => {
-      const base = path.resolve(staged);
-      const target = path.resolve(base, String(index));
-      if (!target.startsWith(base + path.sep)) {
-        throw new Error('Class staging target is outside its directory');
-      }
+      const target = path.join(staged, String(index));
       cpSync(directory, target, {
         recursive: true,
         filter: (file) => path.basename(file) !== MODULE_INFO,
@@ -150,7 +146,7 @@ function splitFile(file: string, classes: Classes, targets: Targets): void {
       const lines = (
         rest + decoder.write(buffer.subarray(0, readSync(input, buffer, 0, CHUNK_BYTES, position)))
       ).split('\n');
-      rest = lines.pop() ?? '';
+      rest = textOf(lines.pop());
       write(lines.join('\n'));
     }
     write(rest + decoder.end());

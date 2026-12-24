@@ -9,6 +9,7 @@ import {
   reportingCheckstyleConfig,
   withGuardChecks,
   withoutSuppressedChecks,
+  nitpickerCheckstyleConfig,
 } from './checkstyle-config.mts';
 
 type ModuleTree = { name: string | undefined; modules: ModuleTree[] };
@@ -178,5 +179,27 @@ describe('reportingCheckstyleConfig', () => {
       name: 'Checker',
       modules: [{ name: 'TreeWalker', modules: [leaf('Indentation'), leaf('NeedBraces')] }],
     });
+  });
+});
+
+describe('a Checkstyle config nitpicker cannot adapt', () => {
+  it('is refused when a module it removes is still named', () => {
+    const bundled = '<module name="TreeWalker"><property name="id" value="SuppressWarningsHolder"/></module>';
+
+    expect(() => nitpickerCheckstyleConfig(bundled)).toThrow(
+      'nitpicker could not remove SuppressWarningsHolder from google_checks.xml',
+    );
+  });
+
+  it('is refused when a setting it changes is missing', () => {
+    expect(() => nitpickerCheckstyleConfig('<module name="Checker"/>')).toThrow(
+      /^nitpicker could not find .+ in google_checks\.xml$/u,
+    );
+  });
+
+  it('is refused when a guard rule file has no modules', () => {
+    expect(() => withGuardChecks('<module name="TreeWalker">', ['guards-ruleset.xml'])).toThrow(
+      'nitpicker could not find <modules> in guards-ruleset.xml',
+    );
   });
 });
