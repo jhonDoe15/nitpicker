@@ -91,7 +91,7 @@ For each snapshot (the merge base and head) the `rust` analyzer runs:
 4. The file limits over every `.rs` file under the project root, except `target/`.
 5. The function limits, near-duplicate functions and the condition rules, from the engine's
    `rust-structure` and `rust-reuse` commands on the production sources.
-6. nitpicker's own rules and `shallow-module`, from the engine's `rust` command.
+6. nitpicker's own rules, `shallow-module` and `repeated-policy-decision`, from the engine's `rust` command.
 
 Builds go to a `nitpicker` folder inside the one that `CARGO_TARGET_DIR` names when the project sets
 it, and otherwise to one folder per project under `~/.cache/nitpicker/cargo-target/`, so nothing is
@@ -116,6 +116,7 @@ diagnostics for workspace members.
 | Copied regexes (report-only)        | nitpicker engine (`stated-values`)                  | `structure/repeated-format`                                             |
 | Conditions                          | nitpicker engine (`rust-reuse`)                     | `structure/decided-condition`, `shorter-condition`                      |
 | Shallow modules (report-only)       | nitpicker engine (`rust`)                           | `structure/shallow-module`                                              |
+| Repeated decisions (report-only)    | nitpicker engine (`rust`)                           | `structure/repeated-policy-decision`                                    |
 | Feature boundaries                  | nitpicker engine (`rust`)                           | `coupling/feature-internal-import`, `shared-imports-feature`, `-cycle`  |
 | Repository hygiene                  | nitpicker (every preset)                            | `repository-hygiene/<rule>`                                             |
 | Tests                               | cargo-nextest or `cargo test`, under cargo-llvm-cov | `tests/tests-failed`, `tests/no-tests-ran`                              |

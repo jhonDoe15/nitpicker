@@ -2153,7 +2153,8 @@ remove it. The same rules run on every preset whose column in the
 - `data-clump`: the same three or more typed parameters in three or more exported functions of
   two or more modules (coordinates and other numeric kernels are left out).
 - `repeated-policy-decision`: two modules that group the constants of one enum or field the same
-  way (`card` and `paypal` as one case), a rule that belongs in one place.
+  way (`card` and `paypal` as one case), a rule that belongs in one place. In Rust, the constants are
+  the variants an or-pattern of a `match` or `matches!` lists; an arm that does nothing or only panics does not count.
 - `foreign-state-decision`: two or more functions outside a class with behaviour that branch on
   the same fields of it, a question the class could answer.
 - `refused-member` (Java, TypeScript and JavaScript): a member of a project interface that two or
