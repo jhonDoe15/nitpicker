@@ -200,6 +200,8 @@ nitpicker-engine row-change-without-effect --out <file> --project <folder> --fil
 nitpicker-engine skipped-request-validation --out <file> --project <folder> --files <list>"),
     internal("work-outlives-timeout", "work that goes on after its timeout and does harm", "\
 nitpicker-engine work-outlives-timeout --out <file> --project <folder> --files <list>"),
+    internal("hidden-job-failure", "queue consumers that hide their failure", "\
+nitpicker-engine hidden-job-failure --out <file> --project <folder> --files <list>"),
     internal("stated-values", "formats, value lists, second libraries and defaults across files", "\
 nitpicker-engine stated-values --out <file> --project <folder> --files <list> [--rules \
 repeated-format,restated-list,second-library,restated-schema,repeated-hook-logic,repeated-block,\

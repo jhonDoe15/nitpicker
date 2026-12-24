@@ -1,0 +1,188 @@
+=== an_optional_step_before_or_after_the_work @bullmq
+new Worker('a', async (job) => {
+  await db.order.create({ data: job.data });
+  try { await mailer.sendMail({ to: job.data.email }); } catch (error) { logger.warn(error); }
+}, { connection });
+new Worker('b', async (job) => {
+  try { await mailer.sendMail({ to: job.data.email }); } catch (error) { logger.warn(error); }
+  await db.order.create({ data: job.data });
+}, { connection });
+new Worker('c', async (job) => {
+  try {
+    await db.order.create({ data: job.data });
+    await mailer.sendMail({ to: job.data.email }).catch((error) => logger.warn(error));
+  } catch (error) {
+    logger.error(error);
+    throw error;
+  }
+}, { connection });
+=== one_item_of_many_does_not_stop_the_others @bullmq
+new Worker('digest', async (job) => {
+  for (const to of job.data.emails) {
+    try { await mailer.sendMail({ to }); } catch (error) { logger.error(error); }
+  }
+}, { connection });
+new Worker('digest-at-once', async (job) => {
+  await Promise.all(job.data.emails.map((to) => mailer.sendMail({ to }).catch((error) => logger.error(error))));
+}, { connection });
+=== a_message_that_cannot_be_read_never_will_be
+import { Kafka } from 'kafkajs';
+import { orderSchema } from './schema';
+import { db, logger } from './services';
+await new Kafka({ brokers: ['kafka:9092'] }).consumer({ groupId: 'orders' }).run({
+  eachMessage: async ({ message }) => {
+    let order;
+    try {
+      order = orderSchema.parse(JSON.parse(message.value.toString()));
+    } catch (error) {
+      logger.error(error, 'not an order');
+      return;
+    }
+    await db.order.create({ data: order });
+  },
+});
+=== work_whose_loss_does_not_matter @bullmq
+import { analytics } from './analytics';
+new Worker('analytics', async (job) => {
+  try { await db.event.create({ data: job.data }); } catch (error) { logger.warn(error); }
+}, { connection });
+new Worker('events', async (job) => {
+  try { await analytics.track(job.data); } catch (error) { logger.warn(error); }
+}, { connection });
+new Worker('warm-cache', async (job) => {
+  try { await redis.set(job.data.key, job.data.value); } catch (error) { logger.warn(error); }
+}, { connection });
+class PresenceUpdates {
+  worker = new Worker('updates', (job) => this.updatePresence(job));
+  async updatePresence(job) {
+    try { await db.user.update({ where: { id: job.data.id }, data: { seen: new Date() } }); } catch (error) { logger.warn(error); }
+  }
+}
+=== a_job_that_runs_again_on_its_own_makes_up_for_it @bullmq
+new Worker('sync', async (job) => {
+  try { await db.rate.createMany({ data: job.data }); } catch (error) { logger.error(error); }
+}, { connection });
+new Worker('clean', async () => {
+  try { await db.session.deleteMany({}); } catch (error) { logger.error(error); }
+}, { connection });
+--- src/schedule.ts
+import { Queue } from 'bullmq';
+await new Queue('sync').add('sync', {}, { repeat: { pattern: '0 * * * *' } });
+const clean = new Queue('clean');
+await clean.upsertJobScheduler('nightly', { pattern: '0 3 * * *' });
+=== a_read_that_only_picks_a_better_answer @bullmq
+new Worker('report', async (job) => {
+  const settings = await db.setting.findFirst().catch(() => null);
+  await mailer.sendMail({ to: job.data.to, from: settings?.from });
+}, { connection });
+=== a_helper_called_for_each_item_does_not_stop_the_others @bullmq
+import pMap from 'p-map';
+import { deliver } from './deliver';
+new Worker('a', async (job) => {
+  for (const to of job.data.emails) await deliver(to);
+}, { connection });
+new Worker('b', async (job) => {
+  const users = await db.user.findMany({ where: { team: job.data.team } });
+  await Promise.all(users.map((user) => deliver(user.email)));
+}, { connection });
+new Worker('c', async (job) => {
+  await pMap(job.data.emails, async (to) => {
+    try { await mailer.sendMail({ to }); } catch (error) { logger.error(error); }
+  }, { concurrency: 5 });
+}, { connection });
+new Worker('d', async (job) => {
+  let page = await db.user.findMany({ take: 100 });
+  while (page.length > 0) {
+    try { await mailer.sendMail({ to: page.map((user) => user.email) }); } catch (error) { logger.error(error); }
+    page = await db.user.findMany({ take: 100, cursor: { id: page.at(-1).id } });
+  }
+}, { connection });
+--- src/deliver.ts
+import { logger, mailer } from './services';
+export async function deliver(to: string) {
+  try { await mailer.sendMail({ to }); } catch (error) { logger.error(error); }
+}
+=== an_optional_step_that_runs_at_the_same_time_as_the_work @bullmq
+new Worker('a', async (job) => {
+  await Promise.all([
+    db.order.create({ data: job.data }),
+    mailer.sendMail({ to: job.data.email }).catch((error) => logger.warn(error)),
+  ]);
+}, { connection });
+new Worker('b', async (job) => {
+  const saved = db.order.create({ data: job.data });
+  try { await mailer.sendMail({ to: job.data.email }); } catch (error) { logger.warn(error); }
+  await saved;
+}, { connection });
+=== two_steps_that_are_guarded_one_by_one @bullmq
+import { push } from './push';
+new Worker('notify', async (job) => {
+  try { await mailer.sendMail({ to: job.data.email }); } catch (error) { logger.error(error); }
+  try { await push.send(job.data.device); } catch (error) { logger.error(error); }
+}, { connection });
+=== work_that_is_done_only_sometimes_or_not_awaited_is_still_work @bullmq
+import { io } from './sockets';
+new Worker('a', async (job) => {
+  if (job.data.isNew) await db.user.create({ data: job.data });
+  try { await mailer.sendMail({ to: job.data.email }); } catch (error) { logger.warn(error); }
+}, { connection });
+new Worker('b', async (job) => {
+  io.to(job.data.room).emit('done', job.data);
+  await mailer.sendMail({ to: job.data.email }).catch((error) => logger.warn(error));
+}, { connection });
+=== a_name_that_sounds_like_a_read_may_change_something @bullmq
+import { getOrCreateCustomer, pool } from './customers';
+new Worker('a', async (job) => {
+  await fetch(job.data.url, { method: 'POST', body: job.data.body });
+  try { await db.delivery.create({ data: job.data }); } catch (error) { logger.warn(error); }
+}, { connection });
+new Worker('b', async (job) => {
+  await pool.query('UPDATE customer SET seen = now() WHERE id = $1', [job.data.id]);
+  try { await mailer.sendMail({ to: job.data.email }); } catch (error) { logger.warn(error); }
+}, { connection });
+new Worker('c', async (job) => {
+  const customer = await getOrCreateCustomer(job.data.email);
+  try { await mailer.sendMail({ to: customer.email }); } catch (error) { logger.warn(error); }
+}, { connection });
+=== jobs_of_other_libraries_that_run_again_on_their_own
+import { Agenda } from 'agenda';
+import Bull from 'bull';
+import { PgBoss } from 'pg-boss';
+import { backend } from './agenda-backend';
+import { QUEUES } from './queues';
+import { db, logger } from './services';
+const agenda = new Agenda({ backend });
+const boss = new PgBoss(process.env.DATABASE_URL);
+const rates = new Bull(QUEUES.RATES);
+agenda.define('sync', async () => {
+  try { await db.rate.deleteMany({}); } catch (error) { logger.error(error); }
+});
+await agenda.every('5 minutes', 'sync');
+await boss.work('clean', async () => {
+  try { await db.session.deleteMany({}); } catch (error) { logger.error(error); }
+});
+await boss.schedule('clean', '0 3 * * *');
+rates.process(async () => {
+  try { await db.rate.deleteMany({}); } catch (error) { logger.error(error); }
+});
+await rates.add({}, { repeat: { cron: '0 * * * *' } });
+--- src/queues.ts
+export const QUEUES = { RATES: 'rates' } as const;
+=== a_nest_queue_that_is_filled_by_a_schedule @nest-bullmq
+@Processor('sync')
+export class SyncProcessor extends WorkerHost {
+  private readonly logger = new Logger(SyncProcessor.name);
+  constructor(private readonly mail: MailService) { super(); }
+  async process(job: Job) {
+    try { await this.mail.send('owner@example.com', 'report'); } catch (error) { this.logger.error(error); }
+  }
+}
+--- src/schedule.ts
+import { InjectQueue } from '@nestjs/bullmq';
+import { Injectable, OnModuleInit } from '@nestjs/common';
+import { Queue } from 'bullmq';
+@Injectable()
+export class Schedule implements OnModuleInit {
+  constructor(@InjectQueue('sync') private readonly queue: Queue) {}
+  async onModuleInit() { await this.queue.add('sync', {}, { repeat: { pattern: '0 * * * *' } }); }
+}

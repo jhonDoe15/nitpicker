@@ -107,6 +107,7 @@ fn run(command: &str, rest: &[String]) {
         "payment-amount-from-request" => typescript::payment_amounts::run(rest),
         "row-change-without-effect" => typescript::row_changes::run(rest),
         "skipped-request-validation" => typescript::request_rules::run(rest),
+        "hidden-job-failure" => typescript::hidden_failure::run(rest),
         "typescript-lint" => cli::typescript::lint(rest),
         "check-rules" => custom::check_rules(rest),
         "test-rules" => custom::examples::test_rules(rest),
