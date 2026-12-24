@@ -30,27 +30,31 @@ export class Account {
   }
 }
 
+function tidy(text: string): string {
+  return text.trim();
+}
+
 export class Toolkit {
   private parsed = 0;
   private rendered = 0;
 
   parseName(text: string): string {
     this.parsed += 1;
-    return text.trim();
+    return tidy(text);
   }
 
   parseAge(text: string): number {
     this.parsed += 1;
-    return Number(text);
+    return Number(tidy(text));
   }
 
   renderName(name: string): string {
     this.rendered += 1;
-    return `<${name}>`;
+    return `<${tidy(name)}>`;
   }
 
   renderAge(age: number): string {
     this.rendered += 1;
-    return String(age);
+    return tidy(String(age));
   }
 }

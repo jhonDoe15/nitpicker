@@ -3537,6 +3537,159 @@
   42
  ],
  [
+  "react-no-out-of-order-response/02.tsx",
+  "nitpicker/react-no-direct-dom",
+  15,
+  9,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  15,
+  37
+ ],
+ [
+  "react-no-out-of-order-response/43.tsx",
+  "nitpicker/react-no-out-of-order-response",
+  15,
+  30,
+  "Each change starts another `fetch`, and answers can arrive in another order than they were asked for: when an older one comes last, `setFound` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `setFound`.",
+  15,
+  44
+ ],
+ [
+  "react-no-out-of-order-response/44.tsx",
+  "nitpicker/react-no-out-of-order-response",
+  15,
+  53,
+  "Each change starts another `fetch`, and answers can arrive in another order than they were asked for: when an older one comes last, `setFound` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `setFound`.",
+  15,
+  67
+ ],
+ [
+  "react-no-out-of-order-response/45.tsx",
+  "nitpicker/react-no-out-of-order-response",
+  15,
+  15,
+  "Each change starts another `fetch`, and answers can arrive in another order than they were asked for: when an older one comes last, `setFound` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `setFound`.",
+  15,
+  29
+ ],
+ [
+  "react-no-out-of-order-response/46.tsx",
+  "nitpicker/react-no-out-of-order-response",
+  13,
+  3,
+  "Each change starts another `fetch`, and answers can arrive in another order than they were asked for: when an older one comes last, `setFound` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `setFound`.",
+  13,
+  29
+ ],
+ [
+  "react-no-out-of-order-response/47.tsx",
+  "nitpicker/react-no-out-of-order-response",
+  14,
+  7,
+  "Each change starts another `get`, and answers can arrive in another order than they were asked for: when an older one comes last, `setFound` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `setFound`.",
+  14,
+  21
+ ],
+ [
+  "react-no-out-of-order-response/48.tsx",
+  "nitpicker/react-no-out-of-order-response",
+  13,
+  7,
+  "Each change starts another `fetch`, and answers can arrive in another order than they were asked for: when an older one comes last, `setFound` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `setFound`.",
+  13,
+  22
+ ],
+ [
+  "react-no-out-of-order-response/49.tsx",
+  "nitpicker/react-no-out-of-order-response",
+  13,
+  3,
+  "Each change starts another `fetch`, and answers can arrive in another order than they were asked for: when an older one comes last, `setFound` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `setFound`.",
+  13,
+  29
+ ],
+ [
+  "react-no-out-of-order-response/50.tsx",
+  "nitpicker/react-no-out-of-order-response",
+  13,
+  3,
+  "Each change starts another `fetch`, and answers can arrive in another order than they were asked for: when an older one comes last, `setFound` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `setFound`.",
+  13,
+  29
+ ],
+ [
+  "react-no-out-of-order-response/51.tsx",
+  "nitpicker/react-no-out-of-order-response",
+  15,
+  26,
+  "Each change starts another `fetch`, and answers can arrive in another order than they were asked for: when an older one comes last, `setFound` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `setFound`.",
+  15,
+  40
+ ],
+ [
+  "react-no-out-of-order-response/52.tsx",
+  "nitpicker/react-no-out-of-order-response",
+  15,
+  26,
+  "Each change starts another `fetch`, and answers can arrive in another order than they were asked for: when an older one comes last, `setFound` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `setFound`.",
+  15,
+  40
+ ],
+ [
+  "react-no-out-of-order-response/53.tsx",
+  "nitpicker/react-no-out-of-order-response",
+  15,
+  48,
+  "Each change starts another `fetch`, and answers can arrive in another order than they were asked for: when an older one comes last, `setFound` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `setFound`.",
+  15,
+  63
+ ],
+ [
+  "react-no-out-of-order-response/54.tsx",
+  "nitpicker/react-no-out-of-order-response",
+  14,
+  9,
+  "Each change starts another `get`, and answers can arrive in another order than they were asked for: when an older one comes last, `setFound` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `setFound`.",
+  14,
+  23
+ ],
+ [
+  "react-no-out-of-order-response/55.tsx",
+  "nitpicker/react-no-out-of-order-response",
+  16,
+  9,
+  "Each change starts another `fetch`, and answers can arrive in another order than they were asked for: when an older one comes last, `setFound` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `setFound`.",
+  16,
+  23
+ ],
+ [
+  "react-no-out-of-order-response/56.tsx",
+  "nitpicker/react-no-out-of-order-response",
+  12,
+  37,
+  "Each change starts another `findWords`, and answers can arrive in another order than they were asked for: when an older one comes last, `setFound` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `setFound`.",
+  12,
+  65
+ ],
+ [
+  "react-no-out-of-order-response/57.tsx",
+  "nitpicker/react-no-out-of-order-response",
+  13,
+  7,
+  "Each change starts another `fetch`, and answers can arrive in another order than they were asked for: when an older one comes last, `setFound` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `setFound`.",
+  13,
+  33
+ ],
+ [
+  "react-no-out-of-order-response/58.tsx",
+  "nitpicker/react-no-out-of-order-response",
+  13,
+  9,
+  "Each change starts another `fetch`, and answers can arrive in another order than they were asked for: when an older one comes last, `setFound` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `setFound`.",
+  13,
+  66
+ ],
+ [
   "react-no-random-key/23-panel.tsx",
   "nitpicker/react-no-random-key",
   1,

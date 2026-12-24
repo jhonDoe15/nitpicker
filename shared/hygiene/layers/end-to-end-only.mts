@@ -1,6 +1,5 @@
-import { readFileSync } from 'node:fs';
 import { HYGIENE_RULE_IDS } from '../../project-rules/hygiene-rules.mts';
-import { pathInside } from '../../filesystem.mts';
+import { readInside } from '../../conventions/read-inside.mts';
 import { isTestPath } from '../limits/request-bound.mts';
 import { exceptionHint } from '../rules.mts';
 import type { RepositoryContext } from '../check-types.mts';
@@ -13,24 +12,12 @@ const SHOWN_RANGES = 5;
 const END_TO_END = 'end-to-end';
 const LOWER_LAYERS = LAYERS.filter((layer) => layer !== END_TO_END);
 
-function contentOf(root: string, file: string): string | undefined {
-  const filePath = pathInside(root, file);
-  if (filePath === undefined) {
-    return undefined;
-  }
-  try {
-    return readFileSync(filePath, 'utf8');
-  } catch {
-    return undefined;
-  }
-}
-
 function untouched(file: string, { projectRoot, baselineRoot }: RepositoryContext): boolean {
   if (baselineRoot === undefined) {
     return false;
   }
-  const base = contentOf(baselineRoot, file);
-  return base !== undefined && base === contentOf(projectRoot, file);
+  const base = readInside(baselineRoot, file, 'utf8');
+  return base !== undefined && base === readInside(projectRoot, file, 'utf8');
 }
 
 function onlyEndToEnd(

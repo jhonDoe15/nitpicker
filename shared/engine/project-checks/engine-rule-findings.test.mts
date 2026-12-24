@@ -5,7 +5,25 @@ import { engineRuleFindings } from './engine-rule-findings.mts';
 
 const STEP = { step: 'helpers', tool: 'structure', label: 'the check', unchecked: 'nothing' };
 
-async function notices(ended: EngineRun): Promise<string> {
+function failedWith(cause: string) {
+  return {
+    failures: [
+      {
+        tool: 'structure',
+        rule: 'engine-unavailable',
+        path: '.',
+        identity: 'engine-unavailable:helpers',
+        message:
+          `nothing did not run: the engine failed: helpers ended ${cause}. nitpicker does not ` +
+          'start the check in their place; install or fix the engine to check them.',
+        classification: 'tool-error',
+      },
+    ],
+    runNotes: [],
+  };
+}
+
+async function notices(ended: EngineRun): Promise<unknown> {
   const request = {
     projectRoot: '.',
     files: ['a.ts'],
@@ -21,14 +39,14 @@ async function notices(ended: EngineRun): Promise<string> {
   const { failures, runNotes } = await withEngineNotices(async () =>
     engineRuleFindings(request, check, { run: () => ended }),
   );
-  return JSON.stringify([failures, runNotes]);
+  return { failures, runNotes };
 }
 
 describe('a project check whose engine run fails', () => {
   it('says what ended the run', async () => {
     const killed = await notices({ status: undefined, stdout: '', stderr: 'killed by SIGKILL\n' });
-    expect(killed).toContain('killed by SIGKILL');
+    expect(killed).toEqual(failedWith('without a status: killed by SIGKILL'));
     const usage = await notices({ status: 2, stdout: '', stderr: 'unknown argument --findings\n' });
-    expect(usage).toContain('ended with status 2: unknown argument --findings');
+    expect(usage).toEqual(failedWith('with status 2: unknown argument --findings'));
   });
 });

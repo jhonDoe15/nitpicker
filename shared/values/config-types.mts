@@ -28,6 +28,7 @@ export type NitpickerConfig = {
   readonly exceptions?: readonly ExceptionConfig[];
   readonly thresholds?: Readonly<Record<string, number>>;
   readonly exclude?: readonly string[];
+  readonly nestedProjects?: readonly string[];
   readonly layout?: { readonly sourceRoots?: readonly string[]; readonly [key: string]: unknown };
   readonly analyzerTimeoutMinutes?: unknown;
   readonly legacyInventory?: string;

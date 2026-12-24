@@ -9,6 +9,7 @@ import {
 import { typeName } from '../spring-names.mts';
 import { escapeRegExp } from '../../../../../../../shared/paths/glob.mts';
 import type { ProjectContext, Super } from './spring-shapes.mts';
+import { underRoot } from '../../../../../builds/paths/module-path.mts';
 
 const AUTO_APPLY = String.raw`@Converter\s*\(\s*(?:autoApply\s*=\s*)?true\s*\)`;
 const JAVA_CONVERTER = new RegExp(
@@ -32,7 +33,7 @@ export function readJavaSource(
 ): string | undefined {
   const relative = `${qualified.replaceAll('.', '/')}.java`;
   const file = javaRoots
-    .map((root) => pathInside(projectRoot, `${root}/${relative}`))
+    .map((root) => pathInside(projectRoot, underRoot(root, relative)))
     .find((candidate) => existsSync(candidate));
   return file === undefined ? undefined : readFileSync(file, 'utf8');
 }

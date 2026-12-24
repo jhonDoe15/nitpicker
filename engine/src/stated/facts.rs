@@ -66,6 +66,7 @@ pub struct Stated {
     pub libraries: Vec<Import>,
     pub shapes: super::shapes::Shapes,
     pub defaults: Vec<Fallback>,
+    pub blocks: Vec<super::hooks::Block>,
 }
 
 impl Stated {
@@ -81,6 +82,7 @@ impl Stated {
             libraries: Vec::new(),
             shapes: Default::default(),
             defaults: Vec::new(),
+            blocks: Vec::new(),
         }
     }
 }

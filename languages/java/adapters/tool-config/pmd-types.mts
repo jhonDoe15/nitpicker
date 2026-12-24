@@ -82,6 +82,8 @@ export type ProjectChoice = {
 
 export type RulesetsOptions = {
   readonly module: {
+    readonly basedir: string;
+    readonly buildDirectory?: string | undefined;
     readonly sourceRoots: readonly string[];
     readonly testSourceRoots: readonly string[];
   };

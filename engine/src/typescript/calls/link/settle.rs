@@ -44,13 +44,15 @@ impl Project<'_> {
                 Use::Passed { into, file, others, .. } => {
                     others.iter_mut().for_each(settle);
                     let Some(source) = file.as_deref().and_then(|file| file.strip_prefix(IMPORTED)) else { continue };
-                    *file = match self.target(from, source) {
-                        Target::Project(targets) => targets
-                            .into_iter()
-                            .find_map(|at| self.origin(at, into))
-                            .map(|(at, _)| self.files[*at].file.clone()),
+                    let origin = match self.target(from, source) {
+                        Target::Project(targets) => targets.into_iter().find_map(|at| self.origin(at, into)),
                         _ => None,
                     };
+                    let settled = origin.map(|(at, local)| (self.files[*at].file.clone(), local.clone()));
+                    *file = settled.map(|(declared, local)| {
+                        *into = local;
+                        declared
+                    });
                 }
                 _ => {}
             }

@@ -2,7 +2,7 @@
 //! from an effect that reacts to a change.
 use super::{argument, callee_name, dependencies::prefixed, reads_dom};
 use crate::typescript::rules::Context;
-use crate::typescript::rules::react::{defs_of, hook_name, is_effect_callback, is_function, name_of, runs_once};
+use crate::typescript::rules::react::{defs_of, hook_name, is_effect_callback, is_function, is_property_name, name_of, runs_once};
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 
@@ -139,15 +139,6 @@ fn is_arrived_data(scopes: &Scopes, identifier: Node) -> bool {
     defs_of(scopes, identifier).unwrap_or_default().iter().any(|definition| {
         definition.kind == DefKind::Variable
             && (definition.node.node("init").is_some_and(is_custom_hook_call) || is_settled_state(scopes, definition))
-    })
-}
-
-/// `x` of `object.x`: a member name, not a variable.
-fn is_property_name(identifier: Node) -> bool {
-    identifier.parent().is_some_and(|parent| {
-        let member = parent.is("MemberExpression") && parent.node("property") == Some(identifier);
-        let key = parent.is("Property") && !parent.flag("shorthand") && parent.node("key") == Some(identifier);
-        (member || key) && !parent.flag("computed")
     })
 }
 

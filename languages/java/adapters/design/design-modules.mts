@@ -22,6 +22,7 @@ export function gradleDesignModules(report: unknown): DesignModule[] {
     return {
       dir: textOf(fieldOf(module, 'dir')),
       sourceRoots: textsOf(fieldOf(manifest, 'sourceRoots')),
+      testSourceRoots: textsOf(fieldOf(manifest, 'testSourceRoots')),
       published: fieldOf(manifest, 'published') === true,
       sourceJava: fieldOf(manifest, 'sourceJava'),
     };
@@ -44,6 +45,7 @@ export function mavenDesignModules(
     return {
       dir: project.qualifier,
       sourceRoots: project.sourceRoots,
+      testSourceRoots: project.testSourceRoots,
       published: project.published,
       sourceJava: fieldOf(parsed, 'sourceJava'),
     };

@@ -1,14 +1,11 @@
-import { readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { containedPath } from '../../core/fix/tool-steps/paths/contained-path.mts';
-
 export const EXCLUDED_FROM_SELF_FIXTURE = new RegExp(
   [
     '/node_modules(/|$)',
     '/fixtures(/|$)',
-    '/(?:cli|installed|pack-contents|tool-resolution|aggregate-shards)\\.test\\.mjs$',
-    '/(?:run-snapshot|analyzer-scheduler|check)\\.test\\.mjs$',
-    '/(?:coding-standards-inventory|defaults-in-place|architecture-rules)\\.test\\.mjs$',
-    '-policy\\.test\\.mjs$',
+    '/(?:cli|installed|pack-contents|tool-resolution|aggregate-shards)\\.test\\.mts$',
+    '/(?:run-snapshot|analyzer-scheduler|check)\\.test\\.mts$',
+    '/(?:coding-standards-inventory|defaults-in-place|architecture-rules)\\.test\\.mts$',
+    '-policy\\.test\\.mts$',
   ].join('|'),
 );
 
@@ -82,16 +79,4 @@ describe('feature ${id}', () => {
   });
 });
 `;
-}
-
-export function convertToTypeScript(directory: string): void {
-  const modules = readdirSync(directory, { withFileTypes: true, recursive: true }).filter(
-    (entry) => entry.isFile() && entry.name.endsWith('.mjs'),
-  );
-  for (const entry of modules) {
-    const file = containedPath(entry.parentPath, entry.name);
-    const converted = readFileSync(file, 'utf8').replace(/\.mjs(['"`])/gu, '.ts$1');
-    writeFileSync(file, converted);
-    renameSync(file, file.replace(/\.mjs$/u, '.ts'));
-  }
 }

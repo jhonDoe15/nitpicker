@@ -38,19 +38,23 @@ class Account:
         self.balance -= amount
 
 
+def tidy(value):
+    return value
+
+
 class Catalog:
     def __init__(self):
         self._items = []
         self._prices = {}
 
     def add_item(self, item):
-        self._items.append(item)
+        self._items.append(tidy(item))
 
     def list_items(self):
-        return list(self._items)
+        return tidy(list(self._items))
 
     def set_price(self, key, value):
-        self._prices[key] = value
+        self._prices[key] = tidy(value)
 
     def price_of(self, key):
-        return self._prices.get(key)
+        return tidy(self._prices.get(key))

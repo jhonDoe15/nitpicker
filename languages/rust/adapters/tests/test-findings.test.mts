@@ -12,7 +12,7 @@ const SOURCE: RustSource = {
 };
 
 function testRun(tests: TestRun['tests'], built = true): TestRun {
-  return { runner: 'nextest', tests, built, branchCoverage: false };
+  return { runner: 'nextest', tests, built, branchCoverage: false, coverage: '{}' };
 }
 
 describe('testFindings', () => {
@@ -44,6 +44,12 @@ describe('testFindings', () => {
       testFindings(RUN, { testRun: testRun([]), sources: [] }).map(({ rule }) => rule),
     ).toEqual(['no-tests-ran']);
     expect(testFindings(RUN, { testRun: testRun([], false), sources: [] })).toEqual([]);
+  });
+
+  it('asks for no test of a crate without a single function', () => {
+    const functionless = { ...testRun([]), coverage: undefined };
+
+    expect(testFindings(RUN, { testRun: functionless, sources: [] })).toEqual([]);
   });
 
   it('reports a test over the unit limit at its function, in head runs only', () => {

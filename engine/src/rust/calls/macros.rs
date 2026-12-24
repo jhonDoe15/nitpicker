@@ -138,6 +138,7 @@ fn path_use(scan: &mut Scan, file: &SourceFile, path: Node, row: usize) {
             uses: vec![Use::Opaque],
             catch: None,
             awaited: false,
+            apart: false,
         };
         scan.found.calls.push((at, record));
     }

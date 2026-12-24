@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { isInside } from '../../discovery/repository-files.mts';
+import { cargoUnit } from './cargo/cargo.mts';
 import { javascriptUnit, nxUnit } from './javascript.mts';
 import { jvmUnit } from './jvm.mts';
 import { pythonUnit } from './python.mts';
@@ -24,6 +25,7 @@ const READERS: readonly UnitReader[] = [
   typescriptUnit,
   pythonUnit,
   jvmUnit,
+  cargoUnit,
 ];
 
 function unitOf(directory: string): DependencyUnit {

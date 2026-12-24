@@ -64,6 +64,7 @@ impl Site<'_> {
             uses,
             catch: None,
             awaited,
+            apart: false,
         }
     }
 }

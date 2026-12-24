@@ -223,7 +223,7 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'Call the last function directly, or give the middle layers work of their own.',
   ],
   'disjoint-consumer-groups': [
-    'The exported members of one class, used from other modules, that split into 2 or more groups that no caller module uses together, that share no field or helper and that each use a field.',
+    'The exported members of one class, used from other modules, that split into 2 or more groups that no caller module uses together, that share no field or helper, that each use a field and that each have 2 or more members calling other project code.',
     'A class that serves unrelated groups of callers with separate state is several classes in one, so a change for one group touches the others.',
     'Split the class along the groups.',
   ],
@@ -271,6 +271,11 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'A TypeScript interface or object type that writes out, field by field, what a zod schema of the same name and package already infers.',
     'A field added to one of the two is missing from the other, and an added optional field does not stop the build.',
     'Declare the type from the schema: `type User = z.infer<typeof userSchema>`.',
+  ],
+  'repeated-hook-logic': [
+    'State, handlers and effects of a React component that another component of the package writes again under the same or other names.',
+    'A fix to the logic reaches one component and not the others.',
+    'Move the state, handlers and effects into one custom hook and call it from both.',
   ],
   'helper-copy': [
     'A small function written again under another name or in another package, with the same body, parameter types and free names as one it can call.',
