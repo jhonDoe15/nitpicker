@@ -1845,7 +1845,8 @@ row.status = next; return repo.save(row);`). A retry that does not name the conf
   (`path.join(dir, 'package.json')`). An entry of a directory listing is a single name, so it is
   fine when it is joined onto the directory that was listed
   (`readdirSync(dir).map((name) => path.join(dir, name))`, also `for (const name of
-await readdir(dir))`, `opendir` and `Dirent.name`); joined onto another base, or with another
+await readdir(dir))`, `opendir` and `Dirent.name`), also when a function of the same file returns the listing of
+  its parameter (`listNames(dir).map((name) => path.join(dir, name))`); joined onto another base, or with another
   parameter after it, it is still reported. An entry of a list of text literals, written in place or held
   in a `const` that is not exported and only iterated, is also fine (`NAMES.map((name) => path.join(dir, name))`). So is a
   value with every dot replaced (`name.replaceAll('.', '/')`, or a `/\./g` replacement), which cannot hold
