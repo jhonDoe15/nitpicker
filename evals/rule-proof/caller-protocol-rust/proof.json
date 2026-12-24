@@ -1,0 +1,51 @@
+{
+  "issue": 4997,
+  "language": "rust",
+  "runner": "script",
+  "command": [
+    "evals/rule-proof/repeated-policy-decision-rust/probe.mts",
+    "{list}",
+    "{dir}",
+    "{out}",
+    "caller-protocol"
+  ],
+  "rules": ["caller-protocol"],
+  "expect": "Reports three or more callers that run the same changing steps on one value in the same order. No wrong reports.",
+  "cases": [
+    {
+      "name": "debug-spans",
+      "kind": "fix",
+      "repo": "https://github.com/iced-rs/iced",
+      "commit": "e462535f3ba0bc1cdaa4a101b48542816f777e53",
+      "fixed": "97498aaddc378f0106f5ab322f5a31ad8d4aff48",
+      "files": ["Cargo.toml", "core", "runtime", "winit"],
+      "at": [
+        {
+          "file": "runtime/src/debug/basic.rs",
+          "lines": [8, 8]
+        }
+      ]
+    },
+    {
+      "name": "ripgrep",
+      "kind": "sample",
+      "repo": "https://github.com/BurntSushi/ripgrep",
+      "commit": "496a9db8afade4e21334133af92fabff15f7cf4e",
+      "files": ["Cargo.toml", "crates/printer"]
+    },
+    {
+      "name": "qdrant",
+      "kind": "sample",
+      "repo": "https://github.com/qdrant/qdrant",
+      "commit": "59dc45d1027ff33546093a6448b28a53d719544b",
+      "files": ["Cargo.toml", "lib/edge", "lib/collection", "lib/shard", "lib/segment", "lib/gpu"]
+    },
+    {
+      "name": "zellij",
+      "kind": "sample",
+      "repo": "https://github.com/zellij-org/zellij",
+      "commit": "f9f665b2fd9246c91a6071ac755ba2aca4de28fe",
+      "files": ["Cargo.toml", "default-plugins", "zellij-tile"]
+    }
+  ]
+}

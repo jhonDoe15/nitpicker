@@ -43,6 +43,7 @@ const NESTED = {
     cleanup: optional(isBoolean),
     branch: optional(isStrings),
     mutation: optional(isNonEmpty),
+    run: optional(isNonEmpty),
   },
   paramUses: {
     param: isCount,

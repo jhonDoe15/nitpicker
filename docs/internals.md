@@ -415,6 +415,28 @@ to call it (with `!` when it answers the opposite), or to make it reachable when
 and types, types declared twice and tests are not reported. The run passes `--lombok`, so accessors that Lombok
 annotations in the sources add resolve.
 
+Rust has `repeated-condition` too: `rust --depth` writes the findings as `repeats` (`engine/src/rust/repeats/`), with
+the grouping, the messages and the homes of the Java rule (`engine/src/repeated/`). The differences:
+
+- An operand is a path of fields and calls without arguments that starts at a variable or `self`, or such a path
+  compared (`==`, `!=`) with a literal or with a constant or variant the crate model resolves. Every operand of `&&` is
+  a `bool` in Rust, so its type is not asked for.
+- The type asked about is the last part of the path that all operands share and whose type is a struct or enum
+  declared once in the listed sources. `engine/src/rust/typed/` reads types without a build: from parameters, fields,
+  `let` with a type or a value it can follow, `Some(..)` and `Ok(..)` patterns, struct literals and the return types of
+  functions and methods, through `&`, `Box`, `Arc` and `Rc`, and through `Option` and `Result` where the code opens
+  them. A closure or `for` variable without a type is unknown, and a condition on it is left alone.
+- A name declared inside a function (an item of a block, a type or `const` parameter) is unknown, and so are a constant
+  with two declarations and a value read with `*` through a type that implements `Deref`.
+- A condition is left alone when an operand calls a method that takes `&mut self` or consumes its value, one a trait of
+  the sources declares with `&mut self` when the type has none of that name, one the type declares twice (`impl W<u8>`
+  beside `impl W<u16>`), or, on a type outside the sources, an advancing one such as `next()` or `pop()`; when it stands
+  beside a `let` in an `if let` chain; and in `examples` folders. Conditions inside macro calls are not read.
+- A method of the type is offered for a call when it takes `&self`, or `self` on a `Copy` type, has no type parameters,
+  is not `async` or `unsafe`, stands behind no `cfg` and not in an `impl` for one type argument, and its visibility
+  reaches the caller: `pub`, `pub(crate)`, `pub(super)`, or private in the same module and the modules inside it. For a
+  method of a trait impl the visibility of the trait counts. Any other one is named as not callable from there.
+
 A converter is a method with one parameter of a listed, non-generic type whose body only returns another one, which
 is also its declared return type: a constructor, a builder chain from the type's own `builder()` or `newBuilder()`
 without arguments to `build()`, or `new` without arguments followed by `set…` calls on it. Every value it writes is a
@@ -778,7 +800,7 @@ resolved: an unresolved call is not listed in `calls`, it makes the uses it touc
     argument of the call, the index of the parameter passed (`-1` for anything else: a literal, an
     expression, a field, `this`); `returned` says whether the call's result is the return value.
   - `calls` (default `[]`): every call of a resolved project callable, in source order, as
-    `{ target, line, receiver?, cleanup?, branch?, mutation? }`. `receiver` is a key for the value the call
+    `{ target, line, receiver?, cleanup?, branch?, mutation?, run? }`. `receiver` is a key for the value the call
     is made on, the same key for every call on the same value within this callable: the
     parameter or local name, `this.<field>` (Python `self.<field>`) for a field of the owner, or
     `this` (Python `self`) for the owner itself; leave it out for a static or top-level call.
@@ -797,7 +819,8 @@ resolved: an unresolved call is not listed in `calls`, it makes the uses it touc
     `extend`, `update`, `pop`, Java's `addAll`, `putAll`, `removeIf`...), or `assign` for an element
     or property assignment (`lines[0] = x`, `config.timeout = 3`). The list is open: the rules only
     check that `mutation` is present, so each producer names the mutators of its own language and
-    the message quotes them.
+    the message quotes them. `run` (written for Rust) names the run of statements the call belongs to; `caller-protocol`
+    then takes the steps of each run as a sequence of its own and compares only steps that directly follow each other.
   - `paramUses` (default `[]`): how each parameter whose type is a project `class`, `data` or
     `interface` type is used: `{ param, fields, forwards, opaque }`. `param` is the parameter's
     index; `fields` the names of its members read or called (`ctx.clock`, `ctx.clock.now()` reads
@@ -1119,6 +1142,22 @@ functions with an or-pattern, in a `match` arm or a `matches!`, whose alternativ
 those enums, found through the [crate model](#engine-code-model-enginesrccontext). Left out: an arm with a guard, a literal or
 constant inside a variant, an arm that does nothing or only panics, code behind `cfg(test)`, a name that does not
 resolve or that two declarations share, and matches inside other macros.
+
+For `caller-protocol` (`design/steps.rs`) the same lists also hold the functions that run steps, with their `calls`, the
+methods they call (`kind: "method"`, with their `owner`) and the types of the receivers (`kind: "class"`). A step is a call of a method that takes
+`&mut self`, or that takes `self` by value on a type that is not `Copy`, and that does not return the type itself (a
+builder). The steps of one run are statements of one block on one variable or field: a call as a statement of its own,
+with any `?`, `.await`, `.unwrap()` or `.expect(..)` after it. The last step may give a result: the value of a `let`, a
+`return` or the end of the block, and that result may be read further (`x.close().total()`). An `if` without an `else`
+that holds only steps on the same receiver is an optional step: it neither counts nor ends the run. Between two steps, a
+statement ends the run when it uses the receiver or a value it is part of (another field of the same value does not
+count), also as `{name}` in a format text; when it holds a `return`, `break`, `continue` or `?`, or a macro other than
+the usual printing, formatting, logging and assert ones, which may hide one; or when it carries an attribute. A run of
+fewer than three calls is left out, and so are calls on `self`. Steps on an enum of the sources are not reported.
+
+Each call carries its run as `run`. For calls with a run, the rule compares only steps of one run that directly follow
+each other; without one it compares every subsequence of a caller's steps. `published` stays unset, because a method can
+be added to a published type without breaking its users.
 
 The Java design facts bundle (`produceDesignFacts`) carries the rows as `depth`, from one `context` call over the
 same main files as the design program (paths normalized as the program writes them), for Gradle and Maven alike.

@@ -6,11 +6,13 @@ pub mod cli;
 pub mod context;
 pub mod crates;
 pub mod design;
+pub mod repeats;
 pub mod rules;
 pub mod starts;
 pub mod structure;
 pub mod test_modules;
 pub mod tree;
+pub mod typed;
 pub mod units;
 mod unstable;
 #[cfg(test)]

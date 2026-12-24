@@ -90,7 +90,6 @@ const NOT_ENFORCED_ALTHOUGH_EMITTED: Documented = {
   rust: {
     ...RUST_STRUCTURE_NOT_RUN,
     'restated-list': NO_UNION_OR_ENUM_READ,
-    'repeated-condition': REPEATS_READ_ONLY_IN_JAVA,
     'repeated-conversion': REPEATS_READ_ONLY_IN_JAVA,
     'restated-schema': SCHEMAS_READ_ONLY_IN_TYPESCRIPT,
     'repeated-hook-logic': HOOKS_READ_ONLY_IN_TYPESCRIPT,

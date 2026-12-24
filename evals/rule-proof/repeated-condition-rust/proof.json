@@ -1,0 +1,73 @@
+{
+  "issue": 5039,
+  "language": "rust",
+  "runner": "script",
+  "command": [
+    "evals/rule-proof/repeated-policy-decision-rust/probe.mts",
+    "{list}",
+    "{dir}",
+    "{out}",
+    "repeated-condition"
+  ],
+  "rules": ["repeated-condition"],
+  "expect": "Reports the same two-part question about one of the project's own types, asked in two places. No wrong reports.",
+  "cases": [
+    {
+      "name": "inlined-predicate",
+      "kind": "seeded",
+      "repo": "https://github.com/gitui-org/gitui",
+      "commit": "d7214eccb3cac52ce3f8d9ca18f218671821eeee",
+      "files": ["Cargo.toml", "asyncgit", "src"],
+      "patch": "inlined-predicate.patch",
+      "at": [
+        {
+          "file": "src/popups/taglist.rs",
+          "lines": [322, 322]
+        }
+      ]
+    },
+    {
+      "name": "ruff",
+      "kind": "sample",
+      "repo": "https://github.com/astral-sh/ruff",
+      "commit": "c43b2afd786a3169a2dae50238f41932bfa81474",
+      "files": ["Cargo.toml", "crates/ruff_db"]
+    },
+    {
+      "name": "pingora",
+      "kind": "sample",
+      "repo": "https://github.com/cloudflare/pingora",
+      "commit": "cdf55a0f6e9daa73f4814e11e0ca88ea8069b77d",
+      "files": ["Cargo.toml", "pingora-proxy", "pingora-cache", "pingora-core", "pingora-http"]
+    },
+    {
+      "name": "nushell",
+      "kind": "sample",
+      "repo": "https://github.com/nushell/nushell",
+      "commit": "b9432785c50b9ca86ff0be96e3ba3efa2fc762b9",
+      "files": [
+        "Cargo.toml",
+        "crates/nu-protocol",
+        "crates/nu-cli",
+        "crates/nu-engine",
+        "crates/nu-mcp",
+        "crates/nu-parser",
+        "src"
+      ]
+    },
+    {
+      "name": "mdbook",
+      "kind": "sample",
+      "repo": "https://github.com/rust-lang/mdBook",
+      "commit": "bf20ad04a1ea2dbd5aefa1a9b8df1412c37bea29",
+      "files": ["Cargo.toml", "crates", "src"]
+    },
+    {
+      "name": "gitui",
+      "kind": "sample",
+      "repo": "https://github.com/gitui-org/gitui",
+      "commit": "d7214eccb3cac52ce3f8d9ca18f218671821eeee",
+      "files": ["Cargo.toml", "src"]
+    }
+  ]
+}

@@ -62,8 +62,8 @@ function engineRows(
   return listOf(fieldOf(output, 'findings'));
 }
 
-function ruleFindings(
-  { analyzerName, exceptions }: ProjectCheckRequest,
+export function rowFindings(
+  { analyzerName, exceptions }: Pick<ProjectCheckRequest, 'analyzerName' | 'exceptions'>,
   { ids, subjectOf }: ProjectCheckRules,
   rows: readonly unknown[],
 ): Finding[] {
@@ -101,5 +101,5 @@ export function engineRuleFindings(
     return [];
   }
   const rows = check.runs.flatMap((run) => engineRows(request, run, hooks));
-  return ruleFindings(request, check, rows);
+  return rowFindings(request, check, rows);
 }
