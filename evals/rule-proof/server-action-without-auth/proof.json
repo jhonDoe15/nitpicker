@@ -1,0 +1,97 @@
+{
+  "issue": 5017,
+  "language": "typescript",
+  "rules": ["server-action-without-auth"],
+  "runner": "command",
+  "command": [
+    "server-action-without-auth",
+    "--project",
+    "{dir}",
+    "--files",
+    "{list}",
+    "--out",
+    "{out}"
+  ],
+  "gate": ["eslint-lint", "typescript-typecheck", "structure"],
+  "expect": "Reports server actions that change or delete the record a caller names and never ask who is signed in, in an app whose other actions ask. No wrong reports.",
+  "cases": [
+    {
+      "name": "eqpmgr-equipment-actions",
+      "kind": "fix",
+      "repo": "https://github.com/EQPMGR/EQPMGR",
+      "commit": "98998dfc1fd0eb5c68d517c861f0baead03609bf",
+      "fixed": "29fc02d6337fb12f0be8d6039b8fdcd6e79cce36",
+      "files": [
+        "package.json",
+        "tsconfig.json",
+        "src/app/(app)/admin",
+        "src/app/(app)/dashboard",
+        "src/app/(app)/equipment",
+        "src/app/(app)/insurance",
+        "src/app/(app)/service-providers",
+        "src/app/(app)/settings/apps",
+        "src/backend",
+        "src/hooks",
+        "src/lib",
+        "src/services",
+        "src/components/add-component-dialog.tsx",
+        "src/components/assign-activity-dialog.tsx",
+        "src/components/recent-activities.tsx",
+        "src/components/replace-component-dialog.tsx",
+        "src/components/request-service-dialog.tsx",
+        "src/components/strava-connection-card.tsx"
+      ],
+      "at": [
+        {
+          "file": "src/app/(app)/equipment/[id]/actions.ts",
+          "lines": [80, 80]
+        },
+        {
+          "file": "src/app/(app)/equipment/[id]/actions.ts",
+          "lines": [411, 411]
+        }
+      ]
+    },
+    {
+      "name": "scryme-crm",
+      "kind": "sample",
+      "repo": "https://github.com/larrybwosi/scryme",
+      "commit": "8a1e25081ca9664a3d916266cd3f6972bb071589",
+      "files": [
+        "package.json",
+        "apps/crm",
+        "packages/auth",
+        "packages/db/src",
+        "packages/db/package.json"
+      ]
+    },
+    {
+      "name": "vip-real-estate-os",
+      "kind": "sample",
+      "repo": "https://github.com/YHSG-Kling/v0-Vip-Re-OS-V1",
+      "commit": "21aee9201ba1b181f5e7ae7e92257b0e445fc57b",
+      "files": ["package.json", "tsconfig.json", "app", "hooks", "lib"]
+    },
+    {
+      "name": "admissions-roles",
+      "kind": "sample",
+      "repo": "https://github.com/sweptforward-hue/oorah-admissions",
+      "commit": "7d0dcaef489edaa74d042fffe49fbc5fdf1a82bc",
+      "files": ["package.json", "tsconfig.json", "src"]
+    },
+    {
+      "name": "social-app-notifications",
+      "kind": "sample",
+      "repo": "https://github.com/burakorkmez/nextjs-course",
+      "commit": "04ba7eaa6ea755931cf19ff29ecccec6e4ec8240",
+      "files": ["package.json", "tsconfig.json", "src"]
+    },
+    {
+      "name": "airbnb-clone-reservations",
+      "kind": "sample",
+      "repo": "https://github.com/sudeepmahato16/airbnb-clone",
+      "commit": "fe8a793e7f7e296e8f52a050b1536fb756323f5d",
+      "files": ["package.json", "tsconfig.json", "app", "hooks", "lib", "services", "utils"]
+    }
+  ]
+}

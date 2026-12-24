@@ -77,7 +77,7 @@ pub fn outcomes_of(node: Node) -> Vec<Node> {
     leaves(node, conditional_arms)
 }
 
-fn number_of(node: Node) -> Option<f64> {
+pub fn number_of(node: Node) -> Option<f64> {
     let mut sign = 1.0;
     let mut item = node;
     loop {
@@ -112,6 +112,27 @@ fn sole_return(node: Node) -> Option<Node> {
             return None;
         }
     }
+}
+
+fn value_branch(value: Node) -> Option<Branch> {
+    let node = unwrap(value, ASSERTION_FORMS);
+    let test = node.node("test").filter(|_| node.is("ConditionalExpression"))?;
+    Some(Branch { test, outcome: node.node("consequent"), otherwise: node.node("alternate"), node })
+}
+
+/// `firstDecision`: the condition both orders reach first, with nothing but declarations before it.
+pub fn first_decision(function: Node<'_>) -> Option<Branch<'_>> {
+    let body = function.node("body")?;
+    if !body.is("BlockStatement") {
+        return value_branch(body);
+    }
+    let mut statements = body.nodes("body").into_iter().filter(|statement| !statement.is("VariableDeclaration"));
+    let first = statements.next()?;
+    if !first.is("IfStatement") {
+        return value_branch(sole_return(first)?);
+    }
+    let otherwise = first.node("alternate").or_else(|| statements.next()).and_then(sole_return);
+    Some(Branch { test: first.node("test")?, outcome: first.node("consequent").and_then(sole_return), otherwise, node: first })
 }
 
 pub fn branches_of(function: Node<'_>) -> Vec<Branch<'_>> {

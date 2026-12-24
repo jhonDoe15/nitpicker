@@ -1,7 +1,8 @@
 //! Where a stream's chunks come from: a `data` listener or a `for await` loop, and what decides that the chunks
 //! are binary.
 use crate::typescript::rules::Context;
-use crate::typescript::rules::support::scope::Scopes;
+use crate::typescript::rules::support::nodes::holds;
+use crate::typescript::rules::support::scope::{Reference, Scopes};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
 use oxc_semantic::SymbolId;
@@ -24,6 +25,8 @@ pub struct Chunk<'v> {
     pub variable: SymbolId,
     pub receiver: Node<'v>,
     pub scope_node: Node<'v>,
+    /// The first use in the loop of a variable that is declared outside it.
+    pub outer: Option<Node<'v>>,
 }
 
 fn first_binding(pattern: Node) -> Option<Node> {
@@ -45,9 +48,6 @@ fn first_variable(scopes: &Scopes, patterns: Vec<Node>) -> Option<SymbolId> {
 }
 
 fn handler_variable(scopes: &Scopes, handler: Node) -> Option<SymbolId> {
-    if let Some(id) = handler.node("id").filter(|_| handler.is("FunctionExpression")) {
-        return scopes.variable_named(id);
-    }
     first_variable(scopes, handler.nodes("params"))
 }
 
@@ -64,20 +64,36 @@ pub fn data_listener<'v>(scopes: &Scopes, call: Node<'v>) -> Option<Chunk<'v>> {
     if !registers || !is_data || !matches!(handler.kind(), "ArrowFunctionExpression" | "FunctionExpression") {
         return None;
     }
-    Some(Chunk { variable: handler_variable(scopes, *handler)?, receiver: callee.node("object")?, scope_node: *handler })
+    Some(Chunk { variable: handler_variable(scopes, *handler)?, receiver: callee.node("object")?, scope_node: *handler, outer: None })
 }
 
-pub fn stream_loop<'v>(scopes: &Scopes, node: Node<'v>) -> Option<Chunk<'v>> {
-    let left = node.node("left").filter(|left| left.is("VariableDeclaration"))?;
-    if !node.flag("await") {
+fn outer_chunk<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>, left: Node<'v>) -> Option<Chunk<'v>> {
+    let (variable, scope_node) = (scopes.variable_named(left)?, node.node("body")?);
+    let inside: Vec<Reference> = scopes.references(variable).into_iter().filter(|reference| holds(scope_node, reference.identifier)).collect();
+    if inside.iter().any(|reference| reference.write) {
+        return None;
+    }
+    Some(Chunk { variable, receiver: node.node("right")?, scope_node, outer: Some(inside.first()?.identifier) })
+}
+
+pub fn stream_loop<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> Option<Chunk<'v>> {
+    let left = node.node("left").filter(|_| node.flag("await"))?;
+    if left.is("Identifier") {
+        return outer_chunk(scopes, node, left);
+    }
+    if !left.is("VariableDeclaration") {
         return None;
     }
     let declarators: Vec<Node> = left.nodes("declarations").into_iter().filter_map(|declarator| declarator.node("id")).collect();
-    Some(Chunk { variable: first_variable(scopes, declarators)?, receiver: node.node("right")?, scope_node: node.node("body")? })
+    Some(Chunk { variable: first_variable(scopes, declarators)?, receiver: node.node("right")?, scope_node: node.node("body")?, outer: None })
 }
 
-fn is_stream_receiver(types: &mut Types, receiver: Node) -> Option<bool> {
-    let named = if receiver.is("Identifier") {
+fn is_stream_receiver(types: &mut Types, chunk: &Chunk) -> Option<bool> {
+    let receiver = chunk.receiver;
+    let unnamed = chunk.outer.is_some() && !types.is_any_or_unknown(receiver.start(), receiver.end())?;
+    let named = if unnamed {
+        None
+    } else if receiver.is("Identifier") {
         receiver.name()
     } else if receiver.is("MemberExpression") && !receiver.flag("computed") {
         receiver.node("property").and_then(|property| property.name())
@@ -106,12 +122,12 @@ pub fn yields_strings(context: &Context, scopes: &Scopes, receiver: Node) -> boo
 
 pub fn is_binary_or_untyped_stream(context: &Context, scopes: &Scopes, types: &mut Types, chunk: &Chunk) -> Option<bool> {
     let Some(definition) = scopes.defs(chunk.variable).into_iter().next() else { return Some(false) };
-    let identifier = definition.name;
+    let identifier = chunk.outer.unwrap_or(definition.name);
     let (start, end) = (identifier.start(), identifier.end());
     if types.type_names(start, end)?.iter().any(|name| BINARY_TYPES.contains(&name.as_str())) {
         return Some(true);
     }
-    if !types.is_any_or_unknown(start, end)? || !is_stream_receiver(types, chunk.receiver)? {
+    if !types.is_any_or_unknown(start, end)? || !is_stream_receiver(types, chunk)? {
         return Some(false);
     }
     Some(!has_encoding_evidence(context.file.text))

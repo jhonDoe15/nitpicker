@@ -13,7 +13,7 @@ export type Comparator = {
   readonly right: string;
 };
 
-type Branch = {
+export type Branch = {
   readonly test: TSESTree.Expression;
   readonly outcome: TSESTree.Node | undefined;
   readonly otherwise: TSESTree.Node | undefined;
@@ -64,7 +64,7 @@ export function outcomesOf(node: TSESTree.Node): TSESTree.Node[] {
   return outcomes;
 }
 
-function numberOf(node: TSESTree.Node): number | undefined {
+export function numberOf(node: TSESTree.Node): number | undefined {
   let sign = 1;
   const pending = [node];
   for (const item of pending) {
@@ -97,6 +97,39 @@ function soleReturn(node: TSESTree.Node): TSESTree.Node | undefined {
   return undefined;
 }
 
+function ifBranch(node: TSESTree.IfStatement): Branch {
+  return {
+    test: node.test,
+    outcome: soleReturn(node.consequent),
+    otherwise: node.alternate === null ? undefined : soleReturn(node.alternate),
+    node,
+  };
+}
+
+function valueBranch(value: TSESTree.Node): Branch | undefined {
+  const node = unwrapOf(value, ASSERTION_FORMS);
+  return node.type === AST_NODE_TYPES.ConditionalExpression
+    ? { test: node.test, outcome: node.consequent, otherwise: node.alternate, node }
+    : undefined;
+}
+
+export function firstDecision({ body }: FunctionNode): Branch | undefined {
+  if (body.type !== AST_NODE_TYPES.BlockStatement) {
+    return valueBranch(body);
+  }
+  const [first, next] = body.body.filter(
+    (statement) => statement.type !== AST_NODE_TYPES.VariableDeclaration,
+  );
+  if (first?.type !== AST_NODE_TYPES.IfStatement) {
+    const returned = first === undefined ? undefined : soleReturn(first);
+    return returned === undefined ? undefined : valueBranch(returned);
+  }
+  const branch = ifBranch(first);
+  return first.alternate === null && next !== undefined
+    ? { ...branch, otherwise: soleReturn(next) }
+    : branch;
+}
+
 export function branchesOf(fn: FunctionNode): Branch[] {
   const branches: Branch[] = [];
   for (const node of ownNodes(fn)) {
@@ -108,12 +141,7 @@ export function branchesOf(fn: FunctionNode): Branch[] {
         node,
       });
     } else if (node.type === AST_NODE_TYPES.IfStatement) {
-      branches.push({
-        test: node.test,
-        outcome: soleReturn(node.consequent),
-        otherwise: node.alternate === null ? undefined : soleReturn(node.alternate),
-        node,
-      });
+      branches.push(ifBranch(node));
     }
   }
   return branches;

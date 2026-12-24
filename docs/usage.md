@@ -1709,6 +1709,7 @@ change adds; a file already on the base is left alone. Each message names the ex
 | `lint-check-suppressed-everywhere` | a Checkstyle `<suppress>` that matches every file (`files` of `.`, `.*` or `.+`, no `lines` or `columns`) for a module the project's Checkstyle configuration enables, or a PMD ruleset that includes a rule and excludes every file (`<exclude-pattern>.*</exclude-pattern>`) or sets its `violationSuppressRegex` to `.*`; Java projects                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `pmd-xpath-rule-mistake`           | a project-owned PMD XPath rule that names an element the PMD 7 Java tree has no node type for (it selects nothing), scans from the document root inside a predicate (a `//X` path or `ancestor::CompilationUnit//` in `[...]`; a cheap `/CompilationUnit/X` child path is not reported), or applies a single-item function (`string`, `lower-case`, `starts-with`, `contains`, `matches`, `normalize-space`) or `eq`/`ne` to an unguarded `FormalParameters/FormalParameter`, `ArgumentList/*`, `ClassBody/*` or `Block/*` path (not guarded by `[1]`, `count(...) = 1` or `exactly-one(`); Java projects                                                                                                                                                                                                                                                                                                     |
 | `only-end-to-end-covered`          | nothing: it lists lines that only end-to-end tests run, and never fails                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `new-member-hits-default`          | nothing: it lists each `switch` whose silent `default` takes a member that the change adds to an enum or a union of texts, and never fails; Java and TypeScript, with a comparison only                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 An env file that holds only public build-time values (every key starts with `VITE_`, `NEXT_PUBLIC_`,
 `NUXT_PUBLIC_`, `EXPO_PUBLIC_`, `PUBLIC_`, `REACT_APP_`, `VUE_APP_` or `GATSBY_`) is fine. Tooling that
@@ -1745,6 +1746,13 @@ or an Atlas `atlas.sum`, and the schema and owners in a pg_dump baseline. Like e
 `repository-hygiene` rule it fails only what the change adds, so migrations already on the base are
 left alone. A project that pins its schema, database or roles on purpose adds an exception for its
 migrations folder, as the message shows.
+
+`new-member-hits-default` lists code that a change forgot. When a pull request adds `REFUNDED` to an enum, a
+`switch` that named every earlier member and has a `default` compiles without a word and treats the new
+member like an unknown one. The rule reads both sides of the comparison and names each such `switch` whose
+default is still the same. It stays silent when the default throws, logs or checks exhaustiveness, and when it
+cannot tell what the switched value is declared as. Add a case
+for the new member, also when the default is right for it, and let the default throw.
 
 `only-end-to-end-covered` lists code that has no cheaper test. It reads the coverage reports your
 test layers already write and runs no test itself: set `NITPICKER_TEST_LAYERS` to a folder with
@@ -2228,6 +2236,9 @@ remove it. The same rules run on every preset whose column in the
 - `undefined-client-env` (TypeScript and JavaScript): code that runs in the browser of a Next.js or Vite app
   and reads an environment variable that the bundler leaves undefined there, often in a shared module that
   a client component imports.
+- `server-action-without-auth` (TypeScript and JavaScript): a Next.js server action that updates or deletes the
+  record whose id it is given without asking who is signed in, in an app where most writing actions ask. A change
+  that the action leaves to a helper is not followed.
 - `stale-prop-copy` (TypeScript and JavaScript): a React component that copies a prop into its own state, where
   the parent can pick another value while the component stays on screen without a `key`, so an edit form goes on
   showing, and saving, the first record.
@@ -3721,7 +3732,10 @@ own tools do:
   `declare module '...'` or `export as namespace` statement, and other files with a top-level
   `declare global` or `declare module` block, such as a test setup file that declares a global mock;
   a `.d.ts` that only imports and exports declares nothing global and is left out) are added as root files, as the
-  repository's own `tsc` sees them; diagnostics inside those files are not reported. The project keeps its
+  repository's own `tsc` sees them; diagnostics inside those files are not reported. A run that
+  checks several projects at once leaves out those that cannot change the package's errors, when nitpicker's engine
+  answers its type checks, such as a file that only augments a
+  module the package does not load. The project keeps its
   `jsx`, `paths`, module resolution and other settings, and nitpicker adds its policy flags on top
   (`strict`, `noImplicitReturns`, `noFallthroughCasesInSwitch`, `noUncheckedIndexedAccess`,
   `useUnknownInCatchVariables` and the

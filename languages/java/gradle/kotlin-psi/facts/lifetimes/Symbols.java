@@ -1,6 +1,6 @@
 package nitpicker.kotlinpsi.facts.lifetimes;
 
-import static nitpicker.kotlinpsi.common.Psi.nameOf;
+import static nitpicker.kotlinpsi.syntax.Psi.nameOf;
 
 import java.util.List;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;

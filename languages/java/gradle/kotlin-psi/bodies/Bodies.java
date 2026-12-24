@@ -1,10 +1,10 @@
 package nitpicker.kotlinpsi.bodies;
 
-import static nitpicker.kotlinpsi.common.Psi.*;
+import static nitpicker.kotlinpsi.syntax.Psi.*;
 
 import java.util.*;
-import nitpicker.kotlinpsi.common.Frame;
-import nitpicker.kotlinpsi.common.Lines;
+import nitpicker.kotlinpsi.syntax.Frame;
+import nitpicker.kotlinpsi.syntax.Lines;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
 import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil;
 import org.jetbrains.kotlin.lexer.KtTokens;
