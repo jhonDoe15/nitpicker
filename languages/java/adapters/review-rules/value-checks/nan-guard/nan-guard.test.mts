@@ -70,3 +70,17 @@ describe('NanOnlyGuard in Kotlin', () => {
     ).toEqual([4]);
   });
 });
+
+describe('NanOnlyGuard odd forms and message', () => {
+  it('leaves a bare isNaN reference that has no value', () => {
+    expect(
+      lines('void a(String t) { double v = Double.parseDouble(t); check(isNaN); use(v); }'),
+    ).toEqual([]);
+  });
+
+  it('suggests the finiteness check of the language', () => {
+    const found = { line: 1, name: 'rate', method: 'read' };
+    expect(NAN_GUARD_CHECK.message(found, false)).toContain('`Double.isFinite(rate)`');
+    expect(NAN_GUARD_CHECK.message(found, true)).toContain('`rate.isFinite()`');
+  });
+});

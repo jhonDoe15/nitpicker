@@ -69,3 +69,32 @@ describe('NegativeCountArgument in Kotlin', () => {
     ).toEqual([]);
   });
 });
+
+describe('NegativeCountArgument sinks, guards and message', () => {
+  it('reports a list built with a subtraction as its size', () => {
+    expect(
+      names('fun rest(n: Int, used: Int) { val rows = List(n - used) { 0 } }', { kotlin: true }),
+    ).toEqual(['List']);
+    expect(names('void a(int n, int m) { Object[] rows = new ArrayList(n - m); }')).toEqual([
+      'ArrayList',
+    ]);
+  });
+
+  it('takes a comparison in an unbraced if on the same statement as a guard', () => {
+    expect(
+      names('String pad(int n, int used) { if (n > used) return " ".repeat(n - used); }'),
+    ).toEqual([]);
+  });
+
+  it('leaves a local that does not hold a subtraction', () => {
+    expect(names('String pad(int width) { int gap = width; return " ".repeat(gap); }')).toEqual([]);
+  });
+
+  it('names the exceptions and the clamp of the language', () => {
+    const found = { line: 1, name: 'repeat', text: 'a - b', method: 'pad' };
+    expect(NEGATIVE_COUNT_CHECK.message(found, false)).toContain('`NegativeArraySizeException`');
+    expect(NEGATIVE_COUNT_CHECK.message(found, false)).toContain('`Math.max(0, ...)`');
+    expect(NEGATIVE_COUNT_CHECK.message(found, true)).not.toContain('NegativeArraySizeException');
+    expect(NEGATIVE_COUNT_CHECK.message(found, true)).toContain('`coerceAtLeast(0)`');
+  });
+});
