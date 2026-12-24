@@ -10,6 +10,7 @@ import { isUnexecutedBuilder } from './builders/unexecuted-calls.mts';
 import { passesChunk } from './chunked-loops.mts';
 import { isPushedForConcurrency } from './shapes/concurrent-batches.mts';
 import { enclosingLoop, isRetryAttempt, type EnclosingLoop } from './shapes/loop-shapes.mts';
+import { leavesItsLoops } from './shapes/leaving-calls.mts';
 import { isPagingCall } from './paging-calls.mts';
 import { isDrainCall } from './repeats/drain-loops.mts';
 import { isPollingCall, isRereadInCatch } from './repeats/polling-loops.mts';
@@ -58,6 +59,7 @@ function isExempt(node: Call, { found, effect }: Repeated, context: Context): bo
     effect.kind === 'message' ||
     passesChunk(node, found, context) ||
     isRelayMark(node, context) ||
+    leavesItsLoops(node, context) ||
     isEntityFactory(node, context) ||
     isUnexecutedBuilder(node, context)
   );

@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { scopeChain, isFirstArgumentOfMethod } from '../typed/node-views.mts';
+import { contains, scopeChain, isFirstArgumentOfMethod } from '../typed/node-views.mts';
+import { ASSERTION_WRAPPERS, unwrapOf } from '../typed/syntax-views.mts';
 import type { Chunk } from './chunk-sources.mts';
 
 export type Use =
@@ -79,17 +80,49 @@ function targetName(
   return declaredInside ? undefined : target.name;
 }
 
+function longAppend(
+  sourceCode: Readonly<TSESLint.SourceCode>,
+  { left, operator, parent }: TSESTree.BinaryExpression,
+): TSESTree.AssignmentExpression | undefined {
+  if (
+    operator !== '+' ||
+    parent.type !== AST_NODE_TYPES.AssignmentExpression ||
+    parent.operator !== '='
+  ) {
+    return undefined;
+  }
+  const [before, target] = [left, parent.left].map((side) =>
+    sourceCode.getText(unwrapOf(side, ASSERTION_WRAPPERS)),
+  );
+  return before === target ? parent : undefined;
+}
+
+function appendOf(
+  sourceCode: Readonly<TSESLint.SourceCode>,
+  text: TSESTree.Node,
+): TSESTree.AssignmentExpression | undefined {
+  const sum = text.parent;
+  if (sum?.type === AST_NODE_TYPES.AssignmentExpression) {
+    return sum.operator === '+=' && sum.right === text ? sum : undefined;
+  }
+  return sum?.type === AST_NODE_TYPES.BinaryExpression && sum.right === text
+    ? longAppend(sourceCode, sum)
+    : undefined;
+}
+
 function collectedUse(
   sourceCode: Readonly<TSESLint.SourceCode>,
   text: TSESTree.Node,
   inside: TSESTree.Node,
 ): Use | undefined {
-  const parent = text.parent;
-  if (parent?.type !== AST_NODE_TYPES.AssignmentExpression || parent.right !== text) {
-    return undefined;
-  }
-  const target = parent.operator === '+=' ? targetName(sourceCode, parent.left, inside) : undefined;
-  return target === undefined ? undefined : { kind: 'collected', node: parent, target };
+  const node = appendOf(sourceCode, text);
+  const target =
+    node === undefined
+      ? undefined
+      : targetName(sourceCode, unwrapOf(node.left, ASSERTION_WRAPPERS), inside);
+  return node === undefined || target === undefined
+    ? undefined
+    : { kind: 'collected', node, target };
 }
 
 function hasStreamOption(argument: TSESTree.CallExpressionArgument | undefined): boolean {
@@ -160,7 +193,11 @@ export function usesOf(
 ): Use[] {
   return chunk.variable.references.flatMap((reference): Use[] => {
     const identifier = reference.identifier;
-    if (identifier.type !== AST_NODE_TYPES.Identifier || reference.init === true) {
+    if (
+      identifier.type !== AST_NODE_TYPES.Identifier ||
+      reference.init === true ||
+      !contains(chunk.scopeNode, identifier)
+    ) {
       return [];
     }
     const decoded = decodeCall(identifier, isDecoder);

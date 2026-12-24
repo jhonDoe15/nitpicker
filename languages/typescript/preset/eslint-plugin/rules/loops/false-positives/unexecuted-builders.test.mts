@@ -43,7 +43,7 @@ ruleTester.run('no-io-in-loop unexecuted builders', ioInLoop, {
     ),
     onceFor(inLoop("await this.knex.raw('select 1').then((result) => use(result));")),
     onceFor(
-      "async function run() { for (const id of ids) { return knex.raw('select ?', [id]); } }",
+      "groups.forEach(async (ids) => { for (const id of ids) { return knex.raw('select ?', [id]); } });",
     ),
     onceFor(inLoop("await repo.createQueryBuilder('a').where('a.id = :id', { id }).getMany();")),
     onceFor(

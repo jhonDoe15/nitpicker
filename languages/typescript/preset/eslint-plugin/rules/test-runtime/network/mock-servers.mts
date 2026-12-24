@@ -50,39 +50,39 @@ function factoryName(source: TypeScript.SourceFile): string | undefined {
   return undefined;
 }
 
-function creates(statement: TypeScript.Statement, name: string, factory: string): boolean {
+function creates(statement: TypeScript.VariableStatement, name: string, factory: string): boolean {
+  return statement.declarationList.declarations.some(
+    ({ name: id, initializer }) =>
+      ts.isIdentifier(id) &&
+      id.text === name &&
+      initializer !== undefined &&
+      ts.isCallExpression(initializer) &&
+      ts.isIdentifier(initializer.expression) &&
+      initializer.expression.text === factory,
+  );
+}
+
+function lists(statement: TypeScript.Statement, name: string): boolean {
   return (
-    ts.isVariableStatement(statement) &&
-    statement.declarationList.declarations.some(
-      ({ name: id, initializer }) =>
-        ts.isIdentifier(id) &&
-        id.text === name &&
-        initializer !== undefined &&
-        ts.isCallExpression(initializer) &&
-        ts.isIdentifier(initializer.expression) &&
-        initializer.expression.text === factory,
+    ts.isExportDeclaration(statement) &&
+    statement.moduleSpecifier === undefined &&
+    statement.exportClause !== undefined &&
+    ts.isNamedExports(statement.exportClause) &&
+    statement.exportClause.elements.some(
+      (one) => one.name.text === name && one.propertyName === undefined,
     )
   );
 }
 
 function isExported(
   source: TypeScript.SourceFile,
-  statement: TypeScript.Statement,
+  statement: TypeScript.VariableStatement,
   name: string,
 ): boolean {
-  const modifiers = ts.canHaveModifiers(statement) ? ts.getModifiers(statement) : undefined;
+  const modifiers = ts.getModifiers(statement);
   return (
     modifiers?.some(({ kind }) => kind === ts.SyntaxKind.ExportKeyword) === true ||
-    source.statements.some(
-      (other) =>
-        ts.isExportDeclaration(other) &&
-        other.moduleSpecifier === undefined &&
-        other.exportClause !== undefined &&
-        ts.isNamedExports(other.exportClause) &&
-        other.exportClause.elements.some(
-          (one) => one.name.text === name && one.propertyName === undefined,
-        ),
-    )
+    source.statements.some((other) => lists(other, name))
   );
 }
 
@@ -96,7 +96,10 @@ function declares(file: string, name: string): boolean {
   return (
     factory !== undefined &&
     source.statements.some(
-      (statement) => creates(statement, name, factory) && isExported(source, statement, name),
+      (statement) =>
+        ts.isVariableStatement(statement) &&
+        creates(statement, name, factory) &&
+        isExported(source, statement, name),
     )
   );
 }

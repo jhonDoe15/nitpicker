@@ -16,7 +16,7 @@ function realpathName(scope: ContainmentScope, call: TSESTree.CallExpression): s
   return resolves && (awaited || name.endsWith('Sync')) ? name : undefined;
 }
 
-function pureParts(scope: ContainmentScope, value: Node): Node[] | undefined {
+function operandParts(value: Node): Node[] | undefined {
   if (value.type === AST_NODE_TYPES.Identifier || value.type === AST_NODE_TYPES.Literal) {
     return [];
   }
@@ -26,16 +26,22 @@ function pureParts(scope: ContainmentScope, value: Node): Node[] | undefined {
   if (value.type === AST_NODE_TYPES.MemberExpression) {
     return value.computed ? undefined : [value.object];
   }
-  if (value.type === AST_NODE_TYPES.BinaryExpression) {
-    return value.operator === '+' ? [value.left, value.right] : undefined;
-  }
-  if (value.type !== AST_NODE_TYPES.CallExpression) {
-    return undefined;
-  }
+  return value.type === AST_NODE_TYPES.BinaryExpression && value.operator === '+'
+    ? [value.left, value.right]
+    : undefined;
+}
+
+function derivedParts(scope: ContainmentScope, call: TSESTree.CallExpression): Node[] | undefined {
   const derives =
-    realpathName(scope, value) !== undefined ||
-    importedCalleeName(value.callee, scope.pathModule) !== undefined;
-  return derives ? value.arguments : undefined;
+    realpathName(scope, call) !== undefined ||
+    importedCalleeName(call.callee, scope.pathModule) !== undefined;
+  return derives ? call.arguments : undefined;
+}
+
+function pureParts(scope: ContainmentScope, value: Node): Node[] | undefined {
+  return value.type === AST_NODE_TYPES.CallExpression
+    ? derivedParts(scope, value)
+    : operandParts(value);
 }
 
 function isPureValue(scope: ContainmentScope, node: Node): boolean {

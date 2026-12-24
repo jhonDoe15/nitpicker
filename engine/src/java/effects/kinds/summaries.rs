@@ -13,6 +13,7 @@
 //! sees the target without the branch the test skips (`pruned`), and the sites the loop rule spares (`sites`) are left
 //! out. Every other rule reads the plain view.
 mod pruned;
+mod replaced;
 mod resolve;
 #[cfg(test)]
 mod trace_tests;
@@ -21,6 +22,7 @@ use super::imports::{Table, Which};
 use super::literals::{Fixed, Literal};
 use super::sites::sites;
 use super::targets::{Target, Targets};
+use replaced::Replaced;
 use resolve::Known;
 use crate::java::bytecode::pool::Member;
 use crate::java::effects::flow::method::MethodFlow;
@@ -139,6 +141,7 @@ pub struct Summaries {
     trace: RefCell<Option<Trace>>,
     targets: Targets,
     imports: RefCell<HashMap<String, Rc<Sum>>>,
+    replaced: Replaced,
     /// While the rounds run: the longest path of another module's summary that this round reads, and whether a
     /// longer one was left out.
     depth: Cell<Option<usize>>,
@@ -194,6 +197,7 @@ impl Summaries {
             trace: RefCell::default(),
             targets: Targets::default(),
             imports: RefCell::default(),
+            replaced: Replaced::default(),
             depth: Cell::new(None),
             held: Cell::new(false),
             positions: OnceCell::new(),

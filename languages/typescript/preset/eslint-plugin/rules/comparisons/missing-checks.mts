@@ -23,7 +23,7 @@ function isMissingValue(node: TSESTree.Node): boolean {
   );
 }
 
-function missingOperand(node: TSESTree.Node): TSESTree.Node | undefined {
+export function missingOperand(node: TSESTree.Node): TSESTree.Node | undefined {
   if (node.type === AST_NODE_TYPES.UnaryExpression && node.operator === '!') {
     return node.argument;
   }
@@ -43,7 +43,7 @@ function logicalArms(node: TSESTree.Node, operator: '||' | '&&'): TSESTree.Node[
     : [];
 }
 
-function parts(node: TSESTree.Node, operator: '||' | '&&'): TSESTree.Node[] {
+export function parts(node: TSESTree.Node, operator: '||' | '&&'): TSESTree.Node[] {
   const found: TSESTree.Node[] = [];
   for (const item of depthFirst(node, (current) => logicalArms(current, operator))) {
     if (logicalArms(item, operator).length === 0) {
@@ -53,7 +53,7 @@ function parts(node: TSESTree.Node, operator: '||' | '&&'): TSESTree.Node[] {
   return found;
 }
 
-function presentOperand(node: TSESTree.Node): TSESTree.Node | undefined {
+export function presentOperand(node: TSESTree.Node): TSESTree.Node | undefined {
   if (node.type !== AST_NODE_TYPES.BinaryExpression) {
     return node.type === AST_NODE_TYPES.UnaryExpression ? undefined : node;
   }

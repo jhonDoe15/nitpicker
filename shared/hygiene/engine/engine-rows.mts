@@ -13,6 +13,7 @@ export type EngineRequest = {
   readonly tool: string;
   readonly binary: string;
   readonly rules: ReadonlySet<string>;
+  readonly classification?: 'enforceable' | 'descriptive';
   readonly commandArguments: (list: ListFile) => readonly string[];
 };
 
@@ -54,7 +55,7 @@ export function engineHygieneFindings(request: EngineRequest): Finding[] {
         path: file,
         identity: count === 1 ? identity : `${identity}|#${String(count)}`,
         message: `${message} ${exceptionHint(rule, file)}`,
-        classification: 'enforceable',
+        classification: request.classification ?? 'enforceable',
         location: { line: Number(fieldOf(row, 'line')) },
       };
     });

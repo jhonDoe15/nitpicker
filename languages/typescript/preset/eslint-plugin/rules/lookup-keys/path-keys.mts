@@ -61,26 +61,36 @@ function declaredNameOf(binding: Node | undefined): Node | undefined {
     : binding;
 }
 
-function iteratedBy(definition: TSESLint.Scope.Definition): Node | undefined {
-  if (definition.type === DefinitionType.Variable) {
-    const loop = definition.parent.parent;
-    return loop.type === AST_NODE_TYPES.ForOfStatement &&
-      loop.left === definition.parent &&
-      declaredNameOf(definition.node.id) === definition.name
-      ? loop.right
-      : undefined;
-  }
-  if (definition.type !== DefinitionType.Parameter) {
-    return undefined;
-  }
-  const { parent, params } = definition.node;
+function loopedOver({ id, parent }: TSESTree.VariableDeclarator, name: Node): Node | undefined {
+  const loop = parent.parent;
+  return loop.type === AST_NODE_TYPES.ForOfStatement &&
+    loop.left === parent &&
+    declaredNameOf(id) === name
+    ? loop.right
+    : undefined;
+}
+
+function calledBackBy(
+  callback: TSESLint.Scope.Definitions.ParameterDefinition['node'],
+  name: Node,
+): Node | undefined {
+  const { parent, params } = callback;
   const receiver =
-    declaredNameOf(params[0]) === definition.name &&
+    declaredNameOf(params[0]) === name &&
     parent.type === AST_NODE_TYPES.CallExpression &&
-    parent.arguments[0] === definition.node
+    parent.arguments[0] === callback
       ? plainMember(parent.callee)?.object
       : undefined;
   return receiver?.type === AST_NODE_TYPES.Identifier ? undefined : receiver;
+}
+
+function iteratedBy(definition: TSESLint.Scope.Definition): Node | undefined {
+  if (definition.type === DefinitionType.Variable) {
+    return loopedOver(definition.node, definition.name);
+  }
+  return definition.type === DefinitionType.Parameter
+    ? calledBackBy(definition.node, definition.name)
+    : undefined;
 }
 
 function iteratedCollection(iterated: Node | undefined): Node | undefined {
