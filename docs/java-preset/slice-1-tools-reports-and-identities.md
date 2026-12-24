@@ -58,8 +58,8 @@ file Y, continuing with next rule` and checks the file with the other rules. Bot
 - **SpotBugs fields reached from outside.** `URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD` and
   `UWF_UNWRITTEN_PUBLIC_OR_PROTECTED_FIELD` are dropped for a public class of a published library, whose consumers
   read and write its fields. An unread field is also dropped for a class a JSON library reads or writes (bound with
-  `fromJson` or `readValue`, annotated for Jackson or Gson, passed to `toJson` or `writeValueAsString`, or named by the return type of a request
-  handler of a `@RestController` or `@ResponseBody` method).
+  `fromJson` or `readValue`, annotated for Jackson or Gson, passed to `toJson` or `writeValueAsString`, or named by the return type of a
+  request-mapping method that is `@ResponseBody` or sits in a `@RestController` or `@ResponseBody` class).
   `DMI_ENTRY_SETS_MAY_REUSE_ENTRY_OBJECTS` is dropped when the private map field is only ever assigned a new
   `HashMap`, `LinkedHashMap`, `TreeMap` or `ConcurrentHashMap`, in a file with no Lombok annotation that writes
   setters or constructors. Only the module's Java sources are read: a Kotlin class, or a model another module
@@ -68,6 +68,12 @@ file Y, continuing with next rule` and checks the file with the other rules. Bot
   annotated `@ManyToOne` or `@OneToOne`: an entity hands out its associated entity on purpose.
   Collections and other mutable values still fail, and the message names the copy (`List.copyOf`,
   `Map.copyOf`) or a record, and the exception.
+- **SpotBugs resources closed by a helper (#5084).** Known difference from SpotBugs.
+  `OBL_UNSATISFIED_OBLIGATION` and `OBL_UNSATISFIED_OBLIGATION_EXCEPTION_EDGE` count a resource as closed when it is
+  handed to a static or private helper of the same file that closes its `AutoCloseable` parameter. The `close()` has
+  to be the first statement of each block around it, under no condition but `!= null`, and every method of that name
+  and argument count in the class has to do it. A helper in another file is not followed. `--spotbugs-exact` keeps
+  SpotBugs' answer, which settles only a `Closeable` or typed parameter.
 - **SpotBugs constructor throws on Spring beans (#4168).** Known difference from SpotBugs.
   `CT_CONSTRUCTOR_THROW` is dropped for a class annotated with a Spring stereotype
   (`@Component`, `@Service`, `@Repository`, `@Controller`, `@RestController`), a configuration
@@ -308,7 +314,7 @@ whose body holds a lambda, a method reference, an anonymous or local class, a ne
 `Timer`, or a `.start(`, `.parallel(`, `submit(`, `execute(`, `schedule…(`, `runAsync(`,
 `supplyAsync(`, `invoke(`, `invokeAll(`, `invokeAny(`, `fork(` or `parallelStream(` call is not a
 start hook. That guard is best effort: a thread started inside a method the hook calls is not seen.
-A plugin hook follows the same rules about callers and hand-offs. Spring Boot runners, `afterPropertiesSet`, CDI and
+Plugin and job hooks follow the same rules about callers and hand-offs. Spring Boot runners, `afterPropertiesSet`, CDI and
 EJB beans, other Play jobs and any other overriding method are not start hooks. A static initializer counts only for the fields of its own
 class. Code in a lambda, an anonymous or local class, a constructor, and any other method may run
 again on a request thread, so it stays reported.

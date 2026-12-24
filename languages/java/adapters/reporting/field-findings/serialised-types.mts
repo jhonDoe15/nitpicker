@@ -1,11 +1,13 @@
 import { classAt, methodAt, parenthesisEnd, type JavaSource } from '../source-facts/java-model.mts';
 import type { SourceIndex } from '../source-facts/source-index.mts';
+import { typeHeader } from '../startup-state/java-type-names.mts';
 
 const WRITE_CALL =
   /\b(?:toJson|writeValueAsString|writeValueAsBytes|writeValue|valueToTree)\s*\(/gu;
 const CREATED = /\bnew\s+(?:[a-z]\w*\s*\.\s*)*([A-Z][\w$]*)/gu;
 const FACTORY = /(?<![.\w$])([A-Z][\w$]*)\s*\.\s*[a-z_][\w$]*\s*\(/gu;
 const VARIABLE = /(?<![\w$])(?<!(?<!\bthis)\.)(?!this\b)[a-z_][\w$]*(?![\w$]*\s*[(.])/gu;
+const METHOD_NAME = /[\w$]+\s*\(.*$/su;
 const THIS = /(?<![.\w$])this(?![\w$]*\s*\.)\b/u;
 const CAPITALIZED = /\b[A-Z][\w$]*/gu;
 const REST_CONTROLLER = /@\s*(?:[\w$]+\s*\.\s*)*(?:RestController|ResponseBody)\b/u;
@@ -31,19 +33,16 @@ function declaredTypes(source: JavaSource, offset: number, variable: string): st
   return local.length > 0 ? local : fields.flatMap((field) => typesIn(field.header, variable));
 }
 
-/** The types named by the return type of each request handler whose value Spring writes into the response. */
 function returnedTypes(source: JavaSource): string[] {
   return source.classes.flatMap((found) => {
-    const before = source.clean.slice(0, found.start);
-    const from = Math.max(...[';', '{', '}'].map((end) => before.lastIndexOf(end)));
-    const writesBodies = REST_CONTROLLER.test(before.slice(from + 1));
+    const writesBodies = REST_CONTROLLER.test(typeHeader(source.clean, found));
     return found.members.flatMap((member) => {
       if (member.kind !== 'method') {
         return [];
       }
       const written = source.clean.slice(member.start, member.bodyStart);
       const handled = MAPPING.test(written) && (writesBodies || RESPONSE_BODY.test(written));
-      const returned = member.header.slice(0, member.header.indexOf(`${member.name}(`));
+      const returned = member.header.replace(METHOD_NAME, '');
       return handled ? (returned.match(CAPITALIZED) ?? []) : [];
     });
   });

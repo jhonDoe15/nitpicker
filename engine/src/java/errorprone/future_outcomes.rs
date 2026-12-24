@@ -7,6 +7,7 @@
 use super::Context;
 use crate::engine::source::{children, named_children, parent, walk};
 use crate::java::types::model::Type;
+use crate::java::types::scope::enclosing_types;
 use tree_sitter::Node;
 use crate::engine::nodes::sitter::code_children;
 
@@ -143,10 +144,19 @@ fn submits(context: &Context, call: Node) -> bool {
     }
 }
 
-/// `now()` or `in(..)` as Play's `Job` declares it, not one a subclass redeclares.
+/// `now()` or `in(..)` as Play's `Job` declares it, on a job that keeps Play's `call` and `onException`.
 fn launches_play_job(context: &Context, call: Node) -> bool {
     let launcher = call.child_by_field_name("name").is_some_and(|name| matches!(context.text(name), "now" | "in"));
-    launcher && context.resolver.resolve_call(call).is_some_and(|called| called.declaring == "play.jobs.Job")
+    if !launcher || context.resolver.resolve_call(call).is_none_or(|called| called.declaring != "play.jobs.Job") {
+        return false;
+    }
+    let job = match call.child_by_field_name("object") {
+        Some(object) if object.kind() == "object_creation_expression" && !anonymous_methods(object).is_empty() => return false,
+        Some(object) => context.resolver.type_of(object).map(|kind| kind.erased().name()),
+        None => enclosing_types(context.resolver.scope, call).into_iter().next(),
+    };
+    let kept = |job: &str, name: &str| context.resolver.index.methods(job, name).iter().all(|(owner, _)| owner.name.starts_with("play."));
+    job.is_some_and(|job| kept(&job, "call") && kept(&job, "onException"))
 }
 
 /// The dropped future cannot carry a failure nobody sees: a task submitted to an executor catches its own failures, or

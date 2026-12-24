@@ -113,8 +113,15 @@ describe('Play application-start jobs', () => {
       Repeating: job('Repeating', '@OnApplicationStart @play.jobs.Every("1h")'),
       Plain: job('Plain', ''),
       Rescheduled: job('Rescheduled', '@OnApplicationStart', 'void again() { this.in(30); }'),
-      Escaping: job('Escaping', '@OnApplicationStart', 'void share(Pool pool) { pool.take(this); }'),
+      Escaping: job(
+        'Escaping',
+        '@OnApplicationStart',
+        'void share(Pool pool) { pool.take(this); }',
+      ),
       Again: job('Again', '@OnApplicationStart', 'static void rerun() { new Again().now(); }'),
+      Parent: job('Parent', '@OnApplicationStart', 'void again() { super.in(30); }'),
+      Outer: job('Outer', '@OnApplicationStart', 'void again() { Outer.this.in(30); }'),
+      Deferred: job('Deferred', '@OnApplicationStart(async = Settings.ASYNC)'),
     };
 
     expect(Object.values(atStartup(files))).not.toContain(true);

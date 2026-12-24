@@ -83,6 +83,8 @@ public class Job<V> {
   public void doJob() {}
   public java.util.concurrent.Future<V> now() { return null; }
   public java.util.concurrent.Future<V> in(int seconds) { return null; }
+  public V call() { return null; }
+  public void onException(Throwable e) {}
 }
 ";
 
@@ -97,6 +99,11 @@ class OwnJob extends play.jobs.Job<String> {
   public Future<String> now() { return null; }
 }
 
+class SilentJob extends play.jobs.Job<String> {
+  @Override
+  public void onException(Throwable e) {}
+}
+
 class Mailer {
   Future<String> now() { return null; }
 }
@@ -107,14 +114,18 @@ class T {
     job.in(5);
     new OwnJob().now();
     new Mailer().now();
+    new SilentJob().now();
+    new play.jobs.Job<String>() {
+      public void onException(Throwable e) {}
+    }.in(3);
   }
 }
 ";
 
 /// `now()` and `in(..)` of a Play `Job` are not reported (#4063), as its `call()` logs every failure. Still reported:
-/// a `now()` a job redeclares, and one of a class that is no Play job.
+/// a `now()` a job redeclares, one of a class that is no Play job, and jobs that handle their own exceptions.
 #[test]
 fn future_return_value_ignored_skips_play_job_launches() {
     let files = [("play/jobs/Job.java", PLAY_JOB), ("e/T.java", LAUNCHES)];
-    assert_eq!(errorprone_lines::lines("FutureReturnValueIgnored", &files, &[]), vec![20, 21]);
+    assert_eq!(errorprone_lines::lines("FutureReturnValueIgnored", &files, &[]), vec![25, 26, 27, 30]);
 }

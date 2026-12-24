@@ -87,8 +87,12 @@ describe('public fields reached from outside the module', () => {
 
   it.each([
     '@RestController\nclass Api {\n  @GetMapping("/e")\n  Event one() {\n    return null;\n  }\n}\n',
-    '@RestController\nclass Api {\n  @PostMapping\n  public ResponseEntity<List<Event>> all() {\n    return null;\n  }\n}\n',
+    '@RestController\nclass Api {\n' +
+      '  @PostMapping\n  public ResponseEntity<List<Event>> all() {\n    return null;\n  }\n}\n',
     '@Controller\nclass Api {\n  @RequestMapping("/e")\n  @ResponseBody\n  Event one() {\n    return null;\n  }\n}\n',
+    '@RestController\n@CrossOrigin(origins = {"x"})\nclass Api {\n' +
+      '  @GetMapping\n  Event one() {\n    return null;\n  }\n}\n',
+    '@ResponseBody\nclass Api {\n  @GetMapping\n  Event one() {\n    return null;\n  }\n}\n',
   ])('drops the unread fields of a model a request handler returns: %s', (api) => {
     expect(remaining({ ...files, 'Api.java': api }, [found[0] ?? {}])).toBe(0);
   });
@@ -97,6 +101,7 @@ describe('public fields reached from outside the module', () => {
     '@Controller\nclass Api {\n  @GetMapping("/e")\n  Event view() {\n    return null;\n  }\n}\n',
     '@RestController\nclass Api {\n  Event helper() {\n    return null;\n  }\n}\n',
     '@RestController\nclass Api {\n  @PostMapping\n  void save(Event event) {}\n}\n',
+    '@RestController\nclass Api {\n  @PostMapping\n  void save (Event event) {}\n}\n',
   ])('keeps them when no response holds the model: %s', (api) => {
     expect(remaining({ ...files, 'Api.java': api }, [found[0] ?? {}])).toBe(1);
   });

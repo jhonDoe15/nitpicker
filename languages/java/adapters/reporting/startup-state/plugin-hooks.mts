@@ -21,7 +21,11 @@ const START_METHODS = new Set(['onApplicationStart', 'afterApplicationStart']);
 const PLAY_JOB = 'play.jobs.Job';
 const ON_START = 'play.jobs.OnApplicationStart';
 const JOB_METHODS = new Set(['doJob', 'doJobWithResult']);
-const RUNS_AGAIN = /(?<![\w$.]|\bnew\s)(?:this\s*\.\s*)?(?:in|now|every|afterRequest)\s*\(|(?<![\w$])this(?![\w$])(?!\s*\.)/u;
+const OWN_JOB = String.raw`(?:(?:(?:[\w$]+\s*\.\s*)?this|super)\s*\.\s*)?`;
+const SCHEDULING = String.raw`(?<![\w$.]|\bnew\s)${OWN_JOB}(?:in|now|every|afterRequest)\s*\(`;
+const HANDS_ITSELF = String.raw`(?<![\w$])this(?![\w$])(?!\s*\.)`;
+const RUNS_AGAIN = new RegExp(`${SCHEDULING}|${HANDS_ITSELF}`, 'u');
+const SYNCHRONOUS = /^(?:\(\s*(?:async\s*=\s*false\s*)?\))?$/u;
 const INERT = new Set(['Override', 'SuppressWarnings', 'Deprecated']);
 const EXTENDS = /\bextends\s+([\w$.]+)/u;
 const NO_PARAMETERS = /\(\s*\)/u;
@@ -39,7 +43,7 @@ function extendsPlayType(header: string, names: Names, expected: string): boolea
 }
 
 function runsBeforeRequests(annotation: Annotation): boolean {
-  return annotation.qualified.includes(ON_START) && !annotation.args.includes('async=true');
+  return annotation.qualified.includes(ON_START) && SYNCHRONOUS.test(annotation.args);
 }
 
 export function isPluginStartShape(facts: PluginFile, type: OutlineType, member: Member): boolean {

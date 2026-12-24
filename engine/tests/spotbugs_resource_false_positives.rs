@@ -274,16 +274,36 @@ class T {
       close(conn);
     }
   }
+  void closedOnlyIfNull() throws SQLException {
+    Connection conn = pool.getConnection();
+    try {
+      Statement st = conn.createStatement();
+      inverted(st);
+    } finally {
+      close(conn);
+    }
+  }
+  void closedUnlessSkipped() throws SQLException {
+    Connection conn = pool.getConnection();
+    try {
+      Statement st = conn.createStatement();
+      skipping(st, true);
+    } finally {
+      close(conn);
+    }
+  }
   static void close(AutoCloseable c) { try { if (c != null) c.close(); } catch (Exception e) { } }
+  static void inverted(AutoCloseable c) throws SQLException { try { if (c == null) c.close(); } catch (Exception e) { } }
+  static void skipping(AutoCloseable c, boolean skip) { if (skip) return; try { c.close(); } catch (Exception e) { } }
   static void look(AutoCloseable c) { }
   static void maybe(AutoCloseable c, boolean now) { try { if (now) c.close(); } catch (Exception e) { } }
 }
 ";
 
-/// A static helper of the file that closes the `AutoCloseable` it is given settles the statement (#5084), which
-/// SpotBugs does not follow. Still reported: a helper that does not close it, or only under another condition.
+/// A static helper of the file that closes the `AutoCloseable` it is given settles the obligation (#5084), which
+/// SpotBugs does not follow. Still reported: a helper that does not close it, or may leave before it does.
 #[test]
 fn a_statement_closed_through_a_helper_is_not_reported() {
-    assert_eq!(lines("OBL_UNSATISFIED_OBLIGATION", HELPERS, &[]), vec![21, 30]);
-    assert_eq!(lines("OBL_UNSATISFIED_OBLIGATION", HELPERS, &["--spotbugs-exact"]), vec![11, 21, 30]);
+    assert_eq!(lines("OBL_UNSATISFIED_OBLIGATION", HELPERS, &[]), vec![21, 30, 39, 48]);
+    assert_eq!(lines("OBL_UNSATISFIED_OBLIGATION", HELPERS, &["--spotbugs-exact"]), vec![11, 21, 30, 39, 48]);
 }

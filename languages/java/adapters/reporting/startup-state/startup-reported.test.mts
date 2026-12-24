@@ -196,9 +196,12 @@ public class ${name} extends play.jobs.Job {
 }
 `;
     const files = { 'Kettle.java': job('Kettle', 'in(30);'), 'Tandemo.java': job('Tandemo', '') };
-    const probes: Probe[] = [['write', 'Kettle.java', 'gear = String']];
+    const probes: Probe[] = [
+      ['write', 'Kettle.java', 'gear = String'],
+      ['write', 'Tandemo.java', 'gear = String'],
+    ];
 
-    expect(kept(files, probes)).toEqual(markers(probes));
+    expect(kept(files, probes)).toEqual(markers(probes.slice(0, 1)));
   });
 
   it('keeps a hook that may hand work to another thread, each way on its own', () => {

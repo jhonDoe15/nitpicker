@@ -125,8 +125,9 @@ function isStartHook(project: Project, facts: FileFacts, { type, member }: HookS
     return known;
   }
   const hook =
-    [isHookShape, isPluginStartShape, isStartJobShape].some((shape) => shape(facts, type, member)) &&
-    !reachedByCode(project, facts, { type, member });
+    [isHookShape, isPluginStartShape, isStartJobShape].some((shape) =>
+      shape(facts, type, member),
+    ) && !reachedByCode(project, facts, { type, member });
   project.hooks.set(member, hook);
   return hook;
 }

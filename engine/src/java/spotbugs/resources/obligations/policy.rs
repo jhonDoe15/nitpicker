@@ -129,7 +129,8 @@ fn arguments(node: Node) -> Vec<Node> {
 }
 
 /// What the parameters of a call settle: on a static method or a constructor every parameter of an obligation type,
-/// and on any method a `Closeable` parameter given a value of one.
+/// on any method a `Closeable` parameter given a value of one, and outside `--spotbugs-exact` an `AutoCloseable` one
+/// that a helper of the file closes (see `helpers`).
 fn handed(context: &Context, call: Node, constructor: bool) -> Vec<usize> {
     let Some((resolved, _)) = context.resolver.call_formals(call) else { return Vec::new() };
     let owns = constructor || resolved.method.is_static;
