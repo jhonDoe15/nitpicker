@@ -10,7 +10,8 @@ import { allowedFormField, definedField } from '../../messages/messages.mts';
 import { type OccurrenceCounter, hash, positiveInteger } from '../finding-parts.mts';
 import { exceptionRoute } from '../../exceptions/rule-names.mts';
 import type { Finding } from '../../values/findings.mts';
-import { numberOr, textOf } from '../../values/readers.mts';
+import { required } from '../../values/required.mts';
+import { numberOr, optionalText, textOf } from '../../values/readers.mts';
 
 export type Hints = Readonly<Record<string, string | undefined>>;
 export type MessageOptions = { readonly hints: Hints };
@@ -39,11 +40,7 @@ type LimitFindingInput = {
 };
 
 function templateOf(messages: object, key: string): string {
-  const template: unknown = Reflect.get(messages, key);
-  if (typeof template !== 'string') {
-    throw new TypeError(`No message template for ${key}`);
-  }
-  return template;
+  return required(optionalText(Reflect.get(messages, key)), `message template for ${key}`);
 }
 
 function structureMessage(metricName: string): typeof MESSAGES.functionStructure {

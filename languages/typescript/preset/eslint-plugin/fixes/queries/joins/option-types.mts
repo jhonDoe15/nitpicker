@@ -1,7 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import type TypeScript from 'typescript';
 import { staticKey, typeServices, type Context } from '../../../rules/security/security-values.mts';
-import { ts } from '../../../rules/typed/typescript-views.mts';
+import { declarationsOf, ts } from '../../../rules/typed/typescript-views.mts';
 import { isPlainObject, keyName } from '../../support/objects.mts';
 
 function takesLiteral(
@@ -31,9 +31,7 @@ export function optionAccepts(
   const node = services.esTreeNodeToTSNodeMap.get(options);
   const contextual = checker.getContextualType(node);
   const property =
-    contextual === undefined
-      ? undefined
-      : checker.getPropertyOfType(checker.getNonNullableType(contextual), key);
+    contextual && checker.getPropertyOfType(checker.getNonNullableType(contextual), key);
   if (property === undefined) {
     return false;
   }
@@ -61,9 +59,9 @@ function topLevelKeys(node: TSESTree.Node): string[] | undefined {
   }
   return objects
     .flatMap((entry) =>
-      entry.properties.map((property) =>
-        property.type === AST_NODE_TYPES.Property ? staticKey(property) : undefined,
-      ),
+      entry.properties
+        .filter((property) => property.type === AST_NODE_TYPES.Property)
+        .map((property) => staticKey(property)),
     )
     .filter((key) => key !== undefined);
 }
@@ -99,8 +97,7 @@ function hasEagerDecorator(member: TypeScript.ClassElement): boolean {
 }
 
 export function isEagerType(type: TypeScript.Type | undefined): boolean {
-  const declarations = type?.getSymbol()?.declarations ?? [];
-  return declarations.some(
+  return declarationsOf(type?.getSymbol()).some(
     (declaration) => ts.isClassLike(declaration) && declaration.members.some(hasEagerDecorator),
   );
 }

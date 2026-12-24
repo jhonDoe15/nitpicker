@@ -1,4 +1,4 @@
-import { ingestCrapRows } from '../../../shared/ingest/lizard-crap.mts';
+import { ingestCrapRows } from '../../../shared/function-reports/lizard-crap.mts';
 import { normalizeReportPath } from '../../../shared/ingest/report-records.mts';
 import { fieldOf, parseJson } from '../../../shared/values/readers.mts';
 import { isFileTable } from './typed/coverage-types.mts';

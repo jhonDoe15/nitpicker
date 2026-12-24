@@ -43,6 +43,7 @@ export type RustPolicy = {
   readonly fileLimits?: unknown;
   readonly baselineMovesFile?: string | undefined;
   readonly policyRoot?: string | undefined;
+  readonly liveRoot?: string | undefined;
   readonly nestedProjects?: readonly string[] | undefined;
   readonly [field: string]: unknown;
 };
@@ -70,7 +71,7 @@ export type RustContext = {
   readonly spawn?: Spawn | undefined;
   readonly timeoutMs: number;
   readonly targetDirectory: string;
-  readonly liveRoot?: string | undefined;
+  readonly liveRoot: string;
   readonly nestedProjects?: readonly string[] | undefined;
   readonly snapshot: string;
   readonly baselineRoot?: string | undefined;

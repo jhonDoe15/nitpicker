@@ -9,6 +9,7 @@ const TWO_MINUTES_MS = 120_000;
 function contextOf(spawn?: Spawn): RustContext {
   return {
     projectRoot: '/work',
+    liveRoot: '/work',
     environment: {},
     spawn,
     timeoutMs: TWO_MINUTES_MS,

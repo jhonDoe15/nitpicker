@@ -1,0 +1,1 @@
+import OpenAI from "openai"; import pRetry, { AbortError } from "p-retry"; const client = new OpenAI({ apiKey }); async function run(messages) { let model = "a"; for (let attempt = 0; attempt < 3; attempt++) { const picked = router.pickModel(); try { return await client.responses.create({ model: picked }); } catch (error) { if (error.status === 429) continue; throw error; } } }

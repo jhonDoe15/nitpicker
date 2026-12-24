@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { stringValue } from '../../analysis/constant-resolution.mts';
-import { depthFirst, nameOf } from '../../typed/node-views.mts';
+import { depthFirst } from '../../typed/node-views.mts';
 
 type Node = TSESTree.Node;
 
@@ -26,7 +26,7 @@ export function removesEveryDot(node: Node): boolean {
   if (callee.type !== AST_NODE_TYPES.MemberExpression || callee.computed) {
     return false;
   }
-  const method = nameOf(callee.property) ?? '';
+  const method = callee.property.name;
   const [search, replacement] = node.arguments;
   const text = stringValue(replacement);
   return REPLACES.has(method) && matchesEveryDot(method, search) && !/[.$]/.test(text ?? '.');
@@ -40,7 +40,7 @@ function concatenationOperands(node: Node): Node[] {
 
 function literalTexts(node: Node): string[] {
   if (node.type === AST_NODE_TYPES.TemplateLiteral) {
-    return node.quasis.flatMap((quasi) => quasi.value.cooked ?? []);
+    return node.quasis.map(({ value }) => value.cooked).filter((text) => text !== null);
   }
   return concatenationOperands(node).length === 0
     ? []

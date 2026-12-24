@@ -16,6 +16,7 @@ const PROBE = `package probe;
 
 public final class Probe {
   private static int runs;
+  private static byte[][] held;
 
   public static void main(String[] args) throws Exception {
     runs++;
@@ -44,6 +45,13 @@ public final class Probe {
       case "pool" -> java.util.concurrent.CompletableFuture.runAsync(() -> System.out.println(
           Thread.currentThread().getContextClassLoader() == Probe.class.getClassLoader()
               && Thread.currentThread().getContextClassLoader().getResource("probe/Probe.class") != null)).join();
+      case "fill" -> held = new byte[Integer.parseInt(args[1])][1 << 20];
+      case "collections" -> {
+        held = null;
+        System.out.println(java.lang.management.ManagementFactory.getGarbageCollectorMXBeans().stream()
+            .filter(bean -> bean.getName().equals("G1 Old Generation"))
+            .mapToLong(java.lang.management.GarbageCollectorMXBean::getCollectionCount).sum());
+      }
       default -> throw new IllegalArgumentException(args[0]);
     }
   }

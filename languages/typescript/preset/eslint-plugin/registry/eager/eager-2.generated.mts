@@ -24,6 +24,7 @@ import { rule as ruleNoMultipleCollectionJoins } from '../../rules/joins/no-mult
 import { rule as ruleNoMutatingMethodInDomain } from '../../rules/domain/no-mutating-method-in-domain.mts';
 import { rule as ruleNoNanOnlyCheck } from '../../rules/numbers/no-nan-only-check.mts';
 import { rule as ruleNoNegativeCount } from '../../rules/counts/no-negative-count.mts';
+import { rule as ruleNoNestedClientRetry } from '../../rules/clients/retries/no-nested-client-retry.mts';
 import { rule as ruleNoNewlineOnlyLineSplit } from '../../rules/line-splits/no-newline-only-line-split.mts';
 import { rule as ruleNoNodeProcessPerTest } from '../../rules/test-runtime/processes/no-node-process-per-test.mts';
 import { rule as ruleNoNonLatin1HeaderValue } from '../../rules/encoding/no-non-latin1-header-value.mts';
@@ -97,7 +98,6 @@ import { rule as ruleNoStatusOnlySpawnCheck } from '../../rules/processes/result
 import { rule as ruleNoStderrAsFailure } from '../../rules/processes/results/no-stderr-as-failure.mts';
 import { rule as ruleNoStringAsRegex } from '../../rules/regex/no-string-as-regex.mts';
 import { rule as ruleNoStringLengthAsByteCount } from '../../rules/byte-limits/no-string-length-as-byte-count.mts';
-import { rule as ruleNoSubtreeSearchPerAncestor } from '../../rules/repeated-work/ancestors/no-subtree-search-per-ancestor.mts';
 
 export const partRules = {
   'no-lazy-relation-in-loop': ruleNoLazyRelationInLoop,
@@ -127,6 +127,7 @@ export const partRules = {
   'no-mutating-method-in-domain': ruleNoMutatingMethodInDomain,
   'no-nan-only-check': ruleNoNanOnlyCheck,
   'no-negative-count': ruleNoNegativeCount,
+  'no-nested-client-retry': ruleNoNestedClientRetry,
   'no-newline-only-line-split': ruleNoNewlineOnlyLineSplit,
   'no-node-process-per-test': ruleNoNodeProcessPerTest,
   'no-non-latin1-header-value': ruleNoNonLatin1HeaderValue,
@@ -200,5 +201,4 @@ export const partRules = {
   'no-stderr-as-failure': ruleNoStderrAsFailure,
   'no-string-as-regex': ruleNoStringAsRegex,
   'no-string-length-as-byte-count': ruleNoStringLengthAsByteCount,
-  'no-subtree-search-per-ancestor': ruleNoSubtreeSearchPerAncestor,
 };

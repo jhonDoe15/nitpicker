@@ -15,7 +15,7 @@ import {
 } from './value-flow.mts';
 
 type Late = {
-  readonly setter: TSESTree.Node;
+  readonly setter: TSESTree.CallExpression;
   readonly reader: string;
 };
 
@@ -33,23 +33,24 @@ function inCatch(node: TSESTree.Node): boolean {
   return around.slice(0, end).some((each) => each.type === AST_NODE_TYPES.CatchClause);
 }
 
-function stateValue(sourceCode: SourceCode, node: TSESTree.Node): TSESTree.Node | undefined {
-  const [value] = node.type === AST_NODE_TYPES.CallExpression ? node.arguments : [];
-  const isSetter =
-    node.type === AST_NODE_TYPES.CallExpression &&
-    setterPair(sourceCode, node.callee)?.hook === 'useState';
-  return isSetter && value !== undefined && !isFunctionNode(value) ? value : undefined;
-}
+type Stored = { readonly setter: TSESTree.CallExpression; readonly value: TSESTree.Node };
 
-function setterName(setter: TSESTree.Node): string {
-  return (setter.type === AST_NODE_TYPES.CallExpression && nameOf(setter.callee)) || '';
+function storedState(sourceCode: SourceCode, node: TSESTree.Node): Stored | undefined {
+  if (
+    node.type !== AST_NODE_TYPES.CallExpression ||
+    setterPair(sourceCode, node.callee)?.hook !== 'useState'
+  ) {
+    return undefined;
+  }
+  const [value] = node.arguments;
+  return value === undefined || isFunctionNode(value) ? undefined : { setter: node, value };
 }
 
 function decides(node: TSESTree.Node, setter: TSESTree.Node): boolean {
   return node.type !== AST_NODE_TYPES.IfStatement || leaves(node) || covers(node, setter);
 }
 
-type Shown = Known & { readonly read: TSESTree.Node; readonly setter: TSESTree.Node };
+type Shown = Known & { readonly read: TSESTree.Node; readonly setter: TSESTree.CallExpression };
 type Known = {
   readonly fn: Run['fn'];
   readonly reads: readonly { readonly node: TSESTree.Node; readonly reader: string }[];
@@ -83,14 +84,15 @@ function isStatus(value: TSESTree.Node): boolean {
   );
 }
 
-function isCompared(sourceCode: SourceCode, setter: TSESTree.Node): boolean {
-  const pair =
-    setter.type === AST_NODE_TYPES.CallExpression
-      ? setterPair(sourceCode, setter.callee)
-      : undefined;
+function isMemberPart(node: TSESTree.Node | undefined): boolean {
+  return node !== undefined && MEMBER_PARTS.has(node.type);
+}
+
+function isCompared(sourceCode: SourceCode, setter: TSESTree.CallExpression): boolean {
+  const pair = setterPair(sourceCode, setter.callee);
   return (pair?.state?.references ?? []).some(({ identifier }) => {
     const outer = [identifier, ...ancestorsOf(identifier)].find(
-      (node) => !MEMBER_PARTS.has(node.parent?.type ?? ''),
+      (node) => !isMemberPart(node.parent),
     );
     const parent = outer?.parent;
     return (
@@ -103,12 +105,12 @@ function isCompared(sourceCode: SourceCode, setter: TSESTree.Node): boolean {
 
 function storesText(sourceCode: SourceCode, known: Known, read: TSESTree.Node): boolean {
   return known.nodes.some((node) => {
-    const value = stateValue(sourceCode, node);
+    const stored = storedState(sourceCode, node);
     return (
-      value !== undefined &&
+      stored !== undefined &&
       node.range[0] > read.range[0] &&
       !inCatch(node) &&
-      mentionsOutsideAwaits(sourceCode, value, known.text)
+      mentionsOutsideAwaits(sourceCode, stored.value, known.text)
     );
   });
 }
@@ -146,11 +148,10 @@ function knownIn(sourceCode: SourceCode, { fn, text }: Run): Known {
 
 function lateSetter(sourceCode: SourceCode, run: Run): Late | undefined {
   const known = knownIn(sourceCode, run);
-  for (const setter of known.nodes) {
-    const value = stateValue(sourceCode, setter);
+  const states = known.nodes.flatMap((node) => storedState(sourceCode, node) ?? []);
+  for (const { setter, value } of states) {
     const read = known.reads.findLast((each) => each.node.range[0] < setter.range[1]);
     if (
-      value !== undefined &&
       read !== undefined &&
       showsAnswer(sourceCode, value, known) &&
       !isMarked(sourceCode, value, { ...known, read: read.node, setter })
@@ -169,6 +170,13 @@ function isUnchecked(sourceCode: SourceCode, path: readonly Run[]): boolean {
       (call === undefined || !isHeldBack(sourceCode, run, call))
     );
   });
+}
+
+function lateAnswer(sourceCode: SourceCode, path: readonly Run[]) {
+  const run = path.at(-1);
+  return run === undefined || !isUnchecked(sourceCode, path)
+    ? undefined
+    : lateSetter(sourceCode, run);
 }
 
 export const rule: TSESLint.RuleModule<'outOfOrder'> = {
@@ -198,17 +206,13 @@ export const rule: TSESLint.RuleModule<'outOfOrder'> = {
           expression === undefined ? undefined : functionBehind(sourceCode, expression);
         const paths = handler === undefined ? [] : runsOf(sourceCode, handler);
         for (const path of paths) {
-          const run = path.at(-1);
-          const late =
-            run === undefined || !isUnchecked(sourceCode, path)
-              ? undefined
-              : lateSetter(sourceCode, run);
+          const late = lateAnswer(sourceCode, path);
           if (late !== undefined && !reported.has(late.setter) && !isLocked(node)) {
             reported.add(late.setter);
             context.report({
               node: late.setter,
               messageId: 'outOfOrder',
-              data: { reader: late.reader, setter: setterName(late.setter) },
+              data: { reader: late.reader, setter: nameOf(late.setter.callee) },
             });
           }
         }

@@ -95,10 +95,8 @@ public final class DesignFacts {
     CallableFacts callableFacts = new CallableFacts(typer, surface);
     Bundle bundle = new Bundle();
     for (TypeInfo type : project.types) {
-      if (type.designKind != null) {
-        bundle.types.add(typeFacts.build(type));
-        bundle.addCallables(type, callableFacts);
-      }
+      bundle.types.add(typeFacts.build(type));
+      bundle.addCallables(type, callableFacts);
     }
     return bundle.toMap(units);
   }

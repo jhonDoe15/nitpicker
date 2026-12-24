@@ -1,8 +1,8 @@
 //! `StaticIoAccess` (#5059): a Spring component does database, remote or message I/O through a static method or a
-//! statically held instance of this module, so the dependency is in no constructor and nothing can replace it. The
-//! I/O has to go through state held in a static field: a static method that is handed the client, or builds one for
-//! the call, is left alone, and so is a call that is handed a client, a `ThreadLocal`, or a static field a
-//! non-private method sets from its parameter.
+//! statically held instance of a class of the build, so the dependency is in no constructor and nothing can
+//! replace it. The I/O has to go through state held in a static field: a static method that is handed the client, or
+//! builds one for the call, is left alone, and so is a call that is handed a client, a `ThreadLocal`, or a static
+//! field a non-private method sets from its parameter.
 mod values;
 
 use crate::java::bytecode::class::ACC_STATIC;
@@ -79,7 +79,7 @@ impl Access<'_> {
         KINDS.iter().find_map(|kind| sum.get(kind).map(|path| (*kind, path.clone())))
     }
 
-    /// The other class of this module whose static member gives the call its I/O.
+    /// The other class of the build whose static member gives the call its I/O.
     fn holder(&mut self, flow: &Rc<MethodFlow>, index: usize, call: &Arc<Member>) -> Option<Arc<str>> {
         if self.handed(flow, index) {
             return None;
@@ -96,7 +96,7 @@ impl Access<'_> {
     }
 
     fn ours(&self, class: &str) -> bool {
-        self.program.index.node(class).is_some() && !self.program.index.is_external(class)
+        self.program.index.node(class).is_some()
     }
 
     fn body(&self, call: &Member) -> Option<Rc<MethodFlow>> {

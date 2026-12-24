@@ -13,7 +13,7 @@
       "languages/go/adapters/near-duplicates/go-trees-process.mts",
       "languages/java/maven/parallel/tool-supervisor.mts",
       "languages/java/maven/parallel/calls/tool-calls-worker.mts",
-      "languages/java/builds/host/client/host-connect-main.mts",
+      "languages/java/builds/host/client/host-exchange-worker.mts",
       "languages/typescript/adapters/mutation-checker/watch/watch-delays-main.mts",
       "languages/java/builds/host/gradle/host-job.mts",
       "languages/java/builds/host/calls/node-calls.mts",
@@ -77,6 +77,7 @@
       "languages/typescript/adapters/dependency-graph/graph-entry/graph-entry.mts",
       "languages/java/builds/host/calls/test-support/call-targets.mts",
       "languages/java/maven/parallel/test-support/marker-tools.mts",
+      "shared/processes/workers/test-support/probe-worker.mts",
       "languages/typescript/adapters/quality-areas/knip/runs/knip-runs.mts"
     ]
   },
@@ -394,6 +395,22 @@
       "reason": "Where the parsed text comes from is followed through constants, members, calls and object literals, mirroring the engine; MAX_SOURCE_DEPTH bounds the depth."
     },
     {
+      "rule": "nitpicker/no-self-recursion",
+      "paths": [
+        "languages/typescript/preset/eslint-plugin/rules/clients/retries/built-clients.mts",
+        "languages/typescript/preset/eslint-plugin/rules/clients/retries/failures/failure-paths.mts",
+        "languages/typescript/preset/eslint-plugin/rules/clients/retries/failures/service-failures.mts"
+      ],
+      "reason": "Conditions, constants and nested literals are read as the engine reads them, one inside the other; the step, call and nesting limits in these files bound the depth."
+    },
+    {
+      "rule": "nitpicker/no-unguarded-recursion-entry",
+      "paths": [
+        "languages/typescript/preset/eslint-plugin/rules/clients/retries/failures/failure-paths.mts"
+      ],
+      "reason": "Every turn goes through functionAnswer or answerOf, which count steps and calls against MAX_STEPS and the budget; the EXITS check only ends a statement."
+    },
+    {
       "rule": "nitpicker/require-promise-reject",
       "paths": [
         "shared/engine/typed-server/test-support/exchange.mts",
@@ -413,12 +430,12 @@
     },
     {
       "rule": "no-production-runtime",
-      "paths": ["shared/engine/stated-values/library-catalogue.test.mts"],
+      "paths": ["shared/engine-checks/stated-values/library-catalogue.test.mts"],
       "reason": "The code under test is the catalogue of function bodies in the Rust engine (engine/src/stated/provided/catalogue.json), run against the real libraries; no TypeScript production module takes part."
     },
     {
       "rule": "nitpicker/test-must-use-production-runtime",
-      "paths": ["shared/engine/stated-values/library-catalogue.test.mts"],
+      "paths": ["shared/engine-checks/stated-values/library-catalogue.test.mts"],
       "reason": "The code under test is the catalogue of function bodies in the Rust engine (engine/src/stated/provided/catalogue.json), run against the real libraries; no TypeScript production module takes part."
     },
     {
@@ -474,12 +491,12 @@
     {
       "rule": "stability-direction",
       "paths": ["shared/logic"],
-      "reason": "shared/processes sizes the memory of a run once, through the memoizing helper in shared/values, a folder of plain value helpers that imports only shared/lists; the rise in the instability of shared/processes is one edge to more stable code."
+      "reason": "shared/processes sizes the memory of a run once, through the memoizing helper in shared/values, a folder of plain value helpers that imports only shared/lists and shared/file-chunks; the rise in the instability of shared/processes is one edge to more stable code."
     },
     {
       "rule": "stability-direction",
       "paths": ["shared/near-duplicates"],
-      "reason": "shared/engine reads the engine's JSON reports through the checked readers in shared/values, its only edge out of the folder; shared/values holds plain value helpers that import only shared/lists, so the rise in shared/engine's instability is one edge to more stable code, not a dependency on code that changes often."
+      "reason": "shared/engine reads the engine's JSON reports through the checked readers in shared/values; shared/values holds plain value helpers that import only shared/lists and shared/file-chunks, so the rise in shared/engine's instability is one edge to more stable code, not a dependency on code that changes often."
     },
     {
       "rule": "unlisted-dependency",
@@ -1072,11 +1089,6 @@
       "rule": "nitpicker/report-module-load-effects",
       "paths": ["languages/typescript/preset/eslint-config/i18n/test-support/i18n-cases.mts"],
       "reason": "Test cases need the loaded i18n config while the test file is collected."
-    },
-    {
-      "rule": "nitpicker/no-buffered-growing-output",
-      "paths": ["languages/java/builds/host/client/host-client.mts"],
-      "reason": "The output is the one reply of the build host to one request, capped at MAX_REPLY_BYTES."
     },
     {
       "rule": "nitpicker/no-buffered-growing-output",

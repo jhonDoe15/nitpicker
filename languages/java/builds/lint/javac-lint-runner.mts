@@ -19,7 +19,7 @@ import { filesEndingWith, writeLines } from '../../../../shared/filesystem.mts';
 import { withoutJvmNoise } from '../../../../shared/messages/jvm/jvm-noise.mts';
 import { callUntyped } from '../../adapters/typed/java-values.mts';
 import { type LintPlan, lintPlanOf } from '../typed/lint-plan.mts';
-import { fieldOf, fieldsOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
+import { asError, fieldOf, fieldsOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 
 type LintRun = {
   readonly reportDir: string;
@@ -85,7 +85,7 @@ function compileForLint({ plan, work, args, files }: Compile): Compiled {
   );
   const error = fieldOf(result, 'error');
   if (error !== undefined) {
-    throw error instanceof Error ? error : new Error(textOf(error));
+    throw asError(error);
   }
   const output = `${textOf(fieldOf(result, 'stdout'))}${textOf(fieldOf(result, 'stderr'))}`;
   return { code: fieldOf(result, 'status'), log: withoutJvmNoise(output) };

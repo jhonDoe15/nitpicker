@@ -144,7 +144,7 @@ fn expects_promise(session: &mut Session, file: &str, handle: &str, question: &Q
 
 /// Whether the expression is a string, or of a type that may hold one (`any`, `unknown`).
 fn may_be_string(session: &mut Session, handle: &str) -> Result<bool, String> {
-    let Some(found) = session.types_at(&[handle.to_string()])?.pop().flatten() else { return Ok(true) };
+    let Some(found) = session.type_at(handle)? else { return Ok(true) };
     if found.flags & OPEN != 0 {
         return Ok(true);
     }

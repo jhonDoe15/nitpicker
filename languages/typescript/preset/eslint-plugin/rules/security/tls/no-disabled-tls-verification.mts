@@ -14,6 +14,7 @@ import {
   unwrapped,
   type Context,
 } from '../security-values.mts';
+import { lastName } from '../last-name.mts';
 import { hasInsecureText } from './tls-text.mts';
 
 type MessageIds = 'tlsVerificationOff' | 'dropOption';
@@ -104,14 +105,6 @@ function isServerOptions(context: Context, property: TSESTree.Property): boolean
   return call.arguments.some((argument) => argument === object) && SERVER_FACTORIES.has(name);
 }
 
-function targetName(left: TSESTree.Node): string | undefined {
-  const target = unwrapped(left);
-  if (target.type === AST_NODE_TYPES.MemberExpression) {
-    return memberName(target);
-  }
-  return target.type === AST_NODE_TYPES.Identifier ? target.name : undefined;
-}
-
 export const rule: TSESLint.RuleModule<MessageIds> = {
   meta: {
     type: 'problem',
@@ -147,7 +140,7 @@ export const rule: TSESLint.RuleModule<MessageIds> = {
       },
       AssignmentExpression(node) {
         if (node.operator === '=') {
-          checkNamed(node, targetName(node.left), node.right);
+          checkNamed(node, lastName(node.left), node.right);
         }
       },
       Literal(node) {

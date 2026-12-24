@@ -31,6 +31,8 @@ Part of the [Java preset guide](../java-preset.md).
   `<sourcefile><line>`: covered lines and branches) for the lines of the unit, minus the lines of a unit nested in
   it, and the lower of the line and branch percentage is used as everywhere else. A constructor's
   own score still counts the initializer lines that its `<init>` holds.
+  The report names a file by its package. A file outside its package folder is matched by the package
+  it declares, unless the package folder holds a file of that name.
 - **Private empty constructors.** `private Util() {}` (also with an explicit `super();`), the
   utility-class idiom, is flagged `privateEmptyConstructor` in `structure.json` and left out of the
   join. JaCoCo leaves such a constructor out of its report only in some cases (inner classes, enums,

@@ -1,4 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
+import { lastOf } from '../../../../../../../shared/lists/lists.mts';
 import { chainOf, variableNamed, type SourceCode } from '../../typed/node-views.mts';
 import { descendantsOf, nodesOutsideNestedFunctions } from '../react-effects.mts';
 import { isInside, isReassigned, variablesIn, type Run, type Values } from './value-flow.mts';
@@ -81,7 +82,7 @@ function innerOf(node: TSESTree.Node): TSESTree.Node | undefined {
 }
 
 function rootOf(node: TSESTree.Node): TSESTree.Node {
-  return chainOf(node, innerOf).at(-1) ?? node;
+  return lastOf(chainOf(node, innerOf), node);
 }
 
 function readsKept(sourceCode: SourceCode, node: TSESTree.Node, answer: Values): boolean {

@@ -44,8 +44,9 @@ type Query = {
   readonly options: TSESTree.ObjectExpression;
 };
 
-function isSupportedFind({ call, options }: Query, name: string): boolean {
+function isSupportedFind({ call, options }: Query, name: string | undefined): boolean {
   return (
+    name !== undefined &&
     FINDS.has(name) &&
     call.arguments.includes(options) &&
     hasOnlyKeys(options, KEYS) &&
@@ -70,11 +71,10 @@ export function typeormStrategyFix(
 ): FixPlan | undefined {
   const { node: options } = join;
   const { callee } = call;
-  const name = callee.type === AST_NODE_TYPES.MemberExpression ? memberName(callee) : undefined;
   if (
     options.type !== AST_NODE_TYPES.ObjectExpression ||
-    name === undefined ||
-    !isSupportedFind({ join, call, options }, name)
+    callee.type !== AST_NODE_TYPES.MemberExpression ||
+    !isSupportedFind({ join, call, options }, memberName(callee))
   ) {
     return undefined;
   }

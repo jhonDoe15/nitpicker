@@ -8,7 +8,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { encode } from '../wire/host-wire.mts';
 import { READY, SOCKET, hostFile, isAlive } from '../../config/host-files.mts';
 import { ensureHost, exchange } from '../host-connect.mts';
-import { pidOf, spawnFakeHost } from './fake-host.mts';
+import { pidOf, spawnFakeHost } from './test-support/fake-host.mts';
 
 const KEY = 'tools';
 const JAVA = '/none/java';

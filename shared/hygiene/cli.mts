@@ -1,7 +1,7 @@
 import { readHeadPolicyFile } from '../head-policy.mts';
 import { TROUBLESHOOTING_ANCHORS, withTroubleshooting } from '../messages/troubleshooting.mts';
 import { describeError } from '../messages/error-chain.mts';
-import { compactJsonLines, writePieces } from '../report-output/pieces/json-pieces.mts';
+import { compactJsonLines, writePieces } from '../values/json/pieces/json-pieces.mts';
 import type { CheckArguments, CheckCliInput } from './check-types.mts';
 
 const OPTION_NAMES: Readonly<Record<string, keyof CheckArguments>> = {

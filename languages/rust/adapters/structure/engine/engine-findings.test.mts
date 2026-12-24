@@ -48,6 +48,7 @@ function longFunction(name: string, operator: string): string {
 function context(root: string, engine: string): RustContext {
   return {
     projectRoot: root,
+    liveRoot: root,
     environment: { NITPICKER_ENGINE: engine },
     timeoutMs: 60_000,
     targetDirectory: path.join(root, 'target'),

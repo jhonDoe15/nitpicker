@@ -1,0 +1,1 @@
+import OpenAI from "openai"; class A { client = new OpenAI(); model = "a"; async run() { for (let attempt = 0; attempt < 3; attempt++) { try { return await this.client.responses.create({ model: this.model }); } catch (error) { this.model = "b"; } } } }

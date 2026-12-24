@@ -1,0 +1,1 @@
+import pRetry from "p-retry"; import OpenAI from "openai"; class Chat { client = new OpenAI(); constructor(private readonly model: string) {} run(messages) { return pRetry(() => this.client.chat.completions.create({ model: this.model, messages })); } }

@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { FORCE_KILL_DELAY_MS, executeAnalyzerTask } from './process.mts';
 import { type AnalyzerReport, reportFromAnalyzerOutput } from './report/analyzer-report.mts';
 import { task, waitForFile } from './test-support/analyzer-task.mts';
@@ -118,6 +118,22 @@ describe('analyzer process execution', () => {
         stderrText: '',
       }),
     ).toThrow('gone crashed with signal unknown: no diagnostic output');
+  });
+  it('fails an analyzer that ended before its oversized output was noticed', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const base = task('huge');
+    const script = `require('node:fs').ftruncateSync(1, ${String(2 ** 40)})`;
+
+    await expect(
+      executeAnalyzerTask({
+        ...base,
+        timeoutMs: 30_000,
+        invocation: { ...base.invocation, args: ['-e', script] },
+      }),
+    ).rejects.toThrow('huge exceeded the analyzer output limit');
   });
   it('accepts findings of declared wrapped tools and rejects any other tool', () => {
     const finding = {

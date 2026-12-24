@@ -1,0 +1,1 @@
+import OpenAI from "openai"; import pRetry, { AbortError } from "p-retry"; const client = new OpenAI({ apiKey }); const either = flag ? client : other; await pRetry(() => either.responses.create({ model }));

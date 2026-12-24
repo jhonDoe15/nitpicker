@@ -35,7 +35,7 @@ function parseBatch(output: Buffer, specs: readonly string[]): Map<string, strin
   for (const spec of specs) {
     const headerEnd = output.indexOf(10, cursor.at);
     const sizeText = output.subarray(cursor.at, headerEnd).toString('utf8').split(' ').at(-1);
-    const size = Number.parseInt(sizeText ?? '', 10);
+    const size = Number.parseInt(String(sizeText), 10);
     if (headerEnd === -1 || !Number.isInteger(size)) {
       return texts;
     }

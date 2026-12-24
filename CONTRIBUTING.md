@@ -23,7 +23,8 @@ One npm package (`nitpicker`) serves every language; the package root is the rep
   with Kotlin tools added (`kotlin-*.mjs`).
 - `languages/python/`: the nitpicker-owned ruff config (`ruff/`), the Python analyzer (`adapters/`),
   the coverage.py report ingester (`ingest/`) and the `ast`-based structure and complexity script
-  (`metrics/`); it reuses the generic ingesters in `shared/ingest/`.
+  (`metrics/`); it reuses the generic ingesters in `shared/ingest/` and
+  `shared/function-reports/`.
 - `languages/go/`: the Go analyzer (`adapters/`) and the `go/ast` metrics program (`inspect/`, a Go
   module on the standard library only).
 - `languages/rust/`: the Rust preset, whose checks run on the engine, and its lint catalogs.
@@ -401,15 +402,15 @@ for `npm run check`.
 The gate above judges only what a change adds. The `keep-clean` workflow, on pushes to `integration`,
 checks the whole checkout with `--all` and fails on a finding outside the folders that
 [`scripts/keep-clean/clean-areas.json`](scripts/keep-clean/clean-areas.json) lists as not yet clean.
-`notYetClean` and `pendingRules` only shrink: remove an entry in the change that clears it, and add a
-folder to `coverageClean` once its coverage and CRAP findings are gone (`dir/` is a folder with its
-subfolders, `dir/*` its own files). Its report is kept as the `keep-clean-report` artifact.
+Its lists only shrink: remove an entry in the change that clears it (`dir/` is a folder with its
+subfolders, `dir/*` its own files). The report is kept as the `keep-clean-report` artifact.
 It is a workflow of its own because a newer push must not cancel it: it finishes the run it started
 and then takes the newest push. It has no test results, so coverage and CRAP are off there. The
 `keep-covered` workflow, which a newer push does not cancel either, runs the test suite on
-`integration` and fails on a coverage or CRAP finding in a `coverageClean` folder. It leaves out what
-the end-to-end suites reach, so a folder is clean only when the test suite itself covers it. Its
-`keep-covered-report` artifact lists what is left. A failing test fails its own shard; coverage is still judged.
+`integration` and fails on a coverage or CRAP finding in a file that `coverageNotYetClean` does not
+name. It leaves out what the end-to-end suites reach, so a file is clean only when the test suite itself
+covers it. Its `keep-covered-report` artifact lists what is left. A failing test fails its own shard;
+coverage is still judged, so fix the test first: code it did not reach reads as uncovered.
 
 ### Which tests a pull request runs
 

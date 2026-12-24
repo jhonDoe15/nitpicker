@@ -1364,6 +1364,31 @@ find(...) }`, judged by the classes and object literals that implement it outsid
   other state does not exempt the call, and inside a transaction it never does. Every waiter queues
   behind the remote latency: make the remote call before taking the lock or after releasing it and
   keep only the shared-state change under it. Broker publishes are `nitpicker/no-dual-write`'s.
+- `nitpicker/no-nested-client-retry`: a retry around a client call that the client already retries is
+  reported, since a service that is failing then gets the product of both counts.
+  - The clients are `openai` (`OpenAI`, `AzureOpenAI`) and `@anthropic-ai/sdk`, which retry twice by
+    default, and the AWS SDK v3 `*Client` classes, which make at least three attempts. The client must
+    be built in the same file with its options written out. Any retry setting (`maxRetries`,
+    `maxAttempts`, `retryMode`, `retryStrategy`), on the client, on the call or assigned later, keeps
+    the rule silent.
+  - The calls are `create`, `parse` and `generate` on a model client, and `send(new ...Command())` on an
+    AWS client.
+  - The outer retries are `p-retry`, `async-retry`, `exponential-backoff` `backOff`, and a `for`, `while`
+    or `do` loop around a `try` that leaves on success while its `catch` goes on. A `for...of` loop, as
+    over models or clients, never counts.
+  - The rule follows the tests in the `catch`, `shouldRetry`, `retry` or `onFailedAttempt` for a rate
+    limit (429) and for a 500, 502, 503, 504 and 529. A retry that repeats one of these and not other
+    failures is reported. For AWS it is not when it also names a conflict or a resource that is missing or
+    in use.
+  - A retry that repeats every failure is reported only when an attempt does nothing but send the request
+    and read the answer. That is never so for `parse`, and on AWS only for `Publish`, `SendMessage`,
+    `SendEmail`, `InvokeModel` and `Converse`.
+  - Not reported: a retry that leaves out rate limits and server errors, or decides with a test that this
+    file does not show; one that runs any call between attempts besides logging, waiting and counting; one
+    that covers a streamed answer or an uploaded file, which the client does not repeat; and one where the
+    request, key, model or client can change between attempts.
+  - Keep one layer: set `maxRetries` or `maxAttempts` on the client and drop the outer retry, or turn the
+    client's own retries off where the outer one has to stay.
 - `nitpicker/no-retry-without-idempotency`: a write with no idempotency contract, direct or through
   project helpers, inside a retry is reported, since a timeout after the server accepted the write
   makes the retry run it twice. Retries are `p-retry`, `async-retry`, `exponential-backoff`

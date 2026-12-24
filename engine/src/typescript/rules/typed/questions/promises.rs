@@ -15,8 +15,8 @@ impl Types {
 
     /// `getTypeAtLocation` of the compiler's node with this handle.
     pub fn type_at_handle(&mut self, handle: &str) -> Option<Type> {
-        let found = self.session.types_at(&[handle.to_string()]);
-        self.answered(found).pop().flatten()
+        let found = self.session.type_at(handle);
+        self.answered(found)
     }
 
     /// Whether some member of the node's type has a `then` property that can be called.

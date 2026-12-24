@@ -1,25 +1,33 @@
 import type * as ChildProcess from 'node:child_process';
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fieldOf, parseJson, textOf, textsOf } from '../../../../../../shared/values/readers.mts';
-import { HOST_CONFIG_FILE, type HostedTool, PLAIN_TOOL } from '../../config/host-config.mts';
-import { type HostedRun, hostedRun } from '../host-client.mts';
+import { threadId } from 'node:worker_threads';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fieldOf, parseJson } from '../../../../../../shared/values/readers.mts';
 import { temporaryTrees } from '../../../../test-support/temporary-trees.mts';
+import { type HostedTool, PLAIN_TOOL } from '../../config/host-config.mts';
+import { HOSTS_VARIABLE, TRACE_VARIABLE } from '../../config/host-environment.config.mts';
+import { READY } from '../../config/host-files.mts';
+import { stopAllHosts } from '../../session/host-session.mts';
+import { type HostedRun, hostedRun } from '../host-client.mts';
+import {
+  type AnsweringHost,
+  answeringHost,
+  configureHosts,
+  LABEL_VARIABLE,
+} from './test-support/answering-host.mts';
 
-const connect = vi.hoisted(() =>
-  vi.fn<(command: string, args: string[], options: object) => unknown>(),
-);
+const nodeStarts = vi.hoisted(() => ({ count: 0 }));
 
 vi.mock('node:child_process', async (importOriginal) => {
   const actual = await importOriginal<typeof ChildProcess>();
   return {
     ...actual,
-    spawnSync: (command: string, args: string[], options: object) =>
-      command === process.execPath
-        ? connect(command, args, options)
-        : actual.spawnSync(command, args, options),
+    spawnSync: (command: string, args: string[], options: object) => {
+      nodeStarts.count += command === process.execPath ? 1 : 0;
+      return actual.spawnSync(command, args, options);
+    },
   };
 });
 
@@ -27,132 +35,142 @@ const ALLOWED: Readonly<Record<string, HostedTool>> = {
   'probe.Probe': PLAIN_TOOL,
   'probe.Fresh': { paths: 'resolved', loader: 'fresh' },
 };
-const trees = temporaryTrees('nitpicker-replies-');
+const LONG_MS = 20_000;
+const LATER_MS = 10 * 60 * 1000;
+const trees = temporaryTrees('nph-');
+let host: AnsweringHost;
+let trace = '';
+
+beforeEach(() => {
+  nodeStarts.count = 0;
+  host = answeringHost(trees.tree());
+  configureHosts(host.hosts);
+  trace = path.join(host.hosts, 'trace.log');
+  vi.stubEnv('XDG_CACHE_HOME', trees.tree());
+  vi.stubEnv(HOSTS_VARIABLE, host.hosts);
+  vi.stubEnv(TRACE_VARIABLE, trace);
+  vi.stubEnv(LABEL_VARIABLE, 'first');
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+  stopAllHosts(host.hosts);
+});
 
 afterAll(() => {
   vi.unstubAllEnvs();
   trees.cleanup();
 });
 
-function fakeJava(): string {
-  const file = path.join(trees.tree(), 'java');
-  writeFileSync(file, `#!/bin/sh\necho 'openjdk version "21.0.1"' >&2\n`);
-  chmodSync(file, 0o755);
-  return file;
+function call(
+  wish: string,
+  timeoutMs: number | undefined = LONG_MS,
+  more: Partial<HostedRun> = {},
+) {
+  const run = { java: host.java, mainClass: 'probe.Probe', args: [wish], cwd: tmpdir(), ...more };
+  return hostedRun(run, timeoutMs, ALLOWED);
 }
 
-let trace = '';
-
-beforeEach(() => {
-  connect.mockReset();
-  vi.unstubAllEnvs();
-  vi.stubEnv('XDG_CACHE_HOME', trees.tree());
-  const directory = path.join(trees.tree(), 'hosts');
-  mkdirSync(directory, { mode: 0o700 });
-  chmodSync(directory, 0o700);
-  writeFileSync(
-    path.join(directory, HOST_CONFIG_FILE),
-    JSON.stringify({ owner: process.pid, classpath: '/none', maxHosts: 4 }),
-  );
-  trace = path.join(directory, 'trace.log');
-  vi.stubEnv('NITPICKER_TOOL_HOSTS', directory);
-  vi.stubEnv('NITPICKER_TOOL_HOSTS_TRACE', trace);
-});
-
-function run(more: Partial<HostedRun> = {}): HostedRun {
-  return { java: fakeJava(), mainClass: 'probe.Probe', args: ['echo'], cwd: tmpdir(), ...more };
+function failureOf(result: ReturnType<typeof call>): unknown[] {
+  return [result?.status, result?.signal, fieldOf(result?.error, 'code')];
 }
 
-function answers(reply: object): void {
-  connect.mockReturnValue({ status: 0, stdout: JSON.stringify(reply), stderr: '' });
-}
-
-function sent(): unknown {
-  return parseJson(textOf(fieldOf(connect.mock.calls[0]?.[2], 'input')));
+function requested(loader: string, mainClass: string, wish: string): string {
+  return JSON.stringify(['run', loader, mainClass, tmpdir(), '', wish]);
 }
 
 describe('the reply of a hosted run', () => {
-  it('carries the status and output of the tool', () => {
-    answers({ kind: 'result', status: 3, stdout: 'out', stderr: 'err' });
-
-    expect(hostedRun(run(), 1000, ALLOWED)).toEqual({
+  it('carries the status and output of the tool, from one host and without a Node process', () => {
+    const stdout = requested('warm', 'probe.Probe', 'echo');
+    const expected = {
       pid: 0,
-      output: [null, 'out', 'err'],
-      stdout: 'out',
+      output: [null, stdout, 'err'],
+      stdout,
       stderr: 'err',
       status: 3,
       signal: null,
-    });
-    expect(readFileSync(trace, 'utf8')).toBe('hosted probe.Probe\n');
+    };
+
+    expect([call('echo'), call('echo')]).toEqual([expected, expected]);
+    expect(host.starts()).toBe('first\n');
+    expect(nodeStarts.count).toBe(0);
+    expect(readFileSync(trace, 'utf8')).toBe('hosted probe.Probe\nhosted probe.Probe\n');
+  });
+
+  it('is a killed spawn when the host dies mid-call, and the next call gets a new host', () => {
+    call('echo');
+    const died = call('die');
+    vi.stubEnv(LABEL_VARIABLE, 'second');
+
+    expect(failureOf(died)).toEqual([null, 'SIGKILL', undefined]);
+    expect(died?.stderr).toBe('the shared tool JVM stopped while it ran the tool');
+    expect(call('echo')?.status).toBe(3);
+    expect(host.starts()).toBe('first\nsecond\n');
   });
 
   it('is a timed out spawn when the tool ran out of time', () => {
-    answers({ kind: 'timeout' });
+    call('echo');
 
-    const result = hostedRun(run(), 1000, ALLOWED);
-
-    expect([result?.signal, fieldOf(result?.error, 'code')]).toEqual(['SIGTERM', 'ETIMEDOUT']);
-    expect(result?.status).toBeNull();
+    expect(failureOf(call('hang', 300))).toEqual([null, 'SIGTERM', 'ETIMEDOUT']);
+    expect(call('echo')?.status).toBe(3);
   });
 
-  it('is a killed spawn when the shared JVM stopped under the tool', () => {
-    answers({ kind: 'crashed' });
-
-    const stderr = 'the shared tool JVM stopped while it ran the tool';
-
-    expect(hostedRun(run(), 1000, ALLOWED)).toEqual({
-      pid: 0,
-      output: [null, '', stderr],
-      stdout: '',
-      stderr,
-      status: null,
-      signal: 'SIGKILL',
+  it('is a timed out spawn that ends the host when the worker itself does not answer', () => {
+    call('echo');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.spyOn(Atomics, 'wait').mockImplementation(() => {
+      vi.setSystemTime(Date.now() + LATER_MS);
+      return 'timed-out';
     });
+
+    expect(failureOf(call('hang'))).toEqual([null, 'SIGTERM', 'ETIMEDOUT']);
+    expect(readdirSync(host.hosts).filter((name) => name.endsWith(READY))).toEqual([]);
   });
 
-  it.each([
-    [{ status: 0, stdout: JSON.stringify({ kind: 'unavailable', reason: 'busy' }), stderr: '' }],
-    [{ status: 0, stdout: 'not json', stderr: '' }],
-    [{ status: 1, stdout: '{"kind":"result"}', stderr: '' }],
-    [{ status: null, stdout: '', stderr: '', error: new Error('spawn failed') }],
-  ])('leaves the tool to the caller when the connection answers %j', (answer) => {
-    connect.mockReturnValue(answer);
-
-    expect(hostedRun(run(), 1000, ALLOWED)).toBeUndefined();
+  it('leaves the tool to the caller when the host is busy', () => {
+    expect(call('busy')).toBeUndefined();
     expect(readFileSync(trace, 'utf8')).toBe('fallback probe.Probe\n');
   });
+});
 
-  it('is a timed out spawn when the connection itself times out', () => {
-    connect.mockReturnValue({
-      status: null,
-      stdout: '',
-      stderr: '',
-      error: Object.assign(new Error('spawnSync ETIMEDOUT'), { code: 'ETIMEDOUT' }),
+describe('the lease of a hosted run', () => {
+  function leases(): string[] {
+    return readdirSync(host.hosts).filter((name) => name.includes('.lease-'));
+  }
+
+  it('is held only while the run waits for the answer', () => {
+    const during: number[] = [];
+    const wait = Atomics.wait.bind(Atomics);
+    vi.spyOn(Atomics, 'wait').mockImplementation((signal, index, value, timeout) => {
+      during.push(leases().length);
+      return signal instanceof Int32Array ? wait(signal, index, value, timeout) : 'timed-out';
     });
+    call('echo');
 
-    const result = hostedRun(run(), 1000, ALLOWED);
+    expect(new Set(during)).toEqual(new Set([1]));
+    expect(leases()).toEqual([]);
+  });
 
-    const anyError: unknown = expect.any(Error);
-    expect(result).toEqual({
-      pid: 0,
-      output: [null, '', ''],
-      stdout: '',
-      stderr: '',
-      status: null,
-      signal: 'SIGTERM',
-      error: anyError,
-    });
-    expect(fieldOf(result?.error, 'code')).toBe('ETIMEDOUT');
+  it('leaves the tool to the caller when it cannot be taken', () => {
+    call('echo');
+    const [ready = ''] = readdirSync(host.hosts).filter((name) => name.endsWith(READY));
+    const lease = `${path.basename(ready, READY)}.lease-${String(process.pid)}-${String(threadId)}`;
+    mkdirSync(path.join(host.hosts, lease));
+
+    expect(call('echo')).toBeUndefined();
   });
 });
 
 describe('the request of a hosted run', () => {
-  it('asks for a fresh class loader and waits 15 minutes when no time limit is given', () => {
-    answers({ kind: 'result', status: 0, stdout: '', stderr: '' });
+  it('asks for a fresh class loader and runs without a time limit of its own', () => {
+    const result = hostedRun(
+      { java: host.java, mainClass: 'probe.Fresh', args: ['src'], cwd: tmpdir() },
+      undefined,
+      ALLOWED,
+    );
 
-    hostedRun(run({ mainClass: 'probe.Fresh', args: ['src'] }), undefined, ALLOWED);
-
-    expect(textsOf(fieldOf(sent(), 'request'))).toEqual([
+    expect(parseJson(result?.stdout ?? '')).toEqual([
       'run',
       'fresh',
       'probe.Fresh',
@@ -160,15 +178,15 @@ describe('the request of a hosted run', () => {
       '',
       'src',
     ]);
-    expect(fieldOf(sent(), 'timeoutMs')).toBe(900_000);
   });
 
   it('leaves the heap size alone when the run sizes it itself', () => {
     vi.stubEnv('JDK_JAVA_OPTIONS', '-Xmx1g');
-    answers({ kind: 'result', status: 0, stdout: '', stderr: '' });
+    call('echo', LONG_MS, { jvmArgs: ['-Dprobe=1'] });
 
-    hostedRun(run({ jvmArgs: ['-Dprobe=1'] }), 1000, ALLOWED);
+    const flags = host.flags().split(' ');
 
-    expect(textsOf(fieldOf(fieldOf(sent(), 'launch'), 'jvmArgs'))).toEqual(['-Dprobe=1']);
+    expect(flags[0]).toBe('-Dprobe=1');
+    expect(flags.filter((flag) => /^-Xmx|RAMPercentage/u.test(flag))).toEqual([]);
   });
 });

@@ -2,6 +2,7 @@ import { DUPLICATES_MODE, LANGUAGES, RULES } from '../../policy.mts';
 import { presetTitle, type PresetId } from '../../languages/presets.mts';
 import { largest } from '../../lists/lists.mts';
 import type { ColumnedRule } from '../../project-rules/typed/rule-types.mts';
+import { required } from '../../values/required.mts';
 import { textOf } from '../../values/readers.mts';
 
 const ENFORCEMENT_TEXT: Readonly<Record<string, string>> = {
@@ -21,11 +22,9 @@ function cellText(rule: ColumnedRule, language: PresetId): string {
   if (rule.notApplicable?.[language] !== undefined) {
     return NOT_APPLICABLE;
   }
-  return (
-    (rule.reportOnly === true ? REPORT_ONLY_TEXT : ENFORCEMENT_TEXT)[
-      String(rule.enforcedBy[language])
-    ] ?? ''
-  );
+  const texts = rule.reportOnly === true ? REPORT_ONLY_TEXT : ENFORCEMENT_TEXT;
+  const enforcement = String(rule.enforcedBy[language]);
+  return required(texts[enforcement], `text for the enforcement ${enforcement}`);
 }
 
 function notApplicableNotes(): string {
@@ -34,7 +33,7 @@ function notApplicableNotes(): string {
       ([language, reason]) => `- \`${rule.id}\`, ${presetTitle(language)}: ${reason}`,
     ),
   );
-  return notes.length === 0 ? '' : `\nWhere a rule does not apply:\n\n${notes.join('\n')}\n`;
+  return `\nWhere a rule does not apply:\n\n${notes.join('\n')}\n`;
 }
 
 const GENERATED_BLOCK_START = '<!-- generated:custom-rules begin (npm run gen:checks) -->';

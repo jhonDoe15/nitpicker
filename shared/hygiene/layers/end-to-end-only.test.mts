@@ -90,6 +90,18 @@ describe(RULE, () => {
     expect(check(root)).toEqual([]);
   });
 
+  it('shortens a long list of lines', () => {
+    const apart = Array.from({ length: 40 }, (_, index) => index * 2 + 1);
+    const rows = (count: number) => apart.map((line) => `DA:${String(line)},${String(count)}`);
+    const report = (count: number) => ['SF:src/a.ts', ...rows(count), 'end_of_record'].join('\n');
+    const root = project(() => ({
+      'unit/lcov.info': report(0),
+      'end-to-end/lcov.info': report(1),
+    }));
+
+    expect(check(root)).toEqual([expect.stringMatching(/40 lines \(1, 3, .*, \.\.\.\)$/u)]);
+  });
+
   it('lists only the files a change touched', () => {
     const reports = {
       'unit/lcov.info': lcov('src/a.ts', []),
@@ -110,6 +122,7 @@ describe(RULE, () => {
     const other = project(() => ({
       'unit/coverage-summary.json': '{"total": {"lines": {}}}',
       'unit/clover.xml': '<coverage/>',
+      'unit/list.json': '[]',
       'end-to-end/lcov.info': lcov('src/a.ts', [1]),
     }));
     expect(check(other)).toHaveLength(1);

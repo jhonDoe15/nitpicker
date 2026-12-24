@@ -238,6 +238,10 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
   `new Pool({ statement_timeout: 30_000 })`, `extra: { statement_timeout: 30_000 }` on a TypeORM data source,
   `requestHandler: { requestTimeout: 30_000, throwOnRequestTimeout: true }` on an AWS SDK client
   (`nitpicker/require-client-timeout`).
+- The OpenAI, Anthropic and AWS SDK clients retry by themselves: set the count where the client is built
+  (`maxRetries`, `maxAttempts`) and don't wrap the call in another retry, or build the client with
+  `maxRetries: 0` (`maxAttempts: 1` for AWS) when your own retry has to stay
+  (`nitpicker/no-nested-client-retry`).
 - In a server project, dates use UTC or a named zone, never the server's own: `getUTCHours()`,
   `toISOString()`, `Date.UTC(...)`, `{ timeZone }` for `Intl.DateTimeFormat` and `toLocale*String`,
   luxon `{ zone }`, date-fns `{ in: tz(zone) }`, dayjs `.utc()` (`nitpicker/no-local-time-zone`).

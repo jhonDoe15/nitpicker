@@ -25,6 +25,7 @@ const concatBodies = [
   local('let out: string[] = [];', "out = out.concat(x);\n    out = out['concat'](x);"),
   local('let out: string[] = [];', 'out = out.concat(x);\n    out = out?.concat(x);'),
   local('let out: string[] = [];', 'out = out.concat(x);\n    out = xs.concat(x);'),
+  local("let out: string[] = [];\n  out = out.concat('first');", 'out = out.concat(x);'),
   local('let out: string[] = [];', 'out = out.concat(x, x);'),
   local('let out: string[] = [];', 'out = out.concat(x);\n    use(out.indexOf(x));'),
   local('let out: string[] = [];', 'out = out.concat(x);\n    out[0] = x;'),

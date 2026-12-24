@@ -69,7 +69,7 @@ const LOOP_EXITS = new Set<string>([
   AST_NODE_TYPES.BreakStatement,
 ]);
 
-function isLoop(node: TSESTree.Node): node is LoopNode {
+export function isLoop(node: TSESTree.Node): node is LoopNode {
   return (
     node.type === AST_NODE_TYPES.ForOfStatement ||
     node.type === AST_NODE_TYPES.ForInStatement ||
@@ -170,7 +170,7 @@ function breaksOut(node: TSESTree.BreakStatement, block: TSESTree.Node): boolean
   return node.label === null && !inner.some(isBreakTarget);
 }
 
-function exitsLoop(block: TSESTree.Node, visitorKeys: VisitorKeys): boolean {
+export function exitsLoop(block: TSESTree.Node, visitorKeys: VisitorKeys): boolean {
   const nodes = descendants(block, visitorKeys, isFunction);
   return nodes.some(
     (node) =>
@@ -179,7 +179,10 @@ function exitsLoop(block: TSESTree.Node, visitorKeys: VisitorKeys): boolean {
   );
 }
 
-function retryingTry(loop: LoopNode, call: TSESTree.Node): TSESTree.TryStatement | undefined {
+export function retryingTry(
+  loop: LoopNode,
+  call: TSESTree.Node,
+): TSESTree.TryStatement | undefined {
   const statements =
     loop.body.type === AST_NODE_TYPES.BlockStatement ? loop.body.body : [loop.body];
   return statements.find(

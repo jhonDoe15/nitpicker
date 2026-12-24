@@ -189,3 +189,70 @@ tester.run('react-no-out-of-order-response', rule, {
     };`),
   ],
 });
+
+const HANDLER =
+  'onChange={async (e) => { const q = e.target.value; const res = await fetch(`/api/find?q=${q}`); setFound(await res.json()); }}';
+const NAMED = `async function search(q) {
+  const res = await fetch('/api/find?q=' + q);
+  setFound(await res.json());
+}`;
+
+function got(call: string) {
+  return `const search = async (q) => { setFound(await ${call}); };`;
+}
+
+tester.run('react-no-out-of-order-response: requests and handlers', rule, {
+  valid: [
+    valid(searching('lastQuery = q;', 'setFound(rows);')),
+    valid(got('kind.api.get("/api/find", { params: { q } })')),
+    valid(got('api.get(pathOf(q))')),
+    valid(SEARCH.replaceAll('search', 'store'), 'xml:onChange={(e) => store(e.target.value)}'),
+    valid(
+      `const send = async (q) => (await fetch('/api/x', { method: 'POST', body: q })).json();
+      const change = async (q) => { setFound(await send(q)); };`,
+      'onChange={(e) => change(e.target.value)}',
+    ),
+  ],
+  invalid: [
+    invalid('', HANDLER),
+    invalid(NAMED),
+    invalid(SEARCH, '{...rest} xml:lang="en" onChange={(e) => search(e.target.value)}'),
+    invalid(got("api.get('/api/find', { params: { q } })"), undefined, { reader: 'get' }),
+    invalid(got('api.get(`/api/find/${q}`)'), undefined, { reader: 'get' }),
+    invalid(
+      `const load = async (q) => (await fetch('/api/find?q=' + q)).json();
+      const search = async (q) => { setFound(await load(q)); };`,
+      undefined,
+      { reader: 'load' },
+    ),
+    invalid(searching('', 'const box = {}; box.rows = rows; setFound(rows);')),
+    {
+      filename,
+      code: field(SEARCH).replace('<Input ', '<Form.Input '),
+      errors: [{ messageId: 'outOfOrder' }],
+    },
+    {
+      filename,
+      code: field(SEARCH).replace('[found, setFound]', '[, setFound]'),
+      errors: [{ messageId: 'outOfOrder' }],
+    },
+  ],
+});
+
+tester.run('react-no-out-of-order-response: checks around the answer', rule, {
+  valid: [
+    valid(searching('', 'isLatest(q) && setFound(rows);')),
+    valid(searching('', 'switch (kind.open) { case q: setFound(rows); }')),
+    valid(searching('', 'if (kind?.isOpen) setFound(rows);')),
+    valid(searching('', 'if (kind!.isOpen) setFound(rows);')),
+    valid(searching('', 'if (this.open) setFound(rows);')),
+    valid(searching('', 'setFound(() => rows);')),
+    valid(searching('', 'setFound();')),
+    valid(searching('if (kind) return;', 'setFound(rows);')),
+  ],
+  invalid: [
+    invalid(searching('', 'rows.length > 0 && setFound(rows);')),
+    invalid(searching('', "if (['word'].length > 0) setFound(rows);")),
+    invalid(searching('if (MOST) return;', 'setFound(rows);')),
+  ],
+});

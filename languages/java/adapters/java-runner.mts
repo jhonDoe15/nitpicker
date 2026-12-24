@@ -9,10 +9,7 @@ import { featureLayout } from '../../../shared/rules/features/feature-roles.mts'
 import { javaStyle, javaStyleVoted } from './style/java-style.mts';
 import { gradleBudget, mavenBudget } from './gradle-wrapper/gradle-budget.mts';
 import { withinOutputLimit } from './reporting/output-limit/output-limit.mts';
-import {
-  compactJsonLines,
-  writePieces,
-} from '../../../shared/report-output/pieces/json-pieces.mts';
+import { compactJsonLines, writePieces } from '../../../shared/values/json/pieces/json-pieces.mts';
 import {
   MINUTE_MS,
   analyzerDeadlineMs,

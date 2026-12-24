@@ -74,7 +74,7 @@ function isUnsupported(
   );
 }
 
-function fixOf(context: Context, callback: Callback): FixPlan | undefined {
+export function reduceArrayFix(context: Context, callback: Callback): FixPlan | undefined {
   const site = reduceSite(context, callback, 'array');
   const tail = site === undefined ? undefined : appendedTail(site);
   const rewrite = tail === undefined ? undefined : rewriteOf(context, tail);
@@ -91,11 +91,4 @@ function fixOf(context: Context, callback: Callback): FixPlan | undefined {
     site.call.range,
     rewrittenCall(context.sourceCode, site, { method: rewrite.method, result }),
   );
-}
-
-export function reduceArrayFix(context: Context, callback: TSESTree.Node): FixPlan | undefined {
-  return callback.type === AST_NODE_TYPES.ArrowFunctionExpression ||
-    callback.type === AST_NODE_TYPES.FunctionExpression
-    ? fixOf(context, callback)
-    : undefined;
 }
