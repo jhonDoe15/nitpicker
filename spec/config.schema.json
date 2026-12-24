@@ -2658,6 +2658,7 @@
                             "effects/DeletedItemInMemory",
                             "effects/HandlerWithoutAuth",
                             "effects/OverrideDropsBaseState",
+                            "effects/StaticIoAccess",
                             "kotlinc/deprecation",
                             "kotlinc/unchecked",
                             "kotlinc/cast",
