@@ -9,7 +9,6 @@ import type { Finding } from '../../../values/findings.mts';
 const FORWARDED = new Set<string>([
   HYGIENE_RULE_IDS.migrationChanged,
   HYGIENE_RULE_IDS.migrationNotNull,
-  HYGIENE_RULE_IDS.persistedEnumChanged,
 ]);
 
 export function engineMigrationFindings(
@@ -21,7 +20,7 @@ export function engineMigrationFindings(
     binary === undefined ||
     baselineRoot === undefined ||
     baseFiles === undefined ||
-    !baseFiles.some((file) => isMigrationFile(file) || file.endsWith('.java'))
+    !baseFiles.some(isMigrationFile)
   ) {
     return [];
   }
