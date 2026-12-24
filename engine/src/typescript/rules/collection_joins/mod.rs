@@ -29,13 +29,16 @@ pub struct JoinSite<'s> {
     pub joined: Joined,
 }
 
-/// What the project's MikroORM config says about a find without a `strategy`.
-#[derive(Clone, Copy)]
+/// What the project's MikroORM driver and config say about a find.
+#[derive(Clone, Copy, PartialEq)]
 pub enum LoadStrategy {
     Joined,
+    /// The MongoDB driver, which loads each collection by itself whatever a find or the config asks.
+    NeverJoined,
     /// The config names no strategy, so the MikroORM version decides.
     VersionDefault,
-    /// The config names a strategy that loads each collection by itself, or one that cannot be read.
+    /// The config names a strategy that loads each collection by itself, or one that cannot be read, or the project
+    /// has several drivers.
     NotJoined,
 }
 
@@ -43,6 +46,7 @@ impl LoadStrategy {
     fn from_setting(setting: Option<&str>) -> Self {
         match setting {
             Some("joined") => Self::Joined,
+            Some("never-joined") => Self::NeverJoined,
             Some("version-default") | None => Self::VersionDefault,
             Some(_) => Self::NotJoined,
         }

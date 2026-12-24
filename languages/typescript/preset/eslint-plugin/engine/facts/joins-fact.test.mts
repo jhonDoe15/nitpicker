@@ -66,3 +66,43 @@ describe('what the MikroORM config says about a find without a strategy', () => 
     expect(joinsFact(filename)).toEqual({ 'load-strategy': 'not-joined' });
   });
 });
+
+function manifestWith(section: string, ...names: string[]): string {
+  return JSON.stringify({ [section]: Object.fromEntries(names.map((name) => [name, '^6.0.0'])) });
+}
+
+describe('what the MikroORM driver says about a find', () => {
+  const MONGO = manifestWith('dependencies', '@mikro-orm/core', '@mikro-orm/mongodb');
+  const BOTH = manifestWith('dependencies', '@mikro-orm/mongodb', '@mikro-orm/postgresql');
+  const SQL = manifestWith('dependencies', '@mikro-orm/core', '@mikro-orm/sqlite');
+  const JOINED_CONFIG = { 'mikro-orm.config.ts': "export default { loadStrategy: 'joined' };" };
+
+  it.each([
+    ['never joins on MongoDB', { 'package.json': MONGO }, 'never-joined'],
+    [
+      'never joins on MongoDB, whatever the config asks',
+      { 'package.json': MONGO, ...JOINED_CONFIG },
+      'never-joined',
+    ],
+    [
+      'reads the driver from the workspace root',
+      { 'package.json': MONGO, 'src/package.json': MANIFEST },
+      'never-joined',
+    ],
+    [
+      'goes by the driver of the nearest package',
+      { 'package.json': MONGO, 'src/package.json': SQL },
+      'version-default',
+    ],
+    [
+      'reads a driver among the development dependencies',
+      { 'package.json': manifestWith('devDependencies', '@mikro-orm/mongodb') },
+      'never-joined',
+    ],
+    ['does not choose between two drivers', { 'package.json': BOTH }, 'not-joined'],
+    ['takes the config with two drivers', { 'package.json': BOTH, ...JOINED_CONFIG }, 'joined'],
+    ['leaves an SQL driver to the version', { 'package.json': SQL }, 'version-default'],
+  ])('%s', (_name, files, strategy) => {
+    expect(joinsFact(project(files))).toEqual({ 'load-strategy': strategy });
+  });
+});
