@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { CONFIG_FILE_NAME } from '../../../shared/config.mts';
 import type { ConfigLayer, ConfigSettings } from '../../../shared/values/config-types.mts';
-import { isPlainObject, textOf } from '../../../shared/values/readers.mts';
+import { fieldsOf, isPlainObject, textOf } from '../../../shared/values/readers.mts';
 import { TYPESCRIPT_PRESETS } from '../scopes/layout-settings.mts';
 import { validateConfig } from '../validate.mts';
 import { readLayers } from './layers.mts';
@@ -54,9 +54,6 @@ function inheritedLayerFiles(
 ): readonly ConfigLayer[] {
   const rootFolder = path.resolve(projectRoot, inherits);
   const configPath = path.resolve(rootFolder, CONFIG_FILE_NAME);
-  if (!configPath.startsWith(rootFolder + path.sep)) {
-    return [];
-  }
   if (rootFolder === path.resolve(projectRoot) || !existsSync(configPath)) {
     return [];
   }
@@ -99,10 +96,7 @@ function keptValue({ preset, rootPreset }: Presets, key: string, value: unknown)
     const kept = value.filter((entry) => validFor(preset, { [key]: [entry] }));
     return kept.length === 0 ? undefined : kept;
   }
-  if (!isPlainObject(value)) {
-    return undefined;
-  }
-  const kept = Object.entries(value).filter(([inner, entry]) =>
+  const kept = Object.entries(fieldsOf(value)).filter(([inner, entry]) =>
     validFor(preset, { [key]: { [inner]: entry } }),
   );
   return kept.length === 0 ? undefined : Object.fromEntries(kept);

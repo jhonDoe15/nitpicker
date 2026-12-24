@@ -1,12 +1,14 @@
 import { existsSync, lstatSync, realpathSync } from 'node:fs';
 import path from 'node:path';
+import { required } from '../../../../shared/values/required.mts';
 import { chainOf, parentDirectory } from '../../../../shared/traversal.mts';
 import { containedPath } from '../../tool-steps/paths/contained-path.mts';
 import { errorCode } from '../../typed/error-text.mts';
 
 function nearestExisting(full: string): string {
-  return (
-    chainOf(full, parentDirectory).find((folder) => existsSync(folder)) ?? path.parse(full).root
+  return required(
+    chainOf(full, parentDirectory).find((folder) => existsSync(folder)),
+    `folder above ${full}`,
   );
 }
 

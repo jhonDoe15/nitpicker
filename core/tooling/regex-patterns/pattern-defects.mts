@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import type { ESLint, Linter } from 'eslint';
 import { lazy as untypedLazy } from '../../../shared/rules/finding-parts.mts';
 import { patternRuleHints } from '../../../shared/rules/regex/pattern-rules.mts';
-import { fieldOf, textOf } from '../../../shared/values/readers.mts';
+import { textOf } from '../../../shared/values/readers.mts';
 
 type Dialect = { readonly dot: string; readonly unicodeClasses: boolean };
 type Piece = { skipped: string; text?: undefined } | { text: string; skipped?: undefined };
@@ -67,27 +67,17 @@ export const REGEX_DIALECTS: Record<'java' | 'python' | 'pythonAscii', Dialect> 
 };
 
 const hints = new Map(ruleHints());
-const load = createRequire(import.meta.url);
-
-function isEslintModule(value: unknown): value is { Linter: new () => Linter } {
-  return typeof fieldOf(value, 'Linter') === 'function';
-}
-
-function isPlugin(value: unknown): value is ESLint.Plugin {
-  return typeof value === 'object' && value !== null;
-}
+const requireModule = createRequire(import.meta.url);
+const loadEslint: (name: 'eslint') => { readonly Linter: new () => Linter } = requireModule;
+const loadPlugin: (name: 'eslint-plugin-regexp') => ESLint.Plugin = requireModule;
 
 function createEngine(): Engine {
-  const eslint: unknown = load('eslint');
-  const plugin: unknown = load('eslint-plugin-regexp');
-  if (!(isEslintModule(eslint) && isPlugin(plugin))) {
-    throw new TypeError('eslint or eslint-plugin-regexp did not load');
-  }
+  const eslint = loadEslint('eslint');
   return {
     linter: new eslint.Linter(),
     config: [
       {
-        plugins: { regexp: plugin },
+        plugins: { regexp: loadPlugin('eslint-plugin-regexp') },
         rules: Object.fromEntries([
           [VALIDITY_RULE, 'error'],
           ...[...hints.keys()].map((rule): [string, 'error'] => [rule, 'error']),

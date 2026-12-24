@@ -1,14 +1,8 @@
+import { valueOr } from '../../values/attempt/attempt.mts';
 import { normalizeReportPath } from '../paths/report-path.mts';
 
 export function decodeOrKeepRawUri(uri: string): string {
-  try {
-    return decodeURIComponent(uri);
-  } catch (error) {
-    if (error instanceof URIError) {
-      return uri;
-    }
-    throw error;
-  }
+  return valueOr(() => decodeURIComponent(uri), uri);
 }
 
 export function normalizeUri(uri: string, root?: string): string | undefined {

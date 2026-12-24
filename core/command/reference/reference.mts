@@ -27,6 +27,7 @@ import { applyDisable, readConfigFile } from '../../configuration/config.mts';
 import { presetAnalyzers } from '../../configuration/preset-analyzers.mts';
 import { withLanguages } from '../../languages/language-table.mts';
 import { docsRootUrl } from '../../../shared/messages/docs-url.mts';
+import { textsOf } from '../../../shared/values/readers.mts';
 import { analyzersOf } from '../../../shared/values/analyzers.mts';
 import type { ExitCode, TextOutput } from '../../cli-context.mts';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
@@ -35,6 +36,7 @@ import { filterText, labelFilter, matchesFilter } from '../../labels/taxonomy.mt
 type Reference = { readonly index: EntryIndex; readonly root: string | undefined };
 
 type ReferenceCli = {
+  readonly docsRoot?: () => string | undefined;
   readonly commandArguments: readonly string[];
   readonly stdout: TextOutput;
   readonly stderr: TextOutput;
@@ -102,7 +104,12 @@ function explained({ index, root }: Reference, name: string): string[] {
   return rules.length === 0 ? [] : [categoryText(name, rules, root)];
 }
 
-export function runExplainCommand({ commandArguments, stdout, stderr }: ReferenceCli): number {
+export function runExplainCommand({
+  commandArguments,
+  stdout,
+  stderr,
+  docsRoot = docsRootUrl,
+}: ReferenceCli): number {
   if (commandArguments.includes('--help')) {
     stdout.write(EXPLAIN_USAGE);
     return 0;
@@ -114,7 +121,7 @@ export function runExplainCommand({ commandArguments, stdout, stderr }: Referenc
     stderr.write(EXPLAIN_USAGE);
     return 2;
   }
-  const reference: Reference = { index: indexEntries(readReferenceEntries()), root: docsRootUrl() };
+  const reference: Reference = { index: indexEntries(readReferenceEntries()), root: docsRoot() };
   const index = reference.index;
   const texts = new Map(commandArguments.map((name) => [name, explained(reference, name)]));
   const unknown = commandArguments.filter((name) => texts.get(name)?.length === 0);
@@ -241,7 +248,7 @@ function listedEntries(
       (entry) => tool === undefined || [entry.tool, ...(entry.findingTools ?? [])].includes(tool),
     )
     .filter((entry) => !fixable || FIXABLE_STATUSES.has(fixStatusIn(entry, preset)))
-    .filter((entry) => filter === undefined || matchesFilter(entry.labels ?? [], filter));
+    .filter((entry) => filter === undefined || matchesFilter(textsOf(entry.labels), filter));
 }
 
 function rulesPreset(
