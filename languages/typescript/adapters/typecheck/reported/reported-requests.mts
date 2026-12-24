@@ -47,9 +47,7 @@ async function wholeProgramDiagnostics(
     const [failure, first] = [error, rejection].map((each) => textOf(fieldOf(each, 'message')));
     throw new Error(
       `${String(failure)} (the request for the package's files failed first: ${String(first)})`,
-      {
-        cause: rejection,
-      },
+      { cause: error },
     );
   }
 }
