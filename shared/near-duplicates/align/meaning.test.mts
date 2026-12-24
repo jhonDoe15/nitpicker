@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TreeNode } from '../tree/tree-types.mts';
-import { isUnlike, namesUnlikeItems, sameMeaning, withLikeSignatures } from './meaning.mts';
+import { isUnlike, namesUnlikeItems, sameMeaning } from './meaning.mts';
 
 function node(value: string, item?: string, kind = 'name'): TreeNode {
   return { kind, value, children: [], ...(item === undefined ? {} : { item }) };
@@ -65,14 +65,5 @@ describe('two trees that use one name for two items', () => {
     ['holds no items', holding(node('entry')), holding(ofB), false],
   ])('sees a tree that %s', (_, left, right, unlike) => {
     expect(namesUnlikeItems([left, right])).toBe(unlike);
-  });
-
-  it('leaves out only the pairs whose signature does', () => {
-    const plain = node('x');
-    const side = (...children: TreeNode[]) => ({ tree: { kind: 'function', children } });
-    const inBody = [side(plain, plain, ofA), side(plain, plain, ofB)] as const;
-    const inSignature = [side(ofA, plain, plain), side(ofB, plain, plain)] as const;
-
-    expect(withLikeSignatures([inBody, inSignature])).toEqual([inBody]);
   });
 });

@@ -1,9 +1,12 @@
 mod alike;
 mod conversions;
+mod declared;
+mod members;
 mod words;
 
-use crate::engine::source::SourceFile;
+use crate::engine::source::{ParentTable, SourceFile};
 use crate::near::units::{Named, TreeNode, Unit};
+use rayon::prelude::*;
 use std::collections::HashMap;
 use words::{MARK, Sites};
 pub use words::{Reader, places_any, rendered};
@@ -14,6 +17,7 @@ pub struct Read {
 }
 
 pub fn read(file: &SourceFile, display: &str) -> Read {
+    let _parents = ParentTable::of(file.tree.root_node());
     let reader = Reader::of(file);
     let mut units = super::units::placed_units(file, display, Some(&reader));
     let mut converting = HashMap::new();
@@ -47,11 +51,11 @@ pub fn settle(files: &mut [&mut Read]) {
     let mut sites = Sites::new();
     files.iter_mut().for_each(|file| sites.append(&mut file.sites));
     let first = alike::representatives(sites);
-    for unit in files.iter_mut().flat_map(|file| &mut file.units) {
+    files.par_iter_mut().flat_map(|file| &mut file.units).for_each(|unit| {
         settle_tree(&mut unit.tree, &first);
         if let Some(converts) = &mut unit.converts {
             let named: [&mut Named; 2] = [&mut converts.from, &mut converts.to];
             named.into_iter().for_each(|named| settled(&mut named.item, &first));
         }
-    }
+    });
 }

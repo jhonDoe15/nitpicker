@@ -1,6 +1,6 @@
 import { alignTrees, type Alignment } from './align/align.mts';
 import { parameterOf } from './align/state.mts';
-import { namesUnlikeItems, withLikeSignatures } from './align/meaning.mts';
+import { namesUnlikeItems } from './align/meaning.mts';
 import { canonicalTree } from './canonical/canonical.mts';
 import type { Environment } from '../processes/environment.mts';
 import { searchedSets, sortedUnits } from './engine-search.mts';
@@ -284,14 +284,13 @@ export function findNearDuplicates(
     refuted: options.refuted ?? [],
     proveLogic: options.proveLogic ?? proveSameLogic,
   };
-  const { variants, mixedPairs, ...found } = pairSetsOf(units, options);
-  const pairs = withLikeSignatures(found.pairs);
+  const { variants, pairs, mixedPairs } = pairSetsOf(units, options);
   const seen = new Set(pairs.map(idsOf));
   const context = { variants, proof, onSkipped: options.onSkipped ?? ignored };
   return [
     ...directFindings(pairs, context),
     ...variantFindings(
-      withLikeSignatures(mixedPairs).filter((pair) => !seen.has(idsOf(pair))),
+      mixedPairs.filter((pair) => !seen.has(idsOf(pair))),
       context,
     ),
   ]

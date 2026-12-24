@@ -309,17 +309,20 @@ not check them.
 
 `near-duplicate` compares a called name, constant or type by the item it stands for, not by its
 spelling. The same helper under two paths is no difference, and helpers of the same name in two
-modules are one, unless their definitions are equal. A name from a glob import or a macro is
-compared by its spelling. These pairs are not reported:
+modules are two, unless their definitions are equal. The same holds for `self.x()` and `Self::x` when
+the type declares `x` in an `impl` block without a trait in the same module. A name from a glob import
+or a macro is compared by its spelling, and so is a method of a trait. These pairs are not reported:
 
 - Functions that use one name for different items, or whose signatures do. Equal lines around such a
   use are still reported when they are long enough on their own.
-- Queries on two tables, or on two columns of one table, of a `table!` schema module.
+- Queries on two tables, or on two columns of one table, of a `table!` schema module. A module counts
+  as a table when any function of the project names its `table`.
 - `From`, `TryFrom` and `Into` methods that convert different types. Two conversions from one type
   into types of the project are still compared.
 - Functions that only hand their arguments on to another function, or only copy or convert the
   fields of one value.
-- Functions in `examples/` and in `build.rs`, which cannot share code with the crate.
+- Functions in `examples/` and in `build.rs`, which cannot share code with the crate, and in
+  generated files.
 
 ## Conditions
 

@@ -8,7 +8,7 @@ const CONDITIONS: &[&str] = &["let_chain", "match_pattern"];
 
 /// Whether a variable of the function around the node (a parameter, `let`, `for`, `match` arm or closure parameter)
 /// is bound to `name` where the node stands: such a name is a value, not a path, and stays unresolved.
-pub(in crate::rust) fn bound_locally(file: &SourceFile, node: Node, name: &str) -> bool {
+pub(super) fn bound_locally(file: &SourceFile, node: Node, name: &str) -> bool {
     let Some(function) = ancestor(node, &["function_item"]) else { return false };
     let at = node.start_byte();
     let mut bound = false;
@@ -16,13 +16,31 @@ pub(in crate::rust) fn bound_locally(file: &SourceFile, node: Node, name: &str) 
         if bound || !visible_in(holder).is_some_and(|scope| scope.contains(&at)) {
             return;
         }
-        let closure = holder.kind() == "closure_parameters";
-        let pattern = if closure { Some(holder) } else { holder.child_by_field_name("pattern") };
-        if let Some(pattern) = pattern {
+        if let Some(pattern) = pattern_of(holder) {
             walk(pattern, |leaf| bound |= name != "None" && file.text_of(leaf) == name && binds(leaf, pattern));
         }
     });
     bound
+}
+
+pub(in crate::rust) fn bindings<'f>(file: &'f SourceFile, function: Node) -> Vec<(Range<usize>, &'f str)> {
+    let mut found = Vec::new();
+    walk(function, |holder| {
+        let Some(scope) = visible_in(holder) else { return };
+        if let Some(pattern) = pattern_of(holder) {
+            walk(pattern, |leaf| {
+                let name = file.text_of(leaf);
+                if name != "None" && binds(leaf, pattern) {
+                    found.push((scope.clone(), name));
+                }
+            });
+        }
+    });
+    found
+}
+
+fn pattern_of(holder: Node) -> Option<Node> {
+    if holder.kind() == "closure_parameters" { Some(holder) } else { holder.child_by_field_name("pattern") }
 }
 
 /// Where the names a node binds can be read, `None` for a node that binds none.

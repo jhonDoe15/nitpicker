@@ -12,6 +12,10 @@ function withoutQueryModule(path: string): string {
   return path.replace(QUERY_TABLE, '$<module>::table').replace(QUERY_MODULE, '::');
 }
 
+function pathsIn(text: string): string[] {
+  return (text.match(PATH) ?? []).map(withoutQueryModule);
+}
+
 function writtenPaths(root: TreeNode): string[] {
   const nodes = nodesOf(root);
   const called = new Set(
@@ -20,16 +24,17 @@ function writtenPaths(root: TreeNode): string[] {
   return nodes
     .filter((node) => !(node.kind === 'name' && called.has(node)))
     .flatMap(({ value = '', item = '', literal }) =>
-      literal === undefined
-        ? [value, item].flatMap((text) => (text.match(PATH) ?? []).map(withoutQueryModule))
-        : [],
+      literal === undefined ? [value, item].flatMap(pathsIn) : [],
     );
 }
 
-function tablesOf(tree: TreeNode): string[] {
-  return writtenPaths(tree)
-    .filter((path) => path.endsWith(TABLE))
-    .map((path) => path.slice(0, -TABLE.length));
+function tablesIn(paths: readonly string[]): string[] {
+  return paths.filter((path) => path.endsWith(TABLE)).map((path) => path.slice(0, -TABLE.length));
+}
+
+export function placedTables(trees: readonly TreeNode[]): ReadonlySet<string> {
+  const items = trees.flatMap((tree) => nodesOf(tree).map(({ item = '' }) => item));
+  return new Set([...new Set(items)].flatMap((item) => tablesIn(pathsIn(item))));
 }
 
 function moduleOf(path: string): string {
@@ -41,10 +46,11 @@ function tableParts(node: TreeNode, tables: ReadonlySet<string>): string {
   return [...new Set(parts)].sort(compareText).join(' ');
 }
 
-export function differsInTable({ parameters = [] }: NearFinding, pair: NearPair): boolean {
-  const tables = new Set(pair.flatMap(({ tree }) => tablesOf(tree)));
-  return (
-    tables.size > 0 &&
-    parameters.some(({ a, b }) => tableParts(a, tables) !== tableParts(b, tables))
-  );
+export function differsInTable(
+  { parameters = [] }: NearFinding,
+  { pair, placed }: { readonly pair: NearPair; readonly placed: ReadonlySet<string> },
+): boolean {
+  const named = pair.flatMap(({ tree }) => tablesIn(writtenPaths(tree)));
+  const tables = new Set([...placed, ...named]);
+  return parameters.some(({ a, b }) => tableParts(a, tables) !== tableParts(b, tables));
 }

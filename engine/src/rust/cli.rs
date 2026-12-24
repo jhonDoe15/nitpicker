@@ -4,6 +4,7 @@ use super::Rust;
 use crate::cli::args::{self, Args};
 use crate::engine::report::{self, Reason};
 use crate::engine::{self, Language};
+use rayon::prelude::*;
 use std::io::Write;
 use std::path::PathBuf;
 use std::time::Instant;
@@ -215,19 +216,27 @@ pub fn structure(rest: &[String]) {
     eprintln!("{} files, {lines} lines, {} functions, {} unparsed; {:.0} ms", given.files.len(), functions.len(), unparsed.len(), started.elapsed().as_secs_f64() * 1e3);
 }
 
+#[derive(serde::Serialize)]
+struct ReuseLine<'r> {
+    path: &'r str,
+    #[serde(rename = "nearDuplicateUnits")]
+    units: &'r [crate::near::units::Unit],
+}
+
 /// `rust-reuse <folder>... | --files <list> [--out <file>]`: one JSON line per file, `{path, nearDuplicateUnits}`,
 /// or `{path, unparsed}`.
 pub fn reuse(rest: &[String]) {
     let given = given("rust-reuse", rest, &[]);
     let mut files = each(&given.files, "rust-reuse", |file, shown| (shown.to_string(), super::standing::read(file, shown)));
     super::standing::settle(&mut files.iter_mut().flatten().map(|(_, read)| read).collect::<Vec<_>>());
+    let line = |file: Result<(String, super::standing::Read), (String, String)>| match file {
+        Ok((path, read)) => serde_json::to_string(&ReuseLine { path: &path, units: &read.units }).expect("units are JSON"),
+        Err((path, reason)) => serde_json::json!({ "path": path, "unparsed": reason }).to_string(),
+    };
+    let lines: Vec<String> = files.into_par_iter().map(line).collect();
     let mut sink = args::sink(given.out.as_deref());
-    for file in files {
-        let value = match file {
-            Ok((path, read)) => serde_json::json!({ "path": path, "nearDuplicateUnits": read.units }),
-            Err((path, reason)) => serde_json::json!({ "path": path, "unparsed": reason }),
-        };
-        writeln!(sink, "{value}").unwrap_or_else(|problem| args::fail(&format!("cannot write: {problem}")));
+    for line in lines {
+        writeln!(sink, "{line}").unwrap_or_else(|problem| args::fail(&format!("cannot write: {problem}")));
     }
     sink.flush().unwrap_or_else(|problem| args::fail(&format!("cannot write: {problem}")));
 }

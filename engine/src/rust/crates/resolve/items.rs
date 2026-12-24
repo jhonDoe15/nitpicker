@@ -11,6 +11,7 @@ const PATH_SEPARATOR: &str = "::";
 pub(in crate::rust) struct Site {
     pub file: PathBuf,
     pub within: Vec<String>,
+    pub owner: Option<String>,
     pub name: String,
 }
 
@@ -20,7 +21,7 @@ pub(in crate::rust) struct Standing {
     pub site: Option<Site>,
 }
 
-fn folded(path: &Path) -> String {
+pub(in crate::rust) fn folded(path: &Path) -> String {
     path.display().to_string().replace(char::is_whitespace, "_")
 }
 
@@ -45,7 +46,7 @@ fn declared_at(home: &Home, path: &[String]) -> Option<Standing> {
     let file = root.module(&path[..depth])?.file.clone();
     let holds = |depth: &usize| root.module(&path[..*depth]).is_some_and(|module| module.file == file);
     let outermost = (0..=depth).rev().take_while(holds).last().unwrap_or(depth);
-    let site = Site { file, within: path[outermost..depth].to_vec(), name: name.clone() };
+    let site = Site { file, within: path[outermost..depth].to_vec(), owner: None, name: name.clone() };
     Some(Standing { id: format!("{prefix}{}", joined(&path[..=depth])), rest: rest.to_vec(), site: Some(site) })
 }
 
@@ -58,10 +59,6 @@ impl<'f> Model<'f> {
 
     pub(in crate::rust) fn standing(&self, node: Node<'f>, written: &str) -> Option<Standing> {
         let path = segments(written)?;
-        let first = path.first()?;
-        if first == "Self" || first == "$crate" || self.declared_in_block(node, first) {
-            return None;
-        }
         match self.looked_up(node, &path, &[])? {
             Lookup::Found(Place { home: Some(home), path }) => declared_at(&home, &path),
             Lookup::Found(Place { home: None, path }) => {
@@ -72,25 +69,27 @@ impl<'f> Model<'f> {
         }
     }
 
-    fn declared_in_block(&self, node: Node<'f>, name: &str) -> bool {
-        let mut at = holder(node);
-        while let Some(block) = at.filter(|block| !module_holder(*block)) {
-            if self.lexical(block).items.contains(name) {
-                return true;
+    pub(in crate::rust) fn scope_around(&self, node: Node<'f>, written: &str) -> Option<Node<'f>> {
+        let path = segments(written)?;
+        let first = path.first().filter(|first| !["Self", "$crate"].contains(&first.as_str()))?;
+        let mut block = holder(node)?;
+        while !module_holder(block) {
+            let scope = self.lexical(block);
+            if scope.items.contains(first) {
+                return None;
             }
-            at = parent(block).and_then(holder);
+            if scope.imports.contains_key(first) || !scope.globs.is_empty() {
+                return Some(block);
+            }
+            block = holder(parent(block)?)?;
         }
-        false
+        Some(block)
     }
 
-    fn outside_the_tree(&self, node: Node<'f>, path: &[String]) -> Option<Standing> {
-        let (name, rest) = path.split_first()?;
+    pub(in crate::rust) fn modules_around(&self, node: Node<'f>) -> Option<(Node<'f>, Vec<String>)> {
         let mut module = holder(node)?;
         while !module_holder(module) {
             module = holder(parent(module)?)?;
-        }
-        if self.home.is_some() || !self.lexical(module).items.contains(name) {
-            return None;
         }
         let mut within = Vec::new();
         let mut at = Some(module);
@@ -100,8 +99,17 @@ impl<'f> Model<'f> {
             }
             at = parent(inner);
         }
+        Some((module, within))
+    }
+
+    fn outside_the_tree(&self, node: Node<'f>, path: &[String]) -> Option<Standing> {
+        let (name, rest) = path.split_first()?;
+        let (module, within) = self.modules_around(node)?;
+        if self.home.is_some() || !self.lexical(module).items.contains(name) {
+            return None;
+        }
         let file = normal(Path::new(&self.file.path));
         let id = format!("{}{}{PATH_SEPARATOR}{name}", folded(&file), joined(&within));
-        Some(Standing { id, rest: rest.to_vec(), site: Some(Site { file, within, name: name.clone() }) })
+        Some(Standing { id, rest: rest.to_vec(), site: Some(Site { file, within, owner: None, name: name.clone() }) })
     }
 }

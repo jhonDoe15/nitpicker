@@ -167,6 +167,7 @@ impl Walker<'_> {
             Shape::Node { kind, value, parts, snippet } => {
                 let children = parts.iter().flat_map(|part| self.part(node, part)).collect();
                 let tree = TreeNode { value: self.value(node, value), ..self.at(kind, node, children) };
+                let tree = if *kind == "member" { self.standing(tree, node) } else { tree };
                 if *snippet { self.snippet(tree, node) } else { tree }
             }
         }

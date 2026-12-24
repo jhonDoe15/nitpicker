@@ -213,7 +213,11 @@ impl Hooks for RustHooks<'_> {
 
     fn item(&self, walker: &Walker, node: Node) -> Option<String> {
         let reader = self.reader?;
-        let words = reader.words(reader.placed(node)?, &|_, name| walker.binds(name));
+        let node = reader.placed(node)?;
+        if node.kind() == "field_expression" {
+            return reader.method(node).map(|word| rendered(&[word]));
+        }
+        let words = reader.words(node, &|_, name| walker.binds(name));
         places_any(&words).then(|| rendered(&words))
     }
 

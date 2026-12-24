@@ -55,17 +55,3 @@ export function namesUnlikeItems([left, right]: readonly [TreeNode, TreeNode]): 
     return others.length > 0 && others.every((other) => isUnlike(node, other));
   });
 }
-
-function signatureOf({ children }: TreeNode): TreeNode {
-  return { kind: 'signature', children: children.slice(0, 2) };
-}
-
-type Side = { readonly tree: TreeNode };
-
-export function withLikeSignatures<Pair extends readonly [Side, Side]>(
-  pairs: readonly Pair[],
-): Pair[] {
-  return pairs.filter(
-    ([left, right]) => !namesUnlikeItems([signatureOf(left.tree), signatureOf(right.tree)]),
-  );
-}

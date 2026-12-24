@@ -77,6 +77,9 @@ fn a_name_carries_the_item_it_stands_for() {
         ("use anyhow::{anyhow, bail};\npub fn run() { anyhow::ensure_all() }", "anyhow::ensure_all", "anyhow::ensure_all"),
         ("struct Form; impl Saved for u8 { type Form = Form;\nfn run(form: Self::Form) {} }", "Self::Form", "src/lib.rs::Form"),
         ("mod inner { fn deep() {}\npub fn run() { deep() } }", "deep", "src/lib.rs::inner::deep"),
+        ("struct Way;\nimpl Way { fn own() {}\npub fn run() { Self::own() } }", "Self::own", "src/lib.rs::Way::own"),
+        ("struct Way;\nimpl Way { const TOP: u8 = 1;\npub fn run() -> u8 { Self::TOP } }", "Self::TOP", "src/lib.rs::Way::TOP"),
+        ("struct Way;\nimpl Way { fn own(&self) {} }\nimpl Way { pub fn run(&self) { self.own() } }", "own", "src/lib.rs::Way::own"),
     ];
     for (source, value, expected) in cases {
         assert_eq!(item(source, value), [Some(expected.to_string())], "{source}");
@@ -93,6 +96,9 @@ fn a_name_that_cannot_be_placed_carries_none() {
         ("trait Saved { type Form;\nfn run(form: Self::Form) {} }", "Self::Form"),
         ("impl Saved for u8 { type Form = u8;\nfn run(form: Self::Other) {} }", "Self::Other"),
         ("struct Way;\nimpl Way { pub fn run() { Self::other() } }", "Self::other"),
+        ("struct Way;\nimpl Clone for Way { fn clone(&self) -> Way { Way } }\nimpl Way { pub fn run(&self) { self.clone() } }", "clone"),
+        ("struct Way;\nimpl Way { fn own(&self) {}\npub fn run(&self, other: &Way) { other.own() } }", "own"),
+        ("struct Way;\nimpl Way { fn again(&self) { self.again() } }", "again"),
     ];
     for (source, value) in cases {
         let found = item(source, value);
@@ -137,6 +143,17 @@ fn items_with_one_definition_count_as_one_item() {
     for (name, one, two, expected) in cases {
         assert_eq!(same_item(name, &one, &two), expected, "{name}");
     }
+}
+
+#[test]
+fn members_of_two_types_with_one_definition_count_as_one_item() {
+    let queue = |name: &str, body: &str| {
+        format!("struct {name};\nimpl {name} {{\n    fn entry(&self) -> u8 {{ {body} }}\n    pub fn run(&self) -> u8 {{ self.entry() }}\n}}\n")
+    };
+    let batch = queue("Batch", "1");
+
+    assert!(same_item("member-same", &batch, &queue("Task", "1")));
+    assert!(!same_item("member-other", &batch, &queue("Task", "2")));
 }
 
 #[test]

@@ -22,8 +22,8 @@ mod locals;
 mod written;
 
 pub use graph::Import;
-pub(in crate::rust) use items::Site;
-pub(in crate::rust) use locals::bound_locally;
+pub(in crate::rust) use items::{Site, folded};
+pub(in crate::rust) use locals::bindings;
 
 /// Crates every crate can name without a manifest entry.
 const BUILT_IN_CRATES: &[&str] = &["std", "core", "alloc", "proc_macro"];

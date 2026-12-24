@@ -61,13 +61,20 @@ describe.skipIf(engine === undefined)('names that stand for different items', ()
     expect(pairOf(own, own)).toEqual([]);
   });
 
-  it('leaves out functions that return the type of their own module', () => {
+  it('reports only equal lines of functions that return the type of their own module', () => {
     const own = (field: string) => ({
       result: 'Result<Vec<String>, Failure>',
       before: `pub struct Failure {\n    ${field}: u32,\n}\n\n`,
     });
+    const files = {
+      'src/lib.rs': ROOT,
+      'src/one.rs': scan('hosts', own('line')),
+      'src/two.rs': scan('users', own('code')),
+    };
 
-    expect(pairOf(own('line'), own('code'))).toEqual([]);
+    expect(copyFindings(files).map(({ message }) => message)).toEqual([
+      expect.stringMatching(/^users is a copy of hosts \(src\/one\.rs:5\) in lines /u),
+    ]);
   });
 
   it('reports only the lines around a local value of a type each module declares for itself', () => {
@@ -113,14 +120,49 @@ pub fn ${name}(id: i64, connection: &mut Connection) -> usize {
     expect(copiedPairs(files)).toEqual([]);
   });
 
-  it('leaves out methods whose associated type is another one in each', () => {
+  const REVIEW = `
+pub fn review(connection: &mut Connection) -> usize {
+    let started = Instant::now();
+    let changed = update(report_combined::table)
+        .set(report_combined::reviewed.eq(true))
+        .execute(connection)
+        .expect("Error updating rows");
+    record("update", started.elapsed());
+    changed
+}
+`;
+  const lookup = (name: string, column: string) => `
+pub async fn ${name}(id: ReportId, pool: &mut Pool, person: &Person) -> Result<Self> {
+    let connection = &mut get_connection(pool).await?;
+    let mut query = joins(person.id).select(all_columns()).into_boxed();
+    query = query.filter(${column}.eq(id));
+    query.first(connection).await.with_error(ErrorType::NotFound)
+}
+`;
+
+  it.each([
+    ['in another function', REVIEW],
+    ['nowhere', ''],
+  ])('compares columns of a table the project names %s', (_, elsewhere) => {
+    const files = {
+      'src/lib.rs': `pub mod schema;\npub mod views;\nuse schema::report_combined;\n${elsewhere}`,
+      'src/schema.rs': 'diesel::table! { report_combined (id) { id -> Int8, } }\n',
+    };
+    const views = `use crate::schema::report_combined;\n${lookup('read_comment', 'report_combined::comment_id')}${lookup('read_post', 'report_combined::post_id')}`;
+
+    expect(copiedPairs({ ...files, 'src/views.rs': views })).toHaveLength(elsewhere ? 0 : 1);
+  });
+
+  it('reports only equal lines of methods whose associated type is another one in each', () => {
     const own = (name: string) =>
       scan(name, {}).replace('text: &str', 'form: &Self::Form').replace('text.', 'form.text.');
     const saved = (trait: string, name: string) =>
       `pub struct ${name}Form;\n\nimpl ${trait} for Row {\n    type Form = ${name}Form;\n\n${own('save').replace('pub ', '')}}\n`;
     const files = { 'src/lib.rs': `${saved('Hosted', 'Host')}\n${saved('Used', 'User')}` };
 
-    expect(copiedPairs(files)).toEqual([]);
+    expect(copyFindings(files).map(({ message }) => message)).toEqual([
+      expect.stringMatching(/^Row::save#2 is a copy of Row::save \(src\/lib\.rs:6\) in lines /u),
+    ]);
   });
 
   it('leaves out the binaries of one package that each have their own helper', () => {
