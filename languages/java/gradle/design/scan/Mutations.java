@@ -3,11 +3,10 @@ package nitpicker.designfacts.scan;
 import com.sun.source.tree.*;
 import com.sun.source.util.TreeScanner;
 import java.util.*;
-import nitpicker.designfacts.*;
-import nitpicker.designfacts.facts.*;
 import nitpicker.designfacts.model.*;
 import nitpicker.designfacts.resolve.*;
 import nitpicker.designfacts.scope.*;
+import nitpicker.designfacts.syntax.*;
 
 public final class Mutations {
   private static final Set<String> MUTATORS =
@@ -75,9 +74,9 @@ public final class Mutations {
   private final Typer typer;
   private final Ctx ctx;
   private final Set<String> reassigned = new HashSet<>();
-  private final Map<Tree, Body.CallFact> facts = new IdentityHashMap<>();
-  private final Map<Tree, String> pending = new IdentityHashMap<>();
-  private final Map<Local, List<Body.CallFact>> aliases = new IdentityHashMap<>();
+  private final IdentityHashMap<Tree, Body.CallFact> facts = new IdentityHashMap<>();
+  private final IdentityHashMap<Tree, String> pending = new IdentityHashMap<>();
+  private final IdentityHashMap<Local, List<Body.CallFact>> aliases = new IdentityHashMap<>();
 
   public Mutations(Typer typer, Ctx ctx, Tree block) {
     this.typer = typer;
@@ -86,13 +85,13 @@ public final class Mutations {
       @Override
       public Void visitAssignment(AssignmentTree tree, Void unused) {
         markReassigned(tree.getVariable());
-        return super.visitAssignment(tree, unused);
+        return super.visitAssignment(tree, null);
       }
 
       @Override
       public Void visitCompoundAssignment(CompoundAssignmentTree tree, Void unused) {
         markReassigned(tree.getVariable());
-        return super.visitCompoundAssignment(tree, unused);
+        return super.visitCompoundAssignment(tree, null);
       }
 
       @Override
@@ -100,7 +99,7 @@ public final class Mutations {
         if (isStep(tree)) {
           markReassigned(tree.getExpression());
         }
-        return super.visitUnary(tree, unused);
+        return super.visitUnary(tree, null);
       }
     }.scan(block, null);
   }
@@ -116,26 +115,30 @@ public final class Mutations {
   }
 
   public void register(Tree call, Body.CallFact fact) {
-    fact.mutation = pending.remove(call);
+    fact.mutate(pending.remove(call));
     facts.put(call, fact);
   }
 
-  public void declared(String name, Local local, Tree initializer) {
+  public void declared(String name, @Nullable Tree initializer) {
+    Local local = Objects.requireNonNull(ctx.lookup(name));
     aliases.remove(local);
     List<Body.CallFact> found = new ArrayList<>();
     collect(initializer, found);
-    if (!found.isEmpty() && !reassigned.contains(name)) {
+    if (!(found.isEmpty() || reassigned.contains(name))) {
       aliases.put(local, found);
     }
   }
 
-  private void collect(Tree initializer, List<Body.CallFact> found) {
+  private void collect(@Nullable Tree initializer, List<Body.CallFact> found) {
     Tree value = initializer == null ? null : Names.unwrap(initializer);
     if (value instanceof ConditionalExpressionTree conditional) {
       collect(conditional.getTrueExpression(), found);
       collect(conditional.getFalseExpression(), found);
-    } else if (value != null && facts.containsKey(value)) {
-      found.add(facts.get(value));
+      return;
+    }
+    Body.CallFact fact = value == null ? null : facts.get(value);
+    if (fact != null) {
+      found.add(fact);
     }
   }
 
@@ -171,7 +174,7 @@ public final class Mutations {
       return;
     }
     Ty ty = typer.typeOf(receiver, ctx);
-    if (ty.type() == null && Mutability.RECEIVERS.contains(ty.raw())) {
+    if (ty.type() == null && MutableTypes.RECEIVERS.contains(ty.raw())) {
       attach(receiver, how);
     }
   }
@@ -212,10 +215,9 @@ public final class Mutations {
       attach(conditional.getFalseExpression(), how);
       return;
     }
-    List<Body.CallFact> found =
-        facts.containsKey(value) ? List.of(facts.get(value)) : aliased(value);
+    List<Body.CallFact> found = aliased(value);
     for (Body.CallFact fact : found) {
-      fact.mutation = fact.mutation == null ? how : fact.mutation;
+      fact.mutate(how);
     }
     if (found.isEmpty() && value instanceof MethodInvocationTree) {
       pending.putIfAbsent(value, how);

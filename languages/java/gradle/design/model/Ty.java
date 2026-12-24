@@ -1,10 +1,12 @@
 package nitpicker.designfacts.model;
 
-public record Ty(TypeInfo type, String text) {
+import nitpicker.designfacts.syntax.Nullable;
+
+public record Ty(@Nullable TypeInfo type, @Nullable String text) {
   public static final Ty UNKNOWN = new Ty(null, null);
 
   public static Ty of(TypeInfo type) {
-    return new Ty(type, type.simple);
+    return new Ty(type, type.name.simple());
   }
 
   public static Ty text(String text) {
@@ -19,7 +21,7 @@ public record Ty(TypeInfo type, String text) {
     return text == null ? "" : text.substring(text.lastIndexOf('.') + 1);
   }
 
-  public String render() {
-    return type != null ? type.id : text;
+  public @Nullable String render() {
+    return type != null ? type.id() : text;
   }
 }

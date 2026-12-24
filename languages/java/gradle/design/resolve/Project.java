@@ -2,8 +2,9 @@ package nitpicker.designfacts.resolve;
 
 import com.sun.source.tree.*;
 import java.util.*;
-import nitpicker.designfacts.*;
 import nitpicker.designfacts.model.*;
+import nitpicker.designfacts.scope.Site;
+import nitpicker.designfacts.syntax.*;
 
 public final class Project {
   private static final Set<String> MARKER_SUPERS =
@@ -11,8 +12,6 @@ public final class Project {
 
   public final List<TypeInfo> types = new ArrayList<>();
   private final Map<String, List<TypeInfo>> byFqn = new HashMap<>();
-
-  public record Site(TypeInfo owner, Unit unit, Set<String> typeVars) {}
 
   public Project(List<Unit> units) {
     for (Unit unit : units) {
@@ -28,12 +27,12 @@ public final class Project {
     }
   }
 
-  private void register(Unit unit, ClassTree tree, TypeInfo outer) {
+  private void register(Unit unit, ClassTree tree, @Nullable TypeInfo outer) {
     TypeInfo info = new TypeInfo(unit, tree, outer);
     types.add(info);
-    byFqn.computeIfAbsent(info.fqn, key -> new ArrayList<>()).add(info);
+    byFqn.computeIfAbsent(info.name.fqn(), key -> new ArrayList<>()).add(info);
     if (outer != null) {
-      outer.nested.put(info.simple, info);
+      outer.relations.nested.put(info.name.simple(), info);
     }
     for (Tree member : tree.getMembers()) {
       if (member instanceof ClassTree nested) {
@@ -42,7 +41,7 @@ public final class Project {
     }
   }
 
-  public TypeInfo find(String fqn) {
+  public @Nullable TypeInfo find(String fqn) {
     List<TypeInfo> found = byFqn.get(fqn);
     return found != null && found.size() == 1 ? found.get(0) : null;
   }
@@ -52,10 +51,9 @@ public final class Project {
   }
 
   public void link(TypeInfo type) {
-    if (type.linked) {
+    if (!type.relations.startLinking()) {
       return;
     }
-    type.linked = true;
     Tree extension = type.tree.getExtendsClause();
     if (extension != null) {
       linkSuper(type, extension, type.kind() == Tree.Kind.CLASS);
@@ -68,19 +66,19 @@ public final class Project {
   private void linkSuper(TypeInfo type, Tree tree, boolean superclass) {
     TypeInfo resolved = resolveTree(tree, new Site(type.outer, type.unit, Set.of()));
     if (resolved != null) {
-      type.supers.add(resolved);
+      type.relations.supers.add(resolved);
       if (superclass) {
-        type.superclass = resolved;
+        type.relations.extend(resolved);
       }
       return;
     }
     String name = Names.typeText(tree);
-    if (name != null && !MARKER_SUPERS.contains(name.substring(name.lastIndexOf('.') + 1))) {
-      type.externalSupers.add(name);
+    if (!MARKER_SUPERS.contains(name.substring(name.lastIndexOf('.') + 1))) {
+      type.relations.leaveSources(name);
     }
   }
 
-  public TypeInfo memberType(TypeInfo type, String name) {
+  public @Nullable TypeInfo memberType(TypeInfo type, String name) {
     Deque<TypeInfo> queue = new ArrayDeque<>(List.of(type));
     Set<TypeInfo> seen = new HashSet<>();
     while (!queue.isEmpty()) {
@@ -88,25 +86,25 @@ public final class Project {
       if (!seen.add(current)) {
         continue;
       }
-      TypeInfo member = current.nested.get(name);
+      TypeInfo member = current.relations.nested.get(name);
       if (member != null) {
         return member;
       }
       link(current);
-      queue.addAll(current.supers);
+      queue.addAll(current.relations.supers);
     }
     return null;
   }
 
-  public TypeInfo resolveSimple(String name, Site site) {
+  public @Nullable TypeInfo resolveSimple(String name, Site site) {
     if (site.typeVars().contains(name)) {
       return null;
     }
     for (TypeInfo type = site.owner(); type != null; type = type.outer) {
-      if (type.typeVars.contains(name)) {
+      if (type.typeVars().contains(name)) {
         return null;
       }
-      TypeInfo member = type.simple.equals(name) ? type : memberType(type, name);
+      TypeInfo member = type.name.simple().equals(name) ? type : memberType(type, name);
       if (member != null) {
         return member;
       }
@@ -114,7 +112,7 @@ public final class Project {
     return imported(name, site.unit());
   }
 
-  private TypeInfo imported(String name, Unit unit) {
+  private @Nullable TypeInfo imported(String name, Unit unit) {
     String single = unit.single.get(name);
     if (single != null) {
       return find(single);
@@ -123,7 +121,7 @@ public final class Project {
     return known(samePackage) ? find(samePackage) : onDemand(name, unit);
   }
 
-  private TypeInfo onDemand(String name, Unit unit) {
+  private @Nullable TypeInfo onDemand(String name, Unit unit) {
     Set<TypeInfo> candidates = new LinkedHashSet<>();
     for (String base : unit.onDemand) {
       TypeInfo found = find(base + "." + name);
@@ -134,7 +132,7 @@ public final class Project {
     return candidates.size() == 1 ? candidates.iterator().next() : null;
   }
 
-  public TypeInfo resolveQualified(List<String> parts, Site site) {
+  public @Nullable TypeInfo resolveQualified(List<String> parts, Site site) {
     if (parts.isEmpty()) {
       return null;
     }
@@ -152,22 +150,25 @@ public final class Project {
     return null;
   }
 
-  private TypeInfo walk(TypeInfo start, List<String> rest) {
+  private @Nullable TypeInfo walk(TypeInfo start, List<String> rest) {
     TypeInfo current = start;
     for (String part : rest) {
-      current = current == null ? null : memberType(current, part);
+      TypeInfo member = memberType(current, part);
+      if (member == null) {
+        return null;
+      }
+      current = member;
     }
     return current;
   }
 
-  public TypeInfo resolveTree(Tree tree, Site site) {
+  public @Nullable TypeInfo resolveTree(@Nullable Tree tree, Site site) {
     return switch (tree) {
-      case null -> null;
       case IdentifierTree identifier -> resolveSimple(identifier.getName().toString(), site);
       case MemberSelectTree select -> resolveQualified(Names.segments(select), site);
       case ParameterizedTypeTree parameterized -> resolveTree(parameterized.getType(), site);
       case AnnotatedTypeTree annotated -> resolveTree(annotated.getUnderlyingType(), site);
-      default -> null;
+      case null, default -> null;
     };
   }
 }

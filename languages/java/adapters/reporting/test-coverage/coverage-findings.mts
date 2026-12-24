@@ -19,8 +19,9 @@ import {
 } from '../function-locator.mts';
 import { jacocoSourceRoots, kotlinGeneratedFilter } from '../kotlin-reports.mts';
 import { sourceFileOf, sourceLocator } from '../../source-locator/source-locator.mts';
+import { declaredPackage } from '../../../../../core/diff/comparison/moved-names/declared/declared-package.mts';
 import { callUntyped } from '../../typed/java-values.mts';
-import { fieldOf, listOf, textOf, textsOf } from '../../../../../shared/values/readers.mts';
+import { fieldOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
 
 export type Findings = readonly unknown[];
 export type ModuleContext = Readonly<Record<string, unknown>> & {
@@ -47,11 +48,22 @@ export function ifTested(jacoco: unknown, build: (report: unknown) => Findings):
 }
 
 function jacocoFindings(context: ModuleContext, jacoco: unknown): Findings {
-  return textsOf(callUntyped(jacocoSourceRoots, context)).flatMap((sourceRoot) =>
-    findingsIn(callUntyped(ingestJacoco, jacoco, { sourceRoot })).filter((finding) =>
-      inProject(context.projectRoot, fieldOf(finding, 'path')),
-    ),
-  );
+  return findingsIn(callUntyped(ingestJacoco, jacoco, { locate: jacocoLocator(context) }));
+}
+
+function declaredPackageReader(context: ModuleContext): (file: string) => string | undefined {
+  const { projectRoot } = context;
+  const textOfFile = sourceTextReader(projectRoot);
+  const locate = jacocoLocator(context);
+  return (file) => {
+    const text = inProject(projectRoot, file) ? textOfFile(file) : undefined;
+    const name = declaredPackage(text);
+    if (name === undefined) {
+      return undefined;
+    }
+    const owner = callUntyped(locate, name.replaceAll('.', '/'), path.posix.basename(file));
+    return owner === file ? name : undefined;
+  };
 }
 
 function crapFindings(context: ModuleContext, jacoco: unknown, crapLimit: unknown): Findings {
@@ -61,6 +73,7 @@ function crapFindings(context: ModuleContext, jacoco: unknown, crapLimit: unknow
   const structure = structureEntriesOf(jsonFile(file));
   const crap = callUntyped(ingestCrap, structure, jacoco, {
     sourceRoots: context['sourceRoots'],
+    packageOf: declaredPackageReader(context),
     limit: crapLimit,
     sourceText: (entry: unknown) =>
       inProject(projectRoot, fieldOf(entry, 'file'))
