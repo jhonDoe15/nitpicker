@@ -202,7 +202,10 @@ function readResult(folder: string, request: string): Result | undefined {
   return { part: fieldOf(result, 'part'), notices: fieldOf(result, 'notices') };
 }
 
-function takeAhead(request: string): unknown {
+function takeAhead<Part>(
+  request: string,
+  decode: (value: unknown) => Part | undefined,
+): Part | undefined {
   const run = started.take(request);
   stopReuseAhead(partOf(request));
   if (run === undefined) {
@@ -210,15 +213,18 @@ function takeAhead(request: string): unknown {
   }
   try {
     const { result } = settled(run, request);
-    noteStoredNotices(result?.notices);
-    return result?.part;
+    const part = decode(result?.part);
+    if (part !== undefined) {
+      noteStoredNotices(result?.notices);
+    }
+    return part;
   } finally {
     stop(run);
   }
 }
 
 export function takeReuseAhead(request: string): ReusePart | undefined {
-  return reusePartOf(takeAhead(request));
+  return takeAhead(request, reusePartOf);
 }
 
 function settled(run: Started, request: string): Settled {
@@ -270,6 +276,6 @@ export function reviewRulesAhead<Project>(
 ): JavaFinding[] {
   const inputs = { projects, kotlin, policy: reviewPolicy(policy) };
   const request = reviewRequest(projectRoot, inputs);
-  const ahead = request === undefined ? undefined : reviewFindingsOf(takeAhead(request));
+  const ahead = request === undefined ? undefined : takeAhead(request, reviewFindingsOf);
   return ahead ?? compute(projectRoot, inputs);
 }

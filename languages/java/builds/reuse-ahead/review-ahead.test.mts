@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { JavaFinding, JavaPolicy } from '../../adapters/typed/java-values.mts';
+import { withEngineNoticesSync } from '../../../../shared/engine/notices/notice-scope.mts';
 import { reviewRuleFindings } from '../project-wide.mts';
 import { computeAheadPart } from './reuse-ahead-compute.mts';
 import {
@@ -133,13 +134,18 @@ describe('the review rules computed ahead in a child process', () => {
     const request = reviewRequest(root, inputsWith()) ?? '';
     startReuseAhead(
       request,
-      finishedWith(() => ({ stamps: sourceStamps(request), part: {} })),
+      finishedWith(() => ({
+        stamps: sourceStamps(request),
+        part: {},
+        notices: [{ step: 'java-repeats', failed: true }, { step: 'stated-values' }],
+      })),
     );
     const calls: Inputs[] = [];
+    const run = withEngineNoticesSync(() => reviewRulesAhead(root, inputsWith(), inProcess(calls)));
 
-    expect(rules(reviewRulesAhead(root, inputsWith(), inProcess(calls)))).toEqual([
-      'SelfRecursion',
-    ]);
+    expect(rules(run.value)).toEqual(['SelfRecursion']);
+    expect(run.runNotes).toEqual([]);
+    expect(run.failures).toEqual([]);
     expect(calls).toHaveLength(1);
   });
 
