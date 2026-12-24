@@ -53,7 +53,7 @@ describe('hostedTool', () => {
 
   it.each([
     [undefined],
-    ['ErrorProneReport'],
+    ['nitpicker.errorprone.ErrorProneReport'],
     ['toString'],
     ['ArchRules'],
     ['edu.umd.cs.findbugs.FindBugs2'],

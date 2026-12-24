@@ -55,7 +55,7 @@ function expandPiece(context: Context, piece: Piece): Piece[] {
   if ('template' in piece) {
     return piece.template.quasis.flatMap((quasi, index) => {
       const value = piece.template.expressions[index];
-      const cooked = quasi.value.cooked ?? '';
+      const cooked = quasi.value.cooked ?? quasi.value.raw;
       return value === undefined ? [cooked] : [cooked, { value, depth: piece.depth }];
     });
   }

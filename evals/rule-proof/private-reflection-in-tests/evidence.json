@@ -3,7 +3,7 @@
   "comparedWith": "every other engine rule",
   "status": "not-supported",
   "reasons": [
-    "halo-thumbnail-seeded: not checked by the engine: application/src/main/java/run/halo/app/core/attachment/thumbnail/DefaultLocalThumbnailService.java (not-answered), application/src/main/java/run/halo/app/core/attachment/thumbnail/DefaultThumbnailService.java (not-answered), application/src/main/java/run/halo/app/core/attachment/thumbnail/ThumbnailImgTagPostProcessor.java (not-answered), application/src/main/java/run/halo/app/core/attachment/thumbnail/ThumbnailResourceTransformer.java (not-answered), application/src/main/java/run/halo/app/core/attachment/thumbnail/ThumbnailUtils.java (not-answered), application/src/test/java/run/halo/app/core/attachment/thumbnail/DefaultLocalThumbnailServiceTest.java (not-answered), application/src/test/java/run/halo/app/core/attachment/thumbnail/DefaultThumbnailServiceTest.java (not-answered), application/src/test/java/run/halo/app/core/attachment/thumbnail/ThumbnailImgTagPostProcessorTest.java (not-answered), application/src/test/java/run/halo/app/core/attachment/thumbnail/ThumbnailResourceTransformerTest.java (not-answered), application/src/test/java/run/halo/app/core/attachment/thumbnail/ThumbnailUtilsTest.java (not-answered)"
+    "halo-thumbnail-seeded: not checked: application/src/test/java/run/halo/app/core/attachment/thumbnail/DefaultLocalThumbnailServiceTest.java (not-answered)"
   ],
   "counts": {
     "true": 9,
@@ -142,16 +142,7 @@
       "newVsToday": "yes",
       "silentAfterFix": "yes",
       "unread": [
-        "application/src/main/java/run/halo/app/core/attachment/thumbnail/DefaultLocalThumbnailService.java (not-answered)",
-        "application/src/main/java/run/halo/app/core/attachment/thumbnail/DefaultThumbnailService.java (not-answered)",
-        "application/src/main/java/run/halo/app/core/attachment/thumbnail/ThumbnailImgTagPostProcessor.java (not-answered)",
-        "application/src/main/java/run/halo/app/core/attachment/thumbnail/ThumbnailResourceTransformer.java (not-answered)",
-        "application/src/main/java/run/halo/app/core/attachment/thumbnail/ThumbnailUtils.java (not-answered)",
-        "application/src/test/java/run/halo/app/core/attachment/thumbnail/DefaultLocalThumbnailServiceTest.java (not-answered)",
-        "application/src/test/java/run/halo/app/core/attachment/thumbnail/DefaultThumbnailServiceTest.java (not-answered)",
-        "application/src/test/java/run/halo/app/core/attachment/thumbnail/ThumbnailImgTagPostProcessorTest.java (not-answered)",
-        "application/src/test/java/run/halo/app/core/attachment/thumbnail/ThumbnailResourceTransformerTest.java (not-answered)",
-        "application/src/test/java/run/halo/app/core/attachment/thumbnail/ThumbnailUtilsTest.java (not-answered)"
+        "application/src/test/java/run/halo/app/core/attachment/thumbnail/DefaultLocalThumbnailServiceTest.java (not-answered)"
       ]
     }
   ]

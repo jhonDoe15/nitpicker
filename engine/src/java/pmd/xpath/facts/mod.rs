@@ -15,6 +15,7 @@ mod lock_sections;
 mod locks;
 mod polling;
 mod role;
+mod spring;
 
 /// The code that runs as one piece: a method, constructor, initializer or field initializer.
 #[derive(Clone, Default, PartialEq)]
@@ -100,7 +101,10 @@ impl<'a, 't> Machine<'a, 't> {
 
     /// An annotation's full name with the annotations its type carries, two levels deep.
     fn annotation_names(&self, annotation: u32) -> Vec<String> {
-        let Some(name) = self.class_name(self.node_type(annotation)) else { return Vec::new() };
+        self.class_name(self.node_type(annotation)).map_or_else(Vec::new, |name| self.with_carried(name))
+    }
+
+    fn with_carried(&self, name: String) -> Vec<String> {
         let mut found = vec![name];
         let mut at = 0;
         while at < found.len() && found.len() < 16 {
@@ -470,6 +474,8 @@ pub fn call(machine: &Machine, name: &str, arguments: &[Seq], focus: &Focus) -> 
         "nitpicker:inMemoryLock" if names.is_empty() => machine.in_memory_lock(*node),
         "nitpicker:supportClass" if names.is_empty() => machine.support_class(*node),
         "nitpicker:comparesIdentity" if names.is_empty() => machine.compares_identity(*node),
+        "nitpicker:declaresBean" if names.is_empty() => machine.declares_bean(*node),
+        "nitpicker:runsAsync" if names.is_empty() => machine.runs_async(*node),
         "nitpicker:reflectedInTests" if names.is_empty() => machine.reflected_in_tests(*node),
         _ => return None,
     }))

@@ -1,0 +1,1 @@
+rows.sort((a, b) => (a.tags.some((tag) => b.tags.includes(tag)) ? 1 : 0));

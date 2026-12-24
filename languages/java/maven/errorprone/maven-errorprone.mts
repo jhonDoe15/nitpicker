@@ -5,7 +5,7 @@ import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
 import type { JavaEnvironment, JavaSpawn } from '../../adapters/typed/java-values.mts';
 import { javaFiles } from '../maven-lint.mts';
 import { runJava } from '../programs/java-command.mts';
-import { compiledProgram } from '../programs/helper-programs.mts';
+import { compiledProgram, programSources } from '../programs/helper-programs.mts';
 import { fieldOf, numberOr, textsOf } from '../../../../shared/values/readers.mts';
 import type { Classpaths } from '../typed/maven-values.mts';
 import { type ToolClasspaths, resolvedTool } from '../typed/kotlin-types.mts';
@@ -43,6 +43,7 @@ export type ErrorProneContext = {
 const ERROR_PRONE = 'errorprone';
 const ERROR_PRONE_TOOL = 'Error Prone';
 const RUNNER_DIRECTORY = path.join(GRADLE_DIRECTORY, ERROR_PRONE);
+const REPORT_DIRECTORY = path.join(RUNNER_DIRECTORY, 'report');
 const COMPILER_PACKAGES = [
   ...['api', 'file', 'main', 'model', 'parser'],
   ...['processing', 'tree', 'util', 'code', 'comp'],
@@ -215,7 +216,8 @@ function runReport(
   const classes = compiledProgram({
     tool: ERROR_PRONE_TOOL,
     name: 'errorprone-report',
-    sources: [path.join(RUNNER_DIRECTORY, 'ErrorProneReport.java')],
+    sources: programSources(REPORT_DIRECTORY, { recursive: true }),
+    root: REPORT_DIRECTORY,
     version: '1',
     libraries: [],
     cwd: module.basedir,
@@ -229,7 +231,7 @@ function runReport(
     timeoutMs,
     tool: ERROR_PRONE_TOOL,
     classpath: [classes],
-    mainClass: 'ErrorProneReport',
+    mainClass: 'nitpicker.errorprone.ErrorProneReport',
     jvmArgs: [...JVM_FLAGS, ...runnerFlags(timeoutMs)],
     args: [report, path.join(RUNNER_DIRECTORY, 'checks.json'), ...argumentFiles],
     cwd: module.basedir,

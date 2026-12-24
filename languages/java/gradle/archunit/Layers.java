@@ -2,6 +2,7 @@ import com.tngtech.archunit.core.domain.Dependency;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.domain.JavaCodeUnit;
+import com.tngtech.archunit.core.domain.JavaCodeUnitAccess;
 import com.tngtech.archunit.core.domain.JavaField;
 import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.core.domain.JavaModifier;
@@ -11,6 +12,7 @@ import com.tngtech.archunit.core.domain.JavaWildcardType;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Stream;
 
 final class Layers {
   static final String CONTROLLER_REPOSITORY = "spring-controller-repository";
@@ -79,7 +81,9 @@ final class Layers {
       JavaClass raw = type.toErasure();
       types.add(raw);
       if (!raw.getName().equals(CLASS_LITERAL)) {
-        ((JavaParameterizedType) type).getActualTypeArguments().forEach(argument -> collectTypes(argument, types));
+        ((JavaParameterizedType) type)
+            .getActualTypeArguments()
+            .forEach(argument -> collectTypes(argument, types));
       }
     } else if (type instanceof JavaWildcardType) {
       ((JavaWildcardType) type).getUpperBounds().forEach(bound -> collectTypes(bound, types));
@@ -93,10 +97,15 @@ final class Layers {
 
   private static void repositoryDependsOnService(JavaClass type, Roles roles, Set<Found> sink) {
     Set<JavaClass> targets = heldTypes(type);
-    type.getMethodCallsFromSelf().stream()
-        .filter(call -> call.getTarget().resolveMember()
-            .map(method -> !method.getModifiers().contains(JavaModifier.STATIC))
-            .orElse(true))
+    type.getConstructorReferencesFromSelf().forEach(call -> targets.add(call.getTargetOwner()));
+    Stream.<JavaCodeUnitAccess<?>>concat(
+            type.getMethodCallsFromSelf().stream(), type.getMethodReferencesFromSelf().stream())
+        .filter(
+            call ->
+                call.getTarget()
+                    .resolveMember()
+                    .map(method -> !method.getModifiers().contains(JavaModifier.STATIC))
+                    .orElse(true))
         .forEach(call -> targets.add(call.getTargetOwner()));
     for (JavaClass target : targets) {
       if (roles.isService(target) && !Spring.owner(target).equals(Spring.owner(type))) {
@@ -114,7 +123,8 @@ final class Layers {
           .filter(Spring::isEntity)
           .forEach(
               entity ->
-                  Found.add(sink, CONTROLLER_ENTITY, type, method.getName() + ":" + entity.getName()));
+                  Found.add(
+                      sink, CONTROLLER_ENTITY, type, method.getName() + ":" + entity.getName()));
     }
   }
 
@@ -140,20 +150,21 @@ final class Layers {
         Found.add(sink, SERVICE_WEB, type, target.getName());
       }
     }
-    if (!Spring.usesHttpClient(type)) {
-      ownSignatureTypes(type).stream()
-          .filter(Spring::isResponseEntity)
-          .forEach(target -> Found.add(sink, SERVICE_WEB, type, target.getName()));
-    }
+    ownSignatureTypes(type).stream()
+        .filter(Spring::isResponseEntity)
+        .forEach(target -> Found.add(sink, SERVICE_WEB, type, target.getName()));
   }
 
   private static Set<JavaClass> ownSignatureTypes(JavaClass type) {
     Set<JavaClass> types = new LinkedHashSet<>();
-    for (JavaField field : type.getFields()) {
+    Set<JavaCodeUnit> outbound = Outbound.of(type, true);
+    for (JavaField field : outbound.isEmpty() ? type.getFields() : Set.<JavaField>of()) {
       types.addAll(field.getType().getAllInvolvedRawTypes());
     }
     for (JavaCodeUnit codeUnit : type.getCodeUnits()) {
-      types.addAll(signatureTypes(codeUnit));
+      if (!outbound.contains(codeUnit)) {
+        types.addAll(signatureTypes(codeUnit));
+      }
     }
     return types;
   }

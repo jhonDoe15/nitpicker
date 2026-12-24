@@ -1,0 +1,26 @@
+{
+  "fdb9ef73dffd": {
+    "verdict": "true",
+    "reason": "The change adds e-mail and SMS limits, and this getter answers ENABLED for both whatever the stored state is. Three days later the maintainers added the two cases."
+  },
+  "169f82ac67c7": {
+    "verdict": "true",
+    "reason": "A formula over a checkbox property gets the text `Yes` where the boolean arm would give a truth value. The boolean arm even has a note to handle checkbox properties."
+  },
+  "ec9de5204dca": {
+    "verdict": "true",
+    "reason": "The change dispatches both new actions from the Resend settings page, and the reducer returns the old state for them, so nothing is stored."
+  },
+  "4abb32632644": {
+    "verdict": "debatable",
+    "reason": "The new states would send a message without its kind, but nothing in this commit sets them yet."
+  },
+  "40f56a71af82": {
+    "verdict": "debatable",
+    "reason": "The listener drops the new tag, but nothing in this commit sends it yet."
+  },
+  "17386452ce03": {
+    "verdict": "debatable",
+    "reason": "The new provider gets the generic icon while the other three have their own; that may be meant."
+  }
+}

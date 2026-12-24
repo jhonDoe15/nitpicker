@@ -1,0 +1,1 @@
+import { Kysely, sql } from "kysely"; export const f = (db, sort) => { const reader = new Kysely(sort); return reader.selectFrom("asset").limit(10); };
