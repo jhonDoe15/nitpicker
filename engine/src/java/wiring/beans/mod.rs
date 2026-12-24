@@ -153,6 +153,25 @@ fn default_of_accepted(file: &SourceFile, node: Node, class: &str) -> bool {
     false
 }
 
+/// The component that `node` copies with `new`, and what the copy loses.
+fn copy(file: &SourceFile, project: &JavaProject, resolver: &Resolver, node: Node) -> Option<(String, String)> {
+    if node.kind() != "object_creation_expression" || children(node).iter().any(|part| part.kind() == "class_body") {
+        return None;
+    }
+    let written = file.text_of(node.child_by_field_name("type")?).split('<').next().unwrap_or_default();
+    let name = resolver.class_name(node, written)?;
+    if !project.sources.contains_key(&name) || project.sources.get(&name) == Some(&file.path) {
+        return None;
+    }
+    let lost = lost(file, node, &line(&project.index, &name))?;
+    (!builds_beans(file, node) && !default_of_accepted(file, node, simple(&name))).then_some((name, lost))
+}
+
+/// Whether `HandBuiltBean` reports the node.
+pub(super) fn reports(file: &SourceFile, project: &JavaProject, resolver: &Resolver, node: Node) -> bool {
+    !WIRES_BY_HAND.iter().any(|word| file.text.contains(word)) && copy(file, project, resolver, node).is_some()
+}
+
 impl FileRule for HandBuiltBean {
     fn id(&self) -> &'static str {
         ID
@@ -169,19 +188,7 @@ impl FileRule for HandBuiltBean {
         let scope = FileScope::of(file);
         let resolver = Resolver::new(&project.index, file, &scope);
         walk(file.tree.root_node(), |node| {
-            if node.kind() != "object_creation_expression" || children(node).iter().any(|part| part.kind() == "class_body") {
-                return;
-            }
-            let Some(written) = node.child_by_field_name("type") else { return };
-            let written = file.text_of(written).split('<').next().unwrap_or_default();
-            let Some(name) = resolver.class_name(node, written) else { return };
-            if !project.sources.contains_key(&name) || project.sources.get(&name) == Some(&file.path) {
-                return;
-            }
-            let Some(lost) = lost(file, node, &line(&project.index, &name)) else { return };
-            if builds_beans(file, node) || default_of_accepted(file, node, simple(&name)) {
-                return;
-            }
+            let Some((name, lost)) = copy(file, project, &resolver, node) else { return };
             out.push(Finding {
                 file: file.path.clone(),
                 line: file.line(node),

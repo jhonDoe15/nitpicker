@@ -5,6 +5,8 @@
 //! field that Spring or Lombok can fill from outside. Building the project's own class around a client counts as
 //! building the client (see `wrapper`).
 
+mod consumer;
+mod fields;
 mod wrapper;
 
 use crate::engine::finding::Finding;
@@ -111,7 +113,8 @@ fn accepted(file: &SourceFile, body: Node, client: &str) -> bool {
 fn takes_client(file: &SourceFile, member: Node, client: &str) -> bool {
     member.child_by_field_name("parameters").is_some_and(|parameters| {
         children(parameters).iter().any(|parameter| {
-            parameter.child_by_field_name("type").is_some_and(|kind| {
+            let spread = || children(*parameter).into_iter().find(|part| part.is_named() && !matches!(part.kind(), "modifiers" | "variable_declarator"));
+            parameter.child_by_field_name("type").or_else(|| (parameter.kind() == "spread_parameter").then(spread).flatten()).is_some_and(|kind| {
                 let stand_ins = STAND_INS.iter().find(|(of, _)| *of == simple(client)).map_or(&[][..], |(_, names)| names);
                 file.text_of(kind).split(|c: char| !c.is_alphanumeric()).any(|word| word == simple(client) || stand_ins.contains(&word))
             })
@@ -163,10 +166,23 @@ fn assigned<'t>(file: &SourceFile, fields: &HashSet<&str>, member: Node<'t>, val
         }
         let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else { return };
         let written = file.text_of(left);
-        if fields.contains(written.strip_prefix("this.").unwrap_or(written)) {
+        if fields.contains(written.strip_prefix("this.").unwrap_or(written)) && !shadowed(file, member, left) {
             values.push(right);
         }
     });
+}
+
+/// Whether the name written to is a local or a parameter of the member, not the field.
+fn shadowed(file: &SourceFile, member: Node, left: Node) -> bool {
+    if left.kind() != "identifier" {
+        return false;
+    }
+    let mut found = false;
+    walk(member, |node| {
+        found |= matches!(node.kind(), "variable_declarator" | "formal_parameter")
+            && node.child_by_field_name("name").is_some_and(|name| file.text_of(name) == file.text_of(left));
+    });
+    found
 }
 
 fn conditional(node: Node, member: Node) -> bool {
@@ -185,7 +201,9 @@ fn provides(file: &SourceFile, body: Node, client: &str) -> bool {
     children(body).iter().any(|member| {
         member.kind() == "method_declaration"
             && !has_modifier(*member, "private")
-            && member.child_by_field_name("type").is_some_and(|kind| simple(file.text_of(kind)) == simple(client))
+            && member
+                .child_by_field_name("type")
+                .is_some_and(|kind| file.text_of(kind).split(|c: char| !c.is_alphanumeric()).any(|word| word == simple(client)))
     })
 }
 
@@ -229,17 +247,14 @@ impl FileRule for SelfBuiltClient {
             let class_name = class.child_by_field_name("name").map(|name| file.text_of(name)).unwrap_or_default();
             for value in kept(file, body) {
                 let found = match built(file, &resolver, value) {
-                    Some(client) => Some((simple(client).to_string(), client, vec![client.to_string()])),
-                    None => wrapper::of(project, &resolver, value).map(|wrapper| {
-                        let mut names: Vec<String> =
-                            project.index.lineage(&wrapper.class).iter().filter(|name| project.sources.contains_key(*name)).cloned().collect();
-                        names.extend([wrapper.class.clone(), wrapper.client.to_string()]);
-                        (simple(&wrapper.class).to_string(), wrapper.client, names)
-                    }),
+                    Some(client) => Some((simple(client).to_string(), client))
+                        .filter(|_| !accepted(file, body, client) && !provides(file, body, client)),
+                    None => wrapper::of(project, &resolver, value)
+                        .filter(|wrapper| !consumer::replaceable(project, file, &resolver, body, value, wrapper))
+                        .filter(|_| !super::beans::reports(file, project, &resolver, value))
+                        .map(|wrapper| (simple(&wrapper.class).to_string(), wrapper.client)),
                 };
-                let Some((shown, _, _)) = found.filter(|(_, client, names)| {
-                    !class_name.ends_with(simple(client)) && !names.iter().any(|name| accepted(file, body, name) || provides(file, body, name))
-                }) else {
+                let Some((shown, _)) = found.filter(|(_, client)| !class_name.ends_with(simple(client))) else {
                     continue;
                 };
                 out.push(Finding {

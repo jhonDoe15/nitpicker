@@ -75,3 +75,13 @@ fn a_wrapper_counts_when_it_always_builds_its_client() {
     let found = lines(&["chained", "lib"]);
     assert_eq!(found, [("Chains.java".to_string(), 41), ("Chains.java".to_string(), 46)]);
 }
+
+/// Silent: the factory or helper that is called is handed the client, the wrapper's own client is replaced from outside,
+/// the client is passed in afterwards, the wrapper is accepted by a library type, or `HandBuiltBean` reports the copy.
+/// Reported: a setter nobody calls, a client set in an initializer block and a wrapper built through its own builder.
+#[test]
+fn a_wrapper_that_takes_its_client_from_outside_is_left_alone() {
+    let own = [("Tools.java", 93), ("Users.java", 60), ("Users.java", 65), ("Users.java", 70)];
+    let expected: Vec<(String, u64)> = own.iter().map(|(file, line)| (file.to_string(), *line)).collect();
+    assert_eq!(lines(&["outside", "lib"]), expected);
+}
