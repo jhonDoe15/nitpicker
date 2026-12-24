@@ -1,8 +1,9 @@
 package nitpicker.kotlinpsi.facts.lifetimes;
 
-import static nitpicker.kotlinpsi.common.Psi.nameOf;
+import static nitpicker.kotlinpsi.syntax.Psi.nameOf;
 
 import java.util.Set;
+import nitpicker.kotlinpsi.syntax.Nullable;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
 import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil;
 import org.jetbrains.kotlin.lexer.KtTokens;
@@ -81,14 +82,14 @@ final class Joins {
         || expression.getOperationToken() == KtTokens.PLUSEQ;
   }
 
-  private static String holderName(KtExpression target) {
+  private static @Nullable String holderName(KtExpression target) {
     KtExpression subject = target instanceof KtQualifiedExpression
         ? ((KtQualifiedExpression) target).getSelectorExpression()
         : target;
     return nameOf(subject);
   }
 
-  private static boolean holderJoined(String holder, KtCallExpression launch, KtLambdaExpression block) {
+  private static boolean holderJoined(@Nullable String holder, KtCallExpression launch, KtLambdaExpression block) {
     return holder == null || joins(block.getBodyExpression(), holder, launch, block);
   }
 

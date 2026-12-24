@@ -1,6 +1,6 @@
 package nitpicker.kotlinpsi.bodies;
 
-import static nitpicker.kotlinpsi.common.Psi.*;
+import static nitpicker.kotlinpsi.syntax.Psi.*;
 
 import java.util.*;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;

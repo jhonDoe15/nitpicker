@@ -1,9 +1,9 @@
 package nitpicker.kotlinpsi.facts;
 
-import static nitpicker.kotlinpsi.common.Psi.*;
+import static nitpicker.kotlinpsi.syntax.Psi.*;
 
 import java.util.*;
-import nitpicker.kotlinpsi.common.Frame;
+import nitpicker.kotlinpsi.syntax.Frame;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
 import org.jetbrains.kotlin.lexer.KtTokens;
 import org.jetbrains.kotlin.psi.*;
@@ -23,9 +23,9 @@ final class Predicates {
     Frame owner = frame == null ? null : frame.nearest("class");
     List<String> parts = new ArrayList<>();
     if (owner != null) {
-      parts.add((String) owner.data.get("qualified"));
+      parts.add((String) owner.data().get("qualified"));
     }
-    String name = function != null ? (String) function.data.get("name") : propertyAround(at);
+    String name = function != null ? (String) function.data().get("name") : propertyAround(at);
     if (name != null) {
       parts.add(name);
     }

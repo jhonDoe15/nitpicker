@@ -1,16 +1,20 @@
-package nitpicker.kotlinpsi.common;
+package nitpicker.kotlinpsi.syntax;
 
-import static nitpicker.kotlinpsi.common.Psi.clip;
-import static nitpicker.kotlinpsi.common.Psi.m;
+import static nitpicker.kotlinpsi.syntax.Psi.clip;
+import static nitpicker.kotlinpsi.syntax.Psi.m;
 
 import java.util.ArrayList;
 import java.util.List;
-import org.jetbrains.kotlin.psi.*;
+import org.jetbrains.kotlin.psi.KtClassOrObject;
+import org.jetbrains.kotlin.psi.KtNamedFunction;
+import org.jetbrains.kotlin.psi.KtParameter;
+import org.jetbrains.kotlin.psi.KtSuperTypeListEntry;
+import org.jetbrains.kotlin.psi.KtTypeParameter;
 
 public final class Signatures {
   private Signatures() {}
 
-  public static List<Object> typeBounds(List<KtTypeParameter> parameters) {
+  public static @Nullable List<Object> typeBounds(List<KtTypeParameter> parameters) {
     List<Object> bounds = new ArrayList<>();
     for (KtTypeParameter parameter : parameters) {
       bounds.add(m("name", parameter.getName(), "bound", clip(parameter.getExtendsBound())));
@@ -18,11 +22,12 @@ public final class Signatures {
     return bounds.isEmpty() ? null : bounds;
   }
 
-  public static List<Object> genericSupers(KtClassOrObject klass) {
+  public static @Nullable List<Object> genericSupers(KtClassOrObject klass) {
     List<Object> texts = new ArrayList<>();
     for (KtSuperTypeListEntry entry : klass.getSuperTypeListEntries()) {
-      if (entry.getTypeReference() != null && entry.getTypeReference().getText().contains("<")) {
-        texts.add(entry.getTypeReference().getText());
+      String type = entry.getTypeReference().getText();
+      if (type.contains("<")) {
+        texts.add(type);
       }
     }
     return texts.isEmpty() ? null : texts;
