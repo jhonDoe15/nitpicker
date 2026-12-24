@@ -11,7 +11,7 @@ export type EngineHost = {
   readonly exists: (file: string) => boolean;
 };
 
-const ENGINE_OVERRIDE = 'NITPICKER_ENGINE';
+export const ENGINE_OVERRIDE = 'NITPICKER_ENGINE';
 const ENGINE_OFF = 'off';
 
 const PACKAGE_ROOT = fileURLToPath(new URL('../../', import.meta.url));
