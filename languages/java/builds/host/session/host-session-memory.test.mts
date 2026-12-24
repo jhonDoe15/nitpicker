@@ -1,10 +1,14 @@
 import type * as Os from 'node:os';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { affordableHosts } from './host-session.mts';
 
 vi.mock('node:os', async (importOriginal) => {
   const actual = await importOriginal<typeof Os>();
   return { ...actual, totalmem: () => 1024 ** 3 };
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 describe('affordableHosts on a small machine', () => {
@@ -14,6 +18,5 @@ describe('affordableHosts on a small machine', () => {
 
     expect(affordableHosts({ write })).toBeUndefined();
     expect(write).toHaveBeenCalledWith(expect.stringContaining('too little memory'));
-    vi.unstubAllEnvs();
   });
 });

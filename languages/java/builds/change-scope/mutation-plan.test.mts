@@ -178,8 +178,10 @@ describe('mutation in a comparison', () => {
       headPlan(snapshots({ [`${TEST}/PartsTest.java`]: test }, [], parts)),
     ).notices;
 
-    expect(notice?.message).toContain(
-      `not checked in ${MAIN}/Part20.java, ${MAIN}/Part21.java, ${MAIN}/Part22.java and 1 more.`,
+    expect(notice?.message).toBe(
+      'The changed tests reach more than 10 production source files, so weaker tests were not ' +
+        `checked in ${MAIN}/Part20.java, ${MAIN}/Part21.java, ${MAIN}/Part22.java and 1 more. ` +
+        'Run `nitpicker --all` to mutate every class.',
     );
   });
 

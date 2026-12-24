@@ -6,6 +6,7 @@ import { isMultiModule, repositoryChangeKey } from './affected/changed-files.mts
 import { isJvmProductionPath, isJvmTestPath } from './jvm-paths.mts';
 import type { ChangedTests, ComparisonRoots } from './comparison-changes.mts';
 import { fieldOf, textsOf } from '../../../../shared/values/readers.mts';
+import { insideFolder } from '../../../../shared/paths/contained-path.mts';
 
 type ProductionIndex = {
   readonly root: string;
@@ -34,7 +35,7 @@ const TEST_AFFIXES = /^Test(?=[A-Z])|(?:Tests?|IT|ITCase|Specs?)$/gu;
 
 function readText(root: string, file: string): string | undefined {
   try {
-    return readFileSync(path.join(root, file), 'utf8').replace(/^\uFEFF/u, '');
+    return readFileSync(insideFolder(root, file, 'Source file'), 'utf8').replace(/^\uFEFF/u, '');
   } catch (error) {
     if (fieldOf(error, 'code') === 'ENOENT') {
       return undefined;
@@ -118,7 +119,7 @@ export function testedSources(tests: ChangedTests, roots: ComparisonRoots): Test
 }
 
 function contentDigest(root: string, file: string): string {
-  const full = path.join(root, file);
+  const full = insideFolder(root, file, 'Test file');
   return existsSync(full)
     ? createHash('sha256').update(readFileSync(full)).digest('hex')
     : 'absent';

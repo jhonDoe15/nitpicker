@@ -353,10 +353,10 @@ describe('failedCaseEntries of sparse reports', () => {
         '<testsuites><testsuite name="CartTest"><testcase name="adds">' +
           `<failure>${trace}</failure></testcase></testsuite></testsuites>`,
       ),
-    ).toMatchObject([
+    ).toEqual([
       {
         text: 'CartTest.adds: ',
-        detail: { name: 'CartTest.adds', file: 'CartTest.java', line: 7 },
+        detail: { name: 'CartTest.adds', message: '', file: 'CartTest.java', line: 7 },
       },
     ]);
   });

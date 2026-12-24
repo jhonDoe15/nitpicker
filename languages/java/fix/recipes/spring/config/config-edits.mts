@@ -120,8 +120,14 @@ function isListItem(file: ConfigFile, entry: SpringEntry, found: Located): boole
   return file.kind === 'properties' ? INDEXED.test(entry.key) : found.key === undefined;
 }
 
-function linesOf({ first, last }: Located): number[] {
-  return Array.from({ length: last - first + 1 }, (_, offset) => first + offset);
+function markRemoved(
+  removed: Map<number, ConfigItem>,
+  { first, last }: Located,
+  item: ConfigItem,
+): void {
+  for (const offset of Array.from({ length: last - first + 1 }).keys()) {
+    removed.set(first + offset, item);
+  }
 }
 
 type Run = { readonly first: number; last: number };
@@ -199,9 +205,7 @@ function planListItem(
     state.edits.set(item, [replace(file, found.value, quoted(found.value, 'health'))]);
     return;
   }
-  for (const line of linesOf(found)) {
-    state.removed.set(line, item);
-  }
+  markRemoved(state.removed, found, item);
 }
 
 function planGroups(
@@ -235,9 +239,7 @@ function removeLines(
   if (found === undefined) {
     return undefined;
   }
-  for (const line of linesOf(found)) {
-    state.removed.set(line, item);
-  }
+  markRemoved(state.removed, found, item);
   return [];
 }
 

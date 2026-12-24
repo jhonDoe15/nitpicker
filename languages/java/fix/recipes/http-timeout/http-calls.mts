@@ -1,6 +1,7 @@
 import { standingOf, type Source, type SpanEdit } from '../source/java-source.mts';
 import { closing } from '../source/java-text.mts';
 import { escapeRegExp } from '../../../adapters/typed/regex-escape.mts';
+import { textOf } from '../../../../../shared/values/readers.mts';
 
 export type Call = {
   readonly start: number;
@@ -39,7 +40,7 @@ function chainAfter(code: string, close: number): string[] {
     const found = NEXT_CALL.exec(code);
     const end = found === null ? -1 : closing(code, found.index + found[0].length - 1, '()');
     if (found !== null && end !== -1 && pending.length < LIMIT) {
-      names.push(...found.slice(1, 2));
+      names.push(textOf(found[1]));
       pending.push(end + 1);
     }
   }

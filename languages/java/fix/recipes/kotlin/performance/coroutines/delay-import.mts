@@ -1,5 +1,6 @@
 import type { KotlinEdit, ScannedKotlin } from '../../shared/kotlin-scan.mts';
 import { captured } from '../../shared/captured.mts';
+import { largest } from '../../../../../../../shared/lists/lists.mts';
 
 const IMPORT = /^[ \t]*import[ \t]+([\w.`*]+)((?:[^\w.`*\n][^\n]*)?)$/gmu;
 const DELAY = 'kotlinx.coroutines.delay';
@@ -47,7 +48,7 @@ export function delayImport({ code }: ScannedKotlin): DelayImport {
     return { usable: true, edits: [] };
   }
   const later = imports.find(({ name }) => name > DELAY);
-  const last = Math.max(...imports.map(({ end }) => end));
+  const last = largest(imports.map(({ end }) => end));
   const edit =
     later === undefined
       ? { start: last, end: last, text: `\nimport ${DELAY}` }

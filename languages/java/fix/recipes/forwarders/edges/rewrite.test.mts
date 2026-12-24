@@ -26,13 +26,16 @@ class Page {
 describe('rewriting the callers of a forwarding wrapper', () => {
   it('works in the default package', () => {
     const bare = (source: string) => source.replace('package shop;\n\n', '');
+    const page = bare(PAGE.replace('package web;\n\nimport shop.Facade;', ''));
     const result = run({
       'src/main/java/Strings.java': bare(TARGET),
       'src/main/java/Facade.java': bare(facade(WRAPPER)),
-      'src/main/java/Page.java': bare(PAGE.replace('package web;\n\nimport shop.Facade;', '')),
+      'src/main/java/Page.java': page,
     });
 
-    expect(result.read('src/main/java/Page.java')).toContain('return Strings.trim("a");');
+    expect(result.read('src/main/java/Page.java')).toBe(
+      page.replace('Facade.trim', 'Strings.trim'),
+    );
     expect(result.read('src/main/java/Facade.java')).toBe(bare(facade('')));
   });
 
@@ -58,8 +61,12 @@ describe('rewriting the callers of a forwarding wrapper', () => {
     const target = TARGET.replace('final class', 'public interface');
     const result = run({ [STRINGS]: target, [FACADE]: facade(WRAPPER), [CALLER]: PAGE });
 
-    expect(result.read(CALLER)).toContain('import shop.Strings;\n');
-    expect(result.read(CALLER)).toContain('return Strings.trim("a");');
+    expect(result.read(CALLER)).toBe(
+      PAGE.replace('import shop.Facade;', 'import shop.Strings;').replace(
+        'Facade.trim',
+        'Strings.trim',
+      ),
+    );
   });
 
   it('accepts a wrapper and a target without any reference type', () => {
@@ -126,8 +133,12 @@ describe('rewriting the callers of a forwarding wrapper', () => {
     const caller = PAGE.replace('Facade.trim("a")', 'Facade.trim("a") + Facade.pad("b")');
     const result = run({ [STRINGS]: target, [FACADE]: facade(WRAPPER + pad), [CALLER]: caller });
 
-    expect(result.read(CALLER)).toContain('return Strings.trim("a") + Strings.pad("b");');
-    expect(result.read(CALLER).match(/import shop\.Strings;/gu)).toHaveLength(1);
+    expect(result.read(CALLER)).toBe(
+      PAGE.replace('import shop.Facade;', 'import shop.Strings;').replace(
+        'Facade.trim("a")',
+        'Strings.trim("a") + Strings.pad("b")',
+      ),
+    );
     expect(result.read(FACADE)).toBe(facade(''));
   });
 });
@@ -155,8 +166,9 @@ final class Names {
   it('moves the callers inside its class', () => {
     const result = run({ [NAMES]: names }, SHIM_RULE);
 
-    expect(result.read(NAMES)).toContain('return format("a");');
-    expect(result.read(NAMES)).not.toContain('legacy');
+    const shim =
+      '  @Deprecated\n  static String legacy(String text) {\n    return format(text);\n  }\n\n';
+    expect(result.read(NAMES)).toBe(names.replace('legacy("a")', 'format("a")').replace(shim, ''));
   });
 
   it('stays when another class calls it', () => {

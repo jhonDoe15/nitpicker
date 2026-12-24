@@ -90,7 +90,9 @@ describe('repositoryTypes declarations', () => {
     expect(hasBatchCalls('R')).toBe(true);
   });
   it('stops following supertypes after four levels', () => {
-    const chain = [1, 2, 3, 4, 5].map((level) => `interface R${level} : R${level - 1}\n`);
+    const chain = [1, 2, 3, 4, 5].map(
+      (level) => `interface R${String(level)} : R${String(level - 1)}\n`,
+    );
     const hasBatchCalls = known({
       'R.kt': `interface R0 : JpaRepository<A, Long>\n\n\n\n\n\n${chain.join('\n\n\n\n\n\n')}`,
     });

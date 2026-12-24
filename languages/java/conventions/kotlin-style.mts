@@ -201,7 +201,8 @@ function projectChoices(detected: Detected, configRoot: () => ConfigRoot): Choic
   const readers = listedReaders(detected);
   const roots = readers.length === 0 ? [] : [configRoot()];
   const built = formatter === KTFMT ? ktfmtBuildChoices(declaredStyle(facts, buildFacts)) : {};
-  return Object.assign(built, ...roots.flatMap((root) => readers.map((read) => read(root))));
+  const read = roots.flatMap((root) => readers.map((reader) => reader(root)));
+  return Object.fromEntries([built, ...read].flatMap((choices) => Object.entries(choices)));
 }
 
 function formatters({

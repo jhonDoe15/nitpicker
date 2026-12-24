@@ -481,6 +481,12 @@ describe('a failed lint compile that reports no error line', () => {
     }).filter((finding) => finding.rule === 'lint-not-run');
 
     expect(notRun).toHaveLength(1);
-    expect(notRun[0]?.message).toContain('(javac exited with an error)');
+    expect(notRun[0]?.message).toBe(
+      'No javac lint report from the lint compile (javac exited with an error), so raw types, ' +
+        'unchecked operations, deprecated calls and redundant casts were not checked. Fix what ' +
+        'that compile reports (the main sources, the compile class path and Lombok). If this is ' +
+        String.raw`intended, add {"rule":"javac/lint-not-run","paths":["\\*\\*"],"reason":"..."} ` +
+        'to "exceptions" in nitpicker.config.json.',
+    );
   });
 });

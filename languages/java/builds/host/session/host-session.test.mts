@@ -112,9 +112,12 @@ describe('startToolHosts', () => {
   it('runs without hosts when the hosts directory belongs to another user', () => {
     const uid = vi.spyOn(process, 'getuid').mockReturnValue(-1);
 
-    expect(startToolHosts(request(3))).toBeUndefined();
-    expect(warnings.mock.calls.map(([text]) => String(text)).join('')).toContain(
-      'is not a private directory owned by this user',
+    const run = request(3);
+
+    expect(startToolHosts(run)).toBeUndefined();
+    expect(warnings).toHaveBeenLastCalledWith(
+      'nitpicker: Java tools run in separate JVMs per module (tool hosting is off: ' +
+        `${path.join(run.work, 'hosts')} is not a private directory owned by this user)\n`,
     );
     uid.mockRestore();
   });
@@ -141,10 +144,10 @@ describe('stopAllHosts', () => {
   it('forgets the hosts that left a ready file and keeps every other file', () => {
     const { work } = request(2);
     writeFileSync(path.join(work, 'a.ready'), '999999999');
-    writeFileSync(path.join(work, 'config.json'), '{}');
+    writeFileSync(path.join(work, HOST_CONFIG_FILE), '{}');
 
     stopAllHosts(work);
 
-    expect(readdirSync(work)).toEqual(['config.json']);
+    expect(readdirSync(work)).toEqual([HOST_CONFIG_FILE]);
   });
 });

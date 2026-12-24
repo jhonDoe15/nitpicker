@@ -141,7 +141,10 @@ function checkstyleCheck(
   const [name, { category }] = required(
     Object.entries(texts.rules)
       .filter(([check]) => module.startsWith(check))
-      .sort(([first], [second]) => second.length - first.length)[0],
+      .reduce<[string, CheckstyleText] | undefined>(
+        (best, entry) => (best === undefined || entry[0].length > best[0].length ? entry : best),
+        undefined,
+      ),
     `check for ${rule} in the Checkstyle ${texts.version} snapshot`,
   );
   return { name, category };

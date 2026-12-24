@@ -24,11 +24,16 @@ describe('the module manifests of a Maven run', () => {
       JSON.stringify({ sourceRoots: ['src/main/java'] }),
     );
 
-    expect(mavenReportProjects(root, [root], REPORT_DIRECTORY)).toMatchObject([
+    expect(mavenReportProjects(root, [root], REPORT_DIRECTORY)).toEqual([
       {
         qualifier: '',
         reportRoot: path.join(root, REPORT_DIRECTORY),
         sourceRoots: ['src/main/java'],
+        kotlinSourceRoots: [],
+        testSourceRoots: [],
+        kotlinTestSourceRoots: [],
+        kotlinExcludedFiles: [],
+        resourceRoots: [],
       },
     ]);
   });

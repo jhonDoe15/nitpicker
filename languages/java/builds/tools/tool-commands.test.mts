@@ -32,8 +32,10 @@ describe('running tool-commands as a program', () => {
       process.argv = argv;
     }
 
-    expect(JSON.parse(readFileSync(path.join(root, 'command.json'), 'utf8'))).toMatchObject({
+    expect(JSON.parse(readFileSync(path.join(root, 'command.json'), 'utf8'))).toEqual({
+      launcher: path.join(import.meta.dirname, '..', '..', 'gradle', 'CpdReport.java'),
       args: ['/r/cpd.xml', '/p'],
+      accept: { exits: [0], report: '/r/cpd.xml', reportPattern: String.raw`<pmd-cpd[\s/>]` },
     });
   });
 });

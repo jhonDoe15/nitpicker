@@ -10,7 +10,9 @@ import { HOSTS_VARIABLE } from '../config/host-environment.config.mts';
 import { PENDING_FILE } from './gradle-hosts.mts';
 import { answer } from './host-job.mts';
 
-const connect = vi.hoisted(() => vi.fn());
+const connect = vi.hoisted(() =>
+  vi.fn<(command: string, args: string[], options: object) => unknown>(),
+);
 
 vi.mock('node:child_process', async (importOriginal) => {
   const actual = await importOriginal<typeof ChildProcess>();
@@ -114,8 +116,21 @@ describe('answer in a run with hosts', () => {
       stdoutFile: '/out.txt',
     };
 
-    expect(answer('tool', tool)).toMatchObject({ hosted: true, status: 2 });
-    expect(textOf(fieldOf(connect.mock.calls[0]?.[2], 'input'))).toContain('/out.txt');
+    expect(answer('tool', tool)).toEqual({
+      hosted: true,
+      status: 2,
+      stdout: 'out',
+      stderr: 'err',
+    });
+    const input = textOf(fieldOf(connect.mock.calls[0]?.[2], 'input'));
+    expect(fieldOf(parseJson(input), 'request')).toEqual([
+      'tool',
+      'warm',
+      'jdeps',
+      directory,
+      '/out.txt',
+      '-s',
+    ]);
   });
 
   it('writes the host configuration when the build asks it to prepare', () => {
@@ -124,8 +139,9 @@ describe('answer in a run with hosts', () => {
     const reply = answer('prepare', { libraries: [], java: path.join(java, 'java') });
 
     expect(reply).toEqual({ hosted: true, status: 0, stdout: '', stderr: '' });
-    expect(parseJson(readFileSync(path.join(directory, HOST_CONFIG_FILE), 'utf8'))).toMatchObject({
+    expect(parseJson(readFileSync(path.join(directory, HOST_CONFIG_FILE), 'utf8'))).toEqual({
       owner: 41,
+      classpath: expect.any(String),
       maxHosts: 5,
     });
     expect(existsSync(path.join(directory, `${HOST_CONFIG_FILE}.${String(process.pid)}`))).toBe(

@@ -94,7 +94,7 @@ describe('the supervisor of a reuse facts run', () => {
     expect(() => {
       vi.advanceTimersByTime(HEARTBEAT_MS);
     }).toThrow('exited');
-    expect(spawned.kill).toHaveBeenCalled();
+    expect(spawned.kill).toHaveBeenCalledWith();
   });
 
   it('stops the computing process when the folder of the run is removed', async () => {
@@ -106,6 +106,6 @@ describe('the supervisor of a reuse facts run', () => {
     expect(() => {
       vi.advanceTimersByTime(HEARTBEAT_MS);
     }).toThrow('The folder of the reuse facts run is gone');
-    expect(spawned.kill).toHaveBeenCalled();
+    expect(spawned.kill).toHaveBeenCalledWith();
   });
 });

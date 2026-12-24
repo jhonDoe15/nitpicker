@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { containedPath } from '../../../../../shared/paths/contained-path.mts';
+import { containedPath, insideFolder } from '../../../../../shared/paths/contained-path.mts';
 import { HOST_MAIN_CLASS } from './host-config.mts';
 import { attempt, valueOr } from '../../../../../shared/values/attempt/attempt.mts';
 
@@ -38,7 +38,8 @@ export function isAlive(pid: number | undefined): boolean {
 }
 
 function commandOf(pid: number): string {
-  const proc = attempt(() => readFileSync(path.join(PROC, String(pid), 'cmdline'), 'utf8'));
+  const commandLine = path.join(String(pid), 'cmdline');
+  const proc = attempt(() => readFileSync(insideFolder(PROC, commandLine, 'Process file'), 'utf8'));
   if (proc.ok) {
     return proc.value;
   }

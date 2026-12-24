@@ -1,4 +1,3 @@
-import { fieldOf } from '../../../../shared/values/readers.mts';
 import type { CouplingFeatures } from '../../adapters/metrics/java-coupling-types.mts';
 import { readCouplingFindings, parseJdeps } from '../../adapters/metrics/java-coupling.mts';
 import { readFeatureGraph } from '../../adapters/features/feature-findings.mts';

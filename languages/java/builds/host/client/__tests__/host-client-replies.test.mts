@@ -1,13 +1,16 @@
 import type * as ChildProcess from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fieldOf, parseJson, textOf, textsOf } from '../../../../../../shared/values/readers.mts';
 import { HOST_CONFIG_FILE, type HostedTool, PLAIN_TOOL } from '../../config/host-config.mts';
 import { type HostedRun, hostedRun } from '../host-client.mts';
+import { temporaryTrees } from '../../../../test-support/temporary-trees.mts';
 
-const connect = vi.hoisted(() => vi.fn());
+const connect = vi.hoisted(() =>
+  vi.fn<(command: string, args: string[], options: object) => unknown>(),
+);
 
 vi.mock('node:child_process', async (importOriginal) => {
   const actual = await importOriginal<typeof ChildProcess>();
@@ -24,21 +27,15 @@ const ALLOWED: Readonly<Record<string, HostedTool>> = {
   'probe.Probe': PLAIN_TOOL,
   'probe.Fresh': { paths: 'resolved', loader: 'fresh' },
 };
-const roots: string[] = [];
+const trees = temporaryTrees('nitpicker-replies-');
 
 afterAll(() => {
   vi.unstubAllEnvs();
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  trees.cleanup();
 });
 
-function temporary(prefix: string): string {
-  const root = mkdtempSync(path.join(tmpdir(), prefix));
-  roots.push(root);
-  return root;
-}
-
 function fakeJava(): string {
-  const file = path.join(temporary('nitpicker-replies-java-'), 'java');
+  const file = path.join(trees.tree(), 'java');
   writeFileSync(file, `#!/bin/sh\necho 'openjdk version "21.0.1"' >&2\n`);
   chmodSync(file, 0o755);
   return file;
@@ -49,8 +46,8 @@ let trace = '';
 beforeEach(() => {
   connect.mockReset();
   vi.unstubAllEnvs();
-  vi.stubEnv('XDG_CACHE_HOME', temporary('nitpicker-replies-cache-'));
-  const directory = path.join(temporary('nitpicker-replies-run-'), 'hosts');
+  vi.stubEnv('XDG_CACHE_HOME', trees.tree());
+  const directory = path.join(trees.tree(), 'hosts');
   mkdirSync(directory, { mode: 0o700 });
   chmodSync(directory, 0o700);
   writeFileSync(
@@ -78,10 +75,13 @@ describe('the reply of a hosted run', () => {
   it('carries the status and output of the tool', () => {
     answers({ kind: 'result', status: 3, stdout: 'out', stderr: 'err' });
 
-    expect(hostedRun(run(), 1000, ALLOWED)).toMatchObject({
-      status: 3,
+    expect(hostedRun(run(), 1000, ALLOWED)).toEqual({
+      pid: 0,
+      output: [null, 'out', 'err'],
       stdout: 'out',
       stderr: 'err',
+      status: 3,
+      signal: null,
     });
     expect(readFileSync(trace, 'utf8')).toBe('hosted probe.Probe\n');
   });
@@ -98,10 +98,15 @@ describe('the reply of a hosted run', () => {
   it('is a killed spawn when the shared JVM stopped under the tool', () => {
     answers({ kind: 'crashed' });
 
-    expect(hostedRun(run(), 1000, ALLOWED)).toMatchObject({
-      signal: 'SIGKILL',
+    const stderr = 'the shared tool JVM stopped while it ran the tool';
+
+    expect(hostedRun(run(), 1000, ALLOWED)).toEqual({
+      pid: 0,
+      output: [null, '', stderr],
       stdout: '',
-      stderr: 'the shared tool JVM stopped while it ran the tool',
+      stderr,
+      status: null,
+      signal: 'SIGKILL',
     });
   });
 
@@ -125,7 +130,18 @@ describe('the reply of a hosted run', () => {
       error: Object.assign(new Error('spawnSync ETIMEDOUT'), { code: 'ETIMEDOUT' }),
     });
 
-    expect(hostedRun(run(), 1000, ALLOWED)).toMatchObject({ signal: 'SIGTERM' });
+    const result = hostedRun(run(), 1000, ALLOWED);
+
+    expect(result).toEqual({
+      pid: 0,
+      output: [null, '', ''],
+      stdout: '',
+      stderr: '',
+      status: null,
+      signal: 'SIGTERM',
+      error: expect.any(Error),
+    });
+    expect(fieldOf(result?.error, 'code')).toBe('ETIMEDOUT');
   });
 });
 

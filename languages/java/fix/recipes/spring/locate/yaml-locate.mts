@@ -100,7 +100,7 @@ function pairParts(text: string, indent: number, end: number): Parts | undefined
   return { indent, key, name, value: valueSpan(text, skipSpaces(text, colon + 1), end) };
 }
 
-function valueFits(entry: LocateEntry, raw: string, flow: boolean | undefined): boolean {
+function valueFits(entry: LocateEntry, raw: string, flow: boolean): boolean {
   return flow ? entry.list : !entry.list && unquote(raw) === entry.value;
 }
 
@@ -117,7 +117,7 @@ function consistent(
     return entry.list && unquote(raw) === entry.value;
   }
   const named = entry.key === parts.name || entry.key.endsWith(`.${parts.name}`);
-  return named && valueFits(entry, raw, parts.value.flow);
+  return named && valueFits(entry, raw, parts.value.flow === true);
 }
 
 export function yamlAt(

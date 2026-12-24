@@ -9,6 +9,7 @@ import { kotlinRecipe } from '../shared/kotlin-recipe.mts';
 import { closingIndex, escapeRegExp, splitArguments } from '../shared/kotlin-scan.mts';
 import type { KotlinEdit, KotlinFound } from '../shared/kotlin-scan.mts';
 import { removalSpan } from '../../shared/spans.mts';
+import { largest } from '../../../../../../shared/lists/lists.mts';
 
 const RULE = 'RetryInTest';
 const JUPITER_TEST = 'org.junit.jupiter.api.Test';
@@ -61,7 +62,7 @@ function dropArgument({ code, open, wanted, bare }: Drop): KotlinEdit | undefine
   const next = trimmed[index + 1];
   const previous = trimmed.slice(0, index).map(({ end }) => end);
   return next === undefined
-    ? { start: Math.max(...previous), end: part.end, text: '' }
+    ? { start: largest(previous), end: part.end, text: '' }
     : { start: part.start, end: next.start, text: '' };
 }
 

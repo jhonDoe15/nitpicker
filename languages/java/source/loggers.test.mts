@@ -187,13 +187,30 @@ describe('a log call the source does not finish', () => {
   it('ends the text at the arguments when the lambda after them is never closed', () => {
     const [call] = logCalls('log.atError("x") { message =');
 
-    expect(call).toMatchObject({ text: 'log.atError("x")', lambda: undefined });
+    expect(call).toEqual({
+      index: 0,
+      receiver: 'log',
+      level: 'atError',
+      open: 11,
+      close: 15,
+      args: ['"x"'],
+      text: 'log.atError("x")',
+    });
   });
 
   it('does not treat a level-less `log` block as a failure', () => {
     const [call] = logCalls('logger.log { "started" }');
 
-    expect(call).toMatchObject({ args: [] });
+    expect(call).toEqual({
+      index: 0,
+      receiver: 'logger',
+      level: 'log',
+      open: 11,
+      close: 23,
+      lambda: { open: 11, close: 23 },
+      args: [],
+      text: 'logger.log { "started" }',
+    });
     expect(isFailureCall({ level: 'log', args: [] })).toBe(false);
   });
 });

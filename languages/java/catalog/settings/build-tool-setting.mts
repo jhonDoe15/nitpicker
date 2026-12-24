@@ -5,6 +5,7 @@ import { validateJvmSection } from './jvm-section.mts';
 import { GRADLE_BUILD_FILES, JAVA_BUILD_TOOLS } from '../java-build.mts';
 import { BINARY_NAME } from './spring-roles.mts';
 import { fieldOf, fieldsOf, optionalText, textOf } from '../../../../shared/values/readers.mts';
+import { insideFolder } from '../../../../shared/paths/contained-path.mts';
 
 const BUILD_TOOL = 'buildTool';
 const ANALYZE_GENERATED = 'analyzeGeneratedSources';
@@ -43,7 +44,10 @@ function isBinaryNameList(value: unknown): boolean {
 export function rejectMissingConfiguredBuild(config: unknown, projectRoot: string): void {
   const tool = optionalText(fieldOf(fieldOf(config, 'java'), BUILD_TOOL));
   const files = BUILD_FILES[tool ?? ''] ?? [];
-  if (tool === undefined || files.some((name) => existsSync(path.join(projectRoot, name)))) {
+  if (
+    tool === undefined ||
+    files.some((name) => existsSync(insideFolder(projectRoot, name, 'Build file')))
+  ) {
     return;
   }
   const other = JAVA_BUILD_TOOLS.find((name) => name !== tool);

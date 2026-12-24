@@ -1,6 +1,6 @@
 import type * as Fs from 'node:fs';
 import { spawn } from 'node:child_process';
-import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { HOST_MAIN_CLASS } from './host-config.mts';
 import { isHostProcess } from './host-files.mts';
 
@@ -14,6 +14,10 @@ vi.mock('node:fs', async (importOriginal) => {
   };
 });
 
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
 describe('isHostProcess without /proc', () => {
   it('knows no host when there is no ps either', () => {
     const host = spawn('sh', ['-c', 'read _', HOST_MAIN_CLASS], {
@@ -21,7 +25,6 @@ describe('isHostProcess without /proc', () => {
     });
     onTestFinished(() => {
       host.kill('SIGKILL');
-      vi.unstubAllEnvs();
     });
     vi.stubEnv('PATH', '');
 

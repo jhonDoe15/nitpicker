@@ -71,8 +71,8 @@ describe('the production files a changed test reaches', () => {
   it('key a deleted changed test as absent', () => {
     const root = repository({});
 
-    expect(changedTestsKey({ touchedPaths: [`${TEST}/GoneTest.java`], headRoot: root })).toContain(
-      `["${TEST}/GoneTest.java","absent"]`,
+    expect(changedTestsKey({ touchedPaths: [`${TEST}/GoneTest.java`], headRoot: root })).toBe(
+      JSON.stringify({ tests: [[`${TEST}/GoneTest.java`, 'absent']], reached: [] }),
     );
   });
 });

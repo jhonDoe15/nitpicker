@@ -6,6 +6,7 @@ import { type ComparisonRoots, comparisonRoots, readChangedFiles } from '../comp
 import { ancestorDirectories as untypedAncestorDirectories } from '../../../../../shared/filesystem.mts';
 import type { JavaFinding, JavaPolicy } from '../../../adapters/typed/java-values.mts';
 import { listOf, textOf, textsOf } from '../../../../../shared/values/readers.mts';
+import { insideFolder } from '../../../../../shared/paths/contained-path.mts';
 
 type ChangedFilesRun = { readonly policy?: JavaPolicy | undefined };
 
@@ -42,12 +43,13 @@ function insideModule(root: string, directory: string): boolean {
 function ownedOnBothSides(file: string, roots: ComparisonRoots): boolean {
   const sides = [roots.base, roots.head];
   if (BUILD_FILE.test(path.basename(file))) {
-    return sides.every((root) => existsSync(path.join(root, file)));
+    return sides.every((root) => existsSync(insideFolder(root, file, 'Changed file')));
   }
   const directory = path.dirname(file);
   return sides.every(
     (root) =>
-      existsSync(path.join(root, directory)) || insideModule(root, path.join(root, directory)),
+      existsSync(path.dirname(insideFolder(root, file, 'Changed file'))) ||
+      insideModule(root, path.join(root, directory)),
   );
 }
 

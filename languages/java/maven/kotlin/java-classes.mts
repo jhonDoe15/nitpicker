@@ -1,6 +1,7 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { messageOf } from '../../../../shared/values/readers.mts';
+import { insideFolder } from '../../../../shared/paths/contained-path.mts';
 
 const CONSTANT_SIZES = new Map([
   [3, 4],
@@ -135,7 +136,8 @@ export function copyJavaClasses(classDirectory: string, target: string): string[
   }
   const copied = classFilesIn(classDirectory).filter(isJavaClass);
   for (const file of copied) {
-    const destination = path.join(target, path.relative(classDirectory, file));
+    const relative = path.relative(classDirectory, file);
+    const destination = insideFolder(target, relative, 'Copied class file');
     mkdirSync(path.dirname(destination), { recursive: true });
     copyFileSync(file, destination);
   }

@@ -5,6 +5,7 @@ import { exceptedOf, GENERATED } from '../logic/tree-fix-recipe.mts';
 import { projectTexts } from '../source/project-sources.mts';
 import { gradleFix, type GradleGroup, type Planned, type TestClassFile } from './gradle-task.mts';
 import { COLLECTED_NAME, FAILSAFE_NAME, mavenRename, simpleName } from './maven-rename.mts';
+import { textOf } from '../../../../../shared/values/readers.mts';
 
 type Module = { readonly prefix: string; readonly set: string };
 type ModuleClass = TestClassFile & { readonly module: Module };
@@ -16,9 +17,7 @@ const GRADLE_FILES = ['build.gradle.kts', 'build.gradle'];
 
 function moduleOf(name: string): Module | undefined {
   const found = TEST_FILE.exec(name);
-  return found === null
-    ? undefined
-    : { prefix: found.slice(1, 2).join(''), set: found.slice(2, 3).join('') };
+  return found === null ? undefined : { prefix: textOf(found[1]), set: textOf(found[2]) };
 }
 
 function isTestClass({ path, text }: TestClassFile): boolean {

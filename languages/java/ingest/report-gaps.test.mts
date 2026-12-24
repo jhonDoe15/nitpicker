@@ -74,7 +74,10 @@ describe('a JaCoCo report with attributes left out, read for CRAP', () => {
     const { findings } = ingestCrapFunctions([fn], xml, { unknownMessage: 'unknown', limit: 1 });
 
     expect(findings).toHaveLength(1);
-    expect(findings[0]?.message).toContain('unknown');
+    expect(findings[0]?.message).toBe(
+      'unknown If this is intended, add {"rule":"crap-coverage-unknown","paths":["A.java"],' +
+        '"function":"run","reason":"..."} to "exceptions" in nitpicker.config.json.',
+    );
   });
 
   it('reads complexity from a structure entry and its name after the last dot', () => {
@@ -129,9 +132,10 @@ describe('a PIT report with fields left out', () => {
   it('counts an unknown status and skips a mutant without a class', () => {
     const complete = '<mutatedClass>a.B</mutatedClass><sourceFile>B.java</sourceFile>';
 
-    expect(fields(ingestPit(report(complete)).findings, 'identity').flat()).toContain(
+    expect(fields(ingestPit(report(complete)).findings, 'identity').flat()).toEqual([
+      'B||unknown|#1',
       'status:Unknown',
-    );
+    ]);
     expect(ingestPit(report('<sourceFile>B.java</sourceFile>')).findings).toEqual([]);
   });
 });

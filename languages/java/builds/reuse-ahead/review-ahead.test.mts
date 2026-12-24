@@ -359,6 +359,14 @@ describe('requestOf', () => {
   it('reads a project that gives no qualifier as the root project', () => {
     const request = JSON.stringify({ projects: [{ published: true }] });
 
-    expect(requestOf(request).projects).toMatchObject([{ qualifier: '', published: true }]);
+    expect(requestOf(request).projects).toEqual([
+      {
+        qualifier: '',
+        sourceRoots: [],
+        kotlinSourceRoots: [],
+        kotlinExcludedFiles: [],
+        published: true,
+      },
+    ]);
   });
 });

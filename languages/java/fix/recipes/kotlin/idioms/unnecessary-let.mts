@@ -51,7 +51,7 @@ function memberAccess(body: string, safe: string, receiver: string): string | un
     return undefined;
   }
   const { optional, member } = found;
-  if (!isPlainChain(member) || !(safe === '' || singleSegment(member))) {
+  if (!(isPlainChain(member) && (safe === '' || singleSegment(member)))) {
     return undefined;
   }
   const nullSafe = safe === '' && optional === '' ? '.' : '?.';

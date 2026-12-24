@@ -19,6 +19,7 @@ import { removeQuietly } from '../../../../shared/values/cleanup/remove-quietly.
 import { hostedToolSpawn } from '../host/client/host-tools.mts';
 import { callUntyped } from '../../adapters/typed/java-values.mts';
 import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
+import { insideFolder } from '../../../../shared/paths/contained-path.mts';
 
 const MODULE_INFO = 'module-info.class';
 
@@ -113,7 +114,7 @@ function runJdeps(context: JdepsCommand): void {
   const staged = mkdtempSync(path.join(tmpdir(), 'nitpicker-jdeps-'));
   try {
     const directories = context.directories.map((directory, index) => {
-      const target = path.join(staged, String(index));
+      const target = insideFolder(staged, String(index), 'Staged classes');
       cpSync(directory, target, {
         recursive: true,
         filter: (file) => path.basename(file) !== MODULE_INFO,

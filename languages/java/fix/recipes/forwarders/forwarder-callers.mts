@@ -65,16 +65,16 @@ function mentions(forwarder: Forwarder, source: Source): string | undefined {
 }
 
 type Found = {
+  readonly resolved: Resolved;
   readonly calls: readonly Call[];
   readonly problem: string | undefined;
-  readonly need: ReturnType<typeof importNeed> | 'none';
+  readonly need: ReturnType<typeof importNeed>;
 };
 
 function reasonAgainst(
   forwarder: Forwarder,
-  resolved: Resolved,
   source: Source,
-  { calls, problem, need }: Found,
+  { resolved, calls, problem, need }: Found,
 ): string | undefined {
   const unreachable = calls.some((call) => !accessibleFrom(resolved, source, call.at));
   return (
@@ -96,7 +96,7 @@ function scanSource(forwarder: Forwarder, resolved: Resolved, source: Source): S
   const calls = classified.filter((item): item is Call => typeof item === 'object');
   const problem = classified.find((item) => typeof item === 'string');
   const need = calls.length === 0 ? 'none' : importNeed(forwarder, resolved, source);
-  const reason = reasonAgainst(forwarder, resolved, source, { calls, problem, need });
+  const reason = reasonAgainst(forwarder, source, { resolved, calls, problem, need });
   if (reason !== undefined) {
     return { declined: reason };
   }

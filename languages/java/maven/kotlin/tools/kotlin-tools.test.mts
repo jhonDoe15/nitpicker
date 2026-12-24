@@ -5,7 +5,7 @@ import { temporaryTrees } from '../../../test-support/temporary-trees.mts';
 import { spawnResult } from '../../../adapters/test-support/spawn-result.mts';
 import type { JavaSpawn } from '../../../adapters/typed/java-values.mts';
 import { type KotlinModule, resolvedTool } from '../../typed/kotlin-types.mts';
-import { lintedRoots } from './kotlin-files.mts';
+import { EMPTY_SARIF, lintedRoots } from './kotlin-files.mts';
 import { runDetekt } from './kotlin-detekt.mts';
 import { runKotlinFormatter } from './kotlin-format.mts';
 import { runKotlinPsi } from './kotlin-programs.mts';
@@ -13,7 +13,6 @@ import { runKotlinPsi } from './kotlin-programs.mts';
 const trees = temporaryTrees('nitpicker-kotlin-tools-');
 const PINNED = { ktlint: '1', ktfmt: '1', kotlinCompiler: '2.1', detekt: '1', detektKotlin: '2' };
 const TOOLS = { detekt: ['/t/detekt.jar'], 'detekt-stdlib': [], 'kotlin-compiler': ['/t/k.jar'] };
-const EMPTY = '{"version":"2.1.0","runs":[]}';
 
 afterEach(() => {
   trees.cleanup();
@@ -115,7 +114,7 @@ describe('detekt on a Kotlin module', () => {
 
     detekt(run, java.spawn);
 
-    expect(readFileSync(path.join(run.reportDir, 'detekt.sarif'), 'utf8')).toBe(EMPTY);
+    expect(readFileSync(path.join(run.reportDir, 'detekt.sarif'), 'utf8')).toBe(EMPTY_SARIF);
     expect(java.runs).toEqual([]);
   });
 
@@ -150,8 +149,11 @@ describe('detekt on a Kotlin module', () => {
 
     detekt({ ...run, module }, javaRunning({ writes: report }).spawn);
 
-    expect(readFileSync(path.join(run.reportDir, 'kotlin-notes.json'), 'utf8')).toContain(
-      'which no toolchains file lists',
+    expect(JSON.parse(readFileSync(path.join(run.reportDir, 'kotlin-notes.json'), 'utf8'))).toEqual(
+      [
+        'The build selects the JDK toolchain {"version":"99"}, which no toolchains file lists, ' +
+          'so detekt resolves JDK types against /jdk',
+      ],
     );
   });
 
@@ -201,7 +203,7 @@ describe('the Kotlin formatter check', () => {
       const tool = { stdout: 'src/B.kt\nsrc/A.kt\nsrc/A.kt\ndone\n' };
 
       expect(format('ktfmt', { tool, editorconfig })()).toEqual({
-        ktlint: EMPTY,
+        ktlint: EMPTY_SARIF,
         ktfmt: 'src/A.kt\nsrc/B.kt\n',
         runs: 1,
       });
@@ -228,7 +230,7 @@ describe('the Kotlin formatter check', () => {
     });
 
     expect(readFileSync(path.join(run.reportDir, 'ktfmt.txt'), 'utf8')).toBe('');
-    expect(readFileSync(path.join(run.reportDir, 'ktlint.sarif'), 'utf8')).toBe(EMPTY);
+    expect(readFileSync(path.join(run.reportDir, 'ktlint.sarif'), 'utf8')).toBe(EMPTY_SARIF);
     expect(java.runs).toEqual([]);
   });
 });

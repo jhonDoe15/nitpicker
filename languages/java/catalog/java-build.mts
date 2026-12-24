@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { textOf } from '../../../shared/values/readers.mts';
+import { insideFolder } from '../../../shared/paths/contained-path.mts';
 
 const MAVEN = 'maven';
 const GRADLE = 'gradle';
@@ -56,7 +57,7 @@ export const JAVA_BUILD_TOOLS = [MAVEN, GRADLE];
 function presentBuildFiles(projectRoot: string): Set<string> {
   return new Set(
     ['pom.xml', MAVEN_WRAPPER, GRADLE_WRAPPER, ...GRADLE_BUILD_FILES].filter((name) =>
-      existsSync(path.join(projectRoot, name)),
+      existsSync(insideFolder(projectRoot, name, 'Build file')),
     ),
   );
 }

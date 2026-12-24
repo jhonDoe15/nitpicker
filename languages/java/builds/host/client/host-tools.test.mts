@@ -98,12 +98,15 @@ describe('hostedToolSpawn', () => {
     expect(existsSync(trace)).toBe(false);
   });
 
-  it.each([['@/missing/javac.args'], ['-version']])(
-    'leaves %s to a plain spawn when the tool is not there or its argument file is unreadable',
-    (argument) => {
+  it.each([
+    { argument: '@/missing/javac.args', missing: [] },
+    { argument: '-version', missing: ['java'] },
+  ])(
+    'leaves $argument to a plain spawn when the tool is not there or its argument file is unreadable',
+    ({ argument, missing }) => {
       const trace = withHosts();
       const bin = fakeJdk();
-      if (argument === '-version') rmSync(path.join(bin, 'java'));
+      for (const name of missing) rmSync(path.join(bin, name));
       const result = hostedToolSpawn(path.join(bin, 'javac'), [argument], {
         cwd,
         encoding: 'utf8',

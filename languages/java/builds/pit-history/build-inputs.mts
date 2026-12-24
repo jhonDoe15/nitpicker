@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, type Dirent } from 'node:fs';
 import path from 'node:path';
 import { textOf } from '../../../../shared/values/readers.mts';
+import { insideFolder } from '../../../../shared/paths/contained-path.mts';
 
 const SKIPPED_DIRECTORIES = new Set([
   '.git',
@@ -47,7 +48,7 @@ function buildInputs(directory: string): Map<string, Buffer> {
     readdirSync(root, { recursive: true, withFileTypes: true })
       .filter((entry) => isAnalyzed(entry, root))
       .map((entry) => {
-        const file = path.join(entry.parentPath, entry.name);
+        const file = insideFolder(entry.parentPath, entry.name, 'Build input');
         return [path.relative(root, file), readFileSync(file)];
       }),
   );

@@ -80,6 +80,9 @@ describe('a CPD report', () => {
       module: undefined,
     });
 
-    expect(finding?.message).toContain('PMD CPD exited with code 1 and wrote no report: boom');
+    expect(finding?.message).toBe(
+      'No CPD duplicate report for this module, so duplicated code in src/test/java was not ' +
+        'checked: PMD CPD exited with code 1 and wrote no report: boom',
+    );
   });
 });

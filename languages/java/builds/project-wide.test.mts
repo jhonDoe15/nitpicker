@@ -78,18 +78,16 @@ describe('projectWideReport over several modules', () => {
     expect(run.merged('permits.txt')).toBe('lib/demo.Lib -> lib/demo.Shared\n');
   });
 
-  it('reads one root module where it stands, with and without Kotlin', () => {
-    for (const kotlin of [false, true]) {
-      const root = temporary();
-      const run = reported(
-        root,
-        [{ dir: '', files: { [CLASSES]: ['demo.App'], [EDGES]: [] } }],
-        kotlin,
-      );
+  it.each([false, true])('reads one root module where it stands, with Kotlin %s', (kotlin) => {
+    const root = temporary();
+    const run = reported(
+      root,
+      [{ dir: '', files: { [CLASSES]: ['demo.App'], [EDGES]: [] } }],
+      kotlin,
+    );
 
-      expect(run.findings.filter((finding) => finding.tool === 'jdeps')).toEqual([]);
-      expect(existsSync(path.join(root, 'merged'))).toBe(false);
-    }
+    expect(run.findings.filter((finding) => finding.tool === 'jdeps')).toEqual([]);
+    expect(existsSync(path.join(root, 'merged'))).toBe(false);
   });
 
   it('merges nothing when no module listed its classes', () => {

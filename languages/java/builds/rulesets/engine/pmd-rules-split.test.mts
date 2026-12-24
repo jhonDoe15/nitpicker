@@ -419,7 +419,19 @@ describe('resolvedRulesets of sparse rulesets', () => {
     );
 
     expect([base.name, base.exclude, resolve('both.xml').rules.length]).toEqual(['', [''], 1]);
-    expect(bare).toMatchObject([{ message: '', xpath: '', properties: { '': { value: '' } } }]);
+    expect(bare).toEqual([
+      {
+        name: 'Bare',
+        xpath: '',
+        port: '',
+        message: '',
+        suppress: '',
+        properties: { '': { type: '', value: '' } },
+        include: [],
+        exclude: [''],
+        vouch: false,
+      },
+    ]);
     expect(overridden.map(({ name }) => name)).toEqual(['property']);
   });
 

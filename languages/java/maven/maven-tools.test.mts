@@ -275,9 +275,14 @@ describe.skipIf(process.platform === 'win32')('the resolved tool set', () => {
       resolveTools({ projectRoot: root, maven, pinned, environment, quick: true }),
     );
 
-    expect(tools).toContain('pmd');
-    expect(tools).not.toContain('jacoco');
-    expect(tools).not.toContain('pit');
+    expect(tools).toEqual([
+      'pmd',
+      'forbiddenapis',
+      'spotbugs',
+      'spotbugsPlugins',
+      'checkstyle',
+      'errorprone',
+    ]);
   });
 
   it('is refused when Maven resolves no jars for a tool', () => {

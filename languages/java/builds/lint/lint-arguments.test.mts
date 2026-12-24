@@ -55,8 +55,8 @@ describe('lintArguments', () => {
 
     const args = lintArguments(plan, { classes: '/classes', modular: false });
 
-    expect(args).toContain('-processorpath');
-    expect(args[args.indexOf('-processorpath') + 1]).toBe(lombok);
+    const at = args.indexOf('-processorpath');
+    expect(args.slice(at, at + 2)).toEqual(['-processorpath', lombok]);
     expect(args).not.toContain('-proc:none');
   });
 });
