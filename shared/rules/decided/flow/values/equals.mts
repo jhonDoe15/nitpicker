@@ -1,12 +1,15 @@
+import { labelOfTag } from '../../../../logic/bitvectors/widths.mts';
 import { nodesOf, present, rebuild } from '../../../../near-duplicates/tree/nodes.mts';
+import type { WidthLabel } from '../../../../logic/typed/term-types.mts';
 import type { FlowNode, FlowScope } from '../../typed/decided-types.mts';
 
 type Sides = readonly [FlowNode, FlowNode];
 
 const OBJECTS = 'java.util.Objects';
-const EXACT_BOXES = new Map([
-  ['Integer', /^(?:0x[\da-f]+|0b[01]+|\d+)$/iu],
-  ['Long', /^(?:0x[\da-f]+|0b[01]+|\d+)l$/iu],
+const BOX_WIDTHS = new Map<string, WidthLabel>([
+  ['Integer', 'int'],
+  ['Long', 'long'],
+  ['Character', 'char'],
 ]);
 
 function isValueLiteral(node: FlowNode): boolean {
@@ -22,11 +25,9 @@ function isBoxed(literal: FlowNode, other: FlowNode, scope: FlowScope): boolean 
   if (literal.kind !== 'literal') {
     return false;
   }
-  if (type === 'Character') {
-    return literal.literal === 'char';
-  }
-  const exact = type === undefined ? undefined : EXACT_BOXES.get(type);
-  return literal.literal === 'number' && exact?.test(literal.value ?? '') === true;
+  const width = type === undefined ? undefined : BOX_WIDTHS.get(type);
+  const written = literal.bits === undefined ? undefined : labelOfTag(literal);
+  return width !== undefined && (written ?? literal.literal) === width;
 }
 
 function isValueEquality([left, right]: Sides, scope: FlowScope): boolean {
