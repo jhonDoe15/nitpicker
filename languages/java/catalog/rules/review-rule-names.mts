@@ -23,6 +23,7 @@ export const TEST_ONLY_RULE = 'test-only-export';
 export const TEST_ONLY_EXCEPTION_RULE = `${TEST_ONLY_TOOL}/${TEST_ONLY_RULE}`;
 export const NEEDLESS_PUBLIC_RULE = 'needless-public-type';
 export const UNUSED_CLASS_RULE = 'unused-class';
+export const DUPLICATE_CLASS_RULE = 'duplicate-class';
 export const TEST_RUNTIME_TOOL = 'test-runtime';
 export const CONSOLE_RULE = 'test-console-output';
 export const CONSOLE_EXCEPTION_RULE = `${TEST_RUNTIME_TOOL}/${CONSOLE_RULE}`;

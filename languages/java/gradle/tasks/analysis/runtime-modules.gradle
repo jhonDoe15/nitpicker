@@ -1,0 +1,34 @@
+def relativeToRoot = gradle.ext.nitpickerAffected.relativeToRoot
+def outputsOf = { module ->
+    try {
+        def jar = module.tasks.findByName('jar')
+        module.sourceSets.main.output.classesDirs.files + (jar == null ? [] : [jar.archiveFile.get().asFile])
+    } catch (Exception failure) {
+        logger.info("nitpicker: could not read the outputs of ${module.path}: ${failure.message}")
+        []
+    }
+}
+def modulesByOutput = {
+    synchronized (gradle) {
+        if (!gradle.ext.has('nitpickerModulesByOutput')) {
+            gradle.ext.nitpickerModulesByOutput = rootProject.allprojects.findAll { it.plugins.hasPlugin('java') }
+                .collectEntries { module -> outputsOf(module).collectEntries { [(it): module] } }
+        }
+        gradle.ext.nitpickerModulesByOutput
+    }
+}
+
+project.ext.nitpickerRuntimeModules = {
+    try {
+        def modules = modulesByOutput()
+        if (modules.values().every { it == project }) {
+            return []
+        }
+        sourceSets.main.runtimeClasspath.files.collect { modules[it] }
+            .findAll { it != null && it != project }.unique()
+            .collect { relativeToRoot(it.projectDir) }
+    } catch (Exception failure) {
+        logger.warn("nitpicker: could not resolve the runtime classpath of ${project.path} for coupling/duplicate-class: ${failure.message}")
+        null
+    }
+}

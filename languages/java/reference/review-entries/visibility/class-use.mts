@@ -1,4 +1,8 @@
-import { TEST_ONLY_TOOL, UNUSED_CLASS_RULE } from '../../../catalog/rules/review-rule-names.mts';
+import {
+  DUPLICATE_CLASS_RULE,
+  TEST_ONLY_TOOL,
+  UNUSED_CLASS_RULE,
+} from '../../../catalog/rules/review-rule-names.mts';
 import { ruleEntry } from '../../typed/entry-views.mts';
 import type { RuleEntry } from '../../typed/entry-views.mts';
 import { JVM_ANALYZERS, JVM_BUILDS } from '../../catalog-rules.mts';
@@ -21,6 +25,14 @@ export function classUseEntries(): RuleEntry[] {
       why: 'javac, Error Prone, PMD and SpotBugs read one module at a time and cannot know that nothing uses a class. Dead classes are still read, compiled, changed and tested by accident.',
       allowed: 'Delete the class.',
       exception: { key: 'exceptions', rule: `${TEST_ONLY_TOOL}/${UNUSED_CLASS_RULE}` },
+    }),
+    ruleEntry({
+      ...SHARED,
+      rule: DUPLICATE_CLASS_RULE,
+      summary: 'A class that two modules on the same runtime class path both declare.',
+      why: 'The JVM loads the first copy and ignores the other without a message. Which one runs depends on the class path order, and a fix in the other copy has no effect.',
+      allowed: 'Keep one copy and let the other module depend on it.',
+      exception: { key: 'exceptions', rule: `${TEST_ONLY_TOOL}/${DUPLICATE_CLASS_RULE}` },
     }),
   ];
 }

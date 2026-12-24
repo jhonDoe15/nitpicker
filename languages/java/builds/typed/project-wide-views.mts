@@ -21,6 +21,7 @@ import { readRoundTripFindings } from '../../adapters/review-rules/round-trips/r
 import { readSelfRecursionFindings } from '../../adapters/review-rules/self-recursion/self-recursion.mts';
 import { readNeedlessPublicTypeFindings } from '../../adapters/review-rules/needless-public/needless-public-types.mts';
 import { readUnusedClassFindings } from '../../adapters/review-rules/unused-class/unused-classes.mts';
+import { readDuplicateClassFindings } from '../../adapters/review-rules/duplicate-class/duplicate-classes.mts';
 import { wholeBuild } from '../../adapters/review-rules/whole-build/whole-build.mts';
 import {
   readCompleteProjects,
@@ -134,6 +135,7 @@ export function classUseFindings(
     ...readTestOnlyClassFindings(projectRoot, options, read),
     ...readNeedlessPublicTypeFindings(projectRoot, options, build),
     ...readUnusedClassFindings(build, options),
+    ...readDuplicateClassFindings(projectRoot, read),
   ];
 }
 export const testRuntimeFindings: (

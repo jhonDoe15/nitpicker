@@ -23,6 +23,8 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
 - A type only its own package uses is package-private (`coupling/needless-public-type`, report-only).
 - Delete a class when its last use goes (`coupling/unused-class`): a class of an application fails when no code,
   test, resource or build file names it and no framework or scan may find it.
+- One class name lives in one module (`coupling/duplicate-class`): two modules on the same runtime class path that
+  declare the same class fail, because only one copy is loaded. Depend on the module that has it.
 - Read environment variables and system properties (`System.getenv`, `System.getProperty`, `Integer.getInteger`,
   `Long.getLong`, `Boolean.getBoolean`) once in the composition root: the class with `main`, a Guice or Dagger
   module, a CDI producer or Micronaut `@Factory`, or the framework's typed configuration (Spring or Micronaut

@@ -43,6 +43,7 @@ export type ReadProject = ReportProject &
   TextProject &
   UsageProject & {
     readonly publishes: boolean;
+    readonly runtimeModules: readonly string[] | undefined;
     readonly classpath: readonly string[];
     readonly testEdges: readonly CouplingEdge[];
   };
@@ -80,11 +81,13 @@ function readProject(project: ReportProject): ReadProject {
   const manifest: unknown = existsSync(manifestFile)
     ? JSON.parse(readFileSync(manifestFile, 'utf8'))
     : {};
+  const runtime = fieldOf(manifest, 'runtimeModules');
   return {
     ...project,
     kotlinSourceRoots: project.kotlinSourceRoots ?? [],
     resourceRoots: project.resourceRoots ?? [],
     publishes: fieldOf(manifest, 'published') === true,
+    runtimeModules: Array.isArray(runtime) ? textsOf(runtime) : undefined,
     classpath: textsOf(fieldOf(manifest, 'springClasspath')),
     classes: report('jdeps-classes.txt').split(/\r?\n/u).filter(Boolean),
     mainEdges: parseJdeps(report('jdeps.txt')),
