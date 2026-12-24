@@ -69,9 +69,7 @@ function changesNoAnswer(handBack: unknown, problemFiles: readonly string[]): bo
 
 function unreadOf(report: unknown, problemFiles: readonly string[] | undefined): string[] {
   return listOf(fieldOf(report, 'handBacks'))
-    .filter(
-      (handBack) => problemFiles === undefined || !changesNoAnswer(handBack, problemFiles),
-    )
+    .filter((handBack) => problemFiles === undefined || !changesNoAnswer(handBack, problemFiles))
     .map(
       (handBack) => `${textOf(fieldOf(handBack, 'file'))} (${textOf(fieldOf(handBack, 'reason'))})`,
     )

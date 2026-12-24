@@ -8,6 +8,7 @@ const maven = process.env['NITPICKER_MAVEN'];
 const projectWith = useTempProjects('nitpicker-index-rows-e2e-');
 
 const SHOP = 'lib/src/main/java/demo/Shop.java';
+const RATES = 'lib/src/main/java/demo/Rates.java';
 const SOURCES = {
   'lib/src/main/java/org/springframework/boot/context/properties/ConfigurationProperties.java':
     'package org.springframework.boot.context.properties;\n' +
@@ -20,8 +21,12 @@ const SOURCES = {
     'public record Shop(\n    String currency,\n    int retryLimit) {}\n',
   'app/src/main/java/app/Prices.java':
     'package app;\npublic class Prices {\n' +
-    '    public String currency(demo.Shop shop) { return shop.currency(); }\n}\n',
+    '    public String currency(demo.Shop shop) { return shop.currency() + demo.Rates.vat(); }\n}\n',
+  [RATES]:
+    'package demo;\npublic class Rates {\n    public static int vat() { return 19; }\n' +
+    '    public static int reducedVat() { return 7; }\n}\n',
 };
+const RULES = new Set(['unread-setting', 'unused-method']);
 const PARENT = '<groupId>demo</groupId><artifactId>demo</artifactId><version>1</version>';
 
 function pom(body: string): string {
@@ -65,9 +70,10 @@ describe.skipIf(!enabled)('the findings of the build index', () => {
     (_name, build, tool) => {
       const root = projectWith({ ...SOURCES, ...build });
       const findings = collectJavaFindings(root, { ...tool, policy: { quick: true } });
-      const unread = findings.filter(({ rule }) => rule === 'unread-setting');
+      const whole = findings.filter(({ rule }) => RULES.has(rule));
 
-      expect(unread.map(({ symbol, path, location }) => [symbol, path, location])).toEqual([
+      expect(whole.map(({ symbol, path, location }) => [symbol, path, location])).toEqual([
+        ['demo.Rates#reducedVat()', RATES, { line: 4 }],
         ['demo.Shop#retryLimit', SHOP, { line: 6 }],
       ]);
     },

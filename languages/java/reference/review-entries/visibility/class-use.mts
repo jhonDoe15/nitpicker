@@ -2,6 +2,7 @@ import {
   DUPLICATE_CLASS_RULE,
   TEST_ONLY_TOOL,
   UNUSED_CLASS_RULE,
+  UNUSED_METHOD_RULE,
 } from '../../../catalog/rules/review-rule-names.mts';
 import { ruleEntry } from '../../typed/entry-views.mts';
 import type { RuleEntry } from '../../typed/entry-views.mts';
@@ -25,6 +26,15 @@ export function classUseEntries(): RuleEntry[] {
       why: 'javac, Error Prone, PMD and SpotBugs read one module at a time and cannot know that nothing uses a class. Dead classes are still read, compiled, changed and tested by accident.',
       allowed: 'Delete the class.',
       exception: { key: 'exceptions', rule: `${TEST_ONLY_TOOL}/${UNUSED_CLASS_RULE}` },
+    }),
+    ruleEntry({
+      ...SHARED,
+      rule: UNUSED_METHOD_RULE,
+      summary:
+        'Report-only: a method of an application that no code of the whole build calls, or that only tests call.',
+      why: 'javac, Error Prone, PMD and SpotBugs read one module at a time, so they only find unused private methods. A dead method is still read, changed and tested, and it keeps the code it calls alive.',
+      allowed: 'Delete the method, with any test of it.',
+      exception: { key: 'exceptions', rule: `${TEST_ONLY_TOOL}/${UNUSED_METHOD_RULE}` },
     }),
     ruleEntry({
       ...SHARED,
