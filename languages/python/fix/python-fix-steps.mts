@@ -1,3 +1,4 @@
+import { realpathSync } from 'node:fs';
 import type { FixFile } from '../../../core/fix/typed/fix-types.mts';
 import {
   changedFiles,
@@ -11,7 +12,8 @@ import {
 import type { ToolContext } from '../adapters/typed/context/tool-context-types.mts';
 import type { FormatterInfo, RunSettings, StepInput } from './typed/python-fix-types.mts';
 import { failure } from '../adapters/execution/processes/python-process.mts';
-import { onlyUnparsableFiles } from '../adapters/python-tools.mts';
+import { normalizeReportPath } from '../../../shared/ingest/report-records.mts';
+import { onlyUnparsableFiles, unformattedFiles } from '../adapters/python-tools.mts';
 import {
   FORMAT_FAILURE_STATUS,
   formatStdinCommand,
@@ -26,12 +28,12 @@ type FormatResult = { formatted: Map<string, string>; unformattable: string[] };
 
 const JUPYTER_MISSING = 'Jupyter dependencies are not installed';
 const FORMATTERS: Record<string, FormatterInfo> = {
-  ruff: { operation: 'ruff-format-fix', label: 'ruff format' },
-  black: { operation: 'black-fix', label: 'black' },
+  ruff: { operation: 'ruff-format-fix', label: 'ruff format', rule: 'ruff-format/format' },
+  black: { operation: 'black-fix', label: 'black', rule: 'black/format' },
 };
 
 export function formatterOf(formatter: string): FormatterInfo {
-  return FORMATTERS[formatter] ?? { operation: '', label: '' };
+  return FORMATTERS[formatter] ?? { operation: '', label: '', rule: '' };
 }
 
 function notebookNote(skipped: Set<string>): string[] {
@@ -143,24 +145,41 @@ export function formatStep({ context, run, settings, files, mergeBaseSha }: Step
   ];
 }
 
+function reportedFiles(context: ToolContext, files: readonly FixFile[]): readonly FixFile[] {
+  const roots = [context.projectRoot, realpathSync(context.projectRoot)];
+  const reported = new Set(
+    unformattedFiles(context).flatMap((file) =>
+      roots.map((root) => normalizeReportPath(file, root)),
+    ),
+  );
+  return files.filter(({ path: name }) => reported.has(name));
+}
+
 export function formattedFiles(
   {
     files,
     settings,
     projectRoot,
     before,
+    context,
   }: {
     files: readonly FixFile[];
     settings: RunSettings;
     projectRoot: string;
     before: ReadonlyMap<string, Buffer>;
+    context: ToolContext;
   },
   written: string[],
 ): readonly FixFile[] {
-  return settings.selectedRules.length === 0
-    ? files
-    : files.filter(
-        ({ path: name }) =>
-          written.includes(name) || changedFiles(projectRoot, [{ path: name }], before).length > 0,
-      );
+  const { selectedRules } = settings;
+  if (selectedRules.length === 0) {
+    return files;
+  }
+  if (!selectedRules.includes(formatterOf(context.project.formatter).rule)) {
+    return files.filter(
+      ({ path: name }) =>
+        written.includes(name) || changedFiles(projectRoot, [{ path: name }], before).length > 0,
+    );
+  }
+  return settings.allFiles ? reportedFiles(context, files) : files;
 }

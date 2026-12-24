@@ -65,7 +65,8 @@ function runIt(fixers: string): string {
       '`git apply` from the repository root) and `fixes.json` to the output folder and prints one ' +
       'line per fix. `npx nitpicker --fix --rule <tool/rule>` (repeatable) applies only the fixes ' +
       'of the named rules, including their `review` recipes, and formats only the files those ' +
-      'fixes touched. `--fix` checks every recipe it applied and rolls back one that leaves its ' +
+      "fixes touched, unless you name the formatter's own rule. `--fix` checks every recipe it " +
+      'applied and rolls back one that leaves its ' +
       'finding, adds a finding or breaks the compile; the rollback is named under "Fix notes". ' +
       '`--fix --verify full` checks with the whole gate. `npx nitpicker --fix --all --rule ' +
       '<tool/rule>` fixes that one rule in every file and lowers its allowance in ' +
