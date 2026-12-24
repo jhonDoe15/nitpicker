@@ -32,6 +32,8 @@ pub struct Encoding {
     pub bits_of: HashMap<usize, Vec<usize>>,
     pub wraps: HashMap<(usize, Width), Vector>,
     pub derived: Vec<Derived>,
+    /// The facts that already follow from how `derived` works its unknowns out.
+    pub following: Vec<Range<usize>>,
     pub whole: Vec<bool>,
     pub flags: usize,
     pub facts: Vec<Rc<Bool>>,
@@ -58,8 +60,8 @@ impl Encoding {
         let (atoms, vectors, bits_of, wraps) = (HashMap::new(), HashMap::new(), HashMap::new(), HashMap::new());
         let unsigned = HashSet::new();
         let (literals, derived, whole, facts) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
-        let (defining, flags) = (Vec::new(), 0);
-        Encoding { options, atoms, literals, vectors, unsigned, defining, bits_of, wraps, derived, whole, flags, facts }
+        let (defining, following, flags) = (Vec::new(), Vec::new(), 0);
+        Encoding { options, atoms, literals, vectors, unsigned, defining, bits_of, wraps, derived, following, whole, flags, facts }
     }
 
     fn atom_id(&self, sort: &str, node: &Term) -> String {
@@ -70,6 +72,11 @@ impl Encoding {
     pub fn fresh_whole(&mut self) -> usize {
         self.whole.push(true);
         self.whole.len() - 1
+    }
+
+    /// Marks every fact since `mark` as one that follows from how its unknown is worked out.
+    pub fn follows_from(&mut self, mark: usize) {
+        self.following.push(mark..self.facts.len());
     }
 
     pub fn literal_unknowns(&self) -> impl Iterator<Item = usize> + '_ {

@@ -21,10 +21,15 @@ pub fn flags_of(count: usize, assigned: &dyn Fn(usize) -> Option<bool>) -> Vec<b
 }
 
 pub fn refutes(model: &Model, facts: &[Rc<Bool>], asked: &Bool) -> bool {
+    meets(model, facts, asked, false)
+}
+
+/// Whether every fact holds and the query is what `holds` says, worked out from the numbers alone.
+pub fn meets(model: &Model, facts: &[Rc<Bool>], asked: &Bool, holds: bool) -> bool {
     let flag = |flag: usize| model.flags.get(flag).copied().unwrap_or(false);
     let mut numbers = model.numbers.clone();
     let values = Values { numbers: &mut numbers, flag: &flag };
-    facts.iter().all(|fact| values.truth(fact) == Some(true)) && values.truth(asked) == Some(false)
+    facts.iter().all(|fact| values.truth(fact) == Some(true)) && values.truth(asked) == Some(holds)
 }
 
 pub fn explained(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Rc<Bool>, model: &Model) -> Option<String> {
