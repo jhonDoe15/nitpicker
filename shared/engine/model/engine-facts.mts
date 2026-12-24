@@ -6,6 +6,7 @@ import {
   type EngineEnvironment,
   type EngineHooks,
   type EngineRun,
+  NOT_FOUND,
   runEngineSync,
 } from '../engine-run.mts';
 import { readJson } from '../../hygiene/files/known-files.mts';
@@ -20,12 +21,6 @@ export type EngineFactsRequest = {
 
 export type EngineAnswer = { readonly value?: unknown; readonly ended: EngineRun };
 
-const NO_BINARY: EngineRun = {
-  status: undefined,
-  stdout: '',
-  stderr: 'nitpicker-engine is not available for this platform',
-};
-
 export function engineAnswer(
   command: readonly string[],
   { projectRoot, files, environment }: EngineFactsRequest,
@@ -33,7 +28,7 @@ export function engineAnswer(
 ): EngineAnswer {
   const binary = findEngine(environment);
   if (binary === undefined) {
-    return { ended: NO_BINARY };
+    return { ended: NOT_FOUND };
   }
   const work = mkdtempSync(path.join(tmpdir(), 'nitpicker-design-engine-'));
   try {
