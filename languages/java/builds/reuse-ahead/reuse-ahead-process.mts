@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { collectEngineNotices } from '../../../../shared/engine/notices/notice-scope.mts';
 import { withFrozenListings } from '../../../../shared/project-files/listing-cache.mts';
 import { computeAheadPart } from './reuse-ahead-compute.mts';
 import {
@@ -41,10 +42,11 @@ function requestIn(folder: string): string {
 
 function compute(folder: string): void {
   const request = requestIn(folder);
-  const result = withFrozenListings(() => ({
-    stamps: sourceStamps(request),
-    part: computeAheadPart(request),
-  }));
+  const result = withFrozenListings(() => {
+    const stamps = sourceStamps(request);
+    const { value: part, notices } = collectEngineNotices(() => computeAheadPart(request));
+    return { stamps, part, notices };
+  });
   writeWhole(path.join(folder, RESULT_FILE), result);
 }
 

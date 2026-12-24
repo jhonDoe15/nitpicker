@@ -563,6 +563,7 @@
                         "structure/stale-prop-copy",
                         "lossy-json-type",
                         "structure/lossy-json-type",
+                        "no-imported-state-change",
                         "skipped-request-validation",
                         "structure/skipped-request-validation"
                       ]
@@ -1826,6 +1827,7 @@
                     "server-action-without-auth",
                     "stale-prop-copy",
                     "lossy-json-type",
+                    "no-imported-state-change",
                     "skipped-request-validation"
                   ]
                 }
@@ -2134,6 +2136,7 @@
                     "server-action-without-auth",
                     "stale-prop-copy",
                     "lossy-json-type",
+                    "no-imported-state-change",
                     "skipped-request-validation"
                   ]
                 }
@@ -2292,6 +2295,7 @@
                           "structure/stale-prop-copy",
                           "lossy-json-type",
                           "structure/lossy-json-type",
+                          "no-imported-state-change",
                           "skipped-request-validation",
                           "structure/skipped-request-validation"
                         ]
@@ -2706,6 +2710,7 @@
                           "structure/stale-prop-copy",
                           "lossy-json-type",
                           "structure/lossy-json-type",
+                          "no-imported-state-change",
                           "skipped-request-validation",
                           "structure/skipped-request-validation"
                         ]
@@ -4268,6 +4273,7 @@
         "structure/stale-prop-copy",
         "lossy-json-type",
         "structure/lossy-json-type",
+        "no-imported-state-change",
         "skipped-request-validation",
         "structure/skipped-request-validation"
       ]

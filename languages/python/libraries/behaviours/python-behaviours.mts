@@ -4,7 +4,8 @@ import {
 } from '../../../../shared/library-behaviours/library-behaviours.mts';
 import { readPythonDependencies } from '../python-dependencies.mts';
 import { lockedVersions } from './locked-versions.mts';
-import { answerWithin, behaviourSpans, type VersionSpan } from './version-spans.mts';
+import { answerWithin, behaviourSpans } from './version-spans.mts';
+import type { VersionSpan } from '../../../../shared/library-behaviours/version-spans.mts';
 
 type PythonBehaviour = {
   readonly library: string;

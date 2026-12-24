@@ -4,6 +4,7 @@ import { suggestible } from '../../fixes/support/descriptors.mts';
 import type { Context } from '../security/security-values.mts';
 import { calleeOrigin, describePath, ioEffect, ioKind } from '../support/io-effects.mts';
 import { isRelayMark } from '../writes/relays.mts';
+import { isWorkerCall } from './bounded/worker-loops.mts';
 import { outerCalls } from './builders/chain-execution.mts';
 import { isEntityFactory } from './builders/entity-factories.mts';
 import { isUnexecutedBuilder } from './builders/unexecuted-calls.mts';
@@ -12,7 +13,7 @@ import { isPushedForConcurrency } from './shapes/concurrent-batches.mts';
 import { enclosingLoop, isRetryAttempt, type EnclosingLoop } from './shapes/loop-shapes.mts';
 import { leavesItsLoops } from './shapes/leaving-calls.mts';
 import { isPagingCall } from './paging-calls.mts';
-import { isDrainCall } from './repeats/drain-loops.mts';
+import { isDrainCall } from './pages/drain-loops.mts';
 import { isPollingCall, isRereadInCatch } from './repeats/polling-loops.mts';
 import { batchForm } from './advice/batch-forms.mts';
 import { IO_IN_LOOP_MESSAGES } from './advice/messages.mts';
@@ -48,6 +49,7 @@ function isLoopCall(node: Call, found: EnclosingLoop, context: Context): boolean
     isPagingCall(node, found.loop, visitorKeys) ||
     isDrainCall(node, found.loop, context) ||
     isPollingCall(node, found.loop, context) ||
+    isWorkerCall(node, found.loop, context) ||
     isRereadInCatch(node, found.loop, context)
   );
 }

@@ -5,8 +5,11 @@ mod range;
 #[cfg(test)]
 mod range_cases;
 
+use npm::source::Wanted;
+pub use npm::source::declares_any_of;
 use serde::Deserialize;
 use std::collections::HashMap;
+use std::path::Path;
 use std::sync::LazyLock;
 
 /// A rule that reports because of a behaviour reports only when it `Holds`.
@@ -34,6 +37,18 @@ fn behaviour(id: &str, ecosystem: &str) -> &'static Behaviour {
     let behaviour = BEHAVIOURS.get(id).unwrap_or_else(|| panic!("{id} is not in behaviours.json"));
     assert_eq!(behaviour.ecosystem, ecosystem, "{id} is about another ecosystem");
     behaviour
+}
+
+/// The answer for the version of the npm package that this source file uses, for a rule without types.
+pub fn for_source(id: &str, source_file: &Path) -> Answer {
+    let behaviour = behaviour(id, "npm");
+    npm::source::answer(source_file, &Wanted { library: &behaviour.library, versions: &behaviour.versions, through: None })
+}
+
+/// The same for a package that the source file only uses through its dependency `client`.
+pub fn for_dependency_of(client: &str, id: &str, source_file: &Path) -> Answer {
+    let behaviour = behaviour(id, "npm");
+    npm::source::answer(source_file, &Wanted { library: &behaviour.library, versions: &behaviour.versions, through: Some(client) })
 }
 
 /// The answer for the npm package installed beside this declaration file.
