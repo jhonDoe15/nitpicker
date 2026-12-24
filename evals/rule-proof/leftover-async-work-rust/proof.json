@@ -2,6 +2,7 @@
   "issue": 4967,
   "language": "rust",
   "rules": ["_LeftoverWork"],
+  "fact": true,
   "runner": "command",
   "command": ["rust-starts", "--files", "{list}", "--out", "{out}"],
   "expect": "Reports each call that leaves a task or thread running when it returns: a spawn whose handle is dropped or only stored, also through project calls. Nothing where the work is awaited, joined, returned or passed on. No wrong rows.",
