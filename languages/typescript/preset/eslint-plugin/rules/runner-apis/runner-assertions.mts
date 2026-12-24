@@ -21,6 +21,7 @@ const ASSERT_PARTIAL_MATCHERS = new Set([
 ]);
 const CHAI_INCLUDES = new Set(['include', 'includes', 'contain', 'contains']);
 const CHAI_PARTIAL_MATCHERS = new Set(['containSubset']);
+const PATTERN_TOKEN = /\\[\s\S]|[\s\S]/gu;
 
 export function isTextArgument(node: TSESTree.Node | undefined): boolean {
   return (
@@ -29,9 +30,33 @@ export function isTextArgument(node: TSESTree.Node | undefined): boolean {
   );
 }
 
+function classDepthAfter(token: string, depth: number, nested: boolean): number {
+  if (token === '[') {
+    return depth === 0 || nested ? depth + 1 : depth;
+  }
+  return token === ']' ? Math.max(0, depth - 1) : depth;
+}
+
+function alternativesOf({ pattern, flags }: TSESTree.RegExpLiteral['regex']): string[][] {
+  let current: string[] = [];
+  const alternatives = [current];
+  let depth = 0;
+  let classDepth = 0;
+  for (const token of pattern.match(PATTERN_TOKEN) ?? []) {
+    if (token === '|' && depth === 0 && classDepth === 0) {
+      current = [];
+      alternatives.push(current);
+    } else {
+      depth += classDepth === 0 ? Number(token === '(') - Number(token === ')') : 0;
+      classDepth = classDepthAfter(token, classDepth, flags.includes('v'));
+      current.push(token);
+    }
+  }
+  return alternatives;
+}
+
 function isAnchoredPattern(node: TSESTree.RegExpLiteral): boolean {
-  const { pattern } = node.regex;
-  return pattern.startsWith('^') && pattern.endsWith('$') && !pattern.endsWith('\\$');
+  return alternativesOf(node.regex).every((tokens) => tokens[0] === '^' && tokens.at(-1) === '$');
 }
 
 function isFragmentPattern(node: TSESTree.Node | undefined): boolean {

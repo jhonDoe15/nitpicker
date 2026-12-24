@@ -122,6 +122,7 @@ describe('Python class facts', () => {
         '    code: str = Field(regex=r"^a{2,3}$")',
         '    free: str = Field(pattern="a+", le=5)',
         '    wide: str = Field(max_length=9, regex="^a{4}$")',
+        '    some: str = Field(regex=r"^a{,3}$")',
         'class Empty:',
         'x = 1',
         'class Last:',
@@ -135,6 +136,7 @@ describe('Python class facts', () => {
       ['validation', 'Owner.free', 4, undefined, { max: undefined, min: undefined, maximum: 5 }],
       ['column', 'Owner.wide', 5, 9, {}],
       ['validation', 'Owner.wide', 5, undefined, { max: 4, min: 4, maximum: undefined }],
+      ['validation', 'Owner.some', 6, undefined, { max: 3, min: undefined, maximum: undefined }],
     ]);
   });
 });

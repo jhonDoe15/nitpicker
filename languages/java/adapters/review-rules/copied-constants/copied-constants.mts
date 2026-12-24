@@ -148,15 +148,13 @@ function visibleConstants(
   const byValue = new Map<string, MentionedConstant[]>();
   for (const constant of constants) {
     const mentions = sees(test, constant, namesOwner);
-    if (mentions !== undefined) {
-      const key = valueKey(constant.value);
-      const group = byValue.get(key);
-      if (group) {
-        group.push({ ...constant, mentions });
-      } else {
-        byValue.set(key, [{ ...constant, mentions }]);
-      }
+    if (mentions === undefined) {
+      continue;
     }
+    const key = valueKey(constant.value);
+    const group = byValue.get(key) ?? [];
+    byValue.set(key, group);
+    group.push({ ...constant, mentions });
   }
   return byValue;
 }
