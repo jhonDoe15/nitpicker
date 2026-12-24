@@ -225,3 +225,32 @@ fn the_else_message_says_what_to_do() {
         ],
     );
 }
+
+#[test]
+fn a_ternary_in_a_ternary_is_reported_once() {
+    check_rule(
+        "NestedTernary",
+        "ternary-reported",
+        include_str!("java_complexity/nested-ternary.txt"),
+    );
+}
+
+#[test]
+fn separate_ternaries_are_left_alone() {
+    check_rule(
+        "NestedTernary",
+        "ternary-silent",
+        include_str!("java_complexity/single-ternary.txt"),
+    );
+}
+
+#[test]
+fn the_ternary_message_says_what_to_do() {
+    check_message(
+        "NestedTernary",
+        &[
+            "Do not nest ternaries.",
+            "Use early returns, a switch expression, or one variable per branch.",
+        ],
+    );
+}
