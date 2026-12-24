@@ -1,0 +1,52 @@
+=== a value of the session is not sent by the caller
+--- src/products.js
+const Product = require('./product.model');
+exports.update = async (req, res) => {
+  const product = await Product.findById(req.params.id);
+  if (!req.session.user.isVerified) return res.status(400).json({ error: 'verify first' });
+  res.json(await product.save());
+};
+=== a number that is read as text is not a number
+--- src/products.js
+const Product = require('./product.model');
+exports.update = async (req, res) => {
+  const product = await Product.findById(req.params.id);
+  const { position, stock } = req.body;
+  if (!position || !['for', 'against'].includes(position)) return res.status(400).json({ error: 'bad' });
+  if (!stock) return res.status(400).json({ error: 'missing' });
+  product.ticker = String(stock).toUpperCase();
+  res.json(await product.save());
+};
+=== a flag kept as letters has no false to lose
+--- src/products.js
+const Product = require('./product.model');
+exports.update = async (req, res) => {
+  const product = await Product.findById(req.params.id);
+  product.isPreview = req.body.isPreview || 'N';
+  res.json(await product.save());
+};
+=== a page, an attempt, a duration and a type start at one
+--- src/products.js
+const Product = require('./product.model');
+exports.update = async (req, res) => {
+  const product = await Product.findById(req.params.id);
+  product.page = req.body.pageNo || 1;
+  product.attempt = req.body.attemptNumber || 1;
+  product.length = req.body.minDuration || 30;
+  if (req.body.logType) product.logType = req.body.logType;
+  res.json(await product.save());
+};
+=== a parameter called query comes from an address
+--- src/roles.ts
+export class Roles {
+  async find(query: { enable?: boolean }) {
+    return this.roleRepository.find({ where: { enable: query.enable || undefined } });
+  }
+}
+=== a sort direction is not the price
+--- src/options.ts
+export class Options {
+  async find(priceOrder?: string) {
+    return this.prisma.option.findMany({ orderBy: [{ ...(priceOrder && { price: priceOrder }) }] });
+  }
+}

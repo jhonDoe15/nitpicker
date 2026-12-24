@@ -109,6 +109,8 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
   (`structure/lossy-json-type`, report-only).
 - A price becomes whole cents with `Math.round(price * 100)`, never with `Math.floor`, `parseInt` or `| 0` and never
   unrounded in a payment request, a stored value or a comparison (`structure/unrounded-cents`, report-only).
+- A value a caller sends is tested for being missing, `!== undefined` or `??`, never for being truthy, where `0`,
+  `false` or empty text can be meant (`structure/ignored-falsy-value`, report-only).
 - `JSON.parse` of text read from a file, `localStorage`, a response body or a message runs inside `try { ... } catch {
 ... }` that returns a failure result or a default, then the value is validated
   (`nitpicker/no-unguarded-json-parse`).

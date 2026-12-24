@@ -25,6 +25,7 @@ cases!(a_field_where_zero_or_empty_makes_no_sense_is_silent, "silent/meaningless
 cases!(a_place_where_it_makes_no_difference_is_silent, "silent/no-difference");
 cases!(code_that_does_not_show_enough_is_silent, "silent/unclear");
 cases!(a_look_alike_that_is_right_is_silent, "silent/look-alikes");
+cases!(a_shape_seen_in_applications_that_is_right_is_silent, "silent/from-applications");
 
 cases!(right_and_wrong_places_of_an_express_shop_are_told_apart, "mixed/express-shop");
 cases!(right_and_wrong_places_of_a_nest_app_are_told_apart, "mixed/nest-tasks");

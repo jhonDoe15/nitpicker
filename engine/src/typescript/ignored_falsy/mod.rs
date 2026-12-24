@@ -1,10 +1,49 @@
-//! `ignored-falsy-value`: a `0`, `false` or empty text that a caller gives and the code treats as not given. Finds
-//! nothing yet: `tests/ignored_falsy_value` says what it has to report.
-use crate::typescript::EXTENSIONS;
+mod field;
+mod forms;
+mod message;
+mod origin;
+mod target;
+
 use crate::typescript::support::each_file::{Check, each_file, has_extension};
+use crate::typescript::support::nodes::Nodes;
+use crate::typescript::{EXTENSIONS, ParsedFile};
+use field::{Fields, Lazy};
+use origin::Origins;
+use oxc_span::Span;
+use std::cell::LazyCell;
 use std::collections::BTreeMap;
 
+type Deferred<'n, T> = LazyCell<T, Box<dyn FnOnce() -> T + 'n>>;
+
+pub struct Context<'n, 'b> {
+    pub nodes: &'n Nodes<'b>,
+    pub origins: Origins<'n, 'b>,
+    pub fields: Lazy<'n>,
+    pub stores: Deferred<'n, Vec<Span>>,
+    pub emptied: Deferred<'n, Vec<(Span, &'b str)>>,
+}
+
+impl Context<'_, '_> {
+    pub fn is_stored_from(&self, at: u32) -> bool {
+        self.stores.iter().any(|span| span.start <= at && at < span.end)
+    }
+}
+
+fn rows(parsed: &ParsedFile) -> BTreeMap<u32, String> {
+    let nodes = Nodes::of(parsed.program);
+    let context = Context {
+        nodes: &nodes,
+        origins: Origins::of(&nodes, parsed),
+        fields: LazyCell::new(Box::new(|| Fields::of(&nodes, parsed))),
+        stores: LazyCell::new(Box::new(|| target::store::users(&nodes))),
+        emptied: LazyCell::new(Box::new(|| forms::emptied(&nodes))),
+    };
+    forms::all(&context)
+}
+
 pub fn run(args: &[String]) {
+    origin::uploads::scan(args);
     let considered = |relative: &str| has_extension(relative, EXTENSIONS);
-    each_file("ignored-falsy-value", args, Check { considered, concerned: |_| true, found: |_| Some(BTreeMap::new()) });
+    let concerned = |text: &str| ["||", "&&", "if", "?", "pickBy", "filter("].iter().any(|sign| text.contains(sign));
+    each_file("ignored-falsy-value", args, Check { considered, concerned, found: |parsed| Some(rows(parsed)) });
 }

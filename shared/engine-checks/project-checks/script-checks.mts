@@ -44,6 +44,12 @@ const CHECKS = [
     unchecked: 'Prices turned into cents without rounding',
     reads: SCRIPTS,
   },
+  {
+    rule: PROJECT_CHECK_RULE_IDS.ignoredFalsyValue,
+    label: 'the check for given values that are ignored as missing',
+    unchecked: 'Given values that are ignored as missing',
+    reads: SCRIPTS,
+  },
 ];
 
 export function scriptCheckFindings(

@@ -2261,6 +2261,9 @@ remove it. The same rules run on every preset whose column in the
 - `unrounded-cents` (TypeScript and JavaScript): a price multiplied by 100 that is cut off to cents, sent to a
   payment service, kept or compared as cents without rounding. `19.99 * 100` is `1998.9999999999998`, so some
   prices lose a cent or are refused.
+- `ignored-falsy-value` (TypeScript and JavaScript): a `0`, `false` or empty text that a caller can mean and
+  that is treated as not given, as in `if (body.stock)` or `body.price || row.price`, so the request succeeds
+  and the old value or a default stays.
 
 These five do fail, because they are not a guess:
 

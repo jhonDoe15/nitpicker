@@ -36,6 +36,11 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     '`19.99 * 100` is `1998.9999999999998`, so the customer pays a cent less, the payment service refuses the request, or a paid order looks unpaid, for some prices only.',
     'Round the product: `Math.round(price * 100)`, or keep prices in whole cents or a decimal type.',
   ],
+  'ignored-falsy-value': [
+    'A `0`, `false` or empty text from a caller that `if (body.stock)`, `body.price || row.price` or `body.active || true` treats as not given.',
+    'The request succeeds and the old value or a default stays, so an item cannot be sold out, a flag cannot be switched off and a note cannot be cleared.',
+    'Test whether the value was given, `body.stock !== undefined`, or use `??` in place of `||`.',
+  ],
   'library-copy': [
     'A small function written by hand, such as one that escapes text for a regular expression, splits a list into chunks or tests for blank text, that gives the same results as a function of a library the package already imports.',
     'The project tests and maintains code that it already has, and each file tends to get its own copy.',

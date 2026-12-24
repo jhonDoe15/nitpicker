@@ -8,6 +8,7 @@ export const PROJECT_CHECK_RULE_IDS = {
   lossyJsonType: 'lossy-json-type',
   skippedRequestValidation: 'skipped-request-validation',
   unroundedCents: 'unrounded-cents',
+  ignoredFalsyValue: 'ignored-falsy-value',
 };
 
 const SCRIPTS = {
@@ -67,6 +68,12 @@ export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>):
       ...IN_SCRIPTS,
       limit:
         'report-only: a price multiplied by 100 that is cut off to cents, sent to a payment service, kept or compared as cents, or handed to `BigInt` without rounding; rounded products, whole amounts, percentages, prices with parts of a cent, decimal types, services that take whole units, and code that does not show that the number is a price are left alone',
+    },
+    {
+      id: ids.ignoredFalsyValue,
+      ...IN_SCRIPTS,
+      limit:
+        'report-only: a `0`, `false` or empty text that a caller can mean and that a truthiness test or `||` treats as not given, so a change or a filter is skipped, the old value or a default is used, or the request is refused; a test for the missing value, fields where the empty value means nothing, numbers and flags that arrive as text, and code that does not show what the field is are left alone',
     },
   ];
 }

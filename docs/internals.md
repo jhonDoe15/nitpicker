@@ -585,6 +585,22 @@ It does not see a factor that depends on the currency, a helper in another file 
 client that a file hands on through another module. A whole-number field declared by a schema counts for every value of
 that name in the files that see the schema.
 
+## Given values that are ignored as missing (`engine/src/typescript/ignored_falsy/`)
+
+`nitpicker-engine ignored-falsy-value --out <file> --project <folder> --files <list>` finds a truthiness test or `||` on
+a value from a caller: a request body, a procedure or resolver argument, a server action or a parameter of a function
+that writes to the database. It reports where the value reaches a stored record, a search or a refusal and where `0`,
+`false` or empty text can be meant. It needs no types. It reads zod and Mongoose schemas, class-validator classes,
+TypeScript types and enums from the file and the modules it imports.
+
+A declared limit decides first, then the declared type, then the name. Numbers and flags from an address, a form or a
+multipart body arrive as text and are left alone. Ids, pages, limits, durations and a number called a type are never
+meant as `0` unless a limit allows it. Text counts only in a change to a stored record.
+
+It does not see a middleware for forms that the file does not import or name, a value handed through another module
+before it is written, or a field whose meaning neither a declaration nor its name shows. A finding of
+`strict-boolean-expressions` or `no-falsy-default` at the same place is kept.
+
 ## Repeated conditions and conversions (`engine/src/java/repeats/`)
 
 `nitpicker-engine java-repeats --out <file> --project <folder> --files <list>` (with the Java settings flags of
