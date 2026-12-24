@@ -114,6 +114,15 @@ const RULES: readonly RuleText[] = [
     allowed: 'Use the field: `self.time.now()`, `self.client.get(..)`.',
   },
   {
+    rule: 'no-boolean-flag-parameter',
+    summary:
+      'A `bool` parameter of a public function that only picks what the function does, where every call writes `true` or `false` and both occur.',
+    why: '`render(&report, true)` does not say what it switches, and the function holds two behaviours.',
+    allowed: 'One function for each behaviour, or an enum that names them.',
+    heldBack:
+      'Not run by the preset: its findings are judged correct, but no real fix yet shows the gain (#5061).',
+  },
+  {
     rule: 'no-handwritten-derive',
     summary:
       'A hand-written `Clone`, `Copy`, `PartialEq` or `Hash` impl of a struct without generics that does, field by field, what `#[derive]` does.',

@@ -1,0 +1,34 @@
+{
+  "b3dc0b1fc8b8": {
+    "verdict": "true",
+    "reason": "reject_empty only picks whether empty input is an error; abs writes false, cbrt, ceil and others write true."
+  },
+  "5efd52db73bd": {
+    "verdict": "true",
+    "reason": "allow_binary only picks whether a binary stream is a mismatch; stats writes true, the other string commands write false."
+  },
+  "6726a35af270": {
+    "verdict": "true",
+    "reason": "verbitam only picks whether backticks are added; hover writes true, signature help writes false."
+  },
+  "2e8d2120acd6": {
+    "verdict": "true",
+    "reason": "indent only picks between two returned strings; hover writes true, signature help writes false."
+  },
+  "fab1be1f1f02": {
+    "verdict": "true",
+    "reason": "long only picks which forbidden characters and message are used; one signature parser call writes true, another false."
+  },
+  "0f2fb30d9ffd": {
+    "verdict": "true",
+    "reason": "is_subexpression only guards a block of checks; expression and binding parsers and a benchmark write both values."
+  },
+  "3e8bab73b494": {
+    "verdict": "true",
+    "reason": "truncate_on_io_error only guards truncating the output; read_line writes false, read_to_string writes true."
+  },
+  "a8397ff51710": {
+    "verdict": "true",
+    "reason": "use_self only picks how a field is accessed; args writes true, subcommand writes false."
+  }
+}
