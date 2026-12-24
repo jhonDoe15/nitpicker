@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { valueOr } from '../../../../../shared/values/attempt/attempt.mts';
 import FACTS from '../../../gradle/errorprone/option-facts.json' with { type: 'json' };
 import { projectFlags } from '../engine-arguments.mts';
 import { GLOBAL_FLAGS, levelFlag, type CheckLevels } from './check-levels.mts';
@@ -33,14 +34,7 @@ function scriptPattern(pattern: string): RegExp | undefined {
   if (!PLAIN_PATTERN.test(pattern) || NOT_IN_SCRIPT.test(pattern)) {
     return undefined;
   }
-  try {
-    return new RegExp(`^(?:${pattern})$`, 'u');
-  } catch (error) {
-    if (error instanceof SyntaxError) {
-      return undefined;
-    }
-    throw error;
-  }
+  return valueOr(() => new RegExp(`^(?:${pattern})$`, 'u'), undefined);
 }
 
 function excludedPatterns(flags: readonly string[]): string[] {
@@ -78,7 +72,7 @@ export function optionReaders(head: readonly string[]): ReadonlySet<string> {
 
 function errorProneName(file: string): string {
   const slashed = path.resolve(file).split(path.sep).join('/');
-  return slashed.startsWith('/') ? slashed : `/${slashed}`;
+  return slashed.replace(/^(?!\/)/u, '/');
 }
 
 /**
