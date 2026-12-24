@@ -78,6 +78,7 @@ export const MAIN_SOURCE_RULES = [
   'ThreadLocalNeverRemoved',
   'BypassedCollaborator',
   'HttpClientWithoutBootBuilder',
+  'SelfBuiltClient',
 ];
 /** Reads the test sources against the classes of the run, which the engine call holds together. */
 export const PRIVATE_REFLECTION_RULE = 'ReflectionOnPrivateMemberInTest';

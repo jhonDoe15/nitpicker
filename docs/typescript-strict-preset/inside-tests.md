@@ -366,6 +366,16 @@ counts code of another workspace package.
   not checked, and in a Cypress spec (one that uses `cy`) storage and cookies are not checked,
   since Cypress clears them before each test.
   The allowed forms are `vi.stubEnv`, `vi.stubGlobal`, `vi.spyOn` and fake timers, restored as above.
+- `nitpicker/no-undefined-orm-filter`: a `client.model.deleteMany` or `updateMany` written in an
+  `after`, `afterAll` or `afterEach` callback, whose `where` reads a `let` or `var` that is declared
+  without a value (or as `undefined`) and assigned only in setup hooks or tests. Teardown runs even
+  when that step fails; the client then drops the `undefined` condition and the write matches rows it
+  should leave. Reported for the name itself, `name?.id`, nested relation and operator filters and a
+  `const where = {...}`. Silent when the write sits in a condition on the name, or the teardown uses
+  the name earlier for anything but another bulk filter (a check, an assertion, a `delete` by it), and
+  for array elements such as `{ in: [id] }` (the client rejects `undefined` there) and `name.id`
+  (reading it throws). Not checked: a teardown passed by name (`afterAll(cleanup)`), a client model
+  held in a variable, and writes outside teardown.
 - `nitpicker/no-uncleared-shared-mock`: a mock created once for several tests (at module level, in a
   `describe` callback, in `vi.hoisted`, or the exports of a module mocked with `vi.mock`/`jest.mock`)
   keeps its calls from one test to the next. When a test then checks how often or in which order it

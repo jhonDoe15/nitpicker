@@ -304,6 +304,7 @@
   "pmd/TestClassWithoutTestCases": ["tests"],
   "pmd/ReflectionOnPrivateMemberInTest": ["maintainability", "tests"],
   "pmd/HttpClientWithoutBootBuilder": ["bug", "reliability"],
+  "pmd/SelfBuiltClient": ["maintainability"],
   "pmd/BypassedCollaborator": ["bug", "maintainability"],
   "pmd/ThreadLocalNeverRemoved": ["bug", "reliability", "security"],
   "pmd/TimerNotStoppedOnClose": ["reliability", "async"],
