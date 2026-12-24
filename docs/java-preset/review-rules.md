@@ -781,7 +781,12 @@ classpath) and `published` (a library module that is deployed, see `test-only-ex
   A pattern outside the syntax Java and JavaScript share is skipped, never misreported: possessive
   quantifiers, atomic groups, `\p{...}` (Java's POSIX names differ), `&&` in a class, `\Q`, `\A`,
   `\z`, a `$` before the end (Java's `$` also matches before a final line terminator), a character
-  above ASCII, other flags and text blocks. A constant or a `+` join is not read. The Kotlin preset
+  above ASCII, other flags and text blocks. A constant or a `+` join is not read. `BacktrackingRegex` skips a
+  pattern without a repeated group (polynomial at worst) in a database migration, which runs once and serves no
+  request: a class that extends or implements Flyway's `BaseJavaMigration` or `JavaMigration` or Liquibase's
+  `CustomTaskChange` or `CustomSqlChange`, or carries Mongock's `@ChangeUnit`, where the pattern sits in a private member or in
+  `migrate`, `execute` or `generateStatements`. Text read from a database elsewhere stays reported, since users often
+  wrote it. The Kotlin preset
   reports the same as `kotlin-source/RegexPartDefect` and `kotlin-source/BacktrackingRegex`, the
   Python preset as `regex-part-defect` and `regex-backtracking`.
 - `LogFormatArguments` and `LogExceptionFirst` (in `pmd-ruleset.xml`, so main and test sources)
