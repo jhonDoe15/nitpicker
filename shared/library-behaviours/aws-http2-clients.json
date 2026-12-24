@@ -1,0 +1,15 @@
+{
+  "source": "NodeHttp2Handler in dist-es/runtimeConfig.js of the latest version of all 465 @aws-sdk/client-* packages, December 2026",
+  "clients": [
+    "@aws-sdk/client-bedrock-agent-runtime",
+    "@aws-sdk/client-bedrock-runtime",
+    "@aws-sdk/client-connecthealth",
+    "@aws-sdk/client-healthlake",
+    "@aws-sdk/client-kinesis",
+    "@aws-sdk/client-lex-runtime-v2",
+    "@aws-sdk/client-polly",
+    "@aws-sdk/client-qbusiness",
+    "@aws-sdk/client-sagemaker-runtime-http2",
+    "@aws-sdk/client-transcribe-streaming"
+  ]
+}

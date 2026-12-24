@@ -2123,7 +2123,9 @@ express()`, `express.Router()`, `new Router()`, also through a chain such as
     `socketTimeout`. From `@smithy/node-http-handler` 4.4.0 `requestTimeout` alone only logs a warning,
     so there it needs `throwOnRequestTimeout: true` beside it or a `socketTimeout`; the rule reads the
     version the client uses and stays silent when it is unknown. Clients that use `NodeHttp2Handler` by
-    themselves, such as Kinesis and Bedrock Runtime, need no such option. A PostgreSQL client needs a statement timeout: node-postgres `Pool` and `Client`
+    themselves, such as Kinesis and Bedrock Runtime, need no such option, and neither does browser code
+    (a `.tsx` or `.jsx` file, or a project with React, Preact, Vue, Svelte, Solid or Angular), where the
+    client uses `fetch`. A PostgreSQL client needs a statement timeout: node-postgres `Pool` and `Client`
     (`pg`, `pg-pool`) take `statement_timeout`, `query_timeout`, an `options` string with
     `statement_timeout` or a connection string that carries one; postgres.js takes
     `connection.statement_timeout`; a TypeORM `postgres` or `cockroachdb` data source (`new DataSource`,

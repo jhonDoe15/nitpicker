@@ -19,11 +19,9 @@ const CLEARING_METHODS = new Set(['mockClear', 'mockReset', 'mockRestore', 'rese
 const CLEARING_ALL: Readonly<Record<string, readonly string[]>> = {
   vitest: ['clearAllMocks', 'resetAllMocks'],
   jest: ['clearAllMocks', 'resetAllMocks'],
-  node: ['reset', 'restoreAll'],
 };
 const RESTORING_ALL: Readonly<Record<string, readonly string[]>> = {
   vitest: ['restoreAllMocks'],
-  jest: ['restoreAllMocks'],
 };
 const COUNT_MATCHERS = new Set([
   'toHaveBeenCalledTimes',
@@ -63,10 +61,6 @@ function chainRoot(node: TSESTree.Node): TSESTree.Node {
 
 export function isMockCreation(apis: RunnerApis, node: TSESTree.Node | undefined): boolean {
   return node !== undefined && runnerCall(apis, chainRoot(node), MOCK_FACTORIES);
-}
-
-export function isSpy(apis: RunnerApis, node: TSESTree.Node): boolean {
-  return runnerCall(apis, chainRoot(node), { vitest: ['spyOn'], jest: ['spyOn'] });
 }
 
 export function mockedModule(

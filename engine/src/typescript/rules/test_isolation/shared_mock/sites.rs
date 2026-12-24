@@ -15,7 +15,6 @@ pub enum Lists {
     ModuleMocks,
     ClearingAll,
     RestoringAll,
-    Spies,
 }
 
 fn listed(lists: Lists, kind: &str, method: &str) -> bool {
@@ -24,9 +23,7 @@ fn listed(lists: Lists, kind: &str, method: &str) -> bool {
         (Lists::MockFactories, "node") => &["fn", "method", "getter", "setter"],
         (Lists::ModuleMocks, "vitest" | "jest") => &["mock", "doMock"],
         (Lists::ClearingAll, "vitest" | "jest") => &["clearAllMocks", "resetAllMocks"],
-        (Lists::RestoringAll, "vitest" | "jest") => &["restoreAllMocks"],
-        (Lists::Spies, "vitest" | "jest") => &["spyOn"],
-        (Lists::ClearingAll, "node") => &["reset", "restoreAll"],
+        (Lists::RestoringAll, "vitest") => &["restoreAllMocks"],
         _ => &[],
     };
     methods.contains(&method)
@@ -56,10 +53,6 @@ fn chain_root(node: Node) -> Node {
 
 pub fn is_mock_creation(apis: &Apis, node: Option<Node>) -> bool {
     node.is_some_and(|node| runner_call(apis, chain_root(node), Lists::MockFactories))
-}
-
-pub fn is_spy(apis: &Apis, node: Node) -> bool {
-    runner_call(apis, chain_root(node), Lists::Spies)
 }
 
 /// `mockedModule`: the module a `vi.mock('module')` replaces, and the runner that replaces it.

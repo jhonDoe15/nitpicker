@@ -33,6 +33,12 @@ type StubOptions = {
   readonly assertionFunctionNames?: string[];
 };
 
+type MockClearingBlock = {
+  readonly clearing: MockClearingScope['clearing'];
+  readonly entry: Linter.RuleEntry;
+  readonly areas: readonly string[];
+};
+
 const ERROR = 'error';
 
 const MATCHER_PLUGINS: Readonly<Record<string, Readonly<Record<string, ESLint.Plugin>>>> = {
@@ -149,25 +155,36 @@ function honestyRulesBlock(
   };
 }
 
-function mockClearingBlocks(scopes: readonly MockClearingScope[]) {
-  const severities: readonly [MockClearingScope['clearing'], Linter.RuleEntry][] = [
-    ['restores', [ERROR, { restoresAll: true }]],
-    ['clears', 'off'],
+function mockClearingBlock(
+  scopes: readonly MockClearingScope[],
+  { clearing, entry, areas }: MockClearingBlock,
+) {
+  const folders = scopes
+    .filter((each) => each.clearing === clearing)
+    .map(({ scope }) => path.posix.join(scope === '.' ? '' : scope, `**/*.${codeExtensions}`));
+  return folders.length === 0
+    ? []
+    : [
+        {
+          files: areas.flatMap((area) => folders.map((folder) => [area, folder])),
+          plugins: { nitpicker: nitpickerRules },
+          rules: { 'nitpicker/no-uncleared-shared-mock': entry },
+        },
+      ];
+}
+
+function mockClearingBlocks(
+  layout: TestLayout,
+  { scopes, areas }: { scopes: readonly MockClearingScope[]; areas: readonly string[] },
+) {
+  return [
+    ...mockClearingBlock(scopes, {
+      clearing: 'restores',
+      entry: [ERROR, { restoresAll: true }],
+      areas,
+    }).map((block) => ({ ...block, ignores: layout.excludedGlobs })),
+    ...mockClearingBlock(scopes, { clearing: 'clears', entry: 'off', areas }),
   ];
-  return severities.flatMap(([clearing, entry]) => {
-    const files = scopes
-      .filter((each) => each.clearing === clearing)
-      .map(({ scope }) => path.posix.join(scope === '.' ? '' : scope, `**/*.${codeExtensions}`));
-    return files.length === 0
-      ? []
-      : [
-          {
-            files,
-            plugins: { nitpicker: nitpickerRules },
-            rules: { 'nitpicker/no-uncleared-shared-mock': entry },
-          },
-        ];
-  });
 }
 
 function setupFileBlocks(setupFiles: string[], setupFilesBesideTests: string[]) {
@@ -221,6 +238,6 @@ export function testHonestyConfigFor(
       rules: { 'nitpicker/no-uncollected-tests': [ERROR, runnerOption] },
     },
     ...setupFileBlocks(setupFiles, setupFilesBesideTests),
-    ...mockClearingBlocks(mockClearingScopes),
+    ...mockClearingBlocks(layout, { scopes: mockClearingScopes, areas: files }),
   ]);
 }

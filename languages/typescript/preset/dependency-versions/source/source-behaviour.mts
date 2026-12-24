@@ -92,6 +92,12 @@ function isInRange(version: string, spans: readonly VersionSpan[]): boolean {
   return release !== undefined && isWithinSpans(release, spans);
 }
 
+export function declaresAnyOf(filename: string, libraries: readonly string[]): boolean {
+  return repositoryFolders(path.dirname(filename)).some((folder) =>
+    libraries.some((library) => declaredIn(folder, library).length > 0),
+  );
+}
+
 export function sourceAnswer(filename: string, wanted: Wanted): BehaviourAnswer {
   const { library, versions, through } = wanted;
   const folder = path.dirname(path.resolve(filename));

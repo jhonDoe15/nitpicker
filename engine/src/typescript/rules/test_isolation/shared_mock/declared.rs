@@ -1,5 +1,5 @@
 //! `declared-mocks.mts`: the mocks a file or a suite body declares for its tests to share.
-use super::sites::{is_mock_creation, is_spy};
+use super::sites::is_mock_creation;
 use crate::typescript::rules::loop_repeats::names::pattern_identifiers;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
@@ -13,7 +13,6 @@ pub struct Shared<'v> {
     pub symbol: SymbolId,
     pub node: Node<'v>,
     pub kind: Option<&'static str>,
-    pub is_spy: bool,
 }
 
 fn is_suite_body(parent: Node) -> bool {
@@ -32,7 +31,7 @@ fn called_member(node: Node) -> Option<Node> {
     node.node("callee").filter(|callee| node.is("CallExpression") && callee.is("MemberExpression"))
 }
 
-fn hoisted_mocks(apis: &Apis, declarator: Node) -> Vec<(String, bool)> {
+fn hoisted_mocks(apis: &Apis, declarator: Node) -> Vec<String> {
     let Some(init) = declarator.node("init") else { return Vec::new() };
     let runner = called_member(init).and_then(|callee| callee.node("object")).is_some_and(|object| apis.kind_of_object(object).is_some());
     let callback = init.list("arguments").first().copied().flatten().filter(|callback| runner && callback.is("ArrowFunctionExpression"));
@@ -41,10 +40,7 @@ fn hoisted_mocks(apis: &Apis, declarator: Node) -> Vec<(String, bool)> {
         .nodes("properties")
         .into_iter()
         .filter(|property| property.is("Property") && is_mock_creation(apis, property.node("value")))
-        .filter_map(|property| {
-            let name = property.node("key").filter(|key| key.is("Identifier"))?.name()?.into_owned();
-            Some((name, property.node("value").is_some_and(|value| is_spy(apis, value))))
-        })
+        .filter_map(|property| property.node("key").filter(|key| key.is("Identifier")).and_then(|key| key.name()).map(|name| name.into_owned()))
         .collect()
 }
 
@@ -64,15 +60,15 @@ pub fn declared_mocks<'v>(scopes: &Scopes<'_, 'v>, apis: &Apis, declarator: Node
         let init = declarator.node("init");
         let kind = if is_mock_creation(apis, init) { mock_kind(apis, init) } else { None };
         let Some(kind) = kind else { return Vec::new() };
-        return variables.into_iter().map(|(_, symbol)| Shared { symbol, node: id, kind: Some(kind), is_spy: init.is_some_and(|init| is_spy(apis, init)) }).collect();
+        return variables.into_iter().map(|(_, symbol)| Shared { symbol, node: id, kind: Some(kind) }).collect();
     }
     let names = hoisted_mocks(apis, declarator);
     variables
         .into_iter()
-        .filter_map(|(identifier, symbol)| {
-            let is_spy = names.iter().rev().find(|(name, _)| name == scopes.name(symbol))?.1;
+        .filter(|(_, symbol)| names.iter().any(|name| name == scopes.name(*symbol)))
+        .map(|(identifier, symbol)| {
             let node = scopes.defs(symbol).first().map(|definition| definition.name).unwrap_or(identifier);
-            Some(Shared { symbol, node, kind: Some("vitest"), is_spy })
+            Shared { symbol, node, kind: Some("vitest") }
         })
         .collect()
 }

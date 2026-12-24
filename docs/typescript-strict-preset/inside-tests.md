@@ -417,9 +417,10 @@ counts code of another workspace package.
   (`@/`, `~/`, `#`) that cannot be read, since that one may clear them.
   What a runner does by itself depends on its version, which the rule reads from the installed package,
   the lockfile or `package.json`. Vitest 5 clears every mock before each test, so a Vitest mock is
-  reported only below 5, and not when the version is unknown. `restoreAllMocks()` and the
-  `restoreMocks` setting clear a `vi.fn()` only below Vitest 4 and never clear a `jest.fn()`, so the
-  rule still reports those there; a `spyOn` mock counts as cleared by them.
+  reported only below 5 (a Vitest 5 config with `clearMocks: false` is missed), and not when the version
+  is unknown. `restoreAllMocks()` and the `restoreMocks` setting clear the calls only below Vitest 4.
+  From Vitest 4 and in every Jest version a mock keeps them, also one made with `spyOn`; so does a mock
+  after `mock.reset()` or `mock.restoreAll()` of `node:test`.
 - `nitpicker/no-worker-state-in-concurrent-tests`: concurrent tests (`it.concurrent`,
   `describe.concurrent`, `{ concurrent: true }`, or every test when the root Vitest config, or a
   project with its own `root`, sets `test.sequence.concurrent: true`) run interleaved in one worker,

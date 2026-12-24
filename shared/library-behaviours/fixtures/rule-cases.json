@@ -190,7 +190,7 @@
       "it('a', () => { notify(send); expect(send).toHaveBeenCalledTimes(1); });",
       "it('b', () => { notify(send); expect(send).toHaveBeenCalledTimes(1); });"
     ],
-    "reports": []
+    "reports": ["`send` is shared by 2 tests"]
   },
   {
     "name": "a spy that nothing restores on Vitest 4",
@@ -288,7 +288,7 @@
       "it('a', () => { notify(send); expect(send).toHaveBeenCalledTimes(1); });",
       "it('b', () => { notify(send); expect(send).toHaveBeenCalledTimes(1); });"
     ],
-    "reports": [],
+    "reports": ["`send` is shared by 2 tests"],
     "restoresAll": true
   },
   {
@@ -329,7 +329,7 @@
       "it('a', () => { notify(send); expect(send).toHaveBeenCalledTimes(1); });",
       "it('b', () => { notify(send); expect(send).toHaveBeenCalledTimes(1); });"
     ],
-    "reports": []
+    "reports": ["`send` is shared by 2 tests"]
   },
   {
     "name": "an automocked export and restoreAllMocks",
@@ -389,7 +389,7 @@
       "it('a', () => { notify(send); expect(send).toHaveBeenCalledTimes(1); });",
       "it('b', () => { notify(send); expect(send).toHaveBeenCalledTimes(1); });"
     ],
-    "reports": []
+    "reports": ["`send` is shared by 2 tests"]
   },
   {
     "name": "restoreMocks setting of Jest",
@@ -867,23 +867,109 @@
     "reports": []
   },
   {
-    "name": "a module mocked without a known runner",
+    "name": "restoreAllMocks for a spy on Vitest 3",
     "rule": "no-uncleared-shared-mock",
     "files": {
       "package.json": {
         "name": "app",
         "devDependencies": {
-          "vitest": "^4.0.0"
+          "vitest": "^3.0.0"
         }
       }
     },
     "code": [
       "import { afterEach, expect, it, vi } from 'vitest';",
-      "import { send } from './mail';",
+      "const send = vi.spyOn(mail, 'send');",
       "afterEach(() => { vi.restoreAllMocks(); });",
       "it('a', () => { notify(send); expect(send).toHaveBeenCalledTimes(1); });",
       "it('b', () => { notify(send); expect(send).toHaveBeenCalledTimes(1); });"
     ],
     "reports": []
+  },
+  {
+    "name": "mock.reset of node:test",
+    "rule": "no-uncleared-shared-mock",
+    "files": {
+      "package.json": {
+        "name": "app"
+      }
+    },
+    "code": [
+      "import { afterEach, it, mock } from 'node:test';",
+      "const send = mock.fn();",
+      "afterEach(() => { mock.reset(); });",
+      "it('a', () => { notify(send); assert.equal(send.mock.callCount(), 1); });",
+      "it('b', () => { notify(send); assert.equal(send.mock.callCount(), 1); });"
+    ],
+    "reports": ["`send` is shared by 2 tests"]
+  },
+  {
+    "name": "mock.restoreAll of node:test",
+    "rule": "no-uncleared-shared-mock",
+    "files": {
+      "package.json": {
+        "name": "app"
+      }
+    },
+    "code": [
+      "import { afterEach, it, mock } from 'node:test';",
+      "const send = mock.fn();",
+      "afterEach(() => { mock.restoreAll(); });",
+      "it('a', () => { notify(send); assert.equal(send.mock.callCount(), 1); });",
+      "it('b', () => { notify(send); assert.equal(send.mock.callCount(), 1); });"
+    ],
+    "reports": ["`send` is shared by 2 tests"]
+  },
+  {
+    "name": "requestTimeout alone in a browser project",
+    "rule": "require-client-timeout",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "@aws-sdk/client-s3": "^3.0.0",
+          "react": "^19.0.0"
+        }
+      },
+      "node_modules/@aws-sdk/client-s3/package.json": {
+        "name": "@aws-sdk/client-s3",
+        "version": "3.1.0"
+      },
+      "node_modules/@smithy/node-http-handler/package.json": {
+        "name": "@smithy/node-http-handler",
+        "version": "4.4.0"
+      }
+    },
+    "code": [
+      "import { S3Client } from '@aws-sdk/client-s3';",
+      "export const client = new S3Client({ requestHandler: { requestTimeout: 1000 } });"
+    ],
+    "reports": []
+  },
+  {
+    "name": "requestTimeout alone in a component",
+    "rule": "require-client-timeout",
+    "files": {
+      "package.json": {
+        "name": "app",
+        "dependencies": {
+          "@aws-sdk/client-s3": "^3.0.0"
+        }
+      },
+      "node_modules/@aws-sdk/client-s3/package.json": {
+        "name": "@aws-sdk/client-s3",
+        "version": "3.1.0"
+      },
+      "node_modules/@smithy/node-http-handler/package.json": {
+        "name": "@smithy/node-http-handler",
+        "version": "4.4.0"
+      }
+    },
+    "code": [
+      "import { S3Client } from '@aws-sdk/client-s3';",
+      "export const client = new S3Client({ requestHandler: { requestTimeout: 1000 } });"
+    ],
+    "reports": [],
+    "source": "src/a.tsx"
   }
 ]

@@ -76,7 +76,7 @@ fn imported_mocks<'v>(scopes: &Scopes<'_, 'v>, state: &State<'v>) -> Vec<Shared<
             let Some(local) = specifier.node("local") else { continue };
             if let Some(symbol) = scopes.variable_named(local).or_else(|| find_variable(scopes, local)) {
                 let node = scopes.defs(symbol).first().map(|definition| definition.name).unwrap_or(*declaration);
-                found.push(Shared { symbol, node, kind: *kind, is_spy: false });
+                found.push(Shared { symbol, node, kind: *kind });
             }
         }
     }
@@ -112,14 +112,11 @@ fn namespaced_jsx_uses<'v>(view: &'v View, scopes: &Scopes<'_, 'v>, symbol: oxc_
         .collect()
 }
 
-/// `keepsCalls`: whether the runner leaves the calls on the mock when the file, or the runner's setting, at most
-/// restores the mocks between tests.
-fn keeps_calls(shared: &Shared, path: &str, restores_all: bool) -> bool {
-    if restores_all && (shared.is_spy || shared.kind.is_none()) {
-        return false;
-    }
+/// `keepsCalls`: whether the runner leaves the calls on a mock that nothing clears, or that the file or the runner's
+/// setting only restores.
+fn keeps_calls(runner: Option<&str>, path: &str, restores_all: bool) -> bool {
     let holds = |id: &str| for_source(id, Path::new(path)) == Answer::Holds;
-    shared.kind != Some("vitest") || (holds("vitest/keeps-mock-calls") && (!restores_all || holds("vitest/restore-all-keeps-calls")))
+    runner != Some("vitest") || (holds("vitest/keeps-mock-calls") && (!restores_all || holds("vitest/restore-all-keeps-calls")))
 }
 
 struct Report {
@@ -152,7 +149,7 @@ fn report(context: &Context, view: &View, scopes: &Scopes, tokens: &mut Identifi
     let read = state.reads.iter().find(|each| {
         references.iter().any(|reference| each.node.contains(reference.identifier)) && state.tests.iter().any(|test| test.body.contains(each.node))
     });
-    let read = read.filter(|_| weight >= 2 && keeps_calls(shared, context.file.path, state.restores_all))?;
+    let read = read.filter(|_| weight >= 2 && keeps_calls(shared.kind, context.file.path, state.restores_all))?;
     let message = format!(
         "`{name}` is shared by {weight} tests and keeps its calls between them, so `{}` also counts the calls of earlier tests and the result depends on test order. Clear it before each test (`beforeEach(() => {{ {}; }})`, or `clearMocks: true` in the runner config), or create the mock inside the test.",
         read.form,

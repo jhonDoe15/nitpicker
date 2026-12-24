@@ -2,7 +2,7 @@ import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint
 import { type RunnerApis, kindOfObject } from '../../rules/runner-apis/runner-apis.mts';
 import { chainOf } from '../../rules/typed/node-views.mts';
 import { callbackOwner, isSuiteCall } from '../test-calls.mts';
-import { isMockCreation, isSpy } from './mock-sites.mts';
+import { isMockCreation } from './mock-sites.mts';
 
 export type Context = Readonly<
   TSESLint.RuleContext<'sharedMock', [{ readonly restoresAll?: boolean }?]>
@@ -11,7 +11,6 @@ export type Shared = {
   readonly variable: TSESLint.Scope.Variable;
   readonly node: TSESTree.Node;
   readonly kind?: string | undefined;
-  readonly isSpy: boolean;
 };
 
 export const FUNCTION_TYPES: ReadonlySet<string> = new Set([
@@ -51,22 +50,18 @@ function hoistedValue(
   return callback.body.type === AST_NODE_TYPES.ObjectExpression ? callback.body : undefined;
 }
 
-function hoistedMocks(
-  apis: RunnerApis,
-  declarator: TSESTree.VariableDeclarator,
-): Map<string, boolean> {
+function hoistedMocks(apis: RunnerApis, declarator: TSESTree.VariableDeclarator): string[] {
   const value = hoistedValue(apis, declarator.init ?? undefined);
   if (value?.type !== AST_NODE_TYPES.ObjectExpression) {
-    return new Map();
+    return [];
   }
-  const found = value.properties.flatMap((property): [string, boolean][] =>
+  return value.properties.flatMap((property) =>
     property.type === AST_NODE_TYPES.Property &&
     property.key.type === AST_NODE_TYPES.Identifier &&
     isMockCreation(apis, property.value)
-      ? [[property.key.name, isSpy(apis, property.value)]]
+      ? [property.key.name]
       : [],
   );
-  return new Map(found);
 }
 
 export function declaredMocks(
@@ -78,25 +73,15 @@ export function declaredMocks(
   if (node.id.type === AST_NODE_TYPES.Identifier) {
     const init = node.init ?? undefined;
     const kind = isMockCreation(apis, init) ? mockKind(apis, init) : undefined;
-    return kind === undefined || init === undefined
+    return kind === undefined
       ? []
-      : variables.map((variable) => ({
-          variable,
-          node: node.id,
-          kind,
-          isSpy: isSpy(apis, init),
-        }));
+      : variables.map((variable) => ({ variable, node: node.id, kind }));
   }
-  const names = hoistedMocks(apis, node);
+  const names = new Set(hoistedMocks(apis, node));
   return variables
     .filter((variable) => names.has(variable.name))
     .flatMap((variable) =>
-      variable.defs.slice(0, 1).map((def) => ({
-        variable,
-        node: def.name,
-        kind: 'vitest',
-        isSpy: names.get(variable.name) === true,
-      })),
+      variable.defs.slice(0, 1).map((def) => ({ variable, node: def.name, kind: 'vitest' })),
     );
 }
 

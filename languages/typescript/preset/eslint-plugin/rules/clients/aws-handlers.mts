@@ -1,7 +1,10 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
+import AWS_HTTP2 from '../../../../../../shared/library-behaviours/aws-http2-clients.json' with { type: 'json' };
+import BROWSER_FRAMEWORKS from '../../../../../../shared/library-behaviours/browser-frameworks.json' with { type: 'json' };
 import {
   behaviourForDependencyOf,
   behaviourForSource,
+  declaresAnyOf,
 } from '../../../dependency-versions/source/source-behaviour.mts';
 import { calleeLabel, constructedName, type ModuleScope } from '../database/orm/orm-modules.mts';
 import { resolvedValue } from '../security/security-values.mts';
@@ -22,20 +25,8 @@ type WarnsOnly = () => boolean;
 const NODE_HANDLER = 'NodeHttpHandler';
 const HANDLER_PACKAGE = '@smithy/node-http-handler';
 const HANDLERS = new Set([NODE_HANDLER, 'NodeHttp2Handler', 'FetchHttpHandler']);
-const HTTP2_CLIENTS = new Set(
-  [
-    'bedrock-agent-runtime',
-    'bedrock-runtime',
-    'connecthealth',
-    'healthlake',
-    'kinesis',
-    'lex-runtime-v2',
-    'polly',
-    'qbusiness',
-    'sagemaker-runtime-http2',
-    'transcribe-streaming',
-  ].map((service) => `@aws-sdk/client-${service}`),
-);
+const HTTP2_CLIENTS = new Set(AWS_HTTP2.clients);
+const JSX_FILE = /\.[jt]sx$/u;
 const ONLY_WARNS = 'smithy/request-timeout-only-warns';
 
 function isHandlerName(name: string | undefined): boolean {
@@ -73,6 +64,10 @@ function requestTimeoutState(
   return isUnlimited ? LOGS_ONLY : either([request, socket]);
 }
 
+function usesBrowserHandler(filename: string): boolean {
+  return JSX_FILE.test(filename) || declaresAnyOf(filename, BROWSER_FRAMEWORKS);
+}
+
 function isImportedNodeHandler(scope: ModuleScope, label: string | undefined): boolean {
   const [owner, member] = String(label).split('.');
   const binding = scope.bindings.get(String(owner));
@@ -89,6 +84,7 @@ function handlerState(scope: ModuleScope, node: TSESTree.Node, client: string): 
       value,
       () =>
         !HTTP2_CLIENTS.has(client) &&
+        !usesBrowserHandler(context.filename) &&
         behaviourForDependencyOf(client, ONLY_WARNS, context.filename) === 'holds',
     );
   }

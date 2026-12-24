@@ -17,34 +17,37 @@ const RULES = {
 const project = useProjects();
 
 describe('a rule that depends on the version of a library', () => {
-  it.each(CASES)('$rule: $name', ({ rule, restoresAll, files, code, reports }) => {
-    const root = project(
-      Object.fromEntries(
-        Object.entries(files)
-          .filter(([, content]) => content !== undefined)
-          .map(([file, content]) => [file, JSON.stringify(content)]),
-      ),
-    );
-    const filename = path.join(root, 'src/a.test.ts');
-    mkdirSync(path.dirname(filename), { recursive: true });
-    writeFileSync(filename, code.join('\n'));
+  it.each(CASES)(
+    '$rule: $name',
+    ({ rule, restoresAll, source = 'src/a.test.ts', files, code, reports }) => {
+      const root = project(
+        Object.fromEntries(
+          Object.entries(files)
+            .filter(([, content]) => content !== undefined)
+            .map(([file, content]) => [file, JSON.stringify(content)]),
+        ),
+      );
+      const filename = path.join(root, source);
+      mkdirSync(path.dirname(filename), { recursive: true });
+      writeFileSync(filename, code.join('\n'));
 
-    const messages = new Linter({ cwd: root }).verify(
-      code.join('\n'),
-      [
-        {
-          files: ['**/*.ts'],
-          languageOptions: { parser: typescriptParser },
-          plugins: { nitpicker: { rules: RULES } },
-          rules: {
-            [`nitpicker/${rule}`]: restoresAll === true ? ['error', { restoresAll }] : 'error',
+      const messages = new Linter({ cwd: root }).verify(
+        code.join('\n'),
+        [
+          {
+            files: ['**/*.{ts,tsx}'],
+            languageOptions: { parser: typescriptParser },
+            plugins: { nitpicker: { rules: RULES } },
+            rules: {
+              [`nitpicker/${rule}`]: restoresAll === true ? ['error', { restoresAll }] : 'error',
+            },
           },
-        },
-      ],
-      { filename },
-    );
-    expect(messages.map(({ message }) => message)).toEqual(
-      reports.map((start) => expect.stringMatching(new RegExp(`^${escapeRegExp(start)}`, 'u'))),
-    );
-  });
+        ],
+        { filename },
+      );
+      expect(messages.map(({ message }) => message)).toEqual(
+        reports.map((start) => expect.stringMatching(new RegExp(`^${escapeRegExp(start)}`, 'u'))),
+      );
+    },
+  );
 });

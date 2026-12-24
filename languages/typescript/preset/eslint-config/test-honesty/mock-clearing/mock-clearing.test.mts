@@ -1,5 +1,7 @@
+import { ESLint } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
+import { fieldOf } from '../../../../../../shared/values/readers.mts';
 import { resolveLayout as untypedResolveLayout } from '../../../layout.mts';
 import { type ResolvedLayout, linterConfigs } from '../../typed/config-types.mts';
 import { lintFixture } from '../../../failure-messages/test-support/typed/lint-fixture.mts';
@@ -138,5 +140,32 @@ describe('folders whose runner clears mocks between tests', () => {
 
     expect(ruleIds('test/a.test.ts')).toEqual(['nitpicker/no-uncleared-shared-mock']);
     expect(ruleIds('test/web/a.test.ts')).toEqual([]);
+  });
+
+  it.each([
+    ['test/a.test.ts', [2, { restoresAll: true }]],
+    ['test/api/a.test.ts', [2, { restoresAll: true }]],
+    ['test/web/a.test.ts', [0, { restoresAll: true }]],
+    ['src/api/a.ts', undefined],
+    ['scripts/a.ts', undefined],
+  ])('sets the shared mock rule for %s', async (file, expected) => {
+    const eslint = new ESLint({
+      overrideConfigFile: true,
+      overrideConfig: linterConfigs([
+        { files: ['**/*.ts'] },
+        ...testHonestyConfigFor(resolveLayout(), {
+          mockClearingScopes: [
+            { scope: '.', clearing: 'restores' },
+            { scope: 'test/api', clearing: 'restores' },
+            { scope: 'test/web', clearing: 'clears' },
+          ],
+        }),
+      ]),
+    });
+    const config: unknown = await eslint.calculateConfigForFile(file);
+
+    expect(fieldOf(fieldOf(config, 'rules'), 'nitpicker/no-uncleared-shared-mock')).toEqual(
+      expected,
+    );
   });
 });

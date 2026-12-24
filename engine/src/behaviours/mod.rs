@@ -6,6 +6,7 @@ mod range;
 mod range_cases;
 
 use npm::source::Wanted;
+pub use npm::source::declares_any_of;
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::path::Path;

@@ -39,7 +39,7 @@
     "ecosystem": "npm",
     "library": "vitest",
     "versions": ">=4.0.0",
-    "behaviour": "vi.restoreAllMocks() and the restoreMocks setting leave the calls of a vi.fn() in place",
+    "behaviour": "vi.restoreAllMocks() and the restoreMocks setting leave the calls of a mock in place",
     "otherwise": "before 4 they reset every mock",
     "source": "both run on 1.6.1, 2.1.9, 3.2.7 and 4.1.12; restoreAllMocks in @vitest/spy 4.0.0; 5.1.2 with clearMocks off",
     "rules": ["eslint/nitpicker/no-uncleared-shared-mock"]

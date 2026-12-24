@@ -122,8 +122,7 @@ function enclosingTests({ context, tests }: State, node: TSESTree.Node): TestCal
     : tests.filter((test) => callsNamed(test, context.sourceCode, helper));
 }
 
-function report(state: State, shared: Shared): void {
-  const { variable, node, kind } = shared;
+function report(state: State, { variable, node, kind }: Shared): void {
   const { context, reads, restoresAll, tests } = state;
   const references = variable.references.filter((reference) => !reference.init);
   if (references.some((reference) => reference.isWrite()) || state.cleared.has(variable.name)) {
@@ -141,7 +140,7 @@ function report(state: State, shared: Shared): void {
   if (weight < 2 || read === undefined) {
     return;
   }
-  if (!keepsCalls(shared, { filename: context.filename, restoresAll })) {
+  if (!keepsCalls(kind, { filename: context.filename, restoresAll })) {
     return;
   }
   context.report({
@@ -182,7 +181,6 @@ function importedMocks({ context, imports, mockedSources }: State): Shared[] {
           variable,
           node: def.name,
           kind: mockedSources.get(declaration.source.value),
-          isSpy: false,
         })),
       ),
     );

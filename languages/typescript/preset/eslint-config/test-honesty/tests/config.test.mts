@@ -34,21 +34,6 @@ describe('the test honesty config', () => {
 
     expect(testHonestyConfigFor(plain)[1]?.files).toEqual(testHonestyConfigFor(layout)[1]?.files);
   });
-
-  it('turns the shared mock rule off in the whole project or in one folder', () => {
-    const config = testHonestyConfigFor(layout, {
-      mockClearingScopes: [
-        { scope: '.', clearing: 'clears' },
-        { scope: 'web', clearing: 'clears' },
-        { scope: 'api', clearing: 'restores' },
-      ],
-    });
-
-    expect(config.at(-1)?.files).toEqual([
-      expect.stringMatching(/^\*\*\/\*\./u),
-      expect.stringMatching(/^web\/\*\*\/\*\./u),
-    ]);
-  });
 });
 
 describe('setup files of a project', () => {
