@@ -100,6 +100,18 @@ export function f(nodes: number[], atoms: number[]) { const kept = nodes.filter(
 `),
   invalid: [
     {
+      code: 'export function f(entries: number[], names: number[]) { const blobs = entries.filter((x) => x > 0); const count = blobs.map(String).length; const sizes = names.slice(count); return blobs.map((x, i) => [x, sizes[i]]); }',
+      errors: [PAIRED('blobs')],
+    },
+    {
+      code: 'export function f(entries: number[], names: number[]) { const blobs = entries.filter((x) => x > 0); const skip = blobs.map(String); const sizes = load(names, skip); return blobs.map((x, i) => [x, sizes[i]]); }',
+      errors: [PAIRED('blobs')],
+    },
+    {
+      code: 'export function f(entries: number[], names: number[]) { const blobs = entries.filter((x) => x > 0); const hashes = blobs.map(Number); const sizes = load(names, hashes.length); return blobs.map((x, i) => [x, sizes[i]]); }',
+      errors: [PAIRED('blobs')],
+    },
+    {
       code: 'export function f(nodes: number[], atoms: number[]) { const kept = nodes.filter((x) => x > 0); return kept.every((node, i) => node === atoms[i]); }',
       errors: [PAIRED('kept')],
     },

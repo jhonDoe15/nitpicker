@@ -1,56 +1,51 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import {
-  calledMember,
-  memberName,
-  someNode,
-} from '../../../collections/costly-forms/repeated-runs.mts';
-import { variableNamed, type SourceCode } from '../../../typed/node-views.mts';
+import { calledMember, memberName } from '../../../collections/costly-forms/repeated-runs.mts';
+import { constantInitializer, type SourceCode } from '../../../typed/node-views.mts';
 import { isFunction, unwrapped } from '../../../typed/syntax-views.mts';
 
 const MAX_LINKS = 3;
 
-function initializerOf(sourceCode: SourceCode, node: TSESTree.Identifier) {
-  const declarator = variableNamed(sourceCode, node)?.defs[0]?.node;
-  return declarator?.type === AST_NODE_TYPES.VariableDeclarator &&
-    declarator.parent.kind === 'const'
-    ? (declarator.init ?? undefined)
-    : undefined;
-}
+const KEEPING_STEPS = new Set(['map', 'join', 'split', 'trim']);
 
-function mapsOver(node: TSESTree.Node, name: string): boolean {
-  return (
-    node.type === AST_NODE_TYPES.CallExpression &&
-    node.callee.type === AST_NODE_TYPES.MemberExpression &&
-    node.callee.object.type === AST_NODE_TYPES.Identifier &&
-    node.callee.object.name === name &&
-    memberName(node.callee) === 'map'
-  );
+function follows(
+  sourceCode: SourceCode,
+  node: TSESTree.Node,
+  origin: string,
+  links: number,
+): boolean {
+  const value = unwrapped(node);
+  if (value.type === AST_NODE_TYPES.AwaitExpression) {
+    return follows(sourceCode, value.argument, origin, links);
+  }
+  if (value.type === AST_NODE_TYPES.Identifier) {
+    const init = links < MAX_LINKS ? constantInitializer(sourceCode, value) : undefined;
+    return init !== undefined && follows(sourceCode, init, origin, links + 1);
+  }
+  if (value.type !== AST_NODE_TYPES.CallExpression) {
+    return false;
+  }
+  if (value.callee.type !== AST_NODE_TYPES.MemberExpression) {
+    const [only, ...others] = value.arguments;
+    return only !== undefined && others.length === 0 && follows(sourceCode, only, origin, links);
+  }
+  const { object } = value.callee;
+  const step = memberName(value.callee) ?? '';
+  const mapsOrigin =
+    step === 'map' && object.type === AST_NODE_TYPES.Identifier && object.name === origin;
+  return mapsOrigin || (KEEPING_STEPS.has(step) && follows(sourceCode, object, origin, links));
 }
 
 export function isMappedFrom(
   sourceCode: SourceCode,
   list: TSESTree.Node,
   source: TSESTree.Node,
-  depth = 0,
 ): boolean {
   const value = unwrapped(list);
   const origin = unwrapped(source);
-  if (value.type !== AST_NODE_TYPES.Identifier || origin.type !== AST_NODE_TYPES.Identifier) {
-    return false;
-  }
-  const init = initializerOf(sourceCode, value);
-  if (init === undefined) {
-    return false;
-  }
   return (
-    someNode(init, (child) => mapsOver(child, origin.name)) ||
-    (depth < MAX_LINKS &&
-      someNode(
-        init,
-        (child) =>
-          child.type === AST_NODE_TYPES.Identifier &&
-          isMappedFrom(sourceCode, child, origin, depth + 1),
-      ))
+    value.type === AST_NODE_TYPES.Identifier &&
+    origin.type === AST_NODE_TYPES.Identifier &&
+    follows(sourceCode, value, origin.name, 0)
   );
 }
 
