@@ -135,7 +135,7 @@ export function couplingRules(
       id: ids.packageCycle,
       check: COUPLING,
       limit:
-        'packages that depend on each other in a loop, one finding per package (Java and Kotlin: compiled class dependencies, so mixed Java and Kotlin edges count; TypeScript and JavaScript: the folders of the production modules, from their runtime imports, so a type-only import is not an edge, and neither is an import between a folder and its own subfolder); a cycle that a reported `feature-cycle` fully explains (its packages lie in two or more features of that cycle, and removing the edges of that feature cycle leaves no cycle) is left to that rule',
+        'packages that depend on each other in a loop, one finding per package (Java and Kotlin: compiled class dependencies, so mixed Java and Kotlin edges count; TypeScript and JavaScript: the folders of the production modules, from their runtime imports, so a type-only import is not an edge, and neither is an import between a folder and its own subfolder; Rust, report-only: the modules directly under the crate root, each with its folder, and below them the modules of one parent that have modules of their own, from `use` and written paths, so neither a module and its own child nor two files of one module make a cycle); a cycle that a reported `feature-cycle` fully explains (its packages lie in two or more features of that cycle, and removing the edges of that feature cycle leaves no cycle) is left to that rule',
       enforcedBy: withoutGo,
       notApplicable: { go: GO_NO_IMPORT_CYCLES },
     },

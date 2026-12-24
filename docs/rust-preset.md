@@ -170,6 +170,7 @@ they have in common builds once. The merge base and head each get their own subf
 | Repeated conditions                 | nitpicker engine (`rust`)                           | `structure/repeated-condition`                                          |
 | Repeated steps (report-only)        | nitpicker engine (`rust`)                           | `structure/caller-protocol`                                             |
 | Feature boundaries                  | nitpicker engine (`rust`)                           | `coupling/feature-internal-import`, `shared-imports-feature`, `-cycle`  |
+| Module cycles (report-only)         | nitpicker engine (`rust`)                           | `coupling/package-cycle`                                                |
 | Repository hygiene                  | nitpicker (every preset)                            | `repository-hygiene/<rule>`                                             |
 | Tests                               | cargo-nextest or `cargo test`, under cargo-llvm-cov | `tests/tests-failed`, `tests/no-tests-ran`                              |
 | Test time                           | cargo-nextest's JUnit report                        | `test-runtime/slow-test`                                                |
@@ -198,6 +199,21 @@ both. Top-level modules of a crate are not features by default.
 - Test code adds no edge. A path the module tree cannot place adds none, and neither does a path
   inside a macro call, a module a macro declares, or a path reached only through a glob import.
 - A source-only run has them too. Without the engine they do not run.
+
+## Module cycles
+
+`coupling/package-cycle` lists modules of one crate that use each other, directly or in a ring of
+three or more. It is report-only: listed, never fails the run.
+
+- Compared are the modules directly under the crate root, each with its whole folder, and below
+  that the modules of one parent that have modules of their own, such as `api/read/` and
+  `api/write/`. A single file inside a module counts as that module.
+- Each module gets one finding, at its own file, named from the crate root (`api::read`).
+- Silent: one direction only, a module and its own child module, two files inside one module, the
+  crate root (`lib.rs`, `main.rs`), test code, generated files, and a cycle that a reported
+  `feature-cycle` explains.
+- A name that the crate root hands on with `use` counts for the module it comes from. A glob of the
+  crate root itself (`use crate::*;`, `use super::*;` in a top-level module) adds no edge.
 
 ## Format check
 

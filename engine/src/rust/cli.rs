@@ -68,7 +68,7 @@ fn given(command: &'static str, rest: &[String], flags: &[&str]) -> Given {
 /// [--out <file>]`: the findings report with each function's metrics and the token duplicates. Without
 /// `--rules` every built-in rule runs, and the custom rules of `--custom-rules`; with it, only the rules it names.
 /// `--depth` adds one row per module with its interface, implementation and shallow verdict, and the design facts
-/// (`design`); `--imports` one row per import from a listed file to a listed file.
+/// (`design`); `--imports` one row per import from a listed file to a listed file, and the module path of each file.
 pub fn run(rest: &[String]) {
     let started = Instant::now();
     let mut rest = rest.to_vec();
@@ -125,7 +125,9 @@ pub fn run(rest: &[String]) {
             extra.insert("repeats".into(), repeats.into());
         }
         if graphed {
-            extra.insert("imports".into(), imports(&given.files, &tests).into());
+            let (rows, modules) = imports(&given.files, &tests);
+            extra.insert("imports".into(), rows.into());
+            extra.insert("modules".into(), modules.into());
         }
         report::report("rust", findings, hand_backs.list(), extra)
     };
@@ -142,21 +144,33 @@ fn depth(listed: &[super::context::Listed], tests: &super::test_modules::TestMod
     crate::context::depth::depths(&model.units, &model.incomplete)
 }
 
-/// The module graph of the listed files: which file each `use` and path outside test code reaches.
-fn imports(files: &[(String, String)], tests: &super::test_modules::TestModules) -> Vec<serde_json::Value> {
+/// The module graph of the listed files: which file each `use` and path outside test code reaches, with the module
+/// paths of both ends when they are in one crate, and where each file sits in its crate.
+fn imports(files: &[(String, String)], tests: &super::test_modules::TestModules) -> (Vec<serde_json::Value>, Vec<serde_json::Value>) {
     let shown: std::collections::HashMap<PathBuf, &str> =
         files.iter().map(|(path, shown)| (super::crates::normal(std::path::Path::new(path)), shown.as_str())).collect();
     let found = each(files, "rust", |file, from| {
         let path = std::path::Path::new(&file.path);
-        let used = if tests.holds(path) { Vec::new() } else { super::crates::Model::of(file).imports() };
-        used.into_iter()
-            .filter_map(|used| {
-                let to = shown.get(&used.to)?;
-                Some(serde_json::json!({ "from": from, "to": to, "names": [{ "name": used.name }], "reexport": used.reexport }))
-            })
-            .collect::<Vec<_>>()
+        if tests.holds(path) {
+            return (Vec::new(), None);
+        }
+        let model = super::crates::Model::of(file);
+        let place = model.place();
+        let row = |used: super::crates::Import| {
+            let to = shown.get(&used.to)?;
+            let mut row = serde_json::json!({ "from": from, "to": to, "names": [{ "name": used.name }], "reexport": used.reexport });
+            if let Some(((_, own), module)) = place.as_ref().zip(used.module) {
+                row["fromModule"] = own.clone().into();
+                row["toModule"] = module.into();
+            }
+            Some(row)
+        };
+        let rows = model.imports().into_iter().filter_map(row).collect::<Vec<_>>();
+        let placed = place.as_ref().map(|(root, module)| serde_json::json!({ "file": from, "crate": root, "module": module }));
+        (rows, placed)
     });
-    found.into_iter().filter_map(Result::ok).flatten().collect()
+    let (rows, placed): (Vec<_>, Vec<_>) = found.into_iter().filter_map(Result::ok).unzip();
+    (rows.into_iter().flatten().collect(), placed.into_iter().flatten().collect())
 }
 
 /// Each file parsed and checked against the guard, or why it is left out.

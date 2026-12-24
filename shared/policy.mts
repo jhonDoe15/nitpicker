@@ -240,7 +240,7 @@ const CATALOG: RuleEntry[] = [
   },
   ...couplingRules(RULE_IDS, {
     everyLanguage: withGo(withKotlin(ALL, true)),
-    withoutGo: withKotlin(ALL, true),
+    withoutGo: { ...withKotlin(ALL, true), rust: true },
   }),
   {
     id: RULE_IDS.noProductionRuntime,
