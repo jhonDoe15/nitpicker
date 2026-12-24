@@ -95,12 +95,12 @@ impl<'t, 'a> Shape<'t, 'a> {
     pub fn parameters(&self, index: u32) -> u32 {
         match self.callable(index) {
             Some((Callable::Function(function), _)) => {
-                function.params.items.len() as u32 + u32::from(function.params.rest.is_some()) + u32::from(function.this_param.is_some())
+                function.params.items.len() as u32 + u32::from(function.params.rest.is_some())
             }
             Some((Callable::Arrow(arrow), _)) => arrow.params.items.len() as u32 + u32::from(arrow.params.rest.is_some()),
             None => match self.kind(index) {
                 AstKind::TSMethodSignature(signature) => {
-                    signature.params.items.len() as u32 + u32::from(signature.params.rest.is_some()) + u32::from(signature.this_param.is_some())
+                    signature.params.items.len() as u32 + u32::from(signature.params.rest.is_some())
                 }
                 _ => 0,
             },

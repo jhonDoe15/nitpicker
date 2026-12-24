@@ -11,6 +11,15 @@ const fixtureRoot = path.join(
 );
 
 describe('structural metrics report', () => {
+  it('does not count a declared `this` receiver as a parameter', () => {
+    const analysis = analyzeSource(
+      'export function bind(this: Window, first: number, second: number) {}\n',
+      'receiver.ts',
+    );
+
+    expect(analysis.functions.map(({ parameters }) => parameters)).toEqual([2]);
+  });
+
   it('keeps simple functions and classes as low raw signals', () => {
     const analysis = analyzeSource(
       'export function add(left: number, right: number): number { return left + right; }\n' +
