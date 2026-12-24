@@ -35,6 +35,10 @@ describe('source files read from a commit', () => {
     expect(filesMentioning(repository(), [''])).toStrictEqual([]);
   });
 
+  it('finds no file for a name the commit never mentions', () => {
+    expect(filesMentioning(repository(), ['shop.Missing'])).toStrictEqual([]);
+  });
+
   it('cannot tell which files mention a name in a commit git cannot read', () => {
     expect(filesMentioning({ ...repository(), sha: 'missing' }, ['a'])).toBeUndefined();
   });

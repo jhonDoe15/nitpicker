@@ -204,38 +204,46 @@ function resolveRemoteStore(
   environment: NodeJS.ProcessEnv,
   warnings: string[],
 ): CacheStore | undefined {
+  const url = cacheUrl(environment, warnings);
+  if (url === undefined) {
+    return undefined;
+  }
+  return createHttpStore({
+    baseUrl: url,
+    environment,
+    authHeader: authHeader(environment, warnings),
+    timeoutMs: cacheTimeoutMs(environment),
+  });
+}
+
+function cacheUrl(environment: NodeJS.ProcessEnv, warnings: string[]): string | undefined {
   const url = environment['NITPICKER_CACHE_URL'];
   if (typeof url !== 'string' || url.length === 0) {
     return undefined;
   }
   if (!/^https?:\/\/[^\s/]/u.test(url)) {
-    warnings.push(
-      textOf(
-        withTroubleshooting(
-          'NITPICKER_CACHE_URL ignored: it must be an http(s) URL.',
-          TROUBLESHOOTING_ANCHORS.staleCache,
-        ),
-      ),
-    );
+    warnings.push(ignoredSetting('NITPICKER_CACHE_URL ignored: it must be an http(s) URL.'));
     return undefined;
   }
-  const timeout = Number(environment['NITPICKER_CACHE_TIMEOUT_MS'] ?? DEFAULT_TIMEOUT_MS);
+  return url;
+}
+
+function authHeader(environment: NodeJS.ProcessEnv, warnings: string[]): string | undefined {
   const header = environment['NITPICKER_CACHE_AUTH_HEADER'];
-  const validHeader = typeof header === 'string' && header.includes(':');
-  if (header !== undefined && header !== '' && !validHeader) {
-    warnings.push(
-      textOf(
-        withTroubleshooting(
-          'NITPICKER_CACHE_AUTH_HEADER ignored: expected "Name: value".',
-          TROUBLESHOOTING_ANCHORS.staleCache,
-        ),
-      ),
-    );
+  if (typeof header === 'string' && header.includes(':')) {
+    return header;
   }
-  return createHttpStore({
-    baseUrl: url,
-    environment,
-    authHeader: validHeader ? header : undefined,
-    timeoutMs: Number.isFinite(timeout) && timeout > 0 ? timeout : DEFAULT_TIMEOUT_MS,
-  });
+  if (header !== undefined && header !== '') {
+    warnings.push(ignoredSetting('NITPICKER_CACHE_AUTH_HEADER ignored: expected "Name: value".'));
+  }
+  return undefined;
+}
+
+function ignoredSetting(message: string): string {
+  return textOf(withTroubleshooting(message, TROUBLESHOOTING_ANCHORS.staleCache));
+}
+
+function cacheTimeoutMs(environment: NodeJS.ProcessEnv): number {
+  const timeout = Number(environment['NITPICKER_CACHE_TIMEOUT_MS'] ?? DEFAULT_TIMEOUT_MS);
+  return Number.isFinite(timeout) && timeout > 0 ? timeout : DEFAULT_TIMEOUT_MS;
 }

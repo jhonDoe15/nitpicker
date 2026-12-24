@@ -5,6 +5,7 @@ import {
   SIZE_ALLOWANCE_VARIABLE,
 } from '../../../shared/analyzer-timeouts/analyzer-timeouts.mts';
 import { OUTPUT_LIMIT_VARIABLE } from '../../../shared/report-output/fit-findings.mts';
+import { isNonNegativeSafeInteger } from './validation/analyzers.mts';
 
 type Invocation = {
   readonly command: string;
@@ -103,10 +104,7 @@ function validateOptionalTaskFields(task: unknown, name: string): void {
     throw new TypeError(`${name} concurrencyGroup must be a non-empty string`);
   }
   const priority = fieldOf(task, 'executionPriority');
-  if (
-    priority !== undefined &&
-    !(typeof priority === 'number' && Number.isSafeInteger(priority) && priority >= 0)
-  ) {
+  if (priority !== undefined && !isNonNegativeSafeInteger(priority)) {
     throw new TypeError(`${name} executionPriority must be a non-negative safe integer`);
   }
   const tolerated = fieldOf(task, 'toleratedDependencyErrors');
@@ -119,10 +117,7 @@ function validateOptionalTaskFields(task: unknown, name: string): void {
 function validateTaskResources(task: unknown, name: string): void {
   for (const field of ['memoryMegabytes', 'ownProcessMegabytes']) {
     const memory = fieldOf(task, field);
-    if (
-      memory !== undefined &&
-      !(typeof memory === 'number' && Number.isSafeInteger(memory) && memory >= 0)
-    ) {
+    if (memory !== undefined && !isNonNegativeSafeInteger(memory)) {
       throw new TypeError(`${name} ${field} must be a non-negative safe integer`);
     }
   }

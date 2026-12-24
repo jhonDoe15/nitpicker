@@ -64,6 +64,20 @@ function wholeMove(packageName: string, target: string) {
 }
 
 describe('packages and names read from the files of a move', () => {
+  it('claims no package moves when too many files mention the packages to read them all', () => {
+    const { before, after, renames } = wholeMove('old.place', 'new.place');
+    const mentions = Object.fromEntries(
+      Array.from({ length: 20_001 }, (_, index) => [`m/M${String(index)}.java`, '// place\n']),
+    );
+
+    expect(movedRepository({ before, after, renames }).packages).toEqual(
+      new Map([['old.place', 'new.place']]),
+    );
+    expect(
+      movedRepository({ before: { ...before, ...mentions }, after, renames }).packages,
+    ).toEqual(new Map());
+  }, 60_000);
+
   it('maps a Kotlin package whose folders omit the common root, and its classes', () => {
     const before = {
       [`${KOTLIN}/service/A.kt`]: unit('shop.service', 'A'),

@@ -8,7 +8,8 @@ import {
   TOOL_SKIPPED_RULE,
 } from '../../../../shared/rules/finding-parts.mts';
 import type { Finding } from '../../../../shared/values/findings.mts';
-import type { ChangedLines, TouchedCode } from '../model/finding-types.mts';
+import type { ChangedLines, TouchedCode, TouchedEntry } from '../model/finding-types.mts';
+import { overlapsRanges } from '../ratchet/line-spans.mts';
 
 type Run = {
   readonly reports: ReadonlyMap<string, { readonly findings: readonly Finding[] }>;
@@ -94,19 +95,20 @@ export function changedByDiff(finding: Finding, touchedCode: ChangedLines | unde
     return false;
   }
   const line = finding.location?.line;
-  const endLine = finding.location?.endLine ?? line;
-  if (changed.added) {
-    return true;
-  }
-  if (line === undefined) {
-    return false;
-  }
-  const edited =
-    endLine !== undefined && changed.ranges.some(([start, end]) => start <= endLine && line <= end);
-  const trimmed =
-    endLine !== undefined &&
-    (changed.deletions ?? []).some((after) => line <= after && after < endLine);
-  return edited || trimmed;
+  return (
+    changed.added ||
+    (line !== undefined && editsSpan(changed, [line, finding.location?.endLine ?? line]))
+  );
+}
+
+function editsSpan(
+  { ranges, deletions = [] }: TouchedEntry,
+  [line, endLine]: readonly [number, number],
+): boolean {
+  return (
+    overlapsRanges(ranges, [line, endLine]) ||
+    deletions.some((after) => line <= after && after < endLine)
+  );
 }
 
 function isToolError(finding: Finding): boolean {
