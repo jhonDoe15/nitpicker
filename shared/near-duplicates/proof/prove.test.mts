@@ -31,6 +31,27 @@ describe('proveSameLogic', () => {
     expect(proofOf(split, swapped)).toEqual(PROVED);
   });
 
+  it('shows NaN when only NaN tells two conditions apart', () => {
+    const body = (test: string) => `
+      if (${test}) { return send(a, b, a.id, b.id, a.kind, 'y'); }
+      return send(a, b, a.id, b.id, a.kind, 'x');`;
+
+    expect(proofOf(body('a > 1'), body('!(a <= 1)'))).toEqual({
+      proved: false,
+      subject: 'outcome 1',
+      counterexample: 'a = NaN',
+    });
+  });
+
+  it('proves a local that holds the same value on both sides, NaN included', () => {
+    const body = `
+      const limit = a;
+      if (limit > 1) { return send(a, b, a.id, b.id, a.kind, 'y'); }
+      return send(a, b, a.id, b.id, a.kind, 'x');`;
+
+    expect(proofOf(body, body)).toEqual(PROVED);
+  });
+
   it('compares negated numbers as whole numbers', () => {
     const body = (test: string) => `
       if (${test}) { return send(a, b, a.id, b.id, a.kind, 'low'); }

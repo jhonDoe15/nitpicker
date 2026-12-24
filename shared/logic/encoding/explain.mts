@@ -15,13 +15,21 @@ function shown(encoding: Explained, constant: Z3Expression, model: Z3Model): str
   return String(unsigned ? value.value() : value.asSignedValue());
 }
 
+function isNotANumber(encoding: Explained, name: string, model: Z3Model): boolean {
+  const flag = encoding.atoms.get(`not-a-number:${name}`);
+  return flag !== undefined && shown(encoding, flag, model) === 'true';
+}
+
 function shownAtoms(encoding: Explained, model: Z3Model): string[] {
   return [...encoding.atoms]
     .filter(([name]) => SHOWN_ATOMS.test(name))
-    .map(([name, constant]): [string, string] => [
-      name.slice(name.indexOf(':') + 1),
-      shown(encoding, constant, model),
-    ])
+    .map(([name, constant]): [string, string] => {
+      const subject = name.slice(name.indexOf(':') + 1);
+      const value = isNotANumber(encoding, subject, model)
+        ? 'NaN'
+        : shown(encoding, constant, model);
+      return [subject, value];
+    })
     .filter(([, value]) => !UNNAMED.test(value))
     .map(
       ([name, value]) =>
@@ -31,5 +39,5 @@ function shownAtoms(encoding: Explained, model: Z3Model): string[] {
 }
 
 export function counterexampleOf(encoding: Explained, model: Z3Model): string {
-  return shownAtoms(encoding, model).join(', ');
+  return [...new Set(shownAtoms(encoding, model))].join(', ');
 }
