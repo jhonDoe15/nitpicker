@@ -85,7 +85,7 @@ const REPORTED = [
   ['a request', 'ids.forEach(ask);', 'request', '`ask()`, which calls `fetch()`'],
 ];
 
-function cased([name = '', statement]: readonly string[]) {
+function cased([name = '', statement = '']: readonly string[]) {
   const run = `export async function run(given: (id: string) => Promise<unknown>) { ${statement} }`;
   return { name, ...typed(`${HEADER}\n${run}`) };
 }

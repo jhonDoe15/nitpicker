@@ -44,7 +44,7 @@ const REMOTE_SCOPES: [&str; 3] = ["@aws-sdk/", "@google-cloud/", "@azure/"];
 const OCTOKIT_SETUP: &[&str] = &["auth", "getInstallationOctokit"];
 /// Calls that give a promise but only set a client up.
 const SETUP_CALLS: [(&str, &[&str]); 4] = [
-    ("@supabase/supabase-js", &["removeChannel", "removeAllChannels"]),
+    ("@supabase/supabase-js", &["removeChannel", "removeAllChannels", "getSession", "startAutoRefresh", "stopAutoRefresh"]),
     ("octokit", OCTOKIT_SETUP),
     ("@octokit/core", OCTOKIT_SETUP),
     ("@octokit/rest", OCTOKIT_SETUP),
@@ -77,10 +77,10 @@ pub const BROKER_CLIENTS: [(&str, &[&str], &[&str]); 2] = [
     ("@aws-sdk/client-sqs", &["SendMessageCommand", "SendMessageBatchCommand"], &["sendMessage", "sendMessageBatch"]),
     ("@aws-sdk/client-sns", &["PublishCommand", "PublishBatchCommand"], &["publish", "publishBatch"]),
 ];
-const DRIZZLE_OPERATORS: [&str; 28] = [
+const DRIZZLE_OPERATORS: [&str; 30] = [
     "eq", "ne", "gt", "gte", "lt", "lte", "and", "or", "not", "isNull", "isNotNull", "inArray", "notInArray", "like", "ilike", "notLike",
     "notIlike", "between", "notBetween", "exists", "notExists", "asc", "desc", "sql", "placeholder", "arrayContains", "arrayContained",
-    "arrayOverlaps",
+    "arrayOverlaps", "getTableName", "getTableColumns",
 ];
 const SQL_FRAGMENTS: [&str; 5] = ["raw", "join", "identifier", "placeholder", "empty"];
 const PRISMA_FRAGMENTS: [&str; 4] = ["sql", "raw", "join", "empty"];
@@ -166,12 +166,19 @@ fn is_expression_helper(package: &str, view: &CallView<impl Sized>) -> bool {
     prisma && first == "Prisma" && !rest && second.is_some_and(|second| PRISMA_FRAGMENTS.contains(&second))
 }
 
+/// `isClientSetup`: a call that sets a client up, reads what it holds, or writes to its log.
+fn is_client_setup(package: &str, view: &CallView<impl Sized>) -> bool {
+    let setup = SETUP_CALLS.iter().find(|(name, _)| *name == package);
+    setup.is_some_and(|(_, methods)| {
+        has_method(methods, view) || (*methods == OCTOKIT_SETUP && view.owner() == Some("log"))
+    })
+}
+
 /// `libraryKind`; `is_async(builder)` says whether the call's result is awaited (for query builders, only when
 /// the chain ends in an executing method or the result is consumed).
 pub fn library_kind<R>(specifier: &str, view: &CallView<R>, is_async: &mut dyn FnMut(bool) -> bool) -> Option<IoKind> {
     let name = module_name(specifier);
-    let sets_up = SETUP_CALLS.iter().any(|(package, methods)| *package == name && has_method(methods, view));
-    if sets_up || is_expression_helper(name, view) {
+    if is_client_setup(name, view) || is_expression_helper(name, view) {
         return None;
     }
     if let Some((_, calls)) = BUILT_IN_CALLS.iter().find(|(built_in, _)| *built_in == name) {

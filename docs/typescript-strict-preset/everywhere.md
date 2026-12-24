@@ -1215,7 +1215,9 @@ i < workers; i++)` pass, while a count taken from a collection (`xs.length`, `xs
   where the query runs: the call is awaited, `then`-ed, returned, pushed or passed to
   `Promise.all`, or is a terminal method (`exec`, `first`, `execute`, `getMany`, `getOne`), so
   adding `query.where(...)` filters in a loop or in a `reduce` is not reported, and neither is a helper
-  that only returns the builder. A function passed by name (`ids.map(loadUser)`, `ids.forEach(this.load)`,
+  that only returns the builder, or a callback whose queries are dropped or only counted. Calls that do
+  not reach the server are no requests: the log of an Octokit client, `supabase.auth.getSession()`,
+  `removeChannel(...)` and Drizzle's `getTableName(table)`. A function passed by name (`ids.map(loadUser)`, `ids.forEach(this.load)`,
   also with `.bind(...)`) to `map`, `flatMap` or `forEach` counts like a callback that calls it, unless
   it takes a whole chunk. Sequelize association getters
   (`order.getCustomer()`) count as queries. A call to a project function or method counts when its
@@ -1252,13 +1254,16 @@ find(...) }`, judged by the classes and object literals that implement it outsid
   assigned again holds it, or a typed array of arrays), or a slice that moves along the list, as in
   `repo.findByIds(ids.slice(i, i + 100))`, written in the call or held by a variable of the loop. A value
   the loop makes from the whole chunk (`const values = part.map(...)`, or in one step
-  `const values = rows.slice(i, i + 500).map(...)`) counts as the chunk. The items
+  `const values = rows.slice(i, i + 500).map(...)`) counts as the chunk, and so does a page of
+  `for await (const page of octokit.paginate.iterator(...))`. The items
   of one chunk, `part[0]`, `part.length`, `batch.id`, a chunk that is one piece of a text
   (`chunkText(text)` that returns strings), a slice of one item and a slice of the text of one item
   (`id.slice(0, 8)`) are items, so a query for each of them is reported. A walk over numbered pages
   is not reported: the loop raises the page number by one, the query uses it in `skip`, `offset`, `page` or `range(...)`,
-  and the length of the result ends the loop; a query that takes one row of the page is
-  reported. A worker loop such as `while (!signal.aborted) { await claimNext(db); }` is not reported
+  and the length of the result ends the loop. The same goes for pages that start after the last row of
+  the page before (`.gt('id', last).limit(500)` with `last = rows[rows.length - 1].id`). A query that
+  takes one row of the page, or an item that the page number picks from a list
+  (`const row = rows[page]`), is reported. A worker loop such as `while (!signal.aborted) { await claimNext(db); }` is not reported
   either: it ends on an abort signal or a stop flag only,
   and the call takes the same input on every pass, or the task that such a call returned
   (`const task = await claimNext(db)`), or a field of that task. An item taken from a list in memory (`ids.pop()`) is reported.
@@ -1268,13 +1273,17 @@ find(...) }`, judged by the classes and object literals that implement it outsid
   reported: the loop condition reads a variable the body assigns from the call's result, and the
   call's inputs either stay the same (polling) or carry state across iterations through a variable
   assigned from another variable, as in
-  `do { page = await repo.findPage(cursor); cursor = page.next; } while (cursor)`. A `while (true)`
+  `do { page = await repo.findPage(cursor); cursor = page.next; } while (cursor)`. The cursor may
+  sit in an object that the loop tests and fills from the result (`while (walk.hasNextPage)` with
+  `walk.endCursor` as input). A `while (true)`
   or `for (;;)` loop is a paging loop when a call input is assigned from another variable in it, a
   call in the loop condition is polling, and a variable stepped by more than one
   (`offset += 100`, in the body or the `for` update) and used by the call is an offset. Stepping an
   index with `i += 1`, `i++` or `i = i + 1` is not state, so a lookup per item that stops early is
   still reported. Retries (a `try` directly in the loop body that returns or breaks on success,
-  with a `catch` that lets the loop go on) are not reported, and neither are file system calls
+  with a `catch` that lets the loop go on) are not reported, nor is one that reads a returned error:
+  `for (let attempt = 0; attempt < 3; attempt++)` with `if (!error) return data;`, where the counter
+  stays out of the call and no loop is around it. Neither are file system calls
   (`node:fs`, `node:fs/promises`): one read or write per file has no batch form. One chain
   (`db.select().from(t).where(...)`) is reported once. The JavaScript preset runs the same rule: JS
   that the type checker covers (`allowJs` with `checkJs`, or JSDoc types) is classified by type,

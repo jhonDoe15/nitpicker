@@ -3,8 +3,8 @@ import { identifierName, memberRoot, nameOf } from '../../typed/node-views.mts';
 import { calleeName, isFunction, literalValue } from '../../typed/syntax-views.mts';
 import { chainArguments, type Call } from '../builders/chain-execution.mts';
 import { pageOffsets, pageSizes, resultTarget } from './page-reads.mts';
-import { isArithmeticSelfUpdate, isCounterStep, namesIn } from '../paging-calls.mts';
-import { patternNames, referencedNames } from '../repeats/loop-names.mts';
+import { isArithmeticSelfUpdate, isCounterStep } from '../paging-calls.mts';
+import { namesIn, patternNames, referencedNames } from '../repeats/loop-names.mts';
 import {
   descendants,
   exitsLoop,
@@ -12,6 +12,8 @@ import {
   type TestedLoop,
   type VisitorKeys,
 } from '../shapes/loop-shapes.mts';
+import { declaredBindings, takesPicked } from '../repeats/picked-items.mts';
+import { startsAfterLastRow } from './last-rows.mts';
 import { passNodes } from '../bounded/pass-changes.mts';
 
 type Pass = {
@@ -56,14 +58,13 @@ function countersOf({ nodes }: Pass): ReadonlySet<string> {
 
 function picksByNumber(call: Call, pass: Pass): boolean {
   const counters = countersOf(pass);
-  return chainArguments(call)
-    .flatMap((argument) => descendants(argument, pass.visitorKeys, isFunction))
-    .some(
-      (node) =>
-        node.type === AST_NODE_TYPES.MemberExpression &&
-        node.computed &&
-        isPageNumber(node.property, counters),
-    );
+  return takesPicked(chainArguments(call), declaredBindings(pass.nodes), {
+    picks: (node) =>
+      node.type === AST_NODE_TYPES.MemberExpression &&
+      node.computed &&
+      isPageNumber(node.property, counters),
+    visitorKeys: pass.visitorKeys,
+  });
 }
 
 function isPageOffset(offset: TSESTree.Node, pass: Pass): boolean {
@@ -105,9 +106,8 @@ function withParts(page: readonly string[], { nodes, visitorKeys }: Pass): Reado
   return new Set([...page, ...parts]);
 }
 
-function sizeEndsLoop(page: readonly string[], pass: Pass): boolean {
+function sizeEndsLoop(names: ReadonlySet<string>, pass: Pass): boolean {
   const { loop, nodes, visitorKeys } = pass;
-  const names = withParts(page, pass);
   const sizes = nodes
     .filter((node) => node.type === AST_NODE_TYPES.VariableDeclarator)
     .filter(({ init }) => init !== null && measures(init, names, visitorKeys))
@@ -138,23 +138,30 @@ function sizeEndsLoop(page: readonly string[], pass: Pass): boolean {
   );
 }
 
+function walksPages(call: Call, rows: ReadonlySet<string>, pass: Pass): boolean {
+  const { visitorKeys } = pass;
+  const sizes = pageSizes(call, visitorKeys);
+  if (sizes.some((size) => literalValue(size) === 1)) {
+    return false;
+  }
+  const numbered = pageOffsets(call, visitorKeys).some((offset) => isPageOffset(offset, pass));
+  return (
+    (numbered && !picksByNumber(call, pass)) ||
+    (sizes.length > 0 && startsAfterLastRow(call, rows, pass))
+  );
+}
+
 export function numberedPageNames(
   call: Call,
   loop: TestedLoop,
   visitorKeys: VisitorKeys,
 ): readonly string[] {
   const target = resultTarget(call);
-  const offsets = target === undefined ? [] : pageOffsets(call, visitorKeys);
-  if (target === undefined || offsets.length === 0) {
+  if (target === undefined) {
     return [];
   }
   const pass = { loop, nodes: passNodes({ loop, child: loop.body }, visitorKeys), visitorKeys };
   const names = patternNames(target);
-  const single = pageSizes(call, visitorKeys).some((size) => literalValue(size) === 1);
-  const walks =
-    !single &&
-    !picksByNumber(call, pass) &&
-    offsets.some((offset) => isPageOffset(offset, pass)) &&
-    sizeEndsLoop(names, pass);
-  return walks ? names : [];
+  const rows = withParts(names, pass);
+  return walksPages(call, rows, pass) && sizeEndsLoop(rows, pass) ? names : [];
 }

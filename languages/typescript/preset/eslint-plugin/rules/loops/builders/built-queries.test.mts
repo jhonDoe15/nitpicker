@@ -75,7 +75,7 @@ const REPORTED = [
 
 const { tester, typed } = typedIoProject('built-queries', STORE);
 
-function cased([name = '', statements]: readonly string[]) {
+function cased([name = '', statements = '']: readonly string[]) {
   return { name, ...typed(`${HEADER}\nexport async function run() { ${statements} }`) };
 }
 

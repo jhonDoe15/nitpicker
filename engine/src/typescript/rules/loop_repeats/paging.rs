@@ -1,6 +1,7 @@
 //! `isPagingCall`: a call of a `for`, `while` or `do ... while` loop that reads the next page, the next cursor or
 //! the loop's own test, rather than one item each pass.
 use super::bounded::page_reads::page_offsets;
+use super::followed::picked_items::{declared_bindings, picks_item, takes_picked};
 use super::names::{descendants, is_function, name_of, pass_roots};
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::writes::retry_loops::exits_loop;
@@ -8,7 +9,7 @@ use regex::Regex;
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 
-static CURSOR: LazyLock<Regex> = LazyLock::new(|| {
+pub static CURSOR: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("(?i)cursor|token|^(?:after|before|since)$|^next(?:page|link|url|key|id|offset)?$").unwrap()
 });
 const ARITHMETIC_OPERATORS: [&str; 6] = ["+", "-", "*", "/", "%", "**"];
@@ -97,12 +98,12 @@ fn binding_of(node: Node) -> Option<(Option<Node>, Option<Node>, bool)> {
 }
 
 /// `derivesFrom`: the value holds the call, or reads one of the names.
-fn derives_from(value: Node, call: Node, names: &HashSet<String>) -> bool {
+pub fn derives_from(value: Node, call: Node, names: &HashSet<String>) -> bool {
     value.contains(call) || !names.is_disjoint(&names_in(value))
 }
 
 /// `resultNames`: the names bound to the call's result, or to a value read from one of them.
-fn result_names(call: Node, nodes: &[Node]) -> HashSet<String> {
+pub fn result_names(call: Node, nodes: &[Node]) -> HashSet<String> {
     let bindings: Vec<(Node, Node)> = nodes.iter().filter_map(|node| binding_of(*node)).filter_map(|(target, value, _)| target.zip(value)).collect();
     let mut names = HashSet::new();
     loop {
@@ -120,7 +121,7 @@ fn result_names(call: Node, nodes: &[Node]) -> HashSet<String> {
 
 /// `nodesPerPass`: the nodes of the loop body, and the assignments of a `for` update that wait for the next page or
 /// read the call's result.
-fn nodes_per_pass<'v>(call: Node<'v>, lp: Node<'v>) -> Vec<Node<'v>> {
+pub fn nodes_per_pass<'v>(call: Node<'v>, lp: Node<'v>) -> Vec<Node<'v>> {
     let mut nodes = lp.node("body").map(|body| descendants(body, is_function)).unwrap_or_default();
     let Some(update) = lp.node("update").filter(|_| lp.is("ForStatement")) else { return nodes };
     let results = result_names(call, &nodes);
@@ -146,16 +147,14 @@ fn loop_assignments(nodes: &[Node]) -> HashMap<String, bool> {
     varying
 }
 
-fn arguments_of(call: Node) -> Vec<Node> {
+pub fn arguments_of(call: Node) -> Vec<Node> {
     if call.is("CallExpression") { call.nodes("arguments") } else { Vec::new() }
 }
 
 /// `followsCursor`: a call that takes the cursor its last result gave, in a loop that ends when there is none.
 fn follows_cursor(call: Node, lp: Node, nodes: &[Node]) -> bool {
     let arguments = arguments_of(call);
-    let mut taken = arguments.iter().flat_map(|argument| descendants(*argument, is_function));
-    let takes_one_item = taken.any(|node| node.is("MemberExpression") && node.flag("computed"));
-    if takes_one_item || !lp.node("body").is_some_and(exits_loop) {
+    if takes_picked(&arguments, &declared_bindings(nodes), &picks_item) || !lp.node("body").is_some_and(exits_loop) {
         return false;
     }
     let inputs: HashSet<String> = arguments.into_iter().flat_map(names_in).collect();

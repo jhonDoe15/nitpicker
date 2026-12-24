@@ -4,6 +4,8 @@ import { suggestible } from '../../fixes/support/descriptors.mts';
 import type { Context } from '../security/security-values.mts';
 import { calleeOrigin, describePath, ioEffect, ioKind } from '../support/io-effects.mts';
 import { isRelayMark } from '../writes/relays.mts';
+import { isRepeatedAttempt } from './attempts/attempt-loops.mts';
+import { followsHeldCursor } from './bounded/cursor-holders.mts';
 import { isWorkerCall } from './bounded/worker-loops.mts';
 import { outerCalls } from './builders/chain-execution.mts';
 import { isEntityFactory } from './builders/entity-factories.mts';
@@ -48,7 +50,9 @@ function isLoopCall(node: Call, found: EnclosingLoop, context: Context): boolean
   const { visitorKeys } = context.sourceCode;
   return !(
     isRetryAttempt(node, found.loop, visitorKeys) ||
+    isRepeatedAttempt(node, found.loop, context) ||
     isPagingCall(node, found.loop, visitorKeys) ||
+    followsHeldCursor(node, found.loop, visitorKeys) ||
     isDrainCall(node, found.loop, context) ||
     isPollingCall(node, found.loop, context) ||
     isWorkerCall(node, found.loop, context) ||

@@ -18,18 +18,18 @@ use crate::typescript::rules::effects::summaries::State;
 use crate::typescript::rules::effects::tags::{Effects, get, has, words_of};
 use crate::typescript::rules::held_scopes::estree_calls::{call_view, calls_within};
 use crate::typescript::rules::held_scopes::owners::compiler_call;
+use crate::typescript::rules::loop_repeats::attempts::is_attempt;
 use crate::typescript::rules::loop_repeats::bounded::worker_loops::is_worker_call;
 use crate::typescript::rules::loop_repeats::built_queries::only_builds_query;
 use crate::typescript::rules::loop_repeats::chains::{is_call, outer_calls};
 use crate::typescript::rules::loop_repeats::drains::Drained;
+use crate::typescript::rules::loop_repeats::followed::reads_next_page;
 use crate::typescript::rules::loop_repeats::names::pattern_identifiers;
-use crate::typescript::rules::loop_repeats::paging::is_paging_call;
 use crate::typescript::rules::loop_repeats::polling::{is_polling_call, is_reread_in_catch};
 use crate::typescript::rules::support::fixes::Fixes;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
-use crate::typescript::rules::writes::retry_loops::is_retry_attempt;
 use crate::typescript::types::nodes::parse_handle;
 use crate::typescript::types::tables::kind as k;
 use oxc_semantic::SymbolId;
@@ -191,8 +191,8 @@ impl<'a, 'v> Check<'_, 'a, 'v> {
             Site::Loop(lp) => Some(*lp),
             Site::Callback(_) => None,
         };
-        let repeated = is_retry_attempt(call, lp)
-            || is_paging_call(call, lp)
+        let repeated = is_attempt(self.types, call, lp)?
+            || reads_next_page(call, lp)
             || self.drained.is_drain_call(Values { types: self.types, scopes: self.scopes }, call, lp)?
             || is_polling_call(self.types, call, lp)?
             || is_worker_call(self.types, call, lp)?

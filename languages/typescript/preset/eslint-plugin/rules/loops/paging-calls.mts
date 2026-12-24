@@ -2,6 +2,8 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { contains, nameOf, type VisitorKeys } from '../typed/node-views.mts';
 import { isFunction } from '../typed/syntax-views.mts';
 import { pageOffsets } from './pages/page-reads.mts';
+import { namesIn } from './repeats/loop-names.mts';
+import { declaredBindings, picksItem, takesPicked } from './repeats/picked-items.mts';
 import {
   descendants,
   exitsLoop,
@@ -19,10 +21,11 @@ type Binding = {
   readonly assigned: boolean;
 };
 
-const CURSOR = /cursor|token|^(?:after|before|since)$|^next(?:page|link|url|key|id|offset)?$/iu;
+export const CURSOR =
+  /cursor|token|^(?:after|before|since)$|^next(?:page|link|url|key|id|offset)?$/iu;
 const ARITHMETIC_OPERATORS = new Set(['+', '-', '*', '/', '%', '**']);
 
-function argumentsOf(call: PagedCall): readonly TSESTree.Node[] {
+export function argumentsOf(call: PagedCall): readonly TSESTree.Node[] {
   return call.type === AST_NODE_TYPES.CallExpression ? call.arguments : [];
 }
 
@@ -105,28 +108,6 @@ function isPagingLoop(
   );
 }
 
-function isPropertyName(node: TSESTree.Node): boolean {
-  const { parent } = node;
-  return (
-    (parent?.type === AST_NODE_TYPES.MemberExpression &&
-      parent.property === node &&
-      !parent.computed) ||
-    (parent?.type === AST_NODE_TYPES.Property && parent.key === node && !parent.shorthand)
-  );
-}
-
-export function isReference(node: TSESTree.Node): node is TSESTree.Identifier {
-  return node.type === AST_NODE_TYPES.Identifier && !isPropertyName(node);
-}
-
-export function namesIn(node: TSESTree.Node, visitorKeys: VisitorKeys): Set<string> {
-  return new Set(
-    descendants(node, visitorKeys, isFunction)
-      .filter(isReference)
-      .map(({ name }) => name),
-  );
-}
-
 function bindingOf(node: TSESTree.Node): Binding | undefined {
   if (node.type === AST_NODE_TYPES.AssignmentExpression) {
     return { target: node.left, value: node.right, assigned: true };
@@ -153,7 +134,7 @@ function withDerived(
   return new Set([...names, ...derived]);
 }
 
-function resultNames(
+export function resultNames(
   call: PagedCall,
   nodes: readonly TSESTree.Node[],
   visitorKeys: VisitorKeys,
@@ -165,7 +146,7 @@ function resultNames(
   );
 }
 
-function derivesFrom(
+export function derivesFrom(
   value: TSESTree.Node,
   { call, names }: Fetched,
   visitorKeys: VisitorKeys,
@@ -179,7 +160,7 @@ function awaits(node: TSESTree.Node, visitorKeys: VisitorKeys): boolean {
   );
 }
 
-function nodesPerPass(
+export function nodesPerPass(
   call: PagedCall,
   loop: TestedLoop,
   visitorKeys: VisitorKeys,
@@ -220,12 +201,6 @@ function loopAssignments(
   return varying;
 }
 
-function takesOneItem(call: PagedCall, visitorKeys: VisitorKeys): boolean {
-  return argumentsOf(call)
-    .flatMap((argument) => descendants(argument, visitorKeys, isFunction))
-    .some((node) => node.type === AST_NODE_TYPES.MemberExpression && node.computed);
-}
-
 function followsCursor(
   call: PagedCall,
   loop: TestedLoop,
@@ -235,7 +210,7 @@ function followsCursor(
   const inputs = argumentsOf(call).flatMap((argument) => [...namesIn(argument, visitorKeys)]);
   const results = resultNames(call, nodes, visitorKeys);
   return (
-    !takesOneItem(call, visitorKeys) &&
+    !takesPicked(argumentsOf(call), declaredBindings(nodes), { picks: picksItem, visitorKeys }) &&
     exitsLoop(loop.body, visitorKeys) &&
     nodes.filter(isIdentifierAssignment).some(({ operator, left, right }) => {
       const names = new Set([...results].filter((name) => name !== left.name));

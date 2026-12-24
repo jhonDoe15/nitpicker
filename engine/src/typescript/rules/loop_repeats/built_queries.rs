@@ -1,6 +1,6 @@
 //! `built-queries.mts`: a helper that only builds a query: what it gives back is extended or run somewhere else.
 use super::chains::{Execution, chain_top, execution_of, outer_calls, stored_in};
-use super::names::{is_function, name_of};
+use super::names::{callee_name, is_function, name_of};
 use crate::typescript::rules::effects::callees::declarations::declaration_package;
 use crate::typescript::rules::effects::packages::is_builder_package;
 use crate::typescript::rules::effects::views::At;
@@ -24,14 +24,33 @@ pub fn is_query_builder(types: &mut Types, kind: &Type) -> bool {
     })
 }
 
-fn is_folded(call: Node) -> bool {
+/// `callbackHost`: the method call whose callback gives the chain back, and whether that callback is async.
+fn callback_host(call: Node) -> Option<(Node, bool)> {
     let top = chain_top(call);
-    let Some(function) = top.ancestors().find(|ancestor| is_function(*ancestor)) else { return false };
+    let function = top.ancestors().find(|ancestor| is_function(*ancestor))?;
     let results = top.parent().is_some_and(|parent| parent == function || parent.is("ReturnStatement"));
-    let callee = function.parent().filter(|host| host.is("CallExpression")).and_then(|host| host.node("callee"));
+    let host = function.parent().filter(|host| results && host.is("CallExpression"))?;
+    host.node("callee").filter(|callee| callee.is("MemberExpression"))?;
+    Some((host, function.flag("async")))
+}
+
+fn is_folded(call: Node) -> bool {
     let method =
-        callee.filter(|callee| callee.is("MemberExpression")).and_then(|callee| name_of(callee.node("property")));
-    results && method.is_some_and(|method| FOLDS.contains(&method.as_str()))
+        callback_host(call).and_then(|(host, _)| host.node("callee")).and_then(|callee| name_of(callee.node("property")));
+    method.is_some_and(|method| FOLDS.contains(&method.as_str()))
+}
+
+/// `isNeverRun`: the queries a callback builds are dropped, or only counted.
+fn is_never_run(scopes: &Scopes, call: Node) -> bool {
+    let Some((host, false)) = callback_host(call) else { return false };
+    if chain_top(host).parent().is_some_and(|parent| parent.is("ExpressionStatement")) {
+        return true;
+    }
+    let Some(variable) = stored_in(scopes, host) else { return false };
+    scopes.references(variable).into_iter().filter(|each| each.read).all(|each| {
+        let parent = each.identifier.parent().filter(|parent| parent.is("MemberExpression"));
+        callee_name(parent) == "length"
+    })
 }
 
 fn only_extended(scopes: &Scopes, call: Node) -> bool {
@@ -46,7 +65,10 @@ fn only_extended(scopes: &Scopes, call: Node) -> bool {
 
 /// `onlyBuildsQuery`; `None` when the compiler refused.
 pub fn only_builds_query(types: &RefCell<Types>, scopes: &Scopes, call: Node) -> Option<bool> {
-    let quiet = is_folded(call) || only_extended(scopes, call) || execution_of(scopes, call) == Execution::Unexecuted;
+    let quiet = is_folded(call)
+        || is_never_run(scopes, call)
+        || only_extended(scopes, call)
+        || execution_of(scopes, call) == Execution::Unexecuted;
     if !quiet {
         return Some(false);
     }
