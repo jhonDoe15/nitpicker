@@ -1,15 +1,18 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
+import { detachLocalGitVariables } from '../../core/diff/git/environment/local-variables.mts';
 import { insideFolder } from '../../shared/paths/contained-path.mts';
 import { parseArgs } from 'node:util';
 import { fieldOf, listOf, parseJson, textOf } from '../../shared/values/readers.mts';
 import type { Engine, Selection } from './calls.mts';
+import { gateOthers } from './gate/gate.mts';
 import { evidenceOf, evidenceText, keyed, type CaseRun, type Evidence } from './evaluate.mts';
 import { judgementsOf, readProof, type Case, type Judgements, type Proof } from './manifest.mts';
 import { instructions, observe } from './observe.mts';
 import {
   checkout,
+  lineReader,
   remove,
   type Checkout,
   type Store,
@@ -29,7 +32,6 @@ const USAGE =
   'usage: proof <run|check|pending|cost> <id or folder> [--engine <binary>] [--cache <dir>]';
 const VERBS: readonly string[] = ['run', 'check', 'pending', 'cost'];
 const CASE_FILE = 'case file';
-const BASE_PREFIX = 'base/';
 const PROVEN: Selection = 'proven';
 
 function versions(one: Case): { readonly before: Version; readonly after: Version | undefined } {
@@ -37,20 +39,6 @@ function versions(one: Case): { readonly before: Version; readonly after: Versio
     return { before: 'patched', after: 'commit' };
   }
   return { before: 'commit', after: one.kind === 'fix' ? 'fixed' : undefined };
-}
-
-function lineReader(found: Checkout): (file: string, line: number) => string {
-  const lines = new Map<string, string[]>();
-  function source(file: string): string {
-    return file.startsWith(BASE_PREFIX) && found.base !== undefined
-      ? insideFolder(found.base.dir, file.slice(BASE_PREFIX.length), CASE_FILE)
-      : insideFolder(found.dir, file, CASE_FILE);
-  }
-  return function lineOf(file, line) {
-    const text = lines.get(file) ?? readFileSync(source(file), 'utf8').split(/\r\n|\r|\n/u);
-    lines.set(file, text);
-    return text[line - 1] ?? '';
-  };
 }
 
 function withCheckout<Result>(
@@ -88,12 +76,16 @@ function caseRun(session: Session, one: Case): CaseRun {
   const [own, others] = seen(session, { proof, one, version: before }, selections);
   const [later] =
     after === undefined ? [] : seen(session, { proof, one, version: after }, [PROVEN]);
-  const unread = [own, others, later].flatMap((observed) => observed?.unread ?? []);
+  const gate =
+    one.kind === 'sample' || proof.gate.length === 0
+      ? undefined
+      : gateOthers({ ...session.setup, proof, one, version: before }, others?.findings ?? []);
+  const unread = [own, others, later, gate].flatMap((observed) => observed?.unread ?? []);
   return {
     one,
     before: own?.findings ?? [],
     after: later?.findings ?? [],
-    others: others?.findings ?? [],
+    others: [...(others?.findings ?? []), ...(gate?.others ?? [])],
     unread: [...new Set(unread)].toSorted(),
   };
 }
@@ -228,6 +220,8 @@ export function setupOf(
   cache: string | undefined,
 ): Setup {
   const javaHome = process.env['JAVA_HOME'] || undefined;
+  const environment = { ...process.env };
+  detachLocalGitVariables(environment);
   const binary =
     engine ||
     process.env['NITPICKER_ENGINE'] ||
@@ -237,13 +231,14 @@ export function setupOf(
       binary: path.resolve(binary),
       xpathRules: path.join(root, 'engine/tests/rules/all.json'),
       root,
+      gate: path.join(root, 'core/cli.mts'),
       javac: javaHome === undefined ? 'javac' : path.join(javaHome, 'bin', 'javac'),
       valgrind: process.env['VALGRIND'] || 'valgrind',
-      environment: process.env,
+      environment,
     },
     store: {
       cache: path.resolve(cache || path.join(homedir(), '.cache/nitpicker-rule-proof')),
-      environment: process.env,
+      environment,
     },
     print: (text) => process.stdout.write(text),
   };

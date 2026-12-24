@@ -88,7 +88,7 @@ export function keyed(
     });
 }
 
-function onSpot(finding: Keyed, spots: readonly Spot[]): boolean {
+export function onSpot(finding: Finding, spots: readonly Spot[]): boolean {
   return spots.some(
     ({ file, lines: [first, last] }) =>
       finding.file === file && finding.line >= first && finding.line <= last,
@@ -189,7 +189,7 @@ function caseReasons(one: CaseEvidence): string[] {
     reasons.push(`${one.name}: still reported without the problem`);
   }
   if (one.unread.length > 0) {
-    reasons.push(`${one.name}: not checked by the engine: ${one.unread.join(', ')}`);
+    reasons.push(`${one.name}: not checked: ${one.unread.join(', ')}`);
   }
   return reasons;
 }
@@ -227,6 +227,12 @@ function comparedWith(proof: Proof): string {
   if (proof.fact) {
     return 'nothing: a fact is checked for wrong rows, not for what it adds';
   }
+  const gate =
+    proof.gate.length === 0 ? '' : `, and what the gate reports with ${proof.gate.join(', ')}`;
+  return `${engineRules(proof)}${gate}`;
+}
+
+function engineRules(proof: Proof): string {
   if (proof.runner === 'effects') {
     return 'the other effects rules';
   }

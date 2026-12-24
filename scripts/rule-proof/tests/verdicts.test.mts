@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { fieldOf, listOf, parseJson, textOf } from '../../../shared/values/readers.mts';
+import { proofOf } from '../manifest.mts';
 import { runProof } from '../proof.mts';
 import { repository } from './repository.mts';
 
@@ -63,5 +64,11 @@ describe('verdicts', () => {
   it('does not accept a fact with no row judged true', () => {
     const found = judgedTrue('empty', { kind: 'sample', commit: clean }, { fact: true });
     expect(fieldOf(found, 'reasons')).toEqual(['no row is judged true']);
+  });
+
+  it('refuses to compare a fact with the gate', () => {
+    expect(() =>
+      proofOf(proofText({ kind: 'sample' }, { fact: true, gate: ['rust'] }), repo.root),
+    ).toThrow('a fact is not compared');
   });
 });
