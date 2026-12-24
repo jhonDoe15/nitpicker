@@ -83,14 +83,51 @@ export type CheckstyleFixture = {
   readonly fixture: string;
   readonly added?: Readonly<Record<string, string>>;
   readonly collect?: (project: string, options: CollectOptions) => StartReport;
+  readonly policy?: Readonly<Record<string, unknown>>;
 };
 
 type CollectOptions = Parameters<typeof collectJavaReport>[1];
 
+const PROJECT_FILTERS = [
+  '<module name="Checker">',
+  '  <module name="SuppressionFilter">',
+  '    <property name="file" value="${config_loc}/suppressions.xml"/>',
+  '  </module>',
+];
+
+const SUPPRESSIONS = [
+  '<!DOCTYPE suppressions PUBLIC "-//Checkstyle//DTD SuppressionFilter Configuration 1.2//EN"',
+  '  "https://checkstyle.org/dtds/suppressions_1_2.dtd">',
+];
+
+/** A fixture whose own Checkstyle config suppresses the check in every file and adds the modules. */
+export function withProjectConfig(
+  fixture: CheckstyleFixture,
+  suppressed: string,
+  modules: readonly string[] = [],
+): CheckstyleFixture {
+  const added = modules.map((name) => `    <module name="${name}"/>`);
+  const config = [...PROJECT_FILTERS, '  <module name="TreeWalker">', ...added, '  </module>'];
+  const suppress = `<suppress files="." checks="${suppressed}"/>`;
+  return {
+    ...fixture,
+    added: {
+      ...fixture.added,
+      'config/checkstyle/checkstyle.xml': [...config, '</module>', ''].join('\n'),
+      'config/checkstyle/suppressions.xml': [
+        ...SUPPRESSIONS,
+        `<suppressions>${suppress}</suppressions>`,
+        '',
+      ].join('\n'),
+    },
+    policy: { toolPrecedence: { checkstyle: ['project', 'nitpicker'] } },
+  };
+}
+
 /** Runs the default Java analysis on a copy of a fixture with `environment` and reads how Checkstyle ran. */
 export function checkstyleRun(
   build: BuildCommand,
-  { fixture, added = {}, collect = collectJavaReport }: CheckstyleFixture,
+  { fixture, added = {}, collect = collectJavaReport, policy = {} }: CheckstyleFixture,
   environment: NodeJS.ProcessEnv,
 ): CheckstyleRun {
   const project = mkdtempSync(path.join(tmpdir(), 'nitpicker-checkstyle-start-'));
@@ -104,7 +141,7 @@ export function checkstyleRun(
     mkdirSync(path.dirname(target), { recursive: true });
     writeFileSync(target, text);
   }
-  const report = collect(project, { ...build, policy: {}, reportDirectory, environment });
+  const report = collect(project, { ...build, policy, reportDirectory, environment });
   return checkstyleRunOf(report, { build, project, reportDirectory });
 }
 

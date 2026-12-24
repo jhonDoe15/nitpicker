@@ -17,6 +17,8 @@ import {
   textsOf,
 } from '../../../../shared/values/readers.mts';
 import { checkstyleShare, type CheckstyleShare } from './checkstyle-share.mts';
+import { configKeys, sourceKey } from './project/config-modules.mts';
+import { projectLayer } from './project/project-share.mts';
 import { checkstyleXml, fileElements, type CheckstyleRow } from './checkstyle-xml.mts';
 import { javaReport } from '../../../../shared/engine/report/engine-report.mts';
 import {
@@ -38,10 +40,11 @@ export type CheckstyleEnginePlan = {
   readonly left: string;
   readonly leftConfig: string;
   readonly version: string;
+  readonly suppressions?: string;
+  readonly configFolder?: string;
 };
 
 const UNPARSED = 'CheckstyleUnparsed';
-const CONFIG_MODULE = /<module name="([A-Za-z]+)"/gu;
 
 function planText(plan: unknown, key: string): string {
   return textOf(fieldOf(plan, key));
@@ -57,16 +60,9 @@ export function checkstyleEnginePlanOf(plan: unknown): CheckstyleEnginePlan {
     left: planText(plan, 'left'),
     leftConfig: planText(plan, 'leftConfig'),
     version: planText(plan, 'version'),
+    suppressions: planText(plan, 'suppressions'),
+    configFolder: planText(plan, 'configFolder'),
   };
-}
-
-function moduleOf(source: string): string {
-  const name = textOf(source.slice(source.lastIndexOf('.') + 1).split('#')[0]);
-  return name.endsWith('Check') ? name.slice(0, -'Check'.length) : name;
-}
-
-function configModules(config: string): Set<string> {
-  return new Set([...config.matchAll(CONFIG_MODULE)].map(([, name]) => textOf(name)));
 }
 
 function rowOf(finding: unknown): CheckstyleRow & { readonly rule: string } {
@@ -136,16 +132,21 @@ function engineUnparsed(
 
 function writeEngineReport(
   plan: CheckstyleEnginePlan,
-  config: string,
+  { engine, isSuppressed }: CheckstyleShare,
   {
     handled,
     rows,
   }: { readonly handled: readonly string[]; readonly rows: readonly CheckstyleRow[] },
 ): void {
-  const modules = configModules(config);
+  const modules = configKeys(engine);
   const handledFiles = new Set(handled);
   const kept = rows
-    .filter(({ file, source }) => handledFiles.has(file) && modules.has(moduleOf(source)))
+    .filter(
+      (row) =>
+        handledFiles.has(row.file) &&
+        modules.has(sourceKey(row.source)) &&
+        isSuppressed?.(row) !== true,
+    )
     .toSorted(byPosition);
   writeFileSync(plan.engineReport, checkstyleXml(plan.version, fileElements(handled, kept)));
 }
@@ -160,7 +161,7 @@ function listedFiles(plan: CheckstyleEnginePlan): string[] {
 
 function* engineFindings(
   plan: CheckstyleEnginePlan,
-  config: string,
+  share: CheckstyleShare,
   call: EngineCall,
 ): EngineSteps<EngineRun> {
   const files = listedFiles(plan);
@@ -176,7 +177,7 @@ function* engineFindings(
   if (Number(fieldOf(report, 'files')) !== sent.length) {
     throw new Error('the engine did not read every file');
   }
-  writeEngineReport(plan, config, { handled: files.filter((file) => !unparsed.has(file)), rows });
+  writeEngineReport(plan, share, { handled: files.filter((file) => !unparsed.has(file)), rows });
   return { files, unparsed: files.filter((file) => unparsed.has(file)) };
 }
 
@@ -216,10 +217,13 @@ const CHECKSTYLE_STEP = {
 
 function notChecked(
   plan: CheckstyleEnginePlan,
-  { checkstyle }: CheckstyleShare,
+  { checkstyle, isSuppressed }: CheckstyleShare,
   { reason, failed }: { readonly reason: string; readonly failed: boolean },
-): string[] {
+): string[] | undefined {
   removeOutputs(plan);
+  if (isSuppressed !== undefined) {
+    return undefined;
+  }
   writeFileSync(plan.engineReport, checkstyleXml(plan.version, fileElements([], [])));
   const left = checkstyle === undefined ? [] : listedFiles(plan);
   if (checkstyle !== undefined) {
@@ -235,7 +239,7 @@ function* runOnShare(
   share: CheckstyleShare,
   call: EngineCall,
 ): EngineSteps<string[] | undefined> {
-  const left = leftToCheckstyle(plan, share, yield* engineFindings(plan, share.engine, call));
+  const left = leftToCheckstyle(plan, share, yield* engineFindings(plan, share, call));
   if (left === undefined) {
     removeOutputs(plan);
     return undefined;
@@ -246,9 +250,10 @@ function* runOnShare(
 
 /**
  * The engine's part of a Checkstyle report as steps (see `runSteps`): ends with the files left to Checkstyle
- * (none when the engine answered every check), or undefined when Checkstyle runs on every file: the project's own
- * configuration, or files the engine could not parse next to the project's own checks. With the engine off or
- * failing, nitpicker's checks are not run, with a notice, and Checkstyle runs only the project's own checks.
+ * (none when the engine answered every check), or undefined when Checkstyle runs on every file: a project
+ * configuration the engine cannot answer or apply the filters of, or files the engine could not parse next to checks
+ * it does not have. With the engine off or failing, nitpicker's checks are not run, with a notice, and Checkstyle runs
+ * only the checks the engine does not have; with a project configuration it runs every check.
  */
 export function* checkstyleSteps(
   plan: CheckstyleEnginePlan,
@@ -262,7 +267,7 @@ export function* checkstyleSteps(
   const share =
     config === undefined || bundled === undefined
       ? undefined
-      : checkstyleShare(config, bundled, plan.guards);
+      : checkstyleShare({ config, bundled, guards: plan.guards, project: projectLayer(plan) });
   if (share === undefined) {
     return undefined;
   }

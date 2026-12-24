@@ -168,6 +168,10 @@ function mergeModule(base: XmlElement, other: XmlElement, otherWins: boolean): X
   return last;
 }
 
+export function checkstyleConfigText(root: XmlElement): string {
+  return `${DECLARATION}${renderXml(root)}\n`;
+}
+
 export function layerCheckstyle({ nitpickerText, projectText, projectWins }: LayerInput): string {
   const nitpicker = parseXml(nitpickerText);
   const project = withoutInlineFilters(parseXml(projectText));
@@ -176,5 +180,5 @@ export function layerCheckstyle({ nitpickerText, projectText, projectWins }: Lay
       `The Checkstyle config must have a Checker module at its root, not ${project.attrs['name'] ?? ''}`,
     );
   }
-  return `${DECLARATION}${renderXml(mergeModule(nitpicker, project, projectWins))}\n`;
+  return checkstyleConfigText(mergeModule(nitpicker, project, projectWins));
 }

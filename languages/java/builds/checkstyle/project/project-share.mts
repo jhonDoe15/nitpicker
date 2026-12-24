@@ -1,0 +1,120 @@
+import { readFileSync } from 'node:fs';
+import {
+  childrenNamed,
+  parseXml,
+  type XmlElement,
+} from '../../../../../shared/ingest/report-records.mts';
+import { isFile } from '../../../../../shared/filesystem.mts';
+import { checkstyleConfigText } from '../../../adapters/tool-config/checkstyle/checkstyle-layers.mts';
+import { withoutSuppressedChecks } from '../checkstyle-config.mts';
+import {
+  containersIn,
+  isShippedModule,
+  moduleKey,
+  modulesIn,
+  moduleText,
+  simpleName,
+  withModules,
+} from './config-modules.mts';
+import { filteredByAny, type RowTest } from './project-filters.mts';
+
+export type ProjectLayer = {
+  readonly suppressions: string;
+  readonly configFolder: string;
+};
+export type ProjectConfig = ProjectLayer & {
+  readonly config: string;
+  readonly answered: string;
+};
+export type ProjectShare = {
+  readonly engine: string;
+  readonly checkstyle: string | undefined;
+  readonly isSuppressed: RowTest;
+};
+
+const FILTER = /(?:Filter|Holder)$/u;
+const JAVADOC = /Javadoc|Atclause|BlockTag/u;
+const HARMLESS_SETTINGS: Readonly<Record<string, RegExp>> = {
+  severity: /^(?:error|warning)$/u,
+  haltOnException: /^(?:true|false)$/u,
+  localeLanguage: /^en$/u,
+  fileExtensions: /(?:^|[\s,.])java(?:$|[\s,])/u,
+};
+
+function isFilter(module: XmlElement): boolean {
+  return FILTER.test(simpleName(module));
+}
+
+function readsJavadoc(module: XmlElement): boolean {
+  return JAVADOC.test(simpleName(module)) || !isShippedModule(module);
+}
+
+function settingText({ attrs }: XmlElement): string {
+  return JSON.stringify([attrs['name'], attrs['value']]);
+}
+
+function settingsOf(root: XmlElement): XmlElement[] {
+  return containersIn(root).flatMap((container) => childrenNamed(container, 'property'));
+}
+
+function hasKnownSettings(project: XmlElement, answered: XmlElement): boolean {
+  const known = new Set(settingsOf(answered).map(settingText));
+  return settingsOf(project).every(
+    (setting) =>
+      known.has(settingText(setting)) ||
+      HARMLESS_SETTINGS[setting.attrs['name'] ?? '']?.test(setting.attrs['value'] ?? '') === true,
+  );
+}
+
+function leftModules(project: XmlElement, answered: XmlElement): Set<XmlElement> {
+  const known = new Set(modulesIn(answered).map(moduleText));
+  const checks = modulesIn(project).filter((module) => !isFilter(module));
+  const changed = checks.filter((module) => !known.has(moduleText(module)));
+  const keys = new Set(changed.map(moduleKey));
+  const isJavadocLeft = changed.some(readsJavadoc);
+  return new Set(
+    checks.filter(
+      (module) => keys.has(moduleKey(module)) || (isJavadocLeft && readsJavadoc(module)),
+    ),
+  );
+}
+
+export function projectLayer({
+  suppressions = '',
+  configFolder = '',
+}: Partial<ProjectLayer>): ProjectLayer | undefined {
+  return configFolder === '' || !isFile(suppressions)
+    ? undefined
+    : { suppressions: readFileSync(suppressions, 'utf8'), configFolder };
+}
+
+export function projectShare({
+  config,
+  answered: answeredText,
+  suppressions,
+  configFolder,
+}: ProjectConfig): ProjectShare | undefined {
+  const project = parseXml(withoutSuppressedChecks(config, suppressions));
+  const answered = parseXml(answeredText);
+  const knownFilters = new Set(modulesIn(answered).filter(isFilter).map(moduleText));
+  const isSuppressed = filteredByAny(
+    modulesIn(project).filter(
+      (module) => isFilter(module) && !knownFilters.has(moduleText(module)),
+    ),
+    configFolder,
+  );
+  if (isSuppressed === undefined || !hasKnownSettings(project, answered)) {
+    return undefined;
+  }
+  const left = leftModules(project, answered);
+  return {
+    engine: checkstyleConfigText(withModules(project, (module) => !left.has(module))),
+    checkstyle:
+      left.size === 0
+        ? undefined
+        : checkstyleConfigText(
+            withModules(project, (module) => isFilter(module) || left.has(module)),
+          ),
+    isSuppressed,
+  };
+}
