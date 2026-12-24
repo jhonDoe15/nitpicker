@@ -72,7 +72,7 @@
           "rule": "pass-through-module",
           "file": "src/main/java/se/citerus/dddsample/application/CargoDirectory.java",
           "line": 8,
-          "message": "CargoDirectory only forwards: each of its 3 public functions passes its parameters unchanged to CargoRepository (src/main/java/se/citerus/dddsample/domain/model/cargo/CargoRepository.java) and returns the result. Use CargoRepository where CargoDirectory is used, or give CargoDirectory something to own (a policy, a type change, a narrower surface). If this is intended, add {\"rule\":\"pass-through-module\",\"paths\":[\"src/main/java/se/citerus/dddsample/application/CargoDirectory.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "message": "CargoDirectory only forwards: each of its 3 public functions passes its parameters unchanged to CargoRepository (src/main/java/se/citerus/dddsample/domain/model/cargo/CargoRepository.java) and returns the result, and other code already calls CargoRepository directly. Use CargoRepository where CargoDirectory is used, or give CargoDirectory something to own (a policy, a type change, a narrower surface). If this is intended, add {\"rule\":\"pass-through-module\",\"paths\":[\"src/main/java/se/citerus/dddsample/application/CargoDirectory.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
           "verdict": "true"
         }
       ],

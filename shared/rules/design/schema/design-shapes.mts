@@ -96,6 +96,7 @@ export const DESIGN_SHAPES: Readonly<Record<string, Shape>> = {
     published: optional(isBoolean),
     params: isList,
     returns: optional(isNonEmpty),
+    generics: optional(isNonEmpty),
     forward: optional(isRecord),
     calls: isList,
     paramUses: isList,

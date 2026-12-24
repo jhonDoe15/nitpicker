@@ -27,7 +27,6 @@ const TYPES_0 = [
   type({
     file: 'mix/Syntax.java',
     symbol: 'Syntax.Leaf',
-    adorned: true,
     line: 18,
     kind: 'data',
     fields: [{ name: 'value', private: true }],
@@ -36,7 +35,6 @@ const TYPES_0 = [
   type({
     file: 'mix/Syntax.java',
     symbol: 'Syntax.Branch',
-    adorned: true,
     line: 26,
     kind: 'data',
     fields: [
@@ -48,7 +46,6 @@ const TYPES_0 = [
   type({
     file: 'mix/Syntax.java',
     symbol: 'Syntax.Mode',
-    adorned: true,
     line: 28,
     kind: 'enum',
     cases: ['FAST', 'SLOW'],
@@ -60,6 +57,7 @@ const CALLABLES_0 = [
     file: 'mix/Syntax.java',
     owner: 'Syntax',
     member: 'pick',
+    generics: 'List<?extendsT>;T[];T',
     line: 53,
     params: [
       { name: 'nodes', type: 'List' },
@@ -92,6 +90,7 @@ const CALLABLES_0 = [
     file: 'mix/Syntax.java',
     owner: 'Syntax',
     member: 'lambdas',
+    generics: 'List<Leaf>;String',
     line: 78,
     params: [{ name: 'leaves', type: 'List' }],
     returns: 'String',
@@ -170,6 +169,7 @@ const CALLABLES_0 = [
     file: 'mix/Syntax.java',
     owner: 'Syntax',
     member: 'generic',
+    generics: 'Mode;Visitor<String>;Object',
     line: 118,
     params: [
       { name: 'mode', type: ref('mix/Syntax.java', 'Syntax.Mode') },

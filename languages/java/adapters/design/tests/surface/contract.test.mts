@@ -37,6 +37,7 @@ const CALLABLES_0 = [
     file: 'zoo/Animal.java',
     owner: 'Animal',
     member: 'noises',
+    generics: 'List<String>',
     line: 11,
     kind: 'accessor',
     returns: 'List',

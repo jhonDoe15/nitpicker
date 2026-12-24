@@ -351,26 +351,51 @@ function wrapped({ type = {}, member = {}, receiver, extra = [], bypass }: Wrapp
 describe('pass-through-module', () => {
   const RULE = 'pass-through-module';
   const held = { receiver: 'this.calculator' };
+  const reported = [['src/price/facade.ts', 'src/price/facade.ts#PriceFacade']];
+  const found = (facts: Parameters<typeof designRun>[0]) =>
+    designRun(facts, RULE).map(({ path, identity }) => [path, identity]);
 
   it('reports a class that forwards everything while a caller goes around it', () => {
-    const findings = designRun(wrapped({ ...held, bypass: true }), RULE);
-    expect(findings.map(({ path, identity }) => [path, identity])).toEqual([
-      ['src/price/facade.ts', 'src/price/facade.ts#PriceFacade'],
-    ]);
+    expect(found(wrapped({ ...held, bypass: true }))).toEqual(reported);
   });
 
   it('counts a forward to a method that answers nothing', () => {
     const facts = wrapped({ ...held, bypass: true });
-    const callables = facts.callables.map(({ forward, ...found }) => ({
-      ...found,
+    const callables = facts.callables.map(({ forward, ...callable }) => ({
+      ...callable,
       returns: 'void',
       ...(forward === undefined ? {} : { forward: { ...forward, returned: false } }),
     }));
-    expect(designRun({ ...facts, callables }, RULE)).toHaveLength(1);
+    expect(found({ ...facts, callables })).toEqual(reported);
   });
 
-  it('passes a narrower surface that no caller goes around', () => {
-    expect(designRun(wrapped(held), RULE)).toEqual([]);
+  it('passes a surface that no other code goes around', () => {
+    expect(found(wrapped(held))).toEqual([]);
+  });
+
+  it('passes when the only other caller uses what the wrapper leaves out', () => {
+    const around = fn(outsider, 'audit', {
+      calls: [{ target: `${calculator.id}.audit`, line: 4 }],
+    });
+    expect(found(wrapped({ ...held, extra: [] }))).toEqual([]);
+    const facts = wrapped(held);
+    expect(found({ ...facts, callables: [...facts.callables, around] })).toEqual([]);
+  });
+
+  it('passes when only a test goes around it', () => {
+    const facts = wrapped({ ...held, bypass: true });
+    const modules = facts.modules.map((module) =>
+      module.file === outsider.file ? { ...module, role: 'test' } : module,
+    );
+    expect(found({ ...facts, modules })).toEqual([]);
+  });
+
+  it('passes a type that another type extends', () => {
+    const facts = wrapped({ ...held, bypass: true });
+    const child = owner('src/price/cached.ts', 'Cached', { supertypes: [facade.id] });
+    const types = [...facts.types, child];
+    const modules = [...facts.modules, { file: child.file, role: 'production' }];
+    expect(found({ ...facts, types, modules })).toEqual([]);
   });
 
   it.each([
@@ -380,9 +405,73 @@ describe('pass-through-module', () => {
     ['it has a public field', { type: { fields: [{ name: 'rate' }] } }],
     ['a member is a framework entry', { member: { entry: true } }],
     ['a member changes the type', { member: { returns: 'Money' } }],
+    ['a member narrows what a generic holds', { member: { generics: 'Array<Net>' } }],
     ['the collaborator is not held', { receiver: 'local' }],
     ['it has another public member', { extra: [fn(facade, 'round', { params })] }],
+    ['it has a private member', { extra: [fn(facade, 'evict', { exported: false })] }],
   ] satisfies readonly [string, Wrapper][])('passes when %s', (_, wrapper) => {
-    expect(designRun(wrapped({ ...held, bypass: true, ...wrapper }), RULE)).toEqual([]);
+    expect(found(wrapped({ ...held, bypass: true, ...wrapper }))).toEqual([]);
+  });
+});
+
+describe('pass-through-module over modules and repositories', () => {
+  const RULE = 'pass-through-module';
+
+  function modules(callers: readonly string[]) {
+    const source = owner('src/price/source.ts');
+    const alias = owner('src/price/alias.ts');
+    const targets = MEMBERS.map((name) => fn(source, name, { params, returns: 'number' }));
+    const forwards = MEMBERS.map((name, index) => {
+      const target = targets[index]?.id ?? '';
+      return fn(alias, name, {
+        params,
+        returns: 'number',
+        forward: { target, arguments: [0, 1], returned: true },
+        calls: [{ target, line: 3 }],
+      });
+    });
+    const users = callers.map((called, index) =>
+      fn(owner(`src/use/${String(index)}.ts`), 'run', {
+        calls: [{ target: `${called}#net`, line: 4 }],
+      }),
+    );
+    const types = [source, alias, ...users.map(({ file }) => owner(file))];
+    return designRun(designFacts({ types, callables: [...targets, ...forwards, ...users] }), RULE);
+  }
+
+  it('reports a module that others use beside its source', () => {
+    expect(modules(['src/price/alias.ts', 'src/price/source.ts'])).toHaveLength(1);
+  });
+
+  it('passes a module that nothing imports, which a framework may find by its path', () => {
+    expect(modules(['src/price/source.ts'])).toEqual([]);
+  });
+
+  it('keeps the layer between a web edge and a repository', () => {
+    const repository = owner('src/order/repository.ts', 'OrderRepository');
+    const service = owner('src/order/service.ts', 'OrderService');
+    const controller = owner('src/order/controller.ts', 'OrderController');
+    const job = owner('src/order/job.ts', 'Job');
+    const targets = MEMBERS.map((name) => fn(repository, name, { params, returns: 'number' }));
+    const forwards = MEMBERS.map((name, index) => {
+      const target = targets[index]?.id ?? '';
+      return fn(service, name, {
+        params,
+        returns: 'number',
+        forward: { target, arguments: [0, 1], returned: true },
+        calls: [{ target, line: 3, receiver: 'this.orders' }],
+      });
+    });
+    const around = fn(job, 'run', { calls: [{ target: targets[0]?.id ?? '', line: 4 }] });
+    const through = fn(controller, 'show', {
+      calls: [{ target: forwards[0]?.id ?? '', line: 4 }],
+    });
+    const facts = (callables: readonly DesignCallable[]) =>
+      designFacts({
+        types: [repository, service, controller, job],
+        callables: [...targets, ...forwards, ...callables],
+      });
+    expect(designRun(facts([around]), RULE)).toHaveLength(1);
+    expect(designRun(facts([around, through]), RULE)).toEqual([]);
   });
 });

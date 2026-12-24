@@ -91,7 +91,7 @@ public final class DesignFacts {
     Lookup lookup = new Lookup(project);
     Typer typer = new Typer(project, lookup);
     Surface surface = new Surface(project, lookup);
-    TypeFacts typeFacts = new TypeFacts(new Mutability(typer), project, surface);
+    TypeFacts typeFacts = new TypeFacts(new Mutability(typer), project);
     CallableFacts callableFacts = new CallableFacts(typer, surface);
     Bundle bundle = new Bundle();
     for (TypeInfo type : project.types) {

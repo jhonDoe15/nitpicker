@@ -24,7 +24,6 @@ const TYPES_0 = [
   type({
     file: 'rules/Kind.java',
     symbol: 'Kind',
-    adorned: true,
     line: 3,
     kind: 'enum',
     fields: [{ name: 'rank', private: true }],

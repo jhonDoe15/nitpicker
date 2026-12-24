@@ -299,6 +299,7 @@ const CALLABLES_3 = [
     file: 'c/Client.java',
     owner: 'Client',
     member: 'viaInnerLoop',
+    generics: 'List<Circle>;double',
     line: 45,
     params: [{ name: 'circles', type: 'List' }],
     returns: 'double',

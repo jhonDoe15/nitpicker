@@ -11,15 +11,11 @@ import { passesAllInOrder, sameContract } from './forwarding-chain.mts';
 const RULE = DESIGN_RULE_IDS.passThroughModule;
 const MIN_MEMBERS = 3;
 
+const REPOSITORY = /(Repository|Repo|Dao)$/i;
+const WEB_EDGE = /(Controller|Resource|Resolver)(\.[\w]+)?$/i;
+
 type Hop = { readonly target: DesignCallable; readonly receiver: string | undefined };
-
-function surfaceOf(type: DesignType, index: DesignIndex): DesignCallable[] {
-  return index.members(type.id).filter(({ exported, kind }) => exported && kind !== 'constructor');
-}
-
-function showsFields(type: DesignType): boolean {
-  return (type.fields ?? []).some((field) => field.private !== true);
-}
+type Wrapper = { readonly type: DesignType; readonly members: readonly DesignCallable[] };
 
 function isWrapperShape(type: DesignType, index: DesignIndex): boolean {
   return (
@@ -27,7 +23,7 @@ function isWrapperShape(type: DesignType, index: DesignIndex): boolean {
     type.adorned !== true &&
     type.published !== true &&
     (type.supertypes ?? []).length === 0 &&
-    !showsFields(type) &&
+    (type.fields ?? []).every((field) => field.private === true) &&
     index.isProduction(type)
   );
 }
@@ -39,7 +35,9 @@ function hopOf(member: DesignCallable, index: DesignIndex): Hop | undefined {
   }
   const target = index.callable(forward.target);
   const answered = { ...forward, returned: forward.returned || member.returns === 'void' };
-  return target?.exported === true && sameContract(member, answered, target)
+  return target?.exported === true &&
+    target.generics === member.generics &&
+    sameContract(member, answered, target)
     ? {
         target,
         receiver: member.calls?.find((call) => call.target === forward.target)?.receiver,
@@ -71,39 +69,57 @@ function collaboratorOf(
   return isOther && holds(type, collaborator, hops) ? collaborator : undefined;
 }
 
-function isBypassed(type: DesignType, collaborator: DesignType, index: DesignIndex): boolean {
-  const members = new Set(index.members(collaborator.id).map(({ id }) => id));
-  return index.callables.some(
-    ({ file, calls = [] }) =>
-      file !== type.file &&
-      file !== collaborator.file &&
-      calls.some(({ target }) => members.has(target)),
+function callersOf(ids: ReadonlySet<string>, wrapper: DesignType, index: DesignIndex) {
+  return index.callables.filter(
+    (caller) =>
+      caller.file !== wrapper.file &&
+      index.isProduction(caller) &&
+      [...(caller.calls ?? []).map(({ target }) => target), ...(caller.references ?? [])].some(
+        (target) => ids.has(target),
+      ),
   );
 }
 
-function hidesNothing(
-  type: DesignType,
+function isGoneAround(
+  { type }: Wrapper,
   collaborator: DesignType,
   { hops, index }: { readonly hops: readonly Hop[]; readonly index: DesignIndex },
 ): boolean {
   const forwarded = new Set(hops.map(({ target }) => target.id));
-  const whole =
-    !showsFields(collaborator) &&
-    surfaceOf(collaborator, index).every(({ id }) => forwarded.has(id));
-  return whole || isBypassed(type, collaborator, index);
+  return callersOf(forwarded, type, index).some(({ file }) => file !== collaborator.file);
+}
+
+function isNeeded(
+  { type, members }: Wrapper,
+  collaborator: DesignType,
+  index: DesignIndex,
+): boolean {
+  const callers = callersOf(new Set(members.map(({ id }) => id)), type, index);
+  if (type.kind === 'module') {
+    return callers.length === 0;
+  }
+  return (
+    REPOSITORY.test(collaborator.name) &&
+    callers.some(({ owner, file }) => WEB_EDGE.test(index.type(owner)?.name ?? file))
+  );
 }
 
 function typeFindings(
   type: DesignType,
   { index, finding }: { readonly index: DesignIndex; readonly finding: DesignFinding },
 ): Finding[] {
-  const members = surfaceOf(type, index);
-  const hops = members.flatMap((member) => hopOf(member, index) ?? []);
-  if (members.length < MIN_MEMBERS || hops.length < members.length) {
+  const members = index.members(type.id).filter(({ kind }) => kind !== 'constructor');
+  if (members.length < MIN_MEMBERS || !members.every(({ exported }) => exported)) {
     return [];
   }
-  const collaborator = collaboratorOf(type, hops, index);
-  if (collaborator === undefined || !hidesNothing(type, collaborator, { hops, index })) {
+  const hops = members.flatMap((member) => hopOf(member, index) ?? []);
+  const collaborator = hops.length < members.length ? undefined : collaboratorOf(type, hops, index);
+  const wrapper = { type, members };
+  if (
+    collaborator === undefined ||
+    !isGoneAround(wrapper, collaborator, { hops, index }) ||
+    isNeeded(wrapper, collaborator, index)
+  ) {
     return [];
   }
   return finding({
@@ -114,7 +130,8 @@ function typeFindings(
     line: type.line,
     message: [
       `${type.name} only forwards: each of its ${String(members.length)} public functions passes`,
-      `its parameters unchanged to ${collaborator.name} (${collaborator.file}) and returns the result.`,
+      `its parameters unchanged to ${collaborator.name} (${collaborator.file}) and returns the result,`,
+      `and other code already calls ${collaborator.name} directly.`,
       `Use ${collaborator.name} where ${type.name} is used,`,
       `or give ${type.name} something to own (a policy, a type change, a narrower surface).`,
     ].join(' '),
@@ -122,7 +139,8 @@ function typeFindings(
 }
 
 export function passThroughModuleFindings(index: DesignIndex, finding: DesignFinding): Finding[] {
+  const extended = new Set(index.types.flatMap(({ supertypes = [] }) => supertypes));
   return index.types
-    .filter((type) => isWrapperShape(type, index))
+    .filter((type) => isWrapperShape(type, index) && !extended.has(type.id))
     .flatMap((type) => typeFindings(type, { index, finding }));
 }

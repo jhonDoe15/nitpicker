@@ -81,4 +81,9 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'A comment that repeats the name adds noise; a long one belongs in names and types.',
     'Delete the comment, or say what the name cannot: a unit, a limit, an edge case or why. TypeScript and JavaScript report this as `nitpicker/no-comments`.',
   ],
+  'refused-member': [
+    'A member of a project interface that two or more production implementations answer only by throwing `UnsupportedOperationException` or `NotImplementedException` (TypeScript and JavaScript: `NotImplementedError`, or an `Error` whose literal message says not implemented or not supported).',
+    'A caller of the interface can call something that only fails at run time, so the interface promises more than its implementations can do.',
+    'Split the interface, so that an implementation declares only what it can do.',
+  ],
 };

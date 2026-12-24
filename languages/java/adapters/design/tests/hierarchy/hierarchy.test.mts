@@ -30,7 +30,6 @@ const TYPES_0 = [
   type({
     file: 'kin/Labeled.java',
     symbol: 'Labeled',
-    adorned: true,
     line: 5,
     kind: 'interface',
     supertypes: [ref('kin/Named.java', 'Named')],
@@ -38,7 +37,6 @@ const TYPES_0 = [
   type({
     file: 'kin/Level.java',
     symbol: 'Level',
-    adorned: true,
     line: 3,
     kind: 'enum',
     supertypes: [ref('kin/Labeled.java', 'Labeled')],
@@ -48,7 +46,6 @@ const TYPES_0 = [
   type({
     file: 'kin/Point.java',
     symbol: 'Point',
-    adorned: true,
     line: 3,
     kind: 'data',
     fields: [

@@ -8,8 +8,106 @@ import { heritageClausesOf, lineOf } from '../syntax/nodes.mts';
 import { scopedStatements } from '../syntax/scopes.mts';
 import { enumMemberNames, literalCases } from './enum-cases.mts';
 import { moduleFields, propertyFields } from './fields.mts';
-import { classAdds, moduleAdds } from './wiring.mts';
 import { entryOfSymbol } from './type-lookup.mts';
+
+function isDecorated(node: TypeScript.Node): boolean {
+  return (
+    (ts.canHaveDecorators(node) && (ts.getDecorators(node)?.length ?? 0) > 0) ||
+    (ts.forEachChild(node, (child) => (isDecorated(child) ? true : undefined)) ?? false)
+  );
+}
+
+function assigns(statement: TypeScript.Statement): boolean {
+  if (!ts.isExpressionStatement(statement)) {
+    return false;
+  }
+  const { expression } = statement;
+  if (ts.isCallExpression(expression)) {
+    return (
+      expression.expression.kind === ts.SyntaxKind.SuperKeyword && expression.arguments.length === 0
+    );
+  }
+  return (
+    ts.isBinaryExpression(expression) &&
+    expression.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+    ts.isIdentifier(expression.right)
+  );
+}
+
+function isBuilt(value: TypeScript.Expression | undefined): boolean {
+  if (value === undefined) {
+    return false;
+  }
+  if (
+    ts.isParenthesizedExpression(value) ||
+    ts.isAsExpression(value) ||
+    ts.isNonNullExpression(value) ||
+    ts.isSatisfiesExpression(value) ||
+    ts.isTypeAssertionExpression(value)
+  ) {
+    return isBuilt(value.expression);
+  }
+  return ts.isNewExpression(value) || ts.isCallExpression(value);
+}
+
+function isDeprecated(node: TypeScript.Node): boolean {
+  return node
+    .getSourceFile()
+    .text.slice(node.getFullStart(), node.getStart())
+    .includes('@deprecated');
+}
+
+function isStatic(member: TypeScript.PropertyDeclaration): boolean {
+  return member.modifiers?.some(({ kind }) => kind === ts.SyntaxKind.StaticKeyword) ?? false;
+}
+
+function memberAdds(member: TypeScript.ClassElement): boolean {
+  if (isDeprecated(member)) {
+    return true;
+  }
+  if (ts.isPropertyDeclaration(member)) {
+    return isStatic(member) || isBuilt(member.initializer);
+  }
+  if (ts.isConstructorDeclaration(member)) {
+    return !(member.body?.statements.every(assigns) ?? true);
+  }
+  if (ts.isMethodDeclaration(member)) {
+    return member.body === undefined;
+  }
+  return ts.isClassStaticBlockDeclaration(member);
+}
+
+function classAdds(node: TypeScript.ClassDeclaration): boolean {
+  return (
+    (node.heritageClauses?.length ?? 0) > 0 ||
+    isDecorated(node) ||
+    isDeprecated(node) ||
+    node.members.some(memberAdds)
+  );
+}
+
+function isPlain(statement: TypeScript.Statement): boolean {
+  if (ts.isExportDeclaration(statement)) {
+    return statement.moduleSpecifier === undefined;
+  }
+  if (ts.isVariableStatement(statement)) {
+    return statement.declarationList.declarations.every(({ initializer }) =>
+      isFunctionValue(initializer),
+    );
+  }
+  if (ts.isFunctionDeclaration(statement)) {
+    return statement.body !== undefined;
+  }
+  return (
+    ts.isImportDeclaration(statement) ||
+    ts.isInterfaceDeclaration(statement) ||
+    ts.isTypeAliasDeclaration(statement)
+  );
+}
+
+function moduleAdds(source: TypeScript.SourceFile): boolean {
+  return !source.statements.every((statement) => isPlain(statement) && !isDeprecated(statement));
+}
 
 type Described = { kind: TypeKind; cases?: string[] };
 

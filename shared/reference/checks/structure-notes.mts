@@ -278,14 +278,9 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'Give the class a method that answers the question, and call that.',
   ],
   'pass-through-module': [
-    'A class or module whose 3 or more public functions each pass their parameters unchanged to one and the same project collaborator and return the result, and that shows the whole surface of the collaborator or is already gone around by a caller. A class with a supertype, an annotation or decorator, or wiring of its own is left alone.',
+    'A class or module whose 3 or more public functions each pass their parameters unchanged to one and the same project collaborator and return the result, while other production code already calls those functions of the collaborator directly. Left alone: a type with a supertype or a subtype, an annotation or decorator, `@deprecated`, state, static members, wiring or private members of its own, a different generic signature, a module nothing imports, and a layer between a web controller and a repository.',
     'A layer that adds nothing has to be read, followed and changed with what it wraps.',
     'Call the collaborator directly, or give the layer something to own.',
-  ],
-  'refused-member': [
-    'A member of a project interface that two or more production implementations answer only by throwing `UnsupportedOperationException` or `NotImplementedException` (TypeScript and JavaScript: `NotImplementedError`, or an `Error` whose literal message says not implemented or not supported).',
-    'A caller of the interface can call something that only fails at run time, so the interface promises more than its implementations can do.',
-    'Split the interface, so that an implementation declares only what it can do.',
   ],
   'needless-parameter': [
     'A parameter that no caller chooses (TypeScript and JavaScript): an optional one that no call passes, or one that gets the same constant at every call while the body branches on it. Judged only when every caller is known and there are two calls or more. Left out: functions held by a typed constant, published exports, spread arguments, destructured parameters.',

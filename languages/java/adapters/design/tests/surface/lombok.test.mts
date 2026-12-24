@@ -27,6 +27,7 @@ const TYPES_0 = [
   type({
     file: 'sale/Label.java',
     symbol: 'Label',
+    adorned: true,
     line: 5,
     kind: 'class',
     fields: [
@@ -37,7 +38,6 @@ const TYPES_0 = [
   type({
     file: 'sale/Receipt.java',
     symbol: 'Receipt',
-    adorned: true,
     line: 7,
     kind: 'data',
     fields: [
@@ -61,6 +61,7 @@ const CALLABLES_0 = [
     file: 'sale/Basket.java',
     owner: 'Basket',
     member: 'getLines',
+    generics: 'List<String>',
     line: 10,
     kind: 'accessor',
     returns: 'List',
@@ -88,6 +89,7 @@ const CALLABLES_0 = [
     file: 'sale/Basket.java',
     owner: 'Basket',
     member: 'getNotes',
+    generics: 'List<String>',
     line: 14,
     kind: 'accessor',
     returns: 'List',
@@ -132,6 +134,7 @@ const CALLABLES_0 = [
     file: 'sale/Receipt.java',
     owner: 'Receipt',
     member: 'getEntries',
+    generics: 'List<String>',
     line: 10,
     kind: 'accessor',
     returns: 'List',

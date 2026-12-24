@@ -80,6 +80,7 @@ export type DesignCallable = {
   readonly refuses?: true | false;
   readonly params?: readonly DesignParam[];
   readonly returns?: string | undefined;
+  readonly generics?: string | undefined;
   readonly forward?: DesignForward | undefined;
   readonly calls?: readonly DesignCall[];
   readonly paramUses?: readonly DesignParamUse[];
