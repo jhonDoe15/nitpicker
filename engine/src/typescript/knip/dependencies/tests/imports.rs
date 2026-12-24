@@ -72,7 +72,8 @@ fn peers_of_listed_packages_and_engines_cover_a_name() {
 fn a_types_package_covers_type_imports_only() {
     let manifest = r#"{"private":true,"main":"src/index.ts","devDependencies":{"@types/x":"1","@types/s__y":"1"}}"#;
     let types = "import type { a } from 'x';\nexport { a };\n";
-    assert!(issues("types", &none(), &[("package.json", manifest), ("src/index.ts", types)]).is_empty());
+    let unused = ["package.json devDependencies @types/s__y"];
+    assert_eq!(issues("types", &none(), &[("package.json", manifest), ("src/index.ts", types)]), unused);
     let value = "import type { a } from 'x';\nimport { b } from '@s/y';\nexport { a, b };\n";
     let wanted = ["src/index.ts unlisted @s/y:2:19:46"];
     assert_eq!(issues("types-value", &none(), &[("package.json", manifest), ("src/index.ts", value)]), wanted);

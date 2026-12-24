@@ -1,12 +1,16 @@
-//! knip's `DependencyDeputy` for one workspace: which packages and binaries are referenced and whether the manifest
-//! covers them.
+//! knip's `DependencyDeputy` for one workspace: which packages and binaries are referenced, whether the manifest
+//! covers them, and what is left unused.
+use super::issues::Kind;
 use super::manifest::Manifest;
 use crate::typescript::knip::follow::handle::IGNORED_RUNTIME;
 use crate::typescript::knip::installed::{self, Installed, is_definitely_typed};
 use crate::typescript::knip::unused_files::Hand;
 use crate::typescript::resolve::is_builtin;
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 use std::path::Path;
+
+/// `IGNORE_DEFINITELY_TYPED` of `constants.ts`.
+const TYPES_IN_USE: [&str; 3] = ["node", "bun", "jest"];
 
 /// `IGNORED_GLOBAL_BINARIES` of `constants.ts`.
 const GLOBAL_BINARIES: &str = "amplify aws az base64 basename bash bun bundle bunx cargo cat cd chmod chown cksum \
@@ -90,6 +94,44 @@ impl<'m> Deputy<'m> {
     fn hosts(&self, package: &str) -> Vec<&str> {
         self.installed.hosts.get(package).into_iter().flatten().map(|host| host.name.as_str()).collect()
     }
+
+    /// `settleDependencyIssues`.
+    pub(super) fn settle(&self) -> Vec<(Kind, String)> {
+        let used = |name: &String| self.is_referenced(name, &mut HashSet::new());
+        let production = |name: &String| self.manifest.has("dependencies", name);
+        let mut found = Vec::new();
+        let unused = self.manifest.names("dependencies").into_iter().filter(|name| !used(name));
+        found.extend(unused.map(|name| (Kind::Dependencies, name)));
+        let unused = self.manifest.names("devDependencies").into_iter().filter(|name| production(name) || !used(name));
+        found.extend(unused.map(|name| (Kind::DevDependencies, name)));
+        let peers = self.manifest.optional_peers().into_iter().filter(|name| {
+            self.referenced.contains(name) && !production(name) && !self.manifest.has("devDependencies", name)
+        });
+        found.extend(peers.map(|name| (Kind::OptionalPeerDependencies, name)));
+        found
+    }
+
+    /// `isReferencedDependency`: named itself, or a peer of a package that is.
+    fn is_referenced(&self, package: &str, visited: &mut HashSet<String>) -> bool {
+        if self.referenced.contains(package) {
+            return true;
+        }
+        if !visited.insert(package.to_string()) {
+            return false;
+        }
+        let mut hosts = self.hosts(package);
+        if let Some(typed) = package.strip_prefix("@types/") {
+            let typed = typed_package(typed.split('/').next().unwrap_or_default());
+            if TYPES_IN_USE.contains(&typed.as_str()) {
+                return true;
+            }
+            if self.installed.typed.contains(&typed) {
+                return false;
+            }
+            hosts.extend(self.hosts(&typed));
+        }
+        hosts.into_iter().any(|host| self.is_referenced(host, visited))
+    }
 }
 
 /// `getDefinitelyTypedFor` for a package that is no `@types` package itself.
@@ -99,4 +141,13 @@ fn types_package(package: &str) -> Option<String> {
     }
     let name = package.strip_prefix('@').map_or_else(|| package.to_string(), |scoped| scoped.replacen('/', "__", 1));
     Some(format!("@types/{name}"))
+}
+
+/// `getPackageFromDefinitelyTyped`.
+fn typed_package(name: &str) -> String {
+    let mut parts = name.split("__");
+    match (parts.next(), parts.next()) {
+        (Some(scope), Some(package)) => format!("@{scope}/{package}"),
+        _ => name.to_string(),
+    }
 }

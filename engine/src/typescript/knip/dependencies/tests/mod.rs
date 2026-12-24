@@ -1,4 +1,5 @@
 mod imports;
+mod unused;
 
 use super::dependency_issues;
 use serde_json::{Value, json};

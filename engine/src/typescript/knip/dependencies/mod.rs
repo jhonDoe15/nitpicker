@@ -87,6 +87,15 @@ fn find(dir: &Path, config: &Value) -> Result<Vec<Value>, Hand> {
             issues.add(Issue::at(Kind::Unresolved, &file, &missing.specifier, missing.place))?;
         }
     }
+    let manifest_file = paths::join(&analysed.cwd, "package.json");
+    for (kind, name) in deputy.settle() {
+        issues.add(Issue {
+            kind,
+            file: manifest_file.clone(),
+            name: name.clone(),
+            place: manifest.place(kind, &name),
+        })?;
+    }
     issues.report(&manifest)
 }
 
