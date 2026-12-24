@@ -2,30 +2,18 @@ import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint
 import type { Context } from '../security/security-values.mts';
 import { hasArrayType } from '../support/checked-types.mts';
 import { findVariable } from '../analysis/constant-resolution.mts';
-import { wordsOf as untypedWordsOf } from '../../../../../../shared/naming/secret-words.mts';
 import { contains, isNode, nameOf } from '../typed/node-views.mts';
 import { fieldOf } from '../../../../../../shared/values/readers.mts';
-import { calleeName } from '../typed/syntax-views.mts';
-import { childrenOf, type EnclosingLoop, type LoopNode } from './shapes/loop-shapes.mts';
-import { appendAll } from '../../../../../../shared/lists/lists.mts';
+import { literalValue } from '../typed/syntax-views.mts';
+import { holdsParts, makesParts } from './bounded/part-lists.mts';
+import { isPartSlice } from './bounded/part-slices.mts';
+import { passNodes } from './bounded/pass-changes.mts';
+import { inputsSoFar, type Call } from './builders/chain-execution.mts';
+import { intoFunctions } from './repeats/polling-loops.mts';
+import { descendants, type EnclosingLoop } from './shapes/loop-shapes.mts';
 
 type FunctionNode =
   TSESTree.FunctionDeclaration | TSESTree.FunctionExpression | TSESTree.ArrowFunctionExpression;
-
-const wordsOf: (name: string) => string[] = untypedWordsOf;
-
-const CHUNK_WORDS = new Set(['chunk', 'chunks', 'chunked', 'batch', 'batches', 'batched']);
-const SLICES = new Set(['slice', 'splice', 'subarray']);
-
-function isChunkSource(node: TSESTree.Node): boolean {
-  const target = node.type === AST_NODE_TYPES.AwaitExpression ? node.argument : node;
-  if (target.type === AST_NODE_TYPES.CallExpression) {
-    return wordsOf(calleeName(target.callee)).some((word) => CHUNK_WORDS.has(word));
-  }
-  const name = target.type === AST_NODE_TYPES.Identifier ? target.name : calleeName(target);
-  const last = wordsOf(name).at(-1);
-  return last !== undefined && CHUNK_WORDS.has(last);
-}
 
 function declaredIn(context: Context, node: TSESTree.Node): readonly TSESLint.Scope.Variable[] {
   return context.sourceCode.getDeclaredVariables(node);
@@ -41,7 +29,7 @@ function forOfChunks(
 ): readonly TSESLint.Scope.Variable[] {
   const { left, right } = loop;
   const item = left.type === AST_NODE_TYPES.VariableDeclaration ? left.declarations[0].id : left;
-  if (!(isChunkSource(right) || isTypedChunk(context, item))) {
+  if (!(holdsParts(right, context) || isTypedChunk(context, item))) {
     return [];
   }
   if (left.type === AST_NODE_TYPES.VariableDeclaration) {
@@ -67,7 +55,8 @@ function callbackChunks(
   const [param] = callback.params;
   const isChunk =
     param !== undefined &&
-    (iteratedBy(callback).some(isChunkSource) || isTypedChunk(context, param));
+    (iteratedBy(callback).some((iterated) => holdsParts(iterated, context)) ||
+      isTypedChunk(context, param));
   return isChunk
     ? declaredIn(context, callback).filter((variable) =>
         variable.defs.some((def) => contains(param, def.name)),
@@ -75,58 +64,49 @@ function callbackChunks(
     : [];
 }
 
-function isSlice(init: TSESTree.Node | undefined): boolean {
-  return init?.type === AST_NODE_TYPES.CallExpression && SLICES.has(calleeName(init.callee));
-}
-
-function slicedChunks(context: Context, loop: LoopNode): readonly TSESLint.Scope.Variable[] {
-  const statements = loop.body.type === AST_NODE_TYPES.BlockStatement ? loop.body.body : [];
-  return statements
-    .filter((statement) => statement.type === AST_NODE_TYPES.VariableDeclaration)
-    .flatMap((statement) =>
-      statement.declarations.filter((declarator) => isSlice(declarator.init ?? undefined)),
-    )
+function slicedParts(context: Context, found: EnclosingLoop): readonly TSESLint.Scope.Variable[] {
+  return passNodes(found, context.sourceCode.visitorKeys)
+    .filter((node) => node.type === AST_NODE_TYPES.VariableDeclarator)
+    .filter(({ init }) => init !== null && isPartSlice(init, found, context))
     .flatMap((declarator) => declaredIn(context, declarator));
 }
 
-function chunkVariables(
-  context: Context,
-  found: EnclosingLoop,
-): readonly TSESLint.Scope.Variable[] {
+function partVariables(context: Context, found: EnclosingLoop): readonly TSESLint.Scope.Variable[] {
   if (found.callback !== undefined) {
-    return callbackChunks(context, found.callback);
+    return [...callbackChunks(context, found.callback), ...slicedParts(context, found)];
   }
   const iterated =
     found.loop.type === AST_NODE_TYPES.ForOfStatement ? forOfChunks(context, found.loop) : [];
-  return [...iterated, ...slicedChunks(context, found.loop)];
+  return [...iterated, ...slicedParts(context, found)];
 }
 
-function slicesInline(
-  args: readonly TSESTree.Node[],
-  visitorKeys: Context['sourceCode']['visitorKeys'],
-): boolean {
-  const pending = [...args];
-  for (const node of pending) {
-    if (isSlice(node) || (node.type === AST_NODE_TYPES.CallExpression && isChunkSource(node))) {
-      return true;
-    }
-    appendAll(pending, childrenOf(node, visitorKeys));
-  }
-  return false;
-}
-
-export function passesChunk(
-  call: TSESTree.CallExpression | TSESTree.TaggedTemplateExpression,
+function makesPartInline(
+  inputs: readonly TSESTree.Node[],
   found: EnclosingLoop,
   context: Context,
 ): boolean {
-  const args = call.type === AST_NODE_TYPES.CallExpression ? call.arguments : [call.quasi];
-  if (slicesInline(args, context.sourceCode.visitorKeys)) {
+  return inputs
+    .flatMap((input) => descendants(input, context.sourceCode.visitorKeys, intoFunctions))
+    .some((node) => makesParts(node) || isPartSlice(node, found, context));
+}
+
+function picksOneItem({ parent }: TSESTree.Identifier | TSESTree.JSXIdentifier): boolean {
+  return (
+    parent.type === AST_NODE_TYPES.MemberExpression &&
+    parent.computed &&
+    typeof literalValue(parent.property) === 'number'
+  );
+}
+
+export function passesChunk(call: Call, found: EnclosingLoop, context: Context): boolean {
+  const inputs = inputsSoFar(call);
+  if (makesPartInline(inputs, found, context)) {
     return true;
   }
-  return chunkVariables(context, found).some((variable) =>
-    variable.references.some((reference) =>
-      args.some((argument) => contains(argument, reference.identifier)),
+  return partVariables(context, found).some((variable) =>
+    variable.references.some(
+      ({ identifier }) =>
+        !picksOneItem(identifier) && inputs.some((input) => contains(input, identifier)),
     ),
   );
 }

@@ -31,7 +31,7 @@ function subpatterns(pattern: TSESTree.Node): TSESTree.Node[] {
     .map(({ argument }) => argument);
 }
 
-function patternNames(pattern: TSESTree.Node): string[] {
+export function patternNames(pattern: TSESTree.Node): string[] {
   const names: string[] = [];
   const pending: TSESTree.Node[] = [pattern];
   for (const current of pending) {
@@ -50,9 +50,12 @@ function declarationNames(node: Declared): string[] {
     : [];
 }
 
-export function bodyDeclaredNames(loop: LoopNode, visitorKeys: VisitorKeys): Set<string> {
+export function bodyDeclaredNames(
+  { body }: { readonly body: TSESTree.Node },
+  visitorKeys: VisitorKeys,
+): Set<string> {
   return new Set(
-    descendants(loop.body, visitorKeys, isFunction)
+    descendants(body, visitorKeys, isFunction)
       .filter((node) => node.type === AST_NODE_TYPES.VariableDeclarator)
       .flatMap((declarator) => patternNames(declarator.id)),
   );

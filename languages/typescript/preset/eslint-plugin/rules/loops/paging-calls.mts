@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { contains, type VisitorKeys } from '../typed/node-views.mts';
 import { isFunction } from '../typed/syntax-views.mts';
+import { pageOffsets } from './builders/page-reads.mts';
 import {
   descendants,
   isIdentifierAssignment,
@@ -19,7 +20,7 @@ type Binding = {
 
 const ARITHMETIC_OPERATORS = new Set(['+', '-', '*', '/', '%', '**']);
 
-function isArithmeticSelfUpdate({ operator, left, right }: IdentifierAssignment): boolean {
+export function isArithmeticSelfUpdate({ operator, left, right }: IdentifierAssignment): boolean {
   if (operator !== '=') {
     return ARITHMETIC_OPERATORS.has(operator.slice(0, -1));
   }
@@ -42,7 +43,7 @@ function isUnit(node: TSESTree.Node): boolean {
   return value.type === AST_NODE_TYPES.Literal && value.value === 1;
 }
 
-function isCounterStep({ operator, left, right }: IdentifierAssignment): boolean {
+export function isCounterStep({ operator, left, right }: IdentifierAssignment): boolean {
   if (operator !== '=') {
     return isUnit(right);
   }
@@ -108,11 +109,11 @@ function isPropertyName(node: TSESTree.Node): boolean {
   );
 }
 
-function isReference(node: TSESTree.Node): node is TSESTree.Identifier {
+export function isReference(node: TSESTree.Node): node is TSESTree.Identifier {
   return node.type === AST_NODE_TYPES.Identifier && !isPropertyName(node);
 }
 
-function namesIn(node: TSESTree.Node, visitorKeys: VisitorKeys): Set<string> {
+export function namesIn(node: TSESTree.Node, visitorKeys: VisitorKeys): Set<string> {
   return new Set(
     descendants(node, visitorKeys, isFunction)
       .filter(isReference)
@@ -229,7 +230,10 @@ export function isPagingCall(
     (argument) => [...namesIn(argument, visitorKeys)],
   );
   const stepped = steppedNames(loop, visitorKeys);
-  if (isPolling(call, loop) || inputs.some((name) => stepped.has(name))) {
+  const offsets = pageOffsets(call, visitorKeys).flatMap((offset) => [
+    ...namesIn(offset, visitorKeys),
+  ]);
+  if (isPolling(call, loop) || [...inputs, ...offsets].some((name) => stepped.has(name))) {
     return true;
   }
   const nodes = nodesPerPass(call, loop, visitorKeys);

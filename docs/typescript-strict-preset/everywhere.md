@@ -1242,11 +1242,18 @@ find(...) }`, judged by the classes and object literals that implement it outsid
   batch endpoint, or bounded concurrency (`p-limit`, `p-map` with `{ concurrency }`, or
   `Promise.all` over fixed-size chunks). A call in a branch that always leaves the loop
   (`if (order.id === id) { return db.load(id); }`) runs at most once and is not reported. A call
-  that takes a whole chunk of the items is the batch form and is not reported: its argument uses
-  the element of a loop over chunks (an iterable named like `chunk(rows, 500)`, `_.chunk`, `chunks`
-  or `batches`, a typed array of arrays, or a `const` holding `rows.slice(...)` in the loop body)
-  or slices the items in the argument itself
-  (`repo.findByIds(ids.slice(i, i + 100))`). Broker publishes and job enqueues (`kafkajs`,
+  that takes a whole chunk of the items, itself or in an earlier step of its chain
+  (`db('users').insert(part).onConflict('id').ignore()`), is the batch form and is not reported: it
+  takes the element of a loop over chunks (a value named `chunks` or `batches`, the result of a
+  helper named like `chunk(rows, 500)` or `_.chunk`, also when a `const` of any name holds it, or a
+  typed array of arrays), or a slice that moves along the list, as in
+  `repo.findByIds(ids.slice(i, i + 100))`, written in the call or held by a variable of the loop. The
+  items of one chunk, `part[0]`, a slice of one item and a slice of the text of one item
+  (`id.slice(0, 8)`) are items, so a query for each of them is reported. A walk over numbered pages
+  is not reported: the loop raises the page number by one, the query uses it in `skip` or `offset`,
+  and the length of the result ends the loop. Neither is a worker loop such as
+  `while (!signal.aborted) { await claimNext(db); }`: it ends on an abort signal or a stop flag only,
+  and the call takes the same input on every pass. Broker publishes and job enqueues (`kafkajs`,
   `amqplib`, SQS `SendMessage`, SNS `Publish`, `@google-cloud/pubsub`, `nats`, BullMQ `queue.add`)
   are not reported: one publish per item is the protocol. Paging, cursor and polling loops are not
   reported: the loop condition reads a variable the body assigns from the call's result, and the
@@ -1910,7 +1917,7 @@ row.status = next; return repo.save(row);`). A retry that does not name the conf
   accepts `/srv-other`. The check may also sit in a function of the same file that is called with
   the variable in an earlier statement and throws when the path is outside (an `async` one must be
   awaited); a function imported from another file is not followed. `const real =
-  realpathSync(path.join(base, name))` (also `await realpath(...)`) is accepted when the check on `real`
+realpathSync(path.join(base, name))` (also `await realpath(...)`) is accepted when the check on `real`
   comes next, with nothing in between but `const` values derived by `path` or `realpath` calls. The same goes
   for a `let real;` without a value that the last statement of a `try` sets, when there is no `finally` and the
   `catch` leaves. The check leaves when `real` is outside, or it is an `if` that proves it inside and holds every
