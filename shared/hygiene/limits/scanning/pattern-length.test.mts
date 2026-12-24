@@ -19,6 +19,27 @@ describe('the length a pattern allows', () => {
     expect(patternLength(pattern)).toEqual({ min, max });
   });
 
+  it.each(['^a|b$', '^ab|cde$', '^a$|b', 'a|^b$', String.raw`^a|[|]b$`])(
+    'gives no length when a search can match %s by one unanchored branch',
+    (pattern) => {
+      expect(patternLength(pattern)).toBeUndefined();
+    },
+  );
+
+  it.each([
+    ['^a$|^bcd$', 1, 3],
+    [String.raw`\Aab\z|^c$`, 1, 2],
+    ['^(a|bc)$', 1, 2],
+    ['^[|]$', 1, 1],
+    [String.raw`^a\|b$`, 3, 3],
+  ])('counts %s, anchored on every branch, as %i to %i characters', (pattern, min, max) => {
+    expect(patternLength(pattern)).toEqual({ min, max });
+  });
+
+  it('anchors both ends of every branch where the whole value must match', () => {
+    expect(patternLength('a|bcd', { implicitAnchors: true })).toEqual({ min: 1, max: 3 });
+  });
+
   it('gives no length for a pattern whose spaces are ignored', () => {
     expect(patternLength('^(?x)a b$')).toBeUndefined();
   });
