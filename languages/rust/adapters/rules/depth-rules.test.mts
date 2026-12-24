@@ -104,10 +104,15 @@ describe('rustDepthFindings', () => {
     };
     const [finding, ...rest] = rustDepthFindings({ repeats: [row] }, [SERVICE], {});
     expect(rest).toEqual([]);
-    expect(finding).toMatchObject({
+    expect(finding).toEqual({
       tool: 'structure',
       rule: 'repeated-condition',
       path: SERVICE.path,
+      identity: 'repeated-condition:83e0652903c8639d4a5b5f93',
+      message:
+        '`a.on() || a.off()` decides the same thing. If this is intended, add ' +
+        '{"rule":"repeated-condition","paths":["src/service.rs"],"reason":"..."} ' +
+        'to "exceptions" in nitpicker.config.json.',
       classification: 'descriptive',
       location: { line: 7 },
     });
