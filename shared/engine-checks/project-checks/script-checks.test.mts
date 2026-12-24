@@ -34,6 +34,19 @@ describe('scriptCheckFindings', () => {
     expect(found.map((finding) => finding.rule)).toEqual([rule]);
   });
 
+  it('knows a skipped request rule by its place, whatever the message says', () => {
+    const row = { ...ROW, rule: 'skipped-request-validation', file: 'src/order.ts' };
+    const rows = [
+      { ...row, message: 'nothing goes into it', data: { subject: 'Order.lines' } },
+      { ...row, message: 'its class is not built', data: { subject: 'Order.lines' } },
+      { ...row, message: 'its class is not built', data: { subject: 'Order.first' } },
+    ];
+    const found = scriptCheckFindings(REQUEST, answering({ findings: rows }));
+    const identities = found.map((finding) => finding.identity);
+    expect(identities[1]).toBe(identities[0]);
+    expect(identities[2]).not.toBe(identities[0]);
+  });
+
   it('keeps an excepted file quiet', () => {
     const exceptions = [{ paths: ['src/list.tsx'], rule: 'list-item-fetch', reason: 'one row' }];
     const found = scriptCheckFindings({ ...REQUEST, exceptions }, answering({ findings: [ROW] }));

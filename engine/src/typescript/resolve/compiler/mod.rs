@@ -8,6 +8,7 @@ mod files;
 pub mod json;
 mod packages;
 pub mod paths;
+pub mod strictness;
 
 use config::Options;
 

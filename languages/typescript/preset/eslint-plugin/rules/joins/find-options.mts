@@ -1,7 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import path from 'node:path';
 import { stringValue } from '../analysis/constant-resolution.mts';
-import { findJoinsByDefault } from './load-strategy.mts';
+import { configuredStrategy, findJoinsByDefault } from './load-strategy.mts';
 import {
   memberName,
   propertyNamed,
@@ -9,6 +9,7 @@ import {
   staticKey,
   type Context,
 } from '../security/security-values.mts';
+import { isUndefined } from '../typed/syntax-views.mts';
 import {
   declaringFile,
   joinPaths,
@@ -105,15 +106,12 @@ function ownStrategyJoins(context: Context, given: TSESTree.Node): boolean {
     : stringValue(strategy) === JOINED;
 }
 
-function isUndefined(node: TSESTree.Node): boolean {
-  return node.type === AST_NODE_TYPES.Identifier && node.name === 'undefined';
-}
-
 function mikroOrmJoins(context: Context, options: MaybeNode, declaredIn: string): boolean {
   const given = propertyNamed(context, options, 'strategy');
+  const directory = path.dirname(context.filename);
   return given === undefined || isUndefined(given)
-    ? findJoinsByDefault(path.dirname(context.filename), declaredIn)
-    : ownStrategyJoins(context, given);
+    ? findJoinsByDefault(directory, declaredIn)
+    : ownStrategyJoins(context, given) && configuredStrategy(directory) !== 'never-joined';
 }
 
 type OrmShape = {

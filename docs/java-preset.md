@@ -1,15 +1,16 @@
 # Java preset
 
-Status: slices 1 (ticket X11), 2 (ticket J2), 3 (ticket J3), 4 (ticket J4), 5 (ticket J5), 6 (ticket J6), 7 (ticket J7) and 8 (ticket J8) implemented; later slices are planned below. The scope is a proposal
-pending owner review.
+The Java preset checks a Gradle or Maven project, with or without Spring, and fails a change only for
+the problems it adds. It looks for code that compiles and reads well but is wrong or slow: a fallback
+that sends its request even when the value is there, a remote call made while a database transaction is
+open, a query run once per item of a loop. It also checks structure, duplication, tests, coverage and
+the project's Java style.
 
-The Java preset runs the same differential gate as the TypeScript preset on a Gradle or Maven
-project (see [Maven builds](java-preset/maven-builds.md)): run
-the tools on the merge base and on head, turn each report into findings
-([`spec/findings.schema.json`](../spec/findings.schema.json)), and fail only on new enforceable
-findings. The comparison is the language-neutral core (`compareFindings`, rename map from git),
-which the conformance suite in [`spec/conformance`](../spec/conformance/README.md) covers. The Java
-side contributes only two things: producing reports, and converting them into findings.
+It runs your build on the commit your branch started from and on your change, and compares the two
+reports. [Maven builds](java-preset/maven-builds.md) says what differs from Gradle, and
+[How it works](java-preset/how-it-works.md) has the details. The findings follow
+[`spec/findings.schema.json`](../spec/findings.schema.json), and the comparison is the same for every
+language ([`spec/conformance`](../spec/conformance/README.md) tests it).
 
 In a comparison, PIT mutates the lines the change wrote and the classes its changed tests use, and
 the base runs PIT only for the latter, in a multi-module Maven or Gradle build and a Kotlin build

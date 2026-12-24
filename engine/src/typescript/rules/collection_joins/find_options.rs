@@ -98,7 +98,7 @@ impl<'s> Joins<'_, '_, 's> {
     fn joins_by_default(&self, declaration_file: &str) -> bool {
         match self.load_strategy {
             LoadStrategy::Joined => true,
-            LoadStrategy::NotJoined => false,
+            LoadStrategy::NeverJoined | LoadStrategy::NotJoined => false,
             LoadStrategy::VersionDefault => beside_declaration(FIND_JOINS, declaration_file) == Answer::Holds,
         }
     }
@@ -122,7 +122,7 @@ impl<'s> Joins<'_, '_, 's> {
     fn mikro_orm_joins(&self, call: Node<'s>) -> Option<JoinSite<'s>> {
         let options = self.options_with(call, "populate")?;
         let own = self.own_strategy_joins(options);
-        if own == Some(false) {
+        if own == Some(false) || self.load_strategy == LoadStrategy::NeverJoined {
             return None;
         }
         let file = declaring_file(&mut self.types.borrow_mut(), call, &["@mikro-orm"])?;

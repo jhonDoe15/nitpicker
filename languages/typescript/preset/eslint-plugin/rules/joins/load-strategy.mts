@@ -2,13 +2,30 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { firstFileIn as untypedFirstFileIn } from '../../../../../../shared/filesystem.mts';
 import { behaviourBesideDeclaration } from '../../../dependency-versions/library-behaviour.mts';
-import { nearestManifest } from '../dependencies/package-manifest.mts';
+import { nearestManifest, type Manifest } from '../dependencies/package-manifest.mts';
 
-export type LoadStrategy = 'joined' | 'not-joined' | 'version-default';
+const VERSION_DEFAULT = 'version-default';
+export type LoadStrategy = 'joined' | 'never-joined' | 'not-joined' | typeof VERSION_DEFAULT;
+type Driver = 'mongodb' | 'sql' | 'several' | 'unknown';
+
+type ReadManifest = Extract<Manifest, { kind: 'manifest' }>;
 
 const firstFileIn: (root: string, names: readonly string[]) => string | undefined =
   untypedFirstFileIn;
 
+const MONGO_DRIVER = '@mikro-orm/mongodb';
+const SQL_DRIVERS = [
+  'better-sqlite',
+  'knex',
+  'libsql',
+  'mariadb',
+  'mssql',
+  'mysql',
+  'oracledb',
+  'postgresql',
+  'sql',
+  'sqlite',
+].map((name) => `@mikro-orm/${name}`);
 const CONFIGS = ['', 'src/'].flatMap((folder) =>
   ['ts', 'js', 'mjs', 'cjs'].map((extension) => `${folder}mikro-orm.config.${extension}`),
 );
@@ -24,15 +41,41 @@ function configText(directory: string, name: string): string {
     : readFileSync(file, 'utf8').replaceAll(TEXT_OR_COMMENT, (_match, text?: string) => text ?? '');
 }
 
+function driverOf({ runtime, development }: ReadManifest): Driver {
+  const lists = (name: string): boolean => runtime.has(name) || development.has(name);
+  const sql = SQL_DRIVERS.some(lists);
+  if (lists(MONGO_DRIVER)) {
+    return sql ? 'several' : 'mongodb';
+  }
+  return sql ? 'sql' : 'unknown';
+}
+
+function nearestDriver(fileDirectory: string): Driver {
+  const pending = new Set([fileDirectory]);
+  for (const directory of pending) {
+    const manifest = nearestManifest(directory);
+    const driver = manifest?.kind === 'manifest' ? driverOf(manifest) : 'unknown';
+    if (manifest === undefined || driver !== 'unknown') {
+      return driver;
+    }
+    pending.add(path.dirname(path.dirname(manifest.file)));
+  }
+  return 'unknown';
+}
+
 export function configuredStrategy(fileDirectory: string): LoadStrategy {
+  const driver = nearestDriver(fileDirectory);
+  if (driver === 'mongodb') {
+    return 'never-joined';
+  }
   const manifest = nearestManifest(fileDirectory);
   if (manifest?.kind !== 'manifest') {
-    return 'version-default';
+    return VERSION_DEFAULT;
   }
   const directory = path.dirname(manifest.file);
   const settings = CONFIGS.flatMap((name) => [...configText(directory, name).matchAll(SETTING)]);
   if (settings.length === 0) {
-    return 'version-default';
+    return driver === 'several' ? 'not-joined' : VERSION_DEFAULT;
   }
   return settings.every(({ groups }) => JOINED.test(groups?.['value'] ?? ''))
     ? 'joined'
@@ -41,7 +84,7 @@ export function configuredStrategy(fileDirectory: string): LoadStrategy {
 
 export function findJoinsByDefault(fileDirectory: string, declaringFile: string): boolean {
   const strategy = configuredStrategy(fileDirectory);
-  return strategy === 'version-default'
+  return strategy === VERSION_DEFAULT
     ? behaviourBesideDeclaration('mikro-orm/find-joins-collections', declaringFile) === 'holds'
     : strategy === 'joined';
 }

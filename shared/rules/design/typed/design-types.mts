@@ -1,5 +1,4 @@
-import type { FindingAnchor } from '../../finding-parts.mts';
-import type { Finding } from '../../../values/findings.mts';
+import type { RuleFinding } from '../../finding-parts.mts';
 
 export type DesignField = {
   readonly name: string;
@@ -108,17 +107,7 @@ export type DesignIndex = {
   }) => boolean;
 };
 
-type DesignFindingInput = {
-  readonly rule: string;
-  readonly path: string;
-  readonly identity: string;
-  readonly symbol?: string | undefined;
-  readonly line?: number | undefined;
-  readonly anchor?: FindingAnchor | undefined;
-  readonly message: string;
-};
-
-export type DesignFinding = (input: DesignFindingInput) => Finding[];
+export type DesignFinding = RuleFinding;
 
 export type ProtocolContract = {
   readonly type: string;

@@ -64,6 +64,7 @@ function reusePolicy(policy: JavaPolicy): JavaPolicy {
     baselineRoot: policy.baselineRoot,
     baselineMovesFile: policy.baselineMovesFile,
     analyzeGeneratedSources: policy.analyzeGeneratedSources === true,
+    engineSetting: policy.engineSetting,
   };
 }
 
