@@ -33,7 +33,7 @@ const ENTRY_HINT: &str = " Move the work into a function that the app entry call
 
 /// A test runner's setup file (`setupTests.ts`, `jest.setup.js`, `test-setup.ts`): its imports and statements are
 /// the setup it exists for.
-fn is_test_setup_file(path: &str) -> bool {
+pub(crate) fn is_test_setup_file(path: &str) -> bool {
     let base = path.rsplit(['/', '\\']).next().unwrap_or(path);
     let stem = match base.rfind('.') {
         Some(dot) if dot > 0 => &base[..dot],

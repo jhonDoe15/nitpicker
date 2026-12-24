@@ -25,6 +25,7 @@ fn matches/3
 fn max/1
 fn min/1
 fn name/1
+fn nitpicker:callKind/0
 fn nitpicker:declaresBean/0
 fn nitpicker:injected/0
 fn nitpicker:leavesLoops/0

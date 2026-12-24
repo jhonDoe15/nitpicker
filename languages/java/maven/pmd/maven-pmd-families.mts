@@ -1,4 +1,4 @@
-import { appendFileSync, existsSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { engineLaunch } from '../../../../shared/engine/engine-run.mts';
 import { moduleLaunch } from '../../../../shared/engine/module/module-launch.mts';
@@ -179,6 +179,7 @@ function prepared(options: PmdOptions): Prepared | undefined {
   ).filter((root) => existsSync(root));
   if (javaFiles(linted).length === 0) {
     withoutEngineReports(reportDir);
+    rmSync(path.join(reportDir, PMD_LOG), { force: true });
     writeFileSync(report, EMPTY_SARIF);
     return undefined;
   }
