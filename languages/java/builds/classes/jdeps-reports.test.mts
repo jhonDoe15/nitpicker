@@ -145,7 +145,10 @@ describe('writeJdepsReports', () => {
 });
 
 describe('writeJdepsReports with a jdeps that fails', () => {
-  const run = (spawn: () => unknown, files: readonly string[] = ['main/shop/Cart.class']) => {
+  const run = (
+    spawn: (command: string, args: string[]) => unknown,
+    files: readonly string[] = ['main/shop/Cart.class'],
+  ) => {
     const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-jdeps-'));
     roots.push(root);
     for (const name of [...files, 'reports/.keep']) {
