@@ -475,7 +475,7 @@ name: a class or interface by its symbol's name, or a primitive (`string`, `numb
 `getTypeAtLocation`, with `null` and `undefined` left out unless the name is one of them. A union matches when each
 member does, an intersection when one does; `subtypeOf` also walks base classes and interfaces (from the generic
 target of an instantiation) and type parameter constraints, and takes literal types under their primitive. A rule
-with either runs in the typed pass (`--compiler`, `--project`), one file after another against one compiler
+with either runs in the typed pass (`--compiler`, `--project`), each file against one compiler
 session, and not in the untyped pass; `Selection::has_typed` counts it, so the typed pass runs for custom rules
 alone. Without a compiler, each file such a rule targets gets a `!types` row. `check-rules --json` gives each rule's
 `types`. JavaScript rules refuse both.
@@ -1280,6 +1280,15 @@ type check sends the server a `{"command": "typescript-typecheck", "args": ["--c
 compiler's own diagnostics (`configErrors`, `program`, `diagnostics`, `rootFiles`, and the program's and the scoped
 tsconfig's `files`), and nitpicker turns them into findings as it does with a compiler of the check's own, which it
 opens when no answer comes.
+
+A `typescript-lint` call that runs alone starts one compiler, or up to `--typed-sessions <n>` of them
+(`src/typescript/rules/typed/sessions.rs`). A compiler answers one question at a time, so one of them leaves the other
+cores idle. Each loads the whole project, then takes the next 32 files of the list until none is left; the findings are
+the same for any `n`. One that does not open leaves its files to the others. When a compiler stops part way, the file it
+was on and the rest of its 32 get a `!types` row; the other compilers lint what is left, and when there is none, those
+files get the row too. nitpicker asks for one per 500 files, at most `NITPICKER_MAX_PARALLEL`, and only as many as fit
+in the memory the lint step was admitted with, at 1,536 MB each, plus what is free in the run's memory ledger
+(`languages/typescript/adapters/oxlint/run/typed-sessions/`).
 
 The served calls run at once. `typescript-typed-serve` reads one job line after another, each with an `id` the run's
 server adds, runs each on a thread of its own and writes each answer with the same `id` when it is done. A compiler

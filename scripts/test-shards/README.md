@@ -12,6 +12,19 @@ the corresponding enabled end-to-end suites. Selection uses the same `NITPICKER_
 `NITPICKER_KOTLIN_E2E=1` flag that enables those suites. The recorder and sequencer use the same
 profile; recording disabled tests in an ordinary run cannot erase enabled-suite measurements.
 
+## Where the unit test weights come from
+
+`durations.json` holds the seconds of every file that took more than one second in
+[run 51519170348](https://github.com/jhonDoe15/nitpicker/actions/runs/51519170348) (2026-12-24, 3,356 files in three
+shards). Files at or under one second are left out, since that is what an unlisted file counts as. The times of shards 2
+and 3 come from their `test-blob-<n>` artifacts and include loading the file. Shard 1 had uploaded none, so its times
+are the ones its job log prints, plus 0.8 s, the average loading time on the other two. By these times the largest shard
+goes from 4,036 to 3,298 seconds of test time.
+
+To refresh them without running the suite, take a run whose three test shards finished, download the blobs
+(`gh api repos/<owner>/<repo>/actions/artifacts/<id>/zip`) or read the job logs, and write the sorted seconds,
+rounded up, of every file above one second.
+
 ## Where the end-to-end weights come from
 
 `java-e2e.json`, `kotlin-e2e.json` and `python-e2e.json` hold the median per-file time, rounded up
