@@ -19,6 +19,8 @@ function invalid(body: string, count = 1) {
 typescriptRuleTester().run('no-moving-image-in-tests', rule, {
   valid: [
     valid("new GenericContainer('redis:7.4');"),
+    valid("new GenericContainer('orders-service:latest');"),
+    valid("new GenericContainer('ghcr.io/acme/orders');"),
     valid("new PostgreSqlContainer('postgres:17.2');"),
     valid("new GenericContainer('redis@sha256:00');"),
     valid("new GenericContainer('localhost/app');"),
@@ -40,6 +42,7 @@ typescriptRuleTester().run('no-moving-image-in-tests', rule, {
     invalid("new GenericContainer('redis' as const);"),
     invalid("const BASE = 'redis' as string;\nconst IMAGE = BASE;\nnew GenericContainer(IMAGE!);"),
     invalid("new GenericContainer('redis');"),
+    invalid("new GenericContainer('docker.io/library/redis:latest');"),
     invalid("new PostgreSqlContainer('postgres:latest');"),
     invalid('new GenericContainer(`nginx`);'),
     invalid("const IMAGE = 'redis:latest';\nnew GenericContainer(IMAGE);"),
