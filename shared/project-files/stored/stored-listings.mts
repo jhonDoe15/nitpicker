@@ -19,6 +19,15 @@ export type StampedListing = {
   readonly stampedAt: number;
 };
 
+export function latestOf(
+  own: StampedListing | undefined,
+  stored: StampedListing | undefined,
+): StampedListing | undefined {
+  return [own, stored]
+    .filter((entry) => entry !== undefined)
+    .toSorted((left, right) => right.stampedAt - left.stampedAt)[0];
+}
+
 export type ListingStore = {
   readonly read: (top: string) => StampedListing | undefined;
   readonly write: (top: string, listing: StampedListing) => void;
