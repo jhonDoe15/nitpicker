@@ -1,3 +1,5 @@
+import { textAt } from '../../reuse/source/jvm-members.mts';
+import { lineAt, partnerAt } from '../max-value-sums/source/positions.mts';
 import { FIXED_DELAY_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { findingsFromSources } from '../self-recursion/parsed-sources.mts';
 import { delayCalls } from './delay-calls.mts';
@@ -18,16 +20,11 @@ const HIDDEN_FROM_CALLERS = new Set(['private', 'protected', 'internal']);
 const DECLARATION_BREAKS = new Set([';', '{', '}']);
 
 function outermostFrame(source: SourceFile, index: number): Frame | undefined {
-  return source.frames
-    .filter(({ body }) => index >= body.from && index < body.to)
-    .reduce<Frame | undefined>(
-      (best, each) => (best === undefined || each.open < best.open ? each : best),
-      undefined,
-    );
+  return source.frames.find(({ body }) => index >= body.from && index < body.to);
 }
 
 function wordsBefore(source: SourceFile, index: number): string[] {
-  const line = source.tokens[index]?.line ?? 0;
+  const line = lineAt(source.tokens, index);
   const before = source.tokens.slice(0, index).reverse();
   const stop = before.findIndex(({ text, line: at }) => DECLARATION_BREAKS.has(text) || at < line);
   return before.slice(0, stop === -1 ? undefined : stop).map(({ text }) => text);
@@ -41,7 +38,7 @@ function enclosingClassWords(source: SourceFile, at: number): string[][] {
       return [];
     }
     const body = source.tokens.findIndex((token, next) => next > index && token.text === '{');
-    const close = source.partner[body] ?? -1;
+    const close = partnerAt(source, body);
     return close > at && body < at ? [wordsBefore(source, index)] : [];
   });
 }
@@ -72,7 +69,7 @@ function canCarryDelay(source: SourceFile, frame: Frame, constant: string): bool
 function declaresLocal(source: SourceFile, at: number): boolean {
   const before = source.tokens[at - 1];
   return (
-    ['val', 'var'].includes(before?.text ?? '') ||
+    ['val', 'var'].includes(textAt(source.tokens, at - 1)) ||
     (before?.kind === 'identifier' && source.tokens[at + 1]?.text === '=')
   );
 }
@@ -127,7 +124,7 @@ export function readFixedDelayFindings(
         finding({
           rule: FIXED_DELAY_RULE,
           file,
-          line: source.tokens[call.index]?.line ?? 0,
+          line: lineAt(source.tokens, call.index),
           symbol: call.name,
           key: `${file}:${frame.name}:${call.name}`,
           message: fixedDelayMessage({

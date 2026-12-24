@@ -5,7 +5,8 @@ import { GitCommandError, runGit } from '../../../../../core/diff/git/repository
 import { type ComparisonRoots, comparisonRoots, readChangedFiles } from '../comparison-changes.mts';
 import { ancestorDirectories as untypedAncestorDirectories } from '../../../../../shared/filesystem.mts';
 import type { JavaFinding, JavaPolicy } from '../../../adapters/typed/java-values.mts';
-import { listOf, textsOf } from '../../../../../shared/values/readers.mts';
+import { listOf, textOf, textsOf } from '../../../../../shared/values/readers.mts';
+import { insideFolder } from '../../../../../shared/paths/contained-path.mts';
 
 type ChangedFilesRun = { readonly policy?: JavaPolicy | undefined };
 
@@ -24,35 +25,31 @@ function hasBuildFile(directory: string): boolean {
 }
 
 function nearestExisting(directory: string): string {
-  return ancestorDirectories(directory).find((candidate) => existsSync(candidate)) ?? directory;
+  return textOf(ancestorDirectories(directory).find((candidate) => existsSync(candidate)));
 }
 
 function ancestorsBelow(root: string, start: string): string[] {
   const chain = ancestorDirectories(start);
-  const end = chain.findIndex((current) => current === root || !current.startsWith(root));
-  return end === -1 ? chain : chain.slice(0, end);
+  return chain.slice(
+    0,
+    chain.findIndex((current) => current === root || !current.startsWith(root)),
+  );
 }
 
 function insideModule(root: string, directory: string): boolean {
   return ancestorsBelow(root, nearestExisting(directory)).some(hasBuildFile);
 }
 
-function existsWithin(root: string, relativePath: string): boolean {
-  const full = path.resolve(root, relativePath);
-  if (path.relative(root, full).startsWith('..')) {
-    return false;
-  }
-  return existsSync(full);
-}
-
 function ownedOnBothSides(file: string, roots: ComparisonRoots): boolean {
   const sides = [roots.base, roots.head];
   if (BUILD_FILE.test(path.basename(file))) {
-    return sides.every((root) => existsWithin(root, file));
+    return sides.every((root) => existsSync(insideFolder(root, file, 'Changed file')));
   }
   const directory = path.dirname(file);
   return sides.every(
-    (root) => existsWithin(root, directory) || insideModule(root, path.join(root, directory)),
+    (root) =>
+      existsSync(path.dirname(insideFolder(root, file, 'Changed file'))) ||
+      insideModule(root, path.join(root, directory)),
   );
 }
 

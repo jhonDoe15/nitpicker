@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyProject } from '../test-support/apply-project.mts';
+import { kotlinProject } from '../test-support/kotlin-project.mts';
 import { kotlinCompatibilityShimRecipe } from './compatibility-shim.mts';
 
 const MAIN = 'src/main/kotlin/demo/Api.kt';
@@ -150,5 +151,52 @@ describe('kotlinCompatibilityShimRecipe', () => {
       'package demo\n\nval p: Order? = null\n',
     );
     expect(fix({ [MAIN]: overloaded })).toEqual({ [MAIN]: overloaded });
+  });
+});
+
+describe('kotlinCompatibilityShimRecipe at the edges', () => {
+  it('removes an alias and renames a use on lines that end the file', () => {
+    expect(
+      fix({ [MAIN]: 'class New\ntypealias Old = New', [USER]: 'val x: Old? = null\nimport Old' }),
+    ).toEqual({ [MAIN]: 'class New\n', [USER]: 'val x: New? = null\nimport New' });
+  });
+  it('drops the old import when the new name is already imported', () => {
+    expect(
+      fix({
+        [MAIN]: 'typealias Old = New\nclass New\n',
+        [USER]: 'import Old\nimport New\nval x: Old? = null\n',
+      }),
+    ).toEqual({ [MAIN]: 'class New\n', [USER]: 'import New\nval x: New? = null\n' });
+  });
+  it.each([
+    'package demo\n\ntypealias Old = List<String>\n',
+    'class A {\n    @Deprecated("x", ReplaceWith("now(x)"))\n    fun old(x: Int) = now(x)\n}\nfun now(x: Int) = x\n',
+    '@Deprecated("x", ReplaceWith("now(x)")) val old = 1\n',
+    '@Deprecated\nval old = 1',
+  ])('keeps a shim it cannot replace: %s', (text) => {
+    expect(fix({ [MAIN]: text })).toEqual({ [MAIN]: text });
+  });
+});
+
+describe('kotlinCompatibilityShimRecipe on aliases it leaves', () => {
+  it.each(['class New\ntypealias Old =\n    New\n', 'class New\nprivate typealias Old = New\n'])(
+    'keeps %s',
+    (text) => {
+      expect(fix({ [MAIN]: text })).toEqual({ [MAIN]: text });
+    },
+  );
+});
+
+describe('kotlinCompatibilityShimRecipe with an unreadable project file', () => {
+  it('still replaces the alias from the changed files', () => {
+    const { root, remove } = kotlinProject({ 'src/main/kotlin/demo/Gone.kt': 'class Gone\n' });
+    const text = 'class New\ntypealias Old = New\n';
+    const { fixes } = kotlinCompatibilityShimRecipe.plan({
+      files: [{ path: MAIN, text }],
+      projectRoot: root,
+      read: () => undefined,
+    });
+    remove();
+    expect(fixes.map(({ finding }) => finding.line)).toEqual([2]);
   });
 });

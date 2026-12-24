@@ -44,6 +44,23 @@ function sourcesOf({ projectRoot, sourceRoots, compiler }: DecisionOptions): Sou
   };
 }
 
+function placeOf(result: SarifResult) {
+  const location = result.locations?.[0]?.physicalLocation;
+  return { file: location?.artifactLocation?.uri, region: location?.region };
+}
+
+function keptAt(result: SarifResult, rule: string, sources: Sources): boolean {
+  const { file, region } = placeOf(result);
+  const view = file?.endsWith('.java') === true ? sources.view(file) : undefined;
+  if (file === undefined || view === undefined || typeof region !== 'object' || region === null) {
+    return true;
+  }
+  const line = numberOr(Reflect.get(region, 'startLine'), 0);
+  return rule === 'IMPROPER_UNICODE'
+    ? !foldsNoDecision({ view, isEnum: sources.isEnum }, file, line)
+    : !fillsFromConfiguration(view, line, sources.isEnum);
+}
+
 function kept(result: SarifResult, sources: Sources): boolean {
   const rule = textOf(result.ruleId);
   if (PRIVILEGED.has(rule)) {
@@ -52,17 +69,7 @@ function kept(result: SarifResult, sources: Sources): boolean {
   if (rule !== 'IMPROPER_UNICODE' && rule !== 'LI_LAZY_INIT_STATIC') {
     return true;
   }
-  const location = result.locations?.[0]?.physicalLocation;
-  const file = location?.artifactLocation?.uri;
-  const view = file?.endsWith('.java') === true ? sources.view(file) : undefined;
-  const region = location?.region;
-  if (file === undefined || view === undefined || typeof region !== 'object' || region === null) {
-    return true;
-  }
-  const line = numberOr(Reflect.get(region, 'startLine'), 0);
-  return rule === 'IMPROPER_UNICODE'
-    ? !foldsNoDecision({ view, isEnum: sources.isEnum }, file, line)
-    : !fillsFromConfiguration(view, line, sources.isEnum);
+  return keptAt(result, rule, sources);
 }
 
 /**

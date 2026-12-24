@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { classFiles, constantPoolStrings } from './class-file.mts';
+import { classFiles, classReader, constantPoolStrings, readConstantPool } from './class-file.mts';
 import { classWithStrings } from '../classes/test-support/class-bytes.mts';
 
 const roots: string[] = [];
@@ -49,5 +49,13 @@ describe('classFiles', () => {
       path.join('b', 'B.class'),
     ]);
     expect(classFiles(path.join(root, 'missing'))).toEqual([]);
+  });
+});
+
+describe('a constant pool whose class names point nowhere', () => {
+  it('gives an empty name for the class', () => {
+    const pool = readConstantPool(classReader(Buffer.from([0, 2, 7, 0, 5])));
+
+    expect([pool.className(1), pool.className(9), ...pool.classNames()]).toEqual(['', '', '']);
   });
 });

@@ -29,32 +29,52 @@ function directoryOf(name: string): string {
   return name.slice(0, name.lastIndexOf('/') + 1);
 }
 
+export function simpleName(name: string): string {
+  return name.slice(name.lastIndexOf('/') + 1).replace(/\.java$/u, '');
+}
+
 function mentioning(texts: readonly Text[], own: string, simple: string): string | undefined {
   const word = new RegExp(String.raw`\b${escapeRegExp(simple)}\b`, 'u');
   return texts.find(({ path, text }) => path !== own && word.test(text))?.path;
 }
 
-export function mavenRename({ file, texts, failsafeBuilt }: Renaming): Planned {
-  const simple = file.path.slice(file.path.lastIndexOf('/') + 1).replace(/\.java$/u, '');
-  const renamed = collectedName(simple);
-  const target = `${directoryOf(file.path)}${renamed ?? ''}.java`;
+function obstacle(file: TestClassFile, texts: readonly Text[], renamed: string) {
+  const simple = simpleName(file.path);
+  const target = `${directoryOf(file.path)}${renamed}.java`;
+  if (texts.some(({ path }) => path === target)) {
+    return `${target} exists`;
+  }
   const word = new RegExp(String.raw`\b${escapeRegExp(simple)}\b`, 'gu');
   const { code, literals } = maskedOf(file.text);
-  const inString = [...literals.matchAll(word)].length !== [...code.matchAll(word)].length;
-  const other = mentioning(texts, file.path, simple);
-  const problem =
-    (failsafeBuilt ? 'a pom of the project configures Failsafe or Surefire' : undefined) ??
-    (renamed === undefined ? `${simple} has no name that Surefire collects` : undefined) ??
-    (texts.some(({ path }) => path === target) ? `${target} exists` : undefined) ??
-    (inString ? `${simple} appears in a string of the class` : undefined) ??
-    (other === undefined ? undefined : `${other} mentions ${simple}`);
-  if (problem !== undefined || renamed === undefined) {
-    return { declined: problem ?? '' };
+  if ([...literals.matchAll(word)].length !== [...code.matchAll(word)].length) {
+    return `${simple} appears in a string of the class`;
   }
+  const other = mentioning(texts, file.path, simple);
+  return other === undefined ? undefined : `${other} mentions ${simple}`;
+}
+
+export function mavenRename({ file, texts, failsafeBuilt }: Renaming): Planned {
+  if (failsafeBuilt) {
+    return { declined: 'a pom of the project configures Failsafe or Surefire' };
+  }
+  const simple = simpleName(file.path);
+  const renamed = collectedName(simple);
+  if (renamed === undefined) {
+    return { declined: `${simple} has no name that Surefire collects` };
+  }
+  const problem = obstacle(file, texts, renamed);
+  if (problem !== undefined) {
+    return { declined: problem };
+  }
+  const word = new RegExp(String.raw`\b${escapeRegExp(simple)}\b`, 'gu');
   const fix: RecipeFix = {
     finding: { ...RULE, path: file.path, line: 1 },
     edits: [
-      { type: 'write', path: target, text: file.text.replace(word, () => renamed) },
+      {
+        type: 'write',
+        path: `${directoryOf(file.path)}${renamed}.java`,
+        text: file.text.replace(word, () => renamed),
+      },
       { type: 'delete', path: file.path },
     ],
   };

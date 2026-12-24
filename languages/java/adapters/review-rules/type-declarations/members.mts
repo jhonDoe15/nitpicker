@@ -1,3 +1,4 @@
+import { textAt } from '../../reuse/source/jvm-members.mts';
 import { between, forward, splitTopLevel } from '../max-value-sums/source/source-file.mts';
 import type { Token } from '../../reuse/jvm-reuse-types.mts';
 import type { BareSource, Span } from '../max-value-sums/sum-types.mts';
@@ -29,19 +30,15 @@ export type Member =
     }
   | { readonly kind: 'other'; readonly end: number };
 
-export function textAt(tokens: readonly Token[], index: number): string {
-  return tokens[index]?.text ?? '';
-}
-
 function annotationEnd(source: BareSource, at: number): number | undefined {
-  const { tokens, partner } = source;
+  const { tokens } = source;
   if (textAt(tokens, at) !== '@' || textAt(tokens, at + 1) === INTERFACE) {
     return undefined;
   }
   const nameEnd =
     between(at + 2, tokens.length).find((k) => (k - at) % 2 === 0 && textAt(tokens, k) !== '.') ??
     tokens.length;
-  return textAt(tokens, nameEnd) === '(' ? (partner[nameEnd] ?? nameEnd) + 1 : nameEnd;
+  return textAt(tokens, nameEnd) === '(' ? Number(source.partner[nameEnd]) + 1 : nameEnd;
 }
 
 function skipAnnotations(source: BareSource, from: number): number {
@@ -56,49 +53,54 @@ function skipAnnotations(source: BareSource, from: number): number {
   return from;
 }
 
-function isTypeKeyword(tokens: readonly Token[], index: number): boolean {
+function typeKindAt(tokens: readonly Token[], index: number): TypeKind | undefined {
   const text = textAt(tokens, index);
-  if (
-    !TYPE_KINDS.has(text) ||
-    textAt(tokens, index - 1) === '.' ||
-    tokens[index + 1]?.kind !== 'identifier'
-  ) {
-    return false;
-  }
-  return text !== RECORD || ['(', '<'].includes(textAt(tokens, index + 2));
+  const named = textAt(tokens, index - 1) !== '.' && tokens[index + 1]?.kind === 'identifier';
+  const record = text !== RECORD || ['(', '<'].includes(textAt(tokens, index + 2));
+  return named && record ? TYPE_KINDS.get(text) : undefined;
 }
 
 function unwrapped(source: BareSource, body: Span): Span {
-  const { tokens, partner } = source;
+  const { tokens } = source;
   const open = body.from + 1;
-  const block = (partner[open] ?? 0) + 1;
+  const block = Number(source.partner[open]) + 1;
   const guarded =
     textAt(tokens, body.from) === SYNCHRONIZED &&
     textAt(tokens, open) === '(' &&
     textAt(tokens, block) === '{' &&
-    (partner[block] ?? 0) === body.to - 1;
+    Number(source.partner[block]) === body.to - 1;
   return guarded ? { from: block + 1, to: body.to - 1 } : body;
+}
+
+function passesOn(
+  source: BareSource,
+  { open, params, end }: { open: number; params: readonly string[]; end: number },
+): boolean {
+  const { tokens } = source;
+  if (textAt(tokens, open) !== '(' || Number(source.partner[open]) !== end - 2) {
+    return false;
+  }
+  const args = splitTopLevel(source, { from: open + 1, to: Number(source.partner[open]) });
+  return (
+    textAt(tokens, end - 1) === ';' &&
+    args.length === params.length &&
+    args.every(({ from, to }, at) => to === from + 1 && textAt(tokens, from) === params[at])
+  );
 }
 
 function forwardTarget(
   source: BareSource,
   { name, params, body: whole }: { name: string; params: readonly string[]; body: Span },
 ): string | undefined {
-  const { tokens, partner } = source;
   const body = unwrapped(source, whole);
-  const texts = tokens.slice(body.from, body.to).map(({ text }) => text);
+  const texts = source.tokens.slice(body.from, body.to).map(({ text }) => text);
   const skipped = texts[0] === RETURN ? 1 : 0;
   const start = skipped + (texts[skipped] === 'this' ? 2 : 0);
   const open = body.from + start + CALL_OFFSET;
-  const args = splitTopLevel(source, { from: open + 1, to: partner[open] ?? open });
   const forwarded =
     texts[start + 1] === '.' &&
     texts[start + 2] === name &&
-    textAt(tokens, open) === '(' &&
-    (partner[open] ?? -1) === body.to - 2 &&
-    textAt(tokens, body.to - 1) === ';' &&
-    args.length === params.length &&
-    args.every(({ from, to }, at) => to === from + 1 && textAt(tokens, from) === params[at]);
+    passesOn(source, { open, params, end: body.to });
   return forwarded ? texts[start] : undefined;
 }
 
@@ -116,27 +118,24 @@ const NOT_CALLS = new Set([
   'try',
 ]);
 
+function isImplicitCall(tokens: readonly Token[], at: number): boolean {
+  const token = tokens[at];
+  return (
+    token?.kind === 'identifier' &&
+    textAt(tokens, at + 1) === '(' &&
+    !NOT_CALLS.has(token.text) &&
+    !['.', 'new', '::'].includes(textAt(tokens, at - 1))
+  );
+}
+
 function dependsOnCaller(
   tokens: readonly Token[],
   { body, params }: { body: Span; params: readonly string[] },
 ): boolean {
-  for (const at of between(body.from, body.to)) {
-    const token = tokens[at];
-    if (token?.text === 'this' || token?.text === 'super' || params.includes(token?.text ?? '')) {
-      return true;
-    }
-    const before = textAt(tokens, at - 1);
-    const direct = before !== '.' && before !== 'new' && before !== '::';
-    if (
-      token?.kind === 'identifier' &&
-      textAt(tokens, at + 1) === '(' &&
-      !NOT_CALLS.has(token.text) &&
-      direct
-    ) {
-      return true;
-    }
-  }
-  return false;
+  const own = new Set(['this', 'super', ...params]);
+  return between(body.from, body.to).some(
+    (at) => own.has(textAt(tokens, at)) || isImplicitCall(tokens, at),
+  );
 }
 
 function firstTop(source: BareSource, from: number, stops: readonly string[]): number {
@@ -148,27 +147,28 @@ function firstTop(source: BareSource, from: number, stops: readonly string[]): n
   return source.tokens.length;
 }
 
+const SECOND_TO_LAST = -2;
+
 function typeNameOf(tokens: readonly Token[], span: Span, names: readonly Token[]): string {
   const shaped = tokens.slice(span.from, span.to).some(({ text }) => text === '<' || text === '[');
-  return shaped || names.length < 2 ? '?' : (names.toReversed()[1]?.text ?? '?');
+  return shaped || names.length < 2 ? '?' : String(names.at(SECOND_TO_LAST)?.text);
 }
 
 function methodOf(source: BareSource, { from, open }: { from: number; open: number }): MethodDecl {
-  const { tokens, partner } = source;
-  const parts = splitTopLevel(source, { from: open + 1, to: partner[open] ?? open }).filter(
-    ({ from: start, to }) =>
-      tokens.slice(start, to).filter(({ kind }) => kind === 'identifier').length >= 2,
-  );
-  const segments = parts
-    .map(({ from: start, to }) =>
-      tokens.slice(start, to).filter(({ kind }) => kind === 'identifier'),
-    )
-    .filter((names) => names.length >= 2);
-  const params = segments.map((names) => names.at(-1)?.text ?? '');
-  const paramTypes = parts.map((part, at) => typeNameOf(tokens, part, segments[at] ?? []));
-  const after = firstTop(source, (partner[open] ?? open) + 1, ['{', ';']);
+  const { tokens } = source;
+  const parts = splitTopLevel(source, { from: open + 1, to: Number(source.partner[open]) })
+    .map((part) => ({
+      part,
+      names: tokens.slice(part.from, part.to).filter(({ kind }) => kind === 'identifier'),
+    }))
+    .filter(({ names }) => names.length >= 2);
+  const params = parts.map(({ names }) => String(names.at(-1)?.text));
+  const paramTypes = parts.map(({ part, names }) => typeNameOf(tokens, part, names));
+  const after = firstTop(source, Number(source.partner[open]) + 1, ['{', ';']);
   const body: Span | undefined =
-    textAt(tokens, after) === '{' ? { from: after + 1, to: partner[after] ?? after } : undefined;
+    textAt(tokens, after) === '{'
+      ? { from: after + 1, to: Number(source.partner[after]) }
+      : undefined;
   const name = textAt(tokens, open - 1);
   return {
     name,
@@ -182,12 +182,18 @@ function methodOf(source: BareSource, { from, open }: { from: number; open: numb
   };
 }
 
-function typeMember(source: BareSource, keyword: number): Member {
-  const { tokens, partner } = source;
+function typeMember(
+  source: BareSource,
+  { keyword, typeKind }: { keyword: number; typeKind: TypeKind },
+): Member {
+  const { partner } = source;
   const open = firstTop(source, keyword, ['{']);
   const close = partner[open] ?? open;
-  const typeKind = TYPE_KINDS.get(textAt(tokens, keyword)) ?? CLASS;
   return { kind: 'type', typeKind, keyword, body: { from: open + 1, to: close }, end: close + 1 };
+}
+
+function endsHeader(text: string, assigned: boolean): boolean {
+  return text === ';' || (text === '{' && !assigned);
 }
 
 function scanHeader(
@@ -199,26 +205,27 @@ function scanHeader(
   let assigned = false;
   for (const { index } of forward(source, start)) {
     const text = textAt(tokens, index);
-    if (text === ';' || (text === '{' && !assigned)) {
+    if (endsHeader(text, assigned)) {
       return { end: index, paren, type: undefined };
     }
-    if (!assigned && isTypeKeyword(tokens, index)) {
-      return { end: index, paren, type: typeMember(source, index) };
+    const typeKind = assigned ? undefined : typeKindAt(tokens, index);
+    if (typeKind !== undefined) {
+      return { end: index, paren, type: typeMember(source, { keyword: index, typeKind }) };
     }
-    assigned = assigned || text === '=';
+    assigned ||= text === '=';
     paren = text === '(' && paren === -1 && !assigned ? index : paren;
   }
   return { end: tokens.length, paren, type: undefined };
 }
 
 export function memberAt(source: BareSource, from: number): Member {
-  const { tokens, partner } = source;
+  const { tokens } = source;
   const start = skipAnnotations(source, from);
   const { end: index, paren, type } = scanHeader(source, start);
   if (type !== undefined) {
     return type;
   }
-  const bodyEnd = textAt(tokens, index) === '{' ? (partner[index] ?? index) + 1 : index + 1;
+  const bodyEnd = textAt(tokens, index) === '{' ? Number(source.partner[index]) + 1 : index + 1;
   if (paren > start) {
     return { kind: 'method', method: methodOf(source, { from: start, open: paren }), end: bodyEnd };
   }

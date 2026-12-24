@@ -111,8 +111,8 @@ export function springWiringProblems(
           .map((use) => ({
             path: file,
             line: lineOf(code, use.offset),
-            key: `enable-${(enabler[0] ?? '').slice('Enable'.length).toLowerCase()}`,
-            message: `Add @${enabler[0] ?? ''} to one @Configuration class; without it @${use.simple} does nothing.`,
+            key: `enable-${String(enabler[0]).slice('Enable'.length).toLowerCase()}`,
+            message: `Add @${String(enabler[0])} to one @Configuration class; without it @${use.simple} does nothing.`,
           })),
       ),
   );

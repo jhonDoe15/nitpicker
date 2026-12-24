@@ -32,12 +32,7 @@ fn read_rust(project: &Path, relative: &str) -> Result<FileState, Value> {
     read_tree(project, relative, &crate::rust::Rust, rust::of)
 }
 
-fn read_tree(
-    project: &Path,
-    relative: &str,
-    language: &dyn Language,
-    lower: fn(&SourceFile) -> Vec<facts::Declared>,
-) -> Result<FileState, Value> {
+fn parsed_tree(project: &Path, relative: &str, language: &dyn Language) -> Result<SourceFile, Value> {
     let lost = |detail: &str| Err(report::fact_hand_back(relative, Reason::Unparsed, Some(detail)));
     if !crate::context::command::inside(relative) {
         return lost("outside the project");
@@ -51,6 +46,17 @@ fn read_tree(
     if !engine::guard::within_limit(&file.tree) {
         return lost(engine::guard::TOO_DEEP);
     }
+    Ok(file)
+}
+
+fn read_tree(
+    project: &Path,
+    relative: &str,
+    language: &dyn Language,
+    lower: fn(&SourceFile) -> Vec<facts::Declared>,
+) -> Result<FileState, Value> {
+    let file = parsed_tree(project, relative, language)?;
+    let lost = |detail: &str| Err(report::fact_hand_back(relative, Reason::Unparsed, Some(detail)));
     let owners = engine::guard::file(PASS, relative, || lower(&file).into_iter().map(paths::owner).collect());
     match owners {
         Ok(owners) => Ok(FileState { file: relative.to_string(), owners }),
@@ -191,14 +197,15 @@ pub fn run(args: &[String]) {
     if !whole && !(published.is_empty() && other.is_empty()) {
         usage("--other and --published need --whole-project");
     }
-    if whole && language == "rust" {
-        usage("--whole-project needs --language java or typescript");
-    }
     if skipped && !(whole && language == "java") {
         usage("--skipped-checks needs --whole-project and --language java");
     }
     let mut checked = None;
-    let (states, hand_backs) = if whole && language == "typescript" {
+    let (states, hand_backs) = if whole && language == "rust" {
+        let request = rust::project::Request { project: &project, files: names, published, other };
+        let parse = |relative: &str| parsed_tree(&project, relative, &crate::rust::Rust);
+        lowered(rust::project::read(&request, parse, PASS))
+    } else if whole && language == "typescript" {
         let request = typescript::project::Request { project: &project, files: names, published, other };
         lowered(typescript::project::read(&request))
     } else if whole {

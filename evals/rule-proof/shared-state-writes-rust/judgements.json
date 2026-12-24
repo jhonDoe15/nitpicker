@@ -1,0 +1,250 @@
+{
+  "001f97236d95": {
+    "verdict": "true",
+    "reason": "The line writes branches: `Ok(self.branches.push(Tokens::default()))`."
+  },
+  "00686c0fbe05": {
+    "verdict": "true",
+    "reason": "The line writes max_columns_preview: `max_columns_preview: low.max_columns_preview,`."
+  },
+  "0112fbf026c8": {
+    "verdict": "true",
+    "reason": "The line writes is_one_file: `Ok(Paths { paths: vec![path], has_implicit_path: true, is_one_file })`."
+  },
+  "023c573924c5": {
+    "verdict": "true",
+    "reason": "The line writes engine: `engine: low.engine,`."
+  },
+  "02e5ad58631f": {
+    "verdict": "true",
+    "reason": "The line writes patset: `patset: Arc::new(Pool::new(create)),`."
+  },
+  "036743ec088b": {
+    "verdict": "true",
+    "reason": "LowArgs derives Default, which writes iglobs when it builds the value: `pub(crate) struct LowArgs {`."
+  },
+  "06863b5a28e2": {
+    "verdict": "true",
+    "reason": "LowArgs derives Default, which writes trim when it builds the value: `pub(crate) struct LowArgs {`."
+  },
+  "0998c48ae691": {
+    "verdict": "true",
+    "reason": "LowArgs derives Default, which writes pre_glob when it builds the value: `pub(crate) struct LowArgs {`."
+  },
+  "0a9414e8d4f3": {
+    "verdict": "true",
+    "reason": "The line writes max_depth: `max_depth: low.max_depth,`."
+  },
+  "0ab64a4074a1": {
+    "verdict": "true",
+    "reason": "LowArgs derives Default, which writes regex_size_limit when it builds the value: `pub(crate) struct LowArgs {`."
+  },
+  "0db7c21ed069": {
+    "verdict": "true",
+    "reason": "LowArgs derives Default, which writes threads when it builds the value: `pub(crate) struct LowArgs {`."
+  },
+  "0ddb1461a129": {
+    "verdict": "true",
+    "reason": "The line writes cur: `self.cur = saved_cur;`."
+  },
+  "0eae52300bc9": {
+    "verdict": "true",
+    "reason": "The line writes paths: `return Ok(Paths { paths, has_implicit_path: false, is_one_file });`."
+  },
+  "0f9991156974": {
+    "verdict": "true",
+    "reason": "LowArgs derives Default, which writes hidden when it builds the value: `pub(crate) struct LowArgs {`."
+  },
+  "0fdd7f6d404c": {
+    "verdict": "true",
+    "reason": "The line writes prev: `self.prev = saved_prev;`."
+  },
+  "10f0eaa6b95d": {
+    "verdict": "true",
+    "reason": "The line writes empty_alternates: `self.opts.empty_alternates = yes;`."
+  },
+  "12ebe54734f8": {
+    "verdict": "true",
+    "reason": "The line writes patterns: `return Ok(Patterns { patterns: vec![pat] });`."
+  },
+  "12f40358351d": {
+    "verdict": "true",
+    "reason": "The line writes longest: `longest: self.longest,`."
+  },
+  "13c4ed24b521": {
+    "verdict": "true",
+    "reason": "The line writes field_match_separator: `field_match_separator: low.field_match_separator,`."
+  },
+  "14cb94a6df85": {
+    "verdict": "true",
+    "reason": "LowArgs derives Default, which writes one_file_system when it builds the value: `pub(crate) struct LowArgs {`."
+  },
+  "15309dc0f205": {
+    "verdict": "true",
+    "reason": "The line writes patterns: `patterns,`."
+  },
+  "1558a6075418": {
+    "verdict": "true",
+    "reason": "LowArgs derives Default, which writes fixed_strings when it builds the value: `pub(crate) struct LowArgs {`."
+  },
+  "178d32bf3699": {
+    "verdict": "true",
+    "reason": "The line writes file_separator: `file_separator,`."
+  },
+  "17c8811d4e3d": {
+    "verdict": "true",
+    "reason": "The line writes max_filesize: `max_filesize: low.max_filesize,`."
+  },
+  "1b7bae7f35dc": {
+    "verdict": "true",
+    "reason": "The line writes pre_globs: `pre_globs,`."
+  },
+  "1bb0404c6b58": {
+    "verdict": "true",
+    "reason": "The line writes map: `self.map.push(global_index);`."
+  },
+  "1c0812c267cb": {
+    "verdict": "true",
+    "reason": "The line writes path_separator: `path_separator: low.path_separator,`."
+  },
+  "1cbabbe52a0c": {
+    "verdict": "true",
+    "reason": "The line writes glob: `GlobBuilder { glob, opts: GlobOptions::default() }`."
+  },
+  "1e90fa0e6055": {
+    "verdict": "true",
+    "reason": "The struct literal that starts here writes kind: `kind: ErrorKind::InvalidRange(r.0, r.1),`."
+  },
+  "1ea8334f5988": {
+    "verdict": "true",
+    "reason": "The line writes heading: `heading,`."
+  },
+  "1f48ab6ebfbf": {
+    "verdict": "true",
+    "reason": "The line writes quit_after_match: `quit_after_match,`."
+  },
+  "1f81724417ec": {
+    "verdict": "true",
+    "reason": "The line writes case: `case: low.case,`."
+  },
+  "1f96340009bc": {
+    "verdict": "true",
+    "reason": "LowArgs derives Default, which writes inputs when it builds the value: `pub(crate) struct LowArgs {`."
+  },
+  "20fdbdc0a47d": {
+    "verdict": "true",
+    "reason": "The line writes paths: `Ok(Paths { paths: vec![path], has_implicit_path: true, is_one_file })`."
+  },
+  "236da660f60a": {
+    "verdict": "true",
+    "reason": "The line writes glob: `glob: None,`."
+  },
+  "24d5c5361d3b": {
+    "verdict": "true",
+    "reason": "The line writes has_implicit_path: `has_implicit_path: false,`."
+  },
+  "2615d75e5552": {
+    "verdict": "true",
+    "reason": "The line writes byte_offset: `byte_offset: low.byte_offset,`."
+  },
+  "28c4bf6de3e7": {
+    "verdict": "true",
+    "reason": "The line writes no_unicode: `no_unicode: low.no_unicode,`."
+  },
+  "2b0d15729183": {
+    "verdict": "true",
+    "reason": "The line writes alternates_stack: `let Some(start) = self.alternates_stack.pop() else {`."
+  },
+  "2e839e7a736e": {
+    "verdict": "true",
+    "reason": "The line writes lengths: `self.lengths |= 1 << (lit.len() % 64);`."
+  },
+  "2fd1bc0cd00b": {
+    "verdict": "true",
+    "reason": "The line writes binary: `binary,`."
+  },
+  "355485a41d64": {
+    "verdict": "true",
+    "reason": "The line writes opts: `self.opts.case_insensitive = yes;`."
+  },
+  "3852d0982b53": {
+    "verdict": "true",
+    "reason": "The line writes branches: `branches: vec![Tokens::default()],`."
+  },
+  "3af0b7ff58c5": {
+    "verdict": "true",
+    "reason": "The line writes map: `MultiStrategyBuilder { literals: vec![], map: vec![], longest: 0 }`."
+  },
+  "3ba2917ecc84": {
+    "verdict": "true",
+    "reason": "The line writes stats: `low.stats = low.stats;`."
+  },
+  "42ab41a45053": {
+    "verdict": "true",
+    "reason": "The line writes matcher: `matcher,`."
+  },
+  "4551ae1daa92": {
+    "verdict": "true",
+    "reason": "The line writes prev: `self.prev = self.cur;`."
+  },
+  "47564bef19d2": {
+    "verdict": "true",
+    "reason": "The line writes lengths: `LiteralStrategy { literals: fnv::HashMap::default(), lengths: 0 }`."
+  },
+  "47d7b4aed52f": {
+    "verdict": "true",
+    "reason": "The line writes backslash_escape: `backslash_escape: !is_separator('\\\\'),`."
+  },
+  "518e920c01d8": {
+    "verdict": "true",
+    "reason": "The line writes case_insensitive: `self.opts.case_insensitive = yes;`."
+  },
+  "58dcc98bcd10": {
+    "verdict": "true",
+    "reason": "The line writes path: `Candidate { path, basename, ext }`."
+  },
+  "5bef570698ad": {
+    "verdict": "true",
+    "reason": "The line writes kind: `Error { glob: Some(self.glob.to_string()), kind }`."
+  },
+  "5c943f14ed79": {
+    "verdict": "true",
+    "reason": "The line writes strats: `GlobSet { len: 0, strats: vec![], pats: vec![] }`."
+  },
+  "63fae5327b6a": {
+    "verdict": "true",
+    "reason": "The line writes map: `map: self.map,`."
+  },
+  "649e9d3253e3": {
+    "verdict": "true",
+    "reason": "The line writes literals: `LiteralStrategy { literals: fnv::HashMap::default(), lengths: 0 }`."
+  },
+  "680e56754396": {
+    "verdict": "true",
+    "reason": "The line writes empty_alternates: `empty_alternates: false,`."
+  },
+  "6bc811d16e33": {
+    "verdict": "true",
+    "reason": "The line writes glob: `glob: Some(pat.to_string()),`."
+  },
+  "6d3bd799f379": {
+    "verdict": "true",
+    "reason": "The line writes literals: `self.literals.push(literal);`."
+  },
+  "6d9e7e503012": {
+    "verdict": "true",
+    "reason": "The line writes map: `map: self.map,`."
+  },
+  "6e05f27a020c": {
+    "verdict": "true",
+    "reason": "The line writes alternates_stack: `self.alternates_stack.push(self.branches.len());`."
+  },
+  "6e894d236f2a": {
+    "verdict": "true",
+    "reason": "The line writes cur: `cur: None,`."
+  },
+  "70293549d590": {
+    "verdict": "true",
+    "reason": "The line writes cur: `self.cur = saved_cur;`."
+  }
+}

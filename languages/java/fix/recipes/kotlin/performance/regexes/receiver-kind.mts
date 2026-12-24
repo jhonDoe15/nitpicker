@@ -1,4 +1,5 @@
 import { bindingsOf } from '../repositories/declared-names.mts';
+import { captured } from '../../shared/captured.mts';
 
 const STRING = 'String';
 
@@ -46,5 +47,5 @@ export function receiverKind(code: string, dotIndex: number): Kind | undefined {
     return STRING;
   }
   const name = NAME_END.exec(before);
-  return name === null ? undefined : nameKind(code, name[1] ?? '');
+  return name === null ? undefined : nameKind(code, captured(name, 1));
 }

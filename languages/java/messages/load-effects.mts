@@ -78,7 +78,7 @@ function siteCalling(
     .filter((member) => call.test(text.slice(member.start, member.end)))
     .reduce<Member | undefined>(
       (best, member) =>
-        best === undefined || (SITE_ORDER[member.kind] ?? 0) < (SITE_ORDER[best.kind] ?? 0)
+        best === undefined || Number(SITE_ORDER[member.kind]) < Number(SITE_ORDER[best.kind])
           ? member
           : best,
       undefined,
@@ -86,14 +86,16 @@ function siteCalling(
 }
 
 function memberText(member: Member): string {
-  const texts: Record<string, string | undefined> = {
+  const texts: Record<string, string> = {
+    method: `method ${textOf(member.name)}`,
+    type: `nested type ${textOf(member.name)}`,
     field: `${member.isStatic ? 'static ' : ''}field ${textOf(member.name)}`,
     'static-block': 'a static block',
     initializer: 'an instance initializer',
     constant: `enum constant ${textOf(member.name)}`,
     constructor: `constructor ${textOf(member.name)}`,
   };
-  return texts[member.kind] ?? `method ${textOf(member.name)}`;
+  return String(texts[member.kind]);
 }
 
 function placeText({ type, member }: { type: OutlineType; member: Member }, text: string): string {

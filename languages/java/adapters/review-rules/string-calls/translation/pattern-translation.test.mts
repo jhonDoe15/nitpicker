@@ -97,3 +97,19 @@ describe('Kotlin pattern translation', () => {
     ).toEqual([]);
   });
 });
+
+describe('where a translated pattern is used', () => {
+  it('reports a Kotlin chain turned into a regex by toRegex', () => {
+    expect(
+      kotlin('fun f(glob: String) =\n  glob.replace("**", ".*").replace("?", ".").toRegex()'),
+    ).toEqual([4]);
+  });
+
+  it('reports a chain on the result of an anonymous object', () => {
+    expect(
+      java(
+        'String f() {\n  return new Object() {}.toString().replace("*", "%").replace("?", "_");\n}',
+      ),
+    ).toEqual([5]);
+  });
+});

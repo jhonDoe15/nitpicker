@@ -90,6 +90,19 @@ describe('testMethod', () => {
   });
 });
 
+describe('methods at the edges of a file', () => {
+  it('reads a method with no body up to the end, with the annotations that open the file', () => {
+    expect(testMethod('@Test\nvoid pending()', 'pending')).toEqual({
+      line: 2,
+      text: '@Test\nvoid pending()',
+    });
+  });
+
+  it('looks through the whole file for templates when the named nested class is not in it', () => {
+    expect(templateMethods(ORDER_SOURCE, 'OrderTest$Gone')).toBe(templateMethods(ORDER_SOURCE));
+  });
+});
+
 describe('Spock unrolled features', () => {
   it('matches an iteration to its feature by placeholders or the default iteration suffix', () => {
     expect(

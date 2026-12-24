@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { compileErrorsOf } from '../../builds/compile-errors/compile-findings.mts';
 import { dependencyFile } from '../quick/maven-build-arguments.mts';
 import { relativeTo } from '../module/module-paths.mts';
-import { listOf } from '../../../../shared/values/readers.mts';
+import { listOf, textOf } from '../../../../shared/values/readers.mts';
 import { MODULE_BUILD_FAILED_RULE as SHARED_MODULE_BUILD_FAILED_RULE } from '../../../../shared/rules/finding-parts.mts';
 import type { MavenModule } from '../typed/maven-values.mts';
 import type { JavaFinding } from '../../adapters/typed/java-values.mts';
@@ -30,12 +30,12 @@ const JAVA_BUILD_PLUGINS = new Set([
 export const MODULE_BUILD_FAILED_RULE: string = SHARED_MODULE_BUILD_FAILED_RULE;
 
 function artifactIdOf(module: MavenModule): string {
-  return module.coordinates.split(':')[1] ?? module.coordinates;
+  return textOf(module.coordinates.split(':')[1]);
 }
 
 function failedGoals(message: string): Map<string, RegExpExecArray> {
   return new Map(
-    [...message.matchAll(FAILED_GOAL)].map((match) => [match.groups?.['project'] ?? '', match]),
+    [...message.matchAll(FAILED_GOAL)].map((match) => [textOf(match.groups?.['project']), match]),
   );
 }
 

@@ -11,6 +11,7 @@ import { toolHeapFlags } from '../../../maven/parallel/slots/tool-slots.mts';
 import { probeJava } from '../../../maven/programs/probe/java-probe-cache.mts';
 import {
   HOSTED_TOOLS,
+  type HostConfig,
   type HostedTool,
   HOST_RELEASE,
   hostedTool,
@@ -97,9 +98,11 @@ function nothing() {
   return value;
 }
 
-function reply(fields: Partial<SpawnSyncReturns<string>>): SpawnSyncReturns<string> {
-  const stdout = fields.stdout ?? '';
-  const stderr = fields.stderr ?? '';
+function reply(
+  stdout: string,
+  stderr: string,
+  fields: Partial<SpawnSyncReturns<string>>,
+): SpawnSyncReturns<string> {
   const absent = nothing();
   return {
     pid: 0,
@@ -112,25 +115,23 @@ function reply(fields: Partial<SpawnSyncReturns<string>>): SpawnSyncReturns<stri
   };
 }
 
-function timedOut(command: string, stdout = '', stderr = ''): SpawnSyncReturns<string> {
+function timedOut(command: string): SpawnSyncReturns<string> {
   const error = Object.assign(new Error(`spawnSync ${command} ETIMEDOUT`), { code: 'ETIMEDOUT' });
-  return reply({ signal: 'SIGTERM', error, stdout, stderr });
+  return reply('', '', { signal: 'SIGTERM', error });
 }
 
 function outcomeReply(outcome: unknown, command: string): SpawnSyncReturns<string> | undefined {
   const kind = fieldOf(outcome, 'kind');
   if (kind === 'result') {
-    return reply({
+    return reply(textOf(fieldOf(outcome, 'stdout')), textOf(fieldOf(outcome, 'stderr')), {
       status: numberOr(fieldOf(outcome, 'status'), 1),
-      stdout: textOf(fieldOf(outcome, 'stdout')),
-      stderr: textOf(fieldOf(outcome, 'stderr')),
     });
   }
   if (kind === 'timeout') {
     return timedOut(command);
   }
   return kind === 'crashed'
-    ? reply({ signal: 'SIGKILL', stderr: 'the shared tool JVM stopped while it ran the tool' })
+    ? reply('', 'the shared tool JVM stopped while it ran the tool', { signal: 'SIGKILL' })
     : undefined;
 }
 
@@ -187,19 +188,27 @@ function hostable(job: Dispatch): boolean {
   return true;
 }
 
-export function dispatchToHost(job: Dispatch): SpawnSyncReturns<string> | undefined {
+type Target = { readonly dir: string; readonly key: string; readonly config: HostConfig };
+
+function targetOf(job: Dispatch): Target | undefined {
   const dir = hostsDirectory();
   const config = dir === undefined ? undefined : readHostConfig(dir);
   const key = hostKey(job);
-  if (
-    dir === undefined ||
-    config === undefined ||
-    !privateDirectory(dir) ||
-    !hostable(job) ||
-    !socketFits(dir, key)
-  ) {
+  return dir !== undefined &&
+    config !== undefined &&
+    privateDirectory(dir) &&
+    hostable(job) &&
+    socketFits(dir, key)
+    ? { dir, key, config }
+    : undefined;
+}
+
+export function dispatchToHost(job: Dispatch): SpawnSyncReturns<string> | undefined {
+  const target = targetOf(job);
+  if (target === undefined) {
     return undefined;
   }
+  const { dir, key, config } = target;
   const timeoutMs =
     typeof job.timeout === 'number' && job.timeout > 0 ? job.timeout : DEFAULT_TIMEOUT_MS;
   const launch = {
@@ -231,18 +240,18 @@ export function hostedRun(
   if (tool === undefined || run.java === undefined || run.mainClass === undefined) {
     return undefined;
   }
-  const fresh = tool.loader === 'fresh';
+  const classpath = run.classpath ?? [];
   return dispatchToHost({
     java: run.java,
     jvmArgs: run.jvmArgs ?? [],
-    identity: [run.classpath ?? [], fresh],
+    identity: [classpath, tool.loader === 'fresh'],
     cwd: run.cwd,
     request: [
       'run',
-      fresh ? 'fresh' : 'warm',
+      tool.loader,
       run.mainClass,
       run.cwd,
-      (run.classpath ?? []).join(CLASSPATH_SEPARATOR),
+      classpath.join(CLASSPATH_SEPARATOR),
       ...run.args,
     ],
     checked: tool.paths === 'resolved' ? undefined : run.args,

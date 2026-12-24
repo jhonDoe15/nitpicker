@@ -93,3 +93,13 @@ describe('explicitGcRecipe', () => {
     expect(fix(text)).toBe(text);
   });
 });
+
+describe('explicitGcRecipe at the edges of a file', () => {
+  it('deletes a call on a last line that has no line break', () => {
+    expect(fix('fun f() { a(); System.gc() }')).toBe('fun f() { a(); }');
+  });
+  it('keeps a call that no block surrounds', () => {
+    const script = 'val a = f()\nSystem.gc()\n';
+    expect(fix(script)).toBe(script);
+  });
+});

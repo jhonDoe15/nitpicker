@@ -1,0 +1,82 @@
+{
+  "faca70991eff": {
+    "verdict": "true",
+    "reason": "Sleeps for the index refresh and then asserts the hit count; the fix flushes instead."
+  },
+  "2c6e55d32a6c": {
+    "verdict": "true",
+    "reason": "Sleeps a full minute for a rate limit; the fix resets the state instead."
+  },
+  "317528abf3d2": {
+    "verdict": "true",
+    "reason": "Sleeps for a background judge to run and then asserts what it did."
+  },
+  "43f3a5e54ecc": {
+    "verdict": "true",
+    "reason": "Sleeps for a background judge to run and then asserts what it did."
+  },
+  "ba88dcd92429": {
+    "verdict": "true",
+    "reason": "Sleeps for a spawned reflector to apply or delete an object and then asserts the state; paused tokio time would make it exact."
+  },
+  "0bc97c9d1e9a": {
+    "verdict": "true",
+    "reason": "Sleeps for a spawned reflector to apply or delete an object and then asserts the state; paused tokio time would make it exact."
+  },
+  "7b02d6dcc0cd": {
+    "verdict": "true",
+    "reason": "Sleeps for a spawned reflector to apply or delete an object and then asserts the state; paused tokio time would make it exact."
+  },
+  "aefcaae59ba3": {
+    "verdict": "true",
+    "reason": "Sleeps for a spawned reflector to apply or delete an object and then asserts the state; paused tokio time would make it exact."
+  },
+  "cf82da18cfca": {
+    "verdict": "true",
+    "reason": "Sleeps for a spawned reflector to apply or delete an object and then asserts the state; paused tokio time would make it exact."
+  },
+  "b3a1a410f187": {
+    "verdict": "true",
+    "reason": "Sleeps one second for the server to index and then asserts on what it returns."
+  },
+  "dc8a5ea79a5b": {
+    "verdict": "true",
+    "reason": "Sleeps one second for the server to index and then asserts on what it returns."
+  },
+  "bb3d86ae263a": {
+    "verdict": "true",
+    "reason": "Sleeps one second for the server to index and then asserts on what it returns."
+  },
+  "8c134277dadb": {
+    "verdict": "true",
+    "reason": "Sleeps one second for the server to index and then asserts on what it returns."
+  },
+  "77779db444be": {
+    "verdict": "true",
+    "reason": "Sleeps one second for the server to index and then asserts on what it returns."
+  },
+  "45a0d64c2cc1": {
+    "verdict": "true",
+    "reason": "Sleeps one second for the server to index and then asserts on what it returns."
+  },
+  "a7a957171a1d": {
+    "verdict": "true",
+    "reason": "Sleeps one second for the server to index and then asserts on what it returns."
+  },
+  "9d67036974a4": {
+    "verdict": "true",
+    "reason": "Sleeps one second for the server to index and then asserts on what it returns."
+  },
+  "cf9da5fd0379": {
+    "verdict": "true",
+    "reason": "Sleeps one second for the server to index and then asserts on what it returns."
+  },
+  "36ee61eb1a1d": {
+    "verdict": "true",
+    "reason": "Sleeps one second for the server to index and then asserts on what it returns."
+  },
+  "815b400ca1c2": {
+    "verdict": "true",
+    "reason": "Sleeps one second for the server to index and then asserts on what it returns."
+  }
+}

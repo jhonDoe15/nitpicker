@@ -1,0 +1,41 @@
+{
+  "issue": 4511,
+  "language": "rust",
+  "rules": ["no-http-client-without-timeout"],
+  "expect": "Reports a reqwest or ureq client built with no time limit, which nothing the engine runs today reports. No wrong reports.",
+  "cases": [
+    {
+      "name": "lemmy-federation-client",
+      "kind": "fix",
+      "repo": "https://github.com/LemmyNet/lemmy",
+      "commit": "5a8c894359f0db65dac9806d175d2b2716289ebe",
+      "fixed": "81aa39ba688bc5e396e35df5ca28986e74ac20d1",
+      "files": ["Cargo.toml", "src/main.rs"],
+      "at": [
+        {
+          "file": "src/main.rs",
+          "lines": [97, 99]
+        }
+      ]
+    },
+    {
+      "name": "crates-io-worker-client",
+      "kind": "sample",
+      "repo": "https://github.com/rust-lang/crates.io",
+      "commit": "40f9c00b5b473e73d542a232028995bf9b8dfc3e",
+      "files": [
+        "Cargo.toml",
+        "src/bin/crates-io/background_worker.rs",
+        "crates/crates_io_team_repo/Cargo.toml",
+        "crates/crates_io_team_repo/src/lib.rs"
+      ]
+    },
+    {
+      "name": "neon-posthog-client",
+      "kind": "sample",
+      "repo": "https://github.com/neondatabase/neon",
+      "commit": "fa504217c61bbcaf5c512d75830564541f917f8f",
+      "files": ["libs/posthog_client_lite/Cargo.toml", "libs/posthog_client_lite/src/lib.rs"]
+    }
+  ]
+}

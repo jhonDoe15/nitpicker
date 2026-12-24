@@ -1685,7 +1685,8 @@
                     "repeated-format",
                     "restated-list",
                     "second-library",
-                    "helper-copy"
+                    "helper-copy",
+                    "list-item-fetch"
                   ]
                 }
               }
@@ -1951,7 +1952,8 @@
                     "repeated-format",
                     "restated-list",
                     "second-library",
-                    "helper-copy"
+                    "helper-copy",
+                    "list-item-fetch"
                   ]
                 }
               }
@@ -2197,6 +2199,8 @@
                             "structure/second-library",
                             "helper-copy",
                             "structure/helper-copy",
+                            "list-item-fetch",
+                            "structure/list-item-fetch",
                             "folder-depth-limit",
                             "structure/folder-depth-limit",
                             "class-methods-limit",
@@ -2509,6 +2513,8 @@
                             "structure/second-library",
                             "helper-copy",
                             "structure/helper-copy",
+                            "list-item-fetch",
+                            "structure/list-item-fetch",
                             "folder-depth-limit",
                             "structure/folder-depth-limit",
                             "class-methods-limit",
@@ -3198,6 +3204,8 @@
                             "structure/second-library",
                             "helper-copy",
                             "structure/helper-copy",
+                            "list-item-fetch",
+                            "structure/list-item-fetch",
                             "folder-depth-limit",
                             "structure/folder-depth-limit",
                             "class-methods-limit",
@@ -3452,6 +3460,8 @@
                             "structure/second-library",
                             "helper-copy",
                             "structure/helper-copy",
+                            "list-item-fetch",
+                            "structure/list-item-fetch",
                             "unused-dependency",
                             "dead-code/unused-dependency"
                           ]
@@ -3825,7 +3835,9 @@
         "second-library",
         "structure/second-library",
         "helper-copy",
-        "structure/helper-copy"
+        "structure/helper-copy",
+        "list-item-fetch",
+        "structure/list-item-fetch"
       ]
     }
   }
