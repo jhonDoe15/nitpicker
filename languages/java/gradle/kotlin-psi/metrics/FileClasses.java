@@ -2,7 +2,7 @@ package nitpicker.kotlinpsi.metrics;
 
 import java.util.*;
 import java.util.stream.Collectors;
-import nitpicker.kotlinpsi.common.Json;
+import nitpicker.kotlinpsi.json.Json;
 import org.jetbrains.kotlin.psi.*;
 
 public final class FileClasses {
