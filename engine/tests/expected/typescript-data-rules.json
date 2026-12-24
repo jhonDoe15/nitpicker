@@ -3478,5 +3478,68 @@
   "LIMIT 10 picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
   1,
   95
+ ],
+ [
+  "no-unordered-query/order-11.ts",
+  "nitpicker/no-unordered-query",
+  4,
+  84,
+  "limit(1) picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  4,
+  89
+ ],
+ [
+  "no-unordered-query/order-12.ts",
+  "nitpicker/no-unordered-query",
+  4,
+  107,
+  "limit(1) picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  4,
+  112
+ ],
+ [
+  "no-unordered-query/order-13.ts",
+  "nitpicker/no-unordered-query",
+  4,
+  84,
+  "limit(size + 1) picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  4,
+  89
+ ],
+ [
+  "no-unordered-query/order-14.ts",
+  "nitpicker/no-unordered-query",
+  2,
+  74,
+  "take: 500 picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  2,
+  83
+ ],
+ [
+  "no-unordered-query/order-15.ts",
+  "nitpicker/no-unordered-query",
+  2,
+  51,
+  "skip: page * 500 picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  2,
+  67
+ ],
+ [
+  "no-unordered-query/order-16.ts",
+  "nitpicker/no-unordered-query",
+  2,
+  28,
+  "skip: page * 20 picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  2,
+  43
+ ],
+ [
+  "no-unordered-query/order-17.ts",
+  "nitpicker/no-unordered-query",
+  3,
+  51,
+  "skip(page * 20) picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  3,
+  55
  ]
 ]
