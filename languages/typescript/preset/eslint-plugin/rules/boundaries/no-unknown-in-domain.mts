@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import type TypeScript from 'typescript';
-import { childrenOf } from '../loops/loop-shapes.mts';
+import { childrenOf } from '../loops/shapes/loop-shapes.mts';
 import { librariesForFile } from '../../../libraries/file-libraries.mts';
 import { validationBehavior } from '../../../libraries/project-libraries.mts';
 import {

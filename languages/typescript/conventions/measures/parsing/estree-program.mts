@@ -3,7 +3,7 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { cachedValue } from '../../../../../shared/values/caching/cached-value.mts';
 import { latestOnly } from '../../../../../shared/values/caching/latest-only.mts';
 import { fieldOf, isPlainObject } from '../../../../../shared/values/readers.mts';
-import { childrenOf } from '../../../preset/eslint-plugin/rules/loops/loop-shapes.mts';
+import { childrenOf } from '../../../preset/eslint-plugin/rules/loops/shapes/loop-shapes.mts';
 import { isNode, type VisitorKeys } from '../../../preset/eslint-plugin/rules/typed/node-views.mts';
 
 export type ParsedProgram = { readonly ast: TSESTree.Program; readonly visitorKeys: VisitorKeys };

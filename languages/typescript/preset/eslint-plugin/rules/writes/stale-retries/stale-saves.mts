@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import type { ModuleScope } from '../../database/orm-modules.mts';
+import type { ModuleScope } from '../../database/orm/orm-modules.mts';
 import { callsWithin } from '../../effects/held-scopes.mts';
 import { isRepositoryLike, receiverNames } from '../../queries/query-calls.mts';
 import { unwrapped, type Context } from '../../security/security-values.mts';

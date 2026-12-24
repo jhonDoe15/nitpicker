@@ -3,7 +3,7 @@ import { fieldOf, listOf, textOf } from '../../../../../shared/values/readers.mt
 import { missingProjectConfig, precedenceLayers } from '../../project-tools/typed/shared-views.mts';
 import type { ToolPolicy, ToolSettings } from '../../project-tools/typed/tool-types.mts';
 import type { RetryContext, RetryRead } from '../project-config-types.mts';
-import { projectConfigFile } from '../../test-environment/config-files.mts';
+import { projectConfigFile } from '../../test-environment/files/config-files.mts';
 import { readConfigInChild } from '../../test-environment/read-environment.mts';
 import { testRunnerFor } from '../../test-runner/detect-runner.mts';
 import { mochaConfigFiles } from '../../test-runner/mocha-config-files.mts';

@@ -3,7 +3,7 @@ import { suggestible } from '../../../fixes/support/descriptors.mts';
 import type { FixPlan } from '../../../fixes/support/ranges.mts';
 import { tlsOptionFix } from '../../../fixes/security/tls-option-fix.mts';
 import { isFunctionNode, stringValue } from '../../analysis/constant-resolution.mts';
-import { isTestExpression } from '../../database/orm-options.mts';
+import { isTestExpression } from '../../database/orm/orm-options.mts';
 import { nameOf } from '../../typed/node-views.mts';
 import {
   isLiteral,

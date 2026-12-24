@@ -6,7 +6,7 @@ import { wordsOf as untypedWordsOf } from '../../../../../../shared/naming/secre
 import { contains, isNode, nameOf } from '../typed/node-views.mts';
 import { fieldOf } from '../../../../../../shared/values/readers.mts';
 import { calleeName } from '../typed/syntax-views.mts';
-import { childrenOf, type EnclosingLoop, type LoopNode } from './loop-shapes.mts';
+import { childrenOf, type EnclosingLoop, type LoopNode } from './shapes/loop-shapes.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
 
 type FunctionNode =

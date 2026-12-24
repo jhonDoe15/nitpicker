@@ -11,7 +11,7 @@ import {
 import { chainOf, loadInChild, loaderScript, parentDirectory } from './typed/child-views.mts';
 import type { EnvironmentRead, ReadRequest } from './typed/environment-types.mts';
 import { aliasesFromConfig } from './aliases.mts';
-import { environmentsFromConfig, testFilesFromConfig } from './environments.mts';
+import { environmentsFromConfig, testFilesFromConfig } from './files/environments.mts';
 import {
   TROUBLESHOOTING_ANCHORS,
   troubleshootingError,

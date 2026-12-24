@@ -10,7 +10,7 @@ import { nestClassMessage } from './nest-forms.mts';
 import { isNestProject, nestEntryPoints } from './nest-project.mts';
 import { fieldOf, listOf, objectOf, textOf } from '../../../../../shared/values/readers.mts';
 import { linterConfigs } from '../typed/config-types.mts';
-import { lintFixture } from '../typed/lint-fixture.mts';
+import { lintFixture } from '../../failure-messages/test-support/typed/lint-fixture.mts';
 import { nestScopeConfigFor } from './nest-scope.mts';
 import { checkoutModulePath as untypedCheckoutModulePath } from '../../../../../shared/paths/checkout-module.mts';
 

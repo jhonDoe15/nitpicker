@@ -11,7 +11,7 @@ import {
   type ImplementationState,
   type TsFunction,
 } from './implementations.mts';
-import { libraryKind, packageFromPath, type AsyncCheck } from './packages.mts';
+import { libraryKind, packageFromPath, type AsyncCheck } from './packages/packages.mts';
 import { lastOf } from '../../../../../../../shared/lists/lists.mts';
 
 type TsView = CallView<TypeScript.Identifier>;

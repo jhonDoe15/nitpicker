@@ -6,7 +6,7 @@ import {
   useGitFixtures,
 } from '../../../../core/diff/git/test-support/git-repository.mts';
 import { isSourceFile, resolveLayout } from '../../preset/layout.mts';
-import { configuredTargets, mutationTargets } from './runners/mutation-scope.mts';
+import { configuredTargets, mutationTargets } from './runners/scope/mutation-scope.mts';
 import { createQualityAreaAnalyzer as untypedCreateQualityAreaAnalyzer } from './analyzer.mts';
 import { testOptions } from '../test-runners/typed/test-options.mts';
 

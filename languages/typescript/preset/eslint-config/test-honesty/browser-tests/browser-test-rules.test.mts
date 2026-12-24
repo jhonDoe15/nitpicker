@@ -2,7 +2,7 @@ import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
 import { resolveLayout as untypedResolveLayout } from '../../../layout.mts';
 import { type ResolvedLayout, linterConfigs } from '../../typed/config-types.mts';
-import { lintFixture } from '../../typed/lint-fixture.mts';
+import { lintFixture } from '../../../failure-messages/test-support/typed/lint-fixture.mts';
 import { testHonestyConfigFor } from '../index.mts';
 
 const resolveLayout: () => ResolvedLayout = untypedResolveLayout;

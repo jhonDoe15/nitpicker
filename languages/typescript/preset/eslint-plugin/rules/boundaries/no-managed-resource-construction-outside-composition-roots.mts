@@ -5,7 +5,7 @@ import {
   compositionRootOptionsSchema,
   isCompositionRootFile,
   type CompositionRootOptions,
-} from './composition-root-files.mts';
+} from './composition/composition-root-files.mts';
 
 const MANAGED_SUFFIXES = [
   'Service',

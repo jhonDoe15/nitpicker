@@ -6,7 +6,7 @@ import { appendAll } from '../../../../../../shared/lists/lists.mts';
 import { valueKind } from './value-kinds.mts';
 import { concatOperands } from '../typed/node-views.mts';
 import { memberChain } from '../collections/costly-forms/repeated-runs.mts';
-import { outermostWrapper } from '../analysis/ancestry.mts';
+import { outermostWrapper } from '../analysis/ancestry/ancestry.mts';
 
 type MessageId = 'encodeHeader';
 

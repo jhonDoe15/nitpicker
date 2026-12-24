@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { resolveLayout as untypedResolveLayout } from '../../layout.mts';
 import { fieldOf, fieldsOf, listOf } from '../../../../../shared/values/readers.mts';
 import { type ResolvedLayout } from '../typed/config-types.mts';
-import { lintFixture } from '../typed/lint-fixture.mts';
+import { lintFixture } from '../../failure-messages/test-support/typed/lint-fixture.mts';
 import { ruleNamed } from '../typed/rule-views.mts';
 import { storyGlobs } from '../scope-support.mts';
 import { installReact, manifestWith, temporaryProjects } from './test-support/react-projects.mts';

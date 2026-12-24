@@ -241,7 +241,7 @@
       "rule": "nitpicker/no-process-access-outside-composition-root",
       "paths": [
         "languages/typescript/adapters/lint-engine/lint-engine.mts",
-        "languages/typescript/adapters/quality-areas/runners/tooling.mts"
+        "languages/typescript/adapters/quality-areas/runners/tool-process/tooling.mts"
       ],
       "reason": "Each starts a child tool process deep in an adapter that is handed only the run's added variables; the child must also inherit this process's environment."
     },
@@ -377,7 +377,7 @@
     {
       "rule": "nitpicker/no-self-recursion",
       "paths": [
-        "languages/typescript/preset/eslint-plugin/rules/request-inputs/bindings/text-sources.mts"
+        "languages/typescript/preset/eslint-plugin/rules/request-inputs/sources/text-sources.mts"
       ],
       "reason": "Where the parsed text comes from is followed through constants, members, calls and object literals, mirroring the engine; MAX_SOURCE_DEPTH bounds the depth."
     },

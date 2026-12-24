@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { descendants } from '../../../../../rules/loops/loop-shapes.mts';
+import { descendants } from '../../../../../rules/loops/shapes/loop-shapes.mts';
 import { callEffects } from '../../../../../rules/support/io-effects.mts';
 import { isInvariant, PLAIN_NODE_TYPES } from '../../../loops/invariants.mts';
 import type { WriteSite } from '../write-loop.mts';

@@ -12,7 +12,7 @@ import {
   type EnclosingLoop,
   type LoopNode,
   type VisitorKeys,
-} from '../loop-shapes.mts';
+} from '../shapes/loop-shapes.mts';
 import { bodyDeclaredNames, isConsumingCall, itemNames, referencedNames } from './loop-names.mts';
 
 const wordsOf: (name: string) => string[] = untypedWordsOf;

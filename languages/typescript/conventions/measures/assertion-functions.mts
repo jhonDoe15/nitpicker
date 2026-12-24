@@ -2,7 +2,7 @@ import type TypeScript from 'typescript';
 import { followedHelpers } from '../../../../shared/conventions/detect.mts';
 import { fieldOf, textsOf } from '../../../../shared/values/readers.mts';
 import { chainEnd } from '../../../../shared/traversal.mts';
-import { descendants, parsedSource } from '../typed/measure-views.mts';
+import { descendants, parsedSource } from './typescript-syntax.mts';
 
 type Ts = typeof TypeScript;
 type Node = TypeScript.Node;

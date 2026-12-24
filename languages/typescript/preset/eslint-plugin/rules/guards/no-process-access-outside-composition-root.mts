@@ -4,7 +4,7 @@ import {
   isProcessValue,
   wrapperTop,
 } from '../analysis/globals/process-values.mts';
-import { isCompositionRootFile } from '../boundaries/composition-root-files.mts';
+import { isCompositionRootFile } from '../boundaries/composition/composition-root-files.mts';
 import { mentionsEntryPoint } from '../modules/no-process-globals-outside-main-guard.mts';
 import { ancestorsOf } from '../typed/node-views.mts';
 import { allowsTestWrites } from '../modules/entry/test-environment-writes.mts';

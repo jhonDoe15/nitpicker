@@ -3,7 +3,8 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { PACKAGE_ROOT } from '../../../../core/tooling/tool-resolution.mts';
 import { writeFileTree } from '../test-support/file-tree.mts';
 import { realDirectoryMaker } from '../test-support/temporary-roots.mts';
-import { policyPath, runNodeTool } from './shared.mts';
+import { runNodeTool } from './shared.mts';
+import { policyPath } from './policy/policy-path.mts';
 
 const temporaryDirectory = realDirectoryMaker(afterAll);
 

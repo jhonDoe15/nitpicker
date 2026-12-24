@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { JSONSchema } from '@typescript-eslint/utils';
-import { compositionRootRegExp } from '../boundaries/composition-root-files.mts';
+import { compositionRootRegExp } from '../boundaries/composition/composition-root-files.mts';
 
 export type RootFileOptions = {
   readonly compositionRootPattern?: string;

@@ -1,7 +1,7 @@
 import type TypeScript from 'typescript';
 import { parentOf, ts } from '../typed/typescript-views.mts';
 import { nameOf } from '../request-inputs/bindings/import-bindings.mts';
-import { calleeName } from '../request-inputs/bindings/request-calls.mts';
+import { calleeName } from '../request-inputs/sources/request-calls.mts';
 
 const IDENTIFIER_WORDS = ['Id', 'Ids', 'Uuid', 'Guid', 'Key', 'Token', 'Code', 'Slug', 'Hash'];
 const IDENTIFIER_SUFFIX = [...IDENTIFIER_WORDS, 'Status', 'Type', 'Role', 'Kind'].join('|');
