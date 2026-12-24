@@ -91,6 +91,14 @@ type ModuleFinish = () => Findings;
 
 type LazyFacts = { readonly nullFacts: () => NullFacts; readonly startup: () => StartupFacts };
 
+function structureFindings({ reportRoot, projectRoot, ...context }: ModuleContext): Findings {
+  const limits = { ...fieldsOf(context['classLimits']), projectRoot };
+  return [
+    ...findingsFrom(readJavaStructureFindings, reportRoot, projectRoot, context['reactorRoot']),
+    ...findingsFrom(readClassLimitFindings, reportRoot, limits),
+  ];
+}
+
 function readModuleFindings(
   context: ModuleContext,
   crapLimit: unknown,
@@ -118,16 +126,8 @@ function readModuleFindings(
     ...findingsFrom(formatFindings, context),
     ...(skipped.has(CHECKSTYLE_SKIPPED) ? [] : findingsFrom(checkstyleFindings, context)),
     ...coverageFindings(context, { crapLimit, structureSkipped }),
-    ...(structureSkipped
-      ? []
-      : findingsFrom(readJavaStructureFindings, reportRoot, projectRoot, context['reactorRoot'])),
+    ...(structureSkipped ? [] : structureFindings(context)),
     ...findingsFrom(readDocCommentFindings, { projectRoot, manifest: context[MANIFEST], kotlin }),
-    ...(structureSkipped
-      ? []
-      : findingsFrom(readClassLimitFindings, reportRoot, {
-          ...fieldsOf(context['classLimits']),
-          projectRoot,
-        })),
     ...ifTested(context['jacoco'], (report) => branchFindings(context, report)),
     ...(kotlin ? findingsFrom(readKotlinFindings, context, crapLimit) : []),
     ...findingsFrom(readGuardFindings, {
