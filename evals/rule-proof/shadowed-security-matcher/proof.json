@@ -1,0 +1,43 @@
+{
+  "issue": 5014,
+  "language": "java",
+  "rules": ["SpringSecurityShadowedMatcher"],
+  "expect": "Reports an authorization rule that an earlier, broader rule of the same chain makes unreachable, with another access. Nothing where the narrower rule comes first, the HTTP methods differ, the access is the same or a path is not a literal or constant of the file. No wrong reports.",
+  "cases": [
+    {
+      "name": "catch-all-before-home",
+      "kind": "fix",
+      "repo": "https://github.com/JaimeNA/test",
+      "commit": "2bbe339f3f1a414d797b4f0d581c15d0c6f4d915",
+      "fixed": "26a79c162a8850e08178fca541f32d94d62be2e4",
+      "files": ["webapp/src/main/java/ar/edu/itba/paw/webapp/config/WebAuthConfig.java"],
+      "at": [
+        {
+          "file": "webapp/src/main/java/ar/edu/itba/paw/webapp/config/WebAuthConfig.java",
+          "lines": [41, 41]
+        }
+      ]
+    },
+    {
+      "name": "same-paths-two-roles",
+      "kind": "sample",
+      "repo": "https://github.com/WadeManuel/-Manage-car-sales",
+      "commit": "98285f077131c36594e367a9c36c90765bd1e8e1",
+      "files": ["SpringSecurityConfig.java"]
+    },
+    {
+      "name": "wildcard-before-subpath",
+      "kind": "sample",
+      "repo": "https://github.com/byam/waa-project-be",
+      "commit": "f92c2cf500d4b8ccecc342f633408a044a5242c5",
+      "files": ["src/main/java/edu/miu/waa/project/backend/config/SpringSecurityConfig.java"]
+    },
+    {
+      "name": "catch-all-first",
+      "kind": "sample",
+      "repo": "https://github.com/Nanthene-Elango/TalentTap_Job_Portal_Application",
+      "commit": "fa62f8c77b42ccf134bb824fb69e339f8e54b87a",
+      "files": ["TALENTTAP_BACKEND/src/main/java/com/talenttap/security/SecurityConfig.java"]
+    }
+  ]
+}
