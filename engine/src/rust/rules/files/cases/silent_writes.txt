@@ -1,0 +1,291 @@
+== a buffered writer
+use std::fs::File;
+use std::io::{BufWriter, Write};
+pub fn save(path: &str, rows: &[String]) -> std::io::Result<()> {
+    let mut file = BufWriter::new(File::create(path)?);
+    for row in rows {
+        writeln!(file, "{row}")?;
+    }
+    file.flush()
+}
+== a file that is wrapped under the same name
+use std::fs::File;
+use std::io::{BufWriter, Write};
+pub fn save(path: &str, rows: &[String]) -> std::io::Result<()> {
+    let file = File::create(path)?;
+    let mut file = BufWriter::with_capacity(1 << 16, file);
+    for row in rows {
+        writeln!(file, "{row}")?;
+    }
+    file.flush()
+}
+== a buffer that borrows the file
+use std::fs::File;
+use std::io::{BufWriter, Write};
+pub fn save(path: &str, rows: &[String]) -> std::io::Result<()> {
+    let mut file = File::create(path)?;
+    {
+        let mut out = BufWriter::new(&mut file);
+        for row in rows {
+            writeln!(out, "{row}")?;
+        }
+        out.flush()?;
+    }
+    file.sync_all()
+}
+== a line writer
+use std::fs::File;
+use std::io::{LineWriter, Write};
+pub fn save(path: &str, rows: &[String]) -> std::io::Result<()> {
+    let mut file = LineWriter::new(File::create(path)?);
+    rows.iter().try_for_each(|row| writeln!(file, "{row}"))
+}
+== a compressing writer collects its output
+use std::fs::File;
+use std::io::Write;
+pub fn save(path: &str, rows: &[String]) -> std::io::Result<()> {
+    let mut file = flate2::write::GzEncoder::new(File::create(path)?, flate2::Compression::fast());
+    for row in rows {
+        writeln!(file, "{row}")?;
+    }
+    file.finish()?;
+    Ok(())
+}
+== a CSV writer has its own buffer
+use std::fs::File;
+pub fn save(path: &str, rows: &[Row]) -> csv::Result<()> {
+    let mut out = csv::Writer::from_writer(File::create(path)?);
+    for row in rows {
+        out.serialize(row)?;
+    }
+    out.flush()?;
+    Ok(())
+}
+== text built first and written once
+use std::fmt::Write as _;
+use std::fs::File;
+use std::io::Write;
+pub fn save(path: &str, rows: &[String]) -> std::io::Result<()> {
+    let mut text = String::new();
+    for row in rows {
+        let _ = writeln!(text, "{row}");
+    }
+    let mut file = File::create(path)?;
+    file.write_all(text.as_bytes())
+}
+== bytes collected in a list
+use std::io::Write;
+pub fn save(path: &str, rows: &[String]) -> std::io::Result<()> {
+    let mut file = Vec::new();
+    for row in rows {
+        writeln!(file, "{row}")?;
+    }
+    std::fs::write(path, file)
+}
+== a few writes outside a loop
+use std::fs::File;
+use std::io::Write;
+pub fn save(path: &str, name: &str, size: u64) -> std::io::Result<()> {
+    let mut file = File::create(path)?;
+    writeln!(file, "name={name}")?;
+    writeln!(file, "size={size}")?;
+    file.write_all(b"end\n")
+}
+== a loop over a few written-out items
+use std::fs::File;
+use std::io::Write;
+const PARTS: [&str; 3] = ["a", "b", "c"];
+pub fn save(path: &str) -> std::io::Result<()> {
+    let mut file = File::create(path)?;
+    for part in PARTS {
+        writeln!(file, "{part}")?;
+    }
+    for part in ["d", "e"] {
+        writeln!(file, "{part}")?;
+    }
+    for at in 0..4 {
+        writeln!(file, "{at}")?;
+    }
+    Ok(())
+}
+== blocks of a stream
+use std::fs::File;
+use std::io::{Read, Write};
+pub fn copy(mut from: impl Read, to: &str) -> std::io::Result<()> {
+    let mut to = File::create(to)?;
+    let mut block = vec![0; 64 * 1024];
+    loop {
+        let count = from.read(&mut block)?;
+        if count == 0 {
+            return Ok(());
+        }
+        to.write_all(&block[..count])?;
+    }
+}
+== chunks of a download
+use tokio::io::AsyncWriteExt;
+pub async fn download(mut answer: reqwest::Response, to: &str) -> anyhow::Result<()> {
+    let mut file = tokio::fs::File::create(to).await?;
+    while let Some(chunk) = answer.chunk().await? {
+        file.write_all(&chunk).await?;
+    }
+    file.flush().await?;
+    Ok(())
+}
+== whole texts of unknown size
+use std::fs::File;
+use std::io::Write;
+pub fn join(paths: &[String], to: &str) -> std::io::Result<()> {
+    let mut out = File::create(to)?;
+    for path in paths {
+        let text = std::fs::read_to_string(path)?;
+        out.write_all(text.as_bytes())?;
+    }
+    Ok(())
+}
+== byte lists of unknown size
+use std::fs::File;
+use std::io::Write;
+pub fn join(parts: &[Vec<u8>], to: &str) -> std::io::Result<()> {
+    let mut out = File::create(to)?;
+    for part in parts {
+        out.write_all(part)?;
+    }
+    Ok(())
+}
+== a file opened again for every item gets one line
+use std::fs::OpenOptions;
+use std::io::Write;
+pub fn touch(paths: &[String]) -> std::io::Result<()> {
+    for path in paths {
+        let mut file = OpenOptions::new().append(true).create(true).open(path)?;
+        writeln!(file, "seen")?;
+    }
+    Ok(())
+}
+== a log that must be readable while the program waits
+use std::fs::File;
+use std::io::Write;
+use std::sync::mpsc::Receiver;
+pub fn log(events: Receiver<String>, path: &str) -> std::io::Result<()> {
+    let mut file = File::create(path)?;
+    while let Ok(event) = events.recv() {
+        writeln!(file, "{event}")?;
+    }
+    Ok(())
+}
+== a loop over a channel
+use std::fs::File;
+use std::io::Write;
+use std::sync::mpsc::Receiver;
+pub fn log(events: Receiver<String>, path: &str) -> std::io::Result<()> {
+    let mut file = File::create(path)?;
+    for event in events {
+        writeln!(file, "{event}")?;
+    }
+    Ok(())
+}
+== a sampler that sleeps between lines
+use std::fs::File;
+use std::io::Write;
+pub fn sample(path: &str, count: usize) -> std::io::Result<()> {
+    let mut file = File::create(path)?;
+    for _ in 0..count {
+        writeln!(file, "{}", load())?;
+        std::thread::sleep(PAUSE);
+    }
+    Ok(())
+}
+== events of a stream as they come
+use std::fs::File;
+use std::io::Write;
+pub async fn log(mut events: Events, path: &str) -> std::io::Result<()> {
+    let mut file = File::create(path)?;
+    while let Some(event) = events.next().await {
+        writeln!(file, "{event}")?;
+    }
+    Ok(())
+}
+== lines a person types
+use std::fs::File;
+use std::io::Write;
+pub fn record(path: &str) -> std::io::Result<()> {
+    let mut file = File::create(path)?;
+    for line in std::io::stdin().lines() {
+        writeln!(file, "{}", line?)?;
+    }
+    Ok(())
+}
+== every record is synced on purpose
+use std::fs::File;
+use std::io::Write;
+pub fn journal(path: &str, rows: &[String]) -> std::io::Result<()> {
+    let mut file = File::create(path)?;
+    for row in rows {
+        writeln!(file, "{row}")?;
+        file.sync_data()?;
+    }
+    Ok(())
+}
+== a journal line per call
+use std::fs::File;
+use std::io::Write;
+pub struct Journal { file: File }
+impl Journal {
+    pub fn add(&mut self, row: &str) -> std::io::Result<()> {
+        writeln!(self.file, "{row}")
+    }
+}
+== a field that holds a buffered file
+use std::fs::File;
+use std::io::{BufWriter, Write};
+pub struct Export { file: BufWriter<File> }
+impl Export {
+    pub fn rows(&mut self, rows: &[String]) -> std::io::Result<()> {
+        for row in rows {
+            writeln!(self.file, "{row}")?;
+        }
+        Ok(())
+    }
+}
+== an open writer of unknown kind
+use std::io::Write;
+pub fn write_rows(out: &mut impl Write, rows: &[String]) -> std::io::Result<()> {
+    for row in rows {
+        writeln!(out, "{row}")?;
+    }
+    Ok(())
+}
+== a helper gets a buffered file
+use std::fs::File;
+use std::io::{BufWriter, Write};
+fn write_rows(out: &mut impl Write, rows: &[String]) -> std::io::Result<()> {
+    rows.iter().try_for_each(|row| writeln!(out, "{row}"))
+}
+pub fn save(path: &str, rows: &[String]) -> std::io::Result<()> {
+    let mut file = BufWriter::new(File::create(path)?);
+    write_rows(&mut file, rows)?;
+    file.flush()
+}
+== a helper that buffers by itself
+use std::fs::File;
+use std::io::{BufWriter, Write};
+fn write_rows(out: impl Write, rows: &[String]) -> std::io::Result<()> {
+    let mut out = BufWriter::new(out);
+    for row in rows {
+        writeln!(out, "{row}")?;
+    }
+    out.flush()
+}
+pub fn save(path: &str, rows: &[String]) -> std::io::Result<()> {
+    write_rows(File::create(path)?, rows)
+}
+== a helper that writes once
+use std::fs::File;
+use std::io::Write;
+fn write_text(out: &mut impl Write, text: &str) -> std::io::Result<()> {
+    out.write_all(text.as_bytes())
+}
+pub fn save(path: &str, text: &str) -> std::io::Result<()> {
+    write_text(&mut File::create(path)?, text)
+}
