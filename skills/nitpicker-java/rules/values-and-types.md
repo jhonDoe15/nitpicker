@@ -125,7 +125,8 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
   in the copy (a lock, a cache, a counter, a listener list) is `transient` or named as such (`pmd/CopyMethodDropsField`).
 - Data and results: `record` for data, a `sealed interface` of records for an outcome, and an
   exhaustive `switch` expression over it, with no `default` (`pmd/ExhaustiveSwitchHasDefault`, also for
-  a pattern switch). A classic `switch` statement needs `default`.
+  a pattern switch). A classic `switch` statement needs `default`; let it throw. When you add an enum constant, add its
+  case to every `switch` over the enum (`repository-hygiene/new-member-hits-default`, report-only).
 - Enums: to sort the constants of one of your enums into two groups, classify every constant: a
   `switch` expression without `default`, or a field each constant declares (`PAID(true)`). Not
   `s == PAID || s == SHIPPED`, `Set.of(...).contains(s)` or a boolean `switch` with
