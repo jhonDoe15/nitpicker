@@ -1,5 +1,5 @@
 use super::sites::{IMPORTED, Site};
-use crate::context::calls::{Catch, Use};
+use crate::context::calls::{Catch, Constant, Use};
 use oxc_ast::AstKind;
 use oxc_ast::ast::{ArrowFunctionBody, BinaryOperator, BindingPattern, CallExpression, Expression};
 use oxc_ast::ast::{LogicalOperator, UnaryOperator};
@@ -87,7 +87,7 @@ fn property_name(site: &Site, span: oxc_span::Span) -> String {
     site.file.slice(span.start, span.end).trim_matches(['\'', '"', '`']).to_string()
 }
 
-fn constants<'a>(site: &Site<'_, 'a>, call: &CallExpression<'a>) -> Vec<Option<String>> {
+fn constants<'a>(site: &Site<'_, 'a>, call: &CallExpression<'a>) -> Vec<Option<Constant>> {
     call.arguments.iter().map(|argument| argument.as_expression().and_then(|value| site.constant(value))).collect()
 }
 
@@ -187,7 +187,7 @@ impl Walk {
         self.value(site, node);
     }
 
-    fn check(&mut self, against: Option<String>) {
+    fn check(&mut self, against: Option<Constant>) {
         self.uses.push(Use::Check { against });
     }
 

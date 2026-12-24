@@ -1,6 +1,7 @@
 //! The tree-sitter rules: `no-unknown-tree-sitter-field` (a field name the grammar does not define) and
 //! `require-tree-sitter-error-check` (a walk over children without a check for parser error nodes). Here: which
 //! module a statement loads and which grammar packages a module source or a `.wasm` name points to.
+mod converted;
 mod error_check;
 pub(crate) mod grammar;
 pub(crate) mod json;

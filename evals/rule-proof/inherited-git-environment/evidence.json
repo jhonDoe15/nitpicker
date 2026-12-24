@@ -75,7 +75,7 @@
           "rule": "nitpicker/hermetic-git-in-tests",
           "file": "test/update-safety.test.js",
           "line": 18,
-          "message": "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+          "message": "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
           "verdict": "unrelated"
         },
         {
@@ -107,7 +107,7 @@
           "rule": "nitpicker/hermetic-git-in-tests",
           "file": "test/update-safety.test.js",
           "line": 19,
-          "message": "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+          "message": "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
           "verdict": "unrelated"
         },
         {
@@ -131,7 +131,7 @@
           "rule": "nitpicker/hermetic-git-in-tests",
           "file": "test/update-safety.test.js",
           "line": 20,
-          "message": "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+          "message": "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
           "verdict": "unrelated"
         },
         {
@@ -155,7 +155,7 @@
           "rule": "nitpicker/hermetic-git-in-tests",
           "file": "test/update-safety.test.js",
           "line": 22,
-          "message": "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+          "message": "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
           "verdict": "unrelated"
         },
         {
@@ -299,7 +299,7 @@
           "rule": "nitpicker/hermetic-git-in-tests",
           "file": "test/update-safety.test.js",
           "line": 110,
-          "message": "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+          "message": "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
           "verdict": "unrelated"
         },
         {
@@ -355,7 +355,7 @@
           "rule": "nitpicker/hermetic-git-in-tests",
           "file": "test/update-safety.test.js",
           "line": 125,
-          "message": "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+          "message": "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
           "verdict": "unrelated"
         },
         {
@@ -403,7 +403,7 @@
           "rule": "nitpicker/hermetic-git-in-tests",
           "file": "test/update-safety.test.js",
           "line": 137,
-          "message": "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+          "message": "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
           "verdict": "unrelated"
         },
         {
@@ -467,7 +467,7 @@
           "rule": "nitpicker/hermetic-git-in-tests",
           "file": "test/update-safety.test.js",
           "line": 143,
-          "message": "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+          "message": "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
           "verdict": "unrelated"
         },
         {
@@ -553,7 +553,7 @@
           "rule": "nitpicker/hermetic-git-in-tests",
           "file": "apps/cli/src/features/ai/__tests__/ai-review.test.ts",
           "line": 13,
-          "message": "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+          "message": "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
           "verdict": "unrelated"
         },
         {
@@ -879,7 +879,7 @@
           "rule": "nitpicker/no-partial-output-assertion",
           "file": "scripts/r6-release.test.ts",
           "line": 68,
-          "message": "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+          "message": "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
           "verdict": "unrelated"
         },
         {
@@ -895,7 +895,7 @@
           "rule": "nitpicker/hermetic-git-in-tests",
           "file": "scripts/r6-release.test.ts",
           "line": 73,
-          "message": "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+          "message": "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.",
           "verdict": "unrelated"
         },
         {
@@ -991,7 +991,7 @@
           "rule": "nitpicker/no-partial-output-assertion",
           "file": "scripts/r6-release.test.ts",
           "line": 115,
-          "message": "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+          "message": "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
           "verdict": "unrelated"
         },
         {
@@ -999,7 +999,7 @@
           "rule": "nitpicker/no-partial-output-assertion",
           "file": "scripts/r6-release.test.ts",
           "line": 117,
-          "message": "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+          "message": "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
           "verdict": "unrelated"
         },
         {
@@ -1015,7 +1015,7 @@
           "rule": "nitpicker/no-partial-output-assertion",
           "file": "scripts/r6-release.test.ts",
           "line": 121,
-          "message": "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+          "message": "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
           "verdict": "unrelated"
         },
         {
@@ -1039,7 +1039,7 @@
           "rule": "nitpicker/no-partial-output-assertion",
           "file": "scripts/r6-release.test.ts",
           "line": 125,
-          "message": "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+          "message": "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
           "verdict": "unrelated"
         },
         {

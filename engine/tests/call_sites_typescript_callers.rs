@@ -240,3 +240,23 @@ fn lists_the_fields_no_caller_reads() {
         .collect();
     assert_eq!(listed, vec!["useOrders [\"retry\"]", "perhaps [\"b\"]", "later [\"b\"]", "plainMethod [\"a\",\"b\"]"]);
 }
+
+#[test]
+fn tells_enums_of_the_same_name_in_different_files_apart() {
+    let library = ("src/library.ts", LIBRARY.to_string());
+    let declared = "enum Mode { Default = 'NAME' }\n";
+    let caller = "import { empty } from './library';\nexport const chosen = () => empty('NAME') ?? Mode.Default;\n";
+    let own = ["one", "two", "three"].map(|name| (name, format!("{declared}{caller}").replace("NAME", name)));
+    let shared = ["one", "two", "three"].map(|name| {
+        let head = if name == "one" { "export enum Mode { Default = 'one' }\n" } else { "import { Mode } from './one';\n" };
+        (name, format!("{head}{caller}").replace("NAME", name))
+    });
+    let found = |folder_name: &str, callers: [(&str, String); 3]| {
+        let paths = callers.map(|(name, text)| (format!("src/{name}.ts"), text));
+        let mut files = vec![library.clone()];
+        files.extend(paths.iter().map(|(name, text)| (name.as_str(), text.clone())));
+        steps(&facts(&folder(folder_name), &files, ""))
+    };
+    assert!(found("own-enums", own).is_empty());
+    assert_eq!(found("shared-enum", shared), vec!["empty Mode.Default"]);
+}

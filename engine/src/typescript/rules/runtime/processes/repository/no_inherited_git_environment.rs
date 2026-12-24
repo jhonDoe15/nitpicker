@@ -1,7 +1,8 @@
 //! `no-inherited-git-environment`: git run in another folder with the caller's `GIT_` variables, which make it act on
 //! the caller's repository instead.
+use super::git_cleaning::{cleans_environment, cleans_process};
 use super::git_command::of_list;
-use crate::git_commands::{GitCommand, Verdict, handles_git_variables, is_git, of_line};
+use crate::git_commands::{GitCommand, Verdict, is_git, of_line};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::runtime::child_heaps::child_calls::static_text;
@@ -71,7 +72,7 @@ fn property<'v>(object: Node<'v>, name: &str) -> Option<Node<'v>> {
     })
 }
 
-fn is_process_member(node: Node, member: &str) -> bool {
+pub fn is_process_member(node: Node, member: &str) -> bool {
     node.is("MemberExpression")
         && node.node("object").and_then(|object| object.name()).as_deref() == Some("process")
         && node.node("property").and_then(|property| property.name()).as_deref() == Some(member)
@@ -124,7 +125,7 @@ fn moves_with_inherited_environment<'v>(env: Env<'_, '_, 'v>, run: &Run<'v>) -> 
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let source = context.file.text;
-    if !source.contains("git") || handles_git_variables(source) {
+    if !source.contains("git") {
         return;
     }
     let temporary = TEMPORARY_FOLDER.is_match(source);
@@ -143,9 +144,14 @@ pub fn check(context: &mut Context) {
             Verdict::Unknown => temporary,
             Verdict::Reads => false,
         };
-        if changes && moves_with_inherited_environment(env, &run) {
+        let given = env.resolve_constant(run.options).filter(|options| options.is("ObjectExpression"));
+        let given = given.and_then(|options| property(options, "env")).and_then(|entry| entry.node("value"));
+        if changes && moves_with_inherited_environment(env, &run) && !cleans_environment(env, call, given) {
             found.push((call.start(), call.end()));
         }
+    }
+    if found.is_empty() || cleans_process(env, view.program()) {
+        return;
     }
     for (start, end) in found {
         context.report_range(RULE, start, Some(end), MESSAGE.to_string());
