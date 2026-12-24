@@ -133,3 +133,32 @@ describe('domain rules on Go imports', () => {
     expect(goDomainFindings({ files: [file(ORDER)], usages: [named] }, MODULE)).toEqual([]);
   });
 });
+
+describe('imports a domain file makes without naming anything from them', () => {
+  function importing(entries: readonly { path: string; name: string }[]) {
+    return goDomainFindings(
+      {
+        files: [file(ORDER)],
+        usages: [{ ...usage(ORDER, []), imports: entries.map((entry) => ({ ...entry, line: 3 })) }],
+      },
+      MODULE,
+    );
+  }
+
+  it('names an adapter package by its alias', () => {
+    const [finding] = importing([{ path: `${MODULE}/adapters/postgres`, name: 'store' }]);
+    expect(finding?.message).toBe(
+      'Have order.go depend on a port the domain declares, not on adapter code: it uses package store from example.com/shop/adapters/postgres. Declare the interface order.go needs in the domain, implement it in the adapter, and let the composition root pass the implementation in. If this is intended, add {"rule":"coupling/domain-imports-adapter","paths":["internal/orders/domain/order.go"],"reason":"..."} to "exceptions" in nitpicker.config.json.',
+    );
+  });
+
+  it('reports a client library that is only loaded for its side effect', () => {
+    expect(rows(importing([{ path: 'github.com/lib/pq', name: '_' }]))).toEqual([
+      `domain-imports-client ${ORDER} library:github.com/lib/pq`,
+    ]);
+  });
+
+  it('leaves the root package of the module alone', () => {
+    expect(importing([{ path: MODULE, name: '' }])).toEqual([]);
+  });
+});
