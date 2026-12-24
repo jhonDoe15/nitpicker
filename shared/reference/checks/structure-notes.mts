@@ -152,6 +152,11 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'It passes on an empty test database and fails on deploy as soon as the table has a row.',
     'Give the column a `DEFAULT`, or add it nullable, fill it and then set `NOT NULL`.',
   ],
+  'test-asserts-a-mock': [
+    'A Java test whose every assertion reads what a mock returns.',
+    'The mock answers from its stubbing or its defaults, so the test passes whatever the code under test does.',
+    'Assert what production code returned or changed; mock only its collaborators.',
+  ],
   'foreign-key-index': [
     'A foreign key a migration (SQL, Liquibase or Alembic) or an sqlc schema file adds, or a Prisma relation, with no index that starts with its columns, in a project that does not use MySQL or MariaDB.',
     'PostgreSQL does not index a foreign-key column by itself, so deleting a referenced row and every join or lookup by the column scan the whole table.',
@@ -251,6 +256,11 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'A TypeScript union that writes out the strings of a constant array, `Set` or string enum, or a Java string list that writes out the constants of an enum, when one file can see the other.',
     'A value added to one of the two is silently missing from the other.',
     'Derive one from the other: `type Role = (typeof ROLES)[number]`, or build the Java list from `values()`.',
+  ],
+  'restated-schema': [
+    'A TypeScript interface or object type that writes out, field by field, what a zod schema of the same name and package already infers.',
+    'A field added to one of the two is missing from the other, and an added optional field does not stop the build.',
+    'Declare the type from the schema: `type User = z.infer<typeof userSchema>`.',
   ],
   'helper-copy': [
     'A small function written again under another name or in another package, with the same body, parameter types and free names as one it can call.',

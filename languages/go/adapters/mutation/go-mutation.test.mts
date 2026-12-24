@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createGoAnalyzers, GO_MUTATION_ANALYZER_NAME } from '../go-analyzer.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 import { readMutationFindings } from '../typed/go-run-readers.mts';
-import { packagesOf, runMutant, runnersOf } from './mutation-run.mts';
+import { baselineRun, packagesOf, runMutant, runnersOf, testersOf } from './mutation-run.mts';
 import { createGoContext } from '../go-steps.mts';
 import { onChangedLine } from './mutation-scope.mts';
 
@@ -303,5 +303,31 @@ describe('packages of a module', () => {
       spawn,
     });
     expect([...files.keys()]).toEqual(['main.go']);
+  });
+});
+
+describe('a go command that prints nothing', () => {
+  function silent() {
+    const projectRoot = snapshot([]).projectRoot;
+    const context = createGoContext({ projectRoot, reportRoot: projectRoot, environment: {} });
+    return { ...context, spawn: () => ({ status: 0 }) };
+  }
+
+  it('lists no package and no tester', () => {
+    expect([...packagesOf(silent()).files]).toEqual([]);
+    expect([...testersOf(silent())]).toEqual([]);
+  });
+
+  it('records no failing package and no time for the baseline run', () => {
+    expect(baselineRun(silent(), { packages: [] })).toEqual({
+      failing: new Set(),
+      seconds: new Map(),
+      profile: undefined,
+    });
+  });
+
+  it('counts a package event that names no package', () => {
+    const context = { ...silent(), spawn: () => ({ status: 0, stdout: '{"Action":"pass"}' }) };
+    expect(baselineRun(context, { packages: [] }).seconds).toEqual(new Map([['', 0]]));
   });
 });

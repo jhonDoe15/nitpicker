@@ -110,7 +110,7 @@ describe('go mod tidy findings', () => {
 });
 
 describe('running go mod tidy', () => {
-  function runTidy(result: { status: number; stdout: string }) {
+  function runTidy(result: { status: number; stdout?: string }) {
     const reportRoot = mkdtempSync(path.join(root, 'run-'));
     tidy(createGoContext({ projectRoot: root, reportRoot, environment: {}, spawn: () => result }));
     return readFileSync(path.join(reportRoot, 'tidy.diff'), 'utf8');
@@ -122,6 +122,10 @@ describe('running go mod tidy', () => {
 
   it('fails when it exits with an error instead of a diff', () => {
     expect(() => runTidy({ status: 1, stdout: 'go: no module' })).toThrow('go mod exited 1');
+  });
+
+  it('keeps an empty diff when go mod tidy prints nothing', () => {
+    expect(runTidy({ status: 0 })).toBe('');
   });
 
   it('reads a go.mod difference that no other file follows', () => {
