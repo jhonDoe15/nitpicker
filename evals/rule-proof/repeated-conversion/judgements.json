@@ -1,0 +1,34 @@
+{
+  "3e2807668b14": {
+    "verdict": "true",
+    "reason": "Two controllers each hold a private method that copies the same five fields of the create request into a new consumer."
+  },
+  "2ca449622b27": {
+    "verdict": "true",
+    "reason": "Two controllers each hold a private method that copies the same five fields of the create request into a new consumer."
+  },
+  "8e687ad4d701": {
+    "verdict": "true",
+    "reason": "The post and single page services each hold a private method that copies the same three fields of a user into a contributor."
+  },
+  "35e9fc144335": {
+    "verdict": "true",
+    "reason": "The post and single page services each hold a private method that copies the same three fields of a user into a contributor."
+  },
+  "d98d48a5f9ba": {
+    "verdict": "true",
+    "reason": "The service passes the same three getters of the application currency to the constructor that the static factory on MonetaryCurrency already calls; that type is public and the service already uses it."
+  },
+  "e520610f15e9": {
+    "verdict": "true",
+    "reason": "The seeded method writes the seven fields the static builder method beside it writes."
+  },
+  "efd5e69ed1cd": {
+    "verdict": "true",
+    "reason": "The post and single page services each hold a private method that builds the same four counter values into stats."
+  },
+  "89e9044b89cf": {
+    "verdict": "true",
+    "reason": "The post and single page services each hold a private method that builds the same four counter values into stats."
+  }
+}

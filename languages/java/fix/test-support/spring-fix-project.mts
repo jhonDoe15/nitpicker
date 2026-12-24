@@ -8,6 +8,7 @@ import { callUntyped, findingsOf } from '../../adapters/typed/java-values.mts';
 import type { JavaFinding } from '../../adapters/typed/java-values.mts';
 import { readSpringConfigFindings } from '../../adapters/spring/java-spring.mts';
 import { JVM_RECIPES } from '../recipes/jvm-recipes.mts';
+import { directWriter } from '../../../../core/fix/engine/writer.mts';
 
 const ACCEPTED = /\.(?:java|kt|properties|ya?ml)$/u;
 const SOURCE_ROOTS = ['src/main/java', 'src/main/kotlin'];
@@ -43,6 +44,7 @@ export function springFix({
   writeFiles(root, files);
   const result = runRecipes({
     projectRoot: root,
+    writer: directWriter(root),
     files: changed.map((name) => ({ path: name })),
     recipes: recipeSpecs(JVM_RECIPES),
     preset,

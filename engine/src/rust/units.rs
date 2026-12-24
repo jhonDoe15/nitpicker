@@ -59,6 +59,7 @@ pub const GRAMMAR: Grammar = Grammar {
     parameter_type: "type",
     parameters: &[("parameter", Part::Field("pattern")), ("self_parameter", Part::This)],
     declares: &[("let_declaration", "pattern"), ("parameter", "pattern"), ("for_expression", "pattern"), ("let_condition", "pattern"), ("match_pattern", ""), ("closure_parameters", "")],
+    pattern_type: Some("type"),
     identifier: "identifier",
     fold: Fold::Words,
     quotes: &['"', '\'', '`'],

@@ -4,7 +4,7 @@ import { allOf } from '../../../edits/plans.mts';
 import { importingName } from '../../../edits/imports.mts';
 import { replacing } from '../../../support/ranges.mts';
 import { isInvariant } from '../../loops/invariants.mts';
-import type { LoopCall } from '../../loops/loop-call.mts';
+import type { LoopCall } from '../../loops/call/statements.mts';
 import type { OrmCall } from '../../orm/orm-call.mts';
 import { CHUNK, pickNames } from '../text.mts';
 import { typeormWrite } from './typeorm-write.mts';

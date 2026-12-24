@@ -181,3 +181,29 @@ describe('a base config without a test runner', () => {
     expect(fieldOf(fieldOf(setup, 'headPolicy'), 'tools')).toEqual(headPolicy.tools);
   });
 });
+
+describe('the notice for a base runner that is not installed', () => {
+  it.each([
+    [
+      'no head runner is known',
+      {},
+      { tools: { tests: {} } },
+      'The base runs its tests with Jest and the head with undefined, but jest is not installed, ' +
+        'so coverage and CRAP are not compared on this change.',
+    ],
+    [
+      'the head names a runner nitpicker does not know',
+      { headPolicy: { tools: { tests: { runner: 'jest' } } } },
+      { tools: { tests: { runner: 'tap' } } },
+      'The base runs its tests with Jest and the head with undefined, but jest is not installed, ' +
+        'so coverage and CRAP are not compared on this change.',
+    ],
+  ])('says so when %s', (_name, setup, headPolicy, message) => {
+    const baseProjectRoot = projectWith(JEST_BASE);
+    const liveProjectRoot = projectWith({ 'package.json': '{}' });
+
+    const { warnings } = baseSetup(setup, { headPolicy, baseProjectRoot, liveProjectRoot });
+
+    expect(warnings).toEqual([message]);
+  });
+});

@@ -89,4 +89,12 @@ describe('TypeScript folder depth', () => {
       }),
     ).toEqual([]);
   });
+
+  it('words a limit other than one in the plural', () => {
+    write(['src/main/features/a/domain/x/y/z/w.ts']);
+
+    expect(depthFindings({ thresholds: { folderDepth: 2 } })[0]?.message).toBe(
+      'Folder is 3 levels below features/<feature>/<layer>/ (limit 2). Keep files at most 2 folders below it, or move them into a feature of their own. If this is intended, add {"rule":"folder-depth-limit","paths":["src/main/features/a/domain/x/y/z/**"],"reason":"..."} to "exceptions" in nitpicker.config.json.',
+    );
+  });
 });

@@ -152,3 +152,53 @@ describe('readJestConfig', () => {
     );
   });
 });
+
+describe('what jest --showConfig is given and says', () => {
+  const failing = { 'node_modules/jest/package.json': '{ "name": "jest" }' };
+
+  it('reads a config option written with an equals sign', () => {
+    expect(jestConfigFile('/nowhere', runnerCommand('jest --config=a.json', 'jest'))).toBe(
+      'a.json',
+    );
+  });
+
+  it('reports the exit code alone when jest prints no error', () => {
+    const root = projectWith(
+      { ...failing, 'node_modules/jest/bin/jest.js': 'process.exit(1);\n' },
+      { jest: false },
+    );
+
+    expect(readJestConfig({ projectRoot: root })).toEqual({
+      failure: 'jest --showConfig exited with code 1',
+    });
+  });
+
+  it('stops a jest that does not finish in time', () => {
+    const root = projectWith(
+      { ...failing, 'node_modules/jest/bin/jest.js': 'setInterval(() => {}, 1000);\n' },
+      { jest: false },
+    );
+
+    expect(readJestConfig({ projectRoot: root, timeoutMs: 200 })).toEqual({
+      failure: 'it did not finish within 200 ms',
+    });
+  });
+
+  it('reports why jest could not be started', () => {
+    const root = projectWith({});
+    const missing = path.join(root, 'absent');
+
+    expect(readJestConfig({ projectRoot: missing, liveProjectRoot: root })).toEqual({
+      failure: `spawnSync ${process.execPath} ENOENT`,
+    });
+  });
+
+  it('reports a launcher that nitpicker does not know', () => {
+    const root = projectWith({}, { jest: false });
+    const command = { environment: {}, nodeArguments: [], arguments_: [], launcher: 'other' };
+
+    expect(readJestConfig({ projectRoot: root, command })).toEqual({
+      failure: 'Unknown Jest launcher: other',
+    });
+  });
+});

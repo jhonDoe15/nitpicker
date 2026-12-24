@@ -26,7 +26,7 @@ the allowed form and the `exceptions` entry that lifts it.
   undercounted. A record over `classFields` gets its own message (components, not fields). A kotlin-preset project gets the class limits for its `.java`
   files; Kotlin classes are not measured.
 - **Forwarders.** An `@Override` method whose whole body calls the method of the same name on another object with the
-  same arguments in the same order does not count toward `class-methods-limit`, so a decorator of a large interface is
+  same arguments in the same order does not count toward `class-methods-limit` or the `file-lines-limit` of its file, so a decorator of a large interface is
   not split for them. A method that calls another method, reorders arguments or does anything more still counts.
 - **Package depth.** The root package is the longest package prefix all main and test code of the
   base shares, so adding a package outside it (`db/migration`, the default package) moves nothing:

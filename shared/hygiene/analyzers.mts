@@ -4,6 +4,7 @@ import { importClosure } from '../import-closure.mts';
 import { byText } from '../text-order/by-text.mts';
 import { REPOSITORY_HYGIENE_TOOL } from './files/repository-files.mts';
 import { REPOSITORY_INPUTS } from '../input-sets/inputs.mts';
+import { layerReportsDigest, layersFolder, TEST_LAYERS_VARIABLE } from './layers/layer-reports.mts';
 import type { CheckAnalyzer, CheckAnalyzerOptions, InvocationContext } from './check-types.mts';
 
 const sharedRoot = path.resolve(import.meta.dirname, '..');
@@ -74,8 +75,23 @@ export function createCheckAnalyzer({
   };
 }
 
+function testLayersToken(policyRoot: string): string {
+  const folder = layersFolder(policyRoot, process.env[TEST_LAYERS_VARIABLE]);
+  return folder === undefined ? '' : layerReportsDigest(folder);
+}
+
 function comparedBase({ snapshot, baselineRoot }: InvocationContext): string[] {
   return snapshot === 'head' && baselineRoot !== undefined ? ['--baseline-root', baselineRoot] : [];
+}
+
+function hygieneArguments(context: InvocationContext): string[] {
+  const { snapshot, projectRoot, liveProjectRoot = projectRoot } = context;
+  return [
+    ...comparedBase(context),
+    ...(snapshot === 'base' || !process.env[TEST_LAYERS_VARIABLE]
+      ? []
+      : ['--live-root', liveProjectRoot]),
+  ];
 }
 
 export function createHygieneAnalyzers(entryPath: string): CheckAnalyzer[] {
@@ -85,8 +101,9 @@ export function createHygieneAnalyzers(entryPath: string): CheckAnalyzer[] {
       command: 'hygiene',
       runner: HYGIENE_RUNNER,
       entryPath,
-      extraArguments: comparedBase,
+      extraArguments: hygieneArguments,
       inputs: REPOSITORY_INPUTS,
+      environmentToken: testLayersToken,
     }),
   ];
 }

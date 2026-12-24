@@ -158,7 +158,7 @@ export function relevantSiblingFiles(request: SiblingRequest): string[] {
     [projectRoot, ...packages.map(({ dir }) => dir)].filter((dir) => isWithin(dir, projectRoot)),
   );
   function reaches(file: string): boolean {
-    return [...(imported.get(file) ?? [])].some((dir) => reached.has(dir));
+    return [...new Set(imported.get(file))].some((dir) => reached.has(dir));
   }
   growReach({
     reexporting: files.filter((candidate) => scans.get(candidate)?.reexports === true),

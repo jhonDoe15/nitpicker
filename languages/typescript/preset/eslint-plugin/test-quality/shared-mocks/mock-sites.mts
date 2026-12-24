@@ -48,14 +48,13 @@ function runnerCall(apis: RunnerApis, node: TSESTree.Node, lists: Lists): boolea
 }
 
 function chainRoot(node: TSESTree.Node): TSESTree.Node {
-  const links = chainOf<TSESTree.Node>(node, (current) =>
+  return chainOf<TSESTree.Node>(node, (current) =>
     current.type === AST_NODE_TYPES.CallExpression &&
     current.callee.type === AST_NODE_TYPES.MemberExpression &&
     current.callee.object.type === AST_NODE_TYPES.CallExpression
       ? current.callee.object
       : undefined,
-  );
-  return links.at(-1) ?? node;
+  ).reduce((_, link) => link, node);
 }
 
 export function isMockCreation(apis: RunnerApis, node: TSESTree.Node | undefined): boolean {
@@ -83,15 +82,14 @@ export function clearsEveryMock(apis: RunnerApis, node: TSESTree.CallExpression)
 }
 
 function withoutTypes(node: TSESTree.Node): TSESTree.Node {
-  const links = chainOf(node, (current) =>
+  return chainOf(node, (current) =>
     current.type === AST_NODE_TYPES.TSAsExpression ||
     current.type === AST_NODE_TYPES.TSNonNullExpression ||
     current.type === AST_NODE_TYPES.TSSatisfiesExpression ||
     current.type === AST_NODE_TYPES.TSTypeAssertion
       ? current.expression
       : undefined,
-  );
-  return links.at(-1) ?? node;
+  ).reduce((_, link) => link, node);
 }
 
 function unwrapMocked(apis: RunnerApis, wrapped: TSESTree.Node): TSESTree.Node {

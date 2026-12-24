@@ -12,6 +12,7 @@ import {
   UNSAFE_ANY_RULES,
   UNTYPED_JAVASCRIPT_RULES,
   untypedJavascriptConfig,
+  loadTypeScript,
   type JavascriptLayout,
 } from './untyped-javascript.mts';
 import { resolveHeadPolicy as untypedResolveHeadPolicy } from '../../head-policy.mts';
@@ -357,5 +358,11 @@ describe('untypedJavascriptConfig', () => {
     );
 
     expect(entry.ignores).toBeUndefined();
+  });
+});
+
+describe('the TypeScript API behind untyped JavaScript', () => {
+  it('fails loudly when the selected file is not the API', () => {
+    expect(() => loadTypeScript('node:path')).toThrow('The selected TypeScript API does not load.');
   });
 });

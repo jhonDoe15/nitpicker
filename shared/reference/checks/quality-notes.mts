@@ -101,4 +101,9 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     "The value costs a type, the code that builds it and a reader's attention, and a result that carries an error hides a failure that every caller ignores.",
     'Stop building the value, or make the callers handle what it says.',
   ],
+  'only-end-to-end-covered': [
+    'A line that end-to-end tests run, that unit or integration coverage measures, and that neither runs. Read from the reports in `NITPICKER_TEST_LAYERS`; without it the rule does nothing.',
+    'End-to-end tests fail late and point at no particular line, so a mistake there costs more to find than in a unit or integration test.',
+    'Cover the behaviour in a unit or integration test where one can check it; keep the end-to-end test for what only the whole system shows.',
+  ],
 };

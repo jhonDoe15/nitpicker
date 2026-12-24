@@ -35,10 +35,17 @@ function entriesOf(entry: PackagesInfo['packages'][number], listed: Listed, layo
   return { entries: index, unmapped: index.length === 0 && library };
 }
 
+type ModelPackage = {
+  readonly name: string;
+  readonly dir: string;
+  readonly entries: readonly string[];
+  readonly unmapped: boolean;
+};
+
 export function modelPackages(
   files: readonly string[],
   { projectRoot, packagesInfo, layout }: Omit<Request, 'environment'>,
-) {
+): ModelPackage[] {
   return packagesInfo.packages.flatMap((entry) => {
     const dir = toPosix(path.relative(projectRoot, entry.dir));
     if (dir === '..' || dir.startsWith('../')) {

@@ -99,3 +99,12 @@ describe('emptySourcesErrors', () => {
     expect(emptySourcesErrors({}, project({ 'src/a.ts': CODE }), { headPolicy: {} })).toEqual([]);
   });
 });
+
+describe('emptySourcesMessage without a head policy', () => {
+  it('looks under the default source root', () => {
+    expect(emptySourcesMessage({}, project({ 'package.json': '{}' }), undefined)).toBe(
+      'No TypeScript or JavaScript files under src; nothing was analyzed. ' +
+        'Set "layout.sourceRoots" to the folders that hold the code.',
+    );
+  });
+});

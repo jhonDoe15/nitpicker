@@ -3,6 +3,6 @@
   "version": "1.0.0",
   "private": true,
   "devDependencies": {
-    "storybook": "^8.0.0"
+    "storybook": "^8.6.20"
   }
 }

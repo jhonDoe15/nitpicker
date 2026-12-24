@@ -13,6 +13,10 @@ import {
 const RULE = 'near-duplicate';
 const TOP = 'src/toolbar/align-top.ts';
 const BOTTOM = 'src/toolbar/align-bottom.ts';
+const GENERIC =
+  'Extract one function for both types, generic or over a shared trait or supertype, and call it from both places. Pass in what it cannot get from the type, such as a constructor.';
+const PARAMETER =
+  'Extract one function that takes the differing values as parameters, and call it from both places.';
 const RENDER = "import { render, type Element } from '../render';";
 
 function align(name: string, side: string, renderImport = RENDER) {
@@ -75,6 +79,31 @@ describe('near-duplicate in TypeScript and JavaScript', () => {
         'to "exceptions" in nitpicker.config.json.',
       ].join(' '),
     );
+  });
+
+  it.each([
+    ['an annotation', 'const found: NAME[] = [];', '1 type (Alpha[] / Beta[])', GENERIC],
+    ['a class it creates', 'const found = [new NAME()];', '1 value (Alpha / Beta)', PARAMETER],
+    ['both', 'const found = new NAME(); let last: NAME;', '1 type (Alpha / Beta)', GENERIC],
+  ])('fits its advice to copies that differ in %s', (_, declaration, difference, advice) => {
+    const load = (name: string) =>
+      source(
+        `export function load${name}(rows: Rows, log: Log) {`,
+        `  ${declaration.replaceAll('NAME', name)}`,
+        '  for (const row of rows.visible(log)) {',
+        '    log.write(row.id, row.owner, found);',
+        '  }',
+        '  return log.close(found, rows.size);',
+        '}',
+      );
+    const found = nearDuplicates({ 'src/z.ts': load('Alpha'), 'src/a.ts': load('Beta') });
+
+    expect(found.map(({ message }) => message)).toEqual([
+      [
+        `loadAlpha is a copy of loadBeta (src/a.ts:1) apart from ${difference}. ${advice}`,
+        `If this is intended, add ${exceptionFor(RULE, 'src/z.ts')} to "exceptions" in nitpicker.config.json.`,
+      ].join(' '),
+    ]);
   });
 
   it('reports a copy only once it is new, not one the base already had', () => {

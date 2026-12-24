@@ -59,9 +59,8 @@ function pathUnderRoot(modulePath: string, sourceRoot: string): string {
 
 function componentName(modulePath: string, sourceRoot: string): string {
   const relativePath = pathUnderRoot(modulePath, sourceRoot);
-  return relativePath.includes('/')
-    ? (relativePath.split('/')[0] ?? ROOT_COMPONENT)
-    : ROOT_COMPONENT;
+  const separator = relativePath.indexOf('/');
+  return separator === -1 ? ROOT_COMPONENT : relativePath.slice(0, separator);
 }
 
 function isProductionModule(

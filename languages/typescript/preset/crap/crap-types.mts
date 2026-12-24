@@ -13,7 +13,7 @@ export type BranchUnit = { readonly span: Span; readonly hits: readonly number[]
 
 export type FunctionEntry = {
   readonly span: Span;
-  readonly spanSource: string;
+  readonly spanSource: 'loc' | 'decl' | 'line';
   readonly name?: string;
   readonly declarationStart?: Position;
 };

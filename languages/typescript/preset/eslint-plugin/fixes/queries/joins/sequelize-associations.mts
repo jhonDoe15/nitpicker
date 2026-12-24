@@ -33,18 +33,20 @@ function callAssociation(node: TypeScript.Node): Association | undefined {
   return name === undefined ? undefined : { owner: node.expression.expression.text, name };
 }
 
+function isHasManyDecorator({ expression }: TypeScript.Decorator): boolean {
+  return (
+    ts.isCallExpression(expression) &&
+    ts.isIdentifier(expression.expression) &&
+    expression.expression.text === 'HasMany'
+  );
+}
+
 function decoratorAssociation(node: TypeScript.Node): Association | undefined {
-  const owner = ts.isPropertyDeclaration(node) ? node.parent : undefined;
-  const hasMany =
-    ts.isPropertyDeclaration(node) &&
-    ts.canHaveDecorators(node) &&
-    (ts.getDecorators(node) ?? []).some(
-      (decorator) =>
-        ts.isCallExpression(decorator.expression) &&
-        ts.isIdentifier(decorator.expression.expression) &&
-        decorator.expression.expression.text === 'HasMany',
-    );
-  const name = owner !== undefined && ts.isClassLike(owner) ? owner.name?.text : undefined;
+  if (!ts.isPropertyDeclaration(node)) {
+    return undefined;
+  }
+  const hasMany = (ts.getDecorators(node) ?? []).some(isHasManyDecorator);
+  const name = node.parent.name?.text;
   return hasMany && name !== undefined ? { owner: name, name: node.name.getText() } : undefined;
 }
 

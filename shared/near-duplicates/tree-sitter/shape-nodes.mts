@@ -1,4 +1,5 @@
 import type { Node } from 'web-tree-sitter';
+import { withSnippet } from '../unit-parts.mts';
 import type { Converted, PlacedNode, ShapeFields, ShapeNode } from './shape-types.mts';
 
 export const NONE: ShapeNode = Object.freeze({ kind: 'none', children: Object.freeze([]) });
@@ -45,7 +46,11 @@ export function at(
 }
 
 export function opaque(kind: string, source: Node): PlacedNode {
-  return at({ kind, value: `${source.type}:${source.text.replaceAll(/\s+/gu, ' ')}` }, source);
+  const node = at(
+    { kind, value: `${source.type}:${source.text.replaceAll(/\s+/gu, ' ')}` },
+    source,
+  );
+  return withSnippet(node, source.text);
 }
 
 export function literal(

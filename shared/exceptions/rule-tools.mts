@@ -100,6 +100,7 @@ const RULE_TOOLS = new Map<string, string[]>([
   [RULE_IDS.helperCopy, [STRUCTURE_TOOL]],
   [RULE_IDS.restatedSchema, [STRUCTURE_TOOL]],
   [RULE_IDS.repeatedCondition, [STRUCTURE_TOOL]],
+  [RULE_IDS.repeatedConversion, [STRUCTURE_TOOL]],
   [RULE_IDS.listItemFetch, [STRUCTURE_TOOL]],
   [RULE_IDS.conflictingDefault, [STRUCTURE_TOOL]],
   [RULE_IDS.redefinedLibraryComponent, [STRUCTURE_TOOL]],

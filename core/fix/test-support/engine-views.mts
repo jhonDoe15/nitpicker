@@ -96,7 +96,7 @@ type RunOptions = {
   readonly preset: string;
   readonly selectedRules: readonly string[] | undefined;
   readonly accepts: (name: string) => boolean;
-  readonly writer?: FixWriter | undefined;
+  readonly writer: FixWriter;
   readonly inputs: unknown;
 };
 

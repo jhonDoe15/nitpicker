@@ -41,18 +41,18 @@ function importedName(context: Context, node: TSESTree.Identifier): string | und
     : undefined;
 }
 
-function isPathBuilderCall(context: Context, call: TSESTree.CallExpression): boolean {
-  const { callee } = call;
-  if (callee.type === AST_NODE_TYPES.Identifier) {
-    const source = importSource(context, callee);
-    const name = importedName(context, callee);
-    return (
-      source !== undefined &&
-      PATH_MODULES.has(source) &&
-      name !== undefined &&
-      PATH_BUILDERS.has(name)
-    );
-  }
+function isImportedBuilder(context: Context, callee: TSESTree.Identifier): boolean {
+  const source = importSource(context, callee);
+  const name = importedName(context, callee);
+  return (
+    source !== undefined &&
+    PATH_MODULES.has(source) &&
+    name !== undefined &&
+    PATH_BUILDERS.has(name)
+  );
+}
+
+function isModuleBuilder(context: Context, callee: TSESTree.Expression): boolean {
   if (
     callee.type !== AST_NODE_TYPES.MemberExpression ||
     callee.computed ||
@@ -65,6 +65,13 @@ function isPathBuilderCall(context: Context, call: TSESTree.CallExpression): boo
   return (
     source !== undefined && PATH_MODULES.has(source) && PATH_BUILDERS.has(callee.property.name)
   );
+}
+
+function isPathBuilderCall(context: Context, call: TSESTree.CallExpression): boolean {
+  const { callee } = call;
+  return callee.type === AST_NODE_TYPES.Identifier
+    ? isImportedBuilder(context, callee)
+    : isModuleBuilder(context, callee);
 }
 
 function looksLikePath(context: Context, node: TSESTree.Node): boolean {

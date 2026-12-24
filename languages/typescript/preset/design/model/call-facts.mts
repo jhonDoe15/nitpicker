@@ -32,6 +32,18 @@ function publishedDirectories({ projectRoot, packagesInfo }: Request): (file: st
     packages.find(({ dir }) => dir === '' || file.startsWith(`${dir}/`))?.published === true;
 }
 
+type RowFilter = {
+  readonly judged: ReadonlySet<string>;
+  readonly published: (file: string) => boolean;
+};
+
+function reportable(list: readonly unknown[], { judged, published }: RowFilter): unknown[] {
+  return list.filter((row) => {
+    const file = textOf(fieldOf(row, 'file'));
+    return judged.has(file) && !(fieldOf(row, 'exported') === true && published(file));
+  });
+}
+
 export function withCallFacts(facts: DesignFacts, request: Request): DesignFacts {
   const { projectRoot, layout, frameworks, environment } = request;
   const files = projectFilePaths(projectRoot).filter((file) => SOURCE.test(file));
@@ -48,10 +60,10 @@ export function withCallFacts(facts: DesignFacts, request: Request): DesignFacts
     entries: files.filter((file) => called.some((matcher) => matcher.test(file))),
     packages: modelPackages(files, request),
   });
-  const kept = (list: readonly unknown[]) =>
-    list.filter((row) => {
-      const file = textOf(fieldOf(row, 'file'));
-      return judged.has(file) && !(fieldOf(row, 'exported') === true && published(file));
-    });
-  return { ...facts, unused: kept(rows.unused), needless: kept(rows.needless) };
+  const filter = { judged, published };
+  return {
+    ...facts,
+    unused: reportable(rows.unused, filter),
+    needless: reportable(rows.needless, filter),
+  };
 }

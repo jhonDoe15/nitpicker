@@ -65,7 +65,7 @@ function isFamilyType(node: TreeNode, words: ReadonlySet<string>): boolean {
   return words.size > 0 || isGenericType(node);
 }
 
-function isTypeHole({ a, b }: NearHole): boolean {
+function isTypeHole({ a, b }: Pick<NearHole, 'a' | 'b'>): boolean {
   if (!(isLeaf(a) && isLeaf(b))) {
     return false;
   }
