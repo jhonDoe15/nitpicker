@@ -24,6 +24,7 @@ async function fix(
   repository: GitRepository,
   tools: ReturnType<typeof fakeGoFormat>,
   headPolicy: object = {},
+  dryRun = false,
 ) {
   return fixWorkingTree({
     repositoryRoot: repository.root,
@@ -35,7 +36,7 @@ async function fix(
     config: { preset: 'go' },
     scope: undefined,
     environment: {},
-    dryRun: false,
+    dryRun,
     selectedRules: undefined,
     allFiles: false,
     recipes: undefined,
@@ -178,5 +179,18 @@ describe('--fix for Go with a formatter that fails', () => {
     const result = await fix(repository, tools, { tools: { gofmt: { precedence: 'project' } } });
 
     expect([result.fixedFiles, tools.formatterCalls()]).toEqual([[], [expect.anything()]]);
+  });
+});
+
+describe('--fix --dry-run for Go', () => {
+  it('plans the formatting in the patch and leaves every file as it was', async () => {
+    const repository = topic({ 'a.go': 'package a\n' }, { 'a.go': 'package  a\n' });
+
+    const { dryRun, toolErrors } = await fix(repository, fakeGoFormat(), {}, true);
+
+    expect(read(repository, 'a.go')).toBe('package  a\n');
+    expect(toolErrors).toEqual([]);
+    expect(dryRun?.fixes).toEqual([{ tool: 'gofmt', safety: 'safe', files: ['a.go'] }]);
+    expect(dryRun?.patch.toString('utf8')).toContain('-package  a\n+package a\n');
   });
 });

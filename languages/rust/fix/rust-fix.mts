@@ -23,6 +23,7 @@ type RustFixSettings = FixSettings & { readonly spawnEnvironment?: Environment |
 
 const RUST_FILE = /\.rs$/u;
 const FIX_TOOL = 'rust-format-fix';
+const FORMATTER = 'rustfmt';
 const FORMAT_RULE = 'rustfmt-failed';
 const SYNTAX_STATUS = 1;
 const SYNTAX_ERROR = /^error(?:\[\w+\])?: .*\r?\n\s*--> /mu;
@@ -47,7 +48,7 @@ function formatted(
   { file, source }: { file: string; source: string },
 ): string | undefined {
   const target = containedPath(context.projectRoot, file);
-  const command = ['rustfmt', '--edition', editionOf(workspace, target), '--emit', 'stdout'];
+  const command = [FORMATTER, '--edition', editionOf(workspace, target), '--emit', 'stdout'];
   const result = run(context, command, {
     rule: FORMAT_RULE,
     accepted: [0, SYNTAX_STATUS],
@@ -97,8 +98,10 @@ function formatChanged(
     keepLineEndings: false,
     allFiles: false,
     format: rustFormatter(context, readWorkspace(context)),
+    writer: settings.writer,
+    tool: FORMATTER,
   });
-  return formatNotes('rustfmt', outcome);
+  return formatNotes(FORMATTER, outcome);
 }
 
 function changedRustFiles(settings: RustFixSettings) {
