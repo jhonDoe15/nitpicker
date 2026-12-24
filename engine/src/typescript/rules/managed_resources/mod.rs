@@ -51,17 +51,25 @@ fn is_resource_factory_call(callee: Node, name: &str) -> bool {
         })
 }
 
+/// Expressions that hand their one value on unchanged.
+const WRAPPERS: [&str; 5] =
+    ["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression", "TSTypeAssertion", "AwaitExpression"];
+const PATTERNS: [&str; 6] =
+    ["AssignmentPattern", "ObjectPattern", "ArrayPattern", "Property", "RestElement", "TSParameterProperty"];
+
 /// Whether the node is the default value of a function's parameter, also inside a destructured one.
 fn parameter_default(node: Node) -> bool {
-    let is_default = node.parent().is_some_and(|parent| {
-        parent.is("AssignmentPattern") && parent.node("right").is_some_and(|right| right.start() == node.start())
+    let mut value = node;
+    while let Some(wrapper) = value.parent().filter(|parent| WRAPPERS.contains(&parent.kind())) {
+        value = wrapper;
+    }
+    let is_default = value.parent().is_some_and(|parent| {
+        parent.is("AssignmentPattern") && parent.node("right").is_some_and(|right| right.start() == value.start())
     });
     is_default
-        && node
+        && value
             .ancestors()
-            .find(|at| {
-                !matches!(at.kind(), "AssignmentPattern" | "ObjectPattern" | "ArrayPattern" | "Property" | "TSParameterProperty")
-            })
+            .find(|at| !PATTERNS.contains(&at.kind()))
             .is_some_and(|at| at.kind().contains("Function"))
 }
 

@@ -7,11 +7,12 @@ fn a_parameter_default_is_allowed_and_other_constructions_are_reported() {
     std::fs::create_dir_all(&folder).expect("folder");
     let source = [
         "export class Billing { constructor(private readonly client: PaymentsClient = new PaymentsClient()) {} }",
-        "export function send(queue = new MessageQueue(), { cache = new UserCache() } = {}) {}",
+        "export function send(queue = new MessageQueue(), ...[cache = new UserCache()]: Cache[]) {}",
         "export const open = (pool = createPool()) => pool;",
         "export function own() { const client = new PaymentsClient(); return client; }",
         "export function local(options: Options) { const { cache = new UserCache() } = options; return cache; }",
         "export function wrapped(client = track(new PaymentsClient())) { return client; }",
+        "export function cast(a = new PaymentsClient() as Payer, b = await createPool()) {}",
     ]
     .join("\n");
     let file = folder.join("feature.ts");
@@ -27,8 +28,10 @@ fn a_parameter_default_is_allowed_and_other_constructions_are_reported() {
         .status()
         .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let text = std::fs::read_to_string(&out).expect("report");
+    let report: serde_json::Value = serde_json::from_str(&text).expect("json");
     let _ = std::fs::remove_dir_all(&folder);
-    let lines: Vec<u64> = report["findings"].as_array().expect("findings").iter().filter_map(|found| found["line"].as_u64()).collect();
+    let findings = report["findings"].as_array().expect("findings");
+    let lines: Vec<u64> = findings.iter().filter_map(|found| found["line"].as_u64()).collect();
     assert_eq!(lines, [4, 5, 6]);
 }
