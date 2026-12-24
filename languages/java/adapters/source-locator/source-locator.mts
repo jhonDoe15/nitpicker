@@ -46,7 +46,7 @@ function declaredLookup(projectRoot: string, sourceRoots: readonly string[]): De
   let byName: Map<string, SourceFile[]> | undefined;
   function packageOf({ full }: SourceFile): string | undefined {
     if (!packages.has(full)) {
-      packages.set(full, isFile(full) ? declaredPackage(readFileSync(full, 'utf8')) : undefined);
+      packages.set(full, isFile(full) ? sourcePackage(readFileSync(full, 'utf8')) : undefined);
     }
     return packages.get(full);
   }
@@ -71,4 +71,8 @@ function sourceFiles(projectRoot: string, sourceRoots: readonly string[]): Sourc
         full: path.join(directory, entry),
       }));
   });
+}
+
+export function sourcePackage(text: string | undefined): string | undefined {
+  return declaredPackage(text?.replaceAll('\uFFFD', '_'));
 }

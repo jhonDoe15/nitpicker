@@ -18,8 +18,11 @@ import {
   structureFunctions,
 } from '../function-locator.mts';
 import { jacocoSourceRoots, kotlinGeneratedFilter } from '../kotlin-reports.mts';
-import { sourceFileOf, sourceLocator } from '../../source-locator/source-locator.mts';
-import { declaredPackage } from '../../../../../core/diff/comparison/moved-names/declared/declared-package.mts';
+import {
+  sourcePackage,
+  sourceFileOf,
+  sourceLocator,
+} from '../../source-locator/source-locator.mts';
 import { callUntyped } from '../../typed/java-values.mts';
 import { fieldOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
 
@@ -57,7 +60,7 @@ function declaredPackageReader(context: ModuleContext): (file: string) => string
   const locate = jacocoLocator(context);
   return (file) => {
     const text = inProject(projectRoot, file) ? textOfFile(file) : undefined;
-    const name = declaredPackage(text);
+    const name = sourcePackage(text);
     if (name === undefined) {
       return undefined;
     }
