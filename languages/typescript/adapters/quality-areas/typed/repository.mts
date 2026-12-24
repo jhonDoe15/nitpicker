@@ -31,7 +31,7 @@ export type RenamedReport = { readonly report: unknown; readonly root: string };
 export const hash: (value: unknown) => string = untypedHash;
 
 export const typescriptStructureProjectFindings: (
-  options: QualityAreaOptions & { readonly baselinePaths: unknown },
+  options: QualityAreaOptions & { readonly baselinePaths: ReadonlyMap<string, string> },
 ) => Finding[] = untypedStructureProjectFindings;
 
 export function layeredJscpdConfig(
@@ -59,7 +59,8 @@ export const renamedDuplicatesReport: (run: {
   readonly runJscpd: JscpdRun;
 }) => RenamedReport | undefined = untypedRenamedDuplicatesReport;
 
-export const baselinePathsOf: (options: QualityAreaOptions) => unknown = untypedBaselinePathsOf;
+export const baselinePathsOf: (options: QualityAreaOptions) => ReadonlyMap<string, string> =
+  untypedBaselinePathsOf;
 
 const workspaceGraphImports: (
   graph: DependencyGraph,

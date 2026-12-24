@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { javaExtractInProcess } from '../test-support/in-process/java-recipe.mts';
+import { javaRecipes } from '../test-support/in-process/java-recipe.mts';
 import {
   type PickerOptions,
   anonymous,
@@ -8,7 +8,7 @@ import {
   wideClass,
 } from '../test-support/wide-sources.mts';
 
-const recipe = javaExtractInProcess;
+const { javaExtractInProcess: recipe } = await javaRecipes();
 
 const PATH = 'src/main/java/demo/Wide.java';
 const CONTEXT = 'a differing type is used where a type parameter cannot stand for it';

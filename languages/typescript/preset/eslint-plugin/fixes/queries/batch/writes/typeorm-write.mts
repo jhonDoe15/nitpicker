@@ -1,4 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
+import type TypeScript from 'typescript';
 import { typeServices } from '../../../../rules/security/security-values.mts';
 import { isInvariant } from '../../loops/invariants.mts';
 import { keyColumn } from '../../orm/key-column.mts';
@@ -26,13 +27,16 @@ type Keyed = {
   readonly replace: (part: string) => { range: TSESTree.Range; text: string };
 };
 
-function primaryKeyed(site: WriteSite, argument: TSESTree.Expression): Keyed | undefined {
-  const services = typeServices(site.context);
-  const { entity } = site.orm;
-  if (services === undefined || entity === undefined) {
-    return undefined;
-  }
-  const keyName = primaryProperty(services.program.getTypeChecker(), entity);
+type Target = {
+  readonly checker: TypeScript.TypeChecker;
+  readonly entity: TypeScript.Type;
+};
+
+function primaryKeyed(
+  { checker, entity }: Target,
+  argument: TSESTree.Expression,
+): Keyed | undefined {
+  const keyName = primaryProperty(checker, entity);
   if (keyName === undefined) {
     return undefined;
   }
@@ -58,49 +62,65 @@ function whereKeyed(site: WriteSite, argument: TSESTree.ObjectExpression): Keyed
   };
 }
 
-function keyedOf(site: WriteSite, argument: TSESTree.CallExpressionArgument): Keyed | undefined {
+function keyedOf(
+  site: WriteSite,
+  target: Target,
+  argument: TSESTree.CallExpressionArgument,
+): Keyed | undefined {
   if (argument.type === AST_NODE_TYPES.SpreadElement) {
     return undefined;
   }
   if (argument.type === AST_NODE_TYPES.ObjectExpression) {
     return whereKeyed(site, argument);
   }
-  return isItemChain(argument, site.loop.item.name) ? primaryKeyed(site, argument) : undefined;
+  return isItemChain(argument, site.loop.item.name) ? primaryKeyed(target, argument) : undefined;
+}
+
+function targetOf({ orm, context }: WriteSite): Target | undefined {
+  const services = typeServices(context);
+  return orm.orm !== 'typeorm' || orm.entity === undefined || services === undefined
+    ? undefined
+    : { checker: services.program.getTypeChecker(), entity: orm.entity };
+}
+
+function writesInBulk(site: WriteSite, { checker, entity }: Target): boolean {
+  const unique = hasUniqueKeys(site.context, site.loop.iterable);
+  return (
+    isModernTypeorm(site.orm.version) &&
+    !isSelfReferencing(checker, entity) &&
+    !hasPerRowEffects(checker, entity, unique)
+  );
+}
+
+function isStableData(site: WriteSite, data: TSESTree.CallExpressionArgument | undefined): boolean {
+  return (
+    data === undefined ||
+    (data.type !== AST_NODE_TYPES.SpreadElement &&
+      isInvariant(site.context.sourceCode, data, site.repeated))
+  );
+}
+
+function fitsColumn(site: WriteSite, keyed: Keyed): boolean {
+  const column = keyColumn(site.context, site.orm, keyed.keyName);
+  return (
+    column !== undefined && column.comparable && column.type === scalarOf(site, keyed.keyExpression)
+  );
 }
 
 export function typeormWrite(site: WriteSite): TypeormWrite | undefined {
   const { call, orm, context } = site;
-  const services = typeServices(context);
   const [argument, data] = call.arguments;
+  const target = targetOf(site);
   if (
-    orm.orm !== 'typeorm' ||
-    orm.entity === undefined ||
-    services === undefined ||
+    target === undefined ||
     argument === undefined ||
     ARGUMENT_COUNTS.get(orm.method) !== call.arguments.length ||
-    !isModernTypeorm(orm.version) ||
-    isSelfReferencing(services.program.getTypeChecker(), orm.entity) ||
-    hasPerRowEffects(
-      services.program.getTypeChecker(),
-      orm.entity,
-      hasUniqueKeys(context, site.loop.iterable),
-    )
+    !writesInBulk(site, target)
   ) {
     return undefined;
   }
-  const keyed = keyedOf(site, argument);
-  const column = keyed === undefined ? undefined : keyColumn(context, orm, keyed.keyName);
-  const dataFits =
-    data === undefined ||
-    (data.type !== AST_NODE_TYPES.SpreadElement &&
-      isInvariant(context.sourceCode, data, site.repeated));
-  if (
-    keyed === undefined ||
-    column === undefined ||
-    !dataFits ||
-    !column.comparable ||
-    column.type !== scalarOf(site, keyed.keyExpression)
-  ) {
+  const keyed = keyedOf(site, target, argument);
+  if (keyed === undefined || !isStableData(site, data) || !fitsColumn(site, keyed)) {
     return undefined;
   }
   return {

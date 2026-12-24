@@ -141,7 +141,7 @@ export const rewriteFormatted: (options: {
   readonly format: Formatter;
   readonly formatBase?: Formatter;
   readonly keepLineEndings: boolean;
-  readonly writer?: FixSettings['writer'];
+  readonly writer: FixSettings['writer'];
   readonly allFiles: boolean;
   readonly tool?: string;
 }) => FormatOutcome = untypedRewriteFormatted;

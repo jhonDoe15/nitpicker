@@ -76,6 +76,14 @@ function containerOf(call: TSESTree.CallExpression): Container | undefined {
     : undefined;
 }
 
+function assignedName(holder: TSESTree.Node | undefined): string | undefined {
+  return holder?.type === AST_NODE_TYPES.VariableDeclarator &&
+    holder.id.type === AST_NODE_TYPES.Identifier &&
+    holder.parent.parent.type === AST_NODE_TYPES.Program
+    ? holder.id.name
+    : undefined;
+}
+
 function topLevelFunctionName(node: TSESTree.Node): string | undefined {
   const outer = ancestorsOf(node).findLast((ancestor) => FUNCTION_TYPES.has(ancestor.type));
   if (
@@ -84,12 +92,7 @@ function topLevelFunctionName(node: TSESTree.Node): string | undefined {
   ) {
     return outer.id?.name;
   }
-  const holder = outer?.parent;
-  return holder?.type === AST_NODE_TYPES.VariableDeclarator &&
-    holder.id.type === AST_NODE_TYPES.Identifier &&
-    holder.parent.parent.type === AST_NODE_TYPES.Program
-    ? holder.id.name
-    : undefined;
+  return assignedName(outer?.parent);
 }
 
 function callsNamed(test: TestCall, sourceCode: Context['sourceCode'], name: string): boolean {
@@ -166,11 +169,13 @@ function importedMocks({ context, imports, mockedSources }: State): Shared[] {
   return imports
     .filter((declaration) => mockedSources.has(declaration.source.value))
     .flatMap((declaration) =>
-      context.sourceCode.getDeclaredVariables(declaration).map((variable) => ({
-        variable,
-        node: variable.defs[0]?.name ?? declaration,
-        kind: mockedSources.get(declaration.source.value),
-      })),
+      context.sourceCode.getDeclaredVariables(declaration).flatMap((variable) =>
+        variable.defs.slice(0, 1).map((def) => ({
+          variable,
+          node: def.name,
+          kind: mockedSources.get(declaration.source.value),
+        })),
+      ),
     );
 }
 

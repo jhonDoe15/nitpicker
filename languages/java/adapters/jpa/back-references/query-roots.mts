@@ -101,7 +101,7 @@ function methodsAreFiltered({ name, source }: Repository, target: Target): boole
   const header = new RegExp(String.raw`\binterface\s+${escapeRegExp(name)}\b[^{]*\{`, 'u').exec(
     source.text,
   );
-  if (header === null || /RepositoryRestResource/u.test(source.text)) {
+  if (header === null || source.text.includes('RepositoryRestResource')) {
     return false;
   }
   const body = source.text.slice(header.index + header[0].length - 1);

@@ -51,7 +51,7 @@ const SCHEMAS_READ_ONLY_IN_TYPESCRIPT = {
   file: 'engine/src/stated/typescript.rs',
   evidence: /super::shapes::read/u,
 };
-const CONDITIONS_READ_ONLY_IN_JAVA = {
+const REPEATS_READ_ONLY_IN_JAVA = {
   file: 'shared/engine/stated-values/stated-values.mts',
   evidence: /file\.endsWith\('\.java'\)/u,
 };
@@ -72,15 +72,17 @@ const NOT_ENFORCED_ALTHOUGH_EMITTED: Documented = {
   rust: {
     ...RUST_STRUCTURE_NOT_RUN,
     'restated-list': NO_UNION_OR_ENUM_READ,
-    'repeated-condition': CONDITIONS_READ_ONLY_IN_JAVA,
+    'repeated-condition': REPEATS_READ_ONLY_IN_JAVA,
+    'repeated-conversion': REPEATS_READ_ONLY_IN_JAVA,
     'restated-schema': SCHEMAS_READ_ONLY_IN_TYPESCRIPT,
     'helper-copy': HELPERS_READ_ONLY_TYPESCRIPT,
     'conflicting-default': DEFAULTS_READ_ONLY_JAVA,
   },
   typescript: {
     'function-complexity-limit': TS_COMPLEXITY_IS_AN_ESLINT_RULE,
-    'repeated-condition': CONDITIONS_READ_ONLY_IN_JAVA,
+    'repeated-condition': REPEATS_READ_ONLY_IN_JAVA,
     'conflicting-default': DEFAULTS_READ_ONLY_JAVA,
+    'repeated-conversion': REPEATS_READ_ONLY_IN_JAVA,
   },
   java: {
     'helper-copy': HELPERS_READ_ONLY_TYPESCRIPT,
@@ -96,6 +98,7 @@ const NOT_ENFORCED_ALTHOUGH_EMITTED: Documented = {
     'restated-list': KOTLIN_FILES_NOT_READ,
     'restated-schema': KOTLIN_FILES_NOT_READ,
     'repeated-condition': KOTLIN_FILES_NOT_READ,
+    'repeated-conversion': KOTLIN_FILES_NOT_READ,
     'second-library': KOTLIN_FILES_NOT_READ,
     'helper-copy': KOTLIN_FILES_NOT_READ,
     'conflicting-default': KOTLIN_FILES_NOT_READ,
@@ -118,7 +121,8 @@ const NOT_ENFORCED_ALTHOUGH_EMITTED: Documented = {
   },
   javascript: {
     'restated-list': UNIONS_ONLY_IN_TYPESCRIPT,
-    'repeated-condition': CONDITIONS_READ_ONLY_IN_JAVA,
+    'repeated-condition': REPEATS_READ_ONLY_IN_JAVA,
+    'repeated-conversion': REPEATS_READ_ONLY_IN_JAVA,
     'restated-schema': SCHEMAS_READ_ONLY_IN_TYPESCRIPT,
     'conflicting-default': DEFAULTS_READ_ONLY_JAVA,
     'function-complexity-limit': TS_COMPLEXITY_IS_AN_ESLINT_RULE,

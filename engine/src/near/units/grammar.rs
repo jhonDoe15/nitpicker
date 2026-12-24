@@ -107,6 +107,8 @@ pub struct Grammar {
     pub parameters: &'static [(&'static str, Part)],
     /// Kinds that declare names, with the field that holds the pattern (`""`: the whole node).
     pub declares: &'static [(&'static str, &'static str)],
+    /// The field of a pattern that holds the type it matches, whose names it does not declare.
+    pub pattern_type: Option<&'static str>,
     /// The kind of a plain name.
     pub identifier: &'static str,
     pub fold: Fold,

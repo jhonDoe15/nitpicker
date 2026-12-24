@@ -6,13 +6,13 @@ import {
   filesOf,
   plannedOutcome,
 } from '../../../../fix/recipes/extract/test-support/cross-sources.mts';
-import { javaExtractInProcess } from '../../../../fix/recipes/extract/test-support/in-process/java-recipe.mts';
+import { javaRecipes } from '../../../../fix/recipes/extract/test-support/in-process/java-recipe.mts';
 import { readTreeUnits } from '../../batches/tree-batches.mts';
 import { meaningProblem } from '../../extract/cross/names/imports.mts';
 import { diskProblem, packageScanner } from '../../extract/cross/shared-class.mts';
 import { javaTrees } from '../../test-support/in-process/java-nodes.mts';
 
-const recipe = javaExtractInProcess;
+const { javaExtractInProcess: recipe } = await javaRecipes();
 const { parseJava } = await javaTrees();
 
 const PACKAGE = 'demo';

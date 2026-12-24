@@ -71,9 +71,6 @@ function resetNames(call: TSESTree.CallExpression): string[] {
 }
 
 function declaresSharedState(declaration: TSESTree.VariableDeclaration): boolean {
-  if (declaration.kind !== 'let') {
-    return false;
-  }
   const owner = enclosingFunction(declaration);
   if (owner === undefined) {
     return true;

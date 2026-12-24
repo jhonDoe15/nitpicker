@@ -190,7 +190,12 @@ describe('the state a condition of a fixture project decides on', () => {
       ].join('\n'),
     });
     expect(byId(project.callables, 'src/run.ts#run').reads).toEqual([
-      expect.objectContaining({ decided: ['status', 'tries'] }),
+      {
+        type: 'src/job.ts#Job',
+        fields: ['active', 'status', 'tries'],
+        line: 3,
+        decided: ['status', 'tries'],
+      },
     ]);
   });
 });
@@ -239,29 +244,11 @@ describe('refused-member over a TypeScript project', () => {
       rules: ['refused-member'],
     });
     expect(findings.map(({ message }) => message)).toEqual([
-      expect.stringContaining('implementations of Writer only refuse `write`'),
-    ]);
-  });
-});
-
-describe('refused-member over a TypeScript project', () => {
-  it('matches a stub that omits parameters to a member of an extended interface', () => {
-    const stub = "write(): void { throw new Error('not supported'); }";
-    const project = factsOfFiles({
-      'src/store.ts': [
-        'export interface Writer { write(value: string): void }',
-        'export interface Storage extends Writer { read(): string }',
-        `export class Archive implements Storage { read() { return 'a'; } ${stub} }`,
-        `export class Snapshot implements Storage { read() { return 's'; } ${stub} }`,
-      ].join('\n'),
-    });
-    const findings = sharedFactFindings(project, {
-      language: 'typescript',
-      analyzerName: 'structure',
-      rules: ['refused-member'],
-    });
-    expect(findings.map(({ message }) => message)).toEqual([
-      expect.stringContaining('implementations of Writer only refuse `write`'),
+      '2 implementations of Writer only refuse `write`: Archive.write (src/store.ts:3), ' +
+        'Snapshot.write (src/store.ts:4). Writer is wider than what they can do; move `write` to ' +
+        'an interface that only the implementations able to answer it declare. If this is ' +
+        'intended, add {"rule":"refused-member","paths":["src/store.ts"],"reason":"..."} to ' +
+        '"exceptions" in nitpicker.config.json.',
     ]);
   });
 });

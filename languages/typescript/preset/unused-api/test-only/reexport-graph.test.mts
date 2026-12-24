@@ -256,4 +256,27 @@ describe('the declarations a reference reaches', () => {
       'other',
     ]);
   });
+
+  it('reads every export of a namespace import, and no unnamed member of a named one', () => {
+    const { references } = moduleLinks({
+      imports: [
+        { specifier: './space', defaultName: undefined, namespaceName: 'space', named: [] },
+        {
+          specifier: './one',
+          defaultName: undefined,
+          namespaceName: undefined,
+          named: [{ local: 'one', imported: 'one' }],
+        },
+      ],
+      dynamicImports: [],
+      exports: { locals: [], aliases: [], reexports: [], namespaces: [] },
+      referenced: ['space', 'one'],
+      members: new Map([['one', ['a', undefined]]]),
+    });
+
+    expect(references).toEqual([
+      { specifier: './space', imported: EVERYTHING },
+      { specifier: './one', imported: 'one', members: ['a'] },
+    ]);
+  });
 });

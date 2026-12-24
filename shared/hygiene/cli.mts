@@ -9,6 +9,7 @@ const OPTION_NAMES: Readonly<Record<string, keyof CheckArguments>> = {
   '--project-root': 'projectRoot',
   '--history-ref': 'historyRef',
   '--baseline-root': 'baselineRoot',
+  '--live-root': 'liveRoot',
 };
 
 export function parseCheckArguments(

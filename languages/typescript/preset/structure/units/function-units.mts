@@ -45,7 +45,7 @@ function inner(node: TypeScript.Expression): TypeScript.Expression {
       chain.push(current.expression);
     }
   }
-  return chain.at(-1) ?? node;
+  return chain.reduce((_outer, current) => current, node);
 }
 
 function curriedBody(
@@ -67,7 +67,7 @@ function unwrap(node: TypeScript.Node): TypeScript.Node {
       chain.push(parent);
     }
   }
-  return chain.at(-1) ?? node;
+  return chain.reduce((_inner, current) => current, node);
 }
 
 export function curriedChain(node: FunctionLike): FunctionLike[] {
@@ -86,28 +86,38 @@ export function isCurriedInner(node: TypeScript.Node): boolean {
   return outer !== undefined && isFunctionLike(outer) && curriedBody(outer) === node;
 }
 
-function bindingName(sourceFile: TypeScript.SourceFile, node: TypeScript.Node): string | undefined {
-  const parent = parentOf(unwrap(node));
-  if (parent === undefined) {
-    return undefined;
-  }
-  if (
-    (ts.isVariableDeclaration(parent) || ts.isPropertyAssignment(parent)) &&
-    parent.initializer === unwrap(node)
-  ) {
-    return textOf(sourceFile, parent.name);
-  }
-  if (ts.isPropertyDeclaration(parent) && parent.initializer === unwrap(node)) {
-    return textOf(sourceFile, parent.name);
-  }
-  if (
+function initializedName(
+  parent: TypeScript.Node,
+  value: TypeScript.Node,
+): TypeScript.Node | undefined {
+  const declares =
+    ts.isVariableDeclaration(parent) ||
+    ts.isPropertyAssignment(parent) ||
+    ts.isPropertyDeclaration(parent);
+  return declares && parent.initializer === value ? parent.name : undefined;
+}
+
+function assignedName(
+  sourceFile: TypeScript.SourceFile,
+  parent: TypeScript.Node,
+  value: TypeScript.Node,
+): string | undefined {
+  const assigns =
     ts.isBinaryExpression(parent) &&
     parent.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
-    parent.right === unwrap(node)
-  ) {
-    return parent.left.getText(sourceFile);
+    parent.right === value;
+  return assigns ? parent.left.getText(sourceFile) : undefined;
+}
+
+function bindingName(sourceFile: TypeScript.SourceFile, node: TypeScript.Node): string | undefined {
+  const value = unwrap(node);
+  const { parent } = value;
+  const declared = initializedName(parent, value);
+  if (declared !== undefined) {
+    return textOf(sourceFile, declared);
   }
-  return ts.isExportAssignment(parent) ? 'default' : undefined;
+  const fallback = ts.isExportAssignment(parent) ? 'default' : undefined;
+  return assignedName(sourceFile, parent, value) ?? fallback;
 }
 
 function localName(sourceFile: TypeScript.SourceFile, node: FunctionLike): string {

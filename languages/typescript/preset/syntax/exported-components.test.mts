@@ -80,3 +80,14 @@ describe('exported components', () => {
     expect(names('export function Card() { return <div />; }', 'src/card.mjs')).toEqual(['Card']);
   });
 });
+
+describe('exports without a JSX body', () => {
+  it.each([
+    ['export let Card;', 'src/widget.tsx'],
+    ['export function Card(): void;', 'src/widget.tsx'],
+    ['export function Card() { return 1; }', 'src/widget.ts'],
+    ['export default Missing;', 'src/widget.tsx'],
+  ])('finds no component in %j of %s', (code, fileName) => {
+    expect(names(code, fileName)).toEqual([]);
+  });
+});

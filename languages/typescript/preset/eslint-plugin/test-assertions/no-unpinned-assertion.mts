@@ -62,6 +62,22 @@ function propertyKey(key: TSESTree.PropertyName): string | undefined {
   return key.type === AST_NODE_TYPES.Literal ? String(key.value) : undefined;
 }
 
+function rememberProperty(
+  bindings: Bindings,
+  property: TSESTree.ObjectPattern['properties'][number],
+) {
+  if (
+    property.type !== AST_NODE_TYPES.Property ||
+    property.value.type !== AST_NODE_TYPES.Identifier
+  ) {
+    return;
+  }
+  const key = propertyKey(property.key);
+  if (key !== undefined) {
+    bindings.set(property.value.name, key);
+  }
+}
+
 function rememberRequire(bindings: Bindings, declarator: TSESTree.VariableDeclarator): void {
   const { id, init } = declarator;
   if (!ASSERT_MODULES.has(requiredModule(init ?? undefined) ?? '')) {
@@ -72,14 +88,7 @@ function rememberRequire(bindings: Bindings, declarator: TSESTree.VariableDeclar
     return;
   }
   for (const property of id.type === AST_NODE_TYPES.ObjectPattern ? id.properties : []) {
-    const key = property.type === AST_NODE_TYPES.Property ? propertyKey(property.key) : undefined;
-    if (
-      property.type === AST_NODE_TYPES.Property &&
-      property.value.type === AST_NODE_TYPES.Identifier &&
-      key !== undefined
-    ) {
-      bindings.set(property.value.name, key);
-    }
+    rememberProperty(bindings, property);
   }
 }
 
@@ -116,9 +125,26 @@ function unwrapped(node: TSESTree.Node): TSESTree.Node | undefined {
     : undefined;
 }
 
+function innermost(node: TSESTree.Node): TSESTree.Node {
+  return chainOf<TSESTree.Node>(node, unwrapped).reduce((_, layer) => layer, node);
+}
+
 function isVague(argument: TSESTree.Node | undefined): boolean {
-  const layers = argument === undefined ? [] : chainOf<TSESTree.Node>(argument, unwrapped);
-  return VAGUE_ARGUMENTS.has(layers.at(-1)?.type ?? '');
+  return argument !== undefined && VAGUE_ARGUMENTS.has(innermost(argument).type);
+}
+
+function pinsNoValue(method: string, node: TSESTree.CallExpression): boolean {
+  return ASSERT_DEFINED.has(method) || (ASSERT_TRUTHY.has(method) && isVague(node.arguments[0]));
+}
+
+function weakVerdict(method: string, node: TSESTree.CallExpression): Verdict | undefined {
+  if (pinsNoValue(method, node)) {
+    return { messageId: UNPINNED, form: `assert.${method}`, exact: ASSERT_EXACT };
+  }
+  if (ASSERT_THROWS.has(method) && node.arguments.length < 2) {
+    return { messageId: UNPINNED_FAILURE, form: `assert.${method}` };
+  }
+  return method === 'called' ? { messageId: 'bareCall', form: 'assert.called' } : undefined;
 }
 
 function assertVerdict(bindings: Bindings, node: TSESTree.CallExpression): Verdict | undefined {
@@ -129,16 +155,7 @@ function assertVerdict(bindings: Bindings, node: TSESTree.CallExpression): Verdi
   if (!NOT_A_SUBJECT.has(method) && node.arguments[0]?.type === AST_NODE_TYPES.Literal) {
     return { messageId: 'literalSubject', form: method };
   }
-  if (ASSERT_TRUTHY.has(method) && isVague(node.arguments[0])) {
-    return { messageId: UNPINNED, form: `assert.${method}`, exact: ASSERT_EXACT };
-  }
-  if (ASSERT_DEFINED.has(method)) {
-    return { messageId: UNPINNED, form: `assert.${method}`, exact: ASSERT_EXACT };
-  }
-  if (ASSERT_THROWS.has(method) && node.arguments.length < 2) {
-    return { messageId: UNPINNED_FAILURE, form: `assert.${method}` };
-  }
-  return method === 'called' ? { messageId: 'bareCall', form: 'assert.called' } : undefined;
+  return weakVerdict(method, node);
 }
 
 function chaiLinks(node: TSESTree.Node): (string | undefined)[] | undefined {
@@ -148,16 +165,16 @@ function chaiLinks(node: TSESTree.Node): (string | undefined)[] | undefined {
   return isExpectCall(chain.at(-1)) ? chain.map((link) => memberName(link)) : undefined;
 }
 
+function passesForMany(name: string, negated: boolean): boolean {
+  return name === 'ok' || (name === 'exist' && !negated) || (NEGATED_ONLY.has(name) && negated);
+}
+
 function chaiPropertyVerdict(
   name: string | undefined,
   links: readonly (string | undefined)[],
 ): Verdict | undefined {
   const negated = links.includes('not');
-  if (
-    name === 'ok' ||
-    (name === 'exist' && !negated) ||
-    (name !== undefined && NEGATED_ONLY.has(name) && negated)
-  ) {
+  if (name !== undefined && passesForMany(name, negated)) {
     return {
       messageId: UNPINNED,
       form: `.${negated ? 'not.' : ''}${name}`,

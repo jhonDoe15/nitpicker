@@ -91,7 +91,7 @@ For each snapshot (the merge base and head) the `rust` analyzer runs:
 4. The file limits over every `.rs` file under the project root, except `target/`.
 5. The function limits, near-duplicate functions and the condition rules, from the engine's
    `rust-structure` and `rust-reuse` commands on the production sources.
-6. nitpicker's own rules and `shallow-module`, from the engine's `rust` command.
+6. nitpicker's own rules, `shallow-module` and `repeated-policy-decision`, from the engine's `rust` command.
 
 Builds go to a `nitpicker` folder inside the one that `CARGO_TARGET_DIR` names when the project sets
 it, and otherwise to one folder per project under `~/.cache/nitpicker/cargo-target/`, so nothing is
@@ -116,6 +116,7 @@ diagnostics for workspace members.
 | Copied regexes (report-only)        | nitpicker engine (`stated-values`)                  | `structure/repeated-format`                                             |
 | Conditions                          | nitpicker engine (`rust-reuse`)                     | `structure/decided-condition`, `shorter-condition`                      |
 | Shallow modules (report-only)       | nitpicker engine (`rust`)                           | `structure/shallow-module`                                              |
+| Repeated decisions (report-only)    | nitpicker engine (`rust`)                           | `structure/repeated-policy-decision`                                    |
 | Feature boundaries                  | nitpicker engine (`rust`)                           | `coupling/feature-internal-import`, `shared-imports-feature`, `-cycle`  |
 | Repository hygiene                  | nitpicker (every preset)                            | `repository-hygiene/<rule>`                                             |
 | Tests                               | cargo-nextest or `cargo test`, under cargo-llvm-cov | `tests/tests-failed`, `tests/no-tests-ran`                              |
@@ -153,7 +154,10 @@ The project's `rustfmt.toml` always applies: the preset has no formatter setting
 file that does not parse is left to the build, which reports it as a compile error.
 
 `nitpicker --fix` formats the changed `.rs` files with `rustfmt`, from each file's folder so the
-project's `rustfmt.toml` is found, and with the edition of the package the file belongs to.
+project's `rustfmt.toml` is found, and with the edition of the package the file belongs to. It leaves a file that `cargo fmt --check` does not
+cover as it is, such as a crate `cargo vendor` wrote.
+`nitpicker --fix --all --rule rustfmt/format` formats every file `cargo fmt --check` lists, also one
+that was unformatted on the merge base.
 
 ## Build
 

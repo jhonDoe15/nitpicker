@@ -43,9 +43,8 @@ function isTypeOnlyNode(node: TypeScript.Node, parent: TypeScript.Node): boolean
   return marked && (node === questionToken || node === exclamationToken);
 }
 
-function isDeclared(node: TypeScript.Node): boolean {
-  const modifiers = ts.canHaveModifiers(node) ? (ts.getModifiers(node) ?? []) : [];
-  return modifiers.some(({ kind }) => kind === ts.SyntaxKind.DeclareKeyword);
+function isDeclared(node: TypeScript.HasModifiers): boolean {
+  return (ts.getModifiers(node) ?? []).some(({ kind }) => kind === ts.SyntaxKind.DeclareKeyword);
 }
 
 function isThisParameter(node: TypeScript.Node): boolean {

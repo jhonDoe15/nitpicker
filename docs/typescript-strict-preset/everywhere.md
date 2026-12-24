@@ -1526,6 +1526,13 @@ row.status = next; return repo.save(row);`). A retry that does not name the conf
   as often as it finds a real miss, so a project below it is not followed. A flag below the threshold is never followed, an iteration with a function reference
   instead of an inline callback is not judged, a loop that assigns the flag is skipped, and undo, trash, restore and sync code takes the exception. Without a type
   program (no `tsconfig`) the rule is silent, so JavaScript projects without type information are not covered.
+- `nitpicker/no-misplaced-middleware`: Express middleware that never takes effect. A JSON or form parser registered
+  on an app after a route that reads `req.body` and parses nothing itself, a catch-all error handler (it answers 500
+  and picks out no kind of error) registered before the routes with none after them, and an `(error, req, res)`
+  function passed to `use`. Silent when the order is not known: registrations in a condition, loop or callback, an
+  app used in a way that is not followed, a parser made away from its registration or applied to some paths, a body
+  read by hand, or middleware from a package that is not known. An error handler is also left alone right after
+  middleware that can fail.
 - Route handlers without the project's auth requirement (`nitpicker/no-route-without-auth`, syntactic): the followed
   convention `typescript.routeAuth` records how routes declare auth, measured from non-test source at the merge base.
   A NestJS handler is a method with `@Get`, `@Post`, `@Put`, `@Patch`, `@Delete`, `@All`, `@Options` or `@Head` (from
@@ -2207,16 +2214,16 @@ express()`, `express.Router()`, `new Router()`, also through a chain such as
   `unknown` type predicate. Reported: an annotation `Record<string, T>`, `Record<number, T>`, `Record<PropertyKey, T>`
   or `{ [key: string]: T }` on an object literal whose keys are all written out (no spread, no computed key), unless
   the variable later gets keys written, deleted or assigned (`deps['@effect/cli'] = 'latest'`, `Object.assign(deps,
-  extra)`) or is indexed with a key that is not a literal (`handlers[command]`), both of which need the open type, or
+extra)`) or is indexed with a key that is not a literal (`handlers[command]`), both of which need the open type, or
   is exported, where the annotation is the type other modules see; an
   annotation `unknown`, `object` or `{}` on a value whose type is known (not `any`, `unknown` or `never`; without the
   type checker, an object, array, string or number literal, a function, a class or `new`); and a call of a type
   predicate declared in the same file that takes one `unknown` parameter (`(value: unknown): value is User`) with an
   argument whose type is already assignable to the predicate's type, so the check can never fail. Not reported: an
   empty `{}` or `[]` that is filled later, a `Record` over a finite key union (`Record<'a' | 'b', T>`, `Record<Kind,
-  T>`), an annotation on `let`, a value that is `any` or `unknown` (`JSON.parse`, `await res.json()`), and a predicate
+T>`), an annotation on `let`, a value that is `any` or `unknown` (`JSON.parse`, `await res.json()`), and a predicate
   call on a union it narrows. Allowed forms: let TypeScript infer the type, check it with `satisfies Record<string,
-  Handler>` instead, and call the predicate where the value arrives unparsed.
+Handler>` instead, and call the predicate where the value arrives unparsed.
   Not reported: an annotation without which a later use of the value does not type check, and a
   dictionary whose keys are read through a `??`, `||` or conditional alias.
 - Effect-TS idioms (production files), only where the nearest `package.json` with dependencies, or the root one,

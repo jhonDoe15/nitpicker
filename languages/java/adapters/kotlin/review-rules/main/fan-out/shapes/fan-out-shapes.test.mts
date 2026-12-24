@@ -303,13 +303,14 @@ describe('the recorded fixture project', () => {
 describe('fan-out on facts without recorded locals', () => {
   it('reads a name with no local declaration as of unknown size', () => {
     const facts = source({});
-    const [view] = ruleViews([{ ...facts, locals: undefined }], [facts]);
-    if (view === undefined) {
-      throw new Error('expected a view');
-    }
+    const views = ruleViews([{ ...facts, locals: undefined }], [facts]);
 
-    expect(isFixed(view, { parent: 1, host: 'repeat', argument: 'count' })).toBe(true);
-    expect(isFixed(view, { parent: 1, collection: { root: URLS, links: [] } })).toBe(false);
+    expect(
+      views.map((view) => [
+        isFixed(view, { parent: 1, host: 'repeat', argument: 'count' }),
+        isFixed(view, { parent: 1, collection: { root: URLS, links: [] } }),
+      ]),
+    ).toEqual([[true, false]]);
   });
 });
 

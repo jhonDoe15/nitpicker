@@ -57,15 +57,19 @@ export function hashFiles(
   );
 }
 
+function byPath([left]: [string, string], [right]: [string, string]): number {
+  return left < right ? -1 : 1;
+}
+
 function hashContents(
   contents: ReadonlyMap<string, string>,
   configurationValues: readonly string[],
 ): string {
   const hash = createHash('sha256');
-  for (const relativePath of [...contents.keys()].sort()) {
+  for (const [relativePath, content] of [...contents].sort(byPath)) {
     hash.update(relativePath);
     hash.update('\0');
-    hash.update(contents.get(relativePath) ?? '');
+    hash.update(content);
     hash.update('\0');
   }
   for (const configurationValue of [...new Set(configurationValues)].sort()) {

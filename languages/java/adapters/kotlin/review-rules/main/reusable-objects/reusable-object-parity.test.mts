@@ -70,7 +70,7 @@ describe('ReusableObjectPerCall: the Java rule and the shared type list agree', 
 
   it('calls the listed factories', () => {
     const expected = REUSABLE_FACTORIES.flatMap(([type, names]) =>
-      (Array.isArray(names) ? names : []).map((name: string) => `${String(type)}#${name}`),
+      (Array.isArray(names) ? names : []).map((name: string) => `${type}#${name}`),
     ).sort(byText);
 
     expect(factoryPairs()).toEqual(expected);

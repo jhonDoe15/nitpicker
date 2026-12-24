@@ -1,12 +1,13 @@
 import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
-import { scopeChain, type SourceCode } from '../../rules/typed/node-views.mts';
+import type { SourceCode } from '../../rules/typed/node-views.mts';
 import { visibleVariable } from '../support/scope.mts';
+import { chainOf } from '../../rules/typed/node-views.mts';
 
 const MAX_SUFFIX = 50;
 
 export function globalScopeOf(scope: TSESLint.Scope.Scope): TSESLint.Scope.Scope {
-  return scopeChain(scope).at(-1) ?? scope;
+  return chainOf(scope, (inner) => inner.upper ?? undefined).at(-1) ?? scope;
 }
 
 function isTaken(sourceCode: SourceCode, sites: readonly TSESTree.Node[], name: string): boolean {

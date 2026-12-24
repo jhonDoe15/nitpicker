@@ -196,3 +196,9 @@ describe('the test file rules follow the runner', () => {
     );
   });
 });
+
+describe('the runner lint config', () => {
+  it('rejects a runner it does not know', () => {
+    expect(() => testRunnerLintConfig('ava')).toThrow('Unknown test runner: ava');
+  });
+});

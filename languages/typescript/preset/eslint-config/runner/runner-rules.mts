@@ -244,9 +244,7 @@ export function testRunnerLintConfig(
       [`${String(NAMESPACES[runner])}/expect-expect`]: [
         'error',
         {
-          assertFunctionNames: [
-            ...new Set([...(ASSERTION_NAMES[runner] ?? []), ...assertionHelpers]),
-          ],
+          assertFunctionNames: [...new Set([ASSERTION_NAMES[runner], assertionHelpers].flat())],
         },
       ],
     },

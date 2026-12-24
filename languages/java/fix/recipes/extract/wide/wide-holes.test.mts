@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { javaExtractInProcess } from '../test-support/in-process/java-recipe.mts';
+import { javaRecipes } from '../test-support/in-process/java-recipe.mts';
 import { compileStatus, javacAvailable } from '../test-support/javac.mts';
 import { appliedPlan } from '../test-support/sources.mts';
 import {
@@ -10,7 +10,7 @@ import {
   wideClass,
 } from '../test-support/wide-sources.mts';
 
-const recipe = javaExtractInProcess;
+const { javaExtractInProcess: recipe } = await javaRecipes();
 
 const PATH = 'src/main/java/demo/Wide.java';
 
