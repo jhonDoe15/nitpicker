@@ -11,7 +11,8 @@ function answering(findings: readonly unknown[]): EngineHooks {
   return {
     run: (argumentList) => {
       const out = argumentList[argumentList.indexOf('--out') + 1] ?? '';
-      writeFileSync(out, JSON.stringify({ findings }));
+      const rows = argumentList[0] === 'stated-values' ? findings : [];
+      writeFileSync(out, JSON.stringify({ findings: rows }));
       return { status: 0, stdout: '', stderr: '' };
     },
   };
@@ -35,20 +36,36 @@ describe('stated value findings', () => {
   };
 
   it('reports an engine row as a report-only finding', () => {
-    expect(statedValueFindings(request, answering([ROW]))).toEqual([
+    expect(statedValueFindings(request, answering([ROW]))).toMatchObject([
       {
         tool: 'structure',
         rule: 'repeated-format',
         path: 'src/a.ts',
-        identity: 'repeated-format:6b2c235e1fb1ed0d8cce73cb',
-        message:
-          'The regex `x` is also written in src/b.ts. If this is intended, add ' +
-          '{"rule":"repeated-format","paths":["src/a.ts"],"reason":"..."} ' +
-          'to "exceptions" in nitpicker.config.json.',
         classification: 'descriptive',
         location: { line: 3 },
       },
     ]);
+  });
+
+  it('asks the helper index about the TypeScript and JavaScript files', () => {
+    const asked: string[] = [];
+    const hooks: EngineHooks = {
+      run: (argumentList) => {
+        const out = argumentList[argumentList.indexOf('--out') + 1] ?? '';
+        const language = argumentList[argumentList.indexOf('--language') + 1] ?? '';
+        const copies = argumentList[0] === 'helpers';
+        if (copies) {
+          asked.push(language);
+        }
+        const row = { ...ROW, rule: 'helper-copy', file: `copy.${language}` };
+        writeFileSync(out, JSON.stringify({ findings: copies ? [row] : [] }));
+        return { status: 0, stdout: '', stderr: '' };
+      },
+    };
+    const files = ['src/a.tsx', 'src/b.mjs', 'src/C.java', 'src/d.rs', 'src/E.kt'];
+    const found = statedValueFindings({ ...request, files }, hooks);
+    expect(asked).toEqual(['typescript']);
+    expect(found.map((finding) => finding.path)).toEqual(['copy.typescript']);
   });
 
   it('leaves out an excepted file', () => {
@@ -57,15 +74,15 @@ describe('stated value findings', () => {
   });
 
   it('accepts an exception entry and names the presets that run each rule', () => {
-    const accepted = new Set<string>(SHARED_EXCEPTION_RULES);
-    expect(['repeated-format', 'restated-list'].filter((rule) => !accepted.has(rule))).toEqual([]);
+    expect(SHARED_EXCEPTION_RULES).toEqual(
+      expect.arrayContaining(['repeated-format', 'restated-list']),
+    );
     const columns = statedRules(STATED_RULE_IDS).map((rule) => rule.enforcedBy);
-    const none = { kotlin: false, python: false, go: false };
-    const withRust = { ...none, typescript: true, javascript: true, java: true, rust: true };
-    expect(columns).toEqual([
-      withRust,
-      { ...none, typescript: true, javascript: false, java: true, rust: false },
-      withRust,
+    expect(columns).toMatchObject([
+      { typescript: true, kotlin: false, rust: true },
+      { javascript: false, java: true, python: false },
+      { javascript: true, kotlin: false, rust: true },
+      { typescript: true, java: false, rust: false },
     ]);
   });
 

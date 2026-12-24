@@ -138,6 +138,23 @@ describe('the Error Prone recipes', () => {
     expect(readFileSync(path.join(root, NAME), 'utf8')).toBe(SOURCE);
   });
 
+  it('plan nothing for patched files that the run does not fix', () => {
+    const root = project();
+
+    const result = runRecipes({
+      projectRoot: root,
+      files: [{ path: NAME }],
+      recipes: defineRecipes(errorProneRecipes(new Map([['src/Other.java', [OVERRIDE]]]))),
+      preset: 'java',
+      inputs: {},
+      selectedRules: [],
+      accepts: () => true,
+    });
+
+    expect(result.fixedFindings).toEqual([]);
+    expect(result.toolErrors).toEqual([]);
+  });
+
   it('map a hunk of an own check to the finding of the rule it fixes', () => {
     const root = project();
     const swap = labeledHunk(

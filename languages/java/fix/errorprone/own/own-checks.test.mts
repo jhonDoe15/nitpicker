@@ -66,3 +66,9 @@ describe('the own fix checks', () => {
     expect(usesOwnChecks(['MissingOverride'])).toBe(false);
   });
 });
+
+describe('ownRule', () => {
+  it('refuses a check that nitpicker does not ship', () => {
+    expect(() => ownRule('MissingOverride')).toThrow('MissingOverride is not an own check');
+  });
+});

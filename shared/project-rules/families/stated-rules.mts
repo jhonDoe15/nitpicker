@@ -4,6 +4,7 @@ export const STATED_RULE_IDS = {
   repeatedFormat: 'repeated-format',
   restatedList: 'restated-list',
   secondLibrary: 'second-library',
+  helperCopy: 'helper-copy',
 };
 
 const CHECK = 'structure';
@@ -50,6 +51,22 @@ export function statedRules(ids: RuleKeys<typeof STATED_RULE_IDS>): RuleEntry[] 
       limit:
         'report-only: a production file that imports a second library for a job (dates, HTTP requests, data validation, application state, logging, JSON, command line arguments) that another library of the same package already does in more files; a tie, type-only imports, files that import both, adapters, build scripts and configuration files, and a date library a picker of the package requires are left alone',
       enforcedBy: SCRIPT_JAVA_AND_RUST,
+      reportOnly: true,
+    },
+    {
+      id: ids.helperCopy,
+      check: 'structure',
+      limit:
+        'report-only: a small function with the same body, parameter types and free names as one in another file, under another name or in another package, when it can call that one: in its own or an enclosing folder, in a package it depends on, or in a folder its own folder already imports from (and, unless that folder is a shared one, that does not import back); tests, fixtures, generated, decorated, overloaded and `use client` or `use server` functions, files that run code when imported, parameters without a type, `equals`, `hashCode` and `toString`, bodies with fewer than two operations or member reads or with no literal or outside name, and type guards that do not check a built-in type are left alone',
+      enforcedBy: {
+        typescript: true,
+        javascript: true,
+        java: false,
+        kotlin: false,
+        python: false,
+        go: false,
+        rust: false,
+      },
       reportOnly: true,
     },
   ];

@@ -1,0 +1,6 @@
+{
+  "d76013851154": {
+    "verdict": "true",
+    "reason": "is_magic and is_dunder have the same body and the semantic crate depends on the ast crate."
+  }
+}

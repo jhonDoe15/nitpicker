@@ -1,3 +1,4 @@
+import { lastOf } from '../../../../../shared/lists/lists.mts';
 const JAVADOC_OPEN = /\/\*\*/gu;
 const JAVADOC_CLOSE = '*/';
 const ANNOTATIONS = String.raw`\s*(?:@\w+(?:\([^)]*\))?\s*)*`;
@@ -45,7 +46,7 @@ function declaredName(text: string, start: number): { name: string; nameAt: numb
   declaration.lastIndex = annotations.lastIndex;
   const head = declaration.exec(text);
   const words = (head?.[0] ?? '').slice(0, -1).trim().split(/\s+/u);
-  const name = words.at(-1) ?? '';
+  const name = lastOf(words, '');
   if (head === null || words.length < 2 || !WORD.test(name)) {
     return undefined;
   }

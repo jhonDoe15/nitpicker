@@ -133,3 +133,51 @@ describe('read-only writes that change a loaded object', () => {
     expect(changed()).toEqual(['parcel.setStatus("SEEN");', 'parcel.status = "SEEN";']);
   });
 });
+
+describe('writes that cannot be traced to a declared read', () => {
+  function remaining(body: string, extra: Readonly<Record<string, string>>, line?: number): number {
+    const source = `class Reports {\n  private final Ledger ledger;\n  void run() {\n    ${body}\n  }\n}\n`;
+    const location = line === undefined ? {} : { location: { line, column: 5 } };
+    const findings: JavaFinding[] = [
+      { tool: 'pmd', rule: 'SpringTransactionalReadOnlyWrite', path: SERVICE, ...location },
+    ];
+    return withoutReadOnlyReads(findings, {
+      projectRoot: project({ [SERVICE]: source, ...extra }, { jpa: false }),
+      roots: ['src/main/java'],
+    }).length;
+  }
+  const LEDGER = 'src/main/java/shop/Ledger.java';
+
+  it.each([
+    ['a call with no receiver', 'run();', {}, 4],
+    ['a finding without a location', 'ledger.total();', {}, undefined],
+    [
+      'a receiver whose type is a class, not a repository',
+      'ledger.total();',
+      { [LEDGER]: 'class Ledger {\n  int total() { return 0; }\n}\n' },
+      4,
+    ],
+    [
+      'a method declared only after the interface ends',
+      'ledger.total();',
+      { [LEDGER]: 'interface Ledger {}\n}\n@Query("x") int total();\n' },
+      4,
+    ],
+  ])('keeps %s', (_name, body, extra, line) => {
+    expect(remaining(body, extra, line)).toBe(1);
+  });
+
+  it('keeps a finding whose file is gone', () => {
+    const findings: JavaFinding[] = [
+      {
+        tool: 'pmd',
+        rule: 'SpringTransactionalReadOnlyWrite',
+        path: 'src/main/java/shop/Gone.java',
+      },
+    ];
+
+    expect(withoutReadOnlyReads(findings, { projectRoot: project({}), roots: [] })).toEqual(
+      findings,
+    );
+  });
+});

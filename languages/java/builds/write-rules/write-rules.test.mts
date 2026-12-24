@@ -326,3 +326,42 @@ describe('write-rules spotbugs-engine', () => {
     expect(existsSync(path.join(reportDir, SPOTBUGS_ENGINE_SARIF))).toBe(false);
   });
 });
+
+describe('the write-rules program', () => {
+  it('refuses to run without a kind it knows', () => {
+    expect(() => {
+      writeRules(undefined, {});
+    }).toThrow('unknown rule configuration kind: undefined');
+  });
+
+  it('refuses to run without a plan file', () => {
+    expect(() => {
+      main(['pmd-guards']);
+    }).toThrow('must hold a rule configuration plan object');
+  });
+
+  it('does what its arguments say when started as a program', async () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-write-rules-'));
+    roots.push(root);
+    const source = path.join(root, 'checkstyle.xml');
+    const output = path.join(root, 'out.xml');
+    const plan = path.join(root, 'plan.json');
+    writeFileSync(source, BUNDLED_CHECKS);
+    writeFileSync(plan, JSON.stringify({ source, output, files: [] }));
+    const argv = process.argv;
+    process.argv = [
+      process.execPath,
+      path.join(import.meta.dirname, 'write-rules.mts'),
+      'checkstyle-guards',
+      plan,
+    ];
+    try {
+      vi.resetModules();
+      await import('./write-rules.mts');
+    } finally {
+      process.argv = argv;
+    }
+
+    expect(readFileSync(output, 'utf8')).toBe(withGuardChecks(BUNDLED_CHECKS, []));
+  });
+});

@@ -163,3 +163,13 @@ describe('propertyClassKeys', () => {
     });
   });
 });
+
+describe('propertyClassKeys on an unwritten type argument', () => {
+  it('keeps the collection key and follows nothing', () => {
+    expect(
+      keysOf({
+        'App.java': ['@ConfigurationProperties("app") class App { private List<> items; }'],
+      }).exact,
+    ).toEqual(['app.items']);
+  });
+});

@@ -1,7 +1,9 @@
-use super::{Lower, kind, members, openness};
+use super::openness::{self, Names};
+use super::{Lower, kind, members};
 use crate::context::state::facts::{Body, Declared, Field, Open, OwnerKind, Step, Value, writes};
 use crate::engine::source::{ParentTable, SourceFile, parent, walk};
 use crate::java::helpers::{declarators, has_modifier};
+use crate::java::types::index::TypeIndex;
 use crate::java::types::scope::{FileScope, declared_name};
 use std::collections::{HashMap, HashSet};
 use tree_sitter::Node;
@@ -15,7 +17,7 @@ fn default_value(declared: &str) -> Value {
     }
 }
 
-fn field_list(lower: &mut Lower, declaration: Node, project: bool) -> (Vec<Field>, Body) {
+fn field_list(lower: &mut Lower, declaration: Node, names: &Names, project: bool) -> (Vec<Field>, Body) {
     let mut fields = Vec::new();
     let line = lower.file.line(declaration);
     let mut initial = Body { name: "<fields>".to_string(), line, construction: true, ..Body::default() };
@@ -26,7 +28,7 @@ fn field_list(lower: &mut Lower, declaration: Node, project: bool) -> (Vec<Field
             let name = lower.text(name).to_string();
             let value = declarator.child_by_field_name("value");
             let fixed = has_modifier(item, "final");
-            if fixed && has_modifier(item, "static") && openness::immutable(&declared) {
+            if fixed && has_modifier(item, "static") && names.immutable(&declared) {
                 continue;
             }
             let start = match value {
@@ -122,16 +124,17 @@ pub(super) struct Lowered {
     pub shared: HashSet<String>,
     pub written: HashSet<String>,
     pub accounted: HashSet<usize>,
+    pub immutable: HashSet<String>,
 }
 
 impl Lowered {
     pub fn finish(self) -> Declared {
-        let Lowered { mut declared, opened, shared, written, .. } = self;
+        let Lowered { mut declared, opened, shared, written, immutable, .. } = self;
         for field in &mut declared.fields {
             let found = opened.get(&field.name).copied();
             let silent = field.initial.is_some() && !written.contains(&field.name);
             field.open = field.open.or(found).or(silent.then_some(Open::NeverWritten));
-            field.shared = shared.contains(&field.name) && !openness::immutable(&field.declared);
+            field.shared = shared.contains(&field.name) && !immutable.contains(&field.name);
         }
         declared
     }
@@ -140,9 +143,16 @@ impl Lowered {
 pub(super) struct Project<'p> {
     pub scope: &'p FileScope,
     pub targets: &'p HashMap<usize, String>,
+    pub index: &'p TypeIndex,
 }
 
-fn one<'f>(file: &'f SourceFile, declaration: Node, kind: OwnerKind, project: Option<&Project<'f>>) -> Lowered {
+fn one<'f>(
+    file: &'f SourceFile,
+    declaration: Node,
+    kind: OwnerKind,
+    scope: &FileScope,
+    project: Option<&Project<'f>>,
+) -> Lowered {
     let name = declaration.child_by_field_name("name").map_or("", |it| &file.text[it.byte_range()]).to_string();
     let fields: HashSet<String> = members(declaration)
         .into_iter()
@@ -155,7 +165,10 @@ fn one<'f>(file: &'f SourceFile, declaration: Node, kind: OwnerKind, project: Op
     let mut lower = Lower::new(file, name.clone(), fields);
     lower.targets = project.map(|project| project.targets);
     lower.full_name = full_name.clone();
-    let (fields, initial) = field_list(&mut lower, declaration, project.is_some());
+    let names = Names { scope, project: project.map(|project| project.index) };
+    let (fields, initial) = field_list(&mut lower, declaration, &names, project.is_some());
+    let immutable =
+        fields.iter().filter(|field| names.immutable(&field.declared)).map(|field| field.name.clone()).collect();
     let mut bodies = vec![initial];
     let own = ["method_declaration", "constructor_declaration", "compact_constructor_declaration"];
     for item in members(declaration) {
@@ -179,15 +192,17 @@ fn one<'f>(file: &'f SourceFile, declaration: Node, kind: OwnerKind, project: Op
     let declared = Declared { name, kind, line: file.line(declaration), extends, fields, bodies };
     let Lower { opened, shared, written, accounted, .. } = lower;
     let range = (declaration.start_byte(), declaration.end_byte());
-    Lowered { declared, full_name, range, opened, shared, written, accounted }
+    Lowered { declared, full_name, range, opened, shared, written, accounted, immutable }
 }
 
 pub(super) fn lowered<'f>(file: &'f SourceFile, project: Option<&Project<'f>>) -> Vec<Lowered> {
     let _parents = ParentTable::of(file.tree.root_node());
+    let own = project.is_none().then(|| FileScope::of(file));
+    let Some(scope) = project.map(|project| project.scope).or(own.as_ref()) else { return Vec::new() };
     let mut found = Vec::new();
     walk(file.tree.root_node(), |node| {
         if let Some(kind) = kind(node) {
-            found.push(one(file, node, kind, project));
+            found.push(one(file, node, kind, scope, project));
         }
     });
     found

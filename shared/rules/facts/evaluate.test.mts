@@ -71,7 +71,7 @@ describe('the shared fact rules', () => {
         python: true,
         kotlin: true,
         go: true,
-        rust: false,
+        rust: true,
       })),
     );
     expect(registeredFactRules('typescript')).not.toContain(FEATURE_RULES[0]);

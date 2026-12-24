@@ -77,3 +77,13 @@ describe('checkstyleLineLength', () => {
     });
   });
 });
+
+describe('a Checkstyle module without a name', () => {
+  it('is passed over on the way to LineLength', () => {
+    expect(
+      checkstyleLineLength(
+        '<module><module name="LineLength"><property name="max" value="90"/></module></module>',
+      ),
+    ).toEqual({ max: '90' });
+  });
+});

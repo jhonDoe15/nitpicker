@@ -158,3 +158,39 @@ describe('SpringValidRequestBody on the constraints of the body type', () => {
     ).toBe(false);
   });
 });
+
+describe('SpringValidRequestBody on types that lead nowhere', () => {
+  it('keeps a finding whose parameter has no type or whose file is gone', () => {
+    expect(reported('body')).toBe(true);
+    const findings: JavaFinding[] = [
+      {
+        tool: 'pmd',
+        rule: 'SpringValidRequestBody',
+        path: 'src/main/java/shop/Gone.java',
+        location: { line: 1, column: 1 },
+      },
+    ];
+    const projectRoot = project({}, { jpa: false });
+
+    expect(
+      withoutUnconstrainedBodies(findings, {
+        projectRoot,
+        roots: ['src/main/java'],
+        readText: sourceTextReader(projectRoot),
+      }),
+    ).toEqual(findings);
+  });
+
+  it('follows types that refer to each other once and reads a custom annotation once', () => {
+    const types = {
+      Node: 'class Node { @Valid Node next; @Valid Leaf leaf; @Deprecated int a; @Deprecated int b; }',
+      Leaf: 'record Leaf(@Valid Node back) {}',
+      Half: 'class Half extends Missing {}',
+      Stub: 'class Stub',
+    };
+
+    expect(reported('@RequestBody Node body', types)).toBe(false);
+    expect(reported('@RequestBody Half body', types)).toBe(true);
+    expect(reported('@RequestBody Stub body', types)).toBe(false);
+  });
+});

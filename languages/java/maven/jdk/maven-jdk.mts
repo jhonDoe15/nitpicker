@@ -54,17 +54,16 @@ export function chooseErrorProneJdk({
         `that JDK compiles. Move the build to JDK ${String(ERROR_PRONE_JDK)} or newer, or drop --enable-preview`,
     };
   }
-  if (project.feature === wanted || (!preview && project.feature > wanted)) {
+  if (project.feature === wanted) {
     return { java: project.java };
   }
-  const sorted = featureJdks(installed).toSorted((left, right) => left.feature - right.feature);
-  const found =
-    sorted.find((jdk) => jdk.feature === wanted) ??
-    (preview ? undefined : sorted.find((jdk) => jdk.feature > wanted));
+  const found = featureJdks(installed)
+    .toSorted((left, right) => left.feature - right.feature)
+    .find((jdk) => jdk.feature >= wanted);
   return found === undefined
     ? {
         problem:
-          `Error Prone needs ${preview ? 'exactly' : 'at least'} JDK ${String(wanted)} ` +
+          `Error Prone needs at least JDK ${String(wanted)} ` +
           `(JDK ${String(ERROR_PRONE_JDK)} or newer, and at least the project's own JDK), and ${project.java} is ` +
           `JDK ${String(project.feature)}. nitpicker found no such JDK in ${SEARCHED}. ` +
           'Install one there; the project keeps compiling for its own release',

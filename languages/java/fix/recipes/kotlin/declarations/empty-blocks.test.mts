@@ -103,3 +103,13 @@ describe('emptyBlocksRecipe', () => {
     expect(fix('object O {\n    init {}\n}\n')).toBe('object O\n');
   });
 });
+
+describe('emptyBlocksRecipe on finally and unclosed bodies', () => {
+  it('keeps an empty block of a function that is merely named finally', () => {
+    const call = 'fun f(p: Promise) {\n    p.finally {}\n}\n';
+    expect(fix(call)).toBe(call);
+  });
+  it('removes only the init block when the class is never closed', () => {
+    expect(fix('class A {\n    init {}\n')).toBe('class A {\n');
+  });
+});

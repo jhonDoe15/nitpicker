@@ -2,7 +2,7 @@ import { containedPath } from '../../../../core/fix/tool-steps/paths/contained-p
 import { failureOf } from '../tools/failure-of.mts';
 import { KOTLIN_FORMATTERS } from '../../adapters/style/jvm-formatters.mts';
 import { callUntyped } from '../../adapters/typed/java-values.mts';
-import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, listOf, textOf, isText } from '../../../../shared/values/readers.mts';
 import {
   type FormatterPlan,
   readWorkspaceFile,
@@ -115,9 +115,10 @@ function parseFailures(
   names: readonly string[],
   reported: (name: string) => string,
 ): string[] {
-  const stdout = fieldOf(result, 'stdout') ?? '';
-  const stderr = fieldOf(result, 'stderr') ?? '';
-  const lines = `${textOf(stdout)}\n${textOf(stderr)}`.split(/\r?\n/u);
+  const lines = [fieldOf(result, 'stdout'), fieldOf(result, 'stderr')]
+    .filter(isText)
+    .join('\n')
+    .split(/\r?\n/u);
   return names.filter((name) =>
     lines.some(
       (line) =>
@@ -146,8 +147,8 @@ export function kotlinFormat({
     return withWorkspace((directory) => {
       const names = [...sources.keys()];
       const root = mirrorRoot(directory, style);
-      for (const name of names) {
-        writeWorkspaceFile(root, name, sources.get(name) ?? '');
+      for (const [name, content] of sources) {
+        writeWorkspaceFile(root, name, content);
       }
       const result = runFormatterJar({
         operation,

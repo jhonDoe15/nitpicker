@@ -69,3 +69,38 @@ describe('NegativeCountArgument in Kotlin', () => {
     ).toEqual([]);
   });
 });
+
+describe('NegativeCountArgument sinks, guards and message', () => {
+  it('reports a list built with a subtraction as its size', () => {
+    expect(
+      names('fun rest(n: Int, used: Int) { val rows = List(n - used) { 0 } }', { kotlin: true }),
+    ).toEqual(['List']);
+    expect(names('void a(int n, int m) { Object[] rows = new ArrayList(n - m); }')).toEqual([
+      'ArrayList',
+    ]);
+  });
+
+  it('takes a comparison in an unbraced if on the same statement as a guard', () => {
+    expect(
+      names('String pad(int n, int used) { if (n > used) return " ".repeat(n - used); }'),
+    ).toEqual([]);
+  });
+
+  it('leaves a local that does not hold a subtraction', () => {
+    expect(names('String pad(int width) { int gap = width; return " ".repeat(gap); }')).toEqual([]);
+  });
+
+  it('names the exceptions and the clamp of the language', () => {
+    const found = { line: 1, name: 'repeat', text: 'a - b', method: 'pad' };
+    expect(NEGATIVE_COUNT_CHECK.message(found, false)).toBe(
+      '`repeat(a - b)` throws `IllegalArgumentException` or `NegativeArraySizeException` ' +
+        'when the right side is larger, because the count is negative; `Math.max(0, ...)` the ' +
+        'count, or check the relation of the two sides first.',
+    );
+    expect(NEGATIVE_COUNT_CHECK.message(found, true)).toBe(
+      '`repeat(a - b)` throws `IllegalArgumentException` when the right side is larger, ' +
+        'because the count is negative; `coerceAtLeast(0)` the count, or check the relation of ' +
+        'the two sides first.',
+    );
+  });
+});

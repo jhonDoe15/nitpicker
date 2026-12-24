@@ -6,7 +6,7 @@ import { runJava } from './maven-command.mts';
 import { classEntries } from '../builds/class-file/class-file.mts';
 import { failedCaseEntries, freshReports } from '../builds/test-failures.mts';
 import { callUntyped, type JavaSpawn } from '../adapters/typed/java-values.mts';
-import type { ToolClasspaths } from './typed/kotlin-types.mts';
+import { type ToolClasspaths, resolvedTool } from './typed/kotlin-types.mts';
 
 type ReportModule = { readonly surefireReports: string; readonly failsafeReports: string };
 type ArchunitMatch = (className: string) => boolean;
@@ -233,10 +233,10 @@ export function pitClasspath(tools: ToolClasspaths, testRuntime: readonly unknow
   const names = testRuntime.map((entry) => path.basename(textOf(entry)));
   const launcher = junitLauncherVersion(testRuntime);
   return [
-    ...(tools['pit'] ?? []),
-    ...(names.some((name) => JUNIT_ENGINE_JAR.test(name)) ? (tools['pit-junit5'] ?? []) : []),
-    ...(launcher === undefined ? [] : (tools[`launcher-${launcher}`] ?? [])),
-    ...(names.some((name) => TESTNG_JAR.test(name)) ? (tools['pit-testng'] ?? []) : []),
+    ...resolvedTool(tools, 'pit'),
+    ...(names.some((name) => JUNIT_ENGINE_JAR.test(name)) ? resolvedTool(tools, 'pit-junit5') : []),
+    ...(launcher === undefined ? [] : resolvedTool(tools, `launcher-${launcher}`)),
+    ...(names.some((name) => TESTNG_JAR.test(name)) ? resolvedTool(tools, 'pit-testng') : []),
   ];
 }
 

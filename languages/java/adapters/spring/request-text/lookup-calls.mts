@@ -52,7 +52,7 @@ function finderLooksUpText(call: string): boolean {
   if (finder === null) {
     return false;
   }
-  const text = finder[1] ?? '';
+  const text = String(finder[1]);
   const fields = text.split(/And|Or/u).filter((field) => field !== '');
   return TEXT_MATCH.test(text) || fields.some((field) => !isIdentifierName(field));
 }
@@ -63,7 +63,7 @@ function openingsBefore(body: string, start: number): { open: number; commas: nu
   let commas = 0;
   const reversed = Array.from(body).slice(0, start).reverse();
   for (const [offset, character] of reversed.entries()) {
-    depth += character === ')' ? 1 : 0;
+    depth += Number(character === ')');
     const encloses = character === '(' && depth === 0;
     if (encloses) {
       openings.push({ open: start - 1 - offset, commas });
@@ -79,8 +79,8 @@ export function callBefore(body: string, start: number): CallBefore | undefined 
   for (const { open, commas } of openingsBefore(body, start)) {
     const head = body.slice(0, open);
     const name = /(\w+)\s*$/u.exec(head);
-    if (name !== null && !isControlWord(name[1] ?? '')) {
-      return { name: name[1] ?? '', receiver: head.slice(0, name.index), position: commas };
+    if (name !== null && !isControlWord(String(name[1]))) {
+      return { name: String(name[1]), receiver: head.slice(0, name.index), position: commas };
     }
   }
   return undefined;

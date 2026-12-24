@@ -8,6 +8,8 @@ import {
 import { readZip, type Zip } from '../../../../../shared/archives/zip-entries.mts';
 import { reachableFrom } from '../../../../../shared/lists/lists.mts';
 import { excludedNames } from '../../../adapters/tool-config/pmd/pmd-rule-elements.mts';
+import { required } from '../../../../../shared/logic/typed/term-parts.mts';
+import { textOf, textsOf } from '../../../../../shared/values/readers.mts';
 
 export type ResolvedRule = {
   readonly name: string;
@@ -69,19 +71,25 @@ function referencesIn(ruleset: XmlElement): string[] {
 }
 
 function oneRule(element: XmlElement, known: Known): ResolvedRule {
-  const { file = '', rule = '' } = ONE_RULE.exec(element.attrs['ref'] ?? '')?.groups ?? {};
-  const target = known.get(file)?.rules.find(({ name }) => name === rule);
+  const reference = textOf(element.attrs['ref']);
+  const parts = textsOf(ONE_RULE.exec(reference));
+  const rule = textOf(parts[2]);
+  const target = known.get(textOf(parts[1]))?.rules.find(({ name }) => name === rule);
   if (target === undefined || (element.attrs['name'] ?? rule) !== rule) {
-    throw new Error(`cannot follow the PMD rule reference ${element.attrs['ref'] ?? ''}`);
+    throw new Error(`cannot follow the PMD rule reference ${reference}`);
   }
   return { ...target, overrides: [...target.overrides, element] };
 }
 
 function wholeRuleset(element: XmlElement, known: Known): ResolvedRule[] {
   const skipped = excludedNames(element);
-  return (known.get(element.attrs['ref'] ?? '')?.rules ?? []).filter(
-    ({ name, definition }) => !skipped.has(name) && definition.attrs['deprecated'] !== 'true',
-  );
+  const reference = textOf(element.attrs['ref']);
+  return [...known]
+    .filter(([name]) => name === reference)
+    .flatMap(([, ruleset]) => ruleset.rules)
+    .filter(
+      ({ name, definition }) => !skipped.has(name) && definition.attrs['deprecated'] !== 'true',
+    );
 }
 
 function rulesOf(reference: string, ruleset: XmlElement, known: Known): ResolvedRule[] {
@@ -143,10 +151,6 @@ export function resolvedRulesets(read: RulesetReader): (reference: string) => Re
   const known: Known = new Map();
   return (reference) => {
     resolveInOrder(readRulesets(read, known, reference), known);
-    const resolved = known.get(reference);
-    if (resolved === undefined) {
-      throw new Error(`cannot read the PMD ruleset ${reference}`);
-    }
-    return resolved;
+    return required(known.get(reference), `the PMD ruleset ${reference}`);
   };
 }

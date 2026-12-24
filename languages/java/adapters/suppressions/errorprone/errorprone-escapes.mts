@@ -1,6 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { fieldOf, parseJson, textsOf } from '../../../../../shared/values/readers.mts';
-import type { SourceViews, Suppression, WarningValue } from '../suppression-types.mts';
+import type {
+  SourceViews,
+  Suppression,
+  SuppressionTool,
+  WarningValue,
+} from '../suppression-types.mts';
 import { memoized } from '../../../../../shared/values/caching/memoized.mts';
 
 export const ERROR_PRONE_MESSAGE =
@@ -14,7 +19,7 @@ const errorProneNames = memoized(
       ),
     ),
 );
-const ERROR_PRONE_TOOL = 'errorprone';
+const ERROR_PRONE_TOOL: SuppressionTool = 'errorprone';
 const NULL_UNMARKED = /@\s*(?:\w+\s*\.\s*)*NullUnmarked\b/gu;
 const CAN_IGNORE_RETURN_VALUE = /@\s*((?:\w+\s*\.\s*)*)CanIgnoreReturnValue\b/gu;
 const ERROR_PRONE_ANNOTATIONS = 'com.google.errorprone.annotations.';
@@ -33,7 +38,7 @@ function projectCanIgnoreReturnValue(code: string): Suppression[] {
   const imported = ERROR_PRONE_IMPORT.test(code);
   return [...code.matchAll(CAN_IGNORE_RETURN_VALUE)]
     .filter((match) => {
-      const qualifier = (match[1] ?? '').replaceAll(/\s/gu, '');
+      const qualifier = String(match[1]).replaceAll(/\s/gu, '');
       return qualifier === '' ? !imported : qualifier !== ERROR_PRONE_ANNOTATIONS;
     })
     .map((match) => ({

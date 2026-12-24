@@ -49,3 +49,24 @@ describe('BackoffShiftOverflow in Kotlin', () => {
     ).toEqual(['attempt']);
   });
 });
+
+describe('BackoffShiftOverflow outside a product and its message', () => {
+  it('leaves a shift that is not part of a parenthesised product', () => {
+    expect(names('long delay(long base, int attempt) { return 1L << attempt; }')).toEqual([]);
+  });
+
+  it('writes the shift the way the language does', () => {
+    expect(BACKOFF_CHECK.message({ line: 1, name: 'attempt', method: 'delay' }, false)).toBe(
+      'The delay is multiplied by `1 << attempt`, but nothing keeps `attempt` below about ' +
+        '30, so for a large attempt count the product overflows and the delay turns negative ' +
+        'or small; cap the exponent, or use `Math.multiplyExact` and fall back to the maximum ' +
+        'delay.',
+    );
+    expect(BACKOFF_CHECK.message({ line: 1, name: 'attempt', method: 'delay' }, true)).toBe(
+      'The delay is multiplied by `1 shl attempt`, but nothing keeps `attempt` below about ' +
+        '30, so for a large attempt count the product overflows and the delay turns negative ' +
+        'or small; cap the exponent, or use `Math.multiplyExact` and fall back to the maximum ' +
+        'delay.',
+    );
+  });
+});

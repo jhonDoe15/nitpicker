@@ -1,3 +1,5 @@
+import { partnerAt } from '../hidden-fields/own-regions.mts';
+import { textAt } from '../../reuse/source/jvm-members.mts';
 import { OBJECT_LISTING_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { frameAt } from '../max-value-sums/source/source-file.mts';
 import { enclosingOpeners } from '../nullable-returns/declarations.mts';
@@ -50,7 +52,7 @@ function singleKey(source: BareSource, body: Span): boolean {
   const { tokens } = source;
   return tokens.slice(body.from, body.to).some((token, offset) => {
     const index = body.from + offset;
-    const limited = MAX_KEYS.has(token.text) && ['(', '='].includes(tokens[index + 1]?.text ?? '');
+    const limited = MAX_KEYS.has(token.text) && ['(', '='].includes(textAt(tokens, index + 1));
     return limited && tokens[index + 2]?.text === '1';
   });
 }
@@ -62,13 +64,10 @@ function mentionsMarker(source: BareSource, body: Span, markers: ReadonlySet<str
 }
 
 function insideLoop(source: BareSource, index: number): boolean {
-  const { tokens, opener, partner } = source;
+  const { tokens, opener } = source;
   return enclosingOpeners(opener, index).some((open) => {
-    if (!(open >= 0)) {
-      return false;
-    }
     const before = tokens[open - 1]?.text;
-    const header = before === ')' ? tokens[(partner[open - 1] ?? 0) - 1]?.text : undefined;
+    const header = before === ')' ? tokens[partnerAt(source, open - 1) - 1]?.text : undefined;
     return (
       tokens[open]?.text === '{' && (before === 'do' || header === 'while' || header === 'for')
     );
@@ -108,21 +107,19 @@ export function findUnpagedListings(source: SourceFile): MinedItem[] {
   });
 }
 
-const MESSAGES: Readonly<Record<string, string>> = {
-  listing:
-    'An object-store listing call returns one page (1000 keys) and the rest is ignored. Use the ' +
-    'paginator (`listObjectsV2Paginator(request)`), or loop on `isTruncated()` and `nextContinuationToken()`. ' +
-    'An existence check sets `maxKeys(1)`.',
-  search:
-    'RediSearch `FT.SEARCH` returns 10 documents by default, so ' +
-    'the rest is ignored. Set `Query.limit(offset, count)` ' +
-    'and loop on the offset until a page comes back short.',
-};
+const LISTING_MESSAGE =
+  'An object-store listing call returns one page (1000 keys) and the rest is ignored. Use the ' +
+  'paginator (`listObjectsV2Paginator(request)`), or loop on `isTruncated()` and `nextContinuationToken()`. ' +
+  'An existence check sets `maxKeys(1)`.';
+const SEARCH_MESSAGE =
+  'RediSearch `FT.SEARCH` returns 10 documents by default, so ' +
+  'the rest is ignored. Set `Query.limit(offset, count)` ' +
+  'and loop on the offset until a page comes back short.';
 
 export const unpagedListingRule: MinedRule = {
   id: OBJECT_LISTING_RULE,
   find: findUnpagedListings,
-  message: ({ kind }) => MESSAGES[kind ?? ''] ?? '',
+  message: ({ kind }) => (kind === 'search' ? SEARCH_MESSAGE : LISTING_MESSAGE),
 };
 
-export const OBJECT_LISTING_ALLOWED = MESSAGES['listing'] ?? '';
+export const OBJECT_LISTING_ALLOWED = LISTING_MESSAGE;

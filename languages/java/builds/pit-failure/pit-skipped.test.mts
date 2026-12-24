@@ -5,7 +5,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { JavaFinding } from '../../adapters/typed/java-values.mts';
 import { runPit } from '../../maven/pit/maven-pit.mts';
 import { pitFailureFindings } from './pit-failure.mts';
-import { pitSkippedFindings, unmutatedFailures, unmutatedSummary } from './pit-skipped.mts';
+import {
+  pitSkippedFindings,
+  unmutatedFailures,
+  unmutatedSummary,
+  writeSkippedTests,
+} from './pit-skipped.mts';
+import { baseRetryStopped, writeRetryStopped } from './retry-stopped.mts';
 
 type Result = { readonly status: number; readonly stdout: string; readonly stderr: string };
 
@@ -243,5 +249,32 @@ describe('PIT on Maven when tests fail without mutation', () => {
     const { calls } = runWith([FAILED, PASSED], undefined, { tree: head, history });
 
     expect(calls).toHaveLength(2);
+  });
+});
+
+describe('the unmutated failures a PIT run leaves', () => {
+  it('names a test without a JUnit method by the name PIT printed', () => {
+    const line = 'testClass=demo.ATest, name=adds(demo.ATest)] did not pass without mutation';
+
+    expect(unmutatedFailures(line)).toEqual([
+      { testClass: 'demo.ATest', label: 'ATest.adds(demo.ATest)' },
+    ]);
+  });
+
+  it('writes no skipped tests when the run had no unmutated failure', () => {
+    const { root } = moduleTree();
+
+    writeSkippedTests(root);
+
+    expect(pitSkippedFindings(root)).toEqual([]);
+    expect(existsSync(path.join(root, 'skipped-tests.txt'))).toBe(false);
+  });
+
+  it('takes no base run for a module whose report lies outside the project', () => {
+    const { root } = moduleTree();
+    const history = { snapshot: 'head', baselineRoot: root, projectRoot: path.join(root, 'app') };
+    writeRetryStopped(root, failingOutput(1));
+
+    expect(baseRetryStopped(path.join(root, 'elsewhere'), history, failingOutput(1))).toBe(false);
   });
 });

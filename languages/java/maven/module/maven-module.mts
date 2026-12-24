@@ -18,7 +18,13 @@ import {
 } from '../parallel/families/engine-families.mts';
 import { jacocoExecFiles, readTestRuns } from '../quick/maven-test-phase.mts';
 import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts';
-import { fieldOf, fieldsOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
+import {
+  fieldOf,
+  fieldsOf,
+  optionalText,
+  textOf,
+  textsOf,
+} from '../../../../shared/values/readers.mts';
 import { callUntyped } from '../../adapters/typed/java-values.mts';
 import {
   MAVEN_REPORT_DIRECTORY,
@@ -102,10 +108,7 @@ function spotbugsEngineInput(
   return {
     compileClasspath: textsOf(fieldOf(options['classpaths'], 'mainCompile')),
     environment: Object.fromEntries(
-      Object.entries(environment).map(([name, value]) => [
-        name,
-        typeof value === 'string' ? value : undefined,
-      ]),
+      Object.entries(environment).map(([name, value]) => [name, optionalText(value)]),
     ),
   };
 }

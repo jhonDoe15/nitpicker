@@ -109,6 +109,12 @@ describe('isDeclined', () => {
     expect(isDeclined(removal, quotedNames(['hidden']))).toBe(true);
   });
 
+  it('keeps the unpacking of an array whose closing brace the hunk does not remove', () => {
+    const cut = entry('ExplicitArrayForVarargs', ['    run(new String[] {"a",']);
+
+    expect(isDeclined(cut, quotedNames([]))).toBe(false);
+  });
+
   it('keeps the hunks of other checks', () => {
     expect(isDeclined(entry('UnusedLabel', ['    outer:']), quotedNames(['outer']))).toBe(false);
   });

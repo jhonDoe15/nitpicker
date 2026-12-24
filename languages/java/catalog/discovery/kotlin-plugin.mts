@@ -1,12 +1,11 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { createRequire } from 'node:module';
 import {
   filesUnder as untypedFilesUnder,
   pathInside as untypedPathInside,
 } from '../../../../shared/filesystem.mts';
 import { fieldOf, fieldsOf, textOf } from '../../../../shared/values/readers.mts';
-import { memoized } from '../../../../shared/values/caching/memoized.mts';
+import { parseWithModule } from '../../../../shared/values/parse-module.mts';
 
 type Catalog = { readonly name: string; readonly file: string };
 type PluginEntry = {
@@ -66,20 +65,13 @@ function pluginId(entry: unknown): string | undefined {
   return typeof id === 'string' ? id : undefined;
 }
 
-const loaded = memoized((name: string): unknown => createRequire(import.meta.url)(name));
-
 function catalogPlugins(projectRoot: string, catalog: Catalog): PluginEntry[] {
   const file = pathInside(projectRoot, catalog.file);
   if (file === undefined || !existsSync(file)) {
     return [];
   }
   try {
-    const toml = loaded('smol-toml');
-    const parse = fieldOf(toml, 'parse');
-    if (typeof parse !== 'function') {
-      throw new TypeError('smol-toml has no parse');
-    }
-    const parsed: unknown = Reflect.apply(parse, toml, [readFileSync(file, 'utf8')]);
+    const parsed = parseWithModule('smol-toml', readFileSync(file, 'utf8'));
     const plugins = fieldsOf(fieldOf(parsed, 'plugins'));
     return Object.entries(plugins).map(([alias, entry]) => ({
       reference: `${catalog.name}.${accessorOf(alias)}`,

@@ -1,4 +1,5 @@
 pub mod command;
+mod findings;
 mod group;
 mod languages;
 mod lookup;
@@ -11,6 +12,7 @@ use crate::near::units::Unit;
 use serde::Serialize;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
+pub use findings::findings;
 pub use group::{Group, groups};
 pub use languages::sources;
 pub use lookup::{Match, matches};
@@ -75,6 +77,7 @@ pub struct Source {
     pub modules: HashMap<String, Visibility>,
     pub unresolved: bool,
     pub test: bool,
+    pub runs: bool,
     pub exported: HashSet<String>,
     pub suffix: Option<String>,
     pub reexports: Vec<Reexport>,

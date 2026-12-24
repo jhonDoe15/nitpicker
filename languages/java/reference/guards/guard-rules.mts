@@ -3,6 +3,7 @@ import { JVM_ANALYZERS, JVM_BUILDS } from '../catalog-rules.mts';
 import { ruleEntry } from '../typed/entry-views.mts';
 import type { RuleEntry } from '../typed/entry-views.mts';
 import { LINT_ADVICE } from '../../guards/javac-lint.mts';
+import { required } from '../../../../shared/logic/typed/term-parts.mts';
 
 const EXCEPTIONS = 'exceptions';
 
@@ -45,11 +46,7 @@ function forbiddenMessages(): Map<string, string> {
 }
 
 function summaryOf(summaries: Readonly<Record<string, string>>, rule: string): string {
-  const summary = summaries[rule];
-  if (summary === undefined) {
-    throw new TypeError(`The guard rule ${rule} has no summary`);
-  }
-  return summary;
+  return required(summaries[rule], `summary of the guard rule ${rule}`);
 }
 
 function forbiddenEntries(): RuleEntry[] {
