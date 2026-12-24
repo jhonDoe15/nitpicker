@@ -48,10 +48,10 @@ function releasedAfter(rows: Rows, release: () => void): Rows {
 
 export function sharedCheckout(
   { repositoryRoot, ...request }: Checkout,
-  context: { readonly cli: Pick<MonorepoCli, 'stderr'> },
+  context: { readonly cli: Pick<MonorepoCli, 'stderr'>; readonly add?: typeof addWorktree },
   run: (added: Added) => Rows,
 ): Rows {
-  const added = addWorktree(repositoryRoot, request);
+  const added = (context.add ?? addWorktree)(repositoryRoot, request);
   function release(): void {
     const warning = added.remove();
     if (warning !== undefined) {

@@ -1,10 +1,11 @@
-import { chmodSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useGitFixtures } from '../../../diff/git/test-support/git-repository.mts';
 import { writeFiles } from '../../../diff/git/test-support/fixture-files.mts';
 import { applyFixes, createSnapshot } from '../../test-support/engine-views.mts';
-import { holds, removed } from './file-records.mts';
+import { holds, removed, replaced } from './file-records.mts';
+import { checkRealPath } from './real-paths.mts';
 import { snapshotOf } from './snapshot.mts';
 import type { WholeEdit } from '../../typed/edit-types.mts';
 import type { Edit } from '../../test-support/engine-views.mts';
@@ -127,6 +128,47 @@ describe('the file records under an edit', () => {
     expect(removed({ ...source, expected: Buffer.from('other') }, move)).toBeUndefined();
     expect(() => removed({ ...source, expected: Buffer.from('a') }, move)).toThrow('EEXIST');
     expect([read(root, 'a.txt'), read(root, 'b.txt')]).toEqual(['a', 'b']);
+  });
+
+  it('writes nothing for a replaced text nobody read or that changed since', () => {
+    const { root } = project({ 'a.txt': 'now' });
+    const file = path.join(root, 'a.txt');
+
+    expect([
+      replaced(file, undefined, 'new'),
+      replaced(file, Buffer.from('before'), 'new'),
+    ]).toEqual([undefined, undefined]);
+    expect(read(root, 'a.txt')).toBe('now');
+  });
+
+  it('copies a moved file where the file system refuses a hard link', () => {
+    const { root } = project({ 'a.txt': 'a' });
+    const source = {
+      projectRoot: root,
+      file: path.join(root, 'a.txt'),
+      expected: Buffer.from('a'),
+    };
+
+    const record = removed(
+      {
+        ...source,
+        link: () => {
+          throw Object.assign(new Error('no hard links'), { code: 'EPERM' });
+        },
+      },
+      { type: 'move', from: 'a.txt', to: 'b.txt' },
+    );
+    record?.commit();
+
+    expect([existsSync(source.file), read(root, 'b.txt')]).toEqual([false, 'a']);
+  });
+
+  it('refuses a symbolic link and passes on a name the file system cannot look up', () => {
+    const { root } = project({ 'a.txt': 'a' });
+    symlinkSync(path.join(root, 'a.txt'), path.join(root, 'link.txt'));
+
+    expect(() => checkRealPath(root, 'link.txt')).toThrow('link.txt is a symbolic link');
+    expect(() => checkRealPath(root, 'x'.repeat(300))).toThrow('ENAMETOOLONG');
   });
 
   it('snapshots a name without bytes as read but absent', () => {

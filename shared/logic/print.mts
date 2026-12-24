@@ -1,5 +1,6 @@
 import { foldTerm, isStatement } from './terms.mts';
 import type { Term } from './typed/term-types.mts';
+import { required } from './typed/term-parts.mts';
 
 const BINARY_PRECEDENCE = new Map<string | undefined, number>([
   ['|', 5],
@@ -52,7 +53,7 @@ function precedence(node: Term): number {
       return 1;
     }
     case 'logical': {
-      return LOGICAL_PRECEDENCE.get(node.value) ?? Number.NaN;
+      return required(LOGICAL_PRECEDENCE.get(node.value), 'logical precedence');
     }
     case 'binary': {
       return BINARY_PRECEDENCE.get(node.value) ?? 0;

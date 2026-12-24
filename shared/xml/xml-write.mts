@@ -1,5 +1,6 @@
 import { appendAll } from '../lists/items.mjs';
 import type { XmlElement } from '../ingest/report-records.mts';
+import { present } from '../near-duplicates/tree/nodes.mts';
 
 export type XmlNode = {
   readonly name: string;
@@ -36,7 +37,7 @@ function linesOf(node: XmlElement, rendered: ReadonlyMap<XmlElement, string[]>):
     return [leafLine(node, open)];
   }
   const inner = node.children.flatMap((child) =>
-    (rendered.get(child) ?? []).map((line) => INDENT + line),
+    present(rendered.get(child)).map((line) => INDENT + line),
   );
   return [`${open}>`, ...inner, `</${node.name}>`];
 }
@@ -50,7 +51,7 @@ export function renderXml(root: XmlElement): string {
   for (const node of order.toReversed()) {
     rendered.set(node, linesOf(node, rendered));
   }
-  return (rendered.get(root) ?? []).join('\n');
+  return present(rendered.get(root)).join('\n');
 }
 
 export function element(

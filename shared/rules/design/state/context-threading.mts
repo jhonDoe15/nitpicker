@@ -3,6 +3,7 @@ import { quoted } from '../design-finding.mts';
 import { displayName, listSites } from '../design-index.mts';
 import { byText } from '../../../text-order/by-text.mts';
 import { appendAll } from '../../../lists/lists.mts';
+import { present } from '../../../near-duplicates/tree/nodes.mts';
 import type { Finding } from '../../../values/findings.mts';
 import type {
   DesignCallable,
@@ -62,9 +63,7 @@ function nextHops(use: DesignParamUse, type: DesignType, index: DesignIndex): St
   if (!hops.every(({ callable, position }) => callable?.params?.[position]?.type === type.id)) {
     return undefined;
   }
-  return hops.flatMap(({ callable, position }) =>
-    callable === undefined ? [] : [{ callable, position }],
-  );
+  return hops.map(({ callable, position }) => ({ callable: present(callable), position }));
 }
 
 function stepThread(step: Step, { type, index, thread }: ThreadScope): Step[] | undefined {
@@ -130,7 +129,8 @@ function isNarrow(thread: ThreadResult, start: DesignCallable): boolean {
 function threadMessage({ start, position, type, thread }: ThreadSite, index: DesignIndex): string {
   const parameter = String(start.params?.[position]?.name);
   const passes = [...new Set(thread.passes.map((callable) => displayName(callable, index)))];
-  const whole = `${displayName(start, index)} takes the whole ${type.name} (${String((type.fields ?? []).length)} fields)`;
+  const fieldCount = String(present(type.fields).length);
+  const whole = `${displayName(start, index)} takes the whole ${type.name} (${fieldCount} fields)`;
   const passed = `as \`${parameter}\` and passes it on through ${listSites(passes)}`;
   const fix = `Pass only that, or a narrower type that has it, so callers need not build a whole ${type.name}.`;
   return `${whole} ${passed}, which together read only ${quoted(thread.fields)}. ${fix}`;

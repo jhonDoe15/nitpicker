@@ -11,7 +11,7 @@ import {
 import { chainOf as untypedChainOf } from '../../../shared/traversal.mts';
 import { detectedPreset, markerFilesIn } from './project-check-views.mts';
 import { uvWorkspaceOf } from './uv-workspace.mts';
-import { fieldOf, textOf } from '../../../shared/values/readers.mts';
+import { fieldOf, optionalText } from '../../../shared/values/readers.mts';
 
 const chainOf: (start: string, next: (current: string) => string | undefined) => string[] =
   untypedChainOf;
@@ -57,7 +57,7 @@ function repositoryRootOf(directory: string): string {
       }).trim(),
     );
   } catch (error) {
-    const gitOutput = textOf(fieldOf(error, 'stderr')).trim();
+    const gitOutput = (optionalText(fieldOf(error, 'stderr')) ?? '').trim();
     const gitSaid = gitOutput === '' ? '' : `\ngit said:\n${gitOutput}`;
     throw troubleshootingError(
       `${directory} is not inside a Git repository that git can read (or git is not installed). ` +

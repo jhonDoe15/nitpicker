@@ -2,7 +2,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { projectUsageText } from './command/information/printed-information.mts';
 import { checkoutModulePath as untypedCheckoutModulePath } from '../shared/paths/checkout-module.mts';
 import { fieldAt } from '../scripts/json/fields.mts';
@@ -101,5 +101,40 @@ describe('nitpicker bin', () => {
     );
 
     expect({ status: result.status, stderr: result.stderr }).toEqual({ status: 0, stderr: '' });
+  });
+});
+
+async function launched(commandArguments: readonly string[]): Promise<string> {
+  const chunks: string[] = [];
+  const argv = process.argv;
+  const exitCode = process.exitCode;
+  const spies = [process.stdout, process.stderr].map((stream) =>
+    vi.spyOn(stream, 'write').mockImplementation((chunk) => {
+      chunks.push(String(chunk));
+      return true;
+    }),
+  );
+  process.argv = [process.execPath, process.execPath, ...commandArguments];
+  try {
+    vi.resetModules();
+    await import('./bin.mts');
+    return chunks.join('');
+  } finally {
+    process.argv = argv;
+    process.exitCode = exitCode;
+    for (const spy of spies) {
+      spy.mockRestore();
+    }
+  }
+}
+
+describe('the bin in process', () => {
+  it('hands a check command to the checks and any other to the command line', async () => {
+    const [check, usage] = [await launched(['hygiene', '--help']), await launched(['--help'])];
+
+    expect([check.startsWith('Hygiene check failed: Invalid hygiene argument'), usage]).toEqual([
+      true,
+      projectUsageText(),
+    ]);
   });
 });

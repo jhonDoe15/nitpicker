@@ -145,6 +145,35 @@ describe('quality snapshot run', () => {
     ]);
   });
 
+  it('keeps every tool error when two differ only in what they say', async () => {
+    const lines = ['first', 'second'].map((message) =>
+      findingLine(finding({ identity: message, classification: 'tool-error', message })),
+    );
+    const projectRoot = createFixtureRoot({
+      'quality-policy.json': policy(),
+      'src/main/broken.ts': lines.join(''),
+    });
+
+    const report = await runQualitySnapshot({ analyzers: [fakeAnalyzer()], projectRoot });
+
+    expect(report.toolErrors.map(({ message }) => message)).toStrictEqual(['first', 'second']);
+  });
+
+  it('lists what the analyzers leave out once each, in order', async () => {
+    const projectRoot = createFixtureRoot({
+      'quality-policy.json': policy(),
+      'src/main/clean.ts': 'export const clean = true;\n',
+    });
+    const analyzers = [
+      fakeAnalyzer({ exclusions: ['vendor', 'generated', 'vendor'] }),
+      fakeAnalyzer({ name: 'second-analyzer', exclusions: undefined }),
+    ];
+
+    const report = await runQualitySnapshot({ analyzers, projectRoot });
+
+    expect(report.summary.exclusions).toStrictEqual(['generated', 'vendor']);
+  });
+
   it('surfaces an analyzer crash as a tool error rather than throwing', async () => {
     const projectRoot = createFixtureRoot({
       'quality-policy.json': policy({ mode: 'crash' }),

@@ -1,3 +1,4 @@
+import { readSnippet } from '../files/agents-md.mts';
 import { existsSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -71,6 +72,13 @@ describe('init at the top of a repository with several projects', () => {
     ]);
     expect(normalized(readText(root, WORKFLOW))).toBe(lines(expected.POLYGLOT_WORKFLOW));
     expect(normalized(result.stdoutText)).toBe(lines(expected.POLYGLOT_OUTPUT));
+  });
+  it('adds the agent guidance when asked', async () => {
+    const root = createProject(POLYGLOT, { repository: true });
+
+    await init(root, '--agents-md');
+
+    expect(readText(root, 'AGENTS.md')).toBe(`${readSnippet()}\n`);
   });
   it('leaves every file it wrote as it is on a second run', async () => {
     const root = createProject(POLYGLOT, { repository: true });

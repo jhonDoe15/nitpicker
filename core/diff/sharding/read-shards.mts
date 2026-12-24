@@ -1,8 +1,9 @@
 import path from 'node:path';
 import { existsSync, readFileSync } from 'node:fs';
-import { fieldOf } from '../../../shared/values/readers.mts';
+import { fieldOf, messageOf } from '../../../shared/values/readers.mts';
 import { MEMORY_TOOL } from '../../../shared/processes/memory/memory-kills.mts';
 import { typescriptRuntime } from '../../languages/typescript-runtime.mts';
+import { present } from '../../../shared/near-duplicates/tree/nodes.mts';
 
 const RUN_TOOLS = new Set([
   'analyzer-scheduler',
@@ -192,7 +193,7 @@ export function readJson(root: string, fileName: string, shardIndex: number): un
     return JSON.parse(readFileSync(filePath, 'utf8'));
   } catch (error) {
     throw new Error(
-      `Quality shard ${String(shardIndex)} could not read ${fileName}: ${error instanceof Error ? error.message : String(error)}`,
+      `Quality shard ${String(shardIndex)} could not read ${fileName}: ${messageOf(error)}`,
       { cause: error },
     );
   }
@@ -240,9 +241,8 @@ function findMismatchedProperty(summary: Entry, expected: Entry): string | undef
 export function validateCommonSummaries(
   shardReports: readonly { readonly summary: ShardSummary }[],
 ): void {
-  const expected = shardReports[0]?.summary;
   for (const [index, { summary }] of shardReports.entries()) {
-    const mismatch = expected === undefined ? undefined : findMismatchedProperty(summary, expected);
+    const mismatch = findMismatchedProperty(summary, present(shardReports[0]).summary);
     if (mismatch !== undefined) {
       throw new Error(`Quality shard ${String(index)} ${mismatch} does not match shard 0`);
     }

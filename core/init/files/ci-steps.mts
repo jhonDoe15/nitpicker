@@ -3,7 +3,7 @@ import { hasProjectFile, insideProject } from '../support/inside-project.mts';
 import { installCommand } from '../peers/peer-plan.mts';
 import { requiredPythonPeers } from '../peers/python-peers.mts';
 import type { InitProject, NodeTooling, WorkflowContext } from '../init-types.mts';
-import { textOf } from '../../../shared/values/readers.mts';
+import { numberOr, textOf, textsOf } from '../../../shared/values/readers.mts';
 import { pythonVersion } from './workflow/python-version.mts';
 import {
   DETAIL,
@@ -90,7 +90,7 @@ function pnpmSetup(manager: NodeTooling, repository: string): string[] {
 }
 
 function isBerry(manager: NodeTooling): boolean {
-  return manager.name === 'yarn' && (manager.major ?? 0) > 1;
+  return manager.name === 'yarn' && numberOr(manager.major, 0) > 1;
 }
 
 function nodeEnvironment(manager: NodeTooling, repository: string): string[] {
@@ -112,7 +112,7 @@ function nodeInstallCommand(manager: NodeTooling): string {
       : ['yarn install --frozen-lockfile', 'yarn install'],
     bun: ['bun install --frozen-lockfile', 'bun install'],
   };
-  const [locked, unlocked] = commands[textOf(manager.name)] ?? [];
+  const [locked, unlocked] = textsOf(commands[textOf(manager.name)]);
   return textOf(manager.locked ? locked : unlocked);
 }
 

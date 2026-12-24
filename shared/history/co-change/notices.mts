@@ -1,4 +1,4 @@
-import { addToGroup } from '../../lists/lists.mts';
+import { addToGroup, largest } from '../../lists/lists.mts';
 import { isExcepted } from '../../hygiene/rules.mts';
 import type { ExceptionEntry } from '../../hygiene/check-types.mts';
 import { CO_CHANGE_LIMITS, HISTORY_RULE_IDS } from '../../project-rules/hygiene-rules.mts';
@@ -116,7 +116,7 @@ function describePartners([module, partners]: [string, Partner[]]): Described {
     )
     .slice(0, MAX_PARTNERS);
   return {
-    support: strongest[0]?.support ?? 0,
+    support: largest(strongest.map(({ support }) => support)),
     text: `Files you changed in ${module} usually change together with ${strongest.map(partnerText).join(', ')}, which this change leaves alone. Check that they need no matching edit; if they usually do, see the co-change finding for the knowledge both share.`,
   };
 }

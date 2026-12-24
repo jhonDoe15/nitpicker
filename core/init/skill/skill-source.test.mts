@@ -32,6 +32,14 @@ describe('the source init prints for the agent skill', () => {
     );
   });
 
+  it('is the release when the project lies outside the repository', () => {
+    const root = project({ 'package.json': '{}' });
+
+    expect(skillSource(root, { repository: `${root}/elsewhere`, version: '9.9.9' })).toBe(
+      'jhonDoe15/nitpicker#v9.9.9',
+    );
+  });
+
   it('is the hoisted package of a workspace, relative to the project', () => {
     const root = project({ 'packages/app/package.json': '{}', ...INSTALLED });
     const app = path.join(root, 'packages', 'app');

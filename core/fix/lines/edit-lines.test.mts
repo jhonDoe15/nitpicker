@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { originalEditLines } from './edit-lines.mts';
+import { isLeftOut, originalEditLines } from './edit-lines.mts';
 
 const ORIGINAL = 'a\nb\nc\n';
 
@@ -23,5 +23,18 @@ describe('originalEditLines', () => {
     ['an edit that replaces no range', CURRENT, { type: 'delete', path: 'a.txt' }],
   ])('knows no lines for %s', (_name, snapshot, edit) => {
     expect(lines(snapshot, edit)).toBeUndefined();
+  });
+});
+
+describe('isLeftOut', () => {
+  const finding = { tool: 't', rule: 'r', path: 'a.txt', line: 2 };
+  const leftOut = [{ ...finding, lines: [[2, 2] as const], reason: 'broke' }];
+
+  it.each([
+    ['edits the left out lines', [[2, 2] as const], true],
+    ['edits other lines', [[9, 9] as const], false],
+    ['has no known lines', undefined, false],
+  ])('judges a fix that %s', (_name, edited, expected) => {
+    expect(isLeftOut(leftOut, { fix: { finding, edits: [] } }, edited)).toBe(expected);
   });
 });

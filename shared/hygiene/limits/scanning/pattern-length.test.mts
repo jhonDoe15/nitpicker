@@ -115,3 +115,9 @@ describe('the lengths a regular expression admits', () => {
     expect(patternLength('ab|c', { implicitAnchors: true })).toStrictEqual({ min: 1, max: 2 });
   });
 });
+
+describe('the length of an empty pattern', () => {
+  it('is unknown, because no branch is anchored', () => {
+    expect(patternLength('')).toBeUndefined();
+  });
+});

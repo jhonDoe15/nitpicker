@@ -209,7 +209,7 @@ function checkEntry(rule: CatalogRule): RuleEntry {
     summary,
     why,
     ...(advice.allowed === undefined && advice.forms === undefined ? { allowed } : advice),
-    ...(NUMBER.test(rule.limit ?? '') ? { limit: rule.limit } : {}),
+    ...(NUMBER.test(String(rule.limit)) ? { limit: rule.limit } : {}),
     ...(scope === undefined ? {} : { scope }),
     exception: exceptionOf(rule),
     docs: [{ label: 'Checks catalog', path: 'spec/checks.md' }],

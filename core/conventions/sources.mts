@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync, realpathSync, statSync, type Stats } from 'node:fs';
 import path from 'node:path';
 import { projectFilePaths as untypedProjectFilePaths } from '../../shared/project-files/project-files.mts';
-import { fieldOf } from '../../shared/values/readers.mts';
+import { fieldOf, textOf } from '../../shared/values/readers.mts';
 import type { CommitRef, ConventionSource, PathsOptions } from './typed/convention-types.mts';
 import { GIT_TIMEOUT_MS } from '../../shared/processes/deadlines.mts';
 
@@ -65,7 +65,9 @@ function linkTarget(
   linkTexts: ReadonlyMap<string, string>,
   blob: Blob,
 ): Blob | undefined {
-  return blobs.get(path.posix.join(path.posix.dirname(blob.file), linkTexts.get(blob.file) ?? ''));
+  return blobs.get(
+    path.posix.join(path.posix.dirname(blob.file), textOf(linkTexts.get(blob.file))),
+  );
 }
 
 function resolvedBlob(
@@ -101,12 +103,7 @@ function readResolved(
     return blob === undefined ? [] : [[file, blob] as const];
   });
   const texts = readBlobs(repositoryRoot, [...new Set(resolved.map(([, blob]) => blob))]);
-  return new Map(
-    resolved.flatMap(([file, blob]) => {
-      const text = texts.get(blob.file);
-      return text === undefined ? [] : [[file, text] as const];
-    }),
-  );
+  return new Map(resolved.map(([file, blob]) => [file, textOf(texts.get(blob.file))]));
 }
 
 export function lazySource(create: () => ConventionSource): ConventionSource {

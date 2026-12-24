@@ -1,6 +1,7 @@
 import { makeFact } from '../scanning/facts.mts';
 import { blankComments, closingIndex, lineAt, splitTopLevel } from '../scanning/scan.mts';
 import type { Fact } from '../fact-types.mts';
+import { textOf } from '../../../values/readers.mts';
 
 const TABLE =
   /(?:\b(\w+)\s*=\s*)?\b(?:pg|mysql|sqlite|singlestore)Table\(\s*['"](\w+)['"]\s*,\s*\{/gu;
@@ -21,7 +22,7 @@ export function drizzleColumnFacts(file: string, source: string): Fact[] {
               kind: 'column',
               entityNames: [table[1], table[2]],
               fieldNames: [column[1], column[2]],
-              label: `${table[1] ?? table[2] ?? ''}.${column[1] ?? ''}`,
+              label: `${table[1] ?? textOf(table[2])}.${textOf(column[1])}`,
               file,
               line: lineAt(text, open + 1 + offset + property.search(/\S/u)),
               style: 'drizzle',

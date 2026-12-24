@@ -3,6 +3,8 @@ import { format, type Options } from 'prettier';
 import { describe, expect, it } from 'vitest';
 import { useProjects, readText } from '../test-support/projects.mts';
 import { placeConfig, renderConfig } from './config-file.mts';
+import { unifiedDiff } from './line-diff.mts';
+import { fieldOf } from '../../../shared/values/readers.mts';
 
 const project = useProjects();
 
@@ -160,5 +162,37 @@ describe('placing the config', () => {
       'nitpicker.config.json is a symbolic link to a missing file, so nitpicker init does not write through it. Replace the link with a file, or make the change by hand.',
     );
     expect(existsSync(`${outside}/config.json`)).toBe(false);
+  });
+});
+
+describe('a config that is not an object', () => {
+  it('is replaced by one with the preset', () => {
+    const root = project({ 'nitpicker.config.json': '[]\n' });
+
+    const placed = placeConfig(root, 'java');
+
+    expect([placed.status, fieldOf(placed, 'reason')]).toEqual([
+      'differs',
+      'It is not a JSON object, so init cannot add the preset to it.',
+    ]);
+  });
+});
+
+describe('a preset that the text edit cannot reach', () => {
+  it('rewrites the whole config with the preset first', () => {
+    const root = project({
+      'nitpicker.config.json': '{ "x": { "preset": "a" }, "preset": "python" }\n',
+    });
+
+    const placed = placeConfig(root, 'java');
+
+    expect(placed.status).toBe('differs');
+    expect(fieldOf(placed, 'diff')).toBe(
+      unifiedDiff({
+        name: 'nitpicker.config.json',
+        before: '{ "x": { "preset": "a" }, "preset": "python" }\n',
+        after: '{\n  "preset": "java",\n  "x": {\n    "preset": "a"\n  }\n}\n',
+      }),
+    );
   });
 });

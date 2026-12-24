@@ -1,6 +1,7 @@
-import { writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { FileMap } from '../../../core/diff/git/test-support/fixture-files.mts';
 import { useGitFixtures } from '../../../core/diff/git/test-support/git-repository.mts';
 import { trackedFiles } from '../tracked-files.mts';
@@ -417,5 +418,29 @@ describe('committed build output', () => {
       'committed-build-output built/dist|build-output at built/package.json',
       'committed-build-output web/dist|build-output at web/package.json',
     ]);
+  });
+});
+
+describe('a repository that git cannot search', () => {
+  it('fails with what git said', () => {
+    const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-no-repository-'));
+    try {
+      expect(() => collectRepositoryFindings({ projectRoot: folder, files: [] })).toThrow(
+        /^git grep failed: fatal: /u,
+      );
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  });
+
+  it('fails with why git could not be started', () => {
+    vi.stubEnv('PATH', '');
+    try {
+      expect(() => collectRepositoryFindings({ projectRoot: tmpdir(), files: [] })).toThrow(
+        new Error('git grep failed: spawnSync git ENOENT'),
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });
