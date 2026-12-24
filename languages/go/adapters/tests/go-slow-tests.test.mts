@@ -16,14 +16,16 @@ function findings({
   run = RUN,
   base,
   retimed = '',
+  sources = { 'cart/cart_test.go': SLOW },
 }: {
   goMod?: string;
   run?: typeof RUN;
   base?: { text: string; tests: readonly object[] };
-  retimed?: string;
+  retimed?: string | undefined;
+  sources?: Readonly<Record<string, string>>;
 } = {}) {
   const projectRoot = temporaryRoot('go-slow-');
-  writeFiles(projectRoot, { 'go.mod': goMod, 'cart/cart_test.go': SLOW });
+  writeFiles(projectRoot, { 'go.mod': goMod, ...sources });
   const reportRoot = temporaryRoot('go-slow-report-');
   const baselineRoot = base === undefined ? undefined : temporaryRoot('go-slow-base-');
   if (base !== undefined) {
@@ -40,7 +42,7 @@ function findings({
     settings: {},
     snapshot: 'head',
     environment: {},
-    spawn: () => ({ status: 0, stdout: retimed }),
+    spawn: () => ({ status: 0, ...(retimed === undefined ? {} : { stdout: retimed }) }),
   };
   return goSlowTestFindings(context, { tests: [run] }, { tests: [TEST] });
 }
@@ -71,5 +73,15 @@ describe('slow Go tests', () => {
       Elapsed: 0.01,
     });
     expect(findings({ retimed: fast })).toEqual([]);
+  });
+});
+
+describe('a slow Go test whose file or output is absent', () => {
+  it('still reports a test of a file that is gone', () => {
+    expect(findings({ sources: {} })).toHaveLength(1);
+  });
+
+  it('keeps the measured time when the second run prints nothing', () => {
+    expect(findings({ retimed: undefined })).toEqual(findings());
   });
 });
