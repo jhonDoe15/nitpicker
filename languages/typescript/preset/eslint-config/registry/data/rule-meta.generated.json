@@ -4467,7 +4467,7 @@
             },
             "schema": [],
             "messages": {
-              "unsetFilter": "`{{name}}` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` filter and `{{method}}` matches every row. Give it its value where it is declared, or return early when it is missing."
+              "unsetFilter": "`{{name}}` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `{{method}}` matches rows it should leave. Give it its value where it is declared, or return early when it is missing."
             }
           }
         },
