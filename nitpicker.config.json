@@ -110,6 +110,11 @@
   "disable": ["mutation", "test-console"],
   "exceptions": [
     {
+      "rule": "nitpicker/no-dev-dependency-in-production",
+      "paths": ["scripts/test-coverage/e2e/process-coverage.mts"],
+      "reason": "A CI script that the published package leaves out, so the dependency stays a development one."
+    },
+    {
       "rule": "@typescript-eslint/no-require-imports",
       "paths": [
         "languages/typescript/adapters/test-runners/node-test/restore-mocks.cjs",
