@@ -2,8 +2,16 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import type { WorkspaceMember } from '../project-types.mts';
-import { derivedLayoutHint, undeclaredHint, writeUndeclaredProjects } from './messages.mts';
+import type { MonorepoPlan, WorkspaceMember } from '../project-types.mts';
+import {
+  derivedLayoutHint,
+  oneProjectCommandMessage,
+  rejectPathScope,
+  submoduleHint,
+  undeclaredHint,
+  unlistedHint,
+  writeUndeclaredProjects,
+} from './messages.mts';
 
 const scratch = mkdtempSync(path.join(tmpdir(), 'nitpicker-messages-'));
 
@@ -124,5 +132,80 @@ describe('derivedLayoutHint', () => {
 
   it('says nothing when every project has its source roots', () => {
     expect(derivedLayoutHint([{ path: 'packages/lib' }])).toEqual([]);
+  });
+});
+
+const ROOT_ONLY: MonorepoPlan = {
+  root: '/repo',
+  repositoryRoot: '/repo',
+  prefix: '.',
+  rootConfig: {},
+  source: 'declared',
+  projects: [
+    {
+      path: '.',
+      absolute: '/repo',
+      repoPath: '.',
+      overlay: undefined,
+      preset: 'typescript',
+      sharedFiles: [],
+    },
+  ],
+  undeclared: [],
+};
+
+const SCOPE =
+  'Paths narrow one project, and these paths belong to the top folder of a monorepo of ' +
+  '1 projects (.). Choose projects with --project <path>, or give paths in a project folder ' +
+  'that has its own package.json or nitpicker.config.json.';
+
+describe('commands and paths at the top of a monorepo', () => {
+  it('uses a placeholder folder when the root is the only project', () => {
+    expect(oneProjectCommandMessage(ROOT_ONLY, 'fix')).toBe(
+      'nitpicker: "fix" works on one project, and /repo is a monorepo of 1 projects (.). ' +
+        'Run it in a project folder (cd <project> && nitpicker fix ...), or set "projects": [] ' +
+        'in the root nitpicker.config.json to gate the repository as one project.\n',
+    );
+  });
+
+  it('refuses a scope or paths, and hints at quoting only next to --project', () => {
+    expect(() => {
+      rejectPathScope(ROOT_ONLY, {}, undefined);
+    }).toThrow(new Error(SCOPE));
+    expect(() => {
+      rejectPathScope(ROOT_ONLY, undefined, { paths: ['a.ts'], projectPaths: ['web'] });
+    }).toThrow(
+      new Error(
+        `${SCOPE} If the shell expanded a --project glob into these paths, quote it: ` +
+          "--project 'packages/*'.",
+      ),
+    );
+    expect(() => {
+      rejectPathScope(ROOT_ONLY, undefined, { paths: [] });
+    }).not.toThrow();
+    expect(() => {
+      rejectPathScope(ROOT_ONLY, undefined, undefined);
+    }).not.toThrow();
+  });
+});
+
+describe('folders a run does not check', () => {
+  it('words one and several submodules and unlisted folders', () => {
+    expect([unlistedHint([]), submoduleHint([]), submoduleHint(['a'])]).toEqual([
+      [],
+      [],
+      [
+        'a is a Git submodule, which this run does not check: run nitpicker inside it to gate ' +
+          'its own changes.',
+      ],
+    ]);
+    expect(submoduleHint(['a', 'b'])).toEqual([
+      'a, b are Git submodules, which this run does not check: run nitpicker inside each to ' +
+        'gate their own changes.',
+    ]);
+    expect(unlistedHint(['a'])).toEqual([
+      'a now holds a project file but is not in "projects" of nitpicker.config.json, so no ' +
+        'project gates it. Add it to "projects" to gate it.',
+    ]);
   });
 });

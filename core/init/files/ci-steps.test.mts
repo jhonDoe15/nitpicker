@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { FileMap } from '../../diff/git/test-support/fixture-files.mts';
 import type { InitProject } from '../init-types.mts';
+import { installCommand } from '../peers/peer-plan.mts';
+import { requiredPythonPeers } from '../peers/python-peers.mts';
 import { useProjects } from '../test-support/projects.mts';
 import { workflowParts } from './ci-steps.mts';
 
@@ -81,6 +83,13 @@ describe('the Python version of the CI job', () => {
     });
   });
 
+  it('uses the default version for a project with no pyproject.toml', () => {
+    expect(pythonSetup({ 'requirements.txt': '' })).toEqual({
+      setup: '        with:\n          python-version: "3.13"',
+      notes: [],
+    });
+  });
+
   it('reads a .python-version at the floor without a note', () => {
     expect(pythonSetup({ '.python-version': '3.10.14\n', ...pyproject('>=3.8') })).toEqual({
       setup: '        with:\n          python-version-file: .python-version',
@@ -95,5 +104,49 @@ describe('the Python version of the CI job', () => {
         `.python-version asks for Python 3.9, and ${CHECKS}, so in CI they report that they were skipped. Raise .python-version to 3.10 or newer to run them.`,
       ],
     });
+  });
+});
+
+function parts(files: FileMap, details: Partial<InitProject>) {
+  const root = project(files);
+  return workflowParts(root, {
+    project: { ...PYTHON, ...details },
+    peers: { missing: [], uninstalled: [], undeclared: [], installedOnly: [] },
+    version: '1.2.3',
+    repository: root,
+  });
+}
+
+describe('the steps of a project without a package manager or a known family', () => {
+  it('installs a setup.py project itself, after its requirement files', () => {
+    expect(parts({ 'setup.py': '', 'requirements.txt': '' }, {}).INSTALL_STEPS).toEqual([
+      '      - run: python -m pip install -r requirements.txt',
+      '      - run: python -m pip install -e .',
+      `      - run: ${installCommand('python -m pip install', requiredPythonPeers(PYTHON))}`,
+    ]);
+  });
+
+  it('sets up the default pnpm for a project with no lockfile or declaration', () => {
+    const packageManager = {
+      name: 'pnpm',
+      root: '',
+      locked: false,
+      run: '',
+      install: '',
+      add: '',
+    };
+
+    expect(parts({}, { family: 'node', packageManager }).ENVIRONMENT_STEPS).toEqual([
+      '      - uses: pnpm/action-setup@v4.4.0',
+      '        with:',
+      '          version: 10',
+    ]);
+  });
+
+  it.each([
+    ['node', 'A node project has no package manager'],
+    ['cobol', 'Unknown project family: cobol'],
+  ])('refuses a %s project', (family, message) => {
+    expect(() => parts({}, { family })).toThrow(message);
   });
 });
