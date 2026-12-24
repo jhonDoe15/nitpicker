@@ -104,6 +104,10 @@ public final class Fun {
     return psi instanceof KtClassOrObject || psi instanceof KtSecondaryConstructor;
   }
 
+  public int indexOf(@Nullable PsiElement parameter) {
+    return parameter == null ? -1 : params.indexOf(parameter);
+  }
+
   public String kind() {
     if (accessor != null) {
       return "accessor";

@@ -6,6 +6,7 @@ pub mod cli;
 pub mod context;
 pub mod crates;
 pub mod design;
+mod grammar;
 pub mod repeats;
 pub mod rules;
 pub mod starts;
@@ -90,6 +91,9 @@ impl Language for Rust {
     }
     fn grammar(&self) -> tree_sitter::Language {
         tree_sitter_rust::LANGUAGE.into()
+    }
+    fn second_text(&self, text: &str) -> Option<String> {
+        grammar::masked(text)
     }
     fn rules(&self, options: &crate::engine::Options) -> Vec<Box<dyn FileRule>> {
         let tests = options.language::<Settings>().map(|settings| settings.tests.clone()).unwrap_or_default();

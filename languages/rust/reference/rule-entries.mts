@@ -9,6 +9,7 @@ type RuleText = {
   readonly why: string;
   readonly allowed: string;
   readonly heldBack?: string;
+  readonly reportOnly?: true;
 };
 
 const RULES: readonly RuleText[] = [
@@ -229,8 +230,7 @@ const RULES: readonly RuleText[] = [
     why: 'rustc reports dead code only when no other crate could use it, so an unused `pub` item of a workspace library stays unseen. It is read, compiled and kept working for nobody.',
     allowed:
       'Delete it. Any mention of the name in another place of the repository silences the rule, and so do an attribute that may use the item (`#[no_mangle]`, `#[tauri::command]`), `#[allow(dead_code)]` and three or more constants of one type in a module.',
-    heldBack:
-      'Not run by the preset yet: some files of the projects it was tried on do not parse in the engine, so its proof is not complete (#4513, #5889).',
+    reportOnly: true,
   },
   {
     rule: 'no-dangling-raw-pointer',
@@ -279,6 +279,11 @@ export const RUST_PRESET_RULE_IDS: readonly string[] = RULES.filter(
   ({ heldBack }) => heldBack === undefined,
 ).map(({ rule }) => rule);
 
+/** The rules whose findings are listed and never fail the run. */
+export const RUST_REPORT_ONLY_RULE_IDS: readonly string[] = RULES.filter(
+  ({ reportOnly }) => reportOnly === true,
+).map(({ rule }) => rule);
+
 /** The rules that judge test code, which every other rule leaves out. */
 export const RUST_TEST_RULE_IDS: readonly string[] = [
   'no-moving-image-in-tests',
@@ -289,14 +294,15 @@ export const RUST_TEST_RULE_IDS: readonly string[] = [
 ];
 
 export function rustRuleEntries(): RuleEntry[] {
-  return RULES.map(({ rule, summary, why, allowed, heldBack }) => {
+  return RULES.map(({ rule, summary, why, allowed, heldBack, reportOnly }) => {
     const run = heldBack === undefined;
+    const listed = reportOnly === true ? `Report-only. ${summary}` : summary;
     return ruleEntry({
       tool: RUST_RULES_TOOL,
       rule,
       page: 'rust-nitpicker',
       analyzers: { rust: [RUST_ANALYZER_NAME] },
-      summary: run ? summary : `Not run by the preset yet. ${summary}`,
+      summary: run ? listed : `Not run by the preset yet. ${summary}`,
       why: heldBack ?? why,
       allowed,
       exception: run

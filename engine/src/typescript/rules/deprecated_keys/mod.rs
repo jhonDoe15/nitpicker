@@ -1,7 +1,7 @@
 //! `_NarrowedDeprecatedKeys`: the keys of object literals that are deprecated in some members of the expected
-//! union, and in none of the members the literal can be. A linter that looks a key up on the whole union finds
-//! the deprecated one and reports it although the object is of another type (`{ type: 'member', computed: true }`
-//! where only the `computed` of `{ type: 'enum' }` is deprecated).
+//! union, and not in every member the literal can be. A linter that looks a key up on the whole union finds the
+//! deprecated one and reports it although the object is of another type (`{ type: 'member', computed: true }` where
+//! only the `computed` of `{ type: 'enum' }` is deprecated), or can be.
 mod discriminants;
 mod names;
 mod tags;
@@ -10,27 +10,33 @@ use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::server::{Symbol, Type};
-use crate::typescript::types::tables::{kind, symbol_flags, type_flags};
-use discriminants::{can_be, discriminants_of, givens};
+use crate::typescript::types::tables::{kind, symbol_flags};
+use discriminants::{can_be, given_by, members_of};
 use names::Names;
 use serde_json::json;
 use std::borrow::Cow;
-use tags::is_deprecated;
+use tags::{is_deprecated, is_marked};
 
 /// The rule runs only when `--rules` names it: its rows are no problems, they say which reports are wrong.
 pub const RULE: &str = "_NarrowedDeprecatedKeys";
-const MESSAGE: &str = "deprecated only in union members this object is not";
+const MESSAGE: &str = "not deprecated in every union member this object can be";
 
-/// An object literal with a property that can tell the members of a union apart.
+/// An object literal with a key that may be deprecated.
 struct Candidate<'v> {
     literal: Node<'v>,
     handle: String,
 }
 
 fn key_of<'v>(property: Node<'v>) -> Option<(Node<'v>, Cow<'v, str>)> {
-    let key = property.node("key").filter(|_| property.is("Property") && !property.flag("computed"))?;
-    let name = if key.is("Identifier") { key.name() } else { key.text("value") };
+    let key = property.node("key").filter(|_| property.is("Property"))?;
+    let is_name = key.is("Identifier") && !property.flag("computed");
+    let name = if is_name { key.name() } else { key.text("value").or_else(|| key.text("raw")) };
     Some((key, name?))
+}
+
+/// Where the linter reports a key: `['name']` begins with its bracket.
+fn start_of(property: Node, key: Node) -> u32 {
+    if property.flag("computed") { property.start() } else { key.start() }
 }
 
 /// Whether the type deprecates the property; `None` when it has none of that name.
@@ -39,18 +45,18 @@ fn deprecates(types: &mut Types, member: &Type, name: &str) -> Option<bool> {
     Some(is_deprecated(types, &property))
 }
 
-/// Whether some member of the union deprecates the key. Each member is asked, since the union itself only has the
-/// properties that all of its members have.
-fn is_deprecated_in_some(types: &mut Types, union: &Type, name: &str) -> bool {
-    let question = format!("{RULE} {} {name}", union.id);
+/// Whether a member of the expected type may deprecate the key. Each member is asked, since a union itself only has
+/// the properties that all of its members have.
+fn is_marked_in_some(types: &mut Types, expected: &Type, name: &str) -> bool {
+    let question = format!("{RULE} {} {name}", expected.id);
     if let Some(known) = types.kept.get(&question) {
         return *known;
     }
-    let members = types.parts(union);
+    let members = members_of(types, expected);
     let kinds: Vec<u64> = members.iter().map(|member| member.id).collect();
     let asked = types.session.properties_ahead(&kinds, name);
     types.answered(asked);
-    let found = members.iter().any(|member| deprecates(types, member, name) == Some(true));
+    let found = members.iter().any(|member| types.property(member, name).is_some_and(|property| is_marked(types, &property)));
     if types.refused.is_none() {
         types.kept.insert(question, found);
     }
@@ -77,10 +83,9 @@ fn reads_deprecated_variable(types: &mut Types, property: Node) -> bool {
     types.answered(target).is_none_or(|target| is_deprecated(types, &target))
 }
 
-/// Whether the members the literal can be have the key, and none of them deprecates it.
+/// Whether a member has the key and does not deprecate it.
 fn is_current_in(types: &mut Types, members: &[Type], name: &str) -> bool {
-    let answers: Vec<bool> = members.iter().filter_map(|member| deprecates(types, member, name)).collect();
-    !answers.is_empty() && !answers.contains(&true)
+    members.iter().any(|member| deprecates(types, member, name) == Some(false))
 }
 
 fn has_deprecated_name(names: &Names, literal: Node) -> bool {
@@ -88,7 +93,7 @@ fn has_deprecated_name(names: &Names, literal: Node) -> bool {
 }
 
 fn candidates<'v>(types: &mut Types, names: &mut Names, nodes: impl Iterator<Item = Node<'v>>) -> Vec<Candidate<'v>> {
-    let mut literals: Vec<Node> = nodes.filter(|node| node.is("ObjectExpression") && node.nodes("properties").len() > 1 && !discriminants_of(*node).is_empty()).collect();
+    let mut literals: Vec<Node> = nodes.filter(|node| node.is("ObjectExpression")).collect();
     if literals.is_empty() {
         return Vec::new();
     }
@@ -103,28 +108,25 @@ fn candidates<'v>(types: &mut Types, names: &mut Names, nodes: impl Iterator<Ite
         .collect()
 }
 
-/// The start of every key of the literal that only members the literal is not deprecate.
+/// The start of every key of the literal that some member the literal can be has and does not deprecate. A literal
+/// that fits no member, as an asserted one may, can be any.
 fn narrowed_keys(types: &mut Types, names: &Names, literal: Node, expected: &Type) -> Vec<u32> {
-    let Some(union) = types.non_nullable(expected).filter(|union| union.flags & type_flags::UNION != 0) else {
-        return Vec::new();
-    };
-    let mut deprecated = Vec::new();
+    let Some(expected) = types.non_nullable(expected) else { return Vec::new() };
+    let mut marked = Vec::new();
     for property in literal.nodes("properties") {
         let Some((key, name)) = key_of(property) else { continue };
-        if names.has(&name) && is_deprecated_in_some(types, &union, &name) {
-            deprecated.push((property, key.start(), name));
+        if names.has(&name) && is_marked_in_some(types, &expected, &name) {
+            marked.push((property, start_of(property, key), name));
         }
     }
-    if deprecated.is_empty() {
+    if marked.is_empty() {
         return Vec::new();
     }
-    let given = givens(types, literal);
-    let all = types.parts(&union);
-    let members: Vec<Type> = all.iter().filter(|member| can_be(types, member, &given)).cloned().collect();
-    if members.len() == all.len() {
-        return Vec::new();
-    }
-    let current = deprecated.into_iter().filter(|(property, _, name)| is_current_in(types, &members, name) && !reads_deprecated_variable(types, *property));
+    let given = given_by(types, literal);
+    let all = members_of(types, &expected);
+    let fitting: Vec<Type> = all.iter().filter(|member| can_be(types, member, &given)).cloned().collect();
+    let members = if fitting.is_empty() { all } else { fitting };
+    let current = marked.into_iter().filter(|(property, _, name)| is_current_in(types, &members, name) && !reads_deprecated_variable(types, *property));
     current.map(|(_, start, _)| start).collect()
 }
 

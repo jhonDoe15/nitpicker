@@ -894,6 +894,7 @@ classpath) and `published` (a library module that is deployed, see `test-only-ex
   method that is not private and that nothing calls, by itself, through a supertype or in an implementation, and
   says when tests call it. An unused interface method is one finding, at the interface. It is silent when:
   - the index does not know every module, or the module of the method is published;
+  - its file lies outside the project folder;
   - only tests of other modules call it and no main code outside its module uses the module (test helpers), or it is
     marked `@VisibleForTesting` or `@TestOnly`;
   - the method implements or overrides one, or may do so: a supertype from a library counts as declaring any

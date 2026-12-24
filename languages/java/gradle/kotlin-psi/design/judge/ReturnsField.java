@@ -1,7 +1,11 @@
 package nitpicker.kotlinpsi.design.judge;
 
+import static nitpicker.kotlinpsi.syntax.Psi.isNamed;
+
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.Deque;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -11,28 +15,39 @@ import nitpicker.kotlinpsi.design.model.Fun;
 import nitpicker.kotlinpsi.design.model.Prop;
 import nitpicker.kotlinpsi.design.resolve.Ctx;
 import nitpicker.kotlinpsi.design.syntax.Ps;
+import nitpicker.kotlinpsi.syntax.Nullable;
 import nitpicker.kotlinpsi.syntax.Shapes;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
 import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil;
-import org.jetbrains.kotlin.psi.*;
+import org.jetbrains.kotlin.psi.KtBlockExpression;
+import org.jetbrains.kotlin.psi.KtCallExpression;
+import org.jetbrains.kotlin.psi.KtDotQualifiedExpression;
+import org.jetbrains.kotlin.psi.KtExpression;
+import org.jetbrains.kotlin.psi.KtFunctionLiteral;
+import org.jetbrains.kotlin.psi.KtIfExpression;
+import org.jetbrains.kotlin.psi.KtNameReferenceExpression;
+import org.jetbrains.kotlin.psi.KtNamedFunction;
+import org.jetbrains.kotlin.psi.KtReturnExpression;
+import org.jetbrains.kotlin.psi.KtThisExpression;
+import org.jetbrains.kotlin.psi.KtWhenEntry;
+import org.jetbrains.kotlin.psi.KtWhenExpression;
 
 public final class ReturnsField {
   private static final Set<String> SCOPED = Set.of("synchronized", "withLock", "run", "let");
 
   private ReturnsField() {}
 
-  public static String of(Ctx ctx, Fun function) {
-    if (function.accessor != null && function.accessor.returnsField() != null) {
-      return function.accessor.returnsField();
-    }
-    if (function.constructor() || function.roots.isEmpty()) {
-      return null;
-    }
+  public static @Nullable String of(Ctx ctx, Fun function) {
+    String known = function.accessor == null ? null : function.accessor.returnsField();
+    return known != null || function.constructor() ? known : onlyField(ctx, function);
+  }
+
+  private static @Nullable String onlyField(Ctx ctx, Fun function) {
     Set<String> names = new LinkedHashSet<>();
     for (KtExpression returned : leaves(returned(function))) {
-      String name = fieldName(ctx, function, returned);
-      if (name != null) {
-        names.add(name);
+      Prop prop = fieldOf(ctx, function, returned);
+      if (prop != null && prop.owner == function.owner && prop.field) {
+        names.add(prop.name);
       }
     }
     return names.size() == 1 ? names.iterator().next() : null;
@@ -42,40 +57,31 @@ public final class ReturnsField {
     List<KtExpression> leaves = new ArrayList<>();
     Deque<KtExpression> pending = new ArrayDeque<>(returned);
     while (!pending.isEmpty()) {
-      KtExpression expression = Ps.strip(pending.pop());
-      List<KtExpression> inner = expression == null ? List.of() : branches(expression);
+      KtExpression expression = pending.pop();
+      List<KtExpression> inner = branches(Ps.strip(expression));
       if (inner == null) {
         leaves.add(expression);
       } else {
-        pending.addAll(inner);
+        pending.addAll(inner.stream().filter(Objects::nonNull).toList());
       }
     }
     return leaves;
   }
 
-  private static List<KtExpression> branches(KtExpression expression) {
-    List<KtExpression> inner = new ArrayList<>();
-    if (expression instanceof KtIfExpression) {
-      inner.add(((KtIfExpression) expression).getThen());
-      inner.add(((KtIfExpression) expression).getElse());
-    } else if (expression instanceof KtWhenExpression) {
-      for (KtWhenEntry entry : ((KtWhenExpression) expression).getEntries()) {
-        inner.add(entry.getExpression());
-      }
-    } else if (expression instanceof KtBlockExpression) {
-      inner.add(Shapes.lastStatement((KtBlockExpression) expression));
-    } else if (scoped(expression)) {
-      inner.add(Ps.lambdaResult((KtCallExpression) expression));
-    } else {
-      return null;
+  private static @Nullable List<KtExpression> branches(@Nullable KtExpression expression) {
+    if (expression instanceof KtIfExpression branch) {
+      return Arrays.asList(branch.getThen(), branch.getElse());
     }
-    inner.removeIf(Objects::isNull);
-    return inner;
-  }
-
-  private static boolean scoped(KtExpression expression) {
-    String name = expression instanceof KtCallExpression ? Ps.name((KtCallExpression) expression) : null;
-    return name != null && SCOPED.contains(name);
+    if (expression instanceof KtWhenExpression choice) {
+      return choice.getEntries().stream().map(KtWhenEntry::getExpression).toList();
+    }
+    if (expression instanceof KtBlockExpression block) {
+      return Collections.singletonList(Shapes.lastStatement(block));
+    }
+    return expression instanceof KtCallExpression call
+            && isNamed(call.getCalleeExpression(), SCOPED)
+        ? Collections.singletonList(Ps.lambdaResult(call))
+        : null;
   }
 
   private static List<KtExpression> returned(Fun function) {
@@ -92,34 +98,32 @@ public final class ReturnsField {
 
   private static List<KtExpression> returns(Fun function, PsiElement block) {
     List<KtExpression> expressions = new ArrayList<>();
-    for (KtReturnExpression statement : PsiTreeUtil.findChildrenOfType(block, KtReturnExpression.class)) {
-      if (ownReturn(function, statement)) {
-        expressions.add(statement.getReturnedExpression());
+    for (KtReturnExpression statement :
+        PsiTreeUtil.findChildrenOfType(block, KtReturnExpression.class)) {
+      KtExpression value = statement.getReturnedExpression();
+      if (value != null && statement.getLabeledExpression() == null && own(function, statement)) {
+        expressions.add(value);
       }
     }
     return expressions;
   }
 
-  private static boolean ownReturn(Fun function, KtReturnExpression statement) {
-    if (statement.getReturnedExpression() == null || statement.getLabeledExpression() != null) {
-      return false;
-    }
-    PsiElement host = PsiTreeUtil.getParentOfType(statement, KtFunctionLiteral.class, KtNamedFunction.class);
+  private static boolean own(Fun function, KtReturnExpression statement) {
+    PsiElement host =
+        PsiTreeUtil.getParentOfType(statement, KtFunctionLiteral.class, KtNamedFunction.class);
     return host == function.psi || host == null;
   }
 
-  private static String fieldName(Ctx ctx, Fun function, KtExpression returned) {
+  private static @Nullable Prop fieldOf(Ctx ctx, Fun function, KtExpression returned) {
     KtExpression e = Ps.strip(returned);
-    Prop prop = null;
-    if (e instanceof KtNameReferenceExpression) {
-      prop = ctx.bindings.bind((KtNameReferenceExpression) e).field();
-    } else if (e instanceof KtDotQualifiedExpression
-        && Ps.strip(((KtDotQualifiedExpression) e).getReceiverExpression()) instanceof KtThisExpression
-        && ((KtDotQualifiedExpression) e).getSelectorExpression() instanceof KtNameReferenceExpression) {
-      KtExpression selector = ((KtDotQualifiedExpression) e).getSelectorExpression();
-      String name = ((KtNameReferenceExpression) selector).getReferencedName();
-      prop = function.owner.module() ? null : ctx.members.prop(function.owner, name);
+    if (e instanceof KtNameReferenceExpression name) {
+      return ctx.bindings.bind(name).field();
     }
-    return prop != null && prop.owner == function.owner && prop.field ? prop.name : null;
+    return !function.owner.module()
+            && e instanceof KtDotQualifiedExpression dot
+            && Ps.strip(dot.getReceiverExpression()) instanceof KtThisExpression
+            && dot.getSelectorExpression() instanceof KtNameReferenceExpression selector
+        ? ctx.members.prop(function.owner, selector.getReferencedName())
+        : null;
   }
 }

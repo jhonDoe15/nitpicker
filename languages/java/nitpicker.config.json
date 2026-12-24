@@ -171,6 +171,7 @@
         "gradle/kotlin-psi/bodies/reads/ReadWalk.java",
         "gradle/kotlin-psi/catches/Handler.java",
         "gradle/kotlin-psi/design/resolve/Typer.java",
+        "gradle/kotlin-psi/design/walk/Walk.java",
         "gradle/kotlin-psi/facts/FactsCollector.java",
         "gradle/kotlin-psi/facts/launches/UseLaunches.java",
         "gradle/kotlin-psi/facts/lifetimes/Cleanups.java",
@@ -209,6 +210,11 @@
       "rule": "pmd/CatchOnlyLogsOrReturnsDefault",
       "paths": ["gradle/kotlin-psi/KotlinPsi.java", "gradle/kotlin-psi/Reports.java"],
       "reason": "The program answers a failure with its exit code, and a source that cannot be measured is reported and left out."
+    },
+    {
+      "rule": "pmd/CatchOnlyLogsOrReturnsDefault",
+      "paths": ["gradle/kotlin-psi/design/DesignFacts.java"],
+      "reason": "A function that is nested too deeply for the stack is reported and left out, and so is every fact that points to it."
     }
   ]
 }
