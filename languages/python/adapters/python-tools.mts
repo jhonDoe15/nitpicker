@@ -254,9 +254,9 @@ export function unformattedPaths(
   { stdout, stderr }: Pick<SpawnResult, 'stdout' | 'stderr'>,
 ): string[] {
   if (formatter === BLACK) {
-    return [...stderr.matchAll(/^would reformat (.+)$/gm)].map((match) => match[1] ?? '');
+    return [...stderr.matchAll(/^would reformat (.+)$/gm)].map((match) => String(match[1]));
   }
-  return [...stdout.matchAll(/^--- (.+)\n\+\+\+ \1$/gm)].map((match) => match[1] ?? '');
+  return [...stdout.matchAll(/^--- (.+)\n\+\+\+ \1$/gm)].map((match) => String(match[1]));
 }
 
 export function onlyUnparsableFiles(

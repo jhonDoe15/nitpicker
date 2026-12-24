@@ -67,7 +67,9 @@ export function reviewFixCommands(
 }
 
 function flagValues(options: readonly string[], flag: string): string[] {
-  return options.flatMap((option, index) => (option === flag ? [options[index + 1] ?? ''] : []));
+  return options.flatMap((option, index) =>
+    option === flag ? options.slice(index + 1, index + 2) : [],
+  );
 }
 
 function projectBlackPatterns(context: BlackContext): string[] {

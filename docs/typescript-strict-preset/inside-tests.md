@@ -294,7 +294,7 @@ counts code of another workspace package.
   value under test (`assert(true)`, `assert.strictEqual(1, 1)`) can never fail and is reported too.
   The negated failure checks Chai offers (`.not.throw()`, `.not.be.rejected`) are allowed. The
   `should` style is not checked. `nitpicker/no-partial-output-assertion` also rejects `toMatch` with a string or a
-  pattern that is not anchored `^...$` on every top-level alternative (`assert.match` and Chai's `match` with an unanchored
+  pattern that is not anchored `^...$` on every top-level alternative, or that has the `m` flag (`assert.match` and Chai's `match` with an unanchored
   pattern too); an anchored pattern pins the whole value.
 - `nitpicker/no-weak-assertion` (not strict) rejects the other spellings of a weak check, in test
   files of the TypeScript and JavaScript presets alike:

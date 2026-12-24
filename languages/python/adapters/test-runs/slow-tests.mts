@@ -16,6 +16,7 @@ import type {
   FunctionBlock,
   JunitTestCase,
   Measured,
+  NamedTestCase,
   SlowOptions,
 } from './typed/run-types.mts';
 
@@ -41,8 +42,8 @@ const NOT_TIMED =
   'The test run wrote no timing report, so slow tests were not checked ' +
   '(a project that disables the JUnit report is not timed)';
 
-function readText(root: string | undefined, file: string): string | undefined {
-  return root === undefined || file === '' ? undefined : readProjectFile(root, file);
+function readText(root: string, file: string): string | undefined {
+  return file === '' ? undefined : readProjectFile(root, file);
 }
 
 function exists(root: string, file: string): boolean {
@@ -134,12 +135,12 @@ function changeReader({
     return (
       (block !== undefined && !baseHas(testCase.file, (text) => hasBlock(text, block))) ||
       ((inherited || !named) && collected.className !== '' && !classKept(collected)) ||
-      !(named || namesKept(collected, testCase.functionName ?? ''))
+      !(named || namesKept(collected, testCase.functionName))
     );
   };
 }
 
-function measured(projectRoot: string, budget: Budget): (testCase: JunitTestCase) => Measured {
+function measured(projectRoot: string, budget: Budget): (testCase: NamedTestCase) => Measured {
   return (testCase) => {
     const collected = collectedFrom(projectRoot, testCase);
     const block = headBlock(readText(projectRoot, testCase.file), testCase, collected.className);
@@ -150,7 +151,7 @@ function measured(projectRoot: string, budget: Budget): (testCase: JunitTestCase
 }
 
 function keyOf({ testCase, collected }: Measured): string {
-  return `${collected.file}::${collected.className}::${testCase.functionName ?? ''}`;
+  return `${collected.file}::${collected.className}::${testCase.functionName}`;
 }
 
 function slowestRuns(runs: readonly Measured[]): Measured[] {
@@ -198,7 +199,10 @@ export function slowCandidates(options: SlowOptions): {
     baselineRoot === undefined ? () => true : changeReader({ baselineRoot, projectRoot });
   const tried = readJunit(reportRoot)
     .filter(
-      ({ name, seconds, outcome }) => name !== undefined && seconds > floor && outcome === 'passed',
+      (testCase): testCase is NamedTestCase =>
+        testCase.functionName !== undefined &&
+        testCase.seconds > floor &&
+        testCase.outcome === 'passed',
     )
     .map((testCase) => ({
       testCase,

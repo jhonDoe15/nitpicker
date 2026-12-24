@@ -27,3 +27,21 @@ export function fill(text: string, name: string, make: () => string) {
   const d = !name.includes('$') ? text.replace('{name}', name) : text;
   return [a, b, c, d, text.replace('{count}', String(name.length))];
 }
+
+export function listed(text: string, name: string) {
+  const typed = `\\b${name}`;
+  const found = [typed, 'x'].some((pattern) => new RegExp(pattern, 'u').test(text));
+  for (const pattern of [String.raw`^${name}`]) {
+    if (new RegExp(pattern).test(text)) {
+      return true;
+    }
+  }
+  return found || ['a+'].map((pattern) => new RegExp(pattern).test(text)).includes(true);
+}
+
+export function rewritten(name: string) {
+  return [`^${name}`].map((pattern) => {
+    pattern = '^a';
+    return new RegExp(pattern);
+  });
+}

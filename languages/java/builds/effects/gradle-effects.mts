@@ -1,13 +1,22 @@
-import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type EngineEnvironment, type EngineHooks } from '../../../../shared/engine/engine-run.mts';
-import { fieldOf, messageOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
+import {
+  fieldOf,
+  isPlainObject,
+  messageOf,
+  optionalText,
+  parseJson,
+  textOf,
+} from '../../../../shared/values/readers.mts';
 import {
   type EffectsJoin,
   type EffectsModuleRun,
+  once,
   startEffectsOnEngine,
   writeUnavailable,
 } from './effects-engine.mts';
+import { awaitSessionEffects, effectsSession, submitEffectsModule } from './effects-requests.mts';
 
 export const EFFECTS_ENGINE_REQUEST = 'effects-engine.json';
 
@@ -15,6 +24,7 @@ type Deferred = EffectsModuleRun & {
   readonly request: string;
   readonly input: string;
   readonly javaHome: string;
+  readonly session: string | undefined;
 };
 type Finish = {
   readonly environment: EngineEnvironment;
@@ -38,7 +48,26 @@ function deferredIn(reportRoot: string): Deferred | undefined {
       .filter((line) => line !== ''),
     output: textOf(fieldOf(parsed, 'output')),
     javaHome: textOf(fieldOf(parsed, 'javaHome')),
+    session: optionalText(fieldOf(parsed, 'session')),
   };
+}
+
+export function submitGradleEffects(reportRoot: string, needed: readonly string[]): boolean {
+  const module = deferredIn(reportRoot);
+  if (module === undefined) {
+    return false;
+  }
+  const folder = effectsSession({ javaHome: module.javaHome, environment: process.env });
+  if (folder === undefined) {
+    return false;
+  }
+  submitEffectsModule(folder, { ...module, needs: needed });
+  const request = parseJson(readFileSync(module.request, 'utf8'));
+  writeFileSync(
+    module.request,
+    `${JSON.stringify({ ...(isPlainObject(request) ? request : {}), session: folder })}\n`,
+  );
+  return true;
 }
 
 function readable(reportRoot: string): Deferred | undefined {
@@ -69,19 +98,39 @@ function byJdk(modules: readonly Deferred[]): JdkGroup[] {
   return [...groups].map(([javaHome, grouped]) => ({ javaHome, modules: grouped }));
 }
 
+function startGroup({ javaHome, modules }: JdkGroup, finish: Finish): EffectsJoin {
+  const hooks = { run: finish.run, launch: finish.launch };
+  const start = () =>
+    startEffectsOnEngine(modules, { javaHome, environment: finish.environment }, hooks);
+  const sent = modules.every((module) => module.session !== undefined);
+  const folder = modules.find((module) => module.session !== undefined)?.session;
+  if (!sent) {
+    if (folder !== undefined) {
+      awaitSessionEffects(
+        folder,
+        modules.filter((module) => module.session === folder),
+      );
+    }
+    return start();
+  }
+  return once(() => {
+    if (folder !== undefined && !awaitSessionEffects(folder, modules)) {
+      start()();
+    }
+  });
+}
+
 /**
- * Starts the effects rules that the Gradle tasks left to one engine process for the whole build:
- * each task wrote its input lines and `effects-engine.json` in its report folder in place of
- * `effects.json`. Modules on the same JDK share one engine run; without the engine every module
- * gets an `unavailable` report (`startEffectsOnEngine`). The engines run beside the caller's
- * other work; the returned join waits for them and removes the requests, and may run again.
+ * Starts the effects rules that the Gradle tasks left to the engine: each task wrote its input lines and
+ * `effects-engine.json` in its report folder in place of `effects.json`, and sent the module to the build's engine
+ * session when there is one. A JDK whose modules all reached the session only waits for it; when any of them did not,
+ * or the session left a report out, the modules of that JDK run together in one engine process (without the engine
+ * every module gets an `unavailable` report, `startEffectsOnEngine`). The engines run beside the caller's other work;
+ * the returned join waits for them and removes the requests, and may run again.
  */
 export function startGradleEffects(reportRoots: readonly string[], finish: Finish): EffectsJoin {
   const deferred = reportRoots.map(readable).filter((module) => module !== undefined);
-  const hooks = { run: finish.run, launch: finish.launch };
-  const joins = byJdk(deferred).map(({ javaHome, modules }) =>
-    startEffectsOnEngine(modules, { javaHome, environment: finish.environment }, hooks),
-  );
+  const joins = byJdk(deferred).map((group) => startGroup(group, finish));
   return () => {
     for (const join of joins) {
       join();
