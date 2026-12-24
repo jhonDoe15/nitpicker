@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
 import org.jetbrains.kotlin.psi.KtAnnotated;
@@ -12,6 +13,7 @@ import org.jetbrains.kotlin.psi.KtAnnotationUseSiteTarget;
 import org.jetbrains.kotlin.psi.KtCallExpression;
 import org.jetbrains.kotlin.psi.KtExpression;
 import org.jetbrains.kotlin.psi.KtLambdaArgument;
+import org.jetbrains.kotlin.psi.KtQualifiedExpression;
 import org.jetbrains.kotlin.psi.KtSimpleNameExpression;
 import org.jetbrains.kotlin.psi.ValueArgument;
 import org.jetbrains.kotlin.psi.ValueArgumentName;
@@ -54,6 +56,18 @@ public final class Psi {
 
   public static @Nullable String nameOf(@Nullable PsiElement element) {
     return element instanceof KtSimpleNameExpression name ? name.getReferencedName() : null;
+  }
+
+  public static boolean isNamed(@Nullable PsiElement element, Set<String> names) {
+    String name = nameOf(element);
+    return name != null && names.contains(name);
+  }
+
+  public static @Nullable KtExpression receiverOf(KtCallExpression call) {
+    return call.getParent() instanceof KtQualifiedExpression qualified
+            && qualified.getSelectorExpression() == call
+        ? qualified.getReceiverExpression()
+        : null;
   }
 
   public static List<String> annotationNames(KtAnnotated annotated) {

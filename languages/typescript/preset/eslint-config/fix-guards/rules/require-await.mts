@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { inside } from '../../../eslint-plugin/rules/decided/syntax.mts';
+import { ancestorsOf } from '../../../eslint-plugin/rules/typed/node-views.mts';
 import { isFunction, isExport } from '../../../eslint-plugin/rules/typed/syntax-views.mts';
 import {
   keptFix,
@@ -29,28 +30,16 @@ function bindingOf(fn: TSESTree.Node): Binding | undefined {
     : undefined;
 }
 
-function enclosingFunction(call: TSESTree.CallExpression): TSESTree.Node | undefined {
-  const chain: TSESTree.Node[] = [call.parent];
-  for (const current of chain) {
-    if (isFunction(current)) {
-      return current;
-    }
-    if (current.type === AST_NODE_TYPES.TryStatement) {
-      return undefined;
-    }
-    if (current.type !== AST_NODE_TYPES.Program) {
-      chain.push(current.parent);
-    }
-  }
-  return undefined;
-}
-
 function returnedFromAsync(call: TSESTree.CallExpression): boolean {
   const { parent } = call;
   const returned =
     parent.type === AST_NODE_TYPES.ReturnStatement ||
     (parent.type === AST_NODE_TYPES.ArrowFunctionExpression && parent.body === call);
-  const owner = returned ? enclosingFunction(call) : undefined;
+  const owner = returned
+    ? ancestorsOf(call).find(
+        (node) => isFunction(node) || node.type === AST_NODE_TYPES.TryStatement,
+      )
+    : undefined;
   return owner !== undefined && isFunction(owner) && owner.async;
 }
 

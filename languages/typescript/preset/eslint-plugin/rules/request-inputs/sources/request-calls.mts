@@ -8,7 +8,7 @@ import { castProblems, type ParseOperands } from './text-sources.mts';
 import { importOf, isFromPackage } from '../bindings/ts-nodes.mts';
 import { lastOf } from '../../../../../../../shared/lists/lists.mts';
 
-type Names = Readonly<Record<string, string>>;
+type Names = ReadonlyMap<string, string>;
 type Binding = {
   readonly schema: TypeScript.Node | undefined;
   readonly source: string | undefined;
@@ -21,29 +21,38 @@ const PARSE_METHODS = new Set<string | undefined>([
   'safeParseAsync',
   'spa',
 ]);
+const QUERY = 'query';
 const QUERY_STRING = 'query string';
 const HEADERS = 'headers';
-const REQUEST_FIELDS: Names = { query: QUERY_STRING, params: 'path', headers: HEADERS };
+const REQUEST_FIELDS: Names = new Map([
+  [QUERY, QUERY_STRING],
+  ['params', 'path'],
+  ['headers', HEADERS],
+]);
 const REQUEST_NAMES = new Set(['req', 'request', 'ctx']);
 const REQUEST_MEMBERS = new Set(['req', 'request']);
-const HONO_ACCESSORS: Names = {
-  query: QUERY_STRING,
-  queries: QUERY_STRING,
-  param: 'path',
-  header: HEADERS,
-};
+const HONO_ACCESSORS: Names = new Map([
+  [QUERY, QUERY_STRING],
+  ['queries', QUERY_STRING],
+  ['param', 'path'],
+  ['header', HEADERS],
+]);
 const HONO_VALIDATORS = [
   '@hono/zod-validator',
   '@hono/valibot-validator',
   '@hono/standard-validator',
 ];
-const HONO_TARGETS: Names = {
-  query: QUERY_STRING,
-  param: 'path',
-  header: HEADERS,
-  form: 'multipart form',
-};
-const FASTIFY_PARTS: Names = { querystring: QUERY_STRING, params: 'path', headers: HEADERS };
+const HONO_TARGETS: Names = new Map([
+  [QUERY, QUERY_STRING],
+  ['param', 'path'],
+  ['header', HEADERS],
+  ['form', 'multipart form'],
+]);
+const FASTIFY_PARTS: Names = new Map([
+  ['querystring', QUERY_STRING],
+  ['params', 'path'],
+  ['headers', HEADERS],
+]);
 
 export function unwrapped(node: TypeScript.Expression): TypeScript.Node {
   const chain: TypeScript.Node[] = [node];
@@ -72,7 +81,7 @@ function honoAccessor(node: TypeScript.CallExpression): string | undefined {
     ts.isPropertyAccessExpression(callee) &&
     ts.isPropertyAccessExpression(callee.expression) &&
     callee.expression.name.text === 'req'
-    ? HONO_ACCESSORS[callee.name.text]
+    ? HONO_ACCESSORS.get(callee.name.text)
     : undefined;
 }
 
@@ -82,7 +91,7 @@ export function transportSource(expression: TypeScript.Expression | undefined): 
   }
   const node = unwrapped(expression);
   if (ts.isPropertyAccessExpression(node)) {
-    return isRequest(node.expression) ? REQUEST_FIELDS[node.name.text] : undefined;
+    return isRequest(node.expression) ? REQUEST_FIELDS.get(node.name.text) : undefined;
   }
   return ts.isCallExpression(node) ? honoAccessor(node) : undefined;
 }
@@ -114,11 +123,11 @@ function honoValidator(call: TypeScript.CallExpression): Binding | undefined {
   if (!ts.isIdentifier(callee) || target === undefined || !ts.isStringLiteralLike(target)) {
     return undefined;
   }
-  if (!Object.hasOwn(HONO_TARGETS, target.text)) {
-    return undefined;
-  }
-  return importOf(callee) !== undefined && isFromPackage(callee, HONO_VALIDATORS)
-    ? { schema, source: HONO_TARGETS[target.text] }
+  const source = HONO_TARGETS.get(target.text);
+  return source !== undefined &&
+    importOf(callee) !== undefined &&
+    isFromPackage(callee, HONO_VALIDATORS)
+    ? { schema, source }
     : undefined;
 }
 
@@ -163,7 +172,7 @@ export function routeSchemaProblems(
       return [];
     }
     const name = nameOf(part.name);
-    const source = name === undefined ? undefined : FASTIFY_PARTS[name];
+    const source = name === undefined ? undefined : FASTIFY_PARTS.get(name);
     return located({ source, schema: part.initializer }, checker, part);
   });
 }

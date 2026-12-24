@@ -26,7 +26,7 @@
           "rule": "repeated-policy-decision",
           "file": "components/config/src/config/search.rs",
           "line": 6,
-          "message": "2 decisions over IndexFormat treat `ElasticlunrJson` and `FuseJson` as one case: components/config/src/config/search.rs:17, components/site/src/lib.rs:794. That grouping is a rule of its own: IndexFormat::extension already answers it next to IndexFormat; call it from the other places. If this is intended, add {\"rule\":\"repeated-policy-decision\",\"paths\":[\"components/config/src/config/search.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "message": "2 decisions over IndexFormat treat `ElasticlunrJson` and `FuseJson` as one case: components/config/src/config/search.rs:17, components/site/src/lib.rs:794. That grouping is a rule of its own: give IndexFormat one function that answers it, and call it from each place, or call IndexFormat::extension if answering it is all that does. If this is intended, add {\"rule\":\"repeated-policy-decision\",\"paths\":[\"components/config/src/config/search.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
           "verdict": "true"
         },
         {
@@ -34,7 +34,7 @@
           "rule": "repeated-policy-decision",
           "file": "components/config/src/config/search.rs",
           "line": 6,
-          "message": "2 decisions over IndexFormat treat `ElasticlunrJavascript` and `FuseJavascript` as one case: components/config/src/config/search.rs:17, components/site/src/lib.rs:794. That grouping is a rule of its own: IndexFormat::extension already answers it next to IndexFormat; call it from the other places. If this is intended, add {\"rule\":\"repeated-policy-decision\",\"paths\":[\"components/config/src/config/search.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "message": "2 decisions over IndexFormat treat `ElasticlunrJavascript` and `FuseJavascript` as one case: components/config/src/config/search.rs:17, components/site/src/lib.rs:794. That grouping is a rule of its own: give IndexFormat one function that answers it, and call it from each place, or call IndexFormat::extension if answering it is all that does. If this is intended, add {\"rule\":\"repeated-policy-decision\",\"paths\":[\"components/config/src/config/search.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
           "verdict": "true"
         }
       ],
@@ -55,7 +55,7 @@
           "rule": "repeated-policy-decision",
           "file": "src/expression.rs",
           "line": 10,
-          "message": "2 decisions over Expression treat `And`, `Comparison`, `Concatenation`, `ListConcatenation` and `Or` as one case: src/expression.rs:89, src/references.rs:18. That grouping is a rule of its own: Expression::resolve_variables already answers it next to Expression; call it from the other places. If this is intended, add {\"rule\":\"repeated-policy-decision\",\"paths\":[\"src/expression.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "message": "2 decisions over Expression treat `And`, `Comparison`, `Concatenation`, `ListConcatenation` and `Or` as one case: src/expression.rs:89, src/references.rs:18. That grouping is a rule of its own: give Expression one function that answers it, and call it from each place, or call Expression::resolve_variables if answering it is all that does. If this is intended, add {\"rule\":\"repeated-policy-decision\",\"paths\":[\"src/expression.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
           "verdict": "debatable"
         }
       ],
@@ -97,7 +97,7 @@
           "rule": "repeated-policy-decision",
           "file": "crates/milli/src/attribute_patterns.rs",
           "line": 201,
-          "message": "4 decisions over PatternMatch treat `Match` and `Parent` as one case: crates/milli/src/attribute_patterns.rs:74, crates/milli/src/attribute_patterns.rs:76, crates/milli/src/filterable_attributes_rules.rs:54, crates/milli/src/filterable_attributes_rules.rs:59. That grouping is a rule of its own: AttributePatterns::intersect_patterns already answers it next to PatternMatch; call it from the other places. If this is intended, add {\"rule\":\"repeated-policy-decision\",\"paths\":[\"crates/milli/src/attribute_patterns.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "message": "4 decisions over PatternMatch treat `Match` and `Parent` as one case: crates/milli/src/attribute_patterns.rs:74, crates/milli/src/attribute_patterns.rs:76, crates/milli/src/filterable_attributes_rules.rs:54, crates/milli/src/filterable_attributes_rules.rs:59. That grouping is a rule of its own: give PatternMatch one function that answers it, and call it from each place, or call AttributePatterns::intersect_patterns if answering it is all that does. If this is intended, add {\"rule\":\"repeated-policy-decision\",\"paths\":[\"crates/milli/src/attribute_patterns.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
           "verdict": "true"
         },
         {
@@ -105,7 +105,7 @@
           "rule": "repeated-policy-decision",
           "file": "crates/milli/src/criterion.rs",
           "line": 28,
-          "message": "5 decisions over Criterion treat `Asc` and `Desc` as one case: crates/meilisearch/src/search/ranking_rules.rs:207, crates/meilisearch/src/search/ranking_rules.rs:272, crates/meilisearch/src/search/ranking_rules.rs:362, crates/milli/src/criterion.rs:90 and 1 more. That grouping is a rule of its own: Criterion::field_name already answers it next to Criterion; call it from the other places. If this is intended, add {\"rule\":\"repeated-policy-decision\",\"paths\":[\"crates/milli/src/criterion.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "message": "5 decisions over Criterion treat `Asc` and `Desc` as one case: crates/meilisearch/src/search/ranking_rules.rs:207, crates/meilisearch/src/search/ranking_rules.rs:272, crates/meilisearch/src/search/ranking_rules.rs:362, crates/milli/src/criterion.rs:90 and 1 more. That grouping is a rule of its own: give Criterion one function that answers it, and call it from each place, or call Criterion::field_name if answering it is all that does. If this is intended, add {\"rule\":\"repeated-policy-decision\",\"paths\":[\"crates/milli/src/criterion.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
           "verdict": "debatable"
         },
         {
@@ -145,7 +145,7 @@
           "rule": "repeated-policy-decision",
           "file": "crates/milli/src/search/new/query_graph.rs",
           "line": 35,
-          "message": "3 decisions over QueryNodeData treat `Deleted`, `End` and `Start` as one case: crates/milli/src/search/new/exact_attribute.rs:111, crates/milli/src/search/new/query_graph.rs:311, crates/milli/src/search/new/query_graph.rs:354. That grouping is a rule of its own: QueryGraph::removal_order_for_terms_matching_strategy_frequency already answers it next to QueryNodeData; call it from the other places. If this is intended, add {\"rule\":\"repeated-policy-decision\",\"paths\":[\"crates/milli/src/search/new/query_graph.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "message": "3 decisions over QueryNodeData treat `Deleted`, `End` and `Start` as one case: crates/milli/src/search/new/exact_attribute.rs:111, crates/milli/src/search/new/query_graph.rs:311, crates/milli/src/search/new/query_graph.rs:354. That grouping is a rule of its own: give QueryNodeData one function that answers it, and call it from each place, or call QueryGraph::removal_order_for_terms_matching_strategy_frequency if answering it is all that does. If this is intended, add {\"rule\":\"repeated-policy-decision\",\"paths\":[\"crates/milli/src/search/new/query_graph.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
           "verdict": "true"
         },
         {
@@ -161,7 +161,7 @@
           "rule": "repeated-policy-decision",
           "file": "crates/milli/src/update/settings.rs",
           "line": 50,
-          "message": "2 decisions over Setting treat `NotSet` and `Reset` as one case: crates/milli/src/update/settings.rs:168, crates/milli/src/vector/settings.rs:714. That grouping is a rule of its own: Setting::serialize already answers it next to Setting; call it from the other places. If this is intended, add {\"rule\":\"repeated-policy-decision\",\"paths\":[\"crates/milli/src/update/settings.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "message": "2 decisions over Setting treat `NotSet` and `Reset` as one case: crates/milli/src/update/settings.rs:168, crates/milli/src/vector/settings.rs:714. That grouping is a rule of its own: give Setting one function that answers it, and call it from each place, or call Setting::serialize if answering it is all that does. If this is intended, add {\"rule\":\"repeated-policy-decision\",\"paths\":[\"crates/milli/src/update/settings.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
           "verdict": "debatable"
         }
       ],

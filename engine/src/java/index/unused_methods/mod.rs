@@ -7,7 +7,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use uses::{Calls, handed_on, modules_in_use, outermost};
 
-mod framework;
+pub(super) mod framework;
 mod place;
 mod signature;
 mod uses;

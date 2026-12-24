@@ -68,6 +68,12 @@ describe('the dependency-cruiser config of a project', () => {
     expect(await load(root)).toEqual({ forbidden: [] });
   });
 
+  it('reads no extends from a config that is not an object', async () => {
+    const root = tree({ '.dependency-cruiser.json': 'null' });
+
+    expect(await load(root)).toEqual({ forbidden: [] });
+  });
+
   it('refuses a config that extends a file outside the project', async () => {
     const outside = path.join(tree({ 'shared.json': '{}' }), 'shared.json');
     const target = pathToFileURL(outside).href;

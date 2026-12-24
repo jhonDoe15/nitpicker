@@ -827,5 +827,763 @@
   "parameterTypes": [
    "Shape"
   ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.a1",
+  "start": 3,
+  "end": 3,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "TypeAnnotations.a1(List<@Size(max = 3) String>)",
+  "parameterTypes": [
+   "List"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.a2",
+  "start": 4,
+  "end": 4,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "TypeAnnotations.a2(List<@Size(3) String>)",
+  "parameterTypes": [
+   "List"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.a3",
+  "start": 5,
+  "end": 5,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "TypeAnnotations.a3(List<@Size String>)",
+  "parameterTypes": [
+   "List"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.a4",
+  "start": 6,
+  "end": 6,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "TypeAnnotations.a4(List<@Size(max = 3, min = 1 + 2, message = \"a\\tb A \\u00e9\", c = '\\n', k = String.class, arr = {1, 2}, e = {}, n = @Inner(x = 1), l = 3L, f = 1.0F, d = 1.5, h = 255, b = true, neg = -1, s = {\"a\", \"b\"}, q = Foo.BAR, t = (1), u = a ? 1 : 2, ca = (int)3) String>)",
+  "parameterTypes": [
+   "List"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.a5",
+  "start": 7,
+  "end": 7,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "TypeAnnotations.a5(List<@javax.validation.Size(max = 3) String>)",
+  "parameterTypes": [
+   "List"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.a6",
+  "start": 8,
+  "end": 8,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "TypeAnnotations.a6(List<@Size(max = 3) @Nullable String>)",
+  "parameterTypes": [
+   "List"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.a7",
+  "start": 9,
+  "end": 9,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "TypeAnnotations.a7(List<@Size(max = 3) String>)",
+  "parameterTypes": [
+   "List"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.a8",
+  "start": 10,
+  "end": 10,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "TypeAnnotations.a8(List<@A({\"x\"}) String>)",
+  "parameterTypes": [
+   "List"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.b1",
+  "start": 11,
+  "end": 11,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "TypeAnnotations.b1(java.util.@Nullable List<String>)",
+  "parameterTypes": [
+   "List"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.b2",
+  "start": 12,
+  "end": 12,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "TypeAnnotations.b2(java.util.@Nullable List)",
+  "parameterTypes": [
+   "List"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.b3",
+  "start": 13,
+  "end": 13,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "TypeAnnotations.b3(java.util.@Nullable @Other(1) List<String>[])",
+  "parameterTypes": [
+   "List[]"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.b4",
+  "start": 14,
+  "end": 14,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "TypeAnnotations.b4(java.util.Map.@Nullable Entry<String, java.lang.@Nullable String>)",
+  "parameterTypes": [
+   "Entry"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.b5",
+  "start": 15,
+  "end": 15,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "TypeAnnotations.b5(java.util.Map<String, String>.@Nullable Entry)",
+  "parameterTypes": [
+   "Entry"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.b6",
+  "start": 16,
+  "end": 16,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "TypeAnnotations.b6(Outer<String>.@Nullable Inner<@Nullable String>)",
+  "parameterTypes": [
+   "Inner"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.b7",
+  "start": 17,
+  "end": 17,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "TypeAnnotations.b7(Outer.@Other Inner)",
+  "parameterTypes": [
+   "Inner"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.b8",
+  "start": 18,
+  "end": 18,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "TypeAnnotations.b8(List<@Nullable Outer.Inner>)",
+  "parameterTypes": [
+   "List"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.c1",
+  "start": 19,
+  "end": 19,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "TypeAnnotations.c1(String @Nullable [])",
+  "parameterTypes": [
+   "String[]"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.c2",
+  "start": 20,
+  "end": 20,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "TypeAnnotations.c2(String @Nullable [] @Other [])",
+  "parameterTypes": [
+   "String[][]"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.c3",
+  "start": 21,
+  "end": 21,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "TypeAnnotations.c3(String[] @Other [])",
+  "parameterTypes": [
+   "String[][]"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.c4",
+  "start": 22,
+  "end": 22,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "TypeAnnotations.c4(String @Nullable [])",
+  "parameterTypes": [
+   "String[]"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.c5",
+  "start": 23,
+  "end": 23,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "TypeAnnotations.c5(String @Nullable [])",
+  "parameterTypes": [
+   "String[]"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.c19",
+  "start": 24,
+  "end": 24,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "TypeAnnotations.c19(String @Kind(of = int[].class) [])",
+  "parameterTypes": [
+   "String[]"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.c6",
+  "start": 25,
+  "end": 25,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "TypeAnnotations.c6(String @Nullable [] @Other [])",
+  "parameterTypes": [
+   "String[][]"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.c7",
+  "start": 26,
+  "end": 26,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "TypeAnnotations.c7(String @Nullable [])",
+  "parameterTypes": [
+   "String[]"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.c8",
+  "start": 27,
+  "end": 27,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "TypeAnnotations.c8(String @Other [] @Nullable [])",
+  "parameterTypes": [
+   "String[][]"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.c9",
+  "start": 28,
+  "end": 28,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "TypeAnnotations.c9(List<String @Nullable []>)",
+  "parameterTypes": [
+   "List"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.c10",
+  "start": 29,
+  "end": 29,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "TypeAnnotations.c10(String @Nullable @Size(max = 3) [])",
+  "parameterTypes": [
+   "String[]"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.c11",
+  "start": 30,
+  "end": 30,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "TypeAnnotations.c11(List<@Nullable String @Nullable [][]>)",
+  "parameterTypes": [
+   "List"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.c12",
+  "start": 31,
+  "end": 31,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 2,
+  "complexity": 1,
+  "signature": "TypeAnnotations.c12(int @Nullable [], java.util.@Nullable List<String> @Nullable [])",
+  "parameterTypes": [
+   "int[]",
+   "List[]"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.c13",
+  "start": 32,
+  "end": 32,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "TypeAnnotations.c13(List<@Nullable String[]>)",
+  "parameterTypes": [
+   "List"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.d1",
+  "start": 33,
+  "end": 33,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "TypeAnnotations.d1(List<@Nullable ? extends Foo>)",
+  "parameterTypes": [
+   "List"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.d2",
+  "start": 34,
+  "end": 34,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "TypeAnnotations.d2(List<@Nullable ?>)",
+  "parameterTypes": [
+   "List"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.d3",
+  "start": 35,
+  "end": 35,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "TypeAnnotations.d3(List<@Nullable ? super @Nullable Foo>)",
+  "parameterTypes": [
+   "List"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.d4",
+  "start": 36,
+  "end": 36,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "TypeAnnotations.d4(List<@Size(max = 3) @Nullable ? extends @Nullable Foo>)",
+  "parameterTypes": [
+   "List"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.d5",
+  "start": 37,
+  "end": 37,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "TypeAnnotations.d5(List<? extends @Nullable Foo>)",
+  "parameterTypes": [
+   "List"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.e1",
+  "start": 38,
+  "end": 38,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 3,
+  "complexity": 1,
+  "signature": "TypeAnnotations.e1(T, T @Nullable [], T)",
+  "parameterTypes": [
+   "List",
+   "List[]",
+   "List"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.c14",
+  "start": 39,
+  "end": 39,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 2,
+  "complexity": 1,
+  "signature": "TypeAnnotations.c14(List<String[]> @Nullable [], List<int[][]>)",
+  "parameterTypes": [
+   "List[]",
+   "List"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.c15",
+  "start": 40,
+  "end": 40,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "TypeAnnotations.c15(String @Size(1) [] @Size(2) [] @Nullable [] @Other [])",
+  "parameterTypes": [
+   "String[][][][]"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.c16",
+  "start": 41,
+  "end": 41,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "TypeAnnotations.c16(List<String>[])",
+  "parameterTypes": [
+   "List[]"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.c17",
+  "start": 42,
+  "end": 42,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "TypeAnnotations.c17(java.util.@Nullable List<String @Other []> @Nullable [])",
+  "parameterTypes": [
+   "List[]"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.c18",
+  "start": 43,
+  "end": 43,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "TypeAnnotations.c18(String @Nullable [])",
+  "parameterTypes": [
+   "String[]"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.d6",
+  "start": 44,
+  "end": 44,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 2,
+  "complexity": 1,
+  "signature": "TypeAnnotations.d6(List<? super Foo>, Map<?, ? extends @Nullable Foo[]>)",
+  "parameterTypes": [
+   "List",
+   "Map"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.d7",
+  "start": 45,
+  "end": 45,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "TypeAnnotations.d7(List<? super @Nullable Foo @Other []>)",
+  "parameterTypes": [
+   "List"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.f1",
+  "start": 46,
+  "end": 46,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "TypeAnnotations.f1(List<@Size(max = Limits.A + 1 << 2, on = !true, name = \"ab\" + C, neg = -1, l = -5L, f = 0.5F) String>)",
+  "parameterTypes": [
+   "List"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.f2",
+  "start": 47,
+  "end": 48,
+  "lines": 2,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "TypeAnnotations.f2(java.util.@Nullable List<String>)",
+  "parameterTypes": [
+   "List"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.f3",
+  "start": 49,
+  "end": 49,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "TypeAnnotations.f3(java.util.Map.Entry<String, demo.@Nullable @Size(max = 3) Foo>)",
+  "parameterTypes": [
+   "Entry"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.e2",
+  "start": 50,
+  "end": 50,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 3,
+  "complexity": 1,
+  "signature": "TypeAnnotations.e2(U, List<@Nullable U>, U @Nullable [])",
+  "parameterTypes": [
+   "Foo",
+   "List",
+   "Foo[]"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.e3",
+  "start": 51,
+  "end": 51,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "TypeAnnotations.e3(U)",
+  "parameterTypes": [
+   "Foo"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "TypeAnnotations.e4",
+  "start": 52,
+  "end": 52,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 1,
+  "complexity": 1,
+  "signature": "TypeAnnotations.e4(U)",
+  "parameterTypes": [
+   "List"
+  ]
+ },
+ {
+  "file": "src/main/java/demo/TypeAnnotations.java",
+  "name": "Rec.Rec",
+  "start": 60,
+  "end": 60,
+  "lines": 1,
+  "statements": 0,
+  "maxControlNesting": 0,
+  "parameters": 2,
+  "complexity": 1,
+  "signature": "Rec.Rec(java.util.@Nullable List<String>, String @Nullable [])",
+  "parameterTypes": [
+   "List",
+   "String[]"
+  ]
  }
 ]

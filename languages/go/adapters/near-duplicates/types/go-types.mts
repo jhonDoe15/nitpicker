@@ -10,6 +10,8 @@ export type GoContext = {
   readonly get: (source: Node | undefined) => ShapeNode;
   readonly name: (source: Node) => GoNameNode;
   readonly isFresh: (source: Node) => boolean;
+  readonly isPackageType: (name: ShapeNode) => boolean;
+  readonly isImport: (name: ShapeNode) => boolean;
 };
 
 export type GoConverter = (source: Node, context: GoContext) => Converted;
@@ -18,9 +20,14 @@ export type GoConverters = Readonly<Record<string, GoConverter>>;
 
 export type GoNameNode = PlacedNode & { readonly addressTaken?: true };
 
+export type PackageNames = {
+  readonly all: ReadonlySet<string>;
+  readonly types: ReadonlySet<string>;
+};
+
 export type FileNames = {
   readonly directory: string;
-  readonly packageNames: ReadonlySet<string>;
+  readonly names: PackageNames;
   readonly imports: ReadonlyMap<string, string>;
 };
 
