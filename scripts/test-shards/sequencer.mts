@@ -46,7 +46,7 @@ export function heaviestFirst(files: readonly string[], durations: Durations): s
 }
 
 function lightestShard<Item extends Shard>(shards: readonly Item[]): Item | undefined {
-  const least = Math.min(...shards.map((shard) => shard.load));
+  const least = shards.reduce((low, shard) => Math.min(low, shard.load), Infinity);
   return shards.find((shard) => shard.load === least);
 }
 

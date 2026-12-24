@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { convertToTypeScript } from './fixture-sources.mts';
+import { CONSUMER_SOURCE, convertToTypeScript, generatedModule } from './fixture-sources.mts';
 import { buildFixture, shellWith } from './fixture.mts';
 
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-fixture-test-'));
@@ -38,7 +38,9 @@ describe('the fixture a measurement runs on', () => {
       'git -c user.name=Weights',
       'git switch -c',
     ]);
-    expect(read('consumer', 'src/main/example.ts')).toContain('export const measuredChange0 = 0;');
+    expect(read('consumer', 'src/main/example.ts')).toBe(
+      `${CONSUMER_SOURCE}\nexport const measuredChange0 = 0;\n`,
+    );
     expect(JSON.parse(read('consumer', 'package.json'))).toHaveProperty(
       'name',
       'nitpicker-weights-consumer',
@@ -49,8 +51,10 @@ describe('the fixture a measurement runs on', () => {
     buildFixture('generated', path.join(root, 'generated'), recordingShell().shell);
 
     expect(existsSync(path.join(root, 'generated', 'src/main/feature39/rules.test.ts'))).toBe(true);
-    expect(read('generated', 'src/main/feature1/rules.ts')).toContain('measuredChange1 = 1');
-    expect(read('generated', 'src/main/feature2/rules.ts')).not.toContain('measuredChange');
+    expect(read('generated', 'src/main/feature1/rules.ts')).toBe(
+      `${generatedModule(1)}\nexport const measuredChange1 = 1;\n`,
+    );
+    expect(read('generated', 'src/main/feature2/rules.ts')).toBe(generatedModule(2));
   });
 });
 

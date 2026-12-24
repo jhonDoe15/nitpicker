@@ -38,7 +38,8 @@ async function measure(args: readonly string[]) {
   });
   vi.resetModules();
   await import('./measure.mts');
-  return { report: JSON.parse(written.join('')) as Record<string, unknown>, logged };
+  const report: unknown = JSON.parse(written.join(''));
+  return { report, logged };
 }
 
 function repository(): string {

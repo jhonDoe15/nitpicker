@@ -4,7 +4,7 @@ import { classifyGates, shardMatrix, suiteFlag, workflowProblems } from './e2e-g
 describe('the problems of a suite workflow', () => {
   it('names everything a workflow without jobs lacks', () => {
     expect(workflowProblems(undefined, 'go')).toEqual([
-      expect.stringContaining('go-shard must run test:go with --shard='),
+      'go-shard must run test:go with --shard=${{ matrix.shard }}/${{ strategy.job-total }}',
       'go-shard-plan must run verify-e2e-shards.mts go',
       'one aggregate job must always run, need go-shard-plan and go-shard and check both results',
     ]);
@@ -13,9 +13,12 @@ describe('the problems of a suite workflow', () => {
   it('wants the aggregate job to check the changes job when there is one', () => {
     const jobs = { changes: {}, total: { steps: [{ uses: 'x' }] } };
 
-    expect(workflowProblems({ jobs }, 'go')).toContain(
+    expect(workflowProblems({ jobs }, 'go')).toEqual([
+      'go-shard must run test:go with --shard=${{ matrix.shard }}/${{ strategy.job-total }}',
+      'go-shard-plan must run verify-e2e-shards.mts go',
+      'one aggregate job must always run, need go-shard-plan and go-shard and check both results',
       'the aggregate job must also need changes and check its result',
-    );
+    ]);
   });
 });
 
