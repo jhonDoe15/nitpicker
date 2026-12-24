@@ -28,17 +28,23 @@ afterEach(() => {
 describe('the modules the design rules read', () => {
   it('prefixes the source roots of each Maven module with its folder and keeps published', () => {
     const root = reactor({
-      core: { sourceRoots: ['src/main/java'], published: true },
+      core: { sourceRoots: ['src/main/java'], testSourceRoots: ['tests'], published: true },
       app: { sourceRoots: ['src/main/java', 'target/generated-sources/x'] },
     });
 
     expect(
       mavenDesignModules(root, [path.join(root, 'core'), path.join(root, 'app')], REPORTS),
     ).toEqual([
-      { dir: 'core', sourceRoots: ['core/src/main/java'], published: true },
+      {
+        dir: 'core',
+        sourceRoots: ['core/src/main/java'],
+        testSourceRoots: ['core/tests'],
+        published: true,
+      },
       {
         dir: 'app',
         sourceRoots: ['app/src/main/java', 'app/target/generated-sources/x'],
+        testSourceRoots: [],
         published: false,
       },
     ]);
@@ -48,7 +54,7 @@ describe('the modules the design rules read', () => {
     const root = reactor({ '.': { sourceRoots: ['src/main/java'] } });
 
     expect(mavenDesignModules(root, [root], REPORTS)).toEqual([
-      { dir: '', sourceRoots: ['src/main/java'], published: false },
+      { dir: '', sourceRoots: ['src/main/java'], testSourceRoots: [], published: false },
     ]);
   });
 
@@ -90,6 +96,7 @@ describe('the modules the design rules read', () => {
           dir: 'lib',
           manifest: {
             sourceRoots: ['lib/src/main/java'],
+            testSourceRoots: ['lib/tests'],
             published: true,
             sourceJava: { feature: 25, java: '/jdk25/bin/java' },
           },
@@ -102,10 +109,11 @@ describe('the modules the design rules read', () => {
       {
         dir: 'lib',
         sourceRoots: ['lib/src/main/java'],
+        testSourceRoots: ['lib/tests'],
         published: true,
         sourceJava: { feature: 25, java: '/jdk25/bin/java' },
       },
-      { dir: '', sourceRoots: [], published: false, sourceJava: undefined },
+      { dir: '', sourceRoots: [], testSourceRoots: [], published: false, sourceJava: undefined },
     ]);
   });
 

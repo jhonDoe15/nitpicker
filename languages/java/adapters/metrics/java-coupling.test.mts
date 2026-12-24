@@ -195,6 +195,18 @@ describe('readCouplingFindings', () => {
     ).toEqual([]);
   });
 
+  it('names the file of a class whose source folder is the project folder itself', () => {
+    const { root, reportRoot } = reportsWith({
+      'jdeps.txt': '',
+      'jdeps-classes.txt': 'demo.Orders\n',
+    });
+    const findings = readCouplingFindings(reportRoot, { projectRoot: root, sourceRoots: [''] });
+
+    expect(
+      findings.filter(({ rule }) => rule === 'module-coupling').map(({ path: file }) => file),
+    ).toContain('demo/Orders.java');
+  });
+
   it('runs the shared rule: report-only metrics and an enforceable stability-direction', () => {
     const { root, reportRoot } = reportsWith({
       'jdeps.txt': JDEPS,

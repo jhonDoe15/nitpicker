@@ -2,6 +2,7 @@ import { outsideRootsNotice as untypedOutsideRootsNotice } from '../../../../sha
 import { globMatcher as untypedGlobMatcher } from '../../../../shared/paths/glob.mts';
 import { fieldOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import { HIDDEN_FOLDER_PATH } from '../../../../shared/patterns/file-patterns.mts';
+import { liesUnderRoot } from '../../builds/paths/module-path.mts';
 
 const outsideRootsNotice: (request: {
   readonly files: readonly string[];
@@ -22,7 +23,7 @@ const EXTENSIONS: Readonly<Record<string, RegExp>> = {
 const KINDS: Readonly<Record<string, string>> = { java: 'Java', kotlin: 'Java or Kotlin' };
 
 function isUnder(file: string, root: string): boolean {
-  return file === root || file.startsWith(`${root}/`);
+  return file === root || liesUnderRoot(root, file);
 }
 
 export function inJvmSourceSets(file: string, declaredRoots: readonly string[] = []): boolean {

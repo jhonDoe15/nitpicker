@@ -422,3 +422,17 @@ describe('readInlineSuppressionFindings in a Git checkout', () => {
     ).toEqual(['src/main/java/A.java']);
   });
 });
+
+describe('suppressions under a source root that holds the test folder', () => {
+  it('are reported once, and not from build output', () => {
+    const suppressed = '@SuppressWarnings("PMD.Any")\nclass A {}\n';
+    const root = gitCheckout({
+      'mod/build.gradle': '',
+      'mod/demo/A.java': suppressed,
+      'mod/build/stale/A.java': suppressed,
+      'mod/tests/A.java': suppressed,
+    });
+    const found = readInlineSuppressionFindings(root, ['mod', 'mod/tests']);
+    expect(found.map(({ path: file }) => file)).toEqual(['mod/demo/A.java', 'mod/tests/A.java']);
+  });
+});
