@@ -103,7 +103,7 @@ describe.skipIf(process.platform === 'win32')('the Maven options of a run', () =
     const root = project({ mvn: { text: '#!/bin/sh\necho "$MAVEN_OPTS"\n', mode: 0o755 } });
     const run = { projectRoot: root, maven: path.join(root, 'mvn'), args: ['help'] };
 
-    expect([runMaven(run), runMaven({ ...run, shortRun: true })]).toEqual([
+    expect([runMaven(run), runMaven({ ...run, length: 'short' })]).toEqual([
       '-Xmx1g\n',
       '-XX:TieredStopAtLevel=1 -Xmx1g\n',
     ]);

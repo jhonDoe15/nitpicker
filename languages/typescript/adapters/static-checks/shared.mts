@@ -1,6 +1,5 @@
 import type { SpawnSyncReturns } from 'node:child_process';
 import { spawnSyncWithOutputFile, toolBinaryPath, toolNameForPath } from '../typed/tooling.mts';
-import path from 'node:path';
 import { type StaticCheckOptions, normalizedRelativePath } from './arguments.mts';
 import { policyPath } from './policy/policy-path.mts';
 import { TOOL_RUN_CEILING_MS } from '../../../../shared/processes/deadlines.mts';

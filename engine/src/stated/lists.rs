@@ -6,7 +6,7 @@ pub const RULE: &str = "restated-list";
 
 const EXTENSIONS: &[&str] = &["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"];
 
-fn joined(from: &str, specifier: &str) -> Option<String> {
+pub fn joined(from: &str, specifier: &str) -> Option<String> {
     let mut parts: Vec<&str> = from.split('/').collect();
     parts.pop();
     for part in specifier.split('/') {
@@ -21,7 +21,7 @@ fn joined(from: &str, specifier: &str) -> Option<String> {
     Some(parts.join("/"))
 }
 
-fn stem(file: &str) -> &str {
+pub fn stem(file: &str) -> &str {
     file.rsplit_once('.').filter(|(_, extension)| EXTENSIONS.contains(extension)).map_or(file, |(stem, _)| stem)
 }
 

@@ -10,7 +10,8 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
   Callers in another feature derive result types: `Awaited<ReturnType<typeof importContacts>>`;
   inside a feature, extend the named type (`TransitionResult | { kind: 'blank-reason' }`).
 - `adapters/` does I/O and parses untrusted input (files, HTTP bodies, JSON) once, with the project's
-  validation library (zod if it has none; add it then). Field rules and conversions live in the schema
+  validation library (zod if it has none; add it then). An environment variable a schema lists is read
+  somewhere, or deleted from it (`structure/unread-setting`, report-only). Field rules and conversions live in the schema
   (`z.string().trim().min(1)`, `z.email()`, `z.iso.date()`, `.transform(toCents)`), never
   `z.unknown()` fields plus hand checks. A JSON list is `z.array(recordSchema)`; the first issue's
   `path` (`[index, field]`) names the bad record.

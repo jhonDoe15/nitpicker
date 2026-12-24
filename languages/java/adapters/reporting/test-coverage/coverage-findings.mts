@@ -10,7 +10,7 @@ import { firstProjectFile } from '../../../../../shared/conventions/read-inside.
 import { archunitFindings, springArchFindings } from '../archunit/archunit-findings.mts';
 import { javaMethodText } from '../../metrics/java-structure.mts';
 import { jsonFile } from '../../../../../shared/values/json/json-file.mts';
-import { structureEntriesOf } from '../../../../../shared/ingest/structure-report.mts';
+import { structureEntriesOf } from '../../../../../shared/function-reports/structure-report.mts';
 import {
   declarationUnits,
   functionLocator,
@@ -18,8 +18,11 @@ import {
   structureFunctions,
 } from '../function-locator.mts';
 import { jacocoSourceRoots, kotlinGeneratedFilter } from '../kotlin-reports.mts';
-import { sourceFileOf, sourceLocator } from '../../source-locator/source-locator.mts';
-import { declaredPackage } from '../../../../../core/diff/comparison/moved-names/declared/declared-package.mts';
+import {
+  sourcePackage,
+  sourceFileOf,
+  sourceLocator,
+} from '../../source-locator/source-locator.mts';
 import { callUntyped } from '../../typed/java-values.mts';
 import { fieldOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
 
@@ -57,7 +60,7 @@ function declaredPackageReader(context: ModuleContext): (file: string) => string
   const locate = jacocoLocator(context);
   return (file) => {
     const text = inProject(projectRoot, file) ? textOfFile(file) : undefined;
-    const name = declaredPackage(text);
+    const name = sourcePackage(text);
     if (name === undefined) {
       return undefined;
     }

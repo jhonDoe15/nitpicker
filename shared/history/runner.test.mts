@@ -96,8 +96,6 @@ describe('the history configuration hash', () => {
       'processes/environment.mts',
       'project-rules/hygiene-rules.mts',
       'project-rules/typed/rule-types.mts',
-      'report-output/pieces/json-pieces.mts',
-      'report-output/pieces/piece-frames.mts',
       'rules/facts/typed/fact-types.mts',
       'rules/features/feature-roles.mts',
       'rules/features/typed/role-types.mts',
@@ -105,6 +103,8 @@ describe('the history configuration hash', () => {
       'traversal.mts',
       'values/config-types.mts',
       'values/findings.mts',
+      'values/json/pieces/json-pieces.mts',
+      'values/json/pieces/piece-frames.mts',
       'values/readers.mts',
     ]);
   });

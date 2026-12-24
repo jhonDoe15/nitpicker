@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { readKotlinMetrics, type Metrics } from '../kotlin/kotlin-metrics.mts';
-import { readStructureFunctions } from '../../../../shared/ingest/structure-report.mts';
+import { readStructureFunctions } from '../../../../shared/function-reports/structure-report.mts';
 import {
   declarationLine,
   enclosingFunction,

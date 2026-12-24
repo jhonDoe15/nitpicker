@@ -92,4 +92,60 @@ describe('rustDepthFindings', () => {
     expect(rustDepthFindings({ depth: [ROW] }, [SERVICE], { exceptions })).toEqual([]);
     expect(rustDepthFindings({}, [SERVICE], {})).toEqual([]);
   });
+
+  it('reports a condition written in two files, unless the project lists it as an exception', () => {
+    const row = {
+      file: SERVICE.path,
+      rule: 'repeated-condition',
+      line: 7,
+      column: 5,
+      message: '`a.on() || a.off()` decides the same thing.',
+      data: { subject: 'shop::Cache a.on() || a.off()' },
+    };
+    const [finding, ...rest] = rustDepthFindings({ repeats: [row] }, [SERVICE], {});
+    expect(rest).toEqual([]);
+    expect(finding).toMatchObject({
+      tool: 'structure',
+      rule: 'repeated-condition',
+      path: SERVICE.path,
+      classification: 'descriptive',
+      location: { line: 7 },
+    });
+    const exceptions = [{ rule: row.rule, paths: [SERVICE.path], reason: 'two owners' }];
+    expect(rustDepthFindings({ repeats: [row] }, [SERVICE], { exceptions })).toEqual([]);
+  });
+
+  it('reports steps that three callers run right after each other in one run', () => {
+    const files = ['src/stats.rs', 'src/a.rs', 'src/b.rs'];
+    const sources = files.map((path) => ({ path, text: '', test: false, testLines: [] }));
+    const [home = ''] = files;
+    const stats = { id: 'shop::Stats', file: home, name: 'Stats', line: 1, kind: 'class' };
+    const shared = { line: 2, exported: true, kind: 'method' };
+    const methods = ['add', 'mark', 'close', 'other'].map((name) => {
+      return { ...shared, id: `${stats.id}::${name}`, file: home, name, owner: stats.id };
+    });
+    function identities(...bodies: readonly string[][]) {
+      const callers = bodies.map((runs, index) => {
+        const calls = runs.flatMap((steps, run) =>
+          steps.split(' ').map((step) => {
+            const receiver = 'stats';
+            return { target: `${stats.id}::${step}`, line: 3, receiver, run: `1:${String(run)}` };
+          }),
+        );
+        const name = `caller${String(index)}`;
+        return { ...shared, id: name, file: files[index === 0 ? 1 : 2], name, calls };
+      });
+      const design = { types: [{ ...stats, exported: true }], callables: [...methods, ...callers] };
+      return rustDepthFindings({ design }, sources, {}).map((row) => row.identity);
+    }
+    const all = ['add mark close'];
+    expect(identities(all, all, all)).toEqual(['shop::Stats|add>mark>close']);
+    expect(identities(all, ['other add add mark close'], all)).toEqual([
+      'shop::Stats|add>mark>close',
+    ]);
+    expect(identities(all, ['add mark', 'close'], all)).toEqual([]);
+    expect(identities(all, ['add mark other close'], all)).toEqual([]);
+    const twoSteps = ['add mark add mark'];
+    expect(identities(twoSteps, twoSteps, twoSteps)).toEqual([]);
+  });
 });

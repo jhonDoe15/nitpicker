@@ -1,0 +1,379 @@
+{
+  "id": "unread-setting-typescript",
+  "comparedWith": "every other engine rule that needs no types",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 35,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 2,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "langfuse-unread-variables",
+      "kind": "fix",
+      "total": 2,
+      "findings": [
+        {
+          "key": "8df7bbb952e2",
+          "rule": "unread-setting",
+          "file": "web/src/env.mjs",
+          "line": 614,
+          "message": "This schema lists the environment variable `PLAIN_CARDS_API_TOKEN`, and nothing in the repository reads it, so setting it does nothing. Use it where it was meant to apply, or delete it.",
+          "verdict": "true"
+        },
+        {
+          "key": "d8d5aa64022c",
+          "rule": "unread-setting",
+          "file": "web/src/env.mjs",
+          "line": 930,
+          "message": "This schema lists the environment variable `NEXT_PUBLIC_PLAIN_APP_ID`, and nothing in the repository reads it, so setting it does nothing. Use it where it was meant to apply, or delete it.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "f3401c4e071f",
+          "rule": "nitpicker/naming-convention",
+          "file": "web/src/env.mjs",
+          "line": 614,
+          "message": "Object Literal Property name `PLAIN_CARDS_API_TOKEN` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "41b64b2965f4",
+          "rule": "nitpicker/naming-convention",
+          "file": "web/src/env.mjs",
+          "line": 930,
+          "message": "Object Literal Property name `NEXT_PUBLIC_PLAIN_APP_ID` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "typebot",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "15e0e5683e0e",
+          "rule": "unread-setting",
+          "file": "packages/env/src/index.ts",
+          "line": 509,
+          "message": "This schema lists the environment variable `INNGEST_EVENT_KEY`, and nothing in the repository reads it, so setting it does nothing. Use it where it was meant to apply, or delete it.",
+          "verdict": "true"
+        },
+        {
+          "key": "e2e0510eef83",
+          "rule": "unread-setting",
+          "file": "packages/env/src/index.ts",
+          "line": 510,
+          "message": "This schema lists the environment variable `INNGEST_SIGNING_KEY`, and nothing in the repository reads it, so setting it does nothing. Use it where it was meant to apply, or delete it.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "openstatus",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "7c8d024e2674",
+          "rule": "unread-setting",
+          "file": "apps/web/src/env.ts",
+          "line": 16,
+          "message": "This schema lists the environment variable `PAGERDUTY_APP_ID`, and nothing in the repository reads it, so setting it does nothing. Use it where it was meant to apply, or delete it.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "trigger",
+      "kind": "sample",
+      "total": 54,
+      "findings": [
+        {
+          "key": "15174d317516",
+          "rule": "unread-setting",
+          "file": "apps/webapp/app/env.server.ts",
+          "line": 664,
+          "message": "This schema lists the environment variable `DISABLE_SSE`, and nothing in the repository reads it, so setting it does nothing. Use it where it was meant to apply, or delete it.",
+          "verdict": "true"
+        },
+        {
+          "key": "4dcfdfac83eb",
+          "rule": "unread-setting",
+          "file": "apps/webapp/app/env.server.ts",
+          "line": 716,
+          "message": "This schema lists the environment variable `CACHE_REDIS_READER_PORT`, and nothing in the repository reads it, so setting it does nothing. Use it where it was meant to apply, or delete it.",
+          "verdict": "true"
+        },
+        {
+          "key": "37c88f49156f",
+          "rule": "unread-setting",
+          "file": "apps/webapp/app/env.server.ts",
+          "line": 800,
+          "message": "This schema lists the environment variable `REALTIME_STREAMS_REDIS_READER_HOST`, and nothing in the repository reads it, so setting it does nothing. Use it where it was meant to apply, or delete it.",
+          "verdict": "true"
+        },
+        {
+          "key": "1c6c892aa8e6",
+          "rule": "unread-setting",
+          "file": "apps/webapp/app/env.server.ts",
+          "line": 828,
+          "message": "This schema lists the environment variable `REALTIME_STREAMS_REDIS_CLUSTER_MODE_ENABLED`, and nothing in the repository reads it, so setting it does nothing. Use it where it was meant to apply, or delete it.",
+          "verdict": "true"
+        },
+        {
+          "key": "01afcdd8c178",
+          "rule": "unread-setting",
+          "file": "apps/webapp/app/env.server.ts",
+          "line": 898,
+          "message": "This schema lists the environment variable `PUBSUB_REDIS_READER_HOST`, and nothing in the repository reads it, so setting it does nothing. Use it where it was meant to apply, or delete it.",
+          "verdict": "true"
+        },
+        {
+          "key": "6bf22ec36197",
+          "rule": "unread-setting",
+          "file": "apps/webapp/app/env.server.ts",
+          "line": 902,
+          "message": "This schema lists the environment variable `PUBSUB_REDIS_READER_PORT`, and nothing in the repository reads it, so setting it does nothing. Use it where it was meant to apply, or delete it.",
+          "verdict": "true"
+        },
+        {
+          "key": "85cc6d16cd6e",
+          "rule": "unread-setting",
+          "file": "apps/webapp/app/env.server.ts",
+          "line": 1421,
+          "message": "This schema lists the environment variable `ALERT_RATE_LIMITER_REDIS_READER_HOST`, and nothing in the repository reads it, so setting it does nothing. Use it where it was meant to apply, or delete it.",
+          "verdict": "true"
+        },
+        {
+          "key": "41cbab5543bf",
+          "rule": "unread-setting",
+          "file": "apps/webapp/app/env.server.ts",
+          "line": 1425,
+          "message": "This schema lists the environment variable `ALERT_RATE_LIMITER_REDIS_READER_PORT`, and nothing in the repository reads it, so setting it does nothing. Use it where it was meant to apply, or delete it.",
+          "verdict": "true"
+        },
+        {
+          "key": "1933f327be3b",
+          "rule": "unread-setting",
+          "file": "apps/webapp/app/env.server.ts",
+          "line": 1727,
+          "message": "This schema lists the environment variable `RUN_ENGINE_WORKER_REDIS_READER_HOST`, and nothing in the repository reads it, so setting it does nothing. Use it where it was meant to apply, or delete it.",
+          "verdict": "true"
+        },
+        {
+          "key": "4af257e991f6",
+          "rule": "unread-setting",
+          "file": "apps/webapp/app/env.server.ts",
+          "line": 1760,
+          "message": "This schema lists the environment variable `RUN_ENGINE_RUN_QUEUE_REDIS_READER_HOST`, and nothing in the repository reads it, so setting it does nothing. Use it where it was meant to apply, or delete it.",
+          "verdict": "true"
+        },
+        {
+          "key": "1b5640ada2ec",
+          "rule": "unread-setting",
+          "file": "apps/webapp/app/env.server.ts",
+          "line": 1764,
+          "message": "This schema lists the environment variable `RUN_ENGINE_RUN_QUEUE_REDIS_READER_PORT`, and nothing in the repository reads it, so setting it does nothing. Use it where it was meant to apply, or delete it.",
+          "verdict": "true"
+        },
+        {
+          "key": "251577a7f674",
+          "rule": "unread-setting",
+          "file": "apps/webapp/app/env.server.ts",
+          "line": 1845,
+          "message": "This schema lists the environment variable `RUN_ENGINE_RUN_LOCK_REDIS_READER_HOST`, and nothing in the repository reads it, so setting it does nothing. Use it where it was meant to apply, or delete it.",
+          "verdict": "true"
+        },
+        {
+          "key": "5c4ac73d6eca",
+          "rule": "unread-setting",
+          "file": "apps/webapp/app/env.server.ts",
+          "line": 1878,
+          "message": "This schema lists the environment variable `RUN_ENGINE_DEV_PRESENCE_REDIS_READER_HOST`, and nothing in the repository reads it, so setting it does nothing. Use it where it was meant to apply, or delete it.",
+          "verdict": "true"
+        },
+        {
+          "key": "0665b5bf364f",
+          "rule": "unread-setting",
+          "file": "apps/webapp/app/env.server.ts",
+          "line": 1925,
+          "message": "This schema lists the environment variable `RUN_ENGINE_RELEASE_CONCURRENCY_MAX_TOKENS_RATIO`, and nothing in the repository reads it, so setting it does nothing. Use it where it was meant to apply, or delete it.",
+          "verdict": "true"
+        },
+        {
+          "key": "71b2fd732b71",
+          "rule": "unread-setting",
+          "file": "apps/webapp/app/env.server.ts",
+          "line": 1930,
+          "message": "This schema lists the environment variable `RUN_ENGINE_RELEASE_CONCURRENCY_RELEASINGS_POLL_INTERVAL`, and nothing in the repository reads it, so setting it does nothing. Use it where it was meant to apply, or delete it.",
+          "verdict": "true"
+        },
+        {
+          "key": "5ec656405aca",
+          "rule": "unread-setting",
+          "file": "apps/webapp/app/env.server.ts",
+          "line": 1937,
+          "message": "This schema lists the environment variable `RUN_ENGINE_RELEASE_CONCURRENCY_BATCH_SIZE`, and nothing in the repository reads it, so setting it does nothing. Use it where it was meant to apply, or delete it.",
+          "verdict": "true"
+        },
+        {
+          "key": "2a77a4e824a7",
+          "rule": "unread-setting",
+          "file": "apps/webapp/app/env.server.ts",
+          "line": 1990,
+          "message": "This schema lists the environment variable `DEV_DEQUEUE_MAX_RUNS_PER_PULL`, and nothing in the repository reads it, so setting it does nothing. Use it where it was meant to apply, or delete it.",
+          "verdict": "true"
+        },
+        {
+          "key": "69dc858e47bc",
+          "rule": "unread-setting",
+          "file": "apps/webapp/app/env.server.ts",
+          "line": 2212,
+          "message": "This schema lists the environment variable `BATCH_TRIGGER_CACHED_RUNS_CHECK_ENABLED`, and nothing in the repository reads it, so setting it does nothing. Use it where it was meant to apply, or delete it.",
+          "verdict": "true"
+        },
+        {
+          "key": "4bb9a13fe8da",
+          "rule": "unread-setting",
+          "file": "apps/webapp/app/env.server.ts",
+          "line": 2229,
+          "message": "This schema lists the environment variable `BATCH_TRIGGER_WORKER_REDIS_READER_HOST`, and nothing in the repository reads it, so setting it does nothing. Use it where it was meant to apply, or delete it.",
+          "verdict": "true"
+        },
+        {
+          "key": "2c7a37a1e9d4",
+          "rule": "unread-setting",
+          "file": "apps/webapp/app/env.server.ts",
+          "line": 2233,
+          "message": "This schema lists the environment variable `BATCH_TRIGGER_WORKER_REDIS_READER_PORT`, and nothing in the repository reads it, so setting it does nothing. Use it where it was meant to apply, or delete it.",
+          "verdict": "true"
+        },
+        {
+          "key": "36848b15cb47",
+          "rule": "unread-setting",
+          "file": "apps/webapp/app/env.server.ts",
+          "line": 2257,
+          "message": "This schema lists the environment variable `BATCH_TRIGGER_WORKER_REDIS_CLUSTER_MODE_ENABLED`, and nothing in the repository reads it, so setting it does nothing. Use it where it was meant to apply, or delete it.",
+          "verdict": "true"
+        },
+        {
+          "key": "64f96f0dc358",
+          "rule": "unread-setting",
+          "file": "apps/webapp/app/env.server.ts",
+          "line": 2296,
+          "message": "This schema lists the environment variable `ADMIN_WORKER_REDIS_READER_HOST`, and nothing in the repository reads it, so setting it does nothing. Use it where it was meant to apply, or delete it.",
+          "verdict": "true"
+        },
+        {
+          "key": "3aed552ebc87",
+          "rule": "unread-setting",
+          "file": "apps/webapp/app/env.server.ts",
+          "line": 2300,
+          "message": "This schema lists the environment variable `ADMIN_WORKER_REDIS_READER_PORT`, and nothing in the repository reads it, so setting it does nothing. Use it where it was meant to apply, or delete it.",
+          "verdict": "true"
+        },
+        {
+          "key": "03dafc5f1c55",
+          "rule": "unread-setting",
+          "file": "apps/webapp/app/env.server.ts",
+          "line": 2322,
+          "message": "This schema lists the environment variable `ADMIN_WORKER_REDIS_CLUSTER_MODE_ENABLED`, and nothing in the repository reads it, so setting it does nothing. Use it where it was meant to apply, or delete it.",
+          "verdict": "true"
+        },
+        {
+          "key": "84dbb75452c2",
+          "rule": "unread-setting",
+          "file": "apps/webapp/app/env.server.ts",
+          "line": 2337,
+          "message": "This schema lists the environment variable `ALERTS_WORKER_REDIS_READER_HOST`, and nothing in the repository reads it, so setting it does nothing. Use it where it was meant to apply, or delete it.",
+          "verdict": "true"
+        },
+        {
+          "key": "581e073b1528",
+          "rule": "unread-setting",
+          "file": "apps/webapp/app/env.server.ts",
+          "line": 2341,
+          "message": "This schema lists the environment variable `ALERTS_WORKER_REDIS_READER_PORT`, and nothing in the repository reads it, so setting it does nothing. Use it where it was meant to apply, or delete it.",
+          "verdict": "true"
+        },
+        {
+          "key": "160653b27548",
+          "rule": "unread-setting",
+          "file": "apps/webapp/app/env.server.ts",
+          "line": 2399,
+          "message": "This schema lists the environment variable `ALERT_ENGINE_WORKER_REDIS_READER_PORT`, and nothing in the repository reads it, so setting it does nothing. Use it where it was meant to apply, or delete it.",
+          "verdict": "true"
+        },
+        {
+          "key": "3d8ede48c890",
+          "rule": "unread-setting",
+          "file": "apps/webapp/app/env.server.ts",
+          "line": 2467,
+          "message": "This schema lists the environment variable `SCHEDULE_WORKER_IMMEDIATE_POLL_INTERVAL`, and nothing in the repository reads it, so setting it does nothing. Use it where it was meant to apply, or delete it.",
+          "verdict": "true"
+        },
+        {
+          "key": "223be98b31fe",
+          "rule": "unread-setting",
+          "file": "apps/webapp/app/env.server.ts",
+          "line": 2607,
+          "message": "This schema lists the environment variable `RUN_REPLICATION_REDIS_READER_HOST`, and nothing in the repository reads it, so setting it does nothing. Use it where it was meant to apply, or delete it.",
+          "verdict": "true"
+        },
+        {
+          "key": "54b0b7ec053a",
+          "rule": "unread-setting",
+          "file": "apps/webapp/app/env.server.ts",
+          "line": 3092,
+          "message": "This schema lists the environment variable `REQUEST_IDEMPOTENCY_REDIS_READER_HOST`, and nothing in the repository reads it, so setting it does nothing. Use it where it was meant to apply, or delete it.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "papermark",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 import { closeSync, mkdtempSync, openSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { writePieces } from '../report-output/pieces/json-pieces.mts';
+import { writePieces } from '../values/json/pieces/json-pieces.mts';
 import { findEngine } from './engine-binary.mts';
 import { runEngineSync } from './engine-run.mts';
 import { requiredSwitchCheck, type Environment } from '../processes/environment.mts';

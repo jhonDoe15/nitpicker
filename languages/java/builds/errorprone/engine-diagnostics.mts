@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { engineFindingOf, type EngineFinding } from '../../../../shared/engine/engine-rows.mts';
-import { readJson } from '../../../../shared/hygiene/files/known-files.mts';
+import { readJson } from '../../../../shared/values/json/json-read.mts';
 import { fieldOf, listOf } from '../../../../shared/values/readers.mts';
 
 export type EngineDiagnostic = {

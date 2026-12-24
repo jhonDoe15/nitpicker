@@ -64,6 +64,10 @@ export function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+export function asError(problem: unknown): Error {
+  return problem instanceof Error ? problem : new Error(String(problem));
+}
+
 export function isText(value: unknown): value is string {
   return typeof value === 'string';
 }

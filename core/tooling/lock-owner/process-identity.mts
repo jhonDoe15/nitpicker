@@ -1,5 +1,5 @@
 import { readFileSync, readlinkSync } from 'node:fs';
-import { attempt } from '../../../shared/values/attempt/attempt.mts';
+import { attempt, valueOr } from '../../../shared/values/attempt/attempt.mts';
 
 const BOOT_ID = '/proc/sys/kernel/random/boot_id';
 const START_TIME_AFTER_NAME = 19;
@@ -26,7 +26,6 @@ export function processIdentity(
 /** Where process ids are counted: an id means nothing to a process of another namespace. */
 export function processNamespace(
   read: (link: string) => string = (link) => readlinkSync(link),
-): string | undefined {
-  const found = attempt(() => read('/proc/self/ns/pid'));
-  return found.ok ? found.value : undefined;
+): string {
+  return valueOr(() => read('/proc/self/ns/pid'), '');
 }

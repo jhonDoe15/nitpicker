@@ -104,7 +104,14 @@ describe('nitpicker bin', () => {
   });
 });
 
-async function launched(commandArguments: readonly string[]): Promise<string> {
+type Entry = { readonly script: string; readonly load: () => Promise<unknown> };
+
+const BIN: Entry = { script: process.execPath, load: () => import('./bin.mts') };
+
+async function launched(
+  commandArguments: readonly string[],
+  { script, load }: Entry = BIN,
+): Promise<string> {
   const chunks: string[] = [];
   const argv = process.argv;
   const exitCode = process.exitCode;
@@ -114,10 +121,10 @@ async function launched(commandArguments: readonly string[]): Promise<string> {
       return true;
     }),
   );
-  process.argv = [process.execPath, process.execPath, ...commandArguments];
+  process.argv = [process.execPath, script, ...commandArguments];
   try {
     vi.resetModules();
-    await import('./bin.mts');
+    await load();
     return chunks.join('');
   } finally {
     process.argv = argv;
@@ -127,6 +134,16 @@ async function launched(commandArguments: readonly string[]): Promise<string> {
     }
   }
 }
+
+describe('the command line module in process', () => {
+  it('runs when it is the script that was started', async () => {
+    const script = path.join(import.meta.dirname, 'cli.mts');
+
+    await expect(launched(['--help'], { script, load: () => import('./cli.mts') })).resolves.toBe(
+      projectUsageText(),
+    );
+  });
+});
 
 describe('the bin in process', () => {
   it('hands a check command to the checks and any other to the command line', async () => {

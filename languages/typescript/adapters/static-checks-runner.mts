@@ -24,10 +24,7 @@ import { applyAreaExceptions } from './exceptions/area-exceptions.mts';
 import { withTypeScriptHint } from './hints/tool-failure-hint.mts';
 import { REACH_THROUGH_SHARED_RULE } from '../preset/architecture/strict-boundary-rules.mts';
 import { withInternalFrames } from '../../../shared/messages/crashes/internal-error.mts';
-import {
-  compactJsonLines,
-  writePieces,
-} from '../../../shared/report-output/pieces/json-pieces.mts';
+import { compactJsonLines, writePieces } from '../../../shared/values/json/pieces/json-pieces.mts';
 import { DRIVE_ROOT } from '../../../shared/patterns/file-patterns.mts';
 
 type ViolationText = {

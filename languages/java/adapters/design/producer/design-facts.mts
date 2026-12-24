@@ -23,7 +23,7 @@ import type { EngineHooks } from '../../../../../shared/engine/engine-run.mts';
 import { resolveInside } from '../../../../../shared/conventions/read-inside.mts';
 import { byText } from '../../../../../shared/text-order/by-text.mts';
 import { fieldOf, fieldsOf, listOf, numberOr } from '../../../../../shared/values/readers.mts';
-import { writePieces } from '../../../../../shared/report-output/pieces/json-pieces.mts';
+import { writePieces } from '../../../../../shared/values/json/pieces/json-pieces.mts';
 import { jsonFile } from '../../../../../shared/values/json/json-file.mts';
 import { liesUnderRoot, ownFilesOf, underRoot } from '../../../builds/paths/module-path.mts';
 

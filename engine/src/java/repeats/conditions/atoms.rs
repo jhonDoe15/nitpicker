@@ -4,20 +4,12 @@ use crate::java::types::index::simple_name;
 use crate::java::types::model::Type;
 use crate::java::types::project::JavaProject;
 use crate::java::types::scope::{FileScope, Resolver, enclosing_types};
+use crate::repeated::{Atom, Home, decided};
 use std::collections::HashSet;
 use tree_sitter::Node;
 
 mod home;
 mod receiver;
-
-pub use home::{Home, Reach};
-
-#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Debug)]
-pub struct Atom {
-    pub negated: bool,
-    pub member: String,
-    pub constant: Option<String>,
-}
 
 pub struct Condition<'t> {
     pub node: Node<'t>,
@@ -166,16 +158,8 @@ impl<'a> Reader<'a> {
         }
         let subject = self.subject(operands.first()?.receiver, node)?;
         let negated = joined == "&&";
-        let mut atoms: Vec<Atom> = operands.into_iter().map(|operand| operand.atom).collect();
-        if negated {
-            atoms.iter_mut().for_each(|atom| atom.negated = !atom.negated);
-        }
-        atoms.sort();
-        atoms.dedup();
-        let mut members: Vec<&str> = atoms.iter().map(|atom| atom.member.as_str()).collect();
-        members.sort_unstable();
-        members.dedup();
-        let home = (receiver == "this").then(|| self.answering(node, negated)).flatten();
-        (members.len() >= 2).then_some(Condition { node, subject, atoms, negated, home })
+        let atoms = decided(operands.into_iter().map(|operand| operand.atom).collect(), negated)?;
+        let home = (receiver == "this").then(|| self.answering(node, &subject, negated)).flatten();
+        Some(Condition { node, subject, atoms, negated, home })
     }
 }

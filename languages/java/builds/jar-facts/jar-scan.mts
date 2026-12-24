@@ -1,6 +1,6 @@
 import { readZipOrFailure } from '../../../../shared/archives/zip-entries.mts';
 import { attempt } from '../../../../shared/values/attempt/attempt.mts';
-import { messageOf } from '../../../../shared/values/readers.mts';
+import { asError, messageOf } from '../../../../shared/values/readers.mts';
 
 export const PROCESSOR_SERVICE = 'META-INF/services/javax.annotation.processing.Processor';
 export const CHECKER_SERVICE = 'META-INF/services/com.google.errorprone.bugpatterns.BugChecker';
@@ -88,7 +88,7 @@ export function scanOrThrow(read: JarRead): JarScan {
   if (read.kind === 'scan') {
     return read.scan;
   }
-  throw read.error instanceof Error ? read.error : new Error(String(read.error));
+  throw asError(read.error);
 }
 
 export function scanJar(file: string, open: ZipOpener = readZipOrFailure): JarRead {

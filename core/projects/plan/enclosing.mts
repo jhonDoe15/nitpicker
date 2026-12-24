@@ -1,7 +1,8 @@
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { parseYaml as untypedParseYaml } from '../../tooling/yaml/yaml-documents.mts';
 import { CONFIG_FILE_NAME } from '../../../shared/config.mts';
+import { readOptional } from '../../../shared/filesystem.mts';
 import { chainOf as untypedChainOf } from '../../../shared/traversal.mts';
 import { runGit } from '../../diff/git/repository/command.mts';
 import { declaresUvWorkspace as untypedDeclaresUvWorkspace } from '../../configuration/project-checks/uv-workspace.mts';
@@ -86,13 +87,7 @@ function declaresProjects(readText: TextReader): boolean {
 }
 
 function textIn(directory: string): TextReader {
-  return (file) => {
-    const full = path.resolve(directory, file);
-    if (!full.startsWith(directory + path.sep)) {
-      return undefined;
-    }
-    return existsSync(full) ? readFileSync(full, 'utf8') : undefined;
-  };
+  return (file) => readOptional(directory, file);
 }
 
 function enclosingFolders(projectRoot: string): string[] {
