@@ -63,7 +63,7 @@ export function callsWithin(root: TSESTree.Node, visitorKeys: VisitorKeys): Call
   return calls.toSorted((left, right) => left.range[0] - right.range[0]);
 }
 
-function calleeMethod(call: TSESTree.CallExpression): string | undefined {
+export function calleeMethod(call: TSESTree.CallExpression): string | undefined {
   const { callee } = call;
   if (callee.type === AST_NODE_TYPES.MemberExpression) {
     return callee.computed ? undefined : nameOf(callee.property);

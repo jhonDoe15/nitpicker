@@ -23,10 +23,9 @@ const PROJECT_FOLDER = /^[0-9a-f]{16}$/u;
 const RETIRED_SUFFIX = '.unused';
 const RETIRED_FOLDER = /^[0-9a-f]{16}\.unused$/u;
 
-function touch(folder: string, source: string): void {
+function touch(folder: string, source: string, now: Date): void {
   mkdirSync(folder, { recursive: true, mode: OWNER_ONLY });
   writeFileSync(path.join(folder, SOURCE_FILE), source);
-  const now = new Date();
   utimesSync(folder, now, now);
 }
 
@@ -50,7 +49,7 @@ function eachFolder(root: string, name: RegExp, operation: (folder: string) => v
  * The lock keeps a folder that another process is about to use: it is either marked before the age
  * is read, or made again after the old one was renamed.
  */
-export function useProjectFolder(folder: string, source: string): void {
+export function useProjectFolder(folder: string, source: string, now = new Date()): void {
   const root = path.dirname(folder);
   mkdirSync(root, { recursive: true, mode: OWNER_ONLY });
   const marked = attempt(() => {
@@ -58,9 +57,9 @@ export function useProjectFolder(folder: string, source: string): void {
       path.join(root, 'folders.lock'),
       { timeoutMs: LOCK_TIMEOUT_MS, describe: 'the Rust build folders are in use' },
       () => {
-        touch(folder, source);
+        touch(folder, source, now);
         eachFolder(root, PROJECT_FOLDER, (other) => {
-          if (isUnused(other, Date.now())) {
+          if (isUnused(other, now.getTime())) {
             renameSync(other, `${other}${RETIRED_SUFFIX}`);
           }
         });
@@ -68,7 +67,7 @@ export function useProjectFolder(folder: string, source: string): void {
     );
   });
   if (!marked.ok) {
-    touch(folder, source);
+    touch(folder, source, now);
   }
   eachFolder(root, RETIRED_FOLDER, (retired) => {
     rmSync(retired, { recursive: true, force: true });

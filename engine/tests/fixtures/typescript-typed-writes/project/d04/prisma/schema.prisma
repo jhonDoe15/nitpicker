@@ -1,0 +1,2 @@
+generator source { provider = "prisma-client" output = "../generated/source" }
+generator output { provider = "prisma-client-js" output = "../generated/output" }
