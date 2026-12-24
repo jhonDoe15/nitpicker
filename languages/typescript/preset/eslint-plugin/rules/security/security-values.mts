@@ -279,3 +279,14 @@ export function leafValues(context: Context, node: MaybeNode): TSESTree.Node[] {
   }
   return leaves;
 }
+
+export function namespaceMember(call: TSESTree.CallExpression, owner: string): string | undefined {
+  const callee = unwrapped(call.callee);
+  if (callee.type !== AST_NODE_TYPES.MemberExpression) {
+    return undefined;
+  }
+  const object = unwrapped(callee.object);
+  return object.type === AST_NODE_TYPES.Identifier && object.name === owner
+    ? memberName(callee)
+    : undefined;
+}

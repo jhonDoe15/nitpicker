@@ -44,7 +44,7 @@ pub fn release_freed_memory() {
     }
 }
 
-const SESSION_KINDS: engine::session::Kinds = &[&java::module::unit::UNITS, &java::effects::SESSION_UNITS];
+const SESSION_KINDS: engine::session::Kinds = &[&java::module::unit::UNITS, &java::effects::SESSION_UNITS, &java::index::SESSION_UNITS];
 
 fn main() {
     let (command, rest) = cli::command(std::env::args().skip(1).collect());
@@ -87,6 +87,7 @@ fn run(command: &str, rest: &[String]) {
         "session" => engine::session::run(rest, SESSION_KINDS),
         "java-requests" => cli::java::requests::run(rest),
         "java-design-facts" => java::design_facts::run(rest),
+        "java-conditions" => java::conditions::run(rest),
         "call-sites" => context::calls::command::run(rest),
         "context" => context::command::run(rest),
         "migrations" => migrations::run(rest),

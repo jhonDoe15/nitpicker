@@ -32,19 +32,21 @@ const UNTYPED_KEYWORDS = new Set<string>([
   AST_NODE_TYPES.TSObjectKeyword,
 ]);
 
+const PARAMETER_OWNERS = new Set<string>([
+  AST_NODE_TYPES.FunctionDeclaration,
+  AST_NODE_TYPES.FunctionExpression,
+  AST_NODE_TYPES.ArrowFunctionExpression,
+  AST_NODE_TYPES.TSDeclareFunction,
+  AST_NODE_TYPES.TSEmptyBodyFunctionExpression,
+  AST_NODE_TYPES.TSFunctionType,
+  AST_NODE_TYPES.TSConstructorType,
+  AST_NODE_TYPES.TSMethodSignature,
+  AST_NODE_TYPES.TSCallSignatureDeclaration,
+  AST_NODE_TYPES.TSConstructSignatureDeclaration,
+]);
+
 export function isParameterOwner(node: TSESTree.Node): node is ParameterOwner {
-  return (
-    node.type === AST_NODE_TYPES.FunctionDeclaration ||
-    node.type === AST_NODE_TYPES.FunctionExpression ||
-    node.type === AST_NODE_TYPES.ArrowFunctionExpression ||
-    node.type === AST_NODE_TYPES.TSDeclareFunction ||
-    node.type === AST_NODE_TYPES.TSEmptyBodyFunctionExpression ||
-    node.type === AST_NODE_TYPES.TSFunctionType ||
-    node.type === AST_NODE_TYPES.TSConstructorType ||
-    node.type === AST_NODE_TYPES.TSMethodSignature ||
-    node.type === AST_NODE_TYPES.TSCallSignatureDeclaration ||
-    node.type === AST_NODE_TYPES.TSConstructSignatureDeclaration
-  );
+  return PARAMETER_OWNERS.has(node.type);
 }
 
 function isJsonParse(node: TSESTree.CallExpression): boolean {

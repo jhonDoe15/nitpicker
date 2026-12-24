@@ -36,7 +36,8 @@ function exportedName(binding: LibraryBinding): string {
     return binding.name;
   }
   const subpath = binding.source.split('/').slice(binding.source.startsWith('@') ? 2 : 1);
-  return subpath.length === 0 || subpath.at(-1) === 'fp' ? '' : (subpath.at(-1) ?? '');
+  const last = subpath.at(-1) ?? '';
+  return last === 'fp' ? '' : last;
 }
 
 function bindingOf(
@@ -142,13 +143,18 @@ function zoneOption(call: TSESTree.CallExpression, keys: readonly string[]): TSE
     .flatMap((options) => keys.flatMap((key) => options.get(key) ?? []));
 }
 
+function luxonFactory(context: SourceContext, callee: TSESTree.Node): string | undefined {
+  const path = libraryPath(context.sourceCode, callee, LUXON_PACKAGES);
+  const factory = path?.startsWith('DateTime.') ? path.slice('DateTime.'.length) : undefined;
+  return factory !== undefined && LUXON_FACTORIES.includes(factory) ? factory : undefined;
+}
+
 export function luxonProblem(
   context: SourceContext,
   call: TSESTree.CallExpression,
 ): Problem | undefined {
-  const path = libraryPath(context.sourceCode, call.callee, LUXON_PACKAGES);
-  const factory = path?.startsWith('DateTime.') ? path.slice('DateTime.'.length) : undefined;
-  if (factory === undefined || !LUXON_FACTORIES.includes(factory)) {
+  const factory = luxonFactory(context, call.callee);
+  if (factory === undefined) {
     return undefined;
   }
   const zones = zoneOption(call, LUXON_ZONE_KEYS);

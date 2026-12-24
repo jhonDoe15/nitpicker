@@ -106,3 +106,9 @@ describe('python.lineLength', () => {
     expect(measured('python.lineLength', `${call(60, 'f')}${fits(70)}`)).toBeUndefined();
   });
 });
+
+describe('python.indentation of mixed indentation', () => {
+  it('takes no step from a body that does not extend the indent of its opener', () => {
+    expect(measured('python.indentation', '\tif a:\n    b = 1\n')).toBeUndefined();
+  });
+});

@@ -67,11 +67,12 @@ function sameUnit(units: readonly MaybeUnit[]): MaybeUnit {
     : undefined;
 }
 
-function passesUnit(text: string, last: string | undefined): boolean {
-  return (
-    (text.startsWith('Math.') && last !== undefined && ROUNDING.has(last)) ||
-    NUMBER_WRAPPERS.has(text)
-  );
+function lastName(text: string): string {
+  return text.slice(text.lastIndexOf('.') + 1);
+}
+
+function passesUnit(text: string): boolean {
+  return (text.startsWith('Math.') && ROUNDING.has(lastName(text))) || NUMBER_WRAPPERS.has(text);
 }
 
 function clockUnit(text: string): Unit | undefined {
@@ -80,7 +81,7 @@ function clockUnit(text: string): Unit | undefined {
 
 function callOperands(node: TSESTree.CallExpression): TSESTree.Node[] {
   const text = calleeText(node.callee) ?? '';
-  if (passesUnit(text, text.split('.').at(-1))) {
+  if (passesUnit(text)) {
     return node.arguments.slice(0, 1);
   }
   return KEEPING_CALLS.has(text) ? node.arguments : [];
@@ -88,7 +89,7 @@ function callOperands(node: TSESTree.CallExpression): TSESTree.Node[] {
 
 function callUnit(node: TSESTree.CallExpression, values: readonly MaybeUnit[]): MaybeUnit {
   const text = calleeText(node.callee) ?? '';
-  const last = text.split('.').at(-1);
+  const last = lastName(text);
   const epochUnit = EPOCH_CALLS.get(text);
   if (epochUnit !== undefined) {
     return { unit: epochUnit, epoch: true };
@@ -100,13 +101,13 @@ function callUnit(node: TSESTree.CallExpression, values: readonly MaybeUnit[]): 
   if (last === 'getTime' && node.arguments.length === 0) {
     return { unit: 'ms', epoch: true };
   }
-  if (passesUnit(text, last)) {
+  if (passesUnit(text)) {
     return values[0];
   }
   if (KEEPING_CALLS.has(text)) {
     return sameUnit(values);
   }
-  return last === undefined ? undefined : named(last, unitOfCallName(last));
+  return named(last, unitOfCallName(last));
 }
 
 function scaled(
@@ -142,6 +143,16 @@ function isText(node: TSESTree.Node): boolean {
   );
 }
 
+function isEpochResult(
+  context: SourceContext,
+  node: TSESTree.BinaryExpression,
+  [left, right]: Operands,
+): boolean {
+  return node.operator === '-'
+    ? left?.epoch === true && constantNumber(context, node.right) !== undefined
+    : left?.epoch === true || right?.epoch === true;
+}
+
 function additive(
   context: SourceContext,
   node: TSESTree.BinaryExpression,
@@ -154,11 +165,7 @@ function additive(
   if (unit === undefined) {
     return undefined;
   }
-  const epoch =
-    node.operator === '-'
-      ? left?.epoch === true && constantNumber(context, node.right) !== undefined
-      : left?.epoch === true || right?.epoch === true;
-  return { unit, epoch };
+  return { unit, epoch: isEpochResult(context, node, [left, right]) };
 }
 
 export function isNarrowing(context: SourceContext, node: TSESTree.Node): boolean {

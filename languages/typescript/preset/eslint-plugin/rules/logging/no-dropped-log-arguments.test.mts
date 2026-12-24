@@ -202,3 +202,48 @@ tester.run('no-dropped-log-arguments without a logger library', withoutLogger, {
   valid: [{ filename, code: `${PINO}log.info('loaded config', config);` }],
   invalid: [],
 });
+
+const loggerFrom = (options: string) =>
+  `${WINSTON}const logger = winston.createLogger(${options});\nlogger.info('loaded %s', 'x');`;
+
+tester.run('no-dropped-log-arguments with unusual winston options', withWinston, {
+  valid: [
+    loggerFrom('{ format: chosen ? first : second }'),
+    "import winston from 'winston';\nlet format;\nconst logger = winston.createLogger({ format });\nlogger.info('loaded %s', 'x');",
+    `${WINSTON}const [logger] = winston.loggers;\nlogger.info('loaded %s', 'x');`,
+    `${WINSTON}const { a: { logger } } = winston;\nlogger.info('loaded %s', 'x');`,
+    `${WINSTON}const { [name]: build } = winston;\nconst logger = build();\nlogger.info('loaded %s', 'x');`,
+    `${WINSTON}const logger = winston[name]();\nlogger.info('loaded %s', 'x');`,
+    `${WINSTON}for (const logger of loggers) { logger.info('loaded %s', 'x'); }`,
+  ].map((code) => ({ filename, code })),
+  invalid: [
+    { code: loggerFrom("{ 'level': 'info', [key]: 'debug' }"), errors: [splatDropped("`'x'`")] },
+    {
+      code: `${WINSTON}const json = winston.format.json();\n${loggerFrom('{ format: winston.format.combine(json, json) }').slice(WINSTON.length)}`,
+      errors: [splatDropped("`'x'`")],
+    },
+    {
+      code: `${PLAIN}logger.info('loaded', \`x \${y}\`);`,
+      errors: [extraDropped('``x ${y}``')],
+    },
+  ].map((test) => ({ filename, ...test })),
+});
+
+tester.run('no-dropped-log-arguments through picked factories', withWinston, {
+  valid: [
+    `${WINSTON}const [build] = winston;\nconst logger = build();\nlogger.info('loaded %s', 'x');`,
+    `${WINSTON}const { transports: { build } } = winston;\nconst logger = build();\nlogger.info('loaded %s', 'x');`,
+  ].map((code) => ({ filename, code })),
+  invalid: [
+    {
+      filename,
+      code: `${WINSTON}const build = winston.createLogger;\nconst logger = build();\nlogger.info('loaded %s', 'x');`,
+      errors: [splatDropped("`'x'`")],
+    },
+  ],
+});
+
+tester.run('no-dropped-log-arguments for a pino call without arguments', withPino, {
+  valid: [{ filename, code: `${PINO}log.info();` }],
+  invalid: [],
+});

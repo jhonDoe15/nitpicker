@@ -1,6 +1,6 @@
 import { RULE_IDS } from '../../../../shared/policy.mts';
 import { sharedFactFindings as untypedSharedFactFindings } from '../../../../shared/rules/facts/evaluate.mts';
-import { directoryOf, goPackages } from '../typed/go-readers.mts';
+import { directoryOf, goPackages } from '../facts/go-packages.mts';
 import type {
   FindingRow,
   GoDefinition,

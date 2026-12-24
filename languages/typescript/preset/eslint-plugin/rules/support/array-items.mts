@@ -32,14 +32,8 @@ export function itemTypesOf(
   checker: TypeScript.TypeChecker,
   member: TypeScript.Type,
 ): readonly TypeScript.Type[] | undefined {
-  if (checker.isTupleType(member)) {
-    return isReference(member) ? checker.getTypeArguments(member) : undefined;
-  }
-  if (!checker.isArrayType(member)) {
-    return undefined;
-  }
-  const item = checker.getIndexTypeOfType(member, ts.IndexKind.Number);
-  return item === undefined ? undefined : [item];
+  const isList = checker.isTupleType(member) || checker.isArrayType(member);
+  return isList && isReference(member) ? checker.getTypeArguments(member) : undefined;
 }
 
 export function arrayItemTypes(

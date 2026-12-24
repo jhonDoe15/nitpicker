@@ -29,21 +29,24 @@ type State = { readonly context: Context; readonly uses: Use[]; readonly resets:
 const REGEX_METHODS = new Set<string>(['test', 'exec']);
 const STICKY_STRING_METHODS = new Set<string>(['match', 'replace']);
 
-function methodName(callee: Node): string | undefined {
-  return callee.type === AST_NODE_TYPES.MemberExpression &&
-    !callee.computed &&
-    callee.property.type === AST_NODE_TYPES.Identifier
-    ? callee.property.name
-    : undefined;
+type NamedMember = TSESTree.MemberExpression & { readonly property: TSESTree.Identifier };
+
+function isNamedMember(node: Node): node is NamedMember {
+  return (
+    node.type === AST_NODE_TYPES.MemberExpression &&
+    !node.computed &&
+    node.property.type === AST_NODE_TYPES.Identifier
+  );
 }
 
 function isBefore(left: Node, right: Node): boolean {
   return left.range[1] <= right.range[0];
 }
 
-function regexArgument(node: TSESTree.CallExpression, method: string): Node | undefined {
+function regexArgument(node: TSESTree.CallExpression, callee: NamedMember): Node | undefined {
+  const method = callee.property.name;
   if (REGEX_METHODS.has(method)) {
-    return node.callee.type === AST_NODE_TYPES.MemberExpression ? node.callee.object : undefined;
+    return callee.object;
   }
   return STICKY_STRING_METHODS.has(method) ? node.arguments[0] : undefined;
 }
@@ -67,7 +70,7 @@ function collectUse(
 
 function collectReset(state: State, node: TSESTree.AssignmentExpression): void {
   const { left } = node;
-  if (left.type !== AST_NODE_TYPES.MemberExpression || methodName(left) !== 'lastIndex') {
+  if (!isNamedMember(left) || left.property.name !== 'lastIndex') {
     return;
   }
   const holder = holderKey(state.context, left.object);
@@ -138,13 +141,13 @@ export const rule: TSESLint.RuleModule<'sharedRegex', [], Docs> = {
     const state: State = { context, uses: [], resets: [] };
     return {
       CallExpression(node) {
-        const method = methodName(node.callee);
-        if (method === undefined) {
+        const { callee } = node;
+        if (!isNamedMember(callee)) {
           return;
         }
-        const target = regexArgument(node, method);
+        const target = regexArgument(node, callee);
         if (target !== undefined) {
-          collectUse(state, { node, method, target });
+          collectUse(state, { node, method: callee.property.name, target });
         }
       },
       AssignmentExpression(node) {

@@ -109,4 +109,28 @@ describe('pinning the pytest options that let a failing run pass', () => {
     expect(pinnedEnvironmentAddopts('--tb=short')).toEqual({});
     expect(pinnedEnvironmentAddopts(undefined)).toEqual({});
   });
+  it.each(['pytest.ini', '.pytest.ini'])(
+    'stops at %s even when it has no [pytest] section',
+    (file) => {
+      const root = project({ [file]: '[other]\n', 'tox.ini': '[pytest]\naddopts = -x\n' });
+
+      expect(readPytestAddopts(root)).toEqual({ file, words: [] });
+    },
+  );
+  it('passes over a tox.ini and a setup.cfg that hold no pytest section', () => {
+    const root = project({ 'tox.ini': '[tox]\n', 'setup.cfg': '[metadata]\n' });
+
+    expect(readPytestAddopts(root)).toEqual({ file: undefined, words: [] });
+  });
+  it('keeps a trailing backslash of addopts as a character', () => {
+    expect(shellWords('a\\')).toEqual(['a\\']);
+  });
+  it('drops a run of -x flags whole', () => {
+    expect(pinAddopts(['-xx', '-q'])).toEqual({ kept: ['-q'], removed: ['-xx'] });
+  });
+  it('quotes a kept word the shell would split', () => {
+    expect(pinnedEnvironmentAddopts('-x --junit-prefix "it\'s here"')).toEqual({
+      PYTEST_ADDOPTS: `--junit-prefix 'it'"'"'s here'`,
+    });
+  });
 });

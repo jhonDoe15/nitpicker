@@ -13,4 +13,5 @@ it('anchors every alternative', () => {
   expect(output).toMatch(/^C:\\$/u);
   expect(output).toMatch(/^[[a-z]\q{ch|sh}]$/v);
   expect(output).toMatch(/^[(]|b$/u);
+  expect(output).toMatch(/^ok$/m);
 });

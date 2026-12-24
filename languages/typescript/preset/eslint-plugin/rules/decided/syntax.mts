@@ -1,4 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
+import { lastOf } from '../../../../../../shared/lists/lists.mts';
 import { rangeKey as untypedRangeKey } from '../../../../../../shared/logic/terms.mts';
 import type { Range } from '../analysis/logic/term-views.mts';
 import { chainOf, depthFirst, isNode } from '../typed/node-views.mts';
@@ -45,13 +46,12 @@ const REFERENCES = new Set<string>([
 const EQUALITIES = new Set(['===', '!==', '==', '!=']);
 
 function withoutNegation(node: TSESTree.Node): TSESTree.Node {
-  return (
-    chainOf<TSESTree.Node>(node, (current) =>
-      current.type === AST_NODE_TYPES.UnaryExpression && current.operator === '!'
-        ? current.argument
-        : undefined,
-    ).at(-1) ?? node
+  const chain = chainOf<TSESTree.Node>(node, (current) =>
+    current.type === AST_NODE_TYPES.UnaryExpression && current.operator === '!'
+      ? current.argument
+      : undefined,
   );
+  return lastOf(chain, node);
 }
 
 function isNullish(node: TSESTree.Node): boolean {

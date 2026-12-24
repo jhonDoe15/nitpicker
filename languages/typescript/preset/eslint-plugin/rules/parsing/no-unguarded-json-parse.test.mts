@@ -9,6 +9,18 @@ function flagged(code: string) {
 
 tester.run('no-unguarded-json-parse', rule, {
   valid: [
+    'const value = JSON.parse(this.#store.getItem("k"));',
+    'const value = JSON.parse(getStore().getItem("k"));',
+    'const value = JSON.parse(sources[name]());',
+    'const value = JSON.parse(sources[0]());',
+    'socket[0]("message", (raw) => JSON.parse(raw));',
+    'const value = JSON.parse(load());',
+    'const value = JSON.parse(await getResponse().text());',
+    'const value = JSON.parse(readFileSync());',
+    'socket[subscribe]("message", (raw) => JSON.parse(raw));',
+    'const value = JSON.parse(nowhere);',
+    'import raw from "./raw"; const value = JSON.parse(raw);',
+    'const text: string = String(text); const value = JSON.parse(text);',
     {
       code: 'export function load() { return JSON.parse(localStorage.getItem("k") ?? "{}"); }',
       filename: 'packages/create-app/templates/auth/src/provider.ts',
@@ -53,6 +65,13 @@ tester.run('no-unguarded-json-parse', rule, {
     },
   ],
   invalid: [
+    ...[
+      'work.catch(() => JSON.parse(localStorage.getItem("k")));',
+      'const value = JSON.parse(localStorage.getItem("k")!);',
+      'const value = JSON.parse(localStorage?.getItem("k"));',
+      'const value = JSON.parse((localStorage.getItem("k") as string) || "{}");',
+      'const value = JSON.parse(String(localStorage.getItem("k")));',
+    ].map(flagged),
     flagged(
       'export function load(file: string) { return JSON.parse(readFileSync(file, "utf8")); }',
     ),

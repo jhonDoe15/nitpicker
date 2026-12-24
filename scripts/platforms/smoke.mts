@@ -1,12 +1,12 @@
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { type Fields, fieldsOf, listOf } from '../json/fields.mts';
 import { createSampleRepository, REPOSITORY_ROOT } from './samples.mts';
 import { containedPath } from '../../core/fix/tool-steps/paths/contained-path.mts';
 import { checkoutModulePath } from '../../shared/paths/checkout-module.mts';
+import { whenInvoked } from '../../shared/entry/when-invoked.mjs';
 
 const sourcePath: (file: string) => string = checkoutModulePath;
 const CLI = sourcePath(path.join(REPOSITORY_ROOT, 'core/cli.mjs'));
@@ -100,7 +100,7 @@ function evidenceEnvironmentFile(coverageEvidence: string): string {
 function runNitpicker(run: NitpickerRun): number | undefined {
   const { runtime, root, args, coverageEvidence } = run;
   const [command, ...prefix] = commandLine(runtime, run);
-  const cli = prefix.pop() ?? CLI;
+  const cli = String(prefix.pop());
   const envFile = `--env-file=${evidenceEnvironmentFile(coverageEvidence)}`;
   const result = spawnSync(command, [...prefix, envFile, cli, ...args], {
     cwd: root,
@@ -115,9 +115,7 @@ function runNitpicker(run: NitpickerRun): number | undefined {
 
 function keepReports(repository: { readonly root: string }, directory: string): void {
   const reports = path.join(repository.root, 'reports');
-  if (existsSync(reports)) {
-    cpSync(reports, directory, { recursive: true });
-  }
+  cpSync(reports, directory, { recursive: true });
 }
 
 export type SampleRun = Launch & {
@@ -174,8 +172,9 @@ export function runSample({
   }
 }
 
-function main(): void {
+export function smokeCommand(args: readonly string[]): void {
   const { values, positionals } = parseArgs({
+    args: [...args],
     allowPositionals: true,
     options: {
       output: { type: 'string', default: 'reports/platforms' },
@@ -204,6 +203,4 @@ function main(): void {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
-  main();
-}
+whenInvoked(import.meta.url, smokeCommand);

@@ -2,6 +2,7 @@ import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint
 import type { SourceContext } from '../../analysis/constant-resolution.mts';
 import { chainOf, nameOf } from '../../typed/node-views.mts';
 import { calleeMethod, trackedBindings } from '../process-callees.mts';
+import { isProcessMember } from '../process-members.mts';
 import { literalOption } from '../output/process-options.mts';
 import { resultFieldUses, type FieldUse } from './result-fields.mts';
 
@@ -55,14 +56,6 @@ function shapeOf(
     literalOption(context, options, 'reject') === false
     ? EXECA_SHAPE
     : undefined;
-}
-
-function isProcessMember(node: TSESTree.Node, name: string): boolean {
-  return (
-    node.type === AST_NODE_TYPES.MemberExpression &&
-    nameOf(node.object) === 'process' &&
-    nameOf(node.property) === name
-  );
 }
 
 function isTextOperand(node: TSESTree.Node): boolean {

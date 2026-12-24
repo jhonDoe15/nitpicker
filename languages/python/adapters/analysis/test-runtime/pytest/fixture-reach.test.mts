@@ -244,3 +244,20 @@ describe('modules named in pytest_plugins', () => {
     expect(categories(report)).toEqual({ 'tests/test_a.py': 'direct-production-runtime' });
   });
 });
+
+describe('a fixture asked for twice', () => {
+  it('is followed once', () => {
+    const report = unit({
+      'tests/conftest.py': scanned({
+        fixtures: [
+          fixture('first', ['service']),
+          fixture('second', ['service']),
+          fixture('service'),
+        ],
+      }),
+      'tests/test_a.py': scanned({ requests: ['first', 'second'] }),
+    });
+
+    expect(report.tests[0]?.runtimeProductionModules).toEqual(['src/app/service.py']);
+  });
+});

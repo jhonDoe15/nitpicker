@@ -2,14 +2,15 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { writeReleaseChangelog } from './changelog.mts';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { changelogCommand, writeReleaseChangelog } from './changelog.mts';
 import { temporaryRepositories } from '../test-support/temporary-repositories.mts';
+import { environmentWithoutGit } from '../../shared/test-support/environment/git-free-environment.mts';
 
 const repository = temporaryRepositories('release-changelog-');
 const GIT_TIMEOUT_MS = 10_000;
 const HERMETIC_GIT = {
-  ...process.env,
+  ...environmentWithoutGit(),
   GIT_CONFIG_GLOBAL: '/dev/null',
   GIT_CONFIG_NOSYSTEM: '1',
   GIT_AUTHOR_NAME: 'Test',
@@ -126,6 +127,27 @@ describe('writeReleaseChangelog', () => {
     );
     expect(() => writeReleaseChangelog({ root, version: '1.2.0', since: 'v0.9.0' })).toThrow(
       'v0.9.0 is not a commit here',
+    );
+  });
+});
+
+describe('the changelog command line', () => {
+  it.each([[[]], [['1.0.0', '2.0.0']]])('prints its usage for %o', (args) => {
+    expect(() => {
+      changelogCommand(args, '/nowhere', process.stdout);
+    }).toThrow('Usage: node scripts/release/changelog.mts');
+  });
+});
+
+describe('a changelog drafted from the command line', () => {
+  it('drafts the version in the repository it is given and prints what it did', () => {
+    const root = releasedRepository();
+    const write = vi.fn<(text: string) => void>();
+
+    changelogCommand(['1.1.0', '--since', 'v1.0.0', '--date', '2026-02-03'], root, { write });
+
+    expect(write).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining('1.1.0 drafted from 3 pull requests merged since v1.0.0.'),
     );
   });
 });

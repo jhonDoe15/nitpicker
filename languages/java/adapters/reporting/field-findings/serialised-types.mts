@@ -1,3 +1,4 @@
+import { escapeRegExp } from '../../typed/regex-escape.mts';
 import { classAt, methodAt, parenthesisEnd, type JavaSource } from '../source-facts/java-model.mts';
 import type { SourceIndex } from '../source-facts/source-index.mts';
 import { present } from '../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
@@ -16,8 +17,9 @@ const RESPONSE_BODY = /@\s*(?:[\w$]+\s*\.\s*)*ResponseBody\b/u;
 const MAPPING = /@\s*(?:[\w$]+\s*\.\s*)*(?:Get|Post|Put|Delete|Patch|Request)Mapping\b/u;
 
 function typesIn(text: string, variable: string): string[] {
-  const typed = String.raw`\b([A-Z][\w$]*(?:\s*<[^;(){}=]*>)?(?:\s*\[\s*\])?)\s+${variable}\b`;
-  const inferred = String.raw`\bvar\s+${variable}\s*=\s*new\s+([\w$.]+(?:\s*<[^;()]*>)?)`;
+  const name = escapeRegExp(variable);
+  const typed = String.raw`\b([A-Z][\w$]*(?:\s*<[^;(){}=]*>)?(?:\s*\[\s*\])?)\s+${name}(?![\w$])`;
+  const inferred = String.raw`\bvar\s+${name}\s*=\s*new\s+([\w$.]+(?:\s*<[^;()]*>)?)`;
   return [typed, inferred].flatMap((pattern) =>
     [...text.matchAll(new RegExp(pattern, 'gu'))].flatMap(
       (match) => present(match[1]).match(CAPITALIZED) ?? [],

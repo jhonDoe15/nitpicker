@@ -122,13 +122,7 @@ function memberCallbackName(sourceCode: SourceCode, callee: TSESTree.Node): stri
 }
 
 function heldCallback(sourceCode: SourceCode, callee: TSESTree.Node): TSESTree.Node | undefined {
-  const init =
-    callee.type === AST_NODE_TYPES.MemberExpression &&
-    !callee.computed &&
-    nameOf(callee.property) === 'current' &&
-    callee.object.type === AST_NODE_TYPES.Identifier
-      ? constantInitializer(sourceCode, callee.object)
-      : undefined;
+  const init = currentHolder(sourceCode, callee);
   if (
     init?.type !== AST_NODE_TYPES.CallExpression ||
     hookName(sourceCode, init.callee) !== 'useRef' ||
@@ -139,6 +133,15 @@ function heldCallback(sourceCode: SourceCode, callee: TSESTree.Node): TSESTree.N
   const [argument] = init.arguments;
   return argument !== undefined && argument.type !== AST_NODE_TYPES.SpreadElement
     ? argument
+    : undefined;
+}
+
+function currentHolder(sourceCode: SourceCode, callee: TSESTree.Node) {
+  return callee.type === AST_NODE_TYPES.MemberExpression &&
+    !callee.computed &&
+    nameOf(callee.property) === 'current' &&
+    callee.object.type === AST_NODE_TYPES.Identifier
+    ? constantInitializer(sourceCode, callee.object)
     : undefined;
 }
 

@@ -241,3 +241,54 @@ describe('SpringCsrfDisabled in Kotlin', () => {
     expect(reported('bearerTokenResolver')).toEqual([4]);
   });
 });
+
+describe('SpringValueSecretDefault from a default value annotation', () => {
+  it('reports a secret parameter with a literal default', () => {
+    const found = linesOf('SpringValueSecretDefault', {
+      classes: [klass('Ledger')],
+      functions: [
+        fn('configure', {
+          owner: 'Ledger',
+          parameters: [
+            parameter('password', 'String', {
+              line: 9,
+              annotationEntries: [
+                annotation(
+                  'org.springframework.boot.context.properties.bind.DefaultValue',
+                  '"changeme"',
+                ),
+              ],
+            }),
+          ],
+        }),
+      ],
+    });
+
+    expect(found).toEqual([9]);
+  });
+});
+
+describe('SpringNullOnlyConfigCheck in Kotlin', () => {
+  it.each([
+    { subject: 'name', expected: [4] },
+    { subject: 'this.name', expected: [] },
+    { subject: 'getProperty("name")', expected: [] },
+  ])('reads a null test of $subject', ({ subject, expected }) => {
+    const found = linesOf('SpringNullOnlyConfigCheck', {
+      classes: [klass('Ledger')],
+      functions: [
+        fn('configure', {
+          owner: 'Ledger',
+          parameters: [parameter('name', 'String?', { annotationEntries: [annotation('Value')] })],
+        }),
+      ],
+      scopes: [
+        { id: 0, k: 'class', name: 'Ledger', qualified: 'Ledger' },
+        { id: 1, k: 'fun', name: 'configure', line: 1, parent: 0 },
+      ],
+      nullTests: [{ operator: '==', subject, line: 4, scope: 1 }],
+    });
+
+    expect(found).toEqual(expected);
+  });
+});

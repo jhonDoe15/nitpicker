@@ -5,7 +5,7 @@ const TEST_SUPPORT_FILE =
 const STORY_FILE = /\.(?:stories|story)\.[cm]?[jt]sx?$/iu;
 
 export function isTestSupportFile(relativePath: string): boolean {
-  const base = relativePath.split('/').at(-1) ?? '';
+  const base = relativePath.slice(relativePath.lastIndexOf('/') + 1);
   return (
     TEST_SUPPORT_FOLDER.test(relativePath) || TEST_SUPPORT_FILE.test(base) || STORY_FILE.test(base)
   );

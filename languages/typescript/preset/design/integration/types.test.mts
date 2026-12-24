@@ -9,6 +9,7 @@ const TYPES = [
     name: 'cart',
     line: 1,
     kind: 'module',
+    adorned: true,
     exported: true,
     fields: [{ name: 'hidden' }],
   },
@@ -18,6 +19,7 @@ const TYPES = [
     name: 'Cart',
     line: 3,
     kind: 'class',
+    adorned: true,
     exported: true,
     supertypes: ['src/priced.ts#Priced'],
     fields: [
@@ -113,6 +115,7 @@ const TYPES = [
     name: 'state',
     line: 1,
     kind: 'module',
+    adorned: true,
     exported: true,
     fields: [
       { name: 'registry', mutable: true },
@@ -129,6 +132,7 @@ const TYPES = [
     name: 'status',
     line: 1,
     kind: 'module',
+    adorned: true,
     exported: true,
   },
   {

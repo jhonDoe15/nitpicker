@@ -61,8 +61,7 @@ export const rule: TSESLint.RuleModule<
       return {};
     }
     const { visitorKeys } = context.sourceCode;
-    function checkNest(program: TSESTree.Program): void {
-      const shape = followed.get('nest') ?? '';
+    function checkNest(program: TSESTree.Program, shape: string): void {
       for (const handler of nestFacts(program, visitorKeys).handlers) {
         if (handler.isPublic) {
           continue;
@@ -78,8 +77,7 @@ export const rule: TSESLint.RuleModule<
         }
       }
     }
-    function checkRoutes(program: TSESTree.Program): void {
-      const middleware = followed.get('route') ?? '';
+    function checkRoutes(program: TSESTree.Program, middleware: string): void {
       for (const route of routeFacts(program, visitorKeys).routes) {
         if (!(route.isPublic || route.shapes.has(middleware))) {
           context.report({
@@ -92,11 +90,13 @@ export const rule: TSESLint.RuleModule<
     }
     return {
       Program(program) {
-        if (followed.has('nest')) {
-          checkNest(program);
+        const shape = followed.get('nest');
+        const middleware = followed.get('route');
+        if (shape !== undefined) {
+          checkNest(program, shape);
         }
-        if (followed.has('route')) {
-          checkRoutes(program);
+        if (middleware !== undefined) {
+          checkRoutes(program, middleware);
         }
       },
     };

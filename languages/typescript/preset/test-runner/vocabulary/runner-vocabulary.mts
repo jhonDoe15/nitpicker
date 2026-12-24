@@ -19,7 +19,7 @@ const MATCHER_ANY =
   'an asymmetric matcher (`expect.any`, `expect.stringContaining`, `expect.objectContaining`): assert the whole value with `toEqual`';
 
 const EXPECT_FRAGMENT_FORMS =
-  '`toContain`, or `toMatch` with a pattern that is not anchored `^...$`';
+  '`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag';
 const EXPECT_PARTIAL_FORMS =
   '`toMatchObject`, `expect.objectContaining`, `expect.stringContaining`, `expect.arrayContaining`';
 const VARIED_FIELD_ON_ITS_OWN =
@@ -79,7 +79,7 @@ const VOCABULARY: Readonly<Record<RunnerName, RunnerVocabulary>> = {
   node: {
     wholeOutput: '`assert.deepStrictEqual` or `assert.strictEqual`',
     fragmentForms:
-      "`assert.ok(text.includes('x'))`, or `assert.match` with a pattern that is not anchored `^...$`",
+      "`assert.ok(text.includes('x'))`, or `assert.match` with a pattern that is not anchored `^...$` or has the `m` flag",
     wholeValue: '`assert.deepStrictEqual`',
     partialForms: '`assert.partialDeepStrictEqual`',
     variedField: VARIED_FIELD_ON_ITS_OWN,
@@ -109,7 +109,7 @@ const VOCABULARY: Readonly<Record<RunnerName, RunnerVocabulary>> = {
   mocha: {
     wholeOutput: '`expect(...).to.deep.equal` or `assert.deepStrictEqual`',
     fragmentForms:
-      '`include`, `contain` or `string` with text, or `match` with a pattern that is not anchored `^...$`',
+      '`include`, `contain` or `string` with text, or `match` with a pattern that is not anchored `^...$` or has the `m` flag',
     wholeValue: '`expect(...).to.deep.equal` or `assert.deepStrictEqual`',
     partialForms:
       '`include` or `contain` with an object, `include.members`, `containSubset`, `assert.partialDeepStrictEqual`',

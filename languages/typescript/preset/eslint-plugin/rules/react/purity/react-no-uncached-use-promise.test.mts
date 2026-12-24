@@ -145,3 +145,29 @@ export function Profile({ id }) { const user = React.use(loadLocal(id)); return 
     },
   ],
 });
+
+tester.run('react-no-uncached-use-promise with promises it cannot trace', rule, {
+  valid: [
+    'const user = use((() => cached)());',
+    'const user = use(loaders[0](id));',
+    'const user = use(new Resource(id));',
+    'const user = use(api(id));',
+  ].map((body) => ({ filename: spa, code: profile(body, "import * as api from './api';\n") })),
+  invalid: [],
+});
+
+const shapes = useTemporaryProjects('nitpicker-use-promise-shapes-', { keepForFile: true });
+const shapesRoot = shapes.projectWith({
+  'spa/package.json': '{"name":"spa","dependencies":{"react":"19.0.0"}}',
+  'spa/src/shapes.ts': 'export class Loader {}\nexport function plain() { return cache; }',
+});
+
+tester.run('react-no-uncached-use-promise on exports that are not async', rule, {
+  valid: [
+    {
+      filename: path.join(shapesRoot, 'spa/src/profile.tsx'),
+      code: "import { use } from 'react'; import { plain } from './shapes'; export function P() { use(plain()); return <p />; }",
+    },
+  ],
+  invalid: [],
+});

@@ -361,3 +361,47 @@ describe('ingestPythonCrap', () => {
     expect(() => ingestPythonCrap([], '{}')).toThrow('must contain a files object');
   });
 });
+
+describe('matching a function to what coverage.py measured', () => {
+  const scored = (files: object, functions: PythonFunctionEntry[], options: CrapOptions = {}) =>
+    ingestPythonCrap(functions, JSON.stringify({ files }), { limit: 1, ...options }).findings.map(
+      ({ symbol, message }) => `${String(symbol)} ${/CRAP (\d+\.\d+)/.exec(message)?.[1] ?? '?'}`,
+    );
+  const measured = (covered: number, lines: number[]) => ({
+    executed_lines: lines,
+    summary: { covered_lines: covered, num_statements: 2 },
+  });
+  const outer = entry('a.py', 'f', [1, 9], 2);
+
+  it('cannot score a file outside the roots, and counts an unmeasured one as covered', () => {
+    expect(
+      scored({ '/elsewhere/a.py': {}, '/work/b.py': {} }, [outer, entry('b.py', 'g', [1, 3], 2)], {
+        roots: ['/work'],
+      }),
+    ).toEqual(['f ?', 'g 2.00']);
+  });
+
+  it('takes the first of several functions of one name that lie inside the entry', () => {
+    const functions = {
+      f: measured(0, [5]),
+      'f ': measured(2, [2]),
+    };
+
+    expect(scored({ 'a.py': { functions } }, [outer])).toEqual(['f 6.00']);
+  });
+
+  it('counts no percentage for a function whose report has no summary', () => {
+    expect(scored({ 'a.py': { functions: { f: { missing_lines: [2] } } } }, [outer])).toEqual([
+      'f 2.00',
+    ]);
+  });
+
+  it('leaves the lines of a nested function to that function', () => {
+    const files = { 'a.py': { executed_lines: [2], missing_lines: [5] } };
+
+    expect(scored(files, [outer, entry('a.py', 'inner', [4, 6], 2)])).toEqual([
+      'f 2.00',
+      'inner 6.00',
+    ]);
+  });
+});

@@ -8,6 +8,7 @@ export const STATED_RULE_IDS = {
   secondLibrary: 'second-library',
   helperCopy: 'helper-copy',
   restatedSchema: 'restated-schema',
+  repeatedCondition: 'repeated-condition',
   conflictingDefault: 'conflicting-default',
 };
 
@@ -109,6 +110,22 @@ export function statedRules(ids: RuleKeys<typeof STATED_RULE_IDS>): RuleEntry[] 
         typescript: true,
         javascript: false,
         java: false,
+        kotlin: false,
+        python: false,
+        go: false,
+        rust: false,
+      },
+      reportOnly: true,
+    },
+    {
+      id: ids.repeatedCondition,
+      check: CHECK,
+      limit:
+        'report-only: one `&&` or `||` condition written in two or more production Java files, when every operand asks the same receiver (a name, a field or `get` calls), whose type is declared once in the project, a boolean method without arguments or compares a field or getter of it with a constant of a project enum, and at least two different members are asked; order, parentheses and the negated form (`!a && !b` for `a || b`) count as the same; a parenthesised group under the other operator is read on its own; a longer chain of the same operator, calls on a type name, generated code and tests are left alone, and a method of the type that returns exactly that condition or its negation is named instead of reported',
+      enforcedBy: {
+        typescript: false,
+        javascript: false,
+        java: true,
         kotlin: false,
         python: false,
         go: false,

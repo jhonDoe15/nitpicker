@@ -234,6 +234,24 @@ describe('building the base its own environment with the project tool', () => {
   });
 });
 
+describe('a base install that fails without a word', () => {
+  it('says there was no output', () => {
+    const base = temporaryRoot();
+    const head = temporaryRoot();
+    write(base, 'poetry.lock', 'new');
+    write(head, 'poetry.lock', 'old');
+    withTools((tools: string, file: string) => {
+      installRecordingManager(tools, 'poetry', { log: file, status: 1 });
+    });
+
+    expect(() =>
+      baseEnvironment({ projectRoot: base, liveRoot: head, setting: undefined, virtualenv }),
+    ).toThrow(
+      `poetry install --no-root --no-interaction failed for the base snapshot ${base} (exit 1): no output. The base needs its own environment because its dependency files differ from the head's (install poetry with \`pipx install poetry\` or \`pip install poetry\`)`,
+    );
+  });
+});
+
 describe('building the base environment from requirements files', () => {
   it('creates a virtualenv and installs the safe requirements into it', () => {
     const base = temporaryRoot();

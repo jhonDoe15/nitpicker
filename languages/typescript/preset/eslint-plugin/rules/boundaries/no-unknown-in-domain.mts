@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import type TypeScript from 'typescript';
+import { childrenOf } from '../loops/loop-shapes.mts';
 import { librariesForFile } from '../../../libraries/file-libraries.mts';
 import { validationBehavior } from '../../../libraries/project-libraries.mts';
 import {
@@ -10,7 +11,6 @@ import {
 } from '../typed/jsdoc-views.mts';
 import {
   ancestorsOf,
-  isNode,
   nameOf,
   outermostWrapper,
   variableNamed,
@@ -87,13 +87,9 @@ function isUnknownMember(node: TSESTree.Node): boolean {
 }
 
 function childNodes(sourceCode: SourceCode, node: TSESTree.Node): TSESTree.Node[] {
-  return (sourceCode.visitorKeys[node.type] ?? [])
-    .flatMap((key): readonly unknown[] => {
-      const value: unknown = Reflect.get(node, key);
-      return Array.isArray(value) ? value : [value];
-    })
-    .filter(isNode)
-    .filter((child) => child.type !== AST_NODE_TYPES.TSTypeParameterDeclaration);
+  return childrenOf(node, sourceCode.visitorKeys).filter(
+    (child) => child.type !== AST_NODE_TYPES.TSTypeParameterDeclaration,
+  );
 }
 
 function referencesUnknown(
@@ -107,19 +103,27 @@ function referencesUnknown(
     : containsUnknown(sourceCode, local, services);
 }
 
+function localAliasOf(sourceCode: SourceCode, node: TSESTree.Node): TSESTree.TypeNode | undefined {
+  return node.type === AST_NODE_TYPES.TSTypeReference ? aliasedType(sourceCode, node) : undefined;
+}
+
+function isImportedUnknown(
+  node: TSESTree.Node,
+  local: TSESTree.TypeNode | undefined,
+  services: Services,
+): boolean {
+  return (
+    node.type === AST_NODE_TYPES.TSTypeReference &&
+    local === undefined &&
+    importedAliasHasUnknown(node, services)
+  );
+}
+
 function containsUnknown(sourceCode: SourceCode, root: TSESTree.Node, services: Services): boolean {
   const pending = new Set<TSESTree.Node>([root]);
   for (const current of pending) {
-    if (isUnknownMember(current)) {
-      return true;
-    }
-    const reference = current.type === AST_NODE_TYPES.TSTypeReference ? current : undefined;
-    const local = reference === undefined ? undefined : aliasedType(sourceCode, reference);
-    if (
-      reference !== undefined &&
-      local === undefined &&
-      importedAliasHasUnknown(reference, services)
-    ) {
+    const local = localAliasOf(sourceCode, current);
+    if (isUnknownMember(current) || isImportedUnknown(current, local, services)) {
       return true;
     }
     const next = [...childNodes(sourceCode, current), ...(local === undefined ? [] : [local])];

@@ -9,6 +9,12 @@ describe('iterator rule messages', () => {
     );
   });
 
+  it('names an iterator read at module level', () => {
+    expect(describeRuleFinding('iterator-read-twice', 'items')).toBe(
+      '`items` is a generator or iterator that is read more than once: the first read uses it up, so a later loop, membership test or forwarded call sees nothing',
+    );
+  });
+
   it('names the allowed form and ends with the exception route', () => {
     const { message } = withHint({
       tool: RULES_TOOL,

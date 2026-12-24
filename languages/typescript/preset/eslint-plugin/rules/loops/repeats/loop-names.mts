@@ -3,6 +3,7 @@ import {
   descendants,
   type EnclosingLoop,
   type LoopNode,
+  type TestedLoop,
   type VisitorKeys,
 } from '../loop-shapes.mts';
 import { appendAll } from '../../../../../../../shared/lists/lists.mts';
@@ -28,9 +29,9 @@ function subpatterns(pattern: TSESTree.Node): TSESTree.Node[] {
   return pattern.type === AST_NODE_TYPES.RestElement ? [pattern.argument] : [];
 }
 
-function patternNames(pattern: Declared): string[] {
+function patternNames(pattern: TSESTree.Node): string[] {
   const names: string[] = [];
-  const pending: TSESTree.Node[] = pattern === undefined ? [] : [pattern];
+  const pending: TSESTree.Node[] = [pattern];
   for (const current of pending) {
     if (current.type === AST_NODE_TYPES.Identifier) {
       names.push(current.name);
@@ -86,32 +87,31 @@ function isSelfStep(node: TSESTree.Node, visitorKeys: VisitorKeys): boolean {
   return node.operator !== '=' || isConsumingCall(node.right) || isOwnStep(node, visitorKeys);
 }
 
-function testAssignedNames(loop: LoopNode, visitorKeys: VisitorKeys): string[] {
-  const test = 'test' in loop ? loop.test : undefined;
-  return test === null || test === undefined
+function testAssignedNames(loop: TestedLoop, visitorKeys: VisitorKeys): string[] {
+  const { test } = loop;
+  return test === null
     ? []
     : descendants(test, visitorKeys, isFunction)
         .filter((node) => node.type === AST_NODE_TYPES.AssignmentExpression)
         .flatMap((node) => patternNames(node.left));
 }
 
-function updatedNames(loop: LoopNode, visitorKeys: VisitorKeys): string[] {
+type Step = TSESTree.UpdateExpression | TSESTree.AssignmentExpression;
+
+function updatedNames(loop: TestedLoop, visitorKeys: VisitorKeys): string[] {
   const update = 'update' in loop ? loop.update : undefined;
   const roots = update === null || update === undefined ? [loop.body] : [loop.body, update];
   return roots
     .flatMap((root) => descendants(root, visitorKeys, isFunction))
-    .filter((node) => isSelfStep(node, visitorKeys))
-    .flatMap((node) => {
-      if (node.type === AST_NODE_TYPES.UpdateExpression) {
-        return patternNames(node.argument);
-      }
-      return node.type === AST_NODE_TYPES.AssignmentExpression ? patternNames(node.left) : [];
-    });
+    .filter((node): node is Step => isSelfStep(node, visitorKeys))
+    .flatMap((node) =>
+      patternNames(node.type === AST_NODE_TYPES.UpdateExpression ? node.argument : node.left),
+    );
 }
 
 export function itemNames(found: EnclosingLoop, visitorKeys: VisitorKeys): Set<string> {
   if (found.callback !== undefined) {
-    return new Set(found.callback.params.flatMap(patternNames));
+    return new Set(found.callback.params.flatMap((param) => patternNames(param)));
   }
   const { loop } = found;
   if (loop.type === AST_NODE_TYPES.ForOfStatement || loop.type === AST_NODE_TYPES.ForInStatement) {

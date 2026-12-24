@@ -145,6 +145,8 @@ export const partLoaders: RuleLoaders = {
     import('../../rules/comparisons/no-inconsistent-comparator.mts'),
   'no-index-bound-off-by-one': () =>
     import('../../rules/index-bounds/no-index-bound-off-by-one.mts'),
+  'no-inherited-git-environment': () =>
+    import('../../rules/processes/repository/no-inherited-git-environment.mts'),
   'no-internal-module-mocks': () =>
     import('../../rules/test-runtime/assertions/no-internal-module-mocks.mts'),
   'no-interpolated-log-message': () =>
@@ -155,5 +157,4 @@ export const partLoaders: RuleLoaders = {
   'no-keyword-regex-over-source': () =>
     import('../../rules/source-text/no-keyword-regex-over-source.mts'),
   'no-known-value-widening': () => import('../../rules/widening/no-known-value-widening.mts'),
-  'no-lazy-relation-in-loop': () => import('../../rules/effects/no-lazy-relation-in-loop.mts'),
 };

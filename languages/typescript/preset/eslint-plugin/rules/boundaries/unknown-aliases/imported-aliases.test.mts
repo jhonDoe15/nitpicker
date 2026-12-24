@@ -12,6 +12,7 @@ const TYPES = [
   'export type Broken = Missing;',
   'export type Nested = { readonly items: readonly Plain[]; readonly cause: Box<string> };',
   'export class Thing {}',
+  'export type Generic = <T extends string>(value: T) => T;',
 ].join('\n');
 
 const { tester, write } = typedTsProject('nitpicker-unknown-aliases-', {
@@ -26,10 +27,22 @@ function use(name: string) {
   return { filename: write(code, 'ts'), code };
 }
 
+function annotated(code: string) {
+  return { filename: write(code, 'ts'), code };
+}
+
+const QUALIFIED = "import type * as types from './types'; export function f(value: ";
+
 tester.run('no-unknown-in-domain through imported aliases', rule, {
-  valid: ['Plain', 'Failure', 'Box', 'Broken', 'Nested', 'Thing'].map(use),
-  invalid: ['Raw', 'Chain'].map((name) => ({
-    ...use(name),
-    errors: [{ messageId: 'unknownType' }],
-  })),
+  valid: [
+    ...['Plain', 'Failure', 'Box', 'Broken', 'Nested', 'Thing', 'Generic'].map(use),
+    annotated(`${QUALIFIED}types.Plain) { return value; }`),
+  ],
+  invalid: [
+    ...['Raw', 'Chain'].map(use),
+    annotated(`${QUALIFIED}types.Raw) { return value; }`),
+    annotated(
+      "import type { Raw } from './types'; type Local = readonly Raw[]; export function f(value: Local) {}",
+    ),
+  ].map((testCase) => ({ ...testCase, errors: [{ messageId: 'unknownType' }] })),
 });

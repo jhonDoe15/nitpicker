@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import type { SourceCode } from '../typed/node-views.mts';
-import { looseForm, unvalidatedRoot } from './schema-fields/field-walk.mts';
+import { looseForm, unvalidatedRoot, type Leaf } from './schema-fields/field-walk.mts';
 import { ajvSchemaArgument, jsonSchemaFindings } from './schema-fields/json-schema-fields.mts';
 import { calledExport, propertyName, type SchemaLibrary } from './schema-fields/library-nodes.mts';
 import { isShapeMethod, SCHEMA_FORMS } from './schema-fields/schema-forms.mts';
@@ -38,11 +38,7 @@ function reportField(
   context.report({ node, messageId: 'unvalidatedField', data });
 }
 
-function reportLeaf(
-  context: Context,
-  node: TSESTree.Node,
-  leaf: { readonly library: SchemaLibrary; readonly display: string; readonly cast?: true },
-): void {
+function reportLeaf(context: Context, node: TSESTree.Node, leaf: Leaf): void {
   if (leaf.cast) {
     context.report({ node, messageId: 'customWithoutValidator' });
     return;

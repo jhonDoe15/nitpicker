@@ -62,6 +62,7 @@ export type DesignType = {
   readonly fields?: readonly DesignField[];
   readonly supertypes?: readonly string[] | undefined;
   readonly cases?: readonly string[] | undefined;
+  readonly adorned?: true | false;
   readonly published?: true | false;
   readonly references?: readonly string[] | undefined;
 };
@@ -79,6 +80,7 @@ export type DesignCallable = {
   readonly refuses?: true | false;
   readonly params?: readonly DesignParam[];
   readonly returns?: string | undefined;
+  readonly generics?: string | undefined;
   readonly forward?: DesignForward | undefined;
   readonly calls?: readonly DesignCall[];
   readonly paramUses?: readonly DesignParamUse[];

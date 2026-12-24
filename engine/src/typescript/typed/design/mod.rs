@@ -12,6 +12,7 @@ mod targets;
 mod text;
 mod types;
 mod uses;
+mod wiring;
 
 use crate::typescript::types::nodes::{NodeTable, ROOT, parse_handle};
 use crate::typescript::types::server::{Symbol, Type};

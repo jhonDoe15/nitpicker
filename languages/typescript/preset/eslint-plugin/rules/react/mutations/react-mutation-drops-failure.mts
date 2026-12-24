@@ -1,3 +1,4 @@
+import { lastOf } from '../../../../../../../shared/lists/lists.mts';
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import {
   ancestorsOf,
@@ -31,7 +32,17 @@ function isMutationHook(sourceCode: SourceCode, callee: TSESTree.Node, filename:
   if (callee.type === AST_NODE_TYPES.MemberExpression) {
     return !callee.computed && nameOf(callee.property) === USE_MUTATION;
   }
-  if (callee.type !== AST_NODE_TYPES.Identifier || !hookNamePattern.test(callee.name)) {
+  return (
+    callee.type === AST_NODE_TYPES.Identifier && isNamedMutationHook(sourceCode, callee, filename)
+  );
+}
+
+function isNamedMutationHook(
+  sourceCode: SourceCode,
+  callee: TSESTree.Identifier,
+  filename: string,
+): boolean {
+  if (!hookNamePattern.test(callee.name)) {
     return false;
   }
   if (callee.name === USE_MUTATION) {
@@ -42,10 +53,6 @@ function isMutationHook(sourceCode: SourceCode, callee: TSESTree.Node, filename:
 }
 
 function handlesRejection(call: TSESTree.CallExpression): boolean {
-  const chained = call.parent;
-  if (chained.type === AST_NODE_TYPES.MemberExpression && chained.object === call) {
-    return ['catch', 'then'].includes(nameOf(chained.property) ?? '');
-  }
   const path = [call, ...ancestorsOf(call)];
   const links = path.flatMap((child, index) => {
     const parent = path[index + 1];
@@ -79,7 +86,7 @@ function wrapperParent(link: TSESTree.Node): TSESTree.Node | undefined {
 }
 
 function resultIsDropped(call: TSESTree.CallExpression): boolean {
-  const node = chainOf<TSESTree.Node>(call, wrapperParent).at(-1) ?? call;
+  const node = lastOf(chainOf<TSESTree.Node>(call, wrapperParent), call);
   return (
     node.parent?.type === AST_NODE_TYPES.ExpressionStatement ||
     (node !== call && node.parent?.type === AST_NODE_TYPES.VariableDeclarator)
@@ -99,13 +106,6 @@ function hookOptionsOf(hook: TSESTree.CallExpression): OptionsReading {
   return opaque || objects.length > 1 ? UNKNOWN : readOptions(objects[0]);
 }
 
-function callOf(trigger: TSESTree.Node): TSESTree.CallExpression | undefined {
-  const parent = trigger.parent;
-  return parent?.type === AST_NODE_TYPES.CallExpression && parent.callee === trigger
-    ? parent
-    : undefined;
-}
-
 type Context = Readonly<TSESLint.RuleContext<'dropsFailure', []>>;
 
 function reportMutation(context: Context, { hook, triggers, looseUses }: Mutation): void {
@@ -113,28 +113,50 @@ function reportMutation(context: Context, { hook, triggers, looseUses }: Mutatio
   if (hookOptions === UNKNOWN || hookOptions.failure) {
     return;
   }
-  const calls = [...triggers].flatMap(([trigger, kind]) => {
-    const call = callOf(trigger);
-    return call === undefined ? [] : [{ call, kind, options: readOptions(call.arguments[1]) }];
-  });
+  const calls = [...triggers].map(([call, kind]) => ({
+    call,
+    kind,
+    options: readOptions(call.arguments[1]),
+  }));
   if (calls.some(({ options }) => options === UNKNOWN)) {
     return;
   }
-  const usable = calls.filter(
-    ({ call, kind, options }) =>
-      options !== UNKNOWN &&
-      !options.failure &&
-      (kind === 'mutate' || (resultIsDropped(call) && !handlesRejection(call))),
-  );
+  const usable = calls.filter(dropsFailure);
   if (hookOptions.success && !looseUses && usable.length === calls.length) {
     context.report({ node: hook, messageId: 'dropsFailure' });
     return;
   }
+  reportCalls(context, usable);
+}
+
+function reportCalls(
+  context: Context,
+  usable: readonly {
+    readonly call: TSESTree.CallExpression;
+    readonly options: ReturnType<typeof readOptions>;
+  }[],
+): void {
   for (const { call, options } of usable) {
     if (options !== UNKNOWN && options.success) {
       context.report({ node: call, messageId: 'dropsFailure' });
     }
   }
+}
+
+function dropsFailure({
+  call,
+  kind,
+  options,
+}: {
+  readonly call: TSESTree.CallExpression;
+  readonly kind: string;
+  readonly options: ReturnType<typeof readOptions>;
+}): boolean {
+  return (
+    options !== UNKNOWN &&
+    !options.failure &&
+    (kind === 'mutate' || (resultIsDropped(call) && !handlesRejection(call)))
+  );
 }
 
 export const rule: TSESLint.RuleModule<'dropsFailure'> = {

@@ -13,6 +13,7 @@ function decodeFlagged(code: string) {
 
 tester.run('no-unhandled-url-parse', rule, {
   valid: [
+    'declare const target: URL; const copy = new URL(target);',
     'export const name = decodeURIComponent("a%20b");',
     'const PART = "a%20b"; export const name = decodeURI(PART);',
     'export function round(text: string) { return decodeURIComponent(encodeURIComponent(text)); }',
@@ -64,6 +65,13 @@ tester.run('no-unhandled-url-parse', rule, {
     `const A = "a"; export const long = new URL(${'A + '.repeat(30)}"https://a");`,
   ],
   invalid: [
+    ...[
+      'const url = new URL(nowhere);',
+      'import target from "./target"; const url = new URL(target);',
+      'const url = new URL(new Target());',
+      'if (URL.canParse()) { const url = new URL(input); }',
+    ].map(flagged),
+    decodeFlagged('const name = decodeURIComponent(codecs[kind]());'),
     decodeFlagged('export const later = (text: string) => load().then(() => decodeURI(text));'),
     decodeFlagged(
       'export const other = (text: string) => (/%/.test(text) ? 1 : decodeURI(other));',

@@ -23,10 +23,18 @@ function factoryLogger(context: Context, call: TSESTree.CallExpression): Logger 
   if (module === 'pino' && (name === 'default' || name === 'pino')) {
     return { library: 'pino', splat: UNKNOWN };
   }
-  if (module === BUNYAN && name === 'createLogger') {
+  return name === 'createLogger' ? createdLogger(context, module, call) : undefined;
+}
+
+function createdLogger(
+  context: Context,
+  module: string,
+  call: TSESTree.CallExpression,
+): Logger | undefined {
+  if (module === BUNYAN) {
     return { library: BUNYAN, splat: UNKNOWN };
   }
-  return module === WINSTON && name === 'createLogger'
+  return module === WINSTON
     ? { library: WINSTON, splat: splatOf(context, call.arguments[0]) }
     : undefined;
 }
@@ -53,9 +61,13 @@ function declaredLogger(context: Context, node: TSESTree.Node): Logger | undefin
 
 function initializerOf(context: Context, node: TSESTree.Identifier): TSESTree.Node | undefined {
   const variable = findVariable(context, node, node.name);
-  const [definition] = variable?.defs ?? [];
-  const writes = variable?.references.filter((reference) => reference.isWrite()).length;
-  return variable?.defs.length === 1 &&
+  return variable === undefined ? undefined : soleInitializer(variable);
+}
+
+function soleInitializer({ defs, references }: TSESLint.Scope.Variable) {
+  const [definition] = defs;
+  const writes = references.filter((reference) => reference.isWrite()).length;
+  return defs.length === 1 &&
     writes === 1 &&
     definition?.type === DefinitionType.Variable &&
     definition.node.id.type === AST_NODE_TYPES.Identifier
