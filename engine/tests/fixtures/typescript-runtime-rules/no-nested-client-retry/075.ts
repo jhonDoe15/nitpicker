@@ -1,0 +1,1 @@
+import OpenAI from "openai"; import pRetry, { AbortError } from "p-retry"; const client = new OpenAI({ apiKey }); let model = "a"; await pRetry(() => client.chat.completions.create({ model, messages }), { onFailedAttempt: async (error) => { if (!(error instanceof SyntaxError)) throw error; await sleep(500); } });

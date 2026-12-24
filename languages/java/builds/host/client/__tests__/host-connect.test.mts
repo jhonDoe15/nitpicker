@@ -14,7 +14,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { encode } from '../wire/host-wire.mts';
 import { READY, SOCKET } from '../../config/host-files.mts';
 import { converseWhenFree, ensureHost } from '../host-connect.mts';
-import { pidOf, spawnFakeHost } from './fake-host.mts';
+import { pidOf, spawnFakeHost } from './test-support/fake-host.mts';
 
 const DEAD_PID = 4_000_001;
 const KEY = 'tools';

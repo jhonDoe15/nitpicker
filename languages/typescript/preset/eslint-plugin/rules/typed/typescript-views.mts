@@ -26,6 +26,12 @@ export function aliasedSymbolAt(
     : symbol;
 }
 
+export function declarationsOf(
+  symbol: TypeScript.Symbol | undefined,
+): readonly TypeScript.Declaration[] {
+  return symbol?.declarations ?? [];
+}
+
 export function isType(value: unknown): value is TypeScript.Type {
   return typeof value === 'object' && value !== null && 'flags' in value && 'getSymbol' in value;
 }

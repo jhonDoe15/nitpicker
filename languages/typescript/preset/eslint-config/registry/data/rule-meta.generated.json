@@ -3028,6 +3028,17 @@
             }
           }
         },
+        "no-nested-client-retry": {
+          "file": "rules/clients/retries/no-nested-client-retry.mjs",
+          "meta": {
+            "type": "problem",
+            "docs": { "description": "Do not retry a client call that the client already retries" },
+            "schema": [],
+            "messages": {
+              "nested": "`{{call}}` already retries rate limits, server errors and lost connections by default ({{attempts}}), and {{outer}} repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `{{option}}` on the client, which also honours the wait the service asks for, or build the client with `{{off}}` when the outer retry has to stay."
+            }
+          }
+        },
         "no-newline-only-line-split": {
           "file": "rules/line-splits/no-newline-only-line-split.mjs",
           "meta": {

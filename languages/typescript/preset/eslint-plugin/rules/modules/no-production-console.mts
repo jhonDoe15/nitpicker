@@ -14,7 +14,7 @@ import {
 import {
   isCompositionRootFile,
   type CompositionRootOptions,
-} from '../boundaries/composition-root-files.mts';
+} from '../boundaries/composition/composition-root-files.mts';
 
 const CONSOLE = 'console';
 

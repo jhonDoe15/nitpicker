@@ -8,12 +8,12 @@ import {
   loadedProjectMocha as untypedLoadedProjectMocha,
   mochaSetupEntries as untypedMochaSetupEntries,
 } from '../test-runner/test-files/mocha-test-files.mts';
-import { projectConfigFile as untypedProjectConfigFile } from './config-files.mts';
+import { projectConfigFile as untypedProjectConfigFile } from './files/config-files.mts';
 import {
   DEFAULT_ENVIRONMENT,
   TEST_ENVIRONMENT_RULE,
   TEST_ENVIRONMENTS_VARIABLE,
-} from './environments.mts';
+} from './files/environments.mts';
 import {
   globalDomEnvironments as untypedGlobalDomEnvironments,
   nodeSetupEntries as untypedNodeSetupEntries,

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { execute, failure } from '../execution/cargo-process.mts';
+import { execute, failure, run } from '../execution/cargo-process.mts';
 import { workspaceArguments } from '../execution/cargo-scope.mts';
 import { parseLibtestOutput, parseNextestJunit, type TestResult } from './test-results.mts';
 import type { CargoWorkspace, ProcessResult, RustContext } from '../rust-types.mts';
@@ -17,6 +17,7 @@ export type TestRun = {
 const CARGO = 'cargo';
 const NEXTEST = 'nextest';
 const TEST_RULE = 'cargo-llvm-cov-failed';
+const CLEAN_COMMAND = [CARGO, 'llvm-cov', 'clean', '--workspace'];
 const PROFILE = 'default-nitpicker';
 const JUNIT_FILE = 'nextest-junit.xml';
 const TOOL_CONFIG_FILE = 'nitpicker-nextest.toml';
@@ -112,12 +113,15 @@ function unexplained(result: ProcessResult, tests: readonly TestResult[]): boole
 /**
  * Runs the tests once, under coverage: with cargo-nextest when it is installed (its JUnit report
  * gives each test's time), else with `cargo test`. A test build that does not compile is left to
- * the build check of the main Rust analyzer, which reports the compile error.
+ * the build check of the main Rust analyzer, which reports the compile error. The build folder is
+ * reused, so what an earlier run left of the workspace members and its coverage counts goes first;
+ * the built dependencies stay.
  */
 export function runTests(context: RustContext, workspace: CargoWorkspace): TestRun {
   const nextest = hasNextest(context);
   const branch = hasBranchCoverage(context);
   rmSync(junitFile(context), { force: true });
+  run(context, CLEAN_COMMAND, { rule: TEST_RULE });
   const command = testCommand(context, { workspace, nextest, branch });
   const result = execute(context, command);
   const tests = testsOf(context, result, nextest);

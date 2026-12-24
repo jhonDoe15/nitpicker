@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { threadId } from 'node:worker_threads';
 import { containedPath, insideFolder } from '../../../../../shared/paths/contained-path.mts';
 import { HOST_MAIN_CLASS } from './host-config.mts';
 import { attempt, valueOr } from '../../../../../shared/values/attempt/attempt.mts';
@@ -69,7 +70,7 @@ export function stopHost(dir: string, key: string): void {
 }
 
 export function takeLease(dir: string, key: string): string {
-  const lease = insideDirectory(dir, `${key}${LEASE}${String(process.pid)}`);
+  const lease = insideDirectory(dir, `${key}${LEASE}${String(process.pid)}-${String(threadId)}`);
   writeFileSync(lease, '');
   return lease;
 }

@@ -5,7 +5,7 @@ import { moduleReferences } from '../model/module-references.mts';
 import { layoutOf, withProject } from '../model/project-model.mts';
 import type { FixContext, Planned, Project, ProjectRecipe } from '../typed/project-types.mts';
 import { declined, inCasing, renameEdits, verifyEdits } from '../typed/project-views.mts';
-import { recordPlan } from '../typed/reuse-views.mts';
+import { recordPlan } from '../plan/record-plan.mts';
 import type { PlanResult, ToolFinding } from '../typed/reuse-views.mts';
 import { findingLine, reuseFindingsFor } from './reuse-findings.mts';
 

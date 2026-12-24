@@ -1,5 +1,5 @@
 import type TypeScript from 'typescript';
-import { ts } from '../typed/typescript-views.mts';
+import { declarationsOf, ts } from '../typed/typescript-views.mts';
 import { isNestController } from './decorators.mts';
 import { infrastructureOf, type Infrastructure } from './infrastructure-types.mts';
 import { callSignatureTypes, findInType, typeSymbols } from './type-walk.mts';
@@ -55,22 +55,16 @@ function signatureLeaks(
     .filter((found) => !(handler && found.kind === 'transport'));
 }
 
-function isNamed(declaration: TypeScript.Declaration): declaration is TypeScript.NamedDeclaration {
-  return 'name' in declaration;
-}
-
 function isPublic(symbol: TypeScript.Symbol): boolean {
-  return (symbol.declarations ?? []).every(
+  return declarationsOf(symbol).every(
     (declaration) =>
       (ts.getCombinedModifierFlags(declaration) & HIDDEN) === 0 &&
-      !ts.isPrivateIdentifier(
-        isNamed(declaration) ? (declaration.name ?? declaration) : declaration,
-      ),
+      ts.getNameOfDeclaration(declaration)?.kind !== ts.SyntaxKind.PrivateIdentifier,
   );
 }
 
 function isProjectDeclared(symbol: TypeScript.Symbol): boolean {
-  return (symbol.declarations ?? []).some(
+  return declarationsOf(symbol).some(
     (declaration) => !declaration.getSourceFile().isDeclarationFile,
   );
 }

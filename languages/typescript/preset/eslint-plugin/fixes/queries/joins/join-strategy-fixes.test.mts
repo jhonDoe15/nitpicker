@@ -18,6 +18,7 @@ const CRATE = [
   'export class Crate {',
   '  items!: Item[];',
   '  payments!: Tag[];',
+  "  constructor(readonly code = '') {}",
   '  @OneToMany(() => Tag, (tag: Tag) => tag, { eager: true }) tags!: Tag[];',
   '}',
 ].join('\n');

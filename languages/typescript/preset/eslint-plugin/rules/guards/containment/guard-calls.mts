@@ -34,27 +34,30 @@ function cannotReturn(first: TSESTree.Statement): boolean {
   return true;
 }
 
-function localFunction(check: Check, callee: Node): TSESTree.FunctionLike | undefined {
-  if (callee.type !== AST_NODE_TYPES.Identifier) {
-    return undefined;
-  }
+function onlyDefinition(
+  check: Check,
+  callee: TSESTree.Identifier,
+): TSESLint.Scope.Definition | undefined {
   const variable = variableNamed(check.sourceCode, callee);
   const definition = variable?.defs.length === 1 ? variable.defs[0] : undefined;
-  if (
-    definition === undefined ||
-    writesOf(variable) > Number(definition.type === DefinitionType.Variable)
-  ) {
-    return undefined;
-  }
-  if (definition.type === DefinitionType.FunctionName) {
+  return variable !== undefined &&
+    writesOf(variable) <= Number(definition?.type === DefinitionType.Variable)
+    ? definition
+    : undefined;
+}
+
+function localFunction(check: Check, callee: Node): TSESTree.FunctionLike | undefined {
+  const definition =
+    callee.type === AST_NODE_TYPES.Identifier ? onlyDefinition(check, callee) : undefined;
+  if (definition?.type === DefinitionType.FunctionName) {
     return definition.node;
   }
-  const value = definition.type === DefinitionType.Variable ? definition.node.init : undefined;
+  const value = definition?.type === DefinitionType.Variable ? definition.node.init : undefined;
   return value && isFunctionNode(value) ? value : undefined;
 }
 
-function writesOf(variable: TSESLint.Scope.Variable | undefined): number {
-  return variable?.references.filter((reference) => reference.isWrite()).length ?? 0;
+function writesOf(variable: TSESLint.Scope.Variable): number {
+  return variable.references.filter((reference) => reference.isWrite()).length;
 }
 
 function throwsWhenOutside(check: Check, helper: TSESTree.FunctionLike, index: number): boolean {

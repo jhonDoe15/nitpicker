@@ -6,7 +6,7 @@ import path from 'node:path';
 import { nitpickerRules, tseslint } from '../registry/policy-plugins.mts';
 import { functionalPlugin } from '../../eslint-plugin/type-identity/functional-plugin.mts';
 import { linterConfigs } from '../typed/config-types.mts';
-import { lintFixture } from '../typed/lint-fixture.mts';
+import { lintFixture } from '../../failure-messages/test-support/typed/lint-fixture.mts';
 import { domainTypeAwareFunctionalRules, strictDomainConfig } from './strict-domain.mts';
 
 function messagesFor(filename: string, code: string) {

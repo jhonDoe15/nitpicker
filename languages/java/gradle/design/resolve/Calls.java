@@ -2,17 +2,19 @@ package nitpicker.designfacts.resolve;
 
 import com.sun.source.tree.*;
 import java.util.*;
-import nitpicker.designfacts.*;
 import nitpicker.designfacts.model.*;
 import nitpicker.designfacts.scope.*;
+import nitpicker.designfacts.syntax.*;
 
 public final class Calls {
-  public record Resolved(MethodInfo target, String receiver) {
+  public record Resolved(@Nullable MethodInfo target, @Nullable String receiver) {
     public static final Resolved NONE = new Resolved(null, null);
   }
 
+  private static final String SELF = "this";
+
   private final Typer typer;
-  private final Map<Tree, Resolved> cache = new IdentityHashMap<>();
+  private final IdentityHashMap<Tree, Resolved> cache = new IdentityHashMap<>();
 
   public Calls(Typer typer) {
     this.typer = typer;
@@ -51,15 +53,15 @@ public final class Calls {
     return of(typer.lookup.constructor(type, argc), null);
   }
 
-  private static Resolved of(Lookup.Found found, String receiver) {
+  private static Resolved of(Lookup.Found found, @Nullable String receiver) {
     return found.method() == null ? Resolved.NONE : new Resolved(found.method(), receiver);
   }
 
   private Resolved bare(String name, int argc, Ctx c) {
-    if (name.equals("this")) {
+    if (SELF.equals(name)) {
       return of(typer.lookup.constructor(c.owner, argc), null);
     }
-    if (name.equals("super")) {
+    if ("super".equals(name)) {
       TypeInfo parent = superclassOf(c.owner);
       return parent == null ? Resolved.NONE : of(typer.lookup.constructor(parent, argc), null);
     }
@@ -69,16 +71,16 @@ public final class Calls {
         return Resolved.NONE;
       }
       if (found.method() != null) {
-        boolean own = type == c.owner && !found.method().isStatic;
-        return new Resolved(found.method(), own ? "this" : null);
+        boolean own = type == c.owner && !found.method().isStatic();
+        return new Resolved(found.method(), own ? SELF : null);
       }
     }
     return staticImported(name, argc, c);
   }
 
-  private TypeInfo superclassOf(TypeInfo type) {
+  private @Nullable TypeInfo superclassOf(TypeInfo type) {
     typer.project.link(type);
-    return type.superclass;
+    return type.relations.superclass();
   }
 
   private Resolved staticImported(String name, int argc, Ctx c) {
@@ -97,13 +99,13 @@ public final class Calls {
     return single ? new Resolved(candidates.iterator().next(), null) : Resolved.NONE;
   }
 
-  private MethodInfo staticMethod(String type, String name, int argc) {
+  private @Nullable MethodInfo staticMethod(String type, String name, int argc) {
     TypeInfo owner = typer.project.find(type);
     if (owner == null) {
       return null;
     }
     MethodInfo found = typer.lookup.method(owner, name, argc).method();
-    return found != null && found.isStatic ? found : null;
+    return found != null && found.isStatic() ? found : null;
   }
 
   private Resolved qualified(MemberSelectTree select, int argc, Ctx c) {
@@ -111,7 +113,7 @@ public final class Calls {
     Tree base = Names.unparen(select.getExpression());
     TypeInfo self = selfReceiver(base, c);
     if (self != null) {
-      String receiver = base instanceof IdentifierTree ? "this" : null;
+      String receiver = base instanceof IdentifierTree ? SELF : null;
       return of(typer.lookup.method(self, name, argc), receiver);
     }
     if (isSelf(base)) {
@@ -120,7 +122,7 @@ public final class Calls {
     TypeInfo named = typer.typeNameOf(base, c);
     if (named != null) {
       MethodInfo found = typer.lookup.method(named, name, argc).method();
-      return found != null && found.isStatic ? new Resolved(found, null) : Resolved.NONE;
+      return found != null && found.isStatic() ? new Resolved(found, null) : Resolved.NONE;
     }
     TypeInfo type = typer.typeOf(base, c).type();
     return type == null
@@ -128,22 +130,26 @@ public final class Calls {
         : of(typer.lookup.method(type, name, argc), typer.keyOf(base, c));
   }
 
-  public static boolean isSelf(Tree base) {
-    boolean word =
-        base instanceof IdentifierTree identifier
-            && (identifier.getName().contentEquals("this")
-                || identifier.getName().contentEquals("super"));
-    return word
-        || (base instanceof MemberSelectTree select
-            && select.getIdentifier().contentEquals("this"));
+  public static boolean onSelf(MethodInvocationTree call) {
+    return !(call.getMethodSelect() instanceof MemberSelectTree select)
+        || isSelf(Names.unparen(select.getExpression()));
   }
 
-  private TypeInfo selfReceiver(Tree base, Ctx c) {
+  private static boolean isSelf(Tree base) {
+    boolean word =
+        base instanceof IdentifierTree identifier
+            && (identifier.getName().contentEquals(SELF)
+                || identifier.getName().contentEquals("super"));
+    return word
+        || (base instanceof MemberSelectTree select && select.getIdentifier().contentEquals(SELF));
+  }
+
+  private @Nullable TypeInfo selfReceiver(Tree base, Ctx c) {
     return switch (base) {
       case IdentifierTree identifier when identifier.getName().contentEquals("super") ->
           superclassOf(c.owner);
-      case IdentifierTree identifier when identifier.getName().contentEquals("this") -> c.owner;
-      case MemberSelectTree select when select.getIdentifier().contentEquals("this") ->
+      case IdentifierTree identifier when identifier.getName().contentEquals(SELF) -> c.owner;
+      case MemberSelectTree select when select.getIdentifier().contentEquals(SELF) ->
           typer.project.resolveTree(select.getExpression(), c.site());
       default -> null;
     };

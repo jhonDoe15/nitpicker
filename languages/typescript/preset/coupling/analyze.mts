@@ -11,7 +11,7 @@ import { isReuseProductionPath, projectPathOf } from '../structure/reuse/reuse-p
 import { sharedUsedByOneFeature } from './shared-usage.mts';
 import { featureLayout } from '../architecture/strict-layout.mts';
 import { perLayout } from '../head-policy.mts';
-import { stabilityUnits } from './feature-layout.mts';
+import { stabilityUnits } from './features/feature-layout.mts';
 import { globMatcher } from '../../../../shared/paths/glob.mts';
 import { computeCoupling } from '../../../../shared/rules/coupling/coupling.mts';
 import {

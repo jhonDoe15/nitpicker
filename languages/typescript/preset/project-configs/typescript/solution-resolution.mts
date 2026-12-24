@@ -1,6 +1,5 @@
 import path from 'node:path';
 import type TypeScript from 'typescript';
-import { textOf } from '../../../../../shared/values/readers.mts';
 import { readStamped } from '../../modules/stamped-file-cache.mts';
 import type { StampedEntry } from '../../modules/typed/module-types.mts';
 import type {
@@ -17,12 +16,12 @@ import {
   configFileNames,
   includedFileNames,
   isSolutionTsconfig,
+  libNames,
   parsedTsconfig,
   readJsonc,
   referencedTsconfigs,
 } from '../../modules/tsconfig-files.mts';
 
-const LIB_FILE = /^lib\.(.+)\.d\.ts$/u;
 const BUILD_ONLY_OPTIONS = ['composite', 'tsBuildInfoFile'];
 const resolutions = new Map<
   string,
@@ -120,13 +119,8 @@ function mergedOptions(
   function optionOf(key: string): unknown[] {
     return ordered.map(({ file }) => optionsOf(file)[key]);
   }
-  const libs = optionOf('lib').map((lib: unknown) =>
-    Array.isArray(lib)
-      ? lib.map((name: unknown) => path.basename(textOf(name)).replace(LIB_FILE, '$1'))
-      : lib,
-  );
   const types = union(optionOf('types'));
-  const lib = union(libs);
+  const lib = union(ordered.map(({ file }) => libNames(file)));
   const inherited = optionsOf(chosen.file);
   const resetRootDir = escapesRootDir(inherited.rootDir, directory, layout);
   return {

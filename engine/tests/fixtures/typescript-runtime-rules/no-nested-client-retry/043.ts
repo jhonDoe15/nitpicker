@@ -1,0 +1,1 @@
+import { SNSClient, PublishCommand, SubscribeCommand } from "@aws-sdk/client-sns"; const sns = new SNSClient({}); import pRetry, { AbortError } from "p-retry"; await pRetry(() => sns.send(command), { retries: 5 });

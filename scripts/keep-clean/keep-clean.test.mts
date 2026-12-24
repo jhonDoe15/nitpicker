@@ -8,7 +8,7 @@ const project = temporaryProjectMaker('keep-clean-');
 const AREAS = {
   pendingRules: ['package-cycle'],
   notYetClean: ['core/'],
-  coverageClean: ['shared/'],
+  coverageNotYetClean: ['scripts/'],
 };
 
 function finding(tool: string, file: string, classification = 'enforceable') {

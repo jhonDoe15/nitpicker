@@ -13,7 +13,7 @@ describe('clientEnvFindings', () => {
         tool: 'structure',
         rule: 'undefined-client-env',
         classification: 'descriptive',
-        identity: expect.any(String),
+        identity: 'undefined-client-env:eb045d78d273107348b0300c',
         path: 'src/env.ts',
         location: { line: 2 },
         message:

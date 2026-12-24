@@ -1,8 +1,8 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { callsWithin } from '../effects/held-scopes.mts';
 import { importedBindings } from '../security/imported-names.mts';
+import { enclosingLoop } from '../loops/shapes/loop-shapes.mts';
 import { outerCalls } from '../loops/builders/chain-execution.mts';
-import { enclosingLoop } from '../loops/loop-shapes.mts';
 import type { Context } from '../security/security-values.mts';
 import { chainOuterCall, describePath, ioEffect, ioKind } from '../support/io-effects.mts';
 import { isListParent } from './list-parents.mts';

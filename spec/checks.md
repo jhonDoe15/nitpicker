@@ -1070,6 +1070,10 @@ A fill-once block under a lock (`if (!token) token = await refresh()`) is left a
 release in a guard clause does not end the scope for the calls after it. Broker publishes belong to the
 dual-write rule.
 
+Nested retries: `nitpicker/no-nested-client-retry` (production source, in `eslint-lint`) reports an OpenAI,
+Anthropic or AWS SDK call inside a retry wrapper or a hand-written retry loop that repeats the same failures (rate
+limits and server errors) as the client, when the client is built in the same file with its own retries still on.
+
 Retried writes: `nitpicker/no-retry-without-idempotency` (production source, in `eslint-lint`, type-aware)
 reports a Stripe `create` without an idempotency key, a broker publish without a deduplication id or a plain
 SQL `INSERT` inside a retry wrapper (`p-retry`, `async-retry`, `exponential-backoff`, cockatiel) or a

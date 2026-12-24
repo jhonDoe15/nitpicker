@@ -11,7 +11,7 @@ import {
   isIgnoredByLayers,
   layeredPrettierOptions,
   prettierOptionsOf,
-} from '../typed/prettier-layers.mts';
+} from '../typed/checks/prettier-layers.mts';
 import path from 'node:path';
 import { insideFolder } from '../../../../shared/paths/contained-path.mts';
 import { pathToFileURL } from 'node:url';

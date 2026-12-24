@@ -1,4 +1,4 @@
-//! The shared objects the rule knows: `Intl` formatters and Ajv constructors. Ported from `reuse/construction-kinds.mts`.
+//! The shared objects the rule knows: `Intl` formatters and Ajv constructors. Ported from `reuse/kinds/construction-kinds.mts`.
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 

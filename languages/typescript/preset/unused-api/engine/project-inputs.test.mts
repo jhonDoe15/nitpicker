@@ -127,4 +127,16 @@ describe('the project config the engine reads', () => {
     expect(options['jsx']).toBeUndefined();
     expect(compilerOptionsOf(configOf({}))['jsx']).toBe('react-jsx');
   });
+
+  it('roots a project without a root folder at the disk, so its files are not outside it', () => {
+    const disk = path.parse(projectRoot).root;
+
+    expect(compilerOptionsOf(configOf({}))['rootDir']).toBe(disk);
+  });
+
+  it('keeps the root folder the project chose', () => {
+    const options = compilerOptionsOf(configOf({ rootDir: path.resolve('/project/src') }));
+
+    expect(options['rootDir']).toBeUndefined();
+  });
 });

@@ -1,5 +1,5 @@
 import type TypeScript from 'typescript';
-import { packageFromPath } from '../../support/io/packages.mts';
+import { packageFromPath } from '../../support/io/packages/packages.mts';
 import { resolvedSymbol } from '../../support/io/implementations.mts';
 import { cachedValue } from '../../../../../../../shared/values/caching/cached-value.mts';
 import { ts } from '../../typed/typescript-views.mts';

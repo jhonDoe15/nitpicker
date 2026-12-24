@@ -4,7 +4,7 @@ import {
   compositionRootOptionsSchema,
   isCompositionRootFile,
   type CompositionRootOptions,
-} from '../boundaries/composition-root-files.mts';
+} from '../boundaries/composition/composition-root-files.mts';
 import { nameOf, ancestorsOf, isWrittenTo } from '../typed/node-views.mts';
 import { ASSERTION_FORMS, unwrapOf } from '../typed/syntax-views.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';

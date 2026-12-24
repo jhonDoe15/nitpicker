@@ -18,7 +18,7 @@ import {
   existingRoots,
   loadDependencyGraph,
   sharedReachPath,
-} from './typed/static-checks.mts';
+} from './typed/checks/static-checks.mts';
 import { type AdapterOutput } from './typed/output/adapter-output.mts';
 import { applyAreaExceptions } from './exceptions/area-exceptions.mts';
 import { withTypeScriptHint } from './hints/tool-failure-hint.mts';

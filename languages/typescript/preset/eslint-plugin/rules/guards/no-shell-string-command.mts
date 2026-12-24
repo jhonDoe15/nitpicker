@@ -1,7 +1,11 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { suggestible } from '../../fixes/support/descriptors.mts';
 import { dropShellFix, execFileFix } from '../../fixes/processes/shell-command-fix.mts';
-import { stringValue, type SourceContext } from '../analysis/constant-resolution.mts';
+import {
+  resolveConstant,
+  stringValue,
+  type SourceContext,
+} from '../analysis/constant-resolution.mts';
 import {
   importedCalleeName,
   moduleBindings,
@@ -9,7 +13,6 @@ import {
   type ModuleBindings,
 } from '../analysis/subprocess-calls.mts';
 import { isPlainString, variableNamed, type SourceCode } from '../typed/node-views.mts';
-import { ASSERTION_FORMS, resolvedThrough } from '../typed/syntax-views.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
 
 type Node = TSESTree.Node;
@@ -48,8 +51,8 @@ function isShellProperty(property: TSESTree.ObjectLiteralElement): boolean {
 function enablesShell(context: SourceContext, options: Node): boolean {
   const pending: Node[] = [options];
   for (const current of pending) {
-    const object = resolvedThrough(context, current, ASSERTION_FORMS);
-    if (object?.type !== AST_NODE_TYPES.ObjectExpression) {
+    const object = resolveConstant(context, current);
+    if (object.type !== AST_NODE_TYPES.ObjectExpression) {
       continue;
     }
     if (object.properties.some(isShellProperty)) {
@@ -78,8 +81,8 @@ function shellCommand(
   context: SourceContext,
   call: TSESTree.CallExpression,
 ): { program: string; flag: string | undefined; command: Node } | undefined {
-  const program = stringValue(resolvedThrough(context, call.arguments[0], ASSERTION_FORMS));
-  const list = resolvedThrough(context, call.arguments[1], ASSERTION_FORMS);
+  const program = stringValue(resolveConstant(context, call.arguments[0]));
+  const list = resolveConstant(context, call.arguments[1]);
   if (
     program === undefined ||
     !SHELL_PROGRAMS.has(program.replace(/^[\s\S]*[\\/]/, '')) ||

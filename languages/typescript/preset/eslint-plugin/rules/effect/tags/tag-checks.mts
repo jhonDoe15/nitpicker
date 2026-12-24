@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf } from '../../analysis/ancestry.mts';
+import { ancestorsOf } from '../../analysis/ancestry/ancestry.mts';
 import { isPlainString } from '../../typed/node-views.mts';
 import { isTagRead, staticCallee } from '../effect-project.mts';
 

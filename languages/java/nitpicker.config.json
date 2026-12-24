@@ -7,6 +7,38 @@
       "rule": "errorprone/PackageLocation",
       "paths": ["gradle/**"],
       "reason": "The build scripts compile these folders by path at run time, so a folder is named after the helper it holds and not after the package."
+    },
+    {
+      "rule": "pmd/SelfRecursion",
+      "paths": [
+        "gradle/design/JsonOut.java",
+        "gradle/design/resolve/Project.java",
+        "gradle/design/resolve/Typer.java",
+        "gradle/design/scan/BodyScanner.java",
+        "gradle/design/scan/Mutations.java",
+        "gradle/design/syntax/Names.java"
+      ],
+      "reason": "These walks go one level down a syntax tree, a type or a JSON value per call, or one supertype up while visiting each type once, and the program runs with a 32 MB stack."
+    },
+    {
+      "rule": "pmd/LooseCoupling",
+      "paths": [
+        "gradle/design/resolve/Calls.java",
+        "gradle/design/resolve/References.java",
+        "gradle/design/scan/Mutations.java",
+        "gradle/design/scope/Branches.java"
+      ],
+      "reason": "IdentityHashMapUsage asks for these maps to be declared as IdentityHashMap, so no declaration passes both rules (#5702)."
+    },
+    {
+      "rule": "pmd/CatchOnlyLogsOrReturnsDefault",
+      "paths": ["gradle/design/facts/Lombok.java"],
+      "reason": "A lombok.config that cannot be read counts as one that renames the getters, so they are left out and not guessed."
+    },
+    {
+      "rule": "duplicates/duplicate-clone",
+      "paths": ["gradle/design/JsonOut.java"],
+      "reason": "This program and the Kotlin one are compiled apart, each from its own folder, so each needs its own JSON writer."
     }
   ]
 }

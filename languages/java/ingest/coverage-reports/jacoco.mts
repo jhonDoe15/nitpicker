@@ -7,7 +7,11 @@ import {
   parseXml,
 } from '../../../../shared/ingest/report-records.mts';
 
-type JacocoOptions = { readonly tool?: string | undefined; readonly sourceRoot?: unknown };
+type JacocoOptions = {
+  readonly tool?: string | undefined;
+  readonly sourceRoot?: unknown;
+  readonly locate?: ((packageName: string, fileName: string) => string | undefined) | undefined;
+};
 type PathFor = (fileName: string) => string | undefined;
 type LineCounter = { readonly covered: number; readonly total: number };
 type UncoveredMethod = {
@@ -24,14 +28,21 @@ export function ingestJacoco(xml: string, options: JacocoOptions = {}): { findin
   }
   const tool = options.tool ?? 'jacoco';
   const findings = childrenNamed(report, 'package').flatMap((pkg) =>
-    packageFindings(pkg, options.sourceRoot, tool),
+    packageFindings(pkg, options, tool),
   );
   return { findings };
 }
 
-function packageFindings(pkg: XmlElement, sourceRoot: unknown, tool: string): unknown[] {
+function packageFindings(
+  pkg: XmlElement,
+  { sourceRoot, locate }: JacocoOptions,
+  tool: string,
+): unknown[] {
   const packageName = pkg.attrs['name'] ?? '';
   function pathFor(fileName: string): string | undefined {
+    if (locate !== undefined) {
+      return locate(packageName, fileName);
+    }
     const parts: unknown[] = [sourceRoot, packageName, fileName];
     const joined = parts.filter((part) => part !== undefined && part !== '').join('/');
     return normalizeReportPath(joined);

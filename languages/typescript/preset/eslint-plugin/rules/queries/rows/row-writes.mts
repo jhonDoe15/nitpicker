@@ -4,7 +4,7 @@ import { memberName, staticKey, unwrapped, type Context } from '../../security/s
 import { callChain, isRepositoryLike, receiverNames } from '../query-calls.mts';
 import { singleRead, type LoadedRows } from './loaded-rows.mts';
 import { assignsOnly, loopOf } from './assignments.mts';
-import { mappedField } from '../columns/sole-field.mts';
+import { mappedField } from '../columns/fields/sole-field.mts';
 
 export const UPDATE = 'update';
 export const DELETE = 'delete';

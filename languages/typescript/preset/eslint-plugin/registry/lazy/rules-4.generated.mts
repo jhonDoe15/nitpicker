@@ -1,6 +1,8 @@
 type RuleLoaders = Readonly<Record<string, () => Promise<{ readonly rule: unknown }>>>;
 
 export const partLoaders: RuleLoaders = {
+  'react-no-unstable-hook-dependency': () =>
+    import('../../rules/react/hook-values/react-no-unstable-hook-dependency.mts'),
   'react-no-unstable-memo-props': () =>
     import('../../rules/react/memo-props/react-no-unstable-memo-props.mts'),
   'react-no-unstable-selector-result': () =>

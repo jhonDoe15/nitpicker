@@ -48,10 +48,8 @@ function isPath(node: TSESTree.Node): boolean {
   });
 }
 
-function propertyName(callee: TSESTree.Node): string | undefined {
-  return callee.type === AST.MemberExpression
-    ? (ASTUtils.getPropertyName(callee) ?? undefined)
-    : undefined;
+function propertyName(callee: TSESTree.MemberExpression): string | undefined {
+  return ASTUtils.getPropertyName(callee) ?? undefined;
 }
 
 function objectName(callee: TSESTree.Node): string | undefined {
@@ -96,6 +94,11 @@ function stepOf(call: TSESTree.CallExpression, method: string, parsers: Readonly
     : { kind: 'use', handlers };
 }
 
+function registers(call: TSESTree.CallExpression, method: string): boolean {
+  const others = method === 'use' || method === ROUTE ? 0 : 1;
+  return METHODS.has(method) && call.arguments.length > others;
+}
+
 function registration(
   call: TSESTree.CallExpression,
   app: string,
@@ -103,11 +106,14 @@ function registration(
 ): Step | undefined {
   const { callee } = call;
   if (callee.type === AST.MemberExpression && !callee.computed && objectName(callee) === app) {
-    const method = propertyName(callee) ?? '';
-    const registers =
-      METHODS.has(method) && call.arguments.length > (method === 'use' || method === ROUTE ? 0 : 1);
-    return registers ? stepOf(call, method, parsers) : undefined;
+    const method = String(propertyName(callee));
+    return registers(call, method) ? stepOf(call, method, parsers) : undefined;
   }
+  return passed(call, app);
+}
+
+function passed(call: TSESTree.CallExpression, app: string): Step | undefined {
+  const { callee } = call;
   const handed = call.arguments.some(
     (given) => given.type === AST.Identifier && given.name === app,
   );
@@ -151,18 +157,30 @@ function inOrder(source: Source, call: TSESTree.Node, home: TSESTree.Node): bool
     return false;
   }
   const ancestors = ancestorsOf(source, call);
-  const end = ancestors.indexOf(home);
-  return !ancestors.slice(0, end === -1 ? ancestors.length : end).some(isConditional);
+  return !ancestors.slice(0, ancestors.indexOf(home)).some(isConditional);
 }
 
-function createsApp(init: TSESTree.Node | undefined, express: ReadonlySet<string>): boolean {
+const ROUTER = 'Router';
+
+function isRouterMember(callee: TSESTree.MemberExpression, express: ReadonlySet<string>): boolean {
+  return express.has(objectName(callee) ?? '') && propertyName(callee) === ROUTER;
+}
+
+function createdBy(
+  init: TSESTree.VariableDeclarator['init'],
+  express: ReadonlySet<string>,
+): 'app' | typeof ROUTER | undefined {
   if (init?.type !== AST.CallExpression) {
-    return false;
+    return undefined;
   }
-  if (init.callee.type === AST.MemberExpression) {
-    return propertyName(init.callee) === 'Router' && express.has(objectName(init.callee) ?? '');
+  const { callee } = init;
+  if (callee.type === AST.MemberExpression) {
+    return isRouterMember(callee, express) ? ROUTER : undefined;
   }
-  return init.callee.type === AST.Identifier && express.has(init.callee.name);
+  if (callee.type !== AST.Identifier || !express.has(callee.name)) {
+    return undefined;
+  }
+  return callee.name === ROUTER ? ROUTER : 'app';
 }
 
 function homeOf(declarator: TSESTree.VariableDeclarator): TSESTree.Node | undefined {
@@ -202,14 +220,6 @@ function onlyFollowed(nodes: readonly TSESTree.Node[], name: string): boolean {
   return followed && declared === 1;
 }
 
-function createsRouter(init: TSESTree.Node | undefined): boolean {
-  if (init?.type !== AST.CallExpression) {
-    return false;
-  }
-  const name = init.callee.type === AST.Identifier ? init.callee.name : propertyName(init.callee);
-  return name === 'Router';
-}
-
 function boundTo(bindings: Bindings, module: string): string[] {
   return [...bindings].filter(([, bound]) => bound === module).map(([name]) => name);
 }
@@ -232,11 +242,8 @@ export function apps(source: Source, program: TSESTree.Program, bindings: Bindin
     }
     const home = homeOf(node);
     const { name } = node.id;
-    if (
-      home === undefined ||
-      !createsApp(node.init ?? undefined, express) ||
-      !onlyFollowed(nodes, name)
-    ) {
+    const created = createdBy(node.init, express);
+    if (home === undefined || created === undefined || !onlyFollowed(nodes, name)) {
       return [];
     }
     const placed: Placed[] = calls
@@ -249,8 +256,6 @@ export function apps(source: Source, program: TSESTree.Program, bindings: Bindin
       ({ call, step }) => step.kind === 'passed' || inOrder(source, call, home),
     );
     const steps = placed.map(({ step }) => step);
-    return ordered
-      ? [{ router: createsRouter(node.init ?? undefined), parserElsewhere, steps }]
-      : [];
+    return ordered ? [{ router: created === ROUTER, parserElsewhere, steps }] : [];
   });
 }

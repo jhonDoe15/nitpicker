@@ -680,7 +680,8 @@ type-aware lint rules run on TypeScript 7, which rejects some options older Type
 accept; nitpicker adjusts the ones it knows (`rootDir`, `isolatedDeclarations`, removed options,
 `types` that are not installed), and any other error stops the lint analyzer rather than letting it
 report without its type-aware rules. Options only TypeScript 7 knows, such as `checkers`, are left
-out of the config for the tools that still use TypeScript 6.
+out of the config for the tools that still use TypeScript 6, and `es2026` in `target` or `lib`
+becomes `esnext` there.
 
 **Fix.** Fix the config the diagnostic names. `npx tsc --noEmit -p <config>` shows the same error.
 If you set `tools.typescript.project`, the path is relative to the project root and must be a JSON

@@ -1,7 +1,9 @@
 //! Type questions answered by the TypeScript compiler's own API server (`tsc --api`, TypeScript 7 and later).
 //! The engine keeps its own tree and rule logic; only the questions a rule has about types go over the pipe.
+pub mod ahead;
 pub mod channel;
 pub mod compiler;
+mod kept_types;
 pub mod nodes;
 pub mod protocol;
 pub mod server;

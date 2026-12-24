@@ -25,10 +25,10 @@ function originOf(
 
 export function decoratorNames(
   checker: TypeScript.TypeChecker,
-  declaration: TypeScript.Node,
+  declaration: TypeScript.HasDecorators,
   packages: readonly string[],
 ): string[] {
-  const decorators = ts.canHaveDecorators(declaration) ? (ts.getDecorators(declaration) ?? []) : [];
+  const decorators = ts.getDecorators(declaration) ?? [];
   return decorators.flatMap((decorator) => {
     const origin = originOf(checker, calleeOf(decorator));
     return origin !== undefined &&
@@ -44,7 +44,7 @@ export function decoratorNames(
 
 export function isNestController(
   checker: TypeScript.TypeChecker,
-  declaration: TypeScript.Node,
+  declaration: TypeScript.ClassLikeDeclaration,
 ): boolean {
   return decoratorNames(checker, declaration, ['@nestjs/common']).includes('Controller');
 }

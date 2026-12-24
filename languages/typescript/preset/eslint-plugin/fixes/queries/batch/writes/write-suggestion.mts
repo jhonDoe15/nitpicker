@@ -66,7 +66,7 @@ function keyedSuggestion(site: WriteSite): WriteSuggestion | undefined {
     imported.present ? undefined : imported.plan,
     replacing(site.statement.range, block),
   ]);
-  return plan === undefined ? undefined : { messageId: 'batchWrite', plan };
+  return plan && { messageId: 'batchWrite', plan };
 }
 
 export function writeSuggestion(

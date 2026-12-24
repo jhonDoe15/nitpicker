@@ -5,7 +5,7 @@ import {
   type LoopNode,
   type TestedLoop,
   type VisitorKeys,
-} from '../loop-shapes.mts';
+} from '../shapes/loop-shapes.mts';
 import { appendAll } from '../../../../../../../shared/lists/lists.mts';
 import { nameOf } from '../../typed/node-views.mts';
 import { isFunction } from '../../typed/syntax-views.mts';

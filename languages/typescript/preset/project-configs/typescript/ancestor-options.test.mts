@@ -44,6 +44,11 @@ describe('the options a project takes from an ancestor tsconfig', () => {
   });
 
   it.each([
+    [
+      'an edition only TypeScript 7 knows',
+      { lib: ['ES2026.Math', 'dom'] },
+      { ...own, lib: ['es2026.math', 'dom'] },
+    ],
     ['no jsx mode', { lib: ['es2022'] }, { ...own, lib: ['es2022'] }],
     [
       'a preserved jsx mode',
