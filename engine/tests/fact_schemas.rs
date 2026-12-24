@@ -233,6 +233,12 @@ fn outputs(folder: &Path) -> Vec<(&'static str, bool, String)> {
     .expect("request");
     engine(&["java-module", path(&module_request)]);
     found.push(("java-module", false, read(&module_hand_back)));
+    let (inbox, index) = (folder.join("inbox"), folder.join("index.json"));
+    std::fs::create_dir_all(&inbox).expect("inbox");
+    let plan = serde_json::json!({ "modules": [{ "id": "absent" }], "report": path(&index) });
+    std::fs::write(inbox.join("finish"), plan.to_string()).expect("plan");
+    engine(&["session", "--inbox", path(&inbox)]);
+    found.push(("build-index", false, read(&index)));
     if let Some(compiler) = compiler() {
         let project = "tests/fixtures/typescript-typed/contracts/tsconfig.json";
         found.push((
