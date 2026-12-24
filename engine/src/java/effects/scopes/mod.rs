@@ -104,7 +104,7 @@ fn mentions_retry_policy(flow: &MethodFlow) -> bool {
 }
 
 /// `Scopes.annotated`: an annotation on a method a proxy can intercept, or on its class when it is public.
-fn annotated<'a>(owner: &'a ClassFile, method: &'a Method, descs: &[&str]) -> Option<&'a Annotation> {
+pub(super) fn annotated<'a>(owner: &'a ClassFile, method: &'a Method, descs: &[&str]) -> Option<&'a Annotation> {
     let generated = ACC_SYNTHETIC | ACC_BRIDGE | ACC_STATIC | ACC_PRIVATE;
     if method.access & generated != 0 || method.name.starts_with('<') {
         return None;
@@ -120,6 +120,14 @@ fn active(annotation: &Annotation) -> bool {
     let suspended =
         |name: &str| annotations::enum_value(Some(annotation), name).is_some_and(|v| SUSPENDED.contains(&v));
     !suspended("propagation") && !suspended("value")
+}
+
+/// Whether the call runs the function object it is given again when it fails.
+pub(super) fn retrying(program: &Program, call: &Member) -> bool {
+    let matches = |(kind, whole, prefixes): &&(&str, &[&str], &[&str])| {
+        retry_name(&call.name, whole, prefixes) && program.index.is_subtype(&call.owner, kind)
+    };
+    RETRY_CALLS.iter().any(|entry| matches(&entry))
 }
 
 impl<'a> Scopes<'a> {
@@ -183,7 +191,8 @@ impl<'a> Scopes<'a> {
             }
             for lambda in self.program.lambdas(&flow).iter() {
                 let Some(call) = Self::consumer_call(&flow, lambda.consumer) else { continue };
-                if self.retrying(call) && self.with_retry_policy(&flow, lambda.consumer.unwrap_or_default(), call) {
+                let at = lambda.consumer.unwrap_or_default();
+                if retrying(self.program, call) && self.with_retry_policy(&flow, at, call) {
                     let label = summaries::label(&call.owner, &call.name, &call.desc);
                     found.push(Scope { label, flow: flow.clone(), start: lambda.index, end: lambda.index });
                 }
@@ -264,13 +273,6 @@ impl<'a> Scopes<'a> {
         }
         let constructors = flow.owner.class.methods.iter().enumerate().filter(|(_, method)| &*method.name == "<init>");
         constructors.map(|(at, _)| self.program.flow(&flow.owner, at)).any(|init| mentions_retry_policy(&init))
-    }
-
-    fn retrying(&self, call: &Member) -> bool {
-        let matches = |(kind, whole, prefixes): &&(&str, &[&str], &[&str])| {
-            retry_name(&call.name, whole, prefixes) && self.program.index.is_subtype(&call.owner, kind)
-        };
-        RETRY_CALLS.iter().any(|entry| matches(&entry))
     }
 
     /// Whether the call goes to a method that suspends the transaction around it.

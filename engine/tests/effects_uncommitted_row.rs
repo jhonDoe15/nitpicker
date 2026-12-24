@@ -63,11 +63,13 @@ fn work_that_looks_up_a_row_before_its_commit_is_reported() {
     let missed: Vec<_> = expected.iter().filter(|name| !found.contains(&*format!("Reported.{name}"))).collect();
     assert!(missed.is_empty(), "missed {missed:?}");
     assert_eq!(all().iter().filter(|row| row["method"] == "Reported.ofCustomer").count(), 2);
+    let more = ["helperLeavesTheId", "idFromTheInsert", "idOfALibrary", "recursive", "zeroId"];
+    assert!(more.iter().all(|name| found.contains(&*format!("ReportedToo.{name}"))), "{found:?}");
 }
 
 #[test]
 fn work_that_looks_like_it_is_left_alone() {
-    let wrong: Vec<_> = methods(all()).into_iter().filter(|method| !method.starts_with("Reported.")).collect();
+    let wrong: Vec<_> = methods(all()).into_iter().filter(|method| !method.starts_with("Reported")).collect();
     assert!(wrong.is_empty(), "wrong {wrong:?}");
 }
 

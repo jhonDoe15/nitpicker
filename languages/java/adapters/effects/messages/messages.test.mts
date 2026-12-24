@@ -150,7 +150,7 @@ describe('the message of the uncommitted row rule', () => {
         'Start this work after the commit: publish an event that a `@TransactionalEventListener` handles, or register',
         'it with `TransactionSynchronization.afterCommit()`. `Orders.place()` adds a new `Order` with',
         '`OrderRepository.save()` in a transaction (@Transactional) and, before it commits, calls `Mailer.confirm()`,',
-        'which calls `OrderRepository.findById()` on another thread, which does not find the row when it runs first.',
+        'which calls `OrderRepository.findById()` on another thread, which fails or finds nothing when it runs first.',
       ].join(' '),
     );
   });

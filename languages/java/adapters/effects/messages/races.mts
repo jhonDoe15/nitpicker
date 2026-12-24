@@ -19,7 +19,7 @@ function uncommittedRow({ method, scope, entity, write, path }: UncommittedRowFa
     'Start this work after the commit: publish an event that a `@TransactionalEventListener` handles, or register it',
     `with ${code('TransactionSynchronization.afterCommit()')}. ${code(`${method}()`)} adds a new ${code(entity)} with`,
     `${code(write)} in a transaction (${scope}) and, before it commits, ${callPath(path)} on another thread,`,
-    'which does not find the row when it runs first.',
+    'which fails or finds nothing when it runs first.',
   ].join(' ');
 }
 

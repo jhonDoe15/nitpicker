@@ -1,28 +1,29 @@
 //! Where work on another thread looks the saved row up by its id: a query method of a repository of the entity, or
 //! `find` and `getReference` of an `EntityManager`, in the work itself or in a method of the build it hands the id.
 //! Work that does something slow before it looks, or that tries again, meets the row late and is left out.
+mod queries;
+mod retries;
+mod slow;
+
 use super::rows;
-use super::slow::{Slow, sleeps};
 use super::values::{Bound, Given, Tracer};
 use crate::java::bytecode::class::ACC_STATIC;
 use crate::java::bytecode::code::Operand;
+use crate::java::bytecode::code::opcodes::INVOKESTATIC;
 use crate::java::bytecode::descriptor;
 use crate::java::bytecode::pool::{Const, Member};
-use crate::java::effects::classes::annotations::Annotated;
 use crate::java::effects::flow::lambdas::Use;
 use crate::java::effects::flow::method::MethodFlow;
+use crate::java::effects::flow::origins::Origins;
 use crate::java::effects::flow::reach;
 use crate::java::effects::kinds::summaries::{self, Call, Summaries};
 use crate::java::effects::races::repositories::Repositories;
-use crate::java::effects::scopes::RETRYABLE;
 use std::cell::Cell;
+use slow::Slow;
 use std::rc::Rc;
 
 const DEPTH: usize = 5;
-const READS: &[&str] = &["find", "get", "read", "query", "search", "load", "fetch", "lookup", "exists"];
-/// What follows the property in a query method that does not ask for the row of that id.
-const OTHERS: &[&str] = &["Not", "LessThan", "GreaterThan", "Before", "After", "In"];
-
+const STAGE: &str = "java/util/concurrent/CompletionStage";
 /// The calls from the work to the lookup, the lookup last.
 pub type Path = Vec<String>;
 
@@ -31,26 +32,6 @@ pub struct Search<'s, 'a> {
     pub repositories: &'s Repositories<'a>,
     slow: Slow<'s, 'a>,
     waited: Cell<bool>,
-}
-
-/// The argument of a query method that is the id of the row it asks for.
-fn id_argument(name: &str, ids: &[String]) -> Option<usize> {
-    if !READS.iter().any(|verb| name.starts_with(verb)) {
-        return None;
-    }
-    if name == "getOne" || name == "getById" {
-        return Some(0);
-    }
-    let (_, properties) = name.split_once("By")?;
-    let asks = |part: &str| {
-        let named = |id: &str| {
-            let rest = part.get(..id.len()).filter(|start| start.eq_ignore_ascii_case(id)).map(|_| &part[id.len()..]);
-            let next = |rest: &str| rest.chars().next().is_none_or(char::is_uppercase);
-            rest.is_some_and(|rest| next(rest) && !OTHERS.iter().any(|other| rest.starts_with(other)))
-        };
-        named("Id") || ids.iter().any(|id| named(id))
-    };
-    properties.split("And").position(asks)
 }
 
 impl<'s, 'a> Search<'s, 'a> {
@@ -67,7 +48,7 @@ impl<'s, 'a> Search<'s, 'a> {
         if depth > DEPTH || at.slots.is_empty() || !flow.analyzed() {
             return None;
         }
-        if flow.def().any_annotation(RETRYABLE).is_some() {
+        if retries::retried(self.tracer.program, flow) {
             self.waited.set(true);
             return None;
         }
@@ -88,7 +69,12 @@ impl<'s, 'a> Search<'s, 'a> {
     fn call(&self, at: &Bound, index: usize, call: &std::sync::Arc<Member>, depth: usize) -> Option<Path> {
         let label = || summaries::label(&call.owner, &call.name, &call.desc);
         if self.asks(at, index, call) {
-            self.waited.set(self.polls(&at.flow, index));
+            if self.falls_back(at, index) {
+                return None;
+            }
+            let handed = |value: &&[u32]| matches!(self.tracer.value(at, Some(value), 1), Some(Given::Row | Given::Id));
+            let asks = |then: usize| at.flow.call(then).is_some() && at.flow.operands(then).iter().any(handed);
+            self.waited.set(retries::again(self.tracer.program, &self.slow, &at.flow, index, &asks));
             return Some(vec![label()]);
         }
         let site = Call { flow: at.flow.clone(), index, target: call.clone() };
@@ -100,16 +86,34 @@ impl<'s, 'a> Search<'s, 'a> {
         inner.map(|path| std::iter::once(label()).chain(path).collect())
     }
 
-    /// The body of a function object the work makes, which knows what it captures.
+    /// The body of a function object the work makes, which knows what it captures. One that another stage runs when
+    /// it is done waits for that stage.
     fn function(&self, at: &Bound, made: &Use, depth: usize) -> Option<Path> {
+        let program = self.tracer.program;
+        let consumer = made.consumer.and_then(|index| Some((index, at.flow.call(index)?)));
+        if consumer.is_some_and(|(_, call)| retries::repeats(program, call)) {
+            self.waited.set(true);
+            return None;
+        }
+        let follows = |(index, call): (usize, &std::sync::Arc<Member>)| {
+            !at.flow.is(index, INVOKESTATIC) && program.index.is_subtype(&call.owner, STAGE)
+        };
+        if consumer.is_some_and(follows) {
+            return None;
+        }
         captured(self.tracer, at, made).iter().find_map(|body| self.within(body, depth + 1))
     }
 
-    /// Whether a loop asks and sleeps until the row is there.
-    fn polls(&self, flow: &Rc<MethodFlow>, index: usize) -> bool {
-        let waits = |at: usize| flow.call(at).is_some_and(|call| sleeps(call));
-        let loops = self.tracer.program.loops(flow);
-        loops.iter().any(|round| round.contains(index) && (0..flow.len()).any(|at| round.contains(at) && waits(at)))
+    /// Whether the work goes on with the row it was handed when it finds none.
+    fn falls_back(&self, at: &Bound, index: usize) -> bool {
+        let flow = &at.flow;
+        let origins = Origins::new(flow);
+        let kept = |call: usize| {
+            let found = origins.identity(flow.receiver(call)).terminals.items().contains(&(index as u32));
+            found && matches!(self.tracer.value(at, flow.argument(call, 0), 1), Some(Given::Row))
+        };
+        let falls = |call: &Member| &*call.owner == "java/util/Optional" && &*call.name == "orElse";
+        (0..flow.len()).any(|call| flow.call(call).is_some_and(|target| falls(target)) && kept(call))
     }
 
     fn asks(&self, at: &Bound, index: usize, call: &Member) -> bool {
@@ -129,23 +133,26 @@ impl<'s, 'a> Search<'s, 'a> {
         }
         let Some(repository) = self.repositories.receiver(flow, index) else { return false };
         let shift = usize::from(&*call.owner != repository && flow.receiver(index).is_none());
-        let asked = id_argument(&call.name, &row.ids).map(|argument| argument + shift);
+        let declared = program.declaration(&repository, &call.name, &call.desc);
+        let method = declared.as_ref().map(|(owner, method)| owner.method(*method));
+        let asked = queries::id_argument(&call.name, method, &row.ids).map(|argument| argument + shift);
         let fits = |argument: &usize| *argument < descriptor::argument_count(&call.desc);
         asked.filter(fits).is_some_and(is_id) && self.repositories.entity(&repository).is_some_and(|kind| same(&kind))
     }
+}
+
+/// The slot of a captured value in the body of a function object.
+pub fn slot(body: &MethodFlow, position: usize) -> u32 {
+    let own = usize::from(body.def().access & ACC_STATIC == 0);
+    position.checked_sub(own).map_or(0, |parameter| body.parameter_slot(parameter))
 }
 
 /// The bodies of a function object, with what is known of the values it captures.
 pub fn captured(tracer: &Tracer<'_>, at: &Bound, made: &Use) -> Vec<Bound> {
     let values = at.flow.operands(made.index);
     let known = |body: &Rc<MethodFlow>| {
-        let own = u32::from(body.def().access & ACC_STATIC == 0);
-        let slot = |position: u32| match position.checked_sub(own) {
-            Some(parameter) => body.parameter_slot(parameter as usize),
-            None => 0,
-        };
         let given = |(position, value): (usize, &&[u32])| {
-            Some((slot(position as u32), tracer.value(at, Some(value), 1)?))
+            Some((slot(body, position), tracer.value(at, Some(value), 1)?))
         };
         Bound { flow: body.clone(), slots: values.iter().enumerate().filter_map(given).collect() }
     };

@@ -3,16 +3,19 @@
 //! factories of the build's own classes, into the method a call binds them to.
 use super::makes::{Made, Object};
 use super::rows;
-use crate::java::bytecode::class::ACC_STATIC;
 use crate::java::bytecode::code::Operand;
-use crate::java::bytecode::code::opcodes::{ACONST_NULL, ARETURN, GETFIELD, IRETURN, NEW};
+use crate::java::bytecode::code::opcodes::{
+    ACONST_NULL, ARETURN, GETFIELD, ICONST_0, INVOKESPECIAL, IRETURN, LCONST_0, NEW,
+};
 use crate::java::bytecode::descriptor;
 use crate::java::bytecode::pool::Member;
 use crate::java::effects::flow::method::{MethodFlow, Sources};
 use crate::java::effects::flow::origins::Origins;
 use crate::java::effects::flow::program::{self, Program};
+use crate::java::effects::inheritance::state::is_this;
 use crate::java::effects::kinds::summaries::Call;
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
+use std::collections::HashSet;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -24,13 +27,15 @@ const CONVERSIONS: &[&str] = &[
     "toString", "valueOf", "longValue", "intValue", "requireNonNull", "parseLong", "parseInt", "fromString",
 ];
 const FRESH: &[&str] = &["random", "generate", "next"];
+/// Their `next` gives a value that was there before.
+const READERS: &[&str] = &["java/util/Iterator", "java/util/Scanner"];
 
 /// What is known of a value; a value nothing is known of is `None` wherever one is asked for.
 #[derive(Clone)]
 pub enum Given {
     Row,
     Id,
-    /// `null`, or a field nothing set.
+    /// `null`, zero, or a field nothing set.
     Nothing,
     /// A new id: the method and node that make it.
     Fresh(usize, u32),
@@ -47,11 +52,6 @@ impl Bound {
     pub fn plain(flow: &Rc<MethodFlow>) -> Bound {
         Bound { flow: flow.clone(), slots: Vec::new() }
     }
-
-    pub fn own(&self) -> Option<&Given> {
-        let instance = self.flow.def().access & ACC_STATIC == 0;
-        self.slots.iter().find(|(slot, _)| instance && *slot == 0).map(|(_, given)| given)
-    }
 }
 
 /// The saved row: the method that saves it, the nodes that give the object there, its class, the names of its id and
@@ -62,12 +62,16 @@ pub struct Row {
     pub entity: String,
     pub ids: Vec<String>,
     pub id: Option<(usize, u32)>,
+    /// The object is new only when no row was found or handed in.
+    pub maybe: bool,
 }
 
 pub struct Tracer<'a> {
     pub program: &'a Program,
     pub row: Option<Row>,
     steps: Cell<usize>,
+    /// The objects and bodies being read, by method and node or slot, so that recursive code ends.
+    open: RefCell<HashSet<(usize, usize)>>,
 }
 
 fn getter_of(property: &str, name: &str) -> bool {
@@ -80,12 +84,6 @@ fn getter_of(property: &str, name: &str) -> bool {
 fn makes_id(call: &Member) -> bool {
     let word = |rest: &str| rest.chars().next().is_none_or(char::is_uppercase);
     !call.desc.ends_with(")V") && FRESH.iter().any(|start| call.name.strip_prefix(start).is_some_and(word))
-}
-
-/// Whether the value is the object the method is called on and nothing else.
-pub(super) fn is_this(flow: &MethodFlow, value: Option<Sources<'_>>) -> bool {
-    let identity = Origins::new(flow).identity(value);
-    flow.def().access & ACC_STATIC == 0 && identity.parameters.items() == [0] && identity.terminals.is_empty()
 }
 
 fn merged(first: Option<Given>, second: Given) -> Option<Given> {
@@ -105,17 +103,32 @@ fn merged(first: Option<Given>, second: Given) -> Option<Given> {
 
 impl<'a> Tracer<'a> {
     pub fn new(program: &'a Program) -> Tracer<'a> {
-        Tracer { program, row: None, steps: Cell::new(0) }
+        Tracer { program, row: None, steps: Cell::new(0), open: RefCell::default() }
     }
 
     /// The tracer that knows the row, with its count of values started again.
     pub fn of(program: &'a Program, row: Row) -> Tracer<'a> {
-        Tracer { program, row: Some(row), steps: Cell::new(0) }
+        Tracer { program, row: Some(row), ..Tracer::new(program) }
+    }
+
+    /// Counts a value or body that is read; `false` when the row has asked about enough of them.
+    pub fn step(&self) -> bool {
+        self.steps.set(self.steps.get() + 1);
+        self.steps.get() <= STEPS
+    }
+
+    /// What `read` gives, or `again` when that is being read already.
+    pub fn once<T>(&self, key: (usize, usize), again: Option<T>, read: impl FnOnce() -> Option<T>) -> Option<T> {
+        if !self.open.borrow_mut().insert(key) {
+            return again;
+        }
+        let found = read();
+        self.open.borrow_mut().remove(&key);
+        found
     }
 
     pub fn value(&self, at: &Bound, value: Option<Sources<'_>>, depth: usize) -> Option<Given> {
-        self.steps.set(self.steps.get() + 1);
-        if depth > DEPTH || self.steps.get() > STEPS || !at.flow.analyzed() {
+        if !self.step() || depth > DEPTH || !at.flow.analyzed() {
             return None;
         }
         let identity = Origins::new(&at.flow).identity(value);
@@ -137,7 +150,7 @@ impl<'a> Tracer<'a> {
         }
         let insn = flow.insn(index)?;
         match &insn.operand {
-            _ if insn.opcode == ACONST_NULL => Some(Given::Nothing),
+            _ if [ACONST_NULL, ICONST_0, LCONST_0].contains(&insn.opcode) => Some(Given::Nothing),
             Operand::Type(class) if insn.opcode == NEW => Made::new(self, at, depth).object(node, class),
             Operand::Field(field) if insn.opcode == GETFIELD => {
                 self.field(&self.value(at, flow.operands(index).first().copied(), depth + 1)?, field)
@@ -174,7 +187,7 @@ impl<'a> Tracer<'a> {
 
     fn result(&self, at: &Bound, index: usize, call: &Arc<Member>, depth: usize) -> Option<Given> {
         let flow = &at.flow;
-        if makes_id(call) {
+        if makes_id(call) && !self.program.index.is_subtype_of_any(&call.owner, READERS) {
             return Some(self.fresh(flow.id, index as u32));
         }
         if call.owner.starts_with("java/") {
@@ -211,14 +224,28 @@ impl<'a> Tracer<'a> {
         receiver: Option<Given>,
         depth: usize,
     ) -> Option<Bound> {
+        self.bound_with(at, index, call, receiver, depth, &|_| None)
+    }
+
+    /// `bound`, where `known` tells of some arguments what they are.
+    pub fn bound_with(
+        &self,
+        at: &Bound,
+        index: usize,
+        call: &Member,
+        receiver: Option<Given>,
+        depth: usize,
+        known: &dyn Fn(Sources<'_>) -> Option<Given>,
+    ) -> Option<Bound> {
         let class = match &receiver {
-            Some(Given::Object(object)) => &object.class,
+            Some(Given::Object(object)) if !at.flow.is(index, INVOKESPECIAL) => &object.class,
             _ => &*call.owner,
         };
         let flow = self.body(class, call)?;
         let own = receiver.map(|given| (0, given));
         let arguments = (0..descriptor::argument_count(&call.desc)).filter_map(|position| {
-            let given = self.value(at, at.flow.argument(index, position), depth + 1)?;
+            let value = at.flow.argument(index, position)?;
+            let given = known(value).or_else(|| self.value(at, Some(value), depth + 1))?;
             Some((flow.parameter_slot(position), given))
         });
         let slots = own.into_iter().chain(arguments).collect();
@@ -244,9 +271,9 @@ impl<'a> Tracer<'a> {
                 continue;
             }
             let value = flow.top(index);
-            let given = match (&receiver, is_this(flow, value)) {
+            let given = match (&receiver, value.is_some_and(|value| is_this(flow, value))) {
                 (Some(Given::Object(object)), true) => {
-                    let puts = Made::new(self, body, depth + 1).puts();
+                    let puts = Made::new(self, body, depth + 1).puts(0)?;
                     Given::Object(Rc::new(object.with(puts)))
                 }
                 _ => self.value(body, value, depth + 1)?,

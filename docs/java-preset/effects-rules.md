@@ -325,12 +325,24 @@ are not covered. The finding is at the first line of the handler. The share is m
 the merge base.
 
 `AsyncReadBeforeCommit` reports only what the code shows in one method or transaction callback: the new object, its
-save and the start of the work. It is silent when the start waits for the commit (`@TransactionalEventListener`,
-`TransactionSynchronization.afterCommit`, also through a helper of your own), when the method asks
-`TransactionSynchronizationManager` whether a transaction is active, when the transaction is read-only or only
-`SUPPORTS` one, and when the saved object is a row that may exist (it was loaded, came in as a parameter, or got
-its id from one); a row that is found or else made (`findByEmail(e).orElseGet(User::new)`) counts as new, because
-it is on the path that makes it. Work that is delayed, runs on an executor class of your own, sleeps, retries
-(`@Retryable`), or first calls another service or waits for other work is left out too: by the time it looks, the
-row is there in practice. `@Async` counts only when a class of the same module has `@EnableAsync`, and a listener
-with a `condition` is not followed. A save or a start inside a helper method of the transaction is not seen.
+save and the start of the work. A query method counts as a lookup by its name, or by the conditions of its `@Query`;
+`getReferenceById` counts too, because the reference fails when the work uses it or saves a row that points at it.
+The rule is silent:
+
+- when the start waits for the commit (`@TransactionalEventListener`, `TransactionSynchronization.afterCommit`, also
+  through a helper of your own), or the method asks `TransactionSynchronizationManager` whether a transaction is
+  active;
+- when the transaction is read-only or only `SUPPORTS` one, or the repository saves in a `REQUIRES_NEW` one;
+- when the saved object is a row that may exist: it was loaded, came in as a parameter, or got its id from one, in the
+  method or in one that it hands the object to. A row that is found, or passed in, or else made
+  (`findByEmail(e).orElseGet(User::new)`) counts as new when the work starts whichever it was, because it is on the
+  path that makes it;
+- when the work is delayed, follows another stage (`thenRunAsync`), or runs on an executor whose declared type or
+  `@Bean` method is a class of your own, or whose declared type one of your classes that waits for the commit
+  implements;
+- when the work sleeps, waits for other work or calls another service before it looks (by then the row is there in
+  practice), looks again (`@Retryable`, a retry template, a loop that pauses, a pause and a second look), or goes on
+  with the entity it was handed (`findById(id).orElse(order)`).
+
+`@Async` counts only when a class of the same module has `@EnableAsync`, and a listener with a `condition` is not
+followed. A save or a start inside a helper method of the transaction is not seen.
