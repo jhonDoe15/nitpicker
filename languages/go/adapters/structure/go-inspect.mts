@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fieldsOf, parseNamedJson } from '../../../../shared/values/readers.mts';
 import { run } from '../execution/go-process.mts';
 import { inspectCommand } from '../execution/go-tools.mts';
-import type { GoContext, InspectReport } from '../go-types.mts';
+import type { GoContext, InspectContext, InspectReport, ToolContext } from '../go-types.mts';
 import { isFile } from '../../../../shared/filesystem.mts';
 
 const INSPECT_REPORT = 'inspect.json';
@@ -22,7 +22,7 @@ const EMPTY: InspectReport = {
   design: { types: [], callables: [] },
 };
 
-function runInspect(context: GoContext, root: string, report: string) {
+function runInspect(context: ToolContext, root: string, report: string) {
   run(context, [inspectCommand(context), root, report], { rule: 'go-inspect-failed' });
 }
 
@@ -40,7 +40,7 @@ export function readInspect(reportRoot: string): InspectReport {
   return readReport(path.join(reportRoot, INSPECT_REPORT));
 }
 
-export function inspectBaseline(context: GoContext): InspectReport | undefined {
+export function inspectBaseline(context: InspectContext): InspectReport | undefined {
   if (context.baselineRoot === undefined || !existsSync(context.baselineRoot)) {
     return undefined;
   }

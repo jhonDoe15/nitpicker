@@ -154,6 +154,7 @@ describe('the base facts Go copies are compared with', () => {
       module: 'shop',
       snapshot,
       baselineRoot: projectRoot,
+      environment: {},
       ...extra,
     };
     return readGoBaseline(context);

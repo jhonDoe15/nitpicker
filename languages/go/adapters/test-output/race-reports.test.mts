@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { WARNING, withoutRaceReports } from './race-reports.mts';
-import { parseRaces, raceFindings, raceNotCheckedFinding } from '../typed/go-readers.mts';
+import {
+  WARNING,
+  withoutRaceReports,
+  parseRaces,
+  raceFindings,
+  raceNotCheckedFinding,
+} from './race-reports.mts';
 
 const MODULE = { root: '/work/my shop', path: 'example.com/shop' };
 const REPORT = [
