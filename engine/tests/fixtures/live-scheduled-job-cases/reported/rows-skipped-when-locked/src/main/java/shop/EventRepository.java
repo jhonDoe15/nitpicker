@@ -1,0 +1,1 @@
+package shop; import java.util.List; import org.springframework.data.jpa.repository.Query; public interface EventRepository { @Query(nativeQuery = true, value = "select * from event where status = 'PENDING' for update skip locked") List<Event> findPending(); Event save(Event event); Event findById(long id); }

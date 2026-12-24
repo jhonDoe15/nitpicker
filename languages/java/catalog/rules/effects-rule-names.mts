@@ -19,8 +19,8 @@ export const SOFT_DELETE_FILTER_MISSING = 'SoftDeleteFilterMissing';
 export const DELETED_ITEM_IN_MEMORY = 'DeletedItemInMemory';
 export const HANDLER_WITHOUT_AUTH = 'HandlerWithoutAuth';
 export const OVERRIDE_DROPS_BASE_STATE = 'OverrideDropsBaseState';
-
 export const STATIC_IO_ACCESS = 'StaticIoAccess';
+export const ENTITY_RELOADED_AFTER_BULK_UPDATE = 'EntityReloadedAfterBulkUpdate';
 
 export const EFFECTS_RULE_NAMES: readonly string[] = [
   IO_CALL_IN_LOOP,
@@ -45,4 +45,5 @@ export const EFFECTS_RULE_NAMES: readonly string[] = [
   HANDLER_WITHOUT_AUTH,
   OVERRIDE_DROPS_BASE_STATE,
   STATIC_IO_ACCESS,
+  ENTITY_RELOADED_AFTER_BULK_UPDATE,
 ];

@@ -2788,5 +2788,104 @@
   "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
   10,
   98
+ ],
+ [
+  "g01/src/case-0002.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  5,
+  76,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  5,
+  117,
+  null,
+  null,
+  [
+   [
+    "selectOneField",
+    [
+     282,
+     282,
+     ", select: { id: true }"
+    ],
+    {
+     "field": "id"
+    }
+   ]
+  ]
+ ],
+ [
+  "g01/src/case-0003.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  5,
+  74,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  5,
+  111
+ ],
+ [
+  "g01/src/case-0004.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  5,
+  77,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  5,
+  118,
+  null,
+  null,
+  [
+   [
+    "selectOneField",
+    [
+     283,
+     283,
+     ", select: { id: true }"
+    ],
+    {
+     "field": "id"
+    }
+   ]
+  ]
+ ],
+ [
+  "g01/src/case-0005.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  5,
+  75,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  5,
+  112
+ ],
+ [
+  "g01/src/case-0006.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  5,
+  76,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  5,
+  117,
+  null,
+  null,
+  [
+   [
+    "selectOneField",
+    [
+     282,
+     282,
+     ", select: { id: true }"
+    ],
+    {
+     "field": "id"
+    }
+   ]
+  ]
+ ],
+ [
+  "g01/src/case-0007.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  5,
+  74,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  5,
+  111
  ]
 ]

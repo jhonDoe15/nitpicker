@@ -77,6 +77,8 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
   `@AfterEach`/`@AfterAll`.
 - Test through the interface: never read a private field or call a private method with `ReflectionTestUtils`
   (`ReflectionOnPrivateMemberInTest`).
+- Keep `@Scheduled` timers off in context tests (`LiveScheduledJobInTest`): put `@EnableScheduling` behind a
+  property that the test settings set to `false`, then run the job by hand in the test.
 - Wait for work that runs on another thread before you verify it (`UnawaitedAsyncVerificationInTest`):
   `verify(mailer, timeout(5000)).send(any())`, and `after(..)` for `never()`.
 - A test that runs `git` in a folder of its own removes git's variables from the process first

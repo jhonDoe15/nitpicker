@@ -6,7 +6,6 @@ mod hooks;
 pub use callees::PRISMA;
 pub use hooks::{HookIndex, HookStatus};
 
-use crate::typescript::rules::effects::packages::package_from_path;
 use crate::typescript::rules::query_rows::calls::orm_family_of;
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::rules::typed::versions::trees::{decorator_name, decorators};
@@ -16,7 +15,6 @@ use crate::typescript::types::tables::{kind, type_flags};
 
 const LOOSE_TYPES: u32 = type_flags::ANY | type_flags::UNKNOWN;
 pub(super) const PRISMA_PACKAGES: [&str; 2] = ["@prisma/client", ".prisma/client"];
-const PRISMA_RUNTIME: &str = "@prisma/client/runtime";
 const COLUMN_DECORATORS: [&str; 15] = [
     "Column", "PrimaryColumn", "PrimaryGeneratedColumn", "CreateDateColumn", "UpdateDateColumn", "DeleteDateColumn", "VersionColumn",
     "ObjectIdColumn", "Property", "PrimaryKey", "Enum", "AllowNull", "AutoIncrement", "Default", "Unique",
@@ -51,24 +49,11 @@ impl Types {
         !declarations.is_empty() && declarations.iter().all(|declaration| self.is_column(declaration))
     }
 
-    fn mentions_prisma_runtime(&mut self, path: &str) -> bool {
-        let key = format!("prisma-runtime:{path}");
-        if let Some(known) = self.kept.get(&key) {
-            return *known;
-        }
-        let found = std::fs::read_to_string(path).is_ok_and(|text| text.contains(PRISMA_RUNTIME));
-        self.kept.insert(key, found);
-        found
-    }
-
     /// `isForeignCall`: the call resolves to a signature declared outside every ORM package.
     pub fn is_foreign_call(&mut self, start: u32, end: u32) -> bool {
         let Some(declaration) = self.resolved_declaration(kind::CALL_EXPRESSION, start, end) else { return false };
         let Some((_, _, path)) = parse_handle(&declaration) else { return false };
         let path = path.to_string();
-        match package_from_path(&path) {
-            Some(name) => !PRISMA_PACKAGES.contains(&name.as_str()) && orm_family_of(&name).is_none(),
-            None => !self.mentions_prisma_runtime(&path),
-        }
+        self.declaring_package(&path).is_none_or(|name| !PRISMA_PACKAGES.contains(&name.as_str()) && orm_family_of(&name).is_none())
     }
 }
