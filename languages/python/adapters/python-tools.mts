@@ -270,7 +270,7 @@ export function onlyUnparsableFiles(
   return errors.length > 0 && errors.every((line) => PARSE_ERROR[formatter]?.test(line) === true);
 }
 
-function format(context: ToolContext): void {
+export function unformattedFiles(context: ToolContext): string[] {
   const { formatter } = context.project;
   const command = formatCommand(context);
   const result = execute(context, command);
@@ -288,6 +288,11 @@ function format(context: ToolContext): void {
       { rule: 'format-failed' },
     );
   }
+  return paths;
+}
+
+function format(context: ToolContext): void {
+  const paths = unformattedFiles(context);
   writeLines(path.join(context.reportRoot, FORMAT_REPORT), paths, (file) => file);
 }
 
