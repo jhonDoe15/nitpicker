@@ -1684,7 +1684,8 @@
                     "repeated-key-table",
                     "repeated-format",
                     "restated-list",
-                    "second-library"
+                    "second-library",
+                    "helper-copy"
                   ]
                 }
               }
@@ -1949,7 +1950,8 @@
                     "repeated-key-table",
                     "repeated-format",
                     "restated-list",
-                    "second-library"
+                    "second-library",
+                    "helper-copy"
                   ]
                 }
               }
@@ -2193,6 +2195,8 @@
                             "structure/restated-list",
                             "second-library",
                             "structure/second-library",
+                            "helper-copy",
+                            "structure/helper-copy",
                             "folder-depth-limit",
                             "structure/folder-depth-limit",
                             "class-methods-limit",
@@ -2503,6 +2507,8 @@
                             "structure/restated-list",
                             "second-library",
                             "structure/second-library",
+                            "helper-copy",
+                            "structure/helper-copy",
                             "folder-depth-limit",
                             "structure/folder-depth-limit",
                             "class-methods-limit",
@@ -3190,6 +3196,8 @@
                             "structure/restated-list",
                             "second-library",
                             "structure/second-library",
+                            "helper-copy",
+                            "structure/helper-copy",
                             "folder-depth-limit",
                             "structure/folder-depth-limit",
                             "class-methods-limit",
@@ -3269,8 +3277,7 @@
               "sourceRoots": false,
               "testRoots": false,
               "excludedGlobs": false,
-              "entryPoints": false,
-              "sharedRoots": false
+              "entryPoints": false
             }
           },
           "tools": {
@@ -3443,6 +3450,8 @@
                             "structure/restated-list",
                             "second-library",
                             "structure/second-library",
+                            "helper-copy",
+                            "structure/helper-copy",
                             "unused-dependency",
                             "dead-code/unused-dependency"
                           ]
@@ -3477,23 +3486,7 @@
           "java": false,
           "testConsole": false,
           "protocols": false
-        },
-        "allOf": [
-          {
-            "if": {
-              "not": {
-                "required": ["history"],
-                "properties": {
-                  "history": {
-                    "required": ["coChange"],
-                    "properties": { "coChange": { "const": true } }
-                  }
-                }
-              }
-            },
-            "then": { "properties": { "layout": { "properties": { "featureRoots": false } } } }
-          }
-        ]
+        }
       }
     }
   ],
@@ -3830,7 +3823,9 @@
         "restated-list",
         "structure/restated-list",
         "second-library",
-        "structure/second-library"
+        "structure/second-library",
+        "helper-copy",
+        "structure/helper-copy"
       ]
     }
   }

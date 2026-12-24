@@ -2,6 +2,7 @@ import { CONSTRAINT_NAMES as UNTYPED_CONSTRAINT_NAMES } from '../../../../adapte
 import { kotlinRecipe } from '../shared/kotlin-recipe.mts';
 import { splitArguments } from '../shared/kotlin-scan.mts';
 import type { Span } from '../shared/kotlin-scan.mts';
+import { captured } from '../shared/captured.mts';
 
 type Annotation = {
   readonly at: number;
@@ -42,8 +43,9 @@ function explicitImports(code: string): Map<string, string> {
 }
 
 function resolves(imports: ReadonlyMap<string, string>, written: string): boolean {
-  const [first, ...rest] = written.split('.');
-  const target = first === undefined ? undefined : imports.get(first);
+  const parts = written.split('.');
+  const target = imports.get(parts.slice(0, 1).join(''));
+  const rest = parts.slice(1);
   return target === undefined
     ? rest.length > 0 && isValidation(written)
     : isValidation([target, ...rest].join('.'));
@@ -56,7 +58,7 @@ function annotationsBefore(code: string, from: number, to: number): Annotation[]
     const after = from + match.index + match[0].length;
     if (!found.some(({ end }) => from + match.index < end)) {
       const end = code[after] === '(' ? splitArguments(code, after).close + 1 : after;
-      found.push({ at: from + match.index, target: match[1], name: match[2] ?? '', end });
+      found.push({ at: from + match.index, target: match[1], name: captured(match, 2), end });
     }
   }
   return found;

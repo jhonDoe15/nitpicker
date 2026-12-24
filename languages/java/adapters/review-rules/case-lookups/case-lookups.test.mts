@@ -102,6 +102,35 @@ describe('CaseMismatchedLookup in Java', () => {
   });
 });
 
+describe('CaseMismatchedLookup receivers and initializers', () => {
+  const lookup = (field: string, receiver: string) =>
+    java(`${field}\nboolean has(String n) { return ${receiver}.contains(n.toLowerCase()); }`);
+
+  it('traces a field read through this and a qualified collection factory', () => {
+    const field = 'static final Set<String> NAMES = Set.of("Ab");';
+    expect(lookup(field, 'this.NAMES')).toEqual(['original']);
+    expect(lookup('Set<String> names = java.util.Set.of("Ab");', 'names')).toEqual(['original']);
+  });
+
+  it('does not take a local of the same name for the field read through this', () => {
+    expect(
+      java(
+        'void fill() { Set<String> names = Set.of("Ab"); }\nSet<String> names;\n' +
+          'boolean has(String n) { return this.names.contains(n.toLowerCase()); }',
+      ),
+    ).toEqual([]);
+  });
+
+  it('does not read a later copy of a parameter as the initializer', () => {
+    expect(
+      java(
+        'boolean has(List<String> input, String key) { Set<String> names = OTHER; ' +
+          'Object c = new HashSet<>(input); return names.contains(key.toLowerCase()); }',
+      ),
+    ).toEqual([]);
+  });
+});
+
 describe('CaseMismatchedLookup in Kotlin', () => {
   it('reports the same forms', () => {
     expect(

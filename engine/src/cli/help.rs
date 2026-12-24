@@ -10,11 +10,21 @@ pub struct Command {
 }
 
 const fn public(name: &'static str, summary: &'static str, usage: &'static str) -> Command {
-    Command { name, summary, usage, internal: false }
+    Command {
+        name,
+        summary,
+        usage,
+        internal: false,
+    }
 }
 
 const fn internal(name: &'static str, summary: &'static str, usage: &'static str) -> Command {
-    Command { name, summary, usage, internal: true }
+    Command {
+        name,
+        summary,
+        usage,
+        internal: true,
+    }
 }
 
 pub const COMMANDS: &[Command] = &[
@@ -53,6 +63,7 @@ nitpicker-engine rust <folder or file>... [flags]
   --rules <id,custom/id,...>  the rules to run (default: every built-in rule and every rust rule of the files)
   --duplicates <tokens>       report token duplicates of at least that size
   --depth                     add the code model's depth row of each module
+  --imports                   add one row per import from a listed file to a listed file
   --out <file>
   --format json|sarif         the findings report (default) or SARIF 2.1.0
   folders named `target`, `node_modules` and hidden folders are not walked"),
@@ -145,11 +156,12 @@ nitpicker-engine context --language java|rust|typescript --out <file> --project 
     internal("mirrored-expectations", "tests whose expected value repeats the code under test", "\
 nitpicker-engine mirrored-expectations --root <folder> --files <list> [--out <file>]"),
     internal("migrations", "migrations and stored enums a change breaks, read against the base", "\
-nitpicker-engine migrations --root <folder> --files <list> --base <folder> --base-files <list> [--out <file>]
+nitpicker-engine migrations --root <folder> --files <list> --base <folder> --base-files <list> [--stored-json] [--out <file>]
+  --stored-json also reports persisted-json-changed, types stored as JSON that old rows no longer fit
   --files and --base-files name every file of the two trees, one per line, relative to their folder or absolute"),
     internal("helpers", "the helper index: functions with equal bodies and which file may call which", "\
 nitpicker-engine helpers --language java|rust|typescript --out <file> --project <folder> --files <list>
-  [--modules <file>] [--ask <file>] [--findings]"),
+  [--modules <file>] [--ask <file>] [--findings] [--rules helper-copy,helper-spelled]"),
     internal("state", "where state is written: per type, its fields, every write and the writes that run together", "\
 nitpicker-engine state --language java|rust|typescript --out <file> --project <folder> --files <list> [--findings]
     [--whole-project [--other <list>] [--published <list>] [java settings, as in call-sites]]"),
@@ -211,9 +223,21 @@ pub fn command(name: &str) -> Option<&'static Command> {
 /// The run settings and debug switches every command takes.
 fn settings() -> String {
     use crate::engine::settings::{DEBUG, SETTINGS};
-    let flags: Vec<(String, &str)> = SETTINGS.iter().map(|setting| (format!("{} {}", setting.flag, setting.value.unwrap_or("")).trim_end().to_string(), setting.help)).collect();
+    let flags: Vec<(String, &str)> = SETTINGS
+        .iter()
+        .map(|setting| {
+            (
+                format!("{} {}", setting.flag, setting.value.unwrap_or(""))
+                    .trim_end()
+                    .to_string(),
+                setting.help,
+            )
+        })
+        .collect();
     let width = flags.iter().map(|(flag, _)| flag.len()).max().unwrap_or(0);
-    let mut text = String::from("Run settings (any command; also keys of a --run file):\n  --run <file.json>  flags as a JSON object: {\"rules\": \"A,B\", \"lombok\": true, \"custom-rules\": [\"x\", \"y\"]}\n");
+    let mut text = String::from(
+        "Run settings (any command; also keys of a --run file):\n  --run <file.json>  flags as a JSON object: {\"rules\": \"A,B\", \"lombok\": true, \"custom-rules\": [\"x\", \"y\"]}\n",
+    );
     for (flag, help) in &flags {
         text.push_str(&format!("  {flag:width$}  {help}\n"));
     }
@@ -226,17 +250,32 @@ fn settings() -> String {
 
 /// The text of `nitpicker-engine --help`.
 pub fn overview() -> String {
-    let width = COMMANDS.iter().map(|command| command.name.len()).max().unwrap_or(0);
+    let width = COMMANDS
+        .iter()
+        .map(|command| command.name.len())
+        .max()
+        .unwrap_or(0);
     let listed = |internal: bool| -> String {
-        COMMANDS.iter().filter(|command| command.internal == internal).map(|command| format!("  {:width$}  {}\n", command.name, command.summary)).collect()
+        COMMANDS
+            .iter()
+            .filter(|command| command.internal == internal)
+            .map(|command| format!("  {:width$}  {}\n", command.name, command.summary))
+            .collect()
     };
     format!(
         "{}\n\nUsage: nitpicker-engine <command> [flags]   (`nitpicker-engine <command> --help` for its flags)\n\nCommands:\n{}\nSteps of nitpicker's own runs:\n{}\n{}\n{}\n",
-        version(), listed(false), listed(true), settings(), EXIT_STATUSES
+        version(),
+        listed(false),
+        listed(true),
+        settings(),
+        EXIT_STATUSES
     )
 }
 
 /// The text of `nitpicker-engine <command> --help`.
 pub fn of(command: &Command) -> String {
-    format!("{}: {}\n\nUsage: {}\n\nRun settings, --run <file.json> and --debug: `nitpicker-engine --help`.\n\n{}\n", command.name, command.summary, command.usage, EXIT_STATUSES)
+    format!(
+        "{}: {}\n\nUsage: {}\n\nRun settings, --run <file.json> and --debug: `nitpicker-engine --help`.\n\n{}\n",
+        command.name, command.summary, command.usage, EXIT_STATUSES
+    )
 }

@@ -1,0 +1,76 @@
+{
+  "id": "rust-decided-condition",
+  "comparedWith": "every other engine rule",
+  "status": "supported-seeded-only",
+  "reasons": [],
+  "counts": {
+    "true": 3,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "engine",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "105a390e8e1d",
+          "rule": "decided-condition",
+          "file": "engine/src/java/errorprone/imports.rs",
+          "line": 28,
+          "message": "`protected && info.package == package` is always false here: `info.package == package` comes first in the same `||`. Remove the operand, or fix the condition that was meant. If this is intended, add {\"rule\":\"decided-condition\",\"paths\":[\"engine/src/java/errorprone/imports.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "bdf3fc2604c2",
+          "rule": "decided-condition",
+          "file": "engine/src/java/spotbugs/returns/settle.rs",
+          "line": 159,
+          "message": "`name == \"<init>\"` is always false here: line 153 returns when `name == \"<init>\"` is true. Remove the operand, or fix the condition that was meant. If this is intended, add {\"rule\":\"decided-condition\",\"paths\":[\"engine/src/java/spotbugs/returns/settle.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "seeded-guard",
+      "kind": "seeded",
+      "total": 2,
+      "findings": [
+        {
+          "key": "105a390e8e1d",
+          "rule": "decided-condition",
+          "file": "engine/src/java/errorprone/imports.rs",
+          "line": 28,
+          "message": "`protected && info.package == package` is always false here: `info.package == package` comes first in the same `||`. Remove the operand, or fix the condition that was meant. If this is intended, add {\"rule\":\"decided-condition\",\"paths\":[\"engine/src/java/errorprone/imports.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "4bd556c195b9",
+          "rule": "decided-condition",
+          "file": "engine/src/java/errorprone/imports.rs",
+          "line": 226,
+          "message": "`size > 1 && name == \"new\"` is always false here: line 223 returns when `name == \"new\"` is true, so the code it guards never runs. Remove it, or fix the condition that was meant. If this is intended, add {\"rule\":\"decided-condition\",\"paths\":[\"engine/src/java/errorprone/imports.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    }
+  ]
+}

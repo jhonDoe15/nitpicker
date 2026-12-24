@@ -1,3 +1,4 @@
+import { textAt } from '../../reuse/source/jvm-members.mts';
 import { frameAt } from '../max-value-sums/source/source-file.mts';
 import type { BareSource, SourceFile, Span } from '../max-value-sums/sum-types.mts';
 import type { Token } from '../../reuse/jvm-reuse-types.mts';
@@ -24,9 +25,7 @@ function isDeclaration(tokens: readonly Token[], index: number): boolean {
     ((previous.kind === 'identifier' && !NOT_TYPES.has(previous.text)) ||
       previous.text === '>' ||
       previous.text === ']');
-  return (
-    typed && tokens[index]?.kind === 'identifier' && AFTER_NAME.has(tokens[index + 1]?.text ?? '')
-  );
+  return typed && tokens[index]?.kind === 'identifier' && AFTER_NAME.has(textAt(tokens, index + 1));
 }
 
 function declaredIn(tokens: readonly Token[], { from, to }: Span): Set<string> {

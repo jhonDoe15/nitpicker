@@ -2,8 +2,11 @@ import { kotlinRecipe } from '../shared/kotlin-recipe.mts';
 import type { KotlinFound, ScannedKotlin } from '../shared/kotlin-scan.mts';
 import { inheritsUnknownMembers, standsAlone } from './call-context.mts';
 import { shadowsStandardCalls } from './precondition-calls.mts';
+import { captured } from '../shared/captured.mts';
 
-const DEFAULT_MESSAGES: Readonly<Record<string, string>> = {
+type Precondition = 'require' | 'check';
+
+const DEFAULT_MESSAGES: Readonly<Record<Precondition, string>> = {
   require: 'Failed requirement.',
   check: 'Check failed.',
 };
@@ -13,7 +16,7 @@ const NOT_NULL =
   /(?<![\w.])(require|check)\s*\(\s*([A-Za-z_]\w*(?:\s*\.\s*[A-Za-z_]\w*)*)\s*!=\s*null\s*\)/gu;
 
 function notNullChecks(
-  call: string,
+  call: Precondition,
   rule: string,
 ): (scanned: ScannedKotlin) => readonly KotlinFound[] {
   return ({ code }) =>
@@ -23,12 +26,13 @@ function notNullChecks(
           .filter(({ 1: name }) => name === call)
           .filter(({ index, 0: text }) => standsAlone(code, index, index + text.length))
           .filter(({ index }) => !inheritsUnknownMembers(code, index))
-          .map(({ index, 0: text, 2: target }) => {
+          .map((match) => {
+            const { index, 0: text } = match;
             const end = index + text.length;
             const message = TRAILING_LAMBDA.test(code.slice(end))
               ? ''
-              : ` { "${DEFAULT_MESSAGES[call] ?? ''}" }`;
-            const subject = (target ?? '').replaceAll(/\s+/gu, '');
+              : ` { "${DEFAULT_MESSAGES[call]}" }`;
+            const subject = captured(match, 2).replaceAll(/\s+/gu, '');
             return {
               rule,
               offset: index,

@@ -62,12 +62,23 @@ pub fn relevant(text: &str) -> bool {
         || text.contains("@Converter")
 }
 
-fn children(node: Node) -> Vec<Node> {
+pub(super) fn column(arguments: Option<&str>, name: &str) -> String {
+    arguments
+        .and_then(|arguments| {
+            let after = arguments.split_once("name")?.1;
+            let quoted = after.trim_start().strip_prefix('=')?.trim_start();
+            let written = quoted.strip_prefix('"')?.split_once('"')?.0;
+            Some(written.trim_matches(['`', '\\', '[', ']']).to_string())
+        })
+        .unwrap_or_else(|| name.to_string())
+}
+
+pub(super) fn children(node: Node) -> Vec<Node> {
     let mut cursor = node.walk();
     node.named_children(&mut cursor).collect()
 }
 
-fn child<'t>(node: Node<'t>, kind: &str) -> Option<Node<'t>> {
+pub(super) fn child<'t>(node: Node<'t>, kind: &str) -> Option<Node<'t>> {
     children(node).into_iter().find(|part| part.kind() == kind)
 }
 
@@ -114,19 +125,6 @@ impl<'a> Source<'a> {
         })
     }
 
-    fn column(&self, annotations: &[Annotation], name: &str) -> String {
-        annotations
-            .iter()
-            .find(|annotation| annotation.name == "Column")
-            .and_then(|annotation| {
-                let after = annotation.arguments.split_once("name")?.1;
-                let quoted = after.trim_start().strip_prefix('=')?.trim_start();
-                let written = quoted.strip_prefix('"')?.split_once('"')?.0;
-                Some(written.trim_matches(['`', '\\', '[', ']']).to_string())
-            })
-            .unwrap_or_else(|| name.to_string())
-    }
-
     fn field(&self, declaration: Node) -> Vec<Field> {
         let annotations = self.annotations(declaration);
         let skipped = self.modifier(declaration, "static")
@@ -160,7 +158,13 @@ impl<'a> Source<'a> {
                 Some(Field {
                     type_name: self.of(kind).to_string(),
                     name: name.to_string(),
-                    column: self.column(&annotations, name),
+                    column: column(
+                        annotations
+                            .iter()
+                            .find(|annotation| annotation.name == "Column")
+                            .map(|annotation| annotation.arguments),
+                        name,
+                    ),
                     stored,
                 })
             })

@@ -321,3 +321,96 @@ describe('layering the project ruleset over nitpicker', () => {
 `);
   });
 });
+
+describe('layering rules written in unusual forms', () => {
+  const ruleset = (rules: string) =>
+    `<ruleset name="r" xmlns="http://pmd.sourceforge.net/ruleset/2.0.0">${rules}</ruleset>`;
+
+  it('takes the project rule whole when only one of the two is a reference', () => {
+    const projectText = ruleset('<rule ref="rulesets/own.xml/OwnRule"/>');
+
+    expect(layer({ projectText }).project)
+      .toBe(`${HEADER}<ruleset name="r" xmlns="http://pmd.sourceforge.net/ruleset/2.0.0">
+  <rule ref="rulesets/own.xml/OwnRule"/>
+</ruleset>
+`);
+  });
+
+  it('keeps an exclusion the project adds to a rule and writes no empty properties', () => {
+    const projectText = ruleset(`<rule ref="category/java/design.xml/AvoidCatchingGenericException">
+<properties/><exclude name="Kept"/></rule>`);
+    const { project, nitpicker } = layer({ projectText });
+
+    expect(nitpicker)
+      .toBe(`${HEADER}<ruleset name="nitpicker" xmlns="http://pmd.sourceforge.net/ruleset/2.0.0">
+  <description>Nitpicker's PMD rules, without the rules the project's ruleset sets itself.</description>
+  <rule ref="/nitpicker/pmd-ruleset.xml">
+    <exclude name="AvoidCatchingGenericException"/>
+  </rule>
+</ruleset>
+`);
+    expect(project)
+      .toBe(`${HEADER}<ruleset name="r" xmlns="http://pmd.sourceforge.net/ruleset/2.0.0">
+  <rule ref="category/java/design.xml/AvoidCatchingGenericException">
+    <exclude name="Kept"/>
+  </rule>
+</ruleset>
+`);
+  });
+
+  it('overlays a main-only rule the project names on the main ruleset', () => {
+    const merged = layerPmdRulesets({
+      nitpickerPath: NITPICKER_PATH,
+      nitpickerText: NITPICKER,
+      testText: TESTS,
+      mainPath: '/nitpicker/main.xml',
+      mainText: ruleset('<rule ref="category/java/security.xml/HardCodedCryptoKey"/>'),
+      projectText: ruleset(
+        '<rule ref="category/java/security.xml/HardCodedCryptoKey"><priority>1</priority></rule>',
+      ),
+      projectWins: true,
+    });
+
+    expect(merged.overlaid).toEqual(['HardCodedCryptoKey']);
+    expect(merged.main)
+      .toBe(`${HEADER}<ruleset name="nitpicker-main-rules" xmlns="http://pmd.sourceforge.net/ruleset/2.0.0">
+  <description>Nitpicker's main-only PMD rules, with the project's settings over them.</description>
+  <rule ref="/nitpicker/main.xml">
+    <exclude name="HardCodedCryptoKey"/>
+  </rule>
+  <rule ref="category/java/security.xml/HardCodedCryptoKey">
+    <priority>1</priority>
+  </rule>
+</ruleset>
+`);
+  });
+
+  it('gives the assertion rule the helpers when nitpicker lists none yet', () => {
+    const { nitpicker } = layerPmdRulesets({
+      nitpickerPath: NITPICKER_PATH,
+      nitpickerText:
+        ruleset(`<rule ref="category/java/bestpractices.xml/UnitTestShouldIncludeAssert">
+<properties><property name="extraAssertMethodNames"/></properties></rule>`),
+      testText: TESTS,
+      mainPath: '/nitpicker/main.xml',
+      mainText: MAIN,
+      projectText: undefined,
+      projectWins: true,
+      assertionHelpers: ['expectOk'],
+    });
+
+    expect(nitpicker)
+      .toBe(`${HEADER}<ruleset name="nitpicker" xmlns="http://pmd.sourceforge.net/ruleset/2.0.0">
+  <description>Nitpicker's PMD rules, without the rules the project's ruleset sets itself.</description>
+  <rule ref="/nitpicker/pmd-ruleset.xml">
+    <exclude name="UnitTestShouldIncludeAssert"/>
+  </rule>
+  <rule ref="category/java/bestpractices.xml/UnitTestShouldIncludeAssert">
+    <properties>
+      <property name="extraAssertMethodNames" value="expectOk"/>
+    </properties>
+  </rule>
+</ruleset>
+`);
+  });
+});

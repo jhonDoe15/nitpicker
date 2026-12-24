@@ -22,10 +22,10 @@ function bindingsOf(text: string, name: string): Binding[] {
     .filter((match) => !NOT_TYPES.has(String(match[1])))
     .map((match) => {
       const after = text.slice(match.index + match[0].length).trimStart();
-      const array = (match[2] ?? '') !== '' || C_ARRAY.test(after);
+      const array = String(match[2]) !== '' || C_ARRAY.test(after);
       return {
         at: match.index,
-        type: `${String(match[1]).split('.').at(-1) ?? ''}${array ? '[]' : ''}`,
+        type: `${String(match[1]).replace(/^.*\./u, '')}${array ? '[]' : ''}`,
         initializer: after.startsWith('=') ? after.slice(1, after.indexOf(';')).trim() : undefined,
       };
     });

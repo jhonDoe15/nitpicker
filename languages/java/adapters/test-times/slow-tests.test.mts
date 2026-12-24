@@ -80,6 +80,10 @@ describe('readSlowTestFindings', () => {
     ]);
   });
 
+  it('reports nothing for a run that left no results', () => {
+    expect(findingsFor({ results: {} })).toEqual([]);
+  });
+
   it('keeps the slowest run of a rerun test and honours configured limits', () => {
     const findings = findingsFor({
       sources: { [ORDER_TEST]: ORDER_SOURCE },

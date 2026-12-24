@@ -11,6 +11,7 @@ import {
   wordPattern,
 } from './source-index.mts';
 import type { PathEdit, Source, Use } from './source-index.mts';
+import { captured } from '../shared/captured.mts';
 
 const NAMED_ARGUMENT = /^\w+\s*=(?!=)/u;
 const TARGET_HEAD = /^((?:(?:public|internal|private)\s+)?)fun\s+(\w+)\s*\(/gmu;
@@ -105,8 +106,8 @@ export function shapeOf(code: string, open: number): Shape | undefined {
   return call === null
     ? undefined
     : {
-        target: call[1] ?? '',
-        argumentText: call[2] ?? '',
+        target: captured(call, 1),
+        argumentText: captured(call, 2),
         names: names.map(String),
         types: texts.map(parameterType),
         returnType: signature.type,

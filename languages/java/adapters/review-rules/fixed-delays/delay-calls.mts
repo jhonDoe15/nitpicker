@@ -1,3 +1,5 @@
+import { textAt } from '../../reuse/source/jvm-members.mts';
+import { partnerAt } from '../max-value-sums/source/positions.mts';
 import { splitTopLevel } from '../max-value-sums/source/source-file.mts';
 import { evaluate } from './delay-constants.mts';
 import type { Constants } from './delay-constants.mts';
@@ -56,25 +58,29 @@ function sleepTimer(head: string, index: number): Timer | undefined {
   return { name: `TimeUnit.${unitName}.sleep`, open: openOf(index, timeUnit), unit, from: 0 };
 }
 
+type Head = { readonly head: string; readonly index: number; readonly before: string };
+
+function delayTimer({ head, index, before }: Head, kotlin: boolean): Timer | undefined {
+  const delay = DELAY.exec(head)?.[0];
+  return kotlin && delay !== undefined && before !== '.' && before !== 'fun'
+    ? { name: 'delay', open: openOf(index, delay), unit: 1, from: 0 }
+    : undefined;
+}
+
+function scheduleTimer({ head, index, before }: Head): Timer | undefined {
+  const [scheduled, scheduler = ''] = SCHEDULE.exec(head) ?? [];
+  return scheduled !== undefined && SCHEDULERS.has(scheduler) && before !== 'fun'
+    ? { name: scheduler, open: openOf(index, scheduled), unit: 1, from: 1 }
+    : undefined;
+}
+
 function timerAt(source: SourceFile, index: number): Timer | undefined {
   const head = source.tokens
     .slice(index, index + WINDOW)
     .map(({ text }) => text)
     .join(' ');
-  const before = source.tokens[index - 1]?.text ?? '';
-  const sleeping = sleepTimer(head, index);
-  if (sleeping !== undefined) {
-    return sleeping;
-  }
-  const delay = DELAY.exec(head)?.[0];
-  if (source.kotlin && delay !== undefined && before !== '.' && before !== 'fun') {
-    return { name: 'delay', open: openOf(index, delay), unit: 1, from: 0 };
-  }
-  const [scheduled, scheduler = ''] = SCHEDULE.exec(head) ?? [];
-  if (scheduled !== undefined && SCHEDULERS.has(scheduler) && before !== 'fun') {
-    return { name: scheduler, open: openOf(index, scheduled), unit: 1, from: 1 };
-  }
-  return undefined;
+  const found = { head, index, before: textAt(source.tokens, index - 1) };
+  return sleepTimer(head, index) ?? delayTimer(found, source.kotlin) ?? scheduleTimer(found);
 }
 
 function scheduleUnit(source: SourceFile, span: Span): number {
@@ -100,7 +106,7 @@ function delayOf(
   const name = firstConstant(source, constants, span);
   const value = name === undefined ? undefined : evaluate(source, constants, span);
   const unit = timer.name.startsWith('schedule')
-    ? scheduleUnit(source, { from: timer.open, to: source.partner[timer.open] ?? 0 })
+    ? scheduleUnit(source, { from: timer.open, to: partnerAt(source, timer.open) })
     : timer.unit;
   return name === undefined || value === undefined
     ? undefined
@@ -110,7 +116,7 @@ function delayOf(
 export function delayCalls(source: SourceFile, constants: Constants): DelayCall[] {
   return [...source.tokens.keys()].flatMap((index) => {
     const timer = timerAt(source, index);
-    const close = timer === undefined ? -1 : (source.partner[timer.open] ?? -1);
+    const close = timer === undefined ? -1 : partnerAt(source, timer.open);
     if (timer === undefined || close < 0) {
       return [];
     }

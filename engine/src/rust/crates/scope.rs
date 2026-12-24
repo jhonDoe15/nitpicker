@@ -24,6 +24,15 @@ pub struct Scope {
     pub imports: HashMap<String, Vec<String>>,
     /// The paths of `use path::*`.
     pub globs: Vec<Vec<String>>,
+    /// Every path a `use` in the scope names, `as _` ones and repeated names included.
+    pub used: Vec<Used>,
+    /// Whether the scope holds what may declare names that are not read: a macro call or a foreign block.
+    pub open: bool,
+}
+
+pub struct Used {
+    pub path: Vec<String>,
+    pub glob: bool,
 }
 
 /// The scope whose items `holder` holds: a `source_file`, the `declaration_list` of an inline module, or a block.
@@ -33,6 +42,10 @@ pub fn of(file: &SourceFile, holder: Node) -> Scope {
         match item.kind() {
             "use_declaration" => uses(&tokens(file.text_of(item)), &mut scope),
             "extern_crate_declaration" => extern_crate(&tokens(file.text_of(item)), &mut scope),
+            "macro_invocation" | "foreign_mod_item" => scope.open = true,
+            "expression_statement" if item.named_child(0).is_some_and(|inner| inner.kind() == "macro_invocation") => {
+                scope.open = true
+            }
             kind if ITEMS.contains(&kind) => {
                 if let Some(name) = item.child_by_field_name("name") {
                     scope.items.insert(plain(file.text_of(name)));
@@ -42,6 +55,13 @@ pub fn of(file: &SourceFile, holder: Node) -> Scope {
         }
     }
     scope
+}
+
+/// The paths one `use` declaration names.
+pub fn used(text: &str) -> Vec<Used> {
+    let mut scope = Scope::default();
+    uses(&tokens(text), &mut scope);
+    scope.used
 }
 
 /// A name without the `r#` of a raw identifier.
@@ -132,6 +152,7 @@ impl<'t> Reader<'t> {
                 }
                 Some(GLOB) => {
                     self.at += 1;
+                    scope.used.push(Used { path: path.clone(), glob: true });
                     scope.globs.push(path);
                     return;
                 }
@@ -154,6 +175,7 @@ impl<'t> Reader<'t> {
         if path.last().is_some_and(|last| last == SELF) {
             path.pop();
         }
+        scope.used.push(Used { path: path.clone(), glob: false });
         let mut name = path.last().cloned().unwrap_or_default();
         if self.peek() == Some("as") {
             self.at += 1;

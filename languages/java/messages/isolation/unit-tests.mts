@@ -32,7 +32,9 @@ const INTEGRATION_SOURCE_SET =
 function classNamesOf(file: string, text: string): string[] {
   const owner = PACKAGE.exec(text)?.[1];
   const simple = path.posix.basename(file).replace(/\.(?:java|kt)$/u, '');
-  const declared = [...blankLiterals(text).matchAll(DECLARED_CLASS)].map((match) => match[1] ?? '');
+  const declared = [...blankLiterals(text).matchAll(DECLARED_CLASS)].map((match) =>
+    String(match[1]),
+  );
   return [...new Set([simple, ...declared])].map((name) =>
     [owner, name].filter((part) => part !== undefined && part !== '').join('.'),
   );

@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { LintCompiler } from '../typed/lint-plan.mts';
+import { textOf } from '../../../../shared/values/readers.mts';
 
 const PAIRED_OPTIONS = new Set([
   '-Xmaxwarns',
@@ -103,6 +104,14 @@ export function targetRelease(compiler: LintCompiler): string {
   );
 }
 
+function levelOption(
+  args: readonly string[],
+  names: readonly string[],
+  value: string | undefined,
+): string[] {
+  return hasOption(args, names) ? [] : [textOf(names[0]), value ?? DEFAULT_LEVEL];
+}
+
 export function languageLevel(compiler: LintCompiler): string[] {
   if (compiler.release !== undefined) {
     return [RELEASE_FLAG, compiler.release];
@@ -110,15 +119,9 @@ export function languageLevel(compiler: LintCompiler): string[] {
   if (hasOption(compiler.args, [RELEASE_FLAG])) {
     return [];
   }
-  const source = hasOption(compiler.args, ['-source', '--source'])
-    ? undefined
-    : (compiler.source ?? DEFAULT_LEVEL);
-  const target = hasOption(compiler.args, [TARGET_FLAG, '--target'])
-    ? undefined
-    : (compiler.target ?? DEFAULT_LEVEL);
   return [
-    ...(source === undefined ? [] : ['-source', source]),
-    ...(target === undefined ? [] : [TARGET_FLAG, target]),
+    ...levelOption(compiler.args, ['-source', '--source'], compiler.source),
+    ...levelOption(compiler.args, [TARGET_FLAG, '--target'], compiler.target),
   ];
 }
 
@@ -127,7 +130,7 @@ const ESCAPES: Readonly<Record<string, string>> = { n: '\n', r: '\r', t: '\t', f
 function escapedStep(state: TokenState, char: string): TokenState {
   return /[\n\r]/u.test(char)
     ? { ...state, escape: false, continued: true }
-    : { ...state, escape: false, token: (state.token ?? '') + (ESCAPES[char] ?? char) };
+    : { ...state, escape: false, token: textOf(state.token) + (ESCAPES[char] ?? char) };
 }
 
 function quotedStep(state: TokenState, char: string): TokenState {
@@ -137,22 +140,14 @@ function quotedStep(state: TokenState, char: string): TokenState {
   if (char === state.quote) {
     return { ...state, quote: undefined };
   }
-  return { ...state, token: (state.token ?? '') + char };
+  return { ...state, token: textOf(state.token) + char };
 }
 
-function tokenStep(state: TokenState, char: string): TokenState {
-  if (state.comment) {
-    return /[\n\r]/u.test(char) ? { ...state, comment: false } : state;
-  }
-  if (state.escape) {
-    return escapedStep(state, char);
-  }
-  if (state.continued && /\s/u.test(char)) {
-    return state;
-  }
-  if (state.quote !== undefined) {
-    return quotedStep({ ...state, continued: false }, char);
-  }
+function commentStep(state: TokenState, char: string): TokenState {
+  return /[\n\r]/u.test(char) ? { ...state, comment: false } : state;
+}
+
+function plainStep(state: TokenState, char: string): TokenState {
   if (/\s/u.test(char)) {
     return state.token === undefined
       ? state
@@ -163,6 +158,20 @@ function tokenStep(state: TokenState, char: string): TokenState {
   }
   const token = state.token ?? '';
   return /["']/u.test(char) ? { ...state, token, quote: char } : { ...state, token: token + char };
+}
+
+function tokenStep(state: TokenState, char: string): TokenState {
+  if (state.comment) {
+    return commentStep(state, char);
+  }
+  if (state.escape) {
+    return escapedStep(state, char);
+  }
+  if (state.continued && /\s/u.test(char)) {
+    return state;
+  }
+  const next = { ...state, continued: false };
+  return state.quote === undefined ? plainStep(next, char) : quotedStep(next, char);
 }
 
 export function argumentFileToken(value: unknown): string {
