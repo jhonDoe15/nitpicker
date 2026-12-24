@@ -16,7 +16,7 @@ function skipMessage(contract: string, delegate: string, missing: string): strin
 }
 
 function namesOf(missing: readonly string[]): string {
-  const names = missing.map((key) => `\`${key.split('/')[0] ?? key}()\``).join(', ');
+  const names = missing.map((key) => `\`${key.slice(0, key.indexOf('/'))}()\``).join(', ');
   return `method${missing.length === 1 ? '' : 's'} ${names}`;
 }
 
