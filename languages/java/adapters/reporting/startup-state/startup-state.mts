@@ -37,11 +37,11 @@ function writtenAtStartup(finding: Finding, facts: StartupFacts): boolean {
 }
 
 /**
- * Drops the findings of the shared-state rules on state that only one-shot startup code writes
- * (see `startup-only.mts`): the startup ordering publishes it before any other thread reads it.
- * The facts are read from the sources of every module once per run, and only when some finding
- * needs them, so a caller in another module counts. Constructors are never startup code, so no
- * constructor rule is listed.
+ * Drops the findings of the shared-state rules on state that only one-shot startup code writes, and
+ * on writes that give a field the value the settings hold (see `startup-only.mts`). The facts are
+ * read from the sources of every module once per run, and only when some finding needs them, so a
+ * caller in another module counts. The one constructor that counts as startup code is a private
+ * one that only the static initialiser of its class runs.
  */
 export function withoutStartupOnlyState(
   findings: readonly unknown[],
