@@ -161,9 +161,24 @@ describe('spotbugsTask', () => {
     ],
     [{ spotbugsModule: { id: 'java' } }, undefined],
   ])('leaves a module with Kotlin sources to SpotBugs: %j', (kotlin, reason) => {
-    const { options } = spotbugsTask({}, { kotlin, classpaths: {}, projectRoot: '/repo' });
+    const environment = { JAVA_HOME: '/jdk' };
+    const { options } = spotbugsTask(
+      {},
+      { kotlin, classpaths: { mainCompile: ['/m2/a.jar'] }, projectRoot: '/repo', environment },
+    );
 
     expect(fieldOf(options, 'leftBecause')).toBe(reason);
+    expect(fieldOf(options, 'engine')).toEqual(
+      reason === undefined ? { compileClasspath: ['/m2/a.jar'], environment } : undefined,
+    );
+  });
+
+  it('gives SpotBugs no engine without an environment', () => {
+    const tasks = [undefined, null].map((environment) =>
+      spotbugsTask({}, { kotlin: {}, classpaths: {}, projectRoot: '/repo', environment }),
+    );
+
+    expect(tasks.map(({ options }) => fieldOf(options, 'engine'))).toEqual([undefined, undefined]);
   });
 });
 

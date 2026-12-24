@@ -14,12 +14,12 @@ const UNCAUGHT = /^Exception in thread "main" (?<type>[\w$.]+)(?:: (?<message>.*
 const CAUSE = /^\s*Caused by: (?<type>[\w$.]+)(?:: (?<message>.*))?$/u;
 const PKIX = /PKIX path building failed|unable to find valid certification path/u;
 const TLS_TYPE = /^(?:javax\.net\.ssl\.|sun\.security\.)/u;
+const DOWNLOAD_LINE = /^Downloading (?:from )?(?<url>https?:\/\/[^\s'"]+)/mu;
 const URL_ANNOUNCEMENTS = [
-  /^Downloading (?:from )?(?<url>https?:\/\/[^\s'"]+)/mu,
+  DOWNLOAD_LINE,
   /Downloading from (?<url>https?:\/\/[^\s'"]+)/u,
   /Server returned HTTP response code: \d+ for URL: (?<url>https?:\/\/[^\s'"]+)/u,
 ];
-const [DOWNLOAD_LINE] = URL_ANNOUNCEMENTS;
 const HTTP_STATUS = /^Server returned HTTP response code: (?<status>\d+) for URL: /u;
 const PROXY_REFUSAL = /^Unable to tunnel through proxy\./u;
 const TRAILING_PUNCTUATION = /[).,;:]+$/u;
@@ -49,13 +49,15 @@ export function wrapperDownloadMessage(
   }
   const thrown = thrownBy(lines.slice(start));
   const downloading =
-    DOWNLOAD_LINE?.test(output) === true ||
-    frame.test(output) ||
-    thrown[0]?.message.startsWith(DOWNLOAD_FROM) === true;
+    [DOWNLOAD_LINE, frame].some((sign) => sign.test(output)) || namesDownload(thrown);
   const reason = downloading ? reasonOf(thrown) : undefined;
   return reason === undefined
     ? undefined
     : couldNotDownload(build, { url: announcedUrl(output) ?? configuredUrl, reason });
+}
+
+function namesDownload([first]: readonly Thrown[]): boolean {
+  return first?.message.startsWith(DOWNLOAD_FROM) === true;
 }
 
 export function couldNotDownload(
@@ -85,9 +87,7 @@ function reasonOf(thrown: readonly Thrown[]): string | undefined {
   if (network !== undefined) {
     return network;
   }
-  return thrown[0]?.message.startsWith(DOWNLOAD_FROM) === true
-    ? `the download failed. ${CHECK_NETWORK}`
-    : undefined;
+  return namesDownload(thrown) ? `the download failed. ${CHECK_NETWORK}` : undefined;
 }
 
 function networkReason({ type, message }: Thrown): string | undefined {
@@ -97,10 +97,21 @@ function networkReason({ type, message }: Thrown): string | undefined {
   if (type.startsWith('javax.net.ssl.')) {
     return `TLS handshake failed${detailOf(message)}. ${CHECK_NETWORK}`;
   }
-  if (CONNECTION_TYPES.has(type) || (type === IO_EXCEPTION && PROXY_REFUSAL.test(message))) {
-    return `the connection failed${detailOf(message)}. ${CHECK_NETWORK}`;
+  if (CONNECTION_TYPES.has(type)) {
+    return connectionFailed(message);
   }
-  const status = type === IO_EXCEPTION ? HTTP_STATUS.exec(message)?.groups?.['status'] : undefined;
+  return type === IO_EXCEPTION ? answerReason(message) : undefined;
+}
+
+function connectionFailed(message: string): string {
+  return `the connection failed${detailOf(message)}. ${CHECK_NETWORK}`;
+}
+
+function answerReason(message: string): string | undefined {
+  if (PROXY_REFUSAL.test(message)) {
+    return connectionFailed(message);
+  }
+  const status = HTTP_STATUS.exec(message)?.groups?.['status'];
   return status === undefined
     ? undefined
     : `the server answered HTTP ${status}. Rerun later, or check the network and proxy settings.`;
