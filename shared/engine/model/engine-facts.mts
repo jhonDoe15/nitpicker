@@ -56,7 +56,10 @@ export function engineFacts(
 }
 
 export function notedFacts(
-  { step, command }: { readonly step: NoticeStep; readonly command: readonly string[] },
+  {
+    step,
+    command,
+  }: { readonly step: NoticeStep; readonly command: readonly [string, ...string[]] },
   request: EngineFactsRequest,
   hooks: EngineHooks = {},
 ): unknown {
@@ -64,7 +67,7 @@ export function notedFacts(
   if (ended === NOT_FOUND) {
     noteMissingEngine(step);
   } else if (value === undefined) {
-    noteFailedEngine(step, command[0] ?? '', ended);
+    noteFailedEngine(step, command[0], ended);
   }
   return value;
 }

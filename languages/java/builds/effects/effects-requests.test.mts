@@ -167,6 +167,17 @@ describe('awaitSessionEffects when a finished build gives up', () => {
     expect(awaitSessionEffects(session, modules, 50)).toBe(false);
     expect(existsSync(session)).toBe(false);
   });
+
+  it('keeps the folder of a session that answered and is still ending', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: NOW });
+    const { session } = setup();
+    writeFileSync(path.join(session, 'session.json'), JSON.stringify({ pid: process.pid }));
+    writeFileSync(path.join(session, 'alive'), String(NOW));
+    writeFileSync(path.join(session, 'finish'), '');
+
+    expect(awaitSessionEffects(session, [])).toBe(true);
+    expect(existsSync(session)).toBe(true);
+  });
 });
 
 describe('startGradleEffects with an engine session', () => {

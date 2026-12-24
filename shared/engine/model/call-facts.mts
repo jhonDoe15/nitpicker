@@ -36,7 +36,7 @@ export function callRows(
   }
   const work = mkdtempSync(path.join(tmpdir(), 'nitpicker-call-facts-'));
   try {
-    const command = ['call-sites'];
+    const command: [string, ...string[]] = ['call-sites'];
     for (const [flag, text] of [
       ['--tests', tests.join('\n')],
       ['--entries', entries.join('\n')],

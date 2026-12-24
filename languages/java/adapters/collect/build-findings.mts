@@ -232,7 +232,7 @@ export function buildFindings(
     return {
       ...value,
       findings: [...value.findings, ...failures],
-      runNotes: [...(value.runNotes ?? []), ...runNotes],
+      runNotes: [...value.runNotes, ...runNotes],
     };
   } finally {
     stopReuseAhead();

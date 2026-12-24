@@ -35,7 +35,7 @@ export function modelDepth(
   const files = request.files.map((file) => path.posix.normalize(file.replaceAll('\\', '/')));
   const work = mkdtempSync(path.join(tmpdir(), 'nitpicker-model-packages-'));
   try {
-    const command = ['context', '--language', language];
+    const command: [string, ...string[]] = ['context', '--language', language];
     if (packages.length > 0) {
       const listed = path.join(work, 'packages.json');
       writeFileSync(listed, JSON.stringify(packages));
