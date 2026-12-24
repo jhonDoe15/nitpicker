@@ -17,10 +17,10 @@ const SYMBOLS: Readonly<Record<string, Range>> = {
   '?': [0, 1],
 };
 const BRACES = /^\{(\d+)(,(\d*))?\}/u;
-const OPEN_SOURCE = String.raw`\((?:\?(?::|=|!|<=|<!|<\w+>|P<\w+>|[imsuUd-]+:))?`;
+const OPEN_SOURCE = String.raw`\((?:\?(?::|=|!|<=|<!|<\w+>|P<\w+>|[imsuxUaLd-]+:))?`;
 const QUANTIFIER_SOURCE = String.raw`(?:[*+?]|\{\d+(?:,\d*)?\})[?+]?`;
-const FLAGS_SOURCE = String.raw`\(\?[imsuUd-]+\)`;
-const ESCAPE_SOURCE = String.raw`\\(?:[pPN]\{[^}]*\}|[pP][A-Za-z]|x\{[\dA-Fa-f]+\}|x[\dA-Fa-f]{2}|u\{[\dA-Fa-f]+\}|u[\dA-Fa-f]{4}|c[\s\S]|0[0-7]{1,3}|[\s\S])`;
+const FLAGS_SOURCE = String.raw`\(\?[imsuxUaLd-]+\)`;
+const ESCAPE_SOURCE = String.raw`\\(?:[pPN]\{[A-Za-z][^}]*\}|[pP][A-Za-z]|x\{[\dA-Fa-f]+\}|x[\dA-Fa-f]{2}|U[\dA-Fa-f]{8}|u[\dA-Fa-f]{4}|c[\s\S]|0(?:[0-3][0-7]{2}|[0-7]{1,2})|[\s\S])`;
 const CLASS_SOURCE = String.raw`\[\^?\]?(?:\\[\s\S]|[^\]\\])*\]`;
 const TOKEN_SOURCES = [
   QUANTIFIER_SOURCE,
@@ -35,9 +35,11 @@ const TOKEN_SOURCES = [
 const TOKEN = new RegExp(TOKEN_SOURCES.join('|'), 'gu');
 const QUANTIFIER = new RegExp(`^${QUANTIFIER_SOURCE}$`, 'u');
 const LOOKAROUND = /^\(\?(?:=|!|<=|<!)/u;
-const ZERO_WIDTH = /^(?:[$^]|\\[bBAzZ]|\(\?[imsuUd-]+\))$/u;
+const ZERO_WIDTH = /^(?:[$^]|\\[bBAzZ]|\(\?[imsuxUaLd-]+\))$/u;
 const START = /^(?:\^|\\A)/u;
 const END = /(?:[^\\]|^)\$$|\\[zZ]$/u;
+
+const SPACED_FLAG = /\(\?[imsuUaLd]*x[imsuxUaLd]*[-:)]/u;
 
 function product(left: number, right: number): number {
   return left === 0 || right === 0 ? 0 : left * right;
@@ -130,7 +132,7 @@ export function patternLength(
   { implicitAnchors }: { implicitAnchors: boolean } = { implicitAnchors: false },
 ): LengthRange | undefined {
   const text = implicitAnchors ? `^${source}$` : source;
-  if (!(START.test(text) && END.test(text))) {
+  if (!(START.test(text) && END.test(text)) || SPACED_FLAG.test(text)) {
     return undefined;
   }
   const root = newFrame();

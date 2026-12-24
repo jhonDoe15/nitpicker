@@ -27,21 +27,27 @@ const DEPENDENCY_SECTIONS = [
 ];
 const PUBLISHED_ENTRY_FIELDS = ['main', 'module', 'exports', 'bin'];
 const SCRIPTS_FOLDER = 'scripts/';
-const MAY_PUBLISH_SCRIPTS = /^(?:\.\/|\/)?(?:scripts(?:\/|$)|[*{[?]|\.?$)/u;
+const MAY_PUBLISH_SCRIPTS = /^(?:\.\/|\/)?(?:scripts(?:\/|$)|(?!!)[^/]*[*{[?]|\.?$)/u;
+const RUN_WHERE_INSTALLED = ['start', 'preinstall', 'install', 'postinstall'];
 const BUNDLER_CONFIG =
   /^(?:vite|webpack|next|rsbuild|rspack|astro|nuxt|svelte|remix|vue)\.config\./u;
 const BUNDLER_PROJECT_FILES = new Set(['.parcelrc', 'angular.json']);
 const BUNDLER_COMMAND =
   /(?:^|[\s;&|])(?:vite|webpack|next|rsbuild|rspack|parcel|astro|nuxt|ng|react-scripts|vue-cli-service)(?:\s|$)/u;
 
+function namesScripts(value: unknown): boolean {
+  return /\bscripts\b/u.test(JSON.stringify(value ?? null));
+}
+
 function leavesScriptsOut(manifest: ManifestObject): boolean {
-  const { files } = manifest;
+  const { files, scripts } = manifest;
+  const commands = isObjectValue(scripts) ? scripts : {};
   return (
+    manifest['private'] !== true &&
     Array.isArray(files) &&
     !files.some((entry) => MAY_PUBLISH_SCRIPTS.test(String(entry))) &&
-    !PUBLISHED_ENTRY_FIELDS.some((field) =>
-      JSON.stringify(manifest[field] ?? null).includes(SCRIPTS_FOLDER),
-    )
+    ![...PUBLISHED_ENTRY_FIELDS, 'directories'].some((field) => namesScripts(manifest[field])) &&
+    !RUN_WHERE_INSTALLED.some((name) => String(commands[name]).includes(SCRIPTS_FOLDER))
   );
 }
 

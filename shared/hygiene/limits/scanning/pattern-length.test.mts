@@ -11,7 +11,15 @@ describe('the length a pattern allows', () => {
     [String.raw`^(?i)ab$`, 2, 2],
     [String.raw`^(?i:ab){2}$`, 4, 4],
     [String.raw`^a\.\d{2}$`, 4, 4],
+    [String.raw`^\U0001F600$`, 1, 1],
+    [String.raw`^\0477$`, 2, 2],
+    [String.raw`^\p{3}$`, 3, 3],
+    [String.raw`^(?a)ab$`, 2, 2],
   ])('counts %s as %i to %i characters', (pattern, min, max) => {
     expect(patternLength(pattern)).toEqual({ min, max });
+  });
+
+  it('gives no length for a pattern whose spaces are ignored', () => {
+    expect(patternLength('^(?x)a b$')).toBeUndefined();
   });
 });

@@ -63,12 +63,16 @@ function publishing(name: string, manifest: Record<string, unknown>) {
   return path.join(source, '../../../scripts/seed.ts');
 }
 
-const leftOut = publishing('left-out', { files: ['dist', '!dist/test'] });
+const leftOut = publishing('left-out', { files: ['dist', '!**/test'] });
 const publishedScripts = [
   publishing('lists-scripts', { files: ['dist', 'scripts'] }),
   publishing('lists-everything', { files: ['**/*.js'] }),
   publishing('runs-a-script', { files: ['dist'], bin: './scripts/seed.js' }),
   publishing('lists-nothing', {}),
+  publishing('lists-a-glob', { files: ['s*/**'] }),
+  publishing('bin-folder', { files: ['dist'], directories: { bin: 'scripts' } }),
+  publishing('private-app', { files: ['dist'], private: true }),
+  publishing('starts-a-script', { files: ['dist'], scripts: { start: 'node scripts/seed.js' } }),
 ];
 
 const scriptedApp = project(
