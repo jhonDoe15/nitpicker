@@ -18,6 +18,8 @@ pub struct Crate {
 }
 
 pub struct Module {
+    /// The file that holds the module: its own, or for an inline module the one it is written in.
+    pub file: PathBuf,
     pub scope: Arc<Scope>,
     children: HashMap<String, Child>,
 }
@@ -116,7 +118,7 @@ fn summary(source: &SourceFile, holder: Node, folders: &Folders) -> Module {
             children.entry(name).or_insert(child);
         }
     }
-    Module { scope: Arc::new(scope::of(source, holder)), children }
+    Module { file: normal(Path::new(&source.path)), scope: Arc::new(scope::of(source, holder)), children }
 }
 
 /// The file `mod name;` loads: the `#[path]` one, else `name.rs` or `name/mod.rs`, whichever exists.

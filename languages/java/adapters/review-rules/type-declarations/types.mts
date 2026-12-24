@@ -70,7 +70,7 @@ export function sameSignature(left: MethodDecl, right: MethodDecl): boolean {
     left.name === right.name &&
     left.params.length === right.params.length &&
     left.paramTypes.every((type, at) => {
-      const other = right.paramTypes[at] ?? '?';
+      const other = String(right.paramTypes[at]);
       return type === other || !PLAIN_TYPES.has(type) || !PLAIN_TYPES.has(other);
     })
   );

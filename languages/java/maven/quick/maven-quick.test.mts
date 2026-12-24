@@ -249,3 +249,24 @@ describe('the Maven build in a quick run', () => {
     }).not.toThrow();
   });
 });
+
+describe('a run without mutation testing', () => {
+  it('writes the coverage report and starts no mutation run', () => {
+    const reportDir = mkdtempSync(path.join(tmpdir(), 'nitpicker-maven-no-mutation-'));
+    roots.push(reportDir);
+    const spawn = () => {
+      throw new Error('no tool may run');
+    };
+    const module = {
+      basedir: reportDir,
+      coordinates: 'demo:app',
+      buildDirectory: path.join(reportDir, 'target'),
+      outputDirectory: path.join(reportDir, 'target/classes'),
+      sourceRoots: [],
+    };
+
+    runCoverageTools({ mutationOff: true, spawn, module, reportDir, classpaths: {}, since: 0 });
+
+    expect(readdirSync(reportDir).sort()).toEqual(['jacoco.xml']);
+  });
+});

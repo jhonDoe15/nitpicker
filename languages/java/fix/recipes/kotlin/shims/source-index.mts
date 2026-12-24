@@ -132,11 +132,11 @@ export function declarationSpan(
   end: number,
 ): { start: number; end: number } | undefined {
   const lineStart = text.lastIndexOf('\n', start - 1) + 1;
-  const above =
-    text
-      .slice(0, Math.max(0, lineStart - 1))
-      .split('\n')
-      .at(-1) ?? '';
+  const above = text
+    .slice(0, Math.max(0, lineStart - 1))
+    .split('\n')
+    .slice(-1)
+    .join('');
   const removal = removalSpan(text, start, end);
   const comment = scanned.comments.find(
     (entry) => entry.kind !== 'line' && text.slice(entry.end, removal.start).trim() === '',

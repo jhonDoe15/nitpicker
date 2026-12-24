@@ -1,5 +1,5 @@
 import { textAt } from '../../../reuse/source/jvm-members.mts';
-import { forward } from '../source/source-file.mts';
+import { topLevelIndexes } from '../source/walk.mts';
 import type {
   CarrierState,
   Context,
@@ -63,18 +63,24 @@ function qualifierOf(parts: readonly string[]): string {
   return parts.slice(0, -1).every((part) => /^[A-Z]/u.test(part)) ? 'type' : MEMBER;
 }
 
+type Named = Pick<Ref, 'name' | 'callee' | 'qualifier'>;
+
+function namedBy(parts: readonly string[], accessor: boolean): Named {
+  const last = parts.reduce((_, part) => part, '');
+  return accessor
+    ? { name: accessorName(last), callee: last, qualifier: MEMBER }
+    : { name: last, callee: '', qualifier: qualifierOf(parts) };
+}
+
 export function refAt(source: SourceFile, index: number): Ref | undefined {
   const { tokens } = source;
   const { parts, at } = chainAt(tokens, index);
-  const accessor = tokens[at]?.text === '(' && tokens[at + 1]?.text === ')';
+  const accessor = textAt(tokens, at) === '(' && textAt(tokens, at + 1) === ')';
   if (parts.length === 0 || (!accessor && NOT_A_REFERENCE.has(textAt(tokens, at)))) {
     return undefined;
   }
-  const callee = parts.reduce((_, part) => part, '');
   return {
-    name: accessor ? accessorName(callee) : callee,
-    callee: accessor ? callee : '',
-    qualifier: accessor ? MEMBER : qualifierOf(parts),
+    ...namedBy(parts, accessor),
     max: MAX_NAMES.get(parts.join('.')),
     start: index,
     end: at + (accessor ? 2 : 0),
@@ -98,18 +104,20 @@ const NOT_A_TYPE = new Set([
 ]);
 const KOTLIN_DECLARES = new Set(['val', 'var']);
 
-function declaresAt({ tokens, kotlin }: SourceFile, index: number): boolean {
-  const before = tokens[index - 1];
-  if (before === undefined || tokens[index]?.kind !== 'identifier') {
-    return false;
+function follows({ tokens }: SourceFile, index: number): boolean {
+  const before = textAt(tokens, index - 1);
+  const named = tokens[index - 1]?.kind === 'identifier' && !NOT_A_TYPE.has(before);
+  const generic = before === '>' && textAt(tokens, index + 1) === '=';
+  return (named || generic) && textAt(tokens, index - 2) !== '.';
+}
+
+function declaresAt(source: SourceFile, index: number): boolean {
+  const before = textAt(source.tokens, index - 1);
+  if (source.kotlin) {
+    return KOTLIN_DECLARES.has(before);
   }
-  if (kotlin) {
-    return KOTLIN_DECLARES.has(before.text);
-  }
-  const named = before.kind === 'identifier' && !NOT_A_TYPE.has(before.text);
-  const generic = before.text === '>' && tokens[index + 1]?.text === '=';
-  const array = before.text === ']' && tokens[index - 2]?.text === '[';
-  return array || ((named || generic) && tokens[index - 2]?.text !== '.');
+  const array = before === ']' && textAt(source.tokens, index - 2) === '[';
+  return array || follows(source, index);
 }
 
 function declaresLocal(source: SourceFile, frame: Frame, name: string): boolean {
@@ -132,11 +140,39 @@ function declaredInFile(
     : undefined;
 }
 
-export function lookup(
+function frameKind(
   state: CarrierState,
-  { source, frame }: Context,
-  ref: Ref,
+  frame: Frame | undefined,
+  key: string,
 ): NumberKind | undefined {
+  return frame === undefined ? undefined : state.frames.get(frame)?.get(key);
+}
+
+function isShadowed({ source, frame }: Context, name: string): boolean {
+  return (
+    frame !== undefined &&
+    (frame.params.some((param) => param.name === name) || declaresLocal(source, frame, name))
+  );
+}
+
+function unqualified(
+  state: CarrierState,
+  context: Context,
+  { name, qualifier }: Ref,
+): NumberKind | undefined {
+  const { source, frame } = context;
+  const own = state.files.get(source.file)?.get(name);
+  if (qualifier === 'this') {
+    return own;
+  }
+  const local = frameKind(state, frame, name);
+  if (local !== undefined || isShadowed(context, name)) {
+    return local;
+  }
+  return own ?? (source.kotlin ? state.topLevel.get(name) : undefined);
+}
+
+export function lookup(state: CarrierState, context: Context, ref: Ref): NumberKind | undefined {
   if (ref.max !== undefined) {
     return ref.max;
   }
@@ -144,21 +180,10 @@ export function lookup(
     return state.fields.get(ref.name);
   }
   if (ref.qualifier === MEMBER) {
-    const paged = frame === undefined ? undefined : state.frames.get(frame)?.get(`.${ref.name}`);
-    return paged ?? declaredInFile(state, source, ref);
+    const paged = frameKind(state, context.frame, `.${ref.name}`);
+    return paged ?? declaredInFile(state, context.source, ref);
   }
-  const own = state.files.get(source.file)?.get(ref.name);
-  if (ref.qualifier === 'this') {
-    return own;
-  }
-  const local = frame === undefined ? undefined : state.frames.get(frame)?.get(ref.name);
-  const shadowed =
-    frame !== undefined &&
-    (frame.params.some(({ name }) => name === ref.name) || declaresLocal(source, frame, ref.name));
-  if (local !== undefined || shadowed) {
-    return local;
-  }
-  return own ?? (source.kotlin ? state.topLevel.get(ref.name) : undefined);
+  return unqualified(state, context, ref);
 }
 
 function plainKind(
@@ -175,22 +200,15 @@ function plainKind(
   return ref !== undefined && ref.end === to ? lookup(state, context, ref) : undefined;
 }
 
-function branchesOf(source: SourceFile, { from, to }: Span): Span[] {
-  let question = -1;
-  let colon = -1;
-  for (const { index } of forward(source, from)) {
-    const text = source.tokens[index]?.text;
-    if (index >= to) {
-      break;
-    }
-    question = text === '?' && question === -1 ? index : question;
-    colon = text === ':' && question !== -1 && colon === -1 ? index : colon;
-  }
-  return colon === -1
+function branchesOf(source: SourceFile, span: Span): Span[] {
+  const top = [...topLevelIndexes(source, span)];
+  const question = top.find((index) => textAt(source.tokens, index) === '?') ?? span.to;
+  const colon = top.find((index) => index > question && textAt(source.tokens, index) === ':');
+  return colon === undefined
     ? []
     : [
         { from: question + 1, to: colon },
-        { from: colon + 1, to },
+        { from: colon + 1, to: span.to },
       ];
 }
 

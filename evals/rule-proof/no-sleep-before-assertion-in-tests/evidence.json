@@ -1,0 +1,222 @@
+{
+  "id": "no-sleep-before-assertion-in-tests",
+  "comparedWith": "every other engine rule",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 19,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "vector-elasticsearch-refresh",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "faca70991eff",
+          "rule": "no-sleep-before-assertion-in-tests",
+          "file": "src/sinks/elasticsearch.rs",
+          "line": 111,
+          "message": "This test waits a fixed time and then asserts, so it fails on a slow machine. Wait for the thing itself: join the task, read from a channel, or poll with a deadline.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "crates-io-rate-limit",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "2c6e55d32a6c",
+          "rule": "no-sleep-before-assertion-in-tests",
+          "file": "src/tests/krate/publish/rate_limit.rs",
+          "line": 297,
+          "message": "This test waits a fixed time and then asserts, so it fails on a slow machine. Wait for the thing itself: join the task, read from a channel, or poll with a deadline.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "atuin-daemon-interrupt",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "317528abf3d2",
+          "rule": "no-sleep-before-assertion-in-tests",
+          "file": "crates/atuin-daemon/tests/interrupt.rs",
+          "line": 219,
+          "message": "This test waits a fixed time and then asserts, so it fails on a slow machine. Wait for the thing itself: join the task, read from a channel, or poll with a deadline.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "vector-loki-and-reflector",
+      "kind": "sample",
+      "total": 16,
+      "findings": [
+        {
+          "key": "ba88dcd92429",
+          "rule": "no-sleep-before-assertion-in-tests",
+          "file": "src/kubernetes/reflector.rs",
+          "line": 163,
+          "message": "This test waits a fixed time and then asserts, so it fails on a slow machine. Wait for the thing itself: join the task, read from a channel, or poll with a deadline.",
+          "verdict": "true"
+        },
+        {
+          "key": "0bc97c9d1e9a",
+          "rule": "no-sleep-before-assertion-in-tests",
+          "file": "src/kubernetes/reflector.rs",
+          "line": 193,
+          "message": "This test waits a fixed time and then asserts, so it fails on a slow machine. Wait for the thing itself: join the task, read from a channel, or poll with a deadline.",
+          "verdict": "true"
+        },
+        {
+          "key": "7b02d6dcc0cd",
+          "rule": "no-sleep-before-assertion-in-tests",
+          "file": "src/kubernetes/reflector.rs",
+          "line": 196,
+          "message": "This test waits a fixed time and then asserts, so it fails on a slow machine. Wait for the thing itself: join the task, read from a channel, or poll with a deadline.",
+          "verdict": "true"
+        },
+        {
+          "key": "aefcaae59ba3",
+          "rule": "no-sleep-before-assertion-in-tests",
+          "file": "src/kubernetes/reflector.rs",
+          "line": 229,
+          "message": "This test waits a fixed time and then asserts, so it fails on a slow machine. Wait for the thing itself: join the task, read from a channel, or poll with a deadline.",
+          "verdict": "true"
+        },
+        {
+          "key": "cf82da18cfca",
+          "rule": "no-sleep-before-assertion-in-tests",
+          "file": "src/kubernetes/reflector.rs",
+          "line": 232,
+          "message": "This test waits a fixed time and then asserts, so it fails on a slow machine. Wait for the thing itself: join the task, read from a channel, or poll with a deadline.",
+          "verdict": "true"
+        },
+        {
+          "key": "b3a1a410f187",
+          "rule": "no-sleep-before-assertion-in-tests",
+          "file": "src/sinks/loki/integration_tests.rs",
+          "line": 150,
+          "message": "This test waits a fixed time and then asserts, so it fails on a slow machine. Wait for the thing itself: join the task, read from a channel, or poll with a deadline.",
+          "verdict": "true"
+        },
+        {
+          "key": "dc8a5ea79a5b",
+          "rule": "no-sleep-before-assertion-in-tests",
+          "file": "src/sinks/loki/integration_tests.rs",
+          "line": 178,
+          "message": "This test waits a fixed time and then asserts, so it fails on a slow machine. Wait for the thing itself: join the task, read from a channel, or poll with a deadline.",
+          "verdict": "true"
+        },
+        {
+          "key": "bb3d86ae263a",
+          "rule": "no-sleep-before-assertion-in-tests",
+          "file": "src/sinks/loki/integration_tests.rs",
+          "line": 201,
+          "message": "This test waits a fixed time and then asserts, so it fails on a slow machine. Wait for the thing itself: join the task, read from a channel, or poll with a deadline.",
+          "verdict": "true"
+        },
+        {
+          "key": "8c134277dadb",
+          "rule": "no-sleep-before-assertion-in-tests",
+          "file": "src/sinks/loki/integration_tests.rs",
+          "line": 233,
+          "message": "This test waits a fixed time and then asserts, so it fails on a slow machine. Wait for the thing itself: join the task, read from a channel, or poll with a deadline.",
+          "verdict": "true"
+        },
+        {
+          "key": "77779db444be",
+          "rule": "no-sleep-before-assertion-in-tests",
+          "file": "src/sinks/loki/integration_tests.rs",
+          "line": 251,
+          "message": "This test waits a fixed time and then asserts, so it fails on a slow machine. Wait for the thing itself: join the task, read from a channel, or poll with a deadline.",
+          "verdict": "true"
+        },
+        {
+          "key": "45a0d64c2cc1",
+          "rule": "no-sleep-before-assertion-in-tests",
+          "file": "src/sinks/loki/integration_tests.rs",
+          "line": 269,
+          "message": "This test waits a fixed time and then asserts, so it fails on a slow machine. Wait for the thing itself: join the task, read from a channel, or poll with a deadline.",
+          "verdict": "true"
+        },
+        {
+          "key": "a7a957171a1d",
+          "rule": "no-sleep-before-assertion-in-tests",
+          "file": "src/sinks/loki/integration_tests.rs",
+          "line": 295,
+          "message": "This test waits a fixed time and then asserts, so it fails on a slow machine. Wait for the thing itself: join the task, read from a channel, or poll with a deadline.",
+          "verdict": "true"
+        },
+        {
+          "key": "9d67036974a4",
+          "rule": "no-sleep-before-assertion-in-tests",
+          "file": "src/sinks/loki/integration_tests.rs",
+          "line": 314,
+          "message": "This test waits a fixed time and then asserts, so it fails on a slow machine. Wait for the thing itself: join the task, read from a channel, or poll with a deadline.",
+          "verdict": "true"
+        },
+        {
+          "key": "cf9da5fd0379",
+          "rule": "no-sleep-before-assertion-in-tests",
+          "file": "src/sinks/loki/integration_tests.rs",
+          "line": 357,
+          "message": "This test waits a fixed time and then asserts, so it fails on a slow machine. Wait for the thing itself: join the task, read from a channel, or poll with a deadline.",
+          "verdict": "true"
+        },
+        {
+          "key": "36ee61eb1a1d",
+          "rule": "no-sleep-before-assertion-in-tests",
+          "file": "src/sinks/loki/integration_tests.rs",
+          "line": 418,
+          "message": "This test waits a fixed time and then asserts, so it fails on a slow machine. Wait for the thing itself: join the task, read from a channel, or poll with a deadline.",
+          "verdict": "true"
+        },
+        {
+          "key": "815b400ca1c2",
+          "rule": "no-sleep-before-assertion-in-tests",
+          "file": "src/sinks/loki/integration_tests.rs",
+          "line": 472,
+          "message": "This test waits a fixed time and then asserts, so it fails on a slow machine. Wait for the thing itself: join the task, read from a channel, or poll with a deadline.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

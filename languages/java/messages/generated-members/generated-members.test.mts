@@ -325,3 +325,18 @@ describe('generated equals that skips the superclass', () => {
     expect(reported([base, child, config], SKIPPED_SUPER_RULE)).toEqual([]);
   });
 });
+
+describe('generated members in the default package', () => {
+  it('follows a cycle between classes without a package, written with the lombok prefix', () => {
+    const files = {
+      'src/main/java/Order.java': '@lombok.Data\npublic class Order {\n  private Item item;\n}\n',
+      'src/main/java/Item.java': '@lombok.Data\npublic class Item {\n  private Order order;\n}\n',
+      'src/main/java/Broken.java': '{ run(); }\n',
+    };
+    const findings = withGeneratedMembers(candidates(files, MEMBER_CYCLE_RULE, FIELD), {
+      projectRoot: project(files),
+    });
+
+    expect(summary(findings)).toEqual(['Order.java:3']);
+  });
+});

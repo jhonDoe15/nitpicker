@@ -130,3 +130,71 @@ describe('loggedValues', () => {
     expect(loggedValues({ view, isEnum }, 900)).toBe('unknown');
   });
 });
+
+const EDGES = `package lab;
+class Edges {
+  void values(int[] counts, String... parts) {
+    log.info("counts {}", counts);
+    log.info("parts {}", parts);
+  }
+
+  void locals(List<String> rows, Object raw) {
+    var started = Instant.now();
+    log.info("started {}", started);
+    var computed = rows.get(0);
+    log.info("computed {}", computed);
+    for (var item : rows) {
+      log.info("item {}", item);
+    }
+    log.info("thrown {}", raw.getMessage());
+    log.info("stringed {}", raw.toString());
+    Long count = 1L;
+    log.info("text {}", count.toString());
+    log.info("comment {}", /* started */ this.started);
+  }
+
+  void open(String payload) {
+    try (var reader = open(payload)) {
+      reader.readValue(payload);
+    } catch (Exception e) {
+      log.warn("resource {}", e.getMessage());
+    }
+    try (var reader = open(payload)) {
+      reader.save();
+    } catch (java.lang.Exception e) {
+      log.warn("saved {}", e.getMessage());
+    }
+  }
+}
+`;
+
+describe('loggedValues on locals and resources', () => {
+  const edges = sourceView(EDGES);
+  const valueAt = (needle: string): string =>
+    loggedValues(
+      { view: edges, isEnum },
+      EDGES.split('\n').findIndex((line) => line.includes(needle)) + 1,
+    );
+
+  it.each([
+    ['counts {}', 'unknown'],
+    ['parts {}', 'unknown'],
+    ['started {}', 'safe'],
+    ['computed {}', 'unknown'],
+    ['item {}', 'unknown'],
+    ['thrown {}', 'unknown'],
+    ['stringed {}', 'unknown'],
+    ['text {}', 'safe'],
+    ['comment {}', 'unknown'],
+    ['resource {}', 'unknown'],
+    ['saved {}', 'messages'],
+  ])('reads the line with %s as %s', (needle, logged) => {
+    expect(valueAt(needle)).toBe(logged);
+  });
+
+  it('answers unknown for a log call that is never closed', () => {
+    const open = sourceView('class A {\n  void f(Long id) {\n    log.info("id {}", id\n  }\n}\n');
+
+    expect(loggedValues({ view: open, isEnum }, 3)).toBe('unknown');
+  });
+});

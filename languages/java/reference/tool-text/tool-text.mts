@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { readPinnedTools } from '../../catalog/java-build.mts';
 import { TOOL_TIMEOUT_MS } from '../../../../shared/processes/deadlines.mts';
 import type { ToolText, ToolTextRules, ToolTextTool } from '../typed/tool-text-types.mts';
+import { required } from '../../../../shared/logic/typed/term-parts.mts';
 
 const EXTRACTOR = fileURLToPath(new URL('./ToolText.java', import.meta.url));
 const MAXIMUM_OUTPUT = 64 * 1024 * 1024;
@@ -21,7 +22,7 @@ type Artifact = readonly [
 ];
 type ToolSpec = {
   version: (pins: Pins) => string;
-  artifacts: (pins: Pins) => Artifact[];
+  artifacts: (pins: Pins) => [Artifact, ...Artifact[]];
   jarArgument?: Optional<boolean>;
   transitive?: Optional<boolean>;
 };
@@ -32,7 +33,7 @@ const parseToolText: (text: string) => ToolText<unknown> = JSON.parse;
 const parseExtracted: (text: string) => unknown = JSON.parse;
 
 function pin(pins: Pins, name: string): string {
-  return pins[name] ?? '';
+  return required(pins[name], `pinned version of ${name}`);
 }
 
 const TOOLS: Record<string, ToolSpec> = {
@@ -134,8 +135,8 @@ function extract(tool: string, work: string, { maven, java }: Extractor): unknow
     ...(transitive ? [] : ['-DexcludeTransitive=true']),
   ]);
   const jars = readdirSync(library).map((name) => path.join(library, name));
-  const [, artifactId] = artifacts(pinned)[0] ?? [];
-  const main = jars.find((jar) => path.basename(jar).startsWith(`${artifactId ?? ''}-`));
+  const [[, artifactId]] = artifacts(pinned);
+  const main = jars.find((jar) => path.basename(jar).startsWith(`${artifactId}-`));
   return parseExtracted(
     run(java, [
       '-Dstdout.encoding=UTF-8',

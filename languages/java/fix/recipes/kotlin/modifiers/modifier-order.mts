@@ -34,7 +34,7 @@ const RUN = new RegExp(
 function sorted(run: string): string | undefined {
   const pieces = run.split(/(\s+)/u);
   const words = pieces.filter((_, index) => index % 2 === 0);
-  const ordered = words.toSorted((left, right) => (RANK.get(left) ?? 0) - (RANK.get(right) ?? 0));
+  const ordered = words.toSorted((left, right) => Number(RANK.get(left)) - Number(RANK.get(right)));
   return words.every((word, index) => word === ordered[index])
     ? undefined
     : pieces.map((piece, index) => (index % 2 === 0 ? ordered[index / 2] : piece)).join('');

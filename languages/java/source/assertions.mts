@@ -11,11 +11,11 @@ const VOCABULARY =
 export function calledNames(body: string, language = 'java'): string[] {
   if (language === KOTLIN) {
     return [
-      ...[...body.matchAll(KOTLIN_CALLED)].map((match) => match[1] ?? ''),
-      ...[...body.matchAll(INFIX)].map((match) => match[1] ?? ''),
+      ...[...body.matchAll(KOTLIN_CALLED)].map((match) => String(match[1])),
+      ...[...body.matchAll(INFIX)].map((match) => String(match[1])),
     ];
   }
-  return [...body.matchAll(CALLED)].map((match) => match[1] ?? '');
+  return [...body.matchAll(CALLED)].map((match) => String(match[1]));
 }
 
 export function hasAssertion({
@@ -56,13 +56,14 @@ function statements(body: string): string[] {
 
 function lastStatementKotlin(body: string): string {
   const lines = body.split('\n').filter((line) => line.trim() !== '');
-  const indent = lines.length === 0 ? 0 : (lines[0] ?? '').search(/\S/);
+  const indent = lines[0]?.search(/\S/);
   const starts = lines
     .map((line, index) => ({ line, index }))
     .filter(
       ({ line }) => line.search(/\S/) === indent && !/^\s*(?:[.)}\]]|\?[.:]|&&|\|\|)/.test(line),
     );
-  return starts.length === 0 ? '' : lines.slice(starts.at(-1)?.index ?? 0).join('\n');
+  const last = starts.at(-1);
+  return last === undefined ? '' : lines.slice(last.index).join('\n');
 }
 
 function depthZeroCalls(statement: string): RegExpExecArray[] {

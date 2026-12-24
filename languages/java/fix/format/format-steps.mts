@@ -78,7 +78,7 @@ function javaStep(
         java: callUntyped(formatterJava, {
           tool: plan.label,
           spawn: callUntyped(fixSpawn, { operation: 'java-probe', executeFixCommand }),
-          environment: settings.environment ?? {},
+          environment: { ...settings.environment },
         }),
         executeFixCommand,
       });

@@ -123,7 +123,7 @@ function ownerLookup(
 ): (constant: Constant) => boolean {
   const named = new Map<string, boolean>();
   return (constant) => {
-    const key = `${constant.packageName}\n${constant.owner ?? ''}`;
+    const key = [constant.packageName, constant.owner].join('\n');
     const known = named.get(key);
     if (known !== undefined) {
       return known;
@@ -200,13 +200,14 @@ function testFindings(test: JvmSource, constants: readonly Constant[]): ReviewFi
       displayName(left).localeCompare(displayName(right)),
     );
     const shown = [...new Set(sorted.map(displayName))];
+    const [symbol = ''] = shown;
     return [
       finding({
         rule: COPIED_CONSTANT_RULE,
         file: test.file,
         line: literal.line,
-        symbol: shown[0] ?? '',
-        key: `${shown[0] ?? ''}:${valueKey(literal.value)}`,
+        symbol,
+        key: `${symbol}:${valueKey(literal.value)}`,
         message: copiedConstantMessage({
           names: shown,
           owner: [...new Set(sorted.map(({ file }) => file))].join(' and '),

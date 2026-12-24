@@ -31,12 +31,7 @@ const INLINE_FILTERS = new Set([
 ]);
 
 function nameOf(module: XmlElement): string {
-  return (
-    (module.attrs['name'] ?? '')
-      .split('.')
-      .at(-1)
-      ?.replace(/Check$/u, '') ?? ''
-  );
+  return (module.attrs['name'] ?? '').replace(/^.*\./su, '').replace(/Check$/u, '');
 }
 
 function isModule(node: XmlElement): boolean {
@@ -49,13 +44,15 @@ function withoutInlineFilters(root: XmlElement): XmlElement {
     appendAll(order, module.children.filter(isModule));
   }
   const rewritten = new Map<XmlElement, XmlElement>();
+  let last = root;
   for (const module of order.toReversed()) {
     const children = module.children
       .filter((child) => !(isModule(child) && INLINE_FILTERS.has(nameOf(child))))
       .map((child) => rewritten.get(child) ?? child);
-    rewritten.set(module, { ...module, children });
+    last = { ...module, children };
+    rewritten.set(module, last);
   }
-  return rewritten.get(root) ?? root;
+  return last;
 }
 
 function idOf(module: XmlElement): string | undefined {
@@ -160,17 +157,15 @@ function mergeModule(base: XmlElement, other: XmlElement, otherWins: boolean): X
     appendAll(order, group.children);
   }
   const results = new Map<Group, XmlElement>();
+  let last = base;
   for (const group of order.toReversed()) {
-    const modules = group.children.flatMap((child) => {
-      const found = results.get(child);
-      return found === undefined ? [] : [found];
-    });
-    results.set(group, {
-      ...group.base,
-      children: [...group.properties, ...group.rest, ...modules],
-    });
+    const modules = group.children
+      .map((child) => results.get(child))
+      .filter((found) => found !== undefined);
+    last = { ...group.base, children: [...group.properties, ...group.rest, ...modules] };
+    results.set(group, last);
   }
-  return results.get(root) ?? base;
+  return last;
 }
 
 export function layerCheckstyle({ nitpickerText, projectText, projectWins }: LayerInput): string {

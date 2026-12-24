@@ -59,3 +59,10 @@ describe('unusedPrivateRecipe', () => {
     expect(fix(text)).toBe(text);
   });
 });
+
+describe('unusedPrivateRecipe on unfinished code', () => {
+  it('keeps a private function whose body is never closed', () => {
+    const open = 'private fun unused() {\n    a()\n';
+    expect(fix(open)).toBe(open);
+  });
+});

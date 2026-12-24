@@ -223,3 +223,17 @@ describe('sleepInsteadOfDelayRecipe declines', () => {
     expect(texts.map(fix)).toEqual(texts);
   });
 });
+
+describe('sleepInsteadOfDelayRecipe arguments and signatures', () => {
+  it('rewrites a parenthesised duration', () => {
+    expect(fix(file(suspendBody('Thread.sleep((1000))')))).toBe(
+      file(suspendBody('delay((1000))'), DELAYED_IMPORTS),
+    );
+  });
+  it('keeps a sleep in a function whose signature it cannot read', () => {
+    const generic = file(
+      '    suspend fun <T : () -> Unit> run() {\n        Thread.sleep(1)\n    }',
+    );
+    expect(fix(generic)).toBe(generic);
+  });
+});

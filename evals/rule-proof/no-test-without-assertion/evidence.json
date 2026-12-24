@@ -1,0 +1,84 @@
+{
+  "id": "no-test-without-assertion",
+  "comparedWith": "every other engine rule",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 1,
+    "false": 0,
+    "debatable": 1,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "vector-matches-not-asserted",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "6db218f71034",
+          "rule": "no-test-without-assertion",
+          "file": "lib/codecs/src/decoding/mod.rs",
+          "line": 498,
+          "message": "Test `gelf_stream_default_framing_is_null_delimited` asserts nothing, so it passes whatever the code under test returns. Assert on the result or on the effect.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "vector-event-log",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "quickwit-change-tracker",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "meilisearch-scheduler-tests",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "358f8384f429",
+          "rule": "no-test-without-assertion",
+          "file": "crates/index-scheduler/src/scheduler/test.rs",
+          "line": 716,
+          "message": "Test `simple_new` asserts nothing, so it passes whatever the code under test returns. Assert on the result or on the effect.",
+          "verdict": "debatable"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

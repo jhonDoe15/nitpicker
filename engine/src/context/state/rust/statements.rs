@@ -47,7 +47,7 @@ impl Lower<'_> {
         let subject = node.child_by_field_name("value");
         subject.into_iter().for_each(|it| self.expression(it, out));
         let arms = node.child_by_field_name("body").map(children).unwrap_or_default();
-        let mut chain = Vec::new();
+        let mut chain: Option<Vec<Step>> = None;
         for arm in arms.into_iter().rev().filter(|arm| arm.kind() == "match_arm") {
             self.scopes.push(HashMap::new());
             let pattern = arm.child_by_field_name("pattern");
@@ -64,9 +64,12 @@ impl Lower<'_> {
             }
             steps.extend(self.arm(arm.child_by_field_name("value"), tail));
             self.scopes.pop();
-            chain = if chain.is_empty() { steps } else { vec![Step::Branch(steps, chain)] };
+            chain = Some(match chain {
+                None => steps,
+                Some(rest) => vec![Step::Branch(steps, rest)],
+            });
         }
-        out.extend(chain);
+        out.extend(chain.into_iter().flatten());
     }
 
     pub(super) fn tail(&mut self, node: Node, out: &mut Vec<Step>) {

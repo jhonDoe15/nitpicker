@@ -13,6 +13,7 @@ import {
   isAlive,
   isHostProcess,
   isLeased,
+  readyAge,
   stopHost,
   takeLease,
 } from './host-files.mts';
@@ -106,6 +107,14 @@ describe('host files', () => {
     expect(isHostProcess(pid)).toBe(true);
     expect(isHostProcess(process.pid)).toBe(false);
     expect(isHostProcess(undefined)).toBe(false);
+  });
+
+  it('counts a host that left no ready file as the oldest one', () => {
+    const dir = directory();
+    writeFileSync(hostFile(dir, 'k', READY), '1');
+
+    expect(readyAge(dir, 'missing')).toBe(0);
+    expect(readyAge(dir, 'k')).toBeGreaterThan(0);
   });
 
   it('keeps a lease for a live process and drops one left by a dead process', () => {

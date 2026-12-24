@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { runGit } from '../../../../core/diff/git/repository/command.mts';
-import { readBuildSources } from '../../builds/narrowing/build-sources.mts';
+import { readBuildRoots } from '../../builds/narrowing/build-sources.mts';
 
 const BUILD_FILE = /(?:^|\/)(?:build\.gradle(?:\.kts)?|pom\.xml)$/u;
 const SKIPPED_BUILD_DIRECTORY = /(?:^|\/)(?:src|node_modules|build|target|out|\.gradle)\//u;
@@ -21,7 +21,5 @@ function buildFiles(projectRoot: string): string[] {
 }
 
 export function declaredSourceRoots(projectRoot: string): string[] {
-  return readBuildSources(projectRoot, buildFiles(projectRoot)).flatMap((entry) =>
-    entry.type === 'roots' ? entry.roots : [],
-  );
+  return readBuildRoots(projectRoot, buildFiles(projectRoot));
 }

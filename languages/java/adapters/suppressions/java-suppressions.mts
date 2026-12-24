@@ -8,6 +8,7 @@ import type {
   InlineFinding,
   SourceViews,
   Suppression,
+  SuppressionTool,
   WarningValue,
 } from './suppression-types.mts';
 
@@ -51,7 +52,7 @@ const PMD_WARNING_NAMES = new Set(['all', 'unused', 'serial', 'fallthrough']);
 const MESSAGE =
   'Do not silence PMD inline: fix the finding. PMD also honors "all", "unused", "serial" and "fallthrough". The one accepted marker is @SuppressWarnings("PMD.SpringDataNativeQuery") on a repository method that needs native SQL.';
 const SPOTBUGS_MESSAGE = 'Do not silence SpotBugs inline: fix the bug.';
-export const INLINE_SUPPRESSION_MESSAGES: Readonly<Record<string, string>> = {
+export const INLINE_SUPPRESSION_MESSAGES: Readonly<Record<SuppressionTool, string>> = {
   pmd: MESSAGE,
   spotbugs: SPOTBUGS_MESSAGE,
   errorprone: ERROR_PRONE_MESSAGE,
@@ -112,7 +113,7 @@ export function fileFindings(source: string, filePath: string): InlineFinding[] 
       rule: INLINE_SUPPRESSION_RULE,
       path: filePath,
       identity: `${INLINE_SUPPRESSION_RULE}:${hash(key)}${occurrence === 1 ? '' : `#${String(occurrence)}`}`,
-      message: appendSentence(`${INLINE_SUPPRESSION_MESSAGES[tool] ?? ''} Found: ${found}.`, route),
+      message: appendSentence(`${INLINE_SUPPRESSION_MESSAGES[tool]} Found: ${found}.`, route),
       classification: 'enforceable',
       location: { line: lineOf(views.code, offset) },
     };
@@ -148,7 +149,7 @@ function annotationEnd(code: string, match: RegExpExecArray): number {
 
 function spotbugsFound(annotation: string): string {
   const values = [...annotation.replace(JUSTIFICATION, '').matchAll(STRING_LITERAL)].map(
-    ([, value]) => `"${value ?? ''}"`,
+    ([, value]) => `"${String(value)}"`,
   );
   return values.length === 0 ? 'a suppression of every bug pattern' : values.join(', ');
 }
@@ -157,7 +158,7 @@ function sourceViews(source: string): SourceViews {
   const code = source.replace(LITERALS_AND_COMMENTS, (token) =>
     isComment(token)
       ? blank(token)
-      : `${token[0] ?? ''}${blank(token.slice(1, -1))}${token.at(-1) ?? ''}`,
+      : `${token.slice(0, 1)}${blank(token.slice(1, -1))}${token.slice(-1)}`,
   );
   const withoutComments = source.replace(LITERALS_AND_COMMENTS, (token) =>
     isComment(token) ? blank(token) : token,
@@ -184,8 +185,8 @@ function suppressWarningsValues(
       offset: match.index,
       end,
       literal: LITERAL_ARGUMENTS.test(code.slice(start, end)),
-      values: [...withoutComments.slice(start, end).matchAll(STRING_LITERAL)].map(
-        ([, value]) => value ?? '',
+      values: [...withoutComments.slice(start, end).matchAll(STRING_LITERAL)].map(([, value]) =>
+        String(value),
       ),
     };
   });

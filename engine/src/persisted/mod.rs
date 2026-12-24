@@ -1,6 +1,7 @@
 mod compare;
 mod java;
+pub mod json;
 
-pub use compare::{Source, findings};
+pub use compare::{Finding, Source, findings};
 
 pub const RULE: &str = "persisted-enum-changed";

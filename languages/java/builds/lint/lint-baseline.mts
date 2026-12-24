@@ -32,7 +32,7 @@ type Summary = {
   readonly interfaces: readonly string[];
   readonly references: ReadonlySet<string>;
 };
-type Reuse = { readonly unchanged: ReadonlySet<string>; readonly kept: string };
+export type Reuse = { readonly unchanged: ReadonlySet<string>; readonly kept: string };
 type ReuseRequest = {
   readonly baselineRoot: string | undefined;
   readonly sources: readonly string[];

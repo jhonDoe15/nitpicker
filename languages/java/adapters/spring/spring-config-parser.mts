@@ -95,7 +95,8 @@ function propertyEntry(logical: string, line: number): ConfigEntry | undefined {
     return undefined;
   }
   const match = PROPERTY_KEY.exec(logical);
-  const [matched = '', rawKey = ''] = match ?? [];
+  const matched = String(match?.[0]);
+  const rawKey = String(match?.[1]);
   return {
     key: unescapeProperty(rawKey),
     value: unescapeProperty(logical.slice(matched.length).trim()),
@@ -144,7 +145,7 @@ function readYamlLine(state: YamlState, raw: string, line: number): void {
     return;
   }
   const row = { content, indent, line };
-  if (content === '-' || content.startsWith('- ')) {
+  if (/^-(?: |$)/u.test(content)) {
     readListItem(state, row);
   } else if (state.listIndent === undefined || indent <= state.listIndent) {
     state.listIndent = undefined;
@@ -236,8 +237,7 @@ function flowItems(value: string): string[] {
     if (token === ',' && depth === 0) {
       parts.push('');
     } else {
-      const last = parts.length - 1;
-      parts[last] = `${parts[last] ?? ''}${token}`;
+      parts.push(`${String(parts.pop())}${token}`);
     }
   }
   return parts.map((part) => part.trim()).filter((part) => part !== '');
