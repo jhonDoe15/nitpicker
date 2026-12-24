@@ -105,20 +105,27 @@ function takesWhole(
   );
 }
 
+function isHeldBy(node: TSESTree.Node, parent: TSESTree.Node): boolean {
+  return (
+    HOLDERS.has(parent.type) ||
+    isWrapped(node, parent) ||
+    (parent.type === AST_NODE_TYPES.Property && parent.value === node) ||
+    (parent.type === AST_NODE_TYPES.ConditionalExpression && parent.test !== node)
+  );
+}
+
+function listRead(member: TSESTree.MemberExpression, context: Context): TSESTree.Node | undefined {
+  const called = LIST_METHODS.has(calleeName(member)) ? calledMember(member) : undefined;
+  return called ?? (isListProperty(member, context) ? member : undefined);
+}
+
 function madeFrom(node: TSESTree.Node, context: Context): TSESTree.Node | undefined {
   const { parent } = node;
-  if (parent === undefined || HOLDERS.has(parent.type) || isWrapped(node, parent)) {
+  if (parent === undefined || isHeldBy(node, parent)) {
     return parent;
   }
-  if (parent.type === AST_NODE_TYPES.Property) {
-    return parent.value === node ? parent : undefined;
-  }
-  if (parent.type === AST_NODE_TYPES.ConditionalExpression) {
-    return parent.test === node ? undefined : parent;
-  }
   if (parent.type === AST_NODE_TYPES.MemberExpression && parent.object === node) {
-    const called = LIST_METHODS.has(calleeName(parent)) ? calledMember(parent) : undefined;
-    return called ?? (isListProperty(parent, context) ? parent : undefined);
+    return listRead(parent, context);
   }
   return (parent.type === AST_NODE_TYPES.CallExpression ||
     parent.type === AST_NODE_TYPES.NewExpression) &&

@@ -45,6 +45,10 @@ const SILENT = [
     'for (let i = 0; i < ids.length; i += 500) { const part = ids.slice(i, i + 500); const known = part.map((id) => id.trim()); await jobs.findBy(known); }',
   ],
   [
+    'the slice moves along the list of one item',
+    'for (const page of chunkPages(5)) { const end = page.tags.length; await jobs.findBy(page.tags.slice(end - 5, end)); }',
+  ],
+  [
     'the worker works on the task it claimed',
     'while (!signal.aborted) { const job = await claimNext(jobs); await jobs.findBy({ id: job.id }); }',
   ],

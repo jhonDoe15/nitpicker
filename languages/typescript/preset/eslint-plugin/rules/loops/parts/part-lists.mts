@@ -27,7 +27,7 @@ const FETCHING_VERBS = new Set([
   'pop',
   'current',
 ]);
-const LABEL_WORDS = new Set([
+const LABEL_WORDS = new Set<string | undefined>([
   'id',
   'key',
   'name',
@@ -61,7 +61,7 @@ export function makesParts(node: TSESTree.Node): boolean {
   const words = wordsOfCall(node);
   const named = [words.at(0), words.at(-1)].some((word) => PART_WORDS.has(word ?? ''));
   const given = node.type === AST_NODE_TYPES.CallExpression && node.arguments.length > 0;
-  return given && named && !LABEL_WORDS.has(words.at(-1) ?? '');
+  return given && named && !LABEL_WORDS.has(words.at(-1));
 }
 
 function keptValue(name: TSESTree.Identifier, context: Context): TSESTree.Node | undefined {

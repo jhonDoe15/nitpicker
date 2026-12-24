@@ -43,7 +43,14 @@ const STOPS = new Set([
 ]);
 const STOP_SUFFIXES = new Set(['requested', 'down', 'signaled', 'signalled']);
 const EQUALITY = new Set(['===', '!==', '==', '!=']);
-const TAKING_VERBS = new Set(['next', 'take', 'pop', 'shift', 'dequeue', 'poll']);
+const TAKING_VERBS = new Set<string | undefined>([
+  'next',
+  'take',
+  'pop',
+  'shift',
+  'dequeue',
+  'poll',
+]);
 
 function isStopName(name: string): boolean {
   const words = wordsOf(name);
@@ -86,7 +93,7 @@ function takesNext(node: TSESTree.Node): boolean {
   return (
     isConsumingCall(node) ||
     (node.type === AST_NODE_TYPES.CallExpression &&
-      TAKING_VERBS.has(wordsOf(calleeName(node.callee)).at(0) ?? ''))
+      TAKING_VERBS.has(wordsOf(calleeName(node.callee)).at(0)))
   );
 }
 

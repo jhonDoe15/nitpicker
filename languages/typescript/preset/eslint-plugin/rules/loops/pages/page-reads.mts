@@ -11,23 +11,34 @@ import {
   type Call,
 } from '../builders/chain-execution.mts';
 
-const PAGE_KEYS = new Set(['take', 'limit', 'batchSize', 'pageSize', 'perPage', 'first', 'size']);
+const PAGE_KEYS = new Set<string | undefined>([
+  'take',
+  'limit',
+  'batchSize',
+  'pageSize',
+  'perPage',
+  'first',
+  'size',
+]);
 const PAGE_METHODS = new Set(['take', 'limit', 'top']);
-const OFFSETS = new Set(['skip', 'offset']);
+const OFFSETS = new Set<string | undefined>(['skip', 'offset']);
 
 function optionValues(
   call: Call,
-  keys: ReadonlySet<string>,
+  keys: ReadonlySet<string | undefined>,
   visitorKeys: VisitorKeys,
 ): TSESTree.Node[] {
   return chainArguments(call)
     .flatMap((argument) => descendants(argument, visitorKeys, isFunction))
     .filter((node) => node.type === AST_NODE_TYPES.Property)
-    .filter(({ computed, key }) => !computed && keys.has(nameOf(key) ?? ''))
+    .filter(({ computed, key }) => !computed && keys.has(nameOf(key)))
     .map(({ value }) => value);
 }
 
-function stepValues(calls: readonly Call[], methods: ReadonlySet<string>): TSESTree.Node[] {
+function stepValues(
+  calls: readonly Call[],
+  methods: ReadonlySet<string | undefined>,
+): TSESTree.Node[] {
   return calls
     .filter((call) => call.type === AST_NODE_TYPES.CallExpression)
     .filter(
