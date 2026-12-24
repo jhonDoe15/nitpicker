@@ -43,6 +43,7 @@ import { withoutRuntimeCryptoKeys } from './crypto-keys/crypto-key-filter.mts';
 import { cutOffSarifReport } from './processing/cut-off-report.mts';
 import { pmdProcessingErrors } from './processing/pmd-processing-errors.mts';
 import { pmdLogRuleCrashes, pmdLoggedCrashFiles } from './processing/pmd-rule-crashes.mts';
+import { pmdLogRulesNotRun } from './processing/load/pmd-rules-not-run.mts';
 import { readPmdReport } from './engine/pmd-engine-findings.mts';
 import { readSpotbugsReport } from './engine/spotbugs-engine-findings.mts';
 import { withoutLineReferences } from '../../../../../shared/ingest/line-references.mts';
@@ -271,6 +272,7 @@ export function sarifFindings(context: SarifContext): unknown[] {
       loggedCrashFiles: pmdLoggedCrashFiles(context.reportRoot, projectRoot),
     }),
     ...pmdLogRuleCrashes(context.reportRoot, projectRoot),
+    ...pmdLogRulesNotRun(context.reportRoot),
     ...ingestSarif(fieldsOf(decided), { tool: 'spotbugs' }).findings,
     ...sourced.unplaced,
   ];
