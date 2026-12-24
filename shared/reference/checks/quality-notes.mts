@@ -21,6 +21,11 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'React reads the starting value of a state once, so the form goes on showing the first record, and saving it can write the first record over the second.',
     'Give the component a `key` that changes with the record, such as its id, or read the prop instead of a copy.',
   ],
+  'no-imported-state-change': [
+    'A function that changes an object, array or class that another module exports, such as `settings.verbose = true` or `languages.sort()` on an imported list.',
+    'Every module that uses the value now depends on who ran first, and nothing in the module that owns it shows that others change it.',
+    'Let the owning module change it through a function it exports, or work on a copy.',
+  ],
   'lossy-json-type': [
     'A value read with `.json()` or `JSON.parse` that is given a type with a `Date`, `Map` or `Set` in it.',
     'JSON has no such values: the date arrives as a string and the map as a plain object, so the first `getTime()` or `has()` throws although the types are right.',
@@ -32,7 +37,7 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'Give each group a name: a `const` or a small function.',
   ],
   'skipped-request-validation': [
-    'class-validator rules on a class that a NestJS handler takes, which never run: the field that holds the class has no `@ValidateNested` or no `@Type`, the handler takes a list of the class, or the application registers no `ValidationPipe`.',
+    'class-validator rules on a class that a NestJS handler takes, which never run: the field that holds the class has no `@ValidateNested` or no `@Type`, the handler takes a list of the class or a type such as `Partial<Item>` that the compiled code does not keep, or no `ValidationPipe` reaches the handler or the message. A websocket handler is reported only below NestJS 12.',
     'The decorators read as if the input were checked, while a request with wrong values in it reaches the service.',
     'Write `@ValidateNested()` and `@Type(() => Item)` on the field, read a list with `new ParseArrayPipe({ items: Item })`, and register the pipe with `app.useGlobalPipes(new ValidationPipe())`.',
   ],

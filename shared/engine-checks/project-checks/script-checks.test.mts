@@ -30,9 +30,23 @@ describe('scriptCheckFindings', () => {
     'lossy-json-type',
     'mixed-condition',
     'skipped-request-validation',
+    'no-imported-state-change',
   ])('reports %s', (rule) => {
     const found = scriptCheckFindings(REQUEST, answering({ findings: [{ ...ROW, rule }] }));
     expect(found.map((finding) => finding.rule)).toEqual([rule]);
+  });
+
+  it('knows a skipped request rule by its place, whatever the message says', () => {
+    const row = { ...ROW, rule: 'skipped-request-validation', file: 'src/order.ts' };
+    const rows = [
+      { ...row, message: 'nothing goes into it', data: { subject: 'Order.lines' } },
+      { ...row, message: 'its class is not built', data: { subject: 'Order.lines' } },
+      { ...row, message: 'its class is not built', data: { subject: 'Order.first' } },
+    ];
+    const found = scriptCheckFindings(REQUEST, answering({ findings: rows }));
+    const identities = found.map((finding) => finding.identity);
+    expect(identities[1]).toBe(identities[0]);
+    expect(identities[2]).not.toBe(identities[0]);
   });
 
   it('keeps an excepted file quiet', () => {
@@ -42,10 +56,24 @@ describe('scriptCheckFindings', () => {
   });
 
   it.each([
-    [['src/env.js'], ['undefined-client-env', 'mixed-condition', 'skipped-request-validation']],
+    [
+      ['src/env.js'],
+      [
+        'undefined-client-env',
+        'mixed-condition',
+        'no-imported-state-change',
+        'skipped-request-validation',
+      ],
+    ],
     [
       ['src/api.ts', 'src/api.mts'],
-      ['undefined-client-env', 'lossy-json-type', 'mixed-condition', 'skipped-request-validation'],
+      [
+        'undefined-client-env',
+        'lossy-json-type',
+        'mixed-condition',
+        'no-imported-state-change',
+        'skipped-request-validation',
+      ],
     ],
     [
       ['src/list.jsx'],
@@ -54,6 +82,7 @@ describe('scriptCheckFindings', () => {
         'undefined-client-env',
         'stale-prop-copy',
         'mixed-condition',
+        'no-imported-state-change',
         'skipped-request-validation',
       ],
     ],

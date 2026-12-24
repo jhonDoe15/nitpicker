@@ -66,6 +66,13 @@ describe('facts of the test rules on the engine', () => {
     expect(factsOf('no-worker-state-in-concurrent-tests', file)).toEqual({ concurrent: 'false' });
   });
 
+  it('passes on whether the runner restores every mock', () => {
+    const file = '/project/test/a.test.ts';
+    expect(factsOf('no-uncleared-shared-mock', file, [{ restoresAll: true }])).toEqual({
+      'restores-all': 'true',
+    });
+  });
+
   it('passes on whether network calls are checked', () => {
     expect(
       factsOf('no-real-time-random-or-network', '/project/test/a.test.ts', [{ network: true }]),

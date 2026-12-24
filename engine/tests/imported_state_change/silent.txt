@@ -1,0 +1,217 @@
+=== reads-only
+import { settings } from './settings';
+export const isVerbose = () => settings.verbose === true && settings.levels.includes('debug');
+--- src/settings.ts
+export const settings = { verbose: false, levels: ['debug'] };
+=== library-object
+import axios from 'axios';
+axios.defaults.baseURL = '/api';
+--- src/other.ts
+export const other = 1;
+=== workspace-package
+import { defaults } from '@acme/sdk';
+export function connect(url: string) {
+  defaults.baseUrl = url;
+}
+--- package.json
+{ "name": "@acme/web", "workspaces": ["packages/*"] }
+--- packages/sdk/package.json
+{ "name": "@acme/sdk", "main": "src/index.ts" }
+--- packages/sdk/src/index.ts
+export const defaults = { baseUrl: '' };
+=== its-own-function
+import { beVerbose, settings } from './settings';
+export function start() {
+  beVerbose();
+  return settings.verbose;
+}
+--- src/settings.ts
+export const settings = { verbose: false };
+export const beVerbose = () => {
+  settings.verbose = true;
+};
+=== own-copy
+import { languages, settings } from './settings';
+export function verboseSettings() {
+  const own = { ...settings };
+  own.verbose = true;
+  const cloned = structuredClone(settings);
+  cloned.verbose = true;
+  const merged = Object.assign({}, settings);
+  merged.verbose = true;
+  return [own, cloned, merged, [...languages].sort(), languages.slice().reverse(), languages.filter(Boolean).sort()];
+}
+--- src/settings.ts
+export const settings = { verbose: false };
+export const languages = ['fr', 'de'];
+=== router-with-a-push-method
+import { history, router } from './router';
+export function open(path: string) {
+  history.push(path);
+  router.push(path);
+}
+--- src/router.ts
+import { createBrowserHistory } from 'history';
+export const history = createBrowserHistory();
+export const router = { push: (path: string) => history.push(path) };
+=== store-made-by-a-library
+import { form, player, theme } from './stores';
+export function pause() {
+  player.playing = false;
+  theme.dark = true;
+  form.name = '';
+}
+--- src/stores.ts
+import { observable } from 'mobx';
+import { proxy } from 'valtio';
+import { reactive } from 'vue';
+export const player = proxy({ playing: true });
+export const theme = observable({ dark: false });
+export const form = reactive({ name: 'a' });
+=== object-from-a-factory
+import { settings } from './settings';
+export function beVerbose() {
+  settings.verbose = true;
+}
+--- src/settings.ts
+import { createSettings } from './create-settings';
+export const settings = createSettings();
+--- src/create-settings.ts
+export const createSettings = () => ({ verbose: false });
+=== setter-of-the-module
+import { Logger, player, screen } from './player';
+export function louder() {
+  player.volume = 11;
+  screen.title = 'Loud';
+  Logger.level = 'debug';
+}
+--- src/player.ts
+class Player {
+  #volume = 1;
+  set volume(value: number) { this.#volume = Math.min(value, 10); }
+}
+export const player = new Player();
+export const screen = { shown: '', set title(value: string) { this.shown = value.trim(); } };
+export class Logger {
+  static #level = 'info';
+  static set level(value: string) { Logger.#level = value; }
+}
+=== instance-of-a-library-class
+import { scene } from './scene';
+export function darken() {
+  scene.background = null;
+}
+--- src/scene.ts
+import { Scene } from 'three';
+export const scene = new Scene();
+=== class-that-extends-a-library-class
+import { app } from './app';
+export function silence() {
+  app.silent = true;
+}
+--- src/app.ts
+import Koa from 'koa';
+class App extends Koa {}
+export const app = new App();
+=== property-of-a-function-or-component
+import { Button } from './button';
+import { load } from './load';
+Button.displayName = 'Button';
+load.preload = () => load();
+--- src/button.tsx
+export const Button = () => <button />;
+--- src/load.ts
+export function load() {}
+=== map-reported-where-it-is-exported
+import { cache } from './cache';
+export function remember(id: string) {
+  cache.set(id, true);
+}
+--- src/cache.ts
+export const cache = new Map<string, boolean>();
+=== parameter-with-the-same-name
+import { settings } from './settings';
+export const isVerbose = () => settings.verbose;
+export function apply(settings: { verbose: boolean }) {
+  settings.verbose = true;
+}
+--- src/settings.ts
+export const settings = { verbose: false };
+=== variable-with-the-same-name
+import { settings } from './settings';
+export const isVerbose = () => settings.verbose;
+export function fresh() {
+  const settings = { verbose: false };
+  settings.verbose = true;
+  return settings;
+}
+--- src/settings.ts
+export const settings = { verbose: false };
+=== type-only
+import type { Settings } from './settings';
+export function fresh(): Settings {
+  const settings: Settings = { verbose: false };
+  settings.verbose = true;
+  return settings;
+}
+--- src/settings.ts
+export interface Settings { verbose: boolean }
+=== handed-over
+import { settings } from './settings';
+import { save } from './save';
+export const store = () => save(settings);
+--- src/settings.ts
+export const settings = { verbose: false };
+--- src/save.ts
+export const save = (value: object) => JSON.stringify(value);
+=== used-as-a-key-or-value
+import { names } from './names';
+export function label(target: Record<string, string>) {
+  target[names.first] = names.last;
+  target.last = names.last;
+}
+--- src/names.ts
+export const names = { first: 'a', last: 'b' };
+=== start-up-file
+export {};
+--- src/main.ts
+import { settings } from './settings';
+settings.verbose = process.argv.includes('--verbose');
+--- src/settings.ts
+export const settings = { verbose: false };
+=== tests-and-their-helpers
+export {};
+--- src/checkout.test.ts
+import { settings } from './settings';
+beforeEach(() => { settings.verbose = true; });
+--- src/__tests__/helpers.ts
+import { settings } from '../settings';
+export const quiet = () => { settings.verbose = false; };
+--- src/__mocks__/client.ts
+import { settings } from '../settings';
+settings.verbose = false;
+--- vitest.setup.ts
+import { settings } from './src/settings';
+settings.verbose = false;
+--- src/settings.ts
+export const settings = { verbose: false };
+=== module-that-cannot-be-found
+import { settings } from './generated/settings';
+export function beVerbose() {
+  settings.verbose = true;
+}
+--- src/other.ts
+export const other = 1;
+=== last-index-of-a-pattern
+import { WORD } from './patterns';
+export function first(text: string) {
+  WORD.lastIndex = 0;
+  return WORD.exec(text);
+}
+--- src/patterns.ts
+export const WORD = /\w+/g;
+=== while-the-module-loads-which-another-rule-reports
+import { handlers } from './handlers';
+handlers.order = () => 'order';
+--- src/handlers.ts
+export const handlers: Record<string, () => string> = {};

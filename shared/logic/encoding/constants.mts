@@ -3,6 +3,7 @@ import type { Term } from '../typed/term-types.mts';
 import { isExactNumber } from './numbers.mts';
 
 type Decimal = { readonly digits: bigint; readonly places: number };
+type Operands = readonly [string, string];
 type Operation = {
   readonly rounded: (left: number, right: number) => number;
   readonly exact?: (left: Decimal, right: Decimal) => Decimal;
@@ -52,43 +53,51 @@ function isSingle(value: number): boolean {
   return Math.fround(value) === value;
 }
 
-function operandsOf(node: Term, children: readonly Term[]): readonly [string, string] | undefined {
-  if (node.bits !== undefined || !children.every((child) => child.bits === undefined)) {
+function isArithmetic({ kind, value }: Term): boolean {
+  return kind === 'binary' || (kind === 'unary' && value === '-');
+}
+
+function operandsOf(node: Term, children: readonly Term[]): Operands | undefined {
+  if (!isArithmetic(node) || [node, ...children].some(({ bits }) => bits !== undefined)) {
     return undefined;
   }
   const texts = children.map((child) =>
     child.kind === 'literal' && isExactNumber(child) ? child.value : undefined,
   );
   const [left, right] = node.kind === 'unary' ? ['0', ...texts] : texts;
-  const isArithmetic = node.kind === 'binary' || (node.kind === 'unary' && node.value === '-');
-  return isArithmetic && left !== undefined && right !== undefined ? [left, right] : undefined;
+  return left === undefined || right === undefined ? undefined : [left, right];
 }
 
-function roundedOf(node: Term, children: readonly Term[]): number | undefined {
-  const operands = operandsOf(node, children);
-  return operands === undefined
-    ? undefined
-    : OPERATIONS.get(node.value)?.rounded(Number(operands[0]), Number(operands[1]));
+function roundedOf({ rounded }: Operation, [left, right]: Operands): number {
+  return rounded(Number(left), Number(right));
+}
+
+function losesSingle(operands: Operands, rounded: number): boolean {
+  return operands.every((operand) => isSingle(Number(operand))) && !isSingle(rounded);
 }
 
 export function isFiniteConstant(node: Term, children: readonly Term[]): boolean {
-  const rounded = roundedOf(node, children);
-  return rounded !== undefined && Number.isFinite(rounded);
+  const operands = operandsOf(node, children);
+  const operation = OPERATIONS.get(node.value);
+  return (
+    operands !== undefined &&
+    operation !== undefined &&
+    Number.isFinite(roundedOf(operation, operands))
+  );
 }
 
 export function foldedConstant(node: Term, children: readonly Term[]): Term {
   const operands = operandsOf(node, children);
-  const exact = OPERATIONS.get(node.value)?.exact;
-  if (operands === undefined || exact === undefined) {
+  const operation = OPERATIONS.get(node.value);
+  if (operands === undefined || operation?.exact === undefined) {
     return node;
   }
-  const rounded = roundedOf(node, children) ?? Number.NaN;
+  const rounded = roundedOf(operation, operands);
   const folded = literal(String(rounded), node.range);
   const [left, right] = operands;
-  const losesSingle = isSingle(Number(left)) && isSingle(Number(right)) && !isSingle(rounded);
   return isExactNumber(folded) &&
-    !losesSingle &&
-    isSameDecimal(decimalOf(String(rounded)), exact(decimalOf(left), decimalOf(right)))
+    !losesSingle(operands, rounded) &&
+    isSameDecimal(decimalOf(String(rounded)), operation.exact(decimalOf(left), decimalOf(right)))
     ? folded
     : node;
 }

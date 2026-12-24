@@ -4,7 +4,8 @@ import { chainOf } from '../../rules/typed/node-views.mts';
 import { callbackOwner, isSuiteCall } from '../test-calls.mts';
 import { isMockCreation } from './mock-sites.mts';
 
-export type Context = Readonly<TSESLint.RuleContext<'sharedMock', []>>;
+export type Options = [Readonly<Record<string, boolean>>?];
+export type Context = Readonly<TSESLint.RuleContext<'sharedMock', Options>>;
 export type Shared = {
   readonly variable: TSESLint.Scope.Variable;
   readonly node: TSESTree.Node;

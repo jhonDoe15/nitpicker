@@ -31,14 +31,18 @@ const SPANS: Readonly<Record<string, (parts: readonly number[]) => VersionSpan>>
   }),
 };
 
+function isEveryVersion(text: string, operator: string, version: string): boolean {
+  const matchesNothing = operator === '<' || operator === '>';
+  const isUnfinished = version === '' && text !== '';
+  return !(matchesNothing || isUnfinished);
+}
+
 function comparatorSpan(text: string): VersionSpan | undefined {
   const operator = OPERATOR.exec(text)?.[0] ?? '=';
   const version = text.replace(OPERATOR, '').replaceAll(DECORATION, '');
   const numbers = version.replace(WILDCARD, '');
   if (numbers === '') {
-    const matchesNothing = operator === '<' || operator === '>';
-    const isUnfinished = version === '' && text !== '';
-    return matchesNothing || isUnfinished ? undefined : EVERY_VERSION;
+    return isEveryVersion(text, operator, version) ? EVERY_VERSION : undefined;
   }
   return VERSION.test(numbers)
     ? SPANS[operator === '~>' ? '~' : operator]?.(numbers.split('.').map(Number))

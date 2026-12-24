@@ -1,22 +1,13 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import {
-  calleeLabel,
-  constructedName,
-  type ModuleScope,
-  type OrmBinding,
-} from '../database/orm/orm-modules.mts';
+import type { ModuleScope, OrmBinding } from '../database/orm/orm-modules.mts';
 import { findVariable, stringValue } from '../analysis/constant-resolution.mts';
 import { nameOf } from '../typed/node-views.mts';
-import {
-  memberName,
-  resolvedValue,
-  staticKey,
-  unwrapped,
-  type Context,
-} from '../security/security-values.mts';
+import { memberName, staticKey, unwrapped, type Context } from '../security/security-values.mts';
+import { awsState } from './aws-handlers.mts';
 import {
   either,
   keyState,
+  LOGS_ONLY,
   MISSING,
   nestedState,
   optionsOf,
@@ -39,7 +30,6 @@ const PG_CLASSES = new Set(['Pool', 'Client']);
 const MODULE_SCOPES = new Set(['module', 'global']);
 const CLASS_NAME = /^[A-Z]/u;
 const NOT_CLIENT = /(?:Command|Exception|Input|Output)$/u;
-const HANDLERS = new Set(['NodeHttpHandler', 'NodeHttp2Handler', 'FetchHttpHandler']);
 
 function importedKey(pattern: TSESTree.ObjectPattern, name: string): string | undefined {
   const property = pattern.properties.find(
@@ -132,48 +122,6 @@ function isPgClient(made: Made): boolean {
   return PG_MODULES.has(made.source) && made.name !== undefined && PG_CLASSES.has(made.name);
 }
 
-function isHandlerName(name: string | undefined): boolean {
-  return name !== undefined && HANDLERS.has(name);
-}
-
-function isHandlerNew(value: TSESTree.Node): value is TSESTree.NewExpression {
-  return value.type === AST_NODE_TYPES.NewExpression && isHandlerName(constructedName(value));
-}
-
-function isHandlerFactory(value: TSESTree.Node): value is TSESTree.CallExpression {
-  return (
-    value.type === AST_NODE_TYPES.CallExpression &&
-    isHandlerName(calleeLabel(value)?.split('.')[0]) &&
-    constructedName(value) === 'create'
-  );
-}
-
-function handlerState(context: Context, node: TSESTree.Node): State {
-  const value = resolvedValue(context, node);
-  if (value?.type === AST_NODE_TYPES.ObjectExpression) {
-    return requestTimeoutState(context, value);
-  }
-  if (value === undefined || !(isHandlerNew(value) || isHandlerFactory(value))) {
-    return UNKNOWN;
-  }
-  return value.arguments.length === 0 ? MISSING : requestTimeoutState(context, value.arguments[0]);
-}
-
-function requestTimeoutState(context: Context, node: TSESTree.Node | undefined): State {
-  const options = optionsOf(context, node);
-  return options === undefined
-    ? UNKNOWN
-    : either([keyState(options, 'requestTimeout'), keyState(options, 'socketTimeout')]);
-}
-
-function awsState(context: Context, config: TSESTree.Node | undefined): State {
-  if (config === undefined) {
-    return MISSING;
-  }
-  const options = optionsOf(context, config);
-  return options === undefined ? UNKNOWN : nestedState(options, 'requestHandler', handlerState);
-}
-
 function connectionState(context: Context, node: TSESTree.Node): State {
   const options = optionsOf(context, node);
   return options === undefined ? UNKNOWN : keyState(options, 'statement_timeout');
@@ -193,10 +141,12 @@ function postgresJsState(
   return either([urlState, nestedState(settings, 'connection', connectionState)]);
 }
 
-function constructedTimeout(context: Context, made: Made, node: Call): Timeout | undefined {
+function constructedTimeout(scope: ModuleScope, made: Made, node: Call): Timeout | undefined {
+  const { context } = scope;
   const [config] = node.arguments;
   if (isAwsClient(made)) {
-    return { kind: 'aws', name: made.name, state: awsState(context, config) };
+    const state = awsState(scope, config, made.source);
+    return { kind: state === LOGS_ONLY ? 'awsLogsOnly' : 'aws', name: made.name, state };
   }
   if (!isPgClient(made)) {
     return undefined;
@@ -213,7 +163,7 @@ export function clientTimeout(scope: ModuleScope, node: Call): Timeout | undefin
   }
   const { context } = scope;
   if (node.type === AST_NODE_TYPES.NewExpression) {
-    return constructedTimeout(context, made, node);
+    return constructedTimeout(scope, made, node);
   }
   return made.source === 'postgres' && made.name === '*'
     ? { kind: 'database', name: 'postgres()', state: postgresJsState(context, node.arguments) }
