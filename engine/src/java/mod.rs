@@ -27,6 +27,7 @@ mod magic_number;
 mod naming;
 mod pmd_sample;
 mod serial_fixtures;
+pub mod security_matchers;
 pub mod settings;
 mod statements;
 pub(crate) mod pmd;
@@ -60,6 +61,7 @@ impl Java {
         rules.push(Box::new(thread_locals::ThreadLocalNeverRemoved::default()));
         rules.push(Box::new(wiring::BypassedCollaborator));
         rules.push(Box::new(wiring::HttpClientWithoutBootBuilder));
+        rules.push(Box::new(security_matchers::SpringSecurityShadowedMatcher));
         rules.push(Box::new(errorprone::ErrorProne));
         rules.push(Box::new(errorprone::call_audit::CallAudit));
         rules.push(Box::new(spotbugs::SpotBugs::default()));

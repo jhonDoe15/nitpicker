@@ -67,6 +67,13 @@ const ENGINE_OWN_RULES: OwnPmdRule[] = [
       'Build the client from the injected RestClient.Builder, WebClient.Builder or RestTemplateBuilder: a client from a static factory gets no observation, customizer or configured timeout, so its calls are missing from metrics and traces. Only Spring-managed classes and @Bean methods are checked, and a file that sets observation or client customizers itself is left alone.',
   },
   {
+    rule: 'SpringSecurityShadowedMatcher',
+    scope: 'Main sources only.',
+    spring: true,
+    message:
+      'Spring Security applies the first matcher that matches a request, so a rule whose paths an earlier rule of the same chain already matches never applies, and its access is not enforced. Put the narrower rule first. Only paths written as literals or constants of the same file are compared.',
+  },
+  {
     rule: 'BypassedCollaborator',
     scope: 'Main sources only.',
     spring: false,
