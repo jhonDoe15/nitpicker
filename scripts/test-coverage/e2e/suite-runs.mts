@@ -64,11 +64,11 @@ export async function recordedSuiteRuns(script: SuiteRunsScript): Promise<string
   const pollMs = script.pollMs ?? POLL_MS;
   const polls = Math.ceil((script.deadlineMs ?? DEADLINE_MS) / pollMs);
   let suites = await suiteRuns(script);
-  for (const _poll of Array.from({ length: polls }).keys()) {
+  for (const wait of Array.from({ length: polls }, () => pollMs)) {
     if (waitingFor(suites).length === 0) {
       break;
     }
-    await delay(pollMs);
+    await delay(wait);
     suites = await suiteRuns(script);
   }
   const waiting = waitingFor(suites);
