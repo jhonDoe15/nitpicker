@@ -201,6 +201,21 @@ const RULES: readonly RuleText[] = [
     allowed: 'Commit before the success exit, or call `rollback()` where undoing is meant.',
   },
   {
+    rule: 'no-formatted-sql-query',
+    summary:
+      'Text put between the quotes of an SQL string with `format!`, `+` or `push_str` (sqlx, tokio-postgres, postgres, deadpool-postgres, rusqlite, diesel).',
+    why: 'A value with a quote in it ends the string, so the statement breaks or runs what the value says.',
+    allowed:
+      'Bind the value as a parameter, or double its quotes where the statement takes none (`CREATE ROLE ... PASSWORD`).',
+  },
+  {
+    rule: 'no-axum-path-syntax-mismatch',
+    summary:
+      'A route whose parameters are written for another axum version: `/:id` with axum 0.8, `/{id}` with axum 0.7.',
+    why: 'Axum 0.8 panics on the old form when the router is built. Axum 0.7 takes `/{id}` as plain text, so the route never matches, and panics on `/{*rest}`.',
+    allowed: '`/{id}` and `/{*rest}` from axum 0.8 on, `/:id` and `/*rest` before.',
+  },
+  {
     rule: 'no-unbounded-input-allocation',
     summary:
       'An allocation sized by a number of 32 bits or more decoded from input (`read_u32`, `get_u64`, `u32::from_be_bytes`, `u32::decode`) with no bound before it.',
