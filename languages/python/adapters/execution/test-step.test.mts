@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { TestRunError, test as runTests } from '../test-step.mts';
-import { createFakeProjects } from '../../test-support/fake-project.mts';
-import { spawnFakeToolsAsText } from '../../test-support/fake-toolchain.mts';
+import { TestRunError, test as runTests } from './test-step.mts';
+import { createFakeProjects } from '../test-support/fake-project.mts';
+import { spawnFakeToolsAsText } from '../test-support/fake-toolchain.mts';
 
 const fakes = createFakeProjects();
 

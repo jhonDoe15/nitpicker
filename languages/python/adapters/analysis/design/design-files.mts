@@ -1,4 +1,4 @@
-import { globMatcher } from '../../typed/runner/exception-views.mts';
+import { globMatcher } from '../../typed/views/exception-views.mts';
 import { isGeneratedPython } from '../../../libraries/generated-files.mts';
 import { pythonSourceFiles } from '../python-sources.mts';
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { declaredNames, topPackage } from './import-names.mts';
-import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
-import { writeFiles } from '../../../../core/diff/git/test-support/fixture-files.mts';
+import { useGitFixtures } from '../../../core/diff/git/test-support/git-repository.mts';
+import { writeFiles } from '../../../core/diff/git/test-support/fixture-files.mts';
 
 const { temporaryRoot } = useGitFixtures();
 
