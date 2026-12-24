@@ -99,13 +99,25 @@ export function checkstyleXml(version: string, body: string): string {
   ].join('\n');
 }
 
-export function reportBody(xml: string): string {
+function reportContents(xml: string): string | undefined {
   const start = REPORT_START.exec(xml);
   const end = xml.lastIndexOf(REPORT_END);
   if (start === null || end < start.index) {
-    throw new Error('the Checkstyle report has no <checkstyle> element');
+    return undefined;
   }
   return xml.slice(start.index + start[0].length, end).trim();
+}
+
+export function hasCheckstyleReport(file: string): boolean {
+  return existsSync(file) && reportContents(readFileSync(file, 'utf8')) !== undefined;
+}
+
+export function reportBody(xml: string): string {
+  const body = reportContents(xml);
+  if (body === undefined) {
+    throw new Error('the Checkstyle report has no <checkstyle> element');
+  }
+  return body;
 }
 
 function mergedReportText(own: string, engineReport: string): string {
