@@ -1,6 +1,6 @@
 mod declared;
 mod macros;
-mod sites;
+pub(crate) mod sites;
 mod uses;
 mod values;
 
