@@ -1,6 +1,7 @@
+import { ok } from 'node:assert/strict';
 import type { ParserServicesWithTypeInformation, TSESTree } from '@typescript-eslint/utils';
 import type TypeScript from 'typescript';
-import { ts } from '../typed/typescript-views.mts';
+import { declarationsOf, ts } from '../typed/typescript-views.mts';
 
 type Checker = TypeScript.TypeChecker;
 type ParameterShape = { type: TypeScript.Type; optional: boolean; rest: boolean };
@@ -23,9 +24,7 @@ function hasEffectiveHeritage(api: object): api is EffectiveHeritage {
 }
 
 function effectiveHeritage(): EffectiveHeritage {
-  if (!hasEffectiveHeritage(ts)) {
-    throw new TypeError('The TypeScript API lacks the effective heritage helpers.');
-  }
+  ok(hasEffectiveHeritage(ts), 'The TypeScript API lacks the effective heritage helpers.');
   return ts;
 }
 
@@ -57,7 +56,7 @@ function returnTypeOf(
   declaration: TypeScript.SignatureDeclaration,
 ): TypeScript.Type | undefined {
   const signature = checker.getSignatureFromDeclaration(declaration);
-  return signature === undefined ? undefined : checker.getReturnTypeOfSignature(signature);
+  return signature && checker.getReturnTypeOfSignature(signature);
 }
 
 function declaresPredicate(
@@ -103,7 +102,7 @@ export function isAsync(declaration: TypeScript.Declaration): boolean {
 
 export function isVoidResult(checker: Checker, declaration: TypeScript.MethodDeclaration): boolean {
   const type = returnTypeOf(checker, declaration);
-  const text = type === undefined ? undefined : checker.typeToString(type);
+  const text = type && checker.typeToString(type);
   return text === 'void' || text === 'Promise<void>';
 }
 
@@ -174,11 +173,7 @@ function parameterShape(
   checker: TypeScript.TypeChecker,
   parameter: TypeScript.Symbol,
 ): ParameterShape {
-  const valueDeclaration = parameter.valueDeclaration;
-  const declaration =
-    valueDeclaration !== undefined && ts.isParameter(valueDeclaration)
-      ? valueDeclaration
-      : undefined;
+  const declaration = declarationsOf(parameter).find(ts.isParameter);
   return {
     type: checker.getTypeOfSymbol(parameter),
     optional: declaration !== undefined && checker.isOptionalParameter(declaration),
@@ -226,7 +221,7 @@ export function isAsyncCallee(
     symbol !== undefined && (symbol.flags & ts.SymbolFlags.Alias) !== 0
       ? checker.getAliasedSymbol(symbol)
       : symbol;
-  return (target?.declarations ?? []).some(isAsyncDeclaration);
+  return declarationsOf(target).some(isAsyncDeclaration);
 }
 
 export function hasSameFunctionSignature(

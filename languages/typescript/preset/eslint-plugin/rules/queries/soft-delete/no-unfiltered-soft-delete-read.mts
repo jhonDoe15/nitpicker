@@ -58,7 +58,7 @@ export const rule: TSESLint.RuleModule<'unfiltered', Options> = {
         const missing = mentions?.acknowledged
           ? undefined
           : mentions?.tables.flatMap((entry) => {
-              const filter = entry.table === undefined ? undefined : byTable.get(entry.table);
+              const filter = byTable.get(String(entry.table));
               return entry.table !== undefined && filter !== undefined && !isGuarded(entry, filter)
                 ? [{ table: entry.table, filter }]
                 : [];

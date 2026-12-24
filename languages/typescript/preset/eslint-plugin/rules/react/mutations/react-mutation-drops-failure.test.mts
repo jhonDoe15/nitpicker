@@ -205,3 +205,12 @@ tester.run('react-mutation-drops-failure with unusual bindings and calls', rule,
     ),
   ],
 });
+
+tester.run('react-mutation-drops-failure: members that say nothing about a failure', rule, {
+  valid: [],
+  invalid: [
+    unhandled(
+      'const save = useMutation({ mutationFn: update }); save.reset(); save.mutate(1, { onSuccess: onClose });',
+    ),
+  ],
+});

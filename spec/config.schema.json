@@ -1708,7 +1708,8 @@
                     "library-copy",
                     "unread-setting",
                     "list-item-fetch",
-                    "undefined-client-env"
+                    "undefined-client-env",
+                    "skipped-request-validation"
                   ]
                 }
               }
@@ -1988,7 +1989,8 @@
                     "library-copy",
                     "unread-setting",
                     "list-item-fetch",
-                    "undefined-client-env"
+                    "undefined-client-env",
+                    "skipped-request-validation"
                   ]
                 }
               }
@@ -2257,6 +2259,8 @@
                             "structure/list-item-fetch",
                             "undefined-client-env",
                             "structure/undefined-client-env",
+                            "skipped-request-validation",
+                            "structure/skipped-request-validation",
                             "folder-depth-limit",
                             "structure/folder-depth-limit",
                             "class-methods-limit",
@@ -2592,6 +2596,8 @@
                             "structure/list-item-fetch",
                             "undefined-client-env",
                             "structure/undefined-client-env",
+                            "skipped-request-validation",
+                            "structure/skipped-request-validation",
                             "folder-depth-limit",
                             "structure/folder-depth-limit",
                             "class-methods-limit",
@@ -2722,6 +2728,7 @@
                             "effects/HandlerWithoutAuth",
                             "effects/OverrideDropsBaseState",
                             "effects/StaticIoAccess",
+                            "effects/EntityReloadedAfterBulkUpdate",
                             "kotlinc/deprecation",
                             "kotlinc/unchecked",
                             "kotlinc/cast",
@@ -3310,6 +3317,8 @@
                             "structure/list-item-fetch",
                             "undefined-client-env",
                             "structure/undefined-client-env",
+                            "skipped-request-validation",
+                            "structure/skipped-request-validation",
                             "folder-depth-limit",
                             "structure/folder-depth-limit",
                             "class-methods-limit",
@@ -3587,6 +3596,8 @@
                             "structure/list-item-fetch",
                             "undefined-client-env",
                             "structure/undefined-client-env",
+                            "skipped-request-validation",
+                            "structure/skipped-request-validation",
                             "unused-dependency",
                             "dead-code/unused-dependency"
                           ]
@@ -3985,7 +3996,9 @@
         "list-item-fetch",
         "structure/list-item-fetch",
         "undefined-client-env",
-        "structure/undefined-client-env"
+        "structure/undefined-client-env",
+        "skipped-request-validation",
+        "structure/skipped-request-validation"
       ]
     }
   }

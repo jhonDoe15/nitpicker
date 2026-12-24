@@ -28,6 +28,9 @@ const STORE = [
   'export let later: Later;',
   'export const copied: Later = later;',
   'export class Real { async find() { return 1; } }',
+  'export interface Twice { find(): Promise<unknown> }',
+  `export class FirstTwice implements Twice { async find() { ${QUERY} } }`,
+  `export class SecondTwice implements Twice { async find() { ${QUERY} } }`,
   'export default makeClient();',
   'declare function makeClient(): () => Promise<void>;',
   'export declare namespace Wrapped { function run(): Promise<void>; }',
@@ -45,6 +48,7 @@ const HEADER = [
   'declare const absent: store.Absent;',
   'declare const arrow: store.Arrow;',
   'declare const cast: store.Cast;',
+  'declare const twice: store.Twice;',
   'declare const later: store.Later;',
   '',
 ].join('\n');
@@ -73,6 +77,7 @@ tester.run('calls through an interface or abstract member', effectsProbe, {
     reaches('await field.find();', `\`field.find()\`, ${POOL}`),
     reaches('await shorthand.lookup();', `\`shorthand.lookup()\`, ${POOL}`),
     reaches('await arrow.find();', `\`arrow.find()\`, ${POOL}`),
+    reaches('await twice.find();', `\`twice.find()\`, ${POOL}`),
     reaches('await cast.find();', `\`cast.find()\`, ${POOL}`),
   ],
 });

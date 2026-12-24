@@ -7,7 +7,6 @@ pub mod project_files;
 
 use super::Ask;
 use crate::typescript::rules::effects::callees::declarations::{callee_declaration, container_name};
-use crate::typescript::rules::effects::packages::package_from_path;
 use crate::typescript::rules::held_scopes::owners::compiler_call;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
@@ -66,7 +65,7 @@ impl Types {
     fn declared_package(&mut self, kind: &Type) -> Option<String> {
         let symbol = self.symbol(kind)?;
         let (_, _, path) = parse_handle(symbol.declarations.first()?)?;
-        package_from_path(path)
+        self.declaring_package(path)
     }
 
     fn is_named_client(&mut self, kind: &Type, name: &str, packages: &[&str]) -> bool {
@@ -132,7 +131,7 @@ impl<'v> Ask<'_, '_, 'v> {
             (callee_declaration(&mut types, &name)?, name.text()?)
         };
         let file = declaration.path.to_string();
-        let package = package_from_path(&file)?;
+        let package = self.types.borrow_mut().declaring_package(&file)?;
         let owner = container_name(&declaration);
         let found = self.found_of(receiver, &file, &package, owner.as_deref())?;
         let versioned = if found.orm == Orm::Prisma { "@prisma/client" } else { package.as_str() };

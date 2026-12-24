@@ -1,0 +1,42 @@
+{
+  "c6278925f5c3": {
+    "verdict": "true",
+    "reason": "The rename answered with the row as it was before the rename; the fix cleared the context on the query."
+  },
+  "3ed3ebec59ba": {
+    "verdict": "true",
+    "reason": "The vote count in the answer was the one from before the vote; the fix added the clearing flags."
+  },
+  "1de610dafe70": {
+    "verdict": "true",
+    "reason": "The token assigned by the query is missing from the entity loaded again; the fix added the clearing flag."
+  },
+  "fe4288c71f29": {
+    "verdict": "true",
+    "reason": "The monthly counter is reset in the database, and the entity loaded again still holds the old count."
+  },
+  "f0a7ca2f4d80": {
+    "verdict": "true",
+    "reason": "The answer holds the comment as it was before the update; the fix commit names the first-level cache."
+  },
+  "41f5703eeb42": {
+    "verdict": "true",
+    "reason": "The answer shows the thread's resolved state from before the update."
+  },
+  "6d4b3d91b8f8": {
+    "verdict": "true",
+    "reason": "The session returned after the claim still has the status from before it."
+  },
+  "4c6df6a1cc38": {
+    "verdict": "true",
+    "reason": "The version read after the claim is the old one, so the next conditional update never matches and the claim fails."
+  },
+  "596129a1804e": {
+    "verdict": "true",
+    "reason": "The answer says the step is idle although it was just claimed; the fix commit describes exactly this."
+  },
+  "90043e0a3ded": {
+    "verdict": "true",
+    "reason": "The status changes in a separate transaction, and the outer context gives back the payment it loaded before, with the old status. Clearing the context of the inner transaction does not help, so the later version of this method is still wrong."
+  }
+}

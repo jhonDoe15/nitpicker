@@ -95,6 +95,7 @@
   "structure/library-copy": ["maintainability", "simplification"],
   "structure/list-item-fetch": ["performance", "react"],
   "structure/undefined-client-env": ["bug"],
+  "structure/skipped-request-validation": ["bug", "security"],
   "structure/protocol-contract": ["reliability"],
   "structure/redefined-library-component": ["maintainability"],
   "structure/repeated-key-table": ["maintainability", "bug"],

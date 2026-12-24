@@ -1,5 +1,5 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { noInterpolatedLogMessageRule } from './no-interpolated-log-message.mts';
+import { noInterpolatedLogMessageRule, rule } from './no-interpolated-log-message.mts';
 
 const tester = typescriptRuleTester();
 const IMPORTS = {
@@ -75,3 +75,8 @@ tester.run(
     invalid: [],
   },
 );
+
+tester.run('no-interpolated-log-message with the libraries of the run', rule, {
+  valid: ['console.log(`loaded ${name}`);'],
+  invalid: [],
+});

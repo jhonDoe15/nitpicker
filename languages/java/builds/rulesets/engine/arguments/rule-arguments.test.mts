@@ -10,6 +10,7 @@ import {
   PRIVATE_REFLECTION_RULE,
   UNAWAITED_ASYNC_RULE,
   GIT_ENVIRONMENT_RULE,
+  LIVE_JOB_RULE,
 } from './rule-arguments.mts';
 
 const folders: string[] = [];
@@ -27,7 +28,13 @@ afterEach(() => {
 });
 
 describe('the rules of an engine PMD call', () => {
-  const always = ['_XPath', PRIVATE_REFLECTION_RULE, UNAWAITED_ASYNC_RULE, GIT_ENVIRONMENT_RULE];
+  const always = [
+    '_XPath',
+    PRIVATE_REFLECTION_RULE,
+    UNAWAITED_ASYNC_RULE,
+    GIT_ENVIRONMENT_RULE,
+    LIVE_JOB_RULE,
+  ];
 
   it('hands the class path of the main sources over in a run file', () => {
     const reportDir = reportFolder();

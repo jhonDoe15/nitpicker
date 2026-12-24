@@ -36,10 +36,17 @@ tester.run(
       using(
         `function all(root) { return fs.readdirSync(root); } function list(root) { return all(root); } `,
       ),
+      using(LIST, 'return list(dir).map((name) => fs.readFileSync(tools().join(dir, name)));'),
     ],
     invalid: [
       using(LIST, 'return list(dir).map((name) => fs.readFileSync(path.join(extra, name)));'),
       using(LIST, 'return list(...dir).map((name) => fs.readFileSync(path.join(dir, name)));'),
+      using('function list() { return fs.readdirSync(DIRECTORY); } '),
+      using(LIST, 'return [list][0](dir).map((name) => fs.readFileSync(path.join(dir, name)));'),
+      using(
+        LIST,
+        'return list(dir).map((name) => fs.readFileSync(path.join(dir, tools().join(name))));',
+      ),
       using(`${LIST}list = (names) => names; `),
       using('import { list } from "./list.mjs"; '),
       using('function list(root) { return [root]; } '),

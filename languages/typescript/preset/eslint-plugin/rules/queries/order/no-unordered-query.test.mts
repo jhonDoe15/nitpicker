@@ -237,3 +237,10 @@ typedTester.run('no-unordered-query handles named only by a type alias', rule, {
     },
   ],
 });
+
+tester.run('no-unordered-query: another name for the database is not traced', rule, {
+  valid: [
+    `${KYSELY} export const f = (db) => { const reader = db; return reader.selectFrom("asset").selectAll().limit(10).execute(); };`,
+  ],
+  invalid: [],
+});

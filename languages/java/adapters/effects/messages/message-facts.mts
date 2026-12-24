@@ -63,6 +63,14 @@ export type HandlerAuthFact = {
 export type JobLoopFact = Method &
   CallPath & { readonly job: string; readonly kind: 'database' | 'remote' };
 export type CheckThenWriteFact = Method & { readonly read: string; readonly write: string };
+export type ReloadedFact = Method & {
+  readonly form: 'shared' | 'callback' | 'apart';
+  readonly entity: string;
+  readonly property: string;
+  readonly query: string;
+  readonly first: string;
+  readonly again: string;
+};
 export type StaticAccessFact = Method &
   CallPath & { readonly holder: string; readonly kind: string };
 export type BaseStateFact = Method & { readonly field: string; readonly reader: string };

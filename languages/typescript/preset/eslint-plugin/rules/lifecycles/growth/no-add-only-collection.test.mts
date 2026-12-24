@@ -99,3 +99,12 @@ tester.run('no-add-only-collection', rule, {
     ),
   ],
 });
+
+tester.run('no-add-only-collection in a function expression that has a name', rule, {
+  valid: [],
+  invalid: ['function', 'function boot'].map((head) => ({
+    filename,
+    code: `export const start = ${head}() { const seen = new Map(); return { add(id) { seen.set(id, 1); }, close() {} }; };`,
+    errors: [{ messageId: 'grows' }],
+  })),
+});

@@ -2,6 +2,7 @@ import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint
 import type TypeScript from 'typescript';
 import { typeServices } from '../security/security-values.mts';
 import { cachedValue } from '../../../../../../shared/values/caching/cached-value.mts';
+import { fieldOf } from '../../../../../../shared/values/readers.mts';
 import { ts } from '../typed/typescript-views.mts';
 import { displayedLibrary, isModeledPackage } from './container-apis.mts';
 import { rootFileMatcher, rootFileOptionsSchema, type RootFileOptions } from './root-files.mts';
@@ -36,15 +37,13 @@ const WRAPPER_FORM =
 const summariesByProgram = new WeakMap<TypeScript.Program, Summaries>();
 const containerUseByProgram = new WeakMap<TypeScript.Program, ReadonlySet<string>>();
 
-function textOf(node: TypeScript.Node): string {
-  return 'text' in node && typeof node.text === 'string' ? node.text : '';
-}
-
 function importedModules(source: TypeScript.SourceFile): string[] {
   return source.statements.flatMap((statement) => {
     if (ts.isImportEqualsDeclaration(statement)) {
       const reference = statement.moduleReference;
-      return ts.isExternalModuleReference(reference) ? [textOf(reference.expression)] : [];
+      return ts.isExternalModuleReference(reference)
+        ? [String(fieldOf(reference.expression, 'text'))]
+        : [];
     }
     const specifier =
       ts.isImportDeclaration(statement) || ts.isExportDeclaration(statement)
@@ -107,7 +106,7 @@ export function locatorListeners(scope: LocatorScope): TSESLint.RuleListener {
 
   function check(node: CheckedNode): void {
     const tsNode = scope.tsNodeOf(node);
-    const found = tsNode === undefined ? undefined : summaries.lookupAt(tsNode);
+    const found = tsNode && summaries.lookupAt(tsNode);
     if (found === undefined) {
       return;
     }

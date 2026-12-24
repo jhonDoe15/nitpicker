@@ -24,6 +24,7 @@ use super::request::{Module, trim};
 use super::retries;
 use super::rows::{projections, set_based};
 use super::scopes::Scopes;
+use super::stale;
 use super::starts;
 use std::rc::Rc;
 
@@ -61,6 +62,7 @@ pub fn run(program: &Program, report: &mut Report, module: &Module) -> Sums {
     let events = dual_write::run(program, report);
     set_based::run(program, &scopes, report);
     projections::run(program, report);
+    stale::run(program, &entities, &scopes, report);
     retries::run(program, &summaries, report);
     futures::run(program, &summaries, report);
     jobs::run(program, &summaries, report);

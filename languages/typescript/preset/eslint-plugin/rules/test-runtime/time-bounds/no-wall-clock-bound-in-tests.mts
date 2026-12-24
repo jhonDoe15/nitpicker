@@ -39,7 +39,7 @@ const BENCHMARK_FILE = /\.bench\.[cm]?[jt]sx?$/u;
 function expectSubject(node: TSESTree.Node): TSESTree.Node | undefined {
   const calls = [node];
   for (const current of calls) {
-    if (isExpectCall(current) && current.type === AST_NODE_TYPES.CallExpression) {
+    if (isExpectCall(current)) {
       return current.arguments[0];
     }
     if (current.type === AST_NODE_TYPES.MemberExpression && nameOf(current.property) !== 'not') {

@@ -1,3 +1,4 @@
+import { annotationOf } from '../concurrency/origins/module-refs.mts';
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import {
   findVariable,
@@ -42,7 +43,7 @@ function annotatedType(definition: TSESLint.Scope.Definition): TSESTree.TypeNode
     definition.type === TSESLint.Scope.DefinitionType.Variable
       ? definition.node.id
       : definition.name;
-  return 'typeAnnotation' in holder ? holder.typeAnnotation?.typeAnnotation : undefined;
+  return annotationOf(holder)?.typeAnnotation;
 }
 
 function isUrlTyped(context: SourceContext, node: TSESTree.Node): boolean {

@@ -45,7 +45,7 @@ function readable(file: string): boolean {
   return (
     PLAIN_SCRIPT_FILE.test(file) &&
     !SKIPPED.test(file) &&
-    (statSync(file, { throwIfNoEntry: false })?.size ?? MAX_BYTES) < MAX_BYTES
+    Number(statSync(file, { throwIfNoEntry: false })?.size) < MAX_BYTES
   );
 }
 

@@ -52,8 +52,11 @@ export function singleRead(context: Context, node: TSESTree.Node): TSESTree.Node
   if (declarator === undefined) {
     return outer;
   }
-  const reads = variable?.references.filter((reference) => reference.isRead()) ?? [];
-  return reads.length === 1 && variable?.references.length === 2 ? reads[0]?.identifier : undefined;
+  if (variable?.references.length !== 2) {
+    return undefined;
+  }
+  const reads = variable.references.filter((reference) => reference.isRead());
+  return reads.length === 1 ? reads[0]?.identifier : undefined;
 }
 
 function hasProjectionKey(argument: TSESTree.CallExpressionArgument): boolean {

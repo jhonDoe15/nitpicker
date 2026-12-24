@@ -53,6 +53,11 @@ tester.run('require-process-timeout', rule, {
     ),
     invalid("import { $ } from 'execa'; $.sync`make`;", '$.sync', 'missingTimeout'),
     invalid(
+      `${CP} execFileSync('tool', ['a'], { timeout: undefined });`,
+      'execFileSync',
+      'missingTimeout',
+    ),
+    invalid(
       `${CP} const a = { x: undefined }; execFileSync('tool', ['a'], undefined);`,
       'execFileSync',
       'missingTimeout',

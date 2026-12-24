@@ -117,6 +117,44 @@ tester.run('unbounded-fan-out clients', rule, {
   ],
 });
 
+const LIMITED: readonly (readonly [string, string])[] = [
+  ['import pThrottle from "p-throttle";', 'pThrottle({ limit: 2, interval: 1000 })'],
+  ['import { Mutex } from "async-mutex";', 'new Mutex()'],
+  ['import { Semaphore } from "async-mutex";', 'new Semaphore(4)'],
+  ['import { RateLimiter } from "limiter";', 'new RateLimiter({ tokensPerInterval: 5 })'],
+];
+
+typescriptRuleTester().run('unbounded-fan-out: libraries that limit the calls', rule, {
+  valid: LIMITED.map(([header, limiter]) =>
+    perUrl('gate.runExclusive(() => fetch(url))', `${header} const gate = ${limiter};`),
+  ),
+  invalid: [
+    reported(
+      perUrl(
+        'gate.runExclusive(() => fetch(url))',
+        'import { RateLimiter } from "limiter"; const gate = new RateLimiter();',
+      ),
+      'fetch()',
+    ),
+  ],
+});
+
+typescriptRuleTester().run('unbounded-fan-out: a mapper that is a member of an object', rule, {
+  valid: ['import pMap from "p-map"; await tools.pMap(urls, (url) => fetch(url));'],
+  invalid: [],
+});
+
+typescriptRuleTester().run('unbounded-fan-out: a client given as a default value', rule, {
+  valid: [],
+  invalid: [
+    reported(
+      'import axios, { type AxiosInstance } from "axios"; export function all(ids: string[], api: AxiosInstance = axios.create()) { return Promise.all(ids.map((id) => api.get(id))); }',
+      'api.get()',
+      { collection: 'ids' },
+    ),
+  ],
+});
+
 typescriptRuleTester().run('unbounded-fan-out with Promise not declared as a global', rule, {
   valid: [],
   invalid: [

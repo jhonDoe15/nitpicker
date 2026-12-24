@@ -113,6 +113,7 @@ tester.run('no-union-order-dependence on reads that cannot depend on the order',
     'if (union.types.at(0)) use(1);',
     'use(union.types.find((member) => TypeFlags.Null & member.flags));',
     'const owner = { member: union }; use(union.types.find((member) => member === owner.member));',
+    'type Listed = { types: string[] } | { types: number[] }; const listed = JSON.parse("{}") as Listed; use(listed.types[0]);',
   ].map((body) => typed(source(body))),
   invalid: [
     {

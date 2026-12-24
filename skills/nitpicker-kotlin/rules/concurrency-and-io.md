@@ -74,6 +74,9 @@ Part of the [nitpicker-kotlin](../SKILL.md) skill. Write these forms from the st
   function or the controller (`effects/HandlerWithoutAuth`).
 - An `override` that hands the work to another object keeps the base class's state right: it also calls `super`, or
   overrides the functions that read that state (`effects/OverrideDropsBaseState`).
+- After a `@Modifying` query changes the row of an entity the transaction already loaded, loading it again gives the
+  old values. Put `clearAutomatically = true, flushAutomatically = true` on the query or call
+  `entityManager.refresh(entity)` (`effects/EntityReloadedAfterBulkUpdate`).
 - Inject what does I/O into a component through its constructor, rather than reaching it through a top-level function,
   a `getInstance()` singleton or an `object` (`effects/StaticIoAccess`).
 - Build shareable objects once: an `ObjectMapper`, `jacksonObjectMapper()`, `Json { }`, `Gson`, a

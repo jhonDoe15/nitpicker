@@ -48,10 +48,9 @@ function contextualErrorFirst(
 ): boolean {
   const checker = services.program.getTypeChecker();
   const contextual = services.getContextualType(node);
-  if (contextual === undefined) {
-    return false;
-  }
-  return partsOf(contextual)
+  return [contextual]
+    .filter((type) => type !== undefined)
+    .flatMap((type) => partsOf(type))
     .flatMap((part) => part.getCallSignatures())
     .some((signature) => {
       const first = signature.getParameters()[0];

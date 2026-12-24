@@ -1,0 +1,1 @@
+package shop; import java.util.*; import java.time.*; public interface EventRepository { List<Event> findPending(); List<Event> findByStatus(String s); List<Event> findByStatusAndCreatedAtBefore(String s, Instant t); List<Event> findByActiveTrue(); long countByStatus(String s); Event save(Event e); Event findById(long id); }
