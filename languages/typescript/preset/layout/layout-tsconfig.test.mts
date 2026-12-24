@@ -287,7 +287,7 @@ describe('layout-aware tsconfig', () => {
       };
 
       expect(compileErrors(original, { strictMutants: true })).toEqual([]);
-      expect(compileErrors(mutant, { strictMutants: true })).not.toEqual([]);
+      expect(compileErrors(mutant, { strictMutants: true })).toHaveLength(1);
       expect(compileErrors(mutant, { strictMutants: false })).toEqual([]);
     },
   );

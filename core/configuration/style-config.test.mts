@@ -256,9 +256,8 @@ describe('tool precedence of the formatters and detekt', () => {
           tools: { [tool]: { precedence: ['nitpicker', 'project'] } },
         }),
       ).toThrow(`"tools.${tool}.precedence" must list "project" first`);
-      expect(
-        validateConfig({ preset: 'kotlin', tools: { [tool]: { precedence: ['nitpicker'] } } }),
-      ).toBeDefined();
+      const alone = { preset: 'kotlin', tools: { [tool]: { precedence: ['nitpicker'] } } };
+      expect(validateConfig(alone)).toEqual(alone);
     },
   );
 
@@ -271,11 +270,10 @@ describe('tool precedence of the formatters and detekt', () => {
     ).toThrow(
       '"tools.black.precedence" must list "project" first: black has no flag that switches string normalization back on',
     );
-    expect(
-      validateConfig({
-        preset: 'python',
-        tools: { black: { precedence: ['project', 'nitpicker'] } },
-      }),
-    ).toBeDefined();
+    const projectFirst = {
+      preset: 'python',
+      tools: { black: { precedence: ['project', 'nitpicker'] } },
+    };
+    expect(validateConfig(projectFirst)).toEqual(projectFirst);
   });
 });

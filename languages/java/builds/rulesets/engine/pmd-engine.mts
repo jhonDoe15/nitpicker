@@ -74,7 +74,11 @@ const ENGINE_RULES = 'pmd-engine-rules.json';
 const ENGINE_REPORT = 'pmd-engine-report.json';
 const XPATH_RULE_KIND = '_XPath';
 /** Engine-only rules about main code; one reads every main file of a module before it reports. */
-export const MAIN_SOURCE_RULES = ['ThreadLocalNeverRemoved', 'BypassedCollaborator'];
+export const MAIN_SOURCE_RULES = [
+  'ThreadLocalNeverRemoved',
+  'BypassedCollaborator',
+  'HttpClientWithoutBootBuilder',
+];
 
 export function enginePlanOf(
   plan: unknown,

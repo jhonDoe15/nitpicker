@@ -26,8 +26,12 @@ async function errorsOf(environment: NodeJS.ProcessEnv): Promise<string> {
 
 describe('starting a run', () => {
   it('refuses an engine path that is not a file before looking at the project', async () => {
-    const errors = await errorsOf({ ...process.env, NITPICKER_ENGINE: path.join(root, 'none') });
+    const engine = path.join(root, 'none');
+    const errors = await errorsOf({ ...process.env, NITPICKER_ENGINE: engine });
 
-    expect(errors).toContain('which is not a file');
+    expect(errors).toBe(
+      `nitpicker failed: NITPICKER_ENGINE is "${engine}", which is not a file. Set it to the path of ` +
+        'a nitpicker engine binary, to "off" to run without the engine, or unset it to use the packaged one.\n',
+    );
   });
 });

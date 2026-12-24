@@ -20,6 +20,8 @@ import { hostedToolSpawn } from '../host/client/host-tools.mts';
 import { callUntyped } from '../../adapters/typed/java-values.mts';
 import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
 
+const MODULE_INFO = 'module-info.class';
+
 type Classes = { readonly mainClasses: readonly string[]; readonly testClasses: readonly string[] };
 type Edges = { readonly main: string; readonly test: string };
 type JdepsRun = {
@@ -47,7 +49,7 @@ type JdepsReports = {
 const CHUNK_BYTES = 1024 * 1024;
 const JDEPS_OUTPUT = 'jdeps-output.txt';
 const EDGE = /^\s+(\S+)\s+->\s+\S+/u;
-const SKIPPED_CLASSES = new Set(['module-info.class', 'package-info.class']);
+const SKIPPED_CLASSES = new Set([MODULE_INFO, 'package-info.class']);
 
 export function classNamesIn(directory: unknown): string[] {
   return typeof directory === 'string' && existsSync(directory)
@@ -104,9 +106,7 @@ function runJdepsCommand({ command, cwd, directories, outputFile, spawn }: Jdeps
 }
 
 function runJdeps(context: JdepsCommand): void {
-  if (
-    !context.directories.some((directory) => existsSync(path.join(directory, 'module-info.class')))
-  ) {
+  if (!context.directories.some((directory) => existsSync(path.join(directory, MODULE_INFO)))) {
     runJdepsCommand(context);
     return;
   }
@@ -120,7 +120,7 @@ function runJdeps(context: JdepsCommand): void {
       }
       cpSync(directory, target, {
         recursive: true,
-        filter: (file) => path.basename(file) !== 'module-info.class',
+        filter: (file) => path.basename(file) !== MODULE_INFO,
       });
       return target;
     });

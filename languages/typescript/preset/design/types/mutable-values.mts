@@ -1,6 +1,7 @@
 import type TypeScript from 'typescript';
 import { ts } from '../syntax/typed.mts';
 import { descendants, isAssignmentOperator, isStep, unwrap } from '../syntax/nodes.mts';
+import { addToGroup } from '../../../../../shared/lists/lists.mts';
 
 const COLLECTIONS = new Set(['Map', 'Set', 'WeakMap', 'WeakSet', 'Array', 'Object']);
 const FACTORIES = new Set(['Array.from', 'Object.create', 'Object.fromEntries']);
@@ -65,7 +66,7 @@ export function assignedValues(
       initializer !== undefined && ts.isPropertyDeclaration(node) ? node.name.getText() : assigned;
     const value = initializer ?? (ts.isBinaryExpression(node) ? node.right : undefined);
     if (name !== undefined && value !== undefined) {
-      values.set(name, [...(values.get(name) ?? []), value]);
+      addToGroup(values, name, value);
     }
   }
   return values;

@@ -1,7 +1,7 @@
 import { textOf } from '../../../shared/values/readers.mts';
 
 const SKILL_SOURCE = 'jhonDoe15/nitpicker#v<version>';
-const TYPESCRIPT_PIN = 'typescript@>=5.7 <6.1.0';
+const TYPESCRIPT_PIN = 'typescript@>=5.0 <6.1.0';
 const OTHER_TOOLS = '@types/node vitest @vitest/coverage-v8';
 const SCRIPT_MISSING =
   '  Install what nitpicker needs from your project (missing: nitpicker@<version>,' +

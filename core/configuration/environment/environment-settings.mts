@@ -1,15 +1,12 @@
 import { existsSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { isFile } from '../../../shared/filesystem.mts';
 import { resolveMaxParallel } from '../../../shared/processes/machine-capacity.mts';
 import type { Environment } from '../../../shared/processes/environment.mts';
 
 const ENGINE_VARIABLE = 'NITPICKER_ENGINE';
 const ENGINE_OFF = 'off';
-
-function isFile(file: string): boolean {
-  return existsSync(file) && statSync(file).isFile();
-}
 
 function assertEngineOverride(environment: Environment): void {
   const chosen = environment[ENGINE_VARIABLE];

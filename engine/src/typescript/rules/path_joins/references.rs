@@ -74,3 +74,18 @@ pub fn has_unsafe_object_references(scopes: &Scopes, variable: SymbolId) -> bool
         !parent.is("ForOfStatement") && !parent.is("AwaitExpression")
     })
 }
+
+pub fn is_only_iterated(scopes: &Scopes, variable: SymbolId) -> bool {
+    references_of(scopes, variable).into_iter().all(|(reference, init)| init || is_iteration(reference.identifier))
+}
+
+fn is_iteration(node: Node) -> bool {
+    let Some(parent) = node.parent() else { return false };
+    if parent.is("ForOfStatement") {
+        return parent.node("right") == Some(node);
+    }
+    let method = parent.is("MemberExpression") && parent.node("object") == Some(node) && !parent.flag("computed");
+    let called = parent.parent().is_some_and(|call| call.is("CallExpression") && call.node("callee") == Some(parent));
+    let name = parent.node("property").and_then(|property| property.name());
+    method && called && name.is_some_and(|name| ITERATION_METHODS.contains(&name.as_ref()))
+}

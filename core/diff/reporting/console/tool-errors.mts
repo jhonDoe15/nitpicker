@@ -1,3 +1,4 @@
+import { addToGroup } from '../../../../shared/lists/lists.mts';
 import { failingHeadTests } from '../failing-tests/failing-tests.mts';
 import { escapeRegExp as untypedEscape } from '../../../../shared/paths/glob.mts';
 import {
@@ -141,7 +142,7 @@ function foldDependencySkips(errors: readonly ReportEntry[]): {
       kept.push(error);
       continue;
     }
-    folded.set(causeKey, [...(folded.get(causeKey) ?? []), textOf(groups?.['skipped'])]);
+    addToGroup(folded, causeKey, textOf(groups?.['skipped']));
   }
   return { kept, folded };
 }

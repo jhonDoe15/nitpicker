@@ -12,7 +12,9 @@ function unquote(value: string): string {
 }
 
 function flowText(lines: readonly string[], first: string): string {
-  if (first.includes(']')) return first;
+  if (first.includes(']')) {
+    return first;
+  }
   const closing = lines.findIndex((line) => line.includes(']'));
   return [first, ...lines.slice(0, closing + 1)].join(' ');
 }
@@ -38,7 +40,9 @@ function blockItems(lines: readonly string[]): string[] {
 export function pnpmPackagePatterns(text: string): string[] {
   const lines = text.split(/\r?\n/u).map(withoutComment);
   const start = lines.findIndex((line) => PACKAGES_KEY.test(line));
-  if (start === -1) return [];
+  if (start === -1) {
+    return [];
+  }
   const inline = (PACKAGES_KEY.exec(lines[start] ?? '')?.[1] ?? '').trimStart();
   const rest = lines.slice(start + 1);
   return inline.startsWith('[') ? flowItems(rest, inline) : blockItems(rest);

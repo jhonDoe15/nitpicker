@@ -6,7 +6,7 @@ import { archunitMatcher } from '../maven-tests.mts';
 import { copyTestResults, requireTestngRun } from './maven-test-results.mts';
 
 const trees = temporaryTrees('nitpicker-maven-results-');
-const since = Date.now() - 2000;
+const since = new Date(2021, 0, 1).getTime();
 const LONG_AGO = new Date(2020, 0, 1);
 
 function tree(files: Readonly<Record<string, string>>): string {

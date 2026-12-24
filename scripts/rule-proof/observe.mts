@@ -65,9 +65,9 @@ function knownLimit(handBack: unknown): boolean {
   );
 }
 
-function unreadOf(report: unknown, selection: Selection): string[] {
+function unreadOf(report: unknown, proven: boolean): string[] {
   return listOf(fieldOf(report, 'handBacks'))
-    .filter((handBack) => selection === PROVEN || !knownLimit(handBack))
+    .filter((handBack) => proven || !knownLimit(handBack))
     .map(
       (handBack) => `${textOf(fieldOf(handBack, 'file'))} (${textOf(fieldOf(handBack, 'reason'))})`,
     )
@@ -84,11 +84,18 @@ function effectsFindings(found: Checkout, report: unknown): Finding[] {
   }));
 }
 
-function reportFindings(found: Checkout, report: unknown): Finding[] {
+const PRESET_PREFIX = /^nitpicker\//u;
+
+function ruleId(proven: readonly string[], reported: string): string {
+  const short = reported.replace(PRESET_PREFIX, '');
+  return proven.includes(short) ? short : reported;
+}
+
+function reportFindings(found: Checkout, report: unknown, rules: readonly string[]): Finding[] {
   return listOf(fieldOf(report, 'findings'))
     .map((row) => ({
       file: reported(found, textOf(fieldOf(row, 'file'))),
-      rule: textOf(fieldOf(row, 'rule')),
+      rule: ruleId(rules, textOf(fieldOf(row, 'rule'))),
       line: numberOr(fieldOf(row, 'line'), 0),
       column: numberOr(fieldOf(row, 'column'), 0),
       message: textOf(fieldOf(row, 'message')),
@@ -124,10 +131,10 @@ export function observe(target: Target, selection: Selection): Observation {
     const report = parseJson(readFileSync(out, 'utf8'));
     const read = proof.runner === 'effects' ? effectsFindings : reportFindings;
     const proven = selection === PROVEN;
-    const findings = read(found, report).filter(
+    const findings = read(found, report, proof.rules).filter(
       (finding) => proof.rules.includes(finding.rule) === proven,
     );
-    return { findings, unread: unreadOf(report, selection) };
+    return { findings, unread: unreadOf(report, proven) };
   });
 }
 

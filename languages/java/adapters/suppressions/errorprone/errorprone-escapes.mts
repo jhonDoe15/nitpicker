@@ -1,19 +1,18 @@
 import { readFileSync } from 'node:fs';
 import { fieldOf, parseJson, textsOf } from '../../../../../shared/values/readers.mts';
 import type { SourceViews, Suppression, WarningValue } from '../suppression-types.mts';
+import { memoized } from '../../../../../shared/values/caching/memoized.mts';
 
 export const ERROR_PRONE_MESSAGE =
   'Do not silence Error Prone or NullAway inline: fix the finding (for NullAway, annotate what ' +
   'may be null with @Nullable).';
-const ERROR_PRONE_NAMES = new Set(
-  textsOf(
-    fieldOf(
-      parseJson(
-        readFileSync(new URL('../../../gradle/errorprone/checks.json', import.meta.url), 'utf8'),
+const errorProneNames = memoized(
+  (checks: string) =>
+    new Set(
+      textsOf(
+        fieldOf(parseJson(readFileSync(new URL(checks, import.meta.url), 'utf8')), 'suppressible'),
       ),
-      'suppressible',
     ),
-  ),
 );
 const ERROR_PRONE_TOOL = 'errorprone';
 const NULL_UNMARKED = /@\s*(?:\w+\s*\.\s*)*NullUnmarked\b/gu;
@@ -23,7 +22,11 @@ const ERROR_PRONE_IMPORT =
   /\bimport\s+com\s*\.\s*google\s*\.\s*errorprone\s*\.\s*annotations\s*\.\s*(?:CanIgnoreReturnValue|\*)\s*;/u;
 
 function silencesErrorProne(value: string, pmdNames: ReadonlySet<string>): boolean {
-  return (ERROR_PRONE_NAMES.has(value) && !pmdNames.has(value)) || /^NullAway(?:\.|$)/u.test(value);
+  return (
+    (errorProneNames('../../../gradle/errorprone/checks.json').has(value) &&
+      !pmdNames.has(value)) ||
+    /^NullAway(?:\.|$)/u.test(value)
+  );
 }
 
 function projectCanIgnoreReturnValue(code: string): Suppression[] {

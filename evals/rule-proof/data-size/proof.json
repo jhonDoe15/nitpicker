@@ -2,13 +2,8 @@
   "issue": 4985,
   "language": "java",
   "runner": "effects",
-  "engineArgs": [
-    "--debug",
-    "effects-sizes"
-  ],
-  "rules": [
-    "DataSizedCollection"
-  ],
+  "engineArgs": ["--debug", "effects-sizes"],
+  "rules": ["DataSizedCollection"],
   "expect": "Names collections whose size comes from data: unlimited queries, request bodies and file or HTTP lists. None with a fixed or unknown size.",
   "cases": [
     {

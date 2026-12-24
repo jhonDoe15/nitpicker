@@ -88,9 +88,11 @@ const entryProperties: Readonly<Record<string, JsonSchema>> = {
   },
 };
 
+const FUNCTION_KEY = 'function';
+
 const narrowings = (
   [
-    ['function', 'functionRule'],
+    [FUNCTION_KEY, 'functionRule'],
     ['name', 'nameRule'],
     ['packages', 'packageRule'],
   ] as const
@@ -109,9 +111,9 @@ const exception = {
     ...narrowings,
     {
       if: { required: ['rule'], properties: { rule: ref('functionRequiredRule') } },
-      then: { required: ['function'] },
+      then: { required: [FUNCTION_KEY] },
     },
-    { not: { required: ['function', 'name'] } },
+    { not: { required: [FUNCTION_KEY, 'name'] } },
   ],
 };
 

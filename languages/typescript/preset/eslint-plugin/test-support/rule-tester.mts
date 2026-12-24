@@ -1,5 +1,5 @@
 import { RuleTester, type Linter, type Rule } from 'eslint';
-import tseslint from 'typescript-eslint';
+import * as typescriptParser from '@typescript-eslint/parser';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from 'vitest';
 
 type RuleTests = Parameters<RuleTester['run']>[2];
@@ -50,7 +50,7 @@ export function typescriptRuleTester(parserOptions?: Linter.ParserOptions): Type
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module',
-      parser: tseslint.parser,
+      parser: typescriptParser,
       ...(parserOptions === undefined ? {} : { parserOptions }),
     },
   });

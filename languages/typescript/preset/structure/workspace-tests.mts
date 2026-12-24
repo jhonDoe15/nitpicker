@@ -56,7 +56,7 @@ function pnpmPatterns(root: string): string[] {
   if (!existsSync(file)) {
     return [];
   }
-  const lines = readFileSync(file, 'utf8').split('\n');
+  const lines = readFileSync(file, 'utf8').split(/\r\n|\r|\n/u);
   const start = lines.findIndex((line) => /^packages\s*:/u.test(line));
   if (start === -1) {
     return [];

@@ -197,3 +197,46 @@ export function safeIterationCallback(sourceCode: SourceCode, callback: TSESTree
     return variable !== undefined && !hasUnsafeObjectReferences(variable);
   });
 }
+
+function isTextLiteral(node: TSESTree.Node | null): boolean {
+  return node?.type === AST_NODE_TYPES.Literal && typeof node.value === 'string';
+}
+
+function isIteration({ identifier }: TSESLint.Scope.Reference): boolean {
+  const parent = identifier.parent;
+  if (parent?.type === AST_NODE_TYPES.ForOfStatement) {
+    return parent.right === identifier;
+  }
+  return (
+    parent?.type === AST_NODE_TYPES.MemberExpression &&
+    parent.object === identifier &&
+    parent.parent.type === AST_NODE_TYPES.CallExpression &&
+    parent.parent.callee === parent &&
+    !parent.computed &&
+    ITERATION_METHODS.has(String(nameOf(parent.property)))
+  );
+}
+
+function constantInitializer(
+  sourceCode: SourceCode,
+  identifier: TSESTree.Identifier,
+): TSESTree.Node | undefined {
+  const variable = variableNamed(sourceCode, identifier);
+  const definition = variable?.defs.length === 1 ? variable.defs[0] : undefined;
+  const constant =
+    variable !== undefined &&
+    definition?.type === DefinitionType.Variable &&
+    definition.parent.kind === 'const' &&
+    definition.parent.parent.type !== AST_NODE_TYPES.ExportNamedDeclaration &&
+    variable.references.every((reference) => reference.init === true || isIteration(reference));
+  return constant ? (definition.node.init ?? undefined) : undefined;
+}
+
+export function isTextList(sourceCode: SourceCode, expression: TSESTree.Node): boolean {
+  const bound =
+    expression.type === AST_NODE_TYPES.Identifier
+      ? constantInitializer(sourceCode, expression)
+      : expression;
+  const list = bound?.type === AST_NODE_TYPES.TSAsExpression ? bound.expression : bound;
+  return list?.type === AST_NODE_TYPES.ArrayExpression && list.elements.every(isTextLiteral);
+}

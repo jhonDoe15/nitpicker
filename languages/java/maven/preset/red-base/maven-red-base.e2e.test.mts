@@ -12,6 +12,7 @@ import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
 import { testsFailOnBase } from '../../../../../shared/rules/finding-parts.mts';
 import { linkSentence } from '../../../../../shared/messages/test-support/link-sentence.mts';
 import { loadLanguages } from '../../../../../core/languages/language-table.mts';
+import { TESTS_FAILED_RULE } from '../../../../../shared/rules/finding-parts.mts';
 
 await loadLanguages(['java']);
 
@@ -98,7 +99,7 @@ describe.skipIf(process.env['NITPICKER_JAVA_E2E'] !== '1')(
         notes: [
           {
             tool: 'java',
-            rule: 'tests-failed',
+            rule: TESTS_FAILED_RULE,
             message: `${testsFailOnBase([
               'demo.GreeterTest.greetsByName: expected: <Hi, Ada!> but was: <Hello, Ada!>',
             ])}\n${String(linkSentence('baseTestsFail'))}`,
@@ -126,7 +127,7 @@ describe.skipIf(process.env['NITPICKER_JAVA_E2E'] !== '1')(
           {
             tool: 'java',
             snapshot: 'base',
-            rule: 'tests-failed',
+            rule: TESTS_FAILED_RULE,
             path: '.',
             message: `${testsFailOnBase([
               'demo.GreeterTest.greetsByName: expected: <Hi, Ada!> but was: <Hello, Ada!>',

@@ -54,7 +54,7 @@ describe('rules that need no source facts', () => {
       { className: 'demo.Account', method: 'accessLevel', ...returns },
     ],
     ['a class that only looks generated', { className: 'demo.WhenMappingsTest', ...returns }],
-  ])('keeps %s', (name, overrides) => {
+  ])('keeps %s', (_name, overrides) => {
     expect(filter(mutant(overrides), FILE)).toBeUndefined();
   });
 
@@ -86,7 +86,7 @@ describe('state-machine-branch', () => {
   it.each([
     ['a negated label check in a suspend function', { ...inSuspend, ...negate, line: 23 }],
     ['a boundary change in a suspend lambda', { method: 'invokeSuspend', ...boundary, line: 24 }],
-  ])('drops %s on a line without branching syntax', (name, overrides) => {
+  ])('drops %s on a line without branching syntax', (_name, overrides) => {
     expect(filter(mutant(overrides), FILE)).toBe('state-machine-branch');
   });
 
@@ -101,7 +101,7 @@ describe('state-machine-branch', () => {
       'a removed call in a suspend function',
       { ...inSuspend, ...removed('demo/Log::write'), line: 23 },
     ],
-  ])('keeps %s', (name, overrides) => {
+  ])('keeps %s', (_name, overrides) => {
     expect(filter(mutant(overrides), FILE)).toBeUndefined();
   });
 });
@@ -205,7 +205,7 @@ describe('generated accessors and members', () => {
     ['a copy of a data class that wrote no copy', 'copy', 8, 'generated-member'],
     ['a bridge to an interface default method', 'sound', 9, 'generated-member'],
     ['a component function', 'component2', 9, 'generated-member'],
-  ])('drops %s', (name, method, line, rule) => {
+  ])('drops %s', (_name, method, line, rule) => {
     expect(inHolder(method, line)).toBe(rule);
   });
 
@@ -277,7 +277,7 @@ describe('value classes, inline functions and default arguments', () => {
       'inline-function-body',
       { method: 'twice$default', line: 10 },
     ],
-  ])('drops %s', (name, rule, overrides) => {
+  ])('drops %s', (_name, rule, overrides) => {
     expect(at(overrides)).toBe(rule);
   });
 
@@ -294,7 +294,7 @@ describe('value classes, inline functions and default arguments', () => {
     ['an inline function of another class', { className: 'demo.Other', method: 'twice', line: 11 }],
     ['a call of the inline function, inlined into its caller', { method: 'caller', line: 11 }],
     ['the last line of the file', { method: 'caller', line: 40 }],
-  ])('keeps %s', (name, overrides) => {
+  ])('keeps %s', (_name, overrides) => {
     expect(at(overrides)).toBeUndefined();
   });
 

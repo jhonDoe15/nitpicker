@@ -109,7 +109,8 @@ export function selectHunks(
   text?: string,
 ): LabeledHunk[] {
   const importOnly = entries.filter(({ hunk }) => isImportOnly(hunk));
-  const body = entries.filter((entry) => !importOnly.includes(entry));
+  const onImports = new Set(importOnly);
+  const body = entries.filter((entry) => !onImports.has(entry));
   const touchedGroups = new Set(
     body
       .filter(({ hunk }) => touches(hunk, touched))
