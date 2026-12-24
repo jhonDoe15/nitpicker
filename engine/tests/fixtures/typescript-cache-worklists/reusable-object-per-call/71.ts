@@ -1,3 +1,6 @@
-export function days(at: Date[]) {
-  for (let i = 0; i < 7; i++) show(at[i].toLocaleString('en', { style: 'percent' }));
+import { useState } from 'react';
+import { z } from 'zod';
+export function useOrder(body: unknown) {
+  const order = z.object({ id: z.string() });
+  return order.parse(body) as z.infer<typeof order>;
 }

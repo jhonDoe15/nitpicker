@@ -1,6 +1,2 @@
-import MarkdownIt from 'markdown-it';
-export function parser(plugin: Plugin) {
-  const markdown = new MarkdownIt({ html: true });
-  markdown.use(plugin);
-  return markdown;
-}
+import Handlebars from 'handlebars';
+export const render = (text: string, data: object) => Handlebars.compile(text)(data);

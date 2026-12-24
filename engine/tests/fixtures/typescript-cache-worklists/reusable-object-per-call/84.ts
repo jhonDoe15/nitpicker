@@ -1,2 +1,1 @@
-export const show = (prices: Price[]) =>
-  prices.map((p) => p.amount.toLocaleString('en-US', { style: 'currency', currency: p.currency }));
+export const show = (totals: number[]) => totals.map((total) => total.toLocaleString('en-US'));

@@ -1,5 +1,4 @@
-import * as zod from 'zod';
-const line = zod.object({ sku: zod.string() });
-export function read(body: unknown) {
-  return zod.object({ lines: zod.array(line) }).parse(body);
+import { z } from 'zod';
+export async function create(request: Request) {
+  return z.object({ id: z.string(), count: z.number().int() }).parse(await request.json());
 }

@@ -1,2 +1,2 @@
-import { z } from './geometry';
-export const read = (body: unknown) => z.object({ id: 1 }).parse(body);
+import { z } from 'zod';
+export const email = (value: unknown) => z.string().email().safeParse(value).success;

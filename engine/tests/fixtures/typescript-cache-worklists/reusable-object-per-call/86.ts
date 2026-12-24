@@ -1,1 +1,2 @@
-export const show = (rows: Row[]) => rows.map((row) => row.name.toLocaleString(row));
+export const show = (prices: Price[]) =>
+  prices.map((p) => p.amount.toLocaleString('en-US', { style: 'currency', currency: p.currency }));

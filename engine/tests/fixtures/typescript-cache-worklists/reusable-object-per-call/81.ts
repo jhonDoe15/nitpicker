@@ -1,1 +1,2 @@
-export const show = (total: number) => total.toLocaleString('en-US', { style: 'percent' });
+import template from 'lodash/template';
+export const show = (data: object) => template('a')(data);

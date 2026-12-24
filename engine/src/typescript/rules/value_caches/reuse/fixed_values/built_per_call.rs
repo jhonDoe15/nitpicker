@@ -147,36 +147,24 @@ fn rendered_at_once(scopes: &Scopes, node: Node) -> bool {
 }
 
 fn per_call<'v>(env: Env<'_, '_, 'v>, node: Node<'v>) -> bool {
-    let hosted = node.ancestors().filter(|ancestor| is_function(*ancestor)).any(|function| function.parent().is_some_and(|parent| parent.is("CallExpression")) && runs_once(function));
+    let hosted = node.ancestors().filter(|ancestor| is_function(*ancestor)).any(|function| function.parent().is_some_and(|parent| parent.is("CallExpression")) && runs_once(function) || runs_on_mount_only(function));
     enclosing_function(node).is_some_and(|function| !hosted && !runs_once(function) && !in_catch(node, function) && !is_startup_function(env, function))
 }
 
-fn reads_process_input(node: Node) -> bool {
-    if node.is("MemberExpression") && node.node("object").is_some_and(|object| object.is("Identifier") && object.name().as_deref() == Some("process")) {
-        return member_name(node).is_some_and(|name| name == "env" || name == "argv");
-    }
-    if node.is("CallExpression") {
-        let name = node.node("callee").and_then(|callee| match callee.kind() {
-            "MemberExpression" => member_name(callee),
-            "Identifier" => callee.name().map(|name| name.into_owned()),
-            _ => None,
-        });
-        if name.is_some_and(|name| name == "readFile" || name == "readFileSync") {
-            return true;
-        }
-    }
-    node.children().into_iter().any(reads_process_input)
-}
-
-fn checks_process_input(node: Node) -> bool {
-    enclosing_function(node).and_then(|function| function.node("body")).is_some_and(reads_process_input)
+fn runs_on_mount_only(function: Node) -> bool {
+    let Some(call) = function.parent().filter(|call| call.is("CallExpression")) else { return false };
+    let effect = call.node("callee").is_some_and(|callee| callee.is("Identifier") && callee.name().is_some_and(|name| name == "useEffect" || name == "useLayoutEffect"));
+    let arguments = call.list("arguments");
+    effect
+        && arguments.first().copied().flatten() == Some(function)
+        && arguments.get(1).copied().flatten().is_some_and(|dependencies| dependencies.is("ArrayExpression") && dependencies.list("elements").is_empty())
 }
 
 pub fn built_per_call<'v>(env: Env<'_, '_, 'v>, libraries: &Libraries, node: Node<'v>) -> Option<&'static str> {
     let scopes = env.scopes;
     if node.is("CallExpression") && is_schema(scopes, &libraries.zod, node) {
         let top = chain_top(node);
-        let fixed = parsed_at_once(scopes, top) && per_call(env, node) && !checks_process_input(node) && is_fixed_schema(scopes, top, &libraries.zod);
+        let fixed = parsed_at_once(scopes, top) && per_call(env, node) && is_fixed_schema(scopes, top, &libraries.zod);
         return fixed.then_some("z.object");
     }
     let kind = template_type(scopes, libraries, node)?;

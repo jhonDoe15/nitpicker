@@ -1,2 +1,6 @@
-import _ from 'lodash';
-export const greet = (name: string) => _.template('Hello <%= name %>')({ name });
+import MarkdownIt from 'markdown-it';
+export function parser(plugin: Plugin) {
+  const markdown = new MarkdownIt({ html: true });
+  markdown.use(plugin);
+  return markdown;
+}

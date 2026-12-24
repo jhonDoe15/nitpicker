@@ -1,3 +1,3 @@
-export function all(rows: number[]) {
-  for (let i = 0; i < rows.length; i++) show(rows[i].toLocaleString('en', { style: 'percent' }));
-}
+import { DateTime } from 'luxon';
+export const show = (all: DateTime[]) =>
+  all.map((at) => at.toLocaleString(DateTime.DATETIME_MED, { locale: 'en' }));

@@ -1,4 +1,5 @@
 import { z } from 'zod';
-export function read(bodies: unknown[]) {
-  for (const body of bodies) print(z.object({ id: z.string() }).parse(body));
-}
+import type { Request, Response } from 'express';
+const read = (body: unknown) => z.object({ id: z.string() }).parse(body);
+const load = (body: unknown) => read(body);
+export function page(request: Request, response: Response) { response.send(load(request.body)); }

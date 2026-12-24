@@ -1,1 +1,2 @@
-export const show = (totals: number[]) => totals.map((total) => total.toLocaleString('en-US'));
+import MarkdownIt from 'markdown-it';
+export const show = (text: string) => MarkdownIt({ html: true }).render(text);

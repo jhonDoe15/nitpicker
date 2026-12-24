@@ -1,1 +1,1 @@
-export const sort = (names: string[]) => names.toSorted((a, b) => a.localeCompare(b, 'de'));
+export const show = (total: number) => total.toLocaleString('en-US', { style: 'percent' });

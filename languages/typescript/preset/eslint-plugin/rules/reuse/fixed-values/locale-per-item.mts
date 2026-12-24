@@ -5,7 +5,7 @@ import {
   resolveConstant,
 } from '../../analysis/constant-resolution.mts';
 import { isStartupFunction } from '../../async/async-contexts.mts';
-import { memberName, type Context } from '../../security/security-values.mts';
+import { memberName, staticKey, type Context } from '../../security/security-values.mts';
 import { ancestorsOf } from '../../typed/node-views.mts';
 import { constantList } from '../constant-arguments.mts';
 import { enclosingFunction } from '../kinds/per-call.mts';
@@ -66,11 +66,13 @@ const NUMBER_OPTIONS = new Set([
 ]);
 
 function keysOf(options: TSESTree.ObjectExpression): string[] {
-  return options.properties.flatMap((entry) =>
-    entry.type === AST_NODE_TYPES.Property && entry.key.type === AST_NODE_TYPES.Identifier
-      ? [entry.key.name]
-      : [],
-  );
+  return options.properties.flatMap((entry) => {
+    if (entry.type !== AST_NODE_TYPES.Property) {
+      return [];
+    }
+    const key = staticKey(entry);
+    return key === undefined ? [] : [key];
+  });
 }
 
 function optionsOf(context: Context, call: TSESTree.CallExpression, method: string) {

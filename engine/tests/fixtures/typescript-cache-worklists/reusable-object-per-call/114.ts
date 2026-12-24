@@ -1,2 +1,2 @@
-import MarkdownIt from 'markdown-it';
-export const html = (text: string) => new MarkdownIt({ linkify: true }).render(text);
+import _ from 'lodash';
+export const greet = (name: string) => _.template('Hello <%= name %>')({ name });

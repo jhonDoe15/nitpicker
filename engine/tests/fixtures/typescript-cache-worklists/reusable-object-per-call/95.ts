@@ -1,4 +1,2 @@
-import { z } from 'zod';
-export function read(body: unknown, limit: number) {
-  return z.object({ count: z.number().max(limit) }).parse(body);
-}
+export const rows = (orders: Order[]) =>
+  orders.flatMap((order) => [order.id, order.total.toLocaleString('de', { style: 'percent' })]);

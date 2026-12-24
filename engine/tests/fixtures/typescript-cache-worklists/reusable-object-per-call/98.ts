@@ -1,2 +1,4 @@
 import { z } from 'zod';
-export function orderSchema() { return z.object({ id: z.string() }); }
+export function read(body: unknown, taken: Set<string>) {
+  return z.object({ name: z.string().refine((name) => !taken.has(name)) }).parse(body);
+}

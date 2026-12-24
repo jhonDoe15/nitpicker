@@ -5,7 +5,7 @@ use super::super::repeats::loops::repeater_of;
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::patterns::syntax::resolve_constant;
 use crate::typescript::rules::runtime::sync_apis::contexts::is_startup_function;
-use crate::typescript::rules::security_values::member_name;
+use crate::typescript::rules::security_values::{member_name, static_key};
 use crate::typescript::rules::support::view::Node;
 
 const DATE_METHODS: [&str; 2] = ["toLocaleDateString", "toLocaleTimeString"];
@@ -13,8 +13,7 @@ const DATE_OPTIONS: [&str; 16] = ["dateStyle", "timeStyle", "weekday", "era", "y
 const NUMBER_OPTIONS: [&str; 29] = ["style", "currency", "currencyDisplay", "currencySign", "unit", "unitDisplay", "notation", "compactDisplay", "signDisplay", "useGrouping", "minimumIntegerDigits", "minimumFractionDigits", "maximumFractionDigits", "minimumSignificantDigits", "maximumSignificantDigits", "roundingMode", "roundingPriority", "roundingIncrement", "trailingZeroDisplay", "numberingSystem", "calendar", "localeMatcher", "formatMatcher", "sensitivity", "numeric", "ignorePunctuation", "usage", "caseFirst", "collation"];
 
 fn key_name(entry: Node) -> Option<String> {
-    let key = entry.node("key").filter(|key| entry.is("Property") && key.is("Identifier"))?;
-    key.name().map(|name| name.into_owned())
+    static_key(entry).filter(|_| entry.is("Property"))
 }
 
 fn has_known_key(options: Node) -> bool {

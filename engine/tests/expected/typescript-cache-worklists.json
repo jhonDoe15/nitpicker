@@ -648,7 +648,7 @@
   102
  ],
  [
-  "reusable-object-per-call/111.ts",
+  "reusable-object-per-call/113.ts",
   "nitpicker/reusable-object-per-call",
   3,
   41,
@@ -657,7 +657,7 @@
   65
  ],
  [
-  "reusable-object-per-call/112.ts",
+  "reusable-object-per-call/114.ts",
   "nitpicker/reusable-object-per-call",
   2,
   40,
@@ -666,7 +666,7 @@
   71
  ],
  [
-  "reusable-object-per-call/113.ts",
+  "reusable-object-per-call/115.ts",
   "nitpicker/reusable-object-per-call",
   3,
   18,
@@ -675,7 +675,7 @@
   50
  ],
  [
-  "reusable-object-per-call/114.ts",
+  "reusable-object-per-call/116.ts",
   "nitpicker/reusable-object-per-call",
   2,
   39,
@@ -686,6 +686,15 @@
  [
   "reusable-object-per-call/65.ts",
   "nitpicker/reusable-object-per-call",
+  4,
+  54,
+  "`z.object` is built again on every call from parts that never change. Keep it in a constant of the module.",
+  4,
+  82
+ ],
+ [
+  "reusable-object-per-call/66.ts",
+  "nitpicker/reusable-object-per-call",
   3,
   76,
   "`z.object` is built again on every call from parts that never change. Keep it in a constant of the module.",
@@ -693,7 +702,7 @@
   104
  ],
  [
-  "reusable-object-per-call/66.ts",
+  "reusable-object-per-call/67.ts",
   "nitpicker/reusable-object-per-call",
   3,
   33,
@@ -702,7 +711,7 @@
   61
  ],
  [
-  "reusable-object-per-call/67.ts",
+  "reusable-object-per-call/68.ts",
   "nitpicker/reusable-object-per-call",
   3,
   36,
@@ -711,7 +720,7 @@
   64
  ],
  [
-  "reusable-object-per-call/68.ts",
+  "reusable-object-per-call/69.ts",
   "nitpicker/reusable-object-per-call",
   2,
   65,
@@ -720,7 +729,7 @@
   93
  ],
  [
-  "reusable-object-per-call/69.tsx",
+  "reusable-object-per-call/70.tsx",
   "nitpicker/reusable-object-per-call",
   2,
   56,
@@ -729,7 +738,7 @@
   84
  ],
  [
-  "reusable-object-per-call/70.ts",
+  "reusable-object-per-call/71.ts",
   "nitpicker/reusable-object-per-call",
   4,
   17,
@@ -738,7 +747,16 @@
   45
  ],
  [
-  "reusable-object-per-call/77.ts",
+  "reusable-object-per-call/78.ts",
+  "nitpicker/reusable-object-per-call",
+  1,
+  55,
+  "`toLocaleString` with options builds a new `Intl.NumberFormat` for every element, which costs far more than formatting. Build one `Intl.NumberFormat` before the loop, or as a constant when the locale is fixed, and use it for every element.",
+  1,
+  101
+ ],
+ [
+  "reusable-object-per-call/79.ts",
   "nitpicker/reusable-object-per-call",
   2,
   46,
@@ -747,7 +765,7 @@
   96
  ],
  [
-  "reusable-object-per-call/78.ts",
+  "reusable-object-per-call/80.ts",
   "nitpicker/reusable-object-per-call",
   2,
   39,
@@ -756,7 +774,7 @@
   62
  ],
  [
-  "reusable-object-per-call/79.ts",
+  "reusable-object-per-call/81.ts",
   "nitpicker/reusable-object-per-call",
   2,
   39,
@@ -765,7 +783,7 @@
   52
  ],
  [
-  "reusable-object-per-call/80.ts",
+  "reusable-object-per-call/82.ts",
   "nitpicker/reusable-object-per-call",
   2,
   39,
@@ -774,7 +792,7 @@
   65
  ],
  [
-  "reusable-object-per-call/87.ts",
+  "reusable-object-per-call/89.ts",
   "nitpicker/reusable-object-per-call",
   2,
   25,
@@ -783,7 +801,7 @@
   94
  ],
  [
-  "reusable-object-per-call/88.ts",
+  "reusable-object-per-call/90.ts",
   "nitpicker/reusable-object-per-call",
   4,
   42,
@@ -792,7 +810,7 @@
   89
  ],
  [
-  "reusable-object-per-call/89.ts",
+  "reusable-object-per-call/91.ts",
   "nitpicker/reusable-object-per-call",
   2,
   25,
@@ -801,7 +819,7 @@
   91
  ],
  [
-  "reusable-object-per-call/90.ts",
+  "reusable-object-per-call/92.ts",
   "nitpicker/reusable-object-per-call",
   2,
   25,
@@ -810,7 +828,7 @@
   83
  ],
  [
-  "reusable-object-per-call/91.ts",
+  "reusable-object-per-call/93.ts",
   "nitpicker/reusable-object-per-call",
   2,
   28,
@@ -819,7 +837,7 @@
   81
  ],
  [
-  "reusable-object-per-call/92.ts",
+  "reusable-object-per-call/94.ts",
   "nitpicker/reusable-object-per-call",
   2,
   3,
@@ -828,7 +846,7 @@
   67
  ],
  [
-  "reusable-object-per-call/93.ts",
+  "reusable-object-per-call/95.ts",
   "nitpicker/reusable-object-per-call",
   2,
   40,

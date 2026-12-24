@@ -1,2 +1,4 @@
 import { z } from 'zod';
-export const node = z.object({ children: z.lazy(() => z.array(z.object({ id: z.string() }))) });
+export function read(body: unknown, t: Translate) {
+  return z.object({ name: z.string().min(1, t('name.missing')) }).parse(body);
+}

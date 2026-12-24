@@ -1,2 +1,2 @@
-import MarkdownIt from 'markdown-it';
-export const show = (text: string) => MarkdownIt({ html: true }).render(text);
+import { compile } from 'handlebars';
+export const show = (data: object) => compile('<p>{{a}}</p>')(data);

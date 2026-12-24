@@ -1,2 +1,2 @@
-export const sort = (users: User[]) =>
-  users.toSorted((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
+export const show = (orders: Order[]) =>
+  orders.map((order) => order.paidAt.toLocaleTimeString(undefined, { timeStyle: 'short' }));

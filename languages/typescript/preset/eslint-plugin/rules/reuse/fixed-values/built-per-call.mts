@@ -3,7 +3,7 @@ import { findVariable, isFunctionNode, referencesOf } from '../../analysis/const
 import { isStartupFunction } from '../../async/async-contexts.mts';
 import { bindingsOf, type ModuleBindings } from '../../security/imported-names.mts';
 import { memberName, type Context } from '../../security/security-values.mts';
-import { ancestorsOf, nodeChildren } from '../../typed/node-views.mts';
+import { ancestorsOf } from '../../typed/node-views.mts';
 import { constantArguments } from '../constant-arguments.mts';
 import type { Call } from '../kinds/construction-kinds.mts';
 import { enclosingFunction, inCatch, runsOnce, type FunctionNode } from '../kinds/per-call.mts';
@@ -30,7 +30,6 @@ const LIBRARY_FUNCTIONS: ReadonlyMap<string, string> = new Map([
   ['lodash-es.template', '_.template'],
 ]);
 const DEFAULT_TEMPLATES = new Set(['lodash/template', 'lodash.template', 'lodash-es/template']);
-const FILE_READS = new Set(['readFile', 'readFileSync']);
 
 function templatesOf(program: TSESTree.Program): Map<string, string> {
   const found = new Map<string, string>();
@@ -195,7 +194,9 @@ function perCall(context: Context, node: TSESTree.Node): boolean {
   const fn = enclosingFunction(node);
   return (
     fn !== undefined &&
-    !ancestorsOf(node).filter(isFunctionNode).some(runsOnHostOnly) &&
+    !ancestorsOf(node)
+      .filter(isFunctionNode)
+      .some((host) => runsOnHostOnly(host) || runsOnMountOnly(host)) &&
     !runsOnce(fn) &&
     !inCatch(node, fn) &&
     !isStartupFunction(context, fn)
@@ -206,32 +207,23 @@ function runsOnHostOnly(fn: FunctionNode): boolean {
   return fn.parent.type === AST_NODE_TYPES.CallExpression && runsOnce(fn);
 }
 
-function readsProcessInput(node: TSESTree.Node): boolean {
-  if (
-    node.type === AST_NODE_TYPES.MemberExpression &&
-    node.object.type === AST_NODE_TYPES.Identifier &&
-    node.object.name === 'process'
-  ) {
-    return ['env', 'argv'].includes(memberName(node) ?? '');
-  }
-  if (node.type === AST_NODE_TYPES.CallExpression) {
-    const { callee } = node;
-    const name =
-      callee.type === AST_NODE_TYPES.MemberExpression
-        ? memberName(callee)
-        : callee.type === AST_NODE_TYPES.Identifier
-          ? callee.name
-          : undefined;
-    if (FILE_READS.has(name ?? '')) {
-      return true;
-    }
-  }
-  return nodeChildren(node).some(readsProcessInput);
-}
+const EFFECTS = new Set(['useEffect', 'useLayoutEffect']);
 
-function checksProcessInput(node: TSESTree.Node): boolean {
-  const fn = enclosingFunction(node);
-  return fn !== undefined && readsProcessInput(fn.body);
+function runsOnMountOnly(fn: FunctionNode): boolean {
+  const call = fn.parent;
+  if (
+    call.type !== AST_NODE_TYPES.CallExpression ||
+    call.callee.type !== AST_NODE_TYPES.Identifier ||
+    !EFFECTS.has(call.callee.name)
+  ) {
+    return false;
+  }
+  const [effect, dependencies] = call.arguments;
+  return (
+    effect === fn &&
+    dependencies?.type === AST_NODE_TYPES.ArrayExpression &&
+    dependencies.elements.length === 0
+  );
 }
 
 export function builtPerCall(
@@ -243,10 +235,7 @@ export function builtPerCall(
   if (isSchema(context, zod, node)) {
     const top = chainTop(node, PARSES);
     const fixed =
-      parsedAtOnce(context, top) &&
-      perCall(context, node) &&
-      !checksProcessInput(node) &&
-      isFixedSchema(context, top, zod);
+      parsedAtOnce(context, top) && perCall(context, node) && isFixedSchema(context, top, zod);
     return fixed ? 'z.object' : undefined;
   }
   const type = templateType(context, libraries, node);

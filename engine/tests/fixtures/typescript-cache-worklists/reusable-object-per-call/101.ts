@@ -1,2 +1,2 @@
 import { z } from 'zod';
-export const email = (value: unknown) => z.string().email().safeParse(value).success;
+export const node = z.object({ children: z.lazy(() => z.array(z.object({ id: z.string() }))) });

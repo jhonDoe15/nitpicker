@@ -1,5 +1,3 @@
-import ejs from 'ejs';
-export function greet(name: string) {
-  const render = ejs.compile('Hello <%= name %>');
-  return render({ name });
-}
+import Handlebars from 'handlebars';
+const PAGE = '<p>{{name}}</p>';
+export const render = (data: object) => Handlebars.compile(PAGE)(data);

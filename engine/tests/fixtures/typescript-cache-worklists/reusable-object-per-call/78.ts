@@ -1,2 +1,1 @@
-import { compile } from 'handlebars';
-export const show = (data: object) => compile('<p>{{a}}</p>')(data);
+export const show = (all: number[]) => all.map((x) => x.toLocaleString('en', { 'style': 'percent' }));

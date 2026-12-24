@@ -1,2 +1,2 @@
-export const rows = (orders: Order[]) =>
-  orders.flatMap((order) => [order.id, order.total.toLocaleString('de', { style: 'percent' })]);
+export const sort = (users: User[]) =>
+  users.toSorted((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));

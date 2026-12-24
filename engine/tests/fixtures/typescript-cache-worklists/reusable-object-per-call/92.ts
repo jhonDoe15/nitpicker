@@ -1,3 +1,2 @@
-const byName = (a: User, b: User) =>
-  a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
-export const sort = (users: User[]) => [...users].sort(byName);
+export const show = (totals: number[], locale: string) =>
+  totals.map((total) => total.toLocaleString(locale, { maximumFractionDigits: 2 }));

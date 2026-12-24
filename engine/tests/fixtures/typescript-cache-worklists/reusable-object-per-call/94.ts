@@ -1,3 +1,3 @@
-import { z } from 'zod';
-const order = z.object({ id: z.string() });
-export const read = (body: unknown) => order.parse(body);
+const byName = (a: User, b: User) =>
+  a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+export const sort = (users: User[]) => [...users].sort(byName);

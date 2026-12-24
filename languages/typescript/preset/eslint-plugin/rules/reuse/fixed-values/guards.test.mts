@@ -95,13 +95,24 @@ ${ZOD}
 export const useOrder = (body: unknown) => useMemo(() => [1].concat(body).map(() => ${PLAIN}.parse(body)), [body]);`,
     ),
     silent(
-      'the settings the process was started with',
-      `${ZOD}
-${EXPRESS}
-export function page(request: Request, response: Response) { response.send(${PLAIN}.parse(process.env)); }`,
+      'an effect that runs when the component mounts',
+      `import { useEffect } from 'react';
+${ZOD}
+export function useOrder(body: unknown) {
+  useEffect(() => { send(${PLAIN}.parse(body)); }, []);
+}`,
     ),
   ],
   invalid: [
+    reported(
+      'a handler that also reads the process settings',
+      `${ZOD}
+${EXPRESS}
+export function page(request: Request, response: Response) {
+  if (process.env.NODE_ENV !== 'test') response.send(${SCHEMA}.parse(request.body));
+}`,
+      built,
+    ),
     reported(
       'a request handler',
       `${ZOD}
@@ -204,6 +215,11 @@ export const show = (all: DateTime[]) =>
     ),
   ],
   invalid: [
+    reported(
+      'option names written as strings',
+      `export const show = (all: number[]) => all.map((x) => «x.toLocaleString('en', { 'style': 'percent' }));`,
+      perItem,
+    ),
     reported(
       'a counted loop over a list',
       `export function all(rows: number[]) {

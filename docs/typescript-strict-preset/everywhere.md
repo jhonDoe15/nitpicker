@@ -3047,8 +3047,8 @@ WeakMap()`, `key` reads the loop variable, a `cache.get(...)` with the same key 
   function they are not reported, and neither is a schema that reads a parameter, a local, a `let`
   of the file or a global that changes, that calls anything outside `zod` while it is built (a
   translated message, `new Date()`), that is returned, stored or handed to another function, that
-  sits below `useMemo` or another once-only callback, or that is in a function that reads
-  `process.env`, `process.argv` or a file. `Handlebars.compile`, `ejs.compile`, lodash `_.template`
+  sits below `useMemo` or another once-only callback or in a `useEffect` with an empty dependency
+  list. `Handlebars.compile`, `ejs.compile`, lodash `_.template`
   (also imported by name or from `lodash/template`) and `MarkdownIt`, with or without `new`, are
   reported with constant arguments in any function that runs on every call; a parser that gets a
   plugin is not. Second, `toLocaleString`, `toLocaleDateString`, `toLocaleTimeString` or

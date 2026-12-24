@@ -1,4 +1,6 @@
+import { useMemo } from 'react';
 import { z } from 'zod';
-export async function create(request: Request) {
-  return z.object({ id: z.string(), count: z.number().int() }).parse(await request.json());
+export function useOrder(body: unknown) {
+  const order = useMemo(() => z.object({ id: z.string() }), []);
+  return order.parse(body);
 }

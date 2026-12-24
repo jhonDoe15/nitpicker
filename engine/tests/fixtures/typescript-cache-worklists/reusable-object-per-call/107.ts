@@ -1,4 +1,6 @@
 import { z } from 'zod';
 export function read(body: unknown) {
-  return z.object({ name: z.string().refine((name) => name !== 'root') }).parse(body);
+  const order = z.object({ id: z.string() }).strict();
+  const result = order.safeParse(body);
+  return result.success ? result.data : undefined;
 }
