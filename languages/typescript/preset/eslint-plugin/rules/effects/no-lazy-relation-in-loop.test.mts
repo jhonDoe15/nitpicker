@@ -329,6 +329,9 @@ tester.run('no-lazy-relation-in-loop: rows the rule does not trace', rule, {
     ),
     typed(inRun('let order = loaded[0]; for (order of loaded) { await order.customer; }')),
     typed(
+      `${HEADER}export async function run(rows: Order[]) { for (const order of rows) { await order.customer; } }`,
+    ),
+    typed(
       inRun('for (const order of await orders.query("x")) { await (order as Order).customer; }'),
     ),
     typed(

@@ -123,15 +123,21 @@ export function awaited(node: TSESTree.Node | undefined): TSESTree.Node | undefi
   return node?.type === AST_NODE_TYPES.AwaitExpression ? node.argument : node;
 }
 
+function isReassigned(variable: Readonly<TSESLint.Scope.Variable>): boolean {
+  return variable.references.some((each) => each.isWrite() && each.init !== true);
+}
+
 function constantQuery(
   context: Context,
   identifier: TSESTree.Identifier,
   loop: TSESTree.Node,
 ): TSESTree.Node | undefined {
   const variable = findVariable(context, identifier, identifier.name);
-  const definition = variable?.defs.length === 1 ? variable.defs[0] : undefined;
-  const rewritten = variable?.references.some((each) => each.isWrite() && each.init !== true);
-  if (definition?.type !== DefinitionType.Variable || rewritten === true) {
+  if (variable?.defs.length !== 1 || isReassigned(variable)) {
+    return undefined;
+  }
+  const [definition] = variable.defs;
+  if (definition?.type !== DefinitionType.Variable) {
     return undefined;
   }
   const local = nearestFunction(definition.node) === nearestFunction(loop);
