@@ -17,10 +17,6 @@ type Restating = {
 
 const JAVA_EXTENSION = '.java';
 const RULE: RuleRef = { tool: 'facts', rule: DOC_COMMENT_RULE };
-const ENTRIES: ReadonlyMap<string, (source: string) => DocEntry[]> = new Map([
-  [JAVA_EXTENSION, javaDocCommentEntries],
-  ['.kt', kotlinDocCommentEntries],
-]);
 const isCovered: (inputs: unknown, name: string) => boolean = untypedIsCovered;
 const NON_MAIN_SET = /(?:^|\/)src\/(?!main\/)[^/]+\/(?:java|kotlin)\/|(?:^|\/)tests?\//u;
 
@@ -29,7 +25,10 @@ function extensionOf(name: string): string {
 }
 
 function entriesOf(name: string, text: string): readonly DocEntry[] {
-  return ENTRIES.get(extensionOf(name))?.(text) ?? [];
+  const read: (source: string) => DocEntry[] = name.endsWith(JAVA_EXTENSION)
+    ? javaDocCommentEntries
+    : kotlinDocCommentEntries;
+  return read(text);
 }
 
 function restatingRecipe({ id, preset, extensions }: Restating): FixRecipe {

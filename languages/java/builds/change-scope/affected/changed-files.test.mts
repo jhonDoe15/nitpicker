@@ -1,5 +1,6 @@
 import type { JavaPolicy } from '../../../adapters/typed/java-values.mts';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
@@ -145,5 +146,16 @@ describe('notAffectedFindings', () => {
     });
     expect(notAffectedFindings(['web'], { snapshot: 'base' })).toEqual([]);
     expect(notAffectedFindings([], { snapshot: 'head' })).toEqual([]);
+  });
+});
+
+describe('repositoryChangeKey outside a repository', () => {
+  it('is unknown when Git cannot compare and fails when Git cannot start', () => {
+    const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-change-key-'));
+
+    expect(repositoryChangeKey(folder, 'abc123')).toBe('unknown');
+    expect(repositoryChangeKey(folder, undefined)).toBe('unknown');
+    rmSync(folder, { recursive: true });
+    expect(() => repositoryChangeKey(folder, 'abc123')).toThrow('ENOENT');
   });
 });

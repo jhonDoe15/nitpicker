@@ -14,7 +14,13 @@ function pairOf(line: string): [string, string] | undefined {
 
 function coversKotlin(glob: string): boolean {
   const match = EXTENSIONS.exec(glob);
-  return glob === '*' || (match !== null && (match[1] ?? match[2] ?? '').split(',').includes('kt'));
+  return (
+    glob === '*' ||
+    (match !== null &&
+      String(match[1] ?? match[2])
+        .split(',')
+        .includes('kt'))
+  );
 }
 
 export function kotlinEditorconfigValues(text: string): Record<string, string> {
@@ -22,7 +28,7 @@ export function kotlinEditorconfigValues(text: string): Record<string, string> {
   let applies = false;
   for (const line of text.split(/\r?\n/)) {
     const section = SECTION.exec(line.trim());
-    applies = section === null ? applies : coversKotlin(section[1] ?? '');
+    applies = section === null ? applies : coversKotlin(String(section[1]));
     const pair = section === null && applies && !COMMENT.test(line) ? pairOf(line) : undefined;
     if (pair !== undefined) {
       entries.push([pair[0].toLowerCase(), pair[1].toLowerCase()]);
@@ -40,7 +46,7 @@ function ruleBody(lines: string[], rule: RegExp): string[] {
   if (start === -1) {
     return [];
   }
-  const indent = indentOfLine(lines[start] ?? '');
+  const indent = indentOfLine(String(lines[start]));
   const rest = lines.slice(start + 1);
   const end = rest.findIndex((line) => line.trim() !== '' && indentOfLine(line) <= indent);
   return end === -1 ? rest : rest.slice(0, end);

@@ -1,0 +1,43 @@
+{
+  "issue": 4509,
+  "language": "rust",
+  "rules": ["no-test-without-assertion"],
+  "expect": "Reports a test that asserts nothing. No wrong reports.",
+  "cases": [
+    {
+      "name": "vector-matches-not-asserted",
+      "kind": "fix",
+      "repo": "https://github.com/vectordotdev/vector",
+      "commit": "8a77d7cea16db8cf527fe992cc1495da3ef7c952",
+      "fixed": "aab836b502d3cc23594655d0d72224768122905a",
+      "files": ["lib/codecs/Cargo.toml", "lib/codecs/src/decoding/mod.rs"],
+      "at": [
+        {
+          "file": "lib/codecs/src/decoding/mod.rs",
+          "lines": [498, 498]
+        }
+      ]
+    },
+    {
+      "name": "vector-event-log",
+      "kind": "sample",
+      "repo": "https://github.com/vectordotdev/vector",
+      "commit": "a95afb8c281820c77e3fb974d17041442ac321dd",
+      "files": ["src/internal_events/windows_event_log.rs"]
+    },
+    {
+      "name": "quickwit-change-tracker",
+      "kind": "sample",
+      "repo": "https://github.com/quickwit-oss/quickwit",
+      "commit": "25ab84238556526ec0fc69b463b16afc6028cfab",
+      "files": ["quickwit/quickwit-control-plane/src/indexing_scheduler/change_tracker.rs"]
+    },
+    {
+      "name": "meilisearch-scheduler-tests",
+      "kind": "sample",
+      "repo": "https://github.com/meilisearch/meilisearch",
+      "commit": "0c7f8f472f1ab978256a83c4825899bd53cba075",
+      "files": ["crates/index-scheduler/src/scheduler/test.rs"]
+    }
+  ]
+}

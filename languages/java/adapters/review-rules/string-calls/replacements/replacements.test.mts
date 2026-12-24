@@ -118,3 +118,30 @@ describe('Kotlin expanding replacements', () => {
     ).toEqual([]);
   });
 });
+
+describe('which calls expand their replacement', () => {
+  it('reports the replaceAll of a matcher created in place', () => {
+    expect(
+      java('String f(Pattern p, String s, String r) {\n  return p.matcher(s).replaceAll(r);\n}'),
+    ).toEqual([5]);
+  });
+
+  it('leaves a one-argument replaceAll on something that is no matcher', () => {
+    expect(
+      java('String f(List<String> s, String r) {\n  return names().replaceAll(r);\n}'),
+    ).toEqual([]);
+  });
+
+  it('leaves a one-argument replaceAll on an array element', () => {
+    expect(java('String f(List<String>[] s, String r) {\n  return s[0].replaceAll(r);\n}')).toEqual(
+      [],
+    );
+  });
+
+  it('leaves the literal replaceAll of a Kotlin list', () => {
+    expect(
+      kotlin('fun f(items: MutableList<String>, r: String) {\n  items.replaceAll { r }\n}'),
+    ).toEqual([]);
+    expect(kotlin('fun f(s: String, r: String) {\n  s.replaceAll("a", r)\n}')).toEqual([]);
+  });
+});

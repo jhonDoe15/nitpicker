@@ -84,6 +84,7 @@
   "structure/second-library": ["maintainability"],
   "structure/conflicting-default": ["bug"],
   "structure/helper-copy": ["maintainability", "simplification"],
+  "structure/list-item-fetch": ["performance", "react"],
   "structure/protocol-contract": ["reliability"],
   "structure/redefined-library-component": ["maintainability"],
   "structure/repeated-key-table": ["maintainability", "bug"],

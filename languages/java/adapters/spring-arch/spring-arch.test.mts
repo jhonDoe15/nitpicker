@@ -331,3 +331,22 @@ describe('readSpringArchFindings findings', () => {
     ).toThrow('The Spring architecture report spring-arch.json is missing');
   });
 });
+
+describe('readSpringArchFindings on an incomplete report', () => {
+  it('drops a violation whose class has no source file and reads a report without a root package', () => {
+    const reportRoot = temporaryRoot('nitpicker-spring-arch-');
+    writeFileSync(
+      path.join(reportRoot, SPRING_ARCH_REPORT),
+      JSON.stringify({
+        violations: [violation('spring-layout', 'Helper'), violation('spring-layout', 'Gone')],
+      }),
+    );
+
+    expect(
+      readSpringArchFindings(reportRoot, {
+        resolvePath: (className) => (className === 'Gone' ? undefined : `src/${className}.java`),
+        demoModule: false,
+      }).map(({ path: file, symbol }) => [file, symbol]),
+    ).toEqual([['src/Helper.java', 'Helper']]);
+  });
+});

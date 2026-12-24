@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { goFacts } from '../facts/go-facts.mts';
 import { fieldOf, listOf } from '../../../../shared/values/readers.mts';
-import { goTestRuntimeReport } from './go-test-runtime.mts';
+import { goTestRuntimeFindings, goTestRuntimeReport } from './go-test-runtime.mts';
 import { reportDefinition, reportFile, reportUsage } from '../test-support/go-report-fixtures.mts';
 
 const MODULE = 'example.com/shop';
@@ -80,5 +80,30 @@ describe('Go test runtime', () => {
   it('leaves end-to-end folders and helper-only test files out', () => {
     expect(runtime['exclusions']).toEqual(['price/e2e/flow_test.go']);
     expect(categoryOf('price/helpers_test.go')).toBeUndefined();
+  });
+});
+
+describe('a Go test file the runtime report cannot read', () => {
+  it('keys the finding on its path', () => {
+    const facts = goFacts(
+      {
+        files: [file('cart/cart_test.go')],
+        definitions: [],
+        usages: [usage('cart/cart_test.go', { imports: [{ path: 'os', name: '', line: 3 }] })],
+      },
+      { module: MODULE },
+    );
+    const findings = goTestRuntimeFindings(
+      { projectRoot: '/nowhere' },
+      { facts, report: { tests: [test('cart/cart_test.go')] } },
+    );
+    expect(findings.map(({ path: file }) => file)).toEqual([
+      '.',
+      '.',
+      '.',
+      '.',
+      '.',
+      'cart/cart_test.go',
+    ]);
   });
 });

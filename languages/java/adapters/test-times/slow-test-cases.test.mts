@@ -21,4 +21,16 @@ describe('testCasesOf', () => {
 
     expect(testCasesOf(xml, 'test').map(({ name }) => name)).toEqual(['b']);
   });
+
+  it('names a case after its suite, and takes no time, where the report leaves them out', () => {
+    const xml =
+      '<testsuites><testsuite name="shop.A"><testcase/></testsuite><testsuite><testcase/></testsuite></testsuites>';
+
+    expect(
+      testCasesOf(xml, 'test').map(({ className, name, seconds }) => [className, name, seconds]),
+    ).toEqual([
+      ['shop.A', '', 0],
+      ['', '', 0],
+    ]);
+  });
 });

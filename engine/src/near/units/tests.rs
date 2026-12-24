@@ -8,6 +8,7 @@ impl Hooks for NoHooks {}
 const JAVA: Grammar = Grammar {
     functions: Functions { kinds: &["method_declaration"], name: "name", parameters: "parameters", result: "type", body: "body", modifiers: None },
     skipped: &["line_comment", "block_comment"],
+    wildcard: None,
     expressions: &[
         ("identifier", Shape::Name),
         ("decimal_integer_literal", Shape::Literal("number")),

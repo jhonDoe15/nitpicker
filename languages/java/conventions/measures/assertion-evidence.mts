@@ -4,13 +4,18 @@ import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
 import { hasAssertion, isHelperName, terminalCall } from '../../source/assertions.mts';
 import { definedFunctions, testMethods } from '../../source/test-methods.mts';
 import { isTestSource } from './java-imports.mts';
+import { required } from '../../../../shared/logic/typed/term-parts.mts';
 
 const EXTRA_NAMES = /name="extraAssertMethodNames"\s+value="([^"]*)"/;
 const THROWS = /\bthrow\b/;
 
 export function nitpickerAssertionNames(): string[] {
   const ruleset = readFileSync(path.join(GRADLE_DIRECTORY, 'pmd-ruleset.xml'), 'utf8');
-  return (EXTRA_NAMES.exec(ruleset)?.[1] ?? '').split(',').filter(Boolean);
+  const names = required(
+    EXTRA_NAMES.exec(ruleset)?.[1],
+    'extraAssertMethodNames in the PMD ruleset',
+  );
+  return names.split(',').filter(Boolean);
 }
 
 function usedAtTheEnd(text: string, language: string, extra: string[]): string[] {

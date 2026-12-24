@@ -49,6 +49,7 @@ pub struct Default {
     pub namespace: Namespace,
     pub key: String,
     pub value: String,
+    pub conditional: bool,
     pub line: usize,
     pub column: usize,
 }

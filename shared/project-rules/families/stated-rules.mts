@@ -78,7 +78,7 @@ export function statedRules(ids: RuleKeys<typeof STATED_RULE_IDS>): RuleEntry[] 
       id: ids.conflictingDefault,
       check: 'structure',
       limit:
-        'report-only: one Spring property, system property or environment variable that the production files of one module (the nearest folder with a `pom.xml` or Gradle build file) read with two different literal defaults: `@Value("${key:default}")`, `System.getProperty`, `System.getenv().getOrDefault` and `getProperty` of a Spring `Environment`; numbers, booleans, durations and lists written in two ways are one default, and empty or computed defaults and `@Profile` types are left alone; a configuration file that sets the key makes the defaults unused, and the finding does not look for one',
+        'report-only: one Spring property, system property or environment variable that the production files of one module (the folder above `src/main`, else the nearest folder with a `pom.xml` or Gradle build file) read with two different literal defaults: `@Value("${key:default}")`, `System.getProperty`, `System.getenv().getOrDefault` and `getProperty` of a Spring `Environment`; numbers, booleans, durations, sizes, names and lists written in two ways are one default; empty and computed defaults, `@Profile` types, two reads that are both under an `@Conditional` annotation and example folders are left alone; a configuration file that sets the key makes the defaults unused, and the finding does not look for one',
       enforcedBy: {
         typescript: false,
         javascript: false,

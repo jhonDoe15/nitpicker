@@ -134,3 +134,24 @@ describe('shortCall', () => {
     expect(shortCall(`a.${'b().'.repeat(40)}c()`)).toHaveLength(103);
   });
 });
+
+describe('class-load effect findings outside a load site', () => {
+  const source = `class Db {
+  static void seed() {
+    Files.exists(Path.of("seed"));
+  }
+}
+`;
+
+  it('says load-time code calls a method no load site names, and leaves a call outside a member', () => {
+    const named = findings(project(source), [
+      result(source, 'Files.exists(Path.of("seed"))'),
+      result(source, 'class Db'),
+    ]);
+
+    expect(named.map(({ message }) => evidence(message))).toEqual([
+      '`Files.exists(...)` runs while Db loads (in method seed, which load-time code calls)',
+      rulesetMessage(RULESET, LOAD_EFFECT_RULE)?.split('holder class: ')[1]?.split(', so it')[0],
+    ]);
+  });
+});

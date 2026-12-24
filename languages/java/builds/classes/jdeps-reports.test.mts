@@ -143,3 +143,54 @@ describe('writeJdepsReports', () => {
     ]);
   });
 });
+
+describe('writeJdepsReports with a jdeps that fails', () => {
+  const run = (
+    spawn: (command: string, args: string[]) => unknown,
+    files: readonly string[] = ['main/shop/Cart.class'],
+  ) => {
+    const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-jdeps-'));
+    roots.push(root);
+    for (const name of [...files, 'reports/.keep']) {
+      mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
+      writeFileSync(path.join(root, name), '');
+    }
+    writeJdepsReports({
+      command: 'jdeps',
+      cwd: root,
+      mainDirectory: path.join(root, 'main'),
+      testDirectory: path.join(root, 'test'),
+      reportDir: path.join(root, 'reports'),
+      spawn,
+      environment: { NITPICKER_ENGINE: 'off' },
+    });
+    return path.join(root, 'reports');
+  };
+
+  it.each([
+    ['exits with a failure', { status: 2, stderr: 'bad class' }, 'exit code 2: bad class'],
+    ['cannot start', { error: new Error('spawn jdeps ENOENT') }, 'spawn jdeps ENOENT'],
+  ])('fails when jdeps %s', (_name, result, message) => {
+    expect(() => run(() => result)).toThrow(message);
+  });
+
+  it('hands jdeps copies of the class folders without their module descriptor', () => {
+    const listed: string[][] = [];
+    const spawn = (_command: string, args: string[]) => {
+      listed.push(args.slice(2).flatMap((folder) => readdirSync(folder)));
+      return { status: 0 };
+    };
+
+    run(spawn, ['main/module-info.class', 'main/Cart.class', 'test/CartTest.class']);
+
+    expect(listed).toEqual([['Cart.class', 'CartTest.class']]);
+  });
+
+  it('starts no jdeps and writes empty reports when no class was compiled', () => {
+    const reports = run(() => {
+      throw new Error('jdeps must not start');
+    }, []);
+
+    expect(readFileSync(path.join(reports, 'jdeps.txt'), 'utf8')).toBe('');
+  });
+});

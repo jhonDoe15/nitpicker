@@ -58,3 +58,17 @@ fn flags_options_and_collections_change_as_writes() {
     assert_eq!(found.groups("A", "forget"), ["return: last=null seen=changed"]);
     assert_eq!(found.groups("A", "pick"), ["return: busy=true"]);
 }
+
+#[test]
+fn a_write_after_a_match_with_an_empty_arm_is_listed() {
+    let found = rust(
+        "struct A { done: u8 }
+         impl A {
+           fn set(&mut self, v: &str) {
+             match v { \"none\" => { return; } _ => {} }
+             self.done = 1;
+           }
+         }",
+    );
+    assert_eq!(found.writes("A", "done").len(), 1);
+}

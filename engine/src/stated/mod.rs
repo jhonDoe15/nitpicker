@@ -1,5 +1,5 @@
 mod defaults;
-mod facts;
+pub mod facts;
 mod formats;
 mod libraries;
 mod lists;

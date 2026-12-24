@@ -80,8 +80,8 @@ const INERT = new Set(['SuppressWarnings', 'Deprecated']);
 const ESCAPING_THIS = /(?<![\w$])this(?![\w$])(?!\s*\.)/u;
 const IDENTIFIER = /[\w$]+/gu;
 
-function contains(range: { start?: number; end?: number | undefined }, offset: number): boolean {
-  return Number(range.start) <= offset && offset <= Number(range.end);
+function contains(range: { start: number; end?: number | undefined }, offset: number): boolean {
+  return range.start <= offset && offset <= Number(range.end);
 }
 
 function isAny(annotation: Annotation, names: readonly string[] | ReadonlySet<string>): boolean {
@@ -114,7 +114,7 @@ function isHookShape(facts: FileFacts, type: OutlineType, member: Member): boole
     !hasSupertypes(header) &&
     onType.some((annotation) => isAny(annotation, STEREOTYPES)) &&
     onType.every((annotation) => isAny(annotation, STEREOTYPES) || INERT.has(annotation.simple)) &&
-    !ESCAPING_THIS.test(facts.clean.slice(Number(type.start), type.end)) &&
+    !ESCAPING_THIS.test(facts.clean.slice(type.start, type.end)) &&
     !handsOff(facts, { start: bodyStart(facts.clean, member), end: Number(member.end) })
   );
 }

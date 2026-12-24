@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { pathInside } from '../../../shared/filesystem.mts';
+import { textOf } from '../../../shared/values/readers.mts';
+import { insideFolder } from '../../../shared/paths/contained-path.mts';
 
 const MAVEN = 'maven';
 const GRADLE = 'gradle';
@@ -19,9 +20,9 @@ export const GRADLE_BUILD_FILES = [
 export function readPinnedTools(initScript: string = INIT_SCRIPT): Record<string, string> {
   const block = /def pinned = \[([^\]]*)\]/u.exec(readFileSync(initScript, 'utf8'));
   const pinned: Record<string, string> = Object.fromEntries(
-    [...(block?.[1] ?? '').matchAll(/(\w+)\s*:\s*'([^']+)'/gu)].map(([, name, version]) => [
-      name ?? '',
-      version ?? '',
+    [...(block?.[1] ?? '').matchAll(/(\w+)\s*:\s*'([^']+)'/gu)].map((match) => [
+      textOf(match[1]),
+      textOf(match[2]),
     ]),
   );
   if (Object.keys(pinned).length === 0) {
@@ -56,7 +57,7 @@ export const JAVA_BUILD_TOOLS = [MAVEN, GRADLE];
 function presentBuildFiles(projectRoot: string): Set<string> {
   return new Set(
     ['pom.xml', MAVEN_WRAPPER, GRADLE_WRAPPER, ...GRADLE_BUILD_FILES].filter((name) =>
-      existsSync(pathInside(projectRoot, name) ?? ''),
+      existsSync(insideFolder(projectRoot, name, 'Build file')),
     ),
   );
 }

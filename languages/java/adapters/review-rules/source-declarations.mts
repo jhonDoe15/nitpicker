@@ -49,9 +49,10 @@ const CLOSING = new Set(['}', ')']);
 
 function depthsOf(text: string): Int32Array {
   const depths = new Int32Array(text.length + 1);
+  let depth = 0;
   for (const [index, character] of text.split('').entries()) {
-    const change = (OPENING.has(character) ? 1 : 0) - (CLOSING.has(character) ? 1 : 0);
-    depths[index + 1] = (depths[index] ?? 0) + change;
+    depth += (OPENING.has(character) ? 1 : 0) - (CLOSING.has(character) ? 1 : 0);
+    depths[index + 1] = depth;
   }
   return depths;
 }
@@ -83,7 +84,8 @@ function facadeName(file: string, raw: string): string {
 }
 
 function keywordIndex(match: RegExpExecArray): number {
-  return match.index + match[0].length - (match[1] ?? '').length;
+  const [declaration, keyword = ''] = match;
+  return match.index + declaration.length - keyword.length;
 }
 
 function facadeOf(file: string, raw: string, { text, depths, qualify }: Scan): DeclaredEntry[] {
@@ -111,12 +113,9 @@ function declarationsIn(file: string): DeclaredEntry[] {
   const mainPattern = kotlin ? KOTLIN_STATIC_MAIN : JAVA_MAIN;
   const classes = [...text.matchAll(DECLARATION)]
     .filter((match) => depths[match.index] === 0)
-    .map((match): DeclaredEntry => [
-      qualify(match[1] ?? ''),
-      {
-        line: lineAt(text, match.index),
-        entryPoint: mainPattern.test(bodyOf(text, depths, match.index)),
-      },
+    .map(({ 1: name = '', index }): DeclaredEntry => [
+      qualify(name),
+      { line: lineAt(text, index), entryPoint: mainPattern.test(bodyOf(text, depths, index)) },
     ]);
   return [...classes, ...(kotlin ? facadeOf(file, raw, { text, depths, qualify }) : [])];
 }

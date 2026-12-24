@@ -1,3 +1,4 @@
+import { textAt } from '../../reuse/source/jvm-members.mts';
 import { PRECONDITION_MESSAGE_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { methodCalls, shortText, textOf } from '../token-calls/calls.mts';
 import type { TokenCall } from '../token-calls/calls.mts';
@@ -89,7 +90,7 @@ function isPrecondition(source: BareSource, call: TokenCall): boolean {
   if (call.receiver === undefined) {
     return known && (source.kotlin ? BARE_KOTLIN : BARE_JAVA).has(call.name);
   }
-  return known && OWNERS.has(tokens[call.receiver.to - 1]?.text ?? '');
+  return known && OWNERS.has(textAt(tokens, call.receiver.to - 1));
 }
 
 function messageWords(message: string): Set<string> {
@@ -153,7 +154,7 @@ function messageFor({ checked, named }: { checked: string; named: string }): str
 export const preconditionMessageRule: MinedRule = {
   id: PRECONDITION_MESSAGE_RULE,
   find: findMismatchedPreconditions,
-  message: ({ checked = '', named = '' }) => messageFor({ checked, named }),
+  message: ({ checked, named }) => messageFor({ checked: String(checked), named: String(named) }),
 };
 
 export const PRECONDITION_MESSAGE_ALLOWED = messageFor({ checked: '<value>', named: '<name>' });

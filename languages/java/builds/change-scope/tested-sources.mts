@@ -1,12 +1,12 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { pathInside } from '../../../../shared/filesystem.mts';
 import { byCodeUnits, listedProjectFiles } from '../../../../core/scope/mutation-scope.mts';
 import { isMultiModule, repositoryChangeKey } from './affected/changed-files.mts';
 import { isJvmProductionPath, isJvmTestPath } from './jvm-paths.mts';
 import type { ChangedTests, ComparisonRoots } from './comparison-changes.mts';
 import { fieldOf, textsOf } from '../../../../shared/values/readers.mts';
+import { insideFolder } from '../../../../shared/paths/contained-path.mts';
 
 type ProductionIndex = {
   readonly root: string;
@@ -33,15 +33,9 @@ const HEADER_LINE = /^\s*(?:package|import)\s[^\n]*$/gmu;
 const IDENTIFIER = /[A-Za-z_$][\w$]*/gu;
 const TEST_AFFIXES = /^Test(?=[A-Z])|(?:Tests?|IT|ITCase|Specs?)$/gu;
 
-function sourcePath(root: string, file: string): string | undefined {
-  const full = pathInside(root, file);
-  return typeof full === 'string' ? full : undefined;
-}
-
 function readText(root: string, file: string): string | undefined {
-  const full = sourcePath(root, file);
   try {
-    return full === undefined ? undefined : readFileSync(full, 'utf8').replace(/^\uFEFF/u, '');
+    return readFileSync(insideFolder(root, file, 'Source file'), 'utf8').replace(/^\uFEFF/u, '');
   } catch (error) {
     if (fieldOf(error, 'code') === 'ENOENT') {
       return undefined;
@@ -125,10 +119,10 @@ export function testedSources(tests: ChangedTests, roots: ComparisonRoots): Test
 }
 
 function contentDigest(root: string, file: string): string {
-  const full = sourcePath(root, file);
-  return full === undefined || !existsSync(full)
-    ? 'absent'
-    : createHash('sha256').update(readFileSync(full)).digest('hex');
+  const full = insideFolder(root, file, 'Test file');
+  return existsSync(full)
+    ? createHash('sha256').update(readFileSync(full)).digest('hex')
+    : 'absent';
 }
 
 export function changedTestsKey({

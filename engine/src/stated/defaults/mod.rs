@@ -9,33 +9,16 @@ use std::collections::BTreeMap;
 
 pub const RULE: &str = "conflicting-default";
 
-const UNITS: [(&str, f64); 5] = [("ms", 1.0), ("s", 1e3), ("m", 6e4), ("h", 3.6e6), ("d", 8.64e7)];
+mod values;
 
-fn number(written: &str) -> Option<f64> {
-    let digits = written.replace('_', "");
-    let digits = digits.strip_suffix(['l', 'L']).unwrap_or(&digits);
-    digits.parse().ok()
-}
-
-fn duration(written: &str) -> Option<f64> {
-    UNITS.iter().find_map(|(unit, scale)| {
-        let amount = written.strip_suffix(unit)?;
-        amount.parse::<u64>().ok().map(|amount| amount as f64 * scale)
-    })
-}
-
-fn meaning(written: &str) -> String {
-    let trimmed = written.trim();
-    if trimmed.eq_ignore_ascii_case("true") || trimmed.eq_ignore_ascii_case("false") {
-        return trimmed.to_ascii_lowercase();
-    }
-    match number(trimmed).or_else(|| duration(trimmed)) {
-        Some(value) => value.to_string(),
-        None => trimmed.split(',').map(str::trim).collect::<Vec<_>>().join(","),
-    }
-}
+use values::meaning;
 
 type Setting<'s> = (&'s str, Namespace, &'s str);
+
+fn module<'s>(stated: &'s Stated) -> &'s str {
+    let sources = stated.file.find("src/main/").filter(|at| *at == 0 || stated.file[..*at].ends_with('/'));
+    sources.map_or(stated.package.as_str(), |at| stated.file[..at].trim_end_matches('/'))
+}
 
 struct Read<'s> {
     file: &'s str,
@@ -63,7 +46,7 @@ fn report(package: &str, namespace: Namespace, key: &str, reads: &[Read]) -> Vec
     };
     let mut found = Vec::new();
     for read in reads {
-        if seen.contains(&read.meaning.as_str()) {
+        if seen.contains(&read.meaning.as_str()) || (read.default.conditional && usual.default.conditional) {
             continue;
         }
         seen.push(&read.meaning);
@@ -86,7 +69,7 @@ pub fn findings(files: &[Stated]) -> Vec<Finding> {
             if meaning.is_empty() {
                 continue;
             }
-            let setting = (stated.package.as_str(), default.namespace, default.key.as_str());
+            let setting = (module(stated), default.namespace, default.key.as_str());
             settings.entry(setting).or_default().push(Read { file: &stated.file, default, meaning });
         }
     }

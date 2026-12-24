@@ -6,6 +6,7 @@ type Frame = {
   readonly branches: [number, number][];
   pending: Range | undefined;
   readonly lookaround: boolean;
+  unknown: boolean;
 };
 
 const NONE: Range = [0, 0];
@@ -25,6 +26,7 @@ const CLASS_SOURCE = String.raw`\[\^?\]?(?:\\[\s\S]|[^\]\\])*\]`;
 const TOKEN_SOURCES = [
   QUANTIFIER_SOURCE,
   FLAGS_SOURCE,
+  String.raw`\(\?P=\w+\)`,
   OPEN_SOURCE,
   String.raw`\)`,
   String.raw`\|`,
@@ -35,6 +37,8 @@ const TOKEN_SOURCES = [
 const TOKEN = new RegExp(TOKEN_SOURCES.join('|'), 'gu');
 const QUANTIFIER = new RegExp(`^${QUANTIFIER_SOURCE}$`, 'u');
 const LOOKAROUND = /^\(\?(?:=|!|<=|<!)/u;
+const BACKREFERENCE = /^(?:\\[1-9k]|\(\?P=)/u;
+const PYTHON_UP_TO = new RegExp(`(${ESCAPE_SOURCE}|${CLASS_SOURCE})|\\{,(\\d*)\\}`, 'gu');
 const ZERO_WIDTH = /^(?:[$^]|\\[bBAzZ]|\(\?[imsuxUaLd-]+\))$/u;
 const START = /^(?:\^|\\A)/u;
 const END = /(?<!\\)(?:\\\\)*(?:\$|\\[zZ])$/u;
@@ -58,7 +62,7 @@ function quantifierRange(token: string): Range {
 }
 
 function newFrame(lookaround = false): Frame {
-  return { branches: [[0, 0]], pending: undefined, lookaround };
+  return { branches: [[0, 0]], pending: undefined, lookaround, unknown: false };
 }
 
 function flush(frame: Frame): void {
@@ -82,6 +86,7 @@ function attach(stack: Frame[], closed: Frame): void {
   const parent = stack.at(-1);
   if (parent !== undefined) {
     parent.pending = closed.lookaround ? NONE : range;
+    parent.unknown ||= closed.unknown && !closed.lookaround;
   }
 }
 
@@ -107,6 +112,9 @@ function applyStructure(token: string, frame: Frame, stack: Frame[]): void {
     frame.branches.push([0, 0]);
   } else if (ZERO_WIDTH.test(token)) {
     frame.pending = NONE;
+  } else if (BACKREFERENCE.test(token)) {
+    frame.pending = ONE;
+    frame.unknown = true;
   } else if (token.startsWith('(')) {
     stack.push(newFrame(LOOKAROUND.test(token)));
   } else if (token !== ')') {
@@ -131,7 +139,8 @@ function depthChange(token: string): number {
   if (token === ')') {
     return -1;
   }
-  return token.startsWith('(') && !ZERO_WIDTH.test(token) ? 1 : 0;
+  const opens = token.startsWith('(') && !ZERO_WIDTH.test(token) && !BACKREFERENCE.test(token);
+  return opens ? 1 : 0;
 }
 
 function topLevelBranches(tokens: readonly string[]): string[] {
@@ -154,11 +163,21 @@ function isAnchored(branch: string): boolean {
   return START.test(branch) && END.test(branch);
 }
 
+function asWritten(source: string, python: boolean): string {
+  return python
+    ? source.replace(
+        PYTHON_UP_TO,
+        (_, kept: string | undefined, max: string) => kept ?? `{0,${max}}`,
+      )
+    : source;
+}
+
 export function patternLength(
   source: string,
-  { implicitAnchors }: { implicitAnchors: boolean } = { implicitAnchors: false },
+  { implicitAnchors = false, python = false } = {},
 ): LengthRange | undefined {
-  const text = implicitAnchors ? `^(?:${source})$` : source;
+  const written = asWritten(source, python);
+  const text = implicitAnchors ? `^(?:${written})$` : written;
   const tokens = text.match(TOKEN) ?? [];
   if (!topLevelBranches(tokens).every(isAnchored) || SPACED_FLAG.test(text)) {
     return undefined;
@@ -170,5 +189,5 @@ export function patternLength(
   }
   closeAll(stack);
   const [min, max] = rangeOf(root);
-  return { min, max };
+  return root.unknown ? undefined : { min, max };
 }

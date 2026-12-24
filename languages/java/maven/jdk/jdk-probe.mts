@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
-import { fieldOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
 import { explainedError } from '../../../../shared/messages/troubleshooting.mts';
 import type { JavaEnvironment, JavaSpawn } from '../../adapters/typed/java-values.mts';
 import { javaCommand } from '../programs/java-command.mts';
@@ -47,7 +47,7 @@ export function jdkHomes({
   const toolchains = path.join(home, '.m2', 'toolchains.xml');
   const declared = existsSync(toolchains)
     ? [...readFileSync(toolchains, 'utf8').matchAll(JDK_HOME)]
-        .flatMap(([, jdkHome]) => (jdkHome === undefined ? [] : [jdkHome.trim()]))
+        .map((match) => textOf(match[1]).trim())
         .filter((jdkHome) => jdkHome !== '')
     : [];
   const installed = [

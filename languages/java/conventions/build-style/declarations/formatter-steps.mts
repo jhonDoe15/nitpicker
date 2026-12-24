@@ -50,7 +50,7 @@ function chainAfter(text: string, from: number): StepCall[] {
     const match = CHAIN_CALL.exec(text.slice(start));
     if (match !== null) {
       const { argument, end } = callAt(text, start + match[0].length - 1);
-      chain.push({ name: (match[1] ?? '').toLowerCase(), argument });
+      chain.push({ name: String(match[1]).toLowerCase(), argument });
       starts.push(end + 1);
     }
   }
@@ -62,7 +62,7 @@ export function formatterSteps(block: string): FormatterStep[] {
     const open = match.index + match[0].length - 1;
     const { argument, end } = callAt(block, open);
     return {
-      name: (match[1] ?? '').toLowerCase(),
+      name: String(match[1]).toLowerCase(),
       version: argument,
       chain: chainAfter(block, end + 1),
     };

@@ -138,3 +138,18 @@ describe('readConsoleEntries', () => {
     expect(readConsoleEntries({ reportRoot: root, projectRoot: root, testRoots: [] })).toEqual([]);
   });
 });
+
+describe('consoleEntriesOf a report that leaves names out', () => {
+  it('reads wrapped suites, empty streams and test cases named by their suite or not at all', () => {
+    const xml = `<testsuites><testsuite name="shop.CartTest"><system-out/>
+<testcase><system-err>pool closed</system-err></testcase></testsuite>
+<testsuite><testcase><system-err>late</system-err></testcase></testsuite></testsuites>`;
+
+    expect(consoleEntriesOf(xml)).toEqual([
+      { className: 'shop.CartTest', test: '', messages: [] },
+      { className: 'shop.CartTest', test: '', messages: ['pool closed'] },
+      { className: '', test: '', messages: [] },
+      { className: '', test: '', messages: ['late'] },
+    ]);
+  });
+});

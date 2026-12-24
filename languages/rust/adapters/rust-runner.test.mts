@@ -3,6 +3,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { temporaryRootMaker, writeFiles } from '../../../core/test-support/temporary-roots.mts';
 import { analyzeRustSnapshot } from './rust-runner.mts';
+import { createRustContext } from './rust-steps.mts';
 import { compilerMessage, metadataJson } from './test-support/cargo-messages.mts';
 import { fieldOf } from '../../../shared/values/readers.mts';
 import type { FindingRow, ProcessResult, Spawn } from './rust-types.mts';
@@ -459,5 +460,18 @@ describe('the Rust rules and parts', () => {
     expect(() => analyzeRustSnapshot({ projectRoot: root, ...cargo, part: 'lint' })).toThrow(
       new Error('No Rust analyzer part is named lint'),
     );
+  });
+});
+
+describe('createRustContext', () => {
+  it('fails on the configured cache when neither it nor the temporary folder can hold files', () => {
+    const root = project();
+    const blocked = path.join(root, 'blocked');
+    writeFileSync(blocked, '');
+    vi.stubEnv('TMPDIR', blocked);
+
+    expect(() =>
+      createRustContext({ projectRoot: root, environment: { XDG_CACHE_HOME: blocked } }),
+    ).toThrow(path.join(blocked, 'nitpicker'));
   });
 });
