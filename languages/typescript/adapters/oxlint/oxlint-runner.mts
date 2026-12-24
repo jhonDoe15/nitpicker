@@ -11,6 +11,7 @@ import {
   planOf,
 } from './plan/oxlint-shapes.mts';
 import { withEngineLint } from './run/engine-pass.mts';
+import { withoutNarrowedKeys } from './run/narrowed-keys/narrowed-keys.mts';
 import { type NodeReplay, replayHook, withNodeReplay } from './run/replay/replay-pass.mts';
 import { withTypedCoverage } from './plan/typed-groups.mts';
 import { ENGINE_FINDINGS_FILE } from '../../../../shared/engine/engine-findings-file.mts';
@@ -118,10 +119,11 @@ async function lintStage({
   const inlineConfig = neutralizeInlineConfig(stage, options.projectRoot, plan.noInlineConfig);
   const directiveFiles = directiveFilesOf(options.projectRoot, files, plan.noInlineConfig);
   const { projectRoot, timeoutMs } = options;
-  const { results, residual } = await withEngineLint(
+  const { results, residual, narrowedKeys } = await withEngineLint(
     { plan, projectRoot, projectConfigPath, environment, timeoutMs, trace, parityOracle },
-    (engine) =>
-      lintUntilAccepted({
+    async (engine) => ({
+      narrowedKeys: engine.narrowedKeys,
+      ...(await lintUntilAccepted({
         plan: withNodeReplay(withTypedCoverage(plan, engine.coverage), engine.replay),
         replay: engine.replay,
         stage,
@@ -136,9 +138,11 @@ async function lintStage({
         ]),
         directiveFiles,
         treeFile,
-      }),
+      })),
+    }),
   );
-  return mergeResults([...results, ...inlineConfig.results, ...residual]).map((result) => ({
+  const linted = withoutNarrowedKeys(results, narrowedKeys);
+  return mergeResults([...linted, ...inlineConfig.results, ...residual]).map((result) => ({
     ...result,
     filePath: path.join(options.projectRoot, result.filePath),
   }));

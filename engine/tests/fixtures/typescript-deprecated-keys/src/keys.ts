@@ -1,0 +1,95 @@
+import { optional } from './old';
+
+enum Kind {
+  Member = 'member',
+  Enum = 'enum',
+}
+
+type EnumMember = {
+  type: 'enum';
+  /** @deprecated always false */
+  computed: boolean;
+};
+type Member = { type: 'member'; computed: boolean };
+type Method = {
+  type: 'method';
+  /** @deprecated never set */
+  computed: boolean;
+};
+type Other = { type: string; computed: boolean };
+type ByEnum =
+  | {
+      kind: Kind.Enum;
+      /** @deprecated always false */
+      computed: boolean;
+    }
+  | { kind: Kind.Member; computed: boolean };
+type Result =
+  | {
+      ok: true;
+      value: number;
+      /** @deprecated always empty */
+      reason: string;
+    }
+  | { ok: false; reason: string };
+type Numbered =
+  | {
+      version: 1;
+      /** @deprecated split into two */
+      name: string;
+    }
+  | { version: 2; name: string };
+type Optional =
+  | {
+      type: 'a';
+      /** @deprecated always true */
+      optional: boolean;
+    }
+  | { type: 'b'; optional: boolean };
+type Untagged =
+  | {
+      left: number;
+      /** @deprecated count instead */
+      size: number;
+    }
+  | { right: number; size: number };
+
+declare function use(node: Member | EnumMember | undefined): void;
+declare function useThree(node: Member | EnumMember | Method): void;
+declare function useOther(node: Other | EnumMember): void;
+declare function useEither(node: Method | EnumMember): void;
+declare function useUntagged(node: Untagged): void;
+declare function useOptional(node: Optional): void;
+declare const type: 'member';
+declare const either: 'member' | 'enum';
+declare const rest: { type: 'member' };
+declare const computed: boolean;
+
+use({ type: 'member', computed: true }); // narrowed: computed
+use({ type: 'enum', computed: true });
+use({ 'type': 'member', 'computed': true }); // narrowed: 'computed'
+use({ type: 'member' as const, computed: true }); // narrowed: computed
+use({ type: `member`, computed }); // narrowed: computed
+use({ type, computed: true }); // narrowed: computed
+use({ type: type, computed: true }); // narrowed: computed
+use({ type: either, computed: true });
+use({ computed: true, ...rest });
+useThree({ type: 'member', computed: true }); // narrowed: computed
+useThree({ type: 'method', computed: true });
+useOther({ type: 'member', computed: true }); // narrowed: computed
+useOther({ type: 'enum', computed: true });
+useEither({ type: 'enum', computed: true });
+useUntagged({ right: 1, size: 2 });
+useOptional({ type: 'b', optional });
+useOptional({ type: 'b', optional: true }); // narrowed: optional
+
+export const members: ByEnum[] = [
+  { kind: Kind.Member, computed: true }, // narrowed: computed
+  { kind: Kind.Enum, computed: true },
+];
+export const failed: Result = { ok: false, reason: 'late' }; // narrowed: reason
+export const passed: Result = { ok: true, value: 1, reason: '' };
+export const second: Numbered = { version: 2, name: 'b' }; // narrowed: name
+export const first: Numbered = { version: 1, name: 'a' };
+export const nested = { inner: { type: 'member', computed: true } } satisfies { inner: Member | EnumMember }; // narrowed: computed
+export const alone: EnumMember = { type: 'enum', computed: false };
