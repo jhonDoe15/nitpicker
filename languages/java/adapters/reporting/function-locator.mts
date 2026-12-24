@@ -42,7 +42,8 @@ const bodyHash: (body: string, name: string) => string = nameFreeHash;
 const firstLine: (body: string) => string = declarationLine;
 
 export function structureFunctions({ reportRoot, kotlin }: UnitContext): FunctionUnit[] {
-  return [...structureUnits(reportRoot), ...(kotlin ? metricsUnits(reportRoot).functions : [])];
+  const withBody = structureUnits(reportRoot).filter((unit) => unit['declaration'] !== true);
+  return [...withBody, ...(kotlin ? metricsUnits(reportRoot).functions : [])];
 }
 
 export function declarationUnits(file: string, text: string): FunctionUnit[] {

@@ -282,6 +282,22 @@ describe('settledByIndex', () => {
     expect(settledByIndex([onPath(4), ...kept], { projectRoot: root, report })).toEqual(kept);
   });
 
+  it('drops an empty test class that another module extends', () => {
+    const root = projectWith({ 'BaseTest.java': '', 'OtherTest.java': '' });
+    const report = path.join(root, INDEX_REPORT);
+    const base = { source: path.join(root, 'BaseTest.java'), line: 3 };
+    writeFileSync(report, JSON.stringify({ sharedTestBases: [base] }));
+    const empty = (file: string, line: number) => ({
+      ...finding('TestClassWithoutTestCases', file, line),
+      tool: 'pmd',
+    });
+    const kept = [empty('OtherTest.java', 3), finding('OtherCheck', 'BaseTest.java', 3)];
+
+    expect(
+      settledByIndex([empty('BaseTest.java', 3), ...kept], { projectRoot: root, report }),
+    ).toEqual(kept);
+  });
+
   it('keeps every finding without a report', () => {
     const root = projectWith({ 'A.java': '' });
     const found = [finding('ThreadLocalUsage', 'A.java', 4)];

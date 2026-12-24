@@ -3,6 +3,7 @@ use super::query::{Answer, View};
 use super::settle::bounded_thread_locals;
 use super::store::Index;
 use super::summary::Symbol;
+use super::test_bases::shared_test_bases;
 use super::unread_settings::unread_settings;
 use super::unused_methods::unused_methods;
 use crate::engine::report;
@@ -34,6 +35,7 @@ pub fn counters(view: &View) -> Value {
         "nameBytes": view.index.names.bytes(),
         "boundedThreadLocals": bounded_thread_locals(view),
         "fixedPaths": fixed_paths(view),
+        "sharedTestBases": shared_test_bases(view),
         "openBodies": text(view.index, &view.open_bodies()),
     });
     report::facts("build-index", Vec::new(), body)

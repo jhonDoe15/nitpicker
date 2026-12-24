@@ -7,32 +7,35 @@ import type { JavaFinding } from '../../adapters/typed/java-values.mts';
 type Line = { readonly source: string; readonly line: number };
 
 const SETTLED = [
-  { key: 'boundedThreadLocals', tool: 'errorprone', rule: 'ThreadLocalUsage' },
-  { key: 'fixedPaths', tool: 'pmd', rule: 'PathFromParameter' },
+  { tool: 'errorprone', rule: 'ThreadLocalUsage', field: 'boundedThreadLocals' },
+  { tool: 'pmd', rule: 'TestClassWithoutTestCases', field: 'sharedTestBases' },
+  { tool: 'pmd', rule: 'PathFromParameter', field: 'fixedPaths' },
 ];
 
-function linesOf(report: string): (key: string) => Line[] {
-  const facts = existsSync(report) ? parseJson(readFileSync(report, 'utf8')) : undefined;
-  return (key) =>
-    listOf(fieldOf(facts, key)).map((entry) => ({
-      source: realPath(textOf(fieldOf(entry, 'source'))),
-      line: Number(fieldOf(entry, 'line')),
-    }));
+function linesIn(answers: unknown, field: string): Line[] {
+  return listOf(fieldOf(answers, field)).map((entry) => ({
+    source: realPath(textOf(fieldOf(entry, 'source'))),
+    line: Number(fieldOf(entry, 'line')),
+  }));
 }
 
 export function settledByIndex<Finding extends JavaFinding>(
   findings: readonly Finding[],
   { projectRoot, report }: { readonly projectRoot: string; readonly report: string },
 ): Finding[] {
-  const lines = linesOf(report);
-  const settled = SETTLED.map((entry) => ({ ...entry, lines: lines(entry.key) }));
+  if (!existsSync(report)) {
+    return [...findings];
+  }
+  const answers = parseJson(readFileSync(report, 'utf8'));
+  const settled = SETTLED.map((entry) => ({ ...entry, lines: linesIn(answers, entry.field) }));
   return findings.filter((finding) => {
-    const line = finding.location?.line;
-    const known = settled.find(({ tool, rule }) => finding.tool === tool && finding.rule === rule);
-    if (known === undefined || line === undefined) {
+    const answer = settled.find(({ tool, rule }) => finding.tool === tool && finding.rule === rule);
+    if (answer === undefined || answer.lines.length === 0) {
       return true;
     }
     const file = realPath(path.resolve(projectRoot, finding.path));
-    return !known.lines.some((entry) => entry.source === file && entry.line === line);
+    return !answer.lines.some(
+      ({ source, line }) => source === file && line === finding.location?.line,
+    );
   });
 }
