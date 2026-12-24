@@ -1,0 +1,68 @@
+import { existsSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { jsonFile } from '../../../shared/values/json/json-file.mts';
+import { fieldOf, listOf } from '../../../shared/values/readers.mts';
+
+export type Script = {
+  readonly url: string;
+  readonly functions: readonly { readonly ranges: readonly { readonly endOffset: number }[] }[];
+};
+
+export type ProcessCoverage = { readonly result: readonly Script[] };
+
+export type Fold = {
+  readonly directory: string;
+  readonly sourceLengths: ReadonlyMap<string, number>;
+  readonly settledBefore: number;
+  readonly warn: (message: string) => void;
+};
+
+type Merge = (coverages: readonly ProcessCoverage[]) => ProcessCoverage;
+
+function isMerge(value: unknown): value is Merge {
+  return typeof value === 'function';
+}
+
+function isScript(value: unknown): value is Script {
+  return typeof fieldOf(value, 'url') === 'string' && Array.isArray(fieldOf(value, 'functions'));
+}
+
+function merged(coverages: readonly ProcessCoverage[]): ProcessCoverage {
+  const library: unknown = createRequire(import.meta.url)('@bcoe/v8-coverage');
+  const merge = fieldOf(library, 'mergeProcessCovs');
+  if (!isMerge(merge)) {
+    throw new TypeError('@bcoe/v8-coverage has no mergeProcessCovs');
+  }
+  return merge(coverages);
+}
+
+export function sourceScripts(
+  taken: unknown,
+  sourceLengths: ReadonlyMap<string, number>,
+): Script[] {
+  return listOf(fieldOf(taken, 'result'))
+    .filter((script) => isScript(script))
+    .filter((script) => {
+      const length = sourceLengths.get(script.url);
+      return length !== undefined && script.functions[0]?.ranges[0]?.endOffset === length;
+    });
+}
+
+export function folded(known: ProcessCoverage, fold: Fold): ProcessCoverage {
+  const { directory, sourceLengths, settledBefore, warn } = fold;
+  let total = known;
+  for (const name of existsSync(directory) ? readdirSync(directory) : []) {
+    const file = path.join(directory, path.basename(name));
+    if (statSync(file).mtimeMs > settledBefore) {
+      continue;
+    }
+    try {
+      total = merged([total, { result: sourceScripts(jsonFile(file), sourceLengths) }]);
+    } catch (error) {
+      warn(`skipped the coverage in ${name}: ${String(error)}`);
+    }
+    rmSync(file, { force: true });
+  }
+  return total;
+}
