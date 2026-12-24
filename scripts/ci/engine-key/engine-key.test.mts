@@ -75,7 +75,7 @@ describe('the image the engine is built in', () => {
     const copied = copiedIntoEngineImage();
     const embedded = embeddedFiles().filter((file) => !EMBEDDED_BY_TESTS.includes(file));
 
-    expect(copied).toContain('engine/');
+    expect(copied).toEqual(['engine/', 'shared/library-behaviours/']);
     expect(embedded.filter((file) => !copied.some((folder) => file.startsWith(folder)))).toEqual(
       [],
     );
