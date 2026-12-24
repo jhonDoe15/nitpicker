@@ -22,7 +22,7 @@ export function testsRanOf(json: string): unknown {
   return fieldOf(parseJson(json), 'testsRan');
 }
 
-export { probe } from '../../execution/python-process.mts';
+export { probe } from '../../execution/processes/python-process.mts';
 
 export function launchEnv(context: Readonly<Record<string, unknown>>, tool: string): unknown {
   const launcher = fieldOf(context, 'launcher');

@@ -10,7 +10,7 @@ import {
 } from '../../../core/fix/typed/views/fix-views.mts';
 import type { ToolContext } from '../adapters/typed/context/tool-context-types.mts';
 import type { FormatterInfo, RunSettings, StepInput } from './typed/python-fix-types.mts';
-import { failure } from '../adapters/execution/python-process.mts';
+import { failure } from '../adapters/execution/processes/python-process.mts';
 import { onlyUnparsableFiles } from '../adapters/python-tools.mts';
 import {
   FORMAT_FAILURE_STATUS,
