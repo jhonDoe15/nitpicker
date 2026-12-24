@@ -80,8 +80,8 @@ const INERT = new Set(['SuppressWarnings', 'Deprecated']);
 const ESCAPING_THIS = /(?<![\w$])this(?![\w$])(?!\s*\.)/u;
 const IDENTIFIER = /[\w$]+/gu;
 
-function contains(range: { start?: number; end?: number | undefined }, offset: number): boolean {
-  return Number(range.start) <= offset && offset <= Number(range.end);
+function contains(range: { start: number; end?: number | undefined }, offset: number): boolean {
+  return range.start <= offset && offset <= Number(range.end);
 }
 
 function isAny(annotation: Annotation, names: readonly string[] | ReadonlySet<string>): boolean {

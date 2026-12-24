@@ -2,7 +2,7 @@ import { lastOf } from '../../../../../shared/lists/lists.mts';
 import { textAt } from '../../reuse/source/jvm-members.mts';
 import { openerAt, partnerAt } from '../hidden-fields/own-regions.mts';
 import { between, forward, splitTopLevel } from '../max-value-sums/source/source-file.mts';
-import { walkWhile } from './model/walk.mts';
+import { dottedStart } from './model/walk.mts';
 import { MODIFIERS, NOT_TYPES, methodsOf } from './model/methods.mts';
 import type { MethodInfo } from './model/methods.mts';
 import type { Frame, SourceFile } from '../max-value-sums/sum-types.mts';
@@ -28,7 +28,6 @@ export type Declared = {
 };
 
 const TYPE_KEYWORDS = new Set(['class', 'interface', 'enum', 'record']);
-const QUALIFIED_STEP = -2;
 const AFTER_NAME = new Set(['=', ';', ':', ',', ')']);
 const BEFORE_DECLARATION = new Set([';', '{', '}', '(', 'final', ')']);
 const BACKWARD_ANGLES: ReadonlyMap<string, number> = new Map(Object.entries({ '>': 1, '<': -1 }));
@@ -41,14 +40,6 @@ export function enclosingOpeners(opener: Int32Array, index: number): number[] {
     }
   }
   return chain.filter((open) => open >= 0);
-}
-
-function qualifiedStart(tokens: readonly Token[], last: number): number {
-  return walkWhile(
-    last,
-    QUALIFIED_STEP,
-    (start) => tokens[start - 1]?.text === '.' && tokens[start - 2]?.kind === 'identifier',
-  );
 }
 
 function genericOpen(tokens: readonly Token[], close: number): number {
@@ -70,7 +61,7 @@ function typeBefore(tokens: readonly Token[], nameIndex: number): Declared | und
   if (type?.kind !== 'identifier' || NOT_TYPES.has(type.text) || name === undefined) {
     return undefined;
   }
-  return { name: name.text, type: type.text, at: qualifiedStart(tokens, at), index: nameIndex };
+  return { name: name.text, type: type.text, at: dottedStart(tokens, at), index: nameIndex };
 }
 
 function followsBoundary(tokens: readonly Token[], at: number, member: boolean): boolean {
