@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 
 class ExitTest {
   private static final int RETURNED = 1;
+  private static final Runtime RUNTIME = Runtime.getRuntime();
 
   private final List<String> events = new CopyOnWriteArrayList<>();
   private final Thread hook = new Thread(() -> events.add("hook"));
@@ -27,7 +28,7 @@ class ExitTest {
     Exit.begin(job);
 
     assertEquals(3, assertThrows(JobExit.ToolExit.class, () -> Exit.exit(3)).code());
-    assertThrows(JobExit.ToolExit.class, () -> Exit.halt(4));
+    assertThrows(JobExit.ToolExit.class, () -> Exit.halt(RUNTIME, 4));
 
     assertEquals(3, job.finish(RETURNED));
   }
@@ -36,7 +37,7 @@ class ExitTest {
   void runsTheHooksWhenTheJobReturns() {
     JobExit job = jobOf(Thread.currentThread());
     Exit.begin(job);
-    Exit.addHook(hook);
+    Exit.addShutdownHook(RUNTIME, hook);
 
     assertEquals(RETURNED, job.finish(RETURNED));
 
@@ -47,8 +48,8 @@ class ExitTest {
   void leavesTheHooksOutAfterAHalt() {
     JobExit job = jobOf(Thread.currentThread());
     Exit.begin(job);
-    Exit.addHook(hook);
-    assertThrows(JobExit.ToolExit.class, () -> Exit.halt(5));
+    Exit.addShutdownHook(RUNTIME, hook);
+    assertThrows(JobExit.ToolExit.class, () -> Exit.halt(RUNTIME, 5));
 
     assertEquals(5, job.finish(RETURNED));
 
@@ -58,7 +59,7 @@ class ExitTest {
   @Test
   void reportsAnExitFromAnotherThreadAfterItsHooks() {
     Exit.begin(jobOf(new Thread(() -> {})));
-    Exit.addHook(hook);
+    Exit.addShutdownHook(RUNTIME, hook);
 
     assertThrows(JobExit.ToolExit.class, () -> Exit.exit(6));
 
@@ -68,9 +69,9 @@ class ExitTest {
   @Test
   void reportsAHaltFromAnotherThreadWithoutHooks() {
     Exit.begin(jobOf(new Thread(() -> {})));
-    Exit.addHook(hook);
+    Exit.addShutdownHook(RUNTIME, hook);
 
-    assertThrows(JobExit.ToolExit.class, () -> Exit.halt(7));
+    assertThrows(JobExit.ToolExit.class, () -> Exit.halt(RUNTIME, 7));
 
     assertEquals(List.of("left with 7"), events);
   }
@@ -79,13 +80,13 @@ class ExitTest {
   void holdsEachHookOnceUntilItIsRemoved() {
     JobExit job = jobOf(Thread.currentThread());
     Exit.begin(job);
-    Exit.addHook(hook);
+    Exit.addShutdownHook(RUNTIME, hook);
 
-    assertThrows(IllegalArgumentException.class, () -> Exit.addHook(hook));
-    assertTrue(Exit.removeHook(hook));
+    assertThrows(IllegalArgumentException.class, () -> Exit.addShutdownHook(RUNTIME, hook));
+    assertTrue(Exit.removeShutdownHook(RUNTIME, hook));
     assertEquals(RETURNED, job.finish(RETURNED));
 
-    assertFalse(Exit.removeHook(hook));
+    assertFalse(Exit.removeShutdownHook(RUNTIME, hook));
     assertEquals(List.of(), events);
   }
 

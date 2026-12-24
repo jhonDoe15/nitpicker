@@ -5,6 +5,10 @@ import java.nio.file.Path;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+import java.util.function.IntConsumer;
+import java.util.function.Predicate;
 
 public final class Probe {
   private static final AtomicInteger RUNS = new AtomicInteger();
@@ -31,6 +35,15 @@ public final class Probe {
       case "error-stream" -> System.err.println("problem");
       case "exit" -> System.exit(Integer.parseInt(args[1]));
       case "runtime-exit" -> Runtime.getRuntime().exit(4);
+      case "exit-reference" -> {
+        IntConsumer leave = System::exit;
+        leave.accept(3);
+      }
+      case "runtime-references" -> leaveByReference(Runtime.getRuntime());
+      case "runtime-reference-unbound" -> {
+        BiConsumer<Runtime, Integer> leave = Runtime::exit;
+        leave.accept(Runtime.getRuntime(), 2);
+      }
       case "throw" -> throw new IllegalStateException("boom");
       case "hook" -> {
         Thread removed = new Thread(() -> print("removed hook ran"));
@@ -58,6 +71,16 @@ public final class Probe {
       }
       default -> throw new IllegalArgumentException(args[0]);
     }
+  }
+
+  private static void leaveByReference(Runtime runtime) {
+    Consumer<Thread> add = runtime::addShutdownHook;
+    Predicate<Thread> remove = runtime::removeShutdownHook;
+    IntConsumer halt = runtime::halt;
+    Thread hook = new Thread(() -> print("hook ran"));
+    add.accept(hook);
+    print(remove.test(hook));
+    halt.accept(9);
   }
 
   private static void elsewhere(Runnable leave) throws InterruptedException {
