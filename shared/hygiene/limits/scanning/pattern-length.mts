@@ -17,22 +17,25 @@ const SYMBOLS: Readonly<Record<string, Range>> = {
   '?': [0, 1],
 };
 const BRACES = /^\{(\d+)(,(\d*))?\}/u;
-const OPEN_SOURCE = String.raw`\((?:\?(?::|=|!|<=|<!|<\w+>|P<\w+>))?`;
+const OPEN_SOURCE = String.raw`\((?:\?(?::|=|!|<=|<!|<\w+>|P<\w+>|[imsuUd-]+:))?`;
 const QUANTIFIER_SOURCE = String.raw`(?:[*+?]|\{\d+(?:,\d*)?\})[?+]?`;
+const FLAGS_SOURCE = String.raw`\(\?[imsuUd-]+\)`;
+const ESCAPE_SOURCE = String.raw`\\(?:[pPN]\{[^}]*\}|[pP][A-Za-z]|x\{[\dA-Fa-f]+\}|x[\dA-Fa-f]{2}|u\{[\dA-Fa-f]+\}|u[\dA-Fa-f]{4}|c[\s\S]|0[0-7]{1,3}|[\s\S])`;
 const CLASS_SOURCE = String.raw`\[\^?\]?(?:\\[\s\S]|[^\]\\])*\]`;
 const TOKEN_SOURCES = [
   QUANTIFIER_SOURCE,
+  FLAGS_SOURCE,
   OPEN_SOURCE,
   String.raw`\)`,
   String.raw`\|`,
   CLASS_SOURCE,
-  String.raw`\\[\s\S]`,
+  ESCAPE_SOURCE,
   String.raw`[\s\S]`,
 ];
 const TOKEN = new RegExp(TOKEN_SOURCES.join('|'), 'gu');
 const QUANTIFIER = new RegExp(`^${QUANTIFIER_SOURCE}$`, 'u');
 const LOOKAROUND = /^\(\?(?:=|!|<=|<!)/u;
-const ZERO_WIDTH = /^(?:[$^]|\\[bBAzZ])$/u;
+const ZERO_WIDTH = /^(?:[$^]|\\[bBAzZ]|\(\?[imsuUd-]+\))$/u;
 const START = /^(?:\^|\\A)/u;
 const END = /(?:[^\\]|^)\$$|\\[zZ]$/u;
 
@@ -100,10 +103,12 @@ function applyStructure(token: string, frame: Frame, stack: Frame[]): void {
     }
   } else if (token === '|') {
     frame.branches.push([0, 0]);
+  } else if (ZERO_WIDTH.test(token)) {
+    frame.pending = NONE;
   } else if (token.startsWith('(')) {
     stack.push(newFrame(LOOKAROUND.test(token)));
   } else if (token !== ')') {
-    frame.pending = ZERO_WIDTH.test(token) ? NONE : ONE;
+    frame.pending = ONE;
   }
 }
 
