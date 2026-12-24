@@ -21,6 +21,8 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
   one file, one fully qualified (`exported-name-collision`): rename one.
 - A main class only tests use belongs in the test sources (`coupling/test-only-export`).
 - A type only its own package uses is package-private (`coupling/needless-public-type`, report-only).
+- Delete a class when its last use goes (`coupling/unused-class`): a class of an application fails when no code,
+  test, resource or build file names it and no framework or scan may find it.
 - Read environment variables and system properties (`System.getenv`, `System.getProperty`, `Integer.getInteger`,
   `Long.getLong`, `Boolean.getBoolean`) once in the composition root: the class with `main`, a Guice or Dagger
   module, a CDI producer or Micronaut `@Factory`, or the framework's typed configuration (Spring or Micronaut

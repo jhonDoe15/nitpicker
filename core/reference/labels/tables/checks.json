@@ -20,6 +20,7 @@
   "coupling/shared-imports-feature": ["maintainability"],
   "coupling/shared-used-by-one-feature": ["maintainability"],
   "coupling/stability-direction": ["maintainability"],
+  "coupling/unused-class": ["simplification"],
   "coverage/changed-branch-coverage": ["tests"],
   "crap/crap-coverage-unknown": ["tests"],
   "crap/crap-score-limit": ["tests", "maintainability"],

@@ -40,7 +40,7 @@ const sourceFilesUnder: (root: string, extensions: readonly string[]) => string[
   untypedSourceFilesUnder;
 
 const CODE_EXTENSIONS = new Set(['.java', '.kt']);
-const BINARY_EXTENSIONS = new Set([
+export const BINARY_EXTENSIONS: ReadonlySet<string> = new Set([
   '.class',
   '.jar',
   '.war',
