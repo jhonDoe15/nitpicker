@@ -189,7 +189,7 @@ function variantLines(
   variant: string,
 ): string[] | undefined {
   const blockName = `${mutant.mangled}__mutmut_${variant}`;
-  return blocks.get(blockName)?.map((line) => line.replaceAll(blockName, mutant.name));
+  return blocks.get(blockName)?.map((line) => line.replaceAll(blockName, () => mutant.name));
 }
 
 function describeChange({
@@ -280,7 +280,7 @@ function withIdentities(mutants: DescribedMutant[]): IdentifiedMutant[] {
   const counts = new Map<string, number>();
   return mutants.map((mutant) => {
     const base = `${mutant.symbol}|${mutant.original ?? '?'}→${mutant.replacement ?? '?'}`;
-    const group = `${mutant.status}\0${mutant.path}\0${base}`;
+    const group = JSON.stringify([mutant.status, mutant.path, base]);
     const occurrence = (counts.get(group) ?? 0) + 1;
     counts.set(group, occurrence);
     return { ...mutant, identity: `${base}#${String(occurrence)}` };

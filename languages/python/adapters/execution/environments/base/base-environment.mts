@@ -1,5 +1,5 @@
 import { insideProject } from '../../../../libraries/project-files.mts';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
@@ -30,6 +30,7 @@ import type {
   PlannedSteps,
 } from '../typed/environment-types.mts';
 import { TROUBLESHOOTING_ANCHORS } from '../../../../../../shared/messages/troubleshooting.mts';
+import { writeLines } from '../../../../../../shared/filesystem.mts';
 
 const trackTemporaryPath: (target: string) => string = untypedTrack;
 const INSTALL_TIMEOUT_MS = 20 * 60 * 1000;
@@ -77,7 +78,7 @@ function requirementsPlan(
       const { lines, constraints } = safeRequirements(projectRoot, names);
       const scratch = trackTemporaryPath(mkdtempSync(path.join(tmpdir(), 'nitpicker-base-')));
       const requirementsFile = path.join(scratch, 'requirements.txt');
-      writeFileSync(requirementsFile, `${lines.join('\n')}\n`);
+      writeLines(requirementsFile, lines, (line) => line);
       return {
         steps: pipSteps({ projectRoot, requirementsFile, constraints }),
         cleanup: () => {

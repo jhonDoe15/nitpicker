@@ -110,6 +110,21 @@
   "disable": ["mutation", "test-console"],
   "exceptions": [
     {
+      "rule": "nitpicker/no-whole-list-json-text",
+      "paths": ["languages/python/rules/design/test-support/design-harness.mts"],
+      "reason": "Test support: the script under test reads one JSON options object, and the lists in it name the handful of files of a fixture tree."
+    },
+    {
+      "rule": "nitpicker/no-unsafe-path-join",
+      "paths": ["languages/python/catalog/python-project.mts"],
+      "reason": "Every joined part is a name from the project's own directory listing, a constant file name, or a configured source root that configuration validation keeps relative to the project, with no '..'."
+    },
+    {
+      "rule": "nitpicker/report-module-load-effects",
+      "paths": ["languages/python/catalog/rules/python-rule-ids.mts"],
+      "reason": "Reads the ruff configuration shipped with the package once at import: the rule lists built from it are constants that other modules build their own constant tables from."
+    },
+    {
       "rule": "nitpicker/no-process-access-outside-composition-root",
       "paths": ["languages/typescript/typescript-api/api-redirect.mts"],
       "reason": "The resolve hook is installed by a preload in every process nitpicker starts, so it is the entry point of its own process and reads the variable a test run sets; no composition root passes it a config."

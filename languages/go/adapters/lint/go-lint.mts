@@ -48,7 +48,7 @@ function unusedOption(where: SourcePosition, entry: Diagnostic): Diagnostic {
   const name = textOf(fieldOf(parsed, 'name'));
   const published = fieldOf(parsed, 'published');
   const rule = UNUSED_API_RULE_IDS.unusedOption;
-  const fields: unknown = messageFields(MESSAGES.unusedOption, {
+  const fields = messageFields(MESSAGES.unusedOption, {
     name,
     scope: UNUSED_OPTION_SCOPES.go[published ? 'published' : 'private'],
     exception: exceptionText(rule, where.file),

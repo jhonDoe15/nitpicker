@@ -18,6 +18,7 @@ import type {
   Summary,
 } from './python-e2e-types.mts';
 import { summarize } from '../../../../../shared/test-support/findings-by-rule.mts';
+import { processEnvironment } from '../../execution/process-environment.config.mts';
 
 function isReport(value: unknown): value is Summary | Finding[] {
   return typeof value === 'object' && value !== null;
@@ -41,7 +42,7 @@ export const fixture = path.resolve(
 );
 
 const gitEnvironment = {
-  ...process.env,
+  ...processEnvironment(),
   GIT_AUTHOR_NAME: 'test',
   GIT_AUTHOR_EMAIL: 'test@example.com',
   GIT_COMMITTER_NAME: 'test',

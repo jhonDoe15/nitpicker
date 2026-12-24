@@ -30,6 +30,8 @@ import type {
   OtherModule,
   PythonModule,
 } from './typed/python-graph-types.mts';
+import { writeLines } from '../../../../shared/filesystem.mts';
+import { parseNamedJson } from '../../../../shared/values/readers.mts';
 
 const IMPORTS_REPORT = 'imports.json';
 const COUPLING_FAILED_RULE = 'coupling-failed';
@@ -50,7 +52,7 @@ export function collectImports<Context extends ScanContext>(
   if (modules.length + others.length > 0) {
     const request = path.join(reportRoot, SCAN_REQUEST);
     const files = [...modules, ...others].map(({ file }) => file);
-    writeFileSync(request, JSON.stringify({ root: projectRoot, files }));
+    writeLines(request, [{ root: projectRoot }, ...files], (entry) => JSON.stringify(entry));
     const result = run(context, ['python', '-I', SCAN_SCRIPT, request], {
       rule: COUPLING_FAILED_RULE,
     });
@@ -209,7 +211,8 @@ function withStabilityAnchor(
 }
 
 export function readImportsReport(reportRoot: string): ImportsReport {
-  const report: unknown = JSON.parse(readFileSync(path.join(reportRoot, IMPORTS_REPORT), 'utf8'));
+  const text = readFileSync(path.join(reportRoot, IMPORTS_REPORT), 'utf8');
+  const report = parseNamedJson(text, 'The imports report');
   if (!isImportsReport(report)) {
     throw new TypeError('The imports report is malformed');
   }

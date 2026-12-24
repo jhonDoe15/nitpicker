@@ -24,7 +24,7 @@ import {
   type SettleContext,
   type SizeFinding,
 } from './typed/size-types.mts';
-import { largest } from '../../../../shared/lists/lists.mts';
+import { largest, addToGroup } from '../../../../shared/lists/lists.mts';
 
 const SIZE_TOOL = 'structure';
 const WORDING = {
@@ -186,7 +186,7 @@ function hierarchy(entries: ClassEntry[], resolve: Resolve): Hierarchy {
   for (const [entry, list] of parents) {
     waiting.set(entry, list.length);
     for (const parent of list) {
-      children.set(parent, [...(children.get(parent) ?? []), entry]);
+      addToGroup(children, parent, entry);
     }
   }
   return { parents, children, waiting };

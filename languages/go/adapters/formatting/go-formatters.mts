@@ -101,8 +101,8 @@ function golangciFormatters(projectRoot: string): GoFormatting | undefined {
   }
   const formatters = fieldOf(golangci.config, 'formatters');
   const linters = fieldOf(golangci.config, 'linters');
-  const enabled = [...enabledIn(formatters), ...enabledIn(linters)];
-  const chosen = FORMATTERS.filter((name) => enabled.includes(name));
+  const enabled = new Set([...enabledIn(formatters), ...enabledIn(linters)]);
+  const chosen = FORMATTERS.filter((name) => enabled.has(name));
   return chosen.length === 0 ? undefined : { formatters: chosen, from: golangci.name };
 }
 
