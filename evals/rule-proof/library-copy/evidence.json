@@ -1,0 +1,473 @@
+{
+  "id": "library-copy",
+  "comparedWith": "every other engine rule that needs no types, and what the gate reports with eslint-lint, typescript-typecheck, structure, duplicates, dead-code, repository-hygiene",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 24,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 23,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "n8n-escape-reg-exp",
+      "kind": "fix",
+      "total": 5,
+      "findings": [
+        {
+          "key": "338f7cc693f0",
+          "rule": "library-copy",
+          "file": "packages/@n8n/workflow-sdk/src/validation/validate-workflow-builder.ts",
+          "line": 95,
+          "message": "`escapeRegExp` escapes text for a regular expression, as `escapeRegExp` of `lodash` does, and 1 file of this package imports that library. Call it instead.",
+          "verdict": "true"
+        },
+        {
+          "key": "4c150c06d7ae",
+          "rule": "library-copy",
+          "file": "packages/cli/src/auth/auth.service.ts",
+          "line": 42,
+          "message": "`escapeRegExp` escapes text for a regular expression, as `escapeRegExp` of `lodash` does, and 1 file of this package imports that library. Call it instead.",
+          "verdict": "true"
+        },
+        {
+          "key": "3e2cb67141e8",
+          "rule": "library-copy",
+          "file": "packages/cli/src/modules/agents/agent-knowledge-mirror.service.ts",
+          "line": 665,
+          "message": "`escapeRegExp` escapes text for a regular expression, as `escapeRegExp` of `lodash` does, and 1 file of this package imports that library. Call it instead.",
+          "verdict": "true"
+        },
+        {
+          "key": "2e9bc38af9bb",
+          "rule": "library-copy",
+          "file": "packages/cli/src/modules/agents/integrations/platforms/discord-integration.ts",
+          "line": 584,
+          "message": "`escapeRegExp` escapes text for a regular expression, as `escapeRegExp` of `lodash` does, and 1 file of this package imports that library. Call it instead.",
+          "verdict": "true"
+        },
+        {
+          "key": "e60a04b9db9a",
+          "rule": "library-copy",
+          "file": "packages/cli/src/modules/agents/integrations/platforms/slack/slack-bridge-behavior.ts",
+          "line": 430,
+          "message": "`escapeRegExp` escapes text for a regular expression, as `escapeRegExp` of `lodash` does, and 1 file of this package imports that library. Call it instead.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "309b3d5b5ab0",
+          "rule": "structure/function-structure",
+          "file": "packages/@n8n/workflow-sdk/src/validation/validate-workflow-builder.ts",
+          "line": 95,
+          "message": "parameters for escapeRegExp",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "6c64a5646683",
+          "rule": "structure/function-structure",
+          "file": "packages/@n8n/workflow-sdk/src/validation/validate-workflow-builder.ts",
+          "line": 95,
+          "message": "lines for escapeRegExp",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "71a2396840dd",
+          "rule": "structure/function-structure",
+          "file": "packages/@n8n/workflow-sdk/src/validation/validate-workflow-builder.ts",
+          "line": 95,
+          "message": "maxControlNesting for escapeRegExp",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "c2f3ab24a8c8",
+          "rule": "structure/function-structure",
+          "file": "packages/@n8n/workflow-sdk/src/validation/validate-workflow-builder.ts",
+          "line": 95,
+          "message": "statements for escapeRegExp",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "171760c50a4d",
+          "rule": "structure/duplicate-definition",
+          "file": "packages/cli/src/auth/auth.service.ts",
+          "line": 42,
+          "message": "escapeRegExp is also defined with the same code in packages/cli/src/modules/agents/integrations/platforms/discord-integration.ts, packages/cli/src/modules/agents/integrations/platforms/slack/slack-bridge-behavior.ts. Move it to one module and import it. If this is intended, add {\"rule\":\"duplicate-definition\",\"paths\":[\"packages/cli/src/auth/auth.service.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "6193438ab0c7",
+          "rule": "structure/function-structure",
+          "file": "packages/cli/src/auth/auth.service.ts",
+          "line": 42,
+          "message": "statements for escapeRegExp",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "9360d1d73952",
+          "rule": "structure/function-structure",
+          "file": "packages/cli/src/auth/auth.service.ts",
+          "line": 42,
+          "message": "lines for escapeRegExp",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "a8ad1726aa60",
+          "rule": "structure/function-structure",
+          "file": "packages/cli/src/auth/auth.service.ts",
+          "line": 42,
+          "message": "parameters for escapeRegExp",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "db027cb6d162",
+          "rule": "structure/function-structure",
+          "file": "packages/cli/src/auth/auth.service.ts",
+          "line": 42,
+          "message": "maxControlNesting for escapeRegExp",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "1b28c4555988",
+          "rule": "structure/function-structure",
+          "file": "packages/cli/src/modules/agents/agent-knowledge-mirror.service.ts",
+          "line": 665,
+          "message": "maxControlNesting for escapeRegExp",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "242de7ffe861",
+          "rule": "structure/function-structure",
+          "file": "packages/cli/src/modules/agents/agent-knowledge-mirror.service.ts",
+          "line": 665,
+          "message": "lines for escapeRegExp",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "400d8735c6d4",
+          "rule": "structure/function-structure",
+          "file": "packages/cli/src/modules/agents/agent-knowledge-mirror.service.ts",
+          "line": 665,
+          "message": "statements for escapeRegExp",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "72adf0a358b9",
+          "rule": "structure/function-structure",
+          "file": "packages/cli/src/modules/agents/agent-knowledge-mirror.service.ts",
+          "line": 665,
+          "message": "parameters for escapeRegExp",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "cf9d27f83352",
+          "rule": "structure/duplicate-definition",
+          "file": "packages/cli/src/modules/agents/integrations/platforms/discord-integration.ts",
+          "line": 584,
+          "message": "escapeRegExp is also defined with the same code in packages/cli/src/auth/auth.service.ts, packages/cli/src/modules/agents/integrations/platforms/slack/slack-bridge-behavior.ts. Move it to one module and import it. If this is intended, add {\"rule\":\"duplicate-definition\",\"paths\":[\"packages/cli/src/modules/agents/integrations/platforms/discord-integration.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "4c13ed3a311a",
+          "rule": "structure/function-structure",
+          "file": "packages/cli/src/modules/agents/integrations/platforms/discord-integration.ts",
+          "line": 584,
+          "message": "lines for escapeRegExp",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "b2f1bc54217b",
+          "rule": "structure/function-structure",
+          "file": "packages/cli/src/modules/agents/integrations/platforms/discord-integration.ts",
+          "line": 584,
+          "message": "statements for escapeRegExp",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "b5f2243b3a74",
+          "rule": "structure/function-structure",
+          "file": "packages/cli/src/modules/agents/integrations/platforms/discord-integration.ts",
+          "line": 584,
+          "message": "maxControlNesting for escapeRegExp",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "ec6a21aacc18",
+          "rule": "structure/function-structure",
+          "file": "packages/cli/src/modules/agents/integrations/platforms/discord-integration.ts",
+          "line": 584,
+          "message": "parameters for escapeRegExp",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "9b138005b580",
+          "rule": "structure/duplicate-definition",
+          "file": "packages/cli/src/modules/agents/integrations/platforms/slack/slack-bridge-behavior.ts",
+          "line": 430,
+          "message": "escapeRegExp is also defined with the same code in packages/cli/src/auth/auth.service.ts, packages/cli/src/modules/agents/integrations/platforms/discord-integration.ts. Move it to one module and import it. If this is intended, add {\"rule\":\"duplicate-definition\",\"paths\":[\"packages/cli/src/modules/agents/integrations/platforms/slack/slack-bridge-behavior.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "20d5cff6d6c4",
+          "rule": "structure/function-structure",
+          "file": "packages/cli/src/modules/agents/integrations/platforms/slack/slack-bridge-behavior.ts",
+          "line": 430,
+          "message": "maxControlNesting for escapeRegExp",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "778a740fdff1",
+          "rule": "structure/function-structure",
+          "file": "packages/cli/src/modules/agents/integrations/platforms/slack/slack-bridge-behavior.ts",
+          "line": 430,
+          "message": "lines for escapeRegExp",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "7ecfee5fc649",
+          "rule": "structure/function-structure",
+          "file": "packages/cli/src/modules/agents/integrations/platforms/slack/slack-bridge-behavior.ts",
+          "line": 430,
+          "message": "parameters for escapeRegExp",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "ac16355c84db",
+          "rule": "structure/function-structure",
+          "file": "packages/cli/src/modules/agents/integrations/platforms/slack/slack-bridge-behavior.ts",
+          "line": 430,
+          "message": "statements for escapeRegExp",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "novu-api",
+      "kind": "sample",
+      "total": 11,
+      "findings": [
+        {
+          "key": "1dd4bf2c01a7",
+          "rule": "library-copy",
+          "file": "apps/api/src/app/agents/conversation-runtime/conversation/agent-subscriber-resolver.service.ts",
+          "line": 951,
+          "message": "`escapeRegExp` escapes text for a regular expression, as `escapeRegExp` of `lodash` does, and 2 files of this package import that library. Call it instead.",
+          "verdict": "true"
+        },
+        {
+          "key": "7b434873fab2",
+          "rule": "library-copy",
+          "file": "apps/api/src/app/agents/email/agent-email-actions.controller.ts",
+          "line": 198,
+          "message": "`escapeHtml` escapes text for HTML, as `escape` of `lodash` does, and 2 files of this package import that library. Call it instead.",
+          "verdict": "true"
+        },
+        {
+          "key": "98165958aa84",
+          "rule": "library-copy",
+          "file": "apps/api/src/app/environments-v2/usecases/sync-strategies/base/operations/base-diff.operation.ts",
+          "line": 137,
+          "message": "`createBatches` splits a list into chunks, as `chunk` of `lodash` does, and 2 files of this package import that library. Call it instead.",
+          "verdict": "true"
+        },
+        {
+          "key": "2807a4018196",
+          "rule": "library-copy",
+          "file": "apps/api/src/app/environments-v2/usecases/sync-strategies/base/operations/base-sync.operation.ts",
+          "line": 249,
+          "message": "`createBatches` splits a list into chunks, as `chunk` of `lodash` does, and 2 files of this package import that library. Call it instead.",
+          "verdict": "true"
+        },
+        {
+          "key": "7a91ff34e318",
+          "rule": "library-copy",
+          "file": "apps/api/src/app/environments-v2/usecases/sync-strategies/operations/workflow-diff.operation.ts",
+          "line": 168,
+          "message": "`createWorkflowBatches` splits a list into chunks, as `chunk` of `lodash` does, and 2 files of this package import that library. Call it instead.",
+          "verdict": "true"
+        },
+        {
+          "key": "a5b5f75a882c",
+          "rule": "library-copy",
+          "file": "apps/api/src/app/inbox/usecases/delete-all-notifications/delete-all-notifications.usecase.ts",
+          "line": 138,
+          "message": "`chunkArray` splits a list into chunks, as `chunk` of `lodash` does, and 2 files of this package import that library. Call it instead.",
+          "verdict": "true"
+        },
+        {
+          "key": "f556abce4474",
+          "rule": "library-copy",
+          "file": "apps/api/src/app/inbox/usecases/delete-many-notifications/delete-many-notifications.usecase.ts",
+          "line": 112,
+          "message": "`chunkArray` splits a list into chunks, as `chunk` of `lodash` does, and 2 files of this package import that library. Call it instead.",
+          "verdict": "true"
+        },
+        {
+          "key": "3016cbe7017c",
+          "rule": "library-copy",
+          "file": "apps/api/src/app/inbox/usecases/mark-many-notifications-as/mark-many-notifications-as.usecase.ts",
+          "line": 133,
+          "message": "`chunkArray` splits a list into chunks, as `chunk` of `lodash` does, and 2 files of this package import that library. Call it instead.",
+          "verdict": "true"
+        },
+        {
+          "key": "25e45aa26aba",
+          "rule": "library-copy",
+          "file": "apps/api/src/app/inbox/usecases/mark-notifications-as-seen/mark-notifications-as-seen.usecase.ts",
+          "line": 247,
+          "message": "`chunkArray` splits a list into chunks, as `chunk` of `lodash` does, and 2 files of this package import that library. Call it instead.",
+          "verdict": "true"
+        },
+        {
+          "key": "4237b974bd98",
+          "rule": "library-copy",
+          "file": "apps/api/src/app/inbox/usecases/update-all-notifications/update-all-notifications.usecase.ts",
+          "line": 155,
+          "message": "`chunkArray` splits a list into chunks, as `chunk` of `lodash` does, and 2 files of this package import that library. Call it instead.",
+          "verdict": "true"
+        },
+        {
+          "key": "d108cdcc9eec",
+          "rule": "library-copy",
+          "file": "apps/api/src/app/shared/html/connection-result-page.ts",
+          "line": 37,
+          "message": "`escapeHtml` escapes text for HTML, as `escape` of `lodash` does, and 2 files of this package import that library. Call it instead.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "n8n-workflow-sdk",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "ac3b9c9cda63",
+          "rule": "library-copy",
+          "file": "packages/@n8n/workflow-sdk/src/codegen/string-utils.ts",
+          "line": 139,
+          "message": "`escapeRegexChars` escapes text for a regular expression, as `escapeRegExp` of `lodash` does, and 3 files of this package import that library. Call it instead.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "directus-api-utils",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "0424b4b08d77",
+          "rule": "library-copy",
+          "file": "api/src/utils/redact-object.ts",
+          "line": 173,
+          "message": "`escapeRegexString` escapes text for a regular expression, as `escapeRegExp` of `lodash-es` does, and 19 files of this package import that library. Call it instead.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "conductor",
+      "kind": "sample",
+      "total": 4,
+      "findings": [
+        {
+          "key": "2f1b59995a33",
+          "rule": "library-copy",
+          "file": "agentspan/src/main/java/org/conductoross/conductor/ai/agentspan/runtime/ai/AgentChatCompleteTaskMapper.java",
+          "line": 348,
+          "message": "`hasMeaningfulText` tests for text that is not blank, as `StringUtils.isNotBlank` of `org.apache.commons.lang3.StringUtils` does, and 6 files of this package import that library. Call it instead.",
+          "verdict": "true"
+        },
+        {
+          "key": "d7789a8fa642",
+          "rule": "library-copy",
+          "file": "agentspan/src/main/java/org/conductoross/conductor/ai/agentspan/runtime/compiler/MultiAgentCompiler.java",
+          "line": 1522,
+          "message": "`isBlank` tests for blank text, as `StringUtils.isBlank` of `org.apache.commons.lang3.StringUtils` does, and 6 files of this package import that library. Call it instead.",
+          "verdict": "true"
+        },
+        {
+          "key": "b45a06135814",
+          "rule": "library-copy",
+          "file": "core/src/main/java/org/conductoross/conductor/core/storage/ConductorFileStorageProperties.java",
+          "line": 127,
+          "message": "`isBlank` tests for blank text, as `StringUtils.isBlank` of `org.apache.commons.lang3.StringUtils` does, and 31 files of this package import that library. Call it instead.",
+          "verdict": "true"
+        },
+        {
+          "key": "2594ee0590c9",
+          "rule": "library-copy",
+          "file": "core/src/main/java/org/conductoross/conductor/core/storage/FileStorageUrlSigner.java",
+          "line": 172,
+          "message": "`isBlank` tests for blank text, as `StringUtils.isBlank` of `org.apache.commons.lang3.StringUtils` does, and 31 files of this package import that library. Call it instead.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "hertzbeat-manager",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "9250f77f1f51",
+          "rule": "library-copy",
+          "file": "hertzbeat-manager/src/main/java/org/apache/hertzbeat/manager/setup/api/SetupApiContract.java",
+          "line": 631,
+          "message": "`hasText` tests for text that is not blank, as `StringUtils.hasText` of `org.springframework.util.StringUtils` does, and 64 files of this package import that library. Call it instead.",
+          "verdict": "true"
+        },
+        {
+          "key": "134c5a94b5de",
+          "rule": "library-copy",
+          "file": "hertzbeat-manager/src/main/java/org/apache/hertzbeat/manager/setup/workflow/TelemetryConfigurationValidator.java",
+          "line": 41,
+          "message": "`hasText` tests for text that is not blank, as `StringUtils.hasText` of `org.springframework.util.StringUtils` does, and 64 files of this package import that library. Call it instead.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

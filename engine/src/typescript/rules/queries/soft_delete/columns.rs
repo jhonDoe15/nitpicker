@@ -54,6 +54,11 @@ pub fn filters_by_table(entries: &[String]) -> Vec<(String, TableFilter)> {
         let mut parts = entry.split(SEPARATOR);
         let table = parts.next().unwrap_or_default().to_string();
         let rest: Vec<&str> = parts.collect();
+        let helper = rest.first() == Some(&HELPER_PART) && rest.len() > 1;
+        let name = rest[usize::from(helper)..].join(SEPARATOR);
+        if name.is_empty() {
+            continue;
+        }
         let index = match tables.iter().position(|(known, _)| *known == table) {
             Some(index) => index,
             None => {
@@ -62,14 +67,10 @@ pub fn filters_by_table(entries: &[String]) -> Vec<(String, TableFilter)> {
             }
         };
         let found = &mut tables[index].1;
-        if rest.first() == Some(&HELPER_PART) && rest.len() > 1 {
-            let helper = rest[1..].join(SEPARATOR);
-            if !found.helpers.contains(&helper) {
-                found.helpers.push(helper);
-            }
-        } else if !rest.is_empty() {
-            let column = rest.join(SEPARATOR);
-            set_column(&mut found.columns, column_key(&column), column);
+        if !helper {
+            set_column(&mut found.columns, column_key(&name), name);
+        } else if !found.helpers.contains(&name) {
+            found.helpers.push(name);
         }
     }
     tables

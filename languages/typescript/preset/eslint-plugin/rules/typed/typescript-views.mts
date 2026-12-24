@@ -58,6 +58,22 @@ export function descendantsOf(root: TypeScript.Node): TypeScript.Node[] {
   return found.toSorted((first, second) => first.pos - second.pos);
 }
 
+export function untypedExpression(expression: TypeScript.Expression): TypeScript.Expression {
+  const chain = [expression];
+  for (const current of chain) {
+    if (
+      ts.isParenthesizedExpression(current) ||
+      ts.isAsExpression(current) ||
+      ts.isSatisfiesExpression(current) ||
+      ts.isNonNullExpression(current) ||
+      ts.isTypeAssertionExpression(current)
+    ) {
+      chain.push(current.expression);
+    }
+  }
+  return lastOf(chain, expression);
+}
+
 function wrappedExpression(expression: TypeScript.Expression): TypeScript.Expression | undefined {
   return ts.isParenthesizedExpression(expression) ||
     ts.isNonNullExpression(expression) ||

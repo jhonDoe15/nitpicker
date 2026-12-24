@@ -14,7 +14,7 @@ export function headPlacesOf(
   const places = new Set<string>();
   for (const { path: findingPath, identity } of headFindings) {
     places.add(findingPath);
-    const project = typeof identity === 'string' ? MODULE_SUFFIX.exec(identity)?.[2] : undefined;
+    const project = MODULE_SUFFIX.exec(identity)?.[2];
     if (project !== undefined) {
       places.add(project);
     }
@@ -38,7 +38,7 @@ export function movedFolder(
 }
 
 export function remapModuleSuffix(identity: string, { declared, headPlaces }: Places): string {
-  const parts = typeof identity === 'string' ? MODULE_SUFFIX.exec(identity)?.slice(1) : undefined;
+  const parts = MODULE_SUFFIX.exec(identity)?.slice(1);
   if (parts === undefined || declared.folders.size === 0) {
     return identity;
   }

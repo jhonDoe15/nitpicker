@@ -17,6 +17,7 @@ export const DUPLICATES_CONFIGURATION_FILES = [
   'shared/renamed-clones/findings.mjs',
   'shared/renamed-clones/repetition.mjs',
   'shared/renamed-clones/tree.mjs',
+  'shared/renamed-clones/normalize/languages.mjs',
   'shared/renamed-clones/normalize/normalize.mjs',
   'shared/renamed-clones/normalize/scanned.mjs',
   'shared/renamed-clones/normalize/scanner.mjs',

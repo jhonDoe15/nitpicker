@@ -341,6 +341,11 @@ describe('resolveCacheStore', () => {
     expect(header.warnings).toEqual([
       `NITPICKER_CACHE_AUTH_HEADER ignored: expected "Name: value". ${textOf(linkSentence('staleCache'))}`,
     ]);
+    const anonymous = resolveCacheStore({
+      projectRoot,
+      environment: { NITPICKER_CACHE_URL: 'https://cache.example.com/p' },
+    });
+    expect(anonymous.warnings).toEqual([]);
   });
 });
 

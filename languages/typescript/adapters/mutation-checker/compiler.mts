@@ -1,6 +1,7 @@
 import type TypeScript from 'typescript';
 import path from 'node:path';
 import { typescriptApi } from '../typed/typescript-program.mts';
+import { knownToTypescript7 } from '../../typescript-api/typescript7-options.mts';
 import { appendAll } from '../../../../shared/lists/lists.mts';
 
 type Position = { readonly line: number; readonly column: number };
@@ -27,11 +28,10 @@ function readCompilerConfig(configPath: string): TypeScript.ParsedCommandLine {
     { noCheck: false, noEmit: true },
     file,
   );
-  if (config.errors.length > 0) {
+  const errors = knownToTypescript7(ts, config.errors);
+  if (errors.length > 0) {
     throw new Error(
-      config.errors
-        .map((error) => ts.flattenDiagnosticMessageText(error.messageText, '\n'))
-        .join('\n'),
+      errors.map((error) => ts.flattenDiagnosticMessageText(error.messageText, '\n')).join('\n'),
     );
   }
   return config;

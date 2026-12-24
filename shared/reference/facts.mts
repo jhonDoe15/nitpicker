@@ -155,21 +155,23 @@ function definedFacts(rows: readonly (readonly [string, string | undefined])[]):
 const BROAD_ORDER =
   'a broad pattern rule: reports list its findings after those of targeted rules, before style';
 
-export function entryFacts(entry: RuleEntry): FactLine[] {
+function printedAs(entry: RuleEntry): string | undefined {
   const printed = printedTools(entry).map((tool) => `\`${tool}/${entry.rule}\``);
+  return printed.length > 1 || entry.pattern !== undefined || FAMILY_TOOLS.has(entry.tool)
+    ? joinedWords(printed)
+    : undefined;
+}
+
+function samplesText({ samples }: RuleEntry): string | undefined {
+  return samples === undefined ? undefined : joinedWords(samples.map((id) => `\`${id}\``));
+}
+
+export function entryFacts(entry: RuleEntry): FactLine[] {
   const textRows: [string, string | undefined][] = [
     ['Labels', entry.labels?.join(', ')],
     ['Order', entry.tier === 'broad' ? BROAD_ORDER : undefined],
-    [
-      'Printed as',
-      printed.length > 1 || entry.pattern !== undefined || FAMILY_TOOLS.has(entry.tool)
-        ? joinedWords(printed)
-        : undefined,
-    ],
-    [
-      'For example',
-      entry.samples === undefined ? undefined : joinedWords(entry.samples.map((id) => `\`${id}\``)),
-    ],
+    ['Printed as', printedAs(entry)],
+    ['For example', samplesText(entry)],
     ['Presets', joinedWords(presetsOf(entry).map(presetTitle))],
     ['Analyzers', analyzersText(entry)],
     ['Builds', buildsText(entry)],

@@ -11,6 +11,11 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'The build passes and the server renders the right value; only the browser gets `undefined`, often through a shared module that a client component imports.',
     'Read a private value on the server and pass on what the browser needs. Spell a public one out as `process.env.NEXT_PUBLIC_NAME`, or give the name the public prefix when its value may be public.',
   ],
+  'library-copy': [
+    'A small function written by hand, such as one that escapes text for a regular expression, splits a list into chunks or tests for blank text, that gives the same results as a function of a library the package already imports.',
+    'The project tests and maintains code that it already has, and each file tends to get its own copy.',
+    'Delete the function and call the one of the library. A library the package does not use yet is never suggested.',
+  ],
   'conflicting-default': [
     'One setting read with two different literal defaults in one module, such as a placeholder default of `10` in one `@Value` and `100` in another.',
     'When nothing sets the key, two parts of the program run with two values.',

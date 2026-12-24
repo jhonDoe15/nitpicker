@@ -1,17 +1,11 @@
 import { firstGroups } from '../../../../../shared/lists/match-pairs.mts';
 import { packageOf } from '../java-sources.mts';
 import type { ProjectText } from '../project-texts.mts';
-import { wordsIn } from './public-declarations.mts';
-
-export type TypeName = {
-  readonly className: string;
-  readonly packageName: string;
-  readonly simpleName: string;
-};
+import { wordsIn, type TypeName } from '../whole-build/public-declarations.mts';
 
 const DOTTED = /[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+/gu;
 const WILDCARD = /^\s*import\s+(?:static\s+)?([\w$.]+)\.\*/gmu;
-const LITERAL = /"((?:\\.|[^"\\\n])*)"/gu;
+export const LITERAL = /"((?:\\.|[^"\\\n])*)"/gu;
 const CLASS_LITERAL = /([A-Za-z_$][\w$]*)(?:\.class|::class)(?![\w$])/gu;
 
 function prefixesOf(dotted: string): string[] {

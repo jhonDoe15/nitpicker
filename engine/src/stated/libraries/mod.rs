@@ -3,7 +3,8 @@ mod table;
 use super::facts::{Family, Import, Stated};
 use crate::engine::finding::Finding;
 use std::collections::{BTreeMap, BTreeSet};
-use table::{Library, imports_of, library_of};
+pub use table::imports_of;
+use table::{Library, library_of};
 
 pub const RULE: &str = "second-library";
 

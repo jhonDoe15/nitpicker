@@ -120,6 +120,9 @@ tester.run('no-untrimmed-request-text', rule, {
       'export function f(req, log) { const q = req.query.q; return log({ name: q }); }',
       'export function f(req, factory) { const q = req.query.q; return factory()({ name: q }); }',
       'export function f(req) { const q = req.query.q; return { name: q }; }',
+      'export function f(req) { const q = req.query.q; return [q]; }',
+      'export function f(req) { const q = req.query.q; return new Set([q]); }',
+      'export function f(req, tag) { const q = req.query.q; return tag`${q}`; }',
       'export function f(req) { const q = req.query.q; return () => ({ name: q }); }',
       'export function f(req, repo) { const q = req.query.q; return repo.find({ where: { userId: q } }); }',
       'export function f(req, db) { const q = req.query.q; return db.query("select 1", [q]); }',
@@ -134,6 +137,12 @@ tester.run('no-untrimmed-request-text', rule, {
     ),
     valid(
       `${NEST}${DTO}declare const Own: any;\n@Controller() class A { @Get() f(@Own.Body() dto: SearchDto, repo) { return repo.findByName(dto.name); } }`,
+    ),
+    valid(
+      `${NEST}@Controller() class A { @Get() f(@Query() dto, repo) { return repo.findByName(dto.name); } }`,
+    ),
+    valid(
+      `${NEST}@Controller() class A { @Get() f(@Query() { name }: { name: string }, repo) { return repo.findByName(name); } }`,
     ),
   ],
   invalid: [

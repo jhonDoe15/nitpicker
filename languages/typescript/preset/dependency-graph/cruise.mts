@@ -9,6 +9,7 @@ import { EXCLUDED_PATH_PATTERN } from '../layout.mts';
 import { layoutTransformFor as untypedLayoutTransformFor } from '../tool-configs.mts';
 import { TOOL_RUN_CEILING_MS } from '../../../../shared/processes/deadlines.mts';
 import { fieldsOf, parseJson } from '../../../../shared/values/readers.mts';
+import { forOlderCompilers } from '../../adapters/typecheck/removed-options/inherited-config.mts';
 import type { Layout } from '../../adapters/typed/head-policy.mts';
 import {
   cruiserNodeArguments,
@@ -71,14 +72,14 @@ export function graphTsconfigFrom(transform: TsconfigTransform | undefined): Tsc
   if (transform === undefined) {
     throw new TypeError(`No layout transform for ${POLICY_TYPESCRIPT_CONFIG}`);
   }
-  return (text, targetPath) => {
+  return forOlderCompilers((text, targetPath) => {
     const config = fieldsOf(parseJson(transform(text, targetPath)));
     const compilerOptions = {
       ...fieldsOf(config['compilerOptions']),
       rewriteRelativeImportExtensions: false,
     };
     return `${JSON.stringify({ ...config, compilerOptions }, null, 2)}\n`;
-  };
+  });
 }
 
 function withProjectTypeScriptConfig(

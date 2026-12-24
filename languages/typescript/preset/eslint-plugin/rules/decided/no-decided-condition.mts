@@ -22,7 +22,7 @@ import {
 import { guardFacts } from './coercions/guard-facts.mts';
 import { coercionSites, type CoercionSite } from './coercions/coercion-sites.mts';
 import { recordCaptures } from './flow/closures.mts';
-import { sitesIn } from './flow/sites.mts';
+import { factsAtEnd, sitesIn } from './flow/sites.mts';
 import { checkLabel } from './flow/switch.mts';
 import { conditionChecks, type StatementCheck } from './statement-flow.mts';
 import { chainOperands, isNarrowingTest, outsideFunctions } from './syntax.mts';
@@ -113,7 +113,8 @@ function check(scan: Scan, node: TSESTree.Node, facts: readonly Fact[]): boolean
     return false;
   }
   const query = conditionTerm(node, sourceCode);
-  const known = relevantFacts(facts, fact(node, sourceCode, { holds: true }).names);
+  const { names } = fact(node, sourceCode, { holds: true });
+  const known = factsAtEnd(node, relevantFacts(facts, names), scan.flow);
   const verdict = verdictOf(known, { term: query });
   if (verdict === undefined || !isNarrowed(node, scan.services)) {
     return false;
@@ -134,12 +135,12 @@ function checkChain(scan: Scan, node: TSESTree.Node, facts: readonly Fact[]): vo
     return;
   }
   const { flow } = scan;
-  let left: Fact[] = [];
+  let left = facts;
   const repeated = new Set();
   for (const operand of chainOperands(node)) {
     const operandKey = key(conditionTerm(operand, scan.sourceCode));
     if (!repeated.has(operandKey)) {
-      check(scan, operand, [...facts, ...left]);
+      check(scan, operand, left);
     }
     repeated.add(operandKey);
     const effects = effectsOf([operand], flow);

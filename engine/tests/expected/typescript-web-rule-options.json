@@ -117,6 +117,33 @@
   75
  ],
  [
+  "no-route-without-auth/v4/qualified-namespace.ts",
+  "nitpicker/no-route-without-auth",
+  3,
+  3,
+  "This route is registered without `requireAuth`, the auth middleware that almost every route in this project uses, so callers it was not meant for can reach it. Add `requireAuth` to the route, or to the router before it. An exception fits a route that is open on purpose (a health check, a login, a webhook).",
+  3,
+  24
+ ],
+ [
+  "no-route-without-auth/v4/qualified-type.ts",
+  "nitpicker/no-route-without-auth",
+  3,
+  3,
+  "This route is registered without `requireAuth`, the auth middleware that almost every route in this project uses, so callers it was not meant for can reach it. Add `requireAuth` to the route, or to the router before it. An exception fits a route that is open on purpose (a health check, a login, a webhook).",
+  3,
+  24
+ ],
+ [
+  "no-route-without-auth/v4/quoted-option.ts",
+  "nitpicker/no-route-without-auth",
+  4,
+  1,
+  "This route is registered without `requireAuth`, the auth middleware that almost every route in this project uses, so callers it was not meant for can reach it. Add `requireAuth` to the route, or to the router before it. An exception fits a route that is open on purpose (a health check, a login, a webhook).",
+  4,
+  67
+ ],
+ [
   "no-sql-string-building/v1/09.ts",
   "nitpicker/no-sql-string-building",
   1,

@@ -108,11 +108,11 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   `exports` and `types`, plus the reuse rules (`shared-used-by-one-feature`, `duplicate-definition`,
   `sibling-copy-edit`, `near-duplicate`, `duplicate-branch`, `result-slip`, `exported-name-collision`,
   `parallel-modules`, `repeated-key-table`, `repeated-format`, `restated-list`, `restated-schema`, `repeated-hook-logic`,
-  `second-library`, `helper-copy`, `redefined-library-component`, `new-icon-asset`), `list-item-fetch`,
-  `undefined-client-env`, the unused-API rules and `component-story-missing`, which come from the `coupling` and
-  `structure` checks, not from ESLint; the JavaScript preset runs them too. The structure, CRAP and coverage rules take an optional `function`
-  (required for `changed-branch-coverage`) that limits the entry to one function. The message of
-  each finding prints the entry. See [Exceptions for rules nitpicker adds](../usage.md#exceptions-for-rules-nitpicker-adds).
+  `second-library`, `library-copy`, `helper-copy`, `redefined-library-component`, `new-icon-asset`),
+  `list-item-fetch`, `undefined-client-env`, the unused-API rules and `component-story-missing`, which come from the
+  `coupling` and `structure` checks, not from ESLint; the JavaScript preset runs them too. The structure, CRAP and
+  coverage rules take an optional `function` (required for `changed-branch-coverage`) that limits the entry to one
+  function. The message of each finding prints the entry. See [Exceptions for rules nitpicker adds](../usage.md#exceptions-for-rules-nitpicker-adds).
 - `folder-depth-limit`: code may sit at most one folder below `features/<feature>/<layer>/` (a file in
   `domain/orders/x.ts` is fine, one in `domain/orders/rules/x.ts` is not), so nesting cannot dodge
   the 6-files-per-folder limit. `thresholds.folderDepth` changes the one folder. `__tests__` and `__mocks__` folders do not
@@ -131,7 +131,7 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
 - The reuse rules (`shared-used-by-one-feature`, `duplicate-definition`, `sibling-copy-edit`,
   `near-duplicate`, `duplicate-branch`, `result-slip`, `exported-name-collision`, `parallel-modules`, `repeated-key-table`,
   `repeated-format`, `restated-list`, `restated-schema`, `repeated-hook-logic`,
-  `second-library`, `helper-copy`, `redefined-library-component`,
+  `second-library`, `library-copy`, `helper-copy`, `redefined-library-component`,
   `new-icon-asset`), `list-item-fetch` and `undefined-client-env` come from the `coupling` and `structure` checks,
   not from ESLint, and take exceptions the same way; the JavaScript preset runs them too.
 - `layout.sharedRoots` and `layout.featureRoots` (folder globs, default `<sourceRoot>/main/shared` and

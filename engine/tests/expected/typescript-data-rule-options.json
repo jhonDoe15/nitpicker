@@ -376,5 +376,68 @@
   "This writes after `this.userRepository.findOneBy()` decided it with no transaction or lock, so two concurrent callers can both pass the check (a limit is exceeded, a version is overwritten). Take a row lock inside a transaction (`FOR UPDATE`, a pessimistic lock option), or use an atomic statement (`upsert`, `insert ... on conflict`, `update ... where version = ?`). An exception fits only when a concurrent caller cannot reach this code.",
   1,
   218
+ ],
+ [
+  "no-unatomic-writes/v1/bare-repository.ts",
+  "nitpicker/no-unatomic-writes",
+  3,
+  9,
+  "This function awaits writes to `orderRepo.createQueryBuilder().insert().values().execute()` and `itemRepo.save()` with no transaction, so a crash or a concurrent request between them leaves half-written state. Run the writes in one transaction and pass its manager down, or use one atomic statement (`upsert`, `insert ... on conflict`). An exception fits only when the writes are independent (an audit log, a best-effort cleanup).",
+  3,
+  25
+ ],
+ [
+  "no-unatomic-writes/v1/named-into.ts",
+  "nitpicker/no-unatomic-writes",
+  3,
+  9,
+  "This function awaits writes to `source.createQueryBuilder().insert().into().values().execute()` and `itemRepo.save()` with no transaction, so a crash or a concurrent request between them leaves half-written state. Run the writes in one transaction and pass its manager down, or use one atomic statement (`upsert`, `insert ... on conflict`). An exception fits only when the writes are independent (an audit log, a best-effort cleanup).",
+  3,
+  25
+ ],
+ [
+  "no-unatomic-writes/v1/update-values.ts",
+  "nitpicker/no-unatomic-writes",
+  3,
+  9,
+  "This function awaits writes to `orderRepo.createQueryBuilder().update().execute()` and `itemRepo.save()` with no transaction, so a crash or a concurrent request between them leaves half-written state. Run the writes in one transaction and pass its manager down, or use one atomic statement (`upsert`, `insert ... on conflict`). An exception fits only when the writes are independent (an audit log, a best-effort cleanup).",
+  3,
+  25
+ ],
+ [
+  "no-unfiltered-soft-delete-read/v1/builder-tables.ts",
+  "nitpicker/no-unfiltered-soft-delete-read",
+  1,
+  7,
+  "This reads `asset` without the soft-delete or visibility filter that most reads of that table apply (`deletedAt`), so trashed or hidden rows can reach the result. Add the filter, or call the project helper that adds it. An exception fits a trash, restore, purge or admin query that reads those rows on purpose.",
+  1,
+  50
+ ],
+ [
+  "no-unfiltered-soft-delete-read/v1/builder-tables.ts",
+  "nitpicker/no-unfiltered-soft-delete-read",
+  2,
+  7,
+  "This reads `asset` without the soft-delete or visibility filter that most reads of that table apply (`deletedAt`), so trashed or hidden rows can reach the result. Add the filter, or call the project helper that adds it. An exception fits a trash, restore, purge or admin query that reads those rows on purpose.",
+  2,
+  64
+ ],
+ [
+  "no-unfiltered-soft-delete-read/v1/builder-tables.ts",
+  "nitpicker/no-unfiltered-soft-delete-read",
+  5,
+  7,
+  "This reads `asset` without the soft-delete or visibility filter that most reads of that table apply (`deletedAt`), so trashed or hidden rows can reach the result. Add the filter, or call the project helper that adds it. An exception fits a trash, restore, purge or admin query that reads those rows on purpose.",
+  5,
+  31
+ ],
+ [
+  "no-unfiltered-soft-delete-read/v7/0.ts",
+  "nitpicker/no-unfiltered-soft-delete-read",
+  2,
+  9,
+  "This reads `album` without the soft-delete or visibility filter that most reads of that table apply (`deletedAt`), so trashed or hidden rows can reach the result. Add the filter, or call the project helper that adds it. An exception fits a trash, restore, purge or admin query that reads those rows on purpose.",
+  2,
+  53
  ]
 ]

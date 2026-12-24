@@ -1,0 +1,69 @@
+{
+  "id": "duplicate-class",
+  "comparedWith": "every other engine rule",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 1,
+    "false": 0,
+    "debatable": 1,
+    "same": 0,
+    "unrelated": 1,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "metasfresh-debug-controller",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "b5f40aaaaf8f",
+          "rule": "duplicate-class",
+          "file": "backend/metasfresh-webui-api/src/main/java/de/metas/ui/web/debug/DebugTraceSqlQueriesRestController.java",
+          "line": 41,
+          "message": "Class de.metas.ui.web.debug.DebugTraceSqlQueriesRestController is also declared in backend/de.metas.ui.web.base, and the runtime class path of backend/metasfresh-webui-api holds both modules. Only one copy is loaded. Keep one copy and let the other module depend on it. If this is intended, add {\"rule\":\"coupling/duplicate-class\",\"paths\":[\"backend/metasfresh-webui-api/src/main/java/de/metas/ui/web/debug/DebugTraceSqlQueriesRestController.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "6f1653326e37",
+          "rule": "RequireExplicitNullMarking",
+          "file": "backend/metasfresh-webui-api/src/main/java/de/metas/ui/web/debug/DebugTraceSqlQueriesRestController.java",
+          "line": 41,
+          "message": "[RequireExplicitNullMarking] Top-level classes must either be directly annotated with @NullMarked/@NullUnmarked, be in a package that is explicitly @NullMarked/@NullUnmarked, or be in a module that is explicitly @NullMarked.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "inlong-side-by-side-versions",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "a9f3914013e2",
+          "rule": "duplicate-class",
+          "file": "inlong-sort/sort-flink/sort-flink-v1.13/sort-connectors/postgres-cdc/src/main/java/org/apache/inlong/sort/cdc/base/source/reader/external/IncrementalSourceStreamFetcher.java",
+          "line": 52,
+          "message": "Class org.apache.inlong.sort.cdc.base.source.reader.external.IncrementalSourceStreamFetcher is also declared in inlong-sort/sort-flink/cdc-base, and the runtime class path of inlong-sort/sort-flink/sort-flink-v1.13/sort-connectors/postgres-cdc holds both modules. Only one copy is loaded. Keep one copy and let the other module depend on it. If this is intended, add {\"rule\":\"coupling/duplicate-class\",\"paths\":[\"inlong-sort/sort-flink/sort-flink-v1.13/sort-connectors/postgres-cdc/src/main/java/org/apache/inlong/sort/cdc/base/source/reader/external/IncrementalSourceStreamFetcher.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "debatable"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

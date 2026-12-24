@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { isRecord } from '../rules/facts/checks.mts';
+import { isRecord } from '../rules/facts/shape/checks.mts';
 import { fieldOf, listOf, parseJson } from '../values/readers.mts';
 import type { Finding } from '../values/findings.mts';
 import { IDENTITY_DIGEST_LENGTH } from './report-records.mts';

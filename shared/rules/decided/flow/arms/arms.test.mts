@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { decidedConditions } from '../../decided.mts';
+import { flowOf } from '../../test-support/flow-scope.mts';
 import {
   binary,
   block,
@@ -13,6 +14,7 @@ import {
   num,
 } from '../../test-support/flow-nodes.mts';
 import type { FlowNode } from '../../typed/decided-types.mts';
+import { armFlow } from './arms.mts';
 
 const JAVA = {
   looseBooleans: false,
@@ -62,6 +64,18 @@ describe('the constants an enum switch names', () => {
     const field = member(node('this', { text: 'this' }), 'c');
 
     expect(decided(field, free('RED'))).toEqual([]);
+  });
+});
+
+describe('an enum label without written text', () => {
+  it('is named by its constant', () => {
+    const flow = flowOf({ types: new Map([['c', 'Color']]), enums: new Set(['Color.RED']) });
+    const label = node('member', { value: 'RED' }, free('Color'));
+    const choice = node('statement', { value: 'switch' }, c, armOf(label, 3));
+
+    const checked = armFlow(choice, [], flow).checks.map(({ condition }) => condition?.children[1]);
+
+    expect(checked.map((side) => side?.text)).toEqual(['Color.RED']);
   });
 });
 

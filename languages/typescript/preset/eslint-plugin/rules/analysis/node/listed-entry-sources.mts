@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { nameOf, variableNamed, type SourceCode } from '../../typed/node-views.mts';
+import { isTextLiteral, nameOf, variableNamed, type SourceCode } from '../../typed/node-views.mts';
 
 export type ListingScope = { readonly sourceCode: SourceCode };
 
@@ -223,10 +223,6 @@ export function safeIterationCallback(sourceCode: SourceCode, callback: TSESTree
   });
 }
 
-function isTextLiteral(node: TSESTree.Node | null): boolean {
-  return node?.type === AST_NODE_TYPES.Literal && typeof node.value === 'string';
-}
-
 function isIteratingCall(member: TSESTree.MemberExpression): boolean {
   return (
     member.parent.type === AST_NODE_TYPES.CallExpression &&
@@ -238,11 +234,11 @@ function isIteratingCall(member: TSESTree.MemberExpression): boolean {
 
 function isIteration({ identifier }: TSESLint.Scope.Reference): boolean {
   const parent = identifier.parent;
-  if (parent?.type === AST_NODE_TYPES.ForOfStatement) {
+  if (parent.type === AST_NODE_TYPES.ForOfStatement) {
     return parent.right === identifier;
   }
   return (
-    parent?.type === AST_NODE_TYPES.MemberExpression &&
+    parent.type === AST_NODE_TYPES.MemberExpression &&
     parent.object === identifier &&
     isIteratingCall(parent)
   );
@@ -280,5 +276,8 @@ export function isTextList(sourceCode: SourceCode, expression: TSESTree.Node): b
       ? constantInitializer(sourceCode, expression)
       : expression;
   const list = bound?.type === AST_NODE_TYPES.TSAsExpression ? bound.expression : bound;
-  return list?.type === AST_NODE_TYPES.ArrayExpression && list.elements.every(isTextLiteral);
+  return (
+    list?.type === AST_NODE_TYPES.ArrayExpression &&
+    list.elements.every((element) => element !== null && isTextLiteral(element))
+  );
 }

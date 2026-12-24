@@ -37,8 +37,8 @@ export function workflowCommand(
   return `::${command}${rendered === '' ? '' : ` ${rendered}`}::${escapeData(message)}`;
 }
 
-function limited(value: unknown, limit = MESSAGE_LIMIT): string {
-  return truncated(String(value).trim(), limit);
+function limited(value: unknown): string {
+  return truncated(String(value).trim(), MESSAGE_LIMIT);
 }
 
 function findingAnnotation(finding: ReportEntry, projectPrefix: string): string {

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { unpinnedActions } from '../../../scripts/action-pins/action-pins.mts';
 import type { InitProject, Peers, WorkflowContext } from '../init-types.mts';
 import type { FileMap } from '../../diff/git/test-support/fixture-files.mts';
-import { describePackageManager } from '../detection/install-commands.mts';
+import { describePackageManager } from '../support/install-commands.mts';
 import { readText, useProjects } from '../test-support/projects.mts';
 import { unifiedDiff } from './line-diff.mts';
 import { placeWorkflow, renderWorkflow, workflowPath } from './ci-workflow.mts';

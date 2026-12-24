@@ -1,4 +1,4 @@
-import type { ImportName } from './typed/fact-types.mts';
+import type { ImportName } from '../typed/fact-types.mts';
 
 export function groupBy<Item, Key>(
   items: readonly Item[],

@@ -78,9 +78,15 @@ export class Box { a: number[] = []; b: number[] = []; run() { for (let i = 0; i
   use(this.a[i], this.b[i]); } } }
 declare function use(...xs: unknown[]): void;
 
-declare const NAMES: string[]; export function f(holes: number[], taken: Set<string>) { const free = NAMES.filter((name) => !taken.has(name)); if (holes.length > free.length) { return []; } return holes.map((hole, i) => [hole, free[i]]); }
+declare const NAMES: string[];
+export function f(holes: number[], taken: Set<string>) { const free = NAMES.filter((name) => !taken.has(name));
+  if (holes.length > free.length) { return []; }
+  return holes.map((hole, i) => [hole, free[i]]); }
 
-declare const NAMES: string[]; export function f(holes: number[], taken: Set<string>) { const free = NAMES.filter((name) => !taken.has(name)); if (free.length < holes.length) throw new Error(); return holes.map((hole, i) => [hole, free[i]]); }
+declare const NAMES: string[];
+export function f(holes: number[], taken: Set<string>) { const free = NAMES.filter((name) => !taken.has(name));
+  if (free.length < holes.length) throw new Error();
+  return holes.map((hole, i) => [hole, free[i]]); }
 
 export function f(args: number[], wanted: number[]) { const kept = args.filter((x) => x > 0);
   if (kept.length !== wanted.length) { return; } return kept.map((x, i) => x + wanted[i]!); }
@@ -94,6 +100,10 @@ export function f(entries: number[]) { const blobs = entries.filter((x) => x > 0
   const input = blobs.map(String).join(); const sizes = read(input).split(",");
   return blobs.map((x, i) => [x, sizes[i]]); }
 declare function read(input: string): string;
+
+export async function f(entries: number[]) { const blobs = entries.filter((x) => x > 0);
+  const sizes = await read(blobs.map(String)); return blobs.map((x, i) => [x, sizes[i]]); }
+declare function read(input: string[]): Promise<string[]>;
 
 export function f(nodes: number[], atoms: number[]) { const kept = nodes.filter((x) => x > 0);
   return kept.length === atoms.length && kept.every((node, i) => node === atoms[i]); }
@@ -160,6 +170,39 @@ declare function use(...xs: unknown[]): void;
       code: 'export function f(args: number[], wanted: number[]) { const kept = args.filter((x) => x > 0); if (kept.length !== wanted.length) return; wanted = wanted.slice(1); return kept.map((x, i) => x + wanted[i]!); }',
       errors: [PAIRED('kept')],
     },
+    {
+      code: 'export function f(entries: number[]) { const blobs = entries.filter((x) => x > 0); const a = blobs.map(String); const b = read(a); const c = read(b); const d = read(c); const sizes = read(d); return blobs.map((x, i) => [x, sizes[i]]); }\ndeclare function read(input: string[]): string[];',
+      errors: [PAIRED('blobs')],
+    },
+    {
+      code: 'export async function f(entries: number[], sent: Promise<string[]>) { const blobs = entries.filter((x) => x > 0); const sizes = await sent; return blobs.map((x, i) => [x, sizes[i]]); }',
+      errors: [PAIRED('blobs')],
+    },
+    {
+      code: 'export function f(entries: number[], wide: boolean, a: string[], b: string[]) { const blobs = entries.filter((x) => x > 0); const sizes = wide ? a : b; return blobs.map((x, i) => [x, sizes[i]]); }',
+      errors: [PAIRED('blobs')],
+    },
+    ...[
+      'kept.length === atoms.length && kept.every((node, i) => same(node, atoms[i]))',
+      'kept.length === atoms.length && kept.every(function (node, i) { return node === atoms[i]; })',
+      'kept.every((node, i) => { return node === atoms[i]; })',
+      'kept.every((node, i) => same(node, atoms[i]))',
+      'Boolean(atoms) && kept.every((node, i) => node === atoms[i])',
+      'kept.length >= atoms.length && kept.every((node, i) => node === atoms[i])',
+    ].map((check) => ({
+      code: `export function f(nodes: number[], atoms: number[]) { const kept = nodes.filter((x) => x > 0); return ${check}; }\ndeclare function same(a: number, b?: number): boolean;`,
+      errors: [PAIRED('kept')],
+    })),
+    ...[
+      { check: 'if (ready) { return []; }', items: 'holes' },
+      { check: 'if (holes.length > free.length) { warn(); }', items: 'holes' },
+      { check: '', items: 'load()' },
+      { check: '', items: 'WIDE' },
+      { check: '', items: 'missing' },
+    ].map(({ check, items }) => ({
+      code: `declare const NAMES: string[]; const WIDE = [1, 2]; export function f(holes: number[], taken: Set<string>, ready: boolean) { const free = NAMES.filter((name) => !taken.has(name)); ${check} return ${items}.map((hole, i) => [hole, free[i]]); }\ndeclare function warn(): void; declare function load(): number[];`,
+      errors: [PAIRED('free')],
+    })),
     {
       code: 'declare const NAMES: string[]; export function f(holes: number[], taken: Set<string>) { const free = NAMES.filter((name) => !taken.has(name)); return holes.map((hole, i) => [hole, free[i]]); }',
       errors: [PAIRED('free')],

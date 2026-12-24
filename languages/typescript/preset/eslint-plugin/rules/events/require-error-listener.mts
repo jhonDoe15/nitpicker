@@ -161,9 +161,13 @@ function checkAssignment(scope: EmitterScope, node: TSESTree.AssignmentExpressio
   }
 }
 
+function isThisParameter(param: TSESTree.Parameter): boolean {
+  return param.type === AST_NODE_TYPES.Identifier && param.name === 'this';
+}
+
 function checkConnection(scope: EmitterScope, node: CallLike): void {
   const listener = connectionListener(scope, node);
-  const socket = listener?.params[0];
+  const socket = listener?.params.find((param) => !isThisParameter(param));
   if (listener === undefined || socket?.type !== AST_NODE_TYPES.Identifier) {
     return;
   }

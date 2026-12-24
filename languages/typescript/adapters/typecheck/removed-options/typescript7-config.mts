@@ -5,6 +5,7 @@ import type TypeScript from 'typescript';
 import { typescriptApi } from '../../typed/typescript-program.mts';
 import {
   baseUrlOf,
+  knownToTypescript7,
   optionOverrides,
   removedOptions,
   type Typescript7Overrides,
@@ -32,7 +33,9 @@ function parsedOptions(
     undefined,
     configPath,
   );
-  return errors.every(({ code }) => NO_INPUT_CODES.has(code)) ? options : undefined;
+  return knownToTypescript7(ts, errors).every(({ code }) => NO_INPUT_CODES.has(code))
+    ? options
+    : undefined;
 }
 
 export function typescript7Overrides(

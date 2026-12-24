@@ -27,6 +27,7 @@ describe('parseDependencyList', () => {
         type: 'jar',
         scope: 'test',
         file: '/work/core/target/test-classes',
+        classifier: 'tests',
       },
       {
         groupId: 'demo',
@@ -41,6 +42,7 @@ describe('parseDependencyList', () => {
         type: 'jar',
         scope: 'compile',
         file: '/m2/z-1.0-runtime.jar',
+        classifier: 'runtime',
       },
     ]);
   });

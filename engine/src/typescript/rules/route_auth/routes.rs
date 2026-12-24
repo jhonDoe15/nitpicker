@@ -1,6 +1,6 @@
 //! `handlers.mts` and `middleware-names.mts`: the routes an Express, Fastify, Koa, Restify or Hono router
 //! registers in a file, and the auth middleware each runs, its own and its router's.
-use super::shapes::is_auth_name;
+use super::shapes::{is_auth_name, key_name};
 use crate::typescript::rules::support::view::{Node, Value, View};
 use crate::typescript::rules::writes::imports::ImportedBinding;
 use regex::Regex;
@@ -52,7 +52,7 @@ fn nested_items(item: Node) -> Option<Vec<Node>> {
     if !item.is("ObjectExpression") {
         return None;
     }
-    let options = item.nodes("properties").into_iter().filter(|property| property.is("Property") && name_of(property.node("key")).is_some_and(|key| FASTIFY_OPTIONS.contains(&key.as_str())));
+    let options = item.nodes("properties").into_iter().filter(|property| key_name(*property).is_some_and(|key| FASTIFY_OPTIONS.contains(&key.as_str())));
     Some(options.filter_map(|property| property.node("value")).collect())
 }
 
@@ -101,9 +101,18 @@ fn is_router_factory(init: Option<Node>, bindings: &HashMap<String, ImportedBind
     module.is_some_and(is_framework_module) && callee_leaf(callee).is_some_and(|leaf| FACTORIES.contains(&leaf.as_str()))
 }
 
-fn is_typed_receiver(node: Node) -> bool {
+/// `frameworkTypeName`: the type's name, or the last name of `express.Express` where `express` is a framework import.
+fn framework_type_name(name: Node, bindings: &HashMap<String, ImportedBinding>) -> Option<String> {
+    if !name.is("TSQualifiedName") {
+        return name_of(Some(name));
+    }
+    let binding = name_of(name.node("left")).and_then(|left| bindings.get(&left))?;
+    if is_framework_module(&binding.module) { name_of(name.node("right")) } else { None }
+}
+
+fn is_typed_receiver(node: Node, bindings: &HashMap<String, ImportedBinding>) -> bool {
     let reference = node.node("typeAnnotation").filter(|_| node.is("Identifier")).and_then(|annotation| annotation.node("typeAnnotation"));
-    reference.is_some_and(|reference| reference.is("TSTypeReference") && name_of(reference.node("typeName")).is_some_and(|name| FRAMEWORK_TYPES.contains(&name.as_str())))
+    reference.is_some_and(|reference| reference.is("TSTypeReference") && reference.node("typeName").and_then(|name| framework_type_name(name, bindings)).is_some_and(|name| FRAMEWORK_TYPES.contains(&name.as_str())))
 }
 
 fn receiver_name(callee: Node) -> Option<String> {
@@ -161,7 +170,7 @@ pub fn routes<'v>(view: &'v View, bindings: &HashMap<String, ImportedBinding>) -
         if let Some(id) = id.filter(|_| is_router_factory(node.node("init"), bindings)) {
             receivers.extend(name_of(Some(id)));
         }
-        if is_typed_receiver(node) {
+        if is_typed_receiver(node, bindings) {
             receivers.extend(name_of(Some(node)));
         }
         if node.is("CallExpression") {
