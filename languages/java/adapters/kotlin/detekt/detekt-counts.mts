@@ -114,19 +114,23 @@ function measuredValue(
     .find((values) => values.length === 1)?.[0];
 }
 
+function messageCount(finding: JavaFinding, counted: CountedRule): Count | undefined {
+  const count = countInMessage(finding.message ?? '', counted.pattern);
+  return count === undefined
+    ? undefined
+    : {
+        ...count,
+        subject: count.subject.replace(FILE_PATH, 'this file'),
+        unit: counted.unit,
+        remedy: counted.remedy,
+      };
+}
+
 function countOf(index: Map<string, number[]>, finding: JavaFinding): Count | undefined {
   const rule = ruleName(finding);
   const counted = MESSAGE_COUNTS.get(rule ?? '');
   if (counted !== undefined) {
-    const count = countInMessage(finding.message ?? '', counted.pattern);
-    return count === undefined
-      ? undefined
-      : {
-          ...count,
-          subject: count.subject.replace(FILE_PATH, 'this file'),
-          unit: counted.unit,
-          remedy: counted.remedy,
-        };
+    return messageCount(finding, counted);
   }
   const measured = MEASURED_COUNTS.get(rule ?? '');
   const value = measured === undefined ? undefined : measuredValue(index, finding, rule);

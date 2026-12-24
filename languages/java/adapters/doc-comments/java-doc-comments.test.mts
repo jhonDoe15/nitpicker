@@ -412,3 +412,20 @@ describe('members that look like declarations', () => {
     expect(declared(source)).toEqual(expected);
   });
 });
+
+describe('javaDocComments of a record with annotated components', () => {
+  it('names the record and its members, past the parentheses of the annotations', () => {
+    const source = [
+      '/** A point. */',
+      'record Point(@Min(value = (0)) int x) {',
+      '  /** Sums. */',
+      '  int sum() { return x; }',
+      '}',
+    ].join('\n');
+
+    expect(declared(source)).toEqual([
+      [1, 'Point'],
+      [3, 'Point.sum()'],
+    ]);
+  });
+});

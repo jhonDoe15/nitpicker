@@ -1,5 +1,6 @@
 import type { Token } from '../jvm-reuse-types.mts';
 import type { Member, Range } from './jvm-source-types.mts';
+import { present } from '../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 type Tokens = readonly Token[];
 
@@ -172,7 +173,7 @@ function startsLine(tokens: Tokens, index: number): boolean {
   return (
     previous === undefined ||
     MEMBER_BOUNDARIES.has(previous.text) ||
-    (previous.line < (tokens[index]?.line ?? 0) && !CONTINUATIONS.has(previous.text))
+    (previous.line < present(tokens[index]).line && !CONTINUATIONS.has(previous.text))
   );
 }
 
@@ -223,7 +224,7 @@ function nameEnd(tokens: Tokens, from: number): number {
       positions.push(index + 2);
     }
   }
-  return positions.at(-1) ?? from;
+  return present(positions.at(-1));
 }
 
 function annotationEnd(tokens: Tokens, close: Int32Array, at: number): number {
@@ -242,7 +243,7 @@ export function annotationsEnd(tokens: Tokens, close: Int32Array, from: number):
       positions.push(annotationEnd(tokens, close, index));
     }
   }
-  return positions.at(-1) ?? from;
+  return present(positions.at(-1));
 }
 
 export function isKotlinModifier(text: string): boolean {

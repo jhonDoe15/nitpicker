@@ -107,15 +107,18 @@ export function isLiteral(node: Node): boolean {
   return javaTypeOf(node) !== undefined;
 }
 
+const MEMBER_FIELDS: Readonly<Record<string, string>> = {
+  method_invocation: 'name',
+  field_access: 'field',
+};
+
 export function roleOf(node: Node): 'reference' | 'member' | 'declaration' | 'other' {
   const parent = node.parent;
   if (parent === null) {
     return 'reference';
   }
-  if (parent.type === 'method_invocation' && field(parent, 'name')?.id === node.id) {
-    return 'member';
-  }
-  if (parent.type === 'field_access' && field(parent, 'field')?.id === node.id) {
+  const member = MEMBER_FIELDS[parent.type];
+  if (member !== undefined && field(parent, member)?.id === node.id) {
     return 'member';
   }
   const declaring = DECLARATION_FIELDS[parent.type];

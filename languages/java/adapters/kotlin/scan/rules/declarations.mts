@@ -13,6 +13,7 @@ import {
 import { braceDepths, closingIndex, parenDepths } from '../kotlin-source.mts';
 import { smallest } from '../../../../../../shared/lists/lists.mts';
 import type { Scanned } from '../typed/scan-shapes.mts';
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 type Parts = { type: string | undefined; assign?: string; value?: string };
 type Property = { keyword: string; type: string | undefined; value: string | undefined };
@@ -166,7 +167,7 @@ export function mutableModuleState(scanned: Scanned): Flagged[] {
     const offset = match.index + match[0].search(/\S/);
     const depth = depths[offset];
     const inObject = bodies.some(
-      ({ open, close }) => open < offset && offset < close && depth === (depths[open] ?? 0) + 1,
+      ({ open, close }) => open < offset && offset < close && depth === present(depths[open]) + 1,
     );
     const property: Property = {
       keyword,
@@ -203,10 +204,10 @@ function nameWords(name: string): string[] {
 function isGenericFile(stem: string): boolean {
   const named = nameWords(stem);
   const words =
-    named.length > 1 && CONTAINER_WORDS.has(named.at(-1) ?? '') ? named.slice(0, -1) : named;
+    named.length > 1 && CONTAINER_WORDS.has(present(named.at(-1))) ? named.slice(0, -1) : named;
   const last = words.at(-1) ?? '';
   const managerRole =
-    MANAGER_WORDS.has(last) && MANAGER_ROLES.has(words.at(words.length - 2) ?? '');
+    MANAGER_WORDS.has(last) && MANAGER_ROLES.has(present(words.at(words.length - 2)));
   return GENERIC_WORDS.has(last) && !managerRole;
 }
 

@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 import type { Scope } from '@typescript-eslint/utils/ts-eslint';
 import type TypeScript from 'typescript';
-import { resolvedFile } from '../../../test-assertions/copied-constants/copied-constants-views.mts';
 import { ts } from '../../typed/typescript-views.mts';
+import { resolvedFile } from '../../../test-assertions/copied-constants/copied-constants-views.mts';
 
 const PACKAGE = 'msw/node';
 const FACTORY = 'setupServer';

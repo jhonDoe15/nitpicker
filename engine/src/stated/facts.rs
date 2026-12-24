@@ -48,6 +48,7 @@ pub struct Stated {
     pub restatements: Vec<Listed>,
     pub imports: Vec<String>,
     pub libraries: Vec<Import>,
+    pub shapes: super::shapes::Shapes,
 }
 
 impl Stated {
@@ -61,6 +62,7 @@ impl Stated {
             restatements: Vec::new(),
             imports: Vec::new(),
             libraries: Vec::new(),
+            shapes: Default::default(),
         }
     }
 }

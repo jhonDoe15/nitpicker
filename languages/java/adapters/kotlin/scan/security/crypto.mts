@@ -7,6 +7,7 @@ import { inImport, literalAt, splitArguments } from '../kotlin-source.mts';
 import type { Ruled, Scanned } from '../typed/scan-shapes.mts';
 import type { Reported, Span } from '../typed/rule-shapes.mts';
 import { derivesStableKey } from './stable/stable-key.mts';
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 const ALGORITHM_CALL =
   /\b(MessageDigest|Mac|Signature|KeyGenerator)\s*\.\s*getInstance\s*\(|\bDigestUtils\s*\(/g;
@@ -86,7 +87,7 @@ function algorithmOf(scanned: Scanned, part: Span): string | undefined {
   const source = scanned.source.slice(part.start, part.end).trim();
   const constant = ALGORITHM_CONSTANT.exec(source);
   if (constant !== null) {
-    return (constant[1] ?? '').replace('_', '-').replace('HMAC-MD5', 'HmacMD5');
+    return present(constant[1]).replace('_', '-').replace('HMAC-MD5', 'HmacMD5');
   }
   return /^[A-Za-z_]\w*$/.test(source) ? constantValue(scanned, source) : undefined;
 }

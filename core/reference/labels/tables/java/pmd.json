@@ -309,6 +309,7 @@
   "pmd/HandBuiltBean": ["bug"],
   "pmd/SpringSecurityShadowedMatcher": ["bug", "security"],
   "pmd/ConfigurationPropertiesNotValidated": ["bug", "reliability"],
+  "pmd/NestedConstraintsNotCascaded": ["bug", "reliability"],
   "pmd/BypassedCollaborator": ["bug", "maintainability"],
   "pmd/ThreadLocalNeverRemoved": ["bug", "reliability", "security"],
   "pmd/TimerNotStoppedOnClose": ["reliability", "async"],

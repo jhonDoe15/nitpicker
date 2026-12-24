@@ -2067,6 +2067,60 @@
   29
  ],
  [
+  "no-partial-output-assertion/03.test.ts",
+  "nitpicker/no-partial-output-assertion",
+  15,
+  18,
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  15,
+  25
+ ],
+ [
+  "no-partial-output-assertion/03.test.ts",
+  "nitpicker/no-partial-output-assertion",
+  4,
+  18,
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  4,
+  25
+ ],
+ [
+  "no-partial-output-assertion/03.test.ts",
+  "nitpicker/no-partial-output-assertion",
+  5,
+  18,
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  5,
+  25
+ ],
+ [
+  "no-partial-output-assertion/03.test.ts",
+  "nitpicker/no-partial-output-assertion",
+  6,
+  18,
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  6,
+  25
+ ],
+ [
+  "no-partial-output-assertion/03.test.ts",
+  "nitpicker/no-partial-output-assertion",
+  7,
+  18,
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  7,
+  25
+ ],
+ [
+  "no-partial-output-assertion/03.test.ts",
+  "nitpicker/no-partial-output-assertion",
+  8,
+  18,
+  "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+  8,
+  25
+ ],
+ [
   "no-float-equality-in-tests/01.ts",
   "nitpicker/no-float-equality-in-tests",
   1,

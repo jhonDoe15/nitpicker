@@ -1,5 +1,6 @@
 import { QUERY_TYPES } from '../data/data-types.mts';
 import { entriesOf } from '../spring-scopes.mts';
+import { lastSegment } from '../../blocking/type-names.mts';
 import { ENTITY_MANAGER, JDBC, JOOQ_CONTEXT, JOOQ_RECORDS } from '../spring-types.mts';
 import type { Fqns, InvocationFact, SpringView } from '../typed/spring-shapes.mts';
 
@@ -72,9 +73,7 @@ function modifying(view: SpringView, type: string, name: string): boolean {
   return view
     .projectFunctions(type, name)
     .some((fn) =>
-      entriesOf(fn).some((entry) =>
-        WRITING_QUERIES.has((entry.type ?? entry.name).split('.').at(-1) ?? ''),
-      ),
+      entriesOf(fn).some((entry) => WRITING_QUERIES.has(lastSegment(entry.type ?? entry.name))),
     );
 }
 

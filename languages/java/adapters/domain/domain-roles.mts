@@ -16,7 +16,7 @@ export function isDomain(entry: Pick<ClassEntry, 'packageName'>): boolean {
 }
 
 export function libraryPackage(className: string): string {
-  const outer = className.split('$')[0] ?? className;
+  const outer = className.replace(/\$[\s\S]*$/u, '');
   const index = outer.lastIndexOf('.');
   return index < 0 ? outer : outer.slice(0, index);
 }

@@ -157,3 +157,21 @@ describe('NullMapValue', () => {
     expect(found(lines)).toEqual([]);
   });
 });
+
+describe('collectors with unusual value arguments', () => {
+  it.each([
+    [
+      'a filtered value lambda whose own block can give null',
+      'rows.stream().filter { it.note != null }.collect(Collectors.toMap({ it.id }, { it.note?.let { n -> n.ifEmpty { null } } }))',
+      [2],
+    ],
+    ['a toMap with no value argument', 'rows.stream().collect(Collectors.toMap({ it.id }))', []],
+    [
+      'a grouping collector, which takes its classifier first',
+      'rows.stream().collect(Collectors.groupingBy({ it.note }))',
+      [],
+    ],
+  ])('judges %s', (_name, line, expected) => {
+    expect(found([`fun from() = ${line}`]).map(([, at]) => at)).toEqual(expected);
+  });
+});

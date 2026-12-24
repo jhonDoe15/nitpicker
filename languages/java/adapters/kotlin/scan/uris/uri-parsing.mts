@@ -1,3 +1,4 @@
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { textOf } from '../../../../../../shared/values/readers.mts';
 import { URI_CREATE_DYNAMIC } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { escapeRegExp } from '../typed/typed-scan.mts';
@@ -8,7 +9,7 @@ import {
   parenDepths,
   splitArguments,
 } from '../kotlin-source.mts';
-import { trimmed } from '../regexes/regex-values.mts';
+import { plusOperands, trimmed } from '../regexes/regex-values.mts';
 import type { Scanned } from '../typed/scan-shapes.mts';
 import type { Span } from '../typed/rule-shapes.mts';
 
@@ -84,17 +85,6 @@ function innermostOpens(code: string): Int32Array {
   return opens;
 }
 
-function plusOperands(file: UriFile, part: Span): Span[] {
-  const { code } = file.scanned;
-  const level = file.depths[part.start];
-  const pluses = [...code.slice(part.start, part.end).matchAll(/\+/g)]
-    .map(({ index }) => part.start + index)
-    .filter((index) => file.depths[index] === level);
-  const starts = [part.start, ...pluses.map((index) => index + 1)];
-  const ends = [...pluses, part.end];
-  return starts.map((start, index) => trimmed(code, { start, end: Number(ends[index]) }));
-}
-
 function isLiteralLine(scanned: Scanned, at: number): boolean {
   const literal = literalAt(scanned, at);
   if (literal === undefined || literal.template) {
@@ -159,13 +149,13 @@ function isConstantOperand(file: UriFile, part: Span): boolean {
   );
 }
 
-function caughtTypes(code: string, tryOpen: number): (string | undefined)[] {
-  const types: (string | undefined)[] = [];
+function caughtTypes(code: string, tryOpen: number): string[] {
+  const types: string[] = [];
   const cursors = [closingIndex(code, tryOpen) + 1];
   for (const cursor of cursors) {
     const clause = CATCH_AFTER.exec(code.slice(cursor));
     if (clause !== null) {
-      types.push(textOf(clause[1]).split('.').at(-1));
+      types.push(present(textOf(clause[1]).split('.').at(-1)));
       cursors.push(closingIndex(code, cursor + clause[0].length - 1) + 1);
     }
   }
@@ -184,7 +174,7 @@ function isHandled(file: UriFile, offset: number, caught: Set<string>): boolean 
     if (RESULT_BEFORE.test(before)) {
       return true;
     }
-    if (TRY_BEFORE.test(before) && caughtTypes(code, open).some((type) => caught.has(type ?? ''))) {
+    if (TRY_BEFORE.test(before) && caughtTypes(code, open).some((type) => caught.has(type))) {
       return true;
     }
     if (FUNCTION_BEFORE.test(before)) {
@@ -223,7 +213,9 @@ function callsOf(file: UriFile, { pattern, caught, imported, maximum = 1 }: Call
     const argument = leadingArgument(code, match, maximum);
     return isSkipped(file, match, imported) ||
       argument === undefined ||
-      plusOperands(file, argument).every((operand) => isConstantOperand(file, operand)) ||
+      plusOperands(file.scanned.code, file.depths, argument).every((operand) =>
+        isConstantOperand(file, operand),
+      ) ||
       isHandled(file, match.index, caught)
       ? []
       : [{ rule: URI_CREATE_DYNAMIC, offset: match.index }];

@@ -160,3 +160,55 @@ describe('unclosedInlineResources', () => {
     expect(found(source)).toEqual([]);
   });
 });
+
+describe('receivers, brackets and imports around a closeable', () => {
+  it.each([
+    [
+      'a held file',
+      'val data = File("a")\nfun f() = data.inputStream().read()\n',
+      [[2, 'data.inputStream()']],
+    ],
+    [
+      'a held class path resource',
+      'val data = ClassPathResource("a")\nfun f() = data.inputStream.read()\n',
+      [[2, 'data.inputStream']],
+    ],
+    [
+      'Path.of',
+      'fun f() = Path.of("a").inputStream().read()\n',
+      [[1, 'Path.of("a").inputStream()']],
+    ],
+    ['Paths.get', 'fun f() = Paths.get("a").reader().read()\n', [[1, 'Paths.get("a").reader()']]],
+    ['a text receiver', 'fun f() = "a".inputStream().read()\n', []],
+    [
+      'a property of this',
+      'val data = File("a")\nfun f() = this.data.reader().read()\n',
+      [[2, 'this.data.reader()']],
+    ],
+    [
+      'a property of another object',
+      'val data = File("a")\nfun f() = other.data.reader().read()\n',
+      [],
+    ],
+    [
+      'an element of a bracketed list',
+      'fun f() = names[0, FileReader("a"), 1]\n',
+      [[1, 'FileReader("a")']],
+    ],
+    [
+      'an argument after a call',
+      'fun f() = send(name(), FileReader("a"))\n',
+      [[1, 'FileReader("a")']],
+    ],
+    ['an argument outside any call', 'a, FileReader("a"), b\n', [[1, 'FileReader("a")']]],
+    ['an import that ends like a connection', 'import demo.dataSource.connection\n', []],
+  ])('judges %s', (_name, source, expected) => {
+    expect(found(source)).toEqual(expected);
+  });
+});
+
+describe('unclosedInlineResources on a receiver without a name', () => {
+  it('passes a reader over a string literal', () => {
+    expect(found('fun text() = "ab".reader().readText()\n')).toEqual([]);
+  });
+});

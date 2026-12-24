@@ -19,6 +19,7 @@ import type {
   ResolvedGraph,
 } from '../domain/domain-types.mts';
 import { addToGroup } from '../../../../shared/lists/lists.mts';
+import { present } from '../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 type ProjectRead = {
   readonly project: ClassProject;
@@ -118,8 +119,7 @@ function classResolver(read: readonly ProjectRead[]): ClassResolver {
     resolve: (qualifier, name) => {
       const outer = outerClass(name);
       const found = owners.get(outer) ?? [];
-      const owner =
-        found.includes(qualifier) || found.length !== 1 ? qualifier : (found[0] ?? qualifier);
+      const owner = found.includes(qualifier) || found.length !== 1 ? qualifier : present(found[0]);
       return located.get(keyOf(owner, outer));
     },
   };

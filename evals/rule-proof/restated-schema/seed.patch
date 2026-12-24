@@ -1,0 +1,17 @@
+diff --git a/packages/types/organizations.ts b/packages/types/organizations.ts
+index b8d3ea1..462fbbd 100644
+--- a/packages/types/organizations.ts
++++ b/packages/types/organizations.ts
+@@ -38,7 +38,11 @@ export const ZOrganizationStripeExtraWorkspaces = z.object({
+   scheduledQuantity: z.number().int().min(0).nullable(),
+   scheduledAt: z.string().nullable(),
+ });
+-export type TOrganizationStripeExtraWorkspaces = z.infer<typeof ZOrganizationStripeExtraWorkspaces>;
++export type TOrganizationStripeExtraWorkspaces = {
++  quantity: number;
++  scheduledQuantity: number | null;
++  scheduledAt: string | null;
++};
+ 
+ export const ZOrganizationStripeBilling = z.object({
+   plan: ZCloudBillingPlan.optional(),

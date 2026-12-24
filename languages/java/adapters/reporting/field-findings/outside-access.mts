@@ -1,3 +1,4 @@
+import { largest } from '../../../../../shared/lists/lists.mts';
 import { fieldOf, fieldsOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
 import { boundTypes, classesByName } from '../null-findings/bound-types.mts';
 import { viewOf } from '../source-facts/finding-view.mts';
@@ -20,17 +21,16 @@ type Facts = {
 
 function declaredPublic(source: JavaSource, found: JavaClass): boolean {
   const before = source.clean.slice(0, found.start);
-  const from = Math.max(...[';', '{', '}'].map((end) => before.lastIndexOf(end)));
+  const from = Math.max(before.lastIndexOf(';'), before.lastIndexOf('{'), before.lastIndexOf('}'));
   return /\bpublic\b/u.test(before.slice(from + 1));
 }
 
-/** Whether the class of a binary name such as `p.Outer$Inner`, and each class around it, is public. */
 function publicClass(index: SourceIndex, binary: string): boolean {
   const [top = '', ...nested] = binary.split('$');
   const wanted = `${top.replaceAll('.', '/')}.java`;
   const file = index.files().find((found) => found === wanted || found.endsWith(`/${wanted}`));
   const source = file === undefined ? undefined : index.source(file);
-  return [top.split('.').at(-1) ?? '', ...nested].every((name) => {
+  return [top.slice(top.lastIndexOf('.') + 1), ...nested].every((name) => {
     const found = source?.classes.find((candidate) => candidate.name === name);
     return source !== undefined && found !== undefined && declaredPublic(source, found);
   });
@@ -53,8 +53,6 @@ function factsOf({ published, ...roots }: OutsideAccess): Facts {
   };
 }
 
-/** A public or protected field a consumer of a published library, or a JSON library, may read or
- * write. An unwritten field of a bound type is left to `withoutBoundFields`. */
 function reachedOutside(result: unknown, facts: Facts): boolean {
   const rule = textOf(fieldOf(result, 'ruleId'));
   if (rule !== UNREAD && rule !== UNWRITTEN) {
@@ -62,7 +60,7 @@ function reachedOutside(result: unknown, facts: Facts): boolean {
   }
   const dotted = textOf(listOf(fieldOf(fieldOf(result, 'message'), 'arguments'))[0]);
   const binary = dotted.slice(0, dotted.lastIndexOf('.'));
-  const owner = binary.split(/[.$]/u).at(-1) ?? '';
+  const owner = binary.slice(Math.max(binary.lastIndexOf('.'), binary.lastIndexOf('$')) + 1);
   return (
     (rule === UNREAD && facts.serialised().has(owner)) ||
     (facts.published && publicClass(facts.index, binary))

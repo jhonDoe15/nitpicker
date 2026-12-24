@@ -8,6 +8,7 @@ pub mod js_regex;
 pub mod knip;
 pub mod lines;
 pub mod resolve;
+pub mod row_fetches;
 pub mod rules;
 pub mod sibling_files;
 pub mod strings;

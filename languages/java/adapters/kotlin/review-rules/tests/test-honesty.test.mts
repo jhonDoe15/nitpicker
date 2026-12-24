@@ -16,6 +16,8 @@ import {
   SHARED_STATE_RULE,
   WEAK_RULE,
 } from '../../../../catalog/kotlin/rules/review-rule-names.mts';
+import { symlinkSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { writeFiles } from '../../../../../../core/diff/git/test-support/fixture-files.mts';
 import { useGitFixtures } from '../../../../../../core/diff/git/test-support/git-repository.mts';
@@ -216,5 +218,29 @@ ${member}    @Test
 
   it('is empty without test roots', () => {
     expect(findingsOf(projectWith({}), [])).toEqual([]);
+  });
+});
+
+describe('a Kotlin context file without any marker', () => {
+  it('leaves the findings as they are', () => {
+    const root = projectWith({
+      'src/test/kotlin/OrderTest.kt': SKIPPED,
+      'test-utils/src/main/kotlin/Helper.kt': 'class Helper\n',
+    });
+
+    expect(findingsOf(root, ['src/test/kotlin'], ['test-utils/src/main/kotlin'])).toEqual(
+      findingsOf(root),
+    );
+  });
+});
+
+describe('a Kotlin test file that cannot be read', () => {
+  it('reports the readable files only', () => {
+    const root = projectWith({ 'src/test/kotlin/OrderTest.kt': SKIPPED });
+    symlinkSync('missing.kt', path.join(root, 'src/test/kotlin/GoneTest.kt'));
+
+    expect([...new Set(findingsOf(root).map((found) => found.path))]).toEqual([
+      'src/test/kotlin/OrderTest.kt',
+    ]);
   });
 });

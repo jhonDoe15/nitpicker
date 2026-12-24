@@ -2,6 +2,7 @@ import path from 'node:path';
 import { entityModel, type EntityModel, type EntityRelation } from './entity-model.mts';
 import { readsOnlyFiltered } from './query-roots.mts';
 import type { JavaFinding } from '../../typed/java-values.mts';
+import { present } from '../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 const RULE = 'JpaLazyFetching';
 const OWNING = new Set(['ManyToOne', 'OneToOne']);
@@ -31,23 +32,30 @@ function isSubclassedOrInherits({ sources }: EntityModel, entity: string): boole
   );
 }
 
-function isBackReference(model: EntityModel, relation: EntityRelation): boolean {
+function isOnlyInverse(model: EntityModel, relation: EntityRelation): boolean {
   const { owner: entity, element: target, field } = relation;
+  const inbound = model.relations.filter(({ element }) => element === entity);
+  return (
+    inbound.length === 1 &&
+    inbound.every(
+      (found) =>
+        found.owner === target &&
+        found.annotation === 'OneToMany' &&
+        mappedBy(found) === field &&
+        !EAGER.test(found.settings),
+    )
+  );
+}
+
+function isBackReference(model: EntityModel, relation: EntityRelation): boolean {
+  const { owner: entity, field } = relation;
   if (!OWNING.has(relation.annotation) || mappedBy(relation) !== undefined) {
     return false;
   }
-  const inbound = model.relations.filter(({ element }) => element === entity);
-  const inverse = inbound.every(
-    (found) =>
-      found.owner === target &&
-      found.annotation === 'OneToMany' &&
-      mappedBy(found) === field &&
-      !EAGER.test(found.settings),
-  );
-  if (!inverse || inbound.length !== 1 || isSubclassedOrInherits(model, entity)) {
+  if (!isOnlyInverse(model, relation) || isSubclassedOrInherits(model, entity)) {
     return false;
   }
-  const declaring = model.sources.find(({ file }) => file === relation.file)?.text ?? '';
+  const declaring = present(model.sources.find(({ file }) => file === relation.file)).text;
   if (RENAMED.test(declaring)) {
     return false;
   }

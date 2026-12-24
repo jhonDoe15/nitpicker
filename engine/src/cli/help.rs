@@ -155,6 +155,8 @@ nitpicker-engine call-sites --out <file> --project <folder> --files <list> [--la
 nitpicker-engine context --language java|rust|typescript --out <file> --project <folder> --files <list> [--packages <file>]"),
     internal("mirrored-expectations", "tests whose expected value repeats the code under test", "\
 nitpicker-engine mirrored-expectations --root <folder> --files <list> [--out <file>]"),
+    internal("mock-assertions", "tests that assert what a mock returns", "\
+nitpicker-engine mock-assertions --root <folder> --files <list> [--out <file>]"),
     internal("migrations", "migrations and stored enums a change breaks, read against the base", "\
 nitpicker-engine migrations --root <folder> --files <list> --base <folder> --base-files <list> [--stored-json] [--out <file>]
   --stored-json also reports persisted-json-changed, types stored as JSON that old rows no longer fit
@@ -165,8 +167,10 @@ nitpicker-engine helpers --language java|rust|typescript --out <file> --project 
     internal("state", "where state is written: per type, its fields, every write and the writes that run together", "\
 nitpicker-engine state --language java|rust|typescript --out <file> --project <folder> --files <list> [--findings]
     [--whole-project [--other <list>] [--published <list>] [java settings, as in call-sites]]"),
+    internal("list-item-fetch", "list rows that each fetch their own data", "\
+nitpicker-engine list-item-fetch --out <file> --project <folder> --files <list>"),
     internal("stated-values", "formats, value lists and second libraries across files", "\
-nitpicker-engine stated-values --out <file> --project <folder> --files <list> [--rules repeated-format,restated-list,second-library]"),
+nitpicker-engine stated-values --out <file> --project <folder> --files <list> [--rules repeated-format,restated-list,second-library,restated-schema]"),
     internal("java-jar-annotations", "the annotation facts of class path jars", "\
 nitpicker-engine java-jar-annotations --jars <list> --out <file>"),
     internal("java-design-facts", "the modules and types of the Java design rules' facts", "\

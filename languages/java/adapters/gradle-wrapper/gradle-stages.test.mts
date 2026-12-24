@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
 import { gradleStages } from './gradle-stages.mts';
@@ -132,5 +132,34 @@ describe('the deadline of a build command', () => {
       perModuleMs: MINUTE_MS,
       moduleFiles: ['build.gradle', 'build.gradle.kts', 'pom.xml'],
     });
+  });
+});
+
+describe('the facts of the project a Gradle run is told', () => {
+  it('says to analyze generated sources', () => {
+    expect(
+      stageArguments({ analyzeGeneratedSources: true }, '-Pnitpicker.analyzeGenerated='),
+    ).toEqual(['-Pnitpicker.analyzeGenerated=true']);
+  });
+
+  it('passes the PMD ruleset written for a project that schedules concurrently', () => {
+    const root = temporaryRoot('nitpicker-gradle-spring-rules-');
+    mkdirSync(`${root}/src/main/resources`, { recursive: true });
+    writeFileSync(
+      `${root}/src/main/resources/application.properties`,
+      'spring.threads.virtual.enabled=true\n',
+    );
+    const [stage] = gradleStages([], {
+      projectRoot: root,
+      initScript: 'init.gradle',
+      policy: {},
+      directory: `${root}/tool-config`,
+      testsSkipped: false,
+      budget: undefined,
+    });
+
+    expect(
+      stage?.().filter((argument) => argument.startsWith('-Pnitpicker.pmd.springRules=')),
+    ).toEqual([`-Pnitpicker.pmd.springRules=${root}/tool-config/spring-ruleset-project.xml`]);
   });
 });

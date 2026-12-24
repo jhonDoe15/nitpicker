@@ -1,0 +1,56 @@
+{
+  "id": "uncascaded-nested-constraints",
+  "comparedWith": "every other engine rule",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 1,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 2,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "client-address",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "6beb75438f45",
+          "rule": "NestedConstraintsNotCascaded",
+          "file": "findserv/src/main/java/br/com/inteliset/findserv/dto/clientModel/ClientRequest.java",
+          "line": 26,
+          "message": "The constraints of `AddressRequest` are never checked through `address`: `ClientRequest` is validated, and validation only goes into a field that has `@Valid`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "75e71ca527ef",
+          "rule": "NullAway",
+          "file": "findserv/src/main/java/br/com/inteliset/findserv/dto/clientModel/ClientRequest.java",
+          "line": 26,
+          "message": "[NullAway] @NonNull field 'address' not initialized",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "ecd1ebc85f83",
+          "rule": "com.puppycrawl.tools.checkstyle.checks.coding.MatchXpathCheck#singleLineCommentStartWithSpace",
+          "file": "findserv/src/main/java/br/com/inteliset/findserv/dto/clientModel/ClientRequest.java",
+          "line": 26,
+          "message": "'//' must be followed by a whitespace.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    }
+  ]
+}

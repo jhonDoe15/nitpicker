@@ -28,6 +28,21 @@ describe('withoutDuplicateIdentities', () => {
     ]);
   });
 
+  it('counts several repeats of one identity in one warning', () => {
+    const warnings: string[] = [];
+
+    withoutDuplicateIdentities(
+      [metric('first'), metric('second'), metric('third')],
+      'head',
+      (message) => warnings.push(message),
+    );
+
+    expect(warnings).toEqual([
+      'head: left 2 findings of coupling/module-coupling at src/main/java/index/Codec.java out of the ' +
+        'comparison because each repeated the identity of another finding.',
+    ]);
+  });
+
   it('changes nothing when every identity is distinct', () => {
     const warnings: string[] = [];
     const findings = [metric('one'), { ...metric('two'), path: 'src/main/java/index/Other.java' }];
