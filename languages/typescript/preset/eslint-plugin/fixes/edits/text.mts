@@ -11,15 +11,15 @@ export function rewritten(
   const inside = ordered.every(
     ({ range }) => range[0] >= region[0] && range[1] <= region[1] && range[0] <= range[1],
   );
-  const separate = ordered.every(
-    ({ range }, index) => index === 0 || (ordered[index - 1]?.range[1] ?? 0) <= range[0],
-  );
-  if (!(inside && separate)) {
+  if (!inside) {
     return undefined;
   }
   let cursor = region[0];
   let text = '';
   for (const { range, text: replacement } of ordered) {
+    if (range[0] < cursor) {
+      return undefined;
+    }
     text += source.slice(cursor, range[0]) + replacement;
     cursor = range[1];
   }

@@ -48,7 +48,7 @@ function isPlainWhere(node: TSESTree.Node | undefined): boolean {
   return (
     node === undefined ||
     (isPlainObject(node) &&
-      node.properties.every((property) => !COLUMN_PATH.test(keyName(property) ?? '.')))
+      node.properties.every((property) => !COLUMN_PATH.test(String(keyName(property)))))
   );
 }
 
@@ -93,34 +93,54 @@ function separated(
     : chosen.filter((each) => each !== undefined);
 }
 
+function isPlainQuery(options: TSESTree.ObjectExpression): boolean {
+  return (
+    hasOnlyKeys(options, KEYS) &&
+    isPlainWhere(valueOf(options, WHERE)) &&
+    avoidsRelations(valueOf(options, WHERE), new Set()) &&
+    isColumnOrder(valueOf(options, 'order'))
+  );
+}
+
+function countsDistinct(
+  { callee }: TSESTree.CallExpression,
+  options: TSESTree.ObjectExpression,
+): boolean {
+  if (callee.type !== AST_NODE_TYPES.MemberExpression || memberName(callee) !== 'findAndCountAll') {
+    return true;
+  }
+  const distinct = valueOf(options, 'distinct');
+  return distinct?.type === AST_NODE_TYPES.Literal && distinct.value === true;
+}
+
+function includeArray(
+  context: Context,
+  call: TSESTree.CallExpression,
+  options: TSESTree.ObjectExpression,
+): TSESTree.ArrayExpression | undefined {
+  const include = valueOf(options, 'include');
+  const fits =
+    call.arguments.includes(options) &&
+    include?.type === AST_NODE_TYPES.ArrayExpression &&
+    isPlainQuery(options) &&
+    countsDistinct(call, options) &&
+    !projectMentions(context, HOOKS);
+  return fits ? include : undefined;
+}
+
 export function sequelizeSeparateFix(
   context: Context,
   types: Types,
   { join, call }: { readonly join: JoinSite; readonly call: TSESTree.CallExpression },
 ): ReturnType<typeof allOf> {
   const { node: options } = join;
-  const method =
-    call.callee.type === AST_NODE_TYPES.MemberExpression ? memberName(call.callee) : '';
+  if (options.type !== AST_NODE_TYPES.ObjectExpression) {
+    return undefined;
+  }
   const owner = ownerName(types, call);
   const program = typeServices(context)?.program;
-  const include =
-    options.type === AST_NODE_TYPES.ObjectExpression ? valueOf(options, 'include') : undefined;
-  const distinct =
-    options.type === AST_NODE_TYPES.ObjectExpression ? valueOf(options, 'distinct') : undefined;
-  const fits =
-    options.type === AST_NODE_TYPES.ObjectExpression &&
-    program !== undefined &&
-    owner !== undefined &&
-    call.arguments.includes(options) &&
-    hasOnlyKeys(options, KEYS) &&
-    include?.type === AST_NODE_TYPES.ArrayExpression &&
-    isPlainWhere(valueOf(options, WHERE)) &&
-    avoidsRelations(valueOf(options, WHERE), new Set()) &&
-    isColumnOrder(valueOf(options, 'order')) &&
-    (method !== 'findAndCountAll' ||
-      (distinct?.type === AST_NODE_TYPES.Literal && distinct.value === true)) &&
-    !projectMentions(context, HOOKS);
-  if (!fits) {
+  const include = includeArray(context, call, options);
+  if (owner === undefined || program === undefined || include === undefined) {
     return undefined;
   }
   const includes = topLevelIncludes(context, types, { call, options });

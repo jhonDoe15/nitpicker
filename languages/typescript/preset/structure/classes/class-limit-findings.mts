@@ -3,10 +3,13 @@ import type TypeScript from 'typescript';
 import type { Finding } from '../../../adapters/static-checks/shared.mts';
 import { typescriptApi } from '../../../adapters/typed/typescript-program.mts';
 import { readHeadPolicy, readLayout } from '../typed/rule-views.mts';
-import { measureClasses, type ClassMeasure } from './class-measures.mts';
-import { fileFacts, resolveBase, type FileFacts } from './class-links.mts';
+import { measureClasses } from './class-measures.mts';
+import { fileFacts, resolveBase } from './class-links.mts';
 import { containedPath } from '../../../../../core/fix/tool-steps/paths/contained-path.mts';
-import { classLimitFindings } from '../../../../../shared/rules/size/class-limits.mts';
+import {
+  classLimitFindings,
+  inheritanceDepth,
+} from '../../../../../shared/rules/size/class-limits.mts';
 
 const ts = typescriptApi();
 
@@ -18,17 +21,6 @@ function parse(projectRoot: string, file: string): TypeScript.SourceFile {
     ts.ScriptTarget.Latest,
     true,
   );
-}
-
-function depthOf(entry: ClassMeasure, facts: ReadonlyMap<string, FileFacts>): number {
-  const chain = new Set([entry]);
-  for (const current of chain) {
-    const parent = resolveBase(current, facts);
-    if (parent !== undefined) {
-      chain.add(parent);
-    }
-  }
-  return [...chain].filter((link) => link.extends !== undefined).length;
 }
 
 export function typescriptClassLimitFindings(
@@ -52,7 +44,10 @@ export function typescriptClassLimitFindings(
   );
   const measured = parsed
     .flatMap(({ classes }) => classes)
-    .map((entry) => ({ ...entry, inheritanceDepth: depthOf(entry, facts) }));
+    .map((entry) => ({
+      ...entry,
+      inheritanceDepth: inheritanceDepth(entry, (child) => resolveBase(child, facts)),
+    }));
   return classLimitFindings(measured, {
     analyzerName,
     thresholds: policy.thresholds,

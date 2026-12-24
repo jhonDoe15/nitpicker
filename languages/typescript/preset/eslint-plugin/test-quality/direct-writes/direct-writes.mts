@@ -96,13 +96,19 @@ function sortWrite(
   }
 }
 
-function recordWrite(state: TrackerState, node: WriteNode): void {
-  const call = node.type === AST_NODE_TYPES.CallExpression ? node : undefined;
-  const emptied = call === undefined ? undefined : assertedEmptyStorage(state.sourceCode, call);
-  if (emptied !== undefined) {
-    state.bodyRestores.push({ node, key: emptied });
-    return;
+function sortKnownWrite(
+  state: TrackerState,
+  node: WriteNode,
+  { stored, clears }: { readonly stored: string | undefined; readonly clears: boolean },
+): void {
+  const key = stored ?? directWriteKey(state.sourceCode, node);
+  if (key !== undefined && !skipsWrite(state, node, key)) {
+    sortWrite(state, node, { key, clears });
   }
+}
+
+function recordStoredWrite(state: TrackerState, node: WriteNode): void {
+  const call = node.type === AST_NODE_TYPES.CallExpression ? node : undefined;
   const stored = call === undefined ? undefined : stateCall(state.sourceCode, call);
   const clears = stored?.writes === false;
   if (clears && inEachHook(node)) {
@@ -112,9 +118,27 @@ function recordWrite(state: TrackerState, node: WriteNode): void {
   if (clears) {
     state.clears.push({ node, key: stored.key });
   }
-  const key = stored?.key ?? directWriteKey(state.sourceCode, node);
-  if (key !== undefined && !skipsWrite(state, node, key)) {
-    sortWrite(state, node, { key, clears });
+  sortKnownWrite(state, node, { stored: stored?.key, clears });
+}
+
+function recordWrite(state: TrackerState, node: WriteNode): void {
+  const call = node.type === AST_NODE_TYPES.CallExpression ? node : undefined;
+  const emptied = call === undefined ? undefined : assertedEmptyStorage(state.sourceCode, call);
+  if (emptied === undefined) {
+    recordStoredWrite(state, node);
+  } else {
+    state.bodyRestores.push({ node, key: emptied });
+  }
+}
+
+function recordClearing(state: TrackerState, node: TSESTree.CallExpression): void {
+  const { callee } = node;
+  const hook = callee.type === AST_NODE_TYPES.Identifier && CLEARING_HOOKS.has(callee.name);
+  const clearing = hook || inEachHook(node) || state.isRestored(node);
+  for (const each of clearing ? [callee, ...node.arguments] : []) {
+    if (each.type === AST_NODE_TYPES.Identifier) {
+      state.clearingCalls.add(each.name);
+    }
   }
 }
 
@@ -124,13 +148,7 @@ function recordCall(state: TrackerState, node: TSESTree.CallExpression): void {
   if (callee.type === AST_NODE_TYPES.Identifier && state.isRestored(node)) {
     state.hookCalls.add(callee.name);
   }
-  const hook = callee.type === AST_NODE_TYPES.Identifier && CLEARING_HOOKS.has(callee.name);
-  const clearing = hook || inEachHook(node) || state.isRestored(node);
-  for (const each of clearing ? [callee, ...node.arguments] : []) {
-    if (each.type === AST_NODE_TYPES.Identifier) {
-      state.clearingCalls.add(each.name);
-    }
-  }
+  recordClearing(state, node);
   const stub = stubbedName(node);
   if (stub !== undefined) {
     state.stubbed.add(stub);

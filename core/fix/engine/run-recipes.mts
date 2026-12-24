@@ -3,7 +3,6 @@ import { acceptFixes, checkFix, fixOrder } from './edits/check-fixes.mts';
 import { createSnapshot } from './edits/snapshot.mts';
 import { isTracked } from './edits/untrack.mts';
 import { activeRecipes, ruleName } from './recipes.mts';
-import { directWriter } from './writer.mts';
 import { fieldOf, listOf, textOf as textValue, textsOf } from '../../../shared/values/readers.mts';
 import { recipeFixesOf } from '../typed/recipe-fixes.mts';
 import type { Snapshot } from '../typed/edit-types.mts';
@@ -177,7 +176,7 @@ export function runRecipes({
   preset,
   selectedRules,
   accepts,
-  writer = directWriter(projectRoot),
+  writer,
   inputs,
 }: {
   readonly projectRoot: string;
@@ -186,7 +185,7 @@ export function runRecipes({
   readonly preset: string;
   readonly selectedRules: readonly string[] | undefined;
   readonly accepts: (name: string) => boolean;
-  readonly writer?: FixWriter | undefined;
+  readonly writer: FixWriter;
   readonly inputs: Readonly<Record<string, unknown>> | undefined;
 }): RunOutcome {
   const run: Run = {

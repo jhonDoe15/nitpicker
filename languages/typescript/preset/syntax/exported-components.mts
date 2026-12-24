@@ -61,8 +61,12 @@ function isJsxValue(expression: TypeScript.Node | undefined): boolean {
   return false;
 }
 
-function returnsJsx(fn: TypeScript.SignatureDeclaration): boolean {
-  const body = 'body' in fn ? fn.body : undefined;
+function returnsJsx({
+  body,
+}: {
+  readonly kind: TypeScript.SyntaxKind;
+  readonly body?: TypeScript.Node | undefined;
+}): boolean {
   if (body === undefined || !ts.isBlock(body)) {
     return isJsxValue(body);
   }
@@ -186,9 +190,11 @@ export function exportedComponents(text: string, fileName: string): ExportedComp
   const statements = [...source.statements];
   const declared = new Map(statements.flatMap(declarationsOf).map((entry) => [entry.name, entry]));
   const named = [...new Set(statements.flatMap(exportedNamesOf))]
-    .filter((name) => isComponentName(name) && isComponentValue(declared.get(name)?.node))
     .sort()
-    .map((name) => ({ name, line: lineOf(source, declared.get(name)?.at ?? source) }));
+    .map((name) => declared.get(name))
+    .filter((entry) => entry !== undefined)
+    .filter(({ name, node }) => isComponentName(name) && isComponentValue(node))
+    .map(({ name, at }) => ({ name, line: lineOf(source, at) }));
   const anonymous = statements.find(isAnonymousDefaultComponent);
   return anonymous === undefined
     ? named

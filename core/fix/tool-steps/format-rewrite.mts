@@ -6,7 +6,6 @@ import { containedPath } from './paths/contained-path.mts';
 import { keepingLineEndings } from './rewrite/line-endings.mts';
 import { touchedLinesFormatted } from './rewrite/line-hunks.mts';
 import { writeTexts } from '../engine/write-texts.mts';
-import { directWriter } from '../engine/writer.mts';
 import type { FixFile, FixWriter } from '../typed/fix-types.mts';
 import type { Formatter, FormatOutcome } from '../typed/command-types.mts';
 
@@ -21,7 +20,7 @@ export type RewriteOptions = {
   readonly format: Formatter;
   readonly formatBase?: Formatter;
   readonly keepLineEndings: boolean;
-  readonly writer?: FixWriter;
+  readonly writer: FixWriter;
   readonly allFiles: boolean;
   readonly tool?: string;
   readonly touchedLinesOnly?: true;
@@ -152,7 +151,7 @@ export function rewriteFormatted(options: RewriteOptions): FormatOutcome {
   });
   const plannedNames = new Set(planned.map(({ name }) => name));
   const { written: names, unwritable } = writeTexts(
-    options.writer ?? directWriter(projectRoot),
+    options.writer,
     planned.map(({ name, text }) => ({ name, bytes: bytes.get(name), text })),
     options.tool,
   );

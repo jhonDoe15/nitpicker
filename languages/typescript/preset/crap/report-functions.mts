@@ -1,4 +1,7 @@
+import path from 'node:path';
 import type { FunctionMetric, ReportEntry } from './crap-types.mts';
+
+const TYPESCRIPT_EXTENSIONS = ['ts', 'tsx', 'mts', 'cts'];
 
 function entryOf(metric: FunctionMetric): ReportEntry {
   return {
@@ -25,4 +28,20 @@ function byCrapDescending(left: ReportEntry, right: ReportEntry): number {
 
 export function reportFunctionsOf(metrics: readonly FunctionMetric[]): ReportEntry[] {
   return metrics.map(entryOf).sort(byCrapDescending);
+}
+
+export function crapProjectRoot(configured: string | undefined, fallback: string): string {
+  return path.resolve(configured === undefined || configured === '' ? fallback : configured);
+}
+
+export function analyzedExtensions(layout: {
+  readonly javascript: boolean;
+  readonly extensions: readonly string[];
+}): readonly string[] {
+  return layout.javascript ? layout.extensions : TYPESCRIPT_EXTENSIONS;
+}
+
+export function scoreLine(entry: ReportEntry): string {
+  const score = entry.crap === undefined ? 'N/A' : entry.crap.toFixed(2);
+  return `${score}\tCC ${String(entry.complexity)}\t${entry.source}:${String(entry.lines.start)}\t${entry.function}\n`;
 }

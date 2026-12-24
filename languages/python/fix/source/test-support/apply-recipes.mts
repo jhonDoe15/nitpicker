@@ -4,6 +4,7 @@ import { useGitFixtures } from '../../../../../core/fix/test-support/git-fixture
 import { runRecipes } from '../../../../../core/fix/engine/run-recipes.mts';
 import { scriptRecipes } from '../python-recipes.mts';
 import { localRunScript } from '../script-edits.mts';
+import { directWriter } from '../../../../../core/fix/engine/writer.mts';
 
 const { createGitRepository } = useGitFixtures();
 
@@ -32,6 +33,7 @@ export function applyRecipes(
   const outcome = runRecipes({
     projectRoot,
     files: Object.keys(files).map((name) => ({ path: name })),
+    writer: directWriter(projectRoot),
     recipes,
     preset: 'python',
     selectedRules,

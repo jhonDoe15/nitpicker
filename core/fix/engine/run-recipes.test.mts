@@ -11,6 +11,7 @@ import { textOf } from '../../../shared/values/readers.mts';
 import { MAX_PASSES } from './run-recipes.mts';
 import { defineRecipes, runRecipes } from '../test-support/engine-views.mts';
 import type { PlanFile, RecipeSpec } from '../test-support/engine-views.mts';
+import { directWriter } from './writer.mts';
 
 const { temporaryRoot } = useGitFixtures();
 
@@ -72,6 +73,7 @@ function run(root: string, recipes: readonly RecipeSpec[], options: RunOptions =
   const { changed, ...rest } = options;
   return runRecipes({
     projectRoot: root,
+    writer: directWriter(root),
     files: Object.keys(changed ?? { 'a.txt': true }).map((name) => ({ path: name })),
     recipes: defineRecipes(recipes),
     preset: 'java',

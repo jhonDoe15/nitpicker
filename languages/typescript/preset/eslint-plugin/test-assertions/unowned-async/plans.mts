@@ -47,11 +47,10 @@ function rowArity(context: SourceContext, call: TSESTree.CallExpression): number
   return sizes.size === 1 ? [...sizes][0] : undefined;
 }
 
-function isCalled(variable: TSESLint.Scope.Variable): boolean {
-  return variable.references.some(
-    ({ identifier }) =>
-      identifier.parent.type === AST_NODE_TYPES.CallExpression &&
-      identifier.parent.callee === identifier,
+function isCall({ identifier }: TSESLint.Scope.Reference): boolean {
+  return (
+    identifier.parent.type === AST_NODE_TYPES.CallExpression &&
+    identifier.parent.callee === identifier
   );
 }
 
@@ -91,13 +90,12 @@ export function takesDone(env: Env, test: FunctionNode, call: TSESTree.CallExpre
   if (parameter?.type !== AST_NODE_TYPES.Identifier) {
     return false;
   }
-  const variable = context.sourceCode
+  const references = context.sourceCode
     .getDeclaredVariables(test)
-    .find((candidate) => candidate.name === parameter.name);
-  if (variable === undefined) {
-    return false;
-  }
-  return mustBeCalled ? isCalled(variable) : variable.references.length > 0;
+    .filter((candidate) => candidate.name === parameter.name)
+    .slice(0, 1)
+    .flatMap((variable) => variable.references);
+  return mustBeCalled ? references.some(isCall) : references.length > 0;
 }
 
 function statementCall(statement: TSESTree.Node): TSESTree.CallExpression | undefined {
@@ -106,17 +104,24 @@ function statementCall(statement: TSESTree.Node): TSESTree.CallExpression | unde
   return call?.type === AST_NODE_TYPES.CallExpression ? call : undefined;
 }
 
+function firstParameterName(test: FunctionNode): string | undefined {
+  return test.params[0]?.type === AST_NODE_TYPES.Identifier ? test.params[0].name : undefined;
+}
+
 function plannerMethod(
   call: TSESTree.CallExpression | undefined,
   test: FunctionNode,
 ): string | undefined {
   const callee = call?.callee;
   const receiver = callee?.type === AST_NODE_TYPES.MemberExpression ? callee.object : undefined;
-  const contextName =
-    test.params[0]?.type === AST_NODE_TYPES.Identifier ? test.params[0].name : undefined;
   const isPlanner =
-    receiver?.type === AST_NODE_TYPES.Identifier && ['expect', contextName].includes(receiver.name);
+    receiver?.type === AST_NODE_TYPES.Identifier &&
+    ['expect', firstParameterName(test)].includes(receiver.name);
   return isPlanner ? propertyName(callee) : undefined;
+}
+
+function isWholePositive(value: TSESTree.Literal['value']): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1;
 }
 
 function planCount(statement: TSESTree.Node, test: FunctionNode): Plan | undefined {
@@ -127,10 +132,7 @@ function planCount(statement: TSESTree.Node, test: FunctionNode): Plan | undefin
   }
   const [count] =
     call !== undefined && method !== undefined && PLAN_METHODS.has(method) ? call.arguments : [];
-  return count?.type === AST_NODE_TYPES.Literal &&
-    typeof count.value === 'number' &&
-    Number.isInteger(count.value) &&
-    count.value >= 1
+  return count?.type === AST_NODE_TYPES.Literal && isWholePositive(count.value)
     ? { count: count.value }
     : undefined;
 }

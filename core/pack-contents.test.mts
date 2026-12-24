@@ -42,7 +42,7 @@ const GENERATOR_ONLY_PATH = new RegExp(
   'u',
 );
 const REPOSITORY_CHECK_PATH =
-  /^languages\/(?:go\/[^/]+\/nitpicker\.config\.json$|python\/(?:nitpicker\.config\.json$|mypy\.ini$|tests\/))/u;
+  /^languages\/(?:go\/[^/]+\/nitpicker\.config\.json$|python\/(?:nitpicker\.config\.json$|mypy\.ini$|tests\/)|java\/(?:\.gitignore$|(?:build|settings)\.gradle$|nitpicker\.config\.json$|helper-tests\/))/u;
 
 function isNotShipped(relative: string): boolean {
   return [TEST_ONLY_PATH, GENERATOR_ONLY_PATH, REPOSITORY_CHECK_PATH].some((pattern) =>

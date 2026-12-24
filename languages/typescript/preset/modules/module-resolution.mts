@@ -124,7 +124,7 @@ function isPackageSpecifier(specifier: string): boolean {
   return (
     PACKAGE_SPECIFIER.test(specifier) &&
     !specifier.startsWith('node:') &&
-    !BUILTINS.has(specifier.split('/')[0] ?? '')
+    !BUILTINS.has(String(specifier.split('/')[0]))
   );
 }
 
@@ -172,23 +172,31 @@ function packageResult(
   return source === undefined ? { kind: 'package', name } : { kind: 'package', name, path: source };
 }
 
+function packageOrIgnored(
+  resolver: ModuleResolver,
+  specifier: string,
+  containingFile: string,
+): ModuleResolution {
+  return isPackageSpecifier(specifier)
+    ? packageResult(resolver, specifier, containingFile)
+    : IGNORED;
+}
+
 export function resolveModuleSpecifier(
   written: string,
   containingFile: string,
   options: ResolveOptions = {},
 ): ModuleResolution {
-  const aliases = options.aliases ?? [];
-  const specifier = aliasedSpecifier(aliases, written);
+  const specifier = aliasedSpecifier(options.aliases ?? [], written);
   const resolver = resolverFor(path.dirname(containingFile));
   const isPattern = resolver.pathPatterns.some((matches) => matches(specifier));
-  const isLocal = specifier.startsWith('.') || path.isAbsolute(specifier);
-  const mayBeProjectFile = isLocal || isPattern || resolver.hasBaseUrl;
+  const isOwnPath = specifier.startsWith('.') || path.isAbsolute(specifier) || isPattern;
+  const mayBeProjectFile = isOwnPath || resolver.hasBaseUrl;
   const file = mayBeProjectFile ? projectModule(resolver, specifier, containingFile) : undefined;
   if (file !== undefined) {
     return { kind: 'file', path: file };
   }
-  const isPackage = !isLocal && !isPattern && isPackageSpecifier(specifier);
-  return isPackage ? packageResult(resolver, specifier, containingFile) : IGNORED;
+  return isOwnPath ? IGNORED : packageOrIgnored(resolver, specifier, containingFile);
 }
 
 function followedFilesOf(

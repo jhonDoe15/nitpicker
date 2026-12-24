@@ -81,16 +81,20 @@ const GLOBAL_VALUES = new Map<string, number | undefined>([
   ['Infinity', Number.POSITIVE_INFINITY],
 ]);
 
+function decidesAlone(operator: TSESTree.LogicalExpression['operator'], left: Value): boolean {
+  return (
+    (operator === '&&' && !truthy(left)) ||
+    (operator === '||' && truthy(left)) ||
+    (operator === '??' && !isNullish(left))
+  );
+}
+
 function foldLogical(node: TSESTree.LogicalExpression, depth: number): Folded {
   const left = fold(node.left, depth);
   if (left === UNKNOWN) {
     return UNKNOWN;
   }
-  const decided =
-    (node.operator === '&&' && !truthy(left)) ||
-    (node.operator === '||' && truthy(left)) ||
-    (node.operator === '??' && left !== null && left !== undefined);
-  return decided ? left : fold(node.right, depth);
+  return decidesAlone(node.operator, left) ? left : fold(node.right, depth);
 }
 
 function foldBinary(node: TSESTree.BinaryExpression, depth: number): Folded {
@@ -131,39 +135,16 @@ function foldTemplate(node: TSESTree.TemplateLiteral): Folded {
   return node.expressions.length === 0 ? node.quasis[0]?.value.cooked : UNKNOWN;
 }
 
-const FOLDERS = new Map<string, (node: TSESTree.Node, depth: number) => Folded>([
-  [
-    AST_NODE_TYPES.Literal,
-    (node) => (node.type === AST_NODE_TYPES.Literal ? foldLiteral(node) : UNKNOWN),
-  ],
-  [
-    AST_NODE_TYPES.Identifier,
-    (node) => (node.type === AST_NODE_TYPES.Identifier ? foldIdentifier(node) : UNKNOWN),
-  ],
-  [
-    AST_NODE_TYPES.TemplateLiteral,
-    (node) => (node.type === AST_NODE_TYPES.TemplateLiteral ? foldTemplate(node) : UNKNOWN),
-  ],
-  [
-    AST_NODE_TYPES.UnaryExpression,
-    (node, depth) =>
-      node.type === AST_NODE_TYPES.UnaryExpression ? foldUnary(node, depth) : UNKNOWN,
-  ],
-  [
-    AST_NODE_TYPES.BinaryExpression,
-    (node, depth) =>
-      node.type === AST_NODE_TYPES.BinaryExpression ? foldBinary(node, depth) : UNKNOWN,
-  ],
-  [
-    AST_NODE_TYPES.LogicalExpression,
-    (node, depth) =>
-      node.type === AST_NODE_TYPES.LogicalExpression ? foldLogical(node, depth) : UNKNOWN,
-  ],
-  [
-    AST_NODE_TYPES.ConditionalExpression,
-    (node, depth) =>
-      node.type === AST_NODE_TYPES.ConditionalExpression ? foldConditional(node, depth) : UNKNOWN,
-  ],
+type Folder = { bivariant(node: TSESTree.Node, depth: number): Folded }['bivariant'];
+
+const FOLDERS = new Map<string, Folder>([
+  [AST_NODE_TYPES.Literal, foldLiteral],
+  [AST_NODE_TYPES.Identifier, foldIdentifier],
+  [AST_NODE_TYPES.TemplateLiteral, foldTemplate],
+  [AST_NODE_TYPES.UnaryExpression, foldUnary],
+  [AST_NODE_TYPES.BinaryExpression, foldBinary],
+  [AST_NODE_TYPES.LogicalExpression, foldLogical],
+  [AST_NODE_TYPES.ConditionalExpression, foldConditional],
 ]);
 
 function fold(node: TSESTree.Node | undefined, depth = 0): Folded {

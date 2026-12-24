@@ -1,8 +1,5 @@
-import { lineAt as untypedLineAt } from '../../../../../shared/conventions/lines.mts';
-import {
-  blankLiterals as untypedBlankLiterals,
-  packageOf as untypedPackageOf,
-} from '../java-sources.mts';
+import { lineAt } from '../../../../../shared/conventions/lines.mts';
+import { blankLiterals, packageOf } from '../java-sources.mts';
 import { supertypesOf } from '../test-only/scanned-subtypes.mts';
 
 export type DeclaredType = {
@@ -25,10 +22,16 @@ export type ParsedSource = {
 
 type Block = 'top' | 'type' | 'interface' | 'body';
 
-const lineAt: (text: string, index: number) => number = untypedLineAt;
-const blankLiterals: (text: string) => string = untypedBlankLiterals;
-const packageOf: (text: string) => string = untypedPackageOf;
+type Segment = { readonly segment: string; readonly index: number };
 
+type Scan = {
+  readonly text: string;
+  readonly stack: Block[];
+  readonly types: DeclaredType[];
+  readonly signatures: Set<string>;
+};
+
+const INTERFACE = 'interface';
 const BOUNDARY = /[{};]/gu;
 const ARGUMENTS = /@[\w$.]+\s*\([^()]*\)/gu;
 const SPACES = /\s+/gu;
@@ -39,12 +42,12 @@ const EXPOSING = /(?<![\w$])(?:public|protected)(?![\w$])/u;
 const IMPORT = /^\s*import\s+(?:static\s+)?([\w$.]+)/gmu;
 const MARKERS = 'Override|Deprecated|SuppressWarnings|FunctionalInterface|SafeVarargs';
 const ANNOTATION = new RegExp(String.raw`@(?!(?:${MARKERS}|Nullable|NonNull)\b)\s*[A-Za-z_$]`, 'u');
-const ACCESSOR = String.raw`(?:get|is)[A-Z]\w*\s*\(\s*\)`;
-const RESULT = String.raw`(?:final\s+)?(?!static\b)[\w$.<>,?\[\] ]+?`;
-const BEAN = new RegExp(String.raw`(?<![\w$])public\s+${RESULT}\s+${ACCESSOR}`, 'u');
+const ACCESSOR = String.raw`(?:get|is)[A-Z]\w* ?\( ?\)`;
+const RESULT = String.raw`(?:final )?(?!static\b)[\w$.<>,?\[\] ]+?`;
+const BEAN = new RegExp(String.raw`(?<![\w$])public ${RESULT} ${ACCESSOR}`, 'u');
 const PUBLIC_FIELD =
-  /(?<![\w$])public\s+(?!(?:static|abstract|class|interface|enum|record)\b)[^(){};=]+[;=]/u;
-const RECORD = /(?<![\w$.])record\s+[A-Za-z_$][\w$]*\s*[<(]/u;
+  /(?<![\w$])public (?!(?:static|abstract|class|interface|enum|record)\b)[^(){};=]+[;=]/u;
+const RECORD = /(?<![\w$.])record [A-Za-z_$][\w$]* ?[<(]/u;
 const MAIN = /(?<![\w$.])void\s+main\s*\(/u;
 const WORD = /[A-Za-z_$][\w$]*/gu;
 
@@ -52,7 +55,7 @@ export function wordsIn(text: string): string[] {
   return text.match(WORD) ?? [];
 }
 
-function segmentsOf(text: string): { readonly segment: string; readonly index: number }[] {
+function segmentsOf(text: string): Segment[] {
   let start = 0;
   return [...text.matchAll(BOUNDARY)].map((match) => {
     const index = start;
@@ -61,47 +64,63 @@ function segmentsOf(text: string): { readonly segment: string; readonly index: n
   });
 }
 
-function blockOf(header: RegExpExecArray | null): Block {
-  if (header === null) {
+function blockOf(header: RegExpExecArray | undefined): Block {
+  if (header === undefined) {
     return 'body';
   }
-  return header[1]?.endsWith('interface') === true ? 'interface' : 'type';
+  return header[1]?.endsWith(INTERFACE) === true ? INTERFACE : 'type';
 }
 
 function isSignature(text: string, enclosing: Block, isType: boolean): boolean {
   if (enclosing === 'body' || PRIVATE.test(text)) {
     return false;
   }
-  return enclosing === 'interface' || isType || EXPOSING.test(text);
+  return enclosing === INTERFACE || isType || EXPOSING.test(text);
+}
+
+function declaredType(
+  text: string,
+  { segment, index }: Segment,
+  header: RegExpExecArray,
+): DeclaredType {
+  return {
+    name: header[2] ?? '',
+    line: lineAt(text, index + header.index),
+    isPublic: PUBLIC.test(segment.slice(0, header.index)),
+    supertypes: supertypesOf(segment.slice(header.index)),
+  };
+}
+
+function signatureWords(segment: string): string[] {
+  return wordsIn(segment.replace(ARGUMENTS, ' ').split('=')[0] ?? '');
+}
+
+function scanSegment({ text, stack, types, signatures }: Scan, part: Segment): void {
+  const { segment } = part;
+  const enclosing = stack.at(-1) ?? 'top';
+  const header = segment.endsWith('{') ? (TYPE_HEADER.exec(segment) ?? undefined) : undefined;
+  if (header !== undefined && enclosing === 'top') {
+    types.push(declaredType(text, part, header));
+  }
+  if (isSignature(segment, enclosing, header !== undefined)) {
+    for (const word of signatureWords(segment)) {
+      signatures.add(word);
+    }
+  }
+  if (segment.endsWith('{')) {
+    stack.push(enclosing === 'body' ? 'body' : blockOf(header));
+  } else if (segment.endsWith('}')) {
+    stack.pop();
+  }
 }
 
 export function parseSource(raw: string): ParsedSource {
   const text = blankLiterals(raw);
-  const stack: Block[] = ['top'];
-  const types: DeclaredType[] = [];
-  const signatures = new Set<string>();
-  for (const { segment, index } of segmentsOf(text)) {
-    const enclosing = stack.at(-1) ?? 'top';
-    const header = segment.endsWith('{') ? TYPE_HEADER.exec(segment) : null;
-    if (header !== null && enclosing === 'top') {
-      types.push({
-        name: header[2] ?? '',
-        line: lineAt(text, index + header.index),
-        isPublic: PUBLIC.test(segment.slice(0, header.index)),
-        supertypes: supertypesOf(segment.slice(header.index)),
-      });
-    }
-    if (isSignature(segment, enclosing, header !== null)) {
-      for (const word of wordsIn(segment.replace(ARGUMENTS, ' ').split('=')[0] ?? '')) {
-        signatures.add(word);
-      }
-    }
-    if (segment.endsWith('{')) {
-      stack.push(enclosing === 'body' ? 'body' : blockOf(header));
-    } else if (segment.endsWith('}')) {
-      stack.pop();
-    }
+  const scan: Scan = { text, stack: ['top'], types: [], signatures: new Set<string>() };
+  for (const part of segmentsOf(text)) {
+    scanSegment(scan, part);
   }
+  const { types, signatures } = scan;
   const spaced = text.replace(SPACES, ' ');
   return {
     packageName: packageOf(text),

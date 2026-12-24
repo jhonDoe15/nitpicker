@@ -33,22 +33,36 @@ function logMember(node: TSESTree.Node): boolean {
   );
 }
 
+function soleExpression(
+  body: TSESTree.BlockStatement | TSESTree.Expression,
+): TSESTree.Node | undefined {
+  const statements = body.type === AST_NODE_TYPES.BlockStatement ? body.body : [body];
+  const [only] = statements;
+  if (statements.length !== 1) {
+    return undefined;
+  }
+  return only?.type === AST_NODE_TYPES.ExpressionStatement ? only.expression : only;
+}
+
+function forwardsToLog(node: TSESTree.Node | undefined, name: string): boolean {
+  return (
+    node?.type === AST_NODE_TYPES.CallExpression &&
+    logMember(node.callee) &&
+    node.arguments.length === 1 &&
+    node.arguments[0]?.type === AST_NODE_TYPES.Identifier &&
+    node.arguments[0].name === name
+  );
+}
+
 function isPlainLogFunction(node: TSESTree.Node): boolean {
-  if (!isFunctionNode(node) || node.params.length > 1 || node.async || node.generator) {
+  if (!isFunctionNode(node) || node.async || node.generator) {
     return false;
   }
   const [param] = node.params;
-  const body = node.body.type === AST_NODE_TYPES.BlockStatement ? node.body.body : [node.body];
-  const [only] = body;
-  const call = only?.type === AST_NODE_TYPES.ExpressionStatement ? only.expression : only;
   return (
-    body.length === 1 &&
+    node.params.length === 1 &&
     param?.type === AST_NODE_TYPES.Identifier &&
-    call?.type === AST_NODE_TYPES.CallExpression &&
-    logMember(call.callee) &&
-    call.arguments.length === 1 &&
-    call.arguments[0]?.type === AST_NODE_TYPES.Identifier &&
-    call.arguments[0].name === param.name
+    forwardsToLog(soleExpression(node.body), param.name)
   );
 }
 
@@ -62,10 +76,13 @@ function levelsText(
   array: TSESTree.ArrayExpression,
   levels: ReadonlySet<string>,
 ) {
-  const kept = array.elements.filter(
-    (element) => !levels.has(stringOf(element ?? undefined) ?? ''),
-  );
-  return kept.map((element) => context.sourceCode.getText(element ?? array)).join(', ');
+  return array.elements
+    .flatMap((element) =>
+      element !== null && !levels.has(String(stringOf(element)))
+        ? [context.sourceCode.getText(element)]
+        : [],
+    )
+    .join(', ');
 }
 
 function typeormArray(context: Context, array: TSESTree.ArrayExpression): string | undefined {
@@ -143,7 +160,10 @@ export function prismaLog(context: Context, value: TSESTree.Node): FixPlan | und
   if (verdicts.includes('unknown')) {
     return undefined;
   }
-  const kept = value.elements.filter((_, index) => verdicts[index] === 'kept');
-  const text = kept.map((element) => context.sourceCode.getText(element ?? value)).join(', ');
+  const text = value.elements
+    .flatMap((element, index) =>
+      element !== null && verdicts[index] === 'kept' ? [context.sourceCode.getText(element)] : [],
+    )
+    .join(', ');
   return replacingValue(context, value, `[${text}]`);
 }

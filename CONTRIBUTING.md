@@ -281,7 +281,10 @@ npm run check
 The tests and the self-gate need the engine binary in `engine/target/release/` (or `NITPICKER_ENGINE` set to its
 path), built with the Rust toolchain that `engine/rust-toolchain.toml` names (turning off link-time optimisation, as
 above, builds it several times faster than the release profile does): without it, the steps that run on the engine report
-an engine notice instead of their findings, and the tests that expect those findings fail or skip. The `typescript`
+an engine notice instead of their findings, and the tests that expect those findings fail or skip. Many tests pass
+their own environment and look only in `engine/bin/<platform>-<arch>/` and `engine/target/release/`, so
+`NITPICKER_ENGINE` or a debug build alone is not enough for them. A test run warns before and after its results when it
+finds no binary there, or one older than a file it was built from (`scripts/test-engine/`). The `typescript`
 workflow builds it once per run in its `engine` job. The shipped binaries are built with the `dist` profile of
 `engine/Cargo.toml` (thin LTO), which `engine-binaries.yml` uses because fat LTO takes about three times as long.
 
@@ -350,14 +353,18 @@ CI (the `typescript` workflow) runs:
 GitHub does not start a pull request run while the pull request has a merge conflict, so resolve it
 before adding the label.
 
-The Go programs (`languages/go/inspect`, `languages/go/lint`) and the Python rules and fixers
-(`languages/python`) are projects of their own, each with its preset in a `nitpicker.config.json`.
-The `self-gate-helpers` jobs run nitpicker inside each folder that the change touches, held to the
-changed code, with mutation testing off, and the required `self-gate` check needs them. A folder
-is checked once the base of the run has its config. A changed line in a Python rule needs a
-`unittest` test under `languages/python/tests`: the end-to-end tests do not count as its coverage. To run one
-locally: `cd languages/python && node ../../core/cli.mts --base origin/integration`. The Java
-helpers (`languages/java/gradle`) have no build of their own yet and are not checked (#5109).
+The Go programs (`languages/go/inspect`, `languages/go/lint`), the Python rules and fixers
+(`languages/python`) and the Java helpers (`languages/java`, the sources under `gradle/`) are
+projects of their own, each with its preset in a `nitpicker.config.json`. The `self-gate-helpers`
+jobs run nitpicker inside each folder that the change touches, held to the changed code, with
+mutation testing off, and the required `self-gate` check needs them. A folder is checked once the
+base of the run has its config. A changed line in a Python rule needs a `unittest` test under
+`languages/python/tests`, and one in a Java helper a JUnit test under
+`languages/java/helper-tests`: the end-to-end
+tests do not count as coverage. To run one locally:
+`cd languages/python && node ../../core/cli.mts --base origin/integration`.
+`languages/java/build.gradle` compiles the helpers against the tool versions pinned in
+`gradle/nitpicker.init.gradle`.
 
 The self-gate runs the pull request's own code and workflow, so changes to `.github/workflows/`,
 `core/`, `package.json` and `nitpicker.config.json` need a careful review whatever the gate says.
@@ -378,12 +385,15 @@ or finish adds nothing, and a local `npm run check` has none of these counts, so
 branches that CI knows are run. The required `self-gate` check also fails
 when `self-gate-tests` failed. Mutation testing stays off until it fits a CI budget (#2375, #2376).
 
-The gate above judges only what a change adds. The `keep-clean` job, on each push to `integration`,
+The gate above judges only what a change adds. The `keep-clean` workflow, on pushes to `integration`,
 checks the whole checkout with `--all` and fails on a finding outside the folders that
 [`scripts/keep-clean/clean-areas.json`](scripts/keep-clean/clean-areas.json) lists as not yet clean.
 `notYetClean` and `pendingRules` only shrink: remove an entry in the change that clears it, and add a
 folder to `coverageClean` once its coverage and CRAP findings are gone (`dir/` is a folder with its
 subfolders, `dir/*` its own files). Its report is kept as the `keep-clean-report` artifact.
+It is a workflow of its own because a newer push must not cancel it: it finishes the run it started
+and then takes the newest push. Its run has no test results, so coverage and CRAP are off there and
+`coverageClean` has to stay empty until #5477 is done.
 
 ### Which tests a pull request runs
 

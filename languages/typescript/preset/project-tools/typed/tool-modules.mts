@@ -20,7 +20,7 @@ type ToolFunction = (...args: unknown[]) => unknown;
 const resolveTool: (
   tool: string,
   options: { readonly bin: string; readonly packageRoot?: string },
-) => { readonly binPath: string | undefined } = untypedResolveTool;
+) => { readonly binPath: string } = untypedResolveTool;
 
 function isFunction(value: unknown): value is ToolFunction {
   return typeof value === 'function';
@@ -28,9 +28,6 @@ function isFunction(value: unknown): value is ToolFunction {
 
 export async function importToolFile(tool: string, bin: string): Promise<unknown> {
   const { binPath } = resolveTool(tool, { bin });
-  if (binPath === undefined) {
-    throw new Error(`${bin} of ${tool} cannot be resolved`);
-  }
   const loaded: unknown = await import(pathToFileURL(binPath).href);
   return loaded;
 }

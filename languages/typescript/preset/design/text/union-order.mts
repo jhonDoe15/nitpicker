@@ -81,12 +81,9 @@ function appendTo(frame: Frame, piece: string): void {
   }
 }
 
-function close(reading: Reading, closer: string): void {
-  const frame = reading.frames.pop();
+function close(reading: Reading, frame: Frame, closer: string): void {
+  reading.frames.pop();
   const parent = reading.frames.at(-1);
-  if (frame === undefined) {
-    return;
-  }
   if (parent === undefined) {
     reading.output += pieceOf(frame, closer);
   } else {
@@ -123,7 +120,7 @@ function levelStep(reading: Reading, frame: LevelFrame, place: Place): number {
   const char = text.charAt(index);
   const [quoted] = QUOTED[char]?.exec(text.slice(index)) ?? [];
   if (CLOSERS.includes(char)) {
-    close(reading, char);
+    close(reading, frame, char);
     return index + 1;
   }
   if (char === TEMPLATE_QUOTE || OPENERS.includes(char)) {
@@ -142,7 +139,7 @@ function levelStep(reading: Reading, frame: LevelFrame, place: Place): number {
 function writtenStep(reading: Reading, frame: TemplateFrame, { text, index }: Place): number {
   const char = text.charAt(index);
   if (char === TEMPLATE_QUOTE) {
-    close(reading, char);
+    close(reading, frame, char);
     return index + 1;
   }
   if (text.startsWith(SUBSTITUTION, index)) {

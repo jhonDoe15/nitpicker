@@ -87,6 +87,13 @@ function memberNames(callee: TSESTree.Node): (string | undefined)[] {
     .toReversed();
 }
 
+function shapeOfRoot(root: string): typeof SUITE | 'case' | undefined {
+  if (SUITE_NAMES.has(root)) {
+    return SUITE;
+  }
+  return CASE_NAMES.has(root) ? 'case' : undefined;
+}
+
 function testCallShape(node: TSESTree.Node): typeof SUITE | 'case' | undefined {
   if (node.type !== AST_NODE_TYPES.CallExpression) {
     return undefined;
@@ -98,18 +105,20 @@ function testCallShape(node: TSESTree.Node): typeof SUITE | 'case' | undefined {
   if (!modifiers.every((name) => name !== undefined && MODIFIERS.has(name))) {
     return undefined;
   }
-  if (isPlaywrightSuite || SUITE_NAMES.has(root)) {
-    return SUITE;
-  }
-  return CASE_NAMES.has(root) ? 'case' : undefined;
+  return isPlaywrightSuite ? SUITE : shapeOfRoot(root);
+}
+
+function requireArgument(init: TSESTree.Node | undefined): TSESTree.Node | undefined {
+  return init?.type === AST_NODE_TYPES.CallExpression &&
+    init.callee.type === AST_NODE_TYPES.Identifier &&
+    init.callee.name === 'require'
+    ? init.arguments[0]
+    : undefined;
 }
 
 function isRequireOfTestModule(init: TSESTree.Node | undefined): boolean {
-  const first = init?.type === AST_NODE_TYPES.CallExpression ? init.arguments[0] : undefined;
+  const first = requireArgument(init);
   return (
-    init?.type === AST_NODE_TYPES.CallExpression &&
-    init.callee.type === AST_NODE_TYPES.Identifier &&
-    init.callee.name === 'require' &&
     first?.type === AST_NODE_TYPES.Literal &&
     typeof first.value === 'string' &&
     TEST_MODULES.has(first.value)
@@ -150,10 +159,15 @@ function extensionOf(context: Context, { variable, depth }: Binding): Binding | 
   return next === undefined ? undefined : bindingOf(context, next, depth + 1);
 }
 
+function originOf(context: Context, start: Binding): Binding {
+  return chainOf(start, (binding) => extensionOf(context, binding)).reduce(
+    (_, binding) => binding,
+    start,
+  );
+}
+
 function isTestBinding(context: Context, identifier: TSESTree.Identifier): boolean {
-  const { identifier: last, variable } =
-    chainOf(bindingOf(context, identifier, 0), (binding) => extensionOf(context, binding)).at(-1) ??
-    bindingOf(context, identifier, 0);
+  const { identifier: last, variable } = originOf(context, bindingOf(context, identifier, 0));
   const definition = variable?.defs[0];
   if (definition === undefined) {
     return CASE_NAMES.has(last.name);

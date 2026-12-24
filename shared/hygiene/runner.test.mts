@@ -200,12 +200,29 @@ describe('createHygieneAnalyzers', () => {
     expect(argumentsOf('head').slice(-2)).toEqual(['--baseline-root', '/base']);
     expect(argumentsOf('base')).not.toContain('--baseline-root');
   });
+
+  it('hands the live project root to the head run when test layers are set', () => {
+    const [analyzer] = createHygieneAnalyzers('/tool/core/cli.mjs');
+    const argumentsOf = (snapshot: string) =>
+      analyzer?.createInvocation({
+        projectRoot: '/side',
+        toolRoot: '/tool',
+        snapshot,
+        liveProjectRoot: '/live',
+      }).args ?? [];
+
+    vi.stubEnv('NITPICKER_TEST_LAYERS', 'layers');
+    expect(argumentsOf('head').slice(-2)).toEqual(['--live-root', '/live']);
+    expect(argumentsOf('base')).not.toContain('--live-root');
+    vi.unstubAllEnvs();
+  });
 });
 
 describe('the hygiene configuration hash', () => {
   it('covers every module the runner loads', () => {
     expect(configurationFiles()).toEqual([
       'conventions/lines.mts',
+      'conventions/read-inside.mts',
       'engine/engine-binary.mts',
       'engine/engine-environment.config.mts',
       'engine/engine-run.mts',
@@ -226,6 +243,8 @@ describe('the hygiene configuration hash', () => {
       'hygiene/java-lint/everywhere-findings.mts',
       'hygiene/java-lint/pmd-suppressions.mts',
       'hygiene/java-lint/xml-files.mts',
+      'hygiene/layers/end-to-end-only.mts',
+      'hygiene/layers/layer-reports.mts',
       'hygiene/limits/classes/declarations.mts',
       'hygiene/limits/classes/field-facts.mts',
       'hygiene/limits/classes/go-structs.mts',
@@ -280,6 +299,9 @@ describe('the hygiene configuration hash', () => {
       'hygiene/schema/statements/sql-statements.mts',
       'hygiene/schema/statements/sql-tokens.mts',
       'hygiene/tracked-files.mts',
+      'ingest/paths/report-path.mts',
+      'ingest/report-records.mts',
+      'ingest/typed/xml-types.mts',
       'jsonc/jsonc.mts',
       'languages/presets.mts',
       'lists/items.mjs',

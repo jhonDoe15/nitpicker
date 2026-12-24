@@ -77,6 +77,8 @@ const TYPESCRIPT_AND_JAVA: LanguageColumns = {
   rust: false,
 };
 
+const RUST_DESIGN_RULES = new Set<string>([DESIGN_RULE_IDS.repeatedPolicyDecision]);
+
 const TYPESCRIPT_ONLY: LanguageColumns = { ...MODEL_LANGUAGES, java: false, rust: false };
 
 const OWN_LANGUAGE_COLUMNS: Readonly<Record<string, LanguageColumns>> = {
@@ -97,7 +99,7 @@ export const DESIGN_RULE_LANGUAGES: Readonly<Record<string, LanguageColumns>> = 
       python: true,
       kotlin: true,
       go: GO_DESIGN_RULES.has(rule),
-      rust: false,
+      rust: RUST_DESIGN_RULES.has(rule),
     },
   ]),
 );

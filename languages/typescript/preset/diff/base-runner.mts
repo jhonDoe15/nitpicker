@@ -76,7 +76,7 @@ function runnerName(runner: string | undefined): string {
 }
 
 function runnerPackage(runner: string | undefined): string {
-  return (runner === undefined ? undefined : runnerPackages[runner]) ?? 'undefined';
+  return String(runnerPackages[String(runner)]);
 }
 
 function missingRunnerNotice(
