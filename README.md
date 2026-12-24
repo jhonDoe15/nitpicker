@@ -114,14 +114,21 @@ attached to the [latest release](https://github.com/jhonDoe15/nitpicker/releases
 ```sh
 npm install --save-dev typescript @types/node \
   https://github.com/jhonDoe15/nitpicker/releases/download/v0.1.0-rc.5/nitpicker-0.1.0-rc.5.tgz
-npx nitpicker init
-npx nitpicker
+npx nitpicker init   # writes the config and names anything still missing
+npx nitpicker        # checks your change against the commit your branch started from
+```
+
+In a project without a `package.json`, run the same tarball through `npx`, and leave out
+`init` to check a change:
+
+```sh
+npx --yes https://github.com/jhonDoe15/nitpicker/releases/download/v0.1.0-rc.5/nitpicker-0.1.0-rc.5.tgz init
 ```
 
 `init` detects the language, build tool, test runner and package manager, writes
 `nitpicker.config.json`, and prints what is left to install and the agent skill to add. `--agents-md`
 also appends the [agent snippet](docs/agents-snippet.md) to `AGENTS.md`, and `--ci github` writes a
-GitHub Actions workflow. The last command checks your change against the branch it started from.
+GitHub Actions workflow.
 
 [Compatibility](docs/compatibility.md) lists the operating systems, runtimes (Deno too), build tools
 and test runners CI tests, with their versions. [Worked examples](docs/examples.md) shows the

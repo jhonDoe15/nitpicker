@@ -1,14 +1,10 @@
 # Go preset
 
-Status: slices GO1 (ticket #414), GO5 (ticket #418) and GO7 (ticket #433) implemented, the first
-four parts of slice GO2 (#415): staticcheck, errcheck, modernize, the extra `golang.org/x/tools`
-passes, gosec, revive and the first catalog linters, and slice GO3 (#416): nitpicker's own rules
-for errors, concurrency, package state, design and I/O. The remaining slices are listed under
-[Remaining slices](#remaining-slices).
-
-The Go preset gates a Go module (`go.mod` at the project root) with the same differential gate as
-the other presets: run the tools on the merge base and on head, turn each report into findings,
-and fail only on new enforceable findings.
+The Go preset checks a Go module (`go.mod` at the project root) and fails a change only for the
+problems it adds. It runs `go vet`, a set of linters, the tests and
+[nitpicker's own rules](#own-rules) for errors, concurrency, package state, design and I/O on the commit
+your branch started from and on your change, and compares the two reports. What is done and what is
+still to come is under [Remaining slices](#remaining-slices).
 
 Go already settles more than most languages: gofmt fixes the layout, the compiler rejects unused
 imports and variables, and `go vet` ships with the toolchain. A condition must be a `bool`, so
