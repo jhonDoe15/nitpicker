@@ -73,7 +73,7 @@ export async function runCoverage(
   const run = await runTests(options);
   if (run.failed) {
     await rm(path.join(options.projectRoot, COVERAGE_REPORT_PATH), { force: true });
-    const mockPin = await mockPinVerdict(options, run, output);
+    const mockPin = await mockPinVerdict(options, run, { output });
     return coverageFailureFindings(options, run, { mockPin });
   }
   if (run.report.numTotalTests === 0) {

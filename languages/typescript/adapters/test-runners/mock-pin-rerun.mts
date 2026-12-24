@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { messageOf } from '../../../../shared/values/readers.mts';
 import { runProjectTests } from './run-project-tests.mts';
 import { RUNNER_NAMES } from '../../preset/test-runner/runners.mts';
 import type { TestOptions, TestReport, TestRun } from './typed/runner-types.mts';
@@ -10,6 +11,7 @@ type Rerun = {
   readonly options: TestOptions;
   readonly files: readonly string[];
   readonly output: TextOutput;
+  readonly runTests: (options: TestOptions) => Promise<TestRun>;
 };
 
 const PINNING_RUNNERS: ReadonlySet<string> = new Set([RUNNER_NAMES.vitest, RUNNER_NAMES.jest]);
@@ -61,20 +63,16 @@ function note(output: TextOutput, text: string): void {
   output.write(`nitpicker: restoreMocks check: ${text}\n`);
 }
 
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 async function rerunOnce(
-  { options, files, output }: Rerun,
+  { options, files, output, runTests }: Rerun,
   withoutMockPin: boolean,
 ): Promise<TestRun | undefined> {
   try {
-    return await runProjectTests({ ...options, rerun: { files, withoutMockPin } });
+    return await runTests({ ...options, rerun: { files, withoutMockPin } });
   } catch (error) {
     note(
       output,
-      `the rerun ${withoutMockPin ? 'without' : 'with'} the pin did not finish: ${errorText(error)}`,
+      `the rerun ${withoutMockPin ? 'without' : 'with'} the pin did not finish: ${messageOf(error)}`,
     );
     return undefined;
   }
@@ -106,13 +104,13 @@ function filesToRerun(options: TestOptions, run: TestRun, output: TextOutput): s
 export async function mockPinVerdict(
   options: TestOptions,
   run: TestRun,
-  output: TextOutput,
+  { output, runTests = runProjectTests }: Pick<Rerun, 'output'> & Partial<Pick<Rerun, 'runTests'>>,
 ): Promise<RerunVerdict> {
   const files = filesToRerun(options, run, output);
   if (files.length === 0) {
     return NO_RERUN_VERDICT;
   }
-  const rerun = { options, files, output };
+  const rerun = { options, files, output, runTests };
   const started = Date.now();
   const control = await rerunOnce(rerun, false);
   return control === undefined

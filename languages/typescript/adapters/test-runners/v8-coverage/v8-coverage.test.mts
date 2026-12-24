@@ -2,8 +2,9 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { stripTypeScriptTypes } from 'node:module';
 import { describe, expect, it } from 'vitest';
-import { writeV8Coverage } from './v8-coverage.mts';
+import { coverageOfFile, writeV8Coverage } from './v8-coverage.mts';
 import { fieldAt } from '../../../../../scripts/json/fields.mts';
 import { fieldOf, fieldsOf, parseJson } from '../../../../../shared/values/readers.mts';
 import type { FunctionCoverage } from './executed-script.mts';
@@ -189,5 +190,68 @@ describe('V8 coverage as istanbul coverage', () => {
 
     expect(fieldAt(coverage, project.covered, 'b')).toEqual({ 0: [1, 0] });
     expect(fieldAt(coverage, project.covered, 'f')).toEqual({ 0: 1 });
+  });
+});
+
+describe('the coverage converted for one file', () => {
+  it.each([
+    ['the entry of the file', { '/p/a.ts': { s: 1 }, '/p/b.ts': { s: 2 } }, 1],
+    ['the only entry, whatever it is named', { '/p/other.ts': { s: 3 } }, 3],
+  ])('is %s', (_name, data, statements) => {
+    expect(coverageOfFile('/p/a.ts', data)).toStrictEqual({ s: statements, path: '/p/a.ts' });
+  });
+
+  it('is none when several entries name other files', () => {
+    expect(coverageOfFile('/p/a.ts', { '/p/b.ts': {}, '/p/c.ts': {} })).toBeUndefined();
+  });
+});
+
+describe('V8 coverage of scripts it cannot take as written', () => {
+  it('reads a CommonJS source as a script and ignores functions that are no list', async () => {
+    const project = projectWith([1]);
+    const script = path.join(project.root, 'src/tool.cjs');
+    writeFileSync(script, 'with (Math) { module.exports = PI; }\n');
+    writeFileSync(
+      path.join(project.root, 'v8', 'other.json'),
+      JSON.stringify({ result: [{ url: pathToFileURL(script).href }] }),
+    );
+    const outputFile = path.join(project.root, 'out.json');
+
+    await writeV8Coverage({
+      coverageDirectory: path.join(project.root, 'v8'),
+      sourceFiles: [script],
+      outputFile,
+      sourcesDirectory: undefined,
+    });
+
+    expect(fieldAt(parseJson(readFileSync(outputFile, 'utf8')), script, 'path')).toBe(script);
+  });
+
+  it('counts nothing for a file of types whose source map maps no code', async () => {
+    const project = projectWith([]);
+    const types = path.join(project.root, 'src/types.ts');
+    const source = 'export type Name = string;\n';
+    writeFileSync(types, source);
+    const url = pathToFileURL(types).href;
+    writeFileSync(
+      path.join(project.root, 'v8', 'mapped.json'),
+      JSON.stringify({
+        result: [{ url, functions: mockedScript(types).functions }],
+        'source-map-cache': { [url]: { data: { mappings: '', sources: [] } } },
+      }),
+    );
+    const sources = path.join(project.root, 'sources');
+    mkdirSync(sources);
+    writeFileSync(path.join(sources, 'ran.json'), JSON.stringify({ url, source: ';' }));
+    const outputFile = path.join(project.root, 'out.json');
+
+    await writeV8Coverage({
+      coverageDirectory: path.join(project.root, 'v8'),
+      sourceFiles: [types],
+      outputFile,
+      sourcesDirectory: sources,
+    });
+
+    expect(fieldAt(parseJson(readFileSync(outputFile, 'utf8')), types, 'b')).toStrictEqual({});
   });
 });

@@ -121,3 +121,19 @@ describe('the nodes of rewritten code that came from the file', () => {
     ).toEqual([true, false]);
   });
 });
+
+describe('a source map with more lines than its code', () => {
+  it('reads the lines past the end from the start of the code', () => {
+    const code = 'x;';
+    const ast = parse(code, { ecmaVersion: 'latest' });
+    const sourceMap: DecodedSourceMap = {
+      version: 3,
+      sources: ['a.ts'],
+      sourcesContent: ['x;'],
+      names: [],
+      mappings: [[], [[0, 0, 0, 0]]],
+    };
+
+    expect(unmappedNodeFilter({ code, ast, sourceMap })(nodeAt(ast, 'body', 0))).toBe(false);
+  });
+});
