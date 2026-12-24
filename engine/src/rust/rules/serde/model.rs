@@ -96,7 +96,7 @@ impl Serde {
                 "struct_item" | "enum_item" => containers.push(container(view, node)),
                 "use_declaration" => {
                     let Some(path) = view.field(node, "argument") else { continue };
-                    let text = view.text(path).replace(" as ", "@");
+                    let text = without_comments(view.text(path)).replace(" as ", "@");
                     imports.extend(brought(&text.split_whitespace().collect::<String>()));
                 }
                 _ => {}
@@ -128,6 +128,19 @@ impl Serde {
             _ => None,
         }
     }
+}
+
+/// The text of a `use` path without its comments, which may hold commas and braces of their own.
+fn without_comments(text: &str) -> String {
+    let mut kept = String::new();
+    let mut rest = text;
+    while let Some(at) = rest.find("//").into_iter().chain(rest.find("/*")).min() {
+        let end = if rest[at..].starts_with("//") { "\n" } else { "*/" };
+        kept.push_str(&rest[..at]);
+        kept.push(' ');
+        rest = rest[at + 2..].split_once(end).map_or("", |(_, after)| after);
+    }
+    kept + rest
 }
 
 /// The names one `use` path brings in, its spaces taken out and ` as ` written `@`: `a::{b, c@d, e::{f}}` brings

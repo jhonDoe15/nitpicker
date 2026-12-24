@@ -162,7 +162,7 @@ fn an_impl_that_does_anything_else_is_left_alone() {
 }
 
 const NESTED: &str = r#"
-use std::{hash::{Hash as Digest, Hasher}, fmt::{self}};
+use std::{hash::{Hash as Digest, /* { */ Hasher}, fmt::{self}};
 use {core::clone::Clone, crate::{traits::{Copy}, other::*}};
 #[derive(PartialEq, Eq)]
 pub struct A(u32);
