@@ -137,6 +137,13 @@ const RULES: readonly RuleText[] = [
     why: 'Compiling costs far more than matching, and no loop is visible where the compile is.',
     allowed: 'Compile it once in a `static` `LazyLock`.',
   },
+  {
+    rule: 'no-uncommitted-transaction',
+    summary:
+      'A transaction (sqlx, tokio-postgres, postgres, rusqlite) that writes and reaches a success exit without `commit()`.',
+    why: 'Dropping a transaction rolls it back, so the function returns success and the writes are gone.',
+    allowed: 'Commit before the success exit, or call `rollback()` where undoing is meant.',
+  },
 ];
 
 export const RUST_PRESET_RULE_IDS: readonly string[] = RULES.filter(

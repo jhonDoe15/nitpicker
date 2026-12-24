@@ -15,5 +15,6 @@
   "rust-rules/no-bypassed-collaborator": ["bug", "maintainability"],
   "rust-rules/no-handwritten-derive": ["simplification"],
   "rust-rules/no-io-in-loop": ["performance", "persistence"],
-  "rust-rules/no-regex-compiled-per-call": ["performance"]
+  "rust-rules/no-regex-compiled-per-call": ["performance"],
+  "rust-rules/no-uncommitted-transaction": ["bug", "persistence"]
 }

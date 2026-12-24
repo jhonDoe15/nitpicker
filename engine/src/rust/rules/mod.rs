@@ -6,6 +6,7 @@ pub mod order;
 pub mod per_item;
 pub mod serde;
 pub mod shape;
+pub mod sql;
 pub mod state;
 pub mod support;
 pub mod temp;
@@ -34,6 +35,7 @@ pub fn all() -> Vec<Box<dyn FileRule>> {
         Box::new(per_item::regex::RegexPerCall::default()),
         Box::new(order::hash::HashOrderOutput),
         Box::new(temp::shared_path::SharedTempPath),
+        Box::new(sql::UncommittedTransaction),
     ]
 }
 
