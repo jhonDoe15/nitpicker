@@ -1,0 +1,4 @@
+{
+  "preset": "go",
+  "disable": ["mutation"]
+}
