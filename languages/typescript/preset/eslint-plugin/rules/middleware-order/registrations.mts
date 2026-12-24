@@ -155,7 +155,7 @@ function inOrder(source: Source, call: TSESTree.Node, home: TSESTree.Node): bool
   return !ancestors.slice(0, end === -1 ? ancestors.length : end).some(isConditional);
 }
 
-function createsApp(init: TSESTree.Node | null, express: ReadonlySet<string>): boolean {
+function createsApp(init: TSESTree.Node | undefined, express: ReadonlySet<string>): boolean {
   if (init?.type !== AST.CallExpression) {
     return false;
   }
@@ -202,7 +202,7 @@ function onlyFollowed(nodes: readonly TSESTree.Node[], name: string): boolean {
   return followed && declared === 1;
 }
 
-function createsRouter(init: TSESTree.Node | null): boolean {
+function createsRouter(init: TSESTree.Node | undefined): boolean {
   if (init?.type !== AST.CallExpression) {
     return false;
   }
@@ -210,15 +210,17 @@ function createsRouter(init: TSESTree.Node | null): boolean {
   return name === 'Router';
 }
 
+function boundTo(bindings: Bindings, module: string): string[] {
+  return [...bindings].filter(([, bound]) => bound === module).map(([name]) => name);
+}
+
 export function apps(source: Source, program: TSESTree.Program, bindings: Bindings): App[] {
   const keys = source.visitorKeys;
-  const boundTo = (module: string): string[] =>
-    [...bindings].filter(([, bound]) => bound === module).map(([name]) => name);
-  const express = new Set(boundTo('express'));
+  const express = new Set(boundTo(bindings, 'express'));
   if (express.size === 0) {
     return [];
   }
-  const parsers = new Set([...express, ...boundTo('body-parser')]);
+  const parsers = new Set([...express, ...boundTo(bindings, 'body-parser')]);
   const nodes = [...childNodes(program, keys)];
   const calls = nodes.filter((node) => node.type === AST.CallExpression);
   const parserElsewhere = calls.some(
@@ -230,7 +232,11 @@ export function apps(source: Source, program: TSESTree.Program, bindings: Bindin
     }
     const home = homeOf(node);
     const { name } = node.id;
-    if (home === undefined || !createsApp(node.init, express) || !onlyFollowed(nodes, name)) {
+    if (
+      home === undefined ||
+      !createsApp(node.init ?? undefined, express) ||
+      !onlyFollowed(nodes, name)
+    ) {
       return [];
     }
     const placed: Placed[] = calls
@@ -243,6 +249,8 @@ export function apps(source: Source, program: TSESTree.Program, bindings: Bindin
       ({ call, step }) => step.kind === 'passed' || inOrder(source, call, home),
     );
     const steps = placed.map(({ step }) => step);
-    return ordered ? [{ router: createsRouter(node.init), parserElsewhere, steps }] : [];
+    return ordered
+      ? [{ router: createsRouter(node.init ?? undefined), parserElsewhere, steps }]
+      : [];
   });
 }

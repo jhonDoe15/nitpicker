@@ -20,10 +20,27 @@ const PLAIN: ReadonlySet<string> = new Set([
   'passport',
 ]);
 const READS = /\breq(?:uest)?\s*\.\s*body\b|\{[^{}]*\bbody\b[^{}]*\}\s*=\s*req(?:uest)?\b/u;
-const PARSES =
-  /\b(?:express|bodyParser)\s*\.\s*(?:json|urlencoded|raw|text)\s*\(|(?:^|[^.\w])(?:json|urlencoded)\s*\(|body-?[pP]arser|[fF]ile-?[uU]pload|multipart|multer|busboy|formidable|raw-body|\.on\(\s*['"]data['"]|\.pipe\(/u;
-const STREAMED =
-  /raw-body|getRawBody|co-body|busboy|formidable|multiparty|for\s+await\s*\([^)]*\breq\b|\breq(?:uest)?\s*\.\s*on\(\s*['"]data|\breq(?:uest)?\s*\.\s*body\s*=[^=]/u;
+const PARSES = new RegExp(
+  [
+    /\b(?:express|bodyParser)\s*\.\s*(?:json|urlencoded|raw|text)\s*\(/u,
+    /(?:^|[^.\w])(?:json|urlencoded)\s*\(/u,
+    /body-?[pP]arser|[fF]ile-?[uU]pload|multipart|multer|busboy|formidable|raw-body/u,
+    /\.on\(\s*['"]data['"]|\.pipe\(/u,
+  ]
+    .map((part) => part.source)
+    .join('|'),
+  'u',
+);
+const STREAMED = new RegExp(
+  [
+    /raw-body|getRawBody|co-body|busboy|formidable|multiparty/u,
+    /for\s+await\s*\([^)]*\breq\b/u,
+    /\breq(?:uest)?\s*\.\s*on\(\s*['"]data|\breq(?:uest)?\s*\.\s*body\s*=[^=]/u,
+  ]
+    .map((part) => part.source)
+    .join('|'),
+  'u',
+);
 const QUOTED = /\/\/[^\n]*|\/\*[\s\S]*?\*\/|'[^'\n]*'|"[^"\n]*"/gu;
 const SERVER_ERROR = /\b500\b|INTERNAL_SERVER_ERROR/u;
 const SELECTS =
@@ -59,11 +76,13 @@ type Pending = { specifier: string; from: string; depth: number };
 function moduleText(specifier: string, from: string, depth: number): string | undefined {
   const texts: string[] = [];
   const pending: Pending[] = [{ specifier, from, depth }];
+  const seen = new Set<string>();
   for (const next of pending) {
     const file = next.specifier.startsWith('.') ? moduleFile(next.specifier, next.from) : undefined;
-    if (file === undefined) {
+    if (file === undefined || seen.has(file)) {
       continue;
     }
+    seen.add(file);
     const text = readFileSync(file, 'utf8');
     const lines = text.split(/\r\n|\r|\n/u);
     texts.push(lines.filter((line) => !line.trimStart().startsWith('//')).join('\n'));
@@ -178,7 +197,9 @@ function textOf(sources: Sources, argument: TSESTree.Node): string | undefined {
   const texts: (string | undefined)[] = [];
   for (const node of pending) {
     if (node.type === AST.ArrayExpression) {
-      pending.push(...node.elements.filter((element) => element !== null));
+      for (const element of node.elements.filter((element) => element !== null)) {
+        pending.push(element);
+      }
     } else {
       texts.push(singleText(sources, node));
     }

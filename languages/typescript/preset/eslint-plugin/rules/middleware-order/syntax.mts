@@ -19,20 +19,24 @@ function isNode(value: unknown): value is TSESTree.Node {
   return typeof value === 'object' && value !== null && 'type' in value;
 }
 
+function childrenOf(node: TSESTree.Node, keys: Keys): TSESTree.Node[] {
+  return (keys[node.type] ?? []).flatMap((key) => {
+    const child: unknown = Reflect.get(node, key);
+    return [child].flat().filter(isNode);
+  });
+}
+
 export function* childNodes(root: TSESTree.Node, keys: Keys): Generator<TSESTree.Node> {
   const pending: TSESTree.Node[] = [root];
   for (const node of pending) {
     yield node;
-    for (const key of keys[node.type] ?? []) {
-      const child: unknown = Reflect.get(node, key);
-      for (const found of [child].flat().filter(isNode)) {
-        pending.push(found);
-      }
+    for (const child of childrenOf(node, keys)) {
+      pending.push(child);
     }
   }
 }
 
-function requiredModule(init: TSESTree.Node | null): string | undefined {
+function requiredModule(init: TSESTree.Node | undefined): string | undefined {
   const chain = [init];
   for (const node of chain) {
     if (node?.type === AST.MemberExpression) {
@@ -69,7 +73,7 @@ function importedBy(statement: TSESTree.Statement, keys: Keys): (readonly [strin
     return [];
   }
   return statement.declarations.flatMap(({ id, init }) => {
-    const module = requiredModule(init);
+    const module = requiredModule(init ?? undefined);
     return module === undefined
       ? []
       : declaredNames(id, keys).map((name) => [name, module] as const);
