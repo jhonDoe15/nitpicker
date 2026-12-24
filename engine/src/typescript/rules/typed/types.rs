@@ -1,6 +1,7 @@
 //! What a typed rule asks the compiler, for the file being linted: the type of a node, the parts of a union,
 //! a property, the owner of a declaration. Answers are kept for the run; the first error of the server ends it.
 use super::offsets::Utf16;
+use crate::typescript::types::ahead::Ahead;
 use crate::typescript::types::nodes::parse_handle;
 use crate::typescript::types::server::{Signature, Symbol, Type};
 use crate::typescript::types::session::Session;
@@ -22,6 +23,7 @@ pub struct Types {
     answers: HashMap<(&'static str, u64), serde_json::Value>,
     files: HashMap<String, FileKind>,
     located: HashMap<(u32, u32), Option<Type>>,
+    ahead: Ahead,
     /// Verdicts a rule keeps for the run, by a key of its own; type ids stay valid for the whole session.
     pub kept: HashMap<String, bool>,
     /// The `Model.init(...)` calls of each model file by model name, so a file is walked once, not per loaded variable.
@@ -57,7 +59,7 @@ impl Types {
     /// The rules' questions against a session that is open already.
     pub fn on(session: Session) -> Types {
         let program = session.files.iter().cloned().collect();
-        Types { session, program, file: String::new(), offsets: Utf16::of(""), apparent: HashMap::new(), parts: HashMap::new(), owners: HashMap::new(), answers: HashMap::new(), files: HashMap::new(), located: HashMap::new(), kept: HashMap::new(), sequelize_inits: HashMap::new(), stores: HashMap::new(), refused: None }
+        Types { session, program, file: String::new(), offsets: Utf16::of(""), apparent: HashMap::new(), parts: HashMap::new(), owners: HashMap::new(), answers: HashMap::new(), files: HashMap::new(), located: HashMap::new(), ahead: Ahead::default(), kept: HashMap::new(), sequelize_inits: HashMap::new(), stores: HashMap::new(), refused: None }
     }
 
     /// The session, for the next project of a shared server.
@@ -76,6 +78,7 @@ impl Types {
         }
         self.file = file;
         self.located.clear();
+        self.ahead.restart();
         self.offsets = Utf16::of(text);
         self.refused = None;
         true
@@ -108,8 +111,12 @@ impl Types {
         let (start, end) = (self.offsets.at(start), self.offsets.at(end));
         let handle = self.session.handle(&file, None, start, end);
         let handle = self.answered(handle)?;
-        let found = self.session.types_at(&[handle]);
-        self.answered(found).pop().flatten()
+        if self.ahead.is_due() {
+            let asked = self.session.types_ahead(&file);
+            self.answered(asked);
+        }
+        let found = self.session.type_at(&handle);
+        self.answered(found)
     }
 
     pub fn apparent(&mut self, kind: &Type) -> Option<Rc<Type>> {

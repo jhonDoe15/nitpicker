@@ -8,8 +8,8 @@ use std::rc::Rc;
 impl Types {
     /// `getTypeAtLocation` of a node the compiler named.
     pub fn type_of(&mut self, handle: &str) -> Option<Type> {
-        let found = self.session.types_at(&[handle.to_string()]);
-        self.answered(found).pop().flatten()
+        let found = self.session.type_at(handle);
+        self.answered(found)
     }
 
     /// `getTypeFromTypeNode`.
