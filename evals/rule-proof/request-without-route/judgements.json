@@ -1,0 +1,94 @@
+{
+  "f094ccb276e6": {
+    "verdict": "true",
+    "reason": "The app has no route at this address. The fix adds it."
+  },
+  "9837ee7a06d6": {
+    "verdict": "true",
+    "reason": "The app has no route at this address. The fix adds it."
+  },
+  "c7d3e587a306": {
+    "verdict": "unrelated",
+    "reason": "Asks for a timeout. It says nothing about whether a route answers."
+  },
+  "377e229c64be": {
+    "verdict": "unrelated",
+    "reason": "A style finding about the promise chain. It says nothing about whether a route answers."
+  },
+  "36ff81cafe91": {
+    "verdict": "unrelated",
+    "reason": "Asks to load data another way. It says nothing about whether a route answers."
+  },
+  "9e9166a637b8": {
+    "verdict": "unrelated",
+    "reason": "Asks for a timeout. It says nothing about whether a route answers."
+  },
+  "3cde0111e34f": {
+    "verdict": "true",
+    "reason": "No route answers a PATCH of one conversation: at this version there is no route file for it, or one that only deletes."
+  },
+  "c96515d6e1b5": {
+    "verdict": "true",
+    "reason": "The app has no route for one conversation, so the delete never reaches the server. The fix adds it."
+  },
+  "103c1f1a552f": {
+    "verdict": "unrelated",
+    "reason": "Asks for a timeout. It says nothing about whether a route answers."
+  },
+  "037eb66c7e4d": {
+    "verdict": "true",
+    "reason": "The app has no route at this address, so saving a template fails. The fix adds it."
+  },
+  "d70028d633cb": {
+    "verdict": "unrelated",
+    "reason": "A style finding about the promise chain. It says nothing about whether a route answers."
+  },
+  "fdb4548faa1b": {
+    "verdict": "unrelated",
+    "reason": "Asks for a timeout. It says nothing about whether a route answers."
+  },
+  "b51ccad323d8": {
+    "verdict": "true",
+    "reason": "The route file of the address exports only GET."
+  },
+  "c77ffc8f12c7": {
+    "verdict": "true",
+    "reason": "The app has tag routes only below a contact. Nothing serves this address."
+  },
+  "80d611e29788": {
+    "verdict": "true",
+    "reason": "The handler is at app/api/auth/admin. Nothing serves /api/admin."
+  },
+  "93b1b5847b03": {
+    "verdict": "true",
+    "reason": "Only the dynamic post route takes this address, and it exports DELETE alone."
+  },
+  "475cba047487": {
+    "verdict": "true",
+    "reason": "Only the dynamic post route takes this address, and it exports DELETE alone."
+  },
+  "5a079ad903e1": {
+    "verdict": "true",
+    "reason": "No route file, rewrite or other server answers the data export."
+  },
+  "75569ee9213f": {
+    "verdict": "true",
+    "reason": "No route file, rewrite or other server answers the account deletion."
+  },
+  "373b81cc4082": {
+    "verdict": "true",
+    "reason": "No route file, rewrite or other server answers the account deletion."
+  },
+  "0eb910cebda1": {
+    "verdict": "true",
+    "reason": "The only Stripe route is the webhook. Nothing serves the checkout address."
+  },
+  "58b2628d5dbc": {
+    "verdict": "true",
+    "reason": "There is a route for the blog list, but none for one post."
+  },
+  "dd07b6c40f45": {
+    "verdict": "true",
+    "reason": "The cart route exports POST and PUT. Deleting is served at /api/cart/delete."
+  }
+}

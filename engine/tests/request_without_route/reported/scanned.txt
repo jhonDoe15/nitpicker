@@ -1,0 +1,48 @@
+=== a_helper_chooses_the_method_by_whether_it_gets_a_body
+--- app/api/pair/route.ts
+export async function POST() { return Response.json({}); }
+--- app/api/health/route.ts
+export async function GET() { return Response.json({}); }
+--- lib/api.ts
+export const api = (path: string, body?: unknown) =>
+  fetch(path, body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) });
+--- lib/calls.ts
+import { api } from './api';
+export const pair = () => api('/api/pair', { code: 1 });
+export const health = () => api('/api/health');
+export const look = () => api('/api/pair'); //~ GET /api/pair
+export const check = () => api('/api/health', {}); //~ POST /api/health
+=== a_desktop_shell_that_only_looks_for_a_free_port
+--- app/api/health/route.ts
+export async function GET() { return Response.json({}); }
+--- electron/main.js
+const http = require('node:http');
+const net = require('node:net');
+net.createServer().listen(0);
+http.get('http://127.0.0.1:3000');
+--- lib/teams.ts
+export const teams = () => fetch('/api/teams'); //~ /api/teams
+=== a_middleware_that_checks_a_password_with_a_library
+--- auth.ts
+import { compare } from 'bcryptjs';
+import { z } from 'zod';
+export const check = (password: string) => compare(z.string().parse(password), '');
+--- middleware.ts
+import { NextResponse } from 'next/server';
+import { check } from './auth';
+export async function middleware(request) {
+  if (!(await check(request.headers.get('authorization')))) return NextResponse.json({}, { status: 401 });
+  return NextResponse.next();
+}
+--- app/api/users/route.ts
+export async function GET() { return Response.json([]); }
+--- lib/teams.ts
+export const teams = () => fetch('/api/teams'); //~ /api/teams
+=== a_setup_file_of_the_tests_that_fills_in_fetch
+--- app/api/users/route.ts
+export async function GET() { return Response.json([]); }
+--- jest.polyfills.cjs
+const undici = require('undici');
+if (!globalThis.fetch) globalThis.fetch = undici.fetch;
+--- lib/teams.ts
+export const teams = () => fetch('/api/teams'); //~ /api/teams

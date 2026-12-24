@@ -1,0 +1,20 @@
+=== a_proxy_written_in_tsx_that_rewrites
+--- proxy.tsx
+import { NextResponse } from 'next/server';
+export default function proxy(request) {
+  return NextResponse.rewrite(new URL(request.nextUrl.pathname, process.env.BACKEND));
+}
+--- app/api/health/route.ts
+export async function GET() { return Response.json({}); }
+--- lib/users.ts
+export const users = () => fetch('/api/users');
+=== a_server_made_with_a_module_chosen_at_run_time
+--- server.js
+const http = require('http');
+const https = require('https');
+const protocol = process.env.TLS ? https : http;
+protocol.createServer(app.getRequestHandler()).listen(3000);
+--- app/api/health/route.ts
+export async function GET() { return Response.json({}); }
+--- lib/users.ts
+export const users = () => fetch('/api/users');

@@ -8,6 +8,7 @@ import { projectPathOf } from './reuse-paths.mts';
 import { typescriptFeatureLayout } from '../../coupling/features/feature-layout.mts';
 import { iconAssetFindings } from './rules/icon-assets.mts';
 import { redefinedLibraryComponentFindings } from './rules/library-components.mts';
+import { missingRouteFindings } from '../../../../../shared/engine-checks/project-checks/missing-routes/missing-routes.mts';
 import { scriptCheckFindings } from '../../../../../shared/engine-checks/project-checks/script-checks.mts';
 import { serverActionFindings } from '../../../../../shared/engine-checks/project-checks/server-actions/server-actions.mts';
 import { statedValueFindings } from '../../../../../shared/engine-checks/stated-values/stated-values.mts';
@@ -185,6 +186,7 @@ export function reuseFindings(
     ...statedValueFindings(sources),
     ...scriptCheckFindings(sources),
     ...serverActionFindings(sources),
+    ...missingRouteFindings(sources),
     ...(isReactInScope(projectRoot, react.enabled)
       ? reactFindings({ facts, context, projectRoot, layout, react })
       : []),
