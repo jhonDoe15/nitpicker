@@ -145,6 +145,15 @@ fn factories_setters_and_accessors_in_a_loop_are_not_io_calls() {
     assert_eq!(lines_of("IoCallInLoop", "loop-io"), [33, 34, 35]);
 }
 
+/// Adding a row to a JDBC batch sends nothing, a batch sent every hundred rows is the advised form, and a query that
+/// takes a whole slice or part (directly, through a variable, in a map or in an early step) runs once per part. A
+/// batch sent for each row, a slice of one item, a query that ignores the part and a query per item of a part still
+/// are calls per item.
+#[test]
+fn a_loop_that_works_in_batches_is_not_per_item() {
+    assert_eq!(lines_of("IoCallInLoop", "chunk-loops"), [120, 128, 134, 142, 149, 156]);
+}
+
 /// A value after a manual backslash escape (`"\\" + separator`) is escaped and is not reported; a separator from a
 /// parameter and a value after an escaped backslash pair still are. A variable named as a regex or pattern holds one
 /// on purpose and is not reported.
