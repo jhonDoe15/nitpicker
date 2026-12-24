@@ -1,9 +1,11 @@
 //! TypeScript decisions written as `if`s or nested conditionals.
 use super::super::chain::{Arm, Test, joined, runs};
-use super::super::model::{Form, Switch};
+use super::super::model::{Form, Switch, mentions};
 use super::{Source, declared::over};
 use oxc_ast::AstKind;
-use oxc_ast::ast::{BinaryOperator, ConditionalExpression, Expression, IfStatement, LogicalOperator, Statement};
+use oxc_ast::ast::{
+    BinaryOperator, ConditionalExpression, Expression, IfStatement, LogicalOperator, Statement, UnaryOperator,
+};
 use oxc_semantic::NodeId;
 use oxc_span::{GetSpan, Span};
 
@@ -53,6 +55,11 @@ impl<'a> Source<'_, 'a> {
                 BinaryOperator::StrictEquality | BinaryOperator::Equality => self.pair(&binary.left, &binary.right),
                 _ => None,
             },
+            Expression::UnaryExpression(not) if not.operator == UnaryOperator::LogicalNot => {
+                let subject = not.argument.without_parentheses();
+                matches!(subject, Expression::Identifier(_) | Expression::StaticMemberExpression(_))
+                    .then(|| Compared { test: Test::absent(self.text(subject.span())), subject })
+            }
             Expression::LogicalExpression(either) if either.operator == LogicalOperator::Or => {
                 let (first, second) = (self.compared(&either.left)?, self.compared(&either.right)?);
                 Some(Compared { test: first.test.or(second.test)?, subject: first.subject })
@@ -72,6 +79,23 @@ impl<'a> Source<'_, 'a> {
             matches!(above, AstKind::Function(_) | AstKind::ArrowFunctionExpression(_) | AstKind::Program(_))
         });
         around.map(|above| self.text(above.span())).unwrap_or_default()
+    }
+
+    /// Whether an `if` or a conditional around the node already looks at the value.
+    fn narrowed(&self, id: NodeId, subject: &str) -> bool {
+        let nodes = self.semantic.nodes();
+        for above in nodes.ancestors(id).map(|above| above.kind()) {
+            let condition = match above {
+                AstKind::IfStatement(outer) => outer.test.span(),
+                AstKind::ConditionalExpression(outer) => outer.test.span(),
+                AstKind::Function(_) | AstKind::ArrowFunctionExpression(_) => return false,
+                _ => continue,
+            };
+            if mentions(&self.text(condition), subject) {
+                return true;
+            }
+        }
+        false
     }
 
     fn found(&self, test: Test, subject: &Expression<'a>, at: Span, form: Form) -> Switch {
@@ -140,7 +164,7 @@ fn statements<'a>(source: &Source<'_, 'a>, id: NodeId, list: &[Statement<'a>], f
     for (at, chain) in chains.iter().enumerate() {
         let Some(chain) = chain.as_ref().filter(|chain| !chain.leaves) else { continue };
         let (Some(test), Some(subject)) = (chain.test.clone(), chain.subject) else { continue };
-        if chain.otherwise.is_none() && chain.arms < 2 {
+        if chain.otherwise.is_none() && chain.arms < 2 || source.narrowed(id, &test.subject) {
             continue;
         }
         let (span, form) = match chain.otherwise {
@@ -165,6 +189,9 @@ fn statements<'a>(source: &Source<'_, 'a>, id: NodeId, list: &[Statement<'a>], f
         .collect();
     for (first, end, test) in runs(&arms) {
         let Some(subject) = chains[first].as_ref().and_then(|chain| chain.subject) else { continue };
+        if source.narrowed(id, &test.subject) {
+            continue;
+        }
         let (span, form) = match list.get(end) {
             Some(next) => (next.span(), Form::LastBranch),
             None => (list[first].span(), Form::NoBranch),
@@ -195,7 +222,11 @@ fn conditional<'a>(source: &Source<'_, 'a>, id: NodeId, first: &ConditionalExpre
             last => break last,
         }
     };
-    let mut one = source.found(joined(tests)?, subject?, last.span(), Form::LastBranch);
+    let test = joined(tests)?;
+    if source.narrowed(id, &test.subject) {
+        return None;
+    }
+    let mut one = source.found(test, subject?, last.span(), Form::LastBranch);
     one.fallback = source.text(last.span());
     one.around = source.around(id);
     Some(one)

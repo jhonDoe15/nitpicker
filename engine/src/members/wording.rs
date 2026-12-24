@@ -21,12 +21,11 @@ pub fn message(finding: &Finding) -> String {
                  (`{case}: default:`), and let the default {reject} so that the next member is noticed."
             );
         }
-        Form::LastBranch => "takes it in the last branch",
+        Form::LastBranch => "takes it in the last branch without a word",
         Form::NoBranch => "has no branch for it",
     };
     format!(
-        "This change adds {added} to `{set}`, and this decision, which names every earlier member, {place} without a \
-         word. Give `{name}` a branch of its own or name it beside the member it behaves like, and end with a branch \
+        "This change adds {added} to `{set}`, and this decision, which names every earlier member, {place}. Give `{name}` a branch of its own or name it beside the member it behaves like, and end with a branch \
          that {rejects} so that the next member is noticed."
     )
 }

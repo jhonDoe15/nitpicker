@@ -1,6 +1,6 @@
 //! Java decisions written as `if`s or nested conditionals.
 use super::super::chain::{Arm, Test, joined, runs};
-use super::super::model::{Form, Over, Switch, last};
+use super::super::model::{Form, Over, Switch, last, mentions};
 use super::{Source, children, declared::over};
 use crate::engine::source::Up;
 use crate::typescript::lines::LineTable;
@@ -65,13 +65,20 @@ fn compared<'t>(source: &Source, condition: Node<'t>) -> Option<Compared<'t>> {
             }
         }
         "method_invocation" if source.of(node.child_by_field_name("name")?) == "equals" => {
-            let arguments = children(node.child_by_field_name("arguments")?);
-            let [only] = arguments.as_slice() else { return None };
-            pair(source, node.child_by_field_name("object")?, *only)
+            let receiver = node.child_by_field_name("object")?;
+            match children(node.child_by_field_name("arguments")?).as_slice() {
+                [first, second] if last(source.of(receiver)) == "Objects" => pair(source, *first, *second),
+                [only] => pair(source, receiver, *only),
+                _ => None,
+            }
         }
         "instanceof_expression" => {
             let subject = node.child_by_field_name("left")?;
-            let named = last(source.of(node.child_by_field_name("right")?)).split('<').next()?.to_string();
+            let target = node.child_by_field_name("right").or_else(|| {
+                let pattern = node.child_by_field_name("pattern")?;
+                children(pattern).into_iter().next()
+            })?;
+            let named = last(source.of(target)).split('<').next()?.to_string();
             let test = Test { subject: source.of(subject).to_string(), named: vec![named], owner: None };
             Some(Compared { test, subject })
         }
@@ -153,6 +160,22 @@ impl Place<'_, '_> {
     }
 }
 
+/// Whether an `if` or a conditional around the node already looks at the value.
+fn narrowed(source: &Source, mut node: Node, subject: &str) -> bool {
+    while let Some(parent) = node.up() {
+        if matches!(parent.kind(), "method_declaration" | "constructor_declaration" | "lambda_expression") {
+            break;
+        }
+        let condition = parent.child_by_field_name("condition").filter(|condition| *condition != node);
+        let decides = matches!(parent.kind(), "if_statement" | "ternary_expression");
+        if decides && condition.is_some_and(|condition| mentions(source.of(condition), subject)) {
+            return true;
+        }
+        node = parent;
+    }
+    false
+}
+
 fn following(source: &Source, node: Node) -> String {
     node.next_named_sibling().map(|next| source.of(next).to_string()).unwrap_or_default()
 }
@@ -165,7 +188,8 @@ fn statements(place: &Place, list: &[Node], found: &mut Vec<Switch>) {
     for (node, chain) in list.iter().zip(&chains) {
         let Some(chain) = chain.as_ref().filter(|chain| !chain.leaves) else { continue };
         let (Some(test), Some(subject)) = (chain.test.clone(), chain.subject) else { continue };
-        if chain.otherwise.is_none() && chain.arms < 2 {
+        let alone = chain.otherwise.is_none() && chain.arms < 2;
+        if alone || node.up().is_some_and(|block| narrowed(source, block, &test.subject)) {
             continue;
         }
         let (at, form) = match chain.otherwise {
@@ -189,6 +213,9 @@ fn statements(place: &Place, list: &[Node], found: &mut Vec<Switch>) {
         .collect();
     for (first, end, test) in runs(&arms) {
         let Some(subject) = chains[first].as_ref().and_then(|chain| chain.subject) else { continue };
+        if list[first].up().is_some_and(|block| narrowed(source, block, &test.subject)) {
+            continue;
+        }
         let (at, form) = match list.get(end) {
             Some(next) => (*next, Form::LastBranch),
             None => (list[first], Form::NoBranch),
@@ -202,8 +229,12 @@ fn statements(place: &Place, list: &[Node], found: &mut Vec<Switch>) {
 
 fn conditional(place: &Place, node: Node, found: &mut Vec<Switch>) {
     let source = place.source;
-    let nested = node.up().is_some_and(|parent| {
-        parent.kind() == "ternary_expression" && parent.child_by_field_name("alternative") == Some(node)
+    let mut outer = node;
+    while let Some(parent) = outer.up().filter(|parent| parent.kind() == "parenthesized_expression") {
+        outer = parent;
+    }
+    let nested = outer.up().is_some_and(|parent| {
+        parent.kind() == "ternary_expression" && parent.child_by_field_name("alternative") == Some(outer)
     });
     if nested {
         return;
@@ -214,9 +245,11 @@ fn conditional(place: &Place, node: Node, found: &mut Vec<Switch>) {
         subject = subject.or(compared.as_ref().map(|compared| compared.subject));
         tests.push(compared.map(|compared| compared.test));
         let Some(next) = current.child_by_field_name("alternative") else { return };
-        current = next;
+        current = inner(next);
     }
-    if let (Some(test), Some(subject)) = (joined(tests), subject) {
+    if let (Some(test), Some(subject)) = (joined(tests), subject)
+        && !narrowed(source, outer, &test.subject)
+    {
         let mut one = place.found(test, subject, current, Form::LastBranch);
         one.fallback = source.of(current).to_string();
         found.push(one);

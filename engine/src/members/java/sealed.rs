@@ -3,11 +3,16 @@ use super::super::model::{ClosedSet, last};
 use super::{Source, TYPES, children};
 use tree_sitter::Node;
 
-fn is_sealed(source: &Source, node: Node) -> bool {
+fn has_modifier(source: &Source, node: Node, modifier: &str) -> bool {
     children(node)
         .into_iter()
         .filter(|part| part.kind() == "modifiers")
-        .any(|part| source.of(part).split_whitespace().any(|word| word == "sealed"))
+        .any(|part| source.of(part).split_whitespace().any(|word| word == modifier))
+}
+
+/// An interface or an abstract class: every value of it is one of the types under it.
+fn has_no_value_of_its_own(source: &Source, node: Node) -> bool {
+    node.kind() == "interface_declaration" || has_modifier(source, node, "abstract")
 }
 
 fn bare(written: &str) -> &str {
@@ -28,7 +33,7 @@ fn parents(source: &Source, node: Node) -> Vec<String> {
 
 /// What `permits` lists or, without it, the types of the file that name the sealed one.
 pub fn set(source: &Source, declaration: Node, root: Node) -> Option<ClosedSet> {
-    if !is_sealed(source, declaration) {
+    if !has_modifier(source, declaration, "sealed") || !has_no_value_of_its_own(source, declaration) {
         return None;
     }
     let own = source.of(declaration.child_by_field_name("name")?);

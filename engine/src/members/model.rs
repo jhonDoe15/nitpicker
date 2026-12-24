@@ -162,12 +162,19 @@ impl Switch {
     /// The fallback works with the value itself, as in `default: return titleCase(status)`; a text that only spells
     /// its name is no use of it.
     pub fn passes_on(&self) -> bool {
-        mentions(&code(&self.fallback), &self.value)
+        mentions(&code(&self.fallback), &self.value) || self.used_after(&self.value)
+    }
+
+    /// Without a last branch, a member nothing matches goes on to the next statement.
+    fn used_after(&self, name: &str) -> bool {
+        self.form == Form::NoBranch && mentions(&code(&self.after), name)
     }
 
     /// The fallback works with the object that holds the value.
     pub fn passes_on_holder(&self) -> bool {
-        self.value.rsplit_once('.').is_some_and(|(holder, _)| mentions(&code(&self.fallback), holder))
+        self.value
+            .rsplit_once('.')
+            .is_some_and(|(holder, _)| mentions(&code(&self.fallback), holder) || self.used_after(holder))
     }
 
     pub fn names_all(&self, members: &[String]) -> bool {

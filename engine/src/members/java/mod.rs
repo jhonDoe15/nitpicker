@@ -76,7 +76,10 @@ impl<'a> Source<'a> {
     /// The type that a `case Circle circle` label asks for.
     fn pattern(&self, label: Node) -> Option<String> {
         let kind = if label.kind() == "pattern" { children(label).into_iter().next()? } else { label };
-        let written = children(kind).into_iter().next().filter(|_| kind.kind() == "type_pattern")?;
+        let written = children(kind)
+            .into_iter()
+            .next()
+            .filter(|_| matches!(kind.kind(), "type_pattern" | "record_pattern"))?;
         Some(last(self.of(written).split('<').next()?).to_string())
     }
 
@@ -95,12 +98,13 @@ impl<'a> Source<'a> {
                 let listed = children(*label);
                 let whole = self.of(*label).trim_end();
                 is_default |= whole.starts_with("default") || whole.ends_with("default");
-                for value in listed {
+                let guarded = listed.iter().any(|value| value.kind() == "guard");
+                for value in listed.into_iter().filter(|value| !guarded && value.kind() != "guard") {
                     match value.kind() {
                         "identifier" => found.named.push(self.of(value).to_string()),
                         "field_access" => found.named.push(last(self.of(value)).to_string()),
                         "null_literal" => {}
-                        "pattern" | "type_pattern" => found.named.push(self.pattern(value)?),
+                        "pattern" | "type_pattern" | "record_pattern" => found.named.push(self.pattern(value)?),
                         _ => return None,
                     }
                 }
