@@ -88,8 +88,10 @@ function projectCodeFiles(
     ...codeFiles(projectRoot, { roots: rootsOf(manifest, 'test', kotlin), kind: 'test', kotlin }),
   ].filter(
     (entry) =>
-      !excluders.some((matcher) => matcher.test(entry.path)) &&
-      !isGeneratedSourcePath(projectRoot, entry.path),
+      !(
+        excluders.some((matcher) => matcher.test(entry.path)) ||
+        isGeneratedSourcePath(projectRoot, entry.path)
+      ),
   );
 }
 

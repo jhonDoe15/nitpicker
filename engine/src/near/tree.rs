@@ -108,7 +108,8 @@ pub fn normalized(mut raw: RawNode) -> Tree {
 fn assemble(raw: RawNode, children: Vec<Tree>) -> Tree {
     assert!(!PROTOTYPE_NAMES.contains(&raw.kind.as_str()), "near-duplicate tree: {} is not a node kind", raw.kind);
     if let Some(count) = arity(&raw.kind) {
-        assert!(children.len() == count, "near-duplicate tree: {} needs {count} children", raw.kind);
+        let valued_break = raw.kind == "break" && children.len() == 1;
+        assert!(children.len() == count || valued_break, "near-duplicate tree: {} needs {count} children", raw.kind);
     }
     for slot in block_slots(&raw.kind) {
         assert!(&*children[*slot].kind == "block", "near-duplicate tree: child {slot} of {} must be a block", raw.kind);

@@ -1,0 +1,119 @@
+{
+  "id": "list-item-fetch",
+  "comparedWith": "every other engine rule that needs no types, and what the gate reports with eslint-lint, typescript-typecheck, structure, duplicates, dead-code, repository-hygiene",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 3,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 2,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "sentry-monitors-list",
+      "kind": "fix",
+      "total": 2,
+      "findings": [
+        {
+          "key": "0d75b7083a60",
+          "rule": "list-item-fetch",
+          "file": "static/app/views/automations/components/automationListTable/index.tsx",
+          "line": 208,
+          "message": "`AutomationListRow` is rendered for each entry of `automations`, and `useAutomationProjectSlugs` in `ProjectsCell` fetches with `automation.detectorIds`, so the list sends a request for each entry. Fetch them in one request above the list and pass the results down.",
+          "verdict": "true"
+        },
+        {
+          "key": "ebfee5396772",
+          "rule": "list-item-fetch",
+          "file": "static/app/views/detectors/components/detectorListTable/index.tsx",
+          "line": 271,
+          "message": "`DetectorListRow` is rendered for each entry of `detectors`, and `useIssueStreamDetectorsForProject` in `DetectorListConnectedAutomations` fetches with `detector.projectId`, so the list sends a request for each entry. Fetch them in one request above the list and pass the results down.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "4283b43b6cfd",
+          "rule": "typescript-typecheck/TS17004",
+          "file": "static/app/views/detectors/components/detectorListTable/index.tsx",
+          "line": 271,
+          "message": "Cannot use JSX unless the '--jsx' flag is provided.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "sentry-alerts-list",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "0d75b7083a60",
+          "rule": "list-item-fetch",
+          "file": "static/app/views/automations/components/automationListTable/index.tsx",
+          "line": 208,
+          "message": "`AutomationListRow` is rendered for each entry of `automations`, and `useAutomationProjectSlugs` in `ProjectsCell` fetches with `automation.detectorIds`, so the list sends a request for each entry. Fetch them in one request above the list and pass the results down.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "aae3fa1e9caf",
+          "rule": "typescript-typecheck/TS17004",
+          "file": "static/app/views/automations/components/automationListTable/index.tsx",
+          "line": 208,
+          "message": "Cannot use JSX unless the '--jsx' flag is provided.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "sentry-seer-projects",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "cfc1f2e311dd",
+          "rule": "list-item-fetch",
+          "file": "static/app/components/seer/seerAutomationProjectList.tsx",
+          "line": 384,
+          "message": "`ProjectSeerSetting` is rendered for each entry of `paginatedProjects`, and `useDetailedProject` fetches with `project.slug`, so the list sends a request for each entry. Fetch them in one request above the list and pass the results down.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "supabase-team-page",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

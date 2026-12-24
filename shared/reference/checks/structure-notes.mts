@@ -257,6 +257,11 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'A value added to one of the two is silently missing from the other.',
     'Derive one from the other: `type Role = (typeof ROLES)[number]`, or build the Java list from `values()`.',
   ],
+  'restated-schema': [
+    'A TypeScript interface or object type that writes out, field by field, what a zod schema of the same name and package already infers.',
+    'A field added to one of the two is missing from the other, and an added optional field does not stop the build.',
+    'Declare the type from the schema: `type User = z.infer<typeof userSchema>`.',
+  ],
   'helper-copy': [
     'A small function written again under another name or in another package, with the same body, parameter types and free names as one it can call.',
     'A fix or a new case reaches one copy and not the others.',
@@ -266,6 +271,11 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'A file that imports a second library for a job that another library of the package does in more files, such as Day.js beside date-fns.',
     'Every reader has to know both, and the same helper gets written once for each.',
     'Use the library most files already use. Adapters and files that import both are not reported.',
+  ],
+  'list-item-fetch': [
+    'A list over runtime data whose rendered component, or a component or hook below it, asks TanStack Query or SWR for data keyed by the entry.',
+    'A list of 100 rows sends 100 requests, and the list and the fetch are usually in different files, so neither looks wrong.',
+    'Fetch the data for all entries in one request above the list, or return it with the list, and pass it down.',
   ],
   'repeated-key-table': [
     'A top-level constant object literal, or an object literal directly inside one, whose values are all of one kind and whose keys are all but one or two of a key set that the tables of four or more other modules spell out in full.',

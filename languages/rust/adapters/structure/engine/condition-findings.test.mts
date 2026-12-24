@@ -83,6 +83,11 @@ const REPORTED: readonly (readonly [string, string, string])[] = [
     ),
     'shorter-condition 2',
   ],
+  [
+    'a check that the bounds of an inclusive range already decide',
+    rust('pub fn f(n: i32) {', '    for i in 0..=n {', '        if i >= 0 { g(i); }', '    }', '}'),
+    'decided-condition 3',
+  ],
 ];
 
 const SILENT: readonly (readonly [string, string])[] = [

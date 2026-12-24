@@ -126,6 +126,28 @@ describe('partial output assertions with Chai under Mocha', () => {
   });
 });
 
+describe('patterns that are anchored on some alternatives only', () => {
+  it.each(['/^a|b$/u', '/^a$|b/u', '/a|^b$/u', '/^a|[|]b$/u', '/^[(]|b$/u'])(
+    'reports toMatch(%s)',
+    (pattern) => {
+      expect(messagesFor(`expect(output).toMatch(${pattern});`, DEFAULT_TEST_RUNNER)).toEqual([
+        outputMessage(DEFAULT_TEST_RUNNER),
+      ]);
+    },
+  );
+
+  it.each([
+    '/^a$|^b$/u',
+    '/^(?:a|b)$/u',
+    '/^[|]$/u',
+    String.raw`/^a\|b$/u`,
+    String.raw`/^C:\\$/u`,
+    String.raw`/^[[a-z]\q{ch|sh}]$/v`,
+  ])('accepts toMatch(%s)', (pattern) => {
+    expect(messagesFor(`expect(output).toMatch(${pattern});`, DEFAULT_TEST_RUNNER)).toEqual([]);
+  });
+});
+
 describe('the messages of each runner', () => {
   it.each(TEST_RUNNERS)(
     'names the whole-output assertion of %s for an expect fragment',

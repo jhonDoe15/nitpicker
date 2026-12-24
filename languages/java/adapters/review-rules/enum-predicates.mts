@@ -78,18 +78,25 @@ function enumBody(text: string, from: number): string | undefined {
   return open < 0 || text.slice(from, open).includes(';') ? undefined : text.slice(open + 1);
 }
 
+function enumsIn(text: string): { name: string; declared: EnumDeclaration | undefined }[] {
+  return [...text.matchAll(ENUM_HEADER)].map(({ 0: header, 1: name = '', index }) => {
+    const body = enumBody(text, index + header.length);
+    const declared =
+      body === undefined
+        ? undefined
+        : { packageName: packageOf(text), constants: constantsOf(body) };
+    return { name, declared };
+  });
+}
+
 export function readEnums(projectRoot: string): Enums {
   const enums: Enums = new Map();
-  for (const file of javaFilesUnder(projectRoot)) {
-    const text = blankedSource(file);
-    for (const { 0: header, 1: name = '', index } of text.matchAll(ENUM_HEADER)) {
-      const body = enumBody(text, index + header.length);
-      const declared = { packageName: packageOf(text), constants: constantsOf(body ?? '') };
-      const known = enums.get(name) ?? [];
-      enums.set(name, known);
-      if (body !== undefined) {
-        known.push(declared);
-      }
+  const found = javaFilesUnder(projectRoot).flatMap((file) => enumsIn(blankedSource(file)));
+  for (const { name, declared } of found) {
+    const known = enums.get(name) ?? [];
+    enums.set(name, known);
+    if (declared !== undefined) {
+      known.push(declared);
     }
   }
   return enums;

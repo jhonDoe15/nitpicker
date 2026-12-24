@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { buildFlags, vet, VET_REPORT } from './go-vet.mts';
 import { vetFindings } from '../typed/go-report-readers.mts';
-import { createGoContext } from '../typed/go-run-readers.mts';
+import { createGoContext } from '../go-steps.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-go-vet-'));
@@ -95,5 +95,31 @@ describe('vetFindings', () => {
       '-tags=integration,linux',
     ]);
     expect(buildFlags({})).toEqual([]);
+  });
+});
+
+describe('go vet output it cannot place', () => {
+  it('fails when vet fails without a diagnostic', () => {
+    const context = createGoContext({
+      projectRoot: root,
+      reportRoot: root,
+      environment: {},
+      spawn: () => ({ status: 1, stderr: 'go: cannot find module' }),
+    });
+    expect(() => {
+      vet(context);
+    }).toThrow('go vet exited 1');
+  });
+
+  it.each([
+    ['without a position', '{"p":{"printf":[{"message":"m"}]}}'],
+    ['with a position that names no line', '{"p":{"printf":[{"posn":"x","message":"m"}]}}'],
+  ])('leaves out a diagnostic %s', (_case, json) => {
+    expect(vetFindings(root, json.replace('{', '{\n').replace(/\}$/u, '\n}'))).toEqual([]);
+  });
+
+  it('reads a compile error that names no column', () => {
+    const [finding] = vetFindings(root, 'vet: shop/price.go:3: undefined: missing');
+    expect(fieldOf(finding, 'location')).toEqual({ line: 3 });
   });
 });

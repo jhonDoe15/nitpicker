@@ -325,7 +325,7 @@ a flag.
 `findNearDuplicates(units, { changed })` (`engine.mjs`) finds pairs of functions that are copies of each other and proves each pair from syntax trees, with no scores or confidence levels: a pair is reported only when an alignment shows how one function becomes the other. The language front ends produce the trees (TypeScript, JavaScript, Java, Kotlin and Python); the engine is language-neutral and deterministic (integer-only search, sorted inputs, sha256 template hashes, a solver with a fixed resource limit). `findNearDuplicates(units, { refuted })` pushes every pair whose logic proof failed on a real difference, with the solver's counterexample, to `refuted`.
 
 - **Units.** `{ id, file, name, start, end, tree, final? }`; `final: true` says a call to the unit by its name always runs this body (no override can replace it), so its body may be inlined. Units are sorted by `id` before anything else, so the input order never changes the result. Units smaller than `minRunNodes` are dropped. `changed` (a list of unit ids) limits the findings to pairs with at least one changed unit.
-- **Tree contract** (`tree/shape.mjs`, `tree/nodes.mjs`). A node is `{ kind, children, value?, text?, binding?, literal?, commutes?, start?, end? }`. Statement kinds are `function`, `block`, `declare`, `evaluate`, `return`, `throw`, `break`, `continue`, `if`, `while`, `do`, `for`, `foreach` and `statement` (any other statement, named by `value`); expression kinds are `name`, `literal`, `this`, `binary`, `unary`, `update`, `assign`, `conditional`, `call`, `new`, `member`, `index`, `lambda`, `type` and `expression` (any other expression, named by `value`). Fixed layouts are checked by `checkShape` (`function`: type, parameters, body; `parameter`: type, name; `declare`: type, name, init; `for`: init block, condition, update block, body; `foreach`: type, name, iterable, body; a missing child is the `none` node). A `name` has `binding` `bound` (declared inside the unit; `value` is its resolved id, so two locals named alike stay apart) or `free` (anything else; `value` is the resolved qualified name). `commutes: true` on `+` or `*` says the producer knows the operands are numbers. `start`/`end` are lines.
+- **Tree contract** (`tree/shape.mjs`, `tree/nodes.mjs`). A node is `{ kind, children, value?, text?, binding?, literal?, commutes?, start?, end? }`. Statement kinds are `function`, `block`, `declare`, `evaluate`, `return`, `throw`, `break`, `continue`, `if`, `while`, `do`, `for`, `foreach` and `statement` (any other statement, named by `value`); expression kinds are `name`, `literal`, `this`, `binary`, `unary`, `update`, `assign`, `conditional`, `call`, `new`, `member`, `index`, `lambda`, `type` and `expression` (any other expression, named by `value`). Fixed layouts are checked by `checkShape` (`function`: type, parameters, body; `parameter`: type, name; `declare`: type, name, init; `for`: init block, condition, update block, body; `foreach`: type, name, iterable, body; a missing child is the `none` node). A `break` has no child, or one for the value it leaves a loop with (Rust). A `name` has `binding` `bound` (declared inside the unit; `value` is its resolved id, so two locals named alike stay apart) or `free` (anything else; `value` is the resolved qualified name). `commutes: true` on `+` or `*` says the producer knows the operands are numbers. `start`/`end` are lines.
 - **Canonical form** (`canonical/`). Before comparing, each tree is rewritten until nothing changes (at most 8 rounds): a declaration with a stable initializer moves to its dependency order (ties broken by the shape key, so renames do not change the order; a name a lambda captures never moves), nested `if`s merge into `&&`, consecutive guards with the same jump merge into `||`, a `for` whose body has no `continue` and no lambda (a closure would see one shared loop variable instead of one per pass) becomes a `while`, if-return, if/else-return and a returned ternary are one form, an if/else assignment becomes a ternary assignment, `let x;` merges with a following `x = e`, a negated condition swaps its branches, and pure operands of `==`, `!=`, `===`, `!==` and bitwise operators are ordered (`&&`/`||` only in condition positions, `+`/`*` only with `commutes`). Calls, member reads, `/`, `%` and `in` are impure, so their operands keep their order; a call from the pure list of `shared/logic/purity.mts` (`pureCallKind`) counts as pure when it is a static call (`Math.*`, `Character.*`, `Double.isNaN`), not a string read, which throws on a missing receiver.
 - **Library models** (`canonical/library.mjs`). A `foreach` whose body is only `if (c) return true|false;` followed by the opposite `return` becomes `any(iterable, element => c)` (negated for `return false`); `anyMatch`/`some`/`any`, `allMatch`/`every`/`all` and `noneMatch`/`none` calls with a one-parameter lambda or a static method reference become the same `any` form (`all(p)` is `!any(!p)`, `none(p)` is `!any(p)`), and so do Python's `any(...)`/`all(...)` over a one-loop generator. `stream()` on a collection, `Arrays.stream(a)`, and `chars()`/`toCharArray()` (one `characters` view) are the same iterable, a lambda that only calls a static method on its parameter is that method reference, and `!!any` collapses. The predicate is a condition, so its `&&`/`||` operands are ordered like any condition.
 - **Proofs** (`proof/`). A pair that is not `same` after alignment gets a logic proof before the other verdicts. `program.mjs` reads each unit as a straight-line preamble of local declarations and assignments (folded into one value per local, so `if (s >= n) s = n - 1;` is `s >= n ? n - 1 : s`), a list of guards (`if (c) { ...; return|throw }`), and a fallback; a returned conditional adds its branches as guards. `terms.mjs` turns conditions and values into `shared/logic` terms (parameters by position, `Math.min`/`max` and Kotlin `minOf`/`maxOf` as conditionals, `==` as strict equality in Java, Kotlin and Python, and arithmetic with a non-literal operand as one opaque value named by its text, because JVM integers overflow and floats round; `decided-condition` uses the same terms). `prove.mjs` needs both units to have the same signature types, at least `minSharedNodes` nodes, at most 12 guards, pure conditions and the same fallback shape; then, for each outcome shape (the guard body, keyed like the alignment), the condition under which it fires in one unit must be equivalent to the one in the other, and each declared local must end with the same value. Each check goes to the solver through `decideSync` (integer mode when every numeric leaf is an integer type); 'unknown' or a timeout is not proved. The fact rules hand the pair's checks to the engine solver first, in one `logic-decide` batch (`proveSameLogicWith(solverAnswers())` in `shared/rules/facts/evaluate.mts`), and ask Z3 only the checks the engine leaves open, in the same order, so the first failed check, and with it the finding, is the one Z3 alone would give. A failed check keeps its counterexample, with the parameters named as in the first unit. `candidates.mjs` adds a third candidate source: units with at least two guards are grouped by the sorted outcome shapes and the fallback shape, so reordered guards are compared even when their tokens differ. `inline.mjs` inlines same-file helpers into a second copy of each unit: a call to a `final` unit with one unambiguous short name and arity in the file, whose arguments are names, literals or `this`, and whose body is guards that return or throw plus a final `return` (no locals, writes or lambdas), is replaced by that body when it is the returned value, or by its expression when the body is one `return`; two rounds at most. When the original pair has no finding, the inlined copies are proved `same` (`proof: 'inlined'`) or by logic, and the search also runs over the inlined copies, so a short unit that calls a helper is paired with a long one that spells it out.
@@ -341,10 +341,32 @@ a flag.
 - **Go trees** (`languages/go/adapters/near-duplicates/`). Go trees come from web-tree-sitter with the tree-sitter-go grammar (MIT; its `.wasm` and license sit with the Java and Kotlin grammars in `core/tooling/tree-sitter/grammar/`, loaded with `loadGrammar('go')`; the node shapes and helpers Go and the JVM trees share are in `shared/near-duplicates/tree-sitter/`), run the same way as the JVM ones: `readGoUnits(projectRoot, files)` spawns `go-trees-process.mts`, and `goUnitFacts(projectRoot, report)` asks for the production files of the inspect report, so `readGoFacts` adds `nearDuplicateUnits` to the Go facts and the three rules run from `goFactFindings` as `facts/<rule>`. Units are top-level functions and methods with a body (`Recv.Name(ParameterTypes)`, `Name(ParameterTypes)`, repeats `#2`; the receiver is the first parameter); a function with a `goto` or a syntax error is skipped, and a function literal is a `lambda`. `tree/scopes.mts` resolves every identifier with Go's scopes first: each declaration is a `bound` name, and a name declared again in an inner scope (`:=` in an `if`, a block, a `case`) gets the value `name#1`, so a fact about one never reaches the other; a name whose address is taken, or that a method is called on while its type is not a pointer, slice, map, channel, func or basic type, carries `addressTaken` and counts as captured (`escapingNames`). Any other free name resolves to `<package folder>#<name>` (a package-level name), the import path (an import) or itself (`len`, `nil`, a type). Shapes follow Java and Kotlin: `if`/`else if`/`else` as nested `if` nodes (an init statement wraps the `if` in a block with its declarations), `for` with an init block, a condition and an update block, `for cond` as `while`, a range as `foreach` (two variables as a `tuple`), a `switch` with a tag as a `switch` with `rule` arms (a `label` of tests, then the body), a `switch` without a tag as a `when` without a subject, a switch with `fallthrough` or a `break` as a `switch` over `true` with `case` arms for the case that falls and the one it falls into, a type switch as `type-switch` (its arms are not compared), and a `select` as `select` with a `case` per communication (the channel operation is a call of `<-recv` or `<-send`) whose `default` arm carries a marker instead of the default label, so a `select` is never a complete branch to move statements out of. `:=`, `var` and `const` are `declare`s (a call with several results declares each name without a value and then assigns the `tuple`), `x, y = y, x` is one `assign` of tuples, a conversion to a basic type is a `cast`, `&x` an `address` expression, `*p` an index of `p` by a `deref` literal (so a write through it is a member write) and `nil` the `null` literal. A `:=` value is `int` when it is an integer literal or `len`/`cap`, `rune` for a rune literal, and a declared type is kept; `shared/near-duplicates/proof/integer-types.mts` lists the Go integer types with their widths (`isIntegerType` reads the names), which is where exact-width arithmetic hooks in.
 - **Python trees** (`languages/python/adapters/facts/trees/`). The facts scan (`import-scan.py`) builds the units from the `ast` tree it already parsed: `near_duplicate_units.py` takes every top-level function and method (named `Class.method`), and `near_statements.py` and `near_expressions.py` convert the statements and expressions (`for` is `foreach`, `and`, `or` and `not` are `&&`, `||` and `!`, a chained comparison is `&&` of its pairs, `raise ... from` a `cause` expression, comprehensions keep their generators and filters, f-strings are `template` expressions). Parameters, assigned names, comprehension targets and nested definitions are `bound` unless a `global` or `nonlocal` releases them; module-level definitions resolve to `<module>#<name>` and imports to `<module>#<name>` or the module. Module-level functions are `final`. `facts-bundle.mjs` keeps the units of production modules only.
 
+## List rows that fetch (`engine/src/typescript/row_fetches/`)
+
+`nitpicker-engine list-item-fetch --out <file> --project <folder> --files <list>` reads the listed `.tsx` and
+`.jsx` files and reports, at the element inside the list's `.map`, a row that asks for its own data. It starts at a
+list over runtime data, follows the elements the row renders and the hooks they call into other project files, and
+tracks which values hold data of the list entry.
+
+A finding needs all of this:
+
+- A `useQuery`, `useSuspenseQuery`, `useInfiniteQuery`, `useSuspenseInfiniteQuery` of TanStack Query, or `useSWR`,
+  whose key holds a field of the entry that tells rows apart (the entry itself, or a field named like `id`, `ids`,
+  `slug`, `key`, `name`, `sha`, `email`, `url` or `handle`).
+- A request the project could answer in bulk: a path of its own server (`'/...'`) or `fetch`/`axios` reached from
+  the query's arguments, and no `http://` or `https://` URL.
+
+It stays silent for literal and constant lists and `slice(0, n)` with `n` up to 5; for elements behind a condition
+on anything but the entry and query answers, passed as a prop, or wrapped in a component whose name says it may not
+render yet (dialog, tooltip, menu, tabs, details and similar); for `enabled` that reads more than the requested
+value; for `initialData`, `placeholderData` or `fallbackData`; and in files that fill the query cache or batch
+lookups. It does not see requests made in effects, render props, class components or other query libraries.
+
 ## Repeated formats, restated lists and second libraries (`engine/src/stated/`)
 
 `nitpicker-engine stated-values --out <file> --project <folder> --files <list> [--rules <ids>]` reads the listed
-TypeScript, JavaScript, Java and Rust files and writes `repeated-format`, `restated-list` and `second-library` findings; each carries
+TypeScript, JavaScript, Java and Rust files and writes `repeated-format`, `restated-list`, `second-library` and
+`restated-schema` findings; each carries
 `data.subject` (the `/pattern/flags` or the restating declaration's name), which the finding's identity hashes.
 Test folders and files, generated files and Rust `#[cfg(test)]` and test-attributed items are not read, and files compare only within one
 language family and one package (the nearest folder with a `package.json`, `pom.xml`, Gradle build file or
@@ -356,6 +378,17 @@ language family and one package (the nearest folder with a `package.json`, `pom.
 - A list is restated only when the value sets are equal (3 values or more) and the two declarations are in one file
   or one file imports the other (Java: also the same folder). A union built from the constant
   (`(typeof VALUES)[number]`) is not a literal union, so it is never reported.
+- A schema restates a type (`shapes/`) only when every field's zod call chain infers exactly the written type and
+  optionality, both are top-level declarations of one package, the type has two or more fields and their names match
+  once a leading `Z`, `T` or `I` and a trailing `Schema`, `ZodSchema`, `Validator` or `Type` are left off. The schema
+  is exported or in the type's file. Any call the engine does not know keeps the pair silent, as does `refine` unless
+  it checks an object or says it returns `boolean`, and a field that refers to a schema not read as required.
+- A type, constant or enum named on either side must come from the same module on both: declared in the file, or
+  imported by it (a relative path is followed; a package path only to the one declaration whose file ends with its
+  subpath; barrels are not followed). A field that names another schema matches only that module's `z.infer` alias.
+- Generic types, interfaces with `extends`, names declared twice in a file, declaration files and scripts are not
+  read. Under `exactOptionalPropertyTypes` (read from the `tsconfig*.json` files of the folder and its parents and
+  what they extend) an optional field must say `| undefined`. The engine assumes `strict`, which zod requires.
 - Libraries are grouped by job in `libraries/table.rs`, keyed by the module imported: a package name in TypeScript and
   JavaScript, a package prefix in Java (for `java.time`, its date types only), a `use` path in Rust (a `mod` of the
   same file wins; a path written without `use` is not read). The library imported by the most files of a package is
@@ -944,6 +977,10 @@ enum, record, struct with named fields, or a function that calls `useState`.
   class `changed`. A change made by calling a method on the value only marks the field `shared`, unless the method is
   one of the known mutating names, which list it as `changed`.
 
+In Rust a struct literal that is not lowered (a `static`, a `const`, inside a macro) opens every field, a field a
+macro may write is `unrecognised`, a derived `Default` is a write of every field by the method `<default>`, and a field
+of a `Cell`, lock or atomic type is `shared`.
+
 Without `--whole-project` only the file that declares a type is read, so a field other files can write is `visible`
 and open. A Java superclass name is not resolved. TypeScript `private` is a compile-time promise, so writes through a
 cast are not seen. A Rust type with an out-of-line child module is open (`child-module`).
@@ -991,6 +1028,25 @@ handed to another file is already `passed-on`.
 
 Not seen: a computed write, or `Object.assign` of names that are not literals, through a receiver that is not known to
 be the class.
+
+### The whole project (`--whole-project`, Rust)
+
+The same flag reads the writes of struct fields across `--files`, which lists every Rust source of the project. A field
+with a visibility modifier is read in every file, a private one in the files under its module.
+
+- Structs are matched by name. A name that is declared twice, is an enum variant, or takes part in `use .. as` or a
+  `type` alias is not matched, and its visible fields stay `visible`.
+- A write is listed when the receiver is `self` in an `impl` of the struct, a local or field declared with its type, or
+  a struct literal of its name. Any other receiver opens the field (`unknown-receiver`), except one of another matched
+  struct that does not implement `Deref`.
+- Associated types do not count as aliases. A `::` path that starts with a type name or a generic parameter does not
+  resolve.
+- A field stays `visible` when a file that was not read names it, or its struct's file is in `--published`. A
+  module below the file that is not listed keeps the private fields `child-module`, and so does any out-of-line module
+  of a struct that is not matched.
+
+Not seen: writes made by code that a macro generates. A struct of another crate with the same name as a listed one is
+taken for it, which can add writes but not hide one.
 
 ### Skipped construction checks (`engine/src/context/calls/skipped_check.rs`)
 
