@@ -70,7 +70,7 @@ fn splits_text<'s>(scopes: &Scopes<'_, 's>, receiver: Node<'s>) -> bool {
     false
 }
 
-fn builds_array<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> bool {
+pub fn builds_array<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> bool {
     let Some((object, method)) = method_call(node) else { return false };
     let factory = object.is("Identifier").then(|| object.name()).flatten();
     match factory.as_deref() {

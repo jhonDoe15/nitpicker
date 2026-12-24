@@ -5,6 +5,7 @@ import { isInsideDirectory } from '../../../../../shared/paths/contained-path.mt
 import {
   baseUrlOf,
   baseUrlPaths,
+  node10Lookup,
   removedOptions,
 } from '../../../typescript-api/typescript7-options.mts';
 import { olderDefaults } from '../../typecheck/project-defaults/older-defaults.mts';
@@ -33,6 +34,7 @@ export function stageConfigOptions(
     compilerOptions: {
       ...olderDefaults(configPath, options),
       ...baseUrlPaths(options),
+      ...node10Lookup(options),
       ...(options.rootDirs === undefined
         ? {}
         : { rootDirs: stagedRootDirs(options.rootDirs, projectRoot, stage) }),

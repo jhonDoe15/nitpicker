@@ -1,5 +1,5 @@
 use super::sites::Site;
-use crate::context::calls::Argument;
+use crate::context::calls::{self, Argument};
 use crate::engine::source::{named_children, parent};
 use crate::java::fields::Fields;
 use crate::java::types::constant::Constant;
@@ -38,7 +38,7 @@ fn number(value: Constant) -> String {
     }
 }
 
-fn enum_constant(site: &Site, expression: Node) -> Option<String> {
+fn enum_constant(site: &Site, expression: Node) -> Option<calls::Constant> {
     let text = site.unit.file.text_of(expression);
     let last = match expression.kind() {
         "field_access" => site.unit.file.text_of(expression.field("field")?),
@@ -58,7 +58,7 @@ fn enum_constant(site: &Site, expression: Node) -> Option<String> {
     let info = site.project.index.get(&owner)?;
     let listed = info.fields.iter().any(|field| field.name == last && field.flags & flag::ENUM != 0)
         || site.table.enum_constant(&owner, last);
-    listed.then(|| format!("{}.{last}", simple_name(&owner)))
+    listed.then(|| calls::Constant::member(format!("{}.{last}", simple_name(&owner)), owner.clone()))
 }
 
 fn pattern_named(site: &Site, usage: Node) -> bool {
@@ -82,22 +82,22 @@ fn pattern_named(site: &Site, usage: Node) -> bool {
     })
 }
 
-pub fn constant(site: &Site, expression: Node) -> Option<String> {
+pub fn constant(site: &Site, expression: Node) -> Option<calls::Constant> {
     let expression = unwrap(expression);
     if LITERALS.contains(&expression.kind()) {
-        return Some(site.unit.file.text_of(expression).to_string());
+        return Some(site.unit.file.text_of(expression).to_string().into());
     }
     if pattern_named(site, expression) {
         return None;
     }
     if let Some(text) = site.resolver.constant_string(expression) {
-        return Some(format!("{text:?}"));
+        return Some(format!("{text:?}").into());
     }
     if let Some(value) = site.resolver.constant_boolean(expression) {
-        return Some(value.to_string());
+        return Some(value.to_string().into());
     }
     if let Some(value) = site.resolver.constant_number(expression) {
-        return Some(number(value));
+        return Some(number(value).into());
     }
     enum_constant(site, expression)
 }

@@ -1,8 +1,9 @@
 //! What one file asks the compiler, gathered from the engine's own tree without the compiler.
+use super::public_contracts::assigned::{self, Step};
 use crate::typescript::tree::Tree;
 use crate::typescript::{ParsedFile, with_parsed};
 use oxc_ast::AstKind;
-use oxc_ast::ast::{BindingPattern, ClassType, Declaration, ExportDefaultDeclarationKind, PropertyKey, Statement};
+use oxc_ast::ast::{BindingPattern, ClassType, Declaration, ExportDefaultDeclarationKind, Statement};
 use crate::typescript::types::tables::kind::{CLASS_DECLARATION, IDENTIFIER, OBJECT_BINDING_PATTERN, PRIVATE_IDENTIFIER, TYPE_REFERENCE};
 use oxc_span::GetSpan;
 
@@ -26,13 +27,21 @@ pub struct TopClass {
     pub implements: Vec<Place>,
 }
 
+/// The names a pattern reads, the place whose type it takes apart, and the steps from there to the pattern.
+pub struct Pick {
+    pub from: Place,
+    pub steps: Vec<Step>,
+    pub name: String,
+    pub class: Option<(u32, u32)>,
+}
+
 pub struct FilePlan {
     /// Class declarations that are statements of the file.
     pub classes: Vec<TopClass>,
     /// Member reads: the name of `a.b`, the argument of `a[b]`. With the class declaration around the read.
     pub reads: Vec<Read>,
-    /// `{ name }` in a binding position: the pattern, the name, the class declaration around it.
-    pub picks: Vec<(Place, String, Option<(u32, u32)>)>,
+    /// `{ name }` in a binding position or in the target of an assignment.
+    pub picks: Vec<Pick>,
     pub unparsed: bool,
     /// For files with characters outside ASCII: byte offset just past each such character, and how many
     /// fewer UTF-16 units than bytes the text has up to there. The compiler counts UTF-16 units.
@@ -130,16 +139,23 @@ pub fn plan_of(path: &str, text: &str) -> FilePlan {
                 }
                 AstKind::ObjectPattern(pattern) => {
                     let from = place(OBJECT_BINDING_PATTERN, pattern.span);
+                    let mut pick = |name: String| plan.picks.push(Pick { from, steps: Vec::new(), name, class });
                     for property in &pattern.properties {
-                        if let PropertyKey::StaticIdentifier(key) = &property.key {
-                            plan.picks.push((from, key.name.to_string(), class));
+                        if let Some(name) = assigned::written_name(&property.key) {
+                            pick(name);
                         }
                     }
                     if let Some(rest) = &pattern.rest {
                         if let BindingPattern::BindingIdentifier(name) = &rest.argument {
-                            plan.picks.push((from, name.name.to_string(), class));
+                            pick(name.name.to_string());
                         }
                     }
+                }
+                AstKind::ObjectAssignmentTarget(pattern) => {
+                    let Some((source, steps)) = assigned::source_of(&tree, index as u32) else { continue };
+                    let from = Place { kind: None, start: source.start, end: source.end };
+                    let names = assigned::names_of(pattern).into_iter();
+                    plan.picks.extend(names.map(|name| Pick { from, steps: steps.clone(), name, class }));
                 }
                 _ => {}
             }
@@ -171,7 +187,22 @@ mod tests {
         assert_eq!(plan.classes[0].implements.len(), 2);
         let names: Vec<_> = plan.reads.iter().map(|read| (read.name.as_deref(), read.class.is_some())).collect();
         assert_eq!(names, vec![(Some("B"), true), (None, true), (Some("x"), true), (Some("b"), false)]);
-        let picks: Vec<_> = plan.picks.iter().map(|(_, name, _)| name.as_str()).collect();
+        let picks: Vec<_> = plan.picks.iter().map(|pick| pick.name.as_str()).collect();
         assert_eq!(picks, vec!["load", "rest"]);
+    }
+
+    #[test]
+    fn collects_the_names_an_assignment_takes_from_its_value() {
+        let text = "for ({ a: [, { 'b': x, [k]: y }] = d } of list) {}\n({ c, ...rest } = value);";
+        let plan = plan_of("a.ts", text);
+        let from = |pick: &Pick| text[pick.from.start as usize..pick.from.end as usize].to_string();
+        let picks: Vec<_> = plan.picks.iter().map(|pick| (from(pick), pick.name.as_str(), pick.steps.clone())).collect();
+        let nested = vec![Step::Element(None), Step::Property("a".to_string()), Step::Element(Some(1))];
+        let expected = vec![
+            ("list".to_string(), "a", vec![Step::Element(None)]),
+            ("list".to_string(), "b", nested),
+            ("value".to_string(), "c", Vec::new()),
+        ];
+        assert_eq!(picks, expected);
     }
 }

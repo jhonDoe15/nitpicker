@@ -14,6 +14,7 @@ import {
   acceptOlderOptions,
   checksWithNewerTypeScript,
 } from '../../../typecheck/removed-options/older-checker.mts';
+import { olderReferences, type RewrittenConfig } from './references/older-references.mts';
 import { configuredTargets, MUTATION_REPORT_PATH } from '../scope/mutation-scope.mts';
 
 export type CompanionTarget = readonly [string | undefined, string];
@@ -90,8 +91,16 @@ export async function installStrykerTsconfig(
   readonly native: boolean;
 }> {
   const target: CompanionTarget = [sourceRelativePath, STRYKER_TSCONFIG_TARGET];
-  const tsconfigPath = installMutationCompanion(options, target, createdFiles);
-  const checked = await checkedCompanion({ options, target, tsconfigPath, engine });
+  const tsconfigPath = path.join(options.projectRoot, target[1]);
+  const rewritten = olderReferences((file, text) => {
+    writeTemporaryFile(file, text, createdFiles);
+  });
+  writeTemporaryFile(
+    tsconfigPath,
+    rewritten(mutationCompanionText(options, target), tsconfigPath),
+    createdFiles,
+  );
+  const checked = await checkedCompanion({ options, target, tsconfigPath, engine, rewritten });
   if (!checked.native && checksWithNewerTypeScript(options.projectRoot)) {
     await acceptOlderOptions(tsconfigPath);
   }
@@ -103,17 +112,20 @@ async function checkedCompanion({
   target,
   tsconfigPath,
   engine,
+  rewritten,
 }: {
   readonly options: QualityAreaOptions;
   readonly target: CompanionTarget;
   readonly tsconfigPath: string;
   readonly engine: string;
+  readonly rewritten: RewrittenConfig;
 }): Promise<{ readonly baselineErrors: boolean; readonly native: boolean }> {
   const strict = await mutationTypecheck({ options, tsconfigPath, engine });
   if (strict.clean) {
     return { baselineErrors: false, native: strict.native };
   }
-  await writeFile(tsconfigPath, mutationCompanionText(options, target, { strictMutants: false }));
+  const relaxedText = mutationCompanionText(options, target, { strictMutants: false });
+  await writeFile(tsconfigPath, rewritten(relaxedText, tsconfigPath));
   const relaxed = await mutationTypecheck({ options, tsconfigPath, engine });
   return { baselineErrors: !relaxed.clean, native: relaxed.native };
 }
