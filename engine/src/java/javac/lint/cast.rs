@@ -73,6 +73,9 @@ fn redundant(resolver: &Resolver, cast: Node) -> Option<Option<Type>> {
         return Some(None);
     }
     let actual = resolver.type_of(value)?;
+    if needed::around_inferred(resolver, value) {
+        return None;
+    }
     if captured(&actual) && inferred(resolver, value) {
         return None;
     }

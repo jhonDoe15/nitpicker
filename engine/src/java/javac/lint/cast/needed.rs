@@ -104,6 +104,13 @@ fn inferred_bound(resolver: &Resolver, value: Node) -> Option<Type> {
     if decided { None } else { call.method.type_bounds.get(at).cloned() }
 }
 
+/// Whether a value is a generic call that takes a call whose result only its place decides: javac infers both together,
+/// `requireNonNull(load())`.
+pub fn around_inferred(resolver: &Resolver, value: Node) -> bool {
+    let generic = value.kind() == "method_invocation" && resolver.resolve_call(value).is_some_and(|call| !call.method.type_parameters.is_empty());
+    generic && call_arguments(value).into_iter().map(unwrap).any(|given| given.kind() == "method_invocation" && (inferred_bound(resolver, given).is_some() || around_inferred(resolver, given)))
+}
+
 fn mentions(kind: &Type, variable: &str) -> bool {
     kind.contains(&|part| matches!(part, Type::Variable(name) if name == variable))
 }
