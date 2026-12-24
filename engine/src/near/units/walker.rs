@@ -115,7 +115,6 @@ impl Walker<'_> {
             Part::Body(field) => self.body(node, field),
             Part::Type(field) => self.type_of(node, field),
             Part::Child(at) => nth(self.kids(node), *at),
-            Part::Named(at) => nth(named_children(node), *at),
             Part::This => self.at("this", node, Vec::new()),
             Part::Absent => none(),
             Part::Each(field) => return node.child_by_field_name(field).map(|list| self.kids(list).into_iter().map(|kid| self.expression(kid)).collect()).unwrap_or_default(),

@@ -26,8 +26,6 @@ pub enum Part {
     Type(&'static str),
     /// The expression of the n-th child that is not skipped; `none` past the last.
     Child(usize),
-    /// The expression of the n-th named child, skipped kinds included; `none` past the last.
-    Named(usize),
     /// Each child of the node in a field that is not skipped, as an expression: the arguments of a call.
     Each(&'static str),
     /// `this` at the syntax node.
@@ -88,7 +86,6 @@ pub struct Grammar {
     pub functions: Functions,
     /// Kinds a unit does not read: comments, attributes.
     pub skipped: &'static [&'static str],
-    /// The unnamed kind that a unit reads as a child, such as a wildcard pattern.
     pub wildcard: Option<&'static str>,
     /// What each kind becomes where an expression is read.
     pub expressions: &'static [(&'static str, Shape)],

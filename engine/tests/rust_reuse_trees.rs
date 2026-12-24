@@ -1,4 +1,3 @@
-//! `rust-reuse` trees of code that differs in a small piece of syntax must differ, so no rule reads them as equal.
 use serde_json::Value;
 use std::process::Command;
 
@@ -21,6 +20,8 @@ const PAIRS: &[(&str, &str, &str)] = &[
     ("raw borrow", "t(&raw const n)", "t(&raw mut n)"),
     ("raw and plain borrow", "t(&raw mut n)", "t(&mut n)"),
     ("ref field", "let P { ref a } = n; t(a)", "let P { a } = n; t(a)"),
+    ("comment after return", "return /* a */ 1;", "return /* a */ 2;"),
+    ("comment after else", "if n {} else /* a */ { t(1) }", "if n {} else /* a */ { t(2) }"),
 ];
 
 fn comparable(tree: &mut Value) {

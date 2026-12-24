@@ -40,7 +40,7 @@ pub const GRAMMAR: Grammar = Grammar {
     ],
     types: Kinds { exact: &[], suffixes: &["_type"] },
     statements: &[
-        ("return_expression", Shape::Node { kind: "return", value: Value::None, parts: &[Part::Named(0)], snippet: false }),
+        ("return_expression", Shape::Node { kind: "return", value: Value::None, parts: &[Part::Child(0)], snippet: false }),
     ],
     wrappers: &["expression_statement"],
     ignored: &["empty_statement"],
@@ -80,7 +80,6 @@ fn label(walker: &Walker, node: Node) -> Option<String> {
     named_children(node).into_iter().find(|kid| kid.kind() == "label").map(|label| walker.text(label))
 }
 
-/// A range with its operator and each end in its place, `none` for a missing one.
 fn range(walker: &Walker, node: Node) -> TreeNode {
     let (mut operator, mut start, mut end) = ("", None, None);
     for kid in children(node) {
@@ -95,8 +94,6 @@ fn range(walker: &Walker, node: Node) -> TreeNode {
     walker.snippet(walker.valued("binary", operator, node, ends.into()), node)
 }
 
-/// A node whose unnamed tokens change what it means (`[x; 4]`, `0..=5`, `ref a`): its value keeps them, with `.` for
-/// each child.
 fn shaped_by_tokens(walker: &Walker, node: Node) -> Option<TreeNode> {
     let kids = walker.kids(node);
     let tokens: Vec<&str> = children(node)
@@ -108,7 +105,6 @@ fn shaped_by_tokens(walker: &Walker, node: Node) -> Option<TreeNode> {
     (!kids.is_empty()).then(|| walker.snippet(walker.valued("expression", format!("{} {}", node.kind(), tokens.join(" ")), node, parts), node))
 }
 
-/// The words before a closure's parameters and its return type.
 fn closure_header(walker: &Walker, node: Node) -> Option<String> {
     let mut words: Vec<String> = children(node).into_iter().map(|kid| kid.kind()).filter(|kind| matches!(*kind, "static" | "async" | "move")).map(String::from).collect();
     words.extend(node.child_by_field_name("return_type").map(|result| format!("-> {}", walker.text(result))));
@@ -170,7 +166,7 @@ impl Hooks for RustHooks {
                 TreeNode { value: label(walker, node), ..walker.at("foreach", node, children) }
             }
             "if_expression" => {
-                let otherwise = node.child_by_field_name("alternative").and_then(|clause| named_children(clause).into_iter().next());
+                let otherwise = node.child_by_field_name("alternative").and_then(|clause| walker.kids(clause).into_iter().next());
                 let otherwise = otherwise.map_or_else(none, |branch| as_block(walker, branch));
                 walker.at("if", node, vec![walker.field(node, "condition"), walker.body(node, "consequence"), otherwise])
             }
