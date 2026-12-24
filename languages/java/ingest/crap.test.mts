@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseAnalyzerReport } from '../../../core/diff/comparison/finding-schema.mts';
-import { calculateCrap, parseLizardCsv } from '../../../shared/ingest/lizard-crap.mts';
+import { calculateCrap } from '../../../shared/ingest/lizard-crap.mts';
 import { hash } from '../../../shared/rules/finding-parts.mts';
 import { fieldsOf, listOf, numberOr, parseJson } from '../../../shared/values/readers.mts';
 import { findingsOf } from '../adapters/typed/java-values.mts';
@@ -420,9 +420,6 @@ describe('ingestCrap', () => {
     );
     expect(() => ingest([{ name: 'A.a', file: 'a', complexity: 2 }])).toThrow(
       new TypeError('Structure entry without signature: A.a'),
-    );
-    expect(() => parseLizardCsv('a,b,c')).toThrow(
-      new TypeError('Unrecognized lizard CSV row: a,b,c'),
     );
     expect(() => ingestCrap([], '<x/>')).toThrow('<report>');
     expect(ingest([])).toEqual([]);

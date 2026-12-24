@@ -70,7 +70,7 @@ export type CheckAnalyzerOptions = {
   readonly command: string;
   readonly runner: string;
   readonly entryPath: string;
-  readonly extraArguments?: (context: InvocationContext) => string[];
+  readonly extraArguments: (context: InvocationContext) => string[];
   readonly environmentToken?: ((policyRoot: string) => string) | undefined;
 };
 

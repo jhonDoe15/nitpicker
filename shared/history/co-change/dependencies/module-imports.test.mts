@@ -40,3 +40,10 @@ describe('folder imports', () => {
     expect(moduleImportsSection(undefined, { coChange: true })).toEqual({});
   });
 });
+
+describe('imports with no target', () => {
+  it('drops them, and folds a section of malformed imports to nothing', () => {
+    expect(folderImports([{ from: 'src/a/x.ts' }])).toEqual([]);
+    expect(moduleImportsSection([7], { coChange: true })).toEqual({ moduleImports: [] });
+  });
+});
