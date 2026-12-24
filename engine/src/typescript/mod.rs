@@ -23,6 +23,7 @@ pub mod structure;
 pub mod tree;
 pub mod typed;
 pub mod types;
+pub mod unchanged_search;
 pub mod unicode;
 
 use oxc_allocator::Allocator;
