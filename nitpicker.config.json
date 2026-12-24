@@ -110,11 +110,6 @@
   "disable": ["mutation", "test-console"],
   "exceptions": [
     {
-      "rule": "nitpicker/no-dev-dependency-in-production",
-      "paths": ["scripts/test-coverage/e2e/process-coverage.mts"],
-      "reason": "A CI script that the published package leaves out, so the dependency stays a development one."
-    },
-    {
       "rule": "@typescript-eslint/no-require-imports",
       "paths": [
         "languages/typescript/adapters/test-runners/node-test/restore-mocks.cjs",
@@ -655,6 +650,29 @@
       "rule": "nitpicker/no-default-export",
       "paths": ["languages/typescript/adapters/test-runners/node-test/node-test-reporter.mts"],
       "reason": "node --test-reporter loads a reporter only through the module's default export."
+    },
+    {
+      "rule": "unused-dependency",
+      "paths": ["package.json"],
+      "packages": [
+        "@stryker-mutator/jest-runner",
+        "@stryker-mutator/mocha-runner",
+        "@stryker-mutator/tap-runner",
+        "@stryker-mutator/vitest-runner"
+      ],
+      "reason": "The mutation run picks a runner from a name table (test-runners/mutation-runner-config.mts) and resolves it with import.meta.resolve, which knip cannot follow through the table."
+    },
+    {
+      "rule": "unused-dependency",
+      "paths": ["package.json"],
+      "packages": ["jscpd", "oxlint", "oxlint-tsgolint"],
+      "reason": "These are run as programs: their names go through resolveTool, two or more calls away from the lookup that finds their package.json."
+    },
+    {
+      "rule": "unused-dependency",
+      "paths": ["package.json"],
+      "packages": ["ts-jest", "tsx"],
+      "reason": "The Jest, Mocha and node:test tests write projects that name ts-jest as a preset or run under tsx, and those projects load them from this repository's node_modules."
     },
     {
       "rule": "unused-dependency",

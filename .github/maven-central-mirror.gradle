@@ -1,0 +1,16 @@
+def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+def mirrored = { repositories ->
+    repositories.configureEach { repository ->
+        if (repository instanceof MavenArtifactRepository && repository.url.toString().startsWith('https://repo.maven.apache.org/')) {
+            repository.url = mirror
+        }
+    }
+}
+settingsEvaluated { settings ->
+    mirrored(settings.pluginManagement.repositories)
+    mirrored(settings.dependencyResolutionManagement.repositories)
+}
+allprojects {
+    mirrored(buildscript.repositories)
+    mirrored(repositories)
+}

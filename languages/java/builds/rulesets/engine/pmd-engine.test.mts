@@ -1,3 +1,4 @@
+import { MAIN_SOURCE_RULES } from './pmd-rule-parts.mts';
 import { contextMarkRules } from './marks/context-marks.mts';
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -8,7 +9,6 @@ import { parseJson } from '../../../../../shared/values/readers.mts';
 import {
   ENGINE_LOG,
   ENGINE_SARIF,
-  MAIN_SOURCE_RULES,
   PRIVATE_REFLECTION_RULE,
   enginePlanOf,
   pmdRulesetsWithEngine,
