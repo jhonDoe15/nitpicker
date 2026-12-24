@@ -20,18 +20,18 @@ export function inheritanceDepths(report: ClassReport): Map<ClassEntry, number> 
   return new Map(
     report.classes.map((entry) => [
       entry,
-      depthOf(entry, (child) => resolve(report, byName, child)),
+      depthOf(entry, (child, written) => resolve(report, byName, { child, written })),
     ]),
   );
 }
 
 function depthOf(
   entry: ClassEntry,
-  parentOf: (child: ClassEntry) => ClassEntry | undefined,
+  parentOf: (child: ClassEntry, written: string) => ClassEntry | undefined,
 ): number {
   const chain = new Set([entry]);
   for (const current of chain) {
-    const parent = current.extends === undefined ? undefined : parentOf(current);
+    const parent = current.extends === undefined ? undefined : parentOf(current, current.extends);
     if (parent !== undefined) {
       chain.add(parent);
     }
@@ -50,14 +50,13 @@ function fullName(file: FileEntry, entry: { readonly name: string }): string {
 function resolve(
   report: ClassReport,
   byName: ClassIndex,
-  entry: ClassEntry,
+  { child, written }: { readonly child: ClassEntry; readonly written: string },
 ): ClassEntry | undefined {
-  const file = fileOf(report, entry);
-  const written = entry.extends ?? '';
+  const file = fileOf(report, child);
   const [first = '', ...rest] = written.split('.');
   const suffix = rest.length === 0 ? '' : `.${rest.join('.')}`;
   const candidates = [
-    ...enclosing(entry.name).map((owner) => fullName(file, { name: `${owner}.${written}` })),
+    ...enclosing(child.name).map((owner) => fullName(file, { name: `${owner}.${written}` })),
     ...file.imports.filter((name) => name.endsWith(`.${first}`)).map((name) => `${name}${suffix}`),
     fullName(file, { name: written }),
     ...file.imports
