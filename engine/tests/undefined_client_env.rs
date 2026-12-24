@@ -198,7 +198,7 @@ fn vite_needs_its_prefix() {
     let config = ("vite.config.ts", "export default {};");
     assert_eq!(reported("vite", &[manifest, config, ("src/a.ts", code)]), ["src/a.ts:1 API_URL"]);
     let prefixed = ("vite.config.ts", "export default { envPrefix: 'API_' };");
-    assert!(reported("prefixed", &[manifest, prefixed, ("src/a.ts", code)]).is_empty());
+    assert_eq!(reported("prefixed", &[manifest, prefixed, ("src/a.ts", code)]), ["src/a.ts:1 VITE_API"]);
     let astro = ("package.json", r#"{"dependencies":{"astro":"5.0.0"}}"#);
     assert!(reported("astro", &[astro, config, ("src/a.ts", code)]).is_empty());
 }
