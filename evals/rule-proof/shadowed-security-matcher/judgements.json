@@ -1,0 +1,58 @@
+{
+  "d5de33c569d3": {
+    "verdict": "true",
+    "reason": "\"/**\" matches \"/\", so the later permitAll on \"/\" is never reached; the fix commit and its test confirm it."
+  },
+  "4c98e999efc8": {
+    "verdict": "true",
+    "reason": "The same path is listed earlier with the USER role, so Administrador is never asked of it."
+  },
+  "b57f5fb9dc77": {
+    "verdict": "true",
+    "reason": "The same path is listed earlier with the USER role, so Administrador is never asked of it."
+  },
+  "cf0ad792691e": {
+    "verdict": "true",
+    "reason": "The same path is listed earlier with the USER role, so Administrador is never asked of it."
+  },
+  "51736af13e34": {
+    "verdict": "true",
+    "reason": "The same path is listed earlier with the USER role, so Administrador is never asked of it."
+  },
+  "3ea72083bf9b": {
+    "verdict": "true",
+    "reason": "The same path is listed earlier with the USER role, so Administrador is never asked of it."
+  },
+  "d375eace0f47": {
+    "verdict": "true",
+    "reason": "The same path is listed earlier with the USER role, so Administrador is never asked of it."
+  },
+  "5dd0f8f147fe": {
+    "verdict": "true",
+    "reason": "The same path is listed earlier with the USER role, so Administrador is never asked of it."
+  },
+  "8fd0c0a69e39": {
+    "verdict": "true",
+    "reason": "The same path is listed earlier with the USER role, so Administrador is never asked of it."
+  },
+  "57e6a640ae3b": {
+    "verdict": "true",
+    "reason": "GET /api/v1/properties/** is permitAll first, so the authority on the narrower GET path is never asked."
+  },
+  "d356d3c6e5b1": {
+    "verdict": "true",
+    "reason": "GET /api/v1/properties/** is permitAll first, so the authority on the narrower GET path is never asked."
+  },
+  "9d77382840b5": {
+    "verdict": "true",
+    "reason": "requestMatchers(\"/**\").permitAll() comes first, so no later rule is reached."
+  },
+  "9155320628b7": {
+    "verdict": "true",
+    "reason": "requestMatchers(\"/**\").permitAll() comes first, so no later rule is reached."
+  },
+  "0d4a12c3f9db": {
+    "verdict": "true",
+    "reason": "requestMatchers(\"/**\").permitAll() comes first, so no later rule is reached."
+  }
+}

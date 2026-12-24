@@ -1,0 +1,113 @@
+{
+  "id": "rust-boolean-flag",
+  "comparedWith": "every other engine rule",
+  "status": "not-supported",
+  "reasons": [
+    "nushell: not checked: crates/nu-command/tests/commands/all.rs (unparsed), crates/nu-command/tests/commands/any.rs (unparsed), crates/nu-json/tests/main.rs (unparsed), crates/nu-plugin-core/src/communication_mode/mod.rs (unparsed)",
+    "no case shows a problem that today's rules miss"
+  ],
+  "counts": {
+    "true": 6,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "nushell",
+      "kind": "sample",
+      "total": 4,
+      "findings": [
+        {
+          "key": "b3dc0b1fc8b8",
+          "rule": "no-boolean-flag-parameter",
+          "file": "crates/nu-command/src/math/utils.rs",
+          "line": 307,
+          "message": "`reject_empty` is a boolean flag: a call such as `run_with_elementwise(.., true)` does not say what it switches. Split `run_with_elementwise` in two, one for each value, or take an enum.",
+          "verdict": "true"
+        },
+        {
+          "key": "5efd52db73bd",
+          "rule": "no-boolean-flag-parameter",
+          "file": "crates/nu-command/src/strings/str_/mod.rs",
+          "line": 345,
+          "message": "`allow_binary` is a boolean flag: a call such as `stream_utf8_chunks(.., true)` does not say what it switches. Split `stream_utf8_chunks` in two, one for each value, or take an enum.",
+          "verdict": "true"
+        },
+        {
+          "key": "2e8d2120acd6",
+          "rule": "no-boolean-flag-parameter",
+          "file": "crates/nu-lsp/src/signature.rs",
+          "line": 60,
+          "message": "`indent` is a boolean flag: a call such as `get_signature_label(.., true)` does not say what it switches. Split `get_signature_label` in two, one for each value, or take an enum.",
+          "verdict": "true"
+        },
+        {
+          "key": "fab1be1f1f02",
+          "rule": "no-boolean-flag-parameter",
+          "file": "crates/nu-parser/src/parse_helpers.rs",
+          "line": 136,
+          "message": "`long` is a boolean flag: a call such as `invalid_flag_name(.., true)` does not say what it switches. Split `invalid_flag_name` in two, one for each value, or take an enum.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": [
+        "crates/nu-command/tests/commands/all.rs (unparsed)",
+        "crates/nu-command/tests/commands/any.rs (unparsed)",
+        "crates/nu-json/tests/main.rs (unparsed)",
+        "crates/nu-plugin-core/src/communication_mode/mod.rs (unparsed)"
+      ]
+    },
+    {
+      "name": "tokio",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "3e8bab73b494",
+          "rule": "no-boolean-flag-parameter",
+          "file": "tokio/src/io/util/read_line.rs",
+          "line": 79,
+          "message": "`truncate_on_io_error` is a boolean flag: a call such as `finish_string_read(.., true)` does not say what it switches. Split `finish_string_read` in two, one for each value, or take an enum.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "clap",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "a8397ff51710",
+          "rule": "no-boolean-flag-parameter",
+          "file": "clap_derive/src/derives/args.rs",
+          "line": 560,
+          "message": "`use_self` is a boolean flag: a call such as `gen_updater(.., true)` does not say what it switches. Split `gen_updater` in two, one for each value, or take an enum.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

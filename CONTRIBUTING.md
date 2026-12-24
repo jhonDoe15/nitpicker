@@ -310,7 +310,9 @@ The Java and Kotlin end-to-end suites (`vitest.config.mts`), the container smoke
 (`.github/container-smoke/run.sh`) and the sample projects of the `platforms` workflow add the Maven
 resolver retry options of `.github/maven-retries.txt` to `MAVEN_OPTS`, so a Maven Central HTTP 429 (rate
 limit) is retried up to six times, waiting 10 s, 20 s, and so on up to 60 s (a `Retry-After` header from
-the server takes precedence), instead of failing the build. The Java, Kotlin and `platforms` workflows keep
+the server takes precedence), instead of failing the build. The
+oldest-Gradle run of the `platforms` workflow fetches Maven Central through the mirror of
+`.github/maven-central-mirror.gradle` instead: it starts with a cold cache, and Gradle has no such retry. The Java, Kotlin and `platforms` workflows keep
 `~/.m2` and `~/.gradle` between runs. The container smoke starts each case from a fresh home, because no
 workflow sets `SMOKE_HOME`. Locally the caches are your own.
 The TypeScript red-base test (`npm run test:typescript`, which runs real vitest through the CLI) is
@@ -343,6 +345,15 @@ CI (the `typescript` workflow) runs:
 
 GitHub does not start a pull request run while the pull request has a merge conflict, so resolve it
 before adding the label.
+
+The Go programs (`languages/go/inspect`, `languages/go/lint`) and the Python rules and fixers
+(`languages/python`) are projects of their own, each with its preset in a `nitpicker.config.json`.
+The `self-gate-helpers` jobs run nitpicker inside each folder that the change touches, held to the
+changed code, with mutation testing off, and the required `self-gate` check needs them. A folder
+is checked once the base of the run has its config. A changed line in a Python rule needs a
+`unittest` test under `languages/python/tests`: the end-to-end tests do not count as its coverage. To run one
+locally: `cd languages/python && node ../../core/cli.mts --base origin/integration`. The Java
+helpers (`languages/java/gradle`) have no build of their own yet and are not checked (#5109).
 
 The self-gate runs the pull request's own code and workflow, so changes to `.github/workflows/`,
 `core/`, `package.json` and `nitpicker.config.json` need a careful review whatever the gate says.
