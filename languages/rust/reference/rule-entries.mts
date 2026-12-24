@@ -217,6 +217,14 @@ const RULES: readonly RuleText[] = [
       'Not run by the preset: no real bug fix that it reports has been found yet, only a seeded one (#3992).',
   },
   {
+    rule: 'no-blocking-call-in-async',
+    summary:
+      '`std::thread::sleep`, or a `std::process::Command` run to its end, directly inside async code that runs on Tokio.',
+    why: 'Tokio runs many tasks on a few threads. A thread that sleeps or waits for a program runs none of them until it is done.',
+    allowed:
+      '`tokio::time::sleep(..).await`, `tokio::process::Command`, or `spawn_blocking`. The body of `#[tokio::main]` or of a `block_on`, tests, folders of command line tools and functions that print to the terminal are left alone. A blocking call inside a sync helper or closure is not seen.',
+  },
+  {
     rule: 'no-unflushed-async-writer',
     summary:
       'A `tokio::fs::File`, or a Tokio `BufWriter` or `BufStream`, that is written and then dropped without `flush`.',

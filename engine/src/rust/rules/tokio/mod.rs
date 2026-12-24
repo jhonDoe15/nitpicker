@@ -1,3 +1,4 @@
+pub mod blocking;
 mod cancel;
 pub mod select;
 #[cfg(test)]

@@ -1,3 +1,4 @@
+use super::blocking::BlockingCallInAsync;
 use super::select::CancelUnsafeSelect;
 use super::unflushed::UnflushedAsyncWriter;
 use crate::engine::FileRule;
@@ -8,6 +9,75 @@ const NONE: Vec<usize> = Vec::new();
 fn lines(rule: &dyn FileRule, name: &str, source: &str) -> Vec<usize> {
     let sources = [("src/lib.rs", "mod a;\n"), ("src/a.rs", source)];
     run(rule, name, "tokio = \"1\"\nbase = \"1\"\n", &sources).into_iter().map(|(_, line)| line).collect()
+}
+
+fn blocking(name: &str, body: &str) -> Vec<usize> {
+    lines(&BlockingCallInAsync, name, &format!("use std::process::Command;\n{body}"))
+}
+
+#[test]
+fn reports_a_blocking_call_in_async_code() {
+    let source = "use std::thread::sleep as nap;
+async fn slept() {
+    nap(LIMIT);
+    std::thread::sleep(LIMIT);
+}
+fn block() { spawn(async move { std::thread::sleep(LIMIT); }); }
+fn closure() { run(async || { std::thread::sleep(LIMIT); }); }
+async fn ran() -> Result<()> {
+    Command::new(\"ip\").args([\"addr\"]).output()?;
+    let mut command = std::process::Command::new(\"ip\");
+    command.arg(\"addr\");
+    command.status()?;
+    Command::new(\"ip\").spawn()?.wait()?;
+    let mut child = Command::new(\"ip\").spawn()?;
+    child.wait_with_output()?;
+}
+#[tracing::instrument(fields(domain = 1))]
+async fn traced() { std::thread::sleep(LIMIT); }
+";
+    assert_eq!(blocking("reported", source), vec![4, 5, 7, 8, 10, 13, 14, 16, 19]);
+}
+
+#[test]
+fn accepts_calls_that_hold_up_no_other_task() {
+    let quiet = [
+        "async fn f() { tokio::time::sleep(LIMIT).await; }\n",
+        "async fn f() { tokio::process::Command::new(\"ip\").output().await; }\n",
+        "async fn f() { let mut c = tokio::process::Command::new(\"ip\"); let ended = c.status(); ended.await; }\n",
+        "fn f() { std::thread::sleep(LIMIT); }\n",
+        "async fn f() { tokio::task::spawn_blocking(|| std::thread::sleep(LIMIT)).await; }\n",
+        "async fn f() { std::thread::spawn(move || { std::thread::sleep(LIMIT); }); }\n",
+        "async fn f() { on_own_thread(move || Command::new(\"ip\").output()).await; }\n",
+        "#[tokio::main]\nasync fn main() { std::thread::sleep(LIMIT); }\n",
+        "async fn f() { println!(\"Formatting\"); Command::new(\"fmt\").status(); }\n",
+        "async fn f(bar: ProgressBar) { bar.tick(); std::thread::sleep(LIMIT); }\n",
+        "#[tokio::test]\nasync fn f() { std::thread::sleep(LIMIT); }\n",
+        "async fn f(command: &mut Command) { command.output(); }\n",
+        "async fn f(child: &mut Child) { child.wait(); }\n",
+        "async fn f() { let mut c = Command::new(\"ip\").spawn()?; c.kill()?; c.wait()?; }\n",
+        "fn f() { runtime.block_on(async { std::thread::sleep(LIMIT); }); }\n",
+    ];
+    for (name, source) in quiet.iter().enumerate() {
+        assert_eq!(blocking(&format!("accepted-{name}"), source), NONE, "{source}");
+    }
+}
+
+#[test]
+fn leaves_out_programs_a_person_runs() {
+    let source = "async fn f() { tokio::spawn(g()); std::thread::sleep(LIMIT); }\n";
+    let sources = [("src/lib.rs", "mod a;\nmod cli;\n"), ("src/a.rs", source), ("src/cli.rs", source)];
+    let found = run(&BlockingCallInAsync, "by-hand", "tokio = \"1\"\n", &sources);
+    assert_eq!(found, vec![("a.rs".to_string(), 1)]);
+    let slept = "async fn f() { tokio::spawn(g()); std::thread::sleep(LIMIT); }\n";
+    let sources =
+        [("src/lib.rs", "mod commands;\n"), ("src/commands/mod.rs", "mod a;\n"), ("src/commands/a.rs", slept)];
+    assert_eq!(run(&BlockingCallInAsync, "tool", "tokio = \"1\"\n", &sources), Vec::new());
+    let window = run(&BlockingCallInAsync, "window", "tokio = \"1\"\ntauri = \"2\"\n", &sources);
+    assert_eq!(window, vec![("a.rs".to_string(), 1)]);
+    let other = "async fn f() { std::thread::sleep(LIMIT); }\n";
+    let sources = [("src/lib.rs", "mod a;\n"), ("src/a.rs", other)];
+    assert_eq!(run(&BlockingCallInAsync, "no-tokio", "", &sources), Vec::new());
 }
 
 const WRITER: &str = "use tokio::fs::{File, OpenOptions};\nuse tokio::io::{AsyncWriteExt, BufWriter};\n";

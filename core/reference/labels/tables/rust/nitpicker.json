@@ -26,6 +26,7 @@
   "rust-rules/no-uncommitted-transaction": ["bug", "persistence"],
   "rust-rules/no-unbounded-input-allocation": ["security", "reliability"],
   "rust-rules/no-dangling-raw-pointer": ["bug"],
+  "rust-rules/no-blocking-call-in-async": ["reliability", "performance"],
   "rust-rules/no-unflushed-async-writer": ["bug"],
   "rust-rules/no-cancel-unsafe-select-in-loop": ["bug"]
 }
