@@ -284,12 +284,23 @@ fn a_module_sent_again_and_failing_leaves_nothing_behind() {
 
 #[test]
 fn an_entry_that_changes_between_requests_is_read_again() {
-    let folder = work("changed");
+    changed_between_requests("changed", true);
+}
+
+#[test]
+fn a_module_rebuilt_in_place_is_read_again() {
+    changed_between_requests("rebuilt", false);
+}
+
+fn changed_between_requests(name: &str, removed: bool) {
+    let folder = work(name);
     let copy = folder.join("classes");
     let (found, wanted, inbox) = (folder.join("found"), folder.join("command"), folder.join("inbox"));
     std::fs::create_dir_all(&wanted).expect("folder");
     let replace = |from: &str| {
-        let _ = std::fs::remove_dir_all(&copy);
+        if removed {
+            let _ = std::fs::remove_dir_all(&copy);
+        }
         let mut pending = vec![PathBuf::new()];
         while let Some(inside) = pending.pop() {
             std::fs::create_dir_all(copy.join(&inside)).expect("folder");

@@ -1,16 +1,16 @@
 use super::Build;
+use super::stamps::{Stamp, Stamps};
 use crate::engine::session::{Estimate, Served, Units};
 use crate::java::effects::classes::store::{Store, entry_key};
 use crate::java::effects::kinds::imports::Exported;
 use crate::java::effects::request::Module;
 use crate::java::effects::{View, analyse, consumer_view, emit, fail};
-use crate::java::types::index::entries::{canonical, folder_stamp};
 use serde::Deserialize;
 use serde_json::json;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
-use std::time::{Instant, SystemTime};
+use std::time::Instant;
 
 #[derive(Deserialize)]
 struct Unit {
@@ -26,8 +26,6 @@ struct Analysed {
     found: Arc<Exported>,
 }
 
-type Stamp = (u64, Option<SystemTime>, u64);
-
 struct Entry {
     target: PathBuf,
     stamp: Stamp,
@@ -39,6 +37,7 @@ struct State {
     needs: HashMap<String, Vec<String>>,
     analysed: HashMap<String, Arc<Analysed>>,
     store: Arc<Store>,
+    stamps: Arc<Stamps>,
     entries: HashMap<String, Entry>,
     clock: u64,
     retired_reads: u64,
@@ -59,14 +58,6 @@ fn read(request: &Path) -> Result<Unit, String> {
     complete.then_some(unit).ok_or_else(|| "a module needs an id and an output".into())
 }
 
-fn stamp(path: &Path) -> Stamp {
-    match std::fs::metadata(path) {
-        Ok(found) if found.is_dir() => folder_stamp(path),
-        Ok(found) => (found.len(), found.modified().ok(), 1),
-        Err(_) => (0, None, 0),
-    }
-}
-
 fn id_of(request: &Path) -> Option<String> {
     let text = std::fs::read_to_string(request).ok()?;
     let value: serde_json::Value = serde_json::from_str(&text).ok()?;
@@ -80,6 +71,10 @@ fn class_path(module: &Module) -> impl Iterator<Item = &String> {
 impl EffectsModules {
     fn state(&self) -> MutexGuard<'_, State> {
         self.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    fn stamps(&self) -> Arc<Stamps> {
+        self.state().stamps.clone()
     }
 
     fn behind_it(&self, unit: &Unit) -> Vec<Arc<Analysed>> {
@@ -96,10 +91,10 @@ impl EffectsModules {
 
     fn store_for(&self, module: &Module, behind: &[Arc<str>]) -> Arc<Store> {
         let entries = class_path(module).map(String::as_str).chain(behind.iter().map(|entry| &**entry));
+        let stamps = self.stamps();
         let stamped: Vec<(String, Entry)> = entries
             .map(|entry| {
-                let target = canonical(Path::new(entry));
-                let stamp = stamp(&target);
+                let (target, stamp) = stamps.of(entry);
                 (entry_key(entry), Entry { target, stamp, used: 0 })
             })
             .collect();
@@ -143,10 +138,11 @@ impl Units for EffectsModules {
         }
         let module = &unit.module;
         let whole: HashSet<&String> = module.main.iter().chain(&module.dependency).collect();
+        let stamps = self.stamps();
+        module.main.iter().for_each(|folder| stamps.forget(folder));
         for entry in class_path(module) {
-            let path = canonical(Path::new(entry));
+            let (path, (bytes, ..)) = stamps.of(entry);
             if !estimate.entries.contains(&path) {
-                let bytes = stamp(&path).0;
                 if whole.contains(entry) {
                     estimate.source_bytes += bytes;
                 } else {
