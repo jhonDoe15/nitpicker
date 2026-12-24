@@ -106,6 +106,10 @@ function functionBodyMetrics(functionNode: FunctionLike): FunctionMetrics {
   return { statements, maxControlNesting };
 }
 
+function passedParameters({ parameters }: TypeScript.SignatureDeclaration): number {
+  return parameters.filter(({ name }) => !(ts.isIdentifier(name) && name.text === 'this')).length;
+}
+
 export function analyzeSource(source: string, filename: string): SourceAnalysis {
   const sourceFile = parseSource(source, filename);
   const { names } = functionUnits(sourceFile);
@@ -119,7 +123,7 @@ export function analyzeSource(source: string, filename: string): SourceAnalysis 
         source: normalizePath(filename),
         function: names.get(node),
         ...location(sourceFile, node),
-        parameters: largest(chain.map((link) => link.parameters.length)),
+        parameters: largest(chain.map(passedParameters)),
         ...functionBodyMetrics(chain.at(-1) ?? node),
       });
     }
