@@ -24,7 +24,7 @@ function raisedName(node: TSESTree.Node): string | undefined {
   if (node.type === AST_NODE_TYPES.UpdateExpression) {
     return node.operator === '++' ? identifierName(node.argument) : undefined;
   }
-  if (!isIdentifierAssignment(node) || !isArithmeticSelfUpdate(node) || !isCounterStep(node)) {
+  if (!(isIdentifierAssignment(node) && isArithmeticSelfUpdate(node) && isCounterStep(node))) {
     return undefined;
   }
   const raises =
