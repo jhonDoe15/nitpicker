@@ -82,9 +82,13 @@ function targetName(
 
 function longAppend(
   sourceCode: Readonly<TSESLint.SourceCode>,
-  { left, parent }: TSESTree.BinaryExpression,
+  { left, operator, parent }: TSESTree.BinaryExpression,
 ): TSESTree.AssignmentExpression | undefined {
-  if (parent.type !== AST_NODE_TYPES.AssignmentExpression || parent.operator !== '=') {
+  if (
+    operator !== '+' ||
+    parent.type !== AST_NODE_TYPES.AssignmentExpression ||
+    parent.operator !== '='
+  ) {
     return undefined;
   }
   const [before, target] = [left, parent.left].map((side) =>
@@ -101,7 +105,7 @@ function appendOf(
   if (sum?.type === AST_NODE_TYPES.AssignmentExpression) {
     return sum.operator === '+=' && sum.right === text ? sum : undefined;
   }
-  return sum?.type === AST_NODE_TYPES.BinaryExpression && sum.operator === '+' && sum.right === text
+  return sum?.type === AST_NODE_TYPES.BinaryExpression && sum.right === text
     ? longAppend(sourceCode, sum)
     : undefined;
 }
