@@ -376,9 +376,10 @@ counts code of another workspace package.
   `const where = {...}`. Silent when the write sits in a condition on the name, or the teardown uses
   the name earlier for anything but another bulk filter (a check, an assertion, a `delete` by it), and
   for array elements such as `{ in: [id] }` (the client rejects `undefined` there) and `name.id`
-  (reading it throws). Also silent when a `before` or `beforeAll` of a suite around the teardown's
-  own assigns the name: if it fails, Vitest skips the nested suite with its hooks (Jest runs them, a
-  case this gives up). Not checked: a teardown passed by name (`afterAll(cleanup)`), a client model
+  (reading it throws). Also silent for a teardown in a `describe` when the file's, or an outer
+  `describe`'s, `before` or `beforeAll` assigns the name outside a `try`: if it fails, Vitest and Mocha
+  skip the nested hooks (Jest runs them, a case this gives up). `node:test` runs them after a
+  file-level `before`, so a file that imports it is still reported there. Not checked: a teardown passed by name (`afterAll(cleanup)`), a client model
   held in a variable, and writes outside teardown.
 - `nitpicker/no-uncleared-shared-mock`: a mock created once for several tests (at module level, in a
   `describe` callback, in `vi.hoisted`, or the exports of a module mocked with `vi.mock`/`jest.mock`)

@@ -92,6 +92,25 @@ tester.run('no-undefined-orm-filter', rule, {
   invalid: [
     {
       code: lines(
+        "import { before, after, describe } from 'node:test';",
+        'let id: string;',
+        'before(async () => { id = await seed(); });',
+        "describe('x', () => { after(async () => { await db.a.deleteMany({ where: { id } }); }); });",
+      ),
+      errors: [unset('id')],
+    },
+    {
+      code: lines(
+        'let id: string;',
+        'function useSeed() { beforeAll(async () => { id = await seed(); }); }',
+        "describe('b', () => {",
+        teardown('await db.a.deleteMany({ where: { id } });'),
+        '});',
+      ),
+      errors: [unset('id')],
+    },
+    {
+      code: lines(
         'let id: string | undefined = undefined;',
         'before(async () => { id = await seed(); });',
         'after(async () => { await db.a.deleteMany({ where: { id } }); });',

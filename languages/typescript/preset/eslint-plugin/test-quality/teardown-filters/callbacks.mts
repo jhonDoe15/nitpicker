@@ -24,13 +24,19 @@ function calledName(call: TSESTree.CallExpression): string | undefined {
   return callee.type === AST_NODE_TYPES.Identifier ? callee.name : undefined;
 }
 
-function passedTo(node: TSESTree.Node, names: ReadonlySet<string>): boolean {
-  const isFunction =
+function isFunction(node: TSESTree.Node): boolean {
+  return (
     node.type === AST_NODE_TYPES.ArrowFunctionExpression ||
     node.type === AST_NODE_TYPES.FunctionDeclaration ||
-    node.type === AST_NODE_TYPES.FunctionExpression;
+    node.type === AST_NODE_TYPES.FunctionExpression
+  );
+}
+
+function passedTo(node: TSESTree.Node, names: ReadonlySet<string>): boolean {
   const call =
-    isFunction && node.parent.type === AST_NODE_TYPES.CallExpression ? node.parent : undefined;
+    isFunction(node) && node.parent?.type === AST_NODE_TYPES.CallExpression
+      ? node.parent
+      : undefined;
   const name = call === undefined ? undefined : calledName(call);
   return name !== undefined && names.has(name);
 }
@@ -43,13 +49,34 @@ function suiteOf(node: TSESTree.Node): TSESTree.Node | undefined {
   return ancestorsOf(node).find((ancestor) => passedTo(ancestor, SUITES));
 }
 
+function usesNodeTest(node: TSESTree.Node): boolean {
+  const program = ancestorsOf(node).at(-1);
+  return (
+    program?.type === AST_NODE_TYPES.Program &&
+    program.body.some(
+      (statement) =>
+        statement.type === AST_NODE_TYPES.ImportDeclaration &&
+        statement.source.value === 'node:test',
+    )
+  );
+}
+
 export function setByOuterSetup(write: TSESTree.Node, teardown: TSESTree.Node): boolean {
-  const setup = ancestorsOf(write).find((ancestor) => passedTo(ancestor, ONCE_SETUPS));
-  if (setup === undefined) {
+  const above = ancestorsOf(write);
+  const setup = above.find((ancestor) => passedTo(ancestor, ONCE_SETUPS));
+  const own = suiteOf(teardown);
+  if (setup === undefined || own === undefined) {
     return false;
   }
-  const outer = suiteOf(setup);
-  return outer !== suiteOf(teardown) && (outer === undefined || contains(outer, teardown));
+  const between = above.slice(0, above.indexOf(setup));
+  if (between.some((ancestor) => ancestor.type === AST_NODE_TYPES.TryStatement)) {
+    return false;
+  }
+  const outer = ancestorsOf(setup).find((ancestor) => isFunction(ancestor));
+  if (outer === undefined) {
+    return !usesNodeTest(setup);
+  }
+  return passedTo(outer, SUITES) && outer !== own && contains(outer, teardown);
 }
 
 export function teardownOf(call: TSESTree.Node): TSESTree.Node | undefined {

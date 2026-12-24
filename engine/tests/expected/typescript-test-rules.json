@@ -7108,5 +7108,23 @@
   "`outerId` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
   23,
   47
+ ],
+ [
+  "no-undefined-orm-filter/07.ts",
+  "nitpicker/no-undefined-orm-filter",
+  35,
+  40,
+  "`helped` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
+  35,
+  46
+ ],
+ [
+  "no-undefined-orm-filter/07.ts",
+  "nitpicker/no-undefined-orm-filter",
+  48,
+  38,
+  "`caught` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
+  48,
+  44
  ]
 ]

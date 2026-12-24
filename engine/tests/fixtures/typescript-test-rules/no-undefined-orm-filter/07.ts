@@ -22,3 +22,29 @@ describe('nested', () => {
 afterAll(async () => {
   await db.a.deleteMany({ where: { id: outerId } });
 });
+
+describe('helper', () => {
+  let helped: string;
+  function seeded() {
+    beforeAll(async () => {
+      helped = await seed();
+    });
+  }
+  describe('other', () => {
+    afterAll(async () => {
+      await db.a.deleteMany({ where: { helped } });
+    });
+  });
+});
+
+let caught: string;
+beforeAll(async () => {
+  try {
+    caught = await seed();
+  } catch {}
+});
+describe('after a swallowed failure', () => {
+  afterAll(async () => {
+    await db.a.deleteMany({ where: { caught } });
+  });
+});

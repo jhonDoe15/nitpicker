@@ -52,12 +52,25 @@ fn suite_of(node: Node<'_>) -> Option<Node<'_>> {
     node.ancestors().find(|ancestor| passed_to(*ancestor, &SUITES))
 }
 
-/// Whether a suite around the teardown's own assigns it in its one-time setup: when that setup fails, the runner
-/// skips the nested suite with its hooks, so the teardown only runs once the value is there.
+/// Whether `node:test` is imported: it still runs nested teardowns after a file-level `before` failed.
+fn uses_node_test(node: Node) -> bool {
+    node.ancestors().last().is_some_and(|program| {
+        program.nodes("body").into_iter().any(|statement| statement.node("source").is_some_and(|source| source.text("value").is_some_and(|value| value == "node:test")))
+    })
+}
+
+/// Whether the file, or a suite around the teardown's own, assigns it in its one-time setup: when that setup fails,
+/// the runner skips the nested suite with its hooks, so the teardown only runs once the value is there.
 pub(super) fn set_by_outer_setup(write: Node, teardown: Node) -> bool {
     let Some(setup) = write.ancestors().find(|ancestor| passed_to(*ancestor, &ONCE_SETUPS)) else { return false };
-    let outer = suite_of(setup);
-    outer != suite_of(teardown) && outer.is_none_or(|suite| suite.contains(teardown))
+    if write.ancestors().take_while(|ancestor| *ancestor != setup).any(|ancestor| ancestor.is("TryStatement")) {
+        return false;
+    }
+    let Some(own) = suite_of(teardown) else { return false };
+    match setup.ancestors().find(|ancestor| FUNCTIONS.contains(&ancestor.kind())) {
+        None => !uses_node_test(setup),
+        Some(outer) => passed_to(outer, &SUITES) && outer != own && outer.contains(teardown),
+    }
 }
 
 fn teardown_of(call: Node<'_>) -> Option<Node<'_>> {
