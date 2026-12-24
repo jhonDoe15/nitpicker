@@ -1,0 +1,204 @@
+=== a field that the code itself put on the document is really removed
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+export async function show(id) {
+  const user = await User.findById(id);
+  user.scratch = compute(user);
+  log(user.scratch);
+  delete user.scratch;
+  return user;
+}
+=== a field that the schema does not name
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+export async function show(id) {
+  const user = await User.findById(id);
+  delete user.legacyHash;
+  return user;
+}
+=== the field is not in the row, because the query leaves it out
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+export async function without(id) {
+  const user = await User.findById(id).select('-password');
+  delete user.password;
+  return user;
+}
+export async function only(id) {
+  const user = await User.findById(id, 'name email');
+  delete user.password;
+  return user;
+}
+export async function projected(id) {
+  const user = await User.findById(id, { password: 0 });
+  delete user.password;
+  return user;
+}
+export async function chosen(id, fields) {
+  const user = await User.findById(id).select(fields);
+  delete user.password;
+  return user;
+}
+=== the column is not in the row, because the query leaves it out
+--- src/connection.ts < connection
+--- src/models/user.ts < sequelize
+--- src/users.ts
+import { User } from './models/user';
+export async function without(id) {
+  const user = await User.findByPk(id, { attributes: { exclude: ['password'] } });
+  delete user.password;
+  return user;
+}
+export async function only(id) {
+  const user = await User.findByPk(id, { attributes: ['id', 'name'] });
+  delete user.password;
+  return user;
+}
+=== the schema or the model hides the field from every query
+--- src/connection.ts < connection
+--- src/models/member.ts
+import mongoose from 'mongoose';
+const memberSchema = new mongoose.Schema({ name: String, password: { type: String, select: false } });
+export default mongoose.model('Member', memberSchema);
+--- src/models/account.ts
+import { DataTypes } from 'sequelize';
+import { sequelize } from '../connection';
+export const Account = sequelize.define(
+  'Account',
+  { name: DataTypes.STRING, password: DataTypes.STRING },
+  { defaultScope: { attributes: { exclude: ['password'] } } },
+);
+--- src/members.ts
+import Member from './models/member';
+import { Account } from './models/account';
+export async function show(id) {
+  const member = await Member.findById(id);
+  delete member.password;
+  return member;
+}
+export async function account(id) {
+  const account = await Account.findByPk(id);
+  delete account.password;
+  return account;
+}
+=== the field is emptied as well
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+export async function before(id) {
+  const user = await User.findById(id);
+  user.password = undefined;
+  delete user.password;
+  return user;
+}
+export async function after(id) {
+  const user = await User.findById(id);
+  delete user.password;
+  user.set('password', undefined);
+  return user;
+}
+=== the model leaves the field out of every answer anyway
+--- src/models/user.ts
+import { model, Schema } from 'mongoose';
+const userSchema = new Schema({ email: String, password: String });
+userSchema.set('toJSON', { transform: (_doc, ret) => void delete ret.password });
+export const User = model('User', userSchema);
+--- src/users.ts
+import { User } from './models/user';
+export async function show(req, res) {
+  const user = await User.findById(req.params.id);
+  delete user.password;
+  res.json(user);
+}
+=== a key inside a free object is really removed
+--- src/connection.ts < connection
+--- src/models/user.ts < mongoose
+--- src/models/account.ts < sequelize
+--- src/users.ts
+import { User } from './models/user';
+import { User as Account } from './models/account';
+export async function show(id) {
+  const user = await User.findById(id);
+  delete user.settings.theme;
+  const account = await Account.findByPk(id);
+  delete account.settings.theme;
+  return [user.toObject(), account.toJSON()];
+}
+=== a constructor removes the class fields that would hide the columns
+--- src/connection.ts < connection
+--- src/models/user.ts
+import { DataTypes, Model } from 'sequelize';
+import { sequelize } from '../connection';
+export class User extends Model {
+  email!: string;
+  password!: string;
+  constructor(...args) {
+    super(...args);
+    delete this.email;
+    delete this.password;
+  }
+}
+User.init({ email: DataTypes.STRING, password: DataTypes.STRING }, { sequelize });
+=== this is a query and not a document
+--- src/models/user.ts
+import { model, Schema } from 'mongoose';
+const userSchema = new Schema({ email: String, password: String });
+userSchema.pre('findOne', function () {
+  delete this.password;
+});
+userSchema.statics.reset = function () {
+  delete this.password;
+};
+export const User = model('User', userSchema);
+=== other ways to leave the field out of the query
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+export async function show(id) {
+  const user = await User.findById(id).select({ password: 0 }).populate('team', '-secret');
+  delete user.password;
+  delete user.team.secret;
+  return user;
+}
+=== a named scope leaves the column out
+--- src/connection.ts < connection
+--- src/models/user.ts
+import { DataTypes } from 'sequelize';
+import { sequelize } from '../connection';
+export const User = sequelize.define(
+  'User',
+  { name: DataTypes.STRING, password: DataTypes.STRING },
+  { scopes: { public: { attributes: { exclude: ['password'] } } } },
+);
+--- src/users.ts
+import { User } from './models/user';
+export async function show(id) {
+  const user = await User.scope('public').findByPk(id);
+  delete user.password;
+  return user;
+}
+=== other ways to write a free object, one of which became a subdocument in Mongoose 6
+--- src/models/user.ts
+import { model, Schema } from 'mongoose';
+const userSchema = new Schema({
+  meta: Object,
+  extra: { type: Object },
+  items: [{}],
+  rows: [],
+  profile: { type: { fax: String } },
+});
+export const User = model('User', userSchema);
+--- src/users.ts
+import { User } from './models/user';
+export async function show(id) {
+  const user = await User.findById(id);
+  delete user.meta.a;
+  delete user.extra.a;
+  delete user.items[0].a;
+  delete user.rows[0].a;
+  delete user.profile.fax;
+  return user;
+}

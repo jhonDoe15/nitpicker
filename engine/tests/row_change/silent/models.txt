@@ -1,0 +1,107 @@
+=== a plugin of the schema may hide the field or add one
+--- src/models/user.ts
+import { model, Schema } from 'mongoose';
+import hidden from 'some-hiding-plugin';
+const userSchema = new Schema({ email: String, password: String });
+userSchema.plugin(hidden);
+export const User = model('User', userSchema);
+--- src/users.ts
+import { User } from './models/user';
+export async function show(req, res) {
+  const user = await User.findById(req.params.id);
+  delete user.password;
+  user.token = sign(user._id);
+  res.json(user);
+}
+=== a plugin for every schema may hide the field or add one
+--- src/models/user.ts < mongoose
+--- src/setup.ts
+import mongoose from 'mongoose';
+import hidden from 'some-hiding-plugin';
+mongoose.plugin(hidden);
+--- src/users.ts
+import { User } from './models/user';
+export async function show(req, res) {
+  const user = await User.findById(req.params.id);
+  delete user.password;
+  user.token = sign(user._id);
+  res.json(user);
+}
+=== a transform for every schema hides the field
+--- src/models/user.ts < mongoose
+--- src/setup.ts
+import mongoose from 'mongoose';
+mongoose.set('toJSON', { transform: (_doc, ret) => void delete ret.password });
+--- src/users.ts
+import { User } from './models/user';
+export async function show(req, res) {
+  const user = await User.findById(req.params.id);
+  delete user.password;
+  res.json(user);
+}
+=== the class inherits fields that the project does not show
+--- src/user.ts
+import { getModelForClass, prop } from '@typegoose/typegoose';
+import { Base } from 'our-shared-classes';
+export class User extends Base {
+  @prop() public email!: string;
+}
+export const UserModel = getModelForClass(User);
+--- src/users.ts
+import { UserModel } from './user';
+export async function login(req, res) {
+  const user: any = await UserModel.findById(req.params.id);
+  user.token = sign(user._id);
+  res.json(user);
+}
+=== the class inherits the field from another class of the project
+--- src/base.ts
+import { prop } from '@typegoose/typegoose';
+export class Base {
+  @prop() public token?: string;
+}
+--- src/user.ts
+import { getModelForClass, prop } from '@typegoose/typegoose';
+import { Base } from './base';
+export class User extends Base {
+  @prop() public email!: string;
+}
+export const UserModel = getModelForClass(User);
+--- src/users.ts
+import { UserModel } from './user';
+export async function login(req, res) {
+  const user: any = await UserModel.findById(req.params.id);
+  user.token = sign(user._id);
+  res.json(user);
+}
+=== a decorator of the class declares a hook that reads the value
+--- src/user.ts
+import { getModelForClass, pre, prop } from '@typegoose/typegoose';
+@pre<User>('save', function () {
+  this.password = hash(this.plain);
+})
+export class User {
+  @prop() public password?: string;
+}
+export const UserModel = getModelForClass(User);
+--- src/account.ts
+import { BeforeSave, Column, Model, Table } from 'sequelize-typescript';
+@Table
+export class Account extends Model {
+  @Column declare password: string;
+  @BeforeSave
+  static hash(account) {
+    account.password = hash(account.plain);
+  }
+}
+--- src/users.ts
+import { Account } from './account';
+import { UserModel } from './user';
+export async function change(id, plain) {
+  const user: any = await UserModel.findById(id);
+  user.plain = plain;
+  await user.save();
+  const account: any = await Account.findByPk(id);
+  account.plain = plain;
+  await account.save();
+}

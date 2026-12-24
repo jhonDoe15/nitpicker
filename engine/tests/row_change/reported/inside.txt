@@ -1,0 +1,109 @@
+=== a field of a nested object, a list item or a subdocument
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+export async function show(id) {
+  const user = await User.findById(id);
+  «delete user.contact.fax»;
+  «delete user.contact»;
+  «delete user.addresses[0].notes»;
+  user.addresses.forEach((address) => «delete address.notes»);
+  «delete user.addresses»;
+  return user;
+}
+export async function label(id) {
+  const user = await User.findById(id);
+  «delete user.labels.home»;
+  return user;
+}
+=== a populated document is a document of its own
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { Team, User } from './models/user';
+export async function withTeam(id) {
+  const user = await User.findById(id).populate('team');
+  «delete user.team.secret»;
+  return user;
+}
+export async function withOwner(id) {
+  const team = await Team.findOne({ _id: id }).populate({ path: 'owner' });
+  «delete team.owner.password»;
+  return team;
+}
+=== an included Sequelize row is an instance of its own
+--- src/connection.ts < connection
+--- src/models/user.ts < sequelize
+--- src/users.ts
+import { Post, User } from './models/user';
+export async function withPosts(id) {
+  const user = await User.findByPk(id, { include: [{ model: Post, as: 'posts' }] });
+  user.posts.forEach((post) => «delete post.draft»);
+  «delete user.posts»;
+  return user;
+}
+export async function withAuthor(id) {
+  const post = await Post.findByPk(id, { include: { model: User, as: 'author' } });
+  «delete post.author.password»;
+  return post;
+}
+=== this is the document in a method of the schema
+--- src/models/user.ts
+import { model, Schema } from 'mongoose';
+const userSchema = new Schema({ email: String, password: String });
+userSchema.methods.withoutPassword = function () {
+  «delete this.password»;
+  return this;
+};
+userSchema.method('hidden', function () {
+  const user = this;
+  «delete user.password»;
+  return user;
+});
+export const User = model('User', userSchema);
+=== this is the document while it is saved
+--- src/models/user.ts
+import { model, Schema } from 'mongoose';
+const userSchema = new Schema({ email: String, password: String, passwordConfirm: String });
+userSchema.pre('save', async function (next) {
+  this.password = await hash(this.password);
+  «delete this.passwordConfirm»;
+  next();
+});
+userSchema.post('save', function (user) {
+  «delete user.password»;
+});
+export const User = model('User', userSchema);
+=== the first argument of transform is the document, the second is the copy
+--- src/models/user.ts
+import { model, Schema } from 'mongoose';
+const userSchema = new Schema(
+  { email: String, password: String },
+  {
+    toJSON: {
+      transform(doc, ret) {
+        «delete doc.password»;
+        return ret;
+      },
+    },
+  },
+);
+export const User = model('User', userSchema);
+=== this is the instance in a method or a hook of a Sequelize model
+--- src/connection.ts < connection
+--- src/models/user.ts
+import { DataTypes, Model } from 'sequelize';
+import { sequelize } from '../connection';
+export class User extends Model {
+  safe() {
+    «delete this.password»;
+    return this;
+  }
+}
+User.init({ email: DataTypes.STRING, password: DataTypes.STRING }, { sequelize, modelName: 'User' });
+User.addHook('afterCreate', (user) => {
+  «delete user.password»;
+});
+User.prototype.hidden = function () {
+  «delete this.password»;
+  return this;
+};

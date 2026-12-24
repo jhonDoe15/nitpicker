@@ -1,0 +1,101 @@
+=== rows of Prisma, Drizzle, TypeORM and MikroORM lose the field
+--- src/users.ts
+import { PrismaClient } from '@prisma/client';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { eq } from 'drizzle-orm';
+import { users } from './schema';
+import { dataSource } from './data-source';
+import { User } from './user.entity';
+import { orm } from './mikro';
+import { Member } from './member.entity';
+const prisma = new PrismaClient();
+const db = drizzle(process.env.DATABASE_URL);
+export async function prismaRow(id) {
+  const user = await prisma.user.findUnique({ where: { id } });
+  delete user.password;
+  return user;
+}
+export async function drizzleRow(id) {
+  const [user] = await db.select().from(users).where(eq(users.id, id));
+  delete user.password;
+  return user;
+}
+export async function typeormRow(id) {
+  const user = await dataSource.getRepository(User).findOneBy({ id });
+  delete user.password;
+  return user;
+}
+export async function mikroRow(id) {
+  const user = await orm.em.fork().findOne(Member, id);
+  delete user.password;
+  return user;
+}
+--- src/user.entity.ts
+import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+@Entity()
+export class User {
+  @PrimaryGeneratedColumn() id: number;
+  @Column() password: string;
+}
+--- src/member.entity.ts
+import { Entity, PrimaryKey, Property } from '@mikro-orm/core';
+@Entity()
+export class Member {
+  @PrimaryKey() id: number;
+  @Property() password: string;
+}
+--- src/schema.ts
+import { pgTable, serial, text } from 'drizzle-orm/pg-core';
+export const users = pgTable('users', { id: serial('id').primaryKey(), password: text('password') });
+=== ordinary objects beside a Mongoose model
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+export async function update(req, res) {
+  const user = { ...req.body };
+  delete user.password;
+  delete req.body._id;
+  const result = await User.updateOne({ _id: req.params.id }, user);
+  delete result.acknowledged;
+  res.json(result);
+}
+export async function create(user) {
+  delete user._id;
+  return User.create(user);
+}
+export async function search(filter) {
+  if (!filter.name) delete filter.name;
+  return User.find(filter);
+}
+export async function removed(id) {
+  const answer = await User.findByIdAndUpdate(id, {}, { includeResultMetadata: true });
+  delete answer.ok;
+  return answer;
+}
+=== a class of the project that has the name of a model
+--- src/models/user.ts < mongoose
+--- src/user.ts
+export class User {
+  password = '';
+  static async findById(id) {
+    return Object.assign(new User(), { id });
+  }
+}
+--- src/users.ts
+import { User } from './user';
+export async function show(id) {
+  const user = await User.findById(id);
+  delete user.password;
+  user.token = sign(id);
+  return JSON.stringify(user);
+}
+=== a mocked model in a test
+--- src/models/user.ts < mongoose
+--- src/users.test.ts
+import { User } from './models/user';
+jest.mock('./models/user');
+it('shows the user', async () => {
+  const user = await User.findById('1');
+  delete user.password;
+  expect(user).toEqual({});
+});
