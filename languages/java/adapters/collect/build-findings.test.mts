@@ -7,6 +7,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -188,6 +189,7 @@ describe('buildFindings report cleanup', () => {
 });
 
 const SOURCE_FOLDER = 'src/main/java/demo';
+const JUST_WRITTEN = 4_000_000_000;
 const STATS_TO_SEE_AND_RELIST_ONE_FOLDER = 2;
 
 function statsAfterGradle(): {
@@ -206,6 +208,7 @@ function statsAfterGradle(): {
     spawn: (_command, _args, options) => {
       cpSync(reportBaseOf(root), reportDirFrom(options), { recursive: true });
       writeFileSync(path.join(root, SOURCE_FOLDER, 'Generated.java'), '');
+      utimesSync(path.join(root, SOURCE_FOLDER), JUST_WRITTEN, JUST_WRITTEN);
       exited.calls = fsMock.statSync.mock.calls.length;
       return spawnReturn({ status: 0 });
     },
