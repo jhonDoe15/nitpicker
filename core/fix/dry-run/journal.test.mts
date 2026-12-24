@@ -189,7 +189,7 @@ describe('a dry run that is stopped before it ends', () => {
       },
     });
 
-    await expect(running).rejects.toThrow();
+    await expect(running).rejects.toThrow(/^stopped$/u);
     expect(contents).toEqual([left]);
   });
 });

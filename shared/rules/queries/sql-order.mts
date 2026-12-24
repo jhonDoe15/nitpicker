@@ -1,6 +1,6 @@
+import { required } from '../../logic/typed/term-parts.mts';
 import { appendAll } from '../../lists/lists.mts';
 import { DYNAMIC } from '../security/sql-text.mts';
-import { present } from '../../near-duplicates/tree/nodes.mts';
 
 const PAGE = 'page';
 
@@ -73,7 +73,7 @@ const FUNCTION_NAME = /([\w$]+)\s*$/u;
 const EXISTS = 'exists';
 
 function top(stack: readonly Scope[]): Scope {
-  return present(stack.at(-1));
+  return required(stack.at(-1), 'scope on the SQL stack');
 }
 
 function masked(text: string): string {
