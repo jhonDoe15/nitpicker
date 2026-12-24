@@ -41,12 +41,12 @@ impl FileRule for UncheckedResponseJson {
                  check `.status()`.",
                 view.text(target)
             );
-            report(&view, response_end(&view, call), ID, message, out);
+            report(&view, decode_name(&view, call), ID, message, out);
         }
     }
 }
 
-fn response_end(view: &View, call: u32) -> u32 {
+fn decode_name(view: &View, call: u32) -> u32 {
     let Some(function) = view.field(call, "function") else { return call };
     let access = view.field(function, "function").unwrap_or(function);
     view.field(access, "field").unwrap_or(call)

@@ -1,8 +1,4 @@
 {
-  "3fc6cc76f3bd": {
-    "verdict": "true",
-    "reason": "`ApConfig`: the access point's error page is no such object, so its status ends as a decode error; the later commit adds error_for_status to this call."
-  },
   "6ca2eca2abb0": {
     "verdict": "true",
     "reason": "`SystemInfo`: the access point's error page is no such object, so its status ends as a decode error; the later commit adds error_for_status to this call."
@@ -187,10 +183,6 @@
     "verdict": "true",
     "reason": "`SimplifiedMarketsResponse`: The API answers a bad request with 4xx and an error object, which the caller sees only as a decode error."
   },
-  "6e52d513a816": {
-    "verdict": "true",
-    "reason": "`serde_json::Value`: A 404 or 401 answer is returned as a decode error or a missing key, with no status."
-  },
   "300649c41c41": {
     "verdict": "true",
     "reason": "`ClientRegistrationResponse`: A 404 or 401 answer is returned as a decode error or a missing key, with no status."
@@ -201,7 +193,7 @@
   },
   "c6e5a1059d94": {
     "verdict": "true",
-    "reason": "`IndexedRouteMap`: The other requests of the file check is_success; this one gives a decode error for a 4xx answer."
+    "reason": "`IndexedRouteMap`: Another request of the file checks is_success; this one gives a decode error for a 4xx answer."
   },
   "afa911c99fa6": {
     "verdict": "true",

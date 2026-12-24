@@ -114,7 +114,7 @@ const RULES: readonly RuleText[] = [
       'A `reqwest` answer decoded with `.json()` before its HTTP status is checked, as a type that has no field for an error.',
     why: '`send()` succeeds on a 4xx or 5xx answer. The error answer then fails as a decode error, or reads as empty fields, and the status is lost.',
     allowed:
-      '`.error_for_status()?` before `.json()`, or a check of `.status()`. A type with a field such as `error`, `code` or `status`, an enum, a decode error that is dropped (`.ok()`, `if let Ok`) and a crate that uses `reqwest-middleware` are not reported.',
+      '`.error_for_status()?` before `.json()`, or a check of `.status()`. A type with a field such as `error`, `code` or `status`, an enum, a decode error that is dropped (`.ok()`, `if let Ok`) and a `reqwest-middleware` client, which may check the status itself, are not reported.',
   },
   {
     rule: 'no-test-without-assertion',

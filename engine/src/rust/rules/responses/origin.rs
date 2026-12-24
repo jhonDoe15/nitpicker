@@ -1,6 +1,6 @@
 use crate::rust::bindings::{Binding, Bindings, Hint, Typer};
 use crate::rust::rules::crates::{model_of, resolved};
-use crate::rust::rules::support::{View, arguments, callee, holder_value, receiver};
+use crate::rust::rules::support::{View, arguments, callee, holder_value, outer_function, receiver};
 
 const VERBS: &[&str] = &["get", "post", "put", "patch", "delete", "request"];
 
@@ -30,7 +30,14 @@ pub fn unchecked(view: &View, response: u32) -> bool {
                 Some(inner) => inner,
                 None => return false,
             },
-            "call_expression" => return sent(view, &bindings, at),
+            "call_expression" => match limited(view, at) {
+                Some(inner) => inner,
+                None => return sent(view, &bindings, at),
+            },
+            "match_expression" => match unpacked(view, at) {
+                Some(inner) => inner,
+                None => return false,
+            },
             "identifier" => match bindings.resolve(at).and_then(|binding| only_value(view, &bindings, binding)) {
                 Some(value) => value,
                 None => return false,
@@ -40,12 +47,30 @@ pub fn unchecked(view: &View, response: u32) -> bool {
     }
 }
 
+fn limited(view: &View, call: u32) -> Option<u32> {
+    let named = resolved(view, call).is_some_and(|path| path == "tokio::time::timeout");
+    arguments(view, call).get(1).copied().filter(|_| named)
+}
+
+fn unpacked(view: &View, choice: u32) -> Option<u32> {
+    let block = view.field(choice, "body")?;
+    let answers: Vec<&u32> = view.children(block).iter().filter(|arm| !pattern(view, **arm).starts_with("Err")).collect();
+    let [answer] = answers.as_slice() else { return None };
+    let kept = view.field(**answer, "value").map(|value| view.text(value))?;
+    (pattern(view, **answer) == format!("Ok({kept})")).then(|| view.field(choice, "value")).flatten()
+}
+
+fn pattern<'f>(view: &View<'f>, arm: u32) -> &'f str {
+    view.field(arm, "pattern").map_or("", |pattern| view.text(pattern))
+}
+
 fn only_value(view: &View, bindings: &Bindings, binding: &Binding) -> Option<u32> {
     let pattern = view.field(binding.holder, "pattern")?;
     let written = view.text(pattern).replace("mut ", "");
-    let plain = written == binding.name || written == format!("Ok({})", binding.name);
+    let whole = written == binding.name && view.kind(binding.holder) != "match_arm";
+    let plain = whole || written == format!("Ok({})", binding.name);
     let uses = view
-        .all()
+        .below(outer_function(view, binding.node)?)
         .filter(|node| *node != binding.node && bindings.resolve(*node).is_some_and(|read| read.node == binding.node));
     let once = uses.take(2).count() == 1;
     (plain && once && !answered_elsewhere(view, binding.holder)).then(|| holder_value(view, binding.holder)).flatten()
@@ -56,8 +81,7 @@ fn answered_elsewhere(view: &View, holder: u32) -> bool {
         return false;
     }
     let arms = view.parent(holder).map(|block| view.children(block)).unwrap_or_default();
-    let answers = |arm: &&u32| view.field(**arm, "pattern").is_some_and(|pattern| view.text(pattern).starts_with("Ok"));
-    arms.iter().filter(answers).count() > 1
+    arms.iter().filter(|arm| pattern(view, **arm).starts_with("Ok")).count() > 1
 }
 
 fn sent(view: &View, bindings: &Bindings, call: u32) -> bool {
@@ -121,11 +145,7 @@ fn hint(view: &View, bindings: &Bindings, node: u32) -> Option<String> {
 
 fn client_of(view: &View, bindings: &Bindings, client: u32) -> Option<bool> {
     let written = hint(view, bindings, client)?;
-    let last = written.trim_end_matches('>').rsplit([':', '<', ' ', '&']).next().unwrap_or_default().to_string();
-    if written.contains("reqwest::") {
-        return Some(!foreign(view, &written));
-    }
-    (last != "Client").then_some(false)
+    Some(written.contains("reqwest::") && !foreign(view, &written))
 }
 
 fn foreign(view: &View, written: &str) -> bool {

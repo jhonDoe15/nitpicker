@@ -1,6 +1,6 @@
-use super::envelope::names_an_error;
+use super::envelope::{names_an_error, says_failure};
 use crate::rust::rules::crates::{model_of, resolved_type};
-use crate::rust::rules::support::{View, arguments, callee};
+use crate::rust::rules::support::{View, arguments, callee, outer_function};
 
 const READS: &[&str] = &["get", "pointer"];
 
@@ -17,12 +17,15 @@ pub fn read_without_error(view: &View, target: u32, call: u32) -> bool {
     }) else {
         return false;
     };
-    let keys: Vec<Option<&str>> = view
-        .all()
-        .filter(|node| *node != binding.node && bindings.resolve(*node).is_some_and(|read| read.node == binding.node))
-        .map(|node| key(view, node))
-        .collect();
-    !keys.is_empty() && keys.iter().all(|key| key.is_some_and(|key| !key.split('/').any(names_an_error)))
+    let Some(function) = outer_function(view, call) else { return false };
+    let after = view.below(function).filter(|node| view.nodes[*node as usize].start > view.nodes[call as usize].end);
+    let (own, others): (Vec<u32>, Vec<u32>) =
+        after.partition(|node| bindings.resolve(*node).is_some_and(|read| read.node == binding.node));
+    let first: Vec<Option<&str>> = own.iter().map(|node| key(view, *node)).collect();
+    let clean = |key: &str, names: fn(&str) -> bool| !key.split('/').any(names);
+    !first.is_empty()
+        && first.iter().all(|key| key.is_some_and(|key| clean(key, names_an_error)))
+        && others.iter().filter_map(|node| key(view, *node)).all(|key| clean(key, says_failure))
 }
 
 fn declaration_around(view: &View, call: u32) -> Option<u32> {

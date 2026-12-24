@@ -1,8 +1,11 @@
 use crate::engine::runner::parse;
 use crate::rust::Rust;
-use crate::rust::rules::crates::definition;
-use crate::rust::rules::serde::model::{Body, Container, Field, Serde, Shape, head};
+use crate::rust::crates::Model;
+use crate::rust::rules::crates::{definition, model_of};
+use crate::rust::rules::serde::model::{Body, Field, Serde, Shape, head};
 use crate::rust::rules::support::View;
+
+const DEPTH: usize = 3;
 
 const LISTS: &[&str] = &["Vec", "VecDeque", "HashSet", "BTreeSet"];
 
@@ -37,27 +40,36 @@ pub fn success_only(view: &View, target: u32) -> bool {
             return list.last().is_some_and(|held| !FREE.iter().any(|free| view.text(*held).contains(free)));
         }
     }
-    let Some((file, name)) = definition(view, target) else { return false };
-    let Some(file) = parse(&file, &Rust) else { return false };
+    holds_no_error(view, &model_of(view.file), target, DEPTH).unwrap_or(false)
+}
+
+fn holds_no_error<'f>(view: &View<'f>, model: &Model<'f>, target: u32, depth: usize) -> Option<bool> {
+    let (file, name) = definition(view, model, target)?;
+    let file = parse(&file, &Rust)?;
     let defined = View::apart(&file);
     let serde = Serde::read(&defined);
-    let Some(container) = serde.named(&name) else { return false };
-    let Body::Struct(Shape::Named(fields)) = &container.body else { return false };
-    let inner = nested(&defined, &serde, fields);
-    std::iter::once(container).chain(inner).all(|part| holds_no_error(&defined, part))
+    let container = serde.named(&name)?;
+    let Body::Struct(Shape::Named(fields)) = &container.body else { return Some(false) };
+    if !container.reads_itself() || container.name.contains("Err") || fields.is_empty() {
+        return Some(false);
+    }
+    if fields.iter().any(|field| may_hold_error(&defined, field)) {
+        return Some(false);
+    }
+    let model = Model::of(&file);
+    let inner = fields.iter().filter_map(|field| held(&defined, field.ty));
+    Some(depth == 0 || !inner.into_iter().any(|ty| holds_no_error(&defined, &model, ty, depth - 1) == Some(false)))
 }
 
-fn nested<'s>(view: &View, serde: &'s Serde, fields: &[Field]) -> Vec<&'s Container> {
-    let names = fields.iter().map(|field| view.text(field.ty).trim_start_matches("Option<").trim_end_matches('>'));
-    names.filter_map(|name| serde.named(name)).filter(|inner| matches!(inner.body, Body::Struct(Shape::Named(_)))).collect()
-}
-
-fn holds_no_error(view: &View, container: &Container) -> bool {
-    let Body::Struct(Shape::Named(fields)) = &container.body else { return false };
-    container.reads_itself()
-        && !container.name.contains("Err")
-        && !fields.is_empty()
-        && !fields.iter().any(|field| may_hold_error(view, field))
+fn held(view: &View, ty: u32) -> Option<u32> {
+    if view.kind(ty) != "generic_type" {
+        return Some(ty);
+    }
+    let path = head(view, ty)?;
+    if !WRAPS.contains(&path.rsplit("::").next().unwrap_or(path)) {
+        return Some(ty);
+    }
+    held(view, *view.children(view.field(ty, "type_arguments")?).first()?)
 }
 
 fn may_hold_error(view: &View, field: &Field) -> bool {
@@ -66,16 +78,18 @@ fn may_hold_error(view: &View, field: &Field) -> bool {
     let text = ["String", "str"].iter().any(|kind| written.contains(kind));
     let name = plain(read);
     field.attributes.has("flatten")
+        || field.attributes.aliases().any(names_an_error)
         || names_an_error(read) && (text || !TEXTS.contains(&name.as_str()))
         || written.contains("Error")
 }
 
 pub fn names_an_error(read: &str) -> bool {
+    says_failure(read) || TEXTS.contains(&plain(read).as_str())
+}
+
+pub fn says_failure(read: &str) -> bool {
     let name = plain(read);
-    name.contains("error")
-        || name.starts_with("err")
-        || SAYS.contains(&name.as_str())
-        || TEXTS.contains(&name.as_str())
+    name.contains("error") || name.starts_with("err") || SAYS.contains(&name.as_str())
 }
 
 fn plain(read: &str) -> String {

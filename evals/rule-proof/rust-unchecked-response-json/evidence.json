@@ -4,7 +4,7 @@
   "status": "supported",
   "reasons": [],
   "counts": {
-    "true": 53,
+    "true": 51,
     "false": 0,
     "debatable": 0,
     "same": 0,
@@ -17,16 +17,8 @@
     {
       "name": "openepaperlink-responses",
       "kind": "fix",
-      "total": 4,
+      "total": 3,
       "findings": [
-        {
-          "key": "3fc6cc76f3bd",
-          "rule": "no-unchecked-response-json",
-          "file": "src/config.rs",
-          "line": 8,
-          "message": "`ApConfig` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
-          "verdict": "true"
-        },
         {
           "key": "6ca2eca2abb0",
           "rule": "no-unchecked-response-json",
@@ -523,16 +515,8 @@
     {
       "name": "shai-mcp-oauth",
       "kind": "sample",
-      "total": 3,
+      "total": 2,
       "findings": [
-        {
-          "key": "6e52d513a816",
-          "rule": "no-unchecked-response-json",
-          "file": "shai-core/src/tools/mcp/mcp_oauth.rs",
-          "line": 35,
-          "message": "`serde_json::Value` is decoded before the HTTP status is checked: `send()` succeeds on a 4xx or 5xx answer, so the error answer fails here as a decode error, or reads as empty fields, and the status is lost. Call `.error_for_status()?` first, or check `.status()`.",
-          "verdict": "true"
-        },
         {
           "key": "300649c41c41",
           "rule": "no-unchecked-response-json",
