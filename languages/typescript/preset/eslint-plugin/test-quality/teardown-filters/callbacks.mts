@@ -1,8 +1,10 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf, chainOf } from '../../rules/typed/node-views.mts';
+import { ancestorsOf, chainOf, contains } from '../../rules/typed/node-views.mts';
 
 const TEARDOWNS = new Set(['after', 'afterAll', 'afterEach']);
 const SETUPS = new Set(['before', 'beforeAll', 'beforeEach', 'it', 'test']);
+const ONCE_SETUPS = new Set(['before', 'beforeAll']);
+const SUITES = new Set(['context', 'describe', 'suite']);
 
 function calledName(call: TSESTree.CallExpression): string | undefined {
   let callee =
@@ -13,7 +15,7 @@ function calledName(call: TSESTree.CallExpression): string | undefined {
     const { property, object } = callee;
     if (
       property.type === AST_NODE_TYPES.Identifier &&
-      (TEARDOWNS.has(property.name) || SETUPS.has(property.name))
+      (TEARDOWNS.has(property.name) || SETUPS.has(property.name) || property.name === 'describe')
     ) {
       return property.name;
     }
@@ -35,6 +37,19 @@ function passedTo(node: TSESTree.Node, names: ReadonlySet<string>): boolean {
 
 export function inSetup(node: TSESTree.Node): boolean {
   return ancestorsOf(node).some((ancestor) => passedTo(ancestor, SETUPS));
+}
+
+function suiteOf(node: TSESTree.Node): TSESTree.Node | undefined {
+  return ancestorsOf(node).find((ancestor) => passedTo(ancestor, SUITES));
+}
+
+export function setByOuterSetup(write: TSESTree.Node, teardown: TSESTree.Node): boolean {
+  const setup = ancestorsOf(write).find((ancestor) => passedTo(ancestor, ONCE_SETUPS));
+  if (setup === undefined) {
+    return false;
+  }
+  const outer = suiteOf(setup);
+  return outer !== suiteOf(teardown) && (outer === undefined || contains(outer, teardown));
 }
 
 export function teardownOf(call: TSESTree.Node): TSESTree.Node | undefined {

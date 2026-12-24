@@ -12,6 +12,8 @@ const RULE: &str = "no-undefined-orm-filter";
 const BULK_WRITES: [&str; 2] = ["deleteMany", "updateMany"];
 const TEARDOWNS: [&str; 3] = ["after", "afterAll", "afterEach"];
 const SETUPS: [&str; 5] = ["before", "beforeAll", "beforeEach", "it", "test"];
+const ONCE_SETUPS: [&str; 2] = ["before", "beforeAll"];
+const SUITES: [&str; 3] = ["context", "describe", "suite"];
 pub(super) const FUNCTIONS: [&str; 3] = ["ArrowFunctionExpression", "FunctionExpression", "FunctionDeclaration"];
 
 fn message(name: &str, method: &str) -> String {
@@ -29,7 +31,7 @@ fn called_name(call: Node) -> Option<String> {
     }
     if callee.is("MemberExpression") {
         let property = callee.node("property")?.name()?;
-        if TEARDOWNS.contains(&property.as_ref()) || SETUPS.contains(&property.as_ref()) {
+        if TEARDOWNS.contains(&property.as_ref()) || SETUPS.contains(&property.as_ref()) || property == "describe" {
             return Some(property.into_owned());
         }
         callee = callee.node("object")?;
@@ -44,6 +46,18 @@ fn passed_to(function: Node, names: &[&str]) -> bool {
 
 pub(super) fn in_setup(node: Node) -> bool {
     node.ancestors().any(|ancestor| passed_to(ancestor, &SETUPS))
+}
+
+fn suite_of(node: Node<'_>) -> Option<Node<'_>> {
+    node.ancestors().find(|ancestor| passed_to(*ancestor, &SUITES))
+}
+
+/// Whether a suite around the teardown's own assigns it in its one-time setup: when that setup fails, the runner
+/// skips the nested suite with its hooks, so the teardown only runs once the value is there.
+pub(super) fn set_by_outer_setup(write: Node, teardown: Node) -> bool {
+    let Some(setup) = write.ancestors().find(|ancestor| passed_to(*ancestor, &ONCE_SETUPS)) else { return false };
+    let outer = suite_of(setup);
+    outer != suite_of(teardown) && outer.is_none_or(|suite| suite.contains(teardown))
 }
 
 fn teardown_of(call: Node<'_>) -> Option<Node<'_>> {

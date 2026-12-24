@@ -12,6 +12,20 @@ const unset = (name: string, method = 'deleteMany') => ({
 
 tester.run('no-undefined-orm-filter', rule, {
   valid: [
+    lines(
+      SETUP,
+      "describe('x', () => {",
+      teardown('await db.a.deleteMany({ where: { id } });'),
+      '});',
+    ),
+    lines(
+      SETUP,
+      "test.describe('x', () => {",
+      "describe.skip('y', () => {",
+      teardown('await db.a.deleteMany({ where: { id } });'),
+      '});',
+      '});',
+    ),
     lines(SETUP, teardown('if (!id) return;', 'await db.a.deleteMany({ where: { id } });')),
     lines(SETUP, teardown('if (id) { await db.a.deleteMany({ where: { id } }); }')),
     lines(SETUP, teardown('id && (await db.a.deleteMany({ where: { id } }));')),
