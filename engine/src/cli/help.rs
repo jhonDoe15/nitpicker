@@ -197,7 +197,7 @@ nitpicker-engine typescript-knip-plugins --dir <workspace> [--config <file>] [--
 nitpicker-engine typescript-knip-installed --dir <workspace> [--production]"),
     internal("typescript-knip-unused-files", "knip's unused files of a workspace", "\
 nitpicker-engine typescript-knip-unused-files --dir <workspace> [--config <file>] [--production]"),
-    internal("typescript-knip-unused-exports", "knip's unused exports, types, enum members and duplicates of a workspace", "\
+    internal("typescript-knip-unused-exports", "knip's unused exports, types, enum and namespace members and duplicates of a workspace", "\
 nitpicker-engine typescript-knip-unused-exports --dir <workspace> [--config <file>] [--imports]"),
     internal("typescript-knip-dependencies", "knip's dependency, binary and unresolved import issues of a workspace", "\
 nitpicker-engine typescript-knip-dependencies --dir <workspace> [--config <file>]"),
