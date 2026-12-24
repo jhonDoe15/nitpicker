@@ -1,0 +1,143 @@
+{
+  "id": "new-member-hits-default",
+  "comparedWith": "every other engine rule",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 3,
+    "false": 0,
+    "debatable": 3,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "thingsboard-api-limits",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "fdb9ef73dffd",
+          "rule": "new-member-hits-default",
+          "file": "application/src/main/java/org/thingsboard/server/service/apiusage/TenantApiUsageState.java",
+          "line": 128,
+          "message": "This change adds `EMAIL`, `SMS` to `ApiFeature`, and this switch, which names every earlier member, sends it to its `default` without a word. Add a `case EMAIL`, also when the default is right for it (`case EMAIL: default:`), and let the default throw so that the next member is noticed.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "notion-formula-results",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "169f82ac67c7",
+          "rule": "new-member-hits-default",
+          "file": "packages/notion-utils/src/eval-formula.ts",
+          "line": 86,
+          "message": "This change adds `checkbox` to `FormulaResultType`, and this switch, which names every earlier member, sends it to its `default` without a word. Add a `case 'checkbox'`, also when the default is right for it (`case 'checkbox': default:`), and let the default call an `assertNever` helper so that the next member is noticed.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "pact-integrations",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "17386452ce03",
+          "rule": "new-member-hits-default",
+          "file": "src/features/settings/components/integrations-settings-card.tsx",
+          "line": 274,
+          "message": "This change adds `wakatime` to `IntegrationProviderId`, and this switch, which names every earlier member, sends it to its `default` without a word. Add a `case 'wakatime'`, also when the default is right for it (`case 'wakatime': default:`), and let the default call an `assertNever` helper so that the next member is noticed.",
+          "verdict": "debatable"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "nestjs-notifications",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "laudspeaker-settings",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "ec9de5204dca",
+          "rule": "new-member-hits-default",
+          "file": "packages/client/src/reducers/settings.reducer.ts",
+          "line": 147,
+          "message": "This change adds `SET_RESEND_SETTINGS_PRIVATE_API_KEY`, `SET_RESEND_DOMAINS_LIST` to `SettingsActionType`, and this switch, which names every earlier member, sends it to its `default` without a word. Add a `case SettingsActionType.SET_RESEND_SETTINGS_PRIVATE_API_KEY`, also when the default is right for it (`case SettingsActionType.SET_RESEND_SETTINGS_PRIVATE_API_KEY: default:`), and let the default call an `assertNever` helper so that the next member is noticed.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "lilishop-withdrawals",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "4abb32632644",
+          "rule": "new-member-hits-default",
+          "file": "consumer/src/main/java/cn/lili/event/impl/NoticeMessageExecute.java",
+          "line": 198,
+          "message": "This change adds `D_VIA_AUDITING`, `D_FAIL_AUDITING` to `WithdrawStatusEnum`, and this switch, which names every earlier member, sends it to its `default` without a word. Add a `case D_VIA_AUDITING`, also when the default is right for it (`case D_VIA_AUDITING: default:`), and let the default throw so that the next member is noticed.",
+          "verdict": "debatable"
+        },
+        {
+          "key": "40f56a71af82",
+          "rule": "new-member-hits-default",
+          "file": "consumer/src/main/java/cn/lili/listener/MemberMessageListener.java",
+          "line": 157,
+          "message": "This change adds `DISTRIBUTION_WITHDRAWAL` to `MemberTagsEnum`, and this switch, which names every earlier member, sends it to its `default` without a word. Add a `case DISTRIBUTION_WITHDRAWAL`, also when the default is right for it (`case DISTRIBUTION_WITHDRAWAL: default:`), and let the default throw so that the next member is noticed.",
+          "verdict": "debatable"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

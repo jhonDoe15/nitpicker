@@ -55,6 +55,7 @@ const ENTRY_FILES = [
   'languages/java/adapters/java-analyzer.mjs',
   'languages/java/adapters/java-runner.mjs',
 ];
+const PROGRAMS_ROOT = 'languages/java/gradle';
 const PROGRAM_DIRECTORIES = [
   'languages/java/gradle/kotlin-psi',
   'languages/java/gradle/archunit',
@@ -130,17 +131,15 @@ const RESOURCE_FILES = [
   'languages/java/messages/spotbugs.json',
 ];
 
-function javaSources(directory: string): string[] {
-  return readdirSync(path.join(packageRoot, directory), { recursive: true, encoding: 'utf8' })
-    .filter((entry) => entry.endsWith('.java'))
-    .map((entry) => `${directory}/${entry.replaceAll(path.sep, '/')}`);
+function programFiles(): string[] {
+  return readdirSync(path.join(packageRoot, PROGRAMS_ROOT), { recursive: true, encoding: 'utf8' })
+    .map((entry) => `${PROGRAMS_ROOT}/${entry.replaceAll(path.sep, '/')}`)
+    .filter((file) => file.endsWith('.java'))
+    .filter((file) => PROGRAM_DIRECTORIES.some((directory) => file.startsWith(`${directory}/`)));
 }
 
 function configurationContents(): Map<string, string> {
-  return closureOf(
-    [...ENTRY_FILES, ...RESOURCE_FILES, ...PROGRAM_DIRECTORIES.flatMap(javaSources)],
-    packageRoot,
-  );
+  return closureOf([...ENTRY_FILES, ...RESOURCE_FILES, ...programFiles()], packageRoot);
 }
 
 export function configurationFiles(): string[] {

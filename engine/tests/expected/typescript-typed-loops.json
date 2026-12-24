@@ -2327,10 +2327,10 @@
   "l04/src/case-0071.ts",
   "nitpicker/no-io-in-loop",
   1,
-  44,
+  41,
   "This runs `repository.findById()` once per item of a loop, one query per item. Fetch or write them in one query: a batch method (`findByIds`, `findAllById`, `createMany`, `insertMany`) or `WHERE id IN (...)`, run before the loop. Paging, cursor and retry loops are fine, and so is a call that takes a whole chunk of the items. An exception fits only when a call per item is intended (a store with no batch form).",
   1,
-  67
+  64
  ],
  [
   "l04/src/case-0072.ts",
@@ -4154,10 +4154,10 @@
   "l14/src/case-0021.ts",
   "nitpicker/no-io-in-loop",
   1,
-  55,
+  64,
   "This runs `knex.raw()` once per item of a loop, one query per item. Fetch or write them in one query: `whereIn(column, ids)`, or `insert(rows)` with an array of rows, run before the loop. Paging, cursor and retry loops are fine, and so is a call that takes a whole chunk of the items. An exception fits only when a call per item is intended (a store with no batch form).",
   1,
-  81
+  90
  ],
  [
   "l14/src/case-0022.ts",
@@ -5065,5 +5065,176 @@
   "This runs `repository.findById()` once per item of a loop, one query per item. Fetch or write them in one query: a batch method (`findByIds`, `findAllById`, `createMany`, `insertMany`) or `WHERE id IN (...)`, run before the loop. Paging, cursor and retry loops are fine, and so is a call that takes a whole chunk of the items. An exception fits only when a call per item is intended (a store with no batch form).",
   1,
   88
+ ],
+ [
+  "l17/src/case-0020.ts",
+  "nitpicker/no-io-in-loop",
+  1,
+  84,
+  "This runs `repository.findById()` once per item of a loop, one query per item. Fetch or write them in one query: a batch method (`findByIds`, `findAllById`, `createMany`, `insertMany`) or `WHERE id IN (...)`, run before the loop. Paging, cursor and retry loops are fine, and so is a call that takes a whole chunk of the items. An exception fits only when a call per item is intended (a store with no batch form).",
+  1,
+  107
+ ],
+ [
+  "l17/src/case-0021.ts",
+  "nitpicker/no-io-in-loop",
+  1,
+  84,
+  "This runs `repository.findById()` once per item of a loop, one query per item. Fetch or write them in one query: a batch method (`findByIds`, `findAllById`, `createMany`, `insertMany`) or `WHERE id IN (...)`, run before the loop. Paging, cursor and retry loops are fine, and so is a call that takes a whole chunk of the items. An exception fits only when a call per item is intended (a store with no batch form).",
+  1,
+  107
+ ],
+ [
+  "l17/src/case-0022.ts",
+  "nitpicker/no-io-in-loop",
+  1,
+  84,
+  "This runs `repository.findById()` once per item of a loop, one query per item. Fetch or write them in one query: a batch method (`findByIds`, `findAllById`, `createMany`, `insertMany`) or `WHERE id IN (...)`, run before the loop. Paging, cursor and retry loops are fine, and so is a call that takes a whole chunk of the items. An exception fits only when a call per item is intended (a store with no batch form).",
+  1,
+  107
+ ],
+ [
+  "l17/src/case-0023.ts",
+  "nitpicker/no-io-in-loop",
+  1,
+  84,
+  "This runs `repository.findById()` once per item of a loop, one query per item. Fetch or write them in one query: a batch method (`findByIds`, `findAllById`, `createMany`, `insertMany`) or `WHERE id IN (...)`, run before the loop. Paging, cursor and retry loops are fine, and so is a call that takes a whole chunk of the items. An exception fits only when a call per item is intended (a store with no batch form).",
+  1,
+  107
+ ],
+ [
+  "l17/src/case-0024.ts",
+  "nitpicker/no-io-in-loop",
+  1,
+  84,
+  "This runs `repository.findById()` once per item of a loop, one query per item. Fetch or write them in one query: a batch method (`findByIds`, `findAllById`, `createMany`, `insertMany`) or `WHERE id IN (...)`, run before the loop. Paging, cursor and retry loops are fine, and so is a call that takes a whole chunk of the items. An exception fits only when a call per item is intended (a store with no batch form).",
+  1,
+  107
+ ],
+ [
+  "l17/src/case-0025.ts",
+  "nitpicker/no-io-in-loop",
+  1,
+  84,
+  "This runs `repository.findById()` once per item of a loop, one query per item. Fetch or write them in one query: a batch method (`findByIds`, `findAllById`, `createMany`, `insertMany`) or `WHERE id IN (...)`, run before the loop. Paging, cursor and retry loops are fine, and so is a call that takes a whole chunk of the items. An exception fits only when a call per item is intended (a store with no batch form).",
+  1,
+  107
+ ],
+ [
+  "l17/src/case-0026.ts",
+  "nitpicker/no-io-in-loop",
+  1,
+  90,
+  "This runs `repository.findById()` once per item of a loop, one query per item. Fetch or write them in one query: a batch method (`findByIds`, `findAllById`, `createMany`, `insertMany`) or `WHERE id IN (...)`, run before the loop. Paging, cursor and retry loops are fine, and so is a call that takes a whole chunk of the items. An exception fits only when a call per item is intended (a store with no batch form).",
+  1,
+  113
+ ],
+ [
+  "l17/src/case-0027.ts",
+  "nitpicker/no-io-in-loop",
+  1,
+  90,
+  "This runs `repository.findById()` once per item of a loop, one query per item. Fetch or write them in one query: a batch method (`findByIds`, `findAllById`, `createMany`, `insertMany`) or `WHERE id IN (...)`, run before the loop. Paging, cursor and retry loops are fine, and so is a call that takes a whole chunk of the items. An exception fits only when a call per item is intended (a store with no batch form).",
+  1,
+  113
+ ],
+ [
+  "l17/src/case-0028.ts",
+  "nitpicker/no-io-in-loop",
+  1,
+  90,
+  "This runs `repository.findById()` once per item of a loop, one query per item. Fetch or write them in one query: a batch method (`findByIds`, `findAllById`, `createMany`, `insertMany`) or `WHERE id IN (...)`, run before the loop. Paging, cursor and retry loops are fine, and so is a call that takes a whole chunk of the items. An exception fits only when a call per item is intended (a store with no batch form).",
+  1,
+  113
+ ],
+ [
+  "l17/src/case-0029.ts",
+  "nitpicker/no-io-in-loop",
+  1,
+  81,
+  "This runs `repository.findById()` once per item of a loop, one query per item. Fetch or write them in one query: a batch method (`findByIds`, `findAllById`, `createMany`, `insertMany`) or `WHERE id IN (...)`, run before the loop. Paging, cursor and retry loops are fine, and so is a call that takes a whole chunk of the items. An exception fits only when a call per item is intended (a store with no batch form).",
+  1,
+  104
+ ],
+ [
+  "l17/src/case-0030.ts",
+  "nitpicker/no-io-in-loop",
+  1,
+  137,
+  "This runs `repository.findById()` once per item of a loop, one query per item. Fetch or write them in one query: a batch method (`findByIds`, `findAllById`, `createMany`, `insertMany`) or `WHERE id IN (...)`, run before the loop. Paging, cursor and retry loops are fine, and so is a call that takes a whole chunk of the items. An exception fits only when a call per item is intended (a store with no batch form).",
+  1,
+  160
+ ],
+ [
+  "l17/src/case-0031.ts",
+  "nitpicker/no-io-in-loop",
+  1,
+  137,
+  "This runs `repository.findById()` once per item of a loop, one query per item. Fetch or write them in one query: a batch method (`findByIds`, `findAllById`, `createMany`, `insertMany`) or `WHERE id IN (...)`, run before the loop. Paging, cursor and retry loops are fine, and so is a call that takes a whole chunk of the items. An exception fits only when a call per item is intended (a store with no batch form).",
+  1,
+  160
+ ],
+ [
+  "l17/src/case-0032.ts",
+  "nitpicker/no-io-in-loop",
+  1,
+  61,
+  "This runs `repository.findById()` once per item of a loop, one query per item. Fetch or write them in one query: a batch method (`findByIds`, `findAllById`, `createMany`, `insertMany`) or `WHERE id IN (...)`, run before the loop. Paging, cursor and retry loops are fine, and so is a call that takes a whole chunk of the items. An exception fits only when a call per item is intended (a store with no batch form).",
+  1,
+  84
+ ],
+ [
+  "l17/src/case-0033.ts",
+  "nitpicker/no-io-in-loop",
+  1,
+  69,
+  "This runs `repository.findById()` once per item of a loop, one query per item. Fetch or write them in one query: a batch method (`findByIds`, `findAllById`, `createMany`, `insertMany`) or `WHERE id IN (...)`, run before the loop. Paging, cursor and retry loops are fine, and so is a call that takes a whole chunk of the items. An exception fits only when a call per item is intended (a store with no batch form).",
+  1,
+  92
+ ],
+ [
+  "l17/src/case-0034.ts",
+  "nitpicker/no-io-in-loop",
+  1,
+  98,
+  "This runs `repository.findById()` once per item of a loop, one query per item. Fetch or write them in one query: a batch method (`findByIds`, `findAllById`, `createMany`, `insertMany`) or `WHERE id IN (...)`, run before the loop. Paging, cursor and retry loops are fine, and so is a call that takes a whole chunk of the items. An exception fits only when a call per item is intended (a store with no batch form).",
+  1,
+  121
+ ],
+ [
+  "l17/src/case-0035.ts",
+  "nitpicker/no-io-in-loop",
+  1,
+  123,
+  "This runs `repository.findById()` once per item of a loop, one query per item. Fetch or write them in one query: a batch method (`findByIds`, `findAllById`, `createMany`, `insertMany`) or `WHERE id IN (...)`, run before the loop. Paging, cursor and retry loops are fine, and so is a call that takes a whole chunk of the items. An exception fits only when a call per item is intended (a store with no batch form).",
+  1,
+  146
+ ],
+ [
+  "l17/src/case-0036.ts",
+  "nitpicker/no-io-in-loop",
+  1,
+  123,
+  "This runs `repository.findById()` once per item of a loop, one query per item. Fetch or write them in one query: a batch method (`findByIds`, `findAllById`, `createMany`, `insertMany`) or `WHERE id IN (...)`, run before the loop. Paging, cursor and retry loops are fine, and so is a call that takes a whole chunk of the items. An exception fits only when a call per item is intended (a store with no batch form).",
+  1,
+  146
+ ],
+ [
+  "l17/src/case-0037.ts",
+  "nitpicker/no-io-in-loop",
+  1,
+  116,
+  "This runs `repository.findById()` once per item of a loop, one query per item. Fetch or write them in one query: a batch method (`findByIds`, `findAllById`, `createMany`, `insertMany`) or `WHERE id IN (...)`, run before the loop. Paging, cursor and retry loops are fine, and so is a call that takes a whole chunk of the items. An exception fits only when a call per item is intended (a store with no batch form).",
+  1,
+  139
+ ],
+ [
+  "l17/src/case-0038.ts",
+  "nitpicker/no-io-in-loop",
+  1,
+  84,
+  "This runs `repository.findById()` once per item of a loop, one query per item. Fetch or write them in one query: a batch method (`findByIds`, `findAllById`, `createMany`, `insertMany`) or `WHERE id IN (...)`, run before the loop. Paging, cursor and retry loops are fine, and so is a call that takes a whole chunk of the items. An exception fits only when a call per item is intended (a store with no batch form).",
+  1,
+  107
  ]
 ]
