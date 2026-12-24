@@ -67,3 +67,11 @@ fn the_message_names_the_wrapper_and_not_the_client_inside() {
                     as a constructor parameter.";
     assert_eq!(told.map(|(_, _, message)| message).as_deref(), Some(expected));
 }
+
+/// A subclass keeps what its superclass builds, and a default passed to `this(...)` is the wrapper's own. A wrapper that
+/// builds its client only sometimes, or builds only itself, is not a client.
+#[test]
+fn a_wrapper_counts_when_it_always_builds_its_client() {
+    let found = lines(&["chained", "lib"]);
+    assert_eq!(found, [("Chains.java".to_string(), 41), ("Chains.java".to_string(), 46)]);
+}

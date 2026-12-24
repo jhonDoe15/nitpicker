@@ -2,7 +2,10 @@
 //! give it another one. Spring's HTTP clients are left to the `SpringHttpClient*` and Boot builder rules. A class
 //! that accepts the client in any constructor or method, that is a factory of it, or whose name ends in the client's
 //! own (a wrapper such as `PluginHttpClient`) is left alone. So are a client built only under a condition, and a
-//! field that Spring or Lombok can fill from outside.
+//! field that Spring or Lombok can fill from outside. Building the project's own class around a client counts as
+//! building the client (see `wrapper`).
+
+mod wrapper;
 
 use crate::engine::finding::Finding;
 use crate::engine::source::{SourceFile, children, parent, walk};
@@ -98,13 +101,19 @@ fn built(file: &SourceFile, resolver: &Resolver, value: Node) -> Option<&'static
 
 /// Whether some constructor or method of the class takes a value of the type, however it is wrapped.
 fn accepted(file: &SourceFile, body: Node, client: &str) -> bool {
-    children(body).iter().filter(|member| matches!(member.kind(), "constructor_declaration" | "method_declaration")).any(|member| {
-        member.child_by_field_name("parameters").is_some_and(|parameters| {
-            children(parameters).iter().any(|parameter| {
-                parameter.child_by_field_name("type").is_some_and(|kind| {
-                    let stand_ins = STAND_INS.iter().find(|(of, _)| *of == simple(client)).map_or(&[][..], |(_, names)| names);
-                    file.text_of(kind).split(|c: char| !c.is_alphanumeric()).any(|word| word == simple(client) || stand_ins.contains(&word))
-                })
+    children(body)
+        .iter()
+        .filter(|member| matches!(member.kind(), "constructor_declaration" | "method_declaration"))
+        .any(|member| takes_client(file, *member, client))
+}
+
+/// Whether the constructor or method takes a value of the type, however it is wrapped.
+fn takes_client(file: &SourceFile, member: Node, client: &str) -> bool {
+    member.child_by_field_name("parameters").is_some_and(|parameters| {
+        children(parameters).iter().any(|parameter| {
+            parameter.child_by_field_name("type").is_some_and(|kind| {
+                let stand_ins = STAND_INS.iter().find(|(of, _)| *of == simple(client)).map_or(&[][..], |(_, names)| names);
+                file.text_of(kind).split(|c: char| !c.is_alphanumeric()).any(|word| word == simple(client) || stand_ins.contains(&word))
             })
         })
     })
@@ -219,8 +228,20 @@ impl FileRule for SelfBuiltClient {
             let Some(body) = class.child_by_field_name("body") else { return };
             let class_name = class.child_by_field_name("name").map(|name| file.text_of(name)).unwrap_or_default();
             for value in kept(file, body) {
-                let Some(client) = built(file, &resolver, value)
-                    .filter(|client| !class_name.ends_with(simple(client)) && !accepted(file, body, client) && !provides(file, body, client)) else { continue };
+                let found = match built(file, &resolver, value) {
+                    Some(client) => Some((simple(client).to_string(), client, vec![client.to_string()])),
+                    None => wrapper::of(project, &resolver, value).map(|wrapper| {
+                        let mut names: Vec<String> =
+                            project.index.lineage(&wrapper.class).iter().filter(|name| project.sources.contains_key(*name)).cloned().collect();
+                        names.extend([wrapper.class.clone(), wrapper.client.to_string()]);
+                        (simple(&wrapper.class).to_string(), wrapper.client, names)
+                    }),
+                };
+                let Some((shown, _, _)) = found.filter(|(_, client, names)| {
+                    !class_name.ends_with(simple(client)) && !names.iter().any(|name| accepted(file, body, name) || provides(file, body, name))
+                }) else {
+                    continue;
+                };
                 out.push(Finding {
                     file: file.path.clone(),
                     line: file.line(value),
@@ -229,7 +250,7 @@ impl FileRule for SelfBuiltClient {
                     message: format!(
                         "This class builds its own `{}`, so no test or configuration can give it another one. Take it \
                          as a constructor parameter.",
-                        simple(client)
+                        shown
                     ),
                     symbol: None,
                     priority: None,
