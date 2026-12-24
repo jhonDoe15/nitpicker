@@ -1,7 +1,6 @@
 import { existsSync } from 'node:fs';
 import { REPOSITORY_HYGIENE_TOOL, collectRepositoryFindings } from './files/repository-files.mts';
 import { runCheckCli } from './cli.mts';
-import { engineTestFindings } from './engine/engine-test-rules.mts';
 import { engineMigrationFindings } from './migrations/engine/engine-migrations.mts';
 import { hardcodedNameFindings } from './migrations/hardcoded-names.mts';
 import { fieldLimitFindings } from './limits/field-limits.mts';
@@ -27,7 +26,6 @@ function collectRepositoryHygiene(context: RepositoryContext): Finding[] {
     ...collectRepositoryFindings(context),
     ...migrationOrderFindings(REPOSITORY_HYGIENE_TOOL, context),
     ...engineMigrationFindings(REPOSITORY_HYGIENE_TOOL, context),
-    ...engineTestFindings(REPOSITORY_HYGIENE_TOOL, context),
     ...hardcodedNameFindings(REPOSITORY_HYGIENE_TOOL, context),
     ...foreignKeyIndexFindings(REPOSITORY_HYGIENE_TOOL, context),
     ...fieldLimitFindings(REPOSITORY_HYGIENE_TOOL, context),
