@@ -135,9 +135,12 @@ function factOf(owner: string, key: string): Fact | undefined {
     return undefined;
   }
   const method = found.methods.find((it) => it.key === key);
+  const inherited = (): Fact | undefined =>
+    [found.superclass, ...found.interfaces]
+      .map((name) => factOf(name, key))
+      .find((fact) => fact !== undefined);
   if (method === undefined) {
-    const above = [found.superclass, ...found.interfaces];
-    return above.map((name) => factOf(name, key)).find((fact) => fact !== undefined);
+    return inherited();
   }
   const short = found.name.slice(found.name.lastIndexOf('/') + 1).replaceAll('$', '.');
   const same = (byName.get(method.name) ?? []).filter(
@@ -146,6 +149,9 @@ function factOf(owner: string, key: string): Fact | undefined {
   const taken =
     (/^[^(]*\((.*)\)/u.exec(key)?.[1] ?? '').match(/\[*(?:L[^;]+;|[BCDFIJSZ])/gu)?.length ?? 0;
   const fitting = same.filter((fact) => fact.params.length === taken);
+  if (fitting.length === 0 && !key.startsWith('<')) {
+    return inherited();
+  }
   if (method.firstLine === Number.POSITIVE_INFINITY) {
     return fitting.length === 1 ? open(fitting[0]) : undefined;
   }
@@ -202,7 +208,7 @@ for (const found of all.values()) {
   }
   for (const handle of found.handles.filter((it) => !it.method.startsWith('lambda$'))) {
     const fact = factOf(handle.owner, `${handle.method}${handle.descriptor}`);
-    if (fact?.incomplete === null) {
+    if (fact !== undefined) {
       missed.push(
         `${fact.name} (${fact.file}:${String(fact.line)}) held as a method handle in ${found.name}`,
       );

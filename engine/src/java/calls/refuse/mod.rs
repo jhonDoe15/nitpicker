@@ -110,19 +110,19 @@ pub fn visible(node: Node, interface: bool) -> bool {
     has_modifier(node, "public") || has_modifier(node, "protected") || (interface && !has_modifier(node, "private"))
 }
 
-fn declares(project: &JavaProject, class: &str, method: &Method) -> bool {
+fn declares(project: &JavaProject, class: &str, name: &str, parameters: usize) -> bool {
     project.index.get(class).is_some_and(|info| {
         info.methods.iter().any(|other| {
-            other.name == method.name
-                && other.parameters.len() == method.parameters
-                && !other.is_private
-                && !other.is_static
+            other.name == name && other.parameters.len() == parameters && !other.is_private && !other.is_static
         })
     })
 }
 
 fn library<'a>(project: &JavaProject, mut classes: impl Iterator<Item = &'a String>, method: &Method) -> bool {
-    classes.any(|class| !project.sources.contains_key(class.as_str()) && declares(project, class, method))
+    classes.any(|class| {
+        let outside = !project.sources.contains_key(class.as_str());
+        outside && declares(project, class, method.name, method.parameters)
+    })
 }
 
 fn dispatch(project: &JavaProject, subclasses: &Subclasses, method: &Method) -> Option<&'static str> {
@@ -148,7 +148,7 @@ fn dispatch(project: &JavaProject, subclasses: &Subclasses, method: &Method) -> 
 fn overriding(project: &JavaProject, method: &Method) -> bool {
     let class = &method.info.name;
     let lineage = project.index.lineage(class);
-    lineage.iter().any(|ancestor| ancestor != class && declares(project, ancestor, method))
+    lineage.iter().any(|ancestor| ancestor != class && declares(project, ancestor, method.name, method.parameters))
 }
 
 fn unfamiliar(resolver: &Resolver, declaration: Node) -> bool {
@@ -165,14 +165,17 @@ fn calling(resolver: &Resolver, declaration: Node) -> bool {
     })
 }
 
-fn stereotyped(resolver: &Resolver, declaration: Node) -> bool {
-    resolver.annotation_names(declaration).iter().any(|name| STEREOTYPES.contains(&simple_name(name)))
+const PERSISTED: &[&str] = &["Embeddable", "Entity", "MappedSuperclass"];
+const MARSHAL_CALLBACKS: &[&str] = &["afterMarshal", "afterUnmarshal", "beforeMarshal", "beforeUnmarshal"];
+
+fn annotated(resolver: &Resolver, declaration: Node, names: &[&str]) -> bool {
+    resolver.annotation_names(declaration).iter().any(|name| names.contains(&simple_name(name)))
 }
 
-fn accessor(method: &Method) -> bool {
+fn accessor(method: &Method, persisted: bool) -> bool {
     let after =
         |prefix: &str| method.name.strip_prefix(prefix).is_some_and(|rest| rest.starts_with(char::is_uppercase));
-    has_modifier(method.node, "public")
+    (persisted || has_modifier(method.node, "public"))
         && !has_modifier(method.node, "static")
         && (((after("get") || after("is")) && method.parameters == 0) || (after("set") && method.parameters == 1))
 }
@@ -208,15 +211,26 @@ pub fn declaration(
     }
     let types = || enclosing.iter().skip(1).filter(|at| at.kind().ends_with("_declaration"));
     let closer = method.parameters == 0 && CLOSERS.contains(&method.name);
-    let framework = types().any(|at| calling(resolver, *at) || (closer && stereotyped(resolver, *at)));
+    let framework = types().any(|at| calling(resolver, *at) || (closer && annotated(resolver, *at, STEREOTYPES)));
+    let written = node.child_by_field_name("body").is_some() && !private;
+    let generated = written && types().any(|at| annotated(resolver, *at, &["Mapper"]));
+    let called_back = MARSHAL_CALLBACKS.contains(&method.name);
+    let persisted = types().any(|at| annotated(resolver, *at, PERSISTED));
     let launched = method.name == "main" && has_modifier(node, "static");
     let tested = method.name.starts_with("test")
         && project.index.lineage(&method.info.name).iter().any(|ancestor| ancestor == "junit.framework.TestCase");
     let serialized = private && SERIALIZATION.contains(&method.name);
-    if request.entries.contains(&unit.relative) || launched || tested || serialized || (framework && !private) {
+    if request.entries.contains(&unit.relative)
+        || launched
+        || tested
+        || serialized
+        || called_back
+        || generated
+        || (framework && !private)
+    {
         return Some("called by a framework or tool");
     }
-    accessor(method).then_some("bean accessor")
+    accessor(method, persisted).then_some("bean accessor")
 }
 
 pub fn link(mut table: Table, found: Vec<Found>, mentioned: &HashMap<&str, &'static str>) -> Facts {

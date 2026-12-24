@@ -1,5 +1,5 @@
 use super::super::declared::Declared;
-use super::Subclasses;
+use super::{Subclasses, declares};
 use crate::context::calls::Function;
 use crate::java::types::project::JavaProject;
 use std::collections::{HashMap, HashSet};
@@ -9,7 +9,10 @@ const JOINED: &str = "judged with the method it implements";
 #[derive(Default)]
 pub struct Families {
     list: Vec<Family>,
+    generated: Vec<usize>,
 }
+
+const GENERATED: &str = "implemented by a generated method";
 
 struct Family {
     head: usize,
@@ -42,13 +45,31 @@ pub fn families(
 ) -> Families {
     let mut union = Union((0..list.len()).collect());
     let mut below = HashSet::new();
-    let own = |at: usize, class: &str| {
+    let shaped = |at: usize, class: &str| {
         let found = members(class, &list[at].method).into_iter();
         let same = found.filter(|other| list[*other].erased.len() == list[at].erased.len() && list[*other].dynamic);
         same.collect::<Vec<_>>()
     };
+    let overrides = |one: &Declared, other: &Declared| {
+        let positions = one.erased.iter().zip(&other.erased).enumerate();
+        positions.into_iter().all(|(at, (mine, theirs))| mine == theirs || one.generic[at] || other.generic[at])
+    };
+    let own = |at: usize, class: &str| {
+        let same = shaped(at, class).into_iter().filter(|other| overrides(&list[at], &list[*other]));
+        same.collect::<Vec<_>>()
+    };
+    let unwritten = |at: usize, class: &str| {
+        let declared = &list[at];
+        let listed = project.sources.contains_key(class) && shaped(at, class).is_empty();
+        listed && declares(project, class, &declared.method, declared.erased.len())
+    };
+    let mut generated = Vec::new();
     for (at, declared) in list.iter().enumerate().filter(|(_, declared)| declared.dynamic) {
         let lineage = project.index.lineage(&declared.class);
+        let below_class = subclasses.get(&declared.class).into_iter().flatten();
+        if below_class.chain(lineage.iter()).any(|class| unwritten(at, class)) {
+            generated.push(at);
+        }
         for ancestor in lineage.iter().filter(|ancestor| **ancestor != declared.class) {
             for other in own(at, ancestor) {
                 union.join(at, other);
@@ -75,11 +96,15 @@ pub fn families(
         let overloaded = classes.len() < members.len();
         Family { head, members, overloaded }
     };
-    Families { list: groups.into_values().filter(|members| members.len() > 1).map(family).collect() }
+    let list = groups.into_values().filter(|members| members.len() > 1).map(family).collect();
+    Families { list, generated }
 }
 
 impl Families {
     pub fn join(&self, functions: &mut [Function]) {
+        for at in &self.generated {
+            functions[*at].incomplete.get_or_insert_with(|| GENERATED.to_string());
+        }
         for family in &self.list {
             let reasons = family.members.iter().filter_map(|at| functions[*at].incomplete.clone());
             let reason = reasons.min().or_else(|| family.overloaded.then(|| "overloaded and overridden".to_string()));
