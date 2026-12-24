@@ -159,3 +159,36 @@ fn declaration_files_are_handed_back() {
     let files = [("package.json", MANIFEST), ("src/index.ts", ""), ("src/types.d.ts", "export {};\n")];
     assert_eq!(answer("declarations", &files, json!({}))["handBack"], json!(["declaration files"]));
 }
+
+// `child_process` calls and shell scripts name entry files: a path below `__dirname` and the scripts of a command.
+#[test]
+fn files_that_calls_run_are_used() {
+    let index = "import { exec, fork } from 'child_process';\nimport { join } from 'path';
+fork(join(__dirname, 'worker.ts'));\nexec('node ./job.ts --all');\nawait $`node ./shell.ts`;\n";
+    let files = [
+        ("package.json", MANIFEST),
+        ("src/index.ts", index),
+        ("src/worker.ts", "import './deep';\n"),
+        ("src/deep.ts", ""),
+        ("src/job.ts", ""),
+        ("src/shell.ts", ""),
+        ("src/unused.ts", ""),
+    ];
+    assert_eq!(files_of("calls", &files, json!({})), json!(["src/unused.ts"]));
+}
+
+// `register` matters only in a file that imports `module`; a method of that name next to the word is no reason to stop.
+#[test]
+fn only_a_file_that_imports_module_registers_hooks() {
+    let plain = [
+        ("package.json", MANIFEST),
+        ("src/index.ts", "export const module = { register(env) { env.register(1); } };\n"),
+    ];
+    assert_eq!(answer("register-plain", &plain, json!({})), json!({ "files": [], "handBack": null }));
+    let hooks = [
+        ("package.json", MANIFEST),
+        ("src/index.ts", "import { register } from 'node:module';\nregister('./hooks.mjs', import.meta.url);\n"),
+    ];
+    let reason = answer("register-hooks", &hooks, json!({}))["handBack"][0].clone();
+    assert!(reason.as_str().is_some_and(|text| text.starts_with("module register")), "{reason}");
+}

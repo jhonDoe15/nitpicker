@@ -1,12 +1,14 @@
-//! knip's `exports`, `types` and `duplicates` issues for one workspace, from the engine's import graph: the facts
-//! `getImportsAndExports` collects per project file (`collect`), the module graph's `importedBy` maps, and the
-//! export loop of `analyze` (`graph/analyze.ts`) over knip's graph explorer (`explore`). Whatever this port does not
-//! follow exactly hands the workspace back to knip.
+//! knip's `exports`, `types`, `enumMembers`, `namespaceMembers` and `duplicates` issues for one workspace, from the
+//! engine's import graph: the facts `getImportsAndExports` collects per project file (`collect`), the module graph's
+//! `importedBy` maps, and the export loop of `analyze` (`graph/analyze.ts`) over knip's graph explorer (`explore`).
+//! Whatever this port does not follow exactly hands the workspace back to knip.
 mod collect;
 mod explore;
 mod imports;
 mod refs;
 
+#[cfg(test)]
+mod flow_tests;
 #[cfg(test)]
 mod package_tests;
 #[cfg(test)]
@@ -14,8 +16,8 @@ mod tests;
 
 use super::files::paths;
 use super::unused_files::{Analysed, Hand, analysed, hand, ignore_matchers, is_ignored};
-use crate::typescript::resolve::Modules;
-use collect::{Facts, Kind, Maps, Spot};
+pub(super) use collect::{Facts, Reading, facts};
+use collect::{Kind, Maps, Spot};
 use explore::{Graph, has_strictly_enum_references, has_strictly_ns_references, is_member_referenced, is_referenced};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -25,11 +27,13 @@ use std::path::{Path, PathBuf};
 const ALWAYS_IGNORED: [&str; 3] = ["@public", "@beta", "@alias"];
 
 /// The issue types this command answers.
-const TYPES: [&str; 4] = ["exports", "types", "enumMembers", "duplicates"];
+const TYPES: [&str; 5] = ["exports", "types", "enumMembers", "namespaceMembers", "duplicates"];
 
 /// `typescript-knip-unused-exports --dir <workspace> [--config <knip config JSON file>]`: one JSON object,
-/// `{"issues": [{"file", "exports", "types", "enumMembers", "duplicates"}], "handBack": null}` with knip's issues per
-/// workspace-relative file, as its JSON reporter writes them, or `{"handBack": [reasons]}` when knip has to answer.
+/// `{"issues": [{"file", "exports", "types", "enumMembers", "namespaceMembers", "duplicates"}],
+/// "handBack": null}` with knip's issues per workspace-relative file, as its JSON reporter writes them, or
+/// `{"handBack": [reasons]}` when knip has to answer. The `namespace` that knip puts next to an unused export (one of
+/// the namespace imports of its file) is left out: no report shows it.
 pub fn run(args: &[String]) {
     let mut arguments = crate::cli::Args::new("typescript-knip-unused-exports", args);
     let mut dir = None;
@@ -73,17 +77,13 @@ fn member_issue(parent: &str, spot: &Spot) -> Value {
 
 /// What `getImportsAndExports` reads from every project file the entries reach.
 fn read_facts(dir: &Path, config: &Value) -> Result<(Analysed, BTreeMap<PathBuf, Facts>), Hand> {
-    let analysed = analysed(dir, config, false)?;
-    let modules = Modules::shared();
-    let mut facts: BTreeMap<PathBuf, Facts> = BTreeMap::new();
-    for file in &analysed.project {
-        let path = PathBuf::from(file);
-        if analysed.reached.contains(&path) {
-            let skip = analysed.skip_exports.contains(file);
-            facts.insert(path.clone(), collect::facts(&path, skip, modules).map_err(|reason| vec![reason])?);
-        }
+    let mut analysed = analysed(dir, config, false)?;
+    if !analysed.unsettled.is_empty() {
+        return Err(analysed.unsettled);
     }
-    Ok((analysed, facts))
+    let facts: Result<BTreeMap<PathBuf, Facts>, String> =
+        std::mem::take(&mut analysed.facts).into_iter().map(|(path, found)| Ok((path, found?))).collect();
+    Ok((analysed, facts.map_err(|reason| vec![reason])?))
 }
 
 /// `typescript-knip-unused-exports --imports`: knip's `imports.external` and `imports.unresolved` of every project
@@ -134,7 +134,13 @@ fn find(dir: &Path, config: &Value) -> Result<Vec<Value>, Hand> {
                 by_type.entry(kind).or_default().push(issue(&item.spot));
             }
             for (parent, member) in unused.members {
-                by_type.entry("enumMembers").or_default().push(member_issue(&parent.spot.name, &member.spot));
+                let kind = if parent.kind == Kind::Enum { "enumMembers" } else { "namespaceMembers" };
+                let item = member_issue(&parent.spot.name, &member.spot);
+                let listed = by_type.entry(kind).or_default();
+                let is_new = |other: &Value| other["namespace"] != item["namespace"] || other["name"] != item["name"];
+                if listed.iter().all(is_new) {
+                    listed.push(item);
+                }
             }
         }
         let duplicates = found.duplicates.iter().filter(|spots| spots.len() > 1);
@@ -160,15 +166,15 @@ fn names(found: &Facts) -> BTreeSet<String> {
     found.exports.iter().map(|item| item.spot.name.clone()).collect()
 }
 
-/// What `analyzeGraph` finds unused in one file: its exports and the members of its referenced enums.
+/// What `analyzeGraph` finds unused in one file: its exports and the members of its referenced enums and namespaces.
 struct Unused<'f> {
     exports: Vec<&'f collect::Export>,
     members: Vec<(&'f collect::Export, &'f collect::Member)>,
 }
 
-/// The `enumMembers` loop of `analyzeGraph` for a referenced enum: nothing is reported when the enum is enumerated
-/// (`Object.keys` and the like) or only used whole, and a member is unused when the file does not use it and no file
-/// reaches it as `Enum.Member`.
+/// The `enumMembers` and `namespaceMembers` loop of `analyzeGraph` for a referenced enum or namespace: nothing is
+/// reported when it is enumerated (`Object.keys` and the like) or used whole, and a member is unused when the file does
+/// not use it and no file reaches it as `Name.Member`.
 fn unused_members<'f>(
     graph: &Graph,
     path: &Path,
@@ -176,7 +182,10 @@ fn unused_members<'f>(
     imports: &Maps,
 ) -> Vec<(&'f collect::Export, &'f collect::Member)> {
     let name = item.spot.name.as_str();
-    if imports.enumerated.contains(name) || imports.refs.contains(name) || has_strictly_enum_references(imports, name) {
+    if imports.enumerated.contains(name) || imports.refs.contains(name) {
+        return Vec::new();
+    }
+    if item.kind == Kind::Enum && has_strictly_enum_references(imports, name) {
         return Vec::new();
     }
     let used = |member: &&collect::Member| {
@@ -192,7 +201,8 @@ fn always_ignored(tags: &BTreeSet<String>) -> bool {
 }
 
 /// The export loop of `analyzeGraph` for one file that is no entry (or `includeEntryExports` is on): the exports no
-/// other file uses, with knip's default issue types (`nsExports` and `nsTypes` off, `enumMembers` on).
+/// other file uses, with knip's default issue types (`nsExports` and `nsTypes` off, `enumMembers` and
+/// `namespaceMembers` on).
 fn unused_in<'f>(
     graph: &Graph,
     facts: &BTreeMap<PathBuf, Facts>,
@@ -219,7 +229,7 @@ fn unused_in<'f>(
                 }
             }
             if referenced {
-                if item.kind == Kind::Enum && !item.members.is_empty() {
+                if !item.members.is_empty() {
                     unused.members.extend(unused_members(graph, path, item, imports));
                 }
                 continue;

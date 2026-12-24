@@ -84,13 +84,15 @@ fn unclassified_of(name: &str, source: &str) -> Value {
     found["files"][0]["unclassified"].clone()
 }
 
-// knip adds one more entry for each export of an imported package name, and reads require(`x`); both go back.
+// knip adds one more entry for each export of an imported package name, which goes back; it
+// reads require(`x`) as require('x').
 #[test]
-fn exports_of_imported_names_and_template_requires_go_back() {
+fn exports_of_imported_names_go_back() {
     let exported = unclassified_of("exported", "import { a } from 'lodash';\nexport { a };\n");
     assert_eq!(exported, json!(["an export of an imported package binding"]));
-    let template = unclassified_of("template", "const x = require(`lodash`);\n");
-    assert_eq!(template, json!(["a template literal in require()"]));
+    let template = imports_of("template", "const x = require(`lodash`);\n");
+    let found: Vec<String> = template.iter().map(brief).collect();
+    assert_eq!(found, ["1:19:18 \"lodash\" \"default\"", "1:19:18 \"lodash\" \"default\""]);
     assert_eq!(unclassified_of("dash", "import '-lodash';\n"), json!(["-lodash"]));
 }
 

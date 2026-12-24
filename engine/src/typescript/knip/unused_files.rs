@@ -10,13 +10,18 @@ use super::inputs::override_of;
 use super::picomatch::{Options, Set as GlobSet};
 use super::scripts::text_join;
 use super::table::{FUNCTION, plugins as table};
-use crate::typescript::resolve::{Modules, take_unread};
+use super::unused_exports::Facts;
+use crate::typescript::resolve::Modules;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 
+mod walk;
+
 #[cfg(test)]
 mod tests;
+
+use walk::{Start, walk};
 
 /// The reasons a workspace goes back to knip.
 pub(super) type Hand = Vec<String>;
@@ -48,7 +53,7 @@ const COMPILER_PLUGINS: &[&str] = &[
 
 /// The plugins whose `registerVisitors` add imports, scripts or registered exports while knip reads a file
 /// (`WorkspaceWorker.registerVisitors`); the glob visitors of vite, webpack and rspack are caught in the walk.
-const VISITOR_PLUGINS: &[&str] = &["catalyst", "execa", "fast", "knex", "lit", "nano-spawn", "pino", "zx"];
+const VISITOR_PLUGINS: &[&str] = &["catalyst", "execa", "fast", "lit", "nano-spawn", "pino", "zx"];
 
 /// The dependencies that switch on a built-in compiler of knip (`compilers/index.ts`), which adds file extensions.
 const COMPILER_DEPENDENCIES: &[&str] = &[
@@ -126,9 +131,13 @@ fn find(dir: &Path, config: &Value, production: bool) -> Result<Vec<String>, Han
 pub(super) struct Analysed {
     pub cwd: String,
     pub entries: BTreeSet<String>,
-    pub skip_exports: BTreeSet<String>,
     pub project: BTreeSet<String>,
     pub reached: HashSet<PathBuf>,
+    /// What each reached project file imports and exports, or why this port does not know.
+    pub facts: BTreeMap<PathBuf, Result<Facts, String>>,
+    /// Why the exports of a file that a `child_process` call names are not known: knip reads it as an entry only from
+    /// that call on, and here that makes a difference.
+    pub unsettled: Vec<String>,
 }
 
 pub(super) fn analysed(dir: &Path, config: &Value, production: bool) -> Result<Analysed, Hand> {
@@ -146,7 +155,7 @@ pub(super) fn analysed(dir: &Path, config: &Value, production: bool) -> Result<A
     let sorted = sort_inputs(&tree, &manifest, plugins["inputs"].as_array().map_or(&[][..], Vec::as_slice))?;
     let enabled = names(&plugins["enabled"]);
     let (plugin_configs, plugin_project) = plugin_patterns(config, &enabled)?;
-    let entries = entry_files(&tree, config, &manifest, &sorted, plugin_configs)?;
+    let mut entries = entry_files(&tree, config, &manifest, &sorted, plugin_configs)?;
     let mut skip_exports: BTreeSet<String> = sorted.files.iter().cloned().collect();
     for patterns in sorted.skipped.values() {
         skip_exports.extend(tree.glob(patterns, true)?.into_iter().filter(|file| accepted(file)));
@@ -155,8 +164,18 @@ pub(super) fn analysed(dir: &Path, config: &Value, production: bool) -> Result<A
     let patterns = project_patterns(config, &sorted, plugin_project);
     project.extend(tree.glob(&patterns, true)?.into_iter().filter(|file| accepted(file)));
     declarations(&tree, dir, &project)?;
-    let reached = walk(&entries)?;
-    Ok(Analysed { cwd: tree.cwd, entries, skip_exports, project, reached })
+    let start = Start {
+        entries: &entries,
+        project: &project,
+        skip_exports: &skip_exports,
+        knex: enabled.iter().any(|name| name == "knex"),
+        entry_exports: config.get("includeEntryExports").and_then(Value::as_bool).unwrap_or(false),
+    };
+    let walked = walk(&tree, &manifest, &start)?;
+    entries.extend(walked.added.iter().cloned());
+    project.extend(walked.added);
+    let (reached, facts, unsettled) = (walked.reached, walked.facts, walked.unsettled);
+    Ok(Analysed { cwd: tree.cwd, entries, project, reached, facts, unsettled })
 }
 
 /// The workspace folder as the globs see it, and its gitignore files.
@@ -532,53 +551,23 @@ fn declarations(tree: &Tree, dir: &Path, project: &BTreeSet<String>) -> Result<(
     }
 }
 
-/// The files the entry files reach, entry files included: `walkAndAnalyze` of `ProjectPrincipal`, breadth first
-/// over what each script file names, as the compiler resolves it. A file the engine could not read, or one that
-/// names files by glob (`import.meta.glob`, `require.context`), goes back to knip.
-fn walk(entries: &BTreeSet<String>) -> Result<HashSet<PathBuf>, Hand> {
-    let modules = Modules::shared();
-    take_unread();
-    let mut queue: Vec<PathBuf> = entries.iter().map(PathBuf::from).collect();
-    let mut visited: HashSet<PathBuf> = queue.iter().cloned().collect();
-    let mut index = 0;
-    while index < queue.len() {
-        let file = queue[index].clone();
-        index += 1;
-        if !accepted(&file.to_string_lossy()) {
-            continue;
-        }
-        if let Some(reason) = reads_more(&file) {
-            return hand(format!("{reason} in {}", file.display()));
-        }
-        let named = modules.sources(&file);
-        for target in named.iter().filter_map(|specifier| modules.followed(specifier, &file)) {
-            if visited.insert(target.clone()) {
-                queue.push(target);
-            }
-        }
-    }
-    match take_unread() {
-        Some(file) => hand(format!("unread {file}")),
-        None => Ok(visited),
-    }
-}
-
 fn reads_more(file: &Path) -> Option<&'static str> {
-    std::fs::read_to_string(file).ok().and_then(|text| more_reads(&text))
+    let text = std::fs::read_to_string(file).ok()?;
+    let names_module = || Modules::shared().sources(file).iter().any(|name| name == "module" || name == "node:module");
+    more_reads(&text).or_else(|| (text.contains("register") && names_module()).then_some("module register"))
 }
 
-/// What makes knip read more from a file than the modules it names: files named by glob (`import.meta.glob`,
-/// `require.context`), the entries of `handleCallExpression` and `handleNewExpression` (`require.resolve`,
-/// `import.meta.resolve`, `new URL(.., import.meta.url)`, a `worker_threads` Worker, a `module` register, a
-/// `child_process` call) and the imports `extractImportsFromComments` reads from comments. Read from the text, so a
-/// file that only mentions one goes back to knip too.
-pub(super) fn more_reads(text: &str) -> Option<&'static str> {
+/// What makes knip read more from a file than the modules it names, next to a `register` of `node:module`: files
+/// named by glob (`import.meta.glob`, `require.context`), the entries of `handleCallExpression` and
+/// `handleNewExpression` (`require.resolve`, `import.meta.resolve`, `new URL(.., import.meta.url)`, a `worker_threads`
+/// Worker) and the imports `extractImportsFromComments` reads from comments. Read from the text, so a file that only
+/// mentions one goes back to knip too.
+fn more_reads(text: &str) -> Option<&'static str> {
     let plain = [
         ("import.meta.glob", "import glob"),
         ("require.context", "import glob"),
         ("require.resolve", "require.resolve"),
         ("import.meta.resolve", "import.meta.resolve"),
-        ("child_process", "child_process"),
         ("<reference", "reference comment"),
         ("@jsxImportSource", "jsx import source comment"),
         ("-environment", "test environment comment"),
@@ -587,11 +576,7 @@ pub(super) fn more_reads(text: &str) -> Option<&'static str> {
     if let Some((_, reason)) = plain.iter().find(|(needle, _)| text.contains(needle)) {
         return Some(reason);
     }
-    let both = [
-        ("new URL(", "import.meta.url", "URL entry"),
-        ("Worker(", "worker_threads", "worker entry"),
-        ("register(", "module", "module register"),
-    ];
+    let both = [("new URL(", "import.meta.url", "URL entry"), ("Worker(", "worker_threads", "worker entry")];
     if let Some((_, _, reason)) = both.iter().find(|(call, module, _)| text.contains(call) && text.contains(module)) {
         return Some(reason);
     }

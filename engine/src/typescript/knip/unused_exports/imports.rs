@@ -29,7 +29,7 @@ impl Site {
 
 /// One entry of `imports.external` (`resolved`) or `imports.unresolved`.
 #[derive(Clone, Debug, PartialEq)]
-pub(super) struct Package {
+pub(in crate::typescript::knip) struct Package {
     pub specifier: String,
     pub identifier: String,
     pub pos: usize,
