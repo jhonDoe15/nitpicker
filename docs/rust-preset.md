@@ -89,8 +89,8 @@ For each snapshot (the merge base and head) the `rust` analyzer runs:
    lint flags after `--`. Its compile errors, rustc warnings and clippy lints all come from this one
    run, so the code is checked once, not once for `cargo check` and again for clippy.
 4. The file limits over every `.rs` file under the project root, except `target/`.
-5. The function limits and near-duplicate functions, from the engine's `rust-structure` and
-   `rust-reuse` commands on the production sources.
+5. The function limits, near-duplicate functions and the condition rules, from the engine's
+   `rust-structure` and `rust-reuse` commands on the production sources.
 6. nitpicker's own rules and `shallow-module`, from the engine's `rust` command.
 
 Builds go to a `nitpicker` folder inside the one that `CARGO_TARGET_DIR` names when the project sets
@@ -114,7 +114,9 @@ diagnostics for workspace members.
 | Near-duplicate functions            | nitpicker engine (`rust-reuse`)                     | `structure/near-duplicate`                                              |
 | Second libraries (report-only)      | nitpicker engine (`stated-values`)                  | `structure/second-library`                                              |
 | Copied regexes (report-only)        | nitpicker engine (`stated-values`)                  | `structure/repeated-format`                                             |
+| Conditions                          | nitpicker engine (`rust-reuse`)                     | `structure/decided-condition`, `shorter-condition`                      |
 | Shallow modules (report-only)       | nitpicker engine (`rust`)                           | `structure/shallow-module`                                              |
+| Feature boundaries                  | nitpicker engine (`rust`)                           | `coupling/feature-internal-import`, `shared-imports-feature`, `-cycle`  |
 | Repository hygiene                  | nitpicker (every preset)                            | `repository-hygiene/<rule>`                                             |
 | Tests                               | cargo-nextest or `cargo test`, under cargo-llvm-cov | `tests/tests-failed`, `tests/no-tests-ran`                              |
 | Test time                           | cargo-nextest's JUnit report                        | `test-runtime/slow-test`                                                |
@@ -124,6 +126,25 @@ diagnostics for workspace members.
 | Advisories, bans, sources, licenses | cargo-deny                                          | `cargo-deny/<code>`                                                     |
 | Unused dependencies                 | cargo-machete                                       | `dependencies/unused-dependency`                                        |
 | nitpicker's own rules               | the nitpicker engine                                | `rust-rules/<rule>`                                                     |
+
+## Feature boundaries
+
+The three rules the other presets have run on the crate's module graph: `feature-internal-import`,
+`shared-imports-feature` and `feature-cycle`. A direct subfolder of a `features` folder is a
+feature and a `shared` folder is shared; `layout.featureRoots` and `layout.sharedRoots` change
+both. Top-level modules of a crate are not features by default.
+
+- `a.rs` and `a/mod.rs` are the same module, so `features/billing.rs` is the `billing` feature when
+  `features/billing/` holds its modules. A single file directly in `features` is not a feature, as
+  in the other presets, and neither is the `src` folder of a crate. Generated files are left out.
+- A feature is used through its root module (`src/lib.rs` when the feature is a crate) or a module
+  directly under it. Anything deeper is internal.
+- The graph has one edge per `use`, `pub use` and written path (`crate::`, `self::`, `super::`, a
+  child module, an imported name or a workspace crate reached by a path dependency). Re-exports are
+  not followed.
+- Test code adds no edge. A path the module tree cannot place adds none, and neither does a path
+  inside a macro call, a module a macro declares, or a path reached only through a glob import.
+- A source-only run has them too. Without the engine they do not run.
 
 ## Format check
 
@@ -223,6 +244,27 @@ nesting deeper than 2, more than 3 parameters (`self` counts, unlike the Java an
 functions are found with the shared proofs (`structure/near-duplicate`). Both need the engine: with
 `NITPICKER_ENGINE=off` or no engine binary for the platform, the run says so in a notice and does
 not check them.
+
+## Conditions
+
+The same proofs as for the other languages read each production function:
+
+- `structure/decided-condition`: a condition that the guards above it already decide, always true or
+  always false.
+- `structure/shorter-condition`: a condition with an equivalent form that has fewer operands.
+
+A value is carried from one read to the next only when it cannot change. A name is left out when the
+function binds it more than once (shadowing), declares it `mut`, writes or borrows it `mut`, or
+gives it a raw pointer, `Cell`, atomic or lock type. Every function and method call is opaque, so two
+equal calls can return two values, and so are macros, `if let` patterns and ranges. Match arms and
+`for` ranges add no facts yet. These rules need the engine too.
+
+Clippy's `nonminimal_bool`, `overly_complex_bool_expr`, `redundant_comparisons` and `ifs_same_cond`,
+which the preset turns on, report some of the same lines. What these rules add is what the guards
+earlier in a function already decide.
+
+`structure/duplicate-branch` does not run on Rust: clippy's `if_same_then_else` and
+`match_same_arms` cover equal arms.
 
 ## Tests and coverage
 
@@ -356,8 +398,9 @@ the build.
 The preset reads `thresholds` (`fileLines`, `testFileLines`, `lineLength`, `folderFiles`,
 `crapLimit`, `unitTestSeconds`, `integrationTestSeconds`), `exclude`, `exceptions`,
 `legacyInventory`, `disable` and `analyzerTimeoutMinutes`. It has no
-`tools` entries and no `rust` settings yet. The TypeScript layout keys (`layout`, `react`, `i18n`)
-are an error with `"preset": "rust"`.
+`tools` entries and no `rust` settings yet. Of `layout` it takes only `sharedRoots` and
+`featureRoots`, for the [feature boundary rules](#feature-boundaries). Its other keys, `react` and
+`i18n` are errors with `"preset": "rust"`.
 
 ## Remaining slices
 

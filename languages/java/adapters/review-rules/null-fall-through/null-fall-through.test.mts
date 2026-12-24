@@ -403,3 +403,26 @@ class Orders {
     expect(linesIn({ [ctl]: configured })).toEqual([`${ctl}:5`]);
   });
 });
+
+const LAZY = 'if (conn == null) { connect(); } conn.query();';
+
+describe('NullBranchFallThrough in initializer blocks', () => {
+  it.each([
+    ['a static block', `static Conn conn;\nstatic { ${LAZY} }`],
+    ['an instance block', `Conn conn;\n{ ${LAZY} }`],
+    ['a block of a nested class', `static class Inner { static Conn conn; static { ${LAZY} } }`],
+    ['a block of an anonymous class', `Object o = new Object() { Conn conn; { ${LAZY} } };`],
+    ['a nested block', `static Conn conn;\nstatic { try { ${LAZY} } finally { done(); } }`],
+  ])('allows lazy initialisation of a field in %s', (_name, body) => {
+    expect(java(body)).toEqual([]);
+  });
+
+  it('does not read a variable named record as a type declaration', () => {
+    const loop = `for (Object record : all()) { ${LAZY} }`;
+    expect(java(`static { Conn conn = find();\n${loop} }`)).toEqual([4]);
+  });
+
+  it('still reports a local of a static block', () => {
+    expect(java(`static { Conn conn = find();\n${LAZY} }`)).toEqual([4]);
+  });
+});

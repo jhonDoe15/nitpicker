@@ -13,10 +13,23 @@ import type {
 
 const DEFAULT_FEATURE_LAYOUT = { sharedRoots: ['**/shared'], featureRoots: ['**/features'] };
 
+const RUST_FOLDER_MODULE = /(?:^|\/)(?:mod|lib|main)\.rs$/u;
+const RUST_SOURCE_ROOT = /^src\//u;
+
+function rustModulePath(inside: string): string[] {
+  const module = inside
+    .replace(RUST_SOURCE_ROOT, '')
+    .replace(RUST_FOLDER_MODULE, '')
+    .replace(/\.rs$/u, '');
+  return module === '' ? [] : module.split('/');
+}
+
 const INIT_MODULE = /^__init__\.pyi?$/u;
 const INDEX_MODULE = /^index\.[cm]?[jt]sx?$/u;
 
-export const PUBLIC_FACES: Readonly<Record<'python' | 'jvm' | 'go' | 'typescript', PublicFace>> = {
+export const PUBLIC_FACES: Readonly<
+  Record<'python' | 'jvm' | 'go' | 'typescript' | 'rust', PublicFace>
+> = {
   python: {
     isPublic: (name) => INIT_MODULE.test(name) || !name.startsWith('_'),
     describe: (directory) =>
@@ -33,6 +46,12 @@ export const PUBLIC_FACES: Readonly<Record<'python' | 'jvm' | 'go' | 'typescript
   typescript: {
     isPublic: (name) => INDEX_MODULE.test(name),
     describe: (directory) => `${directory}/index.ts`,
+  },
+  rust: {
+    place: (file) => (RUST_FOLDER_MODULE.test(file) ? file : file.replace(/\.rs$/u, '/mod.rs')),
+    nested: true,
+    isPublic: (inside) => rustModulePath(inside).length <= 1,
+    describe: (directory) => `the root module of ${directory} or a module directly under it`,
   },
 };
 
@@ -147,14 +166,16 @@ export function withPublicFace<Role extends RoleLike>(
   publicFace: PublicFace,
 ): (file: string) => Role | (Role & { readonly isPublic: boolean; readonly face: string }) {
   return (file) => {
-    const role = roleOf(file);
+    const placed = publicFace.place?.(file) ?? file;
+    const role = roleOf(placed);
     if (role.kind !== 'feature') {
       return role;
     }
-    const inside = file.slice((role.folder ?? role.directory ?? '').length + 1);
+    const inside = placed.slice((role.folder ?? role.directory ?? '').length + 1);
     return {
       ...role,
-      isPublic: !inside.includes('/') && publicFace.isPublic(inside),
+      isPublic:
+        (publicFace.nested === true || !inside.includes('/')) && publicFace.isPublic(inside),
       face: publicFace.describe(role.directory ?? ''),
     };
   };

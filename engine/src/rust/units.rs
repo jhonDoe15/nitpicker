@@ -211,5 +211,18 @@ impl Hooks for RustHooks {
 
 /// The units of the file's functions with a body, named as the structure facts name them.
 pub fn units(file: &SourceFile, display: &str) -> Vec<Unit> {
-    crate::near::units::units(file, display, &GRAMMAR, &RustHooks { names: structure::functions(file) })
+    let mut units = crate::near::units::units(file, display, &GRAMMAR, &RustHooks { names: structure::functions(file) });
+    let mut changing: std::collections::HashMap<u32, std::collections::HashSet<String>> = Default::default();
+    crate::engine::source::walk(file.tree.root_node(), |node| {
+        if node.kind() == "function_item" {
+            changing.entry(node.start_position().row as u32 + 1).or_default().extend(super::unstable::names(file, node));
+        }
+    });
+    for unit in &mut units {
+        if let Some(names) = unit.start.and_then(|line| changing.get(&line)) {
+            unit.changing = names.iter().cloned().collect();
+            unit.changing.sort();
+        }
+    }
+    units
 }

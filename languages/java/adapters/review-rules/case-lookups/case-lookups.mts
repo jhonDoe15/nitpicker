@@ -39,6 +39,7 @@ const LITERAL_FACTORIES = new Set([
   'LinkedHashSet',
   'TreeSet',
 ]);
+const QUALIFIER_TOKENS = 4;
 const COPIES = new Set(['HashSet', 'ArrayList', 'LinkedHashSet', 'asList', 'copyOf']);
 
 function normalizedKey(source: BareSource, range: Span): Normalized | undefined {
@@ -58,8 +59,13 @@ function hasCase(text: string, casing: string): boolean {
   return text !== (casing === LOWER ? text.toLowerCase() : text.toUpperCase());
 }
 
+function unqualified(source: BareSource, { from, to }: Span): number {
+  const start = textOf(source, { from, to: Math.min(from + QUALIFIER_TOKENS, to) });
+  return start === 'java.util.' ? from + QUALIFIER_TOKENS : from;
+}
+
 function literalElements(source: BareSource, range: Span): (string | undefined)[] | undefined {
-  const tokens = source.tokens.slice(range.from, range.to);
+  const tokens = source.tokens.slice(unqualified(source, range), range.to);
   const strings = tokens.filter(({ kind }) => kind === 'string');
   const others = tokens.filter(
     ({ kind, text }) =>
@@ -74,7 +80,9 @@ function literalElements(source: BareSource, range: Span): (string | undefined)[
 
 function copiedParameter(source: BareSource, range: Span, frame: Frame | undefined): boolean {
   const { tokens } = source;
-  const open = tokens.findIndex((token, index) => index >= range.from && token.text === '(');
+  const open = tokens.findIndex(
+    (token, index) => index >= range.from && index < range.to && token.text === '(',
+  );
   const callee = tokens.slice(range.from, open).filter(({ kind }) => kind === 'identifier');
   const copies = COPIES.has(callee.at(-1)?.text ?? '');
   const args =
@@ -89,12 +97,21 @@ function copiedParameter(source: BareSource, range: Span, frame: Frame | undefin
   );
 }
 
+function receiverInitializer(source: SourceFile, { from, to }: Span): Span | undefined {
+  const { tokens } = source;
+  const own = tokens[from]?.text === 'this' && tokens[from + 1]?.text === '.';
+  const at = own ? from + 2 : from;
+  const name = to - at === 1 ? tokens[at]?.text : undefined;
+  const range = name === undefined ? undefined : initializerOf(source, name);
+  const local = own && range !== undefined && frameAt(source, range.from) !== undefined;
+  return local ? undefined : range;
+}
+
 function lookupOriginal(
   source: SourceFile,
   { call, receiver, normalized }: { call: TokenCall; receiver: Span; normalized: Normalized },
 ): boolean {
-  const single = receiver.to - receiver.from === 1 ? source.tokens[receiver.from]?.text : undefined;
-  const range = single === undefined ? undefined : initializerOf(source, single);
+  const range = receiverInitializer(source, receiver);
   if (range === undefined) {
     return false;
   }
