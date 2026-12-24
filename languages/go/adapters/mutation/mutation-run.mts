@@ -127,11 +127,12 @@ function statusOf(result: ProcessResult) {
   if (result.status === 0) {
     return 'Survived';
   }
-  const events = parseTestEvents(result.stdout ?? '');
+  const output = result.stdout ?? '';
+  const events = parseTestEvents(output);
   if (events.buildFailures.length > 0 || events.events === 0) {
     return 'CompileError';
   }
-  return (result.stdout ?? '').includes(TIMED_OUT) ? 'Timeout' : 'Killed';
+  return output.includes(TIMED_OUT) ? 'Timeout' : 'Killed';
 }
 
 function inside(root: string, relative: string) {

@@ -205,21 +205,29 @@ type SchemaScan = {
   readonly schema: SchemaFacts;
 };
 
+function applyOperation(
+  { tokens, ends, batches, schema }: SchemaScan,
+  index: number,
+  { owner, name }: { readonly owner: string; readonly name: string | undefined },
+): void {
+  const call = argumentsOf(tokens, index + 1, ends);
+  const operation = name === undefined ? undefined : OPERATIONS.get(name);
+  operation?.({
+    ...call,
+    batch: owner === 'batch_op',
+    batchTable: batches.at(-1),
+    at: Number(tokens[index]?.at),
+    schema,
+  });
+}
+
 function scanCall(scan: SchemaScan, index: number): void {
-  const { tokens, ends, batches, schema } = scan;
+  const { tokens, ends, batches } = scan;
   const [owner, name] = calledAt(tokens, index)?.split('.') ?? [];
   if (name === BATCH) {
     batches.push(strings(argumentsOf(tokens, index + 1, ends).positional[0])[0]);
   } else if (owner !== undefined && OPS.has(owner)) {
-    const call = argumentsOf(tokens, index + 1, ends);
-    const operation = name === undefined ? undefined : OPERATIONS.get(name);
-    operation?.({
-      ...call,
-      batch: owner === 'batch_op',
-      batchTable: batches.at(-1),
-      at: Number(tokens[index]?.at),
-      schema,
-    });
+    applyOperation(scan, index, { owner, name });
   }
 }
 

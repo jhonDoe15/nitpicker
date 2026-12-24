@@ -27,7 +27,7 @@ const SHAPES: [&str; 8] = [
 const SHAPE_RULES: &str = "no-unescaped-html-interpolation,no-cleanup-skipped-on-failure,no-mismatched-precondition-message,\
                            require-error-listener,report-module-load-effects";
 const LOGGER_SETTINGS: &str = "\tno-dropped-log-arguments.loggers=[\"winston\"]";
-const TYPED: [&str; 4] = ["coercions.ts", "keys.ts", "replacements.ts", "widening.ts"];
+const TYPED: [&str; 5] = ["branches.ts", "coercions.ts", "keys.ts", "replacements.ts", "widening.ts"];
 const TYPED_RULES: &str = "no-ambiguous-lookup-key,no-expanding-replacement-string,no-known-value-widening,no-decided-condition";
 
 fn fixtures() -> PathBuf {

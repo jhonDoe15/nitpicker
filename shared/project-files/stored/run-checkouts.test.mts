@@ -109,6 +109,74 @@ describe('a checkout the run made and listed once', () => {
   });
 });
 
+describe('a process that keeps its own listing while others store newer ones', () => {
+  function changedCheckout() {
+    const top = gitProject({ 'src/a.ts': '', 'lib/c.ts': '' });
+    ageTree(top);
+    const store = listingStoreIn(temporaryRoot());
+    const own = currentListing(top, { previous: undefined, sources: SOURCES, store });
+    writeFileSync(path.join(top, 'src', 'b.ts'), '');
+    utimesSync(path.join(top, 'src'), CHANGED_TIME, CHANGED_TIME);
+    return { top, store, own };
+  }
+
+  function lookAgain({ top, store, own }: ReturnType<typeof changedCheckout>) {
+    const load = vi.fn(loadTree);
+    const relist = vi.fn(listFolders);
+    const sources = { ...SOURCES, load, relist };
+    const files = currentListing(top, { previous: own, sources, store })?.tree.files;
+    return { files, loads: load.mock.calls.length, relists: relist.mock.calls };
+  }
+
+  it('takes the newer stored listing instead of listing the changed folder itself', () => {
+    const checkout = changedCheckout();
+    const { top, store } = checkout;
+    const stored = currentListing(top, { previous: undefined, sources: SOURCES, store });
+
+    expect(stored?.tree.files).toEqual(['lib/c.ts', 'src/a.ts', 'src/b.ts']);
+    expect(lookAgain(checkout)).toEqual({ files: stored?.tree.files, loads: 0, relists: [] });
+  });
+
+  it('lists only what changed since the newer stored listing', () => {
+    const checkout = changedCheckout();
+    const { top, store } = checkout;
+    currentListing(top, { previous: undefined, sources: SOURCES, store });
+    writeFileSync(path.join(top, 'lib', 'd.ts'), '');
+    utimesSync(path.join(top, 'lib'), CHANGED_TIME, CHANGED_TIME);
+
+    expect(lookAgain(checkout)).toEqual({
+      files: ['lib/c.ts', 'lib/d.ts', 'src/a.ts', 'src/b.ts'],
+      loads: 0,
+      relists: [[top, ['lib']]],
+    });
+  });
+
+  it('keeps its own listing when the stored one is older', () => {
+    const checkout = changedCheckout();
+    const { top, store, own } = checkout;
+    const quiet = { read: store.read, write: () => undefined };
+    const newer = currentListing(top, { previous: own, sources: SOURCES, store: quiet });
+    writeFileSync(path.join(top, 'lib', 'd.ts'), '');
+    utimesSync(path.join(top, 'lib'), CHANGED_TIME, CHANGED_TIME);
+
+    expect(lookAgain({ top, store, own: newer })).toEqual({
+      files: ['lib/c.ts', 'lib/d.ts', 'src/a.ts', 'src/b.ts'],
+      loads: 0,
+      relists: [[top, ['lib']]],
+    });
+  });
+
+  it('does not read the store while its own listing is current', () => {
+    const { top, store } = changedCheckout();
+    const own = currentListing(top, { previous: undefined, sources: SOURCES, store });
+    const read = vi.fn(store.read);
+
+    currentListing(top, { previous: own, sources: SOURCES, store: { read, write: store.write } });
+
+    expect(read).not.toHaveBeenCalled();
+  });
+});
+
 describe('a checkout where many folders changed after it was listed', () => {
   function reportsCheckout(): string {
     const files = Object.fromEntries(

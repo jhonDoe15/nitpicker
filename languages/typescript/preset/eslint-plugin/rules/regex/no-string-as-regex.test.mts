@@ -38,6 +38,9 @@ tester.run('no-string-as-regex', rule, {
     'export function words(names: string[]) { const pattern = names.map(escapeRegExp).join("|"); return new RegExp(`^(?:${pattern})$`); }\ndeclare function escapeRegExp(value: string): string;',
     'export function route() { const name = load(); return new RegExp(`^/${name}/`); }\ndeclare function load(): string;',
     'export function compile(left: string, right: string) { return new RegExp(left + right); }',
+    'export function compile() { const pattern = load(); return new RegExp(pattern); }\ndeclare function load(): string;',
+    'export function compile() { return new RegExp(missing); }',
+    'import { pattern } from "./patterns";\nexport function compile() { return new RegExp(pattern); }',
     'export function route(name: string) { return new RegExp(`^${RegExp.escape(name)}$`); }\ndeclare global { interface RegExpConstructor { escape(value: string): string } }',
     "export function route(name: string) { return new RegExp(`^${name.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')}$`); }",
     'export function route(name: string, upper: boolean) { return new RegExp(`^${upper ? "A" : "b"}$`); }',
@@ -114,6 +117,10 @@ tester.run('no-string-as-regex', rule, {
     ),
     typed(
       'export function routes(names: string[]) { return names.map((name) => new RegExp(`^/${name}/`)); }',
+      unescaped('name'),
+    ),
+    typed(
+      'export function has(text: string, name: string) { const patterns = [, ...[name], `${name}=`]; for (const pattern of patterns) { if (new RegExp(pattern).test(text)) { return true; } } return false; }',
       unescaped('name'),
     ),
     typed(

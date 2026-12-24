@@ -3388,5 +3388,32 @@
   "RediSearch `FT.SEARCH` returns 10 documents by default, so the rest is ignored. Pass `LIMIT: { from: 0, size: n }` and loop on the offset until a page comes back short.",
   1,
   57
+ ],
+ [
+  "no-unbounded-query-array/r-array-from.ts",
+  "nitpicker/no-unbounded-query-array",
+  3,
+  65,
+  "Array.from(rows) is inserted as one multi-row statement that spends a bound parameter on every column of every row: an empty array fails, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and insert in chunks with the project's chunking helper (for (const rows of chunk(items, 1000))). An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  3,
+  81
+ ],
+ [
+  "no-unbounded-query-array/r-array-from.ts",
+  "nitpicker/no-unbounded-query-array",
+  4,
+  63,
+  "this array is inserted as one multi-row statement that spends a bound parameter on every column of every row: an empty array fails, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and insert in chunks with the project's chunking helper (for (const rows of chunk(items, 1000))). An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  4,
+  99
+ ],
+ [
+  "no-unbounded-query-array/r-member-decorator.ts",
+  "nitpicker/no-unbounded-query-array",
+  9,
+  53,
+  "ids goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  9,
+  56
  ]
 ]

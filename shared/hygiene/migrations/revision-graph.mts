@@ -35,18 +35,24 @@ function quotedTexts(value: string): string[] {
   return [...value.matchAll(QUOTED)].map((match) => textOf(match.groups?.['text']));
 }
 
+const NO_BRANCH_LABELS = new Set(['None', '()', '[]']);
+
+function startsBranch(text: string): boolean {
+  const branch = ALEMBIC_BRANCH.exec(text)?.groups?.['value']?.trim() ?? 'None';
+  return !NO_BRANCH_LABELS.has(branch);
+}
+
 function alembicNode(file: string, text: string): RevisionNode | undefined {
   const revision = ALEMBIC_REVISION.exec(text);
   const parent = ALEMBIC_PARENT.exec(text);
   if (revision === null || parent === null) {
     return undefined;
   }
-  const branch = ALEMBIC_BRANCH.exec(text)?.groups?.['value']?.trim() ?? 'None';
   return {
     path: file,
     id: textOf(revision.groups?.['id']),
     parents: quotedTexts(textOf(parent.groups?.['value'])),
-    starts: branch !== 'None' && branch !== '()' && branch !== '[]',
+    starts: startsBranch(text),
   };
 }
 

@@ -47,11 +47,25 @@ function namesImportedFrom(imports: readonly FactImport[]): Map<string, Set<stri
   return usage;
 }
 
+function exportNamesOf({ exportNames, exported, name }: FactDefinition): readonly string[] {
+  return exportNames ?? (exported ? [name] : []);
+}
+
+function isUsed(
+  { usedLocally }: FactDefinition,
+  exportNames: readonly string[],
+  imported: ReadonlySet<string>,
+): boolean {
+  return (
+    usedLocally === true || imported.has('*') || exportNames.some((name) => imported.has(name))
+  );
+}
+
 function normalizedDefinition(
   definition: FactDefinition,
   imported: ReadonlySet<string>,
 ): ReuseDefinition {
-  const exportNames = definition.exportNames ?? (definition.exported ? [definition.name] : []);
+  const exportNames = exportNamesOf(definition);
   const text = definition.text ?? definition.tokens.join(' ');
   return {
     ...definition,
@@ -63,10 +77,7 @@ function normalizedDefinition(
     lines: definition.lines ?? 1,
     literal: definition.literal ?? false,
     entry: definition.entry ?? false,
-    used:
-      definition.usedLocally === true ||
-      imported.has('*') ||
-      exportNames.some((name) => imported.has(name)),
+    used: isUsed(definition, exportNames, imported),
   };
 }
 

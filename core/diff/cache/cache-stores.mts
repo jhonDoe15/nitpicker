@@ -204,6 +204,19 @@ function resolveRemoteStore(
   environment: NodeJS.ProcessEnv,
   warnings: string[],
 ): CacheStore | undefined {
+  const url = cacheUrl(environment, warnings);
+  if (url === undefined) {
+    return undefined;
+  }
+  return createHttpStore({
+    baseUrl: url,
+    environment,
+    authHeader: authHeader(environment, warnings),
+    timeoutMs: cacheTimeoutMs(environment),
+  });
+}
+
+function cacheUrl(environment: NodeJS.ProcessEnv, warnings: string[]): string | undefined {
   const url = environment['NITPICKER_CACHE_URL'];
   if (typeof url !== 'string' || url.length === 0) {
     return undefined;
@@ -219,10 +232,15 @@ function resolveRemoteStore(
     );
     return undefined;
   }
-  const timeout = Number(environment['NITPICKER_CACHE_TIMEOUT_MS'] ?? DEFAULT_TIMEOUT_MS);
+  return url;
+}
+
+function authHeader(environment: NodeJS.ProcessEnv, warnings: string[]): string | undefined {
   const header = environment['NITPICKER_CACHE_AUTH_HEADER'];
-  const validHeader = typeof header === 'string' && header.includes(':');
-  if (header !== undefined && header !== '' && !validHeader) {
+  if (typeof header === 'string' && header.includes(':')) {
+    return header;
+  }
+  if (header !== undefined && header !== '') {
     warnings.push(
       textOf(
         withTroubleshooting(
@@ -232,10 +250,10 @@ function resolveRemoteStore(
       ),
     );
   }
-  return createHttpStore({
-    baseUrl: url,
-    environment,
-    authHeader: validHeader ? header : undefined,
-    timeoutMs: Number.isFinite(timeout) && timeout > 0 ? timeout : DEFAULT_TIMEOUT_MS,
-  });
+  return undefined;
+}
+
+function cacheTimeoutMs(environment: NodeJS.ProcessEnv): number {
+  const timeout = Number(environment['NITPICKER_CACHE_TIMEOUT_MS'] ?? DEFAULT_TIMEOUT_MS);
+  return Number.isFinite(timeout) && timeout > 0 ? timeout : DEFAULT_TIMEOUT_MS;
 }

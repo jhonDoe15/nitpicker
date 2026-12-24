@@ -12,7 +12,7 @@ import {
   oneOf,
   optional,
   type Check,
-} from './checks.mts';
+} from './shape/checks.mts';
 import {
   DESIGN_SHAPES,
   designItemProblem,

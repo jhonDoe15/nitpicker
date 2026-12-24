@@ -25,6 +25,12 @@ describe('the compiler configs of a mutation run', () => {
     expect(() => readCompilerConfigs(config)).toThrow(message);
   });
 
+  it('reads a config with an option only TypeScript 7 knows', () => {
+    const config = project({ 'tsconfig.json': '{"compilerOptions":{"checkers":4}}' });
+
+    expect(readCompilerConfigs(config)).toHaveLength(1);
+  });
+
   it('reads a config that two others reference only once', () => {
     const config = project({
       'tsconfig.json': '{"files":[],"references":[{"path":"./a"},{"path":"./b"}]}',

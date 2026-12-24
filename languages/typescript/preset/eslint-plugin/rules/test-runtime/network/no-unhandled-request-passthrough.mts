@@ -1,8 +1,10 @@
-import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
+import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable } from '../../analysis/constant-resolution.mts';
 import { guardsUnhandled, importsServerFrom, isFactoryBinding } from './mock-servers.mts';
 
 type Context = Readonly<TSESLint.RuleContext<'passthrough', []>>;
+
+const { DefinitionType } = TSESLint.Scope;
 
 const OPTION = 'onUnhandledRequest';
 const PASSES = new Set(['warn', 'bypass']);
@@ -35,17 +37,23 @@ function passes(options: TSESTree.CallExpressionArgument | undefined): boolean {
   return chosen;
 }
 
+function callsFactory(context: Context, { init }: TSESTree.VariableDeclarator): boolean {
+  return (
+    init?.type === AST_NODE_TYPES.CallExpression &&
+    init.callee.type === AST_NODE_TYPES.Identifier &&
+    isFactoryBinding(findVariable(context, init.callee, init.callee.name)?.defs[0])
+  );
+}
+
 function isServer(context: Context, identifier: TSESTree.Identifier): boolean {
   const definition = findVariable(context, identifier, identifier.name)?.defs[0];
-  if (definition?.type === 'Variable') {
-    const init = definition.node.init;
-    return (
-      init?.type === AST_NODE_TYPES.CallExpression &&
-      init.callee.type === AST_NODE_TYPES.Identifier &&
-      isFactoryBinding(findVariable(context, init.callee, init.callee.name)?.defs[0])
-    );
+  if (definition?.type === DefinitionType.Variable) {
+    return callsFactory(context, definition.node);
   }
-  return definition?.type === 'ImportBinding' && importsServerFrom(definition, context.filename);
+  return (
+    definition?.type === DefinitionType.ImportBinding &&
+    importsServerFrom(definition, context.filename)
+  );
 }
 
 function listeningServer(node: TSESTree.CallExpression): TSESTree.Identifier | undefined {

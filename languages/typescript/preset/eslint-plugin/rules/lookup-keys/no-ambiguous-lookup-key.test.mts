@@ -71,11 +71,42 @@ tester.run('no-ambiguous-lookup-key on tables of ids and NUL delimiters', rule, 
     body('const chosen = new Set(id.split(",")); chosen.has(`${row}/${col}`);'),
     body("const byId = new Map([['a/b', 1]]); byId.get(`${row}/${col}`);"),
     body('const types = new Set<string>(); types.add(row); types.has(`${col}.${row}`);'),
+    body(
+      'const types = new Set<string>(); types.add(own()); types.has(`${col}.${row}`); function own() { return row; }',
+    ),
+    body(
+      'let a = `${row}/${col}`; let b = a; let c = b; let d = c; let e = d; const types = new Set<string>(); types.add(e); types.has(`${col}/${row}`);',
+    ),
+    body(
+      'const types = new Set<string>(); types.add(row); Object.freeze(types); types.has(`${col}.${row}`);',
+    ),
   ].map((code) => typed(code)),
   invalid: [
     body('const joined = new Set([`${row}/${col}`]); joined.has(`${col}/${row}`);'),
     body(
       'const keys = [`${row}/${col}`]; const joined = new Set(keys); joined.has(`${col}/${row}`);',
+    ),
+    body(
+      'const types = new Set<string>(); types.add(own()); types.has(`${col}/${row}`); function own() { return `${row}/${col}`; }',
+    ),
+    body('const types = new Set<string>(); types.add(String(row)); types.has(`${col}/${row}`);'),
+    body(
+      'declare function own(): string; const types = new Set<string>(); types.add(own()); types.has(`${col}/${row}`);',
+    ),
+    body('let types = new Set<string>(); types.add(row); types.has(`${col}/${row}`);'),
+    body('const types = load(); types.has(`${col}/${row}`); function load() { return seen; }'),
+    body('const box = { types: new Set<string>() }; box.types.has(`${col}/${row}`);'),
+    'export function run(types: Set<string>, row: string, col: string) { types.has(`${col}/${row}`); }',
+    'export function run(row: string, col: string) { return kept.has(`${col}/${row}`); }\ndeclare global { var kept: Set<string>; }',
+    ...[
+      'fill(types)',
+      'registry.fill(types)',
+      'Object.assign(types, {})',
+      'load().fill(types)',
+    ].map((handOver) =>
+      body(
+        `const types = new Set<string>(); types.add(row); ${handOver}; types.has(\`\${col}/\${row}\`);`,
+      ),
     ),
   ].map((code) => typed(code, [{ messageId: 'ambiguousKey' }])),
 });
@@ -137,6 +168,25 @@ tester.run('no-ambiguous-lookup-key on paths that their readers split', rule, {
     path(STEP, 'export function roots(flags: Flags) { flags.forEach((value) => String(value)); }'),
     path(STEP, ROOTS.replace('([key])', '([, key])').replace('key.split', 'String(key).split')),
     path(STEP, "export function parts(text: string) { return text.split('.'); }"),
+    path(STEP, ROOTS.replace('([key])', '([, key])')),
+    path(STEP, ROOTS.replace('[...flags]', '[...missing]')),
+    path(STEP, ROOTS.replace('[...flags]', '[...flags.values()]')),
+    path(STEP, 'const text = "a.b"; export const parts = text.split(".");'),
+    path(STEP, 'import text from "./text"; export const parts = text.split(".");'),
+    path(STEP, 'export function parts() { return parts.split("."); }'),
+    path(
+      STEP,
+      'export function roots(flags: string[]) { flags.forEach((flag) => flag.split(".")); }',
+    ),
+    path(
+      STEP,
+      'export const again = [roots];\nexport function roots(flags: Flags) { return [...flags].map(([key]) => key.split(".")); }',
+    ).replace('  roots(all);\n', ''),
+    path(STEP, 'each((flags: Flags) => [...flags].map(([key]) => key.split(".")));'),
+    path(
+      STEP.replace('flags.set(key, true)', 'flags.set(`${String(owner.key)}.${field}`, true)'),
+      ROOTS,
+    ),
     path(STEP.replace('return { key };', 'return { path: key };'), ROOTS),
     path(STEP.replace('return { key };', ''), ROOTS),
     path(STEP.replace('owner: Owner', 'owner: string').replace('owner.key', 'owner'), ROOTS),

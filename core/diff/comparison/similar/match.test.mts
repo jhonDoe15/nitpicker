@@ -112,6 +112,22 @@ describe('findings that match the base by tokens', () => {
     });
   });
 
+  it('still pairs a group of equal findings too large to search for better pairings', () => {
+    const group = (prefix: string, length: number) =>
+      Array.from({ length }, (_, index) => finding(`${prefix}${String(index)}`, 'one two three'));
+
+    const later = (identity: string) => finding(identity, 'four five six');
+
+    const result = compare(
+      [...group('base', 1500), later('later-base')],
+      [...group('head', 1501), later('later-head-1'), later('later-head-2')],
+    );
+
+    expect(result.added).toHaveLength(2);
+    expect(result.kept).toHaveLength(1501);
+    expect(result.resolved).toEqual([]);
+  });
+
   it('stays fast for thousands of different messages in one file', () => {
     const many = (prefix: string) =>
       Array.from({ length: 4000 }, (_, index) =>

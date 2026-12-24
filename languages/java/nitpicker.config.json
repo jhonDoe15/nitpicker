@@ -1,4 +1,12 @@
 {
   "preset": "java",
-  "disable": ["mutation"]
+  "disable": ["mutation"],
+  "exclude": ["gradle/archunit/**", "**/fixtures/**"],
+  "exceptions": [
+    {
+      "rule": "errorprone/PackageLocation",
+      "paths": ["gradle/**"],
+      "reason": "The build scripts compile these folders by path at run time, so a folder is named after the helper it holds and not after the package."
+    }
+  ]
 }

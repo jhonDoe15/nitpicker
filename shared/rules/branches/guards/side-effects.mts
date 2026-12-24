@@ -19,19 +19,23 @@ const ACCESSORS = new Set([
 ]);
 const READING_FUNCTIONS = new Set(['len', 'isinstance', 'callable', 'bool', 'hasattr']);
 
+function isAccessor(name: string): boolean {
+  return ACCESSOR.test(name) || ACCESSORS.has(name);
+}
+
+function isReadingMethod(callee: TreeNode, argumentCount: number): boolean {
+  return (
+    pureCallKind(calleeTerm(callee)) !== undefined ||
+    (argumentCount === 0 && isAccessor(callee.value ?? ''))
+  );
+}
+
 function readsOnly(call: TreeNode): boolean {
   const [callee, ...args] = call.children;
   if (callee?.kind === 'name') {
     return READING_FUNCTIONS.has(callee.text ?? callee.value ?? '');
   }
-  if (callee?.kind !== 'member') {
-    return false;
-  }
-  const name = callee.value ?? '';
-  return (
-    pureCallKind(calleeTerm(callee)) !== undefined ||
-    (args.length === 0 && (ACCESSOR.test(name) || ACCESSORS.has(name)))
-  );
+  return callee?.kind === 'member' && isReadingMethod(callee, args.length);
 }
 
 function isReading(node: TreeNode): boolean {

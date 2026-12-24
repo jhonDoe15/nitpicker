@@ -1,4 +1,4 @@
-import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
+import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import {
   findVariable,
   referencesOf,
@@ -98,7 +98,10 @@ const NO_EXPANSION: Expansion = { unbounded: false, next: [] };
 const KEEPING_STEPS = new Set(['map', 'sort', 'toSorted', 'toReversed', 'reverse', 'filter']);
 function isImportedConstant(context: SourceContext, node: TSESTree.Identifier): boolean {
   const definition = findVariable(context, node, node.name)?.defs[0];
-  return CONSTANT_NAME.test(node.name) && definition?.type === 'ImportBinding';
+  return (
+    CONSTANT_NAME.test(node.name) &&
+    definition?.type === TSESLint.Scope.DefinitionType.ImportBinding
+  );
 }
 
 function isFixedCount(context: SourceContext, node: TSESTree.Node): boolean {
@@ -109,29 +112,42 @@ function isFixedCount(context: SourceContext, node: TSESTree.Node): boolean {
   return value.type === AST_NODE_TYPES.Literal && typeof value.value === 'number';
 }
 
+function isLeadingSlice(
+  context: SourceContext,
+  [from, to]: readonly TSESTree.CallExpressionArgument[],
+): boolean {
+  return (
+    from?.type === AST_NODE_TYPES.Literal &&
+    from.value === 0 &&
+    to !== undefined &&
+    isFixedCount(context, to)
+  );
+}
+
+function cutStep(context: SourceContext, node: TSESTree.Node): TSESTree.Node | boolean {
+  if (
+    node.type !== AST_NODE_TYPES.CallExpression ||
+    node.callee.type !== AST_NODE_TYPES.MemberExpression
+  ) {
+    return false;
+  }
+  const name = String(nameOf(node.callee.property));
+  if (name === 'slice') {
+    return isLeadingSlice(context, node.arguments);
+  }
+  return KEEPING_STEPS.has(name) && resolveConstant(context, node.callee.object);
+}
+
 function isCut(context: SourceContext, start: TSESTree.Node): boolean {
-  let node = start;
-  for (let depth = 0; depth <= MAX_DEPTH; depth += 1) {
-    if (
-      node.type !== AST_NODE_TYPES.CallExpression ||
-      node.callee.type !== AST_NODE_TYPES.MemberExpression
-    ) {
-      return false;
+  const trail = [start];
+  for (const node of trail) {
+    const next = cutStep(context, node);
+    if (typeof next === 'boolean') {
+      return next;
     }
-    const name = nameOf(node.callee.property) ?? '';
-    const [from, to] = node.arguments;
-    if (name === 'slice') {
-      return (
-        from?.type === AST_NODE_TYPES.Literal &&
-        from.value === 0 &&
-        to !== undefined &&
-        isFixedCount(context, to)
-      );
+    if (trail.length <= MAX_DEPTH) {
+      trail.push(next);
     }
-    if (!KEEPING_STEPS.has(name)) {
-      return false;
-    }
-    node = resolveConstant(context, node.callee.object);
   }
   return false;
 }

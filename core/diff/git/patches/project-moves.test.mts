@@ -111,3 +111,19 @@ describe('the base files and the packages that moved', () => {
     ).toBe(false);
   });
 });
+
+describe('a project in a repository git cannot start in', () => {
+  it('fails instead of reading as a moved project', () => {
+    const folder = path.join(repository({ 'a.txt': 'a\n' }), 'missing');
+
+    expect(() =>
+      resolveBaseProjectPath({
+        repositoryRoot: folder,
+        mergeBaseSha: 'HEAD',
+        headSha: 'HEAD',
+        projectRelativePath: 'app',
+        changes: { renames: [], added: new Set(), deleted: new Set(), touched: new Set() },
+      }),
+    ).toThrow('ENOENT');
+  });
+});

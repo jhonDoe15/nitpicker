@@ -82,6 +82,18 @@ function programMegabytes(scale: unknown, liveProjectRoot: string): number {
     : 0;
 }
 
+type ProjectScale = (liveProjectRoot: string) => unknown;
+
+function isProjectScale(value: unknown): value is ProjectScale {
+  return typeof value === 'function';
+}
+
+function memoryScaleIn(analyzer: unknown, liveProjectRoot: string): unknown {
+  const memoryScale = fieldOf(analyzer, 'memoryScale');
+  const inProject = fieldOf(memoryScale, 'inProject');
+  return isProjectScale(inProject) ? inProject(liveProjectRoot) : memoryScale;
+}
+
 export type MemoryEstimate = { readonly total: number; readonly ownProcess: number };
 
 export function memoryEstimate(
@@ -89,11 +101,11 @@ export function memoryEstimate(
   liveProjectRoot: string,
   countFiles: FileCounter = projectFileCount,
 ): MemoryEstimate {
-  const scale = sizeScaleOf(analyzer, 'memoryScale', 'perThousandFilesMegabytes');
+  const memoryScale = memoryScaleIn(analyzer, liveProjectRoot);
+  const scale = sizeScaleOf({ memoryScale }, 'memoryScale', 'perThousandFilesMegabytes');
   if (scale === undefined) {
     return { total: 0, ownProcess: 0 };
   }
-  const memoryScale = fieldOf(analyzer, 'memoryScale');
   const base = megabytesOf(memoryScale, 'baseMegabytes');
   const files = scaledFileCount(scale, liveProjectRoot, countFiles);
   const program = programMegabytes(memoryScale, liveProjectRoot);

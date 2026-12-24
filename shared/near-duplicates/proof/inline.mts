@@ -75,25 +75,29 @@ function isGuard(statement: TreeNode): boolean {
   );
 }
 
+function returnsAfterGuards(statements: readonly TreeNode[]): boolean {
+  const last = statements.at(-1);
+  return last?.kind === 'return' && isValueJump(last) && statements.slice(0, -1).every(isGuard);
+}
+
+function readsOnly(statements: readonly TreeNode[], parameters: readonly string[]): boolean {
+  return !statements.some((statement) =>
+    contains(
+      statement,
+      (node) => CLOSED_OVER.has(node.kind) || (isBound(node) && !parameters.includes(node.value)),
+    ),
+  );
+}
+
 function helperOf(tree: TreeNode): HelperBody | undefined {
   const parameters = parameterNames(tree);
   const block = tree.children[2];
   const statements = block?.kind === 'block' ? block.children : [];
-  const last = statements.at(-1);
-  const shaped =
-    parameters !== undefined &&
-    last?.kind === 'return' &&
-    isValueJump(last) &&
-    statements.slice(0, -1).every(isGuard);
-  const closed =
-    shaped &&
-    !statements.some((statement) =>
-      contains(
-        statement,
-        (node) => CLOSED_OVER.has(node.kind) || (isBound(node) && !parameters.includes(node.value)),
-      ),
-    );
-  return closed ? { parameters, statements } : undefined;
+  return parameters !== undefined &&
+    returnsAfterGuards(statements) &&
+    readsOnly(statements, parameters)
+    ? { parameters, statements }
+    : undefined;
 }
 
 export function helperTable(units: readonly NearUnit[]): HelperTable {
@@ -140,20 +144,27 @@ function isHelper(entry: InlinableFunction | Ambiguous): entry is InlinableFunct
   return entry !== AMBIGUOUS;
 }
 
+function helperNamed(
+  callee: TreeNode,
+  arity: number,
+  { table, file }: HelperScope,
+): InlinableFunction | undefined {
+  const name = calledName(callee);
+  const found = name === undefined ? undefined : table.get(tableKey(file, name, arity));
+  return found !== undefined && isHelper(found) ? found : undefined;
+}
+
 export function calledHelper(
   node: TreeNode | undefined,
   scope: HelperScope,
 ): HelperCall | undefined {
-  const { table, file } = scope;
   const [callee, ...rest] = node?.kind === 'call' ? node.children : [];
-  const name = callee === undefined ? undefined : calledName(callee);
-  const found = name === undefined ? undefined : table.get(tableKey(file, name, rest.length));
-  return callee !== undefined &&
-    found !== undefined &&
-    isHelper(found) &&
-    reaches(callee, found, scope.owner) &&
-    rest.every(isSimple)
-    ? { helper: found, rest, scope }
+  if (callee === undefined) {
+    return undefined;
+  }
+  const helper = helperNamed(callee, rest.length, scope);
+  return helper !== undefined && reaches(callee, helper, scope.owner) && rest.every(isSimple)
+    ? { helper, rest, scope }
     : undefined;
 }
 

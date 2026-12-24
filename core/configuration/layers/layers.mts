@@ -12,6 +12,7 @@ import {
   withoutByteOrderMark,
 } from '../../../shared/values/readers.mts';
 import { validateExtends } from './settings.mts';
+import { posixRelative } from '../../../shared/project-files/tree-walk.mts';
 
 type Extension = { readonly file: string; readonly label: string; readonly from: ConfigLayer };
 
@@ -41,10 +42,6 @@ export function repositoryRootOf(directory: string): string {
       { cause: error },
     );
   }
-}
-
-function labelOf(repositoryRoot: string, file: string): string {
-  return path.relative(repositoryRoot, file).split(path.sep).join('/');
 }
 
 function extendedFile({
@@ -93,7 +90,7 @@ export function readLayers(
       validateExtendsOf(layer);
       root ??= repositoryRootOf(path.dirname(layer.file));
       const file = extendedFile({ layer, repositoryRoot: root });
-      const label = labelOf(root, file);
+      const label = posixRelative(root, file);
       rejectCycle(layers, { file, label, from: layer });
       layers.push(readLayer(file, label));
     }

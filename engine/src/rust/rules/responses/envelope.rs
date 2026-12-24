@@ -17,7 +17,8 @@ const FREE: &[&str] = &["String", "str", "Value", "Option"];
 
 const SAYS: &[&str] = &[
     "ok", "auth", "authed", "authenticated", "success", "successful", "succeeded", "failed", "failure", "fault",
-    "status", "statuscode", "code", "retcode", "errcode", "errno", "errmsg", "reason", "detail", "details", "result", "problem", "issues",
+    "status", "statuscode", "code", "retcode", "errcode", "errno", "errmsg", "reason", "detail", "details", "result",
+    "problem", "issues",
 ];
 
 const TEXTS: &[&str] = &["message", "msg", "title", "description", "info"];

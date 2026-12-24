@@ -3,25 +3,30 @@ import type { RecipeEdit, RecipeFix } from './fix-types.mts';
 
 const TEXT_EDITS = new Set(['write', 'delete', 'untrack']);
 
+function haveTexts(value: unknown, names: readonly string[]): boolean {
+  return names.every((name) => isText(fieldOf(value, name)));
+}
+
+function isReplaceEdit(value: unknown): boolean {
+  return (
+    ['start', 'end'].every((name) => typeof fieldOf(value, name) === 'number') &&
+    haveTexts(value, ['path', 'text'])
+  );
+}
+
+function isFileEdit(value: unknown, type: string): boolean {
+  return TEXT_EDITS.has(type) && haveTexts(value, type === 'write' ? ['path', 'text'] : ['path']);
+}
+
 function isRecipeEdit(value: unknown): value is RecipeEdit {
   const type = fieldOf(value, 'type');
   if (type === 'replace') {
-    return (
-      isText(fieldOf(value, 'path')) &&
-      typeof fieldOf(value, 'start') === 'number' &&
-      typeof fieldOf(value, 'end') === 'number' &&
-      isText(fieldOf(value, 'text'))
-    );
+    return isReplaceEdit(value);
   }
   if (type === 'move') {
-    return isText(fieldOf(value, 'from')) && isText(fieldOf(value, 'to'));
+    return haveTexts(value, ['from', 'to']);
   }
-  return (
-    isText(type) &&
-    TEXT_EDITS.has(type) &&
-    isText(fieldOf(value, 'path')) &&
-    (type !== 'write' || isText(fieldOf(value, 'text')))
-  );
+  return isText(type) && isFileEdit(value, type);
 }
 
 function isRecipeFix(value: unknown): value is RecipeFix {

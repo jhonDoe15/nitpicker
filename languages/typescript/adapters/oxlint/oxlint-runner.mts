@@ -17,10 +17,9 @@ import { ENGINE_FINDINGS_FILE } from '../../../../shared/engine/engine-findings-
 import type { Trace } from '../../../../shared/engine/engine-rows.mts';
 import { mergeResults, namingOf } from './run/merged-results.mts';
 import { residualResults, residualRun } from './run/residual-run.mts';
-import { withTreeFile } from './stage/tree-file.mts';
+import { stageTreeSeed, withTreeFile } from './stage/tree-file.mts';
 import { type LintTiming, type StageRun, lintConfigs, settledBeside } from './run/stage-lint.mts';
 import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts';
-import { seedRepositoryTree } from '../../../../shared/project-files/project-files.mts';
 import { hostedJson, oxlintBinary, spawnJson } from './oxlint-process.mts';
 import type { Environment } from '../../../../shared/processes/environment.mts';
 import {
@@ -207,7 +206,7 @@ async function lintAttempt({
     directiveFiles,
     ruleNames: translation.ruleNames,
   });
-  const listedEnvironment = { ...environment, ...seedRepositoryTree(stage, treeFile) };
+  const listedEnvironment = { ...environment, ...stageTreeSeed({ stage, configs, treeFile }) };
   try {
     checkNativeConfigs({ stage, configs, sampleFile, environment: listedEnvironment, ...run });
   } catch (error) {

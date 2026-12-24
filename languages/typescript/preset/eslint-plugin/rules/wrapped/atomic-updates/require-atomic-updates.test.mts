@@ -59,6 +59,8 @@ typescriptRuleTester().run('nitpicker/require-atomic-updates', rule, {
       'const { a = 1 } = cfg; cfg.a = a + await x;',
       'const { ...r } = cfg; cfg.a = r.a + await x;',
       'const k = x; cfg[k] = cfg[k] + await x;',
+      "const { 'a': r } = cfg; cfg.a = r + await x;",
+      'const r = cfg; cfg.a = r.a.b.c.d.e.f.g.h.i.j.k.l + await x;',
       'const k = { a: 1 }; cfg.a = { a: cfg.a }.a + await x;',
     ]),
   ],

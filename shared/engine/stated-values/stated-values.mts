@@ -8,18 +8,19 @@ import {
   type ProjectCheckRun,
 } from '../project-checks/engine-rule-findings.mts';
 
+const TOOL = 'structure';
+
 const STEP = {
   step: 'stated-values',
-  tool: 'structure',
-  label:
-    'the check for restated formats, lists and schemas, second libraries, hook logic and defaults',
+  tool: TOOL,
+  label: 'the check for restated formats, lists and schemas, libraries, hook logic and defaults',
   unchecked:
-    'Regexes, lists and schema types written twice, second libraries, repeated hook logic and conflicting defaults',
+    'Regexes, lists and schema types written twice, second libraries, copies of library functions, repeated hook logic and conflicting defaults',
 };
 
 const COPY_STEP = {
   step: 'helper-copies',
-  tool: 'structure',
+  tool: TOOL,
   label: 'the check for helpers written again',
   unchecked: 'Small functions written again under another name',
 };
@@ -28,7 +29,7 @@ const HELPER_LANGUAGES = [['typescript', /\.[cm]?[jt]sx?$/u]] as const;
 
 const REPEAT_STEP = {
   step: 'java-repeats',
-  tool: 'structure',
+  tool: TOOL,
   label: 'the check for conditions and conversions written again',
   unchecked: 'One condition on a Java type, or one conversion between two types, written again',
 };

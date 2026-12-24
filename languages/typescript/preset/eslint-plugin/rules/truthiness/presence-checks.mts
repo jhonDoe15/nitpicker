@@ -24,6 +24,7 @@ import {
   typeEvidenceOf,
   type Evidence,
 } from './evidence/presence-evidence.mts';
+import { endsByLeaving } from '../support/flow/guard-forms.mts';
 import { isBooleanOnly } from './presence-types.mts';
 
 type MessageId = 'presence' | 'fallback' | 'filter';
@@ -52,18 +53,6 @@ function usesValue(branch: TSESTree.Node, test: TSESTree.Node, sourceCode: Sourc
   return [...depthFirst<TSESTree.Node>(branch, syntaxChildren)].some(
     (node) => isReference(node) && plainText(node, sourceCode) === text,
   );
-}
-
-const EXITS = new Set<string>([
-  AST_NODE_TYPES.ReturnStatement,
-  AST_NODE_TYPES.ThrowStatement,
-  AST_NODE_TYPES.ContinueStatement,
-  AST_NODE_TYPES.BreakStatement,
-]);
-
-function exitsAtEnd(branch: TSESTree.Node): boolean {
-  const last = branch.type === AST_NODE_TYPES.BlockStatement ? branch.body.at(-1) : branch;
-  return last !== undefined && EXITS.has(last.type);
 }
 
 function negatedOperand(test: TSESTree.Node): TSESTree.Node | undefined {
@@ -197,7 +186,7 @@ function checkTest(env: Env, test: TSESTree.Node, branch: TSESTree.Node): void {
 function checkGuard(env: Env, node: TSESTree.IfStatement): void {
   const operand = negatedOperand(node.test);
   const evidence =
-    operand !== undefined && exitsAtEnd(node.consequent) ? evidenceOf(env, operand) : undefined;
+    operand !== undefined && endsByLeaving(node.consequent) ? evidenceOf(env, operand) : undefined;
   if (operand === undefined || evidence === undefined) {
     return;
   }
