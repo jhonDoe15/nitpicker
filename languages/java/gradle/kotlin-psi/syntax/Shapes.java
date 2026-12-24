@@ -3,6 +3,7 @@ package nitpicker.kotlinpsi.syntax;
 import static nitpicker.kotlinpsi.syntax.Psi.nameOf;
 
 import java.util.List;
+import java.util.function.Function;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
 import org.jetbrains.kotlin.com.intellij.psi.tree.IElementType;
 import org.jetbrains.kotlin.psi.KtAnnotatedExpression;
@@ -20,13 +21,6 @@ import org.jetbrains.kotlin.psi.KtValueArgument;
 
 public final class Shapes {
   private Shapes() {}
-
-  public static @Nullable KtExpression receiverOf(KtExpression selector) {
-    return selector.getParent() instanceof KtQualifiedExpression qualified
-            && qualified.getSelectorExpression() == selector
-        ? qualified.getReceiverExpression()
-        : null;
-  }
 
   public static @Nullable KtExpression selected(@Nullable KtExpression expression) {
     return expression instanceof KtQualifiedExpression qualified
@@ -64,6 +58,17 @@ public final class Shapes {
   public static @Nullable KtExpression lastStatement(KtBlockExpression block) {
     List<KtExpression> statements = block.getStatements();
     return statements.isEmpty() ? null : statements.get(statements.size() - 1);
+  }
+
+  public static KtExpression furthest(
+      KtExpression start, Function<KtExpression, @Nullable KtExpression> step) {
+    KtExpression current = start;
+    KtExpression next = step.apply(current);
+    while (next != null) {
+      current = next;
+      next = step.apply(current);
+    }
+    return current;
   }
 
   public static boolean isNullLiteral(@Nullable PsiElement element) {

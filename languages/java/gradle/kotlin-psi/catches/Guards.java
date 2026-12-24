@@ -2,6 +2,7 @@ package nitpicker.kotlinpsi.catches;
 
 import static nitpicker.kotlinpsi.syntax.Psi.nameOf;
 
+import java.util.stream.Stream;
 import nitpicker.kotlinpsi.syntax.Nullable;
 import nitpicker.kotlinpsi.syntax.Shapes;
 import org.jetbrains.kotlin.lexer.KtTokens;
@@ -12,7 +13,6 @@ import org.jetbrains.kotlin.psi.KtPsiUtil;
 import org.jetbrains.kotlin.psi.KtWhenCondition;
 import org.jetbrains.kotlin.psi.KtWhenConditionIsPattern;
 import org.jetbrains.kotlin.psi.KtWhenConditionWithExpression;
-import org.jetbrains.kotlin.psi.KtWhenEntry;
 import org.jetbrains.kotlin.psi.KtWhenExpression;
 
 record Guards(String caught, boolean cancellation) {
@@ -30,14 +30,11 @@ record Guards(String caught, boolean cancellation) {
 
   boolean in(KtWhenExpression choice) {
     boolean subject = isCaught(choice.getSubjectExpression());
-    for (KtWhenEntry entry : choice.getEntries()) {
-      for (KtWhenCondition condition : entry.getConditions()) {
-        if ((subject && condition instanceof KtWhenConditionIsPattern) || in(condition)) {
-          return true;
-        }
-      }
-    }
-    return false;
+    return choice.getEntries().stream()
+        .flatMap(entry -> Stream.of(entry.getConditions()))
+        .anyMatch(
+            condition ->
+                (subject && condition instanceof KtWhenConditionIsPattern) || in(condition));
   }
 
   private boolean in(KtWhenCondition condition) {

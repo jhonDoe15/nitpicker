@@ -3,6 +3,7 @@ package nitpicker.kotlinpsi.bodies.calls;
 import static nitpicker.kotlinpsi.syntax.Psi.clip;
 import static nitpicker.kotlinpsi.syntax.Psi.m;
 import static nitpicker.kotlinpsi.syntax.Psi.nameOf;
+import static nitpicker.kotlinpsi.syntax.Psi.receiverOf;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -37,7 +38,7 @@ public final class Iterables {
       parent = parent.getParent();
     }
     KtCallExpression call = Shapes.callTaking(parent);
-    return call == null ? null : Shapes.receiverOf(call);
+    return call == null ? null : receiverOf(call);
   }
 
   public static Map<String, Object> describe(KtExpression expression) {

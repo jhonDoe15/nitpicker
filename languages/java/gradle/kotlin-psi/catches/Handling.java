@@ -1,6 +1,8 @@
 package nitpicker.kotlinpsi.catches;
 
+import static nitpicker.kotlinpsi.syntax.Psi.isNamed;
 import static nitpicker.kotlinpsi.syntax.Psi.nameOf;
+import static nitpicker.kotlinpsi.syntax.Psi.receiverOf;
 
 import java.util.List;
 import java.util.Set;
@@ -67,13 +69,9 @@ final class Handling {
 
   static @Nullable KtLambdaExpression onceLambda(KtCallExpression call) {
     List<KtLambdaArgument> lambdas = call.getLambdaArguments();
-    return lambdas.size() == 1 && named(ONCE, Shapes.calledName(call))
+    return lambdas.size() == 1 && isNamed(call.getCalleeExpression(), ONCE)
         ? lambdas.get(0).getLambdaExpression()
         : null;
-  }
-
-  private static boolean named(Set<String> names, @Nullable String name) {
-    return name != null && names.contains(name);
   }
 
   private boolean restores(KtCallExpression call) {
@@ -84,7 +82,7 @@ final class Handling {
     if (!("interrupt".equals(name) && call.getValueArguments().isEmpty())) {
       return false;
     }
-    KtExpression receiver = Shapes.receiverOf(call);
+    KtExpression receiver = receiverOf(call);
     return (receiver == null || receiver instanceof KtThisExpression)
         ? insideThread(call)
         : isCurrentThread(receiver);
@@ -131,14 +129,15 @@ final class Handling {
 
   private static boolean reporting(KtCallExpression call) {
     String name = Shapes.calledName(call);
-    KtExpression receiver = Shapes.receiverOf(call);
-    if (named(CONSOLE, name)) {
+    KtExpression receiver = receiverOf(call);
+    if (isNamed(call.getCalleeExpression(), CONSOLE)) {
       return receiver == null
           ? !"format".equals(name)
           : CONSOLE_OWNERS.contains(receiver.getText());
     }
     return STACK_TRACE.equals(name)
-        || (named(LOG_LEVELS, name) && isLogger(nameOf(Shapes.selected(receiver))));
+        || (isNamed(call.getCalleeExpression(), LOG_LEVELS)
+            && isLogger(nameOf(Shapes.selected(receiver))));
   }
 
   private static boolean isLogger(@Nullable String owner) {

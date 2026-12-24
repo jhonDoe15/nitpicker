@@ -1,12 +1,12 @@
 package nitpicker.kotlinpsi.bodies;
 
 import static nitpicker.kotlinpsi.syntax.Psi.clip;
-import static nitpicker.kotlinpsi.syntax.Psi.flag;
 import static nitpicker.kotlinpsi.syntax.Psi.m;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import nitpicker.kotlinpsi.bodies.reads.Texts;
 import nitpicker.kotlinpsi.bodies.scopes.Places;
 import nitpicker.kotlinpsi.syntax.Frame;
 import nitpicker.kotlinpsi.syntax.Nullable;
@@ -73,7 +73,7 @@ final class Values {
     List<Object> read = reads.of(value);
     if (value != null && read != null) {
       Map<String, Object> entry = places.entry(value, frame);
-      entry.put("lambda", flag(lambda));
+      entry.put("lambda", lambda ? true : null);
       entry.put(READS, read);
       returnValues.add(entry);
     }
@@ -96,7 +96,7 @@ final class Values {
   private void local(KtProperty local, @Nullable Frame frame) {
     KtExpression initializer = local.getInitializer();
     Integer scope = places.scopeOf(frame);
-    if (Initializers.isLiteral(initializer)) {
+    if (Texts.isLiteral(initializer)) {
       literals.add(m(NAME, local.getName(), SCOPE, scope));
     }
     locals.add(

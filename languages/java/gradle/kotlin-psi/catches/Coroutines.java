@@ -1,10 +1,12 @@
 package nitpicker.kotlinpsi.catches;
 
+import static nitpicker.kotlinpsi.syntax.Psi.isNamed;
+
 import java.util.Set;
-import nitpicker.kotlinpsi.syntax.Nullable;
 import nitpicker.kotlinpsi.syntax.Shapes;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
 import org.jetbrains.kotlin.lexer.KtTokens;
+import org.jetbrains.kotlin.psi.KtCallExpression;
 import org.jetbrains.kotlin.psi.KtClassOrObject;
 import org.jetbrains.kotlin.psi.KtFile;
 import org.jetbrains.kotlin.psi.KtFunction;
@@ -87,16 +89,14 @@ final class Coroutines {
       up = up.getParent();
     }
     if (up instanceof KtLambdaExpression lambda) {
-      String call = calleeOf(lambda);
-      return call != null && BUILDERS.contains(call);
+      return isTakenBy(BUILDERS, lambda);
     }
     return up instanceof KtFunction function && function.hasModifier(KtTokens.SUSPEND_KEYWORD);
   }
 
   private static boolean runsWithCaller(PsiElement element) {
     if (element instanceof KtLambdaExpression lambda) {
-      String call = calleeOf(lambda);
-      return call != null && INLINE.contains(call);
+      return isTakenBy(INLINE, lambda);
     }
     return element instanceof KtFunctionLiteral
         || !(element instanceof KtFunction
@@ -105,7 +105,8 @@ final class Coroutines {
             || element instanceof KtFile);
   }
 
-  private static @Nullable String calleeOf(KtLambdaExpression lambda) {
-    return Shapes.calledName(Shapes.callTaking(lambda.getParent()));
+  private static boolean isTakenBy(Set<String> names, KtLambdaExpression lambda) {
+    KtCallExpression call = Shapes.callTaking(lambda.getParent());
+    return call != null && isNamed(call.getCalleeExpression(), names);
   }
 }

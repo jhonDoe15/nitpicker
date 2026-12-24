@@ -1,9 +1,12 @@
 package nitpicker.kotlinpsi.bodies.scopes;
 
+import static java.util.stream.Collectors.toSet;
 import static nitpicker.kotlinpsi.syntax.Psi.clip;
 import static nitpicker.kotlinpsi.syntax.Psi.m;
+import static nitpicker.kotlinpsi.syntax.Psi.receiverOf;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -42,30 +45,26 @@ public final class ExceptionUses {
 
   public void collect(KtNamedFunction function, Frame frame) {
     Integer scope = places.scopeOf(frame);
-    Set<String> parameters = new HashSet<>();
-    for (KtParameter parameter : function.getValueParameters()) {
-      parameters.add(parameter.getName());
-    }
+    Set<String> parameters =
+        function.getValueParameters().stream().map(KtParameter::getName).collect(toSet());
     Set<String> locals = new HashSet<>();
-    for (KtNameReferenceExpression reference :
+    Collection<KtNameReferenceExpression> references =
         PsiTreeUtil.collectElementsOfType(
-            function.getBodyExpression(), KtNameReferenceExpression.class)) {
+            function.getBodyExpression(), KtNameReferenceExpression.class);
+    for (KtNameReferenceExpression reference : references) {
       String name = reference.getReferencedName();
       boolean parameter = parameters.contains(name);
       if (isValue(reference) && (parameter || locals.contains(name))) {
         Map<String, Object> use = m("line", places.lineOf(reference), "scope", scope);
         use.putAll(describe(reference, parameter));
         uses.add(use);
-        if (use.get("local") instanceof String local) {
-          locals.add(local);
-        }
+        locals.add((String) use.get("local"));
       }
     }
   }
 
   private static boolean isValue(KtNameReferenceExpression reference) {
-    return Shapes.receiverOf(reference) == null
-        && !(reference.getParent() instanceof KtCallExpression);
+    return receiverOf(reference) == null && !(reference.getParent() instanceof KtCallExpression);
   }
 
   private static Map<String, Object> describe(
@@ -115,7 +114,7 @@ public final class ExceptionUses {
     PsiElement up = start.getParent();
     while (!(up instanceof KtNamedFunction)) {
       if (up instanceof KtCallExpression call) {
-        calls.add(m("name", Shapes.calledName(call), "receiver", clip(Shapes.receiverOf(call))));
+        calls.add(m("name", Shapes.calledName(call), "receiver", clip(receiverOf(call))));
       }
       up = up.getParent();
     }

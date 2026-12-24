@@ -1,6 +1,7 @@
 package nitpicker.kotlinpsi.bodies;
 
 import static nitpicker.kotlinpsi.syntax.Psi.argument;
+import static nitpicker.kotlinpsi.syntax.Psi.receiverOf;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -57,7 +58,7 @@ public final class Reads {
     KtExpression first = call.getValueArguments().get(0).getArgumentExpression();
     return "with".equals(Shapes.calledName(call)) && !(first instanceof KtLambdaExpression)
         ? first
-        : Shapes.receiverOf(call);
+        : receiverOf(call);
   }
 
   @Nullable

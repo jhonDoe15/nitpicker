@@ -1,5 +1,6 @@
 package nitpicker.kotlinpsi.bodies.reads;
 
+import static nitpicker.kotlinpsi.syntax.Psi.isNamed;
 import static nitpicker.kotlinpsi.syntax.Psi.nameOf;
 
 import java.util.ArrayDeque;
@@ -139,24 +140,30 @@ public final class ReadWalk {
       qualified(qualified, context);
     } else if (element instanceof KtCallExpression call) {
       call(call, false, context);
-    } else if (element instanceof KtBinaryExpression binary) {
-      binary(binary, context);
-    } else if (element instanceof KtStringTemplateExpression template) {
-      template(template, context);
     } else {
-      structured(element, context);
+      combined(element, context);
     }
   }
 
-  private void structured(PsiElement element, ReadContext context) {
-    if (element instanceof KtIfExpression branch) {
+  private void combined(PsiElement element, ReadContext context) {
+    if (element instanceof KtBinaryExpression binary) {
+      binary(binary, context);
+    } else if (element instanceof KtStringTemplateExpression template) {
+      template(template, context);
+    } else if (element instanceof KtIfExpression branch) {
       walk(branch.getThen(), context);
       walk(branch.getElse(), context);
     } else if (element instanceof KtWhenExpression choice) {
       for (KtWhenEntry entry : choice.getEntries()) {
         walk(entry.getExpression(), context);
       }
-    } else if (element instanceof KtArrayAccessExpression access) {
+    } else {
+      nested(element, context);
+    }
+  }
+
+  private void nested(PsiElement element, ReadContext context) {
+    if (element instanceof KtArrayAccessExpression access) {
       walk(access.getArrayExpression(), context);
     } else if (element instanceof KtBlockExpression block) {
       walk(Shapes.lastStatement(block), context);
@@ -189,17 +196,14 @@ public final class ReadWalk {
   }
 
   private static boolean yieldsLambda(KtCallExpression call) {
-    return named(RESULT_HOSTS, call) && !call.getLambdaArguments().isEmpty();
-  }
-
-  private static boolean named(Set<String> names, KtCallExpression call) {
-    String name = Shapes.calledName(call);
-    return name != null && names.contains(name);
+    return isNamed(call.getCalleeExpression(), RESULT_HOSTS)
+        && !call.getLambdaArguments().isEmpty();
   }
 
   private void call(KtCallExpression call, boolean qualified, ReadContext context) {
     boolean onlyLambda = !qualified && yieldsLambda(call);
-    KtExpression key = qualified && named(LOOKUPS, call) ? firstArgument(call) : null;
+    KtExpression key =
+        qualified && isNamed(call.getCalleeExpression(), LOOKUPS) ? firstArgument(call) : null;
     for (ValueArgument argument : call.getValueArguments()) {
       KtExpression expression = argument.getArgumentExpression();
       if (expression instanceof KtLambdaExpression lambda) {
@@ -216,7 +220,7 @@ public final class ReadWalk {
   }
 
   private void lambda(KtCallExpression call, KtLambdaExpression lambda, ReadContext context) {
-    if (!named(KEEP_HOSTS, call)) {
+    if (!isNamed(call.getCalleeExpression(), KEEP_HOSTS)) {
       Map<String, Object> read = context.read(null, null);
       pending.accept(lambda, read);
       found.add(read);
@@ -238,11 +242,10 @@ public final class ReadWalk {
     boolean literal = true;
     for (KtExpression operand : operands(binary)) {
       walk(operand, literal ? context.prefix(text.toString()) : context);
-      String own = Texts.of(operand);
-      if (own == null) {
-        literal = false;
+      if (Texts.isLiteral(operand)) {
+        text.append(Texts.of((KtStringTemplateExpression) operand));
       } else {
-        text.append(own);
+        literal = false;
       }
     }
   }

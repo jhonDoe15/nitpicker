@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import nitpicker.kotlinpsi.syntax.Frame;
 import nitpicker.kotlinpsi.syntax.Nullable;
 import nitpicker.kotlinpsi.syntax.Shapes;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
@@ -27,9 +28,15 @@ public final class NullTests {
   private static final Set<String> OBJECT_METHODS =
       Set.of("equals", "hashCode", "toString", "compareTo");
 
+  private final Places places;
   private final List<Object> tests = new ArrayList<>();
 
-  public void binary(KtBinaryExpression expression, Map<String, Object> place) {
+  public NullTests(Places places) {
+    this.places = places;
+  }
+
+  public void binary(KtBinaryExpression expression, @Nullable Frame frame) {
+    Map<String, Object> entry = places.entry(expression, frame);
     Object token = expression.getOperationToken();
     boolean equal = EQUAL.contains(token);
     Map<String, Object> test = null;
@@ -39,8 +46,8 @@ public final class NullTests {
       test = comparison(expression, equal);
     }
     if (test != null && !inObjectMethod(expression)) {
-      place.putAll(test);
-      tests.add(place);
+      entry.putAll(test);
+      tests.add(entry);
     }
   }
 

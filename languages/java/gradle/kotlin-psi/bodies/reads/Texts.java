@@ -6,14 +6,15 @@ import org.jetbrains.kotlin.psi.KtExpression;
 import org.jetbrains.kotlin.psi.KtStringTemplateEntry;
 import org.jetbrains.kotlin.psi.KtStringTemplateExpression;
 
-final class Texts {
+public final class Texts {
   private Texts() {}
 
-  static @Nullable String of(@Nullable KtExpression expression) {
-    if (!(expression instanceof KtStringTemplateExpression template)
-        || template.hasInterpolation()) {
-      return null;
-    }
+  public static boolean isLiteral(@Nullable KtExpression expression) {
+    return expression instanceof KtStringTemplateExpression template
+        && !template.hasInterpolation();
+  }
+
+  static String of(KtStringTemplateExpression template) {
     StringBuilder text = new StringBuilder();
     for (KtStringTemplateEntry entry : template.getEntries()) {
       text.append(of(entry));

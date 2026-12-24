@@ -1,7 +1,7 @@
 package nitpicker.kotlinpsi.bodies;
 
-import static nitpicker.kotlinpsi.syntax.Psi.flag;
 import static nitpicker.kotlinpsi.syntax.Psi.m;
+import static nitpicker.kotlinpsi.syntax.Psi.receiverOf;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -78,7 +78,7 @@ public final class Throwing {
     if (name == null) {
       return false;
     }
-    KtExpression receiver = Shapes.receiverOf(call);
+    KtExpression receiver = receiverOf(call);
     if (receiver != null) {
       return ASSERTION_FAILURES.contains(name) && isAssertionOwner(receiver.getText());
     }
@@ -128,7 +128,7 @@ public final class Throwing {
 
   static @Nullable Map<String, Object> thrown(KtThrowExpression expression) {
     return Shapes.selected(expression.getThrownExpression()) instanceof KtCallExpression created
-        ? m("type", Shapes.calledName(created), "caught", flag(Attempts.caught(expression)))
+        ? m("type", Shapes.calledName(created), "caught", Attempts.caught(expression) ? true : null)
         : null;
   }
 }

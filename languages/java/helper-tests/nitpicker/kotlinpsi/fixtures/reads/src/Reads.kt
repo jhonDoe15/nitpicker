@@ -47,7 +47,7 @@ class Reads(val owner: Owner) {
     items.forEach own@{ return@own }
     items.map { return@map it.id }
     items.map inner@{ outer -> outer.tags.map { return@inner outer.id } }
-    items.map(fun(item): Int { return item.id })
+    items.map(fun(item): Int { return item.id });
     { return@labels }
     val kept = { items.map { return@labels } }
     return@labels

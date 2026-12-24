@@ -63,9 +63,9 @@ public final class Psi {
     return name != null && names.contains(name);
   }
 
-  public static @Nullable KtExpression receiverOf(KtCallExpression call) {
-    return call.getParent() instanceof KtQualifiedExpression qualified
-            && qualified.getSelectorExpression() == call
+  public static @Nullable KtExpression receiverOf(KtExpression selector) {
+    return selector.getParent() instanceof KtQualifiedExpression qualified
+            && qualified.getSelectorExpression() == selector
         ? qualified.getReceiverExpression()
         : null;
   }
@@ -133,10 +133,6 @@ public final class Psi {
         argument.getSpreadElement() != null,
         "lambda",
         argument instanceof KtLambdaArgument);
-  }
-
-  public static @Nullable Object flag(boolean set) {
-    return set ? Boolean.TRUE : null;
   }
 
   private static @Nullable String argumentName(ValueArgument argument) {

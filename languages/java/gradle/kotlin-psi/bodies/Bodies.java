@@ -43,7 +43,7 @@ public final class Bodies {
   private final Places places;
   private final Invocations invocations;
   private final Values values;
-  private final NullTests nullTests = new NullTests();
+  private final NullTests nullTests;
   private final ExceptionUses exceptionUses;
   private final List<Object> catches = new ArrayList<>();
   private final List<Object> throwsList = new ArrayList<>();
@@ -55,6 +55,7 @@ public final class Bodies {
     this.places = new Places(source.text());
     this.invocations = new Invocations(places, reads, throwing);
     this.values = new Values(places, reads);
+    this.nullTests = new NullTests(places);
     this.exceptionUses = new ExceptionUses(places);
   }
 
@@ -133,7 +134,7 @@ public final class Bodies {
       invocations.reference(reference, frame);
     } else if (element instanceof KtBinaryExpression binary) {
       invocations.assignment(binary, frame);
-      nullTests.binary(binary, places.entry(binary, frame));
+      nullTests.binary(binary, frame);
     } else if (element instanceof KtCatchClause clause) {
       catchClause(clause, frame);
     } else if (element instanceof KtThrowExpression expression) {

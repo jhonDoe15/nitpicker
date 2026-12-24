@@ -19,13 +19,7 @@ final class Positions {
   private Positions() {}
 
   static KtExpression settled(KtExpression start) {
-    KtExpression current = start;
-    KtExpression outer = yieldedTo(current);
-    while (outer != null) {
-      current = outer;
-      outer = yieldedTo(current);
-    }
-    return current;
+    return Shapes.furthest(start, Positions::yieldedTo);
   }
 
   private static @Nullable KtExpression yieldedTo(KtExpression current) {
@@ -59,11 +53,9 @@ final class Positions {
   }
 
   static boolean lambdaResult(KtExpression expression) {
-    if (expression instanceof KtReturnExpression) {
-      return true;
-    }
-    return expression.getParent() instanceof KtBlockExpression block
-        && block.getParent() instanceof KtFunctionLiteral
-        && Shapes.lastStatement(block) == expression;
+    return expression instanceof KtReturnExpression
+        || (expression.getParent() instanceof KtBlockExpression block
+            && block.getParent() instanceof KtFunctionLiteral
+            && Shapes.lastStatement(block) == expression);
   }
 }

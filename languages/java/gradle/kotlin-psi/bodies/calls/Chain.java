@@ -1,7 +1,6 @@
 package nitpicker.kotlinpsi.bodies.calls;
 
 import static nitpicker.kotlinpsi.syntax.Psi.clip;
-import static nitpicker.kotlinpsi.syntax.Psi.flag;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -49,11 +48,12 @@ public final class Chain {
       outer = qualified;
       KtExpression selector = qualified.getSelectorExpression();
       String next = Shapes.nameOrCallee(selector);
-      if (next != null && after.size() < LIMIT) {
-        after.add(next);
-        if (selector instanceof KtCallExpression call && throwing.test(call)) {
-          afterThrowing.add(next);
-        }
+      if (next == null || after.size() == LIMIT) {
+        continue;
+      }
+      after.add(next);
+      if (selector instanceof KtCallExpression call && throwing.test(call)) {
+        afterThrowing.add(next);
       }
     }
     data.put("after", after.isEmpty() ? null : after);
@@ -71,10 +71,10 @@ public final class Chain {
     boolean statement = parent instanceof KtBlockExpression;
     KtExpression settled = Positions.settled(whole);
     boolean branch = !statement && Positions.statementPosition(settled);
-    data.put("statement", flag(statement));
-    data.put("branch", flag(branch));
-    data.put("result", flag(Positions.lambdaResult(settled)));
-    data.put("returned", flag(returned(whole)));
+    data.put("statement", statement ? true : null);
+    data.put("branch", branch ? true : null);
+    data.put("result", Positions.lambdaResult(settled) ? true : null);
+    data.put("returned", returned(whole) ? true : null);
   }
 
   private static boolean returned(KtExpression whole) {

@@ -9,6 +9,7 @@ import java.util.regex.Pattern;
 import nitpicker.kotlinpsi.bodies.Initializers;
 import nitpicker.kotlinpsi.bodies.Reads;
 import nitpicker.kotlinpsi.syntax.Frame;
+import nitpicker.kotlinpsi.syntax.Nullable;
 import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil;
 import org.jetbrains.kotlin.lexer.KtTokens;
 import org.jetbrains.kotlin.psi.*;
@@ -249,7 +250,7 @@ final class Declarations {
     return Boolean.TRUE;
   }
 
-  void typed(String name, KtTypeReference type, KtExpression initializer, Frame frame) {
+  void typed(String name, KtTypeReference type, @Nullable KtExpression initializer, Frame frame) {
     if (!state.locators || name == null) {
       return;
     }

@@ -1,12 +1,12 @@
 package nitpicker.kotlinpsi.bodies;
 
 import static nitpicker.kotlinpsi.syntax.Psi.clip;
-import static nitpicker.kotlinpsi.syntax.Psi.flag;
 import static nitpicker.kotlinpsi.syntax.Psi.m;
 import static nitpicker.kotlinpsi.syntax.Psi.nameOf;
 
 import java.util.List;
 import java.util.Map;
+import nitpicker.kotlinpsi.bodies.reads.Texts;
 import nitpicker.kotlinpsi.syntax.Nullable;
 import nitpicker.kotlinpsi.syntax.Shapes;
 import org.jetbrains.kotlin.lexer.KtTokens;
@@ -21,7 +21,6 @@ import org.jetbrains.kotlin.psi.KtParenthesizedExpression;
 import org.jetbrains.kotlin.psi.KtPostfixExpression;
 import org.jetbrains.kotlin.psi.KtProperty;
 import org.jetbrains.kotlin.psi.KtQualifiedExpression;
-import org.jetbrains.kotlin.psi.KtStringTemplateExpression;
 import org.jetbrains.kotlin.psi.KtThisExpression;
 import org.jetbrains.kotlin.psi.KtValueArgument;
 
@@ -90,15 +89,11 @@ public final class Initializers {
   }
 
   public static @Nullable Object literal(KtProperty property) {
-    return flag(isLiteral(property.getInitializer()));
+    return Texts.isLiteral(property.getInitializer()) ? true : null;
   }
 
   public static @Nullable String literalText(KtProperty property) {
-    return isLiteral(property.getInitializer()) ? clip(property.getInitializer()) : null;
-  }
-
-  static boolean isLiteral(@Nullable KtExpression value) {
-    return value instanceof KtStringTemplateExpression template && !template.hasInterpolation();
+    return Texts.isLiteral(property.getInitializer()) ? clip(property.getInitializer()) : null;
   }
 
   public static @Nullable KtExpression valueOf(KtProperty property) {
@@ -119,16 +114,10 @@ public final class Initializers {
   }
 
   private static @Nullable KtExpression unwrap(@Nullable KtExpression value) {
-    KtExpression current = value;
-    KtExpression inner = wrapped(current);
-    while (inner != null) {
-      current = inner;
-      inner = wrapped(current);
-    }
-    return current;
+    return value == null ? null : Shapes.furthest(value, Initializers::wrapped);
   }
 
-  private static @Nullable KtExpression wrapped(@Nullable KtExpression value) {
+  private static @Nullable KtExpression wrapped(KtExpression value) {
     if (value instanceof KtParenthesizedExpression parenthesized) {
       return parenthesized.getExpression();
     }

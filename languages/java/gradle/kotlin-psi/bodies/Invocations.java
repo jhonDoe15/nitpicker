@@ -2,9 +2,9 @@ package nitpicker.kotlinpsi.bodies;
 
 import static nitpicker.kotlinpsi.syntax.Psi.arguments;
 import static nitpicker.kotlinpsi.syntax.Psi.clip;
-import static nitpicker.kotlinpsi.syntax.Psi.flag;
 import static nitpicker.kotlinpsi.syntax.Psi.m;
 import static nitpicker.kotlinpsi.syntax.Psi.nameOf;
+import static nitpicker.kotlinpsi.syntax.Psi.receiverOf;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -59,16 +59,16 @@ final class Invocations {
             ARGUMENTS,
             reads.arguments(call),
             "throwing",
-            flag(throwing.lambdaThrows(call)),
+            throwing.lambdaThrows(call) ? true : null,
             "guarded",
-            flag(Attempts.guarded(call)));
-    KtExpression receiver = Shapes.receiverOf(call);
+            Attempts.guarded(call) ? true : null);
+    KtExpression receiver = receiverOf(call);
     KtExpression whole = call;
     if (receiver != null) {
       whole = (KtQualifiedExpression) call.getParent();
       data.put(RECEIVER, clip(receiver));
       data.put("receiverReads", reads.of(receiver));
-      data.put("safe", flag(whole instanceof KtSafeQualifiedExpression));
+      data.put("safe", whole instanceof KtSafeQualifiedExpression ? true : null);
       data.put("previous", previous(receiver));
     }
     data.putAll(Chain.of(whole, throwing::lambdaThrows));
