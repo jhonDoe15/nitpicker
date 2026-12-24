@@ -2,9 +2,11 @@
 use super::runner_assertions::{IsArray, Verdict, runner_assertion_verdict};
 use super::{is_expect_call, is_fragment_match, is_known_array, is_text_argument, member_links};
 use crate::typescript::rules::Context;
+use crate::typescript::rules::support::declared::{Module, arrays::is_declared_array};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_assertions::unowned_async::nodes::property_name;
 use crate::typescript::rules::test_quality::runner_words::runner_word;
+use std::path::Path;
 
 const RULE: &str = "no-partial-output-assertion";
 const PARTIAL_MATCHERS: [&str; 3] = ["toContain", "toContainEqual", "toMatch"];
@@ -101,11 +103,13 @@ fn reported_node(call: Node) -> Option<Node> {
 
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
+    let module = Module { scopes, path: Path::new(context.file.path), imported: false };
+    let is_array = |node| is_known_array(scopes, node) || is_declared_array(module, node);
     let found: Vec<(Verdict, u32, u32)> = view
         .nodes()
         .filter(|node| node.is("CallExpression"))
         .filter_map(|call| {
-            let verdict = verdict_of(call, &|node| is_known_array(scopes, node))?;
+            let verdict = verdict_of(call, &is_array)?;
             let reported = reported_node(call)?;
             Some((verdict, reported.start(), reported.end()))
         })

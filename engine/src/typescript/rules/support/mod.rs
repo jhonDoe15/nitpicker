@@ -2,6 +2,7 @@
 pub mod changed_uses;
 pub mod code_path;
 pub mod composition_root;
+pub mod declared;
 pub mod early_errors;
 pub mod estree;
 pub mod fixes;

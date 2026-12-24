@@ -142,7 +142,7 @@ function splitsText(context: SourceContext, receiver: TSESTree.Node): boolean {
   return links.some((link) => methodCall(resolveConstant(context, link))?.method === 'split');
 }
 
-function buildsArray(context: SourceContext, node: TSESTree.Node): boolean {
+export function buildsArray(context: SourceContext, node: TSESTree.Node): boolean {
   const call = methodCall(node);
   if (call === undefined) {
     return false;

@@ -162,6 +162,13 @@ impl Modules {
         (!is_installed(&found) && !is_declaration(&found)).then_some(found)
     }
 
+    /// Whether `resolveModuleSpecifier` calls `specifier` a package whose source is not in this repository.
+    pub fn names_library(&self, specifier: &str, containing: &Path) -> bool {
+        let Some(project) = containing.parent().and_then(|directory| self.usable(directory)) else { return false };
+        let local = specifier.starts_with('.') || Path::new(specifier).is_absolute() || project.is_pattern(specifier);
+        !local && is_package_specifier(specifier) && self.followed(specifier, containing).is_none()
+    }
+
     /// What `resolveModuleSpecifier` calls a file: what the compiler resolves for a name that is relative, matches a
     /// `paths` pattern or may go through `baseUrl`, unless the compiler calls it an external library.
     pub fn project_file(&self, specifier: &str, containing: &Path) -> Option<PathBuf> {
