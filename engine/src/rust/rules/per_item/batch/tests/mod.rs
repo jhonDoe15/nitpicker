@@ -1,5 +1,6 @@
 mod quiet;
 mod reported;
+mod review;
 mod whole_list;
 
 use crate::rust::rules::per_item::io::IoInLoop;

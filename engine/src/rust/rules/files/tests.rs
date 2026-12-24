@@ -5,7 +5,7 @@ use crate::rust::rules::per_item::tests::messages;
 
 const DEPENDENCIES: &str = "bincode = \"1\"\nbyteorder = \"1\"\nciborium = \"0.2\"\ncsv = \"1\"\nflate2 = \
     \"1\"\nfs-err = \"3\"\nrmp-serde = \"1\"\nserde_json = \"1\"\nserde_yaml = \"0.9\"\ntempfile = \"3\"\ntokio \
-    = \"1\"\ncrossbeam-channel = \"0.5\"\ncrossterm = \"0.28\"\n";
+    = \"1\"\ncrossbeam-channel = \"0.5\"\ncrossterm = \"0.28\"\nreqwest = \"0.12\"\n";
 
 fn rule() -> Box<dyn FileRule> {
     Box::new(UnbufferedFileIo::default())

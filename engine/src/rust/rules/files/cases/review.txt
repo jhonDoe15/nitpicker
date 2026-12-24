@@ -254,3 +254,43 @@ pub fn save(path: &str, rows: Vec<String>) -> std::io::Result<()> {
     }
     Ok(())
 }
+== a blocking request by path on every pass
+use std::fs::File;
+use std::io::Write;
+pub fn export(urls: &[String], path: &str) -> anyhow::Result<()> {
+    let mut file = File::create(path)?;
+    for url in urls {
+        let body = reqwest::blocking::get(url)?.text()?;
+        writeln!(file, "{body}")?;
+    }
+    Ok(())
+}
+== a loop that only retries one write
+use std::fs::File;
+use std::io::{ErrorKind, Write};
+pub fn mark(path: &str) -> std::io::Result<()> {
+    let mut file = File::create(path)?;
+    loop {
+        match file.write_all(b"done\n") {
+            Ok(()) => return Ok(()),
+            Err(error) if error.kind() == ErrorKind::Interrupted => continue,
+            Err(error) => return Err(error),
+        }
+    }
+}
+== a retry inside a loop over many rows
+use std::fs::File;
+use std::io::{ErrorKind, Write};
+pub fn save(path: &str, rows: &[String]) -> std::io::Result<()> {
+    let mut file = File::create(path)?;
+    for row in rows {
+        loop {
+            match writeln!(file, "{row}") { //~
+                Ok(()) => break,
+                Err(error) if error.kind() == ErrorKind::Interrupted => continue,
+                Err(error) => return Err(error),
+            }
+        }
+    }
+    Ok(())
+}
