@@ -19,6 +19,7 @@ export const FIXTURE_KINDS = ['self', 'consumer', 'generated'] as const;
 export type FixtureKind = (typeof FIXTURE_KINDS)[number];
 
 const packageRoot = path.resolve(import.meta.dirname, '../..');
+const PACKAGE_JSON = 'package.json';
 const GENERATED_MODULES = 40;
 const COMMAND_TIMEOUT_MS = 900_000;
 const DEVELOPMENT_PACKAGES = ['vitest', '@vitest/coverage-v8', 'typescript', '@types/node'];
@@ -62,8 +63,8 @@ function write(root: string, relative: string, contents: string): void {
 }
 
 function readManifest(): Fields {
-  const parsed: unknown = JSON.parse(readFileSync(path.join(packageRoot, 'package.json'), 'utf8'));
-  return requiredFields(parsed, 'package.json');
+  const parsed: unknown = JSON.parse(readFileSync(path.join(packageRoot, PACKAGE_JSON), 'utf8'));
+  return requiredFields(parsed, PACKAGE_JSON);
 }
 
 function fixtureManifest(kind: FixtureKind, tarball: string, manifest: Fields): string {
@@ -146,7 +147,7 @@ export function buildFixture(kind: FixtureKind, root: string, shell: Shell): voi
   const pack = packTarball(shell, manifest);
   shell.checked(root, 'git', ['init', '-b', 'main']);
   write(root, '.gitignore', 'node_modules/\nreports/\n');
-  write(root, 'package.json', fixtureManifest(kind, pack.tarball, manifest));
+  write(root, PACKAGE_JSON, fixtureManifest(kind, pack.tarball, manifest));
   const edited = writeSources(kind, root);
   commitBaseline(shell, root);
   editMeasuredFiles(root, edited);

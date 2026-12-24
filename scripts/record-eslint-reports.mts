@@ -1,4 +1,4 @@
-import { spawnSync, type SpawnSyncOptions } from 'node:child_process';
+import { spawnSync, type SpawnSyncOptions, type SpawnSyncReturns } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -30,7 +30,7 @@ type Recording = {
     command: string,
     args: readonly string[],
     options: SpawnSyncOptions,
-  ) => { readonly status: number | null };
+  ) => Pick<SpawnSyncReturns<unknown>, 'status'>;
   readonly output: string;
 };
 

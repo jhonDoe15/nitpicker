@@ -23,9 +23,9 @@ function recording(statuses: { readonly tests: number; readonly format: number }
       return { status: statuses.format };
     }
     const directory = options.env?.['NITPICKER_DIFF_RECORD_DIR'] ?? '';
-    records.forEach((record, index) => {
+    for (const [index, record] of records.entries()) {
       writeFileSync(path.join(directory, `${String(index)}.json`), JSON.stringify(record));
-    });
+    }
     return { status: statuses.tests };
   };
   return { output, run };
@@ -36,7 +36,8 @@ describe('recording the eslint reports', () => {
     const { output, run } = recording({ tests: 0, format: 0 });
 
     expect(recordEslintReports({}, { run, output })).toBe(2);
-    expect(JSON.parse(readFileSync(output, 'utf8'))).toMatchObject({
+    expect(JSON.parse(readFileSync(output, 'utf8'))).toEqual({
+      versions: expect.any(Object) as object,
       snapshots: [records[1], records[0]],
     });
   });

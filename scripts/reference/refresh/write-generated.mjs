@@ -18,7 +18,7 @@ export function removeStaleParts(root, generated) {
     const folder = path.resolve(root, parts);
     mkdirSync(folder, { recursive: true });
     for (const name of readdirSync(folder).filter((each) => !generated.has(`${parts}/${each}`))) {
-      rmSync(path.join(folder, name));
+      rmSync(insideRoot(folder, name, name));
     }
   }
 }

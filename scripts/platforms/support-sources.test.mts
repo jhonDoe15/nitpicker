@@ -27,7 +27,8 @@ describe('the sources of the support matrix', () => {
     const sources = readSources(without(constraints, /^uv==.*$/gmu));
 
     expect(sources.constraints['uv']).toBe('not pinned');
-    expect(renderSupportMatrix(sources)).toContain('uv not pinned');
+    const rows = renderSupportMatrix(sources).split('\n');
+    expect(rows.filter((row) => row.includes('uv not pinned'))).toHaveLength(1);
   });
 
   it('say when Poetry or a build pin is gone', () => {
@@ -49,7 +50,7 @@ describe('the sources of the support matrix', () => {
     const manifest =
       'languages/typescript/adapters/dependency-graph/dependency-install/fixtures/projects/pnpm/package.json';
 
-    expect(readSources(workflow).sampleSystems).toContain('gone');
+    expect(readSources(workflow).sampleSystems).toEqual(['Linux', 'macOS', 'gone']);
     expect(readSources(without(manifest, /pnpm@/gu)).pnpm).toBe('not pinned');
   });
 
@@ -64,7 +65,8 @@ describe('the sources of the support matrix', () => {
       untested: 'no old image',
     } as const;
 
-    expect(renderSupportFloors([row])).toContain('no: no old image');
+    const cells = renderSupportFloors([row]).split('\n').at(-1)?.split('|');
+    expect(cells?.at(-2)?.trim()).toBe('no: no old image');
   });
 
   it('leave a current page as it is', () => {

@@ -16,7 +16,8 @@ function measured(file: string, duration: number): TestModule {
     setupDuration: 0,
     duration,
   });
-  return { moduleId: path.join(ROOT, file), diagnostic } as unknown as TestModule;
+  const measuredModule: unknown = { moduleId: path.join(ROOT, file), diagnostic };
+  return measuredModule as TestModule;
 }
 
 function profile(): string {

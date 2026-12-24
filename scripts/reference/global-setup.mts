@@ -14,13 +14,16 @@ function runs(script: URL, options: readonly string[]): boolean {
   return status === 0;
 }
 
-export function prepareReference(
-  run: (script: URL, options: readonly string[]) => boolean,
-  stripsTypes: boolean,
-): (() => void) | undefined {
-  const cleanEmitted = (): void => {
+export function prepareReference({
+  run,
+  stripsTypes,
+}: {
+  readonly run: (script: URL, options: readonly string[]) => boolean;
+  readonly stripsTypes: boolean;
+}): (() => void) | undefined {
+  function cleanEmitted(): void {
     run(EMIT, ['--clean']);
-  };
+  }
   if (!(stripsTypes || run(EMIT, []))) {
     throw new Error('Emitting the TypeScript modules failed: run node scripts/typescript/emit.mjs');
   }
@@ -34,5 +37,5 @@ export function prepareReference(
 }
 
 export function setup(): (() => void) | undefined {
-  return prepareReference(runs, STRIPS_TYPES);
+  return prepareReference({ run: runs, stripsTypes: STRIPS_TYPES });
 }

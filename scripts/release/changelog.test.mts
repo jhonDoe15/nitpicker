@@ -132,9 +132,9 @@ describe('writeReleaseChangelog', () => {
 
 describe('the changelog command line', () => {
   it.each([[[]], [['1.0.0', '2.0.0']]])('prints its usage for %o', (args) => {
-    expect(() => changelogCommand(args, '/nowhere', process.stdout)).toThrow(
-      'Usage: node scripts/release/changelog.mts',
-    );
+    expect(() => {
+      changelogCommand(args, '/nowhere', process.stdout);
+    }).toThrow('Usage: node scripts/release/changelog.mts');
   });
 });
 

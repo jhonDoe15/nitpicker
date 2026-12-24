@@ -22,7 +22,7 @@ export type Finding = {
 export function isUnder(file: string, area: string): boolean {
   if (area.endsWith('*')) {
     const folder = area.slice(0, -1);
-    return file.startsWith(folder) && !file.slice(folder.length).includes('/');
+    return `${path.posix.dirname(file)}/` === (folder === '' ? './' : folder);
   }
   return area.endsWith('/') ? file.startsWith(area) : file === area;
 }
@@ -57,6 +57,14 @@ export type KeptRun = {
   readonly testResults: boolean;
 };
 
+function findingOf(entry: Fields): Finding {
+  return {
+    tool: requiredText(entry['tool'], 'tool'),
+    rule: requiredText(entry['rule'], 'rule'),
+    path: requiredText(entry['path'], 'path'),
+  };
+}
+
 export function keepCleanProblems(run: KeptRun, areas: CleanAreas): string[] {
   const failed = entries(run.toolErrors).map(
     (error) => `${String(error['tool'])} did not finish: ${String(error['message'])}`,
@@ -71,11 +79,7 @@ export function keepCleanProblems(run: KeptRun, areas: CleanAreas): string[] {
     .map((finding) => String(finding['message']));
   const enforceable = found
     .filter((finding) => finding['classification'] === 'enforceable')
-    .map((finding) => ({
-      tool: requiredText(finding['tool'], 'tool'),
-      rule: requiredText(finding['rule'], 'rule'),
-      path: requiredText(finding['path'], 'path'),
-    }));
+    .map(findingOf);
   return [
     ...failed,
     ...unmeasured,

@@ -20,9 +20,9 @@ describe('writing generated files', () => {
   it('refuses a file outside the repository', () => {
     const root = temporaryRoot();
 
-    expect(() => writeGenerated(root, new Map([['../out.json', '']]))).toThrow(
-      'is outside the repository',
-    );
+    expect(() => {
+      writeGenerated(root, new Map([['../out.json', '']]));
+    }).toThrow('is outside the repository');
   });
 
   it('removes its temporary file and fails when the target cannot be replaced', () => {
@@ -31,7 +31,9 @@ describe('writing generated files', () => {
     mkdirSync(path.join(root, 'target/inside'), { recursive: true });
     writeFileSync(temporary, 'new');
 
-    expect(() => replaceFile(temporary, path.join(root, 'target'))).toThrow(/EISDIR|ENOTEMPTY/u);
+    expect(() => {
+      replaceFile(temporary, path.join(root, 'target'));
+    }).toThrow(/EISDIR|ENOTEMPTY/u);
     expect(readdirSync(root)).toEqual(['target']);
   });
 
@@ -46,9 +48,9 @@ describe('writing generated files', () => {
     replaceFile(path.join(root, 'new.tmp'), target, held);
 
     expect(readFileSync(target, 'utf8')).toBe('old');
-    expect(() => replaceFile(path.join(root, 'new.tmp'), path.join(root, 'gone'), held)).toThrow(
-      'held',
-    );
+    expect(() => {
+      replaceFile(path.join(root, 'new.tmp'), path.join(root, 'gone'), held);
+    }).toThrow('held');
   });
 
   it('removes the registry parts that are no longer generated', () => {

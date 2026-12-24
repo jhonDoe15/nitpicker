@@ -23,8 +23,10 @@ describe('the action reference', () => {
       '',
       '- `base` (empty by default): The ref to compare with.',
     ]);
-    expect(lines[3]).toMatch(/^- `jobs` \(default `2`\): word/u);
-    expect(lines[4]).toMatch(/^ {2}word .*end\.$/u);
+    expect(lines.slice(3, 5)).toEqual([
+      `- \`jobs\` (default \`2\`): ${'word '.repeat(15).trimEnd()}`,
+      `  ${'word '.repeat(15)}end.`,
+    ]);
     expect(lines.slice(-4)).toEqual(['', 'Outputs:', '', '- `report`: The report folder.']);
   });
 
@@ -38,8 +40,8 @@ describe('the action reference', () => {
   });
 
   it.each([
-    ['no start', `${ACTION_BLOCK_END}`],
-    ['no end', `${ACTION_BLOCK_START}`],
+    ['no start', ACTION_BLOCK_END],
+    ['no end', ACTION_BLOCK_START],
     ['the end first', `${ACTION_BLOCK_END}\n${ACTION_BLOCK_START}`],
   ])('refuses a page with %s', (_case, text) => {
     expect(() => applyActionReference(text)).toThrow('must contain the markers');

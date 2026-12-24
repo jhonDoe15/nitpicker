@@ -1,5 +1,4 @@
-import { writeFileSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { format, resolveConfig } from 'prettier';
 import { buildConfigSchema } from '../../core/configuration/schema/config-schema.mts';
@@ -18,5 +17,5 @@ export async function isStale(): Promise<boolean> {
 }
 
 await whenInvoked(import.meta.url, async () => {
-  writeFileSync(SCHEMA_FILE, await renderConfigSchema());
+  await writeFile(SCHEMA_FILE, await renderConfigSchema());
 });

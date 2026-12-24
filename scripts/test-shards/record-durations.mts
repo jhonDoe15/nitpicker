@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs';
+import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { ModuleDiagnostic, Reporter } from 'vitest/node';
 import { type Durations, readDurations } from './sequencer.mts';
@@ -68,7 +68,7 @@ export async function recordDurations(
     return;
   }
   const durations = mergeDurations(readDurations(file), modules, repositoryRoot);
-  writeFileSync(file, `${JSON.stringify(durations, null, 2)}\n`);
+  await writeFile(file, `${JSON.stringify(durations, null, 2)}\n`);
 }
 
 async function runVitest(argv: readonly string[], reporter: Reporter): Promise<boolean> {
@@ -81,7 +81,7 @@ async function runVitest(argv: readonly string[], reporter: Reporter): Promise<b
     reporters: ['default', reporter],
   });
   await vitest.close();
-  return !process.exitCode;
+  return process.exitCode === undefined || process.exitCode === 0;
 }
 
 await whenInvoked(import.meta.url, (argv) =>

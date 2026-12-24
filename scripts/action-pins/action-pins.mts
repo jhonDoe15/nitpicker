@@ -1,5 +1,4 @@
 import { globSync, readFileSync } from 'node:fs';
-import path from 'node:path';
 import { parse } from 'yaml';
 import { fieldsOf, listOf } from '../json/fields.mts';
 import { appendAll } from '../../shared/lists/lists.mts';

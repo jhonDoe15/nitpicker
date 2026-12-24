@@ -39,8 +39,11 @@ describe('the rule registries', () => {
     const eslint = await eslintRegistrySources(root);
     const kotlin = await kotlinScanRegistrySource(root);
 
-    expect([...eslint.values()].join('')).toContain('import("../../one.mts")');
-    expect(kotlin).toContain('rulesOne');
+    const eager = eslint.get(`${PLUGIN}/registry/eager/eager-1.generated.mts`);
+    expect(eager?.split('\n')[0]).toBe('import { rule as ruleOne } from "../../one.mts";');
+    expect(kotlin.split('\n')[0]).toBe(
+      'import { kotlinSourceRules as rulesOne } from "../../one.mts";',
+    );
   });
 
   it('refuse Kotlin scan modules that do not export their list or share a name', () => {
@@ -100,13 +103,13 @@ describe('preparing the rule reference for a test run', () => {
   it('emits for a Node.js that cannot strip types and cleans up afterwards', () => {
     const run = runner();
 
-    prepareReference(run, false)?.();
+    prepareReference({ run, stripsTypes: false })?.();
 
     expect(run.mock.calls.map(([, options]) => options)).toEqual([[], ['--data'], ['--clean']]);
   });
 
   it('leaves nothing to clean with type stripping', () => {
-    expect(prepareReference(runner(), true)).toBeUndefined();
+    expect(prepareReference({ run: runner(), stripsTypes: true })).toBeUndefined();
   });
 
   it.each([
@@ -116,7 +119,7 @@ describe('preparing the rule reference for a test run', () => {
   ])('with type stripping %s fails when %s fails', (stripsTypes, failing, message, calls) => {
     const run = runner(failing);
 
-    expect(() => prepareReference(run, stripsTypes)).toThrow(message);
+    expect(() => prepareReference({ run, stripsTypes })).toThrow(message);
     expect(run).toHaveBeenCalledTimes(calls);
   });
 });
@@ -134,7 +137,7 @@ describe('gen-rules', () => {
 
     expect(await main(['--check'], { stderr: { write } })).toBe(0);
     expect(write).not.toHaveBeenCalled();
-  }, 120_000);
+  });
 
   it.each([
     [['a.json'], 1, [['Stale (run npm run gen:rules): a.json\n']]],

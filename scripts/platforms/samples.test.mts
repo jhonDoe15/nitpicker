@@ -5,12 +5,12 @@ import {
   temporaryProjectMaker,
   temporaryRootMaker,
 } from '../../core/test-support/temporary-roots.mts';
+import { platformRunOf } from './compare-runs.mts';
 import { createSampleRepository, sampleNamed } from './samples.mts';
 import { commandLine, runSample, smokeCommand } from './smoke.mts';
 
 const project = temporaryProjectMaker('fake-cli-');
 const temporaryRoot = temporaryRootMaker('smoke-output-');
-const TIMEOUT_MS = 120_000;
 
 const FAKE_CLI = `
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -33,32 +33,24 @@ afterEach(() => {
 });
 
 describe('a sample repository', () => {
-  it.each(['typescript', 'maven'])(
-    'copies and commits the %s sample',
-    (name) => {
-      const repository = createSampleRepository(name);
+  it.each(['typescript', 'maven'])('copies and commits the %s sample', (name) => {
+    const repository = createSampleRepository(name);
 
-      repository.change();
+    repository.change();
 
-      expect(existsSync(path.join(repository.root, '.git'))).toBe(true);
-      repository.remove();
-      expect(existsSync(repository.root)).toBe(false);
-    },
-    TIMEOUT_MS,
-  );
+    expect(existsSync(path.join(repository.root, '.git'))).toBe(true);
+    repository.remove();
+    expect(existsSync(repository.root)).toBe(false);
+  });
 
-  it(
-    'installs the packages asked for instead of linking the repository ones',
-    () => {
-      const tool = project({ 'package.json': '{"name":"local-tool","version":"1.0.0"}' });
+  it('installs the packages asked for instead of linking the repository ones', () => {
+    const tool = project({ 'package.json': '{"name":"local-tool","version":"1.0.0"}' });
 
-      const repository = createSampleRepository('rust', [tool]);
+    const repository = createSampleRepository('rust', [tool]);
 
-      expect(existsSync(path.join(repository.root, 'node_modules/local-tool'))).toBe(true);
-      repository.remove();
-    },
-    TIMEOUT_MS,
-  );
+    expect(existsSync(path.join(repository.root, 'node_modules/local-tool'))).toBe(true);
+    repository.remove();
+  });
 
   it('builds the Python environment with uv', () => {
     const bin = project({ uv: '#!/bin/sh\necho "$@" >> "$UV_LOG"\n' });
@@ -70,7 +62,14 @@ describe('a sample repository', () => {
 
     createSampleRepository('python').remove();
 
-    expect(readFileSync(log, 'utf8')).toMatch(/^venv .*\npip install /u);
+    const commands = readFileSync(log, 'utf8')
+      .trimEnd()
+      .split('\n')
+      .map((line) => line.split(' ').slice(0, 2));
+    expect(commands).toEqual([
+      ['venv', '-q'],
+      ['pip', 'install'],
+    ]);
   });
 
   it('names the samples when asked for another', () => {
@@ -79,68 +78,52 @@ describe('a sample repository', () => {
 });
 
 describe('a smoke run', () => {
-  it(
-    'runs the CLI on the sample before and after its change and keeps the reports',
-    () => {
-      const output = temporaryRoot();
+  it('runs the CLI on the sample before and after its change and keeps the reports', () => {
+    const output = temporaryRoot();
 
-      smokeCommand(['rust', '--output', output, '--cli', cliNamed(FAKE_CLI)]);
+    smokeCommand(['rust', '--output', output, '--cli', cliNamed(FAKE_CLI)]);
 
-      const run: unknown = JSON.parse(readFileSync(path.join(output, 'rust.json'), 'utf8'));
-      expect(run).toMatchObject({
-        sample: 'rust',
-        all: { exitCode: 0, toolErrors: ['["head","t","crash"]'] },
-        change: { exitCode: 1, findings: [] },
-      });
-      expect(existsSync(path.join(output, 'rust-reports/all/findings.json'))).toBe(true);
-    },
-    TIMEOUT_MS,
-  );
+    const run = platformRunOf(JSON.parse(readFileSync(path.join(output, 'rust.json'), 'utf8')));
+    expect([run.all.exitCode, run.change.exitCode]).toEqual([0, 1]);
+    expect(run.all.toolErrors).toEqual(['["head","t","crash"]']);
+    expect(run.change.findings).toEqual([]);
+    expect(existsSync(path.join(output, 'rust-reports/all/findings.json'))).toBe(true);
+  });
 
-  it(
-    'records no exit code for a CLI that is killed',
-    () => {
-      const run = runSample({
-        sample: 'rust',
-        runtime: 'node',
-        cli: cliNamed(KILLED_CLI),
-        reportsDirectory: undefined,
-      });
+  it('records no exit code for a CLI that is killed', () => {
+    const run = runSample({
+      sample: 'rust',
+      runtime: 'node',
+      cli: cliNamed(KILLED_CLI),
+      reportsDirectory: undefined,
+    });
 
-      expect(run.all).toMatchObject({ exitCode: undefined, findings: [] });
-    },
-    TIMEOUT_MS,
-  );
+    expect([run.all.exitCode, run.all.findings]).toEqual([undefined, []]);
+  });
 
-  it(
-    'fails when the runtime cannot be started',
-    () => {
-      const launch = { sample: 'rust', runtime: 'node', node: '/no/such/node' };
+  it('fails when the runtime cannot be started', () => {
+    const launch = { sample: 'rust', runtime: 'node', node: '/no/such/node' };
 
-      expect(() => runSample({ ...launch, reportsDirectory: undefined })).toThrow('ENOENT');
-    },
-    TIMEOUT_MS,
-  );
+    expect(() => runSample({ ...launch, reportsDirectory: undefined })).toThrow('ENOENT');
+  });
 
-  it(
-    'runs the CLI that the installed package brings',
-    () => {
-      const installed = project({
-        'package.json': '{"name":"nitpicker","version":"1.0.0"}',
-        'core/cli.mjs': FAKE_CLI,
-      });
-      const launch = { sample: 'rust', runtime: 'node', packages: [installed] };
+  it('runs the CLI that the installed package brings', () => {
+    const installed = project({
+      'package.json': '{"name":"nitpicker","version":"1.0.0"}',
+      'core/cli.mjs': FAKE_CLI,
+    });
+    const launch = { sample: 'rust', runtime: 'node', packages: [installed] };
 
-      const run = runSample({ ...launch, reportsDirectory: undefined });
+    const run = runSample({ ...launch, reportsDirectory: undefined });
 
-      expect(run.change.exitCode).toBe(1);
-    },
-    TIMEOUT_MS,
-  );
+    expect(run.change.exitCode).toBe(1);
+  });
 
   it('refuses a runtime it does not know', () => {
     expect(() => commandLine('bun')).toThrow('Unknown runtime bun');
-    expect(() => smokeCommand(['--runtime', 'bun'])).toThrow('choose one of node,deno');
+    expect(() => {
+      smokeCommand(['--runtime', 'bun']);
+    }).toThrow('choose one of node,deno');
     expect(commandLine('deno', { cli: 'cli.mjs' })).toEqual(['deno', 'run', '-A', 'cli.mjs']);
   });
 });

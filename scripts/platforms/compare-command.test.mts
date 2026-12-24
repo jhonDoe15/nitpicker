@@ -70,13 +70,18 @@ describe('the compare-runs command', () => {
       report,
     ];
 
-    expect(() => compareCommand(args)).toThrow('The runs differ from the reference run');
-    expect(readFileSync(report, 'utf8')).toContain('no run of typescript');
-    expect(readFileSync(report, 'utf8')).toContain('coverage evidence: no base coverage report');
+    expect(() => {
+      compareCommand(args);
+    }).toThrow('The runs differ from the reference run');
+    const lines = readFileSync(report, 'utf8').split('\n');
+    expect(lines.filter((line) => line.endsWith('no run of typescript'))).toHaveLength(1);
+    expect(lines.filter((line) => line.startsWith('coverage evidence: no '))).toHaveLength(2);
   });
 
   it('asks for the reference directory', () => {
-    expect(() => compareCommand([])).toThrow('Name the reference run directory');
+    expect(() => {
+      compareCommand([]);
+    }).toThrow('Name the reference run directory');
   });
 
   it('refuses a run file with a key that is not a list or an exit code that is not a number', () => {
@@ -119,7 +124,10 @@ describe('the compare-runs command', () => {
     });
     const run = { ...platformRun(), change: { ...platformRun().change, findings: [] } };
 
-    expect(coverageEvidenceNotes(directory, platformRun(), run)[0]).toContain('of 0 files');
+    expect(coverageEvidenceNotes(directory, platformRun(), run)).toEqual([
+      `coverage evidence: typescript base keys for ${GREET}: [] of 0 files`,
+      'coverage evidence: no head coverage report kept for typescript',
+    ]);
   });
 
   it('notes no file for a finding key that names none', () => {
