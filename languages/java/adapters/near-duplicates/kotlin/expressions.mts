@@ -65,7 +65,9 @@ function unaryOf(source: Node, context: KotlinContext): PlacedNode {
     ]);
   }
   if (operator === '!!') {
-    return at({ kind: 'expression', value: '!!' }, source, [context.get(argument)]);
+    return liftingPrefix(source, { child: argument, shape: context.get(argument) }, (lifted) =>
+      at({ kind: 'expression', value: '!!' }, source, [lifted]),
+    );
   }
   return at({ kind: 'unary', value: operator }, source, [context.get(argument)]);
 }

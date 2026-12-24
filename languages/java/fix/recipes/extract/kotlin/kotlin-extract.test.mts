@@ -287,9 +287,11 @@ describe('javaExtractNearDuplicateRecipe for Kotlin', () => {
 });
 
 describe('copies with a spread or a comment inside an argument', () => {
-  function sharing(first: string, second: string): PlanOutcome {
-    const copyOf = (name: string, argument: string, end: string): string =>
-      `    fun ${name}(items: List<Int>, xs: IntArray) {
+  type Copy = { readonly argument: string; readonly parameter: string };
+
+  function sharing(first: Copy, second: Copy): PlanOutcome {
+    const copyOf = (name: string, { argument, parameter }: Copy, end: string): string =>
+      `    fun ${name}(items: List<Int>, ${parameter}: IntArray) {
         val total = items.sum()
         val doubled = total * 2
         log("start", doubled)
@@ -305,10 +307,22 @@ describe('copies with a spread or a comment inside an argument', () => {
   }
 
   it.each([
-    ['a spread of a renamed value', '*xs', '*xs'],
-    ['a comment before the equals of a named argument', 'name /* key */ = "a"', 'name = "a"'],
-  ])('extracts them with %s', (_name, first, second) => {
-    const { fixes, after } = sharing(first, second);
+    ['a spread of renamed parameters', ['*xs', 'xs'], ['*ys', 'ys']],
+    [
+      'a comment before the equals of a parameter named alike',
+      ['xs /* key */ = xs', 'xs'],
+      ['xs /* key */ = ys', 'ys'],
+    ],
+    [
+      'a comment before the equals in one copy',
+      ['name /* key */ = "a"', 'xs'],
+      ['name = "a"', 'xs'],
+    ],
+  ])('extracts them with %s', (_name, [left = '', one = ''], [right = '', two = '']) => {
+    const { fixes, after } = sharing(
+      { argument: left, parameter: one },
+      { argument: right, parameter: two },
+    );
 
     expect(fixes).toHaveLength(1);
     expect(after).toContain('private fun sharedFirst(');

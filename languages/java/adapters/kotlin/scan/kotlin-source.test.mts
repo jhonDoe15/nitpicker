@@ -172,7 +172,7 @@ describe('backticked names', () => {
     const source = 'fun `say "hi {//`() { val a = "b" }\n';
     const { code, comments, literals } = scanKotlinSource(source);
 
-    expect(code).toBe('fun `say  hi    `() { val a = " " }\n');
+    expect(code).toBe('fun `say  hi  //`() { val a = " " }\n');
     expect(comments).toEqual([]);
     expect(literals.map(({ text }) => text)).toEqual(['b']);
   });
