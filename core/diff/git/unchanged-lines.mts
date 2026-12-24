@@ -83,6 +83,17 @@ function lineOutcome(
   for (const [removedIndex, addedIndex] of pairs) {
     join(parent, `b${String(removed[removedIndex]?.line)}`, `h${String(added[addedIndex]?.line)}`);
   }
+  const changed = changedAddedLines(parent, pairs, { removed, added });
+  return { changed, carried: carriedPairs(pairs, { removed, added, changed }) };
+}
+
+type HunkSides = { readonly removed: readonly LineToken[]; readonly added: readonly LineToken[] };
+
+function changedAddedLines(
+  parent: Map<string, string>,
+  pairs: readonly (readonly [number, number])[],
+  { removed, added }: HunkSides,
+): Set<number> {
   const dirty = new Set([
     ...unmatchedRoots(parent, removed, {
       matched: new Set(pairs.map(([index]) => index)),
@@ -93,9 +104,15 @@ function lineOutcome(
       side: 'h',
     }),
   ]);
-  const changed = new Set(
+  return new Set(
     added.map(({ line }) => line).filter((line) => dirty.has(rootOf(parent, `h${String(line)}`))),
   );
+}
+
+function carriedPairs(
+  pairs: readonly (readonly [number, number])[],
+  { removed, added, changed }: HunkSides & { readonly changed: ReadonlySet<number> },
+): [number, number][] {
   const carried = new Map<number, number>();
   for (const [removedIndex, addedIndex] of pairs) {
     const line = added[addedIndex]?.line;
@@ -108,7 +125,7 @@ function lineOutcome(
       carried.set(line, removedLine);
     }
   }
-  return { changed, carried: [...carried] };
+  return [...carried];
 }
 
 function alignHunk(
@@ -132,10 +149,10 @@ export function alignHunks(
   sources: LineSource['sources'],
 ): Alignment | undefined {
   const language = languageOfPath(filePath);
-  if (language === undefined || sources === undefined || hunks.some((hunk) => !hunk.complete)) {
+  if (language === undefined || hunks.some((hunk) => !hunk.complete)) {
     return undefined;
   }
-  if (sources.base === undefined || sources.head === undefined) {
+  if (sources?.base === undefined || sources.head === undefined) {
     return undefined;
   }
   const base = describedLinesOf(sources.base, language);

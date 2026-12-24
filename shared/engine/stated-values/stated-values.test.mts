@@ -36,11 +36,14 @@ describe('stated value findings', () => {
   };
 
   it('reports an engine row as a report-only finding', () => {
-    expect(statedValueFindings(request, answering([ROW]))).toMatchObject([
+    expect(statedValueFindings(request, answering([ROW]))).toEqual([
       {
         tool: 'structure',
         rule: 'repeated-format',
         path: 'src/a.ts',
+        identity: 'repeated-format:6b2c235e1fb1ed0d8cce73cb',
+        message:
+          'The regex `x` is also written in src/b.ts. If this is intended, add {"rule":"repeated-format","paths":["src/a.ts"],"reason":"..."} to "exceptions" in nitpicker.config.json.',
         classification: 'descriptive',
         location: { line: 3 },
       },
@@ -74,20 +77,21 @@ describe('stated value findings', () => {
   });
 
   it('accepts an exception entry and names the presets that run each rule', () => {
-    expect(SHARED_EXCEPTION_RULES).toEqual(
-      expect.arrayContaining(['repeated-format', 'restated-list']),
+    const ids = Object.values(STATED_RULE_IDS);
+    expect(ids.filter((rule) => !SHARED_EXCEPTION_RULES.includes(rule))).toEqual([]);
+    const languages = statedRules(STATED_RULE_IDS).map(({ enforcedBy }) =>
+      Object.entries(enforcedBy ?? {}).flatMap(([name, runs]) => (runs === true ? [name] : [])),
     );
-    const columns = statedRules(STATED_RULE_IDS).map((rule) => rule.enforcedBy);
-    expect(columns).toMatchObject([
-      { typescript: true, kotlin: false, rust: true },
-      { javascript: false, java: true, python: false },
-      { javascript: true, kotlin: false, rust: true },
-      { typescript: true, java: false, rust: false },
-      { typescript: true, javascript: false, java: false },
-      { typescript: false, javascript: false, java: true },
-      { typescript: false, javascript: false, java: true },
-      { typescript: true, javascript: true, java: false },
-      { typescript: false, java: true, rust: false },
+    expect(languages).toEqual([
+      ['typescript', 'javascript', 'java', 'rust'],
+      ['typescript', 'java'],
+      ['typescript', 'javascript', 'java', 'rust'],
+      ['typescript', 'javascript'],
+      ['typescript'],
+      ['java'],
+      ['java'],
+      ['typescript', 'javascript'],
+      ['java'],
     ]);
   });
 

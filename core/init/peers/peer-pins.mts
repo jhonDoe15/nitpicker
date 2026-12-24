@@ -42,6 +42,12 @@ function supportedMajors(range: string): { readonly major: number; readonly rang
     .toSorted((left, right) => right.major - left.major);
 }
 
+function fitsRange(found: FoundVersion | undefined, range: string): boolean {
+  return found?.exact === undefined
+    ? found?.declared === undefined || rangesOverlap(found.declared, range)
+    : satisfiesRange(found.exact, range);
+}
+
 function unmet(
   peers: Readonly<Record<string, string>>,
   versionOf: (name: string) => FoundVersion | undefined,
@@ -49,10 +55,7 @@ function unmet(
   for (const [name, range] of Object.entries(peers)) {
     const found = versionOf(name);
     const version = found?.exact ?? found?.declared;
-    const fits =
-      found?.exact === undefined
-        ? found?.declared === undefined || rangesOverlap(found.declared, range)
-        : satisfiesRange(found.exact, range);
+    const fits = fitsRange(found, range);
     if (version !== undefined && !fits) {
       return [{ name, version, range }];
     }

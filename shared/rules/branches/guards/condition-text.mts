@@ -44,13 +44,18 @@ export function joined(nodes: readonly TreeNode[], operator: Operator, file: str
   return nodes.map((node) => grouped(node, operator)).join(` ${words[operator]} `);
 }
 
+function negatedOperand(node: TreeNode): string | undefined {
+  const negation = node.kind === 'unary' && NEGATIONS.has(node.value);
+  return negation ? node.children[0]?.text : undefined;
+}
+
+function asOperand(node: TreeNode): string {
+  const bare = isSimple(node) && node.kind !== 'unary';
+  return bare ? (node.text ?? '') : `(${node.text ?? ''})`;
+}
+
 export function negated(node: TreeNode, file: string): string {
-  const operand = node.children[0]?.text;
-  if (node.kind === 'unary' && NEGATIONS.has(node.value) && operand !== undefined) {
-    return operand;
-  }
-  const text = isSimple(node) && node.kind !== 'unary' ? (node.text ?? '') : `(${node.text ?? ''})`;
-  return `${spelling(file).not}${text}`;
+  return negatedOperand(node) ?? `${spelling(file).not}${asOperand(node)}`;
 }
 
 export function ifHead(text: string, file: string): string {

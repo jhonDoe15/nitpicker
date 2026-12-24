@@ -19,6 +19,16 @@ export type StampedListing = {
   readonly stampedAt: number;
 };
 
+export function latestOf(
+  own: StampedListing | undefined,
+  stored: StampedListing | undefined,
+): StampedListing | undefined {
+  if (own === undefined || stored === undefined) {
+    return own ?? stored;
+  }
+  return stored.stampedAt > own.stampedAt ? stored : own;
+}
+
 export type ListingStore = {
   readonly read: (top: string) => StampedListing | undefined;
   readonly write: (top: string, listing: StampedListing) => void;

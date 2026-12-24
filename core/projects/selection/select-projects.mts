@@ -98,6 +98,19 @@ function plural(count: number, word: string): string {
   return `${String(count)} ${word}${count === 1 ? '' : 's'}`;
 }
 
+function isOutsideProjects(context: ClaimContext, file: string, claims: readonly Claim[]): boolean {
+  const weighed = context.impactOf?.(file) !== undefined;
+  return claims.length === 0 && !weighed && isInside(file, context.prefix);
+}
+
+function addClaim(touched: Map<string, Touch>, { project, own, reason }: Claim): void {
+  const entry = touched.get(project) ?? { owned: 0, reasons: [] };
+  touched.set(project, {
+    owned: entry.owned + (own === true ? 1 : 0),
+    reasons: own === true || reason === undefined ? entry.reasons : [...entry.reasons, reason],
+  });
+}
+
 function touchedBy(context: ClaimContext & { readonly changed: readonly string[] }): {
   readonly touched: Map<string, Touch>;
   readonly outside: string[];
@@ -106,16 +119,11 @@ function touchedBy(context: ClaimContext & { readonly changed: readonly string[]
   const outside: string[] = [];
   for (const file of context.changed) {
     const claims = claimsOn(context, file);
-    const weighed = context.impactOf?.(file) !== undefined;
-    if (claims.length === 0 && !weighed && isInside(file, context.prefix)) {
+    if (isOutsideProjects(context, file, claims)) {
       outside.push(file);
     }
-    for (const { project, own, reason } of claims) {
-      const entry = touched.get(project) ?? { owned: 0, reasons: [] };
-      touched.set(project, {
-        owned: entry.owned + (own === true ? 1 : 0),
-        reasons: own === true || reason === undefined ? entry.reasons : [...entry.reasons, reason],
-      });
+    for (const claim of claims) {
+      addClaim(touched, claim);
     }
   }
   return { touched, outside };

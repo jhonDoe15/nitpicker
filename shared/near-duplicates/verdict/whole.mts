@@ -16,10 +16,11 @@ export function controlFlowHole(holes: readonly Pick<Hole, 'a' | 'b'>[]): boolea
   return holes.some((hole) => holdsJump(hole.a) || holdsJump(hole.b));
 }
 
-export function wholeVerdict(
-  [left, right]: readonly [TreeNode, TreeNode],
-  state: AlignState,
-): WholeVerdict {
+function coversBoth([left, right]: readonly [TreeNode, TreeNode], shared: number): boolean {
+  return covers(shared, sizeOf(left)) && covers(shared, sizeOf(right));
+}
+
+export function wholeVerdict(pair: readonly [TreeNode, TreeNode], state: AlignState): WholeVerdict {
   if (state.conflicts > 0) {
     return { reason: 'conflict' };
   }
@@ -29,7 +30,7 @@ export function wholeVerdict(
   if (state.shared < THRESHOLDS.minSharedNodes) {
     return { reason: 'small' };
   }
-  if (!(covers(state.shared, sizeOf(left)) && covers(state.shared, sizeOf(right)))) {
+  if (!coversBoth(pair, state.shared)) {
     return { reason: 'coverage' };
   }
   if (state.holes.length === 0) {

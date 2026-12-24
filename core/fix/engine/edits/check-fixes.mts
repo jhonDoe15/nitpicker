@@ -52,22 +52,30 @@ function checkPaths(edit: LooseEdit, { projectRoot, accepts }: CheckSettings): v
   }
 }
 
+type Range = { readonly start: number; readonly end: number };
+
+function isRange(range: { readonly start: unknown; readonly end: unknown }): range is Range {
+  const { start, end } = range;
+  return (
+    typeof start === 'number' &&
+    typeof end === 'number' &&
+    Number.isInteger(start) &&
+    Number.isInteger(end) &&
+    start >= 0 &&
+    start <= end
+  );
+}
+
 function checkReplace(edit: LooseEdit, { snapshot }: CheckSettings): void {
-  const { start, end } = edit;
+  const range = { start: edit.start, end: edit.end };
   const name = textOf(edit.path);
   if (typeof edit.text !== 'string' || !snapshot.isRead(name)) {
     fail(`a replace edit on ${name} needs text and a file the plan read`);
   }
-  if (
-    typeof start !== 'number' ||
-    typeof end !== 'number' ||
-    !Number.isInteger(start) ||
-    !Number.isInteger(end) ||
-    start < 0 ||
-    start > end
-  ) {
-    fail(`edit range ${textOf(start)}-${textOf(end)} in ${name} is not a range`);
+  if (!isRange(range)) {
+    fail(`edit range ${textOf(range.start)}-${textOf(range.end)} in ${name} is not a range`);
   }
+  const { start, end } = range;
   if (end > textOf(snapshot.read(name)).length) {
     fail(`edit range ${String(start)}-${String(end)} is past the end of ${name}`);
   }
