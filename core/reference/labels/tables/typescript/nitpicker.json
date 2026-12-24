@@ -204,6 +204,7 @@
   "eslint/nitpicker/no-undefined-orm-filter": ["tests", "bug"],
   "eslint/nitpicker/no-fixed-port-in-tests": ["tests", "reliability"],
   "eslint/nitpicker/no-unhandled-request-passthrough": ["tests", "reliability"],
+  "eslint/nitpicker/no-moving-image-in-tests": ["tests", "reliability"],
   "eslint/nitpicker/no-listing-order-in-assertions": ["tests", "reliability"],
   "eslint/nitpicker/no-wall-clock-bound-in-tests": ["tests", "reliability"],
   "eslint/nitpicker/no-uncleared-timeout": ["bug", "reliability"],

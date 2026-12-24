@@ -155,6 +155,7 @@ no-mocking-subject-under-test	eslint/nitpicker/no-mocking-subject-under-test	Pre
 no-module-level-let	eslint/nitpicker/no-module-level-let	Ban module-level let, which is hidden mutable module state.
 no-module-level-mutable-state	eslint/nitpicker/no-module-level-mutable-state	Disallow module-level collections and objects that the module mutates.
 no-multiple-collection-joins	eslint/nitpicker/no-multiple-collection-joins	Disallow joining two or more to-many relations into one query (TypeORM relations and joins, Sequelize include, MikroORM joined populate).
+no-moving-image-in-tests	eslint/nitpicker/no-moving-image-in-tests	Pin the version of a container image that a test starts.
 no-mutating-method-in-domain	eslint/nitpicker/no-mutating-method-in-domain	Disallow mutating methods of arrays, Set, Map, Date, typed arrays, Buffer and URLSearchParams in domain code.
 no-nan-only-check	eslint/nitpicker/no-nan-only-check	Check a parsed or computed number with isFinite, not only isNaN.
 no-negative-count	eslint/nitpicker/no-negative-count	Do not pass a subtraction to repeat or Array without a non-negative guard.

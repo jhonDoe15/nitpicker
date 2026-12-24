@@ -45,6 +45,8 @@ Part of the [nitpicker-javascript](../SKILL.md) skill. Write these forms from th
   (`nitpicker/no-fixed-port-in-tests`).
 - Listen with `server.listen({ onUnhandledRequest: 'error' })` on an MSW server, so a request no handler
   matches fails the test instead of reaching the network (`nitpicker/no-unhandled-request-passthrough`).
+- Start a test container from a fixed version, `new PostgreSqlContainer('postgres:17.2')`, never an
+  untagged or `:latest` image (`nitpicker/no-moving-image-in-tests`).
 - Sort directory listings and glob results before an ordered comparison
   (`expect(readdirSync(dir).sort()).toEqual([...])`): `nitpicker/no-listing-order-in-assertions`.
 - Do not assert a limit below one second on measured time, upper or lower
