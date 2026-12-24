@@ -15,7 +15,11 @@ fn is_written(scope: &Scope, name: Node) -> bool {
 fn parameter_index(scope: &Scope, helper: Node, directory: Option<Node>) -> Option<usize> {
     let directory = directory.filter(|directory| directory.is("Identifier") && !is_written(scope, *directory))?;
     let declared = scope.scopes.defs(variable_of(scope.scopes, directory)?).first()?.name;
-    helper.list("params").into_iter().position(|parameter| parameter == Some(declared))
+    let parameters = helper.list("params");
+    if parameters.first().copied().flatten().and_then(|first| first.name()).as_deref() == Some("this") {
+        return None;
+    }
+    parameters.into_iter().position(|parameter| parameter == Some(declared))
 }
 
 pub fn helper_directory<'s>(scope: &Scope<'_, '_, 's>, call: Node<'s>, directory_of: impl Fn(Node<'s>) -> Option<Node<'s>>) -> Option<Node<'s>> {

@@ -1,8 +1,13 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { nameOf, variableNamed } from '../../typed/node-views.mts';
-import { unwrapOf } from '../../typed/syntax-views.mts';
 import { importedCalleeName, type ModuleBindings } from '../subprocess-calls.mts';
-import { helperDirectory, isEmptyArray } from './listing/helper-listings.mts';
+import {
+  helperDirectory,
+  inner,
+  isEmptyArray,
+  throughHelpers,
+  type DirectoryOf,
+} from './listing/helper-listings.mts';
 import {
   hasUnsafeObjectReferences,
   isFsListing,
@@ -38,19 +43,7 @@ const ITERATING_METHODS = new Set([
   'findLast',
 ]);
 const MAX_STEPS = 20;
-const MAX_HELPERS = 3;
-const WRAPPER_KINDS = [
-  AST_NODE_TYPES.AwaitExpression,
-  AST_NODE_TYPES.TSAsExpression,
-  AST_NODE_TYPES.TSNonNullExpression,
-  AST_NODE_TYPES.TSSatisfiesExpression,
-  AST_NODE_TYPES.ChainExpression,
-];
 const ENTRY_DIRECTORIES = new Set(['parentPath', 'path']);
-
-function inner(expression: TSESTree.Node): TSESTree.Node {
-  return unwrapOf(expression, WRAPPER_KINDS);
-}
 
 function singleBinding(
   sourceCode: ListingScope['sourceCode'],
@@ -102,7 +95,7 @@ function identifierStep(scope: Scope, node: TSESTree.Identifier): Step {
   return { next: awaited ?? singleBinding(scope.sourceCode, node) };
 }
 
-function callStep(scope: Scope, node: TSESTree.CallExpression, helpers: number): Step {
+function callStep(scope: Scope, node: TSESTree.CallExpression, inHelper: DirectoryOf): Step {
   const listing = importedCalleeName(node.callee, scope.fs);
   if (
     listing !== undefined &&
@@ -113,12 +106,8 @@ function callStep(scope: Scope, node: TSESTree.CallExpression, helpers: number):
     return { directory: node.arguments[0] };
   }
   const { callee } = node;
-  if (callee.type === AST_NODE_TYPES.Identifier && helpers < MAX_HELPERS) {
-    return {
-      directory: helperDirectory(scope, node, (listing) =>
-        listedDirectoryOf(scope, listing, helpers + 1),
-      ),
-    };
+  if (callee.type === AST_NODE_TYPES.Identifier) {
+    return { directory: helperDirectory(scope, node, inHelper) };
   }
   if (callee.type !== AST_NODE_TYPES.MemberExpression || callee.computed) {
     return {};
@@ -135,7 +124,7 @@ function callStep(scope: Scope, node: TSESTree.CallExpression, helpers: number):
   return { next: safeCallback ? callee.object : undefined };
 }
 
-function listingStep(scope: Scope, expression: TSESTree.Node, helpers: number): Step {
+function listingStep(scope: Scope, expression: TSESTree.Node, inHelper: DirectoryOf): Step {
   const node = inner(expression);
   if (node.type === AST_NODE_TYPES.Identifier) {
     return identifierStep(scope, node);
@@ -143,26 +132,32 @@ function listingStep(scope: Scope, expression: TSESTree.Node, helpers: number): 
   if (node.type === AST_NODE_TYPES.ConditionalExpression) {
     return branchStep(node);
   }
-  return node.type === AST_NODE_TYPES.CallExpression ? callStep(scope, node, helpers) : {};
+  return node.type === AST_NODE_TYPES.CallExpression ? callStep(scope, node, inHelper) : {};
 }
 
-function listedDirectoryOf(
+function followedDirectory(
   scope: Scope,
   expression: TSESTree.Node,
-  helpers = 0,
+  inHelper: DirectoryOf,
 ): TSESTree.Node | undefined {
   const chain = [expression];
   for (const current of chain) {
     if (chain.length > MAX_STEPS) {
       return undefined;
     }
-    const { directory, next } = listingStep(scope, current, helpers);
+    const { directory, next } = listingStep(scope, current, inHelper);
     if (next === undefined) {
       return directory;
     }
     chain.push(next);
   }
   return undefined;
+}
+
+function listedDirectoryOf(scope: Scope, expression: TSESTree.Node): TSESTree.Node | undefined {
+  return throughHelpers((listing, inHelper) => followedDirectory(scope, listing, inHelper))(
+    expression,
+  );
 }
 
 function iteratedCollection(definition: TSESLint.Scope.Definition): TSESTree.Node | undefined {

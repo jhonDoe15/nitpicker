@@ -1,9 +1,26 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { returnedValues } from '../../../async/operations/race-operations.mts';
 import { findVariable, isFunctionNode, resolveFunction } from '../../constant-resolution.mts';
+import { nameOf } from '../../../typed/node-views.mts';
+import { unwrapOf } from '../../../typed/syntax-views.mts';
 import type { ListingScope } from '../listed-entry-sources.mts';
 
-type DirectoryOf = (listing: TSESTree.Node) => TSESTree.Node | undefined;
+export type DirectoryOf = (listing: TSESTree.Node) => TSESTree.Node | undefined;
+type Follow = (listing: TSESTree.Node, inHelper: DirectoryOf) => TSESTree.Node | undefined;
+
+const MAX_HELPERS = 3;
+
+const WRAPPER_KINDS = [
+  AST_NODE_TYPES.AwaitExpression,
+  AST_NODE_TYPES.TSAsExpression,
+  AST_NODE_TYPES.TSNonNullExpression,
+  AST_NODE_TYPES.TSSatisfiesExpression,
+  AST_NODE_TYPES.ChainExpression,
+];
+
+export function inner(expression: TSESTree.Node): TSESTree.Node {
+  return unwrapOf(expression, WRAPPER_KINDS);
+}
 
 export function isEmptyArray(node: TSESTree.Node): boolean {
   return node.type === AST_NODE_TYPES.ArrayExpression && node.elements.length === 0;
@@ -21,7 +38,11 @@ function parameterIndex(
   parameters: readonly TSESTree.Node[],
   directory: TSESTree.Node | undefined,
 ): number {
-  if (directory?.type !== AST_NODE_TYPES.Identifier || isWritten(scope, directory)) {
+  if (
+    directory?.type !== AST_NODE_TYPES.Identifier ||
+    nameOf(parameters[0]) === 'this' ||
+    isWritten(scope, directory)
+  ) {
     return -1;
   }
   const declared = findVariable(scope, directory, directory.name)?.defs[0]?.name;
@@ -54,4 +75,12 @@ export function helperDirectory(
     given.every((argument) => argument.type !== AST_NODE_TYPES.SpreadElement)
     ? given[index]
     : undefined;
+}
+
+export function throughHelpers(follow: Follow): DirectoryOf {
+  const levels = Array.from({ length: MAX_HELPERS + 1 });
+  return levels.reduce<DirectoryOf>(
+    (inHelper) => (listing) => follow(listing, inHelper),
+    () => undefined,
+  );
 }
