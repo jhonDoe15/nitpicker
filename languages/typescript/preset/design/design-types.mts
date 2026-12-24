@@ -92,6 +92,7 @@ export type TypeFact = {
   fields?: readonly { name: string }[];
   supertypes?: readonly string[];
   cases?: readonly string[];
+  adorned?: true;
   references?: readonly string[];
   published?: true;
 };

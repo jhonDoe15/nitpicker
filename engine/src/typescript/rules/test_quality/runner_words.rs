@@ -7,7 +7,7 @@ const VITEST: &[(&str, &str)] = &[
     ("shared-setup-hook", "beforeAll"),
     ("poll-instead", "vi.waitFor / expect.poll"),
     ("whole-output", "`toEqual` or `toBe`"),
-    ("fragment-forms", "`toContain`, or `toMatch` with a pattern that is not anchored `^...$`"),
+    ("fragment-forms", "`toContain`, or `toMatch` with a pattern that is not anchored `^...$` or has the `m` flag"),
     ("whole-value", "`toEqual`"),
     ("partial-forms", "`toMatchObject`, `expect.objectContaining`, `expect.stringContaining`, `expect.arrayContaining`"),
     ("varied-field", "Use `expect.any(Type)` for a field that varies."),

@@ -1,0 +1,33 @@
+diff --git a/src/main/java/se/citerus/dddsample/application/CargoDirectory.java b/src/main/java/se/citerus/dddsample/application/CargoDirectory.java
+new file mode 100644
+index 0000000..ed69f38
+--- /dev/null
++++ b/src/main/java/se/citerus/dddsample/application/CargoDirectory.java
+@@ -0,0 +1,27 @@
++package se.citerus.dddsample.application;
++
++import java.util.List;
++import se.citerus.dddsample.domain.model.cargo.Cargo;
++import se.citerus.dddsample.domain.model.cargo.CargoRepository;
++import se.citerus.dddsample.domain.model.cargo.TrackingId;
++
++public class CargoDirectory {
++
++  private final CargoRepository cargoRepository;
++
++  public CargoDirectory(CargoRepository cargoRepository) {
++    this.cargoRepository = cargoRepository;
++  }
++
++  public Cargo find(TrackingId trackingId) {
++    return cargoRepository.find(trackingId);
++  }
++
++  public List<Cargo> getAll() {
++    return cargoRepository.getAll();
++  }
++
++  public void store(Cargo cargo) {
++    cargoRepository.store(cargo);
++  }
++}

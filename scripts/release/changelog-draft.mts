@@ -54,10 +54,10 @@ function pullRequestOf(
       .split('\n')
       .map((line) => line.trim())
       .find((line) => line !== '');
-    return { number: Number(merge[1]), title: title ?? merge[2] ?? '' };
+    return { number: Number(merge[1]), title: title ?? String(merge[2]) };
   }
   const squash = SQUASH_SUBJECT.exec(subject);
-  return squash ? { number: Number(squash[2]), title: squash[1] ?? '' } : undefined;
+  return squash ? { number: Number(squash[2]), title: String(squash[1]) } : undefined;
 }
 
 export function parseMergeLog(log: string): MergedPullRequest[] {
@@ -173,19 +173,21 @@ export function draftEntries(
   return sections;
 }
 
+function rankOf(heading: string): number {
+  const rank = SECTION_ORDER.indexOf(heading);
+  return rank === -1 ? SECTION_ORDER.length : rank;
+}
+
 function renderSections(sections: ReadonlyMap<string, readonly string[]>): string[] {
-  const headings = [
-    ...SECTION_ORDER.filter((heading) => sections.has(heading)),
-    ...[...sections.keys()].filter((heading) => !SECTION_ORDER.includes(heading)),
-  ];
-  return headings
-    .filter((heading) => (sections.get(heading) ?? []).length > 0)
-    .flatMap((heading) => [`### ${heading}`, '', ...(sections.get(heading) ?? []), '']);
+  return [...sections]
+    .filter(([, lines]) => lines.length > 0)
+    .toSorted(([left], [right]) => rankOf(left) - rankOf(right))
+    .flatMap(([heading, lines]) => [`### ${heading}`, '', ...lines, '']);
 }
 
 function linkDefinitions(lines: readonly string[], version: string): string[] {
   const unreleased = lines.findIndex((line) => UNRELEASED_LINK.test(line));
-  const repository = UNRELEASED_LINK.exec(lines[unreleased] ?? '')?.[1];
+  const repository = UNRELEASED_LINK.exec(String(lines[unreleased]))?.[1];
   if (repository === undefined) {
     throw new Error('CHANGELOG.md has no [Unreleased] link definition to a compare URL.');
   }

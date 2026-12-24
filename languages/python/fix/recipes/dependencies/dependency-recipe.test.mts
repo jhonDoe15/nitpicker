@@ -175,3 +175,55 @@ describe('pythonDependenciesRecipe', () => {
     ).toEqual([]);
   });
 });
+
+describe('pythonDependenciesRecipe with poetry tables and findings it cannot fix', () => {
+  const POETRY_TEXT = [
+    '[tool.poetry.dependencies]',
+    'flask = "1"',
+    '[tool.poetry.group.dev.dependencies]',
+    'mock = "2"',
+    '',
+  ].join('\n');
+
+  it('removes an unused table entry and moves a development one', () => {
+    const planned = plan(
+      [
+        finding('unused-dependency', 'unused:flask'),
+        finding('no-dev-dependency-in-production', 'dev-only:mock'),
+      ],
+      { text: POETRY_TEXT },
+    );
+
+    expect(result(POETRY_TEXT, planned)).toBe(
+      '[tool.poetry.dependencies]\nmock = "2"\n[tool.poetry.group.dev.dependencies]\n',
+    );
+  });
+
+  it.each([
+    [
+      finding('no-dev-dependency-in-production', 'dev-only:absent'),
+      '--fix could not fix no-dev-dependency-in-production for absent: pyproject.toml does not hold it as a development dependency it can move',
+    ],
+    [
+      finding('unused-dependency', 'unused:absent'),
+      '--fix could not fix unused-dependency for absent: pyproject.toml does not declare it as a project dependency',
+    ],
+    [
+      finding('other-rule', 'absent'),
+      '--fix could not fix other-rule for absent: its rule has no fixer',
+    ],
+  ])('notes why %j is left', (problem, note) => {
+    expect(plan([problem], { text: POETRY_TEXT })).toEqual({ fixes: [], notes: [note] });
+  });
+
+  it('notes a manifest that has no list for a new dependency', () => {
+    const planned = plan([finding('unlisted-dependency', 'unlisted:x')], {
+      text: '[tool.other]\n',
+      versions: { x: '1' },
+    });
+
+    expect(planned.notes).toEqual([
+      '--fix could not fix unlisted-dependency for x: pyproject.toml has no dependency list to add it to',
+    ]);
+  });
+});

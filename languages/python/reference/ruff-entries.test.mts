@@ -40,3 +40,14 @@ describe('isOlderVersion', () => {
     expect(isOlderVersion('0.16', '0.16.1')).toBe(true);
   });
 });
+
+describe('isOlderVersion with versions of different lengths', () => {
+  it.each([
+    ['1.0.1', '1.0', false],
+    ['1.0', '1.0.1', true],
+    ['1.2', '1.1.5', false],
+    ['1.0.0', '1.1', true],
+  ])('compares %s with %s', (left, right, older) => {
+    expect(isOlderVersion(left, right)).toBe(older);
+  });
+});
