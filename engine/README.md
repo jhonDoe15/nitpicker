@@ -908,7 +908,8 @@ Each class path entry (a class folder, jar or jmod, the JDK's `lib/modules`, `ct
 keyed by its canonical path, size and modification time, and each of its class files is read, parsed and scanned
 once, for all the requests that name the entry (`src/java/types/entries.rs`). Each request still builds its own index
 over those listings in the order of its own class path and module path, so two requests whose class paths hold the
-same class in a different order each find their own copy, and the SpotBugs view, the ancestor and nullness caches
+same class in a different order each find their own copy. The JDK's class names are indexed once for the process and
+looked up after the request's own (`src/java/types/class_names.rs`). The SpotBugs view, the ancestor and nullness caches
 stay per request. An entry is dropped after the last request that names it; the JDK's entries stay until the process
 ends. Each request runs on a worker pool of its own, so nothing a request's workers kept on their threads reaches the
 next request. On stderr, the last line gives the store's totals: entries listed, listings reused, entries dropped and
