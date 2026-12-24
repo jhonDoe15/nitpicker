@@ -2195,6 +2195,50 @@
       "additionalProperties": false,
       "description": "`spring-arch`: the Spring architecture rows of the classes."
     },
+    "build-index": {
+      "type": "object",
+      "required": ["schemaVersion", "engine", "command", "handBacks", "findings", "modules", "nameBytes"],
+      "properties": {
+        "schemaVersion": {
+          "const": 1,
+          "description": "Raised when a field changes meaning or goes away; new optional fields do not raise it."
+        },
+        "engine": { "$ref": "#/definitions/engine" },
+        "command": { "const": "build-index" },
+        "handBacks": { "type": "array", "maxItems": 0 },
+        "findings": { "type": "array", "maxItems": 0 },
+        "modules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "unknown", "problems", "types", "members", "references", "bytes"],
+            "properties": {
+              "id": { "type": "string" },
+              "unknown": { "type": ["string", "null"], "description": "Why its symbols cannot be answered." },
+              "problems": { "type": "array", "items": { "type": "string" } },
+              "types": { "type": "integer" },
+              "members": { "type": "integer" },
+              "references": { "type": "integer" },
+              "bytes": {
+                "type": "object",
+                "required": ["types", "members", "references", "named"],
+                "properties": {
+                  "types": { "type": "integer" },
+                  "members": { "type": "integer" },
+                  "references": { "type": "integer" },
+                  "named": { "type": "integer" }
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "nameBytes": { "type": "integer" }
+      },
+      "additionalProperties": false,
+      "description": "The report a build session writes for `finish`: the counters of the build index."
+    },
     "java-module": {
       "type": "object",
       "required": ["schemaVersion", "engine", "command", "handBacks", "families"],

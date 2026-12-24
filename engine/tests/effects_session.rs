@@ -317,3 +317,20 @@ fn an_entry_that_changes_between_requests_is_read_again() {
     command(&wanted, std::slice::from_ref(&changing), &[]);
     assert_same(&wanted, &found, &["changing"]);
 }
+
+#[test]
+fn a_unit_that_waits_for_another_outlasts_the_idle_time() {
+    let folder = work("patience");
+    let modules = homes();
+    let consumer = modules.iter().find(|module| !module["needs"].as_array().expect("needs").is_empty()).expect("one");
+    let inbox = folder.join("inbox");
+    let mut command = engine();
+    let mut child = command.args(["session", "--idle-seconds", "1", "--inbox"]).arg(&inbox).spawn().expect("starts");
+    waits(|| inbox.join("session.json").is_file(), "session.json");
+    let sent = Instant::now();
+    send(&inbox, consumer, &folder.join("found"));
+    let id = consumer["id"].as_str().expect("id");
+    assert_eq!(answer(&inbox, id)["status"], "done");
+    assert!(sent.elapsed() >= Duration::from_secs(5), "given up after {:?}", sent.elapsed());
+    assert!(child.wait().expect("ends").success());
+}
