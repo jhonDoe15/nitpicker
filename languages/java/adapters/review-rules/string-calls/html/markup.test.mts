@@ -86,7 +86,7 @@ describe('Java HTML strings', () => {
     expect(usage('String.format("%s --title=<title> --form <form>", name)')).toEqual([]);
     expect(usage('"--label <label> <b>" + name + "</b>"')).toEqual([4]);
     expect(kotlin('fun usage(name: String) = "$name --label <label>"')).toEqual([]);
-    expect(kotlin('fun usage(name: String) = "<label>$name</label>"')).not.toEqual([]);
+    expect(kotlin('fun usage(name: String) = "<label>$name</label>"')).toEqual([3]);
   });
 });
 
