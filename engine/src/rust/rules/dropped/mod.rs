@@ -2,8 +2,10 @@
 //! may not have happened. Calls of `std` and `tokio` are judged in the file; calls of the project's own functions once
 //! every file is read, by whether the function returns a `Result`. It also marks, as `_QuietErrorDrop`, the `let _ =`
 //! that lose nothing, so the preset does not report them through clippy.
+mod branches;
 mod form;
 mod project;
+mod sends;
 mod sinks;
 mod types;
 
@@ -22,6 +24,8 @@ const QUIET: &str = "_QuietErrorDrop";
 struct Waiting {
     finding: Finding,
     target: Target,
+    /// Reported when the function only sends, to keep clippy quiet; otherwise when it can fail.
+    quiet: bool,
 }
 
 #[derive(Default)]
@@ -70,7 +74,11 @@ impl FileRule for SilentErrorDrop {
             } else if let Some(target) = project::target(&view, &types, call, &dropped) {
                 let mut found = Vec::new();
                 report(&view, dropped.at, ID, message(&target.name), &mut found);
+                if view.kind(dropped.at) == "let_declaration" {
+                    report(&view, dropped.at, QUIET, "nothing is lost here".to_string(), &mut found);
+                }
                 waiting.extend(found.into_iter().map(|finding| Waiting {
+                    quiet: finding.rule == QUIET,
                     finding,
                     target: target.clone(),
                 }));
@@ -88,12 +96,15 @@ impl FileRule for SilentErrorDrop {
             .lock()
             .map(|mut facts| std::mem::take(&mut *facts))
             .unwrap_or_default();
-        let fails = |waiting: &Waiting| facts.definitions.fails(&waiting.target);
+        let holds = |waiting: &Waiting| match waiting.quiet {
+            true => facts.definitions.only_sends(&waiting.target),
+            false => facts.definitions.fails(&waiting.target),
+        };
         out.extend(
             facts
                 .waiting
                 .iter()
-                .filter(|waiting| fails(waiting))
+                .filter(|waiting| holds(waiting))
                 .map(|waiting| waiting.finding.clone()),
         );
     }

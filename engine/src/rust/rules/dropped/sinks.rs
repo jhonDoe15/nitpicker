@@ -1,5 +1,6 @@
 //! The calls of `std` and `tokio` the rule knows, the places where a dropped error tells nothing, and the types both
 //! are read from.
+use super::branches::told;
 use super::types::{Kind, Types, path, standard};
 use crate::rust::rules::support::{View, arguments, callee, in_test, outer_function, receiver};
 
@@ -96,7 +97,28 @@ fn returns_error(view: &View, node: u32) -> bool {
         .any(|start| text.starts_with(start))
 }
 
-/// Whether a node sits in a block that goes on to return another error, or in `Drop`, which can return none.
+/// Whether a closure is what a panic hook runs, which can return nothing.
+fn hooked(view: &View, closure: u32) -> bool {
+    let mut at = closure;
+    while let Some(call) = view
+        .parent(at)
+        .filter(|list| view.kind(*list) == "arguments")
+        .and_then(|list| view.parent(list))
+    {
+        let function = view.field(call, "function");
+        if function
+            .and_then(|function| path(view, function))
+            .is_some_and(|path| path == "std::panic::set_hook")
+        {
+            return true;
+        }
+        at = call;
+    }
+    false
+}
+
+/// Whether a dropped error has no place to go: in `Drop` or a panic hook, which can return none, in a block that goes
+/// on to return another error, or after the failure that led there was logged.
 fn nowhere_to_go(view: &View, node: u32) -> bool {
     let dropping = outer_function(view, node).is_some_and(|function| {
         let holder = view.parent(function).and_then(|list| view.parent(list));
@@ -113,6 +135,9 @@ fn nowhere_to_go(view: &View, node: u32) -> bool {
     }
     let mut at = node;
     while let Some(holder) = view.parent(at) {
+        if view.kind(holder) == "closure_expression" && hooked(view, holder) {
+            return true;
+        }
         if matches!(
             view.kind(holder),
             "function_item" | "closure_expression" | "async_block"
@@ -123,6 +148,9 @@ fn nowhere_to_go(view: &View, node: u32) -> bool {
             let siblings = view.children(holder);
             let from = siblings.iter().position(|sibling| *sibling == at).unwrap_or_default();
             if siblings.iter().skip(from + 1).any(|later| returns_error(view, *later)) {
+                return true;
+            }
+            if told(view, holder, from) {
                 return true;
             }
         }

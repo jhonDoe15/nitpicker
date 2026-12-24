@@ -1,9 +1,10 @@
 //! What the file says about the types of the values the rule judges, and the paths of the functions it calls.
 use crate::rust::bindings::{Hint, Typer, head};
 use crate::rust::rules::crates::resolved;
-use crate::rust::rules::support::{View, callee, receiver};
+use crate::rust::rules::support::{View, arguments, callee, receiver};
 
 const OPENING: &[&str] = &["open", "create", "create_new"];
+const BUFFERS: &[&str] = &["io::BufWriter", "io::LineWriter"];
 const ROOTS: &[&str] = &["std", "tokio"];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -78,7 +79,12 @@ impl<'v, 'f> Types<'v, 'f> {
         if depth > 8 {
             return None;
         }
-        if let Some(found) = self.of_value(node).as_deref().and_then(standard) {
+        let written = self.of_value(node);
+        if let Some(found) = written
+            .as_deref()
+            .and_then(standard)
+            .filter(|found| !BUFFERS.contains(&found.0))
+        {
             let kind = match found.0 {
                 "fs::File" => Some(Kind::File),
                 "process::Command" => Some(Kind::Command),
@@ -105,6 +111,15 @@ impl<'v, 'f> Types<'v, 'f> {
                 let (rest, tokio) = standard(&path)?;
                 if rest == "process::Command::new" {
                     return Some((Kind::Command, tokio));
+                }
+                if let Some(buffered) = rest.rsplit_once("::").filter(|(of, _)| BUFFERS.contains(of)) {
+                    let given = arguments(view, node);
+                    let inner = match buffered.1 {
+                        "new" => given.first(),
+                        "with_capacity" => given.get(1),
+                        _ => None,
+                    };
+                    return self.kind(*inner?, depth + 1);
                 }
                 rest.strip_prefix("fs::File::")
                     .filter(|name| OPENING.contains(name))

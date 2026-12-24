@@ -1,5 +1,6 @@
 //! The project's own functions by the path the crate model gives them, and the calls of them whose result is dropped.
 use super::form::Dropped;
+use super::sends::only_sends;
 use super::types::Types;
 use crate::rust::bindings::is_async;
 use crate::rust::crates::module_name;
@@ -30,6 +31,8 @@ pub struct Target {
 #[derive(Clone, Copy)]
 struct Returns {
     fails: bool,
+    /// Its only failure is that nobody receives what it sends.
+    only_sends: bool,
     asynchronous: bool,
 }
 
@@ -41,6 +44,7 @@ impl Definitions {
     fn add(&mut self, path: String, returns: Returns) {
         let known = self.0.entry(path).or_insert(returns);
         known.fails &= returns.fails;
+        known.only_sends &= returns.only_sends;
     }
 
     pub fn extend(&mut self, other: Definitions) {
@@ -49,10 +53,19 @@ impl Definitions {
         }
     }
 
-    pub fn fails(&self, target: &Target) -> bool {
+    fn of(&self, target: &Target) -> Option<&Returns> {
         self.0
             .get(&target.path)
-            .is_some_and(|returns| returns.fails && (target.spawned || returns.asynchronous == target.awaited))
+            .filter(|returns| target.spawned || returns.asynchronous == target.awaited)
+    }
+
+    pub fn fails(&self, target: &Target) -> bool {
+        self.of(target)
+            .is_some_and(|returns| returns.fails && !returns.only_sends)
+    }
+
+    pub fn only_sends(&self, target: &Target) -> bool {
+        self.of(target).is_some_and(|returns| returns.only_sends)
     }
 }
 
@@ -121,6 +134,7 @@ pub fn definitions(view: &View, types: &Types) -> Definitions {
             format!("{under}::{name}"),
             Returns {
                 fails: returns,
+                only_sends: returns && only_sends(view, types, node),
                 asynchronous: is_async(view, node),
             },
         );
@@ -137,7 +151,9 @@ pub fn target(view: &View, types: &Types, call: u32, dropped: &Dropped) -> Optio
     let function = view.field(call, "function")?;
     let written = view.text(function);
     let path = match receiver(view, call) {
-        Some(value) if view.kind(value) == "self" => format!("{}::{name}", owner(view, types, call)?),
+        Some(value) if view.kind(value) == "self" => {
+            format!("{}::{name}", owner(view, types, call)?)
+        }
         Some(value) => format!("{}::{name}", types.of_value(value)?),
         None => match written.strip_prefix("Self::") {
             Some(rest) => format!("{}::{rest}", owner(view, types, call)?),

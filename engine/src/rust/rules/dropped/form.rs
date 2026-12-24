@@ -1,4 +1,5 @@
 //! How the result of a call is thrown away, followed from the call up through the methods that hand it on.
+use super::branches::{empty, idle_if, idle_let, silent_arm};
 use crate::rust::rules::support::{View, arguments, callee, outer_function, receiver};
 
 /// Methods that hand the result on: what becomes of it is decided further up.
@@ -35,14 +36,6 @@ fn statement(view: &View, node: u32) -> u32 {
     view.parent(node)
         .filter(|holder| view.kind(*holder) == "expression_statement")
         .unwrap_or(node)
-}
-
-fn empty(view: &View, node: u32) -> bool {
-    match view.kind(node) {
-        "block" => view.children(node).is_empty(),
-        "unit_expression" => true,
-        _ => false,
-    }
 }
 
 fn closure_body(view: &View, call: u32) -> Option<u32> {
@@ -119,47 +112,6 @@ fn let_go(view: &View, value: u32) -> Option<u32> {
     }
 }
 
-/// The arm of a `match` that takes every error is empty.
-fn silent_arm(view: &View, matched: u32) -> bool {
-    let Some(block) = view.field(matched, "body") else {
-        return false;
-    };
-    let arms: Vec<u32> = view
-        .children(block)
-        .iter()
-        .copied()
-        .filter(|arm| view.kind(*arm) == "match_arm")
-        .collect();
-    let pattern = |arm: u32| {
-        view.field(arm, "pattern")
-            .map(|pattern| view.text(pattern).split_whitespace().collect::<String>())
-            .unwrap_or_default()
-    };
-    let succeeds = arms.iter().any(|arm| pattern(*arm).starts_with("Ok("));
-    succeeds
-        && arms.iter().any(|arm| {
-            let written = pattern(*arm);
-            let all = written == "_"
-                || written
-                    .strip_prefix("Err(")
-                    .and_then(|rest| rest.strip_suffix(')'))
-                    .is_some_and(|name| name.starts_with('_') || name == "..");
-            all && view.field(*arm, "value").is_some_and(|value| empty(view, value))
-        })
-}
-
-/// An `if` that does nothing with the failure it tests for.
-fn idle_if(view: &View, condition: u32) -> Option<u32> {
-    let holder = view
-        .parent(condition)
-        .filter(|holder| view.kind(*holder) == "if_expression")?;
-    let idle = view
-        .field(holder, "consequence")
-        .is_some_and(|block| empty(view, block))
-        && view.field(holder, "alternative").is_none();
-    idle.then(|| statement(view, holder))
-}
-
 /// The call that spawns a task nobody keeps, when `node` is what it is given.
 fn spawn_of(view: &View, node: u32) -> Option<u32> {
     let list = view.parent(node).filter(|list| view.kind(*list) == "arguments")?;
@@ -231,9 +183,13 @@ pub fn dropped(view: &View, call: u32) -> Option<Dropped> {
                     "unwrap_or_default" => discarded = true,
                     "unwrap_or_else" if body.is_some_and(|body| empty(view, body)) => discarded = true,
                     "is_err" => return idle_if(view, method).and_then(|at| found(at, awaited)),
-                    "or_else" if answers_success(view, method) => return found(statement(view, method), awaited),
+                    "or_else" if answers_success(view, method) => {
+                        return found(statement(view, method), awaited);
+                    }
                     _ if !HANDING.contains(&name) => return None,
-                    _ if TELLING.contains(&name) && body.is_some_and(|body| tells(view, body)) => return None,
+                    _ if TELLING.contains(&name) && body.is_some_and(|body| tells(view, body)) => {
+                        return None;
+                    }
                     _ => discarded |= name == "ok",
                 }
                 at = method;
@@ -254,16 +210,7 @@ pub fn dropped(view: &View, call: u32) -> Option<Dropped> {
                 });
             }
             "let_condition" if view.field(holder, "value") == Some(at) => {
-                let pattern: String = view
-                    .field(holder, "pattern")
-                    .map(|pattern| view.text(pattern).split_whitespace().collect())
-                    .unwrap_or_default();
-                let unnamed = pattern
-                    .strip_prefix("Err(")
-                    .is_some_and(|rest| rest.starts_with('_') || rest.starts_with(".."));
-                return idle_if(view, holder)
-                    .filter(|_| unnamed)
-                    .and_then(|at| found(at, awaited));
+                return idle_let(view, holder).and_then(|at| found(at, awaited));
             }
             _ => {
                 if let Some(at) = let_go(view, at) {
