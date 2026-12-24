@@ -90,22 +90,27 @@ function taintSources(scope: Scope, expression: Node): readonly Node[] {
   return operandSources(expression);
 }
 
+type Traced = { readonly node: Node; readonly dotFreeIsSafe: boolean };
+
+function tracedSources(scope: Scope, { node, dotFreeIsSafe }: Traced): Traced[] {
+  if (dotFreeIsSafe && removesEveryDot(node)) {
+    return [];
+  }
+  const transforms =
+    node.type === AST_NODE_TYPES.CallExpression || node.type === AST_NODE_TYPES.MemberExpression;
+  const next = dotFreeIsSafe && !transforms && !dotsSurround(node);
+  return taintSources(scope, node).map((source) => ({ node: source, dotFreeIsSafe: next }));
+}
+
 export function isTainted(scope: Scope, expression: Node, dotFreeIsSafe: boolean): boolean {
-  const pending = [{ node: expression, dotFreeIsSafe }];
+  const pending: Traced[] = [{ node: expression, dotFreeIsSafe }];
   for (const current of pending) {
     const { node } = current;
     if (node.type === AST_NODE_TYPES.Identifier && isParameter(scope.sourceCode, node)) {
       return true;
     }
-    if (pending.length < MAX_TAINT_STEPS && !(current.dotFreeIsSafe && removesEveryDot(node))) {
-      const transforms =
-        node.type === AST_NODE_TYPES.CallExpression ||
-        node.type === AST_NODE_TYPES.MemberExpression;
-      const next = current.dotFreeIsSafe && !transforms && !dotsSurround(node);
-      appendAll(
-        pending,
-        taintSources(scope, node).map((source) => ({ node: source, dotFreeIsSafe: next })),
-      );
+    if (pending.length < MAX_TAINT_STEPS) {
+      appendAll(pending, tracedSources(scope, current));
     }
   }
   return false;

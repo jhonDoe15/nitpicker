@@ -6,6 +6,7 @@ mod engine;
 mod git_commands;
 mod helpers;
 mod java;
+mod members;
 mod migrations;
 mod mirrored;
 mod mocked;
@@ -70,6 +71,7 @@ fn run(command: &str, rest: &[String]) {
         "stated-values" => stated::run(rest),
         "list-item-fetch" => typescript::row_fetches::run(rest),
         "undefined-client-env" => typescript::client_env::run(rest),
+        "server-action-without-auth" => typescript::server_actions::run(rest),
         "stale-prop-copy" => typescript::stale_copy::run(rest),
         "lossy-json-type" => typescript::lossy_json::run(rest),
         "skipped-request-validation" => typescript::request_rules::run(rest),
@@ -98,6 +100,7 @@ fn run(command: &str, rest: &[String]) {
         "call-sites" => context::calls::command::run(rest),
         "context" => context::command::run(rest),
         "migrations" => migrations::run(rest),
+        "new-members" => members::run(rest),
         "mirrored-expectations" => mirrored::run(rest),
         "mock-assertions" => mocked::run(rest),
         "helpers" => helpers::command::run(rest),
@@ -114,6 +117,7 @@ fn run(command: &str, rest: &[String]) {
         "typescript-knip-unused-files" => typescript::knip::unused_files::run(rest),
         "typescript-knip-unused-exports" => typescript::knip::unused_exports::run(rest),
         "typescript-knip-dependencies" => typescript::knip::dependencies::run(rest),
+        "typescript-knip-report" => typescript::knip::report::run(rest),
         "typescript-knip-script-inputs" => typescript::knip::scripts::run_lines(),
         "typescript-knip-load" => typescript::knip::configs::load_lines(),
         "typescript-knip-picomatch" => typescript::knip::picomatch::run_lines(),

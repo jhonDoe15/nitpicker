@@ -52,9 +52,10 @@ describe('logTemplates', () => {
     ['a concatenated const val', 'log.info("Starting " + APP)'],
     ['a const val in a template', 'log.info("Starting $APP")'],
     ['a lowercase const val in a template', `log.info("Starting \${name}")`],
+    ['a const val of an object', `log.info("Starting \${Names.app}")`],
     ['an object constant', 'log.info("Starting " + Names.APP + " " + 2)'],
   ])('passes %s, a compile-time constant', (_name, line) => {
-    const source = `private const val APP = "orders"\nprivate const val name = "orders"\n${body([line])}`;
+    const source = `object Names { const val app = "a" }\nprivate const val APP = "orders"\nprivate const val name = "orders"\n${body([line])}`;
 
     expect(found(logTemplates, source)).toEqual([]);
   });

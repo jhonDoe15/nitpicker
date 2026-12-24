@@ -1,0 +1,458 @@
+{
+  "19961ca80582": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds proxy_metrics only at its definition."
+  },
+  "3949a1fa527e": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds all_mtls_unauthenticated only at its definition."
+  },
+  "7cc4ab9503b2": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds destination_tx_err only at its definition."
+  },
+  "59b6871bd5e4": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds destination_fail only at its definition."
+  },
+  "2a6fd00528a3": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds send_no_endpoints only at its definition."
+  },
+  "e956c5c20771": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds destination_add_none only at its definition."
+  },
+  "167e7eca9355": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds destination_remove_none only at its definition."
+  },
+  "0ba0bab7f715": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds expect_workload only at its definition."
+  },
+  "712b3a59bffe": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds inbound_http_client only at its definition."
+  },
+  "b9a204fb4df7": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds http_client only at its definition."
+  },
+  "dd38f9b590da": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds spawn_routes_default only at its definition."
+  },
+  "1d9bff789f01": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds config_mut only at its definition."
+  },
+  "5abd9575a40d": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds endpoint_builder only at its definition."
+  },
+  "693e6a3ad1cd": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds only_default only at its definition."
+  },
+  "6b0505bcc267": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds only_with_addr only at its definition."
+  },
+  "25412eaa9be6": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds no_destinations only at its definition."
+  },
+  "e2fefce5e4fe": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds no_profiles only at its definition."
+  },
+  "5ecc0b0b07fd": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds with_handle only at its definition."
+  },
+  "cd0293198214": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds no_profile only at its definition."
+  },
+  "0f6b216676f8": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds does_not_exist only at its definition."
+  },
+  "3cf100e07e8c": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds policy_tx only at its definition."
+  },
+  "2b410aaae268": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds map_reason only at its definition."
+  },
+  "1db8d7b593dd": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds try_from_ascii_str only at its definition."
+  },
+  "52c1ab71e857": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds ReadTimeoutError only at its definition."
+  },
+  "ae6ca4262ee9": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds insert_permanent only at its definition."
+  },
+  "00ce8b456c44": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds InvalidTrustRoots only at its definition."
+  },
+  "d9c64ad4e072": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds assert_bucket_at_least only at its definition."
+  },
+  "3e6c81209277": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds LostDaemon only at its definition."
+  },
+  "0dd1bd6726fd": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds BoxFutureService only at its definition."
+  },
+  "b93a32f32401": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds FromMakeServiceLayer only at its definition."
+  },
+  "2d297958cc61": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds protected_form only at its definition."
+  },
+  "6ca615a94df7": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds is_add only at its definition."
+  },
+  "52b6a60aa98a": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds is_unlinked only at its definition."
+  },
+  "a027d1cd29bb": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds can_be_used only at its definition."
+  },
+  "7636e885eb03": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds is_secure only at its definition."
+  },
+  "9702093196c5": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds new_proxied only at its definition."
+  },
+  "981715ae97c1": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds new_unproxied only at its definition."
+  },
+  "1b4872450fa7": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds into_unix only at its definition."
+  },
+  "56558f04c22d": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds as_net only at its definition."
+  },
+  "0fba2a900c70": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds as_unix only at its definition."
+  },
+  "1f1678e93360": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds is_unix only at its definition."
+  },
+  "21a1398311e4": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds unset_avatar_url only at its definition."
+  },
+  "1151c52c79b7": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds id_token_encrypted_response only at its definition."
+  },
+  "40aec82943b7": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds introspection_encrypted_response only at its definition."
+  },
+  "2cd44eb75bb5": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds CLIENT_SUPPORTED_AUTH_METHODS only at its definition."
+  },
+  "60bcc9f2842a": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds and_link_upstream only at its definition."
+  },
+  "74458a114cbd": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds static_asset only at its definition."
+  },
+  "91d281c11ecc": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds upstream_oauth_authorize only at its definition."
+  },
+  "939116664b3c": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds is_font only at its definition."
+  },
+  "367a320feaad": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds is_image only at its definition."
+  },
+  "72599dd48172": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds for_no_user only at its definition."
+  },
+  "9ec934365d08": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds is_locked only at its definition."
+  },
+  "2c0ed0107c96": {
+    "verdict": "debatable",
+    "reason": "A whole-word search at the pinned commit finds SYNAPSE_DATABASE_DRIVER_NAME_SQLITE3 only at its definition; it names the one database driver that is recognised and refused, so some would keep it as documentation."
+  },
+  "3f23baef5711": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds set_localpart only at its definition."
+  },
+  "654767a543eb": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds set_email only at its definition."
+  },
+  "4725b2af8fd5": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds set_form_state only at its definition."
+  },
+  "c1ce1f2156cc": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds new_v6 only at its definition."
+  },
+  "42e2187de0d8": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds compute_update_file_size only at its definition."
+  },
+  "8e285a34af0b": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds try_auto_paginate_sized only at its definition."
+  },
+  "b2586aff4124": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds auto_paginate_unsized only at its definition."
+  },
+  "a19921a1339f": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds with_id only at its definition."
+  },
+  "5de297ab960b": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds into_partition only at its definition."
+  },
+  "b5da7484c3e3": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds average_key_size only at its definition."
+  },
+  "196299fab693": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds recreate_json at its definition and at mod.rs:88, none of which uses it."
+  },
+  "8050e622396f": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds documents_batch_reader_from_objects only at its definition."
+  },
+  "26ab148b9f73": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds iter_metadata only at its definition."
+  },
+  "67bb1d00772d": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds is_geo only at its definition."
+  },
+  "77050ad4e710": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds localized_rule_with_index only at its definition."
+  },
+  "8668247b5134": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds FieldDocIdFacetIgnoreCodec only at its definition."
+  },
+  "0a0f00b2c6b3": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds user_defined_searchable_fields_ids only at its definition."
+  },
+  "0d729e8f3808": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds FastMap4 only at its definition."
+  },
+  "b6e4f4e387dc": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds SmallVec16 only at its definition."
+  },
+  "9591f1d5e29f": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds SmallVec32 only at its definition."
+  },
+  "271c7f6f1f78": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds SmallVec8 only at its definition."
+  },
+  "178f4425e8d4": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds path_proximity only at its definition."
+  },
+  "113165098f53": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds is_cached_prefix only at its definition."
+  },
+  "c536dc016aa7": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds remove_all_shards only at its definition."
+  },
+  "3939962d37f7": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds new_from_jsonlines only at its definition."
+  },
+  "1ffb4265d0f4": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds retry_tokenized only at its definition."
+  },
+  "6283736618c8": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds must_tokenize only at its definition."
+  },
+  "5b8b8f53ad20": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds from_single_embedding only at its definition."
+  },
+  "8dbd62e38944": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds from_inner only at its definition."
+  },
+  "93d39ba0f6e2": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds as_inner only at its definition."
+  },
+  "564354b05bde": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds embedder_mistakes only at its definition."
+  },
+  "beb3adf78219": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds into_list_of_changes only at its definition."
+  },
+  "00221d9ea186": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds retain_not_embedded_vectors only at its definition."
+  },
+  "03b11f63ecc3": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds CefSerializerError only at its definition."
+  },
+  "5a313cf74dc9": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds local_addr_ipv6 only at its definition."
+  },
+  "5c7fbb19312a": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds up_blocking only at its definition."
+  },
+  "33e2b66fadbf": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds with_custom_instrumentation only at its definition."
+  },
+  "1aa7399eb44c": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds run_single only at its definition."
+  },
+  "24cd6a563c8a": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds NO_LEGACY_KEY only at its definition."
+  },
+  "1a33e32958d3": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds table_is_timestamp only at its definition."
+  },
+  "70ec135e555c": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds agent_mut only at its definition."
+  },
+  "03af13aab6c1": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds chunk_mut only at its definition."
+  },
+  "78b23a18dcfa": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds is_meaning_duplicate only at its definition."
+  },
+  "0157fab04eba": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds into_sink only at its definition."
+  },
+  "86766d3b9cd8": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds bind_with_allowlist only at its definition."
+  },
+  "c584499e42b8": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds LEGACY_METADATA_KEYS only at its definition."
+  },
+  "61d208bda010": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds add_internal_config only at its definition."
+  },
+  "0f18f7c7fc02": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds allowed_event_data_types only at its definition."
+  },
+  "65e1b793c64a": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds as_dir only at its definition."
+  },
+  "938f7ffa70f2": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds weighted_size only at its definition."
+  },
+  "722e16f66ebd": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds sink_send_all only at its definition."
+  },
+  "2bf6965101f7": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds wait_for_tcp_duration only at its definition."
+  },
+  "0d86a55df2f4": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds blocking_lock at its definition and at controller.rs:27, none of which uses it."
+  },
+  "a12aa406a01c": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds unset_emails only at its definition."
+  },
+  "ab6d9ac1ef78": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds TokenRequest only at its definition."
+  },
+  "a0536cac0e62": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds request_object_encryption only at its definition."
+  },
+  "a9fc63320444": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds is_json only at its definition."
+  },
+  "e51760973f19": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds GelfSerializerError only at its definition."
+  },
+  "cc85decab0b5": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds wait_all_namespaces only at its definition."
+  },
+  "ecb7bd1c0314": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds run_and_assert_nonsending_sink_compliance only at its definition."
+  },
+  "ed7196d221b9": {
+    "verdict": "true",
+    "reason": "A whole-word search at the pinned commit finds random_updated_events_with_stream only at its definition."
+  }
+}

@@ -154,6 +154,37 @@ fn a_jdk_name_shadowed_by_a_hidden_entry_is_seen() {
 }
 
 #[test]
+fn the_class_path_wins_over_the_jdk_and_each_name_is_listed_once() {
+    let outer = std::collections::HashSet::from(["shop.Base".to_string()]);
+    let nested = |jdk: &[PathBuf]| {
+        let mut index = loaded(None);
+        index.load_jdk(jdk);
+        let mut nested = index.nested_in(&outer);
+        nested.sort();
+        (nested, index)
+    };
+    let (alone, _) = nested(&[]);
+    let (twice, _) = nested(&[lib()]);
+    assert_eq!(alone, twice);
+    let signatures = PathBuf::from(std::env::var("NITPICKER_JDK").or_else(|_| std::env::var("JAVA_HOME")).expect("a JDK")).join("lib").join("ct.sym");
+    let mut index = TypeIndex::default();
+    index.load_binaries(&[fixture("jdk", "shadow")]);
+    assert!(index.load_release(&signatures, 17));
+    assert!(index.get("org.w3c.dom.Document").is_some_and(|found| found.methods.is_empty()));
+    assert!(index.has("java.lang.String"));
+}
+
+#[test]
+fn several_jdk_entries_are_looked_up_like_one() {
+    for order in [[fixture("jdk", "shadow"), lib()], [lib(), fixture("jdk", "shadow")]] {
+        let mut index = TypeIndex::default();
+        index.load_jdk(&order);
+        assert!(index.has("org.w3c.dom.Document") && index.has(LIB_CLASS));
+        assert!(index.get(LIB_CLASS).is_some_and(|found| found.name == LIB_CLASS));
+    }
+}
+
+#[test]
 fn an_older_release_of_a_jdk_name_shadowed_by_a_hidden_entry_is_seen() {
     let signatures = PathBuf::from(std::env::var("NITPICKER_JDK").or_else(|_| std::env::var("JAVA_HOME")).expect("a JDK")).join("lib").join("ct.sym");
     let mut index = TypeIndex::default();

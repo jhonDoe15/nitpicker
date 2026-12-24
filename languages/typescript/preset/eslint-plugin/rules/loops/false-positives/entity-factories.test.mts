@@ -43,7 +43,7 @@ ruleTester.run('no-io-in-loop repository create', ioInLoop, {
       `const ps = []; ${inLoop('const p = prisma.repo.create({ data: { id } }); ps.push(p);')} await Promise.all(ps);`,
     ),
     onceFor(inLoop('entities.push(repo.create({ id }));')),
-    onceFor(inLoop('return repo.create({ id });')),
+    onceFor(`groups.forEach((ids) => { ${inLoop('return repo.create({ id });')} });`),
     onceFor(inLoop('const { name } = repo.create({ id }); use(name);')),
     onceFor(inLoop('repo.create({ id })(id);')),
     onceFor(inLoop('const entity = repo.create({ id }); const read = () => entity; use(read);')),

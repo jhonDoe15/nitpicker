@@ -9,6 +9,12 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  openBuildSessions,
+  stopSessions,
+} from '../../../../shared/engine/module/session/build-sessions.mts';
+import { SESSIONS_VARIABLE } from '../../../../shared/engine/module/session/session-launch.mts';
+import { fakeSessionEngine } from '../../../../shared/engine/module/session/test-support/fake-session-engine.mts';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { fieldOf, listOf, parseJson } from '../../../../shared/values/readers.mts';
 import { spawnResult } from '../../adapters/test-support/spawn-result.mts';
@@ -217,6 +223,38 @@ describe('startMavenEffects', () => {
     expect(unavailableOf(path.join(module.basedir, 'target', 'nitpicker', 'effects.json'))).toBe(
       'The effects rules did not run: they run on the nitpicker engine, and it is off (NITPICKER_ENGINE=off) or has no binary for this platform',
     );
+  });
+});
+
+describe('startMavenEffects with an engine session', () => {
+  it('runs the modules itself when the session ends without their reports', () => {
+    const root = projectWith({});
+    const { module, classpaths } = analyzedIn(root);
+    const { environment } = engineIn(root, 0);
+    const session = fakeSessionEngine(root);
+    const binary = path.join(root, 'either-engine');
+    writeFileSync(
+      binary,
+      `#!/bin/sh\ncase "$*" in *" session --inbox "*) exec "${session.binary}" "$@";; esac\n` +
+        `exec "${environment.NITPICKER_ENGINE}" "$@"\n`,
+    );
+    chmodSync(binary, 0o755);
+    const sessions = openBuildSessions({})?.directory ?? '';
+    vi.stubEnv(SESSIONS_VARIABLE, sessions);
+    vi.stubEnv('JAVA_HOME', jdkIn(root));
+
+    const join = startMavenEffects({
+      projectRoot: root,
+      environment: { ...environment, NITPICKER_ENGINE: binary },
+      spawn: javaSpawn(21),
+      analyzed: [{ module, classpaths }],
+    });
+    stopSessions(sessions);
+    join();
+
+    expect(
+      readFileSync(path.join(module.basedir, 'target', 'nitpicker', 'effects.json'), 'utf8'),
+    ).toBe('{}\n');
   });
 });
 

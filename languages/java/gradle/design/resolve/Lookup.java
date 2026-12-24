@@ -1,10 +1,21 @@
 package nitpicker.designfacts.resolve;
 
-import com.sun.source.tree.*;
-import java.util.*;
+import com.sun.source.tree.MethodTree;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.function.Predicate;
-import nitpicker.designfacts.model.*;
-import nitpicker.designfacts.syntax.*;
+import nitpicker.designfacts.model.FieldInfo;
+import nitpicker.designfacts.model.MethodInfo;
+import nitpicker.designfacts.model.TypeInfo;
+import nitpicker.designfacts.syntax.Names;
+import nitpicker.designfacts.syntax.Nullable;
 
 public final class Lookup {
   public record Found(@Nullable MethodInfo method, boolean ambiguous) {

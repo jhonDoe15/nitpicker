@@ -20,6 +20,7 @@ pub mod temp;
 pub mod text;
 pub mod timeouts;
 pub mod unsafety;
+pub mod unused;
 pub mod wiring;
 
 use crate::engine::FileRule;
@@ -56,6 +57,7 @@ pub fn all() -> Vec<Box<dyn FileRule>> {
         Box::new(memory::UnboundedInputAllocation),
         Box::new(unsafety::DanglingRawPointer),
         Box::new(repository::InheritedGitEnvironment),
+        Box::new(unused::UnusedPublicItem::default()),
     ]
 }
 

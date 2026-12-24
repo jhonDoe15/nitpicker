@@ -1,11 +1,33 @@
 package nitpicker.designfacts.scan;
 
-import com.sun.source.tree.*;
-import java.util.*;
-import nitpicker.designfacts.model.*;
-import nitpicker.designfacts.resolve.*;
-import nitpicker.designfacts.scope.*;
-import nitpicker.designfacts.syntax.*;
+import com.sun.source.tree.BinaryTree;
+import com.sun.source.tree.CaseLabelTree;
+import com.sun.source.tree.CaseTree;
+import com.sun.source.tree.ConstantCaseLabelTree;
+import com.sun.source.tree.DefaultCaseLabelTree;
+import com.sun.source.tree.ExpressionTree;
+import com.sun.source.tree.IdentifierTree;
+import com.sun.source.tree.IfTree;
+import com.sun.source.tree.LiteralTree;
+import com.sun.source.tree.MemberSelectTree;
+import com.sun.source.tree.MethodInvocationTree;
+import com.sun.source.tree.Tree;
+import com.sun.source.tree.UnaryTree;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import nitpicker.designfacts.model.FieldInfo;
+import nitpicker.designfacts.model.Ty;
+import nitpicker.designfacts.model.TypeInfo;
+import nitpicker.designfacts.model.Unit;
+import nitpicker.designfacts.resolve.Typer;
+import nitpicker.designfacts.scope.Ctx;
+import nitpicker.designfacts.syntax.Names;
+import nitpicker.designfacts.syntax.Nullable;
 
 public final class Decisions {
   public record Subject(String id, String text, @Nullable TypeInfo enumType) {
@@ -60,12 +82,11 @@ public final class Decisions {
   }
 
   private static @Nullable String literal(Tree e) {
-    if (e instanceof LiteralTree literal
-        && literal.getValue() != null
-        && !(literal.getValue() instanceof Boolean)) {
-      return String.valueOf(literal.getValue());
-    }
-    return null;
+    return e instanceof LiteralTree literal
+            && literal.getValue() != null
+            && !(literal.getValue() instanceof Boolean)
+        ? String.valueOf(literal.getValue())
+        : null;
   }
 
   private @Nullable String enumConstant(Tree e, TypeInfo type, boolean bareNames) {
@@ -180,8 +201,7 @@ public final class Decisions {
   }
 
   private static Map<String, Object> run(List<Test> tests, boolean otherwise, int line) {
-    List<List<String>> groups = new ArrayList<>();
-    tests.forEach(next -> groups.add(next.constants()));
+    List<List<String>> groups = tests.stream().map(Test::constants).toList();
     return decision(tests.get(0).subject(), new Arms(groups, otherwise), line);
   }
 
@@ -198,10 +218,9 @@ public final class Decisions {
 
   public @Nullable Map<String, Object> disjunction(BinaryTree tree, Set<Tree> consumed) {
     Test test = test(tree, consumed);
-    if (test == null) {
-      return null;
-    }
-    return decision(test.subject(), new Arms(List.of(test.constants()), false), unit.line(tree));
+    return test == null
+        ? null
+        : decision(test.subject(), new Arms(List.of(test.constants()), false), unit.line(tree));
   }
 
   public @Nullable Map<String, Object> selection(
@@ -211,12 +230,8 @@ public final class Decisions {
       return null;
     }
     Grouping grouping = new Grouping(subject);
-    for (CaseTree entry : cases) {
-      if (!grouping.add(entry)) {
-        return null;
-      }
-    }
-    return decision(subject, grouping.finish(), line);
+    boolean known = cases.stream().allMatch(grouping::add);
+    return known ? decision(subject, grouping.finish(), line) : null;
   }
 
   private final class Grouping {
@@ -231,10 +246,8 @@ public final class Decisions {
 
     private boolean add(CaseTree entry) {
       otherwise |= entry.getLabels().isEmpty();
-      for (CaseLabelTree label : entry.getLabels()) {
-        if (!addLabel(label)) {
-          return false;
-        }
+      if (!entry.getLabels().stream().allMatch(this::addLabel)) {
+        return false;
       }
       boolean closes =
           entry.getCaseKind() == CaseTree.CaseKind.RULE || !entry.getStatements().isEmpty();

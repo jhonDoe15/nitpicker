@@ -107,6 +107,10 @@ describe('inconsistently locked properties in Kotlin', () => {
     expect(findingsFor([chain('private', [])])).toEqual([]);
     expect(findingsFor([chain('public', [])])).toHaveLength(1);
     expect(findingsFor([chain('private', [own('fillSlow', 'refresh')])])).toHaveLength(1);
+    const initialised = { name: 'fillSlow', scopes: [{ k: 'init' }, CLASS_SCOPE] };
+    expect(summary(findingsFor([chain('private', [initialised])]))).toEqual([
+      `${FIELD_LOCKING_RULE} Counter.count in fillSlow 8`,
+    ]);
   });
 
   it.each([

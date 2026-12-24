@@ -1709,6 +1709,7 @@ change adds; a file already on the base is left alone. Each message names the ex
 | `lint-check-suppressed-everywhere` | a Checkstyle `<suppress>` that matches every file (`files` of `.`, `.*` or `.+`, no `lines` or `columns`) for a module the project's Checkstyle configuration enables, or a PMD ruleset that includes a rule and excludes every file (`<exclude-pattern>.*</exclude-pattern>`) or sets its `violationSuppressRegex` to `.*`; Java projects                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `pmd-xpath-rule-mistake`           | a project-owned PMD XPath rule that names an element the PMD 7 Java tree has no node type for (it selects nothing), scans from the document root inside a predicate (a `//X` path or `ancestor::CompilationUnit//` in `[...]`; a cheap `/CompilationUnit/X` child path is not reported), or applies a single-item function (`string`, `lower-case`, `starts-with`, `contains`, `matches`, `normalize-space`) or `eq`/`ne` to an unguarded `FormalParameters/FormalParameter`, `ArgumentList/*`, `ClassBody/*` or `Block/*` path (not guarded by `[1]`, `count(...) = 1` or `exactly-one(`); Java projects                                                                                                                                                                                                                                                                                                     |
 | `only-end-to-end-covered`          | nothing: it lists lines that only end-to-end tests run, and never fails                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `new-member-hits-default`          | nothing: it lists each `switch` whose silent `default` takes a member that the change adds to an enum or a union of texts, and never fails; Java and TypeScript, with a comparison only                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 An env file that holds only public build-time values (every key starts with `VITE_`, `NEXT_PUBLIC_`,
 `NUXT_PUBLIC_`, `EXPO_PUBLIC_`, `PUBLIC_`, `REACT_APP_`, `VUE_APP_` or `GATSBY_`) is fine. Tooling that
@@ -1745,6 +1746,13 @@ or an Atlas `atlas.sum`, and the schema and owners in a pg_dump baseline. Like e
 `repository-hygiene` rule it fails only what the change adds, so migrations already on the base are
 left alone. A project that pins its schema, database or roles on purpose adds an exception for its
 migrations folder, as the message shows.
+
+`new-member-hits-default` lists code that a change forgot. When a pull request adds `REFUNDED` to an enum, a
+`switch` that named every earlier member and has a `default` compiles without a word and treats the new
+member like an unknown one. The rule reads both sides of the comparison and names each such `switch` whose
+default is still the same. It stays silent when the default throws, logs or checks exhaustiveness, and when it
+cannot tell what the switched value is declared as. Add a case
+for the new member, also when the default is right for it, and let the default throw.
 
 `only-end-to-end-covered` lists code that has no cheaper test. It reads the coverage reports your
 test layers already write and runs no test itself: set `NITPICKER_TEST_LAYERS` to a folder with
@@ -2172,7 +2180,8 @@ remove it. The same rules run on every preset whose column in the
   other project code, so settings, builders and data classes are left out, and so is a class that
   works only through libraries.
 - `data-clump`: the same three or more typed parameters in three or more exported functions of
-  two or more modules (coordinates and other numeric kernels are left out).
+  two or more modules (coordinates and other numeric kernels are left out, and so are a scanned
+  text with its positions and delimiters, such as `code`, `start` and `end`).
 - `repeated-policy-decision`: two modules that group the constants of one enum or field the same
   way (`card` and `paypal` as one case), a rule that belongs in one place. In Rust, the constants are
   the variants an or-pattern of a `match` or `matches!` lists; an arm that does nothing or only panics does not count.
@@ -2186,7 +2195,8 @@ remove it. The same rules run on every preset whose column in the
   public functions only forward to one other class or module of the project, which other code
   already calls directly.
 - `caller-protocol`: three or more callers that repeat the same steps on one class, which could
-  own the whole operation.
+  own the whole operation. Steps are calls that directly follow each other. Outside Rust, only
+  calls whose results nothing uses count, and a method named like a setter (`setName`) does not.
 - `needless-parameter` (TypeScript and JavaScript): a parameter no caller chooses, because no call
   passes it or every call passes the same constant that the body branches on.
 - `repeated-caller-step` (TypeScript and JavaScript): a function whose callers all do the same one
@@ -2233,6 +2243,9 @@ remove it. The same rules run on every preset whose column in the
 - `undefined-client-env` (TypeScript and JavaScript): code that runs in the browser of a Next.js or Vite app
   and reads an environment variable that the bundler leaves undefined there, often in a shared module that
   a client component imports.
+- `server-action-without-auth` (TypeScript and JavaScript): a Next.js server action that updates or deletes the
+  record whose id it is given without asking who is signed in, in an app where most writing actions ask. A change
+  that the action leaves to a helper is not followed.
 - `stale-prop-copy` (TypeScript and JavaScript): a React component that copies a prop into its own state, where
   the parent can pick another value while the component stays on screen without a `key`, so an edit form goes on
   showing, and saving, the first record.
@@ -2823,7 +2836,7 @@ runs only when `--fix --rule` names one of its rules.
 | kotlin | `catch-log-without-exception`, `CommentedOutCode`, `GeneratedOnHandWrittenCode`, `FocusedTest`, `ValidationAnnotationTarget` | `kotlin-catch-log-without-exception` and its siblings | passes the exception to the logger, deletes commented-out code, drops the marker or focus, writes `@field:` |
 | kotlin | `LogStringConcatenation`, `MayBeConst` on non-private properties, `UseIsNullOrEmpty`, `UseOrEmpty`, `UnusedPrivateProperty`, `UnusedPrivateMember`, `ExplicitGarbageCollectionCall`, `JvmSyntheticOnHandWrittenCode`, `MutationIgnoreMarker`, `SortForExtreme` (the `first()` forms only when the build files declare Kotlin 1.7 or later), `PlainTextRegex`, `SpringDataNoSaveInLoop`, `SleepInsteadOfDelay`, `EntityLoadedForExistence` (`findById` forms) | `kotlin-use-is-null-or-empty` and its siblings | `review`, `SortForExtreme`, `PlainTextRegex`, `SpringDataNoSaveInLoop` recipes: they run only when their rule is selected, because the text does not prove them |
 | kotlin | `test-runtime/test-not-run` | `kotlin-unrun-test-rename` | `review` recipe: renames a Kotlin `IT` test class and its file to `Test` in a Maven build that configures neither Failsafe nor Surefire, so Surefire collects it; Gradle builds, taken names and referenced classes stay |
-| kotlin | `kotlin-source/HttpWithoutTimeout` | `kotlin-http-timeout` | `review` recipe: adds a ten-second timeout to a java.net.http request, a JAX-RS client builder or an HttpURLConnection; other clients stay |
+| kotlin | `kotlin-source/HttpWithoutTimeout` | `kotlin-http-timeout` | `review` recipe: adds a ten-second timeout to a java.net.http request, a JAX-RS client builder or an HttpURLConnection in a local variable; a connection held in a property and other clients stay |
 | kotlin | `pmd/StaticForwardingWrapper` | `kotlin-forwarding-wrapper` | `review` recipe: points the callers of a top-level function that only passes its parameters to a same-signature function at the target and deletes the wrapper; stays when Java code calls it, a caller names arguments, or the wrapper has an annotation or another overload |
 | kotlin | `kotlin-source/CompatibilityShim` | `kotlin-compatibility-shim` | `review` recipe: moves the users of a type alias to its target, or the callers of a deprecated function that only forwards its parameters, and deletes the shim; stays when Java code, a clashing name, named arguments or extra behaviour are involved |
 | kotlin | `pmd/RetryInTest` | `kotlin-retry-in-test` | `review` recipe: turns a Pioneer or rerunner retry annotation into a plain JUnit test, drops the TestNG `retryAnalyzer` argument and the Kotest `retries` setting; retry analyzer classes and multi-line values stay |
@@ -3720,7 +3733,10 @@ own tools do:
   `declare module '...'` or `export as namespace` statement, and other files with a top-level
   `declare global` or `declare module` block, such as a test setup file that declares a global mock;
   a `.d.ts` that only imports and exports declares nothing global and is left out) are added as root files, as the
-  repository's own `tsc` sees them; diagnostics inside those files are not reported. The project keeps its
+  repository's own `tsc` sees them; diagnostics inside those files are not reported. A run that
+  checks several projects at once leaves out those that cannot change the package's errors, when nitpicker's engine
+  answers its type checks, such as a file that only augments a
+  module the package does not load. The project keeps its
   `jsx`, `paths`, module resolution and other settings, and nitpicker adds its policy flags on top
   (`strict`, `noImplicitReturns`, `noFallthroughCasesInSwitch`, `noUncheckedIndexedAccess`,
   `useUnknownInCatchVariables` and the
@@ -4605,11 +4621,13 @@ took about 70% less CPU time on 24 Backstage packages. To use it:
 
 It is not the default, because it is a release candidate (nitpicker pins its exact version) and its
 findings differ a little. It follows newer releases of tsgolint than the one nitpicker installs. On
-those packages 75 of about 11,100 findings were new and 23 were gone. Two differences are known to be
-wrong:
+those packages 75 of about 11,100 findings were new and 23 were gone. One difference is known to be
+wrong: `no-unnecessary-type-assertion` misses a cast that does nothing on a call of a generic function.
 
-- `no-deprecated` can report a key of an object literal that only another type of a union deprecates.
-- `no-unnecessary-type-assertion` misses a cast that does nothing on a call of a generic function.
+By itself, `no-deprecated` in this linter reports `computed` in `use({ type: 'member', computed: true })`
+even when only the type with `type: 'enum'` deprecates it. nitpicker's engine finds these keys and drops
+the reports. They stay where the engine does not run, where it cannot read a file, and in a project
+without a typed rule of nitpicker's own, for which the engine would have to load the types first.
 
 On Windows, and when no tsrs is installed or none can start, tsgolint runs instead and the notes of the
 report say so. When the tsrs linter starts and then fails, the run stops with an error. The setting works

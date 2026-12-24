@@ -5,7 +5,7 @@
 //! import reads the file the TypeScript rule reads.
 pub mod config;
 mod files;
-mod json;
+pub mod json;
 mod packages;
 pub mod paths;
 

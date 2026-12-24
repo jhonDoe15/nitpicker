@@ -5,10 +5,7 @@ from design.calls.cleanup import enter_facts, exit_facts, paired_exit_facts
 from design.calls.exitstack import stack_facts
 from design.calls.mutations import mutation_of
 from design.support.astutil import CLOSURES, body_nodes, call_line
-from design.support.branches import branch_of
-
-TRY_TYPES = tuple(t for t in (ast.Try, getattr(ast, "TryStar", None)) if t is not None)
-WITH_TYPES = (ast.With, ast.AsyncWith)
+from design.support.branches import TRY_TYPES, WITH_TYPES, branch_of, place_of
 
 
 def is_load_attribute(node):
@@ -97,6 +94,9 @@ def call_fact(scope, call, cleanup):
     )
     if key is not None:
         fact["receiver"] = key
+        place = place_of(scope.function.node, call)
+        if place is not None:
+            fact["statement"] = place
     if cleanup:
         fact["cleanup"] = True
     if resolution.target.name != "__init__":

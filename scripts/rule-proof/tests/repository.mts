@@ -47,6 +47,7 @@ for (const file of fs.readFileSync(after('--files'), 'utf8').split('\\n').filter
   fs.readFileSync(read, 'utf8').split('\\n').forEach((text, index) => {
     if (text.includes('UNREADABLE')) handBacks.push({ file, reason: 'no-types', rules: ['*'] });
     if (text.includes('UNTYPED') && rules.includes('todo')) handBacks.push({ file, reason: 'no-types', rules: ['todo'] });
+    if (text.includes('UNANSWERED') && rules.includes('todo')) handBacks.push({ file, reason: 'not-answered', rules: ['todo'] });
     for (const rule of rules) {
       if (!provided && text.includes(rule.toUpperCase())) {
         findings.push({ file: read, rule, line: index + 1, column: 1, message: rule + ' here' });
@@ -107,6 +108,13 @@ function setupIn(root: string, printed: string[]): Setup {
   return { ...found, engine, print: (text) => printed.push(text) };
 }
 
+export function executable(folder: string, name: string, script: string): string {
+  const file = insideFolder(folder, name, 'tool');
+  writeFileSync(file, script);
+  chmodSync(file, EXECUTABLE);
+  return file;
+}
+
 export function repository(): Repository {
   const root = mkdtempSync(`${tmpdir()}${path.sep}rule-proof-test-`);
   const repo = path.join(root, 'repo');
@@ -122,8 +130,7 @@ export function repository(): Repository {
   git('init', '--quiet');
   git('config', 'uploadpack.allowFilter', 'true');
   git('config', 'uploadpack.allowAnySHA1InWant', 'true');
-  writeFileSync(path.join(root, ENGINE_NAME), ENGINE);
-  chmodSync(path.join(root, ENGINE_NAME), EXECUTABLE);
+  executable(root, ENGINE_NAME, ENGINE);
   writeFiles(root, { 'core/cli.mts': GATE });
   return {
     root,

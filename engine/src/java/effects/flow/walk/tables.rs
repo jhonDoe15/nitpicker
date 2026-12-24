@@ -89,3 +89,41 @@ mod tests {
         }
     }
 }
+
+/// Whether a step of a pipeline makes all of it parallel or sequential, when it does either.
+pub fn mode(step: &str) -> Option<bool> {
+    match step {
+        "parallelStream" | "parallel" => Some(true),
+        "sequential" => Some(false),
+        _ => None,
+    }
+}
+
+/// What the steps after one do to the mode of the whole pipeline.
+#[derive(Clone, Copy, PartialEq)]
+pub enum After {
+    /// Nothing sets it.
+    Open,
+    Parallel,
+    Sequential,
+    /// An iterator takes the elements one at a time, so a mode set after a step need not reach it.
+    Pulled,
+}
+
+impl After {
+    pub fn set(parallel: bool) -> After {
+        if parallel { After::Parallel } else { After::Sequential }
+    }
+
+    /// The mode of several ways on.
+    pub fn of(ways: &[After]) -> After {
+        let known = [After::Sequential, After::Pulled].into_iter().find(|mode| ways.contains(mode));
+        let parallel = !ways.is_empty() && ways.iter().all(|way| *way == After::Parallel);
+        known.unwrap_or(if parallel { After::Parallel } else { After::Open })
+    }
+}
+
+/// The steps that hand the elements to the caller's own loop.
+pub fn after(step: &str) -> Option<After> {
+    matches!(step, "iterator" | "spliterator").then_some(After::Pulled)
+}

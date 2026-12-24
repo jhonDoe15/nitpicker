@@ -10,8 +10,10 @@ import {
   isIterationCall,
   type EnclosingLoop,
 } from '../loops/shapes/loop-shapes.mts';
+import { leavesItsLoops } from '../loops/shapes/leaving-calls.mts';
 import { typeServices, type Context } from '../security/security-values.mts';
-import { nameOf } from '../typed/node-views.mts';
+import { contains, nameOf } from '../typed/node-views.mts';
+import { ASSERTION_WRAPPERS, unwrapOf } from '../typed/syntax-views.mts';
 import {
   helperRelation,
   isFetched,
@@ -57,14 +59,28 @@ function loopItem(found: EnclosingLoop): LoopItem | undefined {
     : callbackItem(found.callback);
 }
 
-function iteratedItem(context: Context, identifier: TSESTree.Node): LoopItem | undefined {
+function holdsItem(variable: TSESLint.Scope.Variable, { declared, loop }: LoopItem): boolean {
+  if (declared === undefined || variable.defs[0]?.name === declared) {
+    return declared !== undefined;
+  }
+  const writes = variable.references.filter(
+    (reference) => reference.isWrite() && contains(loop, reference.identifier),
+  );
+  return writes.length === 1 && writes[0]?.identifier === declared;
+}
+
+function iteratedItem(context: Context, value: TSESTree.Node): LoopItem | undefined {
+  const identifier = unwrapOf(value, ASSERTION_WRAPPERS);
   if (identifier.type !== AST_NODE_TYPES.Identifier) {
     return undefined;
   }
   const found = enclosingLoop(identifier, context);
   const item = found === undefined ? undefined : loopItem(found);
-  const binding = findVariable(context, identifier, identifier.name)?.defs[0]?.name;
-  return item !== undefined && binding === item.declared ? item : undefined;
+  const variable = findVariable(context, identifier, identifier.name);
+  if (item === undefined || variable === undefined || !holdsItem(variable, item)) {
+    return undefined;
+  }
+  return leavesItsLoops(identifier, context) ? undefined : item;
 }
 
 function passedItem(

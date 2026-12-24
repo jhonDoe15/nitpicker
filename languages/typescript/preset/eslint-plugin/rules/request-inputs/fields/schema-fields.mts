@@ -1,7 +1,7 @@
 import type TypeScript from 'typescript';
 import { ts } from '../../typed/typescript-views.mts';
 import { resolvedExpression } from '../bindings/ts-nodes.mts';
-import type { Checker, Finding, Kind, Problem } from '../problem-types.mts';
+import type { Checker, Finding, Kind, Located, Problem } from '../problem-types.mts';
 import { isMethodCall, libraryCall, listed, type LibraryCall } from './schema-libraries.mts';
 import { shapeFields, type Field } from './schema-shapes.mts';
 import { appendAll } from '../../../../../../../shared/lists/lists.mts';
@@ -122,4 +122,19 @@ export function schemaProblems(
     appendAll(pending, found.nested);
   }
   return problems;
+}
+
+export function castFindings(
+  findings: Finding[],
+  source: string,
+  anchor: TypeScript.Node,
+): Located[] {
+  return findings
+    .filter((finding) => finding.problem.cast === true)
+    .map((finding) => ({ ...finding, source, binding: anchor }));
+}
+
+export function leafFindings(field: string, node: TypeScript.Node, checker: Checker): Finding[] {
+  const problem = leafProblem(node, checker);
+  return problem === undefined ? [] : [{ field, node, problem }];
 }

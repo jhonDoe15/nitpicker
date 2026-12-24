@@ -1,2 +1,2 @@
-for (const id of ids) { try { return await repository.findById(id); } catch (error) { throw error; } }
+for (const id of ids) { try { use(await repository.findById(id)); } catch (error) { throw error; } }
 export {};

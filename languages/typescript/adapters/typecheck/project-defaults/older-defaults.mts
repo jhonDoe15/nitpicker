@@ -10,12 +10,15 @@ const FIRST_MAJOR_WITH_NEW_DEFAULTS = 6;
 
 function belowTypescript6(configPath: string): boolean {
   const version = valueOr(() => {
-    const manifest = findPackageJSON('typescript', pathToFileURL(configPath));
-    return manifest === undefined
-      ? undefined
-      : fieldOf(parseJson(readFileSync(manifest, 'utf8')), 'version');
+    const manifest = textOf(findPackageJSON('typescript', pathToFileURL(configPath)));
+    return fieldOf(parseJson(readFileSync(manifest, 'utf8')), 'version');
   }, undefined);
   return Number.parseInt(textOf(version), 10) < FIRST_MAJOR_WITH_NEW_DEFAULTS;
+}
+
+function moduleSetsTarget(module: TypeScript.ModuleKind | undefined): boolean {
+  const { ModuleKind } = typescriptApi();
+  return module !== undefined && module >= ModuleKind.Node16 && module <= ModuleKind.NodeNext;
 }
 
 export function defaultsBeforeTypescript6({
@@ -24,12 +27,10 @@ export function defaultsBeforeTypescript6({
   types,
   useDefineForClassFields,
 }: TypeScript.CompilerOptions): Readonly<Record<string, unknown>> {
-  const { ModuleKind, ScriptTarget } = typescriptApi();
+  const { ScriptTarget } = typescriptApi();
   const esModules = module === undefined && (target === undefined || target < ScriptTarget.ES2015);
-  const moduleSetsTarget =
-    module !== undefined && module >= ModuleKind.Node16 && module <= ModuleKind.NodeNext;
   const assignsFields =
-    target === undefined && !moduleSetsTarget && useDefineForClassFields === undefined;
+    target === undefined && !moduleSetsTarget(module) && useDefineForClassFields === undefined;
   return {
     ...(types === undefined ? { types: ['*'] } : {}),
     ...(esModules ? { module: 'preserve' } : {}),

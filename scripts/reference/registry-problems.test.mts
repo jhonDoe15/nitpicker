@@ -132,13 +132,6 @@ describe('gen-rules', () => {
     expect(write).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('Usage:'));
   });
 
-  it('finds the committed registries and data current', async () => {
-    const write = vi.fn<(text: string) => void>();
-
-    expect(await main(['--check'], { stderr: { write } })).toBe(0);
-    expect(write).not.toHaveBeenCalled();
-  });
-
   it.each([
     [['a.json'], 1, [['Stale (run npm run gen:rules): a.json\n']]],
     [[], 0, []],

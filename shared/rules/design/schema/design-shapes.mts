@@ -27,6 +27,10 @@ function isGroups(value: unknown): boolean {
   return Array.isArray(value) && value.every(isStrings);
 }
 
+function isPlace(value: unknown): boolean {
+  return typeof value === 'string' && /^\d+:\d+$/u.test(value);
+}
+
 const NESTED = {
   fields: { name: isNonEmpty, mutable: optional(isBoolean), private: optional(isBoolean) },
   params: {
@@ -44,6 +48,7 @@ const NESTED = {
     branch: optional(isStrings),
     mutation: optional(isNonEmpty),
     run: optional(isNonEmpty),
+    statement: optional(isPlace),
   },
   paramUses: {
     param: isCount,

@@ -120,12 +120,48 @@ typescriptRuleTester().run('no-chunkwise-stream-text without types', rule, {
   invalid: [],
 });
 
-tester.run('no-chunkwise-stream-text: targets the rule does not resolve', rule, {
+const inAsync = (code: string) => `let out = ""; let chunk; (async () => { ${code} })();`;
+const onData = (append: string, declared = 'let out = "";') =>
+  `${declared} child.stdout.on("data", (chunk) => { ${append} });`;
+
+tester.run('no-chunkwise-stream-text: loop variables declared outside the loop', rule, {
   valid: [
-    body('child.stdout.on("data", (chunk) => { missing += chunk; });'),
-    body(
-      'let out: unknown = ""; child.stdout.on("data", (chunk) => { (out as string) += chunk; });',
-    ),
-  ],
-  invalid: [],
+    inAsync('for await (chunk of messages) { out += chunk; }'),
+    inAsync('const stream = messages; for await (chunk of stream) { out += chunk; }'),
+    inAsync('for await (chunk of child.stdout) { chunk = text(chunk); out += chunk; }'),
+    inAsync('for await (chunk of child.stdout) { done(); } out += chunk;'),
+    inAsync('for await (missing of child.stdout) { out += missing; }'),
+    inAsync('for await (const [] of child.stdout) { out += chunk; }'),
+    inAsync('for (chunk of [READY]) { out += chunk; }'),
+  ].map(body),
+  invalid: [
+    inAsync('for await (chunk of child.stdout) { out += chunk; }'),
+    inAsync('const { stdout } = child as any; for await (chunk of stdout) { out += chunk; }'),
+    inAsync('for await (chunk of child.stdout) { out += chunk; } out += chunk;'),
+    'let out = ""; let chunk: Buffer; (async () => { for await (chunk of socket as any) { out += chunk; } })();',
+  ].map((code) => ({ ...body(code), errors: [kinds('collected')] })),
+});
+
+tester.run('no-chunkwise-stream-text: named handlers and other ways to append', rule, {
+  valid: [
+    'let out = ""; child.stdout.on("data", function collect() { out += collect; });',
+    onData('missing += chunk;'),
+    onData('out = chunk + out;'),
+    onData('out = other + chunk;'),
+    onData('out = out - chunk;'),
+    onData('out -= chunk;'),
+    onData('[out] = [out] + chunk;'),
+    onData('out += out + chunk;'),
+    onData('const next = out + chunk; done(next);'),
+    onData('let local = ""; local = local + chunk;'),
+  ].map(body),
+  invalid: [
+    'let out = ""; child.stdout.on("data", function collect(chunk) { out += chunk; });',
+    onData('out! += chunk;', 'let out: string | undefined = "";'),
+    onData('(out as string) += chunk;', 'let out: unknown = "";'),
+    onData('out = out + chunk;'),
+    onData('out = out + chunk.toString();'),
+    onData('out = out! + chunk;', 'let out: string | undefined = "";'),
+    onData('state.out = state.out + chunk;', 'const state = { out: "" };'),
+  ].map((code) => ({ ...body(code), errors: [kinds('collected')] })),
 });

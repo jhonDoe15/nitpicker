@@ -15,6 +15,7 @@ tester.run('bounded-container-teardown edges', withoutFixes(ruleModule(boundedTe
   valid: [
     inTest("import { cache } from './cache';", 'afterAll(async () => { await cache.stop(); });'),
     inTest('function cache() {}', 'afterAll(async () => { await cache.stop(); });'),
+    inTest("afterAll(() => { enum Stage { 'cache' = 1, Last = cache.stop() } });"),
   ],
   invalid: [
     {

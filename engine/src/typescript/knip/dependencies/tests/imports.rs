@@ -108,34 +108,26 @@ fn constructs_that_name_more_go_back() {
     assert!(of("inherited", "import 'constructor';\n").contains("which every JavaScript object has"));
 }
 
-#[test]
-fn a_path_mapping_that_finds_nothing_goes_back() {
-    let tsconfig = r#"{"compilerOptions":{"paths":{"@/*":["./src/*"]}}}"#;
-    let files = |source: &'static str| [PRIVATE, ("tsconfig.json", tsconfig), ("src/index.ts", source)];
-    assert!(hand_back("mapped", &none(), &files("import '@/nope';\n")).contains("with tsconfig paths"));
-    assert_eq!(issues("unmapped", &none(), &files("import 'ghost';\n")), ["src/index.ts unlisted ghost:1:8:7"]);
-}
-
 // knip maps names by the paths of the workspace's tsconfig in every file, one below another tsconfig too.
 #[test]
-fn a_name_only_the_outer_tsconfig_maps_goes_back() {
+fn tsconfig_paths_hold_in_every_file() {
     let files = [
         PRIVATE,
         ("tsconfig.json", r#"{"compilerOptions":{"paths":{"@app/*":["./src/*"]}}}"#),
-        ("src/index.ts", "import '../test/a';\n"),
+        ("src/index.ts", "import '../test/a';\nimport '@app/nope';\nimport '@app/x';\n"),
         ("test/tsconfig.json", r#"{"compilerOptions":{}}"#),
         ("test/a.ts", "import '@app/x';\n"),
         ("src/x.ts", ""),
     ];
-    assert!(hand_back("outer-paths", &none(), &files).contains("with tsconfig paths"));
+    assert_eq!(issues("mapped", &none(), &files), ["src/index.ts unlisted @app/nope:2:8:27"]);
 }
 
 // knip also tries a relative name in each of the `rootDirs`.
 #[test]
-fn a_missing_name_with_root_dirs_goes_back() {
+fn root_dirs_go_back() {
     let tsconfig = ("tsconfig.json", r#"{"compilerOptions":{"rootDirs":["src","gen"]}}"#);
-    let files = |source: &'static str| [PRIVATE, tsconfig, ("src/index.ts", source), ("gen/b.ts", "")];
-    assert_eq!(hand_back("roots", &none(), &files("import './nope';\n")), "a tsconfig with rootDirs");
+    let files = [PRIVATE, tsconfig, ("src/index.ts", "import './nope';\n"), ("gen/b.ts", "")];
+    assert_eq!(hand_back("roots", &none(), &files), "tsconfig that may map output folders to sources");
 }
 
 // knip parses a .js file without JSX, which leaves it only some of the imports.
@@ -164,9 +156,8 @@ fn a_name_through_the_own_exports_map_goes_back() {
     assert!(hand_back("own-map", &none(), &files).contains("through the package's own map"));
 }
 
-// The walk over the import graph follows no name with a query; knip follows it without one.
 #[test]
-fn an_import_of_a_file_the_walk_missed_goes_back() {
+fn a_file_imported_with_a_query_is_read() {
     let files = [PRIVATE, ("src/index.ts", "import './b?raw';\n"), ("src/b.ts", "import 'ghost';\n")];
-    assert!(hand_back("query", &none(), &files).contains("names a file the walk did not reach"));
+    assert_eq!(issues("query", &none(), &files), ["src/b.ts unlisted ghost:1:8:7"]);
 }

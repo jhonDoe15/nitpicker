@@ -42,6 +42,16 @@ describe('Javadoc parse errors', () => {
     expect(ingestCheckstyle(xml, { root: '/work/app' }).findings).toHaveLength(2);
   });
 
+  it('reports a comment once when the engine and Checkstyle both name it', () => {
+    const file = (name: string, error: string): string =>
+      `<file name="/work/app/${name}">${error}</file>`;
+    const engine = parseError('javadoc.SummaryJavadocCheck');
+    const own = parseError('javadoc.JavadocTagContinuationIndentationCheck');
+    const xml = `<checkstyle>${file('A.java', own)}${file('A.java', engine)}${file('B.java', engine)}</checkstyle>`;
+    const { findings } = ingestCheckstyle(xml, { root: '/work/app' });
+    expect(findings.map((finding) => finding.path)).toEqual(['A.java', 'B.java']);
+  });
+
   it('counts the parse errors that name no line as one comment', () => {
     const noLine = `<error severity="error" message="${PARSE_ERROR}" source="${CHECKS}.javadoc.SummaryJavadocCheck"/>`;
     const noMessage = `<error line="1" severity="error" source="${CHECKS}.javadoc.SummaryJavadocCheck"/>`;

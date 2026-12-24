@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf, nameOf, variableNamed, type SourceCode } from '../../typed/node-views.mts';
+import { soleDefinition } from '../../analysis/constant-resolution.mts';
+import { ancestorsOf, nameOf, type SourceCode } from '../../typed/node-views.mts';
 import {
   calleeNameOf,
   constFunctionOf,
@@ -81,10 +82,9 @@ export function functionBehind(
   if (isFunctionNode(node)) {
     return node;
   }
-  const definitions =
-    node.type === AST_NODE_TYPES.Identifier ? (variableNamed(sourceCode, node)?.defs ?? []) : [];
-  const [definition] = definitions;
-  if (definition === undefined || definitions.length > 1) {
+  const definition =
+    node.type === AST_NODE_TYPES.Identifier ? soleDefinition({ sourceCode }, node) : undefined;
+  if (definition === undefined) {
     return undefined;
   }
   const isVariable = definition.type === TSESLint.Scope.DefinitionType.Variable;

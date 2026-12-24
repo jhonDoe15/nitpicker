@@ -42,9 +42,6 @@ function isDerivedFrom(
   if (source === undefined || name === undefined) {
     return false;
   }
-  if (name === source) {
-    return true;
-  }
   const definition = findVariable(context, collection, name)?.defs.at(0)?.node;
   return mentions(
     definition?.type === AST_NODE_TYPES.VariableDeclarator ? definition.init : undefined,
