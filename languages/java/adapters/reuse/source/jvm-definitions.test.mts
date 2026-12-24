@@ -356,3 +356,19 @@ describe('readJvmDefinitions on unfinished or unusual source', () => {
     expect(summary(source, true)).toEqual(expected);
   });
 });
+
+describe('annotation lists after a use-site target', () => {
+  it('keep the declaration that follows', () => {
+    expect(summary('package a\n\n@field:[A B]\nval y = 1\n\nfun g() = 1\n', true)).toEqual([
+      expect.stringContaining('const y line 3'),
+      expect.stringContaining('g line 6'),
+    ]);
+  });
+
+  it('keep the package that follows', () => {
+    const source = '@file:[JvmName("U") Suppress("x")]\npackage a\n\nfun g() = 1\n';
+    const { packageName, definitions } = readJvmDefinitions(source, { kotlin: true });
+
+    expect([packageName, definitions.map(({ name }) => name)]).toEqual(['a', ['g']]);
+  });
+});
