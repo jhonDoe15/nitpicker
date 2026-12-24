@@ -2,6 +2,7 @@ import { textAt } from '../jvm-members.mts';
 import { namesOf } from '../tokens/jvm-tokens.mts';
 import type { Token } from '../../jvm-reuse-types.mts';
 import type { FoundMember, Structure } from '../jvm-source-types.mts';
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 const TYPE_KEYWORDS = new Set(['class', 'interface', 'enum', 'record', 'object']);
 const MEMBER_ACCESS = new Set(['.', '::']);
@@ -121,7 +122,7 @@ export function isEntry(
 }
 
 function overloadKey({ owner, name, kind }: FoundMember): string {
-  return `${kind ?? ''}\0${owner ?? ''}\0${name}`;
+  return [kind, owner, name].join('\0');
 }
 
 export function overloadCounter(found: readonly FoundMember[]): (item: FoundMember) => boolean {
@@ -129,7 +130,7 @@ export function overloadCounter(found: readonly FoundMember[]): (item: FoundMemb
   for (const item of found) {
     counts.set(overloadKey(item), (counts.get(overloadKey(item)) ?? 0) + 1);
   }
-  return (item) => (counts.get(overloadKey(item)) ?? 0) > 1;
+  return (item) => present(counts.get(overloadKey(item))) > 1;
 }
 
 export function declaredTypes(tokens: readonly Token[]): Set<string> {

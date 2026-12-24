@@ -1,5 +1,6 @@
 import type { Imports, TestScanned } from '../../typed/discovery-types.mts';
 import type { CallKind, FoundCall } from '../../typed/rule-types.mts';
+import { present } from '../../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { groupOf } from '../../typed/indexing.mts';
 
 type Access = { dotted: boolean; holder: string };
@@ -57,27 +58,37 @@ function receiverOf(scanned: TestScanned, index: number): Access {
 }
 
 function isSetup(code: string, offset: number): boolean {
-  const after = code.slice(offset, offset + SETUP_WINDOW).split(/\n\s*\n/u)[0] ?? '';
-  const before =
+  const after = present(code.slice(offset, offset + SETUP_WINDOW).split(/\n\s*\n/u)[0]);
+  const before = present(
     code
       .slice(Math.max(0, offset - SETUP_WINDOW), offset)
       .split(/\n\s*\n/u)
-      .at(-1) ?? '';
+      .at(-1),
+  );
   return /\.\s*andRespond\b/u.test(after) || /\bexpect\s*\(/u.test(before);
+}
+
+function assertionName(
+  name: string,
+  { dotted, holder }: Access,
+  assertionNames: Set<string>,
+): boolean {
+  const conventional = assertionNames.has(name) && (!dotted || holder === 'this');
+  return ASSERT_NAME.test(name) || SHOULD_NAME.test(name) || STRIKT_NAME.test(name) || conventional;
 }
 
 function directKind(
   name: string,
-  { dotted, holder }: Access,
+  access: Access,
   { assertionNames }: { assertionNames: Set<string> },
 ): CallKind | undefined {
-  const conventional = assertionNames.has(name) && (!dotted || holder === 'this');
-  if (ASSERT_NAME.test(name) || SHOULD_NAME.test(name) || STRIKT_NAME.test(name) || conventional) {
+  if (assertionName(name, access, assertionNames)) {
     return ASSERT_KIND;
   }
   if (SKIP_NAMES.has(name)) {
     return 'skip';
   }
+  const { dotted, holder } = access;
   return FAIL_NAMES.has(name) && (!dotted || ASSERT_HOLDERS.has(holder)) ? 'fail' : undefined;
 }
 
@@ -101,22 +112,26 @@ function isImportedExpectation(
   return !dotted && !declaration && known && EXPECT_NAME.test(name);
 }
 
+function expectation(name: string, dotted: boolean, context: CallContext): boolean {
+  if (name === 'expect') {
+    return !dotted && importsMatch(context.imports, context.qualified, EXPECT_IMPORTS);
+  }
+  return isImportedExpectation(name, dotted, context);
+}
+
 function boundKind(
   name: string,
   { dotted, holder }: Access,
   context: CallContext,
 ): CallKind | undefined {
-  const { imports, code, offset, qualified } = context;
+  const { code, offset } = context;
   if (name === 'andExpect' || name === 'andExpectAll') {
     return dotted && !isSetup(code, offset) ? ASSERT_KIND : undefined;
   }
   if (MOCK_VERIFY.has(name)) {
     return isMockVerification(dotted, holder, context) ? ASSERT_KIND : undefined;
   }
-  if (name === 'expect') {
-    return !dotted && importsMatch(imports, qualified, EXPECT_IMPORTS) ? ASSERT_KIND : undefined;
-  }
-  return isImportedExpectation(name, dotted, context) ? ASSERT_KIND : undefined;
+  return expectation(name, dotted, context) ? ASSERT_KIND : undefined;
 }
 
 function kindOf(written: string, access: Access, context: CallContext): CallKind | undefined {

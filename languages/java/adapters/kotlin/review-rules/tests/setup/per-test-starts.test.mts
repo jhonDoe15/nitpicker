@@ -353,3 +353,40 @@ class FluentTest {
     ]);
   });
 });
+
+describe('a start that is both in a hook and repeated in tests', () => {
+  it('reports each test once', () => {
+    const text = `${JUNIT}
+class BothTest {
+    @BeforeEach
+    @Test
+    fun first() {
+        WireMockServer().start()
+    }
+
+    @Test
+    fun second() {
+        WireMockServer().start()
+    }
+}
+`;
+
+    expect(starts(text)).toEqual(['BothTest@20', 'BothTest.second@25']);
+  });
+});
+
+describe('properties that name no type and no value', () => {
+  it('leaves a delegated property alone', () => {
+    const text = `${JUNIT}class LazyTest {
+    private val server by lazy { WireMockServer(0) }
+
+    @Test
+    fun uses() {
+        server.start()
+    }
+}
+`;
+
+    expect(starts(text)).toEqual([]);
+  });
+});

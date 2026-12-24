@@ -1,5 +1,7 @@
 import { TEST_ASSERTION_RULE } from '../../../catalog/kotlin/rules/kotlin-rule-names.mts';
 import { CATCH_LOG_RULE } from '../../../catalog/rules/review-rule-names.mts';
+import { symlinkSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { exceptionHint } from './test-support/kotlin-finding-views.mts';
 import type { Finding } from '../../../../../shared/values/findings.mts';
@@ -126,6 +128,12 @@ describe('readTestAssertionFindings', () => {
     '}',
   ].join('\n');
 
+  it('reads nothing from a test root outside the project', () => {
+    const root = projectWith({ 'app/README': '', 'shared/ATest.kt': tests });
+
+    expect(readTestAssertionFindings(path.join(root, 'app'), ['../shared'])).toEqual([]);
+  });
+
   it('flags the tests that assert nothing', () => {
     const root = projectWith({ 'src/test/kotlin/ATest.kt': tests });
 
@@ -159,5 +167,14 @@ describe('readTestAssertionFindings', () => {
         ({ identity }) => identity,
       ),
     ).toEqual(['test:forgot', 'test:forgotAgain']);
+  });
+});
+
+describe('a listed source file that cannot be read', () => {
+  it('has no test without an assertion', () => {
+    const root = projectWith({ 'src/test/kotlin/Kept.kt': 'class Kept\n' });
+    symlinkSync(path.join(root, 'src'), path.join(root, 'src/test/kotlin/Gone.kt'));
+
+    expect(readTestAssertionFindings(root, ['src/test/kotlin'])).toEqual([]);
   });
 });

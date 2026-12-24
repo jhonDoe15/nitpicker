@@ -1,5 +1,6 @@
 import { blockCommentEnd, stringEnd } from './jvm-literals.mts';
 import type { Token } from '../../jvm-reuse-types.mts';
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 type Lexed = { readonly kind: string; readonly end: number };
 type TokenParts = {
@@ -114,7 +115,7 @@ export function tokenizeJvm(
     }
     const { kind, end } = nextToken(source, index, kotlin);
     if (kind !== 'comment') {
-      tokens.push(tokenOf(source, { kind, index, end, line: lines[index] ?? 0, kotlin }));
+      tokens.push(tokenOf(source, { kind, index, end, line: present(lines[index]), kotlin }));
     }
     positions.push(end);
   }

@@ -82,3 +82,15 @@ describe('futuresWithoutException', () => {
     expect(lines(source)).toEqual([]);
   });
 });
+
+describe('a builder or a future with nothing to settle', () => {
+  it.each([
+    ['an import of a builder at the end of a file', 'import kotlin.coroutines.suspendCoroutine\n'],
+    [
+      'a future built from another value',
+      'fun f(client: Client) {\n    val reply = CompletableFuture<String>(client)\n    client.onReply { reply.complete(it) }\n}\n',
+    ],
+  ])('passes %s', (_name, source) => {
+    expect(lines(source)).toEqual([]);
+  });
+});

@@ -19,6 +19,7 @@ import type {
   CouplingReport,
   FeatureRole,
 } from './java-coupling-types.mts';
+import { present } from '../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 function cycleFindings(untyped: unknown, ...args: readonly unknown[]): JavaFinding[] {
   return findingsOf(callUntyped(untyped, ...args));
@@ -37,7 +38,7 @@ export function parseJdeps(text: string): CouplingEdge[] {
   for (const line of text.split(/\r?\n/)) {
     const match = /^\s+(\S+)\s+->\s+(\S+)(?:\s|$)/.exec(line);
     if (match !== null) {
-      edges.push({ source: match[1] ?? '', target: match[2] ?? '' });
+      edges.push({ source: present(match[1]), target: present(match[2]) });
     }
   }
   return edges;
@@ -93,6 +94,19 @@ export function analyzeJavaCoupling({
   });
 }
 
+function conventionalFile(
+  className: string,
+  { projectRoot, sourceRoots }: { projectRoot: string; sourceRoots: readonly string[] },
+): string {
+  const relative = `${className.replaceAll('.', '/')}.java`;
+  const candidates = sourceRoots.map((root) => `${root}/${relative}`);
+  return (
+    candidates.find((candidate) => existsSync(path.join(projectRoot, candidate))) ??
+    candidates[0] ??
+    relative
+  );
+}
+
 export function readCouplingFindings(
   reportRoot: string,
   { projectRoot, sourceRoots, kotlin, files, layout, features }: CouplingProject,
@@ -108,16 +122,7 @@ export function readCouplingFindings(
       kotlin?.fileOf.get(className) ??
       features?.classFiles?.get(className) ??
       files?.get(className);
-    if (known !== undefined) {
-      return known;
-    }
-    const relative = `${className.replaceAll('.', '/')}.java`;
-    const candidates = sourceRoots.map((root) => `${root}/${relative}`);
-    return (
-      candidates.find((candidate) => existsSync(path.join(projectRoot, candidate))) ??
-      candidates[0] ??
-      relative
-    );
+    return known ?? conventionalFile(className, { projectRoot, sourceRoots });
   }
   const fileModules = fileRepresentatives(
     classes.map(outerClass).filter((outer) => kotlin?.moduleOf.get(outer) === undefined),
@@ -153,8 +158,9 @@ function fileRepresentatives(
   for (const [file, names] of byFile) {
     const stem = path.basename(file, path.extname(file));
     const sorted = names.toSorted();
-    const representative =
-      sorted.find((name) => name.slice(name.lastIndexOf('.') + 1) === stem) ?? sorted[0] ?? '';
+    const representative = present(
+      sorted.find((name) => name.slice(name.lastIndexOf('.') + 1) === stem) ?? sorted[0],
+    );
     for (const name of names) {
       representatives.set(name, representative);
     }

@@ -104,6 +104,14 @@ describe('the summary lines of the run', () => {
     ]);
   });
 
+  it('says nothing about followed limits when the project follows none', () => {
+    expect(
+      kotlinSummary({ formatter: 'ktlint', editorconfigFiles: ['/p/.editorconfig'] }, {}),
+    ).toEqual([
+      "ktlint reads your .editorconfig files, and uses ktlint's defaults where they set nothing",
+    ]);
+  });
+
   it('names the detekt config that is left out, and nothing when it is used or absent', () => {
     expect(kotlinSummary({ formatter: 'none', detektIgnored: 'detekt.yml' }, {})).toEqual([
       `Ignoring detekt.yml; opt in with ${OPT_IN('detekt')}`,

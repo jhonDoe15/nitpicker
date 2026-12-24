@@ -27,6 +27,7 @@ import type {
   Structure,
   TypeEntry,
 } from './jvm-source-types.mts';
+import { present } from '../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 type Context = {
   readonly overloaded: (item: FoundMember) => boolean;
@@ -52,17 +53,14 @@ const STATIC_OWNERS = {
 };
 const COMPANION_OWNERS = new Set([CLASS, INTERFACE]);
 const SUPERTYPE_MARKS = new Set(['extends', 'implements', ':']);
-const NOT_DEFINED = new Set(['variable', 'fields']);
+const NOT_DEFINED: ReadonlySet<string | undefined> = new Set(['variable', 'fields']);
 const PLATFORM_MODIFIERS = ['expect', 'actual'];
 
 function constKind(
   info: MemberInfo,
   { language, ownerKind }: { language: Language; ownerKind?: string | undefined },
 ): string | undefined {
-  if (
-    NOT_DEFINED.has(info.kind ?? '') ||
-    PLATFORM_MODIFIERS.some((name) => info.modifiers.has(name))
-  ) {
+  if (NOT_DEFINED.has(info.kind) || PLATFORM_MODIFIERS.some((name) => info.modifiers.has(name))) {
     return undefined;
   }
   if (info.kind !== 'field') {
@@ -228,7 +226,7 @@ function qualifierOf(
   signatures: ReadonlyMap<FoundMember, string>,
 ): string | undefined {
   const base = found.owner === undefined ? found.name : `${found.owner}.${found.name}`;
-  const qualified = overloaded ? `${base}(${signatures.get(found) ?? ''})` : base;
+  const qualified = overloaded ? `${base}(${present(signatures.get(found))})` : base;
   return qualified === found.name ? undefined : qualified;
 }
 
@@ -239,15 +237,16 @@ function definition(
 ): Definition {
   const { tokens } = structure;
   const { start, end } = found.member;
+  const first = present(tokens[start]);
   const texts = tokens.slice(start, end).map(({ text }) => text);
   const exportName = found.owner === undefined ? found.name : `${found.owner}.${found.name}`;
   const exported = !found.modifiers.has('private');
   const qualifier = qualifierOf(found, context.overloaded(found), context.signatures);
   return {
     name: found.name,
-    kind: found.kind ?? '',
-    line: tokens[start]?.line,
-    lines: (tokens[end - 1]?.line ?? 0) - (tokens[start]?.line ?? 0) + 1,
+    kind: present(found.kind),
+    line: first.line,
+    lines: present(tokens[end - 1]).line - first.line + 1,
     exported,
     exportNames: exported ? [exportName] : [],
     tokens: texts,

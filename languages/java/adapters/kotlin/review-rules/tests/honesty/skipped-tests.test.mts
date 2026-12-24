@@ -1,5 +1,8 @@
 import { DISABLED_RULE } from '../../../../../catalog/kotlin/rules/review-rule-names.mts';
 import { describe, expect, it } from 'vitest';
+import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
+import { scanTestFile } from '../discovery/test-units.mts';
+import { conditionValue, constantValues, disablesByConfig } from './skip-constants.mts';
 import { JUNIT_HEAD, KOTEST_HEAD, rulesOf, summaryOf } from '../../test-support/sources.mts';
 
 function skipped(text: string): string[] {
@@ -214,5 +217,37 @@ object EnvEnabled : EnabledCondition {
 `;
 
     expect(summaryOf(text)).toEqual([]);
+  });
+});
+
+describe('conditions that a Kotlin skip reads', () => {
+  it('drops a constant that two declarations set differently', () => {
+    const scanned = present(
+      scanTestFile('const val A = true\nconst val A = false\nconst val B = false\nval B = false\n'),
+    );
+
+    expect(constantValues(scanned)).toEqual(new Map([['B', false]]));
+  });
+
+  it.each([
+    { config: 'enabled = false', disabled: true },
+    { config: 'enabledIf = { _ -> false }', disabled: true },
+    { config: 'enabledOrReasonIf = { Enabled.disabled("later") }', disabled: true },
+    { config: 'invocations = 0', disabled: true },
+    { config: 'enabledIf = { isLinux() }', disabled: false },
+    { config: 'timeout = 5', disabled: false },
+  ])('reads $config', ({ config, disabled }) => {
+    expect(disablesByConfig(config, new Map())).toBe(disabled);
+  });
+
+  it.each([
+    { args: '', value: undefined },
+    { args: '"#{false}"', value: 'false' },
+    { args: '"missing"', value: undefined },
+    { args: 'value = demo.Toggle::class', value: 'false' },
+  ])('reads the condition $args', ({ args, value }) => {
+    const index = { methods: new Map(), enabled: new Map([['Toggle', false]]) };
+
+    expect(conditionValue(args, { index, chain: [] })).toBe(value);
   });
 });

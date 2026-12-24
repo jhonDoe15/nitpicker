@@ -226,3 +226,20 @@ describe('booleanFlags', () => {
     expect(found(booleanFlags, source)).toEqual([]);
   });
 });
+
+describe('text that only looks like a handler or a flag', () => {
+  it.each([
+    'fun f() {\n    log()\n    catch (e: Exception) { log("x") }\n}\n',
+    'fun f() {\n    run { work() } catch (e: Exception) { log("x") }\n}\n',
+  ])('reports the logging catch with no try before it in %j', (source) => {
+    expect(found(catchOnlyLogs, source).map(([rule]) => rule)).toEqual([
+      'CatchOnlyLogsOrReturnsDefault',
+    ]);
+  });
+
+  it('finds no flag in a function without a body', () => {
+    const source = 'interface Loads {\n    fun load(fast: Boolean)\n}\n';
+
+    expect(found(booleanFlags, source)).toEqual([]);
+  });
+});

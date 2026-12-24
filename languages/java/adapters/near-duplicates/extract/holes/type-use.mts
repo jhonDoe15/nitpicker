@@ -147,13 +147,12 @@ function propagateInferred(method: Node, tainted: Map<string, Taint>): void {
 }
 
 function isSinkArgument(expression: Node, tainted: ReadonlyMap<string, Taint>): boolean {
-  const list = parentOf(expression);
-  const call = list.type === 'argument_list' ? parentOf(list) : undefined;
-  const receiver = call?.type === 'method_invocation' ? field(call, 'object') : undefined;
+  const call = parentOf(parentOf(expression));
+  const receiver = call.type === 'method_invocation' ? field(call, 'object') : undefined;
   return (
     receiver !== undefined &&
     tainted.get(receiver.text) === 'container' &&
-    SINKS.has(required(present(call), 'name').text)
+    SINKS.has(required(call, 'name').text)
   );
 }
 
@@ -177,6 +176,14 @@ function useProblem(node: Node, tainted: ReadonlyMap<string, Taint>): string | u
   if (!isReceiver) {
     return isPlainUse(node, tainted) ? undefined : VALUES;
   }
+  return receiverProblem(node, parent, tainted);
+}
+
+function receiverProblem(
+  node: Node,
+  parent: Node,
+  tainted: ReadonlyMap<string, Taint>,
+): string | undefined {
   const name = required(parent, 'name').text;
   if (tainted.get(node.text) === DIRECT) {
     return VALUES;

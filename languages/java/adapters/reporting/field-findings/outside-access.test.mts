@@ -1,6 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
 import { writeFiles } from '../../../../../core/diff/git/test-support/fixture-files.mts';
 import { useGitFixtures } from '../../../../../core/diff/git/test-support/git-repository.mts';
 import messages from '../../../messages/spotbugs.json' with { type: 'json' };
@@ -10,7 +11,6 @@ import {
   removeTemporaryReportProjects,
 } from '../__tests__/java-report-project.mts';
 import { readingFrom, rootReports } from '../../test-support/report-base.mts';
-import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
 import { withoutOutsideAccess } from './outside-access.mts';
 
 const { temporaryRoot } = useGitFixtures();
@@ -209,5 +209,30 @@ describe('CT_CONSTRUCTOR_THROW advice', () => {
       'Make the class final (records are), or validate in a static factory before a private constructor. ' +
         'Abstract class: move what throws into the subclass factory.',
     );
+  });
+});
+
+describe('findings that name no source', () => {
+  it('keeps an unread field of a published class it cannot find, and an entry set with no file', () => {
+    const found = [
+      result(UNREAD, 'demo.Gone.field'),
+      { ruleId: ENTRY_SETS, message: { arguments: [] } },
+    ];
+
+    expect(remaining({ 'demo/Event.java': EVENT }, found, true)).toBe(2);
+  });
+
+  it('counts a written object held by no class', () => {
+    const files = {
+      'demo/Sink.java':
+        'interface Sink {\n  default void a(Object value) {\n    json.toJson(value);\n' +
+        '    json.toJson(this);\n    json.toJson("x");\n  }\n}\n',
+      'demo/Holder.java':
+        'class Holder {\n  String text = json.toJson(new Box());\n' +
+        '  void b() {\n    var made = new outer.inner();\n    json.toJson(made);\n  }\n}\n',
+      'demo/Box.java': 'class Box {\n  public String source;\n}\n',
+    };
+
+    expect(remaining(files, [result(UNREAD, 'Box.source'), result(UNREAD, 'Sink.source')])).toBe(1);
   });
 });
