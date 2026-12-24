@@ -999,6 +999,9 @@ method.
   followed by `test`. The name is matched across the run's sources, not by class, so a same-named field elsewhere
   counts too. Known limits: other source sets (`src/integrationTest`) and a checkout whose own path holds `src/test`
   count as test code too. The PMD path, which has no such fact, reads it as false.
+- `nitpicker:leavesLoops()` on a node in a loop: every path after it leaves all the loops around it in its method
+  or lambda (`return`, `throw`, or a `break` out of the outermost one), so it runs at most once. A `continue`, a
+  `break` that an outer loop repeats, and a `try` whose `catch` or `finally` can go on in the loop do not count.
 - `nitpicker:polling()` on a loop: it is a worker's polling loop, which runs for the life of the worker. The
   loop is in `run()` or in a lambda handed to `submit`, `execute`, `runAsync`, a thread start or a `Thread`
   constructor, and its test is `true` (or missing, `for (;;)`), a boolean field the loop does not assign, an
@@ -1247,6 +1250,20 @@ analyzer's web-tree-sitter converters one for one, and TypeScript builds its tre
 `src/rust/` reads `.rs` files with tree-sitter-rust (MIT) for what clippy does not do; type-aware Rust checks stay
 with clippy. A walk of folders leaves out `target`, `node_modules` and hidden folders.
 
+tree-sitter-rust 0.24 rejects some valid Rust. A text it rejects is parsed a second time with those places masked
+(`src/rust/grammar/`), and that tree is used only if it has no error. Every byte stays in place, so positions and names
+are those of the file, but the tree of such a file lacks what became spaces (also
+an attribute on a field of a struct literal that a `|` follows, which looks like a pattern):
+
+| Valid Rust the grammar rejects | Masked |
+| --- | --- |
+| an attribute on a field of a struct pattern: `let B { #[cfg(test)] x, .. } = b;` | every such attribute |
+| a second attribute on a function parameter: `#[files("x")] #[case] p: P` | all but the first |
+| a turbofish in the path of a struct pattern: `m::B::<F> { x }` | the turbofish |
+| a higher-ranked bound behind a `+`: `impl A + for<'a> B<'a>` | `for<'a>` |
+| a function or macro named like a primitive type: `char::<_, E>('#')`, `str![..]` | the last letter becomes `_`; rules still read the real name |
+| `safe fn`, `safe static` and `unsafe static` in an `extern` block | `safe`, `unsafe` |
+
 - `rust <folders> | --files <list>`: the findings report of the custom Rust rules (above; `--depth` adds the code
   model's row of each module, the design facts and the repeated conditions, `--imports` one row per import from a
   listed file to a listed file), each function's metrics
@@ -1265,8 +1282,7 @@ with clippy. A walk of folders leaves out `target`, `node_modules` and hidden fo
   `#[<runtime>::test]` functions, and, in `rust-structure`, in the files of a module that a `#[cfg(test)] mod
   name;` (or one with `#[path]`) declares at the top of a listed file; a declaration inside an inline `mod { }`,
   or in a file not listed, is not followed. Functions in a `const` initializer or inside an item macro
-  (`cfg_if! { .. }`) are not reported, and a file the grammar cannot read (Rust 2024's `unsafe extern` blocks
-  with `safe fn` among them, with the grammar of tree-sitter-rust 0.24) is unparsed.
+  (`cfg_if! { .. }`) are not reported, and a file the grammar cannot read is unparsed.
   `tests/fixtures/rust/expected-structure.json` holds the hand-checked answers.
 - `rust-reuse`: one JSON line per file with `nearDuplicateUnits` shaped like the TypeScript units (`function`,
   `block`, `if`, `foreach`, `while` for `while` and `loop`, `call`, `member`, `name` bound or free...), so

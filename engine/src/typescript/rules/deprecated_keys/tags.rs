@@ -44,6 +44,21 @@ fn is_inherited(types: &mut Types, declaration: &str, name: &str) -> bool {
     found
 }
 
-pub fn is_deprecated(types: &mut Types, symbol: &Symbol) -> bool {
+/// Whether each declaration has the tag. A property that a type such as `Omit` makes from a union has the
+/// declarations of all the members, and the tags of all of them.
+fn is_tagged_everywhere(types: &mut Types, symbol: &Symbol) -> bool {
+    symbol.declarations.len() < 2
+        || symbol.declarations.iter().all(|declaration| {
+            let found: Result<Option<Symbol>, String> = types.session.ask("getSymbolOfNode", json!({ "location": declaration }));
+            types.answered(found).is_none_or(|own| has_tag(types, &own)) || is_inherited(types, declaration, &symbol.name)
+        })
+}
+
+/// Whether the symbol or something it stands for is deprecated.
+pub fn is_marked(types: &mut Types, symbol: &Symbol) -> bool {
     has_tag(types, symbol) || symbol.declarations.iter().any(|declaration| is_inherited(types, declaration, &symbol.name))
+}
+
+pub fn is_deprecated(types: &mut Types, symbol: &Symbol) -> bool {
+    is_marked(types, symbol) && is_tagged_everywhere(types, symbol)
 }

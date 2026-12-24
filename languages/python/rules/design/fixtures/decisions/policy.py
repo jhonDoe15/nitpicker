@@ -143,3 +143,30 @@ def not_decisions(status: Status, other, order: Order, mode: Mode):
 
 def field_through_self(order: Order, mode: Mode):
     return 1 if mode == "fast" else 2
+
+
+def match_answers(status: Status):
+    match status:
+        case Status.OPEN | Status.PAID:
+            return True
+        case _:
+            return False
+
+
+def match_answers_partly(status: Status):
+    match status:
+        case Status.OPEN | Status.PAID:
+            return True
+        case _:
+            print(status)
+            return False
+
+
+def match_answers_or_raises(status: Status):
+    match status:
+        case Status.OPEN | Status.PAID:
+            return True
+        case Status.VOID:
+            pass
+        case _:
+            raise ValueError(status)

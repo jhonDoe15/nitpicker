@@ -1,5 +1,6 @@
 mod declarations;
 mod imports;
+mod paths;
 mod result;
 mod tested;
 

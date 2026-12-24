@@ -2,8 +2,8 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { isFunctionNode } from '../analysis/constant-resolution.mts';
 import { ancestorsOf, variableNamed } from '../typed/node-views.mts';
 import { unwrapOf } from '../typed/syntax-views.mts';
+import { CONTAINMENT_WRAPPERS } from './containment/bases/base-paths.mts';
 import {
-  CONTAINMENT_WRAPPERS,
   INSIDE,
   proves,
   type Check,
@@ -12,7 +12,8 @@ import {
 import { exitsWhenOutside, statementsIn } from './containment/checked-statements.mts';
 import { isCheckedOnceResolved } from './containment/resolved-paths.mts';
 
-export { CONTAINMENT_WRAPPERS, type ContainmentScope } from './containment/containment-tests.mts';
+export { CONTAINMENT_WRAPPERS } from './containment/bases/base-paths.mts';
+export { type ContainmentScope } from './containment/containment-tests.mts';
 
 type Node = TSESTree.Node;
 function checksBefore(check: Check, statements: readonly Node[], child: Node): boolean {

@@ -65,6 +65,13 @@ function readAnswer(
   return undefined;
 }
 
+function endOf(status: number | undefined, stderr: string): string {
+  const said = stderr.trim().slice(-SAID_LIMIT);
+  const ended =
+    status === undefined ? 'ended without a status' : `ended with status ${String(status)}`;
+  return [`${COMMAND} ${ended}`, said].filter((part) => part !== '').join(': ');
+}
+
 export async function engineKnipReports(
   request: ReportRequest,
 ): Promise<readonly KnipReport[] | undefined> {
@@ -85,10 +92,6 @@ export async function engineKnipReports(
   if (status === 0) {
     return readAnswer(stdout, request);
   }
-  const said = stderr.trim().slice(-SAID_LIMIT);
-  const ended =
-    status === undefined ? 'ended without a status' : `ended with status ${String(status)}`;
-  const reason = [`${COMMAND} ${ended}`, said].filter((part) => part !== '').join(': ');
-  giveToKnip(environment, reason);
+  giveToKnip(environment, endOf(status, stderr));
   return undefined;
 }

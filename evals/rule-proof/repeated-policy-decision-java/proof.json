@@ -1,0 +1,50 @@
+{
+  "issue": 5845,
+  "language": "java",
+  "runner": "script",
+  "command": [
+    "evals/rule-proof/pass-through-module-java/probe.mts",
+    "{dir}",
+    "repeated-policy-decision",
+    "{out}"
+  ],
+  "rules": ["repeated-policy-decision"],
+  "expect": "Reports constants of one enum that two files ask about as one case. No wrong reports.",
+  "cases": [
+    {
+      "name": "shenyu",
+      "kind": "sample",
+      "repo": "https://github.com/apache/shenyu",
+      "commit": "a018f8ed20135b3798f09aeb95414085e51c67fa",
+      "files": ["shenyu-admin/src/main/java", "shenyu-common/src/main/java"]
+    },
+    {
+      "name": "halo",
+      "kind": "sample",
+      "repo": "https://github.com/halo-dev/halo",
+      "commit": "37b89049f32adfcafa492ebd88e4b8c5fa3227d3",
+      "files": ["api/src/main/java", "application/src/main/java"]
+    },
+    {
+      "name": "metersphere",
+      "kind": "sample",
+      "repo": "https://github.com/metersphere/metersphere",
+      "commit": "f60a337aa3afe15d19e2ba0d8d983965b5a0f657",
+      "files": ["backend/services/api-test/src/main/java", "backend/framework/sdk/src/main/java"]
+    },
+    {
+      "name": "hertzbeat",
+      "kind": "sample",
+      "repo": "https://github.com/dromara/hertzbeat",
+      "commit": "fcf3cfd9d3b7e0c0d6ad5924f03fac8b24aedbac",
+      "files": ["hertzbeat-alerter/src/main/java", "hertzbeat-manager/src/main/java"]
+    },
+    {
+      "name": "nacos",
+      "kind": "sample",
+      "repo": "https://github.com/alibaba/nacos",
+      "commit": "9bd54266dd0ca7a850aabdb02acecbb181946df0",
+      "files": ["api/src/main/java", "core/src/main/java", "naming/src/main/java"]
+    }
+  ]
+}

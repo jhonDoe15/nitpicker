@@ -264,7 +264,7 @@ describe('rules script report', () => {
     [
       'unsafe-deserialization',
       'torch.load',
-      '`torch.load` unpickles arbitrary objects from the file on torch below 2.6, or with `weights_only=False`',
+      '`torch.load` unpickles arbitrary objects from the file with `weights_only=False` or a `pickle_module`, and by default on torch below 2.6',
     ],
     [
       'unsafe-deserialization',

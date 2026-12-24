@@ -93,6 +93,30 @@ const REPORTED: readonly (readonly [string, string, string])[] = [
 
 const SILENT: readonly (readonly [string, string])[] = [
   [
+    'a plain call named random after importing it',
+    rust(
+      'use rand::random;',
+      'pub fn f(items: &[u32]) -> Option<&u32> {',
+      '    if random() { return items.first(); }',
+      '    items.last()',
+      '}',
+    ),
+  ],
+  [
+    'a plain call named random from a glob import',
+    rust(
+      'use rand::prelude::*;',
+      'pub fn f() -> u32 {',
+      '    if random() { return 1; }',
+      '    2',
+      '}',
+    ),
+  ],
+  [
+    'a plain random call as an argument',
+    rust('pub fn f(query: Query) -> Query {', '    query.order(random())', '}'),
+  ],
+  [
     'a value that a closure writes',
     rust(
       'pub fn f(mut ready: bool) -> u32 {',
@@ -177,6 +201,31 @@ const SILENT: readonly (readonly [string, string])[] = [
       '    3',
       '}',
     ),
+  ],
+  [
+    'a call of `{ f }`',
+    rust('pub fn g() -> u32 {', '    if { f }() > 1 { return 1; }', '    2', '}'),
+  ],
+  [
+    'a call of `unsafe { f }`',
+    rust('pub fn g() -> u32 {', '    if unsafe { f }() > 1 { return 1; }', '    2', '}'),
+  ],
+  [
+    'a call of `(if a > 0 { b } else { c })`',
+    rust(
+      'pub fn g() -> u32 {',
+      '    if (if a > 0 { b } else { c })() > 1 { return 1; }',
+      '    2',
+      '}',
+    ),
+  ],
+  [
+    'a call of `(match a { _ => b })`',
+    rust('pub fn g() -> u32 {', '    if (match a { _ => b })() > 1 { return 1; }', '    2', '}'),
+  ],
+  [
+    'a call of `(loop { break f })`',
+    rust('pub fn g() -> u32 {', '    if (loop { break f })() > 1 { return 1; }', '    2', '}'),
   ],
 ];
 

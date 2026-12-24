@@ -10,6 +10,18 @@ const ENGINE_STEPS: readonly (readonly [tool: string, unchecked: string, label: 
     'The structure metrics (method size, nesting, complexity and the CRAP check)',
     'StructureMetrics',
   ],
+  [
+    'structure',
+    'One condition on a Java type, or one conversion between two types, written again',
+    'the check for conditions and conversions written again',
+  ],
+  ['structure', 'The shallow-module rule', 'another check'],
+  [
+    'structure',
+    'Regexes, lists and schema types written twice, second libraries, copies of library functions, ' +
+      'repeated hook logic, conflicting defaults and unread settings',
+    'the check for restated formats, lists and schemas, libraries, hook logic, defaults and unread settings',
+  ],
 ];
 
 type Note = { readonly tool: string; readonly message: string };

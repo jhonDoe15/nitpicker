@@ -1,13 +1,19 @@
 package nitpicker.kotlinpsi.design.collect;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.List;
+import nitpicker.kotlinpsi.syntax.Nullable;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
-import org.jetbrains.kotlin.psi.*;
+import org.jetbrains.kotlin.psi.KtBlockExpression;
+import org.jetbrains.kotlin.psi.KtExpression;
+import org.jetbrains.kotlin.psi.KtFinallySection;
+import org.jetbrains.kotlin.psi.KtTryExpression;
 
 public final class Statements {
   private Statements() {}
 
-  public static String placeOf(KtExpression call) {
+  public static @Nullable String placeOf(KtExpression call) {
     if (!(call.getParent() instanceof KtBlockExpression)) {
       return null;
     }
@@ -20,17 +26,19 @@ public final class Statements {
       if (attempt == null || !(attempt.getParent() instanceof KtBlockExpression)) {
         return block.getTextRange().getStartOffset() + ":" + index;
       }
-      index += attempt.getTryBlock() == block ? 0 : size(attempt.getTryBlock().getStatements());
+      if (block.getParent() instanceof KtFinallySection) {
+        index += size(attempt.getTryBlock().getStatements());
+      }
       statement = attempt;
     }
   }
 
-  private static KtTryExpression attemptOf(KtBlockExpression block) {
+  private static @Nullable KtTryExpression attemptOf(KtBlockExpression block) {
     PsiElement holder = block.getParent();
     if (holder instanceof KtFinallySection) {
       return (KtTryExpression) holder.getParent();
     }
-    return holder instanceof KtTryExpression ? (KtTryExpression) holder : null;
+    return holder instanceof KtTryExpression attempt ? attempt : null;
   }
 
   private static int sizeBefore(KtBlockExpression block, KtExpression statement) {
@@ -40,15 +48,16 @@ public final class Statements {
 
   private static int size(List<KtExpression> statements) {
     int size = 0;
-    for (KtExpression statement : statements) {
-      size += statement instanceof KtTryExpression ? size((KtTryExpression) statement) : 1;
+    Deque<KtExpression> pending = new ArrayDeque<>(statements);
+    while (!pending.isEmpty()) {
+      if (pending.pop() instanceof KtTryExpression attempt) {
+        pending.addAll(attempt.getTryBlock().getStatements());
+        KtFinallySection last = attempt.getFinallyBlock();
+        pending.addAll(last == null ? List.of() : last.getFinalExpression().getStatements());
+      } else {
+        size++;
+      }
     }
     return size;
-  }
-
-  private static int size(KtTryExpression attempt) {
-    KtFinallySection last = attempt.getFinallyBlock();
-    int closing = last == null ? 0 : size(last.getFinalExpression().getStatements());
-    return size(attempt.getTryBlock().getStatements()) + closing;
   }
 }

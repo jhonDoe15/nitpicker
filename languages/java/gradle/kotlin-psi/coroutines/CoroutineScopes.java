@@ -2,15 +2,25 @@ package nitpicker.kotlinpsi.coroutines;
 
 import static nitpicker.kotlinpsi.syntax.Psi.nameOf;
 import static nitpicker.kotlinpsi.syntax.Psi.receiverOf;
+import static nitpicker.kotlinpsi.syntax.Shapes.callTaking;
 
 import java.util.Set;
 import nitpicker.kotlinpsi.coroutines.Contexts.Kind;
+import nitpicker.kotlinpsi.syntax.Nullable;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
-import org.jetbrains.kotlin.psi.*;
+import org.jetbrains.kotlin.psi.KtAnnotatedExpression;
+import org.jetbrains.kotlin.psi.KtCallExpression;
+import org.jetbrains.kotlin.psi.KtExpression;
+import org.jetbrains.kotlin.psi.KtLabeledExpression;
+import org.jetbrains.kotlin.psi.KtLambdaArgument;
+import org.jetbrains.kotlin.psi.KtLambdaExpression;
+import org.jetbrains.kotlin.psi.ValueArgument;
+import org.jetbrains.kotlin.psi.ValueArgumentName;
 
 final class CoroutineScopes {
-  record Scope(boolean coroutine, boolean offloaded, String owner, String function) {
-    static Scope none(String owner, String function) {
+  record Scope(
+      boolean coroutine, boolean offloaded, @Nullable String owner, @Nullable String function) {
+    static Scope none(@Nullable String owner, @Nullable String function) {
       return new Scope(false, false, owner, function);
     }
 
@@ -25,87 +35,78 @@ final class CoroutineScopes {
 
   private static final Set<String> TRANSPARENT =
       Set.of(
-          "let", "run", "apply", "also", "with", "takeIf", "takeUnless", "use", "forEach", "forEachIndexed",
-          "repeat", "runCatching");
-  private static final Set<String> NEW_COROUTINES = Set.of("launch", "async", "produce", "actor");
-  private static final Set<String> INHERITING =
-      Set.of("coroutineScope", "supervisorScope", "withTimeout", "withTimeoutOrNull");
+          "let",
+          "run",
+          "apply",
+          "also",
+          "with",
+          "takeIf",
+          "takeUnless",
+          "use",
+          "forEach",
+          "forEachIndexed",
+          "repeat",
+          "runCatching",
+          "coroutineScope",
+          "supervisorScope",
+          "withTimeout",
+          "withTimeoutOrNull");
 
   private CoroutineScopes() {}
 
-  static KtCallExpression hostOf(KtLambdaExpression lambda) {
+  static @Nullable KtCallExpression directHostOf(KtLambdaExpression lambda) {
     PsiElement parent = lambda.getParent();
     while (parent instanceof KtLabeledExpression || parent instanceof KtAnnotatedExpression) {
       parent = parent.getParent();
     }
-    if (parent instanceof KtLambdaArgument argument && argument.getParent() instanceof KtCallExpression call) {
-      return call;
-    }
-    if (parent instanceof KtValueArgument argument && argument.getParent() instanceof KtValueArgumentList list
-        && list.getParent() instanceof KtCallExpression call) {
-      return call;
-    }
-    return null;
+    return callTaking(parent);
   }
 
   static Scope of(KtLambdaExpression lambda, Scope enclosing, Set<String> flowBuilders) {
-    KtCallExpression host = hostOf(lambda);
-    String name = host == null ? null : nameOf(host.getCalleeExpression());
+    KtCallExpression host = directHostOf(lambda);
+    if (host == null) {
+      return enclosing.none();
+    }
+    String name = nameOf(host.getCalleeExpression());
     if (name == null) {
       return enclosing.none();
     }
     KtExpression receiver = receiverOf(host);
-    if (TRANSPARENT.contains(name) || InlineScopes.isInlineOperator(name, receiver)) {
+    if (runsInPlace(name, receiver)) {
       return enclosing;
     }
-    if (INHERITING.contains(name)) {
-      return enclosing.coroutine() ? enclosing : enclosing.none();
-    }
-    if (name.equals("withContext")) {
-      return switched(host, enclosing);
-    }
-    if (name.equals("runInterruptible")) {
-      return enclosing.running(true);
-    }
-    if (NEW_COROUTINES.contains(name)) {
-      return launched(host, enclosing, receiver != null);
-    }
-    if (receiver == null && flowBuilders.contains(name)) {
-      return enclosing.running(InlineScopes.flowsOnOffloaded(host));
-    }
-    return enclosing.none();
+    return switch (name) {
+      case "withContext" -> switched(host, enclosing);
+      case "runInterruptible" -> enclosing.running(true);
+      case "launch", "async", "produce", "actor" ->
+          switched(host, receiver == null ? enclosing : enclosing.none());
+      default ->
+          receiver == null && flowBuilders.contains(name)
+              ? enclosing.running(InlineScopes.flowsOnOffloaded(host))
+              : enclosing.none();
+    };
   }
 
-  private static Scope switched(KtCallExpression host, Scope enclosing) {
+  private static boolean runsInPlace(String name, @Nullable KtExpression receiver) {
+    return TRANSPARENT.contains(name) || InlineScopes.isInlineOperator(name, receiver);
+  }
+
+  private static Scope switched(KtCallExpression host, Scope unchanged) {
     Kind kind = Contexts.of(contextArgument(host));
-    if (kind == Kind.NONE) {
-      return enclosing.coroutine() ? enclosing : enclosing.none();
-    }
-    return enclosing.running(kind == Kind.OFFLOADED);
+    return kind == Kind.NONE ? unchanged : unchanged.running(kind == Kind.OFFLOADED);
   }
 
-  private static Scope launched(KtCallExpression host, Scope enclosing, boolean explicitReceiver) {
-    Kind kind = Contexts.of(contextArgument(host));
-    if (kind != Kind.NONE) {
-      return enclosing.running(kind == Kind.OFFLOADED);
-    }
-    if (explicitReceiver || !enclosing.coroutine()) {
-      return enclosing.none();
-    }
-    return enclosing;
-  }
-
-  static KtExpression contextArgument(KtCallExpression call) {
+  static @Nullable KtExpression contextArgument(KtCallExpression call) {
     for (ValueArgument argument : call.getValueArguments()) {
-      if (argument instanceof KtLambdaArgument) {
-        continue;
-      }
-      String label = argument.getArgumentName() == null ? null : argument.getArgumentName().getAsName().asString();
-      if (label == null || label.equals("context")) {
+      if (!(argument instanceof KtLambdaArgument) && isContext(argument.getArgumentName())) {
         KtExpression expression = argument.getArgumentExpression();
         return expression instanceof KtLambdaExpression ? null : expression;
       }
     }
     return null;
+  }
+
+  private static boolean isContext(@Nullable ValueArgumentName label) {
+    return label == null || "context".equals(label.getAsName().asString());
   }
 }

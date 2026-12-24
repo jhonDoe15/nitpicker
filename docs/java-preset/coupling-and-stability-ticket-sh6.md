@@ -25,6 +25,12 @@ Part of the [Java preset guide](../java-preset.md).
   `stability-direction-metric` metrics, and the enforceable `stability-direction` finding
   (`<package> depends on less stable package <package>`), under the tool name `coupling`. The
   policy (`shared/policy.mts`) marks `stability-direction` as enforced for Java.
+- **Groovy and Scala classes.** `other-language-classes.txt` in the report directory, written with
+  `permits.txt`, names the source file of each class that Groovy or Scala compiled (the `SourceFile`
+  attribute). `languages/java/adapters/metrics/other-languages/` looks for it in the module's
+  `src/<source set>/groovy` and `src/<source set>/scala` folders and in its Java source roots, by package
+  folder; a Scala file may leave out the leading packages. A class whose file is not found gets no
+  finding of its own, but still counts in the metrics of the others.
 - **Same semantics as TypeScript, at Java granularity.** The TypeScript preset's module is a source
   file and its package the top-level directory under the source root; here a module is a source
   file (a top-level class with its nested classes) and a package a Java package. Fan-in and fan-out

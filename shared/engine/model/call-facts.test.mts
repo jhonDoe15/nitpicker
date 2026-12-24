@@ -19,11 +19,12 @@ describe('the rows of the call facts', () => {
         tests: ['src/a.test.ts'],
         entries: ['src/a.ts'],
         packages: [{ name: 'app' }],
+        callers: ['../app/src/b.ts', 'index.html'],
         environment: ENGINE,
       },
       {
         run: (argumentList) => {
-          for (const flag of ['--tests', '--entries', '--packages']) {
+          for (const flag of ['--tests', '--entries', '--packages', '--callers']) {
             sent[flag] = readFileSync(after(argumentList, flag), 'utf8');
           }
           writeFileSync(after(argumentList, '--out'), JSON.stringify({ unusedResults: [ROW] }));
@@ -37,6 +38,7 @@ describe('the rows of the call facts', () => {
       '--tests': 'src/a.test.ts',
       '--entries': 'src/a.ts',
       '--packages': '[{"name":"app"}]',
+      '--callers': '../app/src/b.ts\nindex.html',
     });
   });
 
@@ -44,7 +46,14 @@ describe('the rows of the call facts', () => {
     const run = () => {
       throw new Error('the engine must not start');
     };
-    const request = { projectRoot: '/project', files: [], tests: [], entries: [], packages: [] };
+    const request = {
+      projectRoot: '/project',
+      files: [],
+      tests: [],
+      entries: [],
+      packages: [],
+      callers: [],
+    };
 
     expect(callRows({ ...request, environment: ENGINE }, { run })).toEqual({
       unused: [],

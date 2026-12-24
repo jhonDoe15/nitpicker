@@ -1,5 +1,5 @@
 import { COLUMNS } from '../../../../shared/conventions/settings.mts';
-import { MIN_FILES, SAMPLE_LIMIT, testAndSupportGlobs } from './convention-files.mts';
+import { IMPORT_FORMS, MIN_FILES, SAMPLE_LIMIT, testAndSupportGlobs } from './convention-files.mts';
 
 const KOTLIN_FILES = ['**/*.kt'];
 
@@ -33,6 +33,7 @@ export const KOTLIN_CONVENTIONS = [
     options: ['explicit', 'wildcard'],
     optionLabels: { explicit: 'explicit only', wildcard: 'wildcards allowed' },
     fallback: 'explicit',
+    ...IMPORT_FORMS,
     files: KOTLIN_FILES,
   },
   {

@@ -4,8 +4,9 @@ import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/util
 import { SourceCode as ParsedSourceCode } from 'eslint';
 import { resolveModuleSpecifier as untypedResolve } from '../../../../modules/module-resolution.mts';
 import { readStamped, type StampedCache } from '../../react/support/typed-sources.mts';
-import { nameText, type FileContext } from '../../typed/node-views.mts';
+import { nameOf, nameText, type FileContext } from '../../typed/node-views.mts';
 import { findVariable, soleDefinition } from '../constant-resolution.mts';
+import { defaultExport, namedExport, passesOn, starSource } from './module-exports.mts';
 
 type Resolution = { readonly kind: string; readonly path?: string };
 
@@ -13,6 +14,7 @@ const resolveModuleSpecifier: (written: string, containingFile: string) => Resol
   untypedResolve;
 const { DefinitionType } = TSESLint.Scope;
 const MAX_HOPS = 8;
+const DEFAULT = 'default';
 const TYPED_FILE = /\.[cm]?tsx?$/iu;
 const PLAIN_TYPED_FILE = /\.[cm]?ts$/iu;
 
@@ -21,7 +23,8 @@ export type Declaration = {
   readonly module: FileContext;
   readonly definition: TSESLint.Scope.Definition;
 };
-type Declared = Declaration | { readonly package: string } | undefined;
+type DefaultValue = Place & { readonly isDefault: true };
+type Declared = Declaration | DefaultValue | { readonly package: string } | undefined;
 
 type Import = { readonly specifier: string; readonly name: string };
 
@@ -61,34 +64,48 @@ function parsedModule(filename: string): FileContext | undefined {
 const modules: StampedCache<FileContext | undefined> = new Map();
 
 function importOf({ node, type, parent }: TSESLint.Scope.Definition): Import | undefined {
-  if (
-    type !== DefinitionType.ImportBinding ||
-    node.type !== AST_NODE_TYPES.ImportSpecifier ||
-    parent.type !== AST_NODE_TYPES.ImportDeclaration
-  ) {
+  if (type !== DefinitionType.ImportBinding || parent.type !== AST_NODE_TYPES.ImportDeclaration) {
     return undefined;
   }
-  return { specifier: parent.source.value, name: nameText(node.imported) };
+  const specifier = parent.source.value;
+  if (node.type === AST_NODE_TYPES.ImportDefaultSpecifier) {
+    return { specifier, name: DEFAULT };
+  }
+  return node.type === AST_NODE_TYPES.ImportSpecifier
+    ? { specifier, name: nameText(node.imported) }
+    : undefined;
 }
 
-type NamedExport = { readonly local: string; readonly source: string | undefined };
+type Member = { readonly owner: TSESTree.Node; readonly name: string };
 
-function namedExport({ sourceCode }: FileContext, name: string): NamedExport | undefined {
-  const statements = sourceCode.ast.body.filter(
-    (statement) => statement.type === AST_NODE_TYPES.ExportNamedDeclaration,
-  );
-  for (const { specifiers, source } of statements) {
-    const found = specifiers.find(({ exported }) => nameText(exported) === name);
-    if (found !== undefined) {
-      return { local: nameText(found.local), source: source?.value };
-    }
+function memberOf(node: TSESTree.Node): Member | undefined {
+  if (node.type === AST_NODE_TYPES.TSQualifiedName) {
+    return { owner: node.left, name: node.right.name };
   }
-  return undefined;
+  return node.type === AST_NODE_TYPES.MemberExpression &&
+    !node.computed &&
+    node.property.type === AST_NODE_TYPES.Identifier
+    ? { owner: node.object, name: node.property.name }
+    : undefined;
+}
+
+function namespaceImport(module: FileContext, node: TSESTree.Node): Import | undefined {
+  const member = memberOf(node);
+  const definition =
+    member?.owner.type === AST_NODE_TYPES.Identifier
+      ? soleDefinition(module, member.owner)
+      : undefined;
+  return member !== undefined &&
+    definition?.node.type === AST_NODE_TYPES.ImportNamespaceSpecifier &&
+    definition.parent?.type === AST_NODE_TYPES.ImportDeclaration
+    ? { specifier: definition.parent.source.value, name: member.name }
+    : undefined;
 }
 
 type Followed =
   | { readonly kind: 'declared'; readonly declared: Declared }
-  | { readonly kind: 'import'; readonly module: FileContext; readonly wanted: Import };
+  | { readonly kind: 'import'; readonly module: FileContext; readonly wanted: Import }
+  | { readonly kind: 'export'; readonly module: FileContext; readonly name: string };
 
 function declared(value: Declared): Followed {
   return { kind: 'declared', declared: value };
@@ -102,16 +119,44 @@ function definedAs(module: FileContext, definition: TSESLint.Scope.Definition): 
   return wanted === undefined ? declared(undefined) : { kind: 'import', module, wanted };
 }
 
-function exportedAs(module: FileContext, name: string): Followed {
-  const { local, source } = namedExport(module, name) ?? { local: name, source: undefined };
-  if (source !== undefined) {
-    return { kind: 'import', module, wanted: { specifier: source, name: local } };
-  }
-  const definitions = findVariable(module, module.sourceCode.ast, local)?.defs;
+function localAs(module: FileContext, name: string): Followed {
+  const definitions = findVariable(module, module.sourceCode.ast, name)?.defs;
   const [definition, ...others] = definitions ?? [];
   return definition === undefined || others.length > 0
     ? declared(undefined)
     : definedAs(module, definition);
+}
+
+function defaultAs(module: FileContext): Followed {
+  const value = defaultExport(module);
+  const name = nameOf(value) ?? nameOf(value && Reflect.get(value, 'id'));
+  if (name !== undefined) {
+    return localAs(module, name);
+  }
+  return declared(value && { module, node: value, isDefault: true });
+}
+
+function openModule(specifier: string, from: FileContext): FileContext | undefined {
+  const { path } = resolveModuleSpecifier(specifier, from.filename);
+  return path === undefined ? undefined : readStamped(modules, path, parsedModule);
+}
+
+function passedOn(module: FileContext, name: string): Followed {
+  const source = starSource(module, name, openModule);
+  return source === undefined ? declared(undefined) : { kind: 'export', module: source, name };
+}
+
+function exportedAs(module: FileContext, name: string): Followed {
+  if (passesOn(module, name)) {
+    return passedOn(module, name);
+  }
+  const named = namedExport(module, name);
+  if (named?.source !== undefined) {
+    return { kind: 'import', module, wanted: { specifier: named.source, name: named.local } };
+  }
+  return named === undefined && name === DEFAULT
+    ? defaultAs(module)
+    : localAs(module, named?.local ?? name);
 }
 
 function followed(module: FileContext, { specifier, name }: Import): Followed {
@@ -123,29 +168,78 @@ function followed(module: FileContext, { specifier, name }: Import): Followed {
   return target === undefined ? declared(undefined) : exportedAs(target, name);
 }
 
-export function declarationOf(module: FileContext, identifier: TSESTree.Identifier): Declared {
-  const definition = soleDefinition(module, identifier);
-  const hops = [definition === undefined ? declared(undefined) : definedAs(module, definition)];
+function firstHop(module: FileContext, node: TSESTree.Node): Followed {
+  const wanted = namespaceImport(module, node);
+  if (wanted !== undefined) {
+    return { kind: 'import', module, wanted };
+  }
+  const definition =
+    node.type === AST_NODE_TYPES.Identifier ? soleDefinition(module, node) : undefined;
+  return definition === undefined ? declared(undefined) : definedAs(module, definition);
+}
+
+export function declarationOf(module: FileContext, node: TSESTree.Node): Declared {
+  const hops = [firstHop(module, node)];
   for (const hop of hops) {
     if (hop.kind === 'declared') {
       return hop.declared;
     }
     if (hops.length <= MAX_HOPS) {
-      hops.push(followed(hop.module, hop.wanted));
+      hops.push(
+        hop.kind === 'export' ? exportedAs(hop.module, hop.name) : followed(hop.module, hop.wanted),
+      );
     }
   }
   return undefined;
 }
 
 export function declarationAt(module: FileContext, node: TSESTree.Node): Declaration | undefined {
-  const found = node.type === AST_NODE_TYPES.Identifier ? declarationOf(module, node) : undefined;
+  const found = declarationOf(module, node);
   return found !== undefined && 'definition' in found ? found : undefined;
 }
 
-export function constantValue({ definition }: Declaration): TSESTree.Expression | undefined {
+function constantValue({ definition }: Declaration): TSESTree.Expression | undefined {
   return definition.type === DefinitionType.Variable &&
     definition.parent.kind === 'const' &&
     definition.node.id.type === AST_NODE_TYPES.Identifier
     ? (definition.node.init ?? undefined)
     : undefined;
+}
+
+export function annotationOf(node: TSESTree.Node): TSESTree.TypeNode | undefined {
+  return node.type === AST_NODE_TYPES.Identifier ||
+    node.type === AST_NODE_TYPES.ObjectPattern ||
+    node.type === AST_NODE_TYPES.ArrayPattern
+    ? node.typeAnnotation?.typeAnnotation
+    : undefined;
+}
+
+type Reader = (declaration: Declaration) => TSESTree.Node | undefined;
+
+function placeOf(module: FileContext, node: TSESTree.Node, read: Reader): Place | undefined {
+  const found = declarationOf(module, node);
+  if (found === undefined || 'package' in found) {
+    return undefined;
+  }
+  if ('isDefault' in found) {
+    return found;
+  }
+  const value = read(found);
+  return value && { module: found.module, node: value };
+}
+
+export function valueAt(module: FileContext, node: TSESTree.Node): Place | undefined {
+  return placeOf(
+    module,
+    node,
+    (found) => annotationOf(found.definition.name) ?? constantValue(found),
+  );
+}
+
+export function functionAt(module: FileContext, node: TSESTree.Node): Place | undefined {
+  return placeOf(module, node, (found) =>
+    found.definition.type === DefinitionType.FunctionName
+      ? found.definition.node
+      : constantValue(found),
+  );
 }
