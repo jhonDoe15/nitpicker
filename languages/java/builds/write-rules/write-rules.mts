@@ -29,6 +29,7 @@ import {
   KOTLIN_REASON,
   leftToSpotbugs,
   OWN_SETTINGS_REASON,
+  processorArgumentReason,
 } from '../spotbugs/results/spotbugs-engine-notice.mts';
 import { writtenEmptySpotbugsReport } from '../spotbugs/detectors/spotbugs-plan.mts';
 import { checkstyleEnginePlanOf, checkstyleOnEngine } from '../checkstyle/checkstyle-engine.mts';
@@ -79,23 +80,27 @@ function writeSpotbugsEngine(plan: RulesPlan): void {
   writeSpotbugsBeside(engine.reportDir, started);
 }
 
-const LEFT_REASONS = new Map([
-  ['kotlin', KOTLIN_REASON],
-  ['classes', 'SpotBugs reads class folders that compileJava does not write'],
-  ['processors', 'the compiler arguments name annotation processors'],
-  ['settings', OWN_SETTINGS_REASON],
-]);
+function leftReason(plan: RulesPlan): string {
+  const cause = planText(plan, 'cause');
+  switch (cause) {
+    case 'kotlin':
+      return KOTLIN_REASON;
+    case 'settings':
+      return OWN_SETTINGS_REASON;
+    case 'classes':
+      return 'SpotBugs reads class folders that compileJava does not write';
+    case 'processors':
+      return processorArgumentReason(planText(plan, 'detail'));
+    default:
+      throw new Error(`unknown cause to leave a module to SpotBugs: ${cause}`);
+  }
+}
 
 function writeSpotbugsLeft(plan: RulesPlan): void {
   const reportDir = planText(plan, 'reportDir');
-  const cause = planText(plan, 'cause');
-  const reason = LEFT_REASONS.get(cause);
-  if (reason === undefined) {
-    throw new Error(`unknown cause to leave a module to SpotBugs: ${cause}`);
-  }
-  const detail = optionalText(plan['detail']);
+  const reason = leftReason(plan);
   withoutSpotbugsEngineReport(reportDir);
-  leftToSpotbugs(reportDir, detail === undefined ? reason : `${reason} (${detail})`, {
+  leftToSpotbugs(reportDir, reason, {
     log: process.stderr,
     module: optionalText(plan['module']),
   });

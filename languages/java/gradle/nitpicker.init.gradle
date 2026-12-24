@@ -1243,10 +1243,11 @@ allprojects {
                 def projectJava = projectJavaHomeOf()
                 def enginePlan = null
                 def compileTask = tasks.named('compileJava').get()
-                def processorArgument = compileTask.options.compilerArgs*.toString().find {
+                def compilerArguments = compileTask.options.compilerArgs*.toString()
+                def processorArgument = '-proc:none' in compilerArguments ? null : compilerArguments.find {
                     it in ['-processor', '-processorpath', '--processor-path', '--processor-module-path']
                 }
-                def modulePath = relativeToRoot(projectDir) ?: '.'
+                def modulePath = relativeToRoot(projectDir) ?: rootProject.name
                 def left = kotlinPreset ? [cause: 'kotlin']
                     : nitpickerArgument('nitpicker.spotbugs.settings') != null ? [cause: 'settings']
                     : classDirs.toList() != [compileTask.destinationDirectory.get().asFile]

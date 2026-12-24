@@ -7,7 +7,10 @@ import {
   type SpotbugsEngineStart,
   withoutSpotbugsEngineReport,
 } from '../../builds/spotbugs/spotbugs-engine.mts';
-import { leftToSpotbugs } from '../../builds/spotbugs/results/spotbugs-engine-notice.mts';
+import {
+  leftToSpotbugs,
+  processorArgumentReason,
+} from '../../builds/spotbugs/results/spotbugs-engine-notice.mts';
 import type { EngineHooks } from '../../../../shared/engine/engine-run.mts';
 import { declaredProcessorKind } from '../../builds/spotbugs/spotbugs-lombok.mts';
 import { declaredLombokVersion } from '../../builds/spotbugs/spotbugs-lombok-version.mts';
@@ -109,9 +112,7 @@ function declinedReason(
     compiler.proc === 'none'
       ? undefined
       : compiler.compilerArgs.find((argument) => PROCESSOR_OPTIONS.has(argument));
-  return option === undefined
-    ? undefined
-    : `the compiler arguments name annotation processors (${option})`;
+  return option === undefined ? undefined : processorArgumentReason(option);
 }
 
 const PROCESSOR_OPTIONS = new Set([

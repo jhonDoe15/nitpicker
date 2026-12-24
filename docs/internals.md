@@ -1811,14 +1811,20 @@ Ingesters turn tool reports into findings:
 
 A Java step that runs on the engine and finds it off, missing, unable to read the JDK, or failing does not start
 the original tool (`shared/engine/notices/engine-notices.mts`). It writes its empty report and
-`engine-notice-<step>.json` into its report folder: `{ step, tool, label, unchecked, reason, failed }`, where `step`
+`engine-notice-<step>.json` into its report folder: `{ step, tool, label, unchecked, reason, failed, ranInstead }`
+(`ranInstead` is `true` or left out), where `step`
 is `pmd`, `cpd`, `checkstyle`, `structure`, `spring-arch` or `spotbugs`, `label` names the tool that does not start
 and `unchecked` the checks that did not run. A step clears its notice when the engine answers. After the build,
 `engineNoticesUnder` reads every notice under the module report roots, one per step (failed when any module
 failed). `javaRunNotes` turns the ones with `failed: false` into run notes, and `javaEngineFailures` turns the
 failed ones into one `tool-error` finding per step (rule `engine-unavailable`, path `.`), so the run exits with
 code 2. A module the engine hands back on purpose (exit status 3, a project's own ruleset or configuration, files
-it cannot parse) still runs the original tool and writes no notice.
+it cannot parse) still runs the original tool and writes no notice, except for SpotBugs: a module that SpotBugs
+runs on in the engine's place writes a notice with `ranInstead: true` that says why (handed back, Kotlin preset,
+SpotBugs settings of the project, class folders `compileJava` does not write, processor arguments). Those are read
+one per step and reason, and a reason that holds for the whole run names no module, so it is noted once. On Gradle
+the init script writes `spotbugs-left-plan.json` (`reportDir`, `cause`, `detail`, `module`) and runs the
+`spotbugs-left` writer of `write-rules.mts` on it.
 
 The TypeScript steps run in the analyzer's own process, so they hand their notice back without a file:
 `noteMissingEngine` and `noteFailedEngine` (`shared/engine/notices/notice-scope.mts`) add it to the scope that

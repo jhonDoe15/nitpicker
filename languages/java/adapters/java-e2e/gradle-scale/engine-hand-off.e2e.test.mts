@@ -187,13 +187,13 @@ describe.skipIf(!enabled)('a Gradle module the engine leaves to SpotBugs', () =>
         properties: [`-Pnitpicker.spotbugs.settings=${settings}`],
       });
       expect(noticeIn(root, '.')).toMatchObject({
-        reason: expect.stringContaining('the run uses SpotBugs settings of the project') as unknown,
+        reason: 'the run uses SpotBugs settings of the project',
         ranInstead: true,
       });
 
       runTask(root, { task: 'nitpickerSpotbugs', properties: ['-Pnitpicker.kotlin=true'] });
       expect(noticeIn(root, '.')).toMatchObject({
-        reason: expect.stringContaining('with the Kotlin preset') as unknown,
+        reason: 'with the Kotlin preset SpotBugs reads the Java classes next to the Kotlin ones',
         ranInstead: true,
       });
     },

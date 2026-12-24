@@ -187,9 +187,15 @@ describe('write-rules', () => {
       { cause: 'processors', detail: '-processor', module: 'app' },
       'in module app, the compiler arguments name annotation processors (-processor)',
     ],
+    [
+      { cause: 'processors', detail: '-processor' },
+      'in module lib, the compiler arguments name annotation processors (-processor)',
+    ],
   ])('notes why a module is left to SpotBugs for %j', (left, reason) => {
-    const reportDir = mkdtempSync(path.join(tmpdir(), 'nitpicker-write-rules-'));
-    roots.push(reportDir);
+    const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-write-rules-'));
+    roots.push(root);
+    const reportDir = path.join(root, 'lib', 'build', 'nitpicker');
+    mkdirSync(reportDir, { recursive: true });
     writeFileSync(path.join(reportDir, SPOTBUGS_ENGINE_SARIF), 'stale');
 
     writeRules('spotbugs-left', { reportDir, ...left });
