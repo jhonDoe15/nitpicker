@@ -7072,5 +7072,5 @@
   "`assert.ok` passes for many values. Assert the exact value with `assert.strictEqual` or `assert.deepStrictEqual`. An exception fits only when the value cannot be pinned.",
   35,
   15
- ]
+ ],["no-unhandled-request-passthrough/01.ts","nitpicker/no-unhandled-request-passthrough",4,17,"This mock server sends a request that no handler matches to the real network, so a test can depend on a live service and pass or fail with it. Listen with `onUnhandledRequest: 'error'`.",4,32]
 ]
