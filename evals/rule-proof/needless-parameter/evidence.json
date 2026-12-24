@@ -3,17 +3,16 @@
   "comparedWith": "every other engine rule that needs no types",
   "status": "not-supported",
   "reasons": [
-    "17 findings are not judged",
     "no case shows a problem that today's rules miss"
   ],
   "counts": {
-    "true": 0,
+    "true": 17,
     "false": 0,
     "debatable": 0,
     "same": 0,
     "unrelated": 0,
     "other": 0,
-    "unjudged": 17
+    "unjudged": 0
   },
   "missed": [],
   "cases": [
@@ -28,7 +27,7 @@
           "file": "packages/sloppy/src/renderer.ts",
           "line": 535,
           "message": "`_line` takes `move`, but all 2 calls pass `true`. Remove the parameter and fold the value into the body, which drops the branches no caller reaches.",
-          "verdict": "unjudged"
+          "verdict": "true"
         },
         {
           "key": "c8c06dfcc6fc",
@@ -36,7 +35,7 @@
           "file": "packages/sloppy/src/renderer.ts",
           "line": 645,
           "message": "`_curve` takes `closePoint`, but all 4 calls pass `null`. Remove the parameter and fold the value into the body, which drops the branches no caller reaches.",
-          "verdict": "unjudged"
+          "verdict": "true"
         }
       ],
       "after": [],
@@ -57,7 +56,7 @@
           "file": "app/hooks/usePrevious.ts",
           "line": 10,
           "message": "`usePrevious` takes `onlyTruthy`, but none of its 10 calls pass it. Remove the parameter and keep what the body does without it.",
-          "verdict": "unjudged"
+          "verdict": "true"
         },
         {
           "key": "7c8e711dfbc2",
@@ -65,7 +64,7 @@
           "file": "server/errors.ts",
           "line": 245,
           "message": "`RequestTimeoutError` takes `message`, but none of its 2 calls pass it. Remove the parameter and keep what the body does without it.",
-          "verdict": "unjudged"
+          "verdict": "true"
         },
         {
           "key": "38d3df443f25",
@@ -73,7 +72,7 @@
           "file": "server/errors.ts",
           "line": 254,
           "message": "`ServiceUnavailableError` takes `message`, but none of its 2 calls pass it. Remove the parameter and keep what the body does without it.",
-          "verdict": "unjudged"
+          "verdict": "true"
         },
         {
           "key": "31fdda348ad5",
@@ -81,7 +80,7 @@
           "file": "server/errors.ts",
           "line": 266,
           "message": "`DatabaseReadOnlyError` takes `message`, but none of its 2 calls pass it. Remove the parameter and keep what the body does without it.",
-          "verdict": "unjudged"
+          "verdict": "true"
         },
         {
           "key": "d95cae8d13c4",
@@ -89,7 +88,7 @@
           "file": "server/policies/utils.ts",
           "line": 154,
           "message": "`isTeamMutable` takes `_model`, but none of its 41 calls pass it. Remove the parameter and keep what the body does without it.",
-          "verdict": "unjudged"
+          "verdict": "true"
         },
         {
           "key": "4ccf3c5c0da2",
@@ -97,7 +96,7 @@
           "file": "server/presenters/document.ts",
           "line": 176,
           "message": "`presentDocuments` takes `options`, but none of its 17 calls pass it. Remove the parameter and keep what the body does without it.",
-          "verdict": "unjudged"
+          "verdict": "true"
         },
         {
           "key": "86bf5309b054",
@@ -105,7 +104,7 @@
           "file": "server/utils/embeds.ts",
           "line": 229,
           "message": "`convertBareUrlsToEmbedMarkdown` takes `embedDescriptors`, but none of its 17 calls pass it. Remove the parameter and keep what the body does without it.",
-          "verdict": "unjudged"
+          "verdict": "true"
         },
         {
           "key": "16dee1a1b9bd",
@@ -113,7 +112,7 @@
           "file": "server/utils/readManifestFile.ts",
           "line": 21,
           "message": "`readManifestFile` takes `file`, but none of its 2 calls pass it. Remove the parameter and keep what the body does without it.",
-          "verdict": "unjudged"
+          "verdict": "true"
         },
         {
           "key": "0c7c960df2d2",
@@ -121,7 +120,7 @@
           "file": "shared/editor/commands/table.ts",
           "line": 162,
           "message": "`createTableInner` takes `withHeaderRow`, but none of its 2 calls pass it. Remove the parameter and keep what the body does without it.",
-          "verdict": "unjudged"
+          "verdict": "true"
         },
         {
           "key": "1f111c1f6333",
@@ -129,7 +128,7 @@
           "file": "shared/editor/lib/markInputRule.ts",
           "line": 80,
           "message": "`markInputRuleForPattern` takes `getAttrs`, but none of its 7 calls pass it. Remove the parameter and keep what the body does without it.",
-          "verdict": "unjudged"
+          "verdict": "true"
         },
         {
           "key": "b782f661da5b",
@@ -137,7 +136,7 @@
           "file": "shared/editor/lib/trailingNode.ts",
           "line": 44,
           "message": "`withTrailingNode` takes `notAfter`, but none of its 7 calls pass it. Remove the parameter and keep what the body does without it.",
-          "verdict": "unjudged"
+          "verdict": "true"
         },
         {
           "key": "3a7e6513efce",
@@ -145,7 +144,7 @@
           "file": "shared/editor/utils.ts",
           "line": 464,
           "message": "`ancestors` takes `pred`, but none of its 7 calls pass it. Remove the parameter and keep what the body does without it.",
-          "verdict": "unjudged"
+          "verdict": "true"
         },
         {
           "key": "b368c9d625bd",
@@ -153,7 +152,7 @@
           "file": "shared/styles/index.ts",
           "line": 57,
           "message": "`borderRadius` takes `exponent`, but none of its 10 calls pass it. Remove the parameter and keep what the body does without it.",
-          "verdict": "unjudged"
+          "verdict": "true"
         },
         {
           "key": "6083a841cd56",
@@ -161,7 +160,7 @@
           "file": "shared/utils/color.ts",
           "line": 87,
           "message": "`round` takes `base`, but none of its 7 calls pass it. Remove the parameter and keep what the body does without it.",
-          "verdict": "unjudged"
+          "verdict": "true"
         }
       ],
       "after": [],
@@ -182,7 +181,7 @@
           "file": "apps/remix/app/utils/truncate-title.ts",
           "line": 1,
           "message": "`truncateTitle` takes `maxLength`, but none of its 2 calls pass it. Remove the parameter and keep what the body does without it.",
-          "verdict": "unjudged"
+          "verdict": "true"
         }
       ],
       "after": [],
