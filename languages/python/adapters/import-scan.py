@@ -302,5 +302,5 @@ def scan(root, files, with_facts=False):
 
 if __name__ == "__main__":
     with open(sys.argv[1], encoding="utf-8") as handle:
-        request = json.load(handle)
-    json.dump(scan(request["root"], request["files"], request.get("facts") is True), sys.stdout)
+        request, *files = (json.loads(line) for line in handle)
+    json.dump(scan(request["root"], files, request.get("facts") is True), sys.stdout)

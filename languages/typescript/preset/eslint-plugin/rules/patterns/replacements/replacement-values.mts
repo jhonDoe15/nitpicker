@@ -9,6 +9,7 @@ import { unwrapped } from '../../security/security-values.mts';
 import { calleeNameOf, operandsOf } from '../../typed/syntax-views.mts';
 import { ts } from '../../typed/typescript-views.mts';
 import { textReceiverOf } from '../replace-chains.mts';
+import { isAuthoredText } from './authored-values.mts';
 
 type Node = TSESTree.Node;
 export type TypeOf = (node: Node) => TypeScript.Type;
@@ -101,7 +102,11 @@ function planFor(env: ReplacementEnv, { node, depth }: Visit): Plan {
   if (depth > MAX_DEPTH) {
     return UNSAFE;
   }
-  if (stringValue(target) !== undefined || isPlainType(typeOf(target))) {
+  if (
+    stringValue(target) !== undefined ||
+    isAuthoredText(context, unwrapped(node)) ||
+    isPlainType(typeOf(target))
+  ) {
     return SETTLED;
   }
   return structurePlan(target);

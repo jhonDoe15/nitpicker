@@ -12,7 +12,7 @@ const MIN_PARTS: usize = 2;
 /// `^[^\p{L}\p{N}\s]{1,2}$`: one or two characters that are not letters, numbers or JavaScript white space.
 fn is_delimiter_text(text: &str) -> bool {
     let count = text.chars().count();
-    (1..=2).contains(&count) && !text.chars().any(|character| is_letter_or_number(character) || is_js_space(character))
+    (1..=2).contains(&count) && !text.contains('\0') && !text.chars().any(|character| is_letter_or_number(character) || is_js_space(character))
 }
 
 fn is_delimiter(node: Option<Node>) -> bool {

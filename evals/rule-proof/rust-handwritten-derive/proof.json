@@ -17,16 +17,8 @@
           "lines": [115, 120]
         },
         {
-          "file": "crates/nu-utils/src/strings/shared.rs",
-          "lines": [182, 187]
-        },
-        {
           "file": "crates/nu-utils/src/strings/unique.rs",
           "lines": [112, 117]
-        },
-        {
-          "file": "crates/nu-utils/src/strings/unique.rs",
-          "lines": [179, 184]
         }
       ]
     },

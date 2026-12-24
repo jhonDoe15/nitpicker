@@ -235,7 +235,9 @@ describe('the dialect applied to files', () => {
   it('keeps the TypeScript rules for .ts files of a JavaScript project', () => {
     const typescript = messages(`${domain}/mode.ts`, 'export enum Mode { On }');
     const plainJavascript = messages(`${domain}/mode.js`, 'export const mode = 1;');
-    expect(typescript.length).toBeGreaterThan(0);
+    expect(typescript).toEqual([
+      "Do not declare an `enum`. Use a union of string literals: `type Mode = 'read' | 'write'`.",
+    ]);
     expect(plainJavascript).toEqual([]);
   });
 });

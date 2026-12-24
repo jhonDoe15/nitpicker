@@ -1,10 +1,65 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { initWith, readText, useProjects } from '../../../core/init/test-support/projects.mts';
+import { fieldOf, parseJson, textOf } from '../../../shared/values/readers.mts';
 
 const project = useProjects();
 const MAIN = 'package main\n\nfunc main() {}\n';
 const GO_MOD = 'module example.com/shop\n\ngo 1.22\n\ntoolchain go1.23.1\n';
 const WORKFLOW = '.github/workflows/nitpicker.yml';
+const VERSION = textOf(fieldOf(parseJson(readFileSync('package.json', 'utf8')), 'version'));
+const DESCRIPTION = [
+  'nitpicker init: Go, module example.com/shop (preset "go")',
+  'go.mod asks for Go 1.22 (toolchain go1.23.1).',
+  '',
+  [
+    'Needs Go on the PATH. The lint program needs Go 1.27: an older go downloads it on the first run,',
+    'with GOTOOLCHAIN=auto and network access. The race detector needs cgo and a C compiler;',
+    'without them nitpicker reports that races were not checked.',
+  ].join(' '),
+  '',
+  'created nitpicker.config.json',
+  '',
+  'Install the agent skill:',
+  `  npx skills add jhonDoe15/nitpicker#v${VERSION} --skill nitpicker-go`,
+  '',
+  'To add the agent guidance to AGENTS.md, run: npx nitpicker init --agents-md',
+  `created ${WORKFLOW}`,
+  '',
+  'Then run `npx nitpicker` to check a change, or `npx nitpicker --all` to survey the whole project.',
+  '',
+].join('\n');
+const GENERATED_WORKFLOW = [
+  'name: nitpicker',
+  '',
+  'on:',
+  '  pull_request:',
+  '',
+  'permissions:',
+  '  contents: read',
+  '',
+  'jobs:',
+  '  nitpicker:',
+  '    runs-on: ubuntu-latest',
+  '    steps:',
+  '      - uses: actions/checkout@v7.0.1',
+  '        with:',
+  '          fetch-depth: 0',
+  '      - uses: actions/setup-node@v7.1.0',
+  '        with:',
+  '          node-version: 24',
+  '      - uses: actions/setup-go@v7.1.0',
+  '        with:',
+  '          go-version-file: go.mod',
+  '      - run: "echo \\"GOTOOLCHAIN=auto\\" >> \\"$GITHUB_ENV\\""',
+  '      - name: nitpicker',
+  `        uses: jhonDoe15/nitpicker@v${VERSION}`,
+  '        with:',
+  `          package: nitpicker@${VERSION}`,
+  "          node-version: ''",
+  '          install-command: none',
+  '',
+].join('\n');
 
 async function initialized(root: string) {
   const result = await initWith({ currentProjectRoot: root }, '--ci', 'github');
@@ -18,11 +73,7 @@ describe('init in a Go module', () => {
 
     const printed = await initialized(root);
 
-    expect(printed).toContain('nitpicker init: Go, module example.com/shop (preset "go")');
-    expect(printed).toContain('go.mod asks for Go 1.22 (toolchain go1.23.1).');
-    expect(printed).toContain('Needs Go on the PATH.');
-    expect(printed).toContain('--skill nitpicker-go');
-    expect(printed).not.toContain('Java');
+    expect(printed).toBe(DESCRIPTION);
     expect(JSON.parse(readText(root, 'nitpicker.config.json'))).toEqual({ preset: 'go' });
   });
 
@@ -32,12 +83,7 @@ describe('init in a Go module', () => {
     await initialized(root);
     const workflow = readText(root, WORKFLOW);
 
-    expect(workflow).toContain('uses: actions/setup-go@v7.1.0');
-    expect(workflow).toContain('go-version-file: go.mod\n');
-    expect(workflow).toContain('GOTOOLCHAIN=auto');
-    expect(workflow).toContain('package: nitpicker@');
-    expect(workflow).not.toContain('setup-java');
-    expect(workflow).not.toContain('cache-dependency-path');
+    expect(workflow).toBe(GENERATED_WORKFLOW);
   });
 
   it.each([
@@ -52,8 +98,10 @@ describe('init in a Go module', () => {
     await initWith({ currentProjectRoot: `${root}/svc` }, '--ci', 'github');
     const workflow = readText(root, '.github/workflows/nitpicker-svc.yml');
 
-    expect(workflow).toContain('go-version-file: svc/go.mod');
-    expect(workflow).toContain(`cache-dependency-path: ${keyed}`);
+    expect(workflow.match(/(?:go-version-file|cache-dependency-path): \S+/gu)).toEqual([
+      'go-version-file: svc/go.mod',
+      `cache-dependency-path: ${keyed}`,
+    ]);
   });
 
   it('sets the toolchain mode after every module has set up Go in a monorepo', async () => {
@@ -77,8 +125,10 @@ describe('init in a Go module', () => {
     const workflow = readText(root, WORKFLOW);
 
     expect(printed).not.toContain('Java');
-    expect(workflow).toContain('go-version-file: api/go.mod');
-    expect(workflow).toContain('go-version-file: worker/go.mod');
+    expect(workflow.match(/go-version-file: \S+/gu)).toEqual([
+      'go-version-file: api/go.mod',
+      'go-version-file: worker/go.mod',
+    ]);
     expect(workflow.indexOf('GOTOOLCHAIN=auto')).toBeGreaterThan(
       workflow.lastIndexOf('actions/setup-go'),
     );

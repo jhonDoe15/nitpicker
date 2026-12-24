@@ -85,4 +85,4 @@ export const COPIED_FILES = {
   'internal/report/score_test.go': REPORT_TEST,
 };
 
-export const BILLING_EDITED = BILLING.replace(CLAMP, CLAMP.replaceAll('value', 'number'));
+export const BILLING_EDITED = BILLING.replace(CLAMP, () => CLAMP.replaceAll('value', 'number'));

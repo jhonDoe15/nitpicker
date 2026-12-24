@@ -83,4 +83,5 @@ def scan(request):
 if __name__ == "__main__":
     warnings.simplefilter("ignore")
     with open(sys.argv[1], encoding="utf-8") as handle:
-        json.dump(scan(json.load(handle)), sys.stdout)
+        request, *files = (json.loads(line) for line in handle)
+    json.dump(scan({**request, "files": files}), sys.stdout)

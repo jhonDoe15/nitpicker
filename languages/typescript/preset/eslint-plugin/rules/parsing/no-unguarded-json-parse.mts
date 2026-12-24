@@ -2,6 +2,7 @@ import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint
 import { ancestorsOf, contains, nameOf } from '../typed/node-views.mts';
 import { isJsonCall } from '../json-values/no-lossy-json-stringify.mts';
 import { isInsideTry } from './handled-contexts.mts';
+import { isGuardedByCallers } from './guards/guarded-callers.mts';
 import { isStoredText } from './stored-text-sources.mts';
 
 function isHandled(node: TSESTree.Node): boolean {
@@ -68,7 +69,8 @@ export const rule: TSESLint.RuleModule<'unguarded'> = {
           argument !== undefined &&
           argument.type !== AST_NODE_TYPES.SpreadElement &&
           isStoredText(context, argument) &&
-          !isHandled(node)
+          !isHandled(node) &&
+          !isGuardedByCallers(context, node)
         ) {
           context.report({ node, messageId: 'unguarded' });
         }

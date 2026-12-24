@@ -34,6 +34,10 @@ Part of the [nitpicker-javascript](../SKILL.md) skill. Write these forms from th
 - Clear a mock that several tests share before each test (`beforeEach(() => { send.mockClear(); })`,
   `vi.clearAllMocks()` or `clearMocks: true` in the runner config) when a test counts its calls
   (`toHaveBeenCalledTimes`, `mock.calls`): `nitpicker/no-uncleared-shared-mock`.
+- In teardown, do not filter `deleteMany` or `updateMany` by a variable that a setup hook or test
+  assigns: if that step fails the value is `undefined`, the client drops the filter and every row matches. Give the id
+  its value where it is declared, or return early when it is missing
+  (`nitpicker/no-undefined-orm-filter`).
 - In concurrent tests (`it.concurrent`, `describe.concurrent`, Vitest's `sequence.concurrent`), do not use fake
   timers, spies, `stubGlobal`/`stubEnv`, `process.env` writes or `process.chdir`: the tests share one
   worker (`nitpicker/no-worker-state-in-concurrent-tests`). Put those tests in `describe.sequential`.
