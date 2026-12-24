@@ -7,16 +7,19 @@ use crate::java::pmd::tree::{Value, ROOT};
 use std::collections::BTreeSet;
 
 const TYPES: &[&str] = &["ClassDeclaration", "InterfaceDeclaration", "EnumDeclaration", "RecordDeclaration"];
+/// What a `return` returns from.
+const OWN_RETURNS: &[&str] = &["MethodDeclaration", "LambdaExpression"];
 
 impl<'a, 't> Machine<'a, 't> {
     /// The `initMethod` names of the file's `@Bean` methods, each with the nested chains of the classes the bean may
     /// be (`Outer.Inner`, or a top-level `Name`), so that two nested classes with one simple name stay apart.
     pub(super) fn init_methods(&self) -> BTreeSet<(String, String)> {
         let mut names = BTreeSet::new();
-        let declared: Vec<(String, String)> = TYPES
+        let declared: Vec<String> = TYPES
             .iter()
             .flat_map(|kind| self.tree.named.get(kind).into_iter().flatten().copied())
-            .filter_map(|decl| Some((self.text_of(decl, "SimpleName")?.to_string(), self.chain(decl))))
+            .filter(|decl| !self.up(*decl).any(|around| self.name(around) == "Block"))
+            .map(|decl| self.chain(decl))
             .collect();
         for annotation in self.tree.named.get("Annotation").into_iter().flatten().copied() {
             if self.class_name(self.node_type(annotation)).as_deref() != Some(lifecycle::BEAN) {
@@ -63,79 +66,127 @@ impl<'a, 't> Machine<'a, 't> {
     }
 
     /// The chains of the file's classes that a `@Bean` method's bean may be: its declared return type, and the class of
-    /// each `new` it returns or assigns to the returned variable. A simple name resolves to a top-level class or to a
-    /// class nested in the bean method's own class.
-    fn bean_classes(&self, method: u32, scope: &str, declared: &[(String, String)]) -> Vec<String> {
+    /// each `new` it returns or assigns to the returned variable. A written name (`Name`, `Outer.Inner`) resolves to a
+    /// top-level class, or to a class nested in the bean method's own class or in one around it, the innermost first.
+    fn bean_classes(&self, method: u32, scope: &str, declared: &[String]) -> Vec<String> {
         let returned = self.kids_named(method, "ClassType").into_iter();
-        let mut simples: Vec<String> = returned.filter_map(|kind| self.simple_of(kind)).collect();
+        let mut written: Vec<String> = returned.filter_map(|kind| self.written_name(kind)).collect();
         let news = self.returned_news(method).into_iter();
         let kinds = news.filter_map(|call| self.kids_named(call, "ClassType").first().copied());
-        simples.extend(kinds.filter_map(|kind| self.simple_of(kind)));
-        let mut chains = Vec::new();
-        for simple in simples {
-            for (name, chain) in declared {
-                let nested = if scope.is_empty() { chain.clone() } else { format!("{scope}.{simple}") };
-                if *name == simple && (*chain == simple || *chain == nested) {
-                    chains.push(chain.clone());
-                }
-            }
+        written.extend(kinds.filter_map(|kind| self.written_name(kind)));
+        written.iter().filter_map(|name| resolved(name, scope, declared)).collect()
+    }
+
+    /// A class name as the source writes it, with the outer classes before it (`Outer.Inner`). `None` for a class of
+    /// another package.
+    fn written_name(&self, kind: u32) -> Option<String> {
+        let package = self.text_of(kind, "PackageQualifier").filter(|package| !package.is_empty());
+        if package.is_some_and(|package| !self.is_own_package(&package)) {
+            return None;
         }
-        chains
+        let name = self.text_of(kind, "SimpleName")?;
+        match self.kids_named(kind, "ClassType").first() {
+            Some(outer) => Some(format!("{}.{name}", self.written_name(*outer)?)),
+            None => Some(name.to_string()),
+        }
     }
 
-    fn simple_of(&self, kind: u32) -> Option<String> {
-        self.text_of(kind, "SimpleName").map(|name| name.to_string())
+    fn is_own_package(&self, name: &str) -> bool {
+        let declarations = self.tree.named.get("PackageDeclaration").into_iter().flatten();
+        declarations.copied().any(|declaration| self.text_of(declaration, "Name").as_deref() == Some(name))
     }
 
-    /// The `new` expressions a method returns directly, or returns through a variable it assigns them to.
+    /// The `new` expressions a method returns directly, or returns through the local variables it assigns them to. A
+    /// `return` of a lambda or class inside the method is not the method's own.
     fn returned_news(&self, method: u32) -> Vec<u32> {
         let mut calls = Vec::new();
-        for ret in self.below(method).filter(|node| self.name(*node) == "ReturnStatement").collect::<Vec<_>>() {
-            for expr in self.tree.nodes[ret as usize].children.clone() {
-                self.returned_expr(method, expr, &mut calls);
+        let mut followed = BTreeSet::new();
+        for ret in self.below(method).filter(|node| self.name(*node) == "ReturnStatement") {
+            if self.up(ret).find(|node| OWN_RETURNS.contains(&self.name(*node))) != Some(method) {
+                continue;
+            }
+            for expr in &self.tree.nodes[ret as usize].children {
+                self.returned_expr(method, *expr, &mut followed, &mut calls);
             }
         }
         calls
     }
 
-    /// Adds the `new` an expression yields: through a cast, or as either branch of a conditional.
-    fn returned_expr(&self, method: u32, expr: u32, calls: &mut Vec<u32>) {
-        let kids = self.tree.nodes[expr as usize].children.clone();
-        match self.name(expr) {
-            "ConstructorCall" => calls.push(expr),
-            "CastExpression" => kids.last().into_iter().for_each(|inner| self.returned_expr(method, *inner, calls)),
-            "ConditionalExpression" => {
-                for branch in kids.iter().skip(1) {
-                    self.returned_expr(method, *branch, calls);
-                }
+    /// Adds the `new` an expression yields: through a cast, as either branch of a conditional, or through a variable.
+    /// Each assigned expression is `followed` once.
+    fn returned_expr(&self, method: u32, expr: u32, followed: &mut BTreeSet<u32>, calls: &mut Vec<u32>) {
+        if !followed.insert(expr) {
+            return;
+        }
+        let kids = &self.tree.nodes[expr as usize].children;
+        let yielded = match self.name(expr) {
+            "ConstructorCall" => {
+                calls.push(expr);
+                Vec::new()
             }
-            "VariableAccess" => {
-                if let Some(var) = self.text_of(expr, "Name") {
-                    calls.extend(self.news_assigned_to(method, &var));
-                }
-            }
-            _ => {}
+            "CastExpression" => kids.last().copied().into_iter().collect(),
+            "ConditionalExpression" => kids.iter().skip(1).copied().collect(),
+            "VariableAccess" => self.values_of(method, expr),
+            _ => Vec::new(),
+        };
+        for inner in yielded {
+            self.returned_expr(method, inner, followed, calls);
         }
     }
 
-    fn news_assigned_to(&self, method: u32, var: &str) -> Vec<u32> {
-        self.below(method)
-            .filter_map(|node| match self.name(node) {
-                "VariableDeclarator" => {
-                    let id = self.kids_named(node, "VariableId").first().copied()?;
-                    let init = *self.tree.nodes[node as usize].children.get(1)?;
-                    let same = self.text_of(id, "Name").as_deref() == Some(var);
-                    (same && self.name(init) == "ConstructorCall").then_some(init)
+    /// The expressions a variable may hold where `access` reads it: those assigned before it, back to the last one
+    /// that a statement of a block around the read assigns in any case.
+    fn values_of(&self, method: u32, access: u32) -> Vec<u32> {
+        let Some(var) = self.text_of(access, "Name") else { return Vec::new() };
+        let declared = self.declarator_of(method, access, &var);
+        let mut values = Vec::new();
+        for node in (method + 1..access).rev().filter(|node| self.tree.last[*node as usize] < access) {
+            let kids = &self.tree.nodes[node as usize].children;
+            let assigns = match self.name(node) {
+                "VariableDeclarator" => Some(node) == declared,
+                "AssignmentExpression" => kids.first().is_some_and(|left| {
+                    let named = self.name(*left) == "VariableAccess" && self.text_of(*left, "Name").as_ref() == Some(&var);
+                    named && self.declarator_of(method, *left, &var) == declared
+                }),
+                _ => false,
+            };
+            if assigns {
+                values.extend(kids.get(1).copied());
+                let block = self.parent(self.parent(node));
+                if self.name(block) == "Block" && self.tree.last[block as usize] >= access {
+                    break;
                 }
-                "AssignmentExpression" => {
-                    let kids = &self.tree.nodes[node as usize].children;
-                    let (left, right) = (*kids.first()?, *kids.get(1)?);
-                    let named = self.name(left) == "VariableAccess";
-                    let named = named && self.text_of(left, "Name").as_deref() == Some(var);
-                    (named && self.name(right) == "ConstructorCall").then_some(right)
-                }
-                _ => None,
-            })
-            .collect()
+            }
+        }
+        values
     }
+
+    /// The declarator of the local variable a name means at `access`: the last one before it whose block is around it.
+    fn declarator_of(&self, method: u32, access: u32, var: &str) -> Option<u32> {
+        (method + 1..access).rev().find(|node| {
+            let id = self.tree.nodes[*node as usize].children.first().copied();
+            self.name(*node) == "VariableDeclarator"
+                && id.is_some_and(|id| self.text_of(id, "Name").as_deref() == Some(var))
+                && self.tree.last[self.parent(self.parent(*node)) as usize] >= access
+        })
+    }
+
+    fn up(&self, node: u32) -> impl Iterator<Item = u32> + '_ {
+        let above = |at: u32| Some(self.parent(at)).filter(|parent| *parent != ROOT);
+        std::iter::successors(above(node), move |at| above(*at))
+    }
+}
+
+/// The chain a written class name means inside `scope`: the class of the innermost enclosing class that has it, or the
+/// top-level one.
+fn resolved(name: &str, scope: &str, declared: &[String]) -> Option<String> {
+    let mut around = Some(scope).filter(|scope| !scope.is_empty());
+    while let Some(outer) = around {
+        let nested = format!("{outer}.{name}");
+        if declared.contains(&nested) {
+            return Some(nested);
+        }
+        around = outer.rsplit_once('.').map(|(outer, _)| outer);
+    }
+    declared.iter().find(|chain| *chain == name).cloned()
 }

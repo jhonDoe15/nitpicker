@@ -122,6 +122,21 @@ describe('baseConfigCoveringHead', () => {
     ).toEqual({ unitTestSeconds: 5 });
   });
 
+  it('takes the default of the preset for a structure limit that one side does not set', () => {
+    const classes = { classMethods: 3, classFields: 30, inheritanceDepth: 1, folderDepth: 2 };
+
+    expect(
+      baseConfigCoveringHead({ preset: 'java' }, { preset: 'java', thresholds: classes })
+        .thresholds,
+    ).toEqual({ classMethods: 3, classFields: 10, inheritanceDepth: 1, folderDepth: 2 });
+    expect(baseConfigCoveringHead({ thresholds: { folderDepth: 3 } }, {}).thresholds).toEqual({
+      folderDepth: 1,
+    });
+    expect(
+      baseConfigCoveringHead({ preset: 'kotlin', thresholds: { folderDepth: 7 } }, {}).thresholds,
+    ).toEqual({ folderDepth: 4 });
+  });
+
   it('ignores a threshold that is not a number, as if it were not set', () => {
     const covering = callUntyped(
       baseConfigCoveringHead,

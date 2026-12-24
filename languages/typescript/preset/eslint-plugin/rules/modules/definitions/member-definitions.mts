@@ -245,9 +245,17 @@ function assignedValue(
   return links.length > 0 && links.every((link) => isLink(link)) ? chain.at(-1) : undefined;
 }
 
+function writesMember(expression: TSESTree.Node): boolean {
+  return assignmentChain(expression).some(
+    (link) =>
+      link.type === AST_NODE_TYPES.AssignmentExpression &&
+      link.left.type === AST_NODE_TYPES.MemberExpression,
+  );
+}
+
 export function isConstantExport(context: SourceContext, expression: TSESTree.Node): boolean {
   const value = assignedValue(expression, (link) => isExportLink(context, link));
-  return value !== undefined && isExportedValue(value);
+  return value !== undefined && writesMember(expression) && isExportedValue(value);
 }
 
 export function isMemberDefinition(context: SourceContext, expression: TSESTree.Node): boolean {

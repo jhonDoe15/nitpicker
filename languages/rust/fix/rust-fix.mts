@@ -16,6 +16,7 @@ import {
   rewriteFormatted,
   rewrittenPaths,
 } from '../../../core/fix/typed/views/fix-views.mts';
+import { ancestorDirectories } from '../../../shared/filesystem.mts';
 import { fieldOf, textsOf } from '../../../shared/values/readers.mts';
 import type { Environment } from '../../../shared/processes/environment.mts';
 import type { FixFile, FixOutcome, FixSettings } from '../../../core/fix/typed/fix-types.mts';
@@ -73,11 +74,10 @@ function formatted(
 function inMemberPackage(context: RustContext, workspace: CargoWorkspace, file: string): boolean {
   const root = path.resolve(context.projectRoot);
   const members = new Set(workspace.packages.map(({ manifestPath }) => path.resolve(manifestPath)));
-  let folder = path.dirname(containedPath(root, file));
-  while (folder !== root && !existsSync(path.join(folder, MANIFEST))) {
-    folder = path.dirname(folder);
-  }
-  const manifest = path.join(folder, MANIFEST);
+  const folder = ancestorDirectories(path.dirname(containedPath(root, file))).find(
+    (candidate) => candidate === root || existsSync(path.join(candidate, MANIFEST)),
+  );
+  const manifest = path.join(folder ?? root, MANIFEST);
   return existsSync(manifest) && (members.has(manifest) || members.has(realpathSync(manifest)));
 }
 

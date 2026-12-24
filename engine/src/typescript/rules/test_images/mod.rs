@@ -1,10 +1,9 @@
-//! `no-moving-image-in-tests`: a Testcontainers container started from an image name with no tag or with `latest`.
+//! `no-moving-image-in-tests`: a Testcontainers container started from a published image with no tag or `latest`.
+use crate::container_images::unpinned;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::{defs, resolve_constant};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
-use regex::Regex;
-use std::sync::LazyLock;
 
 const MOCKS: [&str; 4] = ["vi.mock('testcontainers'", "vi.mock(\"testcontainers\"", "jest.mock('testcontainers'", "jest.mock(\"testcontainers\""];
 const RULE: &str = "no-moving-image-in-tests";
@@ -16,11 +15,10 @@ pub fn check(context: &mut Context) {
     if !text.contains("testcontainers") || MOCKS.iter().any(|mock| text.contains(mock)) {
         return;
     }
-    let built = built_here(text, scopes, view.nodes());
     let found: Vec<(u32, u32)> = view
         .nodes()
         .filter_map(|node| image_argument(scopes, node))
-        .filter(|argument| literal_of(scopes, *argument).is_some_and(|name| moves(&name) && !built.contains(&name)))
+        .filter(|argument| literal_of(scopes, *argument).is_some_and(|name| unpinned(&name)))
         .map(|argument| (argument.start(), argument.end()))
         .collect();
     for (start, end) in found {
@@ -73,32 +71,4 @@ fn literal_of<'s>(scopes: &Scopes<'_, 's>, argument: Node<'s>) -> Option<String>
     let [quasi] = node.nodes("quasis")[..] else { return None };
     let Value::Node(index) = quasi.get("value") else { return None };
     quasi.view.at(index).text("cooked").map(|text| text.into_owned())
-}
-
-/// The names this file builds with `fromDockerfile(...).build(name)`: no registry decides their version.
-fn built_here<'s>(context: &str, scopes: &Scopes<'_, 's>, nodes: impl Iterator<Item = Node<'s>>) -> Vec<String> {
-    if !context.contains("fromDockerfile") {
-        return Vec::new();
-    }
-    nodes
-        .filter(|node| node.is("CallExpression"))
-        .filter_map(|call| {
-            let callee = call.node("callee").filter(|callee| callee.is("MemberExpression"))?;
-            let builds = callee.node("property")?.name().as_deref() == Some("build");
-            let name = call.list("arguments").first().copied().flatten()?;
-            builds.then(|| literal_of(scopes, name)).flatten()
-        })
-        .collect()
-}
-
-/// A name with no tag or with `latest`; a digest and a local build are fixed, and a bare version is no name.
-fn moves(name: &str) -> bool {
-    static UNTAGGED: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(r"^([a-zA-Z0-9.-]+(:[0-9]+)?/)?([a-z0-9._-]+/)*[a-z][a-z0-9._-]*$").expect("regex")
-    });
-    let image_id = name.len() >= 12 && name.bytes().all(|byte| byte.is_ascii_hexdigit());
-    !name.contains('@')
-        && !name.starts_with("localhost/")
-        && !image_id
-        && (name.ends_with(":latest") || UNTAGGED.is_match(name))
 }
