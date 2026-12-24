@@ -40,8 +40,7 @@ function sourcesOf({ projectRoot, sourceRoots, compiler }: DecisionOptions): Sou
     },
     isEnum: projectEnums(projectRoot, sourceRoots),
     noSecurityManager:
-      compiler !== undefined &&
-      javaRelease(reportedCompiler(compiler)) >= WITHOUT_SECURITY_MANAGER,
+      compiler !== undefined && javaRelease(reportedCompiler(compiler)) >= WITHOUT_SECURITY_MANAGER,
   };
 }
 
