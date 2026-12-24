@@ -1,7 +1,7 @@
 package nitpicker.kotlinpsi.load;
 
-import static nitpicker.kotlinpsi.common.Psi.nameOf;
-import static nitpicker.kotlinpsi.common.Psi.withoutTypeArguments;
+import static nitpicker.kotlinpsi.syntax.Psi.nameOf;
+import static nitpicker.kotlinpsi.syntax.Psi.withoutTypeArguments;
 
 import java.util.*;
 import org.jetbrains.kotlin.KtNodeTypes;

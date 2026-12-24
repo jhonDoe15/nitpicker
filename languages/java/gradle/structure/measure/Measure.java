@@ -3,6 +3,8 @@ package nitpicker.structure.measure;
 import com.sun.source.tree.Tree;
 
 public record Measure(int statements, int maxNesting, int branches) {
+  public static final Measure NOTHING = new Measure(0, 0, 0);
+
   public static Measure ofBlock(Tree body) {
     return measure(body, 0);
   }

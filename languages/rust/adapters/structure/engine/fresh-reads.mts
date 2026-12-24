@@ -5,13 +5,17 @@ import type { FactUnit } from '../../../../../shared/rules/facts/typed/fact-type
 
 const RANGES = new Set(['..', '..=']);
 
+function isChangingRead(node: TreeNode, changing: ReadonlySet<string>): boolean {
+  const name = node.kind === 'this' ? 'self' : node.value;
+  const reads = node.kind === 'name' || node.kind === 'this';
+  return reads && name !== undefined && changing.has(name);
+}
+
 function isFreshAtEveryRead(node: TreeNode, changing: ReadonlySet<string>): boolean {
   if (node.kind === 'call' || (node.kind === 'binary' && RANGES.has(node.value ?? ''))) {
     return true;
   }
-  const name = node.kind === 'this' ? 'self' : node.value;
-  const reads = node.kind === 'name' || node.kind === 'this';
-  return reads && name !== undefined && changing.has(name);
+  return isChangingRead(node, changing);
 }
 
 function marked(root: TreeNode, changing: ReadonlySet<string>): TreeNode {

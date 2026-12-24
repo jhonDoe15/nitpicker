@@ -1,11 +1,11 @@
 package nitpicker.kotlinpsi.facts.lifetimes;
 
-import static nitpicker.kotlinpsi.common.Psi.m;
+import static nitpicker.kotlinpsi.syntax.Psi.m;
 
 import java.util.List;
 import java.util.Map;
 import java.util.function.IntUnaryOperator;
-import nitpicker.kotlinpsi.common.Frame;
+import nitpicker.kotlinpsi.syntax.Frame;
 import org.jetbrains.kotlin.psi.KtCallExpression;
 import org.jetbrains.kotlin.psi.KtFile;
 import org.jetbrains.kotlin.psi.KtNamedFunction;
@@ -43,7 +43,7 @@ public final class Lifetimes {
   private static Map<String, Object> where(Frame frame) {
     Frame function = frame == null ? null : frame.nearest("fun");
     Frame owner = frame == null ? null : frame.nearest("class");
-    return m("owner", owner == null ? null : owner.data.get("qualified"),
-        "function", function == null ? "<init>" : function.data.get("name"));
+    return m("owner", owner == null ? null : owner.data().get("qualified"),
+        "function", function == null ? "<init>" : function.data().get("name"));
   }
 }

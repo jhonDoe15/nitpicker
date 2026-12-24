@@ -2,6 +2,7 @@ import {
   chainedCalls,
   httpWithoutTimeout as untypedHttpWithoutTimeout,
 } from '../../../../adapters/kotlin/scan/security/clients.mts';
+import { kindOfBody } from '../shared/body-kind.mts';
 import { kotlinRecipe } from '../shared/kotlin-recipe.mts';
 import { closingIndex, enclosingOpen, openBrackets } from '../shared/kotlin-scan.mts';
 import type { KotlinEdit, KotlinFound, ScannedKotlin } from '../shared/kotlin-scan.mts';
@@ -67,7 +68,7 @@ function connectionEdits(code: string, offset: number): KotlinEdit[] {
   const end = lineEnd === -1 ? code.length : lineEnd;
   const name = CONNECTION.exec(code.slice(offset, end))?.[1];
   const open = enclosingOpen(code, offset);
-  if (name === undefined || open === -1) {
+  if (name === undefined || open === -1 || kindOfBody(code, open) !== 'other') {
     return [];
   }
   const before = code.slice(code.lastIndexOf('\n', offset) + 1, offset);

@@ -1,9 +1,10 @@
 package nitpicker.kotlinpsi.coroutines;
 
-import static nitpicker.kotlinpsi.common.Psi.nameOf;
+import static nitpicker.kotlinpsi.syntax.Psi.nameOf;
 
 import java.util.Set;
 import nitpicker.kotlinpsi.coroutines.Contexts.Kind;
+import nitpicker.kotlinpsi.syntax.Nullable;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
 import org.jetbrains.kotlin.psi.*;
 
@@ -41,7 +42,7 @@ final class InlineScopes {
 
   private InlineScopes() {}
 
-  static boolean isInlineOperator(String name, KtExpression receiver) {
+  static boolean isInlineOperator(String name, @Nullable KtExpression receiver) {
     return INLINE_OPERATORS.contains(name) && receiver != null && isCollection(receiver, 0);
   }
 
@@ -67,7 +68,7 @@ final class InlineScopes {
     return type != null && TYPES.contains(type.substring(type.lastIndexOf('.') + 1));
   }
 
-  static boolean passesElement(String name) {
+  static boolean passesElement(@Nullable String name) {
     return name != null && (name.equals("forEach") || INLINE_OPERATORS.contains(name)) && !INDEXED.contains(name);
   }
 

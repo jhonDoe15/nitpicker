@@ -171,14 +171,15 @@ function recordRead(apis: RunnerApis, node: TSESTree.MemberExpression): CountRea
   const record = propertyName(node);
   const mock = node.object;
   if (
-    !CALL_RECORDS.has(record ?? '') ||
+    record === undefined ||
+    !CALL_RECORDS.has(record) ||
     mock.type !== AST_NODE_TYPES.MemberExpression ||
     propertyName(mock) !== 'mock'
   ) {
     return undefined;
   }
   const name = identifierName(apis, mock.object);
-  return name === undefined ? undefined : { name, node, form: `mock.${record ?? ''}` };
+  return name === undefined ? undefined : { name, node, form: `mock.${record}` };
 }
 
 export function countRead(

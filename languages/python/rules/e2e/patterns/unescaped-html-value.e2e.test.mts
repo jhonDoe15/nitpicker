@@ -54,6 +54,20 @@ describeRules('unescaped-html-value', () => {
     ],
   ]);
 
+  itOutcomes('reads a word in angle brackets after a flag in usage text as a placeholder', [
+    [
+      'usage text',
+      'def usage(name):\n    return f"usage: {name} --label <label> [--title=<title>]"\n',
+      [],
+    ],
+    ['a formatted usage text', 'def usage(name):\n    return "%s --form <form>" % name\n', []],
+    [
+      'markup next to a placeholder',
+      'def usage(name):\n    return "--label <label> <b>" + name + "</b>"\n',
+      ['unescaped-html-value:2 name'],
+    ],
+  ]);
+
   itOutcomes('leaves escaped, numeric, constant and non-HTML strings alone', [
     [
       'html.escape',

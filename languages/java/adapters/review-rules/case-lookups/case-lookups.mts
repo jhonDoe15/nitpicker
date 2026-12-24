@@ -105,12 +105,17 @@ function copiedParameter(source: BareSource, range: Span, frame: Frame | undefin
   );
 }
 
+function isThisQualified({ tokens }: SourceFile, from: number): boolean {
+  return tokens[from]?.text === 'this' && tokens[from + 1]?.text === '.';
+}
+
 function receiverInitializer(source: SourceFile, { from, to }: Span): Span | undefined {
-  const { tokens } = source;
-  const own = tokens[from]?.text === 'this' && tokens[from + 1]?.text === '.';
+  const own = isThisQualified(source, from);
   const at = own ? from + 2 : from;
-  const name = to - at === 1 ? tokens[at]?.text : undefined;
-  const range = name === undefined ? undefined : initializerOf(source, name);
+  if (to - at !== 1) {
+    return undefined;
+  }
+  const range = initializerOf(source, textAt(source.tokens, at));
   const local = own && range !== undefined && frameAt(source, range.from) !== undefined;
   return local ? undefined : range;
 }

@@ -1,4 +1,6 @@
 import { lineAt } from '../../../../../shared/conventions/lines.mts';
+import { firstGroups } from '../../../../../shared/lists/match-pairs.mts';
+import { present } from '../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { blankLiterals, packageOf } from '../java-sources.mts';
 import { supertypesOf } from '../test-only/scanned-subtypes.mts';
 
@@ -41,6 +43,7 @@ const INTERFACE = 'interface';
 const BOUNDARY = /[{};]/gu;
 const ARGUMENTS = /@[\w$.]+\s*\([^()]*\)/gu;
 const SPACES = /\s+/gu;
+const ASSIGNED = /=.*/su;
 const TYPE_HEADER = /(?<![\w$.])(class|@?interface|enum|record)\s+([A-Za-z_$][\w$]*)/u;
 const PRIVATE = /(?<![\w$])private(?![\w$])/u;
 const PUBLIC = /(?<![\w$])public(?![\w$])/u;
@@ -90,7 +93,7 @@ function declaredType(
   header: RegExpExecArray,
 ): DeclaredType {
   return {
-    name: header[2] ?? '',
+    name: present(header[2]),
     line: lineAt(text, index + header.index),
     isPublic: PUBLIC.test(segment.slice(0, header.index)),
     supertypes: supertypesOf(segment.slice(header.index)),
@@ -98,7 +101,21 @@ function declaredType(
 }
 
 function signatureWords(segment: string): string[] {
-  return wordsIn(segment.replace(ARGUMENTS, ' ').split('=')[0] ?? '');
+  return wordsIn(segment.replace(ARGUMENTS, ' ').replace(ASSIGNED, ''));
+}
+
+function recordSignature(signatures: Set<string>, segment: string): void {
+  for (const word of signatureWords(segment)) {
+    signatures.add(word);
+  }
+}
+
+function trackBlock(stack: Block[], segment: string, header: RegExpExecArray | undefined): void {
+  if (segment.endsWith('{')) {
+    stack.push(stack.at(-1) === 'body' ? 'body' : blockOf(header));
+  } else if (segment.endsWith('}')) {
+    stack.pop();
+  }
 }
 
 function scanSegment({ text, stack, types, signatures }: Scan, part: Segment): void {
@@ -109,15 +126,9 @@ function scanSegment({ text, stack, types, signatures }: Scan, part: Segment): v
     types.push(declaredType(text, part, header));
   }
   if (isSignature(segment, enclosing, header !== undefined)) {
-    for (const word of signatureWords(segment)) {
-      signatures.add(word);
-    }
+    recordSignature(signatures, segment);
   }
-  if (segment.endsWith('{')) {
-    stack.push(enclosing === 'body' ? 'body' : blockOf(header));
-  } else if (segment.endsWith('}')) {
-    stack.pop();
-  }
+  trackBlock(stack, segment, header);
 }
 
 export function parseSource(raw: string): ParsedSource {
@@ -132,7 +143,7 @@ export function parseSource(raw: string): ParsedSource {
     packageName: packageOf(text),
     types,
     signatures,
-    imports: [...text.matchAll(IMPORT)].map((found) => found[1] ?? ''),
+    imports: firstGroups(text, IMPORT),
     annotated: ANNOTATION.test(text),
     hasMain: MAIN.test(text),
     serialVersioned: text.includes('serialVersionUID'),

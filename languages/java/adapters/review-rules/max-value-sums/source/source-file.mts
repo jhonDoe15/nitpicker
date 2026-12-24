@@ -198,12 +198,16 @@ function kotlinFrame(source: BareSource, index: number): OpenFrame | undefined {
   return body === undefined || tokens[open - 1]?.kind !== 'identifier' ? undefined : { open, body };
 }
 
+function kotlinDeclarationFrame(source: BareSource, index: number): OpenFrame | undefined {
+  const { tokens } = source;
+  const declaresFunction = tokens[index]?.text === 'fun' && tokens[index + 1]?.text !== 'interface';
+  return declaresFunction ? kotlinFrame(source, index) : undefined;
+}
+
 function frameFor(source: BareSource, index: number): OpenFrame | undefined {
   const { tokens, kotlin } = source;
   if (kotlin) {
-    const declaresFunction =
-      tokens[index]?.text === 'fun' && tokens[index + 1]?.text !== 'interface';
-    return declaresFunction ? kotlinFrame(source, index) : undefined;
+    return kotlinDeclarationFrame(source, index);
   }
   return tokens[index + 1]?.text === '(' && partnerAt(source, index + 1) > 0
     ? javaFrame(source, index)

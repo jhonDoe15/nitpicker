@@ -9,6 +9,13 @@ const UNNAMED_CLUMP =
 
 const address = ['street', 'city', 'zip'].map((name) => ({ name, type: 'string' }));
 
+function paramsOf(keys: readonly string[]) {
+  return keys.map((key) => {
+    const [name = '', type = ''] = key.split(': ');
+    return { name, type };
+  });
+}
+
 function shipping(extra: Fields = {}) {
   const modules = ['src/a/ship.ts', 'src/a/bill.ts', 'src/b/label.ts'].map((file) => owner(file));
   const sites = modules.map((module, index) =>
@@ -79,10 +86,28 @@ describe('data-clump', () => {
       `${type} coordinates`,
       { params: ['x', 'y', 'z'].map((name) => ({ name, type })) },
     ]),
+    ...[
+      ['text: string', 'open: number', 'pair: string'],
+      ['code: String', 'start: int', 'end: int'],
+      ['source: str', 'start_offset: int', 'quote: str'],
+    ].map((keys): [string, Fields] => [
+      `the arguments of a text scan: ${keys.join(', ')}`,
+      { params: paramsOf(keys) },
+    ]),
     ['blank parameters', { params: address.map((param) => ({ ...param, name: '_' })) }],
     ['functions on the public surface of a published package', { published: true }],
   ])('passes %s', (_, extra) => {
     expect(designRun(shipping(extra), 'data-clump')).toEqual([]);
+  });
+
+  it.each([
+    [['text: string', 'label: string', 'start: number']],
+    [['text: string', 'line: number', 'column: number']],
+    [['name: string', 'start: number', 'end: number']],
+    [['text: string', 'pair: string', 'quote: string']],
+    [['text: string', 'start: number', 'end: number', 'owner: Owner']],
+  ])('still reports %s', (keys) => {
+    expect(designRun(shipping({ params: paramsOf(keys) }), 'data-clump')).toHaveLength(1);
   });
 });
 

@@ -3,12 +3,15 @@ import type { Context } from '../../security/security-values.mts';
 import { ancestorsOf, contains, type SourceCode } from '../../typed/node-views.mts';
 import { isFunction } from '../../typed/syntax-views.mts';
 import { cachedValue } from '../../../../../../../shared/values/caching/cached-value.mts';
+import { appendAll } from '../../../../../../../shared/lists/lists.mts';
 import { descendants, enclosingLoop, isLoop } from './loop-shapes.mts';
 
 type Jump = TSESTree.BreakStatement | TSESTree.ContinueStatement;
-type Exit = 'function' | Jump;
+type Exit = typeof LEAVES_FUNCTION | Jump;
 type Leap = { readonly jump: Jump; readonly target: TSESTree.Node | undefined };
+type Nested = { readonly ending: ReadonlySet<TSESTree.Node>; readonly sourceCode: SourceCode };
 
+const LEAVES_FUNCTION = 'function';
 const leaps = new WeakMap<SourceCode, readonly Leap[]>();
 
 function isJump(node: TSESTree.Node): node is Jump {
@@ -44,35 +47,54 @@ function jumpsOutOf(statement: TSESTree.Node, sourceCode: SourceCode): boolean {
   );
 }
 
-function endsFunction(statement: TSESTree.Node | null, sourceCode: SourceCode): boolean {
-  switch (statement?.type) {
-    case AST_NODE_TYPES.ReturnStatement:
-    case AST_NODE_TYPES.ThrowStatement: {
-      return true;
-    }
-    case AST_NODE_TYPES.BlockStatement: {
-      return exitAmong(statement.body, sourceCode) === 'function';
-    }
-    case AST_NODE_TYPES.IfStatement: {
-      const branches = [statement.consequent, statement.alternate];
-      return branches.every((branch) => endsFunction(branch, sourceCode));
-    }
-    default: {
-      return false;
-    }
+function partsOf(statement: TSESTree.Node): readonly TSESTree.Node[] {
+  if (statement.type === AST_NODE_TYPES.BlockStatement) {
+    return statement.body;
   }
+  return statement.type === AST_NODE_TYPES.IfStatement && statement.alternate !== null
+    ? [statement.consequent, statement.alternate]
+    : [];
 }
 
-function exitAmong(statements: readonly TSESTree.Node[], sourceCode: SourceCode): Exit | undefined {
+function firstExit(
+  statements: readonly TSESTree.Node[],
+  { ending, sourceCode }: Nested,
+): Exit | undefined {
   for (const statement of statements) {
-    if (endsFunction(statement, sourceCode)) {
-      return 'function';
+    if (ending.has(statement)) {
+      return LEAVES_FUNCTION;
     }
     if (isJump(statement) || jumpsOutOf(statement, sourceCode)) {
       return isJump(statement) ? statement : undefined;
     }
   }
   return undefined;
+}
+
+function endsFunction(statement: TSESTree.Node, nested: Nested): boolean {
+  if (statement.type === AST_NODE_TYPES.IfStatement) {
+    const branches = partsOf(statement);
+    return branches.length > 0 && branches.every((branch) => nested.ending.has(branch));
+  }
+  return (
+    statement.type === AST_NODE_TYPES.ReturnStatement ||
+    statement.type === AST_NODE_TYPES.ThrowStatement ||
+    firstExit(partsOf(statement), nested) === LEAVES_FUNCTION
+  );
+}
+
+function exitAmong(statements: readonly TSESTree.Node[], sourceCode: SourceCode): Exit | undefined {
+  const outerFirst = [...statements];
+  for (const statement of outerFirst) {
+    appendAll(outerFirst, partsOf(statement));
+  }
+  const ending = new Set<TSESTree.Node>();
+  for (const statement of outerFirst.toReversed()) {
+    if (endsFunction(statement, { ending, sourceCode })) {
+      ending.add(statement);
+    }
+  }
+  return firstExit(statements, { ending, sourceCode });
 }
 
 function siblingsOf(node: TSESTree.Node): readonly TSESTree.Node[] {
@@ -110,35 +132,42 @@ function isCaughtInLoop(node: TSESTree.Node, { sourceCode }: Context): boolean {
       ancestor.type === AST_NODE_TYPES.TryStatement &&
       ancestor.handler !== null &&
       contains(ancestor.block, node) &&
-      !endsFunction(ancestor.handler.body, sourceCode),
+      exitAmong([ancestor.handler.body], sourceCode) !== LEAVES_FUNCTION,
   );
   return caught !== -1 && inside.slice(caught).some((ancestor) => isLoop(ancestor));
 }
 
 function runsOnce(node: TSESTree.Node, context: Context): boolean {
-  if (enclosingLoop(node, context) !== undefined) {
-    return false;
-  }
-  const around = ancestorsOf(node).find((ancestor) => isFunction(ancestor));
-  return around === undefined || runsOnce(around, context);
+  const functions = ancestorsOf(node).filter((ancestor) => isFunction(ancestor));
+  return [node, ...functions].every((part) => enclosingLoop(part, context) === undefined);
 }
 
 function outermostLoop(loop: TSESTree.Node, context: Context): TSESTree.Node {
-  const outer = enclosingLoop(loop, context)?.loop;
-  return outer === undefined ? loop : outermostLoop(outer, context);
+  let outermost = loop;
+  let outer = enclosingLoop(loop, context)?.loop;
+  while (outer !== undefined) {
+    outermost = outer;
+    outer = enclosingLoop(outer, context)?.loop;
+  }
+  return outermost;
 }
 
 function leaves(node: TSESTree.Node, context: Context): boolean {
-  const loop = enclosingLoop(node, context)?.loop;
-  if (loop === undefined) {
-    return runsOnce(node, context);
+  let place = node;
+  let loop = enclosingLoop(node, context)?.loop;
+  while (loop !== undefined) {
+    const exit = exitAfter(place, loop, context.sourceCode);
+    if (exit === LEAVES_FUNCTION) {
+      return runsOnce(outermostLoop(loop, context), context);
+    }
+    const target = exit?.type === AST_NODE_TYPES.BreakStatement ? jumpTarget(exit) : undefined;
+    if (target === undefined) {
+      return false;
+    }
+    place = target;
+    loop = enclosingLoop(place, context)?.loop;
   }
-  const exit = exitAfter(node, loop, context.sourceCode);
-  if (exit === 'function') {
-    return runsOnce(outermostLoop(loop, context), context);
-  }
-  const target = exit?.type === AST_NODE_TYPES.BreakStatement ? jumpTarget(exit) : undefined;
-  return target !== undefined && leaves(target, context);
+  return runsOnce(place, context);
 }
 
 export function leavesItsLoops(node: TSESTree.Node, context: Context): boolean {

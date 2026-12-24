@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import type { LoadCheck } from '../rulesets/engine/pmd-fallback.mts';
+import type { LoadCheck } from '../rulesets/engine/load/pmd-load-check.mts';
 import type { PmdEnginePlan } from '../rulesets/engine/pmd-engine.mts';
 import { engineFolders } from './engine-writing.mts';
 

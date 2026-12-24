@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { byId, factsOfFiles, idsOf } from '../../test-support/project.mts';
+import { byId, callsOf, factsOfFiles, idsOf } from '../../test-support/project.mts';
 
 describe('the sites of interface and abstract members', () => {
   const files = {
@@ -77,7 +77,7 @@ describe('the sites of interface and abstract members', () => {
   it('resolves a call on an abstract member of the class itself', () => {
     const facts = factsOfFiles(files);
 
-    expect(byId(facts.callables, 'src/shapes.ts#Base.check').calls).toEqual([
+    expect(callsOf(facts, 'src/shapes.ts#Base.check')).toEqual([
       { target: 'src/shapes.ts#Base.run', line: 9, receiver: 'this' },
     ]);
   });
@@ -190,7 +190,7 @@ describe('merged declarations and namespaces', () => {
   it('resolves the calls inside a namespace', () => {
     const facts = factsOfFiles(spaces);
 
-    expect(byId(facts.callables, 'src/space.ts#Outer.make').calls).toEqual([
+    expect(callsOf(facts, 'src/space.ts#Outer.make')).toEqual([
       { target: 'src/space.ts#Outer.hidden', line: 5 },
     ]);
   });

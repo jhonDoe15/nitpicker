@@ -63,18 +63,12 @@ function openers(core: string): string[] {
   return found.slice(0, stray === -1 ? found.length : stray).map(([text]) => text);
 }
 
-function mixesText(value: string): boolean {
-  const core = value.trim();
-  if (!core.includes('${')) {
-    return false;
-  }
-  return !core.startsWith('${') || openers(core).length === 0;
-}
+type DefaultChain = { readonly outer: readonly string[]; readonly last: string };
 
-function withinSpaces(value: string, change: (core: string, found: string[]) => string): string {
-  const core = value.trim();
-  const found = openers(core);
-  return found.length === 0 ? value : value.replace(core, () => change(core, found));
+function defaultChain(core: string): DefaultChain | undefined {
+  const outer = core.startsWith('${') ? openers(core) : [];
+  const last = outer.pop();
+  return last === undefined ? undefined : { outer, last };
 }
 
 function withDefault(value: string, replacement: string): string {
@@ -85,12 +79,9 @@ function withDefault(value: string, replacement: string): string {
     : value.replace(core, () => `${found.join('')}${replacement}${'}'.repeat(found.length)}`);
 }
 
-function withoutDefault(value: string): string {
-  return withinSpaces(value, (_, found) => {
-    const last = found.at(-1) ?? '';
-    const kept = found.slice(0, -1).join('');
-    return `${kept}${last.slice(0, -1)}}${'}'.repeat(found.length - 1)}`;
-  });
+function withoutDefault(value: string, { outer, last }: DefaultChain): string {
+  const kept = `${outer.join('')}${last.slice(0, -1)}}${'}'.repeat(outer.length)}`;
+  return value.replace(value.trim(), () => kept);
 }
 
 function exposureItems(value: string): string[] {
@@ -113,7 +104,7 @@ function topLevelItems(value: string): string[] {
   let item = '';
   const items: string[] = [];
   let depth = 0;
-  for (const token of value.match(LIST_TOKEN) ?? []) {
+  for (const [token] of value.matchAll(LIST_TOKEN)) {
     if (token === ',' && depth === 0) {
       items.push(item);
       item = '';
@@ -205,11 +196,12 @@ function secretOperation(entry: SpringEntry): Operation {
     return { skip: 'the credential sits inside a URL; move it into a placeholder by hand' };
   }
   const name = secretVariable(entry.key);
-  if (mixesText(entry.value)) {
-    return { skip: 'the value mixes text and placeholders; change it by hand' };
-  }
-  if (entry.value.trim().startsWith('${')) {
-    return { kind: 'value', to: withoutDefault };
+  const core = entry.value.trim();
+  if (core.includes('${')) {
+    const chain = defaultChain(core);
+    return chain === undefined
+      ? { skip: 'the value mixes text and placeholders; change it by hand' }
+      : { kind: 'value', to: (old) => withoutDefault(old, chain) };
   }
   return VARIABLE.test(name)
     ? { kind: 'value', to: () => `\${${name}}` }

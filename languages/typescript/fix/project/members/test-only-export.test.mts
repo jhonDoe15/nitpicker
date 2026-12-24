@@ -39,24 +39,28 @@ describe('testOnlyExportRecipe', () => {
     );
   });
 
-  it('declines when the module uses the export itself', () => {
-    const files = {
-      'src/prices.ts':
-        'export function helper() {\n  return 1;\n}\nexport const price = helper() + 1;\n',
-      'test/prices.test.ts':
-        "import { helper } from '../src/prices.js';\nexport const t = helper();\n",
-    };
+  it.each([
+    {
+      reason: 'its relative import cannot be followed',
+      source:
+        "import logo from './logo.svg';\nexport function makeFixture() {\n  return logo;\n}\n",
+      test: "import { makeFixture } from '../src/prices.js';\nexport const t = makeFixture();\n",
+      note: '2 test-only-export: the change would add errors to test/test-support/prices.ts',
+    },
+    {
+      reason: 'the module uses the export itself',
+      source: 'export function helper() {\n  return 1;\n}\nexport const price = helper() + 1;\n',
+      test: "import { helper } from '../src/prices.js';\nexport const t = helper();\n",
+      note: '1 test-only-export: helper is also used inside src/prices.ts',
+    },
+  ])('declines when $reason', ({ source, test, note }) => {
     const result = fixLeavingFileUnchanged(
       projects,
-      files,
+      { 'src/prices.ts': source, 'test/prices.test.ts': test },
       { recipe, rule: RULE, changed: ['src/prices.ts'] },
       'src/prices.ts',
     );
-    expect(result.notes).toMatchInlineSnapshot(`
-      [
-        "--fix left src/prices.ts:1 test-only-export: helper is also used inside src/prices.ts",
-      ]
-    `);
+    expect(result.notes).toEqual([`--fix left src/prices.ts:${note}`]);
   });
 
   it('leaves an export that production code imports', () => {

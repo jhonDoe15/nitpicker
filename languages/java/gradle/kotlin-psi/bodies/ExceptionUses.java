@@ -1,9 +1,10 @@
 package nitpicker.kotlinpsi.bodies;
 
-import static nitpicker.kotlinpsi.common.Psi.*;
+import static nitpicker.kotlinpsi.syntax.Psi.*;
 
 import java.util.*;
 import java.util.function.ToIntFunction;
+import nitpicker.kotlinpsi.syntax.Nullable;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
 import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil;
 import org.jetbrains.kotlin.lexer.KtTokens;
@@ -23,7 +24,7 @@ final class ExceptionUses {
     return uses;
   }
 
-  void collect(KtNamedFunction function, Integer scope) {
+  void collect(KtNamedFunction function, @Nullable Integer scope) {
     Set<String> parameters = new HashSet<>();
     for (KtParameter parameter : function.getValueParameters()) {
       parameters.add(parameter.getName());
@@ -46,7 +47,7 @@ final class ExceptionUses {
     }
   }
 
-  private Map<String, Object> use(KtNameReferenceExpression reference, Integer scope, boolean parameter) {
+  private Map<String, Object> use(KtNameReferenceExpression reference, @Nullable Integer scope, boolean parameter) {
     List<Object> path = new ArrayList<>();
     KtExpression value = reference;
     while (value.getParent() instanceof KtQualifiedExpression

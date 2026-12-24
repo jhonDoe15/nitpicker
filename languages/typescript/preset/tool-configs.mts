@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { JAVASCRIPT_COMPILER_OPTIONS } from '../../javascript/preset/javascript-preset.mts';
-import { libNames, parsedTsconfig, projectRootFiles } from './modules/tsconfig-files.mts';
+import { libNames, projectRootFiles } from './modules/tsconfig-files.mts';
 import {
   POLICY_COMPILER_OPTIONS,
   extendedProjectTsconfig,
+  javascriptProjectOptions,
   projectStrictOverrides,
   solutionCompilerOptions,
   solutionRootDir,
@@ -155,7 +155,12 @@ function transformedTsconfig(text: string, targetPath: string, transform: Tsconf
   return withSelfPackagePaths(written, projectDirectory);
 }
 
-export function layoutTransformFor(
+function layoutRewrite(name: string, layout: ToolLayout): ((text: string) => string) | undefined {
+  const rewrite = REWRITES.get(name);
+  return rewrite === undefined ? undefined : jsonTransform(rewrite, layout);
+}
+
+export function tsconfigTransformFor(
   policyFileName: string,
   layout: ToolLayout,
   {
@@ -163,15 +168,22 @@ export function layoutTransformFor(
     projectRootFiles: withRootFiles = false,
     environment,
   }: TransformOptions = {},
-): ((text: string, targetPath: string) => string) | undefined {
-  const name = policyFileName.slice(policyFileName.lastIndexOf('/') + 1);
-  const rewrite = REWRITES.get(name);
-  const layoutTransform = rewrite === undefined ? undefined : jsonTransform(rewrite, layout);
-  if (!TSCONFIG_POLICY_FILES.has(name)) {
-    return layoutTransform;
-  }
+): (text: string, targetPath: string) => string {
+  const name = path.posix.basename(policyFileName);
+  const layoutTransform = layoutRewrite(name, layout);
   const transform = { name, layout, layoutTransform, strictMutants, withRootFiles, environment };
   return (text, targetPath) => transformedTsconfig(text, targetPath, transform);
+}
+
+export function layoutTransformFor(
+  policyFileName: string,
+  layout: ToolLayout,
+  options: TransformOptions = {},
+): ((text: string, targetPath: string) => string) | undefined {
+  const name = path.posix.basename(policyFileName);
+  return TSCONFIG_POLICY_FILES.has(name)
+    ? tsconfigTransformFor(policyFileName, layout, options)
+    : layoutRewrite(name, layout);
 }
 
 function strictOverrides(
@@ -189,22 +201,6 @@ function withProjectStrictness(text: string, layout: ToolLayout): string {
   const config = fieldsOf(parseJson(text));
   const compilerOptions = { ...fieldsOf(config['compilerOptions']), ...overrides };
   return `${JSON.stringify({ ...config, compilerOptions }, null, 2)}\n`;
-}
-
-const JAVASCRIPT_PROJECT_OPTIONS = { ...JAVASCRIPT_COMPILER_OPTIONS, maxNodeModuleJsDepth: 0 };
-
-function javascriptProjectOptions(
-  layout: ToolLayout,
-  projectDirectory: string,
-  extended: string,
-): Record<string, unknown> {
-  if (!layout.javascript) {
-    return {};
-  }
-  const { jsx, ...options } = JAVASCRIPT_PROJECT_OPTIONS;
-  return parsedTsconfig(path.join(projectDirectory, extended)).options.jsx === undefined
-    ? { ...options, jsx }
-    : options;
 }
 
 const ANALYSIS_OPTIONS = {

@@ -17,6 +17,18 @@ writeFileSync(
   path.join(project, 'mocks', 'strict.ts'),
   "import { setupServer } from 'msw/node';\nexport const server = setupServer();\nserver.events.on('request:unhandled', fail);\n",
 );
+writeFileSync(
+  path.join(project, 'mocks', 'listed.ts'),
+  "import { setupServer } from 'msw/node';\nconst server = setupServer();\nexport { server };\n",
+);
+writeFileSync(
+  path.join(project, 'mocks', 'unlisted.ts'),
+  "import { setupServer } from 'msw/node';\nconst server = setupServer();\nexport * from './server';\nexport { other as server };\n",
+);
+writeFileSync(
+  path.join(project, 'mocks', 'forwarded.ts'),
+  "import { setupServer } from 'msw/node';\nconst server = setupServer();\nexport { server } from './app';\n",
+);
 const filename = path.join(project, 'setup.test.ts');
 const local = "import { setupServer } from 'msw/node'; const server = setupServer(); ";
 const shared = "import { server } from './mocks/server'; ";
@@ -42,12 +54,19 @@ tester.run('no-unhandled-request-passthrough', rule, {
     { code: "import { server } from './mocks/strict'; server.listen();", filename },
     { code: "import { server } from './mocks/app'; server.listen();", filename },
     { code: "import { server } from 'some-package'; server.listen();", filename },
+    { code: "import { server } from './mocks/unlisted'; server.listen();", filename },
+    { code: "import { server } from './mocks/forwarded'; server.listen();", filename },
+    { code: "import server from './mocks/server'; server.listen();", filename },
+    `${local}server.listen({ 'onUnhandledRequest': 'error' });`,
   ],
   invalid: [
     flagged(`${local}beforeAll(() => server.listen());`),
     flagged(`${local}server.listen({});`),
     flagged(`${local}server.listen({ onUnhandledRequest: 'bypass' });`),
     flagged(`${local}server.listen({ onUnhandledRequest: 'warn' });`),
+    flagged(`${local}server.listen({ 'onUnhandledRequest': 'warn' });`),
+    flagged(`${local}server.listen({ quiet: true });`),
+    flagged("import { server } from './mocks/listed'; server.listen();"),
     flagged(`${shared}beforeAll(() => server.listen());`),
     flagged("import { server } from './mocks/server.js'; server.listen();"),
     flagged("import { setupServer as serve } from 'msw/node'; const api = serve(); api.listen();"),

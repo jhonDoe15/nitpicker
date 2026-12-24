@@ -37,9 +37,11 @@ function missingLauncher({ name, packageName, projectRoot }: Launcher, cause?: u
   );
 }
 
-function launcherPackageFile(launcher: Launcher): string | undefined {
+type PackageFinder = typeof findPackageJSON;
+
+function launcherPackageFile(launcher: Launcher, find: PackageFinder): string | undefined {
   try {
-    return findPackageJSON(
+    return find(
       launcher.packageName,
       pathToFileURL(path.join(launcher.projectRoot, 'package.json')).href,
     );
@@ -51,13 +53,13 @@ function launcherPackageFile(launcher: Launcher): string | undefined {
   }
 }
 
-function launcherBinary(name: string, projectRoot: string): string {
+function launcherBinary(name: string, projectRoot: string, find: PackageFinder): string {
   const entry = LAUNCHERS.get(name);
   if (entry === undefined) {
     throw new Error(`Unknown Jest launcher: ${name}`);
   }
   const launcher = { ...entry, name, projectRoot };
-  const packageFile = launcherPackageFile(launcher);
+  const packageFile = launcherPackageFile(launcher, find);
   if (packageFile === undefined) {
     throw missingLauncher(launcher);
   }
@@ -71,12 +73,13 @@ function launcherBinary(name: string, projectRoot: string): string {
 export function jestTool(
   options: { readonly liveProjectRoot: string },
   launcher?: string,
+  find: PackageFinder = findPackageJSON,
 ): JestTool {
   if (launcher === undefined) {
     return { tool: { relativeToolPath: 'jest/bin/jest.js' }, leading: [], trailing: [] };
   }
   return {
-    tool: { absoluteToolPath: launcherBinary(launcher, options.liveProjectRoot) },
+    tool: { absoluteToolPath: launcherBinary(launcher, options.liveProjectRoot, find) },
     leading: ['test'],
     trailing: ['--watchAll=false'],
   };

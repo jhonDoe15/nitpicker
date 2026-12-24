@@ -3,7 +3,7 @@ import path from 'node:path';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { fieldOf, listOf, parseJson, textOf } from '../../../shared/values/readers.mts';
 import { main, runProof, setupOf } from '../proof.mts';
-import { repository } from './repository.mts';
+import { executable, repository } from './repository.mts';
 
 const repo = repository();
 const before = repo.commit({ 'src/A.java': 'class A {\n  int a = BUG; // TODO\n}\n' });
@@ -90,6 +90,40 @@ describe('rule proof', () => {
     const own = '[0-9a-f]{12} \\[true\\|false\\|debatable\\] one src/A\\.java:2 bug: bug here';
     const other = '[0-9a-f]{12} \\[same\\|unrelated\\] one src/A\\.java:2 todo: todo here';
     expect(printed.join('')).toMatch(new RegExp(`^${own}\n${other}\n$`, 'u'));
+  });
+
+  it('says so when there is no evidence to check', () => {
+    const printed: string[] = [];
+
+    expect(runProof(repo.setup(printed), 'check', proofFolder('unwritten'))).toBe(1);
+    expect(printed.at(-1)).toBe('evidence.json differs from this run\nthere is no evidence.json\n');
+  });
+
+  it('counts the instructions of every case', () => {
+    const valgrind = executable(repo.root, 'valgrind', "#!/bin/sh\necho 'Collected : 77' >&2\n");
+    vi.stubEnv('VALGRIND', valgrind);
+    const printed: string[] = [];
+
+    expect(runProof(repo.setup(printed), 'cost', proofFolder('counted'))).toBe(0);
+    expect(printed).toEqual(['one: 77 instructions on 1 files\n']);
+  });
+
+  it.each([
+    ['a folder', 'local', path.join(repo.root, 'local')],
+    ['the name of a committed proof', 'evals/rule-proof/named', 'named'],
+  ])('takes %s', (_name, folder, argument) => {
+    proofFolder(folder);
+    const write = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+    const tools = [
+      '--engine',
+      path.join(repo.root, 'engine'),
+      '--cache',
+      path.join(repo.root, 'cache'),
+    ];
+
+    expect(main(['run', argument, ...tools], repo.root)).toBe(0);
+    write.mockRestore();
+    expect(statusOf(path.join(repo.root, folder))).toBe('not-supported');
   });
 
   it('refuses an unknown verb', () => {

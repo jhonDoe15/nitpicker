@@ -152,6 +152,18 @@ describe('narrowing an exposure list', () => {
   });
 });
 
+describe('narrowing a flow list with an entry it cannot take apart', () => {
+  it('leaves the list and says so', () => {
+    const text = "include: ['${A:env}${B:}']\n";
+    const exposed = entry(EXPOSURE, '${A:env}${B:}', 1, true);
+
+    expect(planned('application.yml', text, 'actuator-exposure', [exposed])).toEqual({
+      edited: text,
+      notes: [`application.yml:1 spring/actuator-exposure: ${UNSUPPORTED}`],
+    });
+  });
+});
+
 describe('the operation for a flagged entry', () => {
   it.each([
     ['management.endpoints.access.default', 'unrestricted', 'read-only'],

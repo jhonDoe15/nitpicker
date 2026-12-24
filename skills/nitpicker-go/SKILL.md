@@ -173,7 +173,7 @@ releases the file; calling it twice returns an error.`). Keep the prose to 5 lin
 - A lifecycle the project lists in `protocols` (`Begin` with `Commit` or `Rollback`) is closed with
   a `defer` in the function that opens it; a close after the work that is not deferred is skipped
   by an early `return` (`protocol-contract` fails). Three functions repeating the same
-  three calls on one type are reported by `caller-protocol` (report-only): give the type one method
+  three calls in a row on one type are reported by `caller-protocol` (report-only): give the type one method
   that does them all.
 - A function whose whole body is `return other(a, b)` into another file, called through a second
   such function, is a pass-through chain (`forwarding-chain`, report-only): call the last function

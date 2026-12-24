@@ -22,6 +22,11 @@ runCases('no-unowned-async-assertion plans, promises and done', {
   ],
   invalid: [
     [
+      "let ready; it('x', () => { ready = new Promise((r) => setTimeout(() => { expect(a).toBe(1); r(); })); }); return ready;",
+      'timer',
+      'setTimeout',
+    ],
+    [
       "it('x', () => { expect.assertions(1); expect(b).toBe(2); setTimeout(() => expect(a).toBe(1)); });",
       'timer',
       'setTimeout',

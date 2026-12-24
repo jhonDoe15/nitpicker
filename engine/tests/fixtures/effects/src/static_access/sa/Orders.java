@@ -75,6 +75,12 @@ public class Orders {
     void replaceable(HttpRequest request) throws Exception {
         Seam.settable(request);
         Seam.perThread(request);
+        Swapped.throughHelper(request);
+        Swapped.throughSecondHelper(request);
+    }
+
+    void setOnlyByItself(HttpRequest request) throws Exception {
+        Kept.post(request);
     }
 
     void freshClient(HttpRequest request) throws Exception {

@@ -1,7 +1,7 @@
 package nitpicker.kotlinpsi.metrics;
 
 import java.util.*;
-import nitpicker.kotlinpsi.common.Json;
+import nitpicker.kotlinpsi.json.Json;
 import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil;
 import org.jetbrains.kotlin.lexer.KtTokens;
 import org.jetbrains.kotlin.psi.*;

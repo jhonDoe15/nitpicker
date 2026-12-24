@@ -108,6 +108,14 @@ describe('the JDK Error Prone runs on', () => {
     ).toStrictEqual([variable, toolchain, sdkman, mac]);
   });
 
+  it('finds installed JDKs for a user without a toolchains.xml', () => {
+    const home = mkdtempSync(path.join(tmpdir(), 'nitpicker-jdks-'));
+    roots.push(home);
+    const sdkman = fakeJdk(path.join(home, '.sdkman', 'candidates', 'java', '21.0.2-tem'));
+
+    expect(jdkHomes({ env: {}, home, systemJdks: [] })).toStrictEqual([sdkman]);
+  });
+
   it('says java was not found instead of failing with a spawn error', () => {
     expect(() =>
       runJava({ java: '/nowhere/bin/java', tool: 'Error Prone', args: [], cwd: '/nowhere' }),
