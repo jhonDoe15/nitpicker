@@ -7,6 +7,8 @@ class Shop(private val till: Till) {
 
   protected fun reopen() = till.add(1)
 
+  fun main() = till.add(2)
+
   private fun total() = till.sum
 }
 
