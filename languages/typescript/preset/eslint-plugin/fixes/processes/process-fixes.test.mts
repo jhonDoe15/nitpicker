@@ -151,6 +151,9 @@ const childProcess = "import { execFileSync, execSync, spawnSync } from 'node:ch
 const nonHermetic = [{ messageId: 'nonHermeticGit' }];
 const gitFile = '/repo/tests/integration/repository.test.ts';
 const hermetic = "GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1'";
+const dropped =
+  '...Object.fromEntries(Object.keys(process.env)' +
+  ".filter((name) => name.startsWith('GIT_')).map((name) => [name, undefined]))";
 
 tester.run('hermetic-git-in-tests fixes', hermeticGit, {
   valid: [],
@@ -185,7 +188,7 @@ tester.run('hermetic-git-in-tests fixes', hermeticGit, {
       errors: nonHermetic,
       output: lines(
         childProcess,
-        `execFileSync('git', ['status'], { cwd: root, env: { ...process.env, ${hermetic} } });`,
+        `execFileSync('git', ['status'], { cwd: root, env: { ...process.env, ${dropped}, ${hermetic} } });`,
       ),
     },
     {
@@ -194,7 +197,19 @@ tester.run('hermetic-git-in-tests fixes', hermeticGit, {
       errors: nonHermetic,
       output: lines(
         childProcess,
-        `execSync('git status', { env: { ...process.env, ${hermetic} } });`,
+        `execSync('git status', { env: { ...process.env, ${dropped}, ${hermetic} } });`,
+      ),
+    },
+    {
+      filename: gitFile,
+      code: lines(
+        childProcess,
+        "execSync('git status', { env: { ...process.env, GIT_DIR: dir, HOME: home } });",
+      ),
+      errors: nonHermetic,
+      output: lines(
+        childProcess,
+        `execSync('git status', { env: { ...process.env, ${dropped}, GIT_DIR: dir, HOME: home, ${hermetic} } });`,
       ),
     },
     {

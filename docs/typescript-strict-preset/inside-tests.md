@@ -92,7 +92,9 @@ counts code of another workspace package.
 - `nitpicker/hermetic-git-in-tests`: every git process a test-area file starts passes an `env`
   object, written in that file, that sets `GIT_CONFIG_GLOBAL` and `GIT_CONFIG_NOSYSTEM`. Same-file
   `const` objects and spreads count. An imported env object does not, because the rule cannot see
-  it. Keep the git helper in one fixture file so the env is written once.
+  it. Keep the git helper in one fixture file so the env is written once. The autofix also drops the
+  `GIT_` variables that an inherited `process.env` carries, so a git hook's `GIT_DIR` does not
+  redirect the test's git commands.
 - `nitpicker/no-node-process-per-test`: no Node process per test. That covers `process.execPath`,
   `node`, `npx`/`npm`/`pnpm`/`yarn`/`bunx`/`tsx`/`ts-node`, a `node_modules/.bin` path, and `fork`.
   Import the function instead. Start the application as a process only through the `AppProcess`

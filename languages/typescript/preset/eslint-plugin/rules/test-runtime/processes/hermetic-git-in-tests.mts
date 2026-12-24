@@ -45,7 +45,7 @@ export const rule: TSESLint.RuleModule<'nonHermeticGit'> = {
     schema: [],
     messages: {
       nonHermeticGit:
-        "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.",
+        "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1 and drops the inherited GIT_ variables, so neither the developer's global git config (commit signing, hooks) nor a git hook's GIT_DIR applies.",
     },
   },
   create(context) {
