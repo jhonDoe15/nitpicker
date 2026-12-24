@@ -76,7 +76,7 @@ pub fn check(context: &mut Context) {
     let text = context.file.text;
     let program = view.program();
     let worker_bindings = bindings_of(program, WORKER_MODULES);
-    if is_worker_script(&worker_bindings, text) || text.starts_with("#!") {
+    if is_worker_script(&worker_bindings, text) || crate::typescript::hashbang(text).is_some() {
         return;
     }
     let families: Vec<FamilyBindings> =

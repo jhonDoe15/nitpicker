@@ -1,21 +1,17 @@
 import { explainedError } from '../../../../../shared/messages/troubleshooting.mts';
 import { asError, fieldOf, optionalText, textOf } from '../../../../../shared/values/readers.mts';
 import type { JavaBudget } from '../../typed/java-run-options.mts';
+import { LINE_BREAK, wrapperDownloadMessage } from './download/wrapper-download.mts';
 
 type SpawnContext = {
   readonly command: string;
   readonly budget: JavaBudget;
   readonly projectRoot: string;
 };
-type Thrown = { readonly type: string; readonly message: string };
 
 const MINUTE_MS = 60_000;
-const MAX_DETAIL = 160;
-const LINE_BREAK = /\r\n|[\n\r\u2028\u2029]/u;
-const UNCAUGHT = /^Exception in thread "main" (?<type>[\w$.]+)(?:: (?<message>.*))?$/u;
-const CAUSE = /^\s*Caused by: (?<type>[\w$.]+)(?:: (?<message>.*))?$/u;
-const BUILD_STARTED = /^(?:FAILURE: |> Task |BUILD (?:FAILED|SUCCESSFUL))/u;
-const WRAPPER_FRAME = /^\s+at org\.gradle\.wrapper\./mu;
+const BUILD_STARTED = /^(?:FAILURE: |Welcome to Gradle |> Task |BUILD (?:FAILED|SUCCESSFUL))/u;
+const DOWNLOAD_FRAME = /^[ \t]+at org\.gradle\.wrapper\.Download\./mu;
 const UNSUPPORTED_JAVA = new RegExp(
   String.raw`^[ \t]*(?:> )?Unsupported Java\.\s+Your build is currently configured to use ` +
     String.raw`(?:incompatible )?Java (?<java>\d+(?:\.\d+)*) and Gradle (?<gradle>\d+(?:\.\d+)*)`,
@@ -28,24 +24,6 @@ const UNSUPPORTED_CLASS_VERSION = new RegExp(
   'mu',
 );
 const CLASS_VERSION_OF_JDK_0 = 44;
-const PKIX = /PKIX path building failed|unable to find valid certification path/u;
-const TLS_TYPE = /^(?:javax\.net\.ssl\.|sun\.security\.)/u;
-const DOWNLOAD_LINE = /^Downloading (?:from )?(?<url>https?:\/\/[^\s'"]+)/mu;
-const DOWNLOAD_FROM_URL = /Downloading from (?<url>https?:\/\/[^\s'"]+)/u;
-const TRAILING_PUNCTUATION = /[).,;:]+$/u;
-const FORMAT_OR_CONTROL = /[\p{Cc}\p{Cf}]/gu;
-const TRAILING_DOTS = /\.+$/u;
-const PKIX_REASON = 'TLS certificate not trusted (PKIX). Check the proxy CA or trust store.';
-const CHECK_NETWORK = 'Check the network and proxy settings.';
-const DOWNLOAD_FROM = 'Downloading from ';
-const UNKNOWN_HOST = 'java.net.UnknownHostException';
-const CONNECTION_TYPES = new Set([
-  'java.net.ConnectException',
-  'java.net.NoRouteToHostException',
-  'java.net.PortUnreachableException',
-  'java.net.SocketException',
-  'java.net.SocketTimeoutException',
-]);
 
 export function gradleSpawnFailure(
   error: unknown,
@@ -81,7 +59,7 @@ function environmentMessage(output: string): string | undefined {
   const lines = output.split(LINE_BREAK);
   return lines.some((line) => BUILD_STARTED.test(line))
     ? undefined
-    : downloadMessage(output, lines);
+    : wrapperDownloadMessage(output, { build: 'Gradle', frame: DOWNLOAD_FRAME });
 }
 
 function unsupportedJavaMessage(output: string): string | undefined {
@@ -106,75 +84,4 @@ function unsupportedClassVersionMessage(output: string): string | undefined {
 
 function jdkMessage(gradle: string, java: string): string {
   return `${gradle} does not run on JDK ${java}. Set JAVA_HOME to a JDK this Gradle supports.`;
-}
-
-function downloadMessage(output: string, lines: readonly string[]): string | undefined {
-  const start = lines.findIndex((line) => UNCAUGHT.test(line));
-  if (start < 0) {
-    return undefined;
-  }
-  const thrown = thrownBy(lines.slice(start));
-  const downloading =
-    DOWNLOAD_LINE.test(output) ||
-    WRAPPER_FRAME.test(output) ||
-    thrown[0]?.message.startsWith(DOWNLOAD_FROM) === true;
-  const reason = downloading ? reasonOf(thrown) : undefined;
-  if (reason === undefined) {
-    return undefined;
-  }
-  const host = hostOf(output);
-  const source = host === undefined ? '' : ` from ${host}`;
-  return `Could not download the Gradle wrapper distribution${source}: ${reason}`;
-}
-
-function thrownBy(lines: readonly string[]): Thrown[] {
-  return lines.flatMap((line) => {
-    const groups = (UNCAUGHT.exec(line) ?? CAUSE.exec(line))?.groups;
-    return groups === undefined
-      ? []
-      : [{ type: textOf(groups['type']), message: groups['message'] ?? '' }];
-  });
-}
-
-function reasonOf(thrown: readonly Thrown[]): string | undefined {
-  const text = thrown.map(({ type, message }) => `${type}: ${message}`).join('\n');
-  if (thrown.some(({ type }) => TLS_TYPE.test(type)) && PKIX.test(text)) {
-    return PKIX_REASON;
-  }
-  const network = thrown.map(networkReason).find((reason) => reason !== undefined);
-  if (network !== undefined) {
-    return network;
-  }
-  return thrown[0]?.message.startsWith(DOWNLOAD_FROM) === true
-    ? `the download failed. ${CHECK_NETWORK}`
-    : undefined;
-}
-
-function networkReason({ type, message }: Thrown): string | undefined {
-  if (type === UNKNOWN_HOST) {
-    return 'the host name does not resolve. Check the network, DNS and proxy settings.';
-  }
-  if (type.startsWith('javax.net.ssl.')) {
-    return `TLS handshake failed${detailOf(message)}. ${CHECK_NETWORK}`;
-  }
-  if (CONNECTION_TYPES.has(type)) {
-    return `the connection failed${detailOf(message)}. ${CHECK_NETWORK}`;
-  }
-  return undefined;
-}
-
-function hostOf(output: string): string | undefined {
-  const link =
-    DOWNLOAD_LINE.exec(output)?.groups?.['url'] ?? DOWNLOAD_FROM_URL.exec(output)?.groups?.['url'];
-  if (link === undefined) {
-    return undefined;
-  }
-  const url = link.replace(TRAILING_PUNCTUATION, '');
-  return URL.canParse(url) ? new URL(url).host : undefined;
-}
-
-function detailOf(message: string): string {
-  const cleaned = message.replace(FORMAT_OR_CONTROL, '').trim().replace(TRAILING_DOTS, '');
-  const text = Array.from(cleaned).slice(0, MAX_DETAIL).join('');
-  return text === '' ? '' : ` (${text})`;
 }

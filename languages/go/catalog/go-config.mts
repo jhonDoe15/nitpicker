@@ -1,6 +1,7 @@
 import { FORMATTERS } from './go-formatter-names.mts';
 import { configError, TYPESCRIPT_ONLY_KEYS, validateStringArray } from '../../../shared/config.mts';
 import { canonicalRule } from '../../../shared/exceptions/rule-names.mts';
+import { rulesReportedBy } from '../../../shared/exceptions/presets/preset-rules.mts';
 import { COMMON_EXCEPTION_RULES, RULE_IDS } from '../../../shared/policy.mts';
 import { PACKAGE_RULE_IDS } from '../../../shared/project-rules/hygiene-rules.mts';
 import { UNUSED_API_RULE_IDS } from '../../../shared/unused-api/unused-api-policy.mts';
@@ -56,7 +57,7 @@ export const GO_LINTER_TOOLS = [
 ];
 export const GO_LINT_TOOLS = [...GO_LINTER_TOOLS, 'deadcode'];
 export const GO_EXCEPTION_RULES = [
-  ...COMMON_EXCEPTION_RULES,
+  ...rulesReportedBy('go', COMMON_EXCEPTION_RULES),
   ...GO_SIZE_RULES,
   RULE_IDS.duplicateClone,
   RULE_IDS.stabilityDirection,

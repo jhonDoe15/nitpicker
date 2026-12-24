@@ -1,0 +1,76 @@
+{
+  "issue": 3996,
+  "language": "rust",
+  "rules": ["no-blocking-call-in-async"],
+  "expect": "Reports a thread sleep or a program run to its end directly in Tokio code, which nothing the engine runs today reports. No wrong reports.",
+  "cases": [
+    {
+      "name": "solana-rate-limit-pause",
+      "kind": "fix",
+      "repo": "https://github.com/anza-xyz/agave",
+      "commit": "ad82fe637209fd4fe5aff2179adf329a545a5f1b",
+      "fixed": "edefaa437f136479774e556f4d429d653198a0b1",
+      "files": ["client/Cargo.toml", "client/src/http_sender.rs"],
+      "at": [
+        {
+          "file": "client/src/http_sender.rs",
+          "lines": [150, 150]
+        }
+      ]
+    },
+    {
+      "name": "kata-agent-and-runtime",
+      "kind": "sample",
+      "repo": "https://github.com/kata-containers/kata-containers",
+      "commit": "6a7401625c8fff1fb54a3ce27eb51dce94da7013",
+      "files": [
+        "src/agent/Cargo.toml",
+        "src/agent/src/rpc.rs",
+        "src/runtime-rs/crates/hypervisor/Cargo.toml",
+        "src/runtime-rs/crates/hypervisor/src/firecracker/fc_api.rs"
+      ]
+    },
+    {
+      "name": "modrinth-java-probe",
+      "kind": "sample",
+      "repo": "https://github.com/modrinth/code",
+      "commit": "40db6f53103793ff08b8b725e09094a7091bba91",
+      "files": ["packages/app-lib/Cargo.toml", "packages/app-lib/src/util/jre.rs"]
+    },
+    {
+      "name": "neon-rsyslog",
+      "kind": "sample",
+      "repo": "https://github.com/neondatabase/neon",
+      "commit": "fa504217c61bbcaf5c512d75830564541f917f8f",
+      "files": ["compute_tools/Cargo.toml", "compute_tools/src/rsyslog.rs"]
+    },
+    {
+      "name": "agave-dashboard",
+      "kind": "sample",
+      "repo": "https://github.com/anza-xyz/agave",
+      "commit": "f38fae587587ac14bff370ee8dd7155e4ebfa56b",
+      "files": ["validator/Cargo.toml", "validator/src/dashboard.rs"]
+    },
+    {
+      "name": "nym-wireguard",
+      "kind": "sample",
+      "repo": "https://github.com/nymtech/nym",
+      "commit": "053a6e54c18c2dbe81a3bb22889266f64bb425d2",
+      "files": ["common/wireguard/Cargo.toml", "common/wireguard/src/lib.rs"]
+    },
+    {
+      "name": "mullvad-daemon",
+      "kind": "sample",
+      "repo": "https://github.com/mullvad/mullvadvpn-app",
+      "commit": "d039dc6a1ecd2aae6a4e2786513d9795bec9bf3e",
+      "files": ["mullvad-daemon/Cargo.toml", "mullvad-daemon/src/main.rs"]
+    },
+    {
+      "name": "spacedrive-desktop",
+      "kind": "sample",
+      "repo": "https://github.com/spacedriveapp/spacedrive",
+      "commit": "1e867ef55bcfc7c11924d7d92da86a01a3a037b3",
+      "files": ["apps/tauri/src-tauri/Cargo.toml", "apps/tauri/src-tauri/src/main.rs"]
+    }
+  ]
+}

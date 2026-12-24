@@ -1,7 +1,7 @@
 import { execFile, spawn, spawnSync, type SpawnSyncReturns } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { runTemporaryFolder } from '../processes/run-folder/run-folder.mts';
 import { TOOL_RUN_CEILING_MS } from '../processes/deadlines.mts';
 
 export type EngineRun = {
@@ -156,7 +156,7 @@ export function startEngine(
   },
 ): EngineHandle {
   const deadline = Date.now() + timeoutMs;
-  const directory = mkdtempSync(path.join(tmpdir(), 'nitpicker-engine-'));
+  const directory = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-engine-'));
   const done = path.join(directory, 'done.json');
   const helperArguments = ['-e', HELPER_SOURCE, done, String(deadline), binary, ...argumentList];
   const child = spawn(process.execPath, helperArguments, {

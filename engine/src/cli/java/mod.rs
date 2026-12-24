@@ -142,9 +142,8 @@ pub fn custom_rules(paths: &[PathBuf], only: Option<&[String]>, runs: fn(custom:
     }
     let loaded = custom::load(paths);
     if !loaded.problems.is_empty() {
-        let (last, earlier) = loaded.problems.split_last().expect("a problem");
-        earlier.iter().for_each(|problem| eprintln!("{problem}"));
-        crate::engine::stop::stop(args::USAGE, &last.to_string());
+        let problems: Vec<String> = loaded.problems.iter().map(ToString::to_string).collect();
+        crate::engine::stop::stop(args::USAGE, &problems.join("\n"));
     }
     let missing: Vec<String> = named.iter().filter(|id| !loaded.rules.iter().any(|(_, rule)| rule.id == **id && runs(rule.language))).map(|id| format!("custom/{id}")).collect();
     if !missing.is_empty() {

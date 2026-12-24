@@ -1,0 +1,297 @@
+{
+  "id": "no-blocking-call-in-async",
+  "comparedWith": "every other engine rule",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 20,
+    "false": 0,
+    "debatable": 2,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "solana-rate-limit-pause",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "aff592cb3c4e",
+          "rule": "no-blocking-call-in-async",
+          "file": "client/src/http_sender.rs",
+          "line": 150,
+          "message": "`std::thread::sleep` stops this Tokio worker thread, so no other task on it runs until it returns. Use `tokio::time::sleep(..).await`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "kata-agent-and-runtime",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "eb689fa9516b",
+          "rule": "no-blocking-call-in-async",
+          "file": "src/agent/src/rpc.rs",
+          "line": 1391,
+          "message": "`output()` of `std::process::Command` stops this Tokio worker thread until the program ends, so no other task on it runs. Use `tokio::process::Command` and `.await` it.",
+          "verdict": "true"
+        },
+        {
+          "key": "eacba4bfbcf8",
+          "rule": "no-blocking-call-in-async",
+          "file": "src/runtime-rs/crates/hypervisor/src/firecracker/fc_api.rs",
+          "line": 326,
+          "message": "`std::thread::sleep` stops this Tokio worker thread, so no other task on it runs until it returns. Use `tokio::time::sleep(..).await`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "modrinth-java-probe",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "4408b571bbfb",
+          "rule": "no-blocking-call-in-async",
+          "file": "packages/app-lib/src/util/jre.rs",
+          "line": 277,
+          "message": "`output()` of `std::process::Command` stops this Tokio worker thread until the program ends, so no other task on it runs. Use `tokio::process::Command` and `.await` it.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "neon-rsyslog",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "5f3b7efe3950",
+          "rule": "no-blocking-call-in-async",
+          "file": "compute_tools/src/rsyslog.rs",
+          "line": 280,
+          "message": "`output()` of `std::process::Command` stops this Tokio worker thread until the program ends, so no other task on it runs. Use `tokio::process::Command` and `.await` it.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "agave-dashboard",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "nym-wireguard",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "56d4274170e7",
+          "rule": "no-blocking-call-in-async",
+          "file": "common/wireguard/src/lib.rs",
+          "line": 385,
+          "message": "`output()` of `std::process::Command` stops this Tokio worker thread until the program ends, so no other task on it runs. Use `tokio::process::Command` and `.await` it.",
+          "verdict": "debatable"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "mullvad-daemon",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "c141646556d2",
+          "rule": "no-blocking-call-in-async",
+          "file": "mullvad-daemon/src/main.rs",
+          "line": 218,
+          "message": "`std::thread::sleep` stops this Tokio worker thread, so no other task on it runs until it returns. Use `tokio::time::sleep(..).await`.",
+          "verdict": "debatable"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "spacedrive-desktop",
+      "kind": "sample",
+      "total": 15,
+      "findings": [
+        {
+          "key": "bc1d44dc6539",
+          "rule": "no-blocking-call-in-async",
+          "file": "apps/tauri/src-tauri/src/main.rs",
+          "line": 991,
+          "message": "`output()` of `std::process::Command` stops this Tokio worker thread until the program ends, so no other task on it runs. Use `tokio::process::Command` and `.await` it.",
+          "verdict": "true"
+        },
+        {
+          "key": "276b85ed2ef1",
+          "rule": "no-blocking-call-in-async",
+          "file": "apps/tauri/src-tauri/src/main.rs",
+          "line": 1099,
+          "message": "`output()` of `std::process::Command` stops this Tokio worker thread until the program ends, so no other task on it runs. Use `tokio::process::Command` and `.await` it.",
+          "verdict": "true"
+        },
+        {
+          "key": "89a51b608a5e",
+          "rule": "no-blocking-call-in-async",
+          "file": "apps/tauri/src-tauri/src/main.rs",
+          "line": 1105,
+          "message": "`output()` of `std::process::Command` stops this Tokio worker thread until the program ends, so no other task on it runs. Use `tokio::process::Command` and `.await` it.",
+          "verdict": "true"
+        },
+        {
+          "key": "fc6f43675b33",
+          "rule": "no-blocking-call-in-async",
+          "file": "apps/tauri/src-tauri/src/main.rs",
+          "line": 1191,
+          "message": "`output()` of `std::process::Command` stops this Tokio worker thread until the program ends, so no other task on it runs. Use `tokio::process::Command` and `.await` it.",
+          "verdict": "true"
+        },
+        {
+          "key": "01369541352f",
+          "rule": "no-blocking-call-in-async",
+          "file": "apps/tauri/src-tauri/src/main.rs",
+          "line": 1201,
+          "message": "`output()` of `std::process::Command` stops this Tokio worker thread until the program ends, so no other task on it runs. Use `tokio::process::Command` and `.await` it.",
+          "verdict": "true"
+        },
+        {
+          "key": "21028ae7f6d8",
+          "rule": "no-blocking-call-in-async",
+          "file": "apps/tauri/src-tauri/src/main.rs",
+          "line": 1211,
+          "message": "`output()` of `std::process::Command` stops this Tokio worker thread until the program ends, so no other task on it runs. Use `tokio::process::Command` and `.await` it.",
+          "verdict": "true"
+        },
+        {
+          "key": "83e884da0bd3",
+          "rule": "no-blocking-call-in-async",
+          "file": "apps/tauri/src-tauri/src/main.rs",
+          "line": 1278,
+          "message": "`output()` of `std::process::Command` stops this Tokio worker thread until the program ends, so no other task on it runs. Use `tokio::process::Command` and `.await` it.",
+          "verdict": "true"
+        },
+        {
+          "key": "c1526d05b613",
+          "rule": "no-blocking-call-in-async",
+          "file": "apps/tauri/src-tauri/src/main.rs",
+          "line": 1336,
+          "message": "`output()` of `std::process::Command` stops this Tokio worker thread until the program ends, so no other task on it runs. Use `tokio::process::Command` and `.await` it.",
+          "verdict": "true"
+        },
+        {
+          "key": "34f688328683",
+          "rule": "no-blocking-call-in-async",
+          "file": "apps/tauri/src-tauri/src/main.rs",
+          "line": 1357,
+          "message": "`output()` of `std::process::Command` stops this Tokio worker thread until the program ends, so no other task on it runs. Use `tokio::process::Command` and `.await` it.",
+          "verdict": "true"
+        },
+        {
+          "key": "8d4e5efce750",
+          "rule": "no-blocking-call-in-async",
+          "file": "apps/tauri/src-tauri/src/main.rs",
+          "line": 1418,
+          "message": "`output()` of `std::process::Command` stops this Tokio worker thread until the program ends, so no other task on it runs. Use `tokio::process::Command` and `.await` it.",
+          "verdict": "true"
+        },
+        {
+          "key": "b548488c4e96",
+          "rule": "no-blocking-call-in-async",
+          "file": "apps/tauri/src-tauri/src/main.rs",
+          "line": 1438,
+          "message": "`output()` of `std::process::Command` stops this Tokio worker thread until the program ends, so no other task on it runs. Use `tokio::process::Command` and `.await` it.",
+          "verdict": "true"
+        },
+        {
+          "key": "adb5de8f8001",
+          "rule": "no-blocking-call-in-async",
+          "file": "apps/tauri/src-tauri/src/main.rs",
+          "line": 1442,
+          "message": "`output()` of `std::process::Command` stops this Tokio worker thread until the program ends, so no other task on it runs. Use `tokio::process::Command` and `.await` it.",
+          "verdict": "true"
+        },
+        {
+          "key": "92a51d87829f",
+          "rule": "no-blocking-call-in-async",
+          "file": "apps/tauri/src-tauri/src/main.rs",
+          "line": 1449,
+          "message": "`output()` of `std::process::Command` stops this Tokio worker thread until the program ends, so no other task on it runs. Use `tokio::process::Command` and `.await` it.",
+          "verdict": "true"
+        },
+        {
+          "key": "f4d19cee5bbb",
+          "rule": "no-blocking-call-in-async",
+          "file": "apps/tauri/src-tauri/src/main.rs",
+          "line": 1460,
+          "message": "`output()` of `std::process::Command` stops this Tokio worker thread until the program ends, so no other task on it runs. Use `tokio::process::Command` and `.await` it.",
+          "verdict": "true"
+        },
+        {
+          "key": "04d4bbe4e03d",
+          "rule": "no-blocking-call-in-async",
+          "file": "apps/tauri/src-tauri/src/main.rs",
+          "line": 1465,
+          "message": "`output()` of `std::process::Command` stops this Tokio worker thread until the program ends, so no other task on it runs. Use `tokio::process::Command` and `.await` it.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

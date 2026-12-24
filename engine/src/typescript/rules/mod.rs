@@ -576,13 +576,28 @@ fn lint_file(path: &str, display: &str, settings: &[String], (selected, rules, v
     if let Some(types) = types
         && !types.borrow_mut().enter(path, &text)
     {
-        return unparsed(display, "!types", "the file is not in the TypeScript project");
+        let mut rows = unparsed(display, "!types", "the file is not in the TypeScript project");
+        rows.extend(without_a_program(path, display, settings, selected));
+        return rows;
     }
     let lint = |file: &super::ParsedFile| lint_parsed(file, display, settings, (selected, rules, view), types);
     match super::with_parsed(path, &text, lint) {
         Some(findings) => findings,
         None => super::with_parsed_module(path, &text, lint).unwrap_or_else(|| unparsed(display, "!parse", MODULE_REFUSED)),
     }
+}
+
+/// What the typed rules that need no types to answer report on a file outside the TypeScript project. A file that does
+/// not parse gets its `!parse` row from the untyped rules.
+fn without_a_program(path: &str, display: &str, settings: &[String], selected: &[&'static str]) -> Vec<Reported> {
+    let chosen = selected.iter().filter(|name| typed::TYPES_IF_AVAILABLE.contains(name));
+    let rules: Vec<Rule> = chosen.filter_map(|wanted| typed::TYPED.iter().find(|(name, _)| name == wanted)).map(|(_, rule)| *rule).collect();
+    if rules.is_empty() {
+        return Vec::new();
+    }
+    let mut rows = lint_file(path, display, settings, (selected, &rules, true), None);
+    rows.retain(|row| row.finding.rule.strip_prefix("nitpicker/").is_some_and(|rule| typed::TYPES_IF_AVAILABLE.contains(&rule)));
+    rows
 }
 
 /// The findings on a parsed file, or none when the file is to be parsed again as a module.

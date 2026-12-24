@@ -2,6 +2,7 @@
 // comparison with
 // `nitpicker-engine typescript-lint --format legacy --files <list> --rules <rule> --project <tsconfig>`.
 // Usage: node engine/parity/typescript-typed-rule-expected.mts <tsconfig> <list> <out.json> <rule> [options] [settings]
+// A `<tsconfig>` of `-` runs the rule without types, as on a file outside the TypeScript project.
 // Each line of the list is the path to read, a tab, and the path to report. `options` is the rule's options array.
 // A `rule` with a `react-x/` prefix is the preset's React rule of that name, one with a `functional/` prefix the
 // preset's eslint-plugin-functional rule; `settings` are ESLint's shared settings.
@@ -79,7 +80,13 @@ function fixCells(row: unknown[], message: Linter.LintMessage): unknown[] {
   }
   return all;
 }
-const linter = new Linter({ cwd: path.dirname(path.resolve(tsconfig)) });
+const linter = new Linter({
+  cwd: tsconfig === '-' ? path.parse(process.cwd()).root : path.dirname(path.resolve(tsconfig)),
+});
+const program =
+  tsconfig === '-'
+    ? {}
+    : { project: path.resolve(tsconfig), tsconfigRootDir: path.dirname(path.resolve(tsconfig)) };
 const rows = [];
 for (const [file = '', display = file] of files) {
   const messages = linter.verify(
@@ -90,10 +97,7 @@ for (const [file = '', display = file] of files) {
         languageOptions: {
           parser,
           sourceType: 'module',
-          parserOptions: {
-            project: path.resolve(tsconfig),
-            tsconfigRootDir: path.dirname(path.resolve(tsconfig)),
-          },
+          parserOptions: program,
         },
         linterOptions: { noInlineConfig: true },
         plugins,

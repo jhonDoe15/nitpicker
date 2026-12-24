@@ -1,6 +1,6 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { runTemporaryFolder } from '../../../../../shared/processes/run-folder/run-folder.mts';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import {
   runEngineSync,
@@ -24,7 +24,7 @@ function asked(
     run,
   }: { binary: string; environment: EngineEnvironment; run: EngineStart },
 ): { readonly facts: unknown; readonly failure?: string } {
-  const scratch = mkdtempSync(path.join(tmpdir(), 'nitpicker-jar-annotations-'));
+  const scratch = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-jar-annotations-'));
   const list = path.join(scratch, 'jars.txt');
   const out = path.join(scratch, 'annotations.json');
   try {

@@ -86,3 +86,18 @@ fn a_missing_or_partial_module_makes_what_it_can_see_unknown() {
     assert_eq!(partial.answer("app/Main#run()I")["users"]["unknown"], "module app is not whole");
     let _ = std::fs::remove_dir_all(root);
 }
+
+#[test]
+fn a_source_that_declares_nothing_leaves_its_module_whole() {
+    let root = fixture("codeless");
+    let sources = root.join("app/src/app");
+    for (name, text) in [("Empty.java", ""), ("Commented.java", "package app;\n// class Commented {}\n"), ("Old.kt", "/* class Old */\n")] {
+        std::fs::write(sources.join(name), text).expect("source");
+    }
+    let whole = build(&root, "whole", &requests(&root));
+    assert_eq!(whole.answer("lib/Base#unused()V")["users"], json!(["Call Main app/Main#inherited"]));
+    std::fs::write(sources.join("Skipped.kt"), "class Skipped").expect("source");
+    let partial = build(&root, "not-whole", &requests(&root));
+    assert_eq!(partial.answer("lib/Base#unused()V")["users"]["unknown"], "module app is not whole");
+    let _ = std::fs::remove_dir_all(root);
+}

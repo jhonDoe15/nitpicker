@@ -19,6 +19,7 @@ fn findings(rule: &dyn FileRule, name: &str, manifest: &str, sources: &[(&str, &
     let package = format!("[package]\nname = \"demo\"\nedition = \"2021\"\n[dependencies]\n{manifest}");
     std::fs::write(root.join("Cargo.toml"), package).expect("manifest");
     for (path, text) in sources {
+        std::fs::create_dir_all(root.join(path).parent().expect("parent")).expect("folder");
         std::fs::write(root.join(path), text).expect("source");
     }
     let mut found: Vec<Finding> = Vec::new();

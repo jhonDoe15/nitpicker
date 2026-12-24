@@ -1,0 +1,85 @@
+//! A question written as bits and answered by a yes/no search. The search over sums reads fixed-width numbers as whole
+//! numbers in a range, which leaves questions about single bits open; here every number is its bits, and an unknown
+//! that has no limits of its own is held between limits, so that numbers can be found but nothing is ruled out.
+mod gates;
+mod limits;
+mod numbers;
+mod sat;
+
+use super::formula::encode::Encoding;
+use super::formula::vectors::derived::Values;
+use super::formula::Bool;
+use super::model::{meets, Model};
+use super::numbers::Rational;
+use super::theory::Outcome;
+use num_bigint::BigInt;
+use numbers::Circuit;
+use sat::Lit;
+use std::collections::HashSet;
+use std::rc::Rc;
+
+/// How many bits a number without limits of its own may have.
+const REACH: usize = 32;
+
+fn number_of(circuit: &Circuit, bits: &[Lit]) -> BigInt {
+    let holds = |literal: &Lit| circuit.gates.sat.value(*literal) == Some(true);
+    let sign = bits.len() - 1;
+    let mut number = if holds(&bits[sign]) { -(BigInt::from(1) << sign) } else { BigInt::from(0) };
+    for place in (0..sign).filter(|place| holds(&bits[*place])) {
+        number += BigInt::from(1) << place;
+    }
+    number
+}
+
+/// The numbers the search found, with every added unknown worked out from them.
+fn model_of(circuit: &Circuit, encoding: &Encoding) -> Option<Model> {
+    let mut numbers = vec![Rational::zero(); encoding.whole.len()];
+    for (unknown, bits) in &circuit.free {
+        numbers[*unknown] = Rational::of_integer(number_of(circuit, bits));
+    }
+    let mut flags = vec![false; encoding.flags];
+    for (flag, literal) in &circuit.flags {
+        *flags.get_mut(*flag)? = circuit.gates.sat.value(*literal) == Some(true);
+    }
+    let flag = |flag: usize| flags.get(flag).copied().unwrap_or(false);
+    let mut values = Values { numbers: &mut numbers, flag: &flag };
+    encoding.derived.iter().try_for_each(|derived| values.derive(derived))?;
+    Some(Model { numbers, flags })
+}
+
+/// Whether the facts and the query (or its negation, when `holds` is false) can all hold; unknown after `steps`.
+pub fn answered(
+    encoding: &Encoding,
+    facts: &[Rc<Bool>],
+    asked: &Rc<Bool>,
+    holds: bool,
+    steps: u64,
+) -> (Outcome, Option<Model>) {
+    let unknown = (Outcome::Unknown, None);
+    let implied = encoding.following.iter().flat_map(|range| &encoding.facts[range.clone()]);
+    let following: HashSet<*const Bool> = implied.map(Rc::as_ptr).collect();
+    let mut circuit = Circuit::new(encoding, REACH);
+    if circuit.wired().is_none() {
+        return unknown;
+    }
+    for fact in facts.iter().filter(|fact| !following.contains(&Rc::as_ptr(fact))) {
+        let Some(literal) = circuit.truth(fact) else { return unknown };
+        circuit.gates.sat.require(&[literal]);
+    }
+    let Some(literal) = circuit.truth(asked) else { return unknown };
+    circuit.gates.sat.require(&[if holds { literal } else { !literal }]);
+    if circuit.gates.is_too_large() {
+        return unknown;
+    }
+    match circuit.gates.sat.solved(steps) {
+        Some(false) if !circuit.is_narrowed => (Outcome::Unsatisfiable, None),
+        Some(true) => match model_of(&circuit, encoding).filter(|model| meets(model, facts, asked, holds)) {
+            Some(model) => (Outcome::Satisfiable, Some(model)),
+            None => unknown,
+        },
+        _ => unknown,
+    }
+}
+
+#[cfg(test)]
+mod tests;

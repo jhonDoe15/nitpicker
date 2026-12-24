@@ -784,7 +784,8 @@ Java `StatPerListedEntry` (main PMD ruleset, #2070) reports a loop or stream ove
 `Files.walk`, `Files.newDirectoryStream` or `File.listFiles()` that calls `Files.isDirectory`,
 `isRegularFile`, `isSymbolicLink`, `size` or `getLastModifiedTime` (or `File.isDirectory`, `isFile`,
 `length`, `lastModified`) on the entry, and points to `Files.find` or `Files.walkFileTree`, which
-pass the attributes along.
+pass the attributes along. Those are the attributes of a symbolic link itself, so the message names
+`FileVisitOption.FOLLOW_LINKS` for listings where linked files count (#5811).
 
 Java `FilteredPositionalPairing` (main PMD ruleset, #2129, label bug) reports two lists read with
 one index of a counting `for` loop where one came from `stream().filter(...)` or had `removeIf` and

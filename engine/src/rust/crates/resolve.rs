@@ -8,7 +8,7 @@
 use super::manifest::{self, Dependency, Package};
 use super::scope::{self, EXTERN, Scope};
 use super::{DEPTH, normal};
-use crate::engine::source::{SourceFile, ancestor, parent, walk};
+use crate::engine::source::{SourceFile, parent, walk};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
@@ -17,6 +17,7 @@ use std::sync::Arc;
 use tree_sitter::Node;
 
 mod graph;
+mod locals;
 mod written;
 
 pub use graph::Import;
@@ -29,8 +30,6 @@ const SUPER: &str = "super";
 /// The edition assumed for a file no manifest covers.
 const LATEST_EDITION: u16 = 2021;
 const FIRST_EDITION: u16 = 2015;
-/// Nodes that bind variables through a `pattern` field (closure parameters are their own pattern).
-const PATTERN_HOLDERS: &[&str] = &["let_declaration", "parameter", "for_expression", "match_arm", "let_condition", "closure_parameters"];
 
 /// A crate of the workspace: a package and the index of one of its crates.
 #[derive(Clone)]
@@ -428,21 +427,4 @@ pub fn segments(text: &str) -> Option<Vec<String>> {
         return None;
     }
     Some(if global { std::iter::once(EXTERN.to_string()).chain(parts).collect() } else { parts })
-}
-
-/// Whether the function around the node binds `name` as a variable anywhere (a parameter, `let`, `for`, `match`
-/// arm or closure parameter): such a name is a value, not a path, and stays unresolved.
-fn bound_locally(file: &SourceFile, node: Node, name: &str) -> bool {
-    let Some(function) = ancestor(node, &["function_item"]) else { return false };
-    let mut bound = false;
-    walk(function, |inner| {
-        if !PATTERN_HOLDERS.contains(&inner.kind()) {
-            return;
-        }
-        let pattern = if inner.kind() == "closure_parameters" { Some(inner) } else { inner.child_by_field_name("pattern") };
-        if let Some(pattern) = pattern {
-            walk(pattern, |leaf| bound |= leaf.kind() == "identifier" && file.text_of(leaf) == name);
-        }
-    });
-    bound
 }

@@ -102,6 +102,7 @@ pub struct Summary {
 }
 
 mod class;
+mod codeless;
 mod settings;
 mod text;
 pub use settings::{Settings, squashed};

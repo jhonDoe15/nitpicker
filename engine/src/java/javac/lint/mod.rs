@@ -37,7 +37,7 @@ impl FileRule for JavacLint {
     fn check_in(&self, file: &SourceFile, project: &Project, out: &mut Vec<Finding>) {
         let Some(project) = project.downcast_ref::<JavaProject>() else { return };
         let scope = &FileScope::of(file);
-        let resolver = &Resolver::new(&project.index, file, scope);
+        let resolver = &Resolver::guarding(&project.index, file, scope);
         let _parents = crate::engine::source::ParentTable::of(file.tree.root_node());
         let lint = Lint { index: &project.index, resolver, file, scope, found: RefCell::new(Vec::new()), handed: RefCell::new(Vec::new()) };
         raw::check(&lint);

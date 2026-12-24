@@ -189,6 +189,7 @@ pub fn run(args: &[String]) {
         xml.push_str(&format!("   <error filename=\"{}\" msg=\"{}\"/>\n", escaped(file), escaped(message)));
     }
     xml.push_str("</pmd-cpd>\n");
+    crate::engine::cancel::before_write();
     if !skipped.is_empty() {
         let list = Path::new(&report).with_file_name("cpd-skipped.txt");
         let text: String = skipped.iter().map(|line| format!("{line}\n")).collect();

@@ -96,6 +96,33 @@ struct Known {
     pools: Pools,
 }
 
+/// The starts single calls make themselves, for a rule that follows what the work is given.
+pub struct Direct {
+    events: Events,
+    pools: Pools,
+}
+
+impl Direct {
+    pub fn new(program: &Program) -> Direct {
+        Direct { events: Events::new(program), pools: Pools::new(program) }
+    }
+
+    /// What the call starts at once on another thread. Work of Spring's own proxies counts only when the classes of
+    /// the module turn `@Async` on, and a listener that waits for the commit does not count.
+    pub fn of(&self, program: &Program, call: &Call) -> Vec<Start> {
+        if !handles::runs(program, &call.flow, call.index) {
+            return Vec::new();
+        }
+        if Events::publishes(program, call) {
+            return spring::listening(program, &self.pools, &self.events, call);
+        }
+        let task = tasks::direct(program, &self.pools, call);
+        let found = task.or_else(|| spring::detached(program, &self.pools, call)).unwrap_or_default();
+        let enabled = || spring::async_enabled(program);
+        if found.iter().any(|start| start.via == "async") && !enabled() { Vec::new() } else { found }
+    }
+}
+
 fn started(starts: Vec<Start>, label: &str) -> Sum {
     let path = Rc::new(vec![label.to_string()]);
     let mut sum = Sum::default();

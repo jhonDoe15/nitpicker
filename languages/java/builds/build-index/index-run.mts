@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { runTemporaryFolder } from '../../../../shared/processes/run-folder/run-folder.mts';
 import { findEngine } from '../../../../shared/engine/engine-binary.mts';
 import { runEngineSync, type EngineEnvironment } from '../../../../shared/engine/engine-run.mts';
 import { sessionsTurnedOff } from '../../../../shared/engine/module/session/build-sessions.mts';
@@ -77,7 +77,7 @@ export function indexBuild(
   if (binary === undefined || sessionsTurnedOff(environment) || build.modules.length === 0) {
     return;
   }
-  const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-build-index-'));
+  const folder = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-build-index-'));
   try {
     mkdirSync(path.dirname(build.report), { recursive: true });
     writeInbox(folder, build);
