@@ -48,6 +48,10 @@ export const THRESHOLD_DEFAULTS: Readonly<Record<string, number>> = {
   ...UNTYPED_TEST_TIME_DEFAULTS,
 };
 
+export function exceptionEntries(list: readonly unknown[]): readonly ExceptionEntry[];
+export function exceptionEntries(
+  list: readonly unknown[] | undefined,
+): readonly ExceptionEntry[] | undefined;
 export function exceptionEntries(
   list: readonly unknown[] | undefined,
 ): readonly ExceptionEntry[] | undefined {

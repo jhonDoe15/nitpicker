@@ -119,7 +119,7 @@ export function renderPlan({
 }
 
 function firstLine(text: string): string {
-  return text.split('\n')[0] ?? '';
+  return text.split('\n', 1).join('');
 }
 
 function resultText({

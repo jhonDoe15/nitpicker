@@ -99,8 +99,7 @@ function readCachedReports(
   for (const analyzer of analyzers) {
     const lookup = lookUpCachedReport(cache, analyzer, resolveContext);
     const resolved =
-      lookup.metadata ??
-      (lookup.kind === 'unresolved' ? partialMetadataOf(lookup.error) : undefined);
+      lookup.kind === 'unresolved' ? partialMetadataOf(lookup.error) : lookup.metadata;
     metadata.set(analyzer, { ...metadata.get(analyzer), ...resolved });
     if (lookup.kind === 'hit') {
       cached.set(nameOf(analyzer), lookup.report);

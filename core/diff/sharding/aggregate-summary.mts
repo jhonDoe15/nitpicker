@@ -19,6 +19,7 @@ import type { TextOutput } from '../../cli-context.mts';
 import type { ReportData } from '../../../shared/values/findings.mts';
 import { textsOf } from '../../../shared/values/readers.mts';
 import { largest } from '../../../shared/lists/lists.mts';
+import { present } from '../../../shared/near-duplicates/tree/nodes.mts';
 
 export type { Entry, ShardEntries, ShardReport, UnchangedShard } from './read-shards.mts';
 export { resolveProjectRoot } from '../../configuration/project-checks/project-root.mts';
@@ -135,11 +136,7 @@ function analyzerExclusions(analyzers: readonly Analyzer[]): string[] {
 }
 
 function firstSummary(shardReports: readonly ShardReport[]): ShardSummary {
-  const [first] = shardReports;
-  if (first === undefined) {
-    throw new Error('Quality shard aggregation needs at least one shard');
-  }
-  return first.summary;
+  return present(shardReports[0]).summary;
 }
 
 export function aggregateSummary({

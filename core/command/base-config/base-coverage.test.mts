@@ -170,4 +170,10 @@ describe('baseConfigCoveringHead', () => {
       ).python,
     ).toEqual({ entryPoints: ['src/b.py'] });
   });
+
+  it('keeps no python entry point when the head declares no python section', () => {
+    expect(baseConfigCoveringHead({ python: { entryPoints: ['src/a.py'] } }, {}).python).toEqual({
+      entryPoints: [],
+    });
+  });
 });

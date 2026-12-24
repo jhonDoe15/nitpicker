@@ -55,7 +55,6 @@ type Worker = {
   readonly stopTimers: NodeJS.Timeout[];
   active: ActiveJob | undefined;
   alive: boolean;
-  closed: boolean;
 };
 
 type Stopping = { readonly terminateAfterMs: number; readonly killAfterMs: number };
@@ -132,7 +131,6 @@ function onStream(worker: Worker, name: StreamName, chunk: Buffer): void {
 
 function onClose(worker: Worker, ending: string): void {
   worker.alive = false;
-  worker.closed = true;
   for (const timer of worker.stopTimers) {
     clearTimeout(timer);
   }
@@ -155,7 +153,6 @@ function startWorker(options: WorkerPoolOptions, closed: (worker: Worker) => voi
     stopTimers: [],
     active: undefined,
     alive: true,
-    closed: false,
   };
   child.on('close', (code, signal) => {
     onClose(worker, signal ?? `exit ${String(code)}`);
@@ -237,7 +234,7 @@ export function startWorkerPool(options: WorkerPoolOptions): WorkerPool {
       return finished;
     },
     async close() {
-      const running = [...started].filter((worker) => !worker.closed);
+      const running = [...started];
       const closing = running.map((worker) => once(worker.child, 'close'));
       for (const worker of running) {
         stopWorker(worker, GRACEFUL_STOP);
@@ -247,9 +244,7 @@ export function startWorkerPool(options: WorkerPoolOptions): WorkerPool {
     stop() {
       state.stopped = true;
       for (const worker of started) {
-        if (!worker.closed) {
-          stopWorker(worker, TIMED_OUT_STOP);
-        }
+        stopWorker(worker, TIMED_OUT_STOP);
       }
     },
   };

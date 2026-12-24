@@ -11,6 +11,7 @@ function row(absolute: string, selected = true): ProjectRow {
   return {
     project: {
       path: absolute,
+      folder: absolute,
       absolute,
       repoPath: absolute,
       overlay: undefined,

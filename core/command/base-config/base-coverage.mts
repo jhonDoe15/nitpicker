@@ -109,7 +109,7 @@ function stricterLists(baseConfig: PolicyConfig, headConfig: PolicyConfig): Muta
   }
   if (baseConfig.exceptions !== undefined) {
     covering.exceptions = commonExceptions(
-      exceptionEntries(baseConfig.exceptions) ?? [],
+      exceptionEntries(baseConfig.exceptions),
       exceptionEntries(headConfig.exceptions),
     );
   }
@@ -123,7 +123,7 @@ function stricterLists(baseConfig: PolicyConfig, headConfig: PolicyConfig): Muta
     covering.python = {
       ...baseConfig.python,
       exceptions: commonExceptions(
-        exceptionEntries(baseConfig.python.exceptions) ?? [],
+        exceptionEntries(baseConfig.python.exceptions),
         exceptionEntries(headConfig.python?.exceptions),
       ),
     };
