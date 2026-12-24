@@ -18,6 +18,9 @@ tester.run('no-unescaped-html-interpolation', rule, {
     `export const a = (p: string) => \`did you mean to visit <a href="\${escapeHtml(p)}">\${escapeHtml(p)}</a>?\`;`,
     `export const a = (t: string) => \`<img alt="\${escapeAttribute(t)}">\`;`,
     `export const a = (t: string) => \`<p>\${_.escape(t)}</p>\`;`,
+    `export const a = async (t: string) => \`<p>\${await escapeHtml(t)}</p>\`;`,
+    `export const a = async (t: string) => { const text = await escapeHtml(t); return \`<p>\${text}</p>\`; };`,
+    `export const a = async (t: string) => \`<p>\${await (t ? sanitize(t) : 'none')}</p>\`;`,
     `export const a = (t: string) => \`<p>\${he.encode(t)}</p>\`;`,
     `export const a = (t: string) => \`<p>\${DOMPurify.sanitize(t)}</p>\`;`,
     `export const a = (u: string) => \`<a href="\${encodeURI(u)}">x</a>\`;`,
@@ -54,6 +57,11 @@ tester.run('no-unescaped-html-interpolation', rule, {
     `export const a = (nonce: string) => \`<script nonce="\${nonce}">x</script>\`;`,
   ],
   invalid: [
+    flagged(
+      'export const a = async (id: string) => `<p>${await loadTitle(id)}</p>`;',
+      'await loadTitle(id)',
+    ),
+    flagged('export const a = async (name: string) => `<p>${await name}</p>`;', 'await name'),
     flagged('export const a = (name: string) => `<label>${name}</label>`;', 'name'),
     flagged(
       `export const a = (p: string) => \`did you mean to visit <a href="\${p}">\${p}</a>?\`;`,

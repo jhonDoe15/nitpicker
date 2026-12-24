@@ -121,27 +121,23 @@ export function firstRelease(statement: TSESTree.Statement): TSESTree.CallExpres
   );
 }
 
-function isReset(expression: TSESTree.Node): boolean {
-  if (expression.type === AST_NODE_TYPES.AssignmentExpression) {
-    const { right } = expression;
-    return (
-      (right.type === AST_NODE_TYPES.Identifier && right.name === 'undefined') ||
-      RESET_VALUES.has(right.type)
-    );
-  }
-  const call = unwrapExpression(expression);
+function isResetValue(value: TSESTree.Node): boolean {
   return (
-    call.type === AST_NODE_TYPES.CallExpression &&
-    call.callee.type === AST_NODE_TYPES.MemberExpression &&
-    nameOf(call.callee.property) === 'clear'
+    (value.type === AST_NODE_TYPES.Identifier && value.name === 'undefined') ||
+    RESET_VALUES.has(value.type)
   );
 }
 
 function resetTarget(expression: TSESTree.Node): TSESTree.Node | undefined {
   if (expression.type === AST_NODE_TYPES.AssignmentExpression) {
-    return expression.left;
+    return isResetValue(expression.right) ? expression.left : undefined;
   }
-  return expression.type === AST_NODE_TYPES.CallExpression ? expression.callee : undefined;
+  const call = unwrapExpression(expression);
+  return call.type === AST_NODE_TYPES.CallExpression &&
+    call.callee.type === AST_NODE_TYPES.MemberExpression &&
+    nameOf(call.callee.property) === 'clear'
+    ? call.callee
+    : undefined;
 }
 
 export function laterStep(
@@ -159,5 +155,6 @@ export function laterStep(
   if (call !== undefined) {
     return `${sourceCode.getText(call.callee)}()`;
   }
-  return isReset(expression) ? sourceCode.getText(resetTarget(expression)) : undefined;
+  const reset = resetTarget(expression);
+  return reset === undefined ? undefined : sourceCode.getText(reset);
 }

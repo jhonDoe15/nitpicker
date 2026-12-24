@@ -1,6 +1,7 @@
 import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { isDirectory } from '../../../../shared/filesystem.mts';
+import { depthFirst } from '../../../../shared/traversal.mts';
 import { textsOf } from '../../../../shared/values/readers.mts';
 import {
   buildDirectoryOf,
@@ -20,33 +21,27 @@ function isWalked(entry: string): boolean {
   return !path.basename(entry).startsWith('.') && (isDirectory(entry) || JVM_SOURCE.test(entry));
 }
 
-function walkedEntries(directory: string): string[] {
-  return readdirSync(directory)
-    .map((name) => path.join(directory, name))
-    .filter(isWalked);
-}
-
-function withoutInner(root: string, apart: ReadonlySet<string>): string[] {
-  const pending = [root];
-  const kept: string[] = [];
-  for (const current of pending) {
-    const holdsInner = [...apart].some((directory) => strictlyInside(current, directory));
-    if (holdsInner && existsSync(current)) {
-      pending.push(...walkedEntries(current).filter((entry) => !apart.has(entry)));
-    } else {
-      kept.push(current);
-    }
+function withoutInner(root: string, apart: readonly string[]): string[] {
+  function holdsInner(directory: string): boolean {
+    return apart.some((inner) => strictlyInside(directory, inner)) && existsSync(directory);
   }
-  return kept.toSorted();
+  function childrenOf(directory: string): string[] {
+    return holdsInner(directory)
+      ? readdirSync(directory)
+          .map((name) => path.join(directory, name))
+          .filter((child) => isWalked(child) && !apart.includes(child))
+          .toSorted()
+      : [];
+  }
+  return [...depthFirst(root, childrenOf)].filter((directory) => !holdsInner(directory));
 }
 
 export function walkedRoots(module: SourceLocation, roots: readonly string[]): string[] {
-  const declared = [
+  const apart = [
     buildDirectoryOf(module),
     ...textsOf(module.sourceRoots),
     ...textsOf(module.testSourceRoots),
-  ];
-  const apart = new Set(declared.map((directory) => path.resolve(module.basedir, directory)));
+  ].map((directory) => path.resolve(module.basedir, directory));
   return roots.flatMap((root) => withoutInner(root, apart));
 }
 

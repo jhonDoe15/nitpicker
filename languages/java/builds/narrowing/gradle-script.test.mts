@@ -66,9 +66,7 @@ describe('gradleTokens on Groovy slashy strings', () => {
     "'a' / 'b/c'",
     "returned / 'b/c'",
   ])('reads the slash of %s as a division', (text) => {
-    const slashed = gradleTokens(text).filter((token) => token.includes('/'));
-
-    expect(slashed).toEqual(['/', "'b/c'"]);
+    expect(gradleTokens(text).filter((token) => token.includes('/'))).toEqual(['/', "'b/c'"]);
   });
 
   it('reads a slash that its line does not close as a single character', () => {

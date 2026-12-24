@@ -77,6 +77,16 @@ describe('filesStartedBySource', () => {
         'if (process.argv[1] === fileURLToPath(import.meta.url)) run();',
       ),
     ).toEqual(['a.mjs']);
+    expect(
+      filesStartedBySource('a.mjs', 'if (import.meta.url === url.format(process.argv[1])) run();'),
+    ).toEqual([]);
+  });
+
+  it.each([
+    'if (import.meta.url === url.pathToFileURL(process.argv[1]).href) run();',
+    'if (process.argv[1] === url.fileURLToPath(import.meta.url)) run();',
+  ])('detects a main guard that calls its helper through the module: %s', (guard) => {
+    expect(filesStartedBySource('a.mjs', guard)).toEqual(['a.mjs']);
   });
 
   it('detects literal paths passed to Worker, fork and spawn of the node binary', () => {
