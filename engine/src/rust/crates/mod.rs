@@ -45,6 +45,11 @@ pub fn module_name(file: &Path) -> Option<String> {
     Some(std::iter::once(name).chain(module).collect::<Vec<_>>().join("::"))
 }
 
+/// A name without the `r#` of a raw identifier.
+pub fn plain_name(name: &str) -> String {
+    scope::plain(name)
+}
+
 /// How many lookups deep a resolution may go before it gives up as unknown: re-exports of re-exports, globs of globs.
 const DEPTH: usize = 32;
 

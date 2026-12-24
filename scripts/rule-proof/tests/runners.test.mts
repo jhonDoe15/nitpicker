@@ -146,6 +146,19 @@ describe('rule proof runners', () => {
     expect(runProof(repo.setup(), 'check', folder)).toBe(0);
   });
 
+  it('keeps the findings of a probe rule under proof, and drops other probe rows', () => {
+    const row = "file: 'db/1.sql', line: 1, column: 1, message: 'seen'";
+    const rows = `[{ ${row}, rule: '_fact' }, { ${row}, rule: '_other' }]`;
+    const script = `import { writeFileSync } from 'node:fs';
+writeFileSync(process.argv[2], JSON.stringify({ findings: ${rows} }));
+`;
+    writeFileSync(path.join(repo.root, 'fact.mts'), script);
+    const proof = { runner: 'script', rules: ['_fact'], command: ['fact.mts', '{out}'] };
+    const folder = folderOf('fact', proof, [{ kind: 'sample', files: ['db'], at: [] }]);
+    const found = listOf(fieldOf(caseOf(evidence(folder)), 'findings'));
+    expect(found.map((one) => fieldOf(one, 'rule'))).toEqual(['_fact']);
+  });
+
   it('compiles a case for the effects runner', () => {
     const commit = repo.commit({ 'src/p/A.java': 'package p;\nclass A {}\n' });
     const compiled = folderOf('effects', { runner: 'effects' }, [{ kind: 'sample', commit }]);
