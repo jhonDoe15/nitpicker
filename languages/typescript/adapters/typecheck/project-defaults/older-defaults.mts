@@ -25,7 +25,7 @@ export function defaultsBeforeTypescript6({
   useDefineForClassFields,
 }: TypeScript.CompilerOptions): Readonly<Record<string, unknown>> {
   const { ModuleKind, ScriptTarget } = typescriptApi();
-  const esModules = module === undefined && (target ?? ScriptTarget.ES5) < ScriptTarget.ES2015;
+  const esModules = module === undefined && (target === undefined || target < ScriptTarget.ES2015);
   const moduleSetsTarget =
     module !== undefined && module >= ModuleKind.Node16 && module <= ModuleKind.NodeNext;
   const assignsFields =

@@ -97,19 +97,20 @@ describe('the defaults of a project below TypeScript 6', () => {
     });
   });
 
-  it('keeps define semantics where the module sets the target', async () => {
-    write(
-      'older/fields/a.ts',
-      'export class A {\n  readonly b: number = this.base;\n  constructor(private readonly base: number) {}\n}\n',
-    );
-    for (const module of ['nodenext', 'node16']) {
+  it.each(['nodenext', 'node16'])(
+    'keeps define semantics where module %s sets the target',
+    async (module) => {
+      write(
+        'older/fields/a.ts',
+        'export class A {\n  readonly b: number = this.base;\n  constructor(private readonly base: number) {}\n}\n',
+      );
       write(
         `older/${module}.json`,
         `{"compilerOptions":{"noEmit":true,"module":"${module}"},"include":["fields"]}`,
       );
       expect((await check('older', `${module}.json`)).codes).toEqual([2729]);
-    }
-  });
+    },
+  );
 
   it('keeps the module format and class field semantics of an unset target', async () => {
     expect((await check('older', 'es5.json')).codes).toEqual([]);
