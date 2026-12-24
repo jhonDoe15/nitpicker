@@ -28,6 +28,15 @@ describe('the production files a changed test reaches', () => {
     expect(reached(root, [`${TEST}/PriceTest.java`])).toEqual([`${MAIN}/Price.java`]);
   });
 
+  it('take in the classes of a package the test imports with a wildcard', () => {
+    const root = repository({
+      [`${MAIN}/shop/Stock.java`]: 'package shop;\nclass Stock {}\n',
+      [`${TEST}/CountTest.java`]: 'import shop.*;\nclass CountTest { Stock s; }\n',
+    });
+
+    expect(reached(root, [`${TEST}/CountTest.java`])).toEqual([`${MAIN}/shop/Stock.java`]);
+  });
+
   it('are none for an empty test or for one that is no longer there', () => {
     const root = repository({
       [`${MAIN}/Price.java`]: 'class Price {}\n',
@@ -62,9 +71,9 @@ describe('the production files a changed test reaches', () => {
   it('key a deleted changed test as absent', () => {
     const root = repository({});
 
-    expect(
-      changedTestsKey({ touchedPaths: [`${TEST}/GoneTest.java`], headRoot: root }),
-    ).toContain(`["${TEST}/GoneTest.java","absent"]`);
+    expect(changedTestsKey({ touchedPaths: [`${TEST}/GoneTest.java`], headRoot: root })).toContain(
+      `["${TEST}/GoneTest.java","absent"]`,
+    );
   });
 });
 

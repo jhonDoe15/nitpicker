@@ -96,7 +96,12 @@ describe('the JDK Error Prone runs on', () => {
 
     expect(
       jdkHomes({
-        env: { JAVA_HOME_21_X64: variable, JAVA_HOME: '/ignored', PATH: '/bin' },
+        env: {
+          JAVA_HOME_21_X64: variable,
+          JAVA_HOME_17_X64: undefined,
+          JAVA_HOME: '/ignored',
+          PATH: '/bin',
+        },
         home,
         systemJdks: [path.join(home, 'jvms')],
       }),

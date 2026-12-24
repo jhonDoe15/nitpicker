@@ -171,6 +171,18 @@ describe('writeJdepsReports with a jdeps that fails', () => {
     expect(() => run(() => result)).toThrow(message);
   });
 
+  it('hands jdeps copies of the class folders without their module descriptor', () => {
+    const listed: string[][] = [];
+    const spawn = (_command: string, args: string[]) => {
+      listed.push(args.slice(2).flatMap((folder) => readdirSync(folder)));
+      return { status: 0 };
+    };
+
+    run(spawn, ['main/module-info.class', 'main/Cart.class', 'test/CartTest.class']);
+
+    expect(listed).toEqual([['Cart.class', 'CartTest.class']]);
+  });
+
   it('starts no jdeps and writes empty reports when no class was compiled', () => {
     const reports = run(() => {
       throw new Error('jdeps must not start');
