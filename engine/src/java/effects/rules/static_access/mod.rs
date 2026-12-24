@@ -35,7 +35,8 @@ pub fn run(program: &Program, summaries: &Summaries, report: &mut Report) {
     for flow in program.all() {
         let def = flow.def();
         let static_context = def.access & ACC_STATIC != 0 && !def.name.contains("lambda$");
-        if flow.external || static_context || !flow.analyzed() || !beans::stereotype(&program.index, &flow.owner.class) {
+        let component = beans::stereotype(&program.index, &flow.owner.class);
+        if flow.external || static_context || !component || !flow.analyzed() {
             continue;
         }
         for index in 0..flow.len() {
