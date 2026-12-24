@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { docsRootUrl } from '../messages/docs-url.mts';
 import { repositoryUrl } from './facts.mts';
@@ -85,8 +86,12 @@ export function decodePage(page: string, { fields, values, entries }: EncodedPag
   });
 }
 
+function pageFile(page: string, folder: URL): string {
+  return path.join(fileURLToPath(folder), `${page}.json`);
+}
+
 function missingDataFiles(data: URL): boolean {
-  return PAGE_IDS.some((page) => !existsSync(new URL(`${page}.json`, data)));
+  return PAGE_IDS.some((page) => !existsSync(pageFile(page, data)));
 }
 
 function runGenerator(generator: URL): BuildResult {
@@ -114,7 +119,7 @@ export function buildMissingDataInCheckout({
 }
 
 export function readPageData(page: string, folder: URL = REFERENCE_DATA): EncodedPage {
-  const file = new URL(`${page}.json`, folder);
+  const file = pageFile(page, folder);
   let data: unknown;
   try {
     data = JSON.parse(readFileSync(file, 'utf8'));

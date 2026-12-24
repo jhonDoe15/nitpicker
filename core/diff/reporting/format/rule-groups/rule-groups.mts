@@ -173,17 +173,21 @@ function splitRoute(text: string): RoutePart {
   if (route === null) {
     return { body: text };
   }
-  const entry = parseEntry(present(route.groups?.['entry']));
-  return entry === undefined
-    ? { body: text }
-    : { body: text.slice(0, route.index).trim(), entry, list: present(route.groups?.['list']) };
+  const parsed = parseEntry(present(route.groups?.['entry']));
+  return 'entry' in parsed
+    ? {
+        body: text.slice(0, route.index).trim(),
+        entry: parsed.entry,
+        list: present(route.groups?.['list']),
+      }
+    : { body: text };
 }
 
-function parseEntry(text: string): Entry | undefined {
+function parseEntry(text: string): { readonly entry: Entry } | { readonly kind: string } {
   try {
-    return fieldsOf(parseJson(text));
+    return { entry: fieldsOf(parseJson(text)) };
   } catch {
-    return undefined;
+    return { kind: 'malformed-json' };
   }
 }
 

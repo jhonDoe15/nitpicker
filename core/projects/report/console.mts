@@ -1,5 +1,5 @@
 import { CONFIG_FILE_NAME } from '../../../shared/config.mts';
-import { textOf } from '../../../shared/values/readers.mts';
+import { firstLine, textOf } from '../../../shared/values/readers.mts';
 import { DECLARED_ORIGIN } from '../discovery/declared-projects.mts';
 import type { MonorepoPlan, PlanProject } from '../project-types.mts';
 import type { CombinedSummary } from './combined-summary.mts';
@@ -116,10 +116,6 @@ export function renderPlan({
 }): string {
   const lines = [introduction(plan), ...planLines(rows, details), ...outsideLine(outside)];
   return `${lines.join('\n')}\n`;
-}
-
-function firstLine(text: string): string {
-  return text.split('\n', 1).join('');
 }
 
 function resultText({

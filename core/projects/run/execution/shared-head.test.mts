@@ -110,7 +110,7 @@ describe('a shared checkout of a run', () => {
     const repository = createGitRepository(REPOSITORY);
     const output = captureOutput();
 
-    sharedCheckout(
+    void sharedCheckout(
       { repositoryRoot: repository.root, commitSha: repository.baseSha, directoryName: 'head' },
       {
         cli: { stderr: output.stderr },

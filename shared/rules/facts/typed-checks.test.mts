@@ -12,12 +12,14 @@ describe('an allowed console message', () => {
   const policy = (paths: unknown) => ({ testConsole: { allow: [{ contains: 'x', paths }] } });
 
   it('may name its paths as globs', () => {
-    expect(() => assertPolicy(policy(['tests/**']))).not.toThrow();
+    expect(() => {
+      assertPolicy(policy(['tests/**']));
+    }).not.toThrow();
   });
 
   it('is refused when its paths are no globs', () => {
-    expect(() => assertPolicy(policy('tests/**'))).toThrow(
-      'policy.testConsole.allow must be an array of { contains, paths? } entries',
-    );
+    expect(() => {
+      assertPolicy(policy('tests/**'));
+    }).toThrow('policy.testConsole.allow must be an array of { contains, paths? } entries');
   });
 });

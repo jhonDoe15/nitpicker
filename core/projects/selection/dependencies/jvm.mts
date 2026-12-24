@@ -6,7 +6,6 @@ import { firstGroups } from '../../../../shared/lists/match-pairs.mts';
 import { readTextInside } from '../../discovery/repository-files.mts';
 import type { DependencyUnit } from '../../project-types.mts';
 import { DESCRIPTORS } from '../../../languages/descriptors.mts';
-import { present } from '../../../../shared/near-duplicates/tree/nodes.mts';
 
 const { includedBuilds, projectFiles } = DESCRIPTORS.java.discovery;
 

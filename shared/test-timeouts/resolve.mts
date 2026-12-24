@@ -7,7 +7,7 @@ import {
 } from '../config.mts';
 import { globMatcher } from '../paths/glob.mts';
 import { didYouMean } from '../messages/closest-match.mts';
-import { fieldOf, fieldsOf, textOf, textsOf } from '../values/readers.mts';
+import { fieldOf, fieldsOf, mappedFields, textOf, textsOf } from '../values/readers.mts';
 
 type LimitKey =
   'testTimeoutMs' | 'hookTimeoutMs' | 'testDeclarationCeilingMs' | 'hookDeclarationCeilingMs';
@@ -148,9 +148,7 @@ function projectOf(settings: unknown): Project {
 }
 
 function projectsOf(settings: unknown): Record<string, Project> {
-  return Object.fromEntries(
-    Object.entries(fieldsOf(settings)).map(([name, value]) => [name, projectOf(value)]),
-  );
+  return mappedFields(settings, projectOf);
 }
 
 function matchingProject(

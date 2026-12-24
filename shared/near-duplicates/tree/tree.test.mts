@@ -12,8 +12,8 @@ describe('keyOf', () => {
 
 describe('present', () => {
   it('refuses a node the tree shape guarantees', () => {
-    expect(() => present(undefined)).toThrow(
-      new TypeError('near-duplicate tree: a node the tree shape guarantees is missing'),
-    );
+    expect(() => {
+      present(undefined);
+    }).toThrow(new TypeError('near-duplicate tree: a node the tree shape guarantees is missing'));
   });
 });

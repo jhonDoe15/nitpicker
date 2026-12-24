@@ -1,3 +1,5 @@
+import { closingAt } from './comma-parts.mts';
+
 export type Token = {
   readonly value: string;
   readonly word: string;
@@ -58,12 +60,5 @@ export function nameAt(
 }
 
 export function closing(tokens: readonly Token[], open: number): number {
-  let depth = 0;
-  for (const [offset, token] of tokens.slice(open).entries()) {
-    depth += PAREN[mark(token)] ?? 0;
-    if (depth === 0) {
-      return open + offset;
-    }
-  }
-  return tokens.length;
+  return closingAt(tokens, open, (token) => PAREN[mark(token)] ?? 0);
 }

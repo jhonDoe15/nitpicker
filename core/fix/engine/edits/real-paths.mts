@@ -4,8 +4,11 @@ import { containedPath } from '../../tool-steps/paths/contained-path.mts';
 import { errorCode } from '../../typed/error-text.mts';
 
 function nearestExisting(full: string): string {
-  const above = path.dirname(full);
-  return existsSync(full) || above === full ? full : nearestExisting(above);
+  let current = full;
+  while (!existsSync(current) && path.dirname(current) !== current) {
+    current = path.dirname(current);
+  }
+  return current;
 }
 
 function isLink(full: string): boolean {

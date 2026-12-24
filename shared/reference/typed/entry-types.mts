@@ -1,3 +1,4 @@
+import type { SpawnSyncReturns } from 'node:child_process';
 export type PresetValues<Value> = Readonly<Record<string, Value>>;
 
 export type ExceptionRoute = {
@@ -131,7 +132,7 @@ export type Group = Readonly<Partial<Record<PageKey | 'sharedConcept', string>>>
 export type CounterpartEntry = readonly [string, readonly DocsLink[]];
 
 export type BuildResult = {
-  readonly status: number | null;
+  readonly status: SpawnSyncReturns<string>['status'];
   readonly error?: Error | undefined;
   readonly stderr: string;
 };

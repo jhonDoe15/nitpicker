@@ -144,13 +144,11 @@ export function* filesUnder(
   }
 }
 
-export function writeLines<T>(
-  file: string,
+function writeAndClose<T>(
+  descriptor: number,
   items: readonly T[],
   lineOf: (item: T) => string,
-  flag: 'w' | 'wx' = 'w',
 ): void {
-  const descriptor = openSync(file, flag);
   try {
     for (const item of items) {
       writeSync(descriptor, `${lineOf(item)}\n`);
@@ -158,6 +156,22 @@ export function writeLines<T>(
   } finally {
     closeSync(descriptor);
   }
+}
+
+export function writeLines<T>(
+  file: string,
+  items: readonly T[],
+  lineOf: (item: T) => string,
+): void {
+  writeAndClose(openSync(file, 'w'), items, lineOf);
+}
+
+export function writeNewLines<T>(
+  file: string,
+  items: readonly T[],
+  lineOf: (item: T) => string,
+): void {
+  writeAndClose(openSync(file, 'wx'), items, lineOf);
 }
 
 export function readJsonFile(file: string): unknown {

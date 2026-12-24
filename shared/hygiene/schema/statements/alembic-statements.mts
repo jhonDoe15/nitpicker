@@ -1,4 +1,4 @@
-import { commaParts } from './comma-parts.mts';
+import { closingAt, commaParts } from './comma-parts.mts';
 import type { SchemaFacts } from '../schema-types.mts';
 import { textOf } from '../../../values/readers.mts';
 
@@ -46,15 +46,8 @@ function tokensOf(text: string): Token[] {
     });
 }
 
-function closing(tokens: readonly Token[], open: number): number {
-  let depth = 0;
-  for (const [offset, token] of tokens.slice(open).entries()) {
-    depth += token.string ? 0 : (DEPTH[token.value] ?? 0);
-    if (depth === 0) {
-      return open + offset;
-    }
-  }
-  return tokens.length;
+function depthStep(token: Token): number {
+  return token.string ? 0 : (DEPTH[token.value] ?? 0);
 }
 
 function closeLast(ends: Map<number, number>, opened: number[], index: number): void {
@@ -68,7 +61,7 @@ function closings(tokens: readonly Token[]): Map<number, number> {
   const ends = new Map<number, number>();
   const opened: number[] = [];
   for (const [index, token] of tokens.entries()) {
-    const step = token.string ? 0 : (DEPTH[token.value] ?? 0);
+    const step = depthStep(token);
     if (step > 0) {
       opened.push(index);
     } else if (step < 0) {
@@ -80,7 +73,7 @@ function closings(tokens: readonly Token[]): Map<number, number> {
 
 function partsOf(tokens: readonly Token[]): Token[][] {
   return commaParts(tokens, {
-    step: (token) => (token.string ? 0 : (DEPTH[token.value] ?? 0)),
+    step: depthStep,
     isComma: (token) => !token.string && token.value === ',',
   });
 }
@@ -94,7 +87,8 @@ function argumentsOf(
   open: number,
   ends?: ReadonlyMap<number, number>,
 ): Call {
-  const close = ends === undefined ? closing(tokens, open) : (ends.get(open) ?? tokens.length);
+  const close =
+    ends === undefined ? closingAt(tokens, open, depthStep) : (ends.get(open) ?? tokens.length);
   const parts = partsOf(tokens.slice(open + 1, close));
   return {
     positional: parts.filter((part) => !isNamed(part)),

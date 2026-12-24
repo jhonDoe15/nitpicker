@@ -51,8 +51,13 @@ function shownInputs(found: string): string {
 }
 
 function membersRead(found: string): string {
-  const read = found.replaceAll(MEMBER_READ, '$<owner>.$<field>');
-  return read === found ? found : membersRead(read);
+  let read = found;
+  let before: string;
+  do {
+    before = read;
+    read = before.replaceAll(MEMBER_READ, '$<owner>.$<field>');
+  } while (read !== before);
+  return read;
 }
 
 function differenceQuery(candidate: Candidate<'difference'>, scope: FlowScope): Query | undefined {

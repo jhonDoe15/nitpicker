@@ -131,23 +131,15 @@ function holdsState(group: readonly string[], index: DesignIndex): boolean {
   });
 }
 
-function joinByConsumers(used: readonly string[], consumers: Consumers, sets: Linked): void {
-  const byFile = new Map<string, string[]>();
-  for (const id of used) {
-    for (const file of present(consumers.get(id))) {
-      addToGroup(byFile, file, id);
-    }
-  }
-  for (const ids of byFile.values()) {
-    sets.join(ids);
-  }
-}
-
-function joinByResources(used: readonly string[], index: DesignIndex, sets: Linked): void {
+function joinSharing(
+  used: readonly string[],
+  sharedBy: (id: string) => Iterable<string>,
+  sets: Linked,
+): void {
   const holders = new Map<string, string[]>();
   for (const id of used) {
-    for (const resource of internalResources(present(index.callable(id)), index)) {
-      addToGroup(holders, resource, id);
+    for (const shared of sharedBy(id)) {
+      addToGroup(holders, shared, id);
     }
   }
   for (const ids of holders.values()) {
@@ -177,8 +169,8 @@ function ownerGroups(
     return { groups: [], consumers };
   }
   const sets = linkedGroups(used);
-  joinByConsumers(used, consumers, sets);
-  joinByResources(used, index, sets);
+  joinSharing(used, (id) => present(consumers.get(id)), sets);
+  joinSharing(used, (id) => internalResources(present(index.callable(id)), index), sets);
   const groups = sets.groups().filter((group) => group.length >= MIN_GROUP_MEMBERS);
   return { groups: groups.filter((group) => holdsState(group, index)), consumers };
 }

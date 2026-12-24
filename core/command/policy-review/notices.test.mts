@@ -24,8 +24,8 @@ describe('noticeDescriber', () => {
     const expected = outsideRootsNotices(changed, {});
 
     expect(expected).toHaveLength(1);
-    expect(noticeDescriber({}, {}, PROJECT_ROOT)?.(changed)).toEqual(expected);
-    expect(noticeDescriber({ preset: DEFAULT_PRESET }, {}, PROJECT_ROOT)?.(changed)).toEqual(
+    expect(noticeDescriber({}, {}, PROJECT_ROOT)(changed)).toEqual(expected);
+    expect(noticeDescriber({ preset: DEFAULT_PRESET }, {}, PROJECT_ROOT)(changed)).toEqual(
       expected,
     );
   });
@@ -33,14 +33,14 @@ describe('noticeDescriber', () => {
   it('uses the head policy of the project', () => {
     const describeExcluded = noticeDescriber({}, { exclude: ['scripts/**'] }, PROJECT_ROOT);
 
-    expect(describeExcluded?.(changed)).toEqual([]);
+    expect(describeExcluded(changed)).toEqual([]);
   });
 
   it('passes on the notices the head policy recorded about the test runner, for every preset', () => {
     const headPolicy = { exclude: ['scripts/**'], tools: { tests: { notices: ['read failed'] } } };
 
-    expect(noticeDescriber({}, headPolicy, PROJECT_ROOT)?.(changed)).toEqual(['read failed']);
-    expect(noticeDescriber({ preset: 'javascript' }, headPolicy, PROJECT_ROOT)?.(changed)).toEqual([
+    expect(noticeDescriber({}, headPolicy, PROJECT_ROOT)(changed)).toEqual(['read failed']);
+    expect(noticeDescriber({ preset: 'javascript' }, headPolicy, PROJECT_ROOT)(changed)).toEqual([
       'read failed',
     ]);
   });
@@ -52,7 +52,7 @@ describe('noticeDescriber', () => {
     });
     const describe = noticeDescriber({ preset: 'python' }, { exclude: [] }, root);
 
-    expect(describe?.(['src/app/__init__.py', 'tools/slop.py', 'tests/test_a.py'])).toEqual([
+    expect(describe(['src/app/__init__.py', 'tools/slop.py', 'tests/test_a.py'])).toEqual([
       '1 changed Python file is outside python.sourceRoots, so only the lint and format checks see it: tools/slop.py. ' +
         'Move it under a source root or add its folder to python.sourceRoots; to leave it unchecked, list it in "exclude" in nitpicker.config.json.',
     ]);
@@ -66,14 +66,14 @@ describe('noticeDescriber', () => {
     const files = ['src/main/java/A.java', 'extra/code/B.java', 'tools/Slop.java', 'tools/Slop.kt'];
     const javaFiles = files.filter((file) => file.endsWith('.java'));
 
-    expect(noticeDescriber({ preset: 'java' }, { exclude: [] }, root)?.(javaFiles)).toEqual([
+    expect(noticeDescriber({ preset: 'java' }, { exclude: [] }, root)(javaFiles)).toEqual([
       "1 changed Java file is outside the build's source sets, so the build does not compile or check it: tools/Slop.java. " +
         'Move it under src/main or src/test of a module, or declare its folder as a source directory in the build file; to leave it unchecked, list it in "exclude" in nitpicker.config.json.',
     ]);
-    expect(noticeDescriber({ preset: 'kotlin' }, { exclude: ['tools/**'] }, root)?.(files)).toEqual(
+    expect(noticeDescriber({ preset: 'kotlin' }, { exclude: ['tools/**'] }, root)(files)).toEqual(
       [],
     );
-    expect(noticeDescriber({ preset: 'kotlin' }, { exclude: [] }, root)?.(files)).toHaveLength(1);
+    expect(noticeDescriber({ preset: 'kotlin' }, { exclude: [] }, root)(files)).toHaveLength(1);
   });
 
   it('says when a configured feature or shared root matches no folder', () => {
@@ -87,7 +87,7 @@ describe('noticeDescriber', () => {
     };
     const describe = noticeDescriber({ preset: 'python' }, { exclude: [], layout }, root);
 
-    expect(describe?.(['src/app/shared/ids.py'])).toEqual([
+    expect(describe(['src/app/shared/ids.py'])).toEqual([
       '"layout.featureRoots" entry "src/app/modules" matches no folder in the project: it adds no feature folder for the feature folder rules to check. Point the glob at an existing folder, or remove it from nitpicker.config.json.',
       '"layout.sharedRoots" entry "src/app/common" matches no folder in the project: it marks no code as shared for the feature folder rules. Point the glob at an existing folder, or remove it from nitpicker.config.json.',
     ]);
@@ -95,7 +95,7 @@ describe('noticeDescriber', () => {
 
   it('describes nothing for script files of the javascript preset', () => {
     expect(
-      noticeDescriber({ preset: 'javascript' }, {}, PROJECT_ROOT)?.(['src/a.js', 'src/b.ts']),
+      noticeDescriber({ preset: 'javascript' }, {}, PROJECT_ROOT)(['src/a.js', 'src/b.ts']),
     ).toEqual([]);
   });
 
@@ -116,7 +116,7 @@ describe('noticeDescriber', () => {
       const config = { history: { coChange: true } };
       const describe = noticeDescriber(config, config, root);
 
-      expect(describe?.(['src/billing/invoice.ts', 'scripts/slop.ts'])).toEqual([
+      expect(describe(['src/billing/invoice.ts', 'scripts/slop.ts'])).toEqual([
         ...outsideRootsNotices(['scripts/slop.ts', 'src/billing/invoice.ts'], config),
         PARTNER_NOTICE,
       ]);
@@ -125,7 +125,7 @@ describe('noticeDescriber', () => {
           { preset: 'javascript', ...config },
           config,
           root,
-        )?.(['src/billing/invoice.ts']),
+        )(['src/billing/invoice.ts']),
       ).toEqual([PARTNER_NOTICE]);
     });
 
@@ -142,8 +142,8 @@ describe('noticeDescriber', () => {
       });
 
       expect({
-        alone: describeChange?.(['src/billing/invoice.ts'], context(['src/billing/invoice.ts'])),
-        deleting: describeChange?.(
+        alone: describeChange(['src/billing/invoice.ts'], context(['src/billing/invoice.ts'])),
+        deleting: describeChange(
           ['src/billing/invoice.ts'],
           context(['src/billing/invoice.ts', 'src/invoicing/ledger.ts']),
         ),
@@ -156,13 +156,13 @@ describe('noticeDescriber', () => {
 
       const changedPaths = ['src/billing/invoice.ts'];
 
-      expect(noticeDescriber({ preset: 'javascript' }, policy, root)?.(changedPaths)).toEqual([]);
+      expect(noticeDescriber({ preset: 'javascript' }, policy, root)(changedPaths)).toEqual([]);
       expect(
         noticeDescriber(
           { preset: 'javascript', history: { coChange: true }, disable: ['change-history'] },
           policy,
           root,
-        )?.(changedPaths),
+        )(changedPaths),
       ).toEqual([]);
     });
 

@@ -247,7 +247,7 @@ export function computeCoupling({
 }
 
 function byName(left: { readonly name: string }, right: { readonly name: string }): number {
-  return left.name > right.name ? 1 : -1;
+  return Number(left.name > right.name) - Number(left.name < right.name);
 }
 
 export function buildCouplingReport<File extends string | undefined>({

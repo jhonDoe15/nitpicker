@@ -1,21 +1,13 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { useTempProjects } from '../../test-support/temp-projects.mts';
 import { engineHygieneFindings } from './engine-rows.mts';
 
-const folders: string[] = [];
-
-afterEach(() => {
-  for (const folder of folders.splice(0)) {
-    rmSync(folder, { recursive: true, force: true });
-  }
-});
+const tempProject = useTempProjects('nitpicker-fake-engine-');
 
 function engineThat(script: string): string {
-  const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-fake-engine-'));
-  folders.push(folder);
-  const binary = path.join(folder, 'engine');
+  const binary = path.join(tempProject({}), 'engine');
   writeFileSync(binary, `#!/bin/sh\n${script}\n`, { mode: 0o755 });
   return binary;
 }

@@ -412,7 +412,9 @@ describe('runRecipes failures', () => {
   }
 
   it('reports a recipe whose plan lists no fixes', () => {
-    const { toolErrors } = run({ plan: () => JSON.parse('{}') });
+    const { toolErrors } = run({
+      plan: () => Object.defineProperty({ fixes: [] }, 'fixes', { value: undefined }),
+    });
 
     expect(toolErrors).toEqual([
       {

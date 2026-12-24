@@ -4,7 +4,7 @@ import { requestCache } from '../http-cache-worker.mts';
 const URL_OF_ENTRY = 'http://cache.invalid/key.json';
 const TIMEOUT = '1000';
 
-type Sent = { readonly url: string; readonly init: RequestInit | undefined };
+type Sent = { readonly url: Parameters<typeof fetch>[0]; readonly init: RequestInit | undefined };
 
 async function send(
   method: string,
@@ -19,7 +19,7 @@ async function send(
   const status = await requestCache([method, URL_OF_ENTRY, TIMEOUT], {
     environment: authHeader === undefined ? {} : { NITPICKER_CACHE_AUTH_HEADER_VALUE: authHeader },
     fetch: async (url, init) => {
-      sent.push({ url: String(url), init });
+      sent.push({ url, init });
       return response();
     },
     readInput: async () => Buffer.from('{"entry":1}'),

@@ -198,6 +198,8 @@ describe('a counterexample that only a missing number breaks', () => {
 
 describe('required', () => {
   it('names what is missing', () => {
-    expect(() => required(undefined, 'operand')).toThrow(new TypeError('Missing operand'));
+    expect(() => {
+      required(undefined, 'operand');
+    }).toThrow(new TypeError('Missing operand'));
   });
 });

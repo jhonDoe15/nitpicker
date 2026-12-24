@@ -94,10 +94,21 @@ export function stringsIn(value: unknown): string[] {
   return found;
 }
 
-export function textListsOf(value: unknown): Record<string, string[]> {
+export function mappedFields<Mapped>(
+  value: unknown,
+  map: (found: unknown) => Mapped,
+): Record<string, Mapped> {
   return Object.fromEntries(
-    Object.entries(fieldsOf(value)).map(([name, found]) => [name, textsOf(found)]),
+    Object.entries(fieldsOf(value)).map(([name, found]) => [name, map(found)]),
   );
+}
+
+export function textListsOf(value: unknown): Record<string, string[]> {
+  return mappedFields(value, textsOf);
+}
+
+export function firstLine(text: string): string {
+  return text.split('\n', 1).join('');
 }
 
 export function hasField(value: Fields, key: string): boolean {

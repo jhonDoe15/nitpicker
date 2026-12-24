@@ -32,6 +32,12 @@ function numberFrom(pattern: RegExp, text: string): number | undefined {
   return found === undefined ? undefined : Number(found);
 }
 
+function continueLast(statements: readonly Statement[], line: string): void {
+  for (const last of statements.slice(-1)) {
+    last.text += ` ${line.trim()}`;
+  }
+}
+
 function statementsOf(lines: readonly string[], startLine: number): Statement[] {
   const firstLine = lines.find((line) => line.trim() !== '');
   const indent = firstLine === undefined ? 0 : leadingSpaces(firstLine);
@@ -41,9 +47,7 @@ function statementsOf(lines: readonly string[], startLine: number): Statement[] 
     if (open === 0 && line.trim() !== '' && leadingSpaces(line) === indent) {
       statements.push({ text: line.trim(), line: startLine + offset });
     } else if (open > 0) {
-      for (const last of statements.slice(-1)) {
-        last.text += ` ${line.trim()}`;
-      }
+      continueLast(statements, line);
     }
     open += (line.match(/[([{]/gu)?.length ?? 0) - (line.match(/[)\]}]/gu)?.length ?? 0);
     open = Math.max(open, 0);

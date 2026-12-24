@@ -14,12 +14,12 @@ function output() {
 }
 
 function hostWith(terminal: boolean) {
-  const stream = terminal ? { isTTY: true, write: () => true } : { write: () => true };
+  const stream = { isTTY: terminal, write: () => true };
   return {
     argv: ['node', 'nitpicker', '-h', '--all'],
     env: { HOME: '/nowhere' },
-    stdin: Object.assign(Object.create(process.stdin), { isTTY: terminal }),
-    stdout: Object.assign(Object.create(process.stdout), stream, { isTTY: terminal }),
+    stdin: { isTTY: terminal },
+    stdout: stream,
     stderr: process.stderr,
   };
 }

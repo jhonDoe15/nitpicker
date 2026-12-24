@@ -130,13 +130,7 @@ function validateToolSettings(
   if (!isPlainObject(settings)) {
     throw configError(`"tools.${name}" must be an object`);
   }
-  const unknown = Object.keys(settings).filter((key) => !allowedKeys.includes(key));
-  const [first] = unknown;
-  if (first !== undefined) {
-    throw configError(
-      `"tools.${name}" has unknown key "${first}"${suggestionOrAllowed(first, allowedKeys)}`,
-    );
-  }
+  validateSettingKeys(name, settings, allowedKeys);
   const engine = ENGINES.get(name);
   if (engine !== undefined) {
     validateEngineSettings(name, settings, engine);
@@ -146,6 +140,15 @@ function validateToolSettings(
   }
   validatePrecedence(settings[PRECEDENCE], name);
   validatePrecedenceOrder(settings[PRECEDENCE], name);
+}
+
+function validateSettingKeys(name: string, settings: object, allowedKeys: readonly string[]): void {
+  const first = Object.keys(settings).find((key) => !allowedKeys.includes(key));
+  if (first !== undefined) {
+    throw configError(
+      `"tools.${name}" has unknown key "${first}"${suggestionOrAllowed(first, allowedKeys)}`,
+    );
+  }
 }
 
 export function engineOf(tool: string): EngineSetting | undefined {

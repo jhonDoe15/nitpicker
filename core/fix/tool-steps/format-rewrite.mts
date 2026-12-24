@@ -56,10 +56,11 @@ function liveSources(
     bytes: readFileSync(containedPath(projectRoot, file.path)),
   }));
   const utf8 = read.filter(({ bytes }) => isUtf8(bytes));
+  const readable = new Set(utf8);
   return {
     bytes: new Map(read.map(({ file, bytes }): [string, Buffer] => [file.path, bytes])),
     decodable: utf8.map(({ file }) => file),
-    undecodable: namesOf(read.filter((entry) => !utf8.includes(entry)).map(({ file }) => file)),
+    undecodable: namesOf(read.filter((entry) => !readable.has(entry)).map(({ file }) => file)),
     live: new Map(
       utf8.map(({ file, bytes }): [string, string] => [file.path, bytes.toString('utf8')]),
     ),

@@ -1,4 +1,4 @@
-import { MessagePort } from 'node:worker_threads';
+import { MessagePort, type parentPort } from 'node:worker_threads';
 import { counterexample, decide } from '../decide.mts';
 
 type DecideArguments = Parameters<typeof decide>;
@@ -74,8 +74,8 @@ function isDecisionChannels(value: unknown): value is DecisionChannels {
   );
 }
 
-export function startDecisionWorker(port: MessagePort | null | undefined, channels: unknown): void {
-  if (!port || !isDecisionChannels(channels)) {
+export function startDecisionWorker(port: typeof parentPort | undefined, channels: unknown): void {
+  if (!(port && isDecisionChannels(channels))) {
     throw new Error('decide-worker runs only as the solver worker that decideSync starts');
   }
   serveDecisions(port, channels);

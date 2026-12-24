@@ -78,9 +78,7 @@ describe('resolveComparison', () => {
 
 describe('GitCommandError', () => {
   it('has no exit code for a git command that a signal ended', () => {
-    const result = spawnSync(process.execPath, ['-e', 'process.kill(process.pid, "SIGKILL")'], {
-      encoding: 'utf8',
-    });
+    const result = spawnSync('sh', ['-c', 'kill -9 $$'], { encoding: 'utf8', timeout: 10_000 });
     const error = new GitCommandError({ args: ['status'], cwd: '/repository', result });
 
     expect([error.exitCode, error.message]).toEqual([
