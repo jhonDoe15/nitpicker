@@ -51,4 +51,17 @@ describe('verdicts', () => {
     expect(fieldOf(found, 'reasons')).toEqual([]);
     expect(fieldOf(found, 'status')).toBe('supported');
   });
+
+  it('accepts a fact whose rows are right without comparing it', () => {
+    const found = judgedTrue('fact', { kind: 'sample' }, { fact: true });
+    expect(fieldOf(found, 'status')).toBe('fact-holds');
+    expect(fieldOf(found, 'comparedWith')).toBe(
+      'nothing: a fact is checked for wrong rows, not for what it adds',
+    );
+  });
+
+  it('does not accept a fact with no row judged true', () => {
+    const found = judgedTrue('empty', { kind: 'sample', commit: clean }, { fact: true });
+    expect(fieldOf(found, 'reasons')).toEqual(['no row is judged true']);
+  });
 });

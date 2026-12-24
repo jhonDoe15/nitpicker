@@ -83,7 +83,8 @@ function seen(session: Session, wanted: Wanted, selections: readonly Selection[]
 function caseRun(session: Session, one: Case): CaseRun {
   const { proof } = session;
   const { before, after } = versions(one);
-  const selections: readonly Selection[] = one.kind === 'sample' ? [PROVEN] : [PROVEN, 'others'];
+  const selections: readonly Selection[] =
+    one.kind === 'sample' || proof.fact ? [PROVEN] : [PROVEN, 'others'];
   const [own, others] = seen(session, { proof, one, version: before }, selections);
   const [later] =
     after === undefined ? [] : seen(session, { proof, one, version: after }, [PROVEN]);

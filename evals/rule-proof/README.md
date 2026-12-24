@@ -23,6 +23,7 @@ Write it before building the rule.
 | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `issue`      | The issue number, for readers.                                                                                                                                                                                   |
 | `language`   | `java`, `typescript` (or `typescript-lint`) or `rust`.                                                                                                                                                           |
+| `fact`       | `true` for an engine fact that several rules read. Its rows are judged and nothing is compared.                                                                                                                  |
 | `rules`      | Rule ids under proof.                                                                                                                                                                                            |
 | `expect`     | What should improve, for readers.                                                                                                                                                                                |
 | `runner`     | Omit for the language's engine command. `effects`: compile, run `effects`, read its violations. `command`: your own engine command. `script`: a module of this repository, for rules outside the engine.         |
@@ -62,7 +63,9 @@ fixed selection of the others.
 Generated and committed; `check` fails when a run would write it differently. A problem counts as reported only by
 a finding judged `true`. `supported` needs a `fix` case whose problem the other rules miss, silence in every `fix`
 and `seeded` case without the problem, no `false` finding, nothing unjudged and no file the engine could not check.
-`supported-seeded-only` has only seeded cases that show a new problem. The comparison skips TypeScript rules that
+`supported-seeded-only` has only seeded cases that show a new problem. A fact is `fact-holds` when a row is judged
+`true`, none `false`, nothing is unjudged and every file was read: the rows are right on these samples, which says
+nothing about what a rule built on them finds. The comparison skips TypeScript rules that
 need types, so a file they alone could not check does not count against a proof. Everything else is `not-supported`, with the
 reasons. A problem that is not reported does not block support; `missed` names it.
 

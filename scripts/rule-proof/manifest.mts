@@ -38,6 +38,7 @@ export type Proof = {
   readonly runner: Runner;
   readonly command: readonly string[];
   readonly engineArgs: readonly string[];
+  readonly fact: boolean;
   readonly rules: readonly string[];
   readonly cases: readonly Case[];
 };
@@ -174,6 +175,7 @@ export function proofOf(text: string, folder: string): Proof {
     runner: oneOf(RUNNERS, fieldOf(value, 'runner') ?? 'engine', `${id}: runner`),
     command: textsOf(fieldOf(value, 'command')),
     engineArgs: textsOf(fieldOf(value, 'engineArgs')),
+    fact: fieldOf(value, 'fact') === true,
     rules: textsOf(fieldOf(value, 'rules')),
     cases: listOf(fieldOf(value, 'cases')).map(caseOf),
   };
