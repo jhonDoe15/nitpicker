@@ -1,9 +1,16 @@
 use crate::engine::source::{SourceFile, parent};
 use crate::java::types::expr::unwrap;
+use crate::java::types::index::simple_name;
 use crate::java::types::model::Type;
 use crate::java::types::project::JavaProject;
 use crate::java::types::scope::{FileScope, Resolver, enclosing_types};
+use std::collections::HashSet;
 use tree_sitter::Node;
+
+mod home;
+mod receiver;
+
+pub use home::{Home, Reach};
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub struct Atom {
@@ -16,7 +23,8 @@ pub struct Condition<'t> {
     pub node: Node<'t>,
     pub subject: String,
     pub atoms: Vec<Atom>,
-    pub method: Option<String>,
+    pub negated: bool,
+    pub home: Option<Home>,
 }
 
 pub struct Reader<'a> {
@@ -24,6 +32,7 @@ pub struct Reader<'a> {
     pub file: &'a SourceFile,
     pub scope: &'a FileScope,
     pub resolver: Resolver<'a>,
+    pub constants: &'a HashSet<String>,
 }
 
 struct Operand<'t> {
@@ -71,16 +80,25 @@ impl<'a> Reader<'a> {
 
     fn constant(&self, node: Node) -> Option<String> {
         let node = unwrap(node);
-        let name = match node.kind() {
-            "field_access" => node.child_by_field_name("field")?,
-            "identifier" => node,
+        let (name, qualifier) = match node.kind() {
+            "field_access" => (node.child_by_field_name("field")?, node.child_by_field_name("object")),
+            "identifier" => (node, None),
             _ => return None,
         };
         let name = self.file.text_of(name);
-        let upper = name.chars().any(char::is_uppercase) && !name.chars().any(char::is_lowercase);
         let Type::Class(owner, _) = self.resolver.type_of(node)? else { return None };
-        let listed = self.project.index.get(&owner)?.enum_constants.is_some();
-        (upper && listed).then(|| format!("{owner}.{name}"))
+        let listed = self.constants.contains(&format!("{owner}.{name}"));
+        let named = match qualifier {
+            Some(held) => simple_name(self.file.text_of(held)) == simple_name(&owner),
+            None => self.imported(name, &owner),
+        };
+        (listed && named).then(|| format!("{owner}.{name}"))
+    }
+
+    fn imported(&self, name: &str, owner: &str) -> bool {
+        let written = owner.replace('$', ".");
+        let single = self.scope.static_single.get(name).is_some_and(|held| held.contains(&written));
+        single || self.scope.static_on_demand.contains(&written)
     }
 
     fn operand<'t>(&self, node: Node<'t>) -> Option<Operand<'t>> {
@@ -108,15 +126,6 @@ impl<'a> Reader<'a> {
         let (receiver, member) = self.read(node)?;
         (node.kind() == "method_invocation" && self.boolean(node))
             .then_some(Operand { receiver, atom: Atom { negated, member, constant: None } })
-    }
-
-    fn answering(&self, condition: Node) -> Option<String> {
-        let returned = parent(condition).filter(|held| held.kind() == "return_statement")?;
-        let body = parent(returned).filter(|held| held.kind() == "block" && held.named_child_count() == 1)?;
-        let method = parent(body).filter(|held| held.kind() == "method_declaration")?;
-        let parameters = method.child_by_field_name("parameters")?;
-        let name = method.child_by_field_name("name")?;
-        (parameters.named_child_count() == 0).then(|| self.file.text_of(name).to_string())
     }
 
     fn subject(&self, receiver: Option<Node>, at: Node) -> Option<String> {
@@ -151,13 +160,14 @@ impl<'a> Reader<'a> {
         let spelled =
             |operand: &Operand| operand.receiver.map_or("this".to_string(), |held| self.file.text_of(held).to_string());
         let receiver = spelled(operands.first()?);
-        if operands.iter().any(|operand| spelled(operand) != receiver) {
+        let fixed = operands.first()?.receiver.is_none_or(|held| self.fixed(held));
+        if !fixed || operands.iter().any(|operand| spelled(operand) != receiver) {
             return None;
         }
         let subject = self.subject(operands.first()?.receiver, node)?;
-        let any = joined == "||";
+        let negated = joined == "&&";
         let mut atoms: Vec<Atom> = operands.into_iter().map(|operand| operand.atom).collect();
-        if !any {
+        if negated {
             atoms.iter_mut().for_each(|atom| atom.negated = !atom.negated);
         }
         atoms.sort();
@@ -165,7 +175,7 @@ impl<'a> Reader<'a> {
         let mut members: Vec<&str> = atoms.iter().map(|atom| atom.member.as_str()).collect();
         members.sort_unstable();
         members.dedup();
-        let method = (receiver == "this").then(|| self.answering(node)).flatten();
-        (members.len() >= 2).then_some(Condition { node, subject, atoms, method })
+        let home = (receiver == "this").then(|| self.answering(node, negated)).flatten();
+        (members.len() >= 2).then_some(Condition { node, subject, atoms, negated, home })
     }
 }

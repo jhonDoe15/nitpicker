@@ -95,7 +95,7 @@ export function statedRules(ids: RuleKeys<typeof STATED_RULE_IDS>): RuleEntry[] 
       id: ids.repeatedCondition,
       check: 'structure',
       limit:
-        'report-only: one `&&` or `||` condition written in two or more production Java files, when every operand asks the same variable, whose type is declared in the project, a boolean method without arguments or compares a field or getter of it with an enum constant, and at least two different members are asked; order, parentheses and the negated form (`!a && !b` for `a || b`) count as the same; a condition that is part of a longer chain with other operands, static calls, generated files and tests are left alone, and a method of the type that returns exactly that condition is named instead of reported',
+        'report-only: one `&&` or `||` condition written in two or more production Java files, when every operand asks the same receiver (a name, a field or `get` calls), whose type is declared once in the project, a boolean method without arguments or compares a field or getter of it with a constant of a project enum, and at least two different members are asked; order, parentheses and the negated form (`!a && !b` for `a || b`) count as the same; a parenthesised group under the other operator is read on its own; a longer chain of the same operator, calls on a type name, generated code and tests are left alone, and a method of the type that returns exactly that condition or its negation is named instead of reported',
       enforcedBy: {
         typescript: false,
         javascript: false,

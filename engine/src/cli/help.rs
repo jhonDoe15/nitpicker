@@ -174,7 +174,7 @@ nitpicker-engine stated-values --out <file> --project <folder> --files <list> [-
     internal("java-jar-annotations", "the annotation facts of class path jars", "\
 nitpicker-engine java-jar-annotations --jars <list> --out <file>"),
     internal("java-conditions", "one business condition on a type written in several files", "\
-nitpicker-engine java-conditions --out <file> --project <folder> --files <list> [--classpath <path>] [--release <n>]"),
+nitpicker-engine java-conditions --out <file> --project <folder> --files <list> [--lombok] [--classpath <path>] [--release <n>]"),
     internal("java-design-facts", "the modules and types of the Java design rules' facts", "\
 nitpicker-engine java-design-facts --out <file> --project <folder> --files <list>"),
     internal("typescript-estree", "the ESTree JSON of one file", "nitpicker-engine typescript-estree <file>"),

@@ -51,7 +51,7 @@ function conditionRuns(files: readonly string[]): ProjectCheckRun[] {
   if (written.length === 0) {
     return [];
   }
-  return [{ step: CONDITION_STEP, command: ['java-conditions'], files: written }];
+  return [{ step: CONDITION_STEP, command: ['java-conditions', '--lombok'], files: written }];
 }
 
 function subjectOf(row: unknown): string {

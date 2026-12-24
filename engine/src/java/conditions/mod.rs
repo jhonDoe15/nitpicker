@@ -4,13 +4,14 @@ use crate::engine::finding::Finding;
 use crate::engine::report::{self, Reason};
 use crate::engine::source::{ParentTable, SourceFile, walk};
 use crate::engine::{Language, Options};
+use crate::java::types::index::simple_name;
 use crate::java::types::project::JavaProject;
 use crate::java::types::scope::FileScope;
-use crate::java::types::scope::Resolver;
-use atoms::{Atom, Reader};
+use crate::java::types::scope::{Resolver, enclosing_types};
+use atoms::{Atom, Home, Reach, Reader};
 use rayon::prelude::*;
 use serde_json::{Map, Value, json};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
 const COMMAND: &str = "java-conditions";
@@ -27,7 +28,8 @@ struct Site {
     line: usize,
     column: usize,
     written: String,
-    method: Option<String>,
+    negated: bool,
+    home: Option<Home>,
 }
 
 fn usage(reason: &str) -> ! {
@@ -39,17 +41,76 @@ fn unit(project: &Path, options: &Options, relative: &str) -> Option<Unit> {
     let file = crate::engine::runner::parse_in(&project.join(relative), &java, options.encoding)
         .filter(|file| crate::engine::guard::within_limit(&file.tree))
         .filter(|file| !java.broken(file))?;
-    let generated = crate::stated::facts::is_generated(&file.text) || file.text.contains("@Generated");
+    let generated = crate::stated::facts::is_generated(&file.text) || marked_generated(&file.text);
     Some(Unit { relative: relative.to_string(), file, generated })
+}
+
+fn marked_generated(text: &str) -> bool {
+    text.lines().filter_map(|line| line.trim_start().strip_prefix('@')).any(|rest| {
+        let name = rest.split(|c: char| !(c.is_alphanumeric() || c == '.' || c == '_')).next().unwrap_or_default();
+        simple_name(name) == "Generated"
+    })
+}
+
+fn unshared(units: &[Unit]) -> HashMap<String, bool> {
+    let mut declared: HashMap<String, bool> = HashMap::new();
+    for unit in units {
+        for name in FileScope::of(&unit.file).names.into_values() {
+            let usable = !unit.generated && !declared.contains_key(&name);
+            declared.insert(name, usable);
+        }
+    }
+    declared
+}
+
+fn advice(site: &Site, subject: &str, homes: &[(&Site, &Home)]) -> String {
+    let package = |file: &str| file.rsplit_once('/').map(|(folder, _)| folder.to_string());
+    let reached = homes.iter().find(|(held, home)| match home.reach {
+        Reach::Everywhere => true,
+        Reach::Package => package(&held.file) == package(&site.file),
+        Reach::Nowhere => false,
+    });
+    let type_name = simple_name(subject);
+    match reached {
+        Some((held, home)) if home.negated == site.negated => {
+            format!("`{type_name}.{}()` in {} already decides it; call that", home.method, held.file)
+        }
+        Some((held, home)) => {
+            format!("`{type_name}.{}()` in {} decides the opposite; call it with `!`", home.method, held.file)
+        }
+        None => match homes.first() {
+            Some((held, home)) => format!(
+                "`{type_name}.{}()` in {} answers it but cannot be called from here; make it reachable and call it",
+                home.method, held.file
+            ),
+            None => format!("Give `{type_name}` one method that answers it and call that"),
+        },
+    }
 }
 
 type Key = (String, Vec<Atom>);
 
-fn conditions(project: &JavaProject, unit: &Unit) -> Vec<(Key, Site)> {
+fn constants(units: &[Unit]) -> HashSet<String> {
+    let mut found = HashSet::new();
+    for unit in units {
+        let _parents = ParentTable::of(unit.file.tree.root_node());
+        let scope = FileScope::of(&unit.file);
+        walk(unit.file.tree.root_node(), |node| {
+            let name = node.child_by_field_name("name").filter(|_| node.kind() == "enum_constant");
+            let owner = name.and_then(|_| enclosing_types(&scope, node).into_iter().next());
+            if let (Some(name), Some(owner)) = (name, owner) {
+                found.insert(format!("{owner}.{}", unit.file.text_of(name)));
+            }
+        });
+    }
+    found
+}
+
+fn conditions(project: &JavaProject, constants: &HashSet<String>, unit: &Unit) -> Vec<(Key, Site)> {
     let _parents = ParentTable::of(unit.file.tree.root_node());
     let scope = FileScope::of(&unit.file);
     let resolver = Resolver::new(&project.index, &unit.file, &scope);
-    let reader = Reader { project, file: &unit.file, scope: &scope, resolver };
+    let reader = Reader { project, file: &unit.file, scope: &scope, resolver, constants };
     let mut found = Vec::new();
     walk(unit.file.tree.root_node(), |node| {
         let Some(condition) = reader.condition(node) else { return };
@@ -57,14 +118,11 @@ fn conditions(project: &JavaProject, unit: &Unit) -> Vec<(Key, Site)> {
         let line_start = condition.node.start_byte() - start.column;
         let column = unit.file.text[line_start..condition.node.start_byte()].chars().count() + 1;
         let written = unit.file.text_of(condition.node).split_whitespace().collect::<Vec<_>>().join(" ");
-        let site = Site { file: unit.relative.clone(), line: start.row + 1, column, written, method: condition.method };
+        let (negated, home) = (condition.negated, condition.home);
+        let site = Site { file: unit.relative.clone(), line: start.row + 1, column, written, negated, home };
         found.push(((condition.subject, condition.atoms), site));
     });
     found
-}
-
-fn simple(name: &str) -> &str {
-    name.rsplit(['.', '$']).next().unwrap_or(name)
 }
 
 fn findings(sites: BTreeMap<Key, Vec<Site>>) -> Vec<Finding> {
@@ -75,21 +133,17 @@ fn findings(sites: BTreeMap<Key, Vec<Site>>) -> Vec<Finding> {
         if held.iter().all(|site| Some(&site.file) == first.as_ref()) {
             continue;
         }
-        let home = held.iter().find(|site| site.method.is_some()).map(|site| (site.file.clone(), site.method.clone()));
-        for site in held.iter().filter(|site| site.method.is_none()) {
+        let homes: Vec<(&Site, &Home)> =
+            held.iter().filter_map(|site| site.home.as_ref().map(|home| (site, home))).collect();
+        for site in held.iter().filter(|site| site.home.is_none()) {
             let others: Vec<String> = held
                 .iter()
                 .filter(|other| other.file != site.file)
                 .take(3)
                 .map(|other| format!("{}:{}", other.file, other.line))
                 .collect();
-            let type_name = simple(&subject);
-            let advice = match &home {
-                Some((file, Some(method))) => {
-                    format!("`{type_name}.{method}()` in {file} already decides it; call that")
-                }
-                _ => format!("Give `{type_name}` one method that answers it and call that"),
-            };
+            let type_name = simple_name(&subject);
+            let advice = advice(site, &subject, &homes);
             let message = format!(
                 "`{}` decides the same thing about `{type_name}` as the condition at {}. {advice}, so a change \
                  reaches every copy.",
@@ -154,17 +208,19 @@ pub fn run(args: &[String]) {
     }
     let parsed: Vec<SourceFile> = units.iter().map(|unit| unit.file.clone()).collect();
     let java = crate::java::types::project::build(&parsed, &options);
+    let constants = constants(&units);
     let walked: Vec<Vec<(Key, Site)>> = units
         .par_iter()
         .filter(|unit| !unit.generated && !crate::stated::facts::is_test(&unit.relative))
-        .map(|unit| crate::engine::guard::file(COMMAND, &unit.relative, || conditions(&java, unit)).unwrap_or_default())
+        .map(|unit| {
+            crate::engine::guard::file(COMMAND, &unit.relative, || conditions(&java, &constants, unit))
+                .unwrap_or_default()
+        })
         .collect();
-    let generated: std::collections::HashSet<&str> =
-        units.iter().filter(|unit| unit.generated).map(|unit| unit.relative.as_str()).collect();
+    let declared = unshared(&units);
     let mut sites: BTreeMap<Key, Vec<Site>> = BTreeMap::new();
     for (key, site) in walked.into_iter().flatten() {
-        let declared = java.sources.get(&key.0).map(String::as_str).unwrap_or_default();
-        if !generated.iter().any(|file| declared.ends_with(file)) {
+        if declared.get(&key.0) == Some(&true) {
             sites.entry(key).or_default().push(site);
         }
     }
