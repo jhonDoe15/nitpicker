@@ -2157,9 +2157,9 @@ so a `disable` list written before the check existed keeps working.
 ## Design signals
 
 Some design problems are not wrong code, so a rule cannot simply forbid them, but a reviewer wants
-to see them. nitpicker reports these as design notes: they are listed under "Design notes for
+to see them. nitpicker reports most of these as design notes: they are listed under "Design notes for
 review (not failing)" in the console summary, in the full report and as SARIF notes, and they
-never fail the gate. Each note names the code it is about and the smaller contract that would
+never fail the gate. The five at the end of this list do fail. Each note names the code it is about and the smaller contract that would
 remove it. The same rules run on every preset whose column in the
 [checks table](../spec/checks.md#custom-rules) says so; a language only extracts the facts.
 
@@ -2237,7 +2237,7 @@ remove it. The same rules run on every preset whose column in the
   run, because a nested field lacks `@ValidateNested` or `@Type`, a handler takes a list of the class, or the
   application registers no pipe. JavaScript has no written types to start from.
 
-Five of them do fail, because they are not a guess:
+These five do fail, because they are not a guess:
 
 - `unread-result-field` (TypeScript and JavaScript): a field of the object a function or hook
   returns that none of its callers reads. Remove it, or handle the failure it reports.

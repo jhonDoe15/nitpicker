@@ -1,5 +1,5 @@
 import {
-  REPORT_ONLY_STATED_RULES,
+  FAILING_STATED_RULES,
   STATED_RULE_IDS,
 } from '../../project-rules/families/stated-rules.mts';
 import type { Finding } from '../../values/findings.mts';
@@ -70,7 +70,7 @@ export function repeatFindings(
   rows: readonly unknown[],
 ): Finding[] {
   const ids = [STATED_RULE_IDS.repeatedCondition];
-  return rowFindings(request, { ids, reportOnly: REPORT_ONLY_STATED_RULES, subjectOf }, rows);
+  return rowFindings(request, { ids, failing: FAILING_STATED_RULES, subjectOf }, rows);
 }
 
 export function statedValueFindings(
@@ -80,6 +80,6 @@ export function statedValueFindings(
   const stated = { step: STEP, command: ['stated-values'], files: request.files };
   const runs = [stated, ...copyRuns(request.files), ...repeatRuns(request.files)];
   const ids = Object.values(STATED_RULE_IDS);
-  const check = { ids, reportOnly: REPORT_ONLY_STATED_RULES, subjectOf, runs };
+  const check = { ids, failing: FAILING_STATED_RULES, subjectOf, runs };
   return engineRuleFindings(request, check, hooks);
 }

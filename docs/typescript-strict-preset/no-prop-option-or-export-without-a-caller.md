@@ -89,7 +89,9 @@ design rules over them (`mutable-state-escape`, `context-threading`, `caller-pro
 `forwarding-chain`, `disjoint-consumer-groups`, `data-clump`, `repeated-policy-decision`,
 `foreign-state-decision`, `refused-member`,
 `pass-through-module`). They are report-only review signals, except `mutable-state-escape` and
-`protocol-contract` (the violations of a `protocols` contract in `nitpicker.config.json`), which are enforceable. The JavaScript
+`protocol-contract` (the violations of a `protocols` contract in `nitpicker.config.json`), which are enforceable.
+`unread-result-field` and `needless-parameter` are enforceable too; they read the engine's call sites, not this
+program. The JavaScript
 preset runs them too: JSDoc types count, and a callable without a declared type leaves that part of the
 fact out, so fewer signals fire than in TypeScript. A call is a fact only when TypeScript resolves it to
 one declaration of the project (a union or interface receiver is left out), and a failure of the

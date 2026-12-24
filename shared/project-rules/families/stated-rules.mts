@@ -80,11 +80,7 @@ const RULES: Readonly<Record<keyof typeof STATED_RULE_IDS, StatedRule>> = {
   },
 };
 
-const FAILING_STATED_RULES = new Set<string>([STATED_RULE_IDS.repeatedCondition]);
-
-export const REPORT_ONLY_STATED_RULES: string[] = Object.values(STATED_RULE_IDS).filter(
-  (rule) => !FAILING_STATED_RULES.has(rule),
-);
+export const FAILING_STATED_RULES: readonly string[] = [STATED_RULE_IDS.repeatedCondition];
 
 function columnsOf(languages: readonly PresetId[]): LanguageColumns {
   return Object.fromEntries(PRESET_IDS.map((id) => [id, languages.includes(id)]));
@@ -98,7 +94,7 @@ export function statedRules(ids: RuleKeys<typeof STATED_RULE_IDS>): RuleEntry[] 
       check: 'structure',
       limit,
       enforcedBy: columnsOf(languages),
-      ...(FAILING_STATED_RULES.has(id) ? {} : { reportOnly: true as const }),
+      ...(FAILING_STATED_RULES.includes(id) ? {} : { reportOnly: true as const }),
     };
   });
 }
