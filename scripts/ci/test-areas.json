@@ -7,7 +7,8 @@
     "nitpicker.config.json",
     ".github/workflows/**",
     "scripts/ci/**",
-    "scripts/test-shards/**"
+    "scripts/test-shards/**",
+    "scripts/test-coverage/e2e/**"
   ],
   "runAllRoots": ["vitest.config.mts"],
   "setupFiles": {
