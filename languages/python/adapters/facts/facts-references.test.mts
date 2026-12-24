@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { JSON_NULL } from '../analysis/typed/json-null.mts';
 import { referenceTargets } from './facts-references.mts';
 import { createResolver } from './facts-resolver.mts';
+import { scannedFile } from './test-support/scanned-file.mts';
 import type { AttributeUse, Reference, ScannedFile } from './typed/facts-types.mts';
 
 const MIGRATION = 'shop/migrations/0001.py';
@@ -11,18 +12,6 @@ const MODULES = [
   { file: 'shop/models.py', module: 'shop.models', isPackage: false },
 ];
 const resolver = createResolver(MODULES, FILES);
-
-function scannedFile(extra: Partial<ScannedFile>): ScannedFile {
-  return {
-    imports: [],
-    definitions: [],
-    qualifiedUses: [],
-    exports: { all: JSON_NULL, reexports: [] },
-    script: false,
-    docComments: [],
-    ...extra,
-  };
-}
 
 function targetsOf(extra: Partial<ScannedFile>) {
   return referenceTargets(MIGRATION, {

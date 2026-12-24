@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { describeRuleFinding } from '../../typed/rule-hint-views.mts';
-import { allowedForm } from './allowed-form.mts';
+import { allowedForm } from './test-support/allowed-form.mts';
 
 const unknownEntry = (entry: string, model: string) =>
   `\`search_fields\` entry \`${entry}\` is not a field, relation path or annotation of \`${model}\`, so the request that uses it fails with a \`FieldError\` or ignores the setting`;

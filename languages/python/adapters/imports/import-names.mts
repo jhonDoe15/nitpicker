@@ -3,7 +3,7 @@ import path from 'node:path';
 import { attempt } from '../project-tools/project-tool-layers.mts';
 import { readProjectFile, toml } from '../../libraries/project-files.mts';
 import { normalizeRequirementName } from '../../libraries/python-dependencies.mts';
-import { fieldOf, listOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
 import type { DeclaredNames } from './typed/import-scan-types.mts';
 
 const ROOT_TOOL_FILES = new Set([
@@ -59,6 +59,10 @@ const COMPILED_BUILD_FILES = ['meson.build', 'CMakeLists.txt', 'Cargo.toml'];
 
 export function topPackage(dotted: string): string {
   return dotted.replace(/\..*$/su, '');
+}
+
+export function keptName(found: string | undefined, original: string | undefined): string {
+  return textOf([found, original].find((candidate) => candidate !== undefined));
 }
 
 export function isCheckedFile({

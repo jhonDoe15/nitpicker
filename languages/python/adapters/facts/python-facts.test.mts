@@ -9,6 +9,7 @@ import {
   readFactImports,
 } from './python-facts.mts';
 import { fieldOf, listOf, parseJson } from '../../../../shared/values/readers.mts';
+import { scannedFile } from './test-support/scanned-file.mts';
 import { recordingRun } from '../test-support/runs/recording-run.mts';
 import { readFactFindings } from '../typed/report/report-views.mts';
 import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
@@ -170,25 +171,22 @@ describe('the shared fact rules over the Python facts', () => {
 
 type Files = Readonly<Record<string, string>>;
 
-const scannedFile = (definitions: readonly string[] = []) => ({
-  imports: [],
-  definitions: definitions.map((name) => ({
-    name,
-    kind: 'constant',
-    tag: 'constant',
-    line: 1,
-    lines: 1,
-    exported: true,
-    usedLocally: false,
-    literal: false,
-    tokens: [name],
-    free: [],
-  })),
-  qualifiedUses: [],
-  exports: { all: [], reexports: [] },
-  script: false,
-  docComments: [],
-});
+const definingFile = (definitions: readonly string[] = []) =>
+  scannedFile({
+    definitions: definitions.map((name) => ({
+      name,
+      kind: 'constant',
+      tag: 'constant',
+      line: 1,
+      lines: 1,
+      exported: true,
+      usedLocally: false,
+      literal: false,
+      tokens: [name],
+      free: [],
+    })),
+    exports: { all: [], reexports: [] },
+  });
 
 function projectWith(files: Files): string {
   const root = temporaryRoot('nitpicker-python-facts-project-');
@@ -234,7 +232,7 @@ describe('collecting the Python facts', () => {
       'tests/test_admin.py': '',
     };
     const { report, reportRoot, calls } = collect(files, {
-      scanned: { [source]: scannedFile() },
+      scanned: { [source]: definingFile() },
     });
 
     expect(calls.map(({ options }) => options)).toEqual([{ rule: 'facts-failed' }]);
@@ -281,7 +279,7 @@ describe('collecting the Python facts', () => {
   ])('takes a project for a Django application when %s', (_, files, names, entry) => {
     const { report } = collect(
       { [source]: '', ...files },
-      { scanned: { [source]: scannedFile(names) } },
+      { scanned: { [source]: definingFile(names) } },
     );
 
     expect(report.modules.map((module) => module.entry)).toEqual([entry]);
@@ -289,9 +287,9 @@ describe('collecting the Python facts', () => {
 
   it('scopes definitions to the nearest folder that holds a distribution', () => {
     const scanned = {
-      'libs/pay/pay/a.py': scannedFile(['A']),
-      'libs/pay/pay/b.py': scannedFile(['B']),
-      'libs/plain.py': scannedFile(['C']),
+      'libs/pay/pay/a.py': definingFile(['A']),
+      'libs/pay/pay/b.py': definingFile(['B']),
+      'libs/plain.py': definingFile(['C']),
     };
     const files = {
       'libs/pay/pyproject.toml': '',
@@ -313,7 +311,7 @@ describe('collecting the Python facts', () => {
       {
         projectRoot: path.join(parent, 'app'),
         sourceRoots: ['../lib'],
-        scanned: { '../lib/a.py': scannedFile(['A']) },
+        scanned: { '../lib/a.py': definingFile(['A']) },
       },
     );
 

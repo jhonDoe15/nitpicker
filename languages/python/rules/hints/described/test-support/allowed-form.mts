@@ -1,5 +1,5 @@
-import { withHint } from '../../typed/rule-hint-views.mts';
-import type { LibrariesInput } from '../../typed/rule-hint-views.mts';
+import { withHint } from '../../../typed/rule-hint-views.mts';
+import type { LibrariesInput } from '../../../typed/rule-hint-views.mts';
 
 export function allowedForm(rule: string, subject: string, libraries?: LibrariesInput): unknown {
   const finding = {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { describeRuleFinding } from '../../typed/rule-hint-views.mts';
-import { allowedForm } from './allowed-form.mts';
+import { allowedForm } from './test-support/allowed-form.mts';
 
 const rowsAre = (work: string) =>
   `\`Order\` rows are ${work} in Python after a query loaded them all, when the database could do it`;

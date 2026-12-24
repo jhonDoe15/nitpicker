@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { describeRuleFinding, withHint } from '../../typed/rule-hint-views.mts';
-import { allowedForm } from './allowed-form.mts';
+import { allowedForm } from './test-support/allowed-form.mts';
 
 const handler = (site: string) =>
   `Take and return a separate schema (a Pydantic model or a frozen dataclass) in the ${site} of route handler \`show\` and map \`<Entity>\` to it in the service: \`<Entity>\` is a ORM entity, so the response serializes every column and loaded relation and ties the API to the database schema`;

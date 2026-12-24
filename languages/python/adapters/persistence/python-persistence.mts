@@ -10,6 +10,7 @@ import type {
 import { escapeRegExp as untypedEscape } from '../../../../shared/paths/glob.mts';
 import { aliases } from '../imports/import-aliases.mts';
 import { entryOf } from '../imports/typed/import-rule-types.mts';
+import { topPackage } from '../imports/import-names.mts';
 import { appendAll } from '../../../../shared/lists/lists.mts';
 
 const escapeRegExp: (value: string) => string = untypedEscape;
@@ -107,18 +108,14 @@ const BUILTIN_BASES = new RegExp(
 const DATA_MODULES = /^(?:sqlalchemy|sqlmodel|peewee|pony|tortoise|django\.db)(?:\.|$)/u;
 const ORM_MODULES = new RegExp(`^(?:${ORM_PACKAGES.join('|')})(?:\\.|$)`, 'u');
 
-function topOf(module: string): string {
-  return String(module.split('.')[0]);
-}
-
 function accessesData(statement: ImportStatement): boolean {
   if (statement.typeOnly === true || statement.level > 0) {
     return false;
   }
   if (statement.module === null) {
-    return statement.names.some((name) => DRIVERS.has(topOf(name)) || DATA_MODULES.test(name));
+    return statement.names.some((name) => DRIVERS.has(topPackage(name)) || DATA_MODULES.test(name));
   }
-  const top = topOf(statement.module);
+  const top = topPackage(statement.module);
   return (
     DRIVERS.has(top) || (ORMS.has(top) && statement.names.some((name) => QUERY_NAMES.has(name)))
   );

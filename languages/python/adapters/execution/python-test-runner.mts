@@ -5,6 +5,7 @@ import type { ToolContext } from '../typed/context/tool-context-types.mts';
 import type { PytestProbe } from './typed/project-types.mts';
 import type { SpawnResult } from './typed/process-types.mts';
 import { environmentError } from './python-environment.mts';
+import { insideFolder } from '../../../../shared/paths/contained-path.mts';
 import { TROUBLESHOOTING_ANCHORS } from '../../../../shared/messages/troubleshooting.mts';
 import { probe, probeVersion, VERSION_PATTERN } from './python-process.mts';
 import {
@@ -55,7 +56,7 @@ function hasPytestFile(projectRoot: string): boolean {
   return (
     conftests.some((file) => existsSync(file)) ||
     existingTestFiles(projectRoot).some((file: string) =>
-      PYTEST_STYLE_TEST.test(readFileSync(path.join(projectRoot, file), 'utf8')),
+      PYTEST_STYLE_TEST.test(readFileSync(insideFolder(projectRoot, file, 'test file'), 'utf8')),
     )
   );
 }

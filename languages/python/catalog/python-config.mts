@@ -62,7 +62,7 @@ export function validatePythonConfig(
       `"${String(unsupported[0])}" is not supported with "preset": "python": it describes the TypeScript source layout and ESLint rules, which the Python preset does not have. Not supported with python: ${typescriptOnlyKeys.join(', ')}, except exceptions for ${PYTHON_TOP_LEVEL_EXCEPTION_RULES.join(', ')}. Shared by all presets: thresholds, exclude, legacyInventory`,
     );
   }
-  if (config[PYTHON] !== undefined) {
+  if (Object.hasOwn(config, PYTHON) && config[PYTHON] !== undefined) {
     validateSettings(config[PYTHON], {
       projectRuff: listOf(
         fieldOf(fieldOf(fieldOf(config, 'tools'), 'ruff'), 'precedence'),

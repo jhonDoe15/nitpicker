@@ -4,6 +4,7 @@ import { enclosingFunctionName as untypedEnclosingName } from '../../../../share
 import { hashIdentity } from '../../../../shared/ingest/report-records.mts';
 import { formatAgnosticText as untypedFormatText } from '../../../../shared/source-text/format-tokens.mts';
 import { reportedPath } from './coverage-paths.mts';
+import { leadingSpaces } from '../../../../shared/conventions/lines.mts';
 import type { FindingsResult, IngestOptions } from '../typed/ingest-types.mts';
 import { fieldOf, listOf, parseJson } from '../../../../shared/values/readers.mts';
 import { isFileTable } from '../typed/coverage-types.mts';
@@ -87,21 +88,17 @@ function fileFindings(
   });
 }
 
-function indentOf(text: string): number {
-  return text.length - text.trimStart().length;
-}
-
 function enclosingScope(lines: readonly string[], index: number): string {
   const names = [];
-  let indent = indentOf(String(lines[index]));
+  let indent = leadingSpaces(String(lines[index]));
   for (const earlier of lines.slice(0, index).reverse()) {
     if (indent === 0) {
       break;
     }
     const name = SCOPE_START.exec(earlier.trimStart())?.[1];
-    if (name !== undefined && indentOf(earlier) < indent) {
+    if (name !== undefined && leadingSpaces(earlier) < indent) {
       names.unshift(name);
-      indent = indentOf(earlier);
+      indent = leadingSpaces(earlier);
     }
   }
   return names.join('.');
@@ -150,6 +147,7 @@ function describeArm(lines: readonly string[], line: number, destination: number
 
 function leavesMatch(lines: readonly string[], line: number, destination: number): boolean {
   return (
-    destination < 0 || indentOf(lines[destination - 1] ?? '') < indentOf(String(lines[line - 1]))
+    destination < 0 ||
+    leadingSpaces(lines[destination - 1] ?? '') < leadingSpaces(String(lines[line - 1]))
   );
 }

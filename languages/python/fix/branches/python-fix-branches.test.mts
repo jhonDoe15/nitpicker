@@ -40,6 +40,35 @@ function settings(
   };
 }
 
+const PRINTED_INTERPRETER = { status: 0, stdout: '/usr/bin/python3\n', stderr: '' };
+const CLEAN_RUN = { status: 0, stdout: '', stderr: '' };
+
+function gatheringCommands(selectedRules: string[]): string[] {
+  const tools = fakePythonTools();
+  const executeFixCommand = (call: FixInvocation) => {
+    const reply = tools.executeFixCommand(call);
+    if (call.args.includes('-c')) {
+      return PRINTED_INTERPRETER;
+    }
+    return path.basename(call.command) === 'mypy' ? CLEAN_RUN : reply;
+  };
+  fixPython(
+    settings(
+      { 'a.py': 'x = 1\n' },
+      { selectedRules, executeFixCommand, config: { python: { typeChecker: 'mypy' } } },
+    ),
+  );
+  return tools.calls.flatMap(({ command, args }) => {
+    if (path.basename(command) === 'mypy') {
+      return args.includes('--config-file') ? ['mypy'] : [];
+    }
+    const request = path.basename(args.at(-1) ?? '');
+    return ['import-scan-request.json', 'distribution-scan-request.json'].includes(request)
+      ? [request]
+      : [];
+  });
+}
+
 describe('fixPython with settings it may omit', () => {
   it('does nothing for a change with no Python file and no selected rule', () => {
     expect(fixPython(settings({ 'notes.txt': 'x\n' }))).toEqual({
@@ -73,25 +102,11 @@ describe('fixPython with settings it may omit', () => {
   });
 
   it('reads dependencies and unused ignores only for the rules that need them', () => {
-    const tools = fakePythonTools();
-
-    const outcome = fixPython(
-      settings(
-        { 'a.py': 'x = 1\n' },
-        {
-          selectedRules: ['dependencies/unused-dependency', 'mypy/unused-ignore'],
-          executeFixCommand: tools.executeFixCommand,
-        },
-      ),
-    );
-
-    expect(outcome.fixedFiles).toEqual([]);
-    expect(
-      tools
-        .callsOf('python-probe')
-        .flatMap(({ args }) => args.map((arg) => path.basename(arg)))
-        .filter((name) => name === 'import-scan.py'),
-    ).toEqual(['import-scan.py', 'import-scan.py']);
+    expect(gatheringCommands(['dependencies/unused-dependency'])).toEqual([
+      'import-scan-request.json',
+      'distribution-scan-request.json',
+    ]);
+    expect(gatheringCommands(['ruff/F401'])).toEqual([]);
   });
 
   it('notes a ruff report that fails with something that is no error', () => {
@@ -113,16 +128,8 @@ describe('fixPython with settings it may omit', () => {
 
 describe('fixPython for unused ignores alone', () => {
   it('asks mypy only when an unused ignore is selected', () => {
-    const tools = fakePythonTools();
-
-    const outcome = fixPython(
-      settings(
-        { 'a.py': 'x = 1\n' },
-        { selectedRules: ['mypy/unused-ignore'], executeFixCommand: tools.executeFixCommand },
-      ),
-    );
-
-    expect(outcome.fixedFiles).toEqual([]);
+    expect(gatheringCommands(['mypy/unused-ignore'])).toEqual(['mypy']);
+    expect(gatheringCommands(['dependencies/unused-dependency'])).not.toContain('mypy');
   });
 });
 

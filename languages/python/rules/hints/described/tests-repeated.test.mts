@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { describeRuleFinding } from '../../typed/rule-hint-views.mts';
-import { allowedForm } from './allowed-form.mts';
+import { allowedForm } from './test-support/allowed-form.mts';
 
 const lookedUpTwice = (call: string) =>
   `\`${call}\` runs twice: once to test the result and once more to use it, with nothing in between that could change the answer`;

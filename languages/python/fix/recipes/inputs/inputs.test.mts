@@ -12,7 +12,7 @@ const scratch = createScratch();
 
 afterEach(scratch.cleanup);
 
-type Invocation = { command: string; args: readonly string[] };
+type Invocation = { command: string; args: readonly string[]; cwd?: string | undefined };
 
 function inContext<Result>(
   { config, reply }: { config?: NitpickerConfig; reply: (call: Invocation) => string },
@@ -34,7 +34,7 @@ describe('commented code inputs', () => {
   it('keeps only ERA001 reports of the files asked for', () => {
     const recorded = inContext(
       {
-        reply: ({ args }) =>
+        reply: ({ args, cwd }) =>
           args.includes('json')
             ? JSON.stringify(
                 [
@@ -43,7 +43,7 @@ describe('commented code inputs', () => {
                   ['ERA001', 'other.py'],
                 ].map(([code, file]) => ({
                   code,
-                  filename: path.join(String(args.at(-1)), '..', String(file)),
+                  filename: path.join(String(cwd), String(file)),
                   location: { row: 2 },
                 })),
               )
@@ -52,17 +52,36 @@ describe('commented code inputs', () => {
       (context) => commentedCodeInputs(context, [{ path: 'a.py' }]),
     );
 
-    expect(recorded).toEqual({});
+    expect(recorded).toEqual({ 'a.py': { text: 'x = 1\ny = 2\n', lines: [2] } });
   });
 });
 
 describe('installed versions', () => {
-  it('asks for nothing when no finding is unlisted', () => {
-    const versions = inContext({ reply: () => '' }, (context) =>
-      installedVersions(context, [{ identity: 'unused:x' }]),
+  function scriptsFor(identity: string): { versions: unknown; scripts: string[] } {
+    const scripts: string[] = [];
+    const versions = inContext(
+      {
+        reply: ({ args }) => {
+          scripts.push(
+            ...args.map((arg) => path.basename(arg)).filter((arg) => /\.py$/u.test(arg)),
+          );
+          return '{}';
+        },
+      },
+      (context) => installedVersions(context, [{ identity }]),
     );
+    return { versions, scripts };
+  }
 
-    expect(versions).toEqual({});
+  it('asks for nothing when no finding is unlisted', () => {
+    expect(scriptsFor('unused:x')).toEqual({ versions: {}, scripts: [] });
+  });
+
+  it('asks the distribution script about an unlisted name', () => {
+    expect(scriptsFor('unlisted:x')).toEqual({
+      versions: {},
+      scripts: ['distribution_versions.py'],
+    });
   });
 });
 

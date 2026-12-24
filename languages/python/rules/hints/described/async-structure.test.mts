@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { describeRuleFinding } from '../../typed/rule-hint-views.mts';
-import { allowedForm } from './allowed-form.mts';
+import { allowedForm } from './test-support/allowed-form.mts';
 
 const pending = (end: string) =>
   `${end}, but the tasks still pending keep running: nothing cancels, awaits or hands them on`;
