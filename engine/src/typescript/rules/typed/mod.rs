@@ -37,6 +37,7 @@ use super::domain;
 use super::dual_writes;
 use super::empty_lists;
 use super::entity_versions;
+use super::equal_forms;
 use super::forwarding;
 use super::handlers;
 use super::io_loops;
@@ -94,6 +95,8 @@ pub const TYPED: &[(&str, Rule)] =
     ("no-falsy-default", defaults::no_falsy_default::check),
     ("no-forwarding-method-alias", forwarding::no_forwarding_method_alias::check),
     ("no-forwarding-wrapper", forwarding::no_forwarding_wrapper::check),
+    (equal_forms::FULL_LIST, equal_forms::no_full_list_for_early_answer),
+    (equal_forms::KEY_LIST, equal_forms::no_key_list_lookup),
     ("no-in-presence-check", presence_rules::no_in_presence_check::check),
     ("no-local-time-zone", time_zones::no_local_time_zone::check),
     ("no-loaded-rows-saved-back", saved_rows::no_loaded_rows_saved_back::check),
