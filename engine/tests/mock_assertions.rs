@@ -86,3 +86,34 @@ fn a_name_that_is_real_in_one_nested_class_is_silent() {
                 @Test void other() { run();";
     assert_eq!(reported("nested", body), 0);
 }
+
+#[test]
+fn anything_the_rule_does_not_understand_silences_the_test() {
+    for (case, last) in [
+        ("helper", "checkTotal(service);"),
+        (
+            "condition",
+            "if (service.n() != 3) throw new AssertionError();",
+        ),
+        ("bdd", "then(service.n()).isEqualTo(3);"),
+        (
+            "argument",
+            "assertEquals(\"v\", repository.get(service.key()));",
+        ),
+        (
+            "produced-stub",
+            "when(this.repository.exists(7)).thenReturn(service.n());",
+        ),
+        (
+            "message",
+            "assertEquals(MESSAGE, repository.name(), service.name());",
+        ),
+        ("handed", "stub(repository, 3);"),
+    ] {
+        let body = format!("assertFalse(repository.exists(7));\n{last}");
+        assert_eq!(reported(case, &body), 0, "{case}");
+    }
+    let resource =
+        "try (Repository repository = service.open()) {\n  assertNull(repository.name());\n}";
+    assert_eq!(reported("resource", resource), 0);
+}

@@ -29,10 +29,15 @@ fn literal(value: &str) -> bool {
 }
 
 impl<'a> Source<'a> {
-    fn scope(&self, body: Node<'a>, fields: &HashMap<&'a str, bool>) -> Scope<'a> {
+    fn scope(
+        &self,
+        body: Node<'a>,
+        fields: &HashMap<&'a str, bool>,
+        parameters: &[&'a str],
+    ) -> Scope<'a> {
         let mut mocks = fields.clone();
         let mut locals = HashMap::new();
-        let mut unsure = Vec::new();
+        let mut unsure = parameters.to_vec();
         Self::walk(body, 0, &mut |node| match node.kind() {
             "assignment_expression" => unsure.push(self.field(node, "left")),
             "lambda_expression" => {
@@ -40,6 +45,9 @@ impl<'a> Source<'a> {
                     let names = std::iter::once(given).chain(children(given));
                     unsure.extend(names.map(|name| self.of(name)));
                 }
+            }
+            "formal_parameter" | "resource" | "enhanced_for_statement" => {
+                unsure.push(self.field(node, "name"));
             }
             "local_variable_declaration" => {
                 self.declare(node, &mut mocks);
@@ -70,18 +78,21 @@ impl<'a> Source<'a> {
         }
         let object = self.field(node, "object");
         let mock = object.strip_prefix("this.").unwrap_or(object);
+        let fixed = self.arguments(node).into_iter().all(|one| self.inert(one));
         scope
             .mocks
             .get(mock)
             .copied()
             .unwrap_or(false)
-            .then(|| Call {
+            .then_some(())
+            .filter(|()| fixed)
+            .map(|()| Call {
                 mock,
                 method: self.field(node, "name"),
             })
     }
 
-    fn constant(&self, node: Node) -> bool {
+    pub(super) fn constant(&self, node: Node) -> bool {
         let text = self.of(node);
         let name = text.rsplit('.').next().unwrap_or(text);
         node.kind().ends_with("_literal")
@@ -92,7 +103,7 @@ impl<'a> Source<'a> {
     }
 
     fn operands(&self, call: Node<'a>) -> Option<Operands<'a>> {
-        let mut given = self.arguments(call);
+        let given = self.arguments(call);
         let name = self.field(call, "name");
         let plain = |values| Operands {
             values,
@@ -105,9 +116,7 @@ impl<'a> Source<'a> {
             return Some(plain(vec![given[at]]));
         }
         if TWO_VALUES.contains(&name) && given.len() >= 2 {
-            let message = given.len() >= 3 && given[0].kind() == "string_literal";
-            let pair = given.split_off(usize::from(message));
-            return Some(plain(vec![pair[0], pair[1]]));
+            return Some(plain(given));
         }
         let mut subject = call.child_by_field_name("object")?;
         while self.field(subject, "name") != "assertThat" {
@@ -188,15 +197,25 @@ impl<'a> Source<'a> {
     pub(super) fn method(
         &self,
         body: Node<'a>,
+        parameters: &[&'a str],
         fields: &HashMap<&'a str, bool>,
         stubs: &Stubs<'a>,
+        injected: &[&'a str],
     ) -> Option<(usize, &'a str)> {
-        let scope = self.scope(body, fields);
+        let scope = self.scope(body, fields, parameters);
+        let built: Vec<&str> = scope
+            .locals
+            .iter()
+            .filter(|(_, value)| value.kind() == "object_creation_expression")
+            .map(|(name, _)| *name)
+            .chain(injected.iter().copied())
+            .collect();
         let own = self.own_calls(body, &scope);
         let mut first = None;
         let mut meaningful = false;
         let mut consumed = HashSet::new();
         let mut others = Vec::new();
+        let mut checked = HashSet::new();
         Self::walk(body, 0, &mut |node| {
             if node.kind() != "method_invocation" {
                 return;
@@ -204,20 +223,28 @@ impl<'a> Source<'a> {
             let name = self.field(node, "name");
             if let Some(operands) = self.operands(node) {
                 consumed.extend(operands.subject);
+                checked.insert(node.id());
                 match self.vacuous(&operands, &scope, stubs) {
                     Some(mock) => {
                         first.get_or_insert((node.start_position().row + 1, mock));
                     }
                     None => meaningful = true,
                 }
+            } else if name == "verify" && self.confirms_itself(node, &own) {
+                checked.extend(parent(node).map(|outer| outer.id()));
             } else if name != "assertAll"
                 && OTHER_CHECKS.iter().any(|check| name.starts_with(check))
-                && !(name == "verify" && self.confirms_itself(node, &own))
             {
                 others.push(node.id());
             }
         });
         let unread = others.iter().any(|id| !consumed.contains(id));
-        first.filter(|_| !meaningful && !unread)
+        let owned = scope
+            .mocks
+            .iter()
+            .filter_map(|(name, mock)| mock.then_some(*name))
+            .chain(built)
+            .collect();
+        first.filter(|_| !meaningful && !unread && self.understood(body, &owned, &checked))
     }
 }

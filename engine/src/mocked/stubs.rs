@@ -1,6 +1,10 @@
 use super::file::{Source, Stubs};
 use tree_sitter::Node;
 
+fn bare(name: &str) -> &str {
+    name.strip_prefix("this.").unwrap_or(name)
+}
+
 impl<'a> Source<'a> {
     pub(super) fn stubs(&self, root: Node<'a>) -> Stubs<'a> {
         let mut found = Stubs::new();
@@ -23,7 +27,7 @@ impl<'a> Source<'a> {
             {
                 let values = self.arguments(node).into_iter().map(|one| self.of(one));
                 found
-                    .entry((self.field(*call, "object"), self.field(*call, "name")))
+                    .entry((bare(self.field(*call, "object")), self.field(*call, "name")))
                     .or_default()
                     .extend(values);
             }
@@ -34,7 +38,7 @@ impl<'a> Source<'a> {
             {
                 let values = self.arguments(before).into_iter().map(|one| self.of(one));
                 found
-                    .entry((self.of(*mock), name))
+                    .entry((bare(self.of(*mock)), name))
                     .or_default()
                     .extend(values);
             }

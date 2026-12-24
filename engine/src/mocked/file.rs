@@ -1,7 +1,10 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use tree_sitter::{Node, Parser};
 
-const UNKNOWN_ANSWERS: [&str; 9] = [
+const UNKNOWN_ANSWERS: [&str; 12] = [
+    ".then(",
+    ".will(",
+    ".given(",
     "thenAnswer",
     "doAnswer",
     "willAnswer",
@@ -110,8 +113,21 @@ pub fn asserted_mocks(text: &str) -> Vec<(usize, String)> {
     let mut methods = Vec::new();
     let mut assigned = Vec::new();
     let mut inherited = false;
+    let mut injected = Vec::new();
     Source::walk(tree.root_node(), 0, &mut |node| match node.kind() {
         "field_declaration" => {
+            if source
+                .marks(node)
+                .iter()
+                .any(|(name, _)| *name == "InjectMocks")
+            {
+                injected.extend(
+                    children(node)
+                        .into_iter()
+                        .filter(|part| part.kind() == "variable_declarator")
+                        .map(|part| source.field(part, "name")),
+                );
+            }
             let mut declared = HashMap::new();
             source.declare(node, &mut declared);
             for (name, mock) in declared {
@@ -135,6 +151,13 @@ pub fn asserted_mocks(text: &str) -> Vec<(usize, String)> {
         }
     }
     let stubs = source.stubs(tree.root_node());
+    let mocked: HashSet<&str> = fields
+        .iter()
+        .filter_map(|(name, mock)| mock.then_some(*name))
+        .collect();
+    if source.hands_out(tree.root_node(), &mocked) {
+        return Vec::new();
+    }
     let mut found = Vec::new();
     for method in methods {
         let test = source
@@ -142,7 +165,14 @@ pub fn asserted_mocks(text: &str) -> Vec<(usize, String)> {
             .iter()
             .any(|(name, _)| name.ends_with("Test"));
         if let Some(body) = method.child_by_field_name("body").filter(|_| test) {
-            found.extend(source.method(body, &fields, &stubs));
+            let parameters: Vec<&str> = method
+                .child_by_field_name("parameters")
+                .map(children)
+                .unwrap_or_default()
+                .into_iter()
+                .map(|one| source.field(one, "name"))
+                .collect();
+            found.extend(source.method(body, &parameters, &fields, &stubs, &injected));
         }
     }
     found

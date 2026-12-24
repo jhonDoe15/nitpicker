@@ -1,5 +1,6 @@
 mod command;
 mod file;
+mod inert;
 mod judge;
 mod stubs;
 
