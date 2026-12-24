@@ -74,23 +74,28 @@ function keepsStateProps([
   return merged || (options !== undefined && !isNothing(options) && comparesItself(options));
 }
 
+function isConstOf(variable: TSESLint.Scope.Variable, owner: FunctionNode): boolean {
+  const [definition, ...others] = variable.defs;
+  return (
+    others.length === 0 &&
+    variable.scope.variableScope.block === owner &&
+    definition?.type === TSESLint.Scope.DefinitionType.Variable &&
+    definition.parent.kind === 'const'
+  );
+}
+
 function ownConstant(
   { sourceCode }: Source,
   node: TSESTree.Node,
   owner: FunctionNode,
 ): TSESTree.Node {
-  if (node.type !== AST_NODE_TYPES.Identifier) {
+  const variable =
+    node.type === AST_NODE_TYPES.Identifier ? variableNamed(sourceCode, node) : undefined;
+  if (variable === undefined || !isConstOf(variable, owner)) {
     return node;
   }
-  const variable = variableNamed(sourceCode, node);
-  const [definition, ...others] = variable?.defs ?? [];
-  const isOwnConstant =
-    others.length === 0 &&
-    variable?.scope.variableScope.block === owner &&
-    definition?.type === TSESLint.Scope.DefinitionType.Variable &&
-    definition.parent.kind === 'const' &&
-    definition.node.id.type === AST_NODE_TYPES.Identifier;
-  return isOwnConstant ? (definition.node.init ?? node) : node;
+  const declarator = variable.defs[0]?.node as TSESTree.VariableDeclarator;
+  return declarator.id.type === AST_NODE_TYPES.Identifier ? (declarator.init ?? node) : node;
 }
 
 function freshProperty(

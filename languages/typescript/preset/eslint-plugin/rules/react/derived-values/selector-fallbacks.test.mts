@@ -1,6 +1,6 @@
 import { reported, silent } from '../../collections/costly-forms/forms/marked-cases.mts';
 import { rule } from '../stores/react-no-unstable-selector-result.mts';
-import { createReactRuleTester } from '../test-support/tester.mts';
+import { createReactRuleTester, filename } from '../test-support/tester.mts';
 
 const tester = createReactRuleTester();
 const REDUX = `import { connect, useSelector } from 'react-redux';
@@ -92,3 +92,55 @@ export default connect(mapState, null, null, { pure: false })(Page);`,
     ),
   ],
 });
+
+const selector = (body: string) =>
+  `${REDUX}export const useIt = () => useSelector((state) => ${body});`;
+const connected = (picked: string, rest = '') => `${REDUX}declare const KEY: string;
+const mapState = (state) => ${picked};
+export default connect(mapState${rest})(View);`;
+const local = (body: string) => `${REDUX}const mapState = (state) => { ${body} };
+export default connect(mapState)(View);`;
+const flagged = (code: string) => ({ code, filename, errors: 1 });
+const quiet = (code: string) => ({ code, filename });
+
+tester.run('react-no-unstable-selector-result: how a key and a picked prop are written', rule, {
+  valid: [
+    quiet(selector('state[`fixed`] ?? []')),
+    quiet(selector('globalThing || []')),
+    quiet(selector('state[window] ?? []')),
+    quiet(`${REDUX}declare const KEY: string;
+export const useIt = () => useSelector((state) => state[KEY] ?? []);`),
+    quiet(selector('{ const a = a; return a ?? []; }')),
+    quiet(selector('(state.a ? 1 : 2) ?? []')),
+    quiet(selector('(state.byId[state.id] ?? state.other) ?? []')),
+    quiet(connected('({ [state.key]: state.list.filter(Boolean) })')),
+    quiet(connected('({ 1: [], ...state.rest, get size() { return 1; } })')),
+    quiet(connected('({ rows: state.rows.filter(Boolean) })', ', null, mergeProps')),
+    quiet(connected('({ rows: state.rows })')),
+    quiet(connected('({ rows: window })')),
+    quiet(connected('state.rows')),
+    quiet(`${REDUX}export default connect(unknownPicker)(View);`),
+    quiet(local('declare const rows: Row[]; return { rows };')),
+  ],
+  invalid: [
+    flagged(selector('(state.a && state[state.id]) ?? []')),
+    flagged(connected("({ 'a-b': state.rows.filter(Boolean) })")),
+    flagged(connected('(state.on && { rows: state.rows.filter(Boolean) })')),
+    flagged(connected('(state.on ? { rows: state.rows.filter(Boolean) } : {})')),
+    flagged(local('const rows = state.rows.filter(Boolean); return { a: rows, b: rows };')),
+  ],
+});
+
+tester.run('react-no-unstable-selector-result: a key held in a local constant', rule, {
+  valid: [quiet(selector("{ const key = 'a'; return state[key] ?? []; }"))],
+  invalid: [],
+});
+
+tester.run(
+  'react-no-unstable-selector-result: a picked prop read from a destructured constant',
+  rule,
+  {
+    valid: [quiet(local('const { rows } = state; return { rows };'))],
+    invalid: [],
+  },
+);

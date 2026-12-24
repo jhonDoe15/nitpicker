@@ -32,17 +32,21 @@ export function handlerFacts(context: Context, calls: readonly TSESTree.CallExpr
   } satisfies HandlerFacts;
 }
 
+function isWrapper(node: TSESTree.Node): boolean {
+  return (
+    node.type === AST_NODE_TYPES.CallExpression &&
+    node.callee.type === AST_NODE_TYPES.Identifier &&
+    WRAPPERS.has(node.callee.name)
+  );
+}
+
 function nameOfFunction(fn: FunctionNode): string {
   if (fn.type === AST_NODE_TYPES.FunctionDeclaration) {
-    return fn.id?.name ?? '';
+    return String(fn.id?.name);
   }
   let holder: TSESTree.Node = fn.parent;
-  while (
-    holder.type === AST_NODE_TYPES.CallExpression &&
-    holder.callee.type === AST_NODE_TYPES.Identifier &&
-    WRAPPERS.has(holder.callee.name)
-  ) {
-    holder = holder.parent;
+  while (isWrapper(holder)) {
+    holder = holder.parent as TSESTree.Node;
   }
   return holder.type === AST_NODE_TYPES.VariableDeclarator &&
     holder.id.type === AST_NODE_TYPES.Identifier

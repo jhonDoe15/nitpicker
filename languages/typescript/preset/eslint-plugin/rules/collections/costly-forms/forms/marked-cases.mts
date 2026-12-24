@@ -7,8 +7,8 @@ const MARK = '«';
 const filename = '/repo/src/main/features/orders/orders.ts';
 
 function placeOf(code: string, index: number): Place {
-  const before = code.slice(0, index).split('\n');
-  return { line: before.length, column: (before.at(-1) ?? '').length + 1 };
+  const before = code.slice(0, index);
+  return { line: before.split('\n').length, column: index - before.lastIndexOf('\n') };
 }
 
 function places(marked: string): Place[] {

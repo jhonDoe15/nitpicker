@@ -13,8 +13,12 @@ import { repeaterOf } from '../repeats/loops.mts';
 
 export type PerItem = { readonly method: string; readonly formatter: string };
 
-const NUMBER_OR_DATE = 'toLocaleString';
-const DATE_METHODS = new Set(['toLocaleDateString', 'toLocaleTimeString']);
+const DATE_METHODS = new Set<string | undefined>(['toLocaleDateString', 'toLocaleTimeString']);
+const LOCALE_METHODS = new Set<string | undefined>([
+  'toLocaleString',
+  'localeCompare',
+  ...DATE_METHODS,
+]);
 const DATE_OPTIONS = new Set([
   'dateStyle',
   'timeStyle',
@@ -96,23 +100,30 @@ function formatterOf(method: string, options: TSESTree.ObjectExpression): string
   return date || DATE_METHODS.has(method) ? 'Intl.DateTimeFormat' : 'Intl.NumberFormat';
 }
 
-function dependsOnItem(context: Context, locale: TSESTree.Node, repeater: TSESTree.Node): boolean {
-  if (locale.type === AST_NODE_TYPES.Literal) {
-    return false;
-  }
-  if (locale.type === AST_NODE_TYPES.ArrayExpression) {
-    return locale.elements.some(
-      (element) => element === null || dependsOnItem(context, element, repeater),
-    );
-  }
-  if (locale.type === AST_NODE_TYPES.MemberExpression && !locale.computed) {
-    return dependsOnItem(context, locale.object, repeater);
-  }
-  if (locale.type !== AST_NODE_TYPES.Identifier) {
-    return true;
-  }
-  const declared = findVariable(context, locale, locale.name)?.defs.at(0)?.name;
+function isDeclaredIn(
+  context: Context,
+  name: TSESTree.Identifier,
+  repeater: TSESTree.Node,
+): boolean {
+  const declared = findVariable(context, name, name.name)?.defs.at(0)?.name;
   return declared !== undefined && ancestorsOf(declared).includes(repeater);
+}
+
+function dependsOnItem(context: Context, locale: TSESTree.Node, repeater: TSESTree.Node): boolean {
+  switch (locale.type) {
+    case AST_NODE_TYPES.Literal:
+      return false;
+    case AST_NODE_TYPES.ArrayExpression:
+      return locale.elements.some(
+        (element) => element === null || dependsOnItem(context, element, repeater),
+      );
+    case AST_NODE_TYPES.MemberExpression:
+      return locale.computed || dependsOnItem(context, locale.object, repeater);
+    case AST_NODE_TYPES.Identifier:
+      return isDeclaredIn(context, locale, repeater);
+    default:
+      return true;
+  }
 }
 
 function runsAgain(context: Context, entry: TSESTree.Node): boolean {
@@ -120,29 +131,38 @@ function runsAgain(context: Context, entry: TSESTree.Node): boolean {
   return owner !== undefined && !isStartupFunction(context, owner);
 }
 
+function localeMethod(callee: TSESTree.Node): string | undefined {
+  if (callee.type !== AST_NODE_TYPES.MemberExpression || callee.computed) {
+    return undefined;
+  }
+  const method = memberName(callee);
+  return LOCALE_METHODS.has(method) ? method : undefined;
+}
+
+function sameForEveryItem(
+  context: Context,
+  call: TSESTree.CallExpression,
+  locale: TSESTree.Node,
+): boolean {
+  const repeater = repeaterOf(context, call);
+  return (
+    repeater !== undefined &&
+    !dependsOnItem(context, locale, repeater.scope) &&
+    runsAgain(context, repeater.entry)
+  );
+}
+
 export function localePerItem(
   context: Context,
   call: TSESTree.CallExpression,
 ): PerItem | undefined {
-  const { callee } = call;
-  if (callee.type !== AST_NODE_TYPES.MemberExpression || callee.computed) {
-    return undefined;
-  }
-  const method = memberName(callee) ?? '';
-  if (method !== NUMBER_OR_DATE && method !== 'localeCompare' && !DATE_METHODS.has(method)) {
+  const method = localeMethod(call.callee);
+  if (method === undefined) {
     return undefined;
   }
   const options = optionsOf(context, call, method);
   const locale = call.arguments[method === 'localeCompare' ? 1 : 0];
-  const repeater = options === undefined ? undefined : repeaterOf(context, call);
-  if (
-    options === undefined ||
-    locale === undefined ||
-    locale.type === AST_NODE_TYPES.SpreadElement ||
-    repeater === undefined ||
-    dependsOnItem(context, locale, repeater.scope) ||
-    !runsAgain(context, repeater.entry)
-  ) {
+  if (options === undefined || locale === undefined || !sameForEveryItem(context, call, locale)) {
     return undefined;
   }
   return { method, formatter: formatterOf(method, options) };

@@ -72,7 +72,7 @@ function rolesOf(types: FrameworkTypes, type: TSESTree.TypeNode | undefined): Ro
 function returnedFrom(fn: FunctionNode): FunctionNode | undefined {
   const parent = fn.parent;
   if (parent.type === AST_NODE_TYPES.ArrowFunctionExpression) {
-    return parent.body === fn ? parent : undefined;
+    return parent;
   }
   if (parent.type !== AST_NODE_TYPES.ReturnStatement) {
     return undefined;
@@ -91,21 +91,22 @@ function returnedFrom(fn: FunctionNode): FunctionNode | undefined {
   return undefined;
 }
 
+function wrappingType(parent: TSESTree.Node): TSESTree.TypeNode | undefined {
+  return parent.type === AST_NODE_TYPES.TSSatisfiesExpression ||
+    parent.type === AST_NODE_TYPES.TSAsExpression
+    ? parent.typeAnnotation
+    : undefined;
+}
+
 function declaredType(fn: FunctionNode): TSESTree.TypeNode | undefined {
   const parent = fn.parent;
-  if (
-    parent.type === AST_NODE_TYPES.TSSatisfiesExpression ||
-    parent.type === AST_NODE_TYPES.TSAsExpression
-  ) {
-    return parent.typeAnnotation;
-  }
   if (parent.type === AST_NODE_TYPES.VariableDeclarator) {
     return parent.id.typeAnnotation?.typeAnnotation;
   }
   if (parent.type === AST_NODE_TYPES.PropertyDefinition) {
     return parent.typeAnnotation?.typeAnnotation;
   }
-  return returnedFrom(fn)?.returnType?.typeAnnotation;
+  return wrappingType(parent) ?? returnedFrom(fn)?.returnType?.typeAnnotation;
 }
 
 export function isTypedHandler(types: FrameworkTypes, fn: FunctionNode): boolean {

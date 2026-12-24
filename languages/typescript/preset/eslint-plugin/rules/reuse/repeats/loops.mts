@@ -8,7 +8,9 @@ import { isShortCount, isShortList } from './short-lists.mts';
 
 export type Repeater = { readonly scope: TSESTree.Node; readonly entry: TSESTree.Node };
 
-const ITERATIONS = new Set([
+const ELEMENT_METHODS = new Set<string | undefined>([
+  'sort',
+  'toSorted',
   'map',
   'flatMap',
   'forEach',
@@ -22,7 +24,7 @@ const ITERATIONS = new Set([
   'findLast',
   'findLastIndex',
 ]);
-const SORTS = new Set(['sort', 'toSorted']);
+const SORTS = new Set<string | undefined>(['sort', 'toSorted']);
 const LOOPS = new Set<string>([
   AST_NODE_TYPES.ForStatement,
   AST_NODE_TYPES.ForOfStatement,
@@ -32,6 +34,15 @@ const LOOPS = new Set<string>([
 ]);
 const LEAVES = new Set<string>([AST_NODE_TYPES.ReturnStatement, AST_NODE_TYPES.ThrowStatement]);
 
+function isArrayFrom(member: TSESTree.MemberExpression): boolean {
+  const { object } = member;
+  return (
+    memberName(member) === 'from' &&
+    object.type === AST_NODE_TYPES.Identifier &&
+    object.name === 'Array'
+  );
+}
+
 function iteratedBy(context: Context, fn: FunctionNode): boolean {
   const call = fn.parent;
   if (
@@ -40,26 +51,33 @@ function iteratedBy(context: Context, fn: FunctionNode): boolean {
   ) {
     return false;
   }
-  const method = memberName(call.callee) ?? '';
   const [first, second] = call.arguments;
-  const { object } = call.callee;
-  if (method === 'from' && object.type === AST_NODE_TYPES.Identifier && object.name === 'Array') {
+  if (isArrayFrom(call.callee)) {
     return second === fn && !isShortList(context, call);
   }
   return (
-    first === fn && (SORTS.has(method) || ITERATIONS.has(method)) && !isShortList(context, object)
+    first === fn &&
+    ELEMENT_METHODS.has(memberName(call.callee)) &&
+    !isShortList(context, call.callee.object)
+  );
+}
+
+function isSortedWith(
+  call: TSESTree.Node | undefined,
+  comparator: TSESTree.Node,
+): call is TSESTree.CallExpression {
+  return (
+    call?.type === AST_NODE_TYPES.CallExpression &&
+    call.callee.type === AST_NODE_TYPES.MemberExpression &&
+    SORTS.has(memberName(call.callee)) &&
+    call.arguments[0] === comparator
   );
 }
 
 function sortOf(context: Context, fn: FunctionNode): TSESTree.Node | undefined {
   for (const { identifier } of boundVariable(context, fn)?.references ?? []) {
     const call = identifier.parent;
-    if (
-      call?.type === AST_NODE_TYPES.CallExpression &&
-      call.callee.type === AST_NODE_TYPES.MemberExpression &&
-      SORTS.has(memberName(call.callee) ?? '') &&
-      call.arguments[0] === identifier
-    ) {
+    if (isSortedWith(call, identifier as TSESTree.Node)) {
       return call;
     }
   }

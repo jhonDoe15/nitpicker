@@ -69,6 +69,17 @@ function isGetByKey(sourceCode: SourceCode, call: TSESTree.CallExpression): bool
   );
 }
 
+function isKeyedMember(
+  sourceCode: SourceCode,
+  member: TSESTree.MemberExpression,
+  seen: Set<TSESTree.Node>,
+): boolean {
+  return (
+    (member.computed && isChangingKey(sourceCode, member.property)) ||
+    isLookupByKey(sourceCode, member.object, seen)
+  );
+}
+
 function isLookupByKey(
   sourceCode: SourceCode,
   node: TSESTree.Node,
@@ -81,10 +92,7 @@ function isLookupByKey(
   seen.add(plain);
   switch (plain.type) {
     case AST_NODE_TYPES.MemberExpression:
-      return (
-        (plain.computed && isChangingKey(sourceCode, plain.property)) ||
-        isLookupByKey(sourceCode, plain.object, seen)
-      );
+      return isKeyedMember(sourceCode, plain, seen);
     case AST_NODE_TYPES.CallExpression:
       return isGetByKey(sourceCode, plain);
     case AST_NODE_TYPES.LogicalExpression:
@@ -108,26 +116,36 @@ function calledName(callee: TSESTree.Node): string {
     : '';
 }
 
+function declaredValue(sourceCode: SourceCode, name: TSESTree.Identifier): TSESTree.Node[] {
+  const definition = variableNamed(sourceCode, name)?.defs.at(0);
+  return definition?.type === TSESLint.Scope.DefinitionType.Variable &&
+    definition.node.init !== null
+    ? [definition.node.init]
+    : [];
+}
+
+function operands(node: TSESTree.Node): TSESTree.Node[] {
+  switch (node.type) {
+    case AST_NODE_TYPES.LogicalExpression:
+    case AST_NODE_TYPES.BinaryExpression:
+      return [node.left, node.right];
+    case AST_NODE_TYPES.UnaryExpression:
+      return [node.argument];
+    default:
+      return [];
+  }
+}
+
 function hookSources(sourceCode: SourceCode, node: TSESTree.Node): TSESTree.Node[] {
   switch (node.type) {
     case AST_NODE_TYPES.MemberExpression:
       return [node.object];
     case AST_NODE_TYPES.CallExpression:
       return node.callee.type === AST_NODE_TYPES.MemberExpression ? [node.callee.object] : [];
-    case AST_NODE_TYPES.LogicalExpression:
-    case AST_NODE_TYPES.BinaryExpression:
-      return [node.left, node.right];
-    case AST_NODE_TYPES.UnaryExpression:
-      return [node.argument];
-    case AST_NODE_TYPES.Identifier: {
-      const definition = variableNamed(sourceCode, node)?.defs.at(0);
-      return definition?.type === TSESLint.Scope.DefinitionType.Variable &&
-        definition.node.init !== null
-        ? [definition.node.init]
-        : [];
-    }
+    case AST_NODE_TYPES.Identifier:
+      return declaredValue(sourceCode, node);
     default:
-      return [];
+      return operands(node);
   }
 }
 

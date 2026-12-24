@@ -31,24 +31,24 @@ const LIBRARY_FUNCTIONS: ReadonlyMap<string, string> = new Map([
 ]);
 const DEFAULT_TEMPLATES = new Set(['lodash/template', 'lodash.template', 'lodash-es/template']);
 
+function templateImport(module: string, specifier: TSESTree.ImportClause): string | undefined {
+  if (specifier.type === AST_NODE_TYPES.ImportDefaultSpecifier) {
+    return DEFAULT_TEMPLATES.has(module) ? '_.template' : undefined;
+  }
+  return specifier.type === AST_NODE_TYPES.ImportSpecifier &&
+    specifier.imported.type === AST_NODE_TYPES.Identifier
+    ? LIBRARY_FUNCTIONS.get(`${module}.${specifier.imported.name}`)
+    : undefined;
+}
+
 function templatesOf(program: TSESTree.Program): Map<string, string> {
   const found = new Map<string, string>();
   for (const statement of program.body) {
     if (statement.type !== AST_NODE_TYPES.ImportDeclaration) {
       continue;
     }
-    const module = statement.source.value;
     for (const specifier of statement.specifiers) {
-      const named =
-        specifier.type === AST_NODE_TYPES.ImportSpecifier &&
-        specifier.imported.type === AST_NODE_TYPES.Identifier
-          ? LIBRARY_FUNCTIONS.get(`${module}.${specifier.imported.name}`)
-          : undefined;
-      const whole =
-        specifier.type === AST_NODE_TYPES.ImportDefaultSpecifier && DEFAULT_TEMPLATES.has(module)
-          ? '_.template'
-          : undefined;
-      const type = named ?? whole;
+      const type = templateImport(statement.source.value, specifier);
       if (type !== undefined) {
         found.set(specifier.local.name, type);
       }
@@ -81,31 +81,45 @@ function ownerOf(context: Context, callee: TSESTree.Node, names: ReadonlySet<str
   return scope === undefined || scope === 'module' || scope === 'global';
 }
 
+function calledTemplate(
+  context: Context,
+  libraries: Libraries,
+  callee: TSESTree.Identifier,
+): string | undefined {
+  if (ownerOf(context, callee, libraries.markdown.namespaces)) {
+    return 'MarkdownIt';
+  }
+  return ownerOf(context, callee, new Set(libraries.templates.keys()))
+    ? libraries.templates.get(callee.name)
+    : undefined;
+}
+
+function memberTemplate(
+  context: Context,
+  libraries: Libraries,
+  callee: TSESTree.MemberExpression,
+): string | undefined {
+  const method = memberName(callee);
+  const known = [
+    ['compile', libraries.handlebars, 'Handlebars.compile'],
+    ['compile', libraries.ejs, 'ejs.compile'],
+    ['template', libraries.lodash, '_.template'],
+  ] as const;
+  return known.find(
+    ([name, bindings]) => method === name && ownerOf(context, callee.object, bindings.namespaces),
+  )?.[2];
+}
+
 function templateType(context: Context, libraries: Libraries, node: Call): string | undefined {
   const { callee } = node;
   if (node.type === AST_NODE_TYPES.NewExpression) {
     return ownerOf(context, callee, libraries.markdown.namespaces) ? 'MarkdownIt' : undefined;
   }
   if (callee.type === AST_NODE_TYPES.Identifier) {
-    if (ownerOf(context, callee, libraries.markdown.namespaces)) {
-      return 'MarkdownIt';
-    }
-    return ownerOf(context, callee, new Set(libraries.templates.keys()))
-      ? libraries.templates.get(callee.name)
-      : undefined;
+    return calledTemplate(context, libraries, callee);
   }
-  if (callee.type !== AST_NODE_TYPES.MemberExpression) {
-    return undefined;
-  }
-  const method = memberName(callee);
-  if (method === 'compile' && ownerOf(context, callee.object, libraries.handlebars.namespaces)) {
-    return 'Handlebars.compile';
-  }
-  if (method === 'compile' && ownerOf(context, callee.object, libraries.ejs.namespaces)) {
-    return 'ejs.compile';
-  }
-  return method === 'template' && ownerOf(context, callee.object, libraries.lodash.namespaces)
-    ? '_.template'
+  return callee.type === AST_NODE_TYPES.MemberExpression
+    ? memberTemplate(context, libraries, callee)
     : undefined;
 }
 
@@ -226,6 +240,19 @@ function runsOnMountOnly(fn: FunctionNode): boolean {
   );
 }
 
+function schemaPerCall(context: Context, zod: ReadonlySet<string>, node: Call): string | undefined {
+  const top = chainTop(node, PARSES);
+  const fixed =
+    parsedAtOnce(context, top) && perCall(context, node) && isFixedSchema(context, top, zod);
+  return fixed ? 'z.object' : undefined;
+}
+
+function isUsedAtOnce(context: Context, type: string, node: Call): boolean {
+  return type === 'MarkdownIt'
+    ? renderedAtOnce(context, node)
+    : isCalled(node) || everyUse(context, node, isCalled);
+}
+
 export function builtPerCall(
   context: Context,
   libraries: Libraries,
@@ -233,18 +260,11 @@ export function builtPerCall(
 ): string | undefined {
   const zod = zodNames(libraries.zod);
   if (isSchema(context, zod, node)) {
-    const top = chainTop(node, PARSES);
-    const fixed =
-      parsedAtOnce(context, top) && perCall(context, node) && isFixedSchema(context, top, zod);
-    return fixed ? 'z.object' : undefined;
+    return schemaPerCall(context, zod, node);
   }
   const type = templateType(context, libraries, node);
   if (type === undefined || !constantArguments(context, node) || !perCall(context, node)) {
     return undefined;
   }
-  const used =
-    type === 'MarkdownIt'
-      ? renderedAtOnce(context, node)
-      : isCalled(node) || everyUse(context, node, isCalled);
-  return used ? type : undefined;
+  return isUsedAtOnce(context, type, node) ? type : undefined;
 }

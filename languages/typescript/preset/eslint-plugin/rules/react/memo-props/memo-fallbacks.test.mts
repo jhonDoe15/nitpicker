@@ -59,3 +59,31 @@ tester.run('react-no-unstable-memo-props: fallbacks on what a hook returns', rul
     ),
   ]),
 });
+
+const rendered = (body: string) => ({ code: page(body), filename });
+const reportedOnce = (body: string) => ({ code: page(body), filename, errors: 1 });
+
+tester.run('react-no-unstable-memo-props: how a hook value reaches a fallback', rule, {
+  valid: [
+    rendered(
+      'const data = useData();\n  return <Row tags={data === undefined ? [] : data.tags} />;',
+    ),
+    rendered('const data = useData();\n  return <Row tags={!data ? [] : data.tags} />;'),
+    rendered('const data = api.items.useQuery();\n  return <Row tags={data.tags ?? []} />;'),
+  ],
+  invalid: [
+    reportedOnce('const data = useData();\n  return <Row tags={pick(data) ? data.tags : []} />;'),
+    reportedOnce('return <Row tags={(() => id)() ?? []} />;'),
+    reportedOnce('const a = a;\n  return <Row tags={a ?? []} />;'),
+    reportedOnce('return <Row tags={pick(id) ?? []} />;'),
+    reportedOnce('return <Row tags={window ?? []} />;'),
+    reportedOnce('return <Row tags={Object.fromEntries(byId)} />;'),
+  ],
+});
+
+tester.run('react-no-unstable-memo-props: a guard of two conditions', rule, {
+  valid: [
+    rendered('const data = useData();\n  return <Row tags={data && data.ok ? data.tags : []} />;'),
+  ],
+  invalid: [],
+});

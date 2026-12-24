@@ -31,6 +31,12 @@ const FIXED_GLOBALS = new Set([
   'Blob',
   'URL',
 ]);
+const TOP_SCOPES = new Set<string>(['module', 'global']);
+const FIXED_DEFINITIONS = new Set<string>([
+  DefinitionType.FunctionName,
+  DefinitionType.ClassName,
+  DefinitionType.TSEnumName,
+]);
 const CHANGING = new Set<string>([
   AST_NODE_TYPES.ThisExpression,
   AST_NODE_TYPES.Super,
@@ -72,6 +78,16 @@ function chainStart(node: TSESTree.Node): TSESTree.Node {
   return node.type === AST_NODE_TYPES.MemberExpression ? chainStart(node.object) : node;
 }
 
+function constantInit(
+  scan: Scan,
+  name: TSESTree.Identifier,
+): TSESTree.Expression | null | undefined {
+  const definition = findVariable(scan.context, name, name.name)?.defs.at(0);
+  return definition?.type === DefinitionType.Variable && definition.parent.kind === 'const'
+    ? definition.node.init
+    : undefined;
+}
+
 function isSchemaRoot(scan: Scan, callee: TSESTree.Node): boolean {
   const start = chainStart(callee);
   if (start.type !== AST_NODE_TYPES.Identifier) {
@@ -80,36 +96,30 @@ function isSchemaRoot(scan: Scan, callee: TSESTree.Node): boolean {
   if (scan.zod.has(start.name)) {
     return true;
   }
-  const definition = findVariable(scan.context, start, start.name)?.defs.at(0);
-  if (definition?.type !== DefinitionType.Variable || definition.parent.kind !== 'const') {
-    return false;
-  }
-  const { init } = definition.node;
-  if (init === null || scan.seen.has(init)) {
+  const init = constantInit(scan, start);
+  if (!init || scan.seen.has(init)) {
     return false;
   }
   scan.seen.add(init);
   return isSchemaRoot(scan, init);
 }
 
+function isFixedDefinition(definition: TSESLint.Scope.Definition): boolean {
+  return definition.type === DefinitionType.Variable
+    ? definition.parent.kind === 'const'
+    : FIXED_DEFINITIONS.has(definition.type);
+}
+
 function isFixedName(scan: Scan, node: TSESTree.Identifier): boolean {
   const variable = findVariable(scan.context, node, node.name);
   const definition = variable?.defs.at(0);
-  if (definition === undefined) {
+  if (variable === undefined || definition === undefined) {
     return FIXED_GLOBALS.has(node.name);
   }
   if (inside(scan.root, definition.name) || definition.type === DefinitionType.ImportBinding) {
     return true;
   }
-  const atTop = ['module', 'global'].includes(variable?.scope.type ?? '');
-  if (!atTop) {
-    return false;
-  }
-  return definition.type === DefinitionType.Variable
-    ? definition.parent.kind === 'const'
-    : definition.type === DefinitionType.FunctionName ||
-        definition.type === DefinitionType.ClassName ||
-        definition.type === DefinitionType.TSEnumName;
+  return TOP_SCOPES.has(variable.scope.type) && isFixedDefinition(definition);
 }
 
 function isDeferred(node: TSESTree.Node): boolean {
@@ -119,24 +129,25 @@ function isDeferred(node: TSESTree.Node): boolean {
   );
 }
 
+function changes(scan: Scan, node: TSESTree.Node): boolean {
+  return (
+    CHANGING.has(node.type) ||
+    (node.type === AST_NODE_TYPES.CallExpression && !isSchemaRoot(scan, node.callee))
+  );
+}
+
+function isTypeOnly(node: TSESTree.Node): boolean {
+  return node.type.startsWith('TS') && !TYPE_WRAPPERS.has(node.type);
+}
+
 function visit(scan: Scan, node: TSESTree.Node, deferred: boolean): boolean {
   if (node.type === AST_NODE_TYPES.Identifier) {
     return isName(node) || isFixedName(scan, node);
   }
-  if (node.type.startsWith('TS') && !TYPE_WRAPPERS.has(node.type)) {
+  if (isTypeOnly(node)) {
     return true;
   }
-  if (!deferred && CHANGING.has(node.type)) {
-    return false;
-  }
-  if (
-    !deferred &&
-    node.type === AST_NODE_TYPES.CallExpression &&
-    !isSchemaRoot(scan, node.callee)
-  ) {
-    return false;
-  }
-  if (node.type === AST_NODE_TYPES.ThisExpression) {
+  if (node.type === AST_NODE_TYPES.ThisExpression || (!deferred && changes(scan, node))) {
     return false;
   }
   const later = deferred || isDeferred(node);

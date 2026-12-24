@@ -3,8 +3,17 @@ import { resolveConstant, type SourceContext } from '../../analysis/constant-res
 import { memberName } from '../../security/security-values.mts';
 
 const SHORT = 20;
-const SAME_LENGTH = new Set(['keys', 'values', 'entries', 'fill', 'map', 'filter', 'reverse']);
-const OBJECT_LISTS = new Set(['keys', 'values', 'entries']);
+const SAME_LENGTH = new Set<string | undefined>([
+  'keys',
+  'values',
+  'entries',
+  'fill',
+  'map',
+  'filter',
+  'reverse',
+  'slice',
+]);
+const OBJECT_LISTS = new Set<string | undefined>(['keys', 'values', 'entries']);
 const ENDS_BELOW = new Set(['<', '<=']);
 const ENDS_ABOVE = new Set(['>', '>=']);
 
@@ -59,27 +68,49 @@ function isShortSlice(context: SourceContext, call: TSESTree.CallExpression): bo
   return start !== undefined && start >= 0 && end !== undefined && end - start <= SHORT;
 }
 
+function isShortEntries(context: SourceContext, node: TSESTree.Node | undefined): boolean {
+  const value = node === undefined ? undefined : resolveConstant(context, node);
+  return (
+    value?.type === AST_NODE_TYPES.ObjectExpression &&
+    value.properties.length <= SHORT &&
+    value.properties.every((entry) => entry.type === AST_NODE_TYPES.Property)
+  );
+}
+
+function isShortFrom(context: SourceContext, source: TSESTree.Node): boolean {
+  const length = propertyValue(source, 'length');
+  return length === undefined ? isShortList(context, source) : isShortNumber(context, length);
+}
+
 function isShortStatic(context: SourceContext, call: TSESTree.CallExpression): boolean | undefined {
   const { callee } = call;
   if (callee.type !== AST_NODE_TYPES.MemberExpression) {
     return undefined;
   }
-  const method = memberName(callee) ?? '';
+  const method = memberName(callee);
   const [first] = call.arguments;
   if (callee.object.type === AST_NODE_TYPES.Identifier && callee.object.name === 'Object') {
-    const value = first === undefined ? undefined : resolveConstant(context, first);
-    return (
-      OBJECT_LISTS.has(method) &&
-      value?.type === AST_NODE_TYPES.ObjectExpression &&
-      value.properties.length <= SHORT &&
-      value.properties.every((entry) => entry.type === AST_NODE_TYPES.Property)
-    );
+    return OBJECT_LISTS.has(method) && isShortEntries(context, first);
   }
-  if (method === 'from' && isArrayName(callee.object) && first !== undefined) {
-    const length = propertyValue(first, 'length');
-    return length === undefined ? isShortList(context, first) : isShortNumber(context, length);
+  return method === 'from' && isArrayName(callee.object) && first !== undefined
+    ? isShortFrom(context, first)
+    : undefined;
+}
+
+function isShortArray(context: SourceContext, args: TSESTree.CallExpressionArgument[]): boolean {
+  return args.length === 1 && isShortNumber(context, args[0]);
+}
+
+function keepsShort(context: SourceContext, call: TSESTree.CallExpression): boolean {
+  const { callee } = call;
+  if (callee.type !== AST_NODE_TYPES.MemberExpression) {
+    return false;
   }
-  return undefined;
+  const method = memberName(callee);
+  return (
+    (method === 'slice' && isShortSlice(context, call)) ||
+    (SAME_LENGTH.has(method) && isShortList(context, callee.object))
+  );
 }
 
 function isShortCall(context: SourceContext, call: TSESTree.CallExpression): boolean {
@@ -87,18 +118,9 @@ function isShortCall(context: SourceContext, call: TSESTree.CallExpression): boo
   if (known !== undefined) {
     return known;
   }
-  const { callee } = call;
-  if (isArrayName(callee)) {
-    return call.arguments.length === 1 && isShortNumber(context, call.arguments[0]);
-  }
-  if (callee.type !== AST_NODE_TYPES.MemberExpression) {
-    return false;
-  }
-  const method = memberName(callee) ?? '';
-  if (method === 'slice' && isShortSlice(context, call)) {
-    return true;
-  }
-  return (SAME_LENGTH.has(method) || method === 'slice') && isShortList(context, callee.object);
+  return isArrayName(call.callee)
+    ? isShortArray(context, call.arguments)
+    : keepsShort(context, call);
 }
 
 export function isShortList(context: SourceContext, list: TSESTree.Node): boolean {
@@ -107,24 +129,40 @@ export function isShortList(context: SourceContext, list: TSESTree.Node): boolea
     return lengthOf(context, value) <= SHORT;
   }
   if (value.type === AST_NODE_TYPES.NewExpression && isArrayName(value.callee)) {
-    return value.arguments.length === 1 && isShortNumber(context, value.arguments[0]);
+    return isShortArray(context, value.arguments);
   }
   return value.type === AST_NODE_TYPES.CallExpression && isShortCall(context, value);
 }
 
-export function isShortCount(context: SourceContext, loop: TSESTree.ForStatement): boolean {
-  const { init, test } = loop;
-  const [declarator] = init?.type === AST_NODE_TYPES.VariableDeclaration ? init.declarations : [];
+function firstDeclarator(
+  init: TSESTree.ForStatement['init'],
+): TSESTree.VariableDeclarator | undefined {
+  return init?.type === AST_NODE_TYPES.VariableDeclaration ? init.declarations[0] : undefined;
+}
+
+function boundsOf(
+  context: SourceContext,
+  { init, test }: TSESTree.ForStatement,
+): { readonly start: number; readonly end: number; readonly operator: string } | undefined {
+  const declarator = firstDeclarator(init);
   if (declarator === undefined || test?.type !== AST_NODE_TYPES.BinaryExpression) {
-    return false;
+    return undefined;
   }
   const start = numberOf(context, declarator.init ?? undefined);
   const end = numberOf(context, test.right);
-  if (start === undefined || end === undefined) {
+  return start === undefined || end === undefined
+    ? undefined
+    : { start, end, operator: test.operator };
+}
+
+export function isShortCount(context: SourceContext, loop: TSESTree.ForStatement): boolean {
+  const bounds = boundsOf(context, loop);
+  if (bounds === undefined) {
     return false;
   }
+  const { start, end, operator } = bounds;
   return (
-    (ENDS_BELOW.has(test.operator) && end - start <= SHORT) ||
-    (ENDS_ABOVE.has(test.operator) && start - end <= SHORT)
+    (ENDS_BELOW.has(operator) && end - start <= SHORT) ||
+    (ENDS_ABOVE.has(operator) && start - end <= SHORT)
   );
 }
