@@ -17,26 +17,39 @@ interface Lookup {
     fun get(key: String, fallback: String): String
 }
 
-fun giveUp(future: Future<String>): String =
-    try {
+fun giveUp(pool: ExecutorService, work: Callable<String>): String {
+    val future = pool.submit(work)
+    return try {
         future.get(1, TimeUnit.SECONDS)
     } catch (e: TimeoutException) {
         "late"
     }
+}
 
-fun cancelOnTimeout(future: Future<String>): String =
-    try {
+fun cancelOnTimeout(pool: ExecutorService, work: Callable<String>): String {
+    val future = pool.submit(work)
+    return try {
         future.get(1, TimeUnit.SECONDS)
     } catch (e: TimeoutException) {
         future.cancel(true)
         "late"
     }
+}
 
-fun rethrowToTheOwner(future: Future<String>): String =
-    try {
+fun rethrowToTheOwner(pool: ExecutorService, work: Callable<String>): String {
+    val future = pool.submit(work)
+    return try {
         future.get(1, TimeUnit.SECONDS)
     } catch (e: TimeoutException) {
         throw IllegalStateException(e)
+    }
+}
+
+fun waitForSomethingGiven(future: Future<String>): String =
+    try {
+        future.get(1, TimeUnit.SECONDS)
+    } catch (e: TimeoutException) {
+        "late"
     }
 
 fun shutDownLetsItFinish(pool: ExecutorService, work: Callable<String>): String {

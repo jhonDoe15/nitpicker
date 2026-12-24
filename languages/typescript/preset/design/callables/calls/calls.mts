@@ -75,20 +75,30 @@ function hasInstanceReceiver(site: Site): boolean {
   );
 }
 
-function callFact(scope: Scope, node: CallNode | TypeScript.PropertyAccessExpression, site: Site) {
+function receiverFacts(
+  scope: Scope,
+  node: CallNode | TypeScript.PropertyAccessExpression,
+  site: Site,
+): { receiver?: string; statement?: string } {
   const receiver = hasInstanceReceiver(site) ? calleeReceiver(scope, node) : undefined;
+  if (receiver === undefined) {
+    return {};
+  }
+  const statement = placeOf(node);
+  return statement === undefined ? { receiver } : { receiver, statement };
+}
+
+function callFact(scope: Scope, node: CallNode | TypeScript.PropertyAccessExpression, site: Site) {
   const isValue = ts.isCallExpression(node) || ts.isPropertyAccessExpression(node);
   const mutation = isValue ? mutationOfCall(scope, node) : undefined;
   const branch = branchesOf(scope, node);
-  const statement = receiver === undefined ? undefined : placeOf(node);
   return {
     target: site.id,
     line: callLine(node),
-    ...(receiver === undefined ? {} : { receiver }),
+    ...receiverFacts(scope, node, site),
     ...(isInFinally(node, scope.site.node) ? { cleanup: true } : {}),
     ...(branch.length === 0 ? {} : { branch }),
     ...(mutation === undefined ? {} : { mutation }),
-    ...(statement === undefined ? {} : { statement }),
   };
 }
 

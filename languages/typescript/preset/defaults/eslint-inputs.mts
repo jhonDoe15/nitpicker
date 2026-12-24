@@ -33,7 +33,10 @@ import {
   reactScopeConfigFor as untypedReactScopeConfigFor,
 } from '../eslint-config/react/react-scope.mts';
 import { testHonestyConfigFor as untypedTestHonestyConfigFor } from '../eslint-config/test-honesty/index.mts';
-import { setupFilesIn as untypedSetupFilesIn } from '../eslint-config/test-honesty/setup-files.mts';
+import {
+  setupFilesBesideTestsIn as untypedSetupFilesBesideTestsIn,
+  setupFilesIn as untypedSetupFilesIn,
+} from '../eslint-config/test-honesty/setup-files.mts';
 import { stubRestoresIn as untypedStubRestoresIn } from '../eslint-config/test-honesty/stub-restores.mts';
 import { mockClearingScopes as untypedMockClearingScopes } from '../eslint-config/test-honesty/mock-clearing/mock-clearing.mts';
 import { readDependencyNames as untypedReadDependencyNames } from '../eslint-config/scope-support.mts';
@@ -139,6 +142,8 @@ export const securityFactsFor: (
   isProductionFile: (file: string) => boolean,
 ) => SecurityFacts = untypedSecurityFactsFor;
 export const setupFilesIn: (projectRoot: string, runner: string) => string[] = untypedSetupFilesIn;
+export const setupFilesBesideTestsIn: (projectRoot: string, runner: string) => string[] =
+  untypedSetupFilesBesideTestsIn;
 export const policyTestRunner: (policy: PresetPolicy, projectRoot: string) => string =
   untypedPolicyTestRunner;
 export const withRunnerTestPaths: (layout: PresetLayout, projectRoot: string) => PresetLayout =
@@ -147,7 +152,7 @@ export const withRunnerTestPaths: (layout: PresetLayout, projectRoot: string) =>
 export { testRunnerLintConfig } from '../eslint-config/runner/runner-lint-config.mts';
 export { domProductionConfigFor } from '../test-environment/dom-code/dom-code.mts';
 export const stubRestoresIn: (projectRoot: string) => unknown[] = untypedStubRestoresIn;
-export const mockClearingScopes: (projectRoot: string) => string[] = untypedMockClearingScopes;
+export const mockClearingScopes: (projectRoot: string) => unknown[] = untypedMockClearingScopes;
 export const existingRoots: (projectRoot: string, roots: readonly string[]) => string[] =
   untypedExistingRoots;
 export const testEnvironmentsFromVariables: (variables: NodeJS.ProcessEnv) => TestEnvironments =
@@ -239,8 +244,9 @@ export function testHonestyConfigFor(
     readonly runner: string;
     readonly assertionFunctionNames: readonly string[];
     readonly setupFiles: readonly string[];
+    readonly setupFilesBesideTests: readonly string[];
     readonly stubRestores: readonly unknown[];
-    readonly mockClearingScopes: readonly string[];
+    readonly mockClearingScopes: readonly unknown[];
     readonly testRootsOnDisk: readonly string[];
   },
 ): Entry[] {

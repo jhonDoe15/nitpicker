@@ -16,6 +16,7 @@ import {
   declaredMocks,
   isSharedLevel,
   type Context,
+  type Options,
   type Shared,
 } from './declared-mocks.mts';
 import {
@@ -26,7 +27,9 @@ import {
   countRead,
   mockedModule,
   resetCallFor,
+  restoresEveryMock,
 } from './mock-sites.mts';
+import { keepsCalls } from './kept-calls.mts';
 
 type TestCall = { readonly call: TSESTree.CallExpression; readonly body: TSESTree.Node };
 type Clear = ClearedMock & { readonly node: TSESTree.Node };
@@ -42,6 +45,7 @@ type State = {
   readonly mockedSources: Map<string, string | undefined>;
   readonly imports: TSESTree.ImportDeclaration[];
   clearsAll: boolean;
+  restoresAll: boolean;
 };
 
 const SHARED_SETUP_HOOKS = new Set(['beforeEach', 'beforeAll']);
@@ -120,7 +124,7 @@ function enclosingTests({ context, tests }: State, node: TSESTree.Node): TestCal
 }
 
 function report(state: State, { variable, node, kind }: Shared): void {
-  const { context, reads, tests } = state;
+  const { context, reads, restoresAll, tests } = state;
   const references = variable.references.filter((reference) => !reference.init);
   if (references.some((reference) => reference.isWrite()) || state.cleared.has(variable.name)) {
     return;
@@ -135,6 +139,9 @@ function report(state: State, { variable, node, kind }: Shared): void {
       tests.some((test) => contains(test.body, each.node)),
   );
   if (weight < 2 || read === undefined) {
+    return;
+  }
+  if (!keepsCalls(kind, { filename: context.filename, restoresAll })) {
     return;
   }
   context.report({
@@ -159,6 +166,7 @@ function visitCall(state: State, node: TSESTree.CallExpression): void {
     state.mockedSources.set(mocked.source, mocked.kind);
   }
   state.clearsAll ||= clearsEveryMock(state.apis, node);
+  state.restoresAll ||= restoresEveryMock(state.apis, node);
   const cleared = clearedMock(state.apis, node);
   if (cleared !== undefined) {
     state.clears.push({ ...cleared, node });
@@ -197,14 +205,20 @@ function reportUncleared(state: State): void {
   }
 }
 
-export const rule: TSESLint.RuleModule<'sharedMock'> = {
+export const rule: TSESLint.RuleModule<'sharedMock', Options> = {
   meta: {
     type: 'problem',
     docs: {
       description:
         'Report a mock shared by the tests of a file whose calls are counted and never cleared',
     },
-    schema: [],
+    schema: [
+      {
+        type: 'object',
+        properties: { restoresAll: { type: 'boolean' } },
+        additionalProperties: false,
+      },
+    ],
     messages: {
       sharedMock:
         '`{{name}}` is shared by {{tests}} tests and keeps its calls between them, so `{{form}}` also counts the calls of earlier tests and the result depends on test order. Clear it before each test (`beforeEach(() => { {{reset}}; })`, or `clearMocks: true` in the runner config), or create the mock inside the test.',
@@ -224,6 +238,7 @@ export const rule: TSESLint.RuleModule<'sharedMock'> = {
       mockedSources: new Map(),
       imports: [],
       clearsAll: false,
+      restoresAll: context.options[0]?.['restoresAll'] === true,
     };
     return {
       ...visitors,

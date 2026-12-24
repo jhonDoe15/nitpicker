@@ -117,6 +117,9 @@ function projectOrigin(definition: Convention, { from, overrides }: DetectedEntr
 
 function measuredOrigin(choice: unknown, { counts = {}, source }: DetectedEntry): string {
   const measured = Object.values(counts).reduce((total, count) => total + count, 0);
+  if (source === 'mixed') {
+    return `(the ${String(measured)} measured files mix the forms)`;
+  }
   return source === 'majority'
     ? `(used by ${String(counts[textOf(choice)])} of ${String(measured)} measured files)`
     : `(preset default; ${measured === 0 ? 'no files to measure' : 'no clear majority'})`;

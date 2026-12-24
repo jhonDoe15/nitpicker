@@ -99,7 +99,7 @@ only, never by glibc version. Before it uses a native tool, nitpicker starts it 
 it uses the next working option and prints one line naming the tool, the loader error and what runs
 instead:
 
-- **tsrs**: the static musl build, then `tsgo`.
+- **tsrs**: the static musl build, then `tsgo`, and `tsgolint` for the type-aware lint rules.
 - **jscpd**: the static musl build. With no working build the duplicates analyzer reports a tool
   error that names the loader error. The pinned jscpd publishes no arm64 musl build, so there
   nitpicker downloads the one of jscpd 5.1.2. On x64, 5.1.2 and the pinned version report the same
@@ -157,6 +157,9 @@ Deno runs the installed CLI unmodified:
 npm install --save-dev nitpicker typescript @types/node
 deno run -A node_modules/nitpicker/core/cli.mjs
 ```
+
+Until the package is on npm, put the URL of the release tarball in place of `nitpicker`: see
+[From a GitHub release](usage.md#from-a-github-release).
 
 The `runtimes` job of the `platforms` workflow runs the TypeScript sample under the Deno version in
 the table and compares the findings with Node.js, and they match. Under Deno the TypeScript 7

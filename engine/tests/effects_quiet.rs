@@ -1,7 +1,7 @@
 //! Shapes the effects rules used to report that are not defects, each next to the nearest shape that is.
 //! `fixtures/effects/classes/quiet` is `fixtures/effects/src/quiet` compiled with
-//! `javac -g -proc:none --release 21` against `stubs` (`Lineage` with `--release 8`), and `classes/apart` is
-//! `src/apart` compiled against both.
+//! `javac -g -proc:none --release 21` against `stubs` (`Lineage` with `--release 8`, `ChunkParts.kt` with `kotlinc`
+//! 2.0.21), and `classes/apart` is `src/apart` compiled against both.
 use serde_json::Value;
 use std::path::Path;
 use std::process::Command;
@@ -318,4 +318,59 @@ fn a_method_every_subclass_replaces_with_a_query_is_io_when_nothing_makes_the_cl
 #[test]
 fn a_lambda_without_io_is_not_blamed_for_a_class_of_its_interface() {
     check("IoCallInLoop", "Callbacks", &["printEach", "printEachByReference", "drainPages"], &["askEach"]);
+}
+
+const LEAVING: [&str; 12] = [
+    "found", "thrown", "broken", "eitherWay", "innerSwitch", "innerLoop", "rethrown", "caughtThenReturned", "inCase",
+    "nestedReturn", "nestedLabel", "finallyBeforeReturn",
+];
+const GOING_ON: [&str; 14] = [
+    "everyNote", "continued", "sometimesContinued", "sometimesReturned", "asked", "caughtAndGoesOn",
+    "caughtAndContinued", "fallsThrough", "brokenSwitch", "inFinally", "nestedBreak", "nestedContinue", "perGroup",
+    "finallyAfterContinue",
+];
+
+/// A query in a branch that always returns, throws or breaks out of every loop runs once, however many items there
+/// are (#5831). Still reported: a `continue` on the way, a `catch` that goes on, a `break` out of the inner loop only,
+/// and a loop in a callback that runs per item.
+#[test]
+fn io_in_a_branch_that_leaves_the_loop_is_not_per_item() {
+    for method in LEAVING {
+        assert!(!reported("IoCallInLoop", &format!("Leaving.{method}")), "{method}: {:?}", rows());
+    }
+    for method in GOING_ON {
+        assert!(reported("IoCallInLoop", &format!("Leaving.{method}")), "{method}: {:?}", rows());
+    }
+}
+
+/// A lazy relation read only for the item a loop looks for is one query, not one per item (#5831).
+#[test]
+fn a_relation_read_in_a_branch_that_leaves_the_loop_is_not_per_item() {
+    check("LazyRelationInLoop", "Shelves", &["notesOfOne"], &["notesOfAll"]);
+}
+
+/// A part of a list in a map, in a parameter object or in an earlier step of the query's chain is one query per part. A
+/// single item in the same places, a slice of one, a size or an item of the part, a map the query does not get, a part
+/// per item of an outer loop, a query per item of a part, slices that start one item apart and a list filled from
+/// everything still are calls per item.
+#[test]
+fn a_part_inside_what_the_query_is_given_is_batched() {
+    let held = ["sliceInMap", "partInMap", "partInFilledMap", "partInSource", "partAddedToSource", "partInEntries"];
+    let other = ["partInStep", "sliceInEarlyStep", "partInLambda", "sliceToItsEnd", "partCopiedByHand"];
+    let quiet = [held.as_slice(), &other].concat();
+    let single = ["idInMap", "idInListInMap", "idInStep", "idInLambda", "singleSliceInMap", "sizeInMap", "firstInMap"];
+    let windows = ["sliceOfOneToItsEnd", "overlappingSlices", "allIdsPerOwner"];
+    let loud = [single.as_slice(), &["partNotUsed", "eachOwnerPart", "eachIdOfPart"], &windows].concat();
+    check("IoCallInLoop", "Parts", &quiet, &loud);
+}
+
+/// Kotlin inlines `forEach` and `map`: a chunk in a map, and a list mapped or filtered from the whole chunk, are one
+/// query per chunk. An item of the chunk, a query per item of it, a list of one item and a list mapped from everything
+/// still are calls per item.
+#[test]
+fn a_chunk_in_an_inlined_kotlin_callback_is_batched() {
+    let changed = ["changedPerChunk", "changedInMap", "forChanged", "forChangedInMap", "filteredPerChunk"];
+    let quiet = [changed.as_slice(), &["mapPerChunk"]].concat();
+    let loud = ["firstOfChunk", "eachOfChunk", "listOfOne", "listOfOneInMap", "listPerItem", "oneIdMapped"];
+    check("IoCallInLoop", "ChunkParts", &quiet, &loud);
 }

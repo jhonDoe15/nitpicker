@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { nameOf } from '../../typed/node-views.mts';
+import { isUndefined } from '../../typed/syntax-views.mts';
 import { isProcessMember } from '../process-members.mts';
 
 function property(options: readonly TSESTree.Property[], name: string): TSESTree.Node | undefined {
@@ -12,10 +13,6 @@ function property(options: readonly TSESTree.Property[], name: string): TSESTree
     }
   }
   return undefined;
-}
-
-function isUndefined(node: TSESTree.Node): boolean {
-  return node.type === AST_NODE_TYPES.Identifier && node.name === 'undefined';
 }
 
 function isCurrentFolder(node: TSESTree.Node): boolean {
@@ -57,6 +54,15 @@ function inherits(
     environment.type === AST_NODE_TYPES.ObjectExpression &&
     (extendsEnvironment(options, execa) || spreadsEnvironment(environment))
   );
+}
+
+export function environmentOf(options: TSESTree.Node | undefined): TSESTree.Node | undefined {
+  return options?.type === AST_NODE_TYPES.ObjectExpression
+    ? property(
+        options.properties.filter((entry) => entry.type === AST_NODE_TYPES.Property),
+        'env',
+      )
+    : undefined;
 }
 
 export function movesWithInheritedEnvironment(

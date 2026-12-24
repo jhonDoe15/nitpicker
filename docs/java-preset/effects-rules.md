@@ -115,7 +115,8 @@ dropped, so a Kafka `send` per item or a `parallelStream()` of HTTP calls is not
 either tool. The last `parallel()` or `sequential()` on a stream decides for the whole pipeline, also when it
 comes after the call, as in the stream API (#3532). A line the engine records nothing for keeps its PMD finding.
 
-The same exemptions as PMD's rule apply: paging and polling loops (a loop exit whose condition
+The same exemptions as PMD's rule apply: a call on a path that always leaves the loop, so it runs at
+most once (`if (stale) { repo.save(x); return; }`; a `continue` or an outer loop still repeats it), paging and polling loops (a loop exit whose condition
 reads what an I/O call in the loop returned, as in
 `do { page = loader.page(n++); } while (page.hasNext())`; a loop that takes the next element of a
 collection or iterator each round is never a paging loop, so
@@ -124,7 +125,10 @@ collection or iterator each round is never a paging loop, so
 (`saveAll`, `findAllById`, `deleteAllById`, `batchUpdate`, `multiGet`, `executePipelined` and
 similar), chunk calls (the argument is the loop element and itself a collection, or a `subList`,
 `partition`, `chunked` or `windowed` slice of it, or a copy of one, as in
-`for (List<Long> chunk : chunks) loader.forget(chunk)`), batches accumulated and flushed in steps
+`for (List<Long> chunk : chunks) loader.forget(chunk)`; also inside a map or a parameter object made for
+the call, `Map.of("ids", chunk)` or `new MapSqlParameterSource("ids", chunk)`, in any step of the
+query's chain, `client.sql(...).param("ids", chunk).update()`, and as a new list that a loop over the whole
+chunk fills, which is what Kotlin compiles `chunk.map { it.id }` to), batches accumulated and flushed in steps
 (a call whose collection argument is a list or array declared before the loop and filled with
 `add`/`addAll`/`put` in it, as in
 `batch.add(id); if (batch.size() == 100) { repo.findByIdIn(batch); batch = new ArrayList<>(); }`; a
@@ -158,7 +162,7 @@ not count; a `Map.of` field counts through `forEach`, `keySet()`, `values()` and
 `entrySet()`; this rule only: `JobLoopWithoutItemIsolation`
 still wants each item kept apart); a query that a `setParameter` of its own gives a slice in the one loop that
 repeats it, when that loop steps through slices: a `subList` from the loop's own counter that it moves by more than
-one each time round, once, by a constant or by the slice's width (whole, or element by element in a loop of its
+one each time round, once, by a constant, by the slice's width or to the slice's end (`from = to`) (whole, or element by element in a loop of its
 own), or the element the loop takes itself from what `partition`, `chunked` or `windowed` returns, when no other
 item is taken and the method is not itself run per item (a `forEach` lambda over the parts still counts); a call
 given the element of the one loop that repeats it, or of the lambda run per element with no loop of its own around

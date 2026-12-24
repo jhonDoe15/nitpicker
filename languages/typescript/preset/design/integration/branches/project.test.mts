@@ -1,3 +1,4 @@
+import { rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { fieldOf } from '../../../../../../shared/values/readers.mts';
@@ -206,6 +207,7 @@ describe('call facts of a workspace', () => {
         layout,
         frameworks: undefined,
         environment: process.env,
+        importers: [],
       },
     );
 
@@ -213,5 +215,48 @@ describe('call facts of a workspace', () => {
       'packages/app/src/used.ts',
       'packages/app/src/used.ts',
     ]);
+  });
+
+  it.runIf(hasEngine)('keeps silent on a function that a page or an outside file imports', () => {
+    const layout = layoutWithoutEntryPoints();
+    const projectRoot = path.join(workspace, 'packages/app');
+    const facts = { modules: [{ file: 'src/used.ts', role: 'production' }] };
+    const rowsWith = (
+      importers: readonly string[],
+      packagesInfo = loadPackages(projectRoot, layout),
+    ) => {
+      const { unused, needless } = withCallFacts(
+        { ...facts, types: [], callables: [] },
+        {
+          projectRoot,
+          packagesInfo,
+          layout,
+          frameworks: undefined,
+          environment: process.env,
+          importers,
+        },
+      );
+      return [unused, needless].flat().length;
+    };
+    const page = path.join(projectRoot, 'index.html');
+    const outside = path.join(workspace, 'packages/lib/src/outside.ts');
+    writeFileSync(outside, "import * as all from '../../app/src/used';\nvoid all;\n");
+    expect(rowsWith([])).toBe(2);
+    expect(rowsWith([outside])).toBe(0);
+    const command = path.join(projectRoot, 'cli');
+    const packagesInfo = loadPackages(projectRoot, layout);
+    const withBin = (bin: unknown) => ({
+      ...packagesInfo,
+      packages: packagesInfo.packages.map((entry) => ({ ...entry, manifest: { bin } })),
+    });
+    writeFileSync(
+      command,
+      "#!/usr/bin/env node\nimport * as all from './src/used.js';\nvoid all;\n",
+    );
+    expect(rowsWith([], withBin('./cli'))).toBe(0);
+    expect(rowsWith([], withBin({ app: './cli', other: './other.js' }))).toBe(0);
+    rmSync(command);
+    writeFileSync(page, '<script type="module">void import("./src/used.js");</script>\n');
+    expect(rowsWith([])).toBe(0);
   });
 });

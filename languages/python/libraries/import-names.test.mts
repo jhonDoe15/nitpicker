@@ -9,7 +9,13 @@ describe('the names a project declares', () => {
   it('leaves out the build requirements of a pyproject.toml that does not parse', () => {
     const root = temporaryRoot('nitpicker-python-import-names-');
     writeFiles(root, { 'pyproject.toml': '[build-system\n' });
-    const dependency = { name: 'Rich', normalized: 'rich', group: 'production', file: 'r.txt' };
+    const dependency = {
+      name: 'Rich',
+      normalized: 'rich',
+      group: 'production',
+      file: 'r.txt',
+      versions: '',
+    };
 
     expect(declaredNames(root, { manifest: 'r.txt', dependencies: [dependency] })).toEqual(
       new Set(['rich']),

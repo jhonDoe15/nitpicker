@@ -1,14 +1,38 @@
 # Mindset
 
-How nitpicker decides what to enforce. Read this before adding, loosening or removing a rule.
+What nitpicker is for, and how it decides what to enforce. Read this before adding, loosening or
+removing a rule.
 
 ## The purpose
 
-Flexible languages let code be written many ways. Coding agents use all of them and repeat the
-same mistakes. nitpicker narrows each language to roughly one allowed way of doing each thing, so
-the quickest way to a green build is also the right way. A rule earns its place when it blocks a
-pattern agents (or people) produce that makes code wrong, slow, fragile or hard to review, and when
-the allowed alternative is clear.
+Flexible languages let code be written many ways. Coding agents use all of them and repeat the same
+mistakes, and so do people. nitpicker narrows each language to roughly one allowed way of doing each
+thing, so the quickest way to a green build is also the right way.
+
+Take a function that can fail. In TypeScript it can throw, return `null`, return `undefined`, return an
+empty list, or log the error and carry on. Each one is defensible where it is written. Together they mean
+that every caller has to open the function to learn what a failure looks like, and the empty list hides
+the failure from everyone. With one allowed form, the reader knows the answer before opening the file.
+
+A rule earns its place when it blocks a pattern that makes code wrong, slow, fragile or hard to change,
+and when the allowed alternative is clear.
+
+## What we strive for
+
+The first goal wins when another one pulls the other way:
+
+1. **Findings you can trust.** A finding on correct code costs more than a missed one: people learn to
+   ignore the report, and an agent "fixes" code that was right. Precision comes before reach.
+2. **Problems that reading does not show.** The most useful finding is one that a careful reviewer would
+   miss: the cached promise that keeps its first failure, the query made once per item through two
+   helper functions, the sort whose order depends on the engine.
+3. **Code that is easy to change.** Small interfaces that hide real work, no copy of something that
+   already exists, no module that reaches into another one, functions short and
+   simple enough to read in one go.
+4. **A clear next step.** A finding names the form to write. If we cannot say what to do instead, we do
+   not have a rule yet.
+
+Formatting and naming are in there too, because one way includes them, but they are not the point.
 
 ## "Noisy" is not a reason to turn a rule off
 
@@ -17,23 +41,26 @@ that is sometimes legitimate, they encode a choice, or they are about performanc
 correctness. Those rules are often exactly the ones nitpicker exists for. Saving one entity per
 loop iteration, missing optimistic locking, IDENTITY ids that disable batching, broad or swallowed
 catches, deep nesting, magic values, fire-and-forget async and tests that sleep are all called
-noisy somewhere. They are also the patterns agents produce most, and none of them is a style
-preference.
+noisy somewhere. They are also patterns agents produce a lot, and none of them is a style preference.
 
-So a rule's default is decided by what it prevents, not by how often other teams disable it:
+This does not contradict the first goal. Turning a rule off removes the wrong findings and the right
+ones. Making it more precise removes only the wrong ones, so that is what we do. A rule's default is
+decided by what it prevents, not by how often other teams disable it:
 
 1. **On by default.** The message names the allowed form, in one or two sentences.
-2. **Can flag legitimate code?** It stays on, and its message says how to add a reviewed
-   exception in `nitpicker.config.json` (rule, paths, reason). Every exception shows in the report.
-3. **Flags legitimate code often?** Make the rule narrower and more precise, so it still blocks the
-   bad shape (for example: a repository call inside a loop, not every call inside a loop).
+2. **Flags correct code?** That is a bug in the rule. Make it narrower and more precise, so it still
+   blocks the bad shape (for example: a repository call inside a loop, not every call inside a loop).
+3. **Right almost everywhere, but the code cannot show the exception?** It stays on, because the shape is
+   wrong far more often than not, and its message says how to add a reviewed exception in `nitpicker.config.json` (rule, paths, reason). Every exception shows in the
+   report.
 4. **Off, or report-only, only when the noise is structural**: the tool cannot know the answer
    and no exception could make the finding right, such as generated code. An equivalent mutant
    of Java, Kotlin, Python or TypeScript code is not that case: a `mutant-survived` exception with
    the function accepts it, after review.
    Write the reason down where the rule is configured.
 
-When in doubt, keep the rule on and make the exception easy to find.
+When in doubt between making a rule more precise and turning it off, keep it on, make it more precise,
+and make the exception easy to find.
 
 ## Exceptions are explicit and reviewed
 

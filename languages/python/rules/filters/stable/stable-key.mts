@@ -75,18 +75,14 @@ function isFedToUuid(code: readonly string[], { line, column }: Site): boolean {
 }
 
 function enclosingDefinition(code: readonly string[], target: number): Definition | undefined {
-  const above = code.slice(0, target + 1);
-  for (const [offset, text] of [...above].reverse().entries()) {
-    const at = above.length - 1 - offset;
-    const head = DEFINITION.exec(text);
-    if (head !== null) {
-      const indent = textOf(head[1]).length;
-      if (at >= target || indent < leadingSpaces(code.slice(target, target + 1).join(''))) {
-        return { at, indent, name: textOf(head[2]) };
-      }
-    }
-  }
-  return undefined;
+  const targetIndent = leadingSpaces(code.slice(target, target + 1).join(''));
+  return code
+    .slice(0, target + 1)
+    .flatMap((text, at) => {
+      const [, spaces, name] = DEFINITION.exec(text) ?? [];
+      return name === undefined ? [] : [{ at, indent: textOf(spaces).length, name }];
+    })
+    .findLast(({ at, indent }) => at === target || indent < targetIndent);
 }
 
 export function derivesStableKey(lineOf: Line, site: Site): boolean {
@@ -102,9 +98,9 @@ export function derivesStableKey(lineOf: Line, site: Site): boolean {
   if (end <= target || !(STABLE_NAME.test(name) || isFedToUuid(code, site))) {
     return false;
   }
-  const words = source.slice(at, end).join('\n').match(WORD) ?? [];
+  const words = source.slice(at, end).join('\n').matchAll(WORD);
   return !namesSecret([
-    ...words.filter((word) => word !== 'pass'),
+    ...Array.from(words, ([word]) => word).filter((word) => word !== 'pass'),
     ...outerNames(code, at, indent),
   ]);
 }

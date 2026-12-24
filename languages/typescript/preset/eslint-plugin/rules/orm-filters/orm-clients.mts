@@ -1,7 +1,8 @@
 import path from 'node:path';
 import type TypeScript from 'typescript';
 import { cachedValue } from '../../../../../../shared/values/caching/cached-value.mts';
-import { isAtLeast, packageVersion } from '../../fixes/queries/orm/project-files.mts';
+import { packageVersion } from '../../../dependency-versions/library-behaviour.mts';
+import { isAtLeast } from '../../fixes/queries/orm/project-files.mts';
 import { packageOf } from '../contracts/infrastructure-types.mts';
 import { hasStrictUndefined, prismaSchemasFor } from '../contracts/prisma-client.mts';
 import type { ProgramScope } from '../program-rules/typed-program-rule.mts';

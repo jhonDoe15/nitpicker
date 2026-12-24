@@ -2,6 +2,7 @@ import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint
 import { textOf } from '../../../../../../shared/values/readers.mts';
 import { ancestorsOf, contains, depthFirst, nameOf, nodeChildren } from '../typed/node-views.mts';
 import { enclosingFunction, isFunction, type FunctionNode } from '../typed/syntax-views.mts';
+import { readsConvertedTree } from './converted-trees.mts';
 import { isTreeSitterBinding, sourceOf } from './tree-sitter-module.mts';
 
 const CHECKS = new Set(['hasError', 'isError', 'isMissing']);
@@ -216,7 +217,7 @@ export const rule: TSESLint.RuleModule<'unhandledErrorNodes'> = {
         recordCheck(facts, node);
       },
       MemberExpression(node) {
-        if (isChildList(node) && isChildWalk(node)) {
+        if (isChildList(node) && isChildWalk(node) && !readsConvertedTree(context, node)) {
           facts.walks.push(node);
         }
       },

@@ -65,8 +65,9 @@ export const PERSISTENCE_INJECTION = group(
 );
 export const POST_CONSTRUCT = group(twins('annotation.PostConstruct'));
 export const PRE_DESTROY = group(twins('annotation.PreDestroy'));
-export const SINGLETON_SCOPES = group(
+export const UNSHARED_SCOPES = group(
   inPackage(`${SPRING}.web.context.annotation`, 'RequestScope', 'SessionScope'),
+  inPackage(`${SPRING}.batch.core.configuration.annotation`, 'StepScope', 'JobScope'),
 );
 export const SCOPE = group(inPackage(CONTEXT, 'Scope'));
 export const SYNCHRONIZED = group(['kotlin.jvm.Synchronized']);

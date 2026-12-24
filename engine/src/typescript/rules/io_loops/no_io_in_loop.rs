@@ -3,7 +3,9 @@
 //! row, builds an entity or a query it does not run, or runs concurrently (requests only).
 use super::advice::{Advice, advice_of, batch_form, message};
 use super::batch::Ask;
-use super::exemptions::{is_concurrent_batch, is_pushed_for_concurrency, is_unexecuted_builder, passes_chunk};
+use super::exemptions::{is_concurrent_batch, is_pushed_for_concurrency, is_unexecuted_builder};
+use super::parts::passes_chunk;
+use super::parts::values::Values;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::collections::leaving_calls::leaves_its_loops;
 use crate::typescript::rules::collections::loops::{Site, enclosing_loop};
@@ -15,6 +17,7 @@ use crate::typescript::rules::effects::summaries::State;
 use crate::typescript::rules::effects::tags::{Effects, get, has, words_of};
 use crate::typescript::rules::held_scopes::estree_calls::{call_view, calls_within};
 use crate::typescript::rules::held_scopes::owners::compiler_call;
+use crate::typescript::rules::loop_repeats::bounded::worker_loops::is_worker_call;
 use crate::typescript::rules::loop_repeats::chains::{is_call, outer_calls};
 use crate::typescript::rules::loop_repeats::drains::Drained;
 use crate::typescript::rules::loop_repeats::names::pattern_identifiers;
@@ -184,8 +187,9 @@ impl<'a, 'v> Check<'_, 'a, 'v> {
         };
         let repeated = is_retry_attempt(call, lp)
             || is_paging_call(call, lp)
-            || self.drained.is_drain_call(call, lp)
+            || self.drained.is_drain_call(Values { types: self.types, scopes: self.scopes }, call, lp)?
             || is_polling_call(self.types, call, lp)?
+            || is_worker_call(self.types, call, lp)?
             || is_reread_in_catch(call, lp);
         Some(!repeated)
     }

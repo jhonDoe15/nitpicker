@@ -89,11 +89,11 @@ describe.skipIf(!enabled)('Checkstyle in a default Maven run of the legacy parse
       runs.push(alone);
 
       expect(new Set(split.sets.map((set) => set.ran))).toEqual(new Set([ran]));
-      expect(split.rows.length).toBeGreaterThan(0);
+      expect(split.rows).toHaveLength(6);
       expect(split.rows.filter((row) => row.includes('MemberName'))).toEqual([]);
       expect(split.rows).toEqual(alone.rows);
       expect(alone.notices).toEqual([]);
     },
-    240_000,
+    180_000,
   );
 });

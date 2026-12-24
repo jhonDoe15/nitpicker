@@ -19,6 +19,9 @@ function indexed(flag: boolean, text: string) { if (flag) return arguments[1]; r
 function unpacked({ retries = 1 }: { retries?: number } = {}) { return retries; }
 export function shared(options?: { deep: boolean }) { return options; }
 function tested(flag: boolean) { return flag ? 1 : 2; }
+function moded(mode: string) { return mode ? 1 : 2; }
+export function first() { enum Mode { On = 'a' } moded(Mode.On); }
+export function second() { enum Mode { On = '' } moded(Mode.On); }
 export function main(rest: [boolean], items: string[]) {
   reassigned(true);
   reassigned(true);

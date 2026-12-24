@@ -171,3 +171,16 @@ export function thirdPartyRulesOnEngine(
     ...browserTestRulesOnEngine(groups, requests),
   ];
 }
+
+/** The rules of nitpicker's plugin that the engine runs with the options every group gives them. */
+export function pluginRulesOnEngine(
+  groups: readonly PlanGroup[],
+  { engineRuleName, runsOnEngine }: EngineRequests,
+): string[] {
+  const settings = groups.flatMap((group) => Object.entries(group.rules));
+  const named = settings.filter(([ruleId]) => engineRuleName(ruleId) !== ruleId);
+  const javascript = new Set(
+    named.filter((entry) => !runsOnEngine(entry)).map(([ruleId]) => ruleId),
+  );
+  return [...new Set(named.map(([ruleId]) => ruleId))].filter((id) => !javascript.has(id));
+}

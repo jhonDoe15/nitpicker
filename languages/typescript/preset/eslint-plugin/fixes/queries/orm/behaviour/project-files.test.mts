@@ -2,7 +2,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { packageVersion, projectDependencies } from '../project-files.mts';
+import { packageVersion } from '../../../../../dependency-versions/library-behaviour.mts';
+import { projectDependencies } from '../project-files.mts';
 
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-project-files-'));
 const modules = path.join(root, 'node_modules');

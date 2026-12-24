@@ -4,7 +4,7 @@ import { findVariable } from '../../analysis/constant-resolution.mts';
 import { isTerminalMethod } from '../../support/flow/consumed.mts';
 import { lastOf } from '../../../../../../../shared/lists/lists.mts';
 import { chainOf, nameOf } from '../../typed/node-views.mts';
-import { enclosingFunction } from '../../typed/syntax-views.mts';
+import { enclosingFunction, TYPE_WRAPPERS, wrappedExpression } from '../../typed/syntax-views.mts';
 
 export type Call = TSESTree.CallExpression | TSESTree.TaggedTemplateExpression;
 const EXECUTED = 'executed';
@@ -69,6 +69,26 @@ export function chainArguments(call: Call): TSESTree.Node[] {
   return [call, ...innerCalls(call), ...outerCalls(call)]
     .filter((each) => each.type === AST_NODE_TYPES.CallExpression)
     .flatMap((each) => each.arguments);
+}
+
+function previousLink(node: TSESTree.Node): TSESTree.Node | undefined {
+  if (node.type === AST_NODE_TYPES.TaggedTemplateExpression) {
+    return node.tag;
+  }
+  return wrappedExpression(node, TYPE_WRAPPERS) ?? nextLink(node);
+}
+
+export function chainStart(call: Call): TSESTree.Node {
+  return lastOf(chainOf<TSESTree.Node>(call, previousLink), call);
+}
+
+export function inputsSoFar(call: Call): TSESTree.Node[] {
+  return chainOf<TSESTree.Node>(call, previousLink).flatMap((link): TSESTree.Node[] => {
+    if (link.type === AST_NODE_TYPES.TaggedTemplateExpression) {
+      return [link.quasi];
+    }
+    return link.type === AST_NODE_TYPES.CallExpression ? link.arguments : [];
+  });
 }
 
 function isExecutingStep(link: TSESTree.Node): boolean {

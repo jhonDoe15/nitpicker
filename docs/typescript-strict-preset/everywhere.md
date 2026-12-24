@@ -1242,11 +1242,24 @@ find(...) }`, judged by the classes and object literals that implement it outsid
   batch endpoint, or bounded concurrency (`p-limit`, `p-map` with `{ concurrency }`, or
   `Promise.all` over fixed-size chunks). A call in a branch that always leaves the loop
   (`if (order.id === id) { return db.load(id); }`) runs at most once and is not reported. A call
-  that takes a whole chunk of the items is the batch form and is not reported: its argument uses
-  the element of a loop over chunks (an iterable named like `chunk(rows, 500)`, `_.chunk`, `chunks`
-  or `batches`, a typed array of arrays, or a `const` holding `rows.slice(...)` in the loop body)
-  or slices the items in the argument itself
-  (`repo.findByIds(ids.slice(i, i + 100))`). Broker publishes and job enqueues (`kafkajs`,
+  that takes a whole chunk of the items, itself or in an earlier step of its chain
+  (`db('users').insert(part).onConflict('id').ignore()`), is the batch form and is not reported: it
+  takes the element of a loop over chunks (a value named `chunks` or `batches`, the result of a
+  helper named like `chunk(rows, 500)` or `_.chunk`, also when a variable of any name that is never
+  assigned again holds it, or a typed array of arrays), or a slice that moves along the list, as in
+  `repo.findByIds(ids.slice(i, i + 100))`, written in the call or held by a variable of the loop. A value
+  the loop makes from the whole chunk (`const values = part.map(...)`, or in one step
+  `const values = rows.slice(i, i + 500).map(...)`) counts as the chunk. The items
+  of one chunk, `part[0]`, `part.length`, `batch.id`, a chunk that is one piece of a text
+  (`chunkText(text)` that returns strings), a slice of one item and a slice of the text of one item
+  (`id.slice(0, 8)`) are items, so a query for each of them is reported. A walk over numbered pages
+  is not reported: the loop raises the page number by one, the query uses it in `skip` or `offset`,
+  and the length of the result ends the loop; a query that takes one row of the page is
+  reported. A worker loop such as `while (!signal.aborted) { await claimNext(db); }` is not reported
+  either: it ends on an abort signal or a stop flag only,
+  and the call takes the same input on every pass, or the task that such a call returned
+  (`const task = await claimNext(db)`), or a field of that task. An item taken from a list in memory (`ids.pop()`) is reported.
+  Broker publishes and job enqueues (`kafkajs`,
   `amqplib`, SQS `SendMessage`, SNS `Publish`, `@google-cloud/pubsub`, `nats`, BullMQ `queue.add`)
   are not reported: one publish per item is the protocol. Paging, cursor and polling loops are not
   reported: the loop condition reads a variable the body assigns from the call's result, and the
@@ -1720,8 +1733,12 @@ row.status = next; return repo.save(row);`). A retry that does not name the conf
   `findAndCount`, and query builder `leftJoinAndSelect`/`innerJoinAndSelect` chains from
   `createQueryBuilder`; Sequelize `include` of `findAll`, `findOne`, `findByPk`, `findAndCountAll`
   and `findOrCreate` (by `as`, `association`, a string or the model); and MikroORM `populate`, which
-  joins by default since MikroORM 6 (unless the find sets `strategy: 'select-in'`, the project's
-  `mikro-orm.config` file sets `loadStrategy: 'select-in'`, or MikroORM 5 is installed). Relations come from the declared entity types:
+  joins by default in MikroORM 6 only. In every other version, or when the installed version cannot
+  be read, it reports a find only when the find sets `strategy: 'joined'` or the project's
+  `mikro-orm.config` file sets `loadStrategy: 'joined'`. Any other strategy set there, also one that
+  cannot be read, is left alone. The MongoDB driver never joins, so a project whose nearest
+  `package.json` with a MikroORM driver lists only `@mikro-orm/mongodb` is not reported; next to an
+  SQL driver the find or the config has to ask for `joined`. Relations come from the declared entity types:
   an array, a MikroORM `Collection` or `LoadedCollection` is to-many, and `Ref`, `Reference` and
   `Promise` are unwrapped. A chain along one collection (`'lines'` and `'lines.parts'`), a
   collection next to to-one relations, TypeORM `relationLoadStrategy: 'query'`, a Sequelize
@@ -1907,11 +1924,16 @@ row.status = next; return repo.save(row);`). A retry that does not name the conf
   ``relative === '..' || relative.startsWith(`..${path.sep}`)``; the second half alone is reported,
   because the parent of the base passes it). The prefix must end in a
   separator (`base + path.sep`, `` `${base}/` ``, `'/srv/'`): `full.startsWith(base)` also
-  accepts `/srv-other`. The check may also sit in a function of the same file that is called with
+  accepts `/srv-other`. The base itself may pass as well (`full !== base && !full.startsWith(base + path.sep)`,
+  or `full === base || full.startsWith(base + path.sep)`), when both halves name the same variable or the same
+  member of it (`this.root`). The check may also sit in a function of the same file that is called with
   the variable in an earlier statement and throws when the path is outside (an `async` one must be
   awaited); a function imported from another file is not followed. `const real =
 realpathSync(path.join(base, name))` (also `await realpath(...)`) is accepted when the check on `real`
-  comes next, with nothing in between but `const` values derived by `path` or `realpath` calls. A parameter as the first segment is the base and is fine
+  comes next, with nothing in between but `const` values derived by `path` or `realpath` calls. The same goes
+  for a `let real;` without a value that the last statement of a `try` sets, when there is no `finally` and the
+  `catch` leaves. The check leaves when `real` is outside, or it is an `if` that proves it inside and holds every
+  other use of `real` and of the values derived from it. A parameter as the first segment is the base and is fine
   (`path.join(dir, 'package.json')`). An entry of a directory listing is a single name, so it is
   fine when it is joined onto the directory that was listed
   (`readdirSync(dir).map((name) => path.join(dir, name))`, also `for (const name of
@@ -2111,7 +2133,12 @@ express()`, `express.Router()`, `new Router()`, also through a chain such as
     `S3Client` or the aggregate `S3`)
     needs a `requestHandler` (an options object, `new NodeHttpHandler(...)`, `NodeHttp2Handler`,
     `FetchHttpHandler` or `NodeHttpHandler.create(...)`) with a non-zero `requestTimeout` or
-    `socketTimeout`. A PostgreSQL client needs a statement timeout: node-postgres `Pool` and `Client`
+    `socketTimeout`. From `@smithy/node-http-handler` 4.4.0 `requestTimeout` alone only logs a warning,
+    so there it needs `throwOnRequestTimeout: true` beside it or a `socketTimeout`; the rule reads the
+    version the client uses and stays silent when it is unknown. Clients that use `NodeHttp2Handler` by
+    themselves, such as Kinesis and Bedrock Runtime, need no such option, and neither does browser code
+    (a `.tsx` or `.jsx` file, or a project with React, Preact, Vue, Svelte, Solid or Angular), where the
+    client uses `fetch`. A PostgreSQL client needs a statement timeout: node-postgres `Pool` and `Client`
     (`pg`, `pg-pool`) take `statement_timeout`, `query_timeout`, an `options` string with
     `statement_timeout` or a connection string that carries one; postgres.js takes
     `connection.statement_timeout`; a TypeORM `postgres` or `cockroachdb` data source (`new DataSource`,
@@ -2485,7 +2512,10 @@ Handler>` instead, and call the predicate where the value arrives unparsed.
   that recovers from errors puts an error node in place of any expected child, and the rest of the tree looks normal.
   Exported functions are reported too: only a check in the function itself or in a same-file caller counts, an export
   or a mention at the top level of the file does not (a top-level mention counts only when the top level of the file
-  has a check). Not reported: `?.` access, text-only reads.
+  has a check). Not reported: `?.` access, text-only reads,
+  and a walk over a value whose declared type is not a parser node: a type of the project that declares its own
+  `children` and none of the parser's members (a plain `type: string` counts as one), or a type from a package other
+  than tree-sitter. The type is followed through named, default and namespace imports, re-exports and `export *`.
 - A positional element is tested before use in plain JavaScript (`nitpicker/no-unchecked-positional-element`,
   `.js`, `.mjs` and `.cjs` files without `@ts-check`). Reported: an element taken by position from an array that is a
   property of a parameter (`({ children: [first] }) => ...`, or a `map`/`flatMap`/`forEach`/`filter` callback

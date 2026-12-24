@@ -4,6 +4,7 @@ import { ancestorsOf, contains, type SourceCode } from '../../typed/node-views.m
 import { isFunction } from '../../typed/syntax-views.mts';
 import { cachedValue } from '../../../../../../../shared/values/caching/cached-value.mts';
 import { appendAll } from '../../../../../../../shared/lists/lists.mts';
+import { chainEnd } from '../../../../../../../shared/traversal.mts';
 import { descendants, enclosingLoop, isLoop } from './loop-shapes.mts';
 
 type Jump = TSESTree.BreakStatement | TSESTree.ContinueStatement;
@@ -143,31 +144,26 @@ function runsOnce(node: TSESTree.Node, context: Context): boolean {
 }
 
 function outermostLoop(loop: TSESTree.Node, context: Context): TSESTree.Node {
-  let outermost = loop;
-  let outer = enclosingLoop(loop, context)?.loop;
-  while (outer !== undefined) {
-    outermost = outer;
-    outer = enclosingLoop(outer, context)?.loop;
-  }
-  return outermost;
+  return chainEnd(loop, (inner) => enclosingLoop(inner, context)?.loop);
 }
 
 function leaves(node: TSESTree.Node, context: Context): boolean {
-  let place = node;
-  let loop = enclosingLoop(node, context)?.loop;
-  while (loop !== undefined) {
+  const places = [node];
+  for (const place of places) {
+    const loop = enclosingLoop(place, context)?.loop;
+    if (loop === undefined) {
+      return runsOnce(place, context);
+    }
     const exit = exitAfter(place, loop, context.sourceCode);
     if (exit === LEAVES_FUNCTION) {
       return runsOnce(outermostLoop(loop, context), context);
     }
     const target = exit?.type === AST_NODE_TYPES.BreakStatement ? jumpTarget(exit) : undefined;
-    if (target === undefined) {
-      return false;
+    if (target !== undefined) {
+      places.push(target);
     }
-    place = target;
-    loop = enclosingLoop(place, context)?.loop;
   }
-  return runsOnce(place, context);
+  return false;
 }
 
 export function leavesItsLoops(node: TSESTree.Node, context: Context): boolean {

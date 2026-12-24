@@ -44,6 +44,7 @@ jobs:
       - uses: actions/setup-java@v6.1.0
         with:
           distribution: temurin
+          verify-signature: true
           java-version: 21
       - run: >-
           npm test -- --maxWorkers=100% --testTimeout=90000 --hookTimeout=90000

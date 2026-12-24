@@ -58,9 +58,9 @@ fn belongs(step: &Function, function: &Function, calls: usize) -> bool {
 fn step(function: &Function, calls: &[&Call], known: &Known) -> Option<Step> {
     match shared(calls)? {
         Use::Default { operator, value: Some(value) }
-            if DEFAULTS.contains(&operator.as_str()) && value != "undefined" && value != "null" =>
+            if DEFAULTS.contains(&operator.as_str()) && !matches!(&**value, "undefined" | "null") =>
         {
-            Some(Step::Default { operator: operator.clone(), value: value.clone() })
+            Some(Step::Default { operator: operator.clone(), value: value.to_string() })
         }
         Use::Passed { into, file: Some(file), others, .. } if others.iter().all(Option::is_some) => {
             let found = known.get(&(file.as_str(), into.as_str()))?;

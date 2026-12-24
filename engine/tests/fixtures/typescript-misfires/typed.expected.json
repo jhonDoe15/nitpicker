@@ -4,6 +4,7 @@
 ["branches.ts","nitpicker/no-decided-condition",34,42,"`o.n === 1` is always true here: it is in the true branch of the conditional `o.n === 1` on line 34. Remove the check, or fix the condition that was meant.",34,51],
 ["branches.ts","nitpicker/no-decided-condition",37,45,"`o.n === 1` is always true here: it is in the true branch of the conditional `o.n === 1` on line 37. Remove the check, or fix the condition that was meant.",37,54],
 ["branches.ts","nitpicker/no-decided-condition",40,34,"`n === 1 || reset()` is always true here: it is in the true branch of the conditional `n === 1` on line 40. Remove the check, or fix the condition that was meant.",40,52],
+["branches.ts","nitpicker/no-decided-condition",43,23,"`o.n === 1 || reset()` is always true here: it is in the true branch of the conditional `o.n === 1` on line 43. Remove the check, or fix the condition that was meant.",43,43],
 ["coercions.ts","nitpicker/no-decided-condition",35,18,"`!!o.on` is always true here: it is only reached when `o.on` is true. Use the value itself, or fix the test that was meant.",35,24],
 ["coercions.ts","nitpicker/no-decided-condition",38,29,"`!!o.on` is always true here: it is only reached when `o.on` is true. Use the value itself, or fix the test that was meant.",38,35],
 ["coercions.ts","nitpicker/no-decided-condition",41,26,"`!!y` is always true here: it is only reached when `y` is true. Use the value itself, or fix the test that was meant.",41,29],

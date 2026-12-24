@@ -43,6 +43,7 @@ export type JavaPolicy = {
   readonly javaStyleVoted?: unknown;
   readonly baselineMovesFile?: unknown;
   readonly analyzeGeneratedSources?: unknown;
+  readonly engineSetting?: unknown;
   readonly [field: string]: unknown;
 };
 
