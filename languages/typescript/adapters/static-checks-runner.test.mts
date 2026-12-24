@@ -53,6 +53,13 @@ describe('the static check kinds', () => {
     );
   });
 
+  it('reports no architecture finding where none of the patterns exists', async () => {
+    const root = path.join(temporaryRoot('nitpicker-diff-'), 'head');
+    writeFiles(root, { 'src/a.ts': 'export const a = 1;\n' });
+
+    await expect(runStaticCheck(optionsOf(ARCHITECTURE, ['lib'], root), {})).resolves.toEqual([]);
+  });
+
   it('runs typecheck against the live project', async () => {
     await expect(
       runStaticCheck(optionsOf('typecheck', ['src'], snapshotRoot()), {}),

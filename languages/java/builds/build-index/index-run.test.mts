@@ -186,9 +186,10 @@ describe('indexMavenBuild', () => {
       'app/target/generated-sources/annotations/.keep': '',
       'app/src/main/java/.keep': '',
       'app/src/main/kotlin/.keep': '',
+      'tools/release-pom.xml': '<project/>',
       'app/pom.xml':
-        '<project><profiles><profile><modules><module>../extra</module></modules></profile>' +
-        '</profiles></project>',
+        '<project><profiles><profile><modules><module>../extra</module><module/>' +
+        '<module>../tools/release-pom.xml</module></modules></profile></profiles></project>',
     });
     const lib = moduleIn(root, 'lib');
     const app = moduleIn(root, 'app', {
@@ -231,6 +232,7 @@ describe('indexMavenBuild', () => {
           { id: 'lib', needs: [] },
           { id: 'app', needs: ['lib'] },
           { id: 'profile:extra', needs: ['lib', 'app'] },
+          { id: 'profile:tools', needs: ['lib', 'app'] },
         ],
         report: path.join(root, 'target/nitpicker', INDEX_REPORT),
       },

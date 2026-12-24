@@ -38,6 +38,18 @@ describe('the guards of a dependency install', () => {
     expect(prepareLocalPackages(root, undefined)).toEqual({ copied: [], missing: [] });
   });
 
+  it('takes a dependency whose specifier is not text for no local package', () => {
+    const root = temporaryDirectory('nitpicker-numeric-specifier-');
+    writeFileTree(root, {
+      'package.json': JSON.stringify({ dependencies: { one: 1, two: 'file:../gone' } }),
+    });
+
+    expect(prepareLocalPackages(root, undefined)).toEqual({
+      copied: [],
+      missing: [path.join('..', 'gone')],
+    });
+  });
+
   it('gives the reason the manager could not be started', () => {
     const folder = temporaryDirectory('nitpicker-no-folder-');
     writeFileTree(folder, { project: '' });

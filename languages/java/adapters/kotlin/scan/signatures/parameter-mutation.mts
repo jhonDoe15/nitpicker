@@ -159,7 +159,7 @@ function isPublicApi(code: string, enclosing: Int32Array, match: RegExpExecArray
 }
 
 function isHandler(code: string, match: RegExpExecArray): boolean {
-  const head = DECLARATION_HEAD.exec(code.slice(0, match.index))?.[0] ?? '';
+  const [head] = present(DECLARATION_HEAD.exec(code.slice(0, match.index)));
   return HANDLER_ANNOTATION.test(head);
 }
 

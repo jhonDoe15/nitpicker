@@ -3,8 +3,9 @@ import path from 'node:path';
 import { engineEnvironment } from '../../../../shared/engine/engine-environment.config.mts';
 import { type EngineEnvironment, type EngineHooks } from '../../../../shared/engine/engine-run.mts';
 import {
+  type Fields,
   fieldOf,
-  isPlainObject,
+  fieldsOf,
   messageOf,
   optionalText,
   parseJson,
@@ -26,6 +27,7 @@ type Deferred = EffectsModuleRun & {
   readonly input: string;
   readonly javaHome: string;
   readonly session: string | undefined;
+  readonly fields: Fields;
 };
 type Finish = {
   readonly environment: EngineEnvironment;
@@ -50,6 +52,7 @@ function deferredIn(reportRoot: string): Deferred | undefined {
     output: textOf(fieldOf(parsed, 'output')),
     javaHome: textOf(fieldOf(parsed, 'javaHome')),
     session: optionalText(fieldOf(parsed, 'session')),
+    fields: fieldsOf(parsed),
   };
 }
 
@@ -63,11 +66,7 @@ export function submitGradleEffects(reportRoot: string, needed: readonly string[
     return false;
   }
   submitEffectsModule(folder, { ...module, needs: needed });
-  const request = parseJson(readFileSync(module.request, 'utf8'));
-  writeFileSync(
-    module.request,
-    `${JSON.stringify({ ...(isPlainObject(request) ? request : {}), session: folder })}\n`,
-  );
+  writeFileSync(module.request, `${JSON.stringify({ ...module.fields, session: folder })}\n`);
   return true;
 }
 

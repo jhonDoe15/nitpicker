@@ -29,8 +29,7 @@ function appendToMultiline(
   { close, last }: { close: number; last: TomlElement },
   requirement: string,
 ): TextEdit {
-  const found = indentOf(text, last.start);
-  const indent = found.trim() === '' ? found : FOUR_SPACES;
+  const indent = indentOf(text, last.start);
   const lineEnd = Math.min(endOfContent(text, last.end), close);
   const after = text.slice(last.end, lineEnd);
   const eol = lineEndingOf(text);

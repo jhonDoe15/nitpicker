@@ -68,6 +68,11 @@ describe('logFormatArguments', () => {
     ['logf with no level', JBOSS, 'log.logf(name)'],
     ['logf with no argument', JBOSS, 'log.logf()'],
     ['logf with only a level', JBOSS, 'log.logf(Logger.Level.WARN)'],
+    [
+      'a plus and a bracket inside a joined literal',
+      JBOSS,
+      'log.infof("a + b) %s, " + "(%s", name, count)',
+    ],
   ])('passes %s', (_, header, body) => {
     expect(found(header, body)).toEqual([]);
   });
