@@ -1,0 +1,44 @@
+{
+  "issue": 3991,
+  "language": "rust",
+  "rules": ["no-unbounded-input-allocation"],
+  "expect": "Reports an allocation sized by a number decoded from a peer with no bound before it, where today's rules report nothing. Silent after each fix. No wrong reports on the samples.",
+  "cases": [
+    {
+      "name": "pgcat-startup-length",
+      "kind": "fix",
+      "repo": "https://github.com/chainguard-forks/pgcat",
+      "commit": "fe1656f6fc6f9aef1ce8a3f28e58406973008cca",
+      "fixed": "92c6700b23162875e79195dc78383dfc9dc5bffc",
+      "files": ["src/client.rs"],
+      "at": [
+        { "file": "src/client.rs", "lines": [332, 332] },
+        { "file": "src/client.rs", "lines": [526, 526] },
+        { "file": "src/client.rs", "lines": [617, 617] }
+      ]
+    },
+    {
+      "name": "russh-info-response-count",
+      "kind": "fix",
+      "repo": "https://github.com/Eugeny/russh",
+      "commit": "a9057ed36b955e90f6f00455f104e506eb88e411",
+      "fixed": "6c3c80a9b6d60763d6227d60fa8310e57172a4d1",
+      "files": ["russh/src/server/encrypted.rs"],
+      "at": [{ "file": "russh/src/server/encrypted.rs", "lines": [525, 525] }]
+    },
+    {
+      "name": "russh-library",
+      "kind": "sample",
+      "repo": "https://github.com/Eugeny/russh",
+      "commit": "6c3c80a9b6d60763d6227d60fa8310e57172a4d1",
+      "files": ["russh/src"]
+    },
+    {
+      "name": "pgcat-pooler",
+      "kind": "sample",
+      "repo": "https://github.com/chainguard-forks/pgcat",
+      "commit": "92c6700b23162875e79195dc78383dfc9dc5bffc",
+      "files": ["src"]
+    }
+  ]
+}

@@ -106,3 +106,38 @@ describe('integer-slip on Go', () => {
     ).toEqual([]);
   });
 });
+
+describe('integer-slip on Go constants and conversions', () => {
+  function slips(signature: string, expression: string): string[] {
+    const lines = found(integerSlipFindings, [
+      `func f(${signature}) bool { return ${expression} }`,
+    ]);
+    return lines.map((line) => line.replaceAll(/ = -?\d+/gu, ' = N'));
+  }
+
+  const wraps = (expression: string): string =>
+    `3: \`${expression}\` does not compare the operands: the subtraction overflows for a = N`;
+
+  it.each(['a-0x10 > 0', 'a-0b11 > 0', 'a-0o17 > 0', 'a-017 > 0', 'a-1_000 > 0', 'a-(+1) > 0'])(
+    'reads the constant in %s as the type of the other side',
+    (expression) => {
+      expect(slips('a int32', expression)).toEqual([wraps(expression)]);
+    },
+  );
+
+  it.each([
+    ['a fraction', 'a int32', 'a-1.5 > 0'],
+    ['a constant the type cannot hold', 'a int8', 'a-1000 > 0'],
+    ['two constants converted to a wide type', 'a int32', 'int64(5)-int64(a) > 0'],
+  ])('does not report %s', (_name, signature, expression) => {
+    expect(slips(signature, expression)).toEqual([]);
+  });
+
+  it('reports a comparison function that returns the difference', () => {
+    const lines = found(integerSlipFindings, ['func compare(a, b int32) int32 { return a - b }']);
+
+    expect(lines.map((line) => line.replaceAll(/ = -?\d+/gu, ' = N'))).toEqual([
+      '3: `a - b` is not a valid comparison result: the subtraction overflows for a = N, b = N',
+    ]);
+  });
+});

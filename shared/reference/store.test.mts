@@ -208,3 +208,17 @@ describe('withHelpUris', () => {
     expect(withHelpUris(none)).toBe(none);
   });
 });
+
+describe('reference pages and links', () => {
+  it('refuses a page holding an entry without its required fields', () => {
+    const encoded = { fields: ['rule'], values: ['r'], entries: [[0]] };
+
+    expect(() => decodePage('checks', encoded)).toThrow(
+      new Error('The reference data of checks holds an entry without its required fields'),
+    );
+  });
+
+  it('has no link for an entry that is on no page', () => {
+    expect(referenceUrl({ anchor: 'tool-rule' }, docsRootUrl())).toBeUndefined();
+  });
+});
