@@ -25,7 +25,7 @@ type MethodCall = {
 };
 
 function methodCall(node: TypeScript.Expression): MethodCall | undefined {
-  if (!ts.isCallExpression(node) || !ts.isPropertyAccessExpression(node.expression)) {
+  if (!(ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression))) {
     return undefined;
   }
   const [argument, ...others] = node.arguments;
@@ -81,15 +81,14 @@ function accessedKey(
     return node.name.text;
   }
   const key = node.argumentExpression;
-  return ts.isNumericLiteral(key)
-    ? Number(key.text)
-    : ts.isStringLiteralLike(key)
-      ? key.text
-      : undefined;
+  if (ts.isNumericLiteral(key)) {
+    return Number(key.text);
+  }
+  return ts.isStringLiteralLike(key) ? key.text : undefined;
 }
 
 function isAlwaysPresent(constants: ConstantReader, node: TypeScript.Expression): boolean {
-  if (!ts.isElementAccessExpression(node) && !ts.isPropertyAccessExpression(node)) {
+  if (!(ts.isElementAccessExpression(node) || ts.isPropertyAccessExpression(node))) {
     return false;
   }
   const key = accessedKey(node);

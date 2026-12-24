@@ -73,7 +73,7 @@ function isWritten(part: TypeScript.Expression): boolean {
 function onlyReads(name: TypeScript.Identifier): boolean {
   const { parent } = name;
   if (ts.isPropertyAccessExpression(parent)) {
-    return !CHANGING_METHODS.has(parent.name.text) && !isWritten(parent);
+    return !(CHANGING_METHODS.has(parent.name.text) || isWritten(parent));
   }
   if (ts.isElementAccessExpression(parent)) {
     return parent.expression !== name || !isWritten(parent);
@@ -108,55 +108,61 @@ function checkerOf(sourceFile: TypeScript.SourceFile): TypeScript.TypeChecker {
   return ts.createProgram([sourceFile.fileName], options, host).getTypeChecker();
 }
 
+function symbolOf(
+  checker: TypeScript.TypeChecker,
+  name: TypeScript.Identifier,
+): TypeScript.Symbol | undefined {
+  return ts.isShorthandPropertyAssignment(name.parent)
+    ? checker.getShorthandAssignmentValueSymbol(name.parent)
+    : checker.getSymbolAtLocation(name);
+}
+
+function constantOf(
+  checker: TypeScript.TypeChecker,
+  node: TypeScript.Expression,
+): TypeScript.VariableDeclaration | undefined {
+  const declaration = ts.isIdentifier(node) ? symbolOf(checker, node)?.valueDeclaration : undefined;
+  return declaration !== undefined &&
+    ts.isVariableDeclaration(declaration) &&
+    ts.isIdentifier(declaration.name) &&
+    (ts.getCombinedNodeFlags(declaration) & ts.NodeFlags.Const) !== 0
+    ? declaration
+    : undefined;
+}
+
+function constantValue(
+  checker: TypeScript.TypeChecker,
+  node: TypeScript.Expression,
+): TypeScript.Expression {
+  const seen = new Set<TypeScript.Node>();
+  return chainEnd(unwrapped(node), (current) => {
+    const initializer = constantOf(checker, current)?.initializer;
+    if (initializer === undefined || seen.has(initializer)) {
+      return undefined;
+    }
+    seen.add(initializer);
+    return unwrapped(initializer);
+  });
+}
+
 export function constantReader(source: string, file: string): ConstantReader {
   const sourceFile = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
   const checker = checkerOf(sourceFile);
   const names = [...depthFirst<TypeScript.Node>(sourceFile, childrenOf)].filter(ts.isIdentifier);
-
-  function symbolOf(name: TypeScript.Identifier): TypeScript.Symbol | undefined {
-    return ts.isShorthandPropertyAssignment(name.parent)
-      ? checker.getShorthandAssignmentValueSymbol(name.parent)
-      : checker.getSymbolAtLocation(name);
-  }
-
-  function constantOf(node: TypeScript.Expression): TypeScript.VariableDeclaration | undefined {
-    const declaration = ts.isIdentifier(node) ? symbolOf(node)?.valueDeclaration : undefined;
-    return declaration !== undefined &&
-      ts.isVariableDeclaration(declaration) &&
-      ts.isIdentifier(declaration.name) &&
-      (ts.getCombinedNodeFlags(declaration) & ts.NodeFlags.Const) !== 0
-      ? declaration
-      : undefined;
-  }
-
-  function isOnlyRead(node: TypeScript.Expression): boolean {
-    const name = unwrapped(node);
-    if (!ts.isIdentifier(name)) {
-      return true;
-    }
-    const symbol = symbolOf(name);
-    return names
-      .filter((other) => other.text === name.text && symbolOf(other) === symbol)
-      .every(onlyReads);
-  }
-
   return {
     sourceFile,
     unwrapped,
-    isOnlyRead,
-    valueOf: (node) => {
-      const seen = new Set<TypeScript.Node>();
-      return chainEnd(unwrapped(node), (current) => {
-        const declaration = constantOf(current);
-        if (declaration?.initializer === undefined || seen.has(declaration)) {
-          return undefined;
-        }
-        seen.add(declaration);
-        return unwrapped(declaration.initializer);
-      });
+    valueOf: (node) => constantValue(checker, node),
+    isOnlyRead: (node) => {
+      const name = unwrapped(node);
+      const symbol = ts.isIdentifier(name) ? symbolOf(checker, name) : undefined;
+      return names
+        .filter((other) => symbol !== undefined && other.text === symbol.name)
+        .filter((other) => symbolOf(checker, other) === symbol)
+        .every(onlyReads);
     },
     iterated: (node) => {
-      const loop = constantOf(unwrapped(node))?.parent.parent;
+      const loop = constantOf(checker, unwrapped(node))?.parent.parent;
       return loop !== undefined && ts.isForOfStatement(loop)
         ? unwrapped(loop.expression)
         : undefined;

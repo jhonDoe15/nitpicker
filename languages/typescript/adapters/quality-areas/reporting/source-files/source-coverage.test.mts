@@ -77,7 +77,9 @@ describe('coverage findings of a fallback that can never run', () => {
         start: { line: index + 1, column },
       })),
     }));
-    const coverage = { [file]: { b: { 0: [1, 0], 1: [1, 0] }, branchMap: { ...branches } } };
+    const coverage = {
+      [file]: { b: { 0: [1, 0], 1: [1, 0] }, branchMap: Object.fromEntries(branches.entries()) },
+    };
     mkdirSync(path.join(root, path.dirname(COVERAGE_REPORT_PATH)), { recursive: true });
     writeFileSync(path.join(root, COVERAGE_REPORT_PATH), JSON.stringify(coverage));
 
