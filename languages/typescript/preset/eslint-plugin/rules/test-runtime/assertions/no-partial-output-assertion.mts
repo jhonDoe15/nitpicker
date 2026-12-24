@@ -118,7 +118,9 @@ function verdictOf(
   node: TSESTree.CallExpression,
   context: Readonly<TSESLint.RuleContext<string, readonly unknown[]>>,
 ): AssertionVerdict {
-  const isArray = (subject: TSESTree.Node | undefined) => isKnownArray(context, subject);
+  function isArray(subject: TSESTree.Node | undefined): boolean {
+    return isKnownArray(context, subject);
+  }
   if (isPartialAssertion(node, isArray)) {
     return 'partialOutput';
   }

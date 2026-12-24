@@ -2,6 +2,7 @@ import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint
 import { importedCalleeName } from '../../analysis/subprocess-calls.mts';
 import { variableNamed } from '../../typed/node-views.mts';
 import { outsideOperands, type Check, type ContainmentScope } from './containment-tests.mts';
+import { appendAll } from '../../../../../../../shared/lists/lists.mts';
 import { exitsWhenOutside, statementsIn } from './checked-statements.mts';
 
 type Node = TSESTree.Node;
@@ -44,7 +45,7 @@ function isPureValue(scope: ContainmentScope, node: Node): boolean {
     if (parts === undefined) {
       return false;
     }
-    pending.push(...parts);
+    appendAll(pending, parts);
   }
   return true;
 }
@@ -97,7 +98,7 @@ function boundConstant(
   const value = sink.parent.type === AST_NODE_TYPES.AwaitExpression ? sink.parent : sink;
   const declarator = value.parent;
   if (
-    declarator?.type !== AST_NODE_TYPES.VariableDeclarator ||
+    declarator.type !== AST_NODE_TYPES.VariableDeclarator ||
     declarator.id.type !== AST_NODE_TYPES.Identifier ||
     declarator.parent.kind !== 'const' ||
     declarator.parent.declarations.length !== 1

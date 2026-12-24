@@ -46,22 +46,25 @@ export const builtInExcludedGlobs: readonly string[] = typescriptRuntime.builtIn
 export const canonicalRule: (rule: string) => string = untypedCanonicalRule;
 export const sameJson: (left: unknown, right: unknown) => boolean = untypedSameJson;
 
+const DEFAULT_LANGUAGE = 'typescript';
 const DEPTH_LANGUAGES: Readonly<Record<string, keyof typeof UNTYPED_FOLDER_DEPTH_DEFAULTS>> = {
-  typescript: 'typescript',
-  javascript: 'typescript',
+  typescript: DEFAULT_LANGUAGE,
+  javascript: DEFAULT_LANGUAGE,
   java: 'java',
   kotlin: 'java',
   python: 'python',
   go: 'go',
 };
 
-export function thresholdDefaults(preset = 'typescript'): Readonly<Record<string, number>> {
+export function thresholdDefaults(
+  preset: string = DEFAULT_LANGUAGE,
+): Readonly<Record<string, number>> {
   return {
     crapLimit: UNTYPED_DEFAULT_CRAP_SCORE_LIMIT,
     ...UNTYPED_FILE_LIMIT_DEFAULTS,
     ...UNTYPED_TEST_TIME_DEFAULTS,
     ...UNTYPED_CLASS_LIMIT_DEFAULTS,
-    folderDepth: UNTYPED_FOLDER_DEPTH_DEFAULTS[DEPTH_LANGUAGES[preset] ?? 'typescript'],
+    folderDepth: UNTYPED_FOLDER_DEPTH_DEFAULTS[DEPTH_LANGUAGES[preset] ?? DEFAULT_LANGUAGE],
   };
 }
 

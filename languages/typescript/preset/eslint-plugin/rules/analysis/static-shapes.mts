@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable, resolveConstant, type SourceContext } from './constant-resolution.mts';
 import { chainOf } from '../typed/node-views.mts';
+import { appendAll } from '../../../../../../shared/lists/lists.mts';
 type KeyOwner = { readonly computed: boolean } & (
   { readonly key: TSESTree.Node } | { readonly property: TSESTree.Node }
 );
@@ -61,22 +62,43 @@ const ARRAY_FACTORIES = new Map([
 const ARRAY_TYPE_NAMES = new Set(['Array', 'ReadonlyArray']);
 const EMPTY_TYPES = new Set<string>(['TSUndefinedKeyword', 'TSNullKeyword']);
 
-function isArrayType(type: TSESTree.TypeNode): boolean {
+type ArrayShape = 'array' | 'other' | readonly TSESTree.TypeNode[];
+
+function arrayShape(type: TSESTree.TypeNode): ArrayShape {
   if (type.type === AST_NODE_TYPES.TSTypeOperator) {
-    return type.typeAnnotation !== undefined && isArrayType(type.typeAnnotation);
+    return type.typeAnnotation === undefined ? 'other' : [type.typeAnnotation];
   }
   if (type.type === AST_NODE_TYPES.TSUnionType) {
-    const values = type.types.filter((member) => !EMPTY_TYPES.has(member.type));
-    return values.length > 0 && values.every(isArrayType);
+    return type.types.filter((member) => !EMPTY_TYPES.has(member.type));
   }
   if (type.type === AST_NODE_TYPES.TSTypeReference) {
     const name = type.typeName.type === AST_NODE_TYPES.Identifier ? type.typeName.name : '';
     const [argument] = type.typeArguments?.params ?? [];
-    return name === 'Readonly' && argument !== undefined
-      ? isArrayType(argument)
-      : ARRAY_TYPE_NAMES.has(name);
+    if (name === 'Readonly' && argument !== undefined) {
+      return [argument];
+    }
+    return ARRAY_TYPE_NAMES.has(name) ? 'array' : 'other';
   }
-  return type.type === AST_NODE_TYPES.TSArrayType || type.type === AST_NODE_TYPES.TSTupleType;
+  const written =
+    type.type === AST_NODE_TYPES.TSArrayType || type.type === AST_NODE_TYPES.TSTupleType;
+  return written ? 'array' : 'other';
+}
+
+function isArrayType(type: TSESTree.TypeNode): boolean {
+  const pending = [type];
+  let found = false;
+  for (const current of pending) {
+    const shape = arrayShape(current);
+    if (shape === 'other') {
+      return false;
+    }
+    if (shape === 'array') {
+      found = true;
+    } else {
+      appendAll(pending, shape);
+    }
+  }
+  return found;
 }
 
 function declaredAsArray(context: SourceContext, node: TSESTree.Identifier): boolean {

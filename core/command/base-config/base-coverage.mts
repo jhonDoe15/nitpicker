@@ -91,10 +91,13 @@ function stricterThresholds(
 ): Record<string, number> {
   return Object.fromEntries(
     union(Object.keys(base), Object.keys(head)).flatMap((key) => {
-      const limits = [base[key] ?? defaults[key], head[key] ?? defaults[key]].filter(
-        (limit) => limit !== undefined,
-      );
-      return limits.length === 0 ? [] : [[key, Math.min(...limits)]];
+      const inBase = base[key] ?? defaults[key];
+      const inHead = head[key] ?? defaults[key];
+      const limit =
+        inBase === undefined || inHead === undefined
+          ? (inBase ?? inHead)
+          : Math.min(inBase, inHead);
+      return limit === undefined ? [] : [[key, limit]];
     }),
   );
 }
