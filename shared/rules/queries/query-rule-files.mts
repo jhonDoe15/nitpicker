@@ -18,7 +18,7 @@ export const QUERY_RULE_FILES = [
   'languages/typescript/preset/eslint-plugin/rules/queries/columns/column-uses.mjs',
   'languages/typescript/preset/eslint-plugin/rules/queries/columns/model-fields.mjs',
   'languages/typescript/preset/eslint-plugin/rules/queries/columns/no-whole-rows-for-one-value.mjs',
-  'languages/typescript/preset/eslint-plugin/rules/queries/columns/sole-field.mjs',
+  'languages/typescript/preset/eslint-plugin/rules/queries/columns/fields/sole-field.mjs',
   'languages/typescript/preset/eslint-plugin/rules/queries/rows/assignments.mjs',
   'languages/typescript/preset/eslint-plugin/rules/queries/rows/entity-hooks.mjs',
   'languages/typescript/preset/eslint-plugin/rules/queries/rows/loaded-rows.mjs',

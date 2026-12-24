@@ -1,5 +1,6 @@
 import { messageOf } from '../../../../shared/values/readers.mts';
-import { type Finding, hash } from '../static-checks/shared.mts';
+import type { Finding } from '../static-checks/shared.mts';
+import { hash } from '../../../../shared/rules/finding-parts.mts';
 import { formatAdvice } from '../../../../shared/messages/format/format-advice.mts';
 import { formattingHunks } from './format-hunks.mts';
 import { type Formatted, unparsedFileFinding } from './unparsed/unparsed-files.mts';

@@ -1,5 +1,5 @@
 import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
-import { enclosingLoop } from '../loops/loop-shapes.mts';
+import { enclosingLoop } from '../loops/shapes/loop-shapes.mts';
 import { nameOf, type FileContext } from '../typed/node-views.mts';
 import { openerCallback } from '../transactions/clients.mts';
 import { WRITE_OPTIONS_SCHEMA, type WriteOptions } from '../transactions/writes-in-units.mts';

@@ -2,7 +2,7 @@ import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/util
 import { findVariable } from '../analysis/constant-resolution.mts';
 import { callsWithin } from '../effects/held-scopes.mts';
 import { awaited } from '../effects/lazy-relations.mts';
-import { childrenOf, enclosingLoop, type EnclosingLoop } from '../loops/loop-shapes.mts';
+import { childrenOf, enclosingLoop, type EnclosingLoop } from '../loops/shapes/loop-shapes.mts';
 import type { Context } from '../security/security-values.mts';
 import { callEffects } from '../support/io-effects.mts';
 import { contains, type SourceCode } from '../typed/node-views.mts';

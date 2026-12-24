@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { descendants } from '../../../rules/loops/loop-shapes.mts';
+import { descendants } from '../../../rules/loops/shapes/loop-shapes.mts';
 import type { Context } from '../../../rules/security/security-values.mts';
 import { hasOnlyTypeFlags } from '../../../rules/support/checked-types.mts';
 import { ancestorsOf } from '../../../rules/typed/node-views.mts';

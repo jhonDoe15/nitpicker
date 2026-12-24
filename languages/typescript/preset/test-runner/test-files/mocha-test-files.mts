@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fieldOf, fieldsOf, listOf } from '../../../../../shared/values/readers.mts';
 import type { TestFileFacts, TestFileRequest } from '../typed/command-types.mts';
 import type { LayoutTestFiles } from '../../layout/layout-types.mts';
-import { hasDomEnvironment } from '../../test-environment/environments.mts';
+import { hasDomEnvironment } from '../../test-environment/files/environments.mts';
 import { globalDomEnvironments } from '../../test-environment/global-dom/global-dom.mts';
 import { readMochaOptions } from '../../test-environment/vite/vite-reader.mts';
 import { projectFile } from './mocha-options.mts';

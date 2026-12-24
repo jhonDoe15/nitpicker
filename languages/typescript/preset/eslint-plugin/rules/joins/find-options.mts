@@ -17,7 +17,7 @@ import {
   resultEntity,
   type JoinSite,
   type Types,
-} from './relation-types.mts';
+} from './relations/relation-types.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
 
 type MaybeNode = TSESTree.Node | undefined;

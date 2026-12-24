@@ -2,13 +2,13 @@ package nitpicker.designfacts.scan;
 
 import com.sun.source.tree.*;
 import java.util.*;
-import nitpicker.designfacts.*;
 import nitpicker.designfacts.model.*;
 import nitpicker.designfacts.resolve.*;
 import nitpicker.designfacts.scope.*;
+import nitpicker.designfacts.syntax.*;
 
 public final class Decisions {
-  public record Subject(String id, String text, TypeInfo enumType) {
+  public record Subject(String id, String text, @Nullable TypeInfo enumType) {
     public boolean sameValue(Subject other) {
       return id.equals(other.id) && text.equals(other.text);
     }
@@ -28,22 +28,22 @@ public final class Decisions {
     this.unit = ctx.unit;
   }
 
-  public Subject subject(Tree expression) {
+  public @Nullable Subject subject(Tree expression) {
     Tree e = Names.unparen(expression);
     if (e instanceof LiteralTree) {
       return null;
     }
     Ty ty = typer.typeOf(e, ctx);
     if (ty.type() != null && ty.type().isEnum()) {
-      return new Subject(ty.type().id, Names.compact(e), ty.type());
+      return new Subject(ty.type().id(), Names.compact(e), ty.type());
     }
     FieldInfo field = typer.fieldRef(e, ctx);
     return field == null
         ? null
-        : new Subject(field.owner.id + "." + field.name, Names.compact(e), null);
+        : new Subject(field.owner.id() + "." + field.name, Names.compact(e), null);
   }
 
-  private String constant(Tree expression, Subject subject, boolean bareNames) {
+  private @Nullable String constant(Tree expression, Subject subject, boolean bareNames) {
     Tree e = Names.unparen(expression);
     if (subject.enumType() != null) {
       return enumConstant(e, subject.enumType(), bareNames);
@@ -62,7 +62,7 @@ public final class Decisions {
     return null;
   }
 
-  private String enumConstant(Tree e, TypeInfo type, boolean bareNames) {
+  private @Nullable String enumConstant(Tree e, TypeInfo type, boolean bareNames) {
     if (e instanceof IdentifierTree identifier && bareNames) {
       String name = identifier.getName().toString();
       return type.cases.contains(name) && ctx.lookup(name) == null ? name : null;
@@ -75,7 +75,7 @@ public final class Decisions {
     return null;
   }
 
-  private Test pair(Tree subjectSide, Tree constantSide) {
+  private @Nullable Test pair(Tree subjectSide, Tree constantSide) {
     Subject subject = subject(subjectSide);
     if (subject == null) {
       return null;
@@ -84,7 +84,7 @@ public final class Decisions {
     return constant == null ? null : new Test(subject, List.of(constant));
   }
 
-  private Test equality(Tree expression) {
+  private @Nullable Test equality(Tree expression) {
     List<Tree> sides = sides(Names.unparen(expression));
     if (sides.isEmpty()) {
       return null;
@@ -110,11 +110,11 @@ public final class Decisions {
     if (arguments.size() == 1) {
       return List.of(receiver, arguments.get(0));
     }
-    boolean objects = arguments.size() == 2 && receiver.toString().equals("Objects");
+    boolean objects = arguments.size() == 2 && "Objects".equals(receiver.toString());
     return objects ? List.of(arguments.get(0), arguments.get(1)) : List.of();
   }
 
-  public Test test(Tree condition, Set<Tree> consumed) {
+  public @Nullable Test test(Tree condition, Set<Tree> consumed) {
     List<Tree> operands = new ArrayList<>();
     flatten(Names.unparen(condition), operands, consumed);
     Test merged = null;
@@ -191,7 +191,7 @@ public final class Decisions {
     return end;
   }
 
-  public Map<String, Object> disjunction(BinaryTree tree, Set<Tree> consumed) {
+  public @Nullable Map<String, Object> disjunction(BinaryTree tree, Set<Tree> consumed) {
     Test test = test(tree, consumed);
     if (test == null || test.constants().size() < 2) {
       return null;
@@ -199,7 +199,8 @@ public final class Decisions {
     return decision(test.subject(), new Arms(List.of(test.constants()), false), unit.line(tree));
   }
 
-  public Map<String, Object> selection(Tree selector, List<? extends CaseTree> cases, int line) {
+  public @Nullable Map<String, Object> selection(
+      Tree selector, List<? extends CaseTree> cases, int line) {
     Subject subject = subject(selector);
     if (subject == null) {
       return null;
@@ -262,7 +263,7 @@ public final class Decisions {
     }
   }
 
-  private String labelText(Tree expression, Subject subject) {
+  private @Nullable String labelText(Tree expression, Subject subject) {
     Tree e = Names.unparen(expression);
     if (e instanceof LiteralTree literal && literal.getValue() == null) {
       return "null";

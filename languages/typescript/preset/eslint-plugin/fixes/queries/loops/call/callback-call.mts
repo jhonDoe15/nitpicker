@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import type { Context } from '../../../../rules/security/security-values.mts';
-import { descendants } from '../../../../rules/loops/loop-shapes.mts';
+import { descendants } from '../../../../rules/loops/shapes/loop-shapes.mts';
 import { ancestorsOf, type SourceCode } from '../../../../rules/typed/node-views.mts';
 import {
   isFunction,

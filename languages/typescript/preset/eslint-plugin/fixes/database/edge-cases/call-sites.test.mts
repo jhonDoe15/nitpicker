@@ -1,7 +1,7 @@
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 import { describe, expect, it } from 'vitest';
 import { probed } from '../../test-support/probe-calls.mts';
-import { moduleScope, SEQUELIZE } from '../../../rules/database/orm-modules.mts';
+import { moduleScope, SEQUELIZE } from '../../../rules/database/orm/orm-modules.mts';
 import { boundFamily, optionsFamily } from '../orm-call-sites.mts';
 import { constructionFix, factoryFix, propertyFix } from '../query-logging-fix.mts';
 

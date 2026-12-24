@@ -1,6 +1,6 @@
 import type TypeScript from 'typescript';
 import { decoratorsOf } from '../../../rules/request-inputs/bindings/ts-nodes.mts';
-import { packageFromPath } from '../../../rules/support/io/packages.mts';
+import { packageFromPath } from '../../../rules/support/io/packages/packages.mts';
 import { aliasedSymbolAt, isReference, ts } from '../../../rules/typed/typescript-views.mts';
 
 export type KeyColumn = {

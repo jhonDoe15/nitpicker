@@ -10,7 +10,7 @@ const UNRUN_NOTE = /^\S+ \(head\): .* did not run: /u;
 export type CleanAreas = {
   readonly pendingRules: readonly string[];
   readonly notYetClean: readonly string[];
-  readonly coverageClean: readonly string[];
+  readonly coverageNotYetClean: readonly string[];
 };
 
 export type Finding = {
@@ -29,7 +29,7 @@ export function isUnder(file: string, area: string): boolean {
 
 function isHeld({ tool, rule, path: file }: Finding, areas: CleanAreas): boolean {
   if (RECORDED_RESULT_TOOLS.has(tool)) {
-    return areas.coverageClean.some((area) => isUnder(file, area));
+    return !areas.coverageNotYetClean.some((area) => isUnder(file, area));
   }
   return !(
     areas.pendingRules.includes(rule) || areas.notYetClean.some((area) => isUnder(file, area))
@@ -97,7 +97,7 @@ export function readAreas(value: unknown): CleanAreas {
   return {
     pendingRules: list('pendingRules'),
     notYetClean: list('notYetClean'),
-    coverageClean: list('coverageClean'),
+    coverageNotYetClean: list('coverageNotYetClean'),
   };
 }
 

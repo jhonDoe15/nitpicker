@@ -33,4 +33,28 @@ describe('the build folder of a project', () => {
     expect(inWorkspaceBuild(b, workspace).targetDirectory).toBe(top.targetDirectory);
     expect(inWorkspaceBuild(top, workspace)).toBe(top);
   });
+
+  it.each([
+    ['the cache', (root: string) => ({ XDG_CACHE_HOME: path.join(root, '.cache') })],
+    ['a relative CARGO_TARGET_DIR', () => ({ CARGO_TARGET_DIR: 'out' })],
+  ])('is the same in %s for each checkout of one project', (_name, environment) => {
+    const liveRoot = temporaryRoot();
+    const [first, second] = [temporaryRoot(), temporaryRoot()].map((workspaceRoot) => {
+      writeFiles(workspaceRoot, { 'crates/a/Cargo.toml': '' });
+      const projectRoot = path.join(workspaceRoot, 'crates/a');
+      const context = createRustContext({
+        projectRoot,
+        policy: { liveRoot: path.join(liveRoot, 'crates/a'), policyRoot: projectRoot },
+        environment: environment(liveRoot),
+      });
+      return {
+        targetDirectory: context.targetDirectory,
+        shared: inWorkspaceBuild(context, { workspaceRoot, packages: [] }).targetDirectory,
+      };
+    });
+
+    expect(second).toEqual(first);
+    expect(first?.shared).not.toBe(first?.targetDirectory);
+    expect(first?.targetDirectory.startsWith(liveRoot)).toBe(true);
+  });
 });

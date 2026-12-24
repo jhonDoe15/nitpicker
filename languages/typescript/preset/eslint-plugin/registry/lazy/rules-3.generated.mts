@@ -1,6 +1,8 @@
 type RuleLoaders = Readonly<Record<string, () => Promise<{ readonly rule: unknown }>>>;
 
 export const partLoaders: RuleLoaders = {
+  'no-surrogate-splitting-cut': () =>
+    import('../../rules/text-truncation/no-surrogate-splitting-cut.mts'),
   'no-swapped-arguments': () => import('../../rules/arguments/no-swapped-arguments.mts'),
   'no-switched-off-tests': () => import('../../test-assertions/no-switched-off-tests.mts'),
   'no-sync-node-api-in-async': () => import('../../rules/async/no-sync-node-api-in-async.mts'),
@@ -156,6 +158,4 @@ export const partLoaders: RuleLoaders = {
     import('../../rules/react/state/react-no-stale-state-update.mts'),
   'react-no-uncached-use-promise': () =>
     import('../../rules/react/purity/react-no-uncached-use-promise.mts'),
-  'react-no-unstable-hook-dependency': () =>
-    import('../../rules/react/hook-values/react-no-unstable-hook-dependency.mts'),
 };

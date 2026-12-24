@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf } from '../../analysis/ancestry.mts';
+import { ancestorsOf } from '../../analysis/ancestry/ancestry.mts';
 import { depthFirst, isNode, objectChildren } from '../../typed/node-views.mts';
 import { TYPE_WRAPPERS, unwrapOf } from '../../typed/syntax-views.mts';
 import { lastName, propertyName } from './catch-shapes.mts';

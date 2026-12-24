@@ -1,7 +1,7 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { moduleScope, type ModuleScope } from '../../database/orm-modules.mts';
+import { moduleScope, type ModuleScope } from '../../database/orm/orm-modules.mts';
 import { callsWithin } from '../../effects/held-scopes.mts';
-import { enclosingLoop, isRetryAttempt } from '../../loops/loop-shapes.mts';
+import { enclosingLoop, isRetryAttempt } from '../../loops/shapes/loop-shapes.mts';
 import type { Context } from '../../security/security-values.mts';
 import { constantInitializer, type SourceCode } from '../../typed/node-views.mts';
 import { isCallback } from '../../typed/syntax-views.mts';

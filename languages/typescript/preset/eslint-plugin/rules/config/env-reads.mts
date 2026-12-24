@@ -1,7 +1,8 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable, stringValue, type SourceContext } from '../analysis/constant-resolution.mts';
 import { isIdentifierNamed } from '../typed/node-views.mts';
-import { constDefinition, unwrapOf } from '../typed/syntax-views.mts';
+import { unwrapOf } from '../typed/syntax-views.mts';
+import { constDefinition } from '../analysis/constants/const-definitions.mts';
 
 type VariableDefinition = TSESLint.Scope.Definitions.VariableDefinition;
 

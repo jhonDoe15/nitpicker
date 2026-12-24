@@ -1,5 +1,5 @@
 import type { TSESTree } from '@typescript-eslint/utils';
-import type { JoinSite, Types } from '../../../rules/joins/relation-types.mts';
+import type { JoinSite, Types } from '../../../rules/joins/relations/relation-types.mts';
 import type { Context } from '../../../rules/security/security-values.mts';
 import type { ReportFix } from '../../support/ranges.mts';
 import { mikroStrategyFix } from './mikro-strategy.mts';

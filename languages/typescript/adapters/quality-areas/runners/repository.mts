@@ -12,7 +12,7 @@ import path from 'node:path';
 import { existsSync, readFileSync } from 'node:fs';
 import { containedPath } from '../../../../../core/fix/tool-steps/paths/contained-path.mts';
 import { fieldOf, fieldsOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
-import { existingRoots } from '../../typed/static-checks.mts';
+import { existingRoots } from '../../typed/checks/static-checks.mts';
 import { type Layout, readHeadPolicy, readLayout } from '../../typed/head-policy.mts';
 import type { KnipConfig } from '../typed/policy.mts';
 import { withFunctionSourceHashes } from '../reporting/source-hashes.mts';
@@ -225,9 +225,8 @@ function withSpawnedEntries(config: KnipConfig, projectRoot: string): KnipConfig
 const withPackageEntries: (config: KnipConfig, projectRoot: string, layout: Layout) => KnipConfig =
   untypedWithPackageEntries;
 
-export function runDeadCode(options: QualityAreaOptions): Finding[] {
-  const layout = readLayout();
-  const config = withPackageEntries(
+function deadCodeConfig(options: QualityAreaOptions, layout: Layout): KnipConfig {
+  return withPackageEntries(
     withProjectKnipConfig(
       withSpawnedEntries(
         layoutKnipConfig(
@@ -247,8 +246,16 @@ export function runDeadCode(options: QualityAreaOptions): Finding[] {
     options.projectRoot,
     layout,
   );
+}
+
+export async function runDeadCode(options: QualityAreaOptions): Promise<Finding[]> {
+  const layout = readLayout();
+  const config = deadCodeConfig(options, layout);
   const testOnly = testOnlyRuns(options, config);
-  const [normalOutcome, ...testOnlyOutcomes] = knipReports(options, [config, ...testOnly.configs]);
+  const [normalOutcome, ...testOnlyOutcomes] = await knipReports(options, [
+    config,
+    ...testOnly.configs,
+  ]);
   const normal = knipReportOf(normalOutcome);
   const isRootListed = rootListedConfigDependency(options.projectRoot);
   const isCalledFromGradle = calledFromGradle(options.projectRoot);

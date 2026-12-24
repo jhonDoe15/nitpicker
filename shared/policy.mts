@@ -20,7 +20,10 @@ import { sharedFactExceptionRules, withLanguageColumns } from './project-rules/f
 import type { Enforcement, LanguageColumns, RuleEntry } from './project-rules/typed/rule-types.mts';
 import { DESIGN_RULE_IDS, designRules } from './project-rules/design/design-rules.mts';
 import { FAMILY_RULE_IDS, familyRules } from './project-rules/families/family-rules.mts';
-import { LIST_FETCH_RULE_IDS, listFetchRules } from './project-rules/families/list-fetch-rules.mts';
+import {
+  PROJECT_CHECK_RULE_IDS,
+  projectCheckRules,
+} from './project-rules/families/project-check-rules.mts';
 import { STATED_RULE_IDS, statedRules } from './project-rules/families/stated-rules.mts';
 
 export {
@@ -73,7 +76,7 @@ export const RULE_IDS = {
   ...DESIGN_RULE_IDS,
   ...FAMILY_RULE_IDS,
   ...STATED_RULE_IDS,
-  ...LIST_FETCH_RULE_IDS,
+  ...PROJECT_CHECK_RULE_IDS,
 };
 
 export const FUNCTION_STRUCTURE_LIMITS = {
@@ -110,7 +113,7 @@ const FILE_EXCEPTION_RULES = [
   ...HISTORY_EXCEPTION_RULES,
   ...sharedFactExceptionRules(),
   ...Object.values(STATED_RULE_IDS),
-  ...Object.values(LIST_FETCH_RULE_IDS),
+  ...Object.values(PROJECT_CHECK_RULE_IDS),
 ];
 
 const PATH_EXCEPTION_RULES = [
@@ -274,7 +277,7 @@ const CATALOG: RuleEntry[] = [
   ...designRules(DESIGN_RULE_IDS),
   ...familyRules(FAMILY_RULE_IDS),
   ...statedRules(STATED_RULE_IDS),
-  ...listFetchRules(LIST_FETCH_RULE_IDS),
+  ...projectCheckRules(PROJECT_CHECK_RULE_IDS),
 ];
 
 function isEnforced(column: Enforcement | undefined): boolean {

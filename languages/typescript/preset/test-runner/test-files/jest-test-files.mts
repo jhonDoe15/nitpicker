@@ -3,7 +3,7 @@ import { fieldOf, fieldsOf, listOf } from '../../../../../shared/values/readers.
 import { escapeRegExp } from '../typed/shared-views.mts';
 import type { TestFileFacts, TestFileRequest } from '../typed/command-types.mts';
 import type { LayoutTestFiles } from '../../layout/layout-types.mts';
-import { hasDomEnvironment } from '../../test-environment/environments.mts';
+import { hasDomEnvironment } from '../../test-environment/files/environments.mts';
 import {
   environmentsFromJestConfig,
   relativeGlob,

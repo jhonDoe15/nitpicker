@@ -1,13 +1,13 @@
 import type { TSESTree } from '@typescript-eslint/utils';
 import type TypeScript from 'typescript';
-import { packageFromPath } from '../../support/io/packages.mts';
+import { packageFromPath } from '../../support/io/packages/packages.mts';
 import {
   ormFamilyOf,
   DRIZZLE,
   MIKRO_ORM,
   SEQUELIZE,
   TYPEORM,
-} from '../../database/orm-modules.mts';
+} from '../../database/orm/orm-modules.mts';
 import { typeServices, type Context } from '../../security/security-values.mts';
 
 type CalleeOrigin = 'orm' | 'foreign' | 'unknown';

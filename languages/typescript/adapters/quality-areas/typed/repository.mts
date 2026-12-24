@@ -1,5 +1,5 @@
 import type { Finding } from '../../static-checks/shared.mts';
-import { type CruiseReport, reachModuleOf } from '../../typed/static-checks.mts';
+import { type CruiseReport, reachModuleOf } from '../../typed/checks/static-checks.mts';
 import type { DependencyGraph } from '../../../preset/dependency-graph/graph-types.mts';
 import type { QualityAreaOptions } from './area-types.mts';
 

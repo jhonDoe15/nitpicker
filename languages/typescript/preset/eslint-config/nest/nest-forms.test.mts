@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { defaultResolvedLayout } from '../../layout.mts';
 import { strictSyntaxConfig, strictSyntaxConfigFor } from '../strict.mts';
-import { lintFixture } from '../typed/lint-fixture.mts';
+import { lintFixture } from '../../failure-messages/test-support/typed/lint-fixture.mts';
 import { nestClassMessage } from './nest-forms.mts';
 
 const nestConfig = strictSyntaxConfigFor(defaultResolvedLayout, { nest: true });

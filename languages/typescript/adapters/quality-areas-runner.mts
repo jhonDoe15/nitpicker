@@ -7,11 +7,8 @@ import type {
   TextOutput,
 } from './quality-areas/typed/area-types.mts';
 import { parseArguments } from './quality-areas/arguments.mts';
-import {
-  type AdapterOutput,
-  isInvokedModule,
-  writeAdapterReport,
-} from './typed/output/adapter-output.mts';
+import { type AdapterOutput, writeAdapterReport } from './typed/output/adapter-output.mts';
+import { isInvokedModule } from './typed/output/invoked-module.mts';
 import { applyAreaExceptions } from './exceptions/area-exceptions.mts';
 import { hasProjectTests } from './test-runners/selection/project-test-files.mts';
 import type { Finding } from './static-checks/shared.mts';

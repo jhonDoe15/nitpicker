@@ -4,7 +4,7 @@ import { resolveLayout } from '../../layout.mts';
 import { useTemporaryProjects } from '../../test-support/temporary-projects.mts';
 import type { Environments } from '../typed/environment-types.mts';
 import { domProductionConfigFor, domTestedProductionFiles } from './dom-code.mts';
-import { hasDomDirective, hasDomDirectiveTests, projectText } from './dom-tests.mts';
+import { hasDomDirective, hasDomDirectiveTests, projectText } from './directives/dom-tests.mts';
 
 const layout = resolveLayout({ sourceRoots: ['src'], testRoots: ['tests'] }, [], {
   javascript: true,

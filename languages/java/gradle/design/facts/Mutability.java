@@ -3,63 +3,12 @@ package nitpicker.designfacts.facts;
 import com.sun.source.tree.*;
 import com.sun.source.util.TreeScanner;
 import java.util.*;
-import nitpicker.designfacts.*;
 import nitpicker.designfacts.model.*;
 import nitpicker.designfacts.resolve.*;
+import nitpicker.designfacts.scope.*;
+import nitpicker.designfacts.syntax.*;
 
 public final class Mutability {
-  public static final Set<String> CREATED =
-      Set.of(
-          "ArrayList",
-          "LinkedList",
-          "HashMap",
-          "LinkedHashMap",
-          "TreeMap",
-          "HashSet",
-          "LinkedHashSet",
-          "TreeSet",
-          "ArrayDeque",
-          "PriorityQueue",
-          "Stack",
-          "Vector",
-          "Hashtable",
-          "IdentityHashMap",
-          "WeakHashMap",
-          "EnumMap",
-          "ConcurrentHashMap",
-          "ConcurrentLinkedQueue",
-          "ConcurrentLinkedDeque",
-          "CopyOnWriteArrayList",
-          "CopyOnWriteArraySet",
-          "ConcurrentSkipListMap",
-          "ConcurrentSkipListSet",
-          "LinkedBlockingQueue",
-          "ArrayBlockingQueue",
-          "LinkedBlockingDeque",
-          "StringBuilder",
-          "StringBuffer",
-          "BitSet",
-          "Properties");
-  public static final Set<String> RECEIVERS = new HashSet<>(CREATED);
-
-  static {
-    RECEIVERS.addAll(
-        List.of(
-            "List",
-            "Map",
-            "Set",
-            "Collection",
-            "Deque",
-            "Queue",
-            "SortedMap",
-            "SortedSet",
-            "NavigableMap",
-            "NavigableSet",
-            "BlockingQueue",
-            "BlockingDeque",
-            "ConcurrentMap"));
-  }
-
   private final Typer typer;
 
   public Mutability(Typer typer) {
@@ -68,7 +17,7 @@ public final class Mutability {
 
   public boolean isMutable(TypeInfo type, FieldInfo field) {
     boolean settable =
-        type.lombokReplaceable
+        type.lombok().replaceable()
             || Names.hasAnnotation(field.tree.getModifiers(), "Setter")
             || Names.hasAnnotation(field.tree.getModifiers(), "With");
     if (!(field.isPrivate() || field.isFinal()) || (!field.isFinal() && settable)) {
@@ -93,10 +42,10 @@ public final class Mutability {
     }
     if (expression instanceof NewClassTree creation && creation.getClassBody() == null) {
       String name = Names.typeText(creation.getIdentifier());
-      Project.Site site = new Project.Site(type, type.unit, Set.of());
+      Site site = new Site(type, type.unit, Set.of());
       TypeInfo project = typer.project.resolveTree(creation.getIdentifier(), site);
-      String simple = name == null ? null : name.substring(name.lastIndexOf('.') + 1);
-      return project == null && simple != null && CREATED.contains(simple);
+      String simple = name.substring(name.lastIndexOf('.') + 1);
+      return project == null && MutableTypes.CREATED.contains(simple);
     }
     return false;
   }
@@ -119,7 +68,7 @@ public final class Mutability {
       boolean hides = tree != owner && declaresField(tree);
       classes.push(tree);
       shadowed.push(tree != owner && (hides || shadowed.peek()));
-      super.visitClass(tree, unused);
+      super.visitClass(tree, null);
       shadowed.pop();
       classes.pop();
       return null;
@@ -137,7 +86,7 @@ public final class Mutability {
     @Override
     public Void visitMethod(MethodTree tree, Void unused) {
       shadowed.push(shadowed.peek() || declaresLocal(tree));
-      super.visitMethod(tree, unused);
+      super.visitMethod(tree, null);
       shadowed.pop();
       return null;
     }
@@ -148,7 +97,7 @@ public final class Mutability {
         @Override
         public Void visitVariable(VariableTree variable, Void unused) {
           found[0] |= declares(variable);
-          return super.visitVariable(variable, unused);
+          return super.visitVariable(variable, null);
         }
 
         @Override
@@ -164,7 +113,7 @@ public final class Mutability {
       if (names(tree.getVariable())) {
         assigned.add(tree.getExpression());
       }
-      return super.visitAssignment(tree, unused);
+      return super.visitAssignment(tree, null);
     }
 
     @Override
@@ -172,7 +121,7 @@ public final class Mutability {
       if (names(tree.getVariable())) {
         assigned.add(tree);
       }
-      return super.visitCompoundAssignment(tree, unused);
+      return super.visitCompoundAssignment(tree, null);
     }
 
     private boolean names(Tree variable) {

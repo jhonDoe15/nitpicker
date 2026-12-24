@@ -2,7 +2,7 @@ import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint
 import { Linter, type Rule } from 'eslint';
 import * as parser from '@typescript-eslint/parser';
 import { describe, expect, it } from 'vitest';
-import { constantInitializer, outermostWrapper } from '../ancestry.mts';
+import { constantInitializer, outermostWrapper } from '../ancestry/ancestry.mts';
 import { typedSourceCode } from '../../../test-support/linted-program.mts';
 
 type Read = (node: TSESTree.Identifier, sourceCode: Readonly<TSESLint.SourceCode>) => string;

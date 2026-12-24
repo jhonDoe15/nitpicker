@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { ancestorsOf, contains, type SourceCode } from '../../typed/node-views.mts';
-import { LOOP_TYPES } from '../spread-shapes.mts';
+import { LOOP_TYPES } from '../spreads/spread-shapes.mts';
 import type { SpreadKind } from '../accumulating-spread-messages.mts';
 
 type Variable = TSESLint.Scope.Variable;

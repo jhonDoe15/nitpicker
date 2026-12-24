@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable } from '../analysis/constant-resolution.mts';
-import { moduleScope } from '../database/orm-modules.mts';
+import { moduleScope } from '../database/orm/orm-modules.mts';
 import { memberName, unwrapped, type Context } from '../security/security-values.mts';
 import { assignedTarget } from '../typed/syntax-views.mts';
 import { lastOf } from '../../../../../../shared/lists/lists.mts';

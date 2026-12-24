@@ -10,7 +10,7 @@ import {
 } from '../../typed/node-views.mts';
 import { isFunction, type FunctionNode } from '../../typed/syntax-views.mts';
 import { unwrapped } from '../../security/security-values.mts';
-import { outermostWrapper } from '../../analysis/ancestry.mts';
+import { outermostWrapper } from '../../analysis/ancestry/ancestry.mts';
 
 export { contains, memberName, unwrapped };
 

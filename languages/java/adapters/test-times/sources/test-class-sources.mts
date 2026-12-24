@@ -1,7 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { resolveInside } from '../../../../../shared/conventions/read-inside.mts';
-import { sourceLocator, declaredPackage } from '../../source-locator/source-locator.mts';
+import { sourceLocator } from '../../source-locator/source-locator.mts';
+import { declaredPackage } from '../../../../../core/diff/comparison/moved-names/declared/declared-package.mts';
 import { sourceFilesUnder } from '../../review-rules/java-sources.mts';
 import { sourceOf } from '../integration-tests.mts';
 import { topLevelClasses } from './class-ranges.mts';

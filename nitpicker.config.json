@@ -241,7 +241,7 @@
       "rule": "nitpicker/no-process-access-outside-composition-root",
       "paths": [
         "languages/typescript/adapters/lint-engine/lint-engine.mts",
-        "languages/typescript/adapters/quality-areas/runners/tooling.mts"
+        "languages/typescript/adapters/quality-areas/runners/tool-process/tooling.mts"
       ],
       "reason": "Each starts a child tool process deep in an adapter that is handed only the run's added variables; the child must also inherit this process's environment."
     },
@@ -269,6 +269,14 @@
       "rule": "large-file",
       "paths": ["languages/typescript/preset/eslint-config/registry/data/rule-meta.generated.json"],
       "reason": "Generated rule meta of the lint policy's ESLint plugins, read at run time so the analyzer processes do not import every plugin (#3686); npm run gen:rules writes it and the stale check compares it."
+    },
+    {
+      "rule": "nitpicker/no-module-level-mutable-state",
+      "paths": [
+        "languages/typescript/adapters/quality-areas/knip/runs/knip-runs.mts",
+        "languages/typescript/adapters/quality-areas/knip/runs/scope/imported-modules.mts"
+      ],
+      "reason": "Deliberate per-process state of a run host that keeps knip loaded: the loaded knip, the folders whose ignore patterns knip has cached and the modules Node keeps for good all live as long as the process, and the host calls hostedRun with no state to pass along."
     },
     {
       "rule": "nitpicker/no-module-level-mutable-state",
@@ -369,9 +377,25 @@
     {
       "rule": "nitpicker/no-self-recursion",
       "paths": [
-        "languages/typescript/preset/eslint-plugin/rules/request-inputs/bindings/text-sources.mts"
+        "languages/typescript/preset/eslint-plugin/rules/request-inputs/sources/text-sources.mts"
       ],
       "reason": "Where the parsed text comes from is followed through constants, members, calls and object literals, mirroring the engine; MAX_SOURCE_DEPTH bounds the depth."
+    },
+    {
+      "rule": "nitpicker/no-self-recursion",
+      "paths": [
+        "languages/typescript/preset/eslint-plugin/rules/clients/retries/built-clients.mts",
+        "languages/typescript/preset/eslint-plugin/rules/clients/retries/failures/failure-paths.mts",
+        "languages/typescript/preset/eslint-plugin/rules/clients/retries/failures/service-failures.mts"
+      ],
+      "reason": "Conditions, constants and nested literals are read as the engine reads them, one inside the other; the step, call and nesting limits in these files bound the depth."
+    },
+    {
+      "rule": "nitpicker/no-unguarded-recursion-entry",
+      "paths": [
+        "languages/typescript/preset/eslint-plugin/rules/clients/retries/failures/failure-paths.mts"
+      ],
+      "reason": "Every turn goes through functionAnswer or answerOf, which count steps and calls against MAX_STEPS and the budget; the EXITS check only ends a statement."
     },
     {
       "rule": "nitpicker/require-promise-reject",
@@ -390,6 +414,16 @@
       "rule": "nitpicker/test-must-use-production-runtime",
       "paths": ["languages/java/builds/gradle-scripts/publish-plugins.test.mts"],
       "reason": "The code under test is the Gradle scripts, read as text; no TypeScript production module takes part."
+    },
+    {
+      "rule": "no-production-runtime",
+      "paths": ["shared/engine/stated-values/library-catalogue.test.mts"],
+      "reason": "The code under test is the catalogue of function bodies in the Rust engine (engine/src/stated/provided/catalogue.json), run against the real libraries; no TypeScript production module takes part."
+    },
+    {
+      "rule": "nitpicker/test-must-use-production-runtime",
+      "paths": ["shared/engine/stated-values/library-catalogue.test.mts"],
+      "reason": "The code under test is the catalogue of function bodies in the Rust engine (engine/src/stated/provided/catalogue.json), run against the real libraries; no TypeScript production module takes part."
     },
     {
       "rule": "@typescript-eslint/no-unsafe-assignment",
@@ -826,9 +860,10 @@
       "rule": "nitpicker/no-process-access-outside-composition-root",
       "paths": [
         "core/tooling/build-once/build-once-async.mts",
-        "languages/typescript/adapters/dependency-graph/shared-graph/graph-build.mts"
+        "languages/typescript/adapters/dependency-graph/shared-graph/graph-build.mts",
+        "languages/typescript/adapters/quality-areas/knip/knip-run.mts"
       ],
-      "reason": "A run's shared builds and hosts are reached through the environment: the scheduler sets the shared build directory and the run sets the hosts' address once, every analyzer process inherits them, and a graph build hands the caller's whole environment to the host, as its own child process would inherit it."
+      "reason": "A run's shared builds and hosts are reached through the environment: the scheduler sets the shared build directory and the run sets the hosts' address once, every analyzer process inherits them, and a graph build or a knip run hands the caller's whole environment to the host, as its own child process would inherit it."
     },
     {
       "rule": "nitpicker/no-process-access-outside-composition-root",
@@ -836,7 +871,7 @@
         "languages/typescript/adapters/quality-areas/knip/knip-reporter.mts",
         "languages/typescript/adapters/quality-areas/knip/runs/knip-runs.mts"
       ],
-      "reason": "Entry points inside the knip process: knip passes a reporter no options of ours, so the report file and knip's JSON reporter path come from the environment; the runs entry sets the report file before each knip run and sets argv for knip's CLI."
+      "reason": "Entry points inside the knip process: the report file and knip's JSON reporter path come from the environment, so knip's own CLI can load the same reporter; the runs entry sets the report file before each knip run, gives a hosted run the arguments of a process of its own and works in the folder its process or its host was given."
     },
     {
       "rule": "nitpicker/no-process-access-outside-composition-root",
@@ -1181,9 +1216,10 @@
       "paths": [
         "core/tooling/build-once/build-once-async.mts",
         "core/tooling/build-once/build-once.mts",
-        "languages/typescript/adapters/dependency-graph/shared-graph/graph-build.mts"
+        "languages/typescript/adapters/dependency-graph/shared-graph/graph-build.mts",
+        "languages/typescript/adapters/quality-areas/knip/knip-run.mts"
       ],
-      "reason": "A run's shared builds and hosts are reached through the environment: the scheduler sets the shared build directory and the run sets the hosts' address once, every analyzer process inherits them, and a graph build hands the caller's whole environment to the host, as its own child process would inherit it."
+      "reason": "A run's shared builds and hosts are reached through the environment: the scheduler sets the shared build directory and the run sets the hosts' address once, every analyzer process inherits them, and a graph build or a knip run hands the caller's whole environment to the host, as its own child process would inherit it."
     },
     {
       "rule": "nitpicker/no-ambiguous-lookup-key",
