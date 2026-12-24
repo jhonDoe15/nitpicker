@@ -27,6 +27,7 @@ mod magic_number;
 mod naming;
 mod pmd_sample;
 mod serial_fixtures;
+pub mod security_matchers;
 pub mod settings;
 mod private_reflection;
 mod statements;
@@ -64,6 +65,7 @@ impl Java {
         rules.push(Box::new(wiring::HttpClientWithoutBootBuilder));
         rules.push(Box::new(wiring::SelfBuiltClient));
         rules.push(Box::new(wiring::HandBuiltBean));
+        rules.push(Box::new(security_matchers::SpringSecurityShadowedMatcher));
         rules.push(Box::new(errorprone::ErrorProne));
         rules.push(Box::new(errorprone::call_audit::CallAudit));
         rules.push(Box::new(spotbugs::SpotBugs::default()));
