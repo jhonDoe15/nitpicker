@@ -28,7 +28,7 @@ def fee(account: Account):
 
 
 def audit(ctx: Context):
-    return ctx.log
+    return ctx.db
 
 
 def reprice(catalog: Catalog):

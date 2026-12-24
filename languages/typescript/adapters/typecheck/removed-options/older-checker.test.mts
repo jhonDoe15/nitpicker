@@ -49,6 +49,8 @@ describe('the mutation checker of a project on an older TypeScript', () => {
         importsNotUsedAsValues: null,
         noUncheckedSideEffectImports: false,
         strict: false,
+        module: 'preserve',
+        useDefineForClassFields: false,
         ignoreDeprecations: '6.0',
       },
     });

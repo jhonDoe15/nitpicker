@@ -1,3 +1,4 @@
+mod callers;
 mod patterns;
 mod safety;
 
@@ -5,7 +6,9 @@ use super::row::{BodyShape, canonical};
 use super::{Answer, Index, Reach, Row, Source, Visibility};
 use crate::near::tree::{Node, Tree, pre_order, same_tree};
 use crate::near::units::Unit;
+use callers::Callers;
 use patterns::{Candidates, Patterns, found_at};
+use rayon::prelude::*;
 use serde::Serialize;
 use std::collections::HashMap;
 
@@ -63,7 +66,9 @@ fn unify(pattern: &Tree, found: &Tree, names: &[String], bindings: &mut Bindings
                 }
             };
         }
-        let Some(other) = found.value.as_deref().filter(|_| found.is_bound()) else { return false };
+        let Some(other) = found.value.as_deref().filter(|_| found.is_bound()) else {
+            return false;
+        };
         return bindings.locals.entry(name.to_string()).or_insert_with(|| other.to_string()) == other;
     }
     !(pattern.is("name") && found.is_bound())
@@ -72,27 +77,6 @@ fn unify(pattern: &Tree, found: &Tree, names: &[String], bindings: &mut Bindings
         && pattern.literal == found.literal
         && pattern.children.len() == found.children.len()
         && pattern.children.iter().zip(&found.children).all(|(one, other)| unify(one, other, names, bindings))
-}
-
-fn callers(index: &Index, row: &Row) -> usize {
-    let exported = row.exported_as.iter().map(|name| format!("{}#{name}", row.file));
-    let spelled: Vec<String> = match (index.language.as_str(), &row.owner) {
-        ("typescript", _) => exported.collect(),
-        ("java", Some(owner)) => {
-            vec![format!("{}.{}(", owner.rsplit('.').next().unwrap_or(owner), row.name)]
-        }
-        _ => vec![format!("{}(", row.name)],
-    };
-    let calls = |source: &&Source| match index.language.as_str() {
-        "typescript" => source.origins.values().any(|origin| spelled.contains(origin)),
-        _ => spelled.iter().any(|call| mentions(&source.text, call)),
-    };
-    index.sources.iter().filter(|source| source.file != row.file).filter(calls).count()
-}
-
-fn mentions(text: &str, call: &str) -> bool {
-    let joins = |letter: char| letter.is_alphanumeric() || letter == '_';
-    text.match_indices(call).any(|(at, _)| !text[..at].chars().next_back().is_some_and(joins))
 }
 
 fn reads(node: &Node) -> usize {
@@ -107,7 +91,7 @@ fn reads(node: &Node) -> usize {
     own + below
 }
 
-fn pattern<'r>(index: &Index, row: &'r Row) -> Option<Pattern<'r>> {
+fn pattern<'r>(callers: &Callers, row: &'r Row) -> Option<Pattern<'r>> {
     let traits = &row.traits;
     let skipped = traits.test || traits.generated || traits.identity || traits.instance;
     if skipped
@@ -119,11 +103,13 @@ fn pattern<'r>(index: &Index, row: &'r Row) -> Option<Pattern<'r>> {
     {
         return None;
     }
-    let [only] = row.tree.children.as_slice() else { return None };
+    let [only] = row.tree.children.as_slice() else {
+        return None;
+    };
     if !(only.is("return") || only.is("evaluate")) || !safety::replaceable(only.child(0)) {
         return None;
     }
-    Some(Pattern { row, expression: only.child(0).clone(), callers: callers(index, row) })
+    Some(Pattern { row, expression: only.child(0).clone(), callers: callers.of(row) })
 }
 
 fn declared_types(tree: &Tree) -> HashMap<String, String> {
@@ -195,14 +181,15 @@ fn search(site: &Site, node: &Tree, patterns: &Candidates, reach: &Reach, found:
 }
 
 pub fn matches(index: &Index, rows: &[Row], reach: &Reach) -> Vec<Match> {
-    let patterns = Patterns { all: rows.iter().filter_map(|row| pattern(index, row)).collect() };
+    let callers = Callers::of_index(index);
+    let patterns = Patterns { all: rows.par_iter().filter_map(|row| pattern(&callers, row)).collect() };
     let needing = patterns.needing();
     let keys: HashMap<&str, &str> = rows.iter().map(|row| (row.id.as_str(), row.key.as_str())).collect();
-    let mut found = Vec::new();
-    for source in &index.sources {
+    let in_source = |source: &Source| {
+        let mut found = Vec::new();
         let units = source.units.iter().map(|(unit, declared)| (unit, Some(declared.unit.as_str())));
         for (unit, label) in units.chain(source.others.iter().map(|unit: &Unit| (unit, None))) {
-            let Some(tree) = canonical(source, unit) else { continue };
+            let tree = canonical(source, unit);
             let own = label.map(|label| format!("{}#{label}", source.file));
             let site = Site { source, types: declared_types(&tree) };
             let mut here = Vec::new();
@@ -211,7 +198,9 @@ pub fn matches(index: &Index, rows: &[Row], reach: &Reach) -> Vec<Match> {
             here.retain(|one| own.as_ref() != Some(&one.helper) && body != keys.get(one.helper.as_str()));
             found.append(&mut here);
         }
-    }
+        found
+    };
+    let mut found: Vec<Match> = index.sources.par_iter().flat_map_iter(in_source).collect();
     let body = |one: &Match| keys.get(one.helper.as_str()).copied();
     let refused = |one: &Match| !matches!(one.answer, Answer::Yes { .. });
     found.sort_by(|left, right| {

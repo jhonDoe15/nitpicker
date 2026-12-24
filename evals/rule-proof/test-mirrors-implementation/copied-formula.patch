@@ -1,0 +1,15 @@
+diff --git a/src/test/java/com/thealgorithms/conversions/TemperatureConverterTest.java b/src/test/java/com/thealgorithms/conversions/TemperatureConverterTest.java
+index 24d55b7..ec8947c 100644
+--- a/src/test/java/com/thealgorithms/conversions/TemperatureConverterTest.java
++++ b/src/test/java/com/thealgorithms/conversions/TemperatureConverterTest.java
+@@ -51,4 +51,10 @@ class TemperatureConverterTest {
+         assertEquals(212.0, TemperatureConverter.kelvinToFahrenheit(373.15), DELTA);
+         assertEquals(-40.0, TemperatureConverter.kelvinToFahrenheit(233.15), DELTA);
+     }
++
++    @Test
++    void convertsWithTheSameFormula() {
++        double celsius = 25.0;
++        assertEquals(celsius * 9.0 / 5.0 + 32.0, TemperatureConverter.celsiusToFahrenheit(celsius), 1e-9);
++    }
+ }

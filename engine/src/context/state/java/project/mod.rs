@@ -51,13 +51,13 @@ fn targets(accesses: &[Access]) -> HashMap<usize, String> {
     accesses.iter().filter_map(|access| Some((access.node.id(), access.target.clone()?))).collect()
 }
 
-fn lower(units: &[Unit], targets: &[HashMap<usize, String>]) -> Vec<Owned> {
+fn lower(units: &[Unit], targets: &[HashMap<usize, String>], project: &JavaProject) -> Vec<Owned> {
     units
         .par_iter()
         .zip(targets)
         .enumerate()
         .flat_map_iter(|(at, (unit, targets))| {
-            let project = owners::Project { scope: &unit.scope, targets };
+            let project = owners::Project { scope: &unit.scope, targets, index: &project.index };
             let found = owners::lowered(&unit.file, Some(&project));
             found.into_iter().map(move |lowered| Owned { unit: at, lowered })
         })
@@ -178,7 +178,7 @@ pub fn read(request: &Request) -> (Vec<(String, Vec<Declared>)>, Vec<Value>) {
         })
         .collect();
     let targets: Vec<HashMap<usize, String>> = accesses.iter().map(|unit| targets(unit)).collect();
-    let mut owned = lower(&units, &targets);
+    let mut owned = lower(&units, &targets, &project);
     join(&mut owned, &units, &accesses, &targets);
     let scoped: Vec<(&SourceFile, &FileScope)> = units.iter().map(|unit| (&unit.file, &unit.scope)).collect();
     let bound = bound::classes(&project, &scoped);

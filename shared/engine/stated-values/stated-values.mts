@@ -16,6 +16,15 @@ const STEP = {
   unchecked: 'Regexes written in several files, lists written out twice and second libraries',
 };
 
+const COPY_STEP = {
+  step: 'helper-copies',
+  tool: 'structure',
+  label: 'the check for helpers written again',
+  unchecked: 'Small functions written again under another name',
+};
+
+const HELPER_LANGUAGES = [['typescript', /\.[cm]?[jt]sx?$/u]] as const;
+
 export type StatedValuesRequest = {
   readonly projectRoot: string;
   readonly files: readonly string[];
@@ -24,26 +33,51 @@ export type StatedValuesRequest = {
   readonly exceptions: readonly unknown[] | undefined;
 };
 
-function reportedRows(
-  { projectRoot, files, environment }: StatedValuesRequest,
+type Run = {
+  readonly step: typeof STEP;
+  readonly command: readonly string[];
+  readonly files: readonly string[];
+};
+
+function engineRows(
+  { projectRoot, environment }: StatedValuesRequest,
+  { step, command, files }: Run,
   hooks: EngineHooks,
 ): readonly unknown[] {
-  if (findEngine(environment) === undefined) {
-    noteMissingEngine(STEP, NO_ENGINE_REASON);
-    return [];
-  }
-  const output = engineFacts(['stated-values'], { projectRoot, files, environment }, hooks);
+  const output = engineFacts(command, { projectRoot, files, environment }, hooks);
   if (output === undefined) {
-    noteEngineFailure(STEP, 'the engine failed: stated-values did not finish');
+    noteEngineFailure(step, `the engine failed: ${command[0]} did not finish`);
     return [];
   }
   const unread = listOf(fieldOf(output, 'handBacks')).map((entry) =>
     textOf(fieldOf(entry, 'file')),
   );
   if (unread.length > 0) {
-    noteEngineFailure(STEP, `the engine could not read ${unread.join(', ')}`);
+    noteEngineFailure(step, `the engine could not read ${unread.join(', ')}`);
   }
   return listOf(fieldOf(output, 'findings'));
+}
+
+function copyRuns(files: readonly string[]): Run[] {
+  return HELPER_LANGUAGES.flatMap(([language, pattern]) => {
+    const written = files.filter((file) => pattern.test(file));
+    if (written.length === 0) {
+      return [];
+    }
+    const rule = STATED_RULE_IDS.helperCopy;
+    const command = ['helpers', '--language', language, '--findings', '--rules', rule];
+    return [{ step: COPY_STEP, command, files: written }];
+  });
+}
+
+function reportedRows(request: StatedValuesRequest, hooks: EngineHooks): readonly unknown[] {
+  if (findEngine(request.environment) === undefined) {
+    noteMissingEngine(STEP, NO_ENGINE_REASON);
+    noteMissingEngine(COPY_STEP, NO_ENGINE_REASON);
+    return [];
+  }
+  const stated = { step: STEP, command: ['stated-values'], files: request.files };
+  return [stated, ...copyRuns(request.files)].flatMap((run) => engineRows(request, run, hooks));
 }
 
 export function statedValueFindings(

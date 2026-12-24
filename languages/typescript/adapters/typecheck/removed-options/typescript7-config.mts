@@ -9,7 +9,7 @@ import {
   removedOptions,
   type Typescript7Overrides,
 } from '../../../typescript-api/typescript7-options.mts';
-import { loadsEveryTypesPackage } from '../project-defaults/default-types.mts';
+import { olderDefaults } from '../project-defaults/older-defaults.mts';
 import { fieldOf, fieldsOf, parseJson } from '../../../../../shared/values/readers.mts';
 import { valueOr } from '../../../../../shared/values/attempt/attempt.mts';
 import { RUN_FILE_PREFIX } from '../../../../../shared/project-files/folders/entry-digests.mts';
@@ -44,9 +44,10 @@ export function typescript7Overrides(
     return undefined;
   }
   const overrides = optionOverrides(options);
-  return options.types === undefined && loadsEveryTypesPackage(configPath)
-    ? { set: { ...overrides?.set, types: ['*'] }, unset: overrides?.unset ?? [] }
-    : overrides;
+  const defaults = olderDefaults(configPath, options);
+  return Object.keys(defaults).length === 0
+    ? overrides
+    : { set: { ...defaults, ...overrides?.set }, unset: overrides?.unset ?? [] };
 }
 
 export function changedByTypescript7(
