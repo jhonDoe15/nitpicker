@@ -1,4 +1,5 @@
 import { readdirSync } from 'node:fs';
+import path from 'node:path';
 import { attempt } from '../project-tools/project-tool-layers.mts';
 import { readProjectFile, toml } from '../../libraries/project-files.mts';
 import { normalizeRequirementName } from '../../libraries/python-dependencies.mts';
@@ -56,6 +57,10 @@ const COMPILED_BACKENDS =
   /^(?:meson-python|scikit-build|scikit-build-core|maturin|setuptools-rust|pybind11|nanobind|cython|cffi)$/u;
 const COMPILED_BUILD_FILES = ['meson.build', 'CMakeLists.txt', 'Cargo.toml'];
 
+export function topPackage(dotted: string): string {
+  return dotted.replace(/\..*$/su, '');
+}
+
 export function isCheckedFile({
   file,
   kind,
@@ -64,7 +69,7 @@ export function isCheckedFile({
   readonly kind?: string;
 }): boolean {
   const parts = file.split('/');
-  const name = parts.at(-1) ?? '';
+  const name = path.posix.basename(file);
   if (kind === 'test') {
     return (
       COLLECTED_TEST.test(name) && !parts.slice(0, -1).some((part) => TEST_DATA_FOLDERS.has(part))

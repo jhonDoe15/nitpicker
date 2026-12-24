@@ -64,11 +64,11 @@ function fileFindings(
 ) {
   const branches = [];
   for (const [line, outcomes] of outcomesByLine(data)) {
-    const source = lines[line - 1]?.trim().replaceAll(/\s+/g, ' ');
-    if (source === undefined || source === '') {
+    const written = lines[line - 1];
+    if (written === undefined || written.trim() === '') {
       continue;
     }
-    const text = formatAgnosticText(lines[line - 1] ?? '', path);
+    const text = formatAgnosticText(written, path);
     branches.push({
       path,
       line,
@@ -93,7 +93,7 @@ function indentOf(text: string): number {
 
 function enclosingScope(lines: readonly string[], index: number): string {
   const names = [];
-  let indent = indentOf(lines[index] ?? '');
+  let indent = indentOf(String(lines[index]));
   for (const earlier of lines.slice(0, index).reverse()) {
     if (indent === 0) {
       break;
@@ -138,7 +138,7 @@ function validArcs(arcs: unknown): Arc[] {
 
 function describeArm(lines: readonly string[], line: number, destination: number): string {
   if (
-    CASE_START.test((lines[line - 1] ?? '').trimStart()) &&
+    CASE_START.test(String(lines[line - 1]).trimStart()) &&
     leavesMatch(lines, line, destination)
   ) {
     return NO_CASE_MATCHED;
@@ -150,6 +150,6 @@ function describeArm(lines: readonly string[], line: number, destination: number
 
 function leavesMatch(lines: readonly string[], line: number, destination: number): boolean {
   return (
-    destination < 0 || indentOf(lines[destination - 1] ?? '') < indentOf(lines[line - 1] ?? '')
+    destination < 0 || indentOf(lines[destination - 1] ?? '') < indentOf(String(lines[line - 1]))
   );
 }

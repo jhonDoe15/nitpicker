@@ -65,8 +65,7 @@ function sourceOptions(
   if (text === undefined) {
     return undefined;
   }
-  const found =
-    file === 'pyproject.toml' ? pyprojectOptions(text) : iniOptions(text, section ?? PYTEST);
+  const found = section === undefined ? pyprojectOptions(text) : iniOptions(text, section);
   return found ?? (always ? {} : undefined);
 }
 
@@ -102,13 +101,7 @@ const SHELL_WORD = /(?:[^\s"']|"[^"]*"?|'[^']*'?)+/gu;
 const SHELL_QUOTED = /"([^"]*)"?|'([^']*)'?/gu;
 
 export function shellWords(text: string): string[] {
-  return [...text.matchAll(SHELL_WORD)].map(([word = '']) =>
-    word.replaceAll(
-      SHELL_QUOTED,
-      (_quoted: string, double: string | undefined, single: string | undefined) =>
-        double ?? single ?? '',
-    ),
-  );
+  return [...text.matchAll(SHELL_WORD)].map((match) => match[0].replaceAll(SHELL_QUOTED, '$1$2'));
 }
 
 const TRUE_WORDS = new Set(['1', 'true', 'yes', 'y', 'on', 't']);

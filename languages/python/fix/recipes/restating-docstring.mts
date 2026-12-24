@@ -38,14 +38,14 @@ function docstringEdit(
   offsets: number[],
   { span, only }: DocComment,
 ): Omit<ReplaceEdit, 'path'> | undefined {
-  const start = offsets[span[0] - 1] ?? 0;
+  const start = Number(offsets[span[0] - 1]);
   const end = offsets[span[1]] ?? text.length;
   const lines = text.slice(start, end);
   if (!STRING_STATEMENT.test(lines.trim())) {
     return undefined;
   }
   const replacement = only
-    ? `${/^[ \t]*/u.exec(lines)?.[0] ?? ''}pass${/\r?\n$/u.exec(lines)?.[0] ?? ''}`
+    ? `${lines.replace(/[^ \t][\s\S]*$/u, '')}pass${/\r?\n$/u.exec(lines)?.[0] ?? ''}`
     : '';
   return { type: 'replace', start, end, text: replacement };
 }

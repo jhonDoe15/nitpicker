@@ -59,7 +59,7 @@ export function validatePythonConfig(
   const unsupported = typescriptOnlyKeys.filter((key: string) => Object.hasOwn(config, key));
   if (unsupported.length > 0) {
     throw configError(
-      `"${unsupported[0] ?? ''}" is not supported with "preset": "python": it describes the TypeScript source layout and ESLint rules, which the Python preset does not have. Not supported with python: ${typescriptOnlyKeys.join(', ')}, except exceptions for ${PYTHON_TOP_LEVEL_EXCEPTION_RULES.join(', ')}. Shared by all presets: thresholds, exclude, legacyInventory`,
+      `"${String(unsupported[0])}" is not supported with "preset": "python": it describes the TypeScript source layout and ESLint rules, which the Python preset does not have. Not supported with python: ${typescriptOnlyKeys.join(', ')}, except exceptions for ${PYTHON_TOP_LEVEL_EXCEPTION_RULES.join(', ')}. Shared by all presets: thresholds, exclude, legacyInventory`,
     );
   }
   if (config[PYTHON] !== undefined) {

@@ -108,7 +108,7 @@ const DATA_MODULES = /^(?:sqlalchemy|sqlmodel|peewee|pony|tortoise|django\.db)(?
 const ORM_MODULES = new RegExp(`^(?:${ORM_PACKAGES.join('|')})(?:\\.|$)`, 'u');
 
 function topOf(module: string): string {
-  return module.split('.')[0] ?? '';
+  return String(module.split('.')[0]);
 }
 
 function accessesData(statement: ImportStatement): boolean {
@@ -137,9 +137,13 @@ function projectIndex(modules: readonly PythonModule[], classes: ClassesReport):
   return { byFile, fileOfModule, known, classes };
 }
 
+function importsOf(file: string, { classes }: ProjectIndex): ClassesReport[string]['imports'] {
+  return classes[file]?.imports ?? [];
+}
+
 function qualified(written: string, file: string, index: ProjectIndex): string {
   const [first = '', ...rest] = written.split('.');
-  const names = aliases(index.classes[file]?.imports ?? [], entryOf(index.byFile, file));
+  const names = aliases(importsOf(file, index), entryOf(index.byFile, file));
   if (rest.length === 0 && !names.has(first) && BUILTIN_BASES.test(first)) {
     return `builtins.${first}`;
   }
@@ -154,9 +158,7 @@ function owningModule(name: string, index: ProjectIndex): string | undefined {
 }
 
 function importsOrm(file: string | undefined, index: ProjectIndex): boolean {
-  return (index.classes[file ?? '']?.imports ?? []).some(({ module }) =>
-    ORM_MODULES.test(module ?? ''),
-  );
+  return importsOf(String(file), index).some(({ module }) => ORM_MODULES.test(module ?? ''));
 }
 
 function isTableModel(entry: KnownClass, { projectRoot }: { projectRoot: string }): boolean {
@@ -167,7 +169,7 @@ function isTableModel(entry: KnownClass, { projectRoot }: { projectRoot: string 
   }
   const text = readFileSync(full, 'utf8');
   const header = new RegExp(
-    String.raw`class\s+${escapeRegExp(entry.name.split('.').at(-1) ?? '')}\s*\(([^)]*)\)`,
+    String.raw`class\s+${escapeRegExp(String(entry.name.split('.').at(-1)))}\s*\(([^)]*)\)`,
     'u',
   );
   return /\btable\s*=\s*True\b/u.test(header.exec(text)?.[1] ?? '');

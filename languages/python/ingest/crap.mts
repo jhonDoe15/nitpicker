@@ -180,15 +180,10 @@ function matchFunction(
   candidates: readonly FunctionCoverage[],
   fn: ScoredFunction,
 ): FunctionCoverage | undefined {
-  const named = namedLike(candidates, fn);
-  return named
+  return namedLike(candidates, fn)
     .filter(
       ({ first, last }) =>
         first !== undefined && last !== undefined && fn.start <= first && last <= fn.end,
     )
-    .reduce<FunctionCoverage | undefined>(
-      (best, candidate) =>
-        best === undefined || (candidate.first ?? 0) < (best.first ?? 0) ? candidate : best,
-      undefined,
-    );
+    .toSorted((left, right) => Number(left.first) - Number(right.first))[0];
 }

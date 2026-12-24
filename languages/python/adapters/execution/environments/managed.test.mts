@@ -2,6 +2,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createScratch } from '../../test-support/scratch.mts';
 import { detectEnvironment, openEnvironment } from '../../typed/environment/environment-views.mts';
+import { installHint } from './install-hints.mts';
 import { installFakeManager } from './test-support/fake-installer.mts';
 
 const scratch = createScratch();
@@ -197,5 +198,76 @@ describe('opening a conda environment', () => {
     expect(() => openEnvironment({ kind: 'conda', detected: true }, root)).toThrow(
       `No conda environment at ${prefix}: create it with \`conda env create -f environment.yml\`, or set "python.environment"`,
     );
+  });
+});
+
+type Answer = { status?: number; stdout?: string; stderr?: string; error?: object };
+
+function answering({ status = 0, stdout = '', stderr = '', error }: Answer) {
+  return () => ({ status, stdout, stderr, error });
+}
+
+describe('a manager that answers badly', () => {
+  it.each([
+    [
+      'pipenv that cannot run',
+      'pipenv',
+      { error: { code: 'EACCES', message: 'denied' } },
+      'pipenv could not run for ROOT: denied',
+    ],
+    [
+      'pipenv that fails without a word',
+      'pipenv',
+      { status: 1 },
+      'pipenv has no virtualenv for ROOT: run `pipenv install --dev` first, or set "python.environment" (no environment reported)',
+    ],
+    [
+      'hatch that fails',
+      'hatch',
+      { status: 1, stderr: 'no such env' },
+      'hatch has no environment for ROOT: run `hatch env create` first, or set "python.environment" (no such env)',
+    ],
+    [
+      'hatch that finds nothing',
+      'hatch',
+      {},
+      'hatch has no environment for ROOT: run `hatch env create` first, or set "python.environment" (no environment reported)',
+    ],
+  ])('reports %s', (_, kind, answer, message) => {
+    const root = scratch.directory();
+
+    expect(() => openEnvironment({ kind }, root, answering(answer))).toThrow(
+      message.replace('ROOT', root),
+    );
+  });
+
+  it('asks to create the conda environment when conda cannot list any', () => {
+    const root = scratch.directory();
+    write(root, 'environment.yml', 'name: demo\n');
+
+    expect(() => openEnvironment({ kind: 'conda' }, root, answering({ status: 1 }))).toThrow(
+      'conda has no environment named demo',
+    );
+  });
+
+  it.each([
+    ['the base environment', 'name: base\n'],
+    ['no environment file', undefined],
+  ])('carries on with the PATH for a detected conda project that names %s', (_, text) => {
+    const root = scratch.directory();
+    if (text !== undefined) {
+      write(root, 'environment.yml', text);
+    }
+
+    expect(openEnvironment({ kind: 'conda', detected: true }, root).description).toBe('PATH');
+  });
+});
+
+describe('the install hint of an environment kind', () => {
+  it('is empty for a kind that has none', () => {
+    expect([installHint('pdm'), installHint('venv')]).toEqual([
+      'install pdm with `pipx install pdm` or `pip install pdm`',
+      '',
+    ]);
   });
 });

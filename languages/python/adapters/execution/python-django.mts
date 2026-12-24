@@ -59,11 +59,7 @@ function namesSettings([name, text]: FileEntry): boolean {
     );
     return fieldOf(options, SETTINGS_KEY) !== undefined;
   }
-  return (
-    parseIni(text)
-      .get(PYTEST_INI_SECTIONS[name] ?? '')
-      ?.has(SETTINGS_KEY) === true
-  );
+  return parseIni(text).get(String(PYTEST_INI_SECTIONS[name]))?.has(SETTINGS_KEY) === true;
 }
 
 export function pytestNamesDjangoSettings(projectRoot: string): boolean {

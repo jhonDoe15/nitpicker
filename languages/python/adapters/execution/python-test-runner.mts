@@ -220,7 +220,7 @@ function unittestCommand(context: ToolContext): string[] {
 function requireRunner(context: ToolContext, runner: string): void {
   if (runnerVersion(context, runner) === 'missing') {
     throw environmentError(
-      `${RUNNER_DISTRIBUTIONS[runner] ?? runner} runs the tests of this project but is not installed in the ${context.launcher.description} environment: install it there, or set "python.testRunner" to the runner the tests use`,
+      `${String(RUNNER_DISTRIBUTIONS[runner])} runs the tests of this project but is not installed in the ${context.launcher.description} environment: install it there, or set "python.testRunner" to the runner the tests use`,
       TROUBLESHOOTING_ANCHORS.pythonToolMissing,
     );
   }

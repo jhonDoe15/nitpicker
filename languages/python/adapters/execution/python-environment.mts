@@ -102,10 +102,8 @@ function fallbackLauncher(environment: EnvironmentSpec, projectRoot: string): La
       `No ${environment.kind} environment found for ${projectRoot}: ${installHint(environment.kind)} or activate the environment, ${OVERRIDE_HINT}`,
     );
   }
-  const unmanaged = unmanagedEnvironment(projectRoot);
-  return unmanaged.kind === 'venv'
-    ? venvLauncher(unmanaged.directory ?? '', 'virtualenv')
-    : pathLauncher();
+  const directory = path.join(projectRoot, VENV_DIRECTORY);
+  return existsSync(directory) ? venvLauncher(directory, 'virtualenv') : pathLauncher();
 }
 
 function pathLauncher(): Launcher {

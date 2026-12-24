@@ -36,9 +36,8 @@ const RULES_SCRIPT = path.resolve(
   '../rules/nitpicker_rules.py',
 );
 
-function minimumPython(projectRoot: string): [number, number] | undefined {
-  const [, major, minor] = /^py(\d)(\d+)$/u.exec(detectTargetVersion(projectRoot)) ?? [];
-  return major === undefined ? undefined : [Number(major), Number(minor)];
+function minimumPython(projectRoot: string): [number, number] {
+  return [3, Number(detectTargetVersion(projectRoot).slice('py3'.length))];
 }
 
 export function readTestFiles(reportRoot: string): string[] {

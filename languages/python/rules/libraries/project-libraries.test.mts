@@ -8,6 +8,7 @@ import {
   detectLibraries,
   validatorsOf,
 } from './project-libraries.mts';
+import { validatorNamed } from './library-tables.mts';
 
 const { temporaryRoot } = useGitFixtures();
 
@@ -164,5 +165,14 @@ describe('the import roots the validation boundary guards', () => {
       'marshmallow_dataclass',
       'cattrs',
     ]);
+  });
+});
+
+describe('a validator looked up by its name', () => {
+  it.each([
+    ['msgspec', 'msgspec.json.decode(raw, type=Model)'],
+    ['unknown', 'Model.model_validate(data)'],
+  ])('gives the call of %s, or of pydantic when it is not known', (name, call) => {
+    expect(validatorNamed(name).call).toBe(call);
   });
 });

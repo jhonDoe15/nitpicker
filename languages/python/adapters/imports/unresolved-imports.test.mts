@@ -370,3 +370,36 @@ describe('Python unresolved imports', () => {
     ]);
   });
 });
+
+describe('a scan and a report that leave parts out', () => {
+  it('probes nothing without scanned imports', () => {
+    expect(probedTops({})).toEqual([]);
+  });
+
+  it('checks the project modules when the scan lists only what is importable', () => {
+    const projectRoot = directory(FILES);
+    const imports = {
+      modules: MODULES,
+      imports: { 'src/app/orders.py': [{ level: 0, module: JSON_NULL, names: ['app.gone'] }] },
+    };
+
+    expect(
+      unresolvedImportFindings({
+        projectRoot,
+        imports,
+        scan: { importable: [] },
+        declared: DECLARED,
+      }),
+    ).toEqual([
+      {
+        tool: 'dependencies',
+        rule: 'unresolved-import',
+        path: 'src/app/orders.py',
+        identity: 'unresolved:app.gone',
+        classification: 'enforceable',
+        message:
+          'Import app.gone resolves to no module or package. Fix the module name, or install the package and list it in pyproject.toml',
+      },
+    ]);
+  });
+});

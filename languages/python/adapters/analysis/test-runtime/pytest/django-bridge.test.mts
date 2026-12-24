@@ -7,6 +7,7 @@ import {
   OPTIONS,
   scanned,
 } from '../test-support/runtime-data.mts';
+import { djangoBridges } from './django-bridge.mts';
 
 describe('the pytest-django bridge', () => {
   const django = { ...OPTIONS, django: true };
@@ -81,5 +82,23 @@ describe('the pytest-django bridge', () => {
     const report = withConftest({ fixtures: [fixture('client')] }, { requests: ['client'] });
 
     expect(categories(report)).toEqual({ 'tests/test_a.py': 'no-production-runtime' });
+  });
+});
+
+describe('the Django test clients a test imports', () => {
+  const noFixtures = { files: [], unresolved: new Set<string>(), marks: new Set<string>() };
+
+  it('counts an import from the framework test package, not a relative one of that name', () => {
+    const imports = {
+      'tests/test_a.py': [{ level: 1, module: 'django.test', names: ['Client'] }],
+      'tests/test_b.py': [{ level: 0, module: 'django.test', names: ['Client'] }],
+    };
+
+    expect(
+      djangoBridges({ files: ['tests/test_a.py', 'src/app.py'], imports, fixtures: noFixtures }),
+    ).toEqual([]);
+    expect(djangoBridges({ files: ['tests/test_b.py'], imports, fixtures: noFixtures })).toEqual([
+      'django.test',
+    ]);
   });
 });

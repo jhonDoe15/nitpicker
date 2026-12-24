@@ -77,7 +77,7 @@ function previewSelections(selected: readonly string[], known: InstalledRules): 
 function filteredConfig(context: ToolContext): string {
   const text = readFileSync(RUFF_CONFIG, 'utf8');
   const known = installedRules(context);
-  const selected = [...text.matchAll(SELECTED_RULE)].map(([, code]) => code ?? '');
+  const selected = [...text.matchAll(SELECTED_RULE)].map((match) => String(match[1]));
   writeFileSync(
     path.join(context.reportRoot, PREVIEW_SELECTIONS),
     JSON.stringify(known === undefined ? [] : previewSelections(selected, known)),

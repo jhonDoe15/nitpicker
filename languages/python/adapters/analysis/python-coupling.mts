@@ -31,7 +31,7 @@ import type {
   PythonModule,
 } from './typed/python-graph-types.mts';
 import { writeLines } from '../../../../shared/filesystem.mts';
-import { parseNamedJson } from '../../../../shared/values/readers.mts';
+import { parseNamedJson, textOf } from '../../../../shared/values/readers.mts';
 
 const IMPORTS_REPORT = 'imports.json';
 const COUPLING_FAILED_RULE = 'coupling-failed';
@@ -114,7 +114,9 @@ export function statementTargets(
     }));
   }
   const base =
-    statement.level === 0 ? (statement.module ?? undefined) : relativeBase(importer, statement);
+    statement.level === 0 && statement.module !== null
+      ? statement.module
+      : relativeBase(importer, statement);
   if (base === undefined) {
     return [];
   }
@@ -206,7 +208,7 @@ function withStabilityAnchor(
       direction.message === undefined
         ? `${finding.message}. Depend on an abstraction in a more stable package instead.`
         : finding.message;
-    return { ...finding, path: anchors.get(direction.source) ?? finding.path, message };
+    return { ...finding, path: textOf(anchors.get(direction.source)), message };
   });
 }
 

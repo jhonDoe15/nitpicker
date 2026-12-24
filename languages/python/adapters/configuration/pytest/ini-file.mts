@@ -28,7 +28,7 @@ function addLine(sections: IniFile, state: IniFileState, raw: string): void {
   }
   const name = sectionName(line);
   if (isIndented(raw) && state.options !== undefined && state.current !== undefined) {
-    state.options.set(state.current, `${state.options.get(state.current) ?? ''}\n${line}`.trim());
+    state.options.set(state.current, `${String(state.options.get(state.current))}\n${line}`.trim());
   } else if (name !== undefined) {
     state.options = new Map<string, string>();
     sections.set(name, state.options);

@@ -14,9 +14,12 @@ import {
   detectTestRunner,
   NO_TESTS_EXIT,
   testCommand,
+  testEnvironment,
+  testRunnerLabel,
   testsRan,
   UNITTEST_SCRIPT,
 } from './python-test-runner.mts';
+import { startDirectory } from './python-test-files.mts';
 import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
 import { runnerContext } from './test-support/runner-context.mts';
 import { writeFiles } from '../../../../core/diff/git/test-support/fixture-files.mts';
@@ -79,6 +82,10 @@ describe('test runner detection', () => {
     [
       'a manage.py of another framework',
       { 'manage.py': 'import flask\n', 'requirements.txt': 'django-environ\n' },
+    ],
+    [
+      'plugins of a later unittest.cfg section',
+      { 'unittest.cfg': '[unittest]\nstart-dir = tests\n[other]\nplugins = x\n' },
     ],
     ['a unittest.cfg without plugins', { 'unittest.cfg': '[unittest]\nstart-dir = tests\n' }],
     ['a package named like nose2', { 'requirements.txt': 'nose2-html-report\n' }],
@@ -175,6 +182,7 @@ describe('test runner detection', () => {
       { 'tox.ini': '[testenv]\nsetenv =\n    DJANGO_SETTINGS_MODULE = site.ci\n' },
       false,
     ],
+    ['a pyproject.toml that does not parse', { 'pyproject.toml': '[tool' }, false],
     ['nothing', {}, false],
   ])('tells whether the pytest configuration in %s names the settings', (_, files, expected) => {
     expect(pytestNamesDjangoSettings(project(files))).toBe(expected);
@@ -260,5 +268,48 @@ describe('detecting a run without tests', () => {
     [{ status: 0, stderr: '' }, true],
   ])('%j ran tests: %s', (result, expected) => {
     expect(testsRan(result)).toBe(expected);
+  });
+});
+
+describe('runners the detection does not name', () => {
+  const contextFor = (root: string, testRunner: string) =>
+    runnerContext({
+      projectRoot: root,
+      testRunner,
+      launcher: {
+        description: 'test',
+        launch: () => ({
+          command: process.execPath,
+          args: ['-e', 'console.log("5.1.0")'],
+          env: {},
+        }),
+      },
+    });
+
+  it('labels a runner with the version of the distribution of its own name', () => {
+    expect(testRunnerLabel(contextFor(project({}), 'green'))).toBe('green@5.1.0');
+  });
+
+  it('refuses to run it', () => {
+    expect(() => testCommand(contextFor(project({}), 'green'))).toThrow(
+      'Unknown test runner: green',
+    );
+  });
+
+  it('tells the pytest run that the project sets retries', () => {
+    const root = project({ 'pytest.ini': '[pytest]\nreruns = 2\n' });
+
+    expect(
+      testEnvironment({
+        ...contextFor(root, 'pytest'),
+        toolPrecedence: { tests: ['project'] },
+      }),
+    ).toEqual({ NITPICKER_CONFIG_RETRIES: '1' });
+  });
+});
+
+describe('a start directory outside the project', () => {
+  it('is not one', () => {
+    expect(startDirectory(project({ 'tests/test_a.py': '' }), '..')).toBe(false);
   });
 });

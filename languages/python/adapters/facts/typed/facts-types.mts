@@ -74,6 +74,14 @@ export type ScannedFile = {
 
 export type Scanned = Readonly<Record<string, ScannedFile>>;
 
+export type ScannedEntry = { readonly file: string; readonly facts: ScannedFile };
+
+export function scannedEntries(scanned: Scanned): ScannedEntry[] {
+  return Object.entries(scanned)
+    .map(([file, facts]) => ({ file, facts }))
+    .sort((left, right) => (left.file < right.file ? -1 : 1));
+}
+
 export type NameRef = { readonly name: string; readonly alias?: string };
 
 export type LinkTarget = {

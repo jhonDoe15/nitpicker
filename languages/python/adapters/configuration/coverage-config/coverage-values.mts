@@ -1,3 +1,5 @@
+import { textsOf } from '../../../../../shared/values/readers.mts';
+
 const BOOLEAN_KEYS = new Set(['timid', 'cover_pylib', 'sigterm']);
 const CHOICES: Readonly<Record<string, readonly string[]>> = {
   core: ['ctrace', 'pytrace', 'sysmon'],
@@ -32,7 +34,7 @@ function booleanValue(file: string, key: string, value: unknown): string {
 
 function choiceValue(file: string, key: string, value: unknown): string {
   const word = typeof value === 'string' ? value.trim() : undefined;
-  const choices = CHOICES[key] ?? [];
+  const choices = textsOf(CHOICES[key]);
   if (word !== undefined && choices.includes(word)) {
     return word;
   }

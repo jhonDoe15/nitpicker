@@ -72,9 +72,9 @@ function ownAndImported(scope: Scope, file: string): string[] {
 }
 
 function providersOf(scope: Scope, test: string): Provider[] {
-  const conftests = ancestorDirectories(test)
-    .filter((directory) => scope.conftests.has(directory))
-    .flatMap((directory) => scope.conftests.get(directory) ?? []);
+  const conftests = ancestorDirectories(test).flatMap(
+    (directory) => scope.conftests.get(directory) ?? [],
+  );
   const files = new Set([
     ...ownAndImported(scope, test),
     ...pluginFiles(scope, test),
@@ -113,10 +113,11 @@ function providerIndex(providers: readonly Provider[], { name, from }: FixtureRe
 }
 
 function followUps(providers: readonly Provider[], index: number, name: string): FixtureRequest[] {
-  return [...(providers[index]?.table.get(name)?.requests ?? [])].map((next) => ({
-    name: next,
-    from: next === name ? index + 1 : 0,
-  }));
+  return providers
+    .slice(index, index + 1)
+    .flatMap(({ table }) => [...table].filter(([defined]) => defined === name))
+    .flatMap(([, { requests }]) => [...requests])
+    .map((next) => ({ name: next, from: next === name ? index + 1 : 0 }));
 }
 
 function resolveFixtures(

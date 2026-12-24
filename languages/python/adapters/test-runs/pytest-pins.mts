@@ -128,7 +128,7 @@ function withoutExitFirst(word: string): string | undefined {
 
 function optionName(word: string): string {
   if (word.startsWith('--')) {
-    return word.split('=')[0] ?? '';
+    return word.replace(/=[\s\S]*$/u, '');
   }
   return /^-[kmp]/u.test(word) ? word.slice(0, 2) : word;
 }

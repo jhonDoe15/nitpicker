@@ -1,6 +1,7 @@
 import { readProjectFile } from '../../libraries/project-files.mts';
 import path from 'node:path';
 import { importEdges } from '../analysis/python-coupling.mts';
+import { topPackage } from '../imports/import-names.mts';
 import { readPythonDependencies } from '../../libraries/python-dependencies.mts';
 import type { ImportStatement, ImportsReport } from '../analysis/typed/python-graph-types.mts';
 
@@ -48,7 +49,7 @@ export function topLevelImports(statement: ImportStatement): string[] {
     return [];
   }
   const names = statement.module === null ? statement.names : [statement.module];
-  return names.map((name) => name.split('.')[0] ?? '');
+  return names.map(topPackage);
 }
 
 function topImports(statements: readonly ImportStatement[] = []): string[] {
@@ -73,7 +74,7 @@ function declaredSettings(projectRoot: string, imports: ImportsReport): Set<stri
   return new Set(
     entryFiles(imports)
       .flatMap((file) => [...(readProjectFile(projectRoot, file) ?? '').matchAll(SETTINGS_MODULE)])
-      .flatMap(([, module]) => module ?? []),
+      .flatMap((match) => match.slice(1)),
   );
 }
 
