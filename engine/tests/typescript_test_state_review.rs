@@ -72,3 +72,8 @@ fn a_collection_that_hooks_or_tests_clean_is_silent() {
 fn a_cast_collection_is_still_shared() {
     assert_marked(SHARED, "cast.ts");
 }
+
+#[test]
+fn a_property_each_test_sets_before_reading_it_is_not_shared() {
+    assert_marked(SHARED, "steered.ts");
+}

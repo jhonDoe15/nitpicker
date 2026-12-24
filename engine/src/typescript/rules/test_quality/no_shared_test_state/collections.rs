@@ -188,6 +188,18 @@ fn empties_whole(found: &Use) -> bool {
     }
 }
 
+/// The property read first on the value: `user` of `state.user.name`.
+fn property_of(reference: Node) -> Option<String> {
+    let member = reference.parent().filter(|parent| parent.is("MemberExpression") && parent.node("object") == Some(reference))?;
+    identifier_name(member.node("property").filter(|_| !member.flag("computed")))
+}
+
+/// `state.user = value`, which leaves nothing of the property an earlier test wrote.
+fn sets_property(found: &Use) -> bool {
+    let assigned = found.path.parent().is_some_and(|parent| parent.text("operator").as_deref() == Some("="));
+    found.members == 1 && assigned && writes_member(found)
+}
+
 fn in_loop(node: Node) -> bool {
     let boundary = enclosing_function(node);
     let inside = node.ancestors().take_while(|ancestor| Some(*ancestor) != boundary);
@@ -205,6 +217,7 @@ fn shared<'s>(scopes: &Scopes<'_, 's>, callbacks: &Callbacks, id: Node<'s>, kind
     let mut changing = HashSet::new();
     let mut reading = HashSet::new();
     let (mut used, mut own_start, mut cleaned) = (HashSet::new(), HashSet::new(), HashSet::new());
+    let (mut touched, mut set_first) = (HashSet::new(), HashSet::new());
     let mut references: Vec<_> = scopes.references(symbol).into_iter().filter(|reference| reference.read).collect();
     references.sort_by_key(|reference| reference.identifier.start());
     for reference in references {
@@ -232,7 +245,14 @@ fn shared<'s>(scopes: &Scopes<'_, 's>, callbacks: &Callbacks, id: Node<'s>, kind
             if changes {
                 changing.insert(test);
             }
-            if !changes || !discarded(&found) {
+            let property = property_of(reference.identifier).map(|property| (test, property));
+            let own = property.is_some_and(|property| {
+                if touched.insert(property.clone()) && sets_property(&found) {
+                    set_first.insert(property.clone());
+                }
+                set_first.contains(&property)
+            });
+            if !own && (!changes || !discarded(&found)) {
                 reading.insert(test);
             }
         }

@@ -15,6 +15,8 @@ import {
   emptiesWhole,
   inFinally,
   mutates,
+  propertyOf,
+  setsProperty,
   useOf,
   type Kind,
   type Use,
@@ -129,13 +131,30 @@ interface Tests {
   readonly used: Set<Place>;
   readonly ownStart: Set<Place>;
   readonly cleaned: Set<Place>;
+  readonly touched: Map<Place, Set<string>>;
+  readonly setFirst: Map<Place, Set<string>>;
 }
 
 interface Touch {
   readonly use: Use;
+  readonly property: string | undefined;
   readonly changes: boolean;
   readonly whole: boolean;
   readonly finally: boolean;
+}
+
+function setsItself(tests: Tests, test: Place, { use, property }: Touch): boolean {
+  if (property === undefined) {
+    return false;
+  }
+  const touched = tests.touched.get(test) ?? new Set<string>();
+  const own = tests.setFirst.get(test) ?? new Set<string>();
+  if (!touched.has(property) && setsProperty(use)) {
+    own.add(property);
+  }
+  tests.touched.set(test, touched.add(property));
+  tests.setFirst.set(test, own);
+  return own.has(property);
 }
 
 function record(tests: Tests, test: Place, touch: Touch): void {
@@ -149,7 +168,7 @@ function record(tests: Tests, test: Place, touch: Touch): void {
   if (touch.changes) {
     tests.changing.add(test);
   }
-  if (!touch.changes || !discarded(touch.use)) {
+  if (!setsItself(tests, test, touch) && (!touch.changes || !discarded(touch.use))) {
     tests.reading.add(test);
   }
 }
@@ -161,6 +180,8 @@ function shared(scan: Scan, id: TSESTree.Identifier, kind: Kind): boolean {
     used: new Set(),
     ownStart: new Set(),
     cleaned: new Set(),
+    touched: new Map(),
+    setFirst: new Map(),
   };
   const references = referencesTo(scan, id).toSorted((a, b) => a.range[0] - b.range[0]);
   for (const reference of references) {
@@ -173,7 +194,8 @@ function shared(scan: Scan, id: TSESTree.Identifier, kind: Kind): boolean {
       return false;
     }
     const whole = emptied && emptiesWhole(use);
-    const touch = { use, changes, whole, finally: inFinally(reference) };
+    const property = propertyOf(reference);
+    const touch = { use, property, changes, whole, finally: inFinally(reference) };
     for (const test of at.filter((place) => typeof place !== 'string')) {
       record(tests, test, touch);
     }

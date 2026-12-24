@@ -141,3 +141,22 @@ export function emptiesWhole(use: Use): boolean {
     nameOf(path.property) === 'length'
   );
 }
+
+export function propertyOf(reference: TSESTree.Node): string | undefined {
+  const { parent } = reference;
+  return parent?.type === AST_NODE_TYPES.MemberExpression &&
+    parent.object === reference &&
+    !parent.computed
+    ? nameOf(parent.property)
+    : undefined;
+}
+
+export function setsProperty(use: Use): boolean {
+  const { parent } = use.path;
+  return (
+    use.members === 1 &&
+    parent?.type === AST_NODE_TYPES.AssignmentExpression &&
+    parent.operator === '=' &&
+    writesMember(use)
+  );
+}

@@ -25,7 +25,9 @@ pub fn message(finding: &Finding) -> String {
         Form::NoBranch => "has no branch for it",
     };
     format!(
-        "This change adds {added} to `{set}`, and this decision, which names every earlier member, {place}. Give `{name}` a branch of its own or name it beside the member it behaves like, and end with a branch \
+        "This change adds {added} to `{set}`, and this decision, which names every earlier member, {place}. \
+         Give `{name}` a branch of its own \
+         or name it beside the member it behaves like, and end with a branch \
          that {rejects} so that the next member is noticed."
     )
 }
