@@ -3,7 +3,7 @@ import type TypeScript from 'typescript';
 import { typeServices, type Context } from '../../../rules/security/security-values.mts';
 import { calleeDeclaration } from '../../../rules/support/io/implementations.mts';
 import { packageFromPath } from '../../../rules/support/io/packages/packages.mts';
-import { isReference, ts } from '../../../rules/typed/typescript-views.mts';
+import { declarationsOf, isReference, ts } from '../../../rules/typed/typescript-views.mts';
 import { appendAll } from '../../../../../../../shared/lists/lists.mts';
 import { packageVersion } from './project-files.mts';
 import { TYPEORM_PACKAGES } from './typeorm-columns.mts';
@@ -39,8 +39,8 @@ function ownerOf(declaration: TypeScript.Declaration): string | undefined {
 }
 
 function declaredPackage(type: TypeScript.Type): string | undefined {
-  const file = type.getSymbol()?.declarations?.[0]?.getSourceFile().fileName;
-  return file === undefined ? undefined : packageFromPath(file);
+  const [declaration] = declarationsOf(type.getSymbol());
+  return declaration && packageFromPath(declaration.getSourceFile().fileName);
 }
 
 function isTypeormRepository(type: TypeScript.Type): boolean {

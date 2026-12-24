@@ -57,7 +57,7 @@ export function mentions(sourceCode: SourceCode, root: TSESTree.Node, values: Va
 }
 
 export function declaredBy(sourceCode: SourceCode, node: TSESTree.Node): readonly Variable[] {
-  return sourceCode.scopeManager?.getDeclaredVariables(node) ?? [];
+  return sourceCode.getDeclaredVariables(node);
 }
 
 function bindingOf(sourceCode: SourceCode, node: TSESTree.Node): Binding | undefined {

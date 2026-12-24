@@ -7,7 +7,7 @@ import {
   type SourceContext,
 } from '../analysis/constant-resolution.mts';
 import { propertyKeyName } from '../analysis/test-code-analysis.mts';
-import { variableNamed } from '../typed/node-views.mts';
+import { isUndeclared } from '../typed/node-views.mts';
 import { optionsMayChange } from './process-options-mutations.mts';
 
 type MaybeNode = TSESTree.Node | undefined;
@@ -21,7 +21,7 @@ function isUndefined(context: SourceContext, node: MaybeNode): boolean {
   return (
     node?.type === AST_NODE_TYPES.Identifier &&
     node.name === 'undefined' &&
-    (variableNamed(context.sourceCode, node)?.defs.length ?? 0) === 0
+    isUndeclared(context.sourceCode, node)
   );
 }
 
