@@ -1024,6 +1024,12 @@ no fixture.
   constructor reference or class literal in the file, which the file creates exactly once, in a static final field
   of the class itself or of a private static class nested in it (a lazy holder). Everything else keeps the finding
   (`engine/tests/errorprone_thread_local_usage.rs`).
+- `ThreadLocalUsage` (#4070, #4446): in a Gradle or Maven run of the whole build, the build index also drops the
+  finding on an instance field when its class and every subclass are created only in static initializers of the
+  build. It keeps it when any module is unknown, or the class is published, extends or implements a type from outside
+  the build, carries an annotation other than `@Deprecated`, is named in a string or resource, has its class literal
+  taken or is made by a constructor reference, or is created anywhere else, also in a lambda of an initializer. Code
+  in tests does not count.
 - `MockitoDoSetup` (#4162): `doReturn(...).when(spy).m()` is not reported when the stubbed variable is a Spring spy,
   declared with `@SpyBean` or `@MockitoSpyBean`, as it already is for `@Spy` and `Mockito.spy(...)`: `when(spy.m())`
   runs the real method first, which is why `doReturn` exists. Still reported: `doReturn(...).when(mock).m()` on

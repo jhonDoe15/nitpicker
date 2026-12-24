@@ -154,6 +154,27 @@ describe.skipIf(!(enabled && engineOn))('the build index of a whole Gradle run',
     ).toEqual(whole);
   }, 180_000);
 
+  it('drops ThreadLocalUsage only for a class that another module makes in initializers', () => {
+    const local = 'private final ThreadLocal<java.util.List<String>> context = new ThreadLocal<>();';
+    const registry =
+      'package app;\npublic class App {\n' +
+      '    public static final demo.Once ONCE = new demo.Once();\n' +
+      '    public demo.Each each() { return new demo.Each(); }\n}\n';
+    const root = projectWith({
+      'lib/src/main/java/demo/Once.java': `package demo;\npublic class Once {\n    ${local}\n}\n`,
+      'lib/src/main/java/demo/Each.java': `package demo;\npublic class Each {\n    ${local}\n}\n`,
+      'app/src/main/java/app/App.java': registry,
+      'settings.gradle': settings,
+      'build.gradle': build("dependencies { implementation project(':lib') }"),
+    });
+
+    const findings = collectJavaFindings(root, { gradle, policy: { quick: true } });
+
+    expect(
+      findings.filter(({ rule }) => rule === 'ThreadLocalUsage').map(({ path: file }) => file),
+    ).toEqual(['lib/src/main/java/demo/Each.java']);
+  }, 180_000);
+
   it('knows that a module needs another whose classes it takes as files', () => {
     const root = projectWith({
       ...SOURCES,
