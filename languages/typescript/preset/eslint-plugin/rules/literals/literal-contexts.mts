@@ -44,33 +44,51 @@ function collectionOf(array: TSESTree.ArrayExpression): TSESTree.Node {
   return isSet ? parent : array;
 }
 
-export function isDiscriminantList(_node: TSESTree.Node, parent: TSESTree.Node): boolean {
-  if (parent.type !== AST_NODE_TYPES.ArrayExpression) {
-    return false;
-  }
-  const collection = collectionOf(parent);
-  const access = collection.parent;
-  const call = access?.parent;
+function isMembershipAccess(
+  access: TSESTree.Node,
+  collection: TSESTree.Node,
+): access is TSESTree.MemberExpression {
   return (
-    access?.type === AST_NODE_TYPES.MemberExpression &&
+    access.type === AST_NODE_TYPES.MemberExpression &&
     access.object === collection &&
-    MEMBERSHIP_METHODS.has(nameOf(access.property) ?? '') &&
-    call?.type === AST_NODE_TYPES.CallExpression &&
-    call.callee === access &&
-    isDiscriminantAccess(call.arguments[0])
+    MEMBERSHIP_METHODS.has(String(nameOf(access.property)))
   );
 }
 
-export function isRuleSeverity(node: TSESTree.Node, parent: TSESTree.Node): boolean {
-  const listed = parent.type === AST_NODE_TYPES.ArrayExpression && parent.elements[0] === node;
-  const property = listed ? parent.parent : parent;
+function membershipCall(collection: TSESTree.Node): TSESTree.CallExpression | undefined {
+  const access = collection.parent;
+  const call = access?.parent;
+  return access !== undefined &&
+    isMembershipAccess(access, collection) &&
+    call?.type === AST_NODE_TYPES.CallExpression &&
+    call.callee === access
+    ? call
+    : undefined;
+}
+
+function isMembershipTest(collection: TSESTree.Node): boolean {
+  const call = membershipCall(collection);
+  return call !== undefined && isDiscriminantAccess(call.arguments[0]);
+}
+
+export function isDiscriminantList(_node: TSESTree.Node, parent: TSESTree.Node): boolean {
+  return parent.type === AST_NODE_TYPES.ArrayExpression && isMembershipTest(collectionOf(parent));
+}
+
+function isRuleEntry(property: TSESTree.Node | undefined, value: TSESTree.Node): boolean {
   return (
-    node.type === AST_NODE_TYPES.Literal &&
-    SEVERITIES.has(node.value) &&
-    property.type === AST_NODE_TYPES.Property &&
-    property.value === (listed ? parent : node) &&
+    property?.type === AST_NODE_TYPES.Property &&
+    property.value === value &&
     !property.computed &&
     property.key.type === AST_NODE_TYPES.Literal &&
     RULE_KEY.test(String(property.key.value))
   );
+}
+
+export function isRuleSeverity(node: TSESTree.Node, parent: TSESTree.Node): boolean {
+  if (node.type !== AST_NODE_TYPES.Literal || !SEVERITIES.has(node.value)) {
+    return false;
+  }
+  const listed = parent.type === AST_NODE_TYPES.ArrayExpression && parent.elements[0] === node;
+  return listed ? isRuleEntry(parent.parent, parent) : isRuleEntry(parent, node);
 }

@@ -1,6 +1,6 @@
 import { goConsoleFacts } from '../tests/test-console.mts';
 import { goDesignFacts } from './go-design-facts.mts';
-import { directoryOf, goPackages } from '../typed/go-readers.mts';
+import { directoryOf, goPackages } from './go-packages.mts';
 import type {
   GoFacts,
   GoFactRole,

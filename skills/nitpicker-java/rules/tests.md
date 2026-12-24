@@ -96,6 +96,8 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
 - Give each test its own temp files (`SharedTempPathInTest`): write inside a `@TempDir` directory or a file from
   `Files.createTempFile`, never a fixed name under `java.io.tmpdir` or `/tmp`, or a name that only adds the
   process id. Parallel tests and a second build write the same file, and one deletes the other's.
+- Pin the image of a container (`MovingImageInTest`): `new PostgreSQLContainer<>("postgres:17.2")`, never a name
+  with no tag or `:latest`, which runs whatever the registry published last.
 - Do not expect an order from a hash collection, a directory listing or reflection (`HashOrderAssertedInTest`):
   for a `HashSet`, `Set.of`, `Collectors.toSet()`, a `HashMap` view, `File.list()` or `getDeclaredMethods()`, use
   `containsExactlyInAnyOrder(...)`, compare with a `Set`, or sort first; `containsExactly("a", "b")` and

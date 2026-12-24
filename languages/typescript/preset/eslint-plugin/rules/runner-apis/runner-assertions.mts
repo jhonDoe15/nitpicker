@@ -128,11 +128,21 @@ function chaiLinks(callee: TSESTree.MemberExpression): TSESTree.Node[] {
   );
 }
 
+function chaiCollectionVerdict(
+  method: string,
+  links: readonly (string | undefined)[],
+): AssertionVerdict {
+  if (method === 'members' && links.some((link) => link !== undefined && CHAI_INCLUDES.has(link))) {
+    return PARTIAL_MATCHER;
+  }
+  return CHAI_PARTIAL_MATCHERS.has(method) ? PARTIAL_MATCHER : undefined;
+}
+
 function chaiMethodVerdict(
   node: TSESTree.CallExpression,
   links: readonly (string | undefined)[],
 ): AssertionVerdict {
-  const method = memberName(node.callee) ?? '';
+  const method = String(memberName(node.callee));
   if (CHAI_INCLUDES.has(method)) {
     return links.includes('deep') ? PARTIAL_OUTPUT : includedValueVerdict(node.arguments[0]);
   }
@@ -142,10 +152,7 @@ function chaiMethodVerdict(
   if (method === 'match' || method === 'matches') {
     return isFragmentPattern(node.arguments[0]) ? PARTIAL_OUTPUT : undefined;
   }
-  if (method === 'members' && links.some((link) => link !== undefined && CHAI_INCLUDES.has(link))) {
-    return PARTIAL_MATCHER;
-  }
-  return CHAI_PARTIAL_MATCHERS.has(method) ? PARTIAL_MATCHER : undefined;
+  return chaiCollectionVerdict(method, links);
 }
 
 function chaiVerdict(

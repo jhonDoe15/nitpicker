@@ -81,8 +81,12 @@ function knipConfig(settings: KnipFixSettings) {
   return layeredKnipConfig(withEntries, projectToolLayer(KNIP_TOOL, settings.knipSettings));
 }
 
-function knipArguments(configPath: string, fixTypes: readonly string[]): string[] {
-  const { binPath } = resolveKnip('knip', { bin: 'bin/knip.js' });
+export function knipArguments(
+  configPath: string,
+  fixTypes: readonly string[],
+  resolve: typeof resolveKnip = resolveKnip,
+): string[] {
+  const { binPath } = resolve('knip', { bin: 'bin/knip.js' });
   if (binPath === undefined) {
     throw new Error('knip is not installed');
   }

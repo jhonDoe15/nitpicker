@@ -20,6 +20,7 @@ ruleTester.run('no-io-in-loop drain loops', ioInLoop, {
     'while (!this.isAborted) { const rows = await prisma.event.findMany({ take: batchSize, where: { done: false } }); if (rows.length === 0) break; await prisma.event.updateMany({ where: { id: { in: rows.map((row) => row.id) } }, data: { done: true } }); }',
     'for (;;) { const rows = await db.select().from(events).limit(500); if (!rows.length) break; await db.delete(events).where(inArray(events.id, rows.map((row) => row.id))); }',
     'for (;;) { const page = await repository.find({ limit: 200 }); if (page.length === 0) break; await Promise.all(page.map((row) => queue.push(row))); }',
+    'let rows; do { rows = await this.repo.find({ take: 100 }); await this.repo.remove(rows); } while (rows.length > 0);',
   ]),
   invalid: [
     ...[
@@ -27,6 +28,7 @@ ruleTester.run('no-io-in-loop drain loops', ioInLoop, {
       'while (queue.length) { const parent = queue.shift(); const rows = await repo.find({ where: { parentId: parent }, take: 100 }); if (!rows.length) break; }',
       'for (let i = 0; i < ids.length; i++) { const rows = await db.select().from(users).where(eq(users.id, ids[i])).limit(1); if (!rows.length) break; }',
       'for (;;) { const rows = await repo.find({}); if (!rows.length) break; }',
+      'for (;;) { const [] = await repo.find({ take: 10 }); if (done()) break; }',
       'for (;;) { const rows = await repo.find({ take: 10 }); use(rows); }',
       'for (const id of ids) { const rows = await repo.find({ take: 10 }); if (!rows.length) break; }',
       'for (;;) { const rows = await repo.find({ take: 500 }); if (rows.length === 0) break; for (const row of rows) { await repo.remove(row); } }',

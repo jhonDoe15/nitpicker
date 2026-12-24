@@ -70,3 +70,18 @@ describe('the environment of a run that needs ps', () => {
     expect(PATH).toMatch(/^[^:]+nitpicker-ps-[^:]+:\/bin$/u);
   });
 });
+
+describe('the environment of a run without a PATH', () => {
+  it('searches nothing behind the stand-in, and asks for ps only on Linux', () => {
+    const { PATH } = withProcessListing({}, { platform: 'linux', listed: () => false });
+
+    expect(PATH).toMatch(/^[^:]+nitpicker-ps-[^:]+:$/u);
+    expect(withProcessListing({ A: '1' }, { platform: 'darwin' })).toEqual({ A: '1' });
+  });
+});
+
+describe.skipIf(!listsChildProcesses('ps'))('the environment where ps lists children', () => {
+  it('is asked of ps and left as it is', () => {
+    expect(withProcessListing({ PATH: '/bin' }, { platform: 'linux' })).toEqual({ PATH: '/bin' });
+  });
+});

@@ -1,14 +1,39 @@
-import { AST_NODE_TYPES, type TSESLint } from '@typescript-eslint/utils';
+import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { isQueryResult, queryScope } from './query-calls.mts';
 import { isForeignCall } from './receivers/orm-callee.mts';
 import { isLockedRead } from './receivers/locked-reads.mts';
-import { unwrapped } from '../security/security-values.mts';
+import { unwrapped, type Context } from '../security/security-values.mts';
 import { suggestible } from '../../fixes/support/descriptors.mts';
 import { countFix } from '../../fixes/queries/count/count-fix.mts';
 import { AGGREGATE, COUNT, FILTER, SORT, resultSite, useOf } from './result-uses.mts';
 
 const EXCEPTION =
   'An exception fits only for a small fixed lookup list that is meant to be loaded whole.';
+
+function isSkipped(context: Context, node: TSESTree.AwaitExpression): boolean {
+  const call = unwrapped(node.argument);
+  const query = call.type === AST_NODE_TYPES.CallExpression ? call : undefined;
+  return query === undefined || isForeignCall(context, query) || isLockedRead(query);
+}
+
+function reportUse(
+  context: Parameters<typeof rule.create>[0],
+  node: TSESTree.AwaitExpression,
+  site: TSESTree.Node,
+): void {
+  const use = useOf(context, site);
+  if (use === undefined) {
+    return;
+  }
+  const suggestion =
+    use.shape === COUNT ? countFix(context, { awaited: node, member: use.node, site }) : undefined;
+  context.report(
+    suggestible(
+      { node: use.node, messageId: use.shape },
+      suggestion ?? { messageId: 'useCount', plan: undefined },
+    ),
+  );
+}
 
 export const rule: TSESLint.RuleModule<
   typeof COUNT | typeof FILTER | typeof SORT | typeof AGGREGATE | 'useCount',
@@ -34,25 +59,12 @@ export const rule: TSESLint.RuleModule<
     const scope = queryScope(context);
     return {
       AwaitExpression(node) {
-        const call = unwrapped(node.argument);
-        const query = call.type === AST_NODE_TYPES.CallExpression ? call : undefined;
-        const skipped = query === undefined || isForeignCall(context, query) || isLockedRead(query);
-        if (skipped || !isQueryResult(scope, node)) {
+        if (isSkipped(context, node) || !isQueryResult(scope, node)) {
           return;
         }
         const site = resultSite(context, node);
-        const use = site === undefined ? undefined : useOf(context, site);
-        if (use !== undefined && site !== undefined) {
-          const suggestion =
-            use.shape === COUNT
-              ? countFix(context, { awaited: node, member: use.node, site })
-              : undefined;
-          context.report(
-            suggestible(
-              { node: use.node, messageId: use.shape },
-              suggestion ?? { messageId: 'useCount', plan: undefined },
-            ),
-          );
+        if (site !== undefined) {
+          reportUse(context, node, site);
         }
       },
     };

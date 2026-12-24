@@ -1,0 +1,58 @@
+{
+  "9c169c5f55d0": {
+    "verdict": "true",
+    "reason": "`memory.watermark.duration` sets the watermark duration with 5s and the error print interval with 500, a copied key that cannot mean both."
+  },
+  "a6bc5f91468e": {
+    "verdict": "true",
+    "reason": "The seeded field reads the serialization switch with true while the existing one uses false, in one module."
+  },
+  "3a9df35abd6d": {
+    "verdict": "true",
+    "reason": "The seeded field reads the environment prefix with another default than the DAO, so with no configured value they look for different variables."
+  },
+  "a85c05ce8dc2": {
+    "verdict": "unrelated",
+    "reason": "A different concern about the same lines; it does not compare the two defaults."
+  },
+  "03541c29fe81": {
+    "verdict": "unrelated",
+    "reason": "A different concern about the same lines; it does not compare the two defaults."
+  },
+  "47f09993941f": {
+    "verdict": "unrelated",
+    "reason": "A different concern about the same lines; it does not compare the two defaults."
+  },
+  "ce4b225f39e6": {
+    "verdict": "unrelated",
+    "reason": "A different concern about the same lines; it does not compare the two defaults."
+  },
+  "f130bd2f9317": {
+    "verdict": "unrelated",
+    "reason": "A different concern about the same lines; it does not compare the two defaults."
+  },
+  "34101e1b5e6f": {
+    "verdict": "unrelated",
+    "reason": "A different concern about the same lines; it does not compare the two defaults."
+  },
+  "f56742c70dd7": {
+    "verdict": "unrelated",
+    "reason": "A different concern about the same lines; it does not compare the two defaults."
+  },
+  "0b2e8d31de64": {
+    "verdict": "unrelated",
+    "reason": "A different concern about the same lines; it does not compare the two defaults."
+  },
+  "c7f508b10cb7": {
+    "verdict": "unrelated",
+    "reason": "A different concern about the same lines; it does not compare the two defaults."
+  },
+  "9a2fae3a9bb2": {
+    "verdict": "unrelated",
+    "reason": "A different concern about the same lines; it does not compare the two defaults."
+  },
+  "194238294ada": {
+    "verdict": "unrelated",
+    "reason": "A different concern about the same lines; it does not compare the two defaults."
+  }
+}

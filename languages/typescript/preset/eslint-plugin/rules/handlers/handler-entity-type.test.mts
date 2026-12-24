@@ -1,3 +1,4 @@
+import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 import { rule } from './handler-entity-type.mts';
 import { typedProject, writeCustomPrismaClient } from '../contracts/test-support/typed-project.mts';
 
@@ -152,6 +153,35 @@ tester.run('handler-entity-type', rule, {
           entity('UsersController.list', 'UserEntity', 'TypeORM'),
         ],
       },
+    ),
+  ],
+});
+
+typescriptRuleTester().run('handler-entity-type without type information', rule, {
+  valid: ['export class Users { list(): UserEntity[] { return []; } }'],
+  invalid: [],
+});
+
+tester.run('handler-entity-type shapes that are not routes or responses', rule, {
+  valid: [
+    source(
+      `${ENTITIES}class Response { static json(body: unknown): void { void body; } }\nResponse.json(new UserEntity());`,
+    ),
+    source(`${ENTITIES}export default function (): UserEntity { return new UserEntity(); }`, {
+      file: 'route.ts',
+    }),
+    source(`${ENTITIES}export const [GET] = (): UserEntity[] => [];`, { file: 'route.ts' }),
+    source(`${ENTITIES}export let GET: () => UserEntity;\nlet total = 0;\ntotal = 1;`, {
+      file: 'route.ts',
+    }),
+    source(
+      `${NEST}declare const Mixed: new () => { a: string } & { b: number };\nexport class Row extends Mixed {}\n@Controller('rows')\nexport class RowsController { @Get() one(): Row { return new Row(); } }`,
+    ),
+  ],
+  invalid: [
+    source(
+      `${ENTITIES}${NEST}export default @Controller('users') class { @Get() list(): Promise<UserEntity[]> { return Promise.resolve([]); } }`,
+      { errors: [entity('controller.list', 'UserEntity', 'TypeORM')] },
     ),
   ],
 });

@@ -286,14 +286,14 @@ fn a_wait_bounded_by_a_visible_timeout_an_await_or_its_callback_is_not_reported(
 }
 
 /// A connection from a borrowed factory, a stream handed to a closing sink and a closeable built from a byte array (with
-/// an int offset and length) are not reported (#4083). A client passed to a constructor whose object is returned or
-/// stored in a field still is: neither proves the object keeps the client or that anyone closes it. So are a factory
-/// call, a constructor kept in a local or used inline, a stream a constructor reads and drops (`Manifest`), a sink name
-/// the class redeclares, a stream passed to a plain helper, a closeable built from a byte array and a file, and
-/// sockets built from a port.
+/// an int offset and length) are not reported (#4083). Nor is a client of `handedOffTypes` passed to a constructor whose
+/// object is returned or stored in a field: that object keeps it. A JDK resource passed the same way still is, as are a
+/// factory call, a constructor kept in a local or used inline, a stream a constructor reads and drops (`Manifest`), a
+/// sink name the class redeclares, a stream passed to a plain helper or a method, a closeable built from a byte array
+/// and a file, and sockets built from a port.
 #[test]
 fn inline_resources_bound_sunk_or_in_memory_are_not_reported() {
-    let expected = [44, 44, 50, 57, 57, 58, 59, 59, 63, 63, 64, 65, 65, 70, 70, 72, 76, 83, 90, 90, 94, 98];
+    let expected = [50, 58, 63, 63, 64, 65, 65, 70, 70, 72, 76, 83, 90, 90, 94, 98, 107, 108, 109];
     assert_eq!(lines_of("UnclosedInlineResource", "inline-resources"), expected);
 }
 
@@ -453,4 +453,11 @@ fn a_test_catch_that_only_rethrows_is_not_reported() {
 #[test]
 fn lists_whose_sizes_were_compared_first_may_be_paired() {
     assert_eq!(lines_of("FilteredPositionalPairing", "measured-pairs"), [28, 38, 46, 55, 64, 74, 83, 92, 102]);
+}
+
+#[test]
+fn a_container_image_with_no_fixed_version_is_reported() {
+    let mut expected = [5, 6, 8, 9, 12, 13, 14, 15, 20].map(|line| format!("Moving.java:{line}")).to_vec();
+    expected.sort_unstable();
+    assert_eq!(locations_of("MovingImageInTest", "moving-image"), expected);
 }

@@ -49,6 +49,15 @@ describe('assertion helper evidence', () => {
     expect(evidence(text)).toEqual(expected);
   });
 
+  it('follows chains ten thousand links long without overflowing the stack', () => {
+    const chain = `checkRow${'.and'.repeat(10_000)}();`;
+
+    expect(evidence(inTest(chain))).toEqual(['use:checkRow']);
+    expect(evidence(`it${'.only'.repeat(10_000)}('a', () => {\n  checkRow();\n});\n`)).toEqual([
+      'use:checkRow',
+    ]);
+  });
+
   it.each([
     ['function assertOk(r) {\n  expect(r.ok).toBe(true);\n}\n', ['def:assertOk']],
     ['export const assertOk = (r) => {\n  assert(r.ok);\n};\n', ['def:assertOk']],
@@ -182,5 +191,18 @@ describe('assertion helper detection', () => {
       source: 'pinned',
       counts: {},
     });
+  });
+});
+
+describe('assertion helpers in code that has no plain names', () => {
+  it('skips calls on values that are not names', () => {
+    const text = [
+      'const = () => expect(1);',
+      'function check() { this.done(); (() => 1)(); }',
+      "it('a', () => { this.assertAll(); });",
+      "it.each(rows)('b', () => verify.all(1));",
+    ].join('\n');
+
+    expect(ASSERTION_HELPERS_CONVENTION.measure(text, 'a.test.ts')).toEqual(['use:verify']);
   });
 });

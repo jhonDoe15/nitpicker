@@ -128,9 +128,10 @@ export function packageFromPath(fileName: string): string | undefined {
   if (index === -1) {
     return undefined;
   }
-  const parts = normalized.slice(index + '/node_modules/'.length).split('/');
-  const first = parts[0] ?? '';
-  const name = first.startsWith('@') || first === '.prisma' ? parts.slice(0, 2) : [first];
+  const rest = normalized.slice(index + '/node_modules/'.length);
+  const parts = rest.split('/');
+  const scoped = rest.startsWith('@') || parts[0] === '.prisma';
+  const name = parts.slice(0, scoped ? 2 : 1);
   const joined = name.join('/');
   return joined.startsWith('@types/') ? joined.slice('@types/'.length) : joined;
 }
@@ -175,6 +176,19 @@ function storeOrRemoteKind(name: string, view: CallView, isAsync: AsyncCheck): I
   return isRemotePackage(name) ? asyncKind(REMOTE, isAsync) : undefined;
 }
 
+function builtInKind(
+  name: string,
+  methods: ReadonlySet<string>,
+  { method }: CallView,
+): IoKind | undefined {
+  const resolves = name.startsWith('dns') && method?.startsWith('resolve') === true;
+  return (method !== undefined && methods.has(method)) || resolves ? REMOTE : undefined;
+}
+
+function publishKind(methods: ReadonlySet<string>, { method }: CallView): IoKind | undefined {
+  return method !== undefined && methods.has(method) ? MESSAGE : undefined;
+}
+
 export function libraryKind(
   specifier: string,
   view: CallView,
@@ -186,12 +200,11 @@ export function libraryKind(
   }
   const builtIn = BUILT_IN_CALLS.get(name);
   if (builtIn !== undefined) {
-    const resolves = name.startsWith('dns') && view.method?.startsWith('resolve') === true;
-    return (view.method !== undefined && builtIn.has(view.method)) || resolves ? REMOTE : undefined;
+    return builtInKind(name, builtIn, view);
   }
   const publishes = MESSAGE_PACKAGES.get(name);
   if (publishes !== undefined) {
-    return view.method !== undefined && publishes.has(view.method) ? MESSAGE : undefined;
+    return publishKind(publishes, view);
   }
   const client = BROKER_CLIENTS.get(name);
   return client === undefined

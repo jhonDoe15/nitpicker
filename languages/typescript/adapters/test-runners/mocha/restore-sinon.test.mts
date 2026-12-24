@@ -2,6 +2,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { temporaryProjectMaker } from '../../../../../core/test-support/temporary-roots.mts';
+import { fieldOf } from '../../../../../shared/values/readers.mts';
 import { mochaHooks } from './restore-sinon.mts';
 
 type InstalledSinon = {
@@ -11,7 +12,23 @@ type InstalledSinon = {
   restore(): void;
 };
 
-const sinon = createRequire(import.meta.url)('sinon') as InstalledSinon;
+function hasFunctions(value: unknown, names: readonly string[]): boolean {
+  return names.every((name) => typeof fieldOf(value, name) === 'function');
+}
+
+function isInstalledSinon(value: unknown): value is InstalledSinon {
+  return hasFunctions(value, ['stub', 'replace', 'replaceGetter', 'restore']);
+}
+
+function installedSinon(): InstalledSinon {
+  const loaded: unknown = createRequire(import.meta.url)('sinon');
+  if (!isInstalledSinon(loaded)) {
+    throw new TypeError('sinon lacks the sandbox methods this test calls');
+  }
+  return loaded;
+}
+
+const sinon = installedSinon();
 const writtenProject = temporaryProjectMaker('restore-sinon-');
 
 function project(files: Readonly<Record<string, unknown>>): string {
@@ -129,7 +146,7 @@ describe('mochaHooks without a usable sinon', () => {
     hooks.afterEach?.();
 
     const installed: unknown = createRequire(path.join(root, 'package.json'))('sinon');
-    expect(installed).toMatchObject({ log: ['restored'] });
+    expect(fieldOf(installed, 'log')).toStrictEqual(['restored']);
   });
 });
 
@@ -150,6 +167,22 @@ type OlderSinon = {
   restore: () => void;
 };
 
+function isOlderSinon(value: unknown): value is OlderSinon {
+  return (
+    Array.isArray(fieldOf(value, 'log')) &&
+    Array.isArray(fieldOf(value, 'fakes')) &&
+    hasFunctions(value, ['replace', 'restore'])
+  );
+}
+
+function olderSinonOf(root: string): OlderSinon {
+  const loaded: unknown = createRequire(path.join(root, 'package.json'))('sinon');
+  if (!isOlderSinon(loaded)) {
+    throw new TypeError(`The older sinon stand-in of ${root} is incomplete`);
+  }
+  return loaded;
+}
+
 describe('mochaHooks with a sinon that offers less', () => {
   async function older(): Promise<{
     hooks: Awaited<ReturnType<typeof mochaHooks>>;
@@ -160,7 +193,7 @@ describe('mochaHooks with a sinon that offers less', () => {
       'node_modules/sinon/index.js': OLDER_SINON,
     });
     const hooks = await hooksFor(root);
-    return { hooks, fake: createRequire(path.join(root, 'package.json'))('sinon') as OlderSinon };
+    return { hooks, fake: olderSinonOf(root) };
   }
 
   it('restores only the fakes that can restore themselves', async () => {
@@ -209,6 +242,6 @@ describe('mochaHooks with a sinon that offers less', () => {
     hooks.beforeEach?.();
 
     const installed: unknown = createRequire(path.join(root, 'package.json'))('sinon');
-    expect(installed).toMatchObject({ log: [] });
+    expect(fieldOf(installed, 'log')).toStrictEqual([]);
   });
 });

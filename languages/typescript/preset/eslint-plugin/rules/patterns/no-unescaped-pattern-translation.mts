@@ -1,4 +1,4 @@
-import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
+import { type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { resolveConstant, stringValue } from '../analysis/constant-resolution.mts';
 import { dependsOnInput } from '../regex/input-dependence.mts';
 import { typeServices, unwrapped } from '../security/security-values.mts';
@@ -34,11 +34,7 @@ const REGEX_TOKENS = new Set<string>([
 const LIKE_TOKENS = new Set<string>(['%', '_']);
 
 function isConstantRoot(context: Context, root: TSESTree.Node): boolean {
-  const resolved = unwrapped(resolveConstant(context, root));
-  return (
-    stringValue(resolved) !== undefined ||
-    (resolved.type === AST_NODE_TYPES.TemplateLiteral && resolved.expressions.length === 0)
-  );
+  return stringValue(unwrapped(resolveConstant(context, root))) !== undefined;
 }
 
 function translation(chain: Chain): MessageId | undefined {
@@ -74,17 +70,20 @@ function check(context: Context, node: TSESTree.CallExpression): void {
     return;
   }
   const kind = translation(chain);
-  if (
-    kind === undefined ||
-    chain.links.some(isEscapingLink) ||
-    isEscapedRoot(chain.root) ||
-    isConstantRoot(context, chain.root)
-  ) {
+  if (kind === undefined || isHarmless(context, chain)) {
     return;
   }
   if (kind === 'likeTranslation' || isUncoveredRegexFlow(context, node, chain)) {
     context.report({ node, messageId: kind });
   }
+}
+
+function isHarmless(context: Context, chain: ReturnType<typeof replaceChainAt>): boolean {
+  return (
+    chain.links.some(isEscapingLink) ||
+    isEscapedRoot(chain.root) ||
+    isConstantRoot(context, chain.root)
+  );
 }
 
 export const rule: TSESLint.RuleModule<MessageId> = {

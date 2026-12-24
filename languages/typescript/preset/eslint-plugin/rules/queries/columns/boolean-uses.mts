@@ -46,28 +46,37 @@ function otherSide(binary: TSESTree.BinaryExpression, outer: TSESTree.Node): TSE
   return binary.left === outer ? binary.right : binary.left;
 }
 
-export function isBooleanUse(site: TSESTree.Node): boolean {
-  const outer = outerOf(site);
-  const { parent } = outer;
-  if (parent === undefined) {
-    return false;
-  }
+function isBooleanCall(parent: TSESTree.Node, outer: TSESTree.Node): boolean {
+  return (
+    parent.type === AST_NODE_TYPES.CallExpression &&
+    parent.callee.type === AST_NODE_TYPES.Identifier &&
+    parent.callee.name === 'Boolean' &&
+    parent.arguments[0] === outer
+  );
+}
+
+function isAbsenceTest(parent: TSESTree.Node, outer: TSESTree.Node): boolean {
+  return (
+    parent.type === AST_NODE_TYPES.BinaryExpression &&
+    EQUALITY.has(parent.operator) &&
+    isAbsent(otherSide(parent, outer))
+  );
+}
+
+function isBooleanParent(parent: TSESTree.Node, outer: TSESTree.Node): boolean {
   if (isTest(parent) && parent.test === outer) {
     return true;
   }
   if (parent.type === AST_NODE_TYPES.UnaryExpression) {
     return parent.operator === '!';
   }
-  const isBoolean =
-    parent.type === AST_NODE_TYPES.CallExpression &&
-    parent.callee.type === AST_NODE_TYPES.Identifier &&
-    parent.callee.name === 'Boolean' &&
-    parent.arguments[0] === outer;
-  const absent =
-    parent.type === AST_NODE_TYPES.BinaryExpression &&
-    EQUALITY.has(parent.operator) &&
-    isAbsent(otherSide(parent, outer));
-  return isBoolean || absent;
+  return isBooleanCall(parent, outer) || isAbsenceTest(parent, outer);
+}
+
+export function isBooleanUse(site: TSESTree.Node): boolean {
+  const outer = outerOf(site);
+  const { parent } = outer;
+  return parent !== undefined && isBooleanParent(parent, outer);
 }
 
 export function isCountTest(site: TSESTree.Node): boolean {

@@ -721,6 +721,18 @@
       "kind": "package",
       "calls": ["require(path.join(root, 'lib', 'linter', 'source-code-fixer.js'))"],
       "reason": "Loads the source code fixer of the installed eslint package."
+    },
+    {
+      "file": "languages/python/adapters/project-tools/ruff/resolved/ruff-settings.test.mts",
+      "kind": "not-a-call",
+      "calls": ["import (${codes})", "import (F401)"],
+      "reason": "Ruff settings output held in string literals; the test runs no import."
+    },
+    {
+      "file": "languages/typescript/preset/eslint-plugin/rules/test-runtime/assertions/production-targets/package-production.test.mts",
+      "kind": "not-a-call",
+      "calls": ["import(name)"],
+      "reason": "Code under test held in a string literal; the test runs no import."
     }
   ],
   "languageGates": [

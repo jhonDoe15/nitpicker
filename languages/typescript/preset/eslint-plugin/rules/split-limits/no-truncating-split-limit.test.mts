@@ -28,6 +28,8 @@ tester.run('no-truncating-split-limit', rule, {
     'const [a, , c] = text.split(":", 3).slice(0);',
     'const [a, b] = text.split(sep, 1);',
     'const [all, val] = value.split(/[=](.+)/, 2);',
+    'const take = text.split(":", 2).pop;',
+    'use(text.split(":", 2).at);',
   ],
   invalid: [
     'const [username, password] = decoded.split(":", 2);',

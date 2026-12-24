@@ -11,7 +11,7 @@ import {
 import { mutationFindings as untypedMutation } from '../../mutation/python-mutation.mts';
 import { fieldOf, fieldsOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
 import { callUntyped as call } from '../../../../../shared/values/boundaries/untyped-call.mts';
-import { isFinding } from '../report/finding-guards.mts';
+import { isFinding } from '../views/finding-guards.mts';
 import type { IngestedFinding } from '../report/report-types.mts';
 import type { RunnerPolicy, ToolFailure } from './runner-types.mts';
 

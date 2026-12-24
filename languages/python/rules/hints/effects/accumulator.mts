@@ -1,6 +1,6 @@
 import { ACCUMULATOR_COPY } from '../../../catalog/rules/ids/data-rule-ids.mts';
 import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
-import { parseEffect } from './subject.mts';
+import { parseEffect } from '../subject/subject.mts';
 import type { RuleHint } from '../hint-types.mts';
 
 const ADVICE =

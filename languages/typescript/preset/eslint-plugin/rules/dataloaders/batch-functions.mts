@@ -12,12 +12,7 @@ export type Batch = { readonly fn: BatchFunction; readonly keys: string };
 const PACKAGE = 'dataloader';
 
 export function batchOf(construct: TSESTree.NewExpression, context: Context): Batch | undefined {
-  const { callee } = construct;
-  if (callee.type !== AST_NODE_TYPES.Identifier) {
-    return undefined;
-  }
-  const binding = importedBindings(context.sourceCode.ast).get(callee.name);
-  if (binding?.module !== PACKAGE) {
+  if (!constructsLoader(construct, context)) {
     return undefined;
   }
   const [first] = construct.arguments;
@@ -26,6 +21,13 @@ export function batchOf(construct: TSESTree.NewExpression, context: Context): Ba
   return isFunctionNode(fn) && param?.type === AST_NODE_TYPES.Identifier
     ? { fn, keys: param.name }
     : undefined;
+}
+
+function constructsLoader({ callee }: TSESTree.NewExpression, context: Context): boolean {
+  return (
+    callee.type === AST_NODE_TYPES.Identifier &&
+    importedBindings(context.sourceCode.ast).get(callee.name)?.module === PACKAGE
+  );
 }
 
 export function returnedValues(fn: BatchFunction): TSESTree.Node[] {

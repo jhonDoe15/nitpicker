@@ -16,6 +16,7 @@ import {
   unresolvedTypeScriptImports,
   unwrappedModuleUrls,
 } from './module-graph.mts';
+import { environmentWithoutGit } from '../../shared/test-support/environment/git-free-environment.mts';
 
 const REPOSITORY_ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const roots: string[] = [];
@@ -25,7 +26,7 @@ afterEach(() => {
 });
 
 const HERMETIC_GIT = {
-  ...process.env,
+  ...environmentWithoutGit(),
   GIT_CONFIG_GLOBAL: '/dev/null',
   GIT_CONFIG_NOSYSTEM: '1',
 };

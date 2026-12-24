@@ -50,17 +50,20 @@ function namedProperty(property: TSESTree.Property): boolean {
   return namesASecret(propertyKeyName(property)) && isPlainValue(property.value);
 }
 
+function qualifiedName(callee: TSESTree.Node): string | undefined {
+  if (callee.type !== AST_NODE_TYPES.MemberExpression) {
+    return callee.type === AST_NODE_TYPES.Identifier ? callee.name : undefined;
+  }
+  const object = unwrapped(callee.object);
+  const method = memberName(callee);
+  return object.type === AST_NODE_TYPES.Identifier && method !== undefined
+    ? `${object.name}.${method}`
+    : undefined;
+}
+
 function callTarget(call: TSESTree.CallExpression): TSESTree.Node | undefined {
   const callee = unwrapped(call.callee);
-  const name = callee.type === AST_NODE_TYPES.Identifier ? callee.name : undefined;
-  const object =
-    callee.type === AST_NODE_TYPES.MemberExpression ? unwrapped(callee.object) : undefined;
-  const method = callee.type === AST_NODE_TYPES.MemberExpression ? memberName(callee) : undefined;
-  const qualified =
-    object?.type === AST_NODE_TYPES.Identifier && method !== undefined
-      ? `${object.name}.${method}`
-      : name;
-  if (TEXT_CALLS.has(qualified ?? '') && call.arguments.length > 0) {
+  if (TEXT_CALLS.has(qualifiedName(callee) ?? '') && call.arguments.length > 0) {
     return call.arguments[0];
   }
   const toString =
@@ -77,15 +80,24 @@ function memberOperand(member: TSESTree.MemberExpression): TSESTree.Node[] {
   return secret && !NOT_SECRET_OWNERS.has(ownerName(member) ?? '') ? [member] : [];
 }
 
+function joinedOperands(
+  inner: TSESTree.BinaryExpression | TSESTree.LogicalExpression,
+): TSESTree.Node[] {
+  if (inner.type === AST_NODE_TYPES.BinaryExpression) {
+    return inner.operator === '+' ? [inner.left, inner.right] : [];
+  }
+  return inner.operator === '&&' ? [inner.right] : [inner.left, inner.right];
+}
+
 function operandChildren(inner: TSESTree.Node): TSESTree.Node[] {
   if (inner.type === AST_NODE_TYPES.TemplateLiteral) {
     return inner.expressions;
   }
-  if (inner.type === AST_NODE_TYPES.BinaryExpression) {
-    return inner.operator === '+' ? [inner.left, inner.right] : [];
-  }
-  if (inner.type === AST_NODE_TYPES.LogicalExpression) {
-    return inner.operator === '&&' ? [inner.right] : [inner.left, inner.right];
+  if (
+    inner.type === AST_NODE_TYPES.BinaryExpression ||
+    inner.type === AST_NODE_TYPES.LogicalExpression
+  ) {
+    return joinedOperands(inner);
   }
   if (inner.type === AST_NODE_TYPES.ConditionalExpression) {
     return [inner.consequent, inner.alternate];

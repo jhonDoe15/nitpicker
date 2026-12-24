@@ -41,6 +41,7 @@ export type GoFile = {
   readonly generated: boolean;
   readonly constrained: boolean;
 };
+export type GoPackageFile = Pick<GoFile, 'path' | 'package' | 'test' | 'constrained'>;
 export type GoImport = {
   readonly path: string;
   readonly name: string;
@@ -273,7 +274,9 @@ export type RaceCheck = {
   readonly raceOnly?: readonly { readonly id: string; readonly package: string }[];
 };
 export type RunContext = ToolContext & Pick<GoContext, 'reportRoot' | 'settings'>;
+export type ReportContext = Pick<GoContext, 'projectRoot' | 'reportRoot'>;
 export type ToolContext = Pick<
   GoContext,
   'projectRoot' | 'environment' | 'spawn' | 'analyzerDeadlineMs' | 'projectGoFlags'
 >;
+export type InspectContext = ToolContext & Pick<GoContext, 'reportRoot' | 'baselineRoot'>;

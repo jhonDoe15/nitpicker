@@ -91,13 +91,13 @@ import { rule as ruleNoIncompleteCacheKey } from '../../rules/caches/no-incomple
 import { rule as ruleNoIncompleteEscaping } from '../../rules/escaping/no-incomplete-escaping.mts';
 import { rule as ruleNoInconsistentComparator } from '../../rules/comparisons/no-inconsistent-comparator.mts';
 import { rule as ruleNoIndexBoundOffByOne } from '../../rules/index-bounds/no-index-bound-off-by-one.mts';
+import { rule as ruleNoInheritedGitEnvironment } from '../../rules/processes/repository/no-inherited-git-environment.mts';
 import { rule as ruleNoInternalModuleMocks } from '../../rules/test-runtime/assertions/no-internal-module-mocks.mts';
 import { rule as ruleNoInterpolatedLogMessage } from '../../rules/logging/interpolation/no-interpolated-log-message.mts';
 import { rule as ruleNoIntervalPollingInTests } from '../../rules/test-runtime/lifecycle/no-interval-polling-in-tests.mts';
 import { rule as ruleNoIoInLoop } from '../../rules/loops/no-io-in-loop.mts';
 import { rule as ruleNoKeywordRegexOverSource } from '../../rules/source-text/no-keyword-regex-over-source.mts';
 import { rule as ruleNoKnownValueWidening } from '../../rules/widening/no-known-value-widening.mts';
-import { rule as ruleNoLazyRelationInLoop } from '../../rules/effects/no-lazy-relation-in-loop.mts';
 
 export const partRules = {
   'bounded-container-teardown': ruleBoundedContainerTeardown,
@@ -193,11 +193,11 @@ export const partRules = {
   'no-incomplete-escaping': ruleNoIncompleteEscaping,
   'no-inconsistent-comparator': ruleNoInconsistentComparator,
   'no-index-bound-off-by-one': ruleNoIndexBoundOffByOne,
+  'no-inherited-git-environment': ruleNoInheritedGitEnvironment,
   'no-internal-module-mocks': ruleNoInternalModuleMocks,
   'no-interpolated-log-message': ruleNoInterpolatedLogMessage,
   'no-interval-polling-in-tests': ruleNoIntervalPollingInTests,
   'no-io-in-loop': ruleNoIoInLoop,
   'no-keyword-regex-over-source': ruleNoKeywordRegexOverSource,
   'no-known-value-widening': ruleNoKnownValueWidening,
-  'no-lazy-relation-in-loop': ruleNoLazyRelationInLoop,
 };

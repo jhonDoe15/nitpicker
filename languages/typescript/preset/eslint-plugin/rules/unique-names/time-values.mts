@@ -105,6 +105,12 @@ function callKind(value: TSESTree.CallExpression, results: readonly TimeKind[]):
   return results[0] === CLOCK ? CLOCK : undefined;
 }
 
+function isCombining(value: TSESTree.Node): boolean {
+  return (
+    value.type === AST_NODE_TYPES.TemplateLiteral || value.type === AST_NODE_TYPES.BinaryExpression
+  );
+}
+
 function timeOf(value: TSESTree.Node, results: readonly TimeKind[]): TimeKind {
   if (isClockCall(value) || isNewDate(value)) {
     return CLOCK;
@@ -112,10 +118,7 @@ function timeOf(value: TSESTree.Node, results: readonly TimeKind[]): TimeKind {
   if (isFixedTime(value)) {
     return CONSTANT;
   }
-  if (
-    value.type === AST_NODE_TYPES.TemplateLiteral ||
-    value.type === AST_NODE_TYPES.BinaryExpression
-  ) {
+  if (isCombining(value)) {
     return mixKind(results);
   }
   if (value.type === AST_NODE_TYPES.UnaryExpression && ['+', '-'].includes(value.operator)) {
@@ -148,7 +151,7 @@ export function isTimeOnlyText(context: SourceContext, node: TSESTree.Node): boo
     value.type === AST_NODE_TYPES.TemplateLiteral ||
     value.type === AST_NODE_TYPES.CallExpression ||
     (value.type === AST_NODE_TYPES.BinaryExpression && hasStringPart(value));
-  return isText && timeKind(context, value) === 'clock' && !isBareNumber(value);
+  return isText && timeKind(context, value) === 'clock' && !isClockCall(value);
 }
 
 function hasStringPart(node: TSESTree.Node): boolean {
@@ -165,13 +168,6 @@ function hasStringPart(node: TSESTree.Node): boolean {
     }
   }
   return false;
-}
-
-function isBareNumber(node: TSESTree.Node): boolean {
-  return (
-    isClockCall(node) ||
-    (node.type === AST_NODE_TYPES.UnaryExpression && isClockCall(node.argument))
-  );
 }
 
 export function mentionsTmpdir(node: TSESTree.Node): boolean {

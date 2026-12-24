@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach } from 'vitest';
 import { type FileMap, writeFiles } from './fixture-files.mts';
+import { environmentWithoutGit } from '../../../../shared/test-support/environment/git-free-environment.mts';
 
 const GIT_TIMEOUT_MS = 30_000;
 const GIT_OUTPUT_BYTES = 10 * 1024 * 1024;
@@ -24,13 +25,20 @@ const HERMETIC_GIT_ENVIRONMENT = {
 export function fixtureGit(
   repositoryRoot: string,
   gitArguments: readonly string[],
-  { input }: { readonly input?: string | undefined } = {},
+  {
+    input,
+    indexFile,
+  }: { readonly input?: string | undefined; readonly indexFile?: string | undefined } = {},
 ): string {
   return execFileSync('git', gitArguments, {
     cwd: repositoryRoot,
     encoding: 'utf8',
     input,
-    env: { ...process.env, ...HERMETIC_GIT_ENVIRONMENT },
+    env: {
+      ...environmentWithoutGit(),
+      ...HERMETIC_GIT_ENVIRONMENT,
+      ...(indexFile === undefined ? {} : { GIT_INDEX_FILE: indexFile }),
+    },
     maxBuffer: GIT_OUTPUT_BYTES,
     timeout: GIT_TIMEOUT_MS,
   });

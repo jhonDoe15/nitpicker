@@ -73,6 +73,7 @@ tester.run('no-unknown-in-domain', noUnknownInDomain, {
     'type Row = { readonly cause: unknown };',
     'type Row = { readonly cause?: unknown };',
     "function failed(error: unknown): Outcome { return { kind: 'failed', error }; }",
+    'function f<T = unknown>(value: T): T { return value; }',
   ],
   invalid: [
     { code: 'function f(input: unknown) {}', errors: [{ messageId: 'unknownType' }] },
@@ -113,6 +114,10 @@ tester.run('no-unknown-in-domain', noUnknownInDomain, {
     {
       code: 'function f(input: { readonly a: unknown; readonly b: unknown }) {}',
       errors: [{ messageId: 'unknownType' }, { messageId: 'unknownType' }],
+    },
+    {
+      code: 'function f<T extends { readonly a: unknown }>(value: T): T { return value; }',
+      errors: [{ messageId: 'unknownType' }],
     },
   ],
 });

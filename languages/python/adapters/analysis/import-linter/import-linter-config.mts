@@ -7,7 +7,7 @@ import {
   messageOf,
   textOf,
 } from '../../../../../shared/values/readers.mts';
-import { attempt, parseToml } from '../../project-tools/project-tool-layers.mts';
+import { attempt, parseToml } from '../../project-tools/layers/project-tool-layers.mts';
 
 const PYPROJECT = 'pyproject.toml';
 const IMPORT_LINTER_FILES = ['setup.cfg', '.importlinter', PYPROJECT];

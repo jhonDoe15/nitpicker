@@ -3,7 +3,7 @@ import {
   TEST_RUNTIME_ANALYZER,
   isEndToEndPath,
 } from '../../../../shared/rules/test-runtime/scope.mts';
-import { moduleFileText } from '../typed/go-readers.mts';
+import { moduleFileText } from '../execution/go-module.mts';
 import {
   classifyTestRuntime,
   evaluateTestRuntime,

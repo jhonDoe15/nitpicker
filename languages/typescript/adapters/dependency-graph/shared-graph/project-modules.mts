@@ -1,6 +1,7 @@
 import { EXCLUDED_PATH_PATTERN } from '../../../preset/layout.mts';
 import { fieldOf, fieldsOf, listOf } from '../../../../../shared/values/readers.mts';
 import { type CruiseReport, loadDependencyGraph } from '../project-dependency-graph.mts';
+import type { GraphHost } from './graph-build.mts';
 
 type ProjectModulesRequest = {
   readonly projectRoot: string;
@@ -11,12 +12,14 @@ type ProjectModulesRequest = {
 
 const excludedPath = new RegExp(EXCLUDED_PATH_PATTERN, 'u');
 
-export async function loadProjectModules(request: ProjectModulesRequest): Promise<CruiseReport> {
-  const report = await loadDependencyGraph({
-    ...request,
-    exclude: undefined,
-    reportsConfigErrors: false,
-  });
+export async function loadProjectModules(
+  request: ProjectModulesRequest,
+  host?: GraphHost,
+): Promise<CruiseReport> {
+  const report = await loadDependencyGraph(
+    { ...request, exclude: undefined, reportsConfigErrors: false },
+    host,
+  );
   if (!Array.isArray(report.modules)) {
     throw new TypeError('dependency-cruiser report is missing its modules array');
   }

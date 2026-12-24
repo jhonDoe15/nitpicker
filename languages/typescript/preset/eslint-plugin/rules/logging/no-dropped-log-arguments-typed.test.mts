@@ -53,6 +53,7 @@ const OWNER = [
   'declare const items: string[];',
   'declare const failure: Error;',
   'declare const pinoLog: pino.Logger;',
+  'declare const maybeLog: pino.Logger | undefined;',
   'declare const winstonLog: Logger;',
   'declare const other: { info(message: string, ...values: unknown[]): void };',
   '',
@@ -71,6 +72,12 @@ project.tester.run('no-dropped-log-arguments with types', bothLibraries, {
     "class Service { private readonly log!: pino.Logger; run() { this.log.info({ config }, 'x'); } }",
   ].map((body) => typed(`${OWNER}${body}`)),
   invalid: [
+    {
+      ...typed(`${OWNER}maybeLog?.info('loaded config', config);`),
+      errors: [
+        { messageId: 'droppedValues' as const, data: { library: 'pino', values: '`config`' } },
+      ],
+    },
     {
       ...typed(`${OWNER}pinoLog.info('loaded config', config);`),
       errors: [
@@ -111,6 +118,12 @@ project.tester.run('no-dropped-log-arguments with a typed winston logger', bothL
         "import { createLogger } from 'winston';\nconst logger = createLogger();\nlogger.info('loaded %s', 'x');",
       ),
       errors: [{ messageId: 'winstonSplat' as const, data: { values: "`'x'`" } }],
+    },
+    {
+      ...typed(
+        "import { createLogger } from 'winston';\nconst logger = createLogger();\ndeclare const id: string | number;\nlogger.info('loaded', id);",
+      ),
+      errors: [{ messageId: 'winstonExtra' as const, data: { values: '`id`' } }],
     },
   ],
 });

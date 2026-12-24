@@ -1,3 +1,5 @@
+import { rule as ruleNoSwitchedOffTests } from '../../test-assertions/no-switched-off-tests.mts';
+import { rule as ruleNoSyncNodeApiInAsync } from '../../rules/async/no-sync-node-api-in-async.mts';
 import { rule as ruleNoTaskOutlivingResource } from '../../rules/lifetimes/no-task-outliving-resource.mts';
 import { rule as ruleNoTestHelpersInSource } from '../../test-placement/no-test-helpers-in-source.mts';
 import { rule as ruleNoTestRetry } from '../../test-assertions/no-test-retry.mts';
@@ -96,10 +98,10 @@ import { rule as ruleReactNoUncachedUsePromise } from '../../rules/react/purity/
 import { rule as ruleReactNoUnstableHookDependency } from '../../rules/react/hook-values/react-no-unstable-hook-dependency.mts';
 import { rule as ruleReactNoUnstableMemoProps } from '../../rules/react/memo-props/react-no-unstable-memo-props.mts';
 import { rule as ruleReactNoUnstableSelectorResult } from '../../rules/react/stores/react-no-unstable-selector-result.mts';
-import { rule as ruleReactNoUnstableStoreSubscribe } from '../../rules/react/stores/react-no-unstable-store-subscribe.mts';
-import { rule as ruleReactPureStateUpdater } from '../../rules/react/state/react-pure-state-updater.mts';
 
 export const partRules = {
+  'no-switched-off-tests': ruleNoSwitchedOffTests,
+  'no-sync-node-api-in-async': ruleNoSyncNodeApiInAsync,
   'no-task-outliving-resource': ruleNoTaskOutlivingResource,
   'no-test-helpers-in-source': ruleNoTestHelpersInSource,
   'no-test-retry': ruleNoTestRetry,
@@ -198,6 +200,4 @@ export const partRules = {
   'react-no-unstable-hook-dependency': ruleReactNoUnstableHookDependency,
   'react-no-unstable-memo-props': ruleReactNoUnstableMemoProps,
   'react-no-unstable-selector-result': ruleReactNoUnstableSelectorResult,
-  'react-no-unstable-store-subscribe': ruleReactNoUnstableStoreSubscribe,
-  'react-pure-state-updater': ruleReactPureStateUpdater,
 };

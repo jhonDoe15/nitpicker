@@ -74,6 +74,7 @@ function controller(imports: string, body: string) {
 
 tester.run('no-uncoerced-request-input across files', rule, {
   valid: [
+    typed("import { z } from 'zod';\nexport const flag = z.coerce.boolean().parse(undefined);"),
     typed(
       controller(
         "import { ListDto } from './dto';",

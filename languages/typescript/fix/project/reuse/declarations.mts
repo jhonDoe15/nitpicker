@@ -14,19 +14,24 @@ export type Declaration = {
 };
 
 function isExported(statement: TypeScript.Statement): boolean {
-  return ((ts.canHaveModifiers(statement) ? ts.getModifiers(statement) : undefined) ?? []).some(
-    ({ kind }) => kind === ts.SyntaxKind.ExportKeyword,
+  return (
+    ts.canHaveModifiers(statement) &&
+    ts.getModifiers(statement)?.some(({ kind }) => kind === ts.SyntaxKind.ExportKeyword) === true
   );
 }
 
-function declaredName(
-  statement: TypeScript.Statement,
-): { readonly name: string; readonly kind: DeclarationKind } | undefined {
+type Declared = { readonly name: string; readonly kind: DeclarationKind };
+
+function variableName(statement: TypeScript.VariableStatement): Declared | undefined {
+  const [only, ...rest] = statement.declarationList.declarations;
+  return only !== undefined && rest.length === 0 && ts.isIdentifier(only.name)
+    ? { name: only.name.text, kind: 'const' }
+    : undefined;
+}
+
+function declaredName(statement: TypeScript.Statement): Declared | undefined {
   if (ts.isVariableStatement(statement)) {
-    const [only, ...rest] = statement.declarationList.declarations;
-    return only !== undefined && rest.length === 0 && ts.isIdentifier(only.name)
-      ? { name: only.name.text, kind: 'const' }
-      : undefined;
+    return variableName(statement);
   }
   const named = ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement);
   if (named && statement.name !== undefined) {

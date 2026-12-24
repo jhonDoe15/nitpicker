@@ -12,6 +12,7 @@ import {
   type TsFunction,
 } from './implementations.mts';
 import { libraryKind, packageFromPath, type AsyncCheck } from './packages.mts';
+import { lastOf } from '../../../../../../../shared/lists/lists.mts';
 
 type TsView = CallView<TypeScript.Identifier>;
 type Site = { readonly call: TsCall; readonly view: TsView };
@@ -34,13 +35,12 @@ export type CalleeOrigin = {
 };
 
 function unwrapped(node: TypeScript.Node): TypeScript.Node {
-  return (
-    chainOf<TypeScript.Node>(node, (current) =>
-      ts.isParenthesizedExpression(current) || ts.isNonNullExpression(current)
-        ? current.expression
-        : undefined,
-    ).at(-1) ?? node
+  const chain = chainOf<TypeScript.Node>(node, (current) =>
+    ts.isParenthesizedExpression(current) || ts.isNonNullExpression(current)
+      ? current.expression
+      : undefined,
   );
+  return lastOf(chain, node);
 }
 
 function calleeParts(call: TsCall): {
@@ -135,18 +135,21 @@ function libraryEffects(
   return found === undefined ? undefined : directEffects(found[1], found[0], view);
 }
 
+function isRequireCall(node: TypeScript.Node): node is TypeScript.CallExpression {
+  return (
+    ts.isCallExpression(node) &&
+    ts.isIdentifier(node.expression) &&
+    node.expression.text === 'require' &&
+    node.arguments.length === 1
+  );
+}
+
 function requiredModule(declaration: TypeScript.Node): string | undefined {
   const variable = chainOf<TypeScript.Node>(declaration, (node) => node.parent).find(
     ts.isVariableDeclaration,
   );
   const init = variable?.initializer;
-  const isRequire =
-    init !== undefined &&
-    ts.isCallExpression(init) &&
-    ts.isIdentifier(init.expression) &&
-    init.expression.text === 'require' &&
-    init.arguments.length === 1;
-  const [argument] = isRequire ? init.arguments : [];
+  const [argument] = init !== undefined && isRequireCall(init) ? init.arguments : [];
   return argument !== undefined && ts.isStringLiteral(argument) ? argument.text : undefined;
 }
 
@@ -192,8 +195,7 @@ function projectCall(
   site: Site,
   declaration: TypeScript.NamedDeclaration,
 ): Resolved {
-  const fn = functionLike(declaration);
-  const targets = fn === undefined ? implementationsOf(state, declaration) : [fn];
+  const targets = implementationsOf(state, declaration);
   return targets.length === 0 ? namedEffects(state, site) : { view: site.view, targets };
 }
 

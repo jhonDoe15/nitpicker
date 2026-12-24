@@ -28,7 +28,7 @@ const SAFE_NAME = /^(?:i|j|n|index|count|length|size|line|column|col|port|id)$/i
 const SAFE_PROPERTY = new Set(['length', 'size', 'index']);
 
 function templateText(node: TSESTree.TemplateLiteral): string {
-  return node.quasis.map((quasi) => quasi.value.cooked ?? '').join('\u0000');
+  return node.quasis.map((quasi) => quasi.value.cooked).join('\u0000');
 }
 
 const UNKNOWN = 'unknown';
@@ -80,8 +80,8 @@ function isSafeValue(context: Context, node: TSESTree.Node): boolean {
 }
 
 function quotedBetween(node: TSESTree.TemplateLiteral, index: number): boolean {
-  const before = node.quasis[index]?.value.cooked ?? '';
-  const after = node.quasis[index + 1]?.value.cooked ?? '';
+  const before = String(node.quasis[index]?.value.cooked);
+  const after = String(node.quasis[index + 1]?.value.cooked);
   return QUOTES.some(
     (quote) =>
       before.endsWith(quote) &&

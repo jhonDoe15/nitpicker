@@ -19,7 +19,7 @@ import type {
   OptedSettings,
   UnreadableCoverage,
 } from '../typed/coverage-types.mts';
-import { coverageTestOmits } from '../../execution/python-test-files.mts';
+import { coverageTestOmits } from '../pytest/python-test-files.mts';
 import { isDjangoProject } from '../pytest/collection-options.mts';
 import { ASSERT_NEVER_ARM } from '../../../ingest/coverage-reports/exhaustive-match.mts';
 import { checkedRunValue, warningNames } from './coverage-values.mts';
@@ -28,7 +28,7 @@ import {
   parseToml,
   requireProjectConfig,
   toolLayers,
-} from '../../project-tools/project-tool-layers.mts';
+} from '../../project-tools/layers/project-tool-layers.mts';
 import type { ToolLayers } from '../../project-tools/typed/tool-types.mts';
 
 const COVERAGE_CONFIG = 'coveragerc';

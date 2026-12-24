@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { resolveLayout } from '../preset/layout.mts';
-import { fixTargets } from './fix-targets.mts';
+import { coveredBy, fixTargets } from './fix-targets.mts';
 import type { Layout } from './typed/fix-views.mts';
 
 function selection(layout: Layout, files: readonly string[]) {
@@ -66,5 +66,11 @@ describe('fixTargets', () => {
       ['spec/a.spec.js', true, true],
       ['src/a.js', false, false],
     ]);
+  });
+});
+
+describe('coveredBy', () => {
+  it('covers no file for a check that is not defined', () => {
+    expect(coveredBy([], 'eslint-lint')('src/a.ts')).toBe(false);
   });
 });
