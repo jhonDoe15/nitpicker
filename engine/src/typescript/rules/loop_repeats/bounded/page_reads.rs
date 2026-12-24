@@ -3,9 +3,10 @@ use crate::typescript::rules::loop_repeats::chains::{chain_arguments, chain_top,
 use crate::typescript::rules::loop_repeats::names::{callee_name, descendants, is_function, name_of};
 use crate::typescript::rules::support::view::Node;
 
-const PAGE_KEYS: [&str; 7] = ["take", "limit", "batchSize", "pageSize", "perPage", "first", "size"];
+const PAGE_KEYS: [&str; 8] = ["take", "limit", "batchSize", "pageSize", "perPage", "per_page", "first", "size"];
 const PAGE_METHODS: [&str; 3] = ["take", "limit", "top"];
-const OFFSETS: [&str; 2] = ["skip", "offset"];
+const OFFSET_KEYS: [&str; 3] = ["skip", "offset", "page"];
+const OFFSET_METHODS: [&str; 3] = ["skip", "offset", "range"];
 
 fn option_values<'v>(call: Node<'v>, keys: &[&str]) -> Vec<Node<'v>> {
     let properties = chain_arguments(call)
@@ -31,8 +32,8 @@ fn chain_calls(call: Node) -> Vec<Node> {
 }
 
 pub fn page_offsets(call: Node) -> Vec<Node> {
-    let mut values = option_values(call, &OFFSETS);
-    values.extend(step_values(chain_calls(call), &OFFSETS));
+    let mut values = option_values(call, &OFFSET_KEYS);
+    values.extend(step_values(chain_calls(call), &OFFSET_METHODS));
     values
 }
 
