@@ -1,13 +1,18 @@
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
 import path from 'node:path';
 import type TypeScript from 'typescript';
 import { afterAll, describe, expect, it } from 'vitest';
 import { realTemporaryDirectory } from '../../../../../core/tooling/temporary-files.mts';
 import { normalizeTypeScriptDiagnostics } from '../../static-checks/typescript.mts';
 import { typescriptApi } from '../../typed/typescript-program.mts';
-import { withoutSnapshotFolder } from './snapshot-folder.mts';
+import { withRelativePaths } from './snapshot-folder.mts';
 
 const ts = typescriptApi();
+
+function inProject(message: string, projectRoot: string): string {
+  return withRelativePaths(message, { projectRoot, liveProjectRoot: projectRoot });
+}
+
 const roots = new Set<string>();
 
 afterAll(() => {
@@ -50,41 +55,33 @@ function diagnosticWith(messageText: string): TypeScript.Diagnostic {
 describe('a path in the head or base folder of a quality-diff worktree', () => {
   it('reads as the path relative to the project root', () => {
     const { root, projectRoot } = worktreeAt();
-    expect(withoutSnapshotFolder(siblingMessage(path.join(root, 'head')), projectRoot)).toBe(
-      RELATIVE_MESSAGE,
-    );
+    expect(inProject(siblingMessage(path.join(root, 'head')), projectRoot)).toBe(RELATIVE_MESSAGE);
   });
 
   it('reads as a dot when the project is the whole head folder', () => {
     const { root } = worktreeAt();
     const projectRoot = path.join(root, 'head');
     const message = `Cannot write into '${projectRoot}' or '${projectRoot}/src/a.ts'.`;
-    expect(withoutSnapshotFolder(message, projectRoot)).toBe(
-      `Cannot write into '.' or 'src/a.ts'.`,
-    );
+    expect(inProject(message, projectRoot)).toBe(`Cannot write into '.' or 'src/a.ts'.`);
   });
 
   it('reads the same in the base folder', () => {
     const { root, projectRoot } = worktreeAt('base');
-    expect(withoutSnapshotFolder(siblingMessage(path.join(root, 'base')), projectRoot)).toBe(
-      RELATIVE_MESSAGE,
-    );
+    expect(inProject(siblingMessage(path.join(root, 'base')), projectRoot)).toBe(RELATIVE_MESSAGE);
   });
 
   it('reads the same in two temporary worktrees', () => {
     const first = worktreeAt();
     const second = worktreeAt();
-    expect(
-      withoutSnapshotFolder(siblingMessage(path.join(first.root, 'head')), first.projectRoot),
-    ).toBe(
-      withoutSnapshotFolder(siblingMessage(path.join(second.root, 'head')), second.projectRoot),
+    expect(inProject(siblingMessage(path.join(first.root, 'head')), first.projectRoot)).toBe(
+      inProject(siblingMessage(path.join(second.root, 'head')), second.projectRoot),
     );
   });
 
   it('leaves a folder whose name only starts with the same text alone', () => {
     const { root, projectRoot } = worktreeAt();
     const sibling = `'${path.join(root, 'head')}-old/src/a.ts'`;
-    expect(withoutSnapshotFolder(sibling, projectRoot)).toBe(sibling);
+    expect(inProject(sibling, projectRoot)).toBe(sibling);
   });
 
   it('leaves messages alone when the project is in a folder that is neither head nor base', () => {
@@ -92,14 +89,60 @@ describe('a path in the head or base folder of a quality-diff worktree', () => {
     roots.add(root);
     const projectRoot = path.join(root, 'other', 'packages', 'vue-query');
     const message = siblingMessage(path.join(root, 'other'));
-    expect(withoutSnapshotFolder(message, projectRoot)).toBe(message);
+    expect(inProject(message, projectRoot)).toBe(message);
   });
 
-  it('leaves messages alone outside a quality-diff worktree', () => {
+  it('leaves messages alone outside a worktree and a repository', () => {
     const project = mkdtempSync(path.join(realTemporaryDirectory(), 'nitpicker-project-'));
     roots.add(project);
     const message = siblingMessage(path.join(project, 'packages', 'query-core'));
-    expect(withoutSnapshotFolder(message, project)).toBe(message);
+    expect(inProject(message, project)).toBe(message);
+  });
+});
+
+describe('a path in the checkout the run was started from', () => {
+  function checkoutAt(): { root: string; projectRoot: string } {
+    const root = mkdtempSync(path.join(realTemporaryDirectory(), 'nitpicker-checkout-'));
+    roots.add(root);
+    const projectRoot = path.join(root, 'packages', 'vue-query');
+    mkdirSync(projectRoot, { recursive: true });
+    mkdirSync(path.join(root, '.git'));
+    return { root, projectRoot };
+  }
+
+  it('reads as the path relative to the project, from a worktree and in place', () => {
+    const { root, projectRoot: liveProjectRoot } = checkoutAt();
+    const { projectRoot } = worktreeAt();
+    const message = siblingMessage(root);
+
+    expect(withRelativePaths(message, { projectRoot, liveProjectRoot })).toBe(RELATIVE_MESSAGE);
+    expect(inProject(message, liveProjectRoot)).toBe(RELATIVE_MESSAGE);
+  });
+
+  it('names an installed package by its folder in the checkout', () => {
+    const { root, projectRoot } = checkoutAt();
+
+    expect(inProject(`'import("${root}/node_modules/ext/index").Client'`, projectRoot)).toBe(
+      `'import("../../node_modules/ext/index").Client'`,
+    );
+  });
+
+  it('is found through a link to the checkout too', () => {
+    const { root, projectRoot } = checkoutAt();
+    const link = `${root}-link`;
+    roots.add(link);
+    symlinkSync(root, link, 'dir');
+    const linked = path.join(link, path.relative(root, projectRoot));
+
+    expect(inProject(siblingMessage(root), linked)).toBe(RELATIVE_MESSAGE);
+    expect(inProject(siblingMessage(link), linked)).toBe(RELATIVE_MESSAGE);
+  });
+
+  it('stays absolute outside the checkout', () => {
+    const { root, projectRoot } = checkoutAt();
+    const message = siblingMessage(`${root}-old`);
+
+    expect(inProject(message, projectRoot)).toBe(message);
   });
 });
 
