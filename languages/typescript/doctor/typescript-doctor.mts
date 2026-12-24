@@ -9,8 +9,7 @@ import { installedDependencies } from '../adapters/dependency-graph/installed-de
 import { detectPackageManager } from '../adapters/dependency-graph/dependency-install/detect.mts';
 import { missingDependenciesMessage } from '../adapters/dependency-graph/dependency-install/install.mts';
 import { tsgolintBinary } from '../adapters/oxlint/oxlint-process.mts';
-import { tsrsForLint } from '../adapters/oxlint/programs/typed-linter/typed-linter.mts';
-import { typedLinterOf } from '../adapters/oxlint/programs/typed-linter/typed-linter-setting.mts';
+import { typedLinterOf } from '../adapters/oxlint/programs/typed-linter/typed-linter-choice.mts';
 import {
   compilerSetting,
   nativeCompilerPath,
@@ -22,6 +21,7 @@ import { versionChecks } from './version-checks.mts';
 const JSCPD = 'jscpd';
 const TYPED_LINT = 'type-aware lint';
 
+const LINTER_SETTING = '"tools.eslint.typedLinter" in the config';
 const COMPILER_SETTING = '"tools.typescript.compiler" in the config';
 
 function dependenciesCheck({ projectRoot }: DoctorProject): DoctorCheck {
@@ -70,13 +70,20 @@ function typedLintCheck({ config, environment }: DoctorProject): DoctorCheck {
   if (fieldOf(fieldOf(config.tools, 'eslint'), 'engine') === 'eslint') {
     return { name: TYPED_LINT, status: 'skipped', found: 'ESLint lints instead', override };
   }
-  return checked(TYPED_LINT, override, () => {
-    const tsrs = typedLinterOf(config) === 'tsrs' ? tsrsForLint(environment) : undefined;
-    if (tsrs !== undefined && 'file' in tsrs) {
-      return whenStarts(tsrs.file, ok(`tsrs at ${tsrs.file}`));
+  return checked(TYPED_LINT, LINTER_SETTING, () => {
+    const linter = typedLinterOf(config, environment);
+    if (linter.name === 'tsrs') {
+      return whenStarts(linter.file, ok(`tsrs at ${linter.file}`));
     }
     const file = tsgolintBinary();
-    return whenStarts(file, ok(`tsgolint at ${file}`), ['--help']);
+    const { insteadOfTsrs } = linter;
+    return whenStarts(
+      file,
+      insteadOfTsrs === undefined
+        ? ok(`tsgolint at ${file}`)
+        : { status: 'replaced', found: `${insteadOfTsrs}; tsgolint is used` },
+      ['--help'],
+    );
   });
 }
 

@@ -4603,9 +4603,9 @@ wrong:
 - `no-deprecated` can report a key of an object literal that only another type of a union deprecates.
 - `no-unnecessary-type-assertion` misses a cast that does nothing on a call of a generic function.
 
-nitpicker runs tsgolint instead, and says so in the notes of the report, on Windows, when no tsrs is installed
-and for a pass in which the tsrs linter fails. The setting works with either `compiler` and has no
-effect with `"engine": "eslint"`.
+On Windows, and when no tsrs is installed or none can start, tsgolint runs instead and the notes of the
+report say so. When the tsrs linter starts and then fails, the run stops with an error. The setting works
+with either `compiler` and has no effect with `"engine": "eslint"`.
 
 ### Type check engine
 
@@ -4745,8 +4745,8 @@ checks its base with the compiler the head names, and cached results are keyed o
 With `"compiler": "tsrs"` and no usable tsrs, the type check stops with an error that says what to
 install, and the engine's type-aware checks run without types, as when no TypeScript 7 compiler is
 installed. The type check uses `compiler` only with the `native` engine; the engine's type-aware
-checks use it with either engine. Stryker's mutant checks and the type-aware lint rules that oxlint
-runs keep TypeScript 7, unless [tsrs lints](#type-aware-linter).
+checks use it with either engine. Stryker's mutant checks keep TypeScript 7. The type-aware
+lint rules that oxlint runs have [a setting of their own](#type-aware-linter).
 
 ### TypeScript project config
 

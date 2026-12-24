@@ -1,5 +1,5 @@
 import { compilerOf, tsrsBuild } from '../../../adapters/typed-engine/compiler-binary.mts';
-import { typedLinterOf } from '../../../adapters/oxlint/programs/typed-linter/typed-linter-setting.mts';
+import { typedLinterKey } from '../../../adapters/oxlint/programs/typed-linter/typed-linter-choice.mts';
 import { CUSTOM_RULES_ANALYZER } from '../../../../../shared/custom-rules/settings.mts';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
 import { withOtherCompilerSizes } from '../memory-scales.mts';
@@ -35,15 +35,15 @@ function withBuild<Analyzer extends AnalyzerBody>(analyzer: Analyzer, build: str
       };
 }
 
-function withTypedLinter<Analyzer extends AnalyzerBody>(
+function withLinterBuild<Analyzer extends AnalyzerBody>(
   analyzers: readonly Analyzer[],
   headPolicy: unknown,
   environment: Environment,
 ): readonly Analyzer[] {
-  if (typedLinterOf(headPolicy) !== 'tsrs') {
+  const build = typedLinterKey(headPolicy, environment);
+  if (build === undefined) {
     return analyzers;
   }
-  const build = `lint=${tsrsBuild(environment)}`;
   return analyzers.map((analyzer) =>
     analyzer.name.startsWith(LINT_ANALYZERS) ? withBuild(analyzer, build) : analyzer,
   );
@@ -59,7 +59,7 @@ export function applyCompilerVersion<Analyzer extends AnalyzerBody>(
   headPolicy: unknown,
   environment: Environment,
 ): readonly Analyzer[] {
-  const analyzers = withTypedLinter(configured, headPolicy, environment);
+  const analyzers = withLinterBuild(configured, headPolicy, environment);
   if (compilerOf(headPolicy, environment) !== 'tsrs') {
     return analyzers.map((analyzer) =>
       analyzer.memoryScale === undefined ? analyzer : withOtherCompilerSizes(analyzer, environment),

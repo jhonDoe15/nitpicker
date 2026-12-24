@@ -8,18 +8,16 @@ import type { Environment } from '../../../../../../shared/processes/environment
 import { useTempProjects } from '../../../../../../shared/test-support/temp-projects.mts';
 import { tsgolintBinary } from '../../oxlint-process.mts';
 import { STAGE_DIRECTORY } from '../../stage/oxlint-stage.mts';
-import { launcherScript, tsrsForLint, withTypedLinter } from './typed-linter.mts';
+import { typedLinterOf } from './typed-linter-choice.mts';
+import { launcherScript, withTypedLinter } from './typed-linter.mts';
 
 const VARIABLE = 'OXLINT_TSGOLINT_PATH';
+const POLICY = { tools: { eslint: { typedLinter: 'tsrs' } } };
 const START_LIMIT_MS = 20_000;
 const projectWith = useTempProjects('nitpicker-typed-linter-');
 
 let stage: string;
 let environment: Environment;
-
-function failure(code?: string): Error {
-  return new Error('oxlint failed: no report\nmore', { cause: { code } });
-}
 
 function linterOf(environment: Environment): string {
   return path.basename(environment[VARIABLE] ?? '');
@@ -27,7 +25,7 @@ function linterOf(environment: Environment): string {
 
 beforeEach(() => {
   stage = projectWith({
-    'policy.json': JSON.stringify({ tools: { eslint: { typedLinter: 'tsrs' } } }),
+    'policy.json': JSON.stringify(POLICY),
   });
   environment = { [HEAD_POLICY_ENV]: path.join(stage, 'policy.json') };
   mkdirSync(path.join(stage, STAGE_DIRECTORY));
@@ -75,49 +73,55 @@ describe.skipIf(process.platform === 'win32')('the linter inside tsrs', () => {
     expect([started.status, started.stderr]).toEqual([0, '']);
   });
 
-  it('gives way to tsgolint after a failure, and says so', async () => {
-    const tried: string[] = [];
+  it('reports what a type-aware rule finds', async () => {
+    const { linter } = await linterUsed(environment);
+    const file = path.join(stage, 'a.ts');
+    writeFileSync(file, 'for (const key in [1]) {\n  console.log(key);\n}\n');
+    writeFileSync(path.join(stage, 'tsconfig.json'), '{"compilerOptions":{"strict":true}}');
 
-    const { value, runNotes } = await withEngineNotices(() =>
-      withTypedLinter({ stage, environment }, (linter) => {
-        tried.push(linterOf(linter));
-        return tried.length === 1 ? Promise.reject(failure()) : Promise.resolve('linted');
+    const { stdout } = spawnSync(linter[VARIABLE] ?? '', ['headless'], {
+      input: JSON.stringify({
+        version: 2,
+        configs: [{ file_paths: [file], rules: [{ name: 'no-for-in-array' }] }],
+      }),
+      cwd: stage,
+      encoding: 'utf8',
+      timeout: START_LIMIT_MS,
+    });
+
+    expect(stdout.match(/"rule":"[^"]+"/gu)).toEqual(['"rule":"no-for-in-array"']);
+  });
+
+  it('fails the pass it fails in, and says how to go back to tsgolint', async () => {
+    const cause = { code: 'ETIMEDOUT' };
+    const lint = vi.fn(() => Promise.reject(new Error('oxlint failed: no report', { cause })));
+
+    await expect(withTypedLinter({ stage, environment }, lint)).rejects.toThrow(
+      expect.objectContaining({
+        message:
+          'oxlint failed: no report\nThe type-aware rules ran in the linter inside tsrs. To run them in tsgolint, take "typedLinter": "tsrs" out of "tools.eslint" in nitpicker.config.json.',
+        cause,
       }),
     );
-
-    expect(value).toBe('linted');
-    expect(tried).toEqual(['tsrs-lint', path.basename(tsgolintBinary())]);
-    expect(runNotes).toEqual([
-      {
-        tool: 'eslint-lint',
-        message:
-          'The type-aware lint rules ran in tsgolint instead: the linter inside tsrs failed: oxlint failed: no report.',
-      },
-    ]);
-  });
-
-  it('passes on the failure of tsgolint when both fail', async () => {
-    const lint = vi.fn(() => Promise.reject(failure()));
-
-    await expect(withTypedLinter({ stage, environment }, lint)).rejects.toThrow('no report');
-    expect(lint).toHaveBeenCalledTimes(2);
-  });
-
-  it('is not started again after a timeout', async () => {
-    const lint = vi.fn(() => Promise.reject(failure('ETIMEDOUT')));
-
-    await expect(withTypedLinter({ stage, environment }, lint)).rejects.toThrow('no report');
     expect(lint).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives its reason when it cannot start', () => {
+    const broken = path.join(stage, 'broken');
+    writeFileSync(broken, '#!/bin/sh\necho boom >&2\nexit 3\n', { mode: 0o700 });
+
+    expect(typedLinterOf(POLICY, { TSRS_BINARY: broken })).toEqual({
+      name: 'tsgolint',
+      insteadOfTsrs: 'tsrs (TSRS_BINARY) cannot start (boom)',
+    });
   });
 });
 
-describe('the tsrs executable for linting', () => {
-  it('is missing on Windows and without a tsrs build', () => {
-    expect(tsrsForLint({}, 'win32')).toEqual({
-      missing: 'the linter inside tsrs cannot start on Windows',
-    });
-    expect(tsrsForLint({ TSRS_BINARY: '/missing/tsrs' }, 'linux')).toEqual({
-      missing: 'no tsrs build is installed',
+describe('the linter on Windows', () => {
+  it('is tsgolint, with the reason', () => {
+    expect(typedLinterOf(POLICY, {}, 'win32')).toEqual({
+      name: 'tsgolint',
+      insteadOfTsrs: 'the linter inside tsrs cannot start on Windows',
     });
   });
 });

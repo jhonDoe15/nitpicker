@@ -80,6 +80,12 @@ describe('the TypeScript checks of nitpicker doctor', () => {
     expect(checks(chosen, working).get('type-aware lint')?.found).toBe(
       `tsrs at ${working.TSRS_BINARY}`,
     );
+    expect(checks(chosen, { TSRS_BINARY: '/missing' }).get('type-aware lint')).toEqual({
+      name: 'type-aware lint',
+      status: 'replaced',
+      found: 'no tsrs build is installed; tsgolint is used',
+      override: '"tools.eslint.typedLinter" in the config',
+    });
   });
 
   it('shows a tool that was replaced', () => {
