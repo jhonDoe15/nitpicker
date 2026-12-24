@@ -1,19 +1,19 @@
 import type { SpawnSyncReturns } from 'node:child_process';
-import { PACKAGE_ROOT } from '../../../../../core/tooling/tool-resolution.mts';
-import type { CruiseReport } from '../../dependency-graph/project-dependency-graph.mts';
-import { loadProjectModules } from '../../dependency-graph/shared-graph/project-modules.mts';
-import { existingRoots } from '../../typed/static-checks.mts';
-import { spawnSyncWithOutputFile, toolBinaryPath, toolNameForPath } from '../../typed/tooling.mts';
-import type { Layout } from '../../typed/head-policy.mts';
-import type { NodeToolResult } from '../../static-checks/shared.mts';
-import type { QualityAreaOptions } from '../typed/area-types.mts';
+import { PACKAGE_ROOT } from '../../../../../../core/tooling/tool-resolution.mts';
+import type { CruiseReport } from '../../../dependency-graph/project-dependency-graph.mts';
+import { loadProjectModules } from '../../../dependency-graph/shared-graph/project-modules.mts';
+import { existingRoots } from '../../../typed/static-checks.mts';
+import { spawnSyncWithOutputFile, toolBinaryPath, toolNameForPath } from '../../../typed/tooling.mts';
+import type { Layout } from '../../../typed/head-policy.mts';
+import type { NodeToolResult } from '../../../static-checks/shared.mts';
+import type { QualityAreaOptions } from '../../typed/area-types.mts';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
-import { pathInside } from '../../../../../shared/filesystem.mts';
+import { pathInside } from '../../../../../../shared/filesystem.mts';
 import { lstatSync } from 'node:fs';
-import { TOOL_RUN_CEILING_MS } from '../../../../../shared/processes/deadlines.mts';
-import { describeProcessEnd } from '../../../../../shared/processes/process-failure.mts';
-import { checkoutModulePath } from '../../../../../shared/paths/checkout-module.mts';
+import { TOOL_RUN_CEILING_MS } from '../../../../../../shared/processes/deadlines.mts';
+import { describeProcessEnd } from '../../../../../../shared/processes/process-failure.mts';
+import { checkoutModulePath } from '../../../../../../shared/paths/checkout-module.mts';
 
 type NodeToolSpawn = {
   readonly options: QualityAreaOptions;

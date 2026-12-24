@@ -241,7 +241,7 @@
       "rule": "nitpicker/no-process-access-outside-composition-root",
       "paths": [
         "languages/typescript/adapters/lint-engine/lint-engine.mts",
-        "languages/typescript/adapters/quality-areas/runners/tooling.mts"
+        "languages/typescript/adapters/quality-areas/runners/tool-process/tooling.mts"
       ],
       "reason": "Each starts a child tool process deep in an adapter that is handed only the run's added variables; the child must also inherit this process's environment."
     },

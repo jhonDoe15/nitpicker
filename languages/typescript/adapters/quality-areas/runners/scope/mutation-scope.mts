@@ -1,13 +1,13 @@
-import { DIFF_ALGORITHM } from '../../../../../core/diff/git/patches/changed-lines.mts';
-import type { Layout } from '../../typed/head-policy.mts';
-import type { QualityAreaOptions } from '../typed/area-types.mts';
+import { DIFF_ALGORITHM } from '../../../../../../core/diff/git/patches/changed-lines.mts';
+import type { Layout } from '../../../typed/head-policy.mts';
+import type { QualityAreaOptions } from '../../typed/area-types.mts';
 import {
   gitDiffFromBase,
   globMatcher,
   isInMutationScope,
   parseChangedLines,
   scopedProjectFiles,
-} from '../typed/mutation.mts';
+} from '../../typed/mutation.mts';
 
 type DiffRoots = Pick<QualityAreaOptions, 'baselineRoot' | 'projectRoot'>;
 

@@ -280,7 +280,7 @@
       "reason": "Loads createOptions, run and runReporters from the installed knip's dist folder."
     },
     {
-      "file": "languages/typescript/adapters/quality-areas/runners/tooling.mts",
+      "file": "languages/typescript/adapters/quality-areas/runners/tool-process/tooling.mts",
       "kind": "repo-files",
       "calls": [
         "import(`${pathToFileURL(policyModulePath(path.join(options.policyRoot, relativePath))).href}${suffix}` )"

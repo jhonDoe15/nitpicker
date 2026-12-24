@@ -1,6 +1,6 @@
 import type { Finding } from '../../static-checks/shared.mts';
 import type { QualityAreaOptions } from './area-types.mts';
-import { importPolicyModule } from '../runners/tooling.mts';
+import { importPolicyModule } from '../runners/tool-process/tooling.mts';
 
 export {
   importPolicyModule,
@@ -10,7 +10,7 @@ export {
   runDependencyCruiser,
   runNodeTool,
   spawnNodeTool,
-} from '../runners/tooling.mts';
+} from '../runners/tool-process/tooling.mts';
 
 export type PolicyFunction = (...values: readonly unknown[]) => unknown;
 

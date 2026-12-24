@@ -1,9 +1,9 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { scratchTrees } from '../../../../../shared/test-support/scratch-trees.mts';
-import { testOptions } from '../../test-runners/typed/test-options.mts';
-import { findingsOf, policyExport } from '../typed/tooling.mts';
-import { graphImports } from '../typed/repository.mts';
+import { scratchTrees } from '../../../../../../shared/test-support/scratch-trees.mts';
+import { testOptions } from '../../../test-runners/typed/test-options.mts';
+import { findingsOf, policyExport } from '../../typed/tooling.mts';
+import { graphImports } from '../../typed/repository.mts';
 import { policyFile, spawnNodeTool } from './tooling.mts';
 
 const tree = scratchTrees('area-tooling-');
