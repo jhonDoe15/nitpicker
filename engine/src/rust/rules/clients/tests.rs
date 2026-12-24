@@ -4,7 +4,7 @@ use crate::rust::rules::marked::{check, check_silent};
 use crate::rust::rules::per_item::tests::messages;
 
 const DEPENDENCIES: &str = "actix-web = \"4\"\naxum = \"0.8\"\nclap = \"4\"\nfutures = \"0.3\"\nreqwest = \
-    \"0.12\"\ntokio = \"1\"\nureq = \"3\"\n";
+    \"0.12\"\ntokio = \"1\"\nureq = \"3\"\nstructopt = \"0.3\"\n";
 
 fn rule() -> Box<dyn FileRule> {
     Box::new(HttpClientPerCall::default())
@@ -23,6 +23,11 @@ fn leaves_a_client_that_is_built_once_or_differs_per_call() {
 #[test]
 fn tells_right_from_wrong_in_larger_files() {
     check(rule, DEPENDENCIES, "clients-realistic", include_str!("cases/realistic.txt"));
+}
+
+#[test]
+fn holds_for_what_a_review_found() {
+    check(rule, DEPENDENCIES, "clients-review", include_str!("cases/review.txt"));
 }
 
 fn message(name: &str, source: &str) -> Vec<String> {

@@ -5,7 +5,7 @@ use crate::rust::rules::per_item::tests::messages;
 
 const DEPENDENCIES: &str = "bincode = \"1\"\nbyteorder = \"1\"\nciborium = \"0.2\"\ncsv = \"1\"\nflate2 = \
     \"1\"\nfs-err = \"3\"\nrmp-serde = \"1\"\nserde_json = \"1\"\nserde_yaml = \"0.9\"\ntempfile = \"3\"\ntokio \
-    = \"1\"\n";
+    = \"1\"\ncrossbeam-channel = \"0.5\"\ncrossterm = \"0.28\"\n";
 
 fn rule() -> Box<dyn FileRule> {
     Box::new(UnbufferedFileIo::default())
@@ -30,6 +30,11 @@ fn leaves_files_that_are_buffered_or_moved_in_large_blocks() {
 #[test]
 fn tells_right_from_wrong_in_larger_files() {
     check(rule, DEPENDENCIES, "files-realistic", include_str!("cases/realistic.txt"));
+}
+
+#[test]
+fn holds_for_what_a_review_found() {
+    check(rule, DEPENDENCIES, "files-review", include_str!("cases/review.txt"));
 }
 
 fn message(name: &str, source: &str) -> Vec<String> {

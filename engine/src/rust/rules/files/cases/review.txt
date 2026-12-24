@@ -1,0 +1,256 @@
+== a match arm that puts a buffer around the file
+use std::fs::File;
+use std::io::{BufWriter, Write};
+pub fn save(path: &str, rows: &[String]) -> std::io::Result<()> {
+    let mut out = match File::create(path) {
+        Ok(file) => BufWriter::new(file),
+        Err(error) => return Err(error),
+    };
+    for row in rows {
+        writeln!(out, "{row}")?;
+    }
+    out.flush()
+}
+== a match arm that reads the text of the file
+use std::fs::File;
+use std::io::Read;
+pub fn load(path: &str) -> anyhow::Result<State> {
+    let text = match File::open(path) {
+        Ok(mut file) => {
+            let mut text = String::new();
+            file.read_to_string(&mut text)?;
+            text
+        }
+        Err(_) => String::new(),
+    };
+    Ok(serde_json::from_reader(text.as_bytes())?)
+}
+== the output of a child process taken apart first
+use std::fs::File;
+use std::io::{BufRead, BufReader, Write};
+pub fn log(mut child: std::process::Child, path: &str) -> std::io::Result<()> {
+    let mut file = File::create(path)?;
+    let output = child.stdout.take().unwrap();
+    let reader = BufReader::new(output);
+    for line in reader.lines() {
+        writeln!(file, "{}", line?)?;
+    }
+    Ok(())
+}
+== an accepted connection taken apart first
+use std::fs::File;
+use std::io::{BufRead, BufReader, Write};
+pub fn log(listener: std::net::TcpListener, path: &str) -> std::io::Result<()> {
+    let mut file = File::create(path)?;
+    let (socket, _) = listener.accept()?;
+    let reader = BufReader::new(socket);
+    let lines = reader.lines();
+    for line in lines {
+        writeln!(file, "{}", line?)?;
+    }
+    Ok(())
+}
+== a channel of crossbeam
+use std::fs::File;
+use std::io::Write;
+pub fn log(path: &str) -> std::io::Result<()> {
+    let mut file = File::create(path)?;
+    let (_sender, events) = crossbeam_channel::unbounded::<String>();
+    for event in events {
+        writeln!(file, "{event}")?;
+    }
+    Ok(())
+}
+== a receiver kept in a field
+use std::fs::File;
+use std::io::Write;
+use std::sync::mpsc::Receiver;
+pub struct Log { events: Receiver<String>, file: File }
+impl Log {
+    pub fn run(&mut self) -> std::io::Result<()> {
+        for event in &self.events {
+            writeln!(self.file, "{event}")?;
+        }
+        Ok(())
+    }
+}
+== a blocking request on every pass
+use std::fs::File;
+use std::io::Write;
+pub fn export(urls: &[String], path: &str) -> anyhow::Result<()> {
+    let mut file = File::create(path)?;
+    for url in urls {
+        let body = CLIENT.get(url).send()?.text()?;
+        writeln!(file, "{body}")?;
+    }
+    Ok(())
+}
+== terminal events
+use std::fs::File;
+use std::io::Write;
+pub fn record(path: &str) -> anyhow::Result<()> {
+    let mut file = File::create(path)?;
+    loop {
+        let event = crossterm::event::read()?;
+        writeln!(file, "{event:?}")?;
+    }
+}
+== lines typed by a person, taken one by one
+use std::fs::File;
+use std::io::Write;
+pub fn record(path: &str) -> std::io::Result<()> {
+    let mut file = File::create(path)?;
+    let mut lines = std::io::stdin().lines();
+    loop {
+        let Some(line) = lines.next() else { return Ok(()) };
+        writeln!(file, "{}", line?)?;
+    }
+}
+== a write before the pass returns
+use std::fs::File;
+use std::io::Write;
+pub fn first(path: &str, rows: &[Row]) -> std::io::Result<()> {
+    let mut file = File::create(path)?;
+    for row in rows {
+        if row.wanted {
+            writeln!(file, "{}", row.name)?;
+            return Ok(());
+        }
+    }
+    Ok(())
+}
+== a loop that only retries one write
+use std::fs::File;
+use std::io::Write;
+pub fn save(path: &str, text: &str) -> std::io::Result<()> {
+    let mut file = File::create(path)?;
+    loop {
+        if ready() {
+            writeln!(file, "{text}")?;
+            break;
+        }
+    }
+    Ok(())
+}
+== a path of the system built first
+use std::io::Write;
+pub fn limit(group: &str, pids: &[u32]) -> std::io::Result<()> {
+    let path = format!("/sys/fs/cgroup/{group}/cgroup.procs");
+    let mut file = std::fs::OpenOptions::new().write(true).open(&path)?;
+    for pid in pids {
+        write!(file, "{pid}")?;
+    }
+    Ok(())
+}
+== a field that holds a device
+use std::fs::File;
+use std::io::Write;
+pub struct Led { file: File }
+impl Led {
+    pub fn open() -> std::io::Result<Self> {
+        Ok(Self { file: File::create("/dev/led0")? })
+    }
+    pub fn blink(&mut self, pattern: &[u8]) -> std::io::Result<()> {
+        for value in pattern {
+            write!(self.file, "{value}")?;
+        }
+        Ok(())
+    }
+}
+== a helper that flushes its one write
+use std::fs::File;
+use std::io::Write;
+fn record(out: &mut impl Write, row: &str) -> std::io::Result<()> {
+    writeln!(out, "{row}")?;
+    out.flush()
+}
+pub fn save(path: &str, rows: &[String]) -> std::io::Result<()> {
+    let mut file = File::create(path)?;
+    for row in rows {
+        record(&mut file, row)?;
+    }
+    Ok(())
+}
+== a helper that seeks in the loop
+use std::fs::File;
+use std::io::{Seek, SeekFrom, Write};
+fn place(file: &mut File, at: u64) -> std::io::Result<u64> {
+    file.seek(SeekFrom::Start(at))
+}
+pub fn patch(path: &str, rows: &[Row]) -> std::io::Result<()> {
+    let mut file = File::create(path)?;
+    for row in rows {
+        place(&mut file, row.at)?;
+        writeln!(file, "{}", row.name)?;
+    }
+    Ok(())
+}
+== the position is asked for in the loop
+use std::fs::File;
+use std::io::{Seek, Write};
+pub fn index(path: &str, rows: &[String], at: &mut Vec<u64>) -> std::io::Result<()> {
+    let mut file = File::create(path)?;
+    for row in rows {
+        at.push(file.stream_position()?);
+        writeln!(file, "{row}")?;
+    }
+    Ok(())
+}
+== one number by bincode
+use std::fs::File;
+pub fn save(path: &str, count: u64) -> anyhow::Result<()> {
+    bincode::serialize_into(File::create(path)?, &count)?;
+    bincode::serialize_into(File::create(path)?, &7u32)?;
+    serde_json::to_writer(File::create(path)?, &serde_json::json!({}))?;
+    Ok(())
+}
+== a file under a new name
+use std::fs::File;
+use std::io::Write;
+pub fn save(path: &str, rows: &[String]) -> std::io::Result<()> {
+    let file = File::create(path)?;
+    let mut out = file;
+    for row in rows {
+        writeln!(out, "{row}")?; //~
+    }
+    Ok(())
+}
+== both branches open a file
+use std::fs::{File, OpenOptions};
+use std::io::Write;
+pub fn save(path: &str, keep: bool, rows: &[String]) -> std::io::Result<()> {
+    let mut file = if keep { OpenOptions::new().append(true).open(path)? } else { File::create(path)? };
+    for row in rows {
+        writeln!(file, "{row}")?; //~
+    }
+    Ok(())
+}
+== a file opened with let else
+use std::fs::File;
+use std::io::Write;
+pub fn save(path: &str, rows: &[String]) {
+    let Ok(mut file) = File::create(path) else { return };
+    for row in rows {
+        let _ = writeln!(file, "{row}"); //~
+    }
+}
+== write_fmt
+use std::fs::File;
+use std::io::Write;
+pub fn save(path: &str, rows: &[String]) -> std::io::Result<()> {
+    let mut file = File::create(path)?;
+    for row in rows {
+        file.write_fmt(format_args!("{row}\n"))?; //~
+    }
+    Ok(())
+}
+== text joined with a plus
+use std::fs::File;
+use std::io::Write;
+pub fn save(path: &str, rows: Vec<String>) -> std::io::Result<()> {
+    let mut file = File::create(path)?;
+    for row in rows {
+        file.write_all((row + "\n").as_bytes())?; //~
+    }
+    Ok(())
+}
