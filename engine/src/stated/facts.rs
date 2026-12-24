@@ -45,7 +45,7 @@ pub enum Namespace {
 }
 
 #[derive(Clone, Debug)]
-pub struct Default {
+pub struct Fallback {
     pub namespace: Namespace,
     pub key: String,
     pub value: String,
@@ -64,7 +64,8 @@ pub struct Stated {
     pub restatements: Vec<Listed>,
     pub imports: Vec<String>,
     pub libraries: Vec<Import>,
-    pub defaults: Vec<Default>,
+    pub shapes: super::shapes::Shapes,
+    pub defaults: Vec<Fallback>,
 }
 
 impl Stated {
@@ -78,6 +79,7 @@ impl Stated {
             restatements: Vec::new(),
             imports: Vec::new(),
             libraries: Vec::new(),
+            shapes: Default::default(),
             defaults: Vec::new(),
         }
     }

@@ -7,6 +7,11 @@ import {
   scanTestFile as untypedScanTestFile,
   testBodies as untypedTestBodies,
 } from './test-units.mts';
+import { closeOf, lineStartOf, matchingOpen, remembered } from './text-scan.mts';
+import { headerBefore } from './declarations.mts';
+import { levelsOf, viewOf } from './kotest/kotest-registrations.mts';
+import { specNodes as untypedSpecNodes } from './kotest/kotest-specs.mts';
+import { groupOf, slotOf } from '../typed/indexing.mts';
 
 type Scanned = TestScanned | undefined;
 type Named = { name: string };
@@ -321,5 +326,55 @@ val spec = object : FunSpec({
     expect(
       scanTestFile('// @generated\nclass GeneratedTest { @Test fun x() {} }\n'),
     ).toBeUndefined();
+  });
+});
+
+describe('Kotlin text positions', () => {
+  it('reads a missing group as empty text and a missing slot as no number', () => {
+    const match = /(a)?b/u.exec('b') ?? /never/u.exec('never');
+
+    expect(match === null ? undefined : groupOf(match, 1)).toBe('');
+    expect(slotOf(Int32Array.of(7), 3)).toBeNaN();
+  });
+
+  it('matches brackets of a source without precomputed tables', () => {
+    expect(matchingOpen({ code: '(a)' }, 2)).toBe(0);
+    expect(closeOf({ code: '(a)' }, 0)).toBe(2);
+    expect(matchingOpen({ code: 'a' }, 5)).toBe(-1);
+    expect(closeOf({ code: 'ab' }, 9)).toBe(2);
+    expect(lineStartOf('a\nb', 0)).toBe(0);
+    expect(remembered({ code: '' }, 'key', () => 4)).toBe(4);
+  });
+
+  it('reads no annotation or modifier before a closing bracket that nothing opens', () => {
+    const scanned = present(scanTestFile('a) class Broken'));
+
+    expect(headerBefore(scanned, 3)).toEqual({ annotations: [], modifiers: new Set(), start: 3 });
+  });
+
+  it('ends a declaration without a body at the next line', () => {
+    const interfaceMethod = scanTestFile('interface A {\n    fun a(): Int\n    fun b() {}\n}\n');
+
+    expect(names(functionsOf(interfaceMethod))).toEqual(['b']);
+    expect(functionsOf(scanTestFile('fun a(): Int\n'))).toEqual([]);
+  });
+
+  it('keeps the outer level after closing braces that nothing opens', () => {
+    const view = viewOf(present(scanTestFile('}}{}')));
+
+    expect(levelsOf(view, { start: 0, end: 4 }).accepts(1)).toBe(true);
+  });
+
+  it('stops reading spec bodies once there are too many ranges', () => {
+    const scanned = present(scanTestFile('test("one") { }'));
+    const range = { start: 0, end: scanned.code.length };
+    const specNodes = (count: number): unknown[] =>
+      untypedSpecNodes(
+        scanned,
+        Array.from({ length: count }, () => range),
+      );
+
+    expect(specNodes(1)).toHaveLength(1);
+    expect(specNodes(100_001)).toEqual([]);
   });
 });

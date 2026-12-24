@@ -14,6 +14,7 @@ import { projectFilePaths as untypedProjectFilePaths } from '../../../../../shar
 import { directoryRules as generatedRules } from './rules/source-rules.generated.mts';
 import type { Reported, RuleSet, SourceRule } from './typed/rule-shapes.mts';
 import type { Scanned } from './typed/scan-shapes.mts';
+import { present } from '../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 type ScannedFile = { file: string; scanned: Scanned };
 type SourceFile = { file: string; absolute: string };
@@ -74,7 +75,7 @@ function finding(
     rule: reported.rule,
     path: file,
     identity: `${reported.rule}:${hash(subject)}${occurrence === 1 ? '' : `#${String(occurrence)}`}`,
-    message: reported.message ?? KOTLIN_SOURCE_MESSAGES[reported.rule] ?? '',
+    message: present(reported.message ?? KOTLIN_SOURCE_MESSAGES[reported.rule]),
     classification: 'enforceable',
     location: { line },
   };

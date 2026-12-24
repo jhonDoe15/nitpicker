@@ -152,6 +152,11 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'It passes on an empty test database and fails on deploy as soon as the table has a row.',
     'Give the column a `DEFAULT`, or add it nullable, fill it and then set `NOT NULL`.',
   ],
+  'test-asserts-a-mock': [
+    'A Java test whose every assertion reads what a mock returns.',
+    'The mock answers from its stubbing or its defaults, so the test passes whatever the code under test does.',
+    'Assert what production code returned or changed; mock only its collaborators.',
+  ],
   'foreign-key-index': [
     'A foreign key a migration (SQL, Liquibase or Alembic) or an sqlc schema file adds, or a Prisma relation, with no index that starts with its columns, in a project that does not use MySQL or MariaDB.',
     'PostgreSQL does not index a foreign-key column by itself, so deleting a referenced row and every join or lookup by the column scan the whole table.',
@@ -252,6 +257,11 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'A value added to one of the two is silently missing from the other.',
     'Derive one from the other: `type Role = (typeof ROLES)[number]`, or build the Java list from `values()`.',
   ],
+  'restated-schema': [
+    'A TypeScript interface or object type that writes out, field by field, what a zod schema of the same name and package already infers.',
+    'A field added to one of the two is missing from the other, and an added optional field does not stop the build.',
+    'Declare the type from the schema: `type User = z.infer<typeof userSchema>`.',
+  ],
   'helper-copy': [
     'A small function written again under another name or in another package, with the same body, parameter types and free names as one it can call.',
     'A fix or a new case reaches one copy and not the others.',
@@ -266,11 +276,6 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'A list over runtime data whose rendered component, or a component or hook below it, asks TanStack Query or SWR for data keyed by the entry.',
     'A list of 100 rows sends 100 requests, and the list and the fetch are usually in different files, so neither looks wrong.',
     'Fetch the data for all entries in one request above the list, or return it with the list, and pass it down.',
-  ],
-  'conflicting-default': [
-    'One setting read with two different literal defaults in one module, such as `@Value("${upload.limit:10}")` and `@Value("${upload.limit:100}")`.',
-    'When nothing sets the key, two parts of the program run with two values.',
-    'Give the setting one default, in its configuration file or in one constant both reads use.',
   ],
   'repeated-key-table': [
     'A top-level constant object literal, or an object literal directly inside one, whose values are all of one kind and whose keys are all but one or two of a key set that the tables of four or more other modules spell out in full.',

@@ -4,6 +4,7 @@ import {
   KOTLIN_INDENTATION,
   KOTLIN_LINE_LENGTH,
 } from '../../../catalog/conventions/kotlin-conventions.mts';
+import { present } from '../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import type { KotlinTools } from '../typed/kotlin-tool-types.mts';
 import { type Conventions, ktlintDefaults } from './kotlin-style-files.mts';
 
@@ -19,7 +20,7 @@ const ignoredConfigNotice: (ignored: string, tool: string) => string = untypedIg
 
 function ktfmtLines(tools: FormatTools): string[] {
   const flags = [
-    `--${tools.ktfmtStyle ?? ''}-style`,
+    `--${present(tools.ktfmtStyle)}-style`,
     ...(tools.ktfmtMaxWidth === undefined ? [] : [`--max-width=${tools.ktfmtMaxWidth}`]),
     ...(tools.ktfmtEditorconfig ? ['--enable-editorconfig'] : []),
   ].join(' ');

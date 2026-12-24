@@ -6,6 +6,11 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'Folders that keep changing together usually share knowledge that has no single owner, so every change has to touch both.',
     undefined,
   ],
+  'conflicting-default': [
+    'One setting read with two different literal defaults in one module, such as a placeholder default of `10` in one `@Value` and `100` in another.',
+    'When nothing sets the key, two parts of the program run with two values.',
+    'Give the setting one default, in its configuration file or in one constant both reads use.',
+  ],
   'crap-score-limit': [
     'A function whose CRAP score (its complexity combined with how little of it the tests cover) is at or above the limit.',
     'Complex code that tests do not cover is the code most likely to break unnoticed.',

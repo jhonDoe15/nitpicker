@@ -1,3 +1,4 @@
+import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { SERVICE_LOOKUP_RULE } from '../../../../../catalog/kotlin/rules/review-rule-names.mts';
 import type { ArgumentFact, KotlinFile } from '../../typed/kotlin-fact-types.mts';
 import type { ReviewFinding, RuleOptions } from '../../typed/review-finding-types.mts';
@@ -87,12 +88,12 @@ function labelFor(file: KotlinFile, lookup: LookupFact): LookupLabel | undefined
       compose: false,
     };
   }
-  const types = receiverTypes(file, lookup);
+  const types = receiverTypes(file, { ...lookup, qualifier });
   const api = receiverApi(name, types);
   return api === undefined
     ? undefined
     : {
-        label: `${simpleName(api.receivers.find((type) => types.includes(type)) ?? '')}.${name}()`,
+        label: `${simpleName(present(api.receivers.find((type) => types.includes(type))))}.${name}()`,
         koin: api.koin === true,
         compose: false,
       };

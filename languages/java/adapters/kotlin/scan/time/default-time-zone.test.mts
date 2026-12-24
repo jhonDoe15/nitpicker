@@ -69,3 +69,17 @@ describe('defaultTimeZones', () => {
     expect(found([line])).toEqual([['LegacyCalendarApi', 2]]);
   });
 });
+
+describe('defaultTimeZones outside a class', () => {
+  const declaration = 'val format = SimpleDateFormat("yyyy")\n';
+
+  it.each([
+    ['accepts a top-level format given a zone later', 'format.timeZone = utc', []],
+    ['flags a top-level format never given a zone', 'format.parse(text)', [0]],
+  ])('%s', (_name, use, expected) => {
+    const scanned = scanKotlinSource(`${declaration}fun setup() { ${use} }\n`);
+    expect(defaultTimeZones(scanned).map(({ offset }) => offset)).toEqual(
+      expected.map(() => declaration.indexOf('SimpleDateFormat')),
+    );
+  });
+});

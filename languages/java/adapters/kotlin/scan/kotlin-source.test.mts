@@ -148,3 +148,21 @@ describe('isCompositionRoot', () => {
     expect(isCompositionRoot(scanKotlinSource(source))).toBe(false);
   });
 });
+
+describe('source that ends or breaks off inside a literal', () => {
+  it('leaves a quote that opens no character literal in the code', () => {
+    expect(scanKotlinSource("val a = 'ab'\n").code).toBe("val a = 'ab'\n");
+  });
+
+  it('closes a template nobody ends', () => {
+    expect(scanKotlinSource('val a = "${x').literals.map(({ text }) => text)).toEqual(['${x']);
+  });
+
+  it('reads the last line, which has no line break', () => {
+    expect(lineText(scanKotlinSource('val a = 1\nval b = 2'), 2)).toBe('val b = 2');
+  });
+
+  it('finds no end for a position that holds no bracket', () => {
+    expect(closingIndex('f(x)', 0)).toBe(4);
+  });
+});

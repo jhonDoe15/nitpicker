@@ -5,6 +5,10 @@ import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
 import { archunitFindings, isDemoModule, springArchFindings } from './archunit-findings.mts';
 import { useGitFixtures } from '../../../../../core/diff/git/test-support/git-repository.mts';
 
+const CONTROLLER_RULE = 'spring-controller-repository';
+
+const BOUNDARY_RULE = 'spring-feature-boundary';
+
 const { temporaryRoot } = useGitFixtures();
 
 function failingReport(className: string): string {
@@ -87,7 +91,7 @@ describe('springArchFindings', () => {
       writeFileSync(path.join(directory, name + '.java'), 'package demo.catalog.api.types;');
     }
     const violations = ['Schema', 'Model', 'Manual', 'Missing'].map((name) => ({
-      rule: 'spring-feature-boundary',
+      rule: BOUNDARY_RULE,
       className: 'demo.A',
       fileName: 'A.java',
       detail: 'demo.catalog.api.types.' + name,
@@ -105,6 +109,42 @@ describe('springArchFindings', () => {
     expect(listOf(findings).map((finding) => fieldOf(finding, 'identity'))).toEqual([
       'A|Manual',
       'A|Missing',
+    ]);
+  });
+
+  it('reports the feature boundary again when the more specific rule is excepted', () => {
+    const { reportRoot, options } = project();
+    const violation = (rule: string, className: string) => ({
+      rule,
+      className,
+      detail: 'demo.B',
+      fileName: `${className.slice('demo.'.length)}.java`,
+      line: 1,
+    });
+    writeFileSync(
+      path.join(reportRoot, 'spring-arch.json'),
+      JSON.stringify({
+        violations: [violation(CONTROLLER_RULE, 'demo.A'), violation(BOUNDARY_RULE, 'demo.A')],
+      }),
+    );
+    const excepted = {
+      rule: 'archunit/spring-controller-repository',
+      paths: ['src/test/java/demo/A.java'],
+      reason: 'kept',
+    };
+    const found = (exceptions: readonly object[]) =>
+      listOf(
+        springArchFindings({
+          ...options,
+          manifest: { springArch: true, spring: true, testSourceRoots: ['src/test/java'] },
+          featureLayout: {},
+          classLimits: { exceptions },
+        }),
+      ).map((finding) => fieldOf(finding, 'rule'));
+
+    expect([found([]), found([excepted])]).toEqual([
+      [CONTROLLER_RULE],
+      [CONTROLLER_RULE, BOUNDARY_RULE],
     ]);
   });
 });

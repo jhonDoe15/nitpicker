@@ -210,3 +210,11 @@ describe('repeatedStringLiterals', () => {
     expect(lines(source)).toEqual([3]);
   });
 });
+
+describe('a test name in backticks that says when', () => {
+  it('opens no branch labels, so its file is counted as any other', () => {
+    const source = `fun \`totals when (empty)\`() = Unit\n${repeat('val a = "order-admin"')}`;
+
+    expect(lines(source)).toEqual([4]);
+  });
+});

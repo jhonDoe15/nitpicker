@@ -1,3 +1,4 @@
+import { present } from '../../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import type { Span, TestScanned } from '../../typed/discovery-types.mts';
 import { groupOf } from '../../typed/indexing.mts';
 import type { ClockHit } from '../../typed/rule-types.mts';
@@ -39,7 +40,7 @@ function chainEnd(scanned: TestScanned, from: number): number {
       ends.push(next);
     }
   }
-  return ends.at(-1) ?? from;
+  return present(ends.at(-1));
 }
 
 function measuringCall(scanned: TestScanned, open: number): boolean {

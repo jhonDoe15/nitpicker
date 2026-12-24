@@ -267,3 +267,23 @@ describe('coroutine timeouts in Kotlin', () => {
     expect(run(timeoutFindings, [testFile({ timeouts: [get()] })])).toEqual([]);
   });
 });
+
+describe('timeout entries recorded with less detail', () => {
+  it('reads an imported name as a time unit only when it comes from TimeUnit', () => {
+    const bare = get({ unit: { name: 'SECONDS' } });
+    const imports = [{ path: 'kotlin.time.DurationUnit.SECONDS', all: false }];
+
+    expect(findingsFor([bare], { imports })).toEqual([]);
+  });
+
+  it('reads a task started without a receiver as no CompletableFuture task', () => {
+    const entry = get({ source: { name: 'supplyAsync' } });
+
+    expect(summary(findingsFor([entry]))).toEqual([`${TIMEOUT_RULE} Orders.charge:get:future 4`]);
+  });
+
+  it('reports nothing for an unknown kind of wait or a file without timeouts', () => {
+    expect(findingsFor([get({ kind: 'poll' })])).toEqual([]);
+    expect(run(timeoutFindings, [file({ timeouts: undefined })])).toEqual([]);
+  });
+});

@@ -117,10 +117,11 @@ nitpicker-engine [settings] java-module [--session <inbox>] <request.json>
   arguments: [...]}]}: each family writes what its own command writes; the hand-back file lists the families that
   stopped, with the exit status of their own command. --debug module-view=separate runs them one by one.
   --session hands the request to the session serving <inbox>, and serves it here when there is none"),
-    public("session", "one process serving the Java source sets of a whole build inside a memory budget", "\
+    public("session", "one process serving the Java source sets and effects of a whole build inside a memory budget", "\
 nitpicker-engine [settings] session --inbox <folder> [--memory-budget-mb <n>] [--idle-seconds <n>]
-  serves the java-module requests callers drop into <folder> (java-module --session <folder> does that) until a
-  file named finish appears there and every request is answered, or nothing arrives for --idle-seconds (600).
+  serves the requests callers drop into <folder>: java-module requests (java-module --session <folder> drops them)
+  and effects-module requests (one module of an effects request each, in dependency order), until a file named
+  finish appears there and every request is answered, or nothing arrives for --idle-seconds (600).
   --memory-budget-mb defaults to half the machine's memory; --debug build-stats=<file> counts each unit"),
     public("effects", "what Java methods do, from class files", "\
 nitpicker-engine effects <request.json> | effects --input <input.txt> --output <effects.json> [--dump <file>]"),
@@ -155,6 +156,8 @@ nitpicker-engine call-sites --out <file> --project <folder> --files <list> [--la
 nitpicker-engine context --language java|rust|typescript --out <file> --project <folder> --files <list> [--packages <file>]"),
     internal("mirrored-expectations", "tests whose expected value repeats the code under test", "\
 nitpicker-engine mirrored-expectations --root <folder> --files <list> [--out <file>]"),
+    internal("mock-assertions", "tests that assert what a mock returns", "\
+nitpicker-engine mock-assertions --root <folder> --files <list> [--out <file>]"),
     internal("migrations", "migrations and stored enums a change breaks, read against the base", "\
 nitpicker-engine migrations --root <folder> --files <list> --base <folder> --base-files <list> [--stored-json] [--out <file>]
   --stored-json also reports persisted-json-changed, types stored as JSON that old rows no longer fit
@@ -168,7 +171,7 @@ nitpicker-engine state --language java|rust|typescript --out <file> --project <f
     internal("list-item-fetch", "list rows that each fetch their own data", "\
 nitpicker-engine list-item-fetch --out <file> --project <folder> --files <list>"),
     internal("stated-values", "formats, value lists, second libraries and defaults across files", "\
-nitpicker-engine stated-values --out <file> --project <folder> --files <list> [--rules repeated-format,restated-list,second-library,conflicting-default]"),
+nitpicker-engine stated-values --out <file> --project <folder> --files <list> [--rules repeated-format,restated-list,second-library,restated-schema,conflicting-default]"),
     internal("java-jar-annotations", "the annotation facts of class path jars", "\
 nitpicker-engine java-jar-annotations --jars <list> --out <file>"),
     internal("java-design-facts", "the modules and types of the Java design rules' facts", "\

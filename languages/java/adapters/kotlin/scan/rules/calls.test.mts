@@ -117,3 +117,9 @@ describe('standardStreams', () => {
     expect(found(standardStreams, source)).toEqual([]);
   });
 });
+
+describe('logTemplates with a message held in a name', () => {
+  it('passes a log call that has no literal in its message', () => {
+    expect(found(logTemplates, body(['log.info(user)']))).toEqual([]);
+  });
+});

@@ -1,8 +1,18 @@
 import { type ChildProcess, type SpawnOptions, spawn, spawnSync } from 'node:child_process';
 import type { Readable } from 'node:stream';
-import { messageOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, messageOf, optionalText } from '../../../../shared/values/readers.mts';
 
-type GradleChild = ChildProcess & { readonly stdout: Readable; readonly stderr: Readable };
+type GradleChild = Pick<ChildProcess, 'pid' | 'exitCode' | 'signalCode' | 'kill' | 'unref'> & {
+  readonly stdout: Readable;
+  readonly stderr: Readable;
+  on(event: 'error', listener: (error: Error) => void): unknown;
+  on(event: 'close', listener: (status: ExitStatus, signal: ExitSignal) => void): unknown;
+};
+type Launch = (
+  command: string,
+  args: readonly string[],
+  options: SpawnOptions & { readonly stdio: ['ignore', 'pipe', 'pipe'] },
+) => GradleChild;
 type ExitStatus = ChildProcess['exitCode'];
 type ExitSignal = ChildProcess['signalCode'];
 type ExecutionError = { readonly message: string; readonly code: string | undefined };
@@ -34,9 +44,7 @@ const KILL_SIGNAL = 'SIGKILL';
 const WINDOWS = 'win32';
 
 function codeOf(error: unknown): string | undefined {
-  return error instanceof Error && 'code' in error && typeof error.code === 'string'
-    ? error.code
-    : undefined;
+  return optionalText(fieldOf(error, 'code'));
 }
 
 function signalGroup(
@@ -168,14 +176,13 @@ function collectOutput(
   return output;
 }
 
-export function executeGradle({
-  command,
-  args,
-  options,
-}: GradleInvocation): Promise<GradleOutcome> {
+export function executeGradle(
+  { command, args, options }: GradleInvocation,
+  launch: Launch = spawn,
+): Promise<GradleOutcome> {
   const { timeout, maxBuffer, ...launchOptions } = options;
   return new Promise((resolve) => {
-    const child = spawn(command, args, {
+    const child = launch(command, args, {
       ...launchOptions,
       detached: process.platform !== WINDOWS,
       stdio: ['ignore', 'pipe', 'pipe'],

@@ -87,6 +87,21 @@ describe('Play plugin start hooks', () => {
   });
 });
 
+describe('a Play plugin imported by a wildcard', () => {
+  it('counts its start methods as run at startup', () => {
+    const root = temporaryRoot('plugin-wildcard-');
+    const file = `${MAIN}/quokka/Listed.java`;
+    writeFiles(root, {
+      [file]: plugin('Listed', DIRECT, START).replace('play.PlayPlugin;', 'play.*;'),
+      [`${MAIN}/play.plugins`]: '100:quokka.Listed',
+    });
+
+    expect(lazyStartupFacts({ projectRoot: root, sourceRoots: [MAIN] })().atStartup(file, 6)).toBe(
+      true,
+    );
+  });
+});
+
 function job(name: string, annotation: string, rest = ''): string {
   return `package quokka;
 import play.jobs.Job;

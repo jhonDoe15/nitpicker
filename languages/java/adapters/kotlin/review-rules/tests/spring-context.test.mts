@@ -159,3 +159,14 @@ describe('unused Spring test context in Kotlin', () => {
     expect(findingsOf(file)).toEqual([]);
   });
 });
+
+describe('Spring test context facts that leave parts out', () => {
+  it('reads a star import and functions that record no annotations', () => {
+    const functions = [fn('help', { owner: 'SampleTest', annotations: undefined }), testMethod()];
+    const imports = [{ path: 'org.springframework.boot.test.context', all: true }];
+
+    expect(summary(findingsOf(contextTest({ functions, imports })))).toEqual([
+      `${SPRING_UNUSED_CONTEXT_RULE} SampleTest 1`,
+    ]);
+  });
+});

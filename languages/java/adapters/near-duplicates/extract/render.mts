@@ -139,7 +139,7 @@ export function helperText(request: HelperRequest): string {
     .join('');
   const lead = `${suppressed}${modifiers} ${generic}${type} ${name}`;
   const throwing = throwsText(method, shape.throws);
-  const head = signatureText({ lead, parameters, throwing, indent: request.indent ?? '' });
+  const head = signatureText({ lead, parameters, throwing, indent: request.indent });
   return `${head} ${outdented(replaced(required(method, 'body')), outdent)}`;
 }
 

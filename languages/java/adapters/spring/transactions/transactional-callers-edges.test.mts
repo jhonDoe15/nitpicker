@@ -52,6 +52,21 @@ describe('callers found inside nested blocks and lambdas', () => {
     );
   });
 
+  it.each([
+    ['new Cleanup().run();', 1],
+    ['new shop.Cleanup ()\n      . run();', 1],
+    ['new Cleanup <Long> (make) .run();', 1],
+    [`new Cleanup${' '.repeat(30)}().run();`, 1],
+    ['run();', 0],
+  ])('tells a call on a fresh object from one through the proxy: %s', (call, left) => {
+    const methods = [
+      '  public void run() {\n    remove(1);\n  }',
+      `  public void start() {\n    ${call}\n  }`,
+    ].join('\n');
+
+    expect(kept({ [SERVICE]: cleanup(methods) }, 4)).toBe(left);
+  });
+
   it('looks through an array initializer to the method around it', () => {
     const run = '  public void run() {\n    int[] ids = {\n      remove(1)\n    };\n  }';
 

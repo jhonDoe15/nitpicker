@@ -118,7 +118,7 @@ fn key(path: &Path, kind: Kind) -> Key {
 }
 
 /// The bytes, the latest time and the count of the files under a folder, folders' own times included.
-fn folder_stamp(folder: &Path) -> (u64, Option<SystemTime>, u64) {
+pub fn folder_stamp(folder: &Path) -> (u64, Option<SystemTime>, u64) {
     let (mut size, mut modified, mut files) = (0, None, 0);
     let mut pending = vec![folder.to_path_buf()];
     while let Some(folder) = pending.pop() {

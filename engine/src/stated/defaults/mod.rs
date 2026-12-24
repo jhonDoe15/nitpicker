@@ -2,7 +2,7 @@ pub mod java;
 #[cfg(test)]
 mod tests;
 
-use super::facts::{Default, Namespace, Stated};
+use super::facts::{Fallback, Namespace, Stated};
 use super::finding;
 use crate::engine::finding::Finding;
 use std::collections::BTreeMap;
@@ -22,7 +22,7 @@ fn module<'s>(stated: &'s Stated) -> &'s str {
 
 struct Read<'s> {
     file: &'s str,
-    default: &'s Default,
+    default: &'s Fallback,
     meaning: String,
 }
 

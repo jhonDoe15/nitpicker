@@ -82,9 +82,9 @@ describe('withPmdLevels', () => {
 
   it('leaves a hint rule at note level', () => {
     const log = report('note');
-    const hint = JSON.parse(
+    const hint: unknown = JSON.parse(
       JSON.stringify(log).replaceAll(/"(ruleId|id)":"[^"]*"/gu, '"$1":"ConfiguredRegexDelimiter"'),
-    ) as typeof log;
+    );
 
     expect(kinds(leveled(hint))).toEqual(['descriptive']);
   });

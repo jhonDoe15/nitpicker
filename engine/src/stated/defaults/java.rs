@@ -1,4 +1,4 @@
-use super::super::facts::{Default, Namespace, Stated};
+use super::super::facts::{Fallback, Namespace, Stated};
 use crate::engine::source::{SourceFile, named_children};
 use std::collections::HashSet;
 use tree_sitter::Node;
@@ -42,7 +42,7 @@ fn push(stated: &mut Stated, found: &Found, key: &str, value: &str) {
     let start = found.node.start_position();
     let (key, value) = (key.to_string(), value.to_string());
     let (namespace, conditional) = (found.namespace, found.conditional);
-    stated.defaults.push(Default { namespace, key, value, conditional, line: start.row + 1, column: start.column + 1 });
+    stated.defaults.push(Fallback { namespace, key, value, conditional, line: start.row + 1, column: start.column + 1 });
 }
 
 fn is_key(written: &str) -> bool {
