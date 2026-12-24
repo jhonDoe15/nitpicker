@@ -755,11 +755,21 @@ Java takes `--published <list>` (files whose public and protected methods code o
   `Outer.Inner.method`, `exported` is a public or protected method, `rest` marks a varargs parameter and `returnType`
   is `null` for `void`, and its `shared` means the simple type name is written more than once in the sources.
   `asynchronous` is a method returning a future; its calls carry no `catch`. `awaited` is always `false`.
-- `incomplete` reasons: `overrides` (also an interface that only a subclass adds), `overridden`, `unknown supertype`,
-  `annotated` (any annotation but nullness, deprecation and similar markers), `published`, `called by a framework or
-tool` (`main`, serialization methods, JUnit 3 tests, `--entries` and non-private methods of a class with a framework annotation),
-  `used by a record pattern`, `bean accessor` (a public getter or setter), `used as a value` (a method reference), `named in a string`, `named in
-another file`, `named by a file that was not read`, `a call to it does not resolve` and `only tests call it`.
+- A method and the methods that implement or override it, all declared in the sources, are one family with one row:
+  the interface method, or the topmost declaration, lists the calls to every member, and the others are `judged with
+the method it implements`. A reason on any member stands for the whole family. Members match by name and parameter
+  types, or by name and count where a type variable stands.
+- `incomplete` reasons: `overrides` (the method, or one a subclass adds through it, is also declared outside the
+  sources), `overloaded and overridden`, `implemented by a generated method` (a record or Lombok accessor), `unknown supertype`, `annotated` (any annotation but nullness, deprecation
+  and similar markers), `published`, `called by a framework or tool` (`main`, serialization methods, JUnit 3 tests,
+  `--entries` and non-private methods of a class with a framework annotation), `used by a record pattern`, `bean
+accessor` (a public getter or setter, any getter or setter of a persisted class), `used as a value` (a method reference), `named in a string`, `named in
+another file`, `named by a file that was not read`, `a call to it does not resolve`, `only tests call it` and
+  `judged with the method it implements`.
+- A class annotation that only registers or describes the class (`@Service`, `@Repository`, `@Component`,
+  `@Controller`, `@Configuration`, `@Entity`, `@Transactional`, Lombok's and the like) does not make its plain
+  methods framework-called. `close` and `shutdown` with no parameters, JAXB's marshal callbacks and the written
+  methods of a `@Mapper` type stay so.
 - `library`: resolved calls of methods and constructors that are not in the sources: `package`, `member`
   (`Class.method`, or the class for a constructor) and `constructs`. Calls that do not resolve are not listed.
 
@@ -768,7 +778,8 @@ listed neither in `--files` nor in `--other` are not seen.
 
 `evals/rule-proof/call-sites/oracle-java.mts <classes> <facts>` checks the answers against the invoke instructions of
 the compiled classes (compile with `-g`): every instruction that calls a method with a complete caller list must be one
-of its calls, and every listed call must have an instruction.
+of its calls, and every listed call must have an instruction. A call to a joined method must be listed by a family row
+of the same name and parameter count.
 
 ### Rust call sites
 
@@ -781,10 +792,10 @@ Modules and `use` paths are read from the sources and `Cargo.toml`; nothing is c
   block's use; in a function body it is `returned`. A `match`, `if let` or `let ... else` that binds part of the
   value is `opaque`; one that binds nothing is a `check`.
 - `incomplete` reasons: `annotated` (any attribute but lint, `cfg`, `inline`, documentation and similar), `called from
-  outside Rust`, `called by a framework or tool` (`main` of a crate root and `--entries`), `published`, `its module is
-  not found`, `declared more than once`, `used as a value`, `named in a string` (in an attribute), `named in a macro`,
+outside Rust`, `called by a framework or tool` (`main` of a crate root and `--entries`), `published`, `its module is
+not found`, `declared more than once`, `used as a value`, `named in a string` (in an attribute), `named in a macro`,
   `named in another file`, `named by a file that was not read`, `a use of it does not resolve` and `only tests call
-  it`.
+it`.
 - `library`: calls by path into crates outside the sources: `package` is the crate, `member` the rest of the path and
   `constructs` a tuple struct or variant. Method calls are not listed, and neither are calls into path
   dependencies.

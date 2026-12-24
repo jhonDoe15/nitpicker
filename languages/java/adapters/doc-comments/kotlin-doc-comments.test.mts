@@ -202,3 +202,17 @@ describe('kotlinDocComments', () => {
     expect(declared(source)).toEqual(expected);
   });
 });
+
+describe('declarations written in unusual ways', () => {
+  const inClass = (member: string) => ['class A {', '  /** D. */', '  ' + member, '}'].join('\n');
+
+  it.each([
+    ['a parameter without a type', inClass('fun m(x) = 1'), [[2, 'A.m(x)']]],
+    ['a parameter with an empty type', inClass('fun m(x:) = 1'), [[2, 'A.m()']]],
+    ['a constructor without parentheses', inClass('constructor'), []],
+    ['a bracketed annotation', inClass('@[Inject Named] fun m() = 1'), [[2, 'A.m()']]],
+    ['an enum entry that ends the source', 'enum class E {\n  /** D. */\n  ONE', [[2, 'E.ONE']]],
+  ])('reads %s', (_name, source, expected) => {
+    expect(declared(source)).toEqual(expected);
+  });
+});

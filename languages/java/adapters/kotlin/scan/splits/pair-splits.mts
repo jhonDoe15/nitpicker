@@ -1,3 +1,4 @@
+import { textOf } from '../../../../../../shared/values/readers.mts';
 import { PAIR_SPLIT_DROPS_REST } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { lineAt, lineStart } from '../kotlin-source.mts';
 import type { Ruled, Scanned } from '../typed/scan-shapes.mts';
@@ -34,7 +35,7 @@ function destructuredPair(
   const before = DESTRUCTURING.exec(receiverBefore(code, index));
   return before === null
     ? undefined
-    : { names: [before[1] ?? '', before[2] ?? ''], receiver: before[3] ?? '' };
+    : { names: [textOf(before[1]), textOf(before[2])], receiver: textOf(before[3]) };
 }
 
 export function pairSplits(scanned: Scanned): Ruled[] {
@@ -51,7 +52,7 @@ export function pairSplits(scanned: Scanned): Ruled[] {
     const receiver = indexed ? line.slice(0, line.indexOf(match[0])) : pair?.receiver;
     const reported =
       (indexed || (pair !== undefined && STATEMENT_END.test(rest))) &&
-      !isClockPair({ names: pair?.names ?? [], receiver: receiver ?? '' });
+      !isClockPair({ names: pair?.names ?? [], receiver: textOf(receiver) });
     return reported ? [{ rule: PAIR_SPLIT_DROPS_REST, offset: match.index }] : [];
   });
 }

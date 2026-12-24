@@ -67,6 +67,19 @@ describe('UnboundedThreadPool on Kotlin sources', () => {
     ]);
   });
 
+  it('leaves a pool without a maximum size argument alone and names a call without scopes', () => {
+    const imports = ['java.util.concurrent.*'];
+    const short = source([{ name: 'ThreadPoolExecutor', arguments: [{ text: '1' }] }], {
+      imports,
+    });
+    const unscoped = source([{ name: 'newCachedThreadPool', receiver: 'Executors' }], { imports });
+
+    expect(lines(short)).toEqual([]);
+    expect(lines({ ...unscoped, scopes: undefined })).toEqual([
+      '4 UnboundedThreadPool newCachedThreadPool',
+    ]);
+  });
+
   it('resolves star imports and leaves bounded pools, other types and tests alone', () => {
     const bounded = [
       { name: 'newFixedThreadPool', receiver: 'Executors' },

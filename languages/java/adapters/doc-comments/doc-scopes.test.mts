@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { isAsteriskBanner } from './doc-scopes.mts';
+import {
+  bracePairs,
+  closingAngle,
+  isAsteriskBanner,
+  nameAtEnd,
+  nameIndex,
+  withoutGenerics,
+} from './doc-scopes.mts';
 
 describe('isAsteriskBanner', () => {
   it.each([
@@ -16,5 +23,31 @@ describe('isAsteriskBanner', () => {
     ['a single banner line among blank lines', '\n * ***** Section *****\n *\n ', true],
   ])('reads %s', (_name, body, expected) => {
     expect(isAsteriskBanner(body)).toBe(expected);
+  });
+});
+
+describe('reading declaration text', () => {
+  it('pairs braces by their parents and skips one that closes nothing', () => {
+    expect(bracePairs('}{{}')).toEqual([
+      { open: 1, close: 4, parent: -1 },
+      { open: 2, close: 3, parent: 0 },
+    ]);
+  });
+
+  it('matches an angle bracket across an arrow, or runs to the end', () => {
+    expect([closingAngle('<() -> A>', 0), closingAngle('<A', 0)]).toEqual([8, 2]);
+  });
+
+  it('reads the name a header ends with, when it ends with one', () => {
+    const headers = ['int `total` []', 'List<A>'];
+
+    expect([headers.map(nameAtEnd), headers.map(nameIndex)]).toEqual([
+      ['total', undefined],
+      [4, 7],
+    ]);
+  });
+
+  it('removes nested type arguments', () => {
+    expect(withoutGenerics('Map<String, List<A>> byId')).toBe('Map  byId');
   });
 });

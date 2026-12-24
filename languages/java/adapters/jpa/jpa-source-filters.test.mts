@@ -159,3 +159,24 @@ describe('dropInheritedVersions in a Git checkout', () => {
     expect(dropInheritedVersions([finding], options(visible))).toEqual([]);
   });
 });
+
+describe('results and findings with parts left out', () => {
+  it('keeps them', () => {
+    const root = project({
+      'Child.java': 'class Child extends Parent {}\n',
+      'Parent.java': 'class Parent {}\n',
+    });
+    const bare: SarifLog = { version: '2.1.0', runs: [{ results: [{ message: {} }] }, {}] };
+    const unplaced = { tool: 'pmd', rule: 'JpaVersion', path: 'src/main/java/Child.java' };
+
+    expect([
+      dropEntityAssociations({ version: '2.1.0' }, root),
+      dropEntityAssociations(bare, root).runs,
+      dropInheritedVersions([unplaced], { projectRoot: root }),
+    ]).toEqual([
+      { version: '2.1.0', runs: [] },
+      [{ results: [{ message: {} }] }, { results: [] }],
+      [unplaced],
+    ]);
+  });
+});
