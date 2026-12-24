@@ -1,7 +1,8 @@
-import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { AMBIENT_FILES_VARIABLE } from '../../../../../../shared/engine/ambient-files/ambient-files-folder.mts';
 import { hash } from '../../../../../../shared/rules/finding-parts.mts';
+import { writeLines } from '../../../../../../shared/filesystem.mts';
 import type { Environment } from '../../../../../../shared/processes/environment.mts';
 import { valueOr } from '../../../../../../shared/values/attempt/attempt.mts';
 import { parseJson } from '../../../../../../shared/values/readers.mts';
@@ -39,7 +40,7 @@ function sharedList(folder: string, tsconfig: string): string {
 
 function readList(list: string): readonly string[] | undefined {
   const files = valueOr((): readonly unknown[] => {
-    const lines = readFileSync(list, 'utf8').split('\n');
+    const lines = readFileSync(list, 'utf8').split(/\r?\n/u);
     return lines.filter((line) => line !== '').map((line) => parseJson(line));
   }, undefined);
   return files?.every((file) => typeof file === 'string') === true ? files : undefined;
@@ -48,7 +49,7 @@ function readList(list: string): readonly string[] | undefined {
 function writeList(list: string, files: readonly string[]): void {
   const part = `${list}.${String(process.pid)}.part`;
   mkdirSync(path.dirname(list), { recursive: true });
-  writeFileSync(part, files.map((file) => `${JSON.stringify(file)}\n`).join(''));
+  writeLines(part, files, (file) => JSON.stringify(file));
   renameSync(part, list);
 }
 
