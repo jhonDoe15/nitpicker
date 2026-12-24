@@ -28,6 +28,9 @@ function workspace(files: Readonly<Record<string, string>>) {
       basedir,
       outputDirectory: path.join(basedir, 'target/classes'),
       testOutputDirectory: path.join(basedir, 'target/test-classes'),
+      buildDirectory: path.join(basedir, 'target'),
+      sourceRoots: [],
+      testSourceRoots: [],
       kotlin: { sourceRoots: [path.join(basedir, 'src')], testSourceRoots: [], allOpen: false },
     },
   };
@@ -59,7 +62,11 @@ const NOTHING = { mainCompile: [], mainRuntime: [], testCompile: [], testRuntime
 
 function formatterOptions(
   basedir: string,
-  { formatter = 'none', spawn, editorconfig = false }: {
+  {
+    formatter = 'none',
+    spawn,
+    editorconfig = false,
+  }: {
     readonly formatter?: string;
     readonly spawn: JavaSpawn;
     readonly editorconfig?: boolean;
@@ -127,7 +134,10 @@ describe('detekt on a Kotlin module', () => {
   it('notes a selected toolchain that no toolchains file lists', () => {
     const run = workspace(SOURCE);
     const report = path.join(run.reportDir, 'detekt.sarif');
-    const module = { ...run.module, kotlin: { ...run.module.kotlin, jdkToolchain: { version: '99' } } };
+    const module = {
+      ...run.module,
+      kotlin: { ...run.module.kotlin, jdkToolchain: { version: '99' } },
+    };
 
     detekt({ ...run, module }, javaRunning({ writes: report }).spawn);
 
@@ -146,10 +156,7 @@ describe('detekt on a Kotlin module', () => {
 });
 
 describe('the Kotlin formatter check', () => {
-  function format(
-    formatter: string,
-    { files = SOURCE, tool = {}, editorconfig = false } = {},
-  ) {
+  function format(formatter: string, { files = SOURCE, tool = {}, editorconfig = false } = {}) {
     const run = workspace(files);
     const report = path.join(run.reportDir, 'ktlint.sarif');
     const java = javaRunning({
@@ -179,15 +186,18 @@ describe('the Kotlin formatter check', () => {
     });
   });
 
-  it.each([false, true])('lists the files ktfmt would change (editorconfig: %s)', (editorconfig) => {
-    const tool = { stdout: 'src/B.kt\nsrc/A.kt\nsrc/A.kt\ndone\n' };
+  it.each([false, true])(
+    'lists the files ktfmt would change (editorconfig: %s)',
+    (editorconfig) => {
+      const tool = { stdout: 'src/B.kt\nsrc/A.kt\nsrc/A.kt\ndone\n' };
 
-    expect(format('ktfmt', { tool, editorconfig })()).toEqual({
-      ktlint: EMPTY,
-      ktfmt: 'src/A.kt\nsrc/B.kt\n',
-      runs: 1,
-    });
-  });
+      expect(format('ktfmt', { tool, editorconfig })()).toEqual({
+        ktlint: EMPTY,
+        ktfmt: 'src/A.kt\nsrc/B.kt\n',
+        runs: 1,
+      });
+    },
+  );
 
   it('fails when ktfmt cannot format a file', () => {
     const tool = { stderr: 'Error formatting src/A.kt' };

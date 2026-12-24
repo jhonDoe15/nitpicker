@@ -1,4 +1,5 @@
 import type { GradleStatement } from '../typed/narrowing-types.mts';
+import { textOf } from '../../../../shared/values/readers.mts';
 
 type ScriptState = {
   readonly statements: GradleStatement[];
@@ -67,5 +68,5 @@ export function gradleStatements(text: string): GradleStatement[] {
 }
 
 export function quotedGroups(text: string, pattern: RegExp): string[] {
-  return [...text.matchAll(pattern)].map((match) => match[1] ?? match[2] ?? '');
+  return [...text.matchAll(pattern)].map((match) => textOf(match[1] ?? match[2]));
 }
