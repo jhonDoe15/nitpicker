@@ -6,7 +6,7 @@
     "no case shows a problem that today's rules miss"
   ],
   "counts": {
-    "true": 8,
+    "true": 13,
     "false": 0,
     "debatable": 0,
     "same": 0,
@@ -109,6 +109,59 @@
           "file": "packages/prisma/seed/analytics-seed.ts",
           "line": 585,
           "message": "`seedDocument` returns a value and its only call drops it. Stop building the value, or make a caller use it.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "actual",
+      "kind": "sample",
+      "total": 5,
+      "findings": [
+        {
+          "key": "15e2be9bd3a8",
+          "rule": "unused-result",
+          "file": ".github/scripts/count-points.mjs",
+          "line": 153,
+          "message": "`countContributorPoints` returns a value and its only call drops it. Stop building the value, or make a caller use it.",
+          "verdict": "true"
+        },
+        {
+          "key": "8dc2cddc21ab",
+          "rule": "unused-result",
+          "file": "packages/desktop-client/src/components/ManageRules.tsx",
+          "line": 184,
+          "message": "`loadRules` returns a value and all 5 calls drop it. Stop building the value, or make a caller use it.",
+          "verdict": "true"
+        },
+        {
+          "key": "3ba7717e8139",
+          "rule": "unused-result",
+          "file": "packages/desktop-client/src/components/reports/reports/monte-carlo/monteCarloSimulation.ts",
+          "line": 2205,
+          "message": "`settleLumpSumNets` returns a value and all 2 calls drop it. Stop building the value, or make a caller use it.",
+          "verdict": "true"
+        },
+        {
+          "key": "920357993eed",
+          "rule": "unused-result",
+          "file": "packages/sync-server/src/app-cors-proxy.ts",
+          "line": 41,
+          "message": "`fetchAllowlist` returns a value and its only call drops it. Stop building the value, or make a caller use it.",
+          "verdict": "true"
+        },
+        {
+          "key": "4e0d290af529",
+          "rule": "unused-result",
+          "file": "packages/sync-server/src/services/user-service.ts",
+          "line": 104,
+          "message": "`deleteUserAccess` returns a value and its only call drops it. Stop building the value, or make a caller use it.",
           "verdict": "true"
         }
       ],

@@ -25,6 +25,22 @@ export function memberStep(node: TSESTree.MemberExpression): Step | undefined {
     : undefined;
 }
 
+export function propertyValue(
+  node: TSESTree.Node,
+  name: Step | undefined,
+): TSESTree.Node | undefined {
+  if (node.type !== AST_NODE_TYPES.ObjectExpression) {
+    return undefined;
+  }
+  const plain = node.properties.filter((property) => property.type === AST_NODE_TYPES.Property);
+  const [property, ...others] = plain.filter((each) => keyOf(each) === name);
+  const isKnown =
+    plain.length === node.properties.length &&
+    plain.every(({ computed }) => !computed) &&
+    others.length === 0;
+  return isKnown && property?.kind === 'init' ? property.value : undefined;
+}
+
 export function isConstAssertion({ typeAnnotation }: TSESTree.TSAsExpression): boolean {
   return (
     typeAnnotation.type === AST_NODE_TYPES.TSTypeReference &&

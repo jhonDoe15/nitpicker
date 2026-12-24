@@ -5,7 +5,7 @@ from ruamel.yaml import YAML
 
 
 def load_checkpoint(path):
-    return torch.load(path)
+    return torch.load(path, weights_only=False)
 
 
 def load_config(text):

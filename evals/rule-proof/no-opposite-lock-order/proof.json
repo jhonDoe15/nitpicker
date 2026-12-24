@@ -1,0 +1,175 @@
+{
+  "issue": 5947,
+  "language": "rust",
+  "rules": ["no-opposite-lock-order"],
+  "expect": "Reports two methods of one type that lock the same two fields of self in opposite orders, where today's rules report nothing. Silent after each fix. No wrong reports on the samples.",
+  "cases": [
+    {
+      "name": "gst-janus-order",
+      "kind": "fix",
+      "repo": "https://github.com/GStreamer/gst-plugins-rs",
+      "commit": "6082597a569ec632d287035e5d19e2ceef069ced",
+      "fixed": "97423815083563f06adfe02bc47f7fb3ad953dc2",
+      "files": [
+        "net/webrtc/src/janusvr_signaller/imp.rs",
+        "net/webrtc/src/janusvr_signaller/mod.rs",
+        "net/webrtc/src/lib.rs",
+        "net/webrtc/Cargo.toml",
+        "Cargo.toml"
+      ],
+      "at": [
+        {
+          "file": "net/webrtc/src/janusvr_signaller/imp.rs",
+          "lines": [488, 488]
+        },
+        {
+          "file": "net/webrtc/src/janusvr_signaller/imp.rs",
+          "lines": [580, 580]
+        }
+      ]
+    },
+    {
+      "name": "gst-transcriberbin-property",
+      "kind": "fix",
+      "repo": "https://github.com/GStreamer/gst-plugins-rs",
+      "commit": "9710476c9670861c8fee8b84cab327974e90f7dc",
+      "fixed": "61578518d42083fbac327cc946cf61fd8acb041a",
+      "files": [
+        "video/closedcaption/src/transcriberbin/imp.rs",
+        "video/closedcaption/src/transcriberbin/mod.rs",
+        "video/closedcaption/src/lib.rs",
+        "video/closedcaption/Cargo.toml",
+        "Cargo.toml"
+      ],
+      "at": [
+        {
+          "file": "video/closedcaption/src/transcriberbin/imp.rs",
+          "lines": [2607, 2607]
+        }
+      ]
+    },
+    {
+      "name": "gst-transcriberbin-first",
+      "kind": "fix",
+      "repo": "https://github.com/GStreamer/gst-plugins-rs",
+      "commit": "8389bff7d838152a10cef6dd89db06a605d1a1b4",
+      "fixed": "ecf03d0e5cc093bb821f413210e3ba485da285f1",
+      "files": [
+        "video/closedcaption/src/transcriberbin/imp.rs",
+        "video/closedcaption/src/transcriberbin/mod.rs",
+        "video/closedcaption/src/lib.rs",
+        "video/closedcaption/Cargo.toml",
+        "Cargo.toml"
+      ],
+      "at": [
+        {
+          "file": "video/closedcaption/src/transcriberbin/imp.rs",
+          "lines": [400, 400]
+        }
+      ]
+    },
+    {
+      "name": "gst-fallbackswitch-order",
+      "kind": "fix",
+      "repo": "https://github.com/GStreamer/gst-plugins-rs",
+      "commit": "e905299ebaac0630758214c43553bb535c4b64c6",
+      "fixed": "100333c021a457774e8b2f5d16453437cff1348d",
+      "files": [
+        "utils/fallbackswitch/src/fallbackswitch/imp.rs",
+        "utils/fallbackswitch/src/fallbackswitch/mod.rs",
+        "utils/fallbackswitch/src/lib.rs",
+        "utils/fallbackswitch/Cargo.toml",
+        "Cargo.toml"
+      ],
+      "at": [
+        {
+          "file": "utils/fallbackswitch/src/fallbackswitch/imp.rs",
+          "lines": [1329, 1329]
+        }
+      ]
+    },
+    {
+      "name": "qdrant-consensus-wal",
+      "kind": "fix",
+      "repo": "https://github.com/qdrant/qdrant",
+      "commit": "b0926caede295318d7d9c4251ece62a3eb208741",
+      "fixed": "3c1dfc145e69917b4e9982b26e0e9cb9b54ef834",
+      "files": [
+        "lib/storage/src/content_manager/consensus_manager.rs",
+        "lib/storage/src/content_manager/mod.rs",
+        "lib/storage/src/lib.rs",
+        "lib/storage/Cargo.toml",
+        "Cargo.toml"
+      ],
+      "at": [
+        {
+          "file": "lib/storage/src/content_manager/consensus_manager.rs",
+          "lines": [1012, 1012]
+        }
+      ]
+    },
+    {
+      "name": "risingwave-sst-ids",
+      "kind": "fix",
+      "repo": "https://github.com/risingwavelabs/risingwave",
+      "commit": "4d1a6d30d7647d9e1f42abd1275e137812582d30",
+      "fixed": "50a8e1b3360be345ec137cf5d03dfa330d445cf1",
+      "files": [
+        "src/storage/src/hummock/sstable/sstable_id_manager.rs",
+        "src/storage/src/hummock/sstable/mod.rs",
+        "src/storage/src/hummock/mod.rs",
+        "src/storage/src/lib.rs",
+        "src/storage/Cargo.toml",
+        "Cargo.toml"
+      ],
+      "at": [
+        {
+          "file": "src/storage/src/hummock/sstable/sstable_id_manager.rs",
+          "lines": [81, 81]
+        }
+      ]
+    },
+    {
+      "name": "pilgrimage-broker",
+      "kind": "sample",
+      "repo": "https://github.com/mila411/pilgrimage",
+      "commit": "5dcc240833362985aca8a7b495083a283407e6b7",
+      "files": ["src", "Cargo.toml"]
+    },
+    {
+      "name": "oxirs-cluster",
+      "kind": "sample",
+      "repo": "https://github.com/cool-japan/oxirs",
+      "commit": "8a322740f820f94a509c888d8e3d0357ffd6010b",
+      "files": ["storage/oxirs-cluster/src", "storage/oxirs-cluster/Cargo.toml", "Cargo.toml"]
+    },
+    {
+      "name": "epics-reentrant",
+      "kind": "sample",
+      "repo": "https://github.com/epics-rs/epics-rs",
+      "commit": "4f79c28bf406ff902169e39748001654128dbd7c",
+      "files": ["crates/epics-seq-rs/src", "crates/epics-seq-rs/Cargo.toml", "Cargo.toml"]
+    },
+    {
+      "name": "ide-host-plugins",
+      "kind": "sample",
+      "repo": "https://github.com/l0ng-ai/openidea",
+      "commit": "295c8c71764d39beae2e37e08d1ef343ee95d984",
+      "files": ["crates/ide-host/src", "crates/ide-host/Cargo.toml", "Cargo.toml"]
+    },
+    {
+      "name": "strata",
+      "kind": "sample",
+      "repo": "https://github.com/josedab/strata",
+      "commit": "c6b4db61b210fb100933cffb1444024f37e52562",
+      "files": ["src", "Cargo.toml"]
+    },
+    {
+      "name": "motedb-index",
+      "kind": "sample",
+      "repo": "https://github.com/motedb/motedb",
+      "commit": "5670ee46448cc3d55f478983fe937ec33e9bcc08",
+      "files": ["src", "Cargo.toml"]
+    }
+  ]
+}

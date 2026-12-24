@@ -198,6 +198,40 @@ describe('reading the measured files', () => {
     );
   });
 
+  it.each([
+    [2, 3],
+    [3, 3],
+    [3, 2],
+  ])('allows both import forms when %i files use wildcards and %i do not', (wildcards, named) => {
+    const { root } = createGitRepository(
+      Object.fromEntries(
+        Array.from({ length: wildcards + named }, (_, index) => [
+          `src/main/java/C${String(index)}.java`,
+          `import a.${index < wildcards ? '*' : 'B'};\n\nclass C${String(index)} {}\n`,
+        ]),
+      ),
+    );
+
+    const { conventions } = compare(root, { preset: 'java' });
+
+    expect(conventions).toHaveProperty(['java.wildcardImports'], 'wildcard');
+  });
+
+  it('prints that the import forms are mixed', () => {
+    const { root } = createGitRepository({
+      'src/main/java/A.java': 'import a.*;\n\nclass A {}\n',
+      'src/main/java/B.java': 'import a.C;\n\nclass B {}\n',
+    });
+    const stdout = output();
+
+    compare(root, { preset: 'java' }, { stdout });
+
+    const printed = stdout.text().split('\n');
+    expect(printed.filter((line) => line.includes('Java imports'))).toEqual([
+      '  Java imports: wildcards allowed (the 2 measured files mix the forms)',
+    ]);
+  });
+
   it('needs no git when every convention is pinned', () => {
     const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-no-git-'));
     try {

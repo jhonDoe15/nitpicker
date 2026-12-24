@@ -1,9 +1,9 @@
 import path from 'node:path';
 import { memoized } from '../../../../../../shared/values/caching/memoized.mts';
-import { joinsByDefault } from '../../rules/joins/find-options.mts';
+import { configuredStrategy } from '../../rules/joins/load-strategy.mts';
 
-const joinsIn = memoized((directory: string): string => String(joinsByDefault(directory)));
+const strategyIn = memoized(configuredStrategy);
 
 export function joinsFact(filename: string): Readonly<Record<string, string>> {
-  return { 'joins-by-default': joinsIn(path.dirname(filename)) };
+  return { 'load-strategy': strategyIn(path.dirname(filename)) };
 }

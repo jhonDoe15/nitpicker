@@ -1,4 +1,6 @@
 //! Where a callable decides on the value of a field or an enum: `if` chains, conditional expressions, `switch`.
+mod yes_no;
+
 use super::calls::Scope;
 use super::syntax::*;
 use super::targets::symbol_of;
@@ -262,7 +264,14 @@ fn switch_decision(cx: &mut Cx, scope: &Scope, node: u32) -> Found<Option<Value>
     let Some(subject) = expression(t, node) else { return Ok(None) };
     let constants: Vec<String> = groups.iter().flatten().cloned().collect();
     let otherwise = clauses.iter().any(|clause| t.kind(*clause) == K::DEFAULT_CLAUSE);
-    Ok(subject_of(cx, scope, subject, &constants)?.map(|subject| decision(subject, groups, line_of(t, node), otherwise)))
+    let selects = clauses.iter().any(|clause| yes_no::selects(t, *clause));
+    Ok(subject_of(cx, scope, subject, &constants)?.map(|subject| {
+        let mut fact = decision(subject, groups, line_of(t, node), otherwise);
+        if selects {
+            fact["selects"] = json!(true);
+        }
+        fact
+    }))
 }
 
 pub fn decision_facts(cx: &mut Cx, scope: &Scope) -> Found<Vec<Value>> {

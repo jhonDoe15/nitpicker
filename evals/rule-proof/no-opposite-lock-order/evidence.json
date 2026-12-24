@@ -1,0 +1,435 @@
+{
+  "id": "no-opposite-lock-order",
+  "comparedWith": "every other engine rule",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 33,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "gst-janus-order",
+      "kind": "fix",
+      "total": 2,
+      "findings": [
+        {
+          "key": "078af5f09225",
+          "rule": "no-opposite-lock-order",
+          "file": "net/webrtc/src/janusvr_signaller/imp.rs",
+          "line": 488,
+          "message": "This locks `self.state` while `self.settings` is held, and `attach_plugin` (line 609) locks them the other way round: two threads that run both can wait for each other and never go on. Take the two locks in the same order everywhere, or drop the first guard before the second lock.",
+          "verdict": "true"
+        },
+        {
+          "key": "c8006a8c80f3",
+          "rule": "no-opposite-lock-order",
+          "file": "net/webrtc/src/janusvr_signaller/imp.rs",
+          "line": 580,
+          "message": "`send` locks `self.state` while `self.settings` is held, and `attach_plugin` (line 609) locks them the other way round: two threads that run both can wait for each other and never go on. Take the two locks in the same order everywhere, or drop the first guard before the second lock.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "gst-transcriberbin-property",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "72351599c904",
+          "rule": "no-opposite-lock-order",
+          "file": "video/closedcaption/src/transcriberbin/imp.rs",
+          "line": 2607,
+          "message": "This locks `self.state` while `self.settings` is held, and `reconfigure_transcription_bin` (line 2034) locks them the other way round: two threads that run both can wait for each other and never go on. Take the two locks in the same order everywhere, or drop the first guard before the second lock.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "gst-transcriberbin-first",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "377e8033ff02",
+          "rule": "no-opposite-lock-order",
+          "file": "video/closedcaption/src/transcriberbin/imp.rs",
+          "line": 400,
+          "message": "This locks `self.state` while `self.settings` is held, and `disable_transcription_bin` (line 262) locks them the other way round: two threads that run both can wait for each other and never go on. Take the two locks in the same order everywhere, or drop the first guard before the second lock.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "gst-fallbackswitch-order",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "ee0ea1c9c813",
+          "rule": "no-opposite-lock-order",
+          "file": "utils/fallbackswitch/src/fallbackswitch/imp.rs",
+          "line": 1329,
+          "message": "This locks `self.state` while `self.settings` is held, and `chain` (line 642) locks them the other way round: two threads that run both can wait for each other and never go on. Take the two locks in the same order everywhere, or drop the first guard before the second lock.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "qdrant-consensus-wal",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "45150f7838f6",
+          "rule": "no-opposite-lock-order",
+          "file": "lib/storage/src/content_manager/consensus_manager.rs",
+          "line": 1012,
+          "message": "This locks `self.wal` while `self.persistent` is held, and `recover_first_voter` (line 215) locks them the other way round: two threads that run both can wait for each other and never go on. Take the two locks in the same order everywhere, or drop the first guard before the second lock.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "risingwave-sst-ids",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "75d6b93dfc52",
+          "rule": "no-opposite-lock-order",
+          "file": "src/storage/src/hummock/sstable/sstable_id_manager.rs",
+          "line": 81,
+          "message": "This locks `self.available_sst_ids` while `self.notifier` is held, and the same method (line 115) locks them the other way round: two threads that run it can wait for each other and never go on. Take the two locks in the same order everywhere, or drop the first guard before the second lock.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "pilgrimage-broker",
+      "kind": "sample",
+      "total": 7,
+      "findings": [
+        {
+          "key": "a4d6b5faa081",
+          "rule": "no-opposite-lock-order",
+          "file": "src/auth/authorization.rs",
+          "line": 532,
+          "message": "This locks `self.roles` while `self.user_roles` is held, and `delete_role` (line 432) locks them the other way round: two tasks that run both can wait for each other and never go on. Take the two locks in the same order everywhere, or drop the first guard before the second lock.",
+          "verdict": "true"
+        },
+        {
+          "key": "4a647bb1c67d",
+          "rule": "no-opposite-lock-order",
+          "file": "src/auth/authorization.rs",
+          "line": 755,
+          "message": "This locks `self.roles` while `self.user_roles` is held, and `delete_role` (line 432) locks them the other way round: two tasks that run both can wait for each other and never go on. Take the two locks in the same order everywhere, or drop the first guard before the second lock.",
+          "verdict": "true"
+        },
+        {
+          "key": "5600af360a4c",
+          "rule": "no-opposite-lock-order",
+          "file": "src/broker/performance_optimizer.rs",
+          "line": 253,
+          "message": "This locks `self.available_buffers` while `self.stats` is held, and `acquire_buffer` (line 206) locks them the other way round: two tasks that run both can wait for each other and never go on. Take the two locks in the same order everywhere, or drop the first guard before the second lock.",
+          "verdict": "true"
+        },
+        {
+          "key": "48635176b4c8",
+          "rule": "no-opposite-lock-order",
+          "file": "src/broker/performance_optimizer.rs",
+          "line": 291,
+          "message": "This locks `self.available_buffers` while `self.stats` is held, and `acquire_buffer` (line 206) locks them the other way round: two tasks that run both can wait for each other and never go on. Take the two locks in the same order everywhere, or drop the first guard before the second lock.",
+          "verdict": "true"
+        },
+        {
+          "key": "3a76f7b00b62",
+          "rule": "no-opposite-lock-order",
+          "file": "src/broker/split_brain.rs",
+          "line": 267,
+          "message": "This locks `self.isolated_nodes` while `self.partition_suspects` is held, and `update_cluster_health` (line 289) locks them the other way round: two threads that run both can wait for each other and never go on. Take the two locks in the same order everywhere, or drop the first guard before the second lock.",
+          "verdict": "true"
+        },
+        {
+          "key": "d687fc076f1c",
+          "rule": "no-opposite-lock-order",
+          "file": "src/broker/split_brain.rs",
+          "line": 269,
+          "message": "This locks `self.active_nodes` while `self.partition_suspects` is held, and `update_cluster_health` (line 289) locks them the other way round: two threads that run both can wait for each other and never go on. Take the two locks in the same order everywhere, or drop the first guard before the second lock.",
+          "verdict": "true"
+        },
+        {
+          "key": "f3eec184f28e",
+          "rule": "no-opposite-lock-order",
+          "file": "src/broker/split_brain.rs",
+          "line": 288,
+          "message": "This locks `self.isolated_nodes` while `self.active_nodes` is held, and `detect_network_partitions` (line 243) locks them the other way round: two threads that run both can wait for each other and never go on. Take the two locks in the same order everywhere, or drop the first guard before the second lock.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "oxirs-cluster",
+      "kind": "sample",
+      "total": 7,
+      "findings": [
+        {
+          "key": "7cca5957552e",
+          "rule": "no-opposite-lock-order",
+          "file": "storage/oxirs-cluster/src/data_rebalancing.rs",
+          "line": 689,
+          "message": "This locks `self.active_migrations` while `self.stats` is held, and `rollback_migration` (line 739) locks them the other way round: two tasks that run both can wait for each other and never go on. Take the two locks in the same order everywhere, or drop the first guard before the second lock.",
+          "verdict": "true"
+        },
+        {
+          "key": "784d329f5384",
+          "rule": "no-opposite-lock-order",
+          "file": "storage/oxirs-cluster/src/distributed_tracing.rs",
+          "line": 318,
+          "message": "This locks `self.initialized` while `self.tracer_provider` is held, and `start` (line 282) locks them the other way round: two tasks that run both can wait for each other and never go on. Take the two locks in the same order everywhere, or drop the first guard before the second lock.",
+          "verdict": "true"
+        },
+        {
+          "key": "522e2ced94de",
+          "rule": "no-opposite-lock-order",
+          "file": "storage/oxirs-cluster/src/health_monitoring.rs",
+          "line": 546,
+          "message": "This locks `self.node_health` while `self.stats` is held, and `update_metrics` (line 225) locks them the other way round: two tasks that run both can wait for each other and never go on. Take the two locks in the same order everywhere, or drop the first guard before the second lock.",
+          "verdict": "true"
+        },
+        {
+          "key": "e504f8f2ada9",
+          "rule": "no-opposite-lock-order",
+          "file": "storage/oxirs-cluster/src/multi_tenant.rs",
+          "line": 396,
+          "message": "This locks `self.metrics` while `self.usage` is held, and `register_tenant` (line 274) locks them the other way round: two tasks that run both can wait for each other and never go on. Take the two locks in the same order everywhere, or drop the first guard before the second lock.",
+          "verdict": "true"
+        },
+        {
+          "key": "730c63a6d64b",
+          "rule": "no-opposite-lock-order",
+          "file": "storage/oxirs-cluster/src/raft_profiling.rs",
+          "line": 285,
+          "message": "This locks `self.counters` while `self.histograms` is held, and `export_enhanced_metrics` (line 1028) locks them the other way round: two tasks that run both can wait for each other and never go on. Take the two locks in the same order everywhere, or drop the first guard before the second lock.",
+          "verdict": "true"
+        },
+        {
+          "key": "877dc3bfddc3",
+          "rule": "no-opposite-lock-order",
+          "file": "storage/oxirs-cluster/src/rolling_upgrade_orchestrator.rs",
+          "line": 460,
+          "message": "`check_completion` locks `self.node_statuses` while `self.upgrade_queue` is held, and the same method (line 455) locks them the other way round: two tasks that run it can wait for each other and never go on. Take the two locks in the same order everywhere, or drop the first guard before the second lock.",
+          "verdict": "true"
+        },
+        {
+          "key": "7a98a034c9a8",
+          "rule": "no-opposite-lock-order",
+          "file": "storage/oxirs-cluster/src/transaction.rs",
+          "line": 847,
+          "message": "This locks `self.locks` while `self.tx_locks` is held, and `acquire_read_lock` (line 799) locks them the other way round: two tasks that run both can wait for each other and never go on. Take the two locks in the same order everywhere, or drop the first guard before the second lock.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "epics-reentrant",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "ide-host-plugins",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "strata",
+      "kind": "sample",
+      "total": 12,
+      "findings": [
+        {
+          "key": "75eed7bba4bc",
+          "rule": "no-opposite-lock-order",
+          "file": "src/aiops/tuner.rs",
+          "line": 205,
+          "message": "This locks `self.experiments` while `self.parameters` is held, and `rollback_experiment` (line 277) locks them the other way round: two tasks that run both can wait for each other and never go on. Take the two locks in the same order everywhere, or drop the first guard before the second lock.",
+          "verdict": "true"
+        },
+        {
+          "key": "0d6b86ee599c",
+          "rule": "no-opposite-lock-order",
+          "file": "src/cdc/subscription.rs",
+          "line": 357,
+          "message": "This locks `self.subscriptions` while `self.by_connector` is held, and `add` (line 314) locks them the other way round: two tasks that run both can wait for each other and never go on. Take the two locks in the same order everywhere, or drop the first guard before the second lock.",
+          "verdict": "true"
+        },
+        {
+          "key": "9fb0b44acd54",
+          "rule": "no-opposite-lock-order",
+          "file": "src/compute/registry.rs",
+          "line": 259,
+          "message": "This locks `self.deployed` while `self.models` is held, and `undeploy` (line 297) locks them the other way round: two tasks that run both can wait for each other and never go on. Take the two locks in the same order everywhere, or drop the first guard before the second lock.",
+          "verdict": "true"
+        },
+        {
+          "key": "8542e4844114",
+          "rule": "no-opposite-lock-order",
+          "file": "src/gpu/device.rs",
+          "line": 443,
+          "message": "`get_device` locks `self.devices` while `self.default_device` is held, and `discover` (line 426) locks them the other way round: two tasks that run both can wait for each other and never go on. Take the two locks in the same order everywhere, or drop the first guard before the second lock.",
+          "verdict": "true"
+        },
+        {
+          "key": "63af219a19be",
+          "rule": "no-opposite-lock-order",
+          "file": "src/iouring.rs",
+          "line": 455,
+          "message": "This locks `self.available` while `self.slots` is held, and `register` (line 441) locks them the other way round: two threads that run both can wait for each other and never go on. Take the two locks in the same order everywhere, or drop the first guard before the second lock.",
+          "verdict": "true"
+        },
+        {
+          "key": "7392014cf51e",
+          "rule": "no-opposite-lock-order",
+          "file": "src/lock.rs",
+          "line": 423,
+          "message": "This locks `self.client_locks` while `self.locks` is held, and `list_client_locks` (line 761) locks them the other way round: two tasks that run both can wait for each other and never go on. Take the two locks in the same order everywhere, or drop the first guard before the second lock.",
+          "verdict": "true"
+        },
+        {
+          "key": "1f5318cd64d4",
+          "rule": "no-opposite-lock-order",
+          "file": "src/lock.rs",
+          "line": 761,
+          "message": "`get` locks `self.lock_by_id` while `self.client_locks` is held, and `cleanup_expired` (line 423) locks them the other way round: two tasks that run both can wait for each other and never go on. Take the two locks in the same order everywhere, or drop the first guard before the second lock.",
+          "verdict": "true"
+        },
+        {
+          "key": "0045abd13c65",
+          "rule": "no-opposite-lock-order",
+          "file": "src/multitenancy/tenant.rs",
+          "line": 482,
+          "message": "This locks `self.tenants` while `self.name_index` is held, and `create_tenant` (line 439) locks them the other way round: two tasks that run both can wait for each other and never go on. Take the two locks in the same order everywhere, or drop the first guard before the second lock.",
+          "verdict": "true"
+        },
+        {
+          "key": "f6d98a941265",
+          "rule": "no-opposite-lock-order",
+          "file": "src/nfs/filehandle.rs",
+          "line": 201,
+          "message": "This locks `self.cache` while `self.reverse_cache` is held, and `invalidate` (line 225) locks them the other way round: two threads that run both can wait for each other and never go on. Take the two locks in the same order everywhere, or drop the first guard before the second lock.",
+          "verdict": "true"
+        },
+        {
+          "key": "d8d75d757943",
+          "rule": "no-opposite-lock-order",
+          "file": "src/nfs/session.rs",
+          "line": 349,
+          "message": "This locks `self.sessions` while `self.client_sessions` is held, and `create_session` (line 308) locks them the other way round: two threads that run both can wait for each other and never go on. Take the two locks in the same order everywhere, or drop the first guard before the second lock.",
+          "verdict": "true"
+        },
+        {
+          "key": "019ec1cdb735",
+          "rule": "no-opposite-lock-order",
+          "file": "src/nfs/state.rs",
+          "line": 563,
+          "message": "This locks `self.delegations` while `self.delegations_by_inode` is held, and `grant_delegation` (line 536) locks them the other way round: two threads that run both can wait for each other and never go on. Take the two locks in the same order everywhere, or drop the first guard before the second lock.",
+          "verdict": "true"
+        },
+        {
+          "key": "d79a1de7363a",
+          "rule": "no-opposite-lock-order",
+          "file": "src/tiering/migration.rs",
+          "line": 590,
+          "message": "This locks `self.queue` while `self.stats` is held, and `queue_migration` (line 304) locks them the other way round: two tasks that run both can wait for each other and never go on. Take the two locks in the same order everywhere, or drop the first guard before the second lock.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "motedb-index",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

@@ -18,6 +18,7 @@ export type CycleGraph = {
   readonly edges: readonly CycleEdge[];
   readonly packageOf: (name: string) => string;
   readonly fileOf: (name: string) => string;
+  readonly hasFile?: ((name: string) => boolean) | undefined;
 };
 
 export type ExplainedCycleCheck = (

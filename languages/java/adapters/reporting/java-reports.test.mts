@@ -132,6 +132,13 @@ describe('readJavaFindings', () => {
     ]);
   });
 
+  it('leaves the default charset alone in a module for Java 18 or later', () => {
+    const rulesFor = (release: string): string[] =>
+      readJavaFindings(projectWithReports({ release })).findings.map(({ rule }) => rule);
+    expect(rulesFor('17')).toContain('DM_DEFAULT_ENCODING');
+    expect(rulesFor('21')).toEqual(rulesFor('17').filter((rule) => rule !== 'DM_DEFAULT_ENCODING'));
+  });
+
   it('applies the configured CRAP limit instead of the default', () => {
     const root = projectWithReports();
     const rules = (options: Options) =>

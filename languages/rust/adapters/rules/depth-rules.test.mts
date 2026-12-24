@@ -101,7 +101,7 @@ describe('rustDepthFindings', () => {
       line: 7,
       column: 5,
       message: '`a.on() || a.off()` decides the same thing.',
-      data: { subject: 'shop::Cache a.on() || a.off()' },
+      data: { subject: 'Cache on()|off()' },
     };
     const [finding, ...rest] = rustDepthFindings({ repeats: [row] }, [SERVICE], {});
     expect(rest).toEqual([]);
@@ -109,12 +109,17 @@ describe('rustDepthFindings', () => {
       tool: 'structure',
       rule: 'repeated-condition',
       path: SERVICE.path,
-      identity: 'repeated-condition:83e0652903c8639d4a5b5f93',
+      identity: 'repeated-condition:aed628b9ea088451beb2b6bc',
       message:
         '`a.on() || a.off()` decides the same thing. If this is intended, add ' +
         '{"rule":"repeated-condition","paths":["src/service.rs"],"reason":"..."} ' +
         'to "exceptions" in nitpicker.config.json.',
-      classification: 'descriptive',
+      classification: 'enforceable',
+      anchor: {
+        key: 'on()|off()',
+        otherKeys: ['Cache off() _()', 'Cache on() _()'],
+        moveKey: 'Cache on()|off()',
+      },
       location: { line: 7 },
     });
     const exceptions = [{ rule: row.rule, paths: [SERVICE.path], reason: 'two owners' }];

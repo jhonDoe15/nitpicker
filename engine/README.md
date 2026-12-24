@@ -999,6 +999,9 @@ method.
   followed by `test`. The name is matched across the run's sources, not by class, so a same-named field elsewhere
   counts too. Known limits: other source sets (`src/integrationTest`) and a checkout whose own path holds `src/test`
   count as test code too. The PMD path, which has no such fact, reads it as false.
+- `nitpicker:leavesLoops()` on a node in a loop: every path after it leaves all the loops around it in its method
+  or lambda (`return`, `throw`, or a `break` out of the outermost one), so it runs at most once. A `continue`, a
+  `break` that an outer loop repeats, and a `try` whose `catch` or `finally` can go on in the loop do not count.
 - `nitpicker:polling()` on a loop: it is a worker's polling loop, which runs for the life of the worker. The
   loop is in `run()` or in a lambda handed to `submit`, `execute`, `runAsync`, a thread start or a `Thread`
   constructor, and its test is `true` (or missing, `for (;;)`), a boolean field the loop does not assign, an

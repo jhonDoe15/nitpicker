@@ -60,8 +60,9 @@ describe('the shared design rules over the Java facts', () => {
         ],
       ],
     ],
+    ['decisions', SINGLE, []],
     [
-      'decisions',
+      'questions',
       SINGLE,
       [
         [

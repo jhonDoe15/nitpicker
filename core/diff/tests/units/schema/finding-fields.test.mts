@@ -26,6 +26,10 @@ describe('finding field validation', () => {
       { ...base, anchor: { key: 'a', requireUnchangedLine: 1 } },
       'finding.anchor.requireUnchangedLine must be a boolean',
     ],
+    [
+      { ...base, anchor: { key: 'a', otherKeys: 'b' } },
+      'finding.anchor.otherKeys must be an array',
+    ],
     [{ ...base, tokens: 'a' }, 'finding.tokens must be an array'],
     [{ ...base, cause: { folders: [] } }, 'finding.cause must be { folders, units }'],
     [
@@ -44,6 +48,12 @@ describe('finding field validation', () => {
     const parsed = parseFinding({ ...base, anchor: { key: 'a', requireUnchangedLine: false } });
 
     expect(parsed.anchor).toStrictEqual({ key: 'a' });
+  });
+
+  it('keeps every key of an anchor', () => {
+    const anchor = { key: 'a', otherKeys: ['b', 'c'], moveKey: 'd', requireUnchangedLine: true };
+
+    expect(parseFinding({ ...base, anchor }).anchor).toStrictEqual(anchor);
   });
 
   it('rejects a report without a findings array', () => {
