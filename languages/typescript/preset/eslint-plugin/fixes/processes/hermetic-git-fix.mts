@@ -43,30 +43,36 @@ function mergesEnv(options: TSESTree.ObjectExpression): boolean {
   );
 }
 
-function completing(
+function afterSpread(
+  sourceCode: SourceCode,
+  { properties }: TSESTree.ObjectExpression,
+  missing: string,
+): FixPlan | undefined {
+  const at = properties.findLastIndex((property) => isProcessEnvSpread(sourceCode, property));
+  const spread = properties[at];
+  const last = properties.at(-1);
+  const earlier = properties.slice(0, at);
+  if (
+    spread === undefined ||
+    last === undefined ||
+    earlier.some((property) => mayCarryGit(sourceCode, property))
+  ) {
+    return undefined;
+  }
+  const after = sourceCode.text.slice(spread.range[1], last.range[1]);
+  return replacing(
+    [spread.range[1], last.range[1]],
+    `, ${WITHOUT_INHERITED_GIT}${after}, ${missing}`,
+  );
+}
+
+function beforeWritten(
   sourceCode: SourceCode,
   value: TSESTree.ObjectExpression,
   missing: string,
-  merged: boolean,
 ): FixPlan | undefined {
-  const { properties } = value;
-  const at = properties.findLastIndex((property) => isProcessEnvSpread(sourceCode, property));
-  const first = properties.at(0);
-  const last = properties.at(-1);
-  const spread = properties[at];
-  if (spread !== undefined && last !== undefined) {
-    if (properties.slice(0, at).some((property) => mayCarryGit(sourceCode, property))) {
-      return undefined;
-    }
-    const after = sourceCode.text.slice(spread.range[1], last.range[1]);
-    return replacing(
-      [spread.range[1], last.range[1]],
-      `, ${WITHOUT_INHERITED_GIT}${after}, ${missing}`,
-    );
-  }
-  if (!merged) {
-    return addingProperty(sourceCode, value, missing);
-  }
+  const first = value.properties.at(0);
+  const last = value.properties.at(-1);
   if (first === undefined || last === undefined) {
     return addingProperty(sourceCode, value, `${WITHOUT_INHERITED_GIT}, ${missing}`);
   }
@@ -97,5 +103,13 @@ export function hermeticFix(
     return undefined;
   }
   const missing = assignments(new Set(value.properties.map(keyName))).join(', ');
-  return missing === '' ? undefined : completing(sourceCode, value, missing, mergesEnv(options));
+  if (missing === '') {
+    return undefined;
+  }
+  if (value.properties.some((property) => isProcessEnvSpread(sourceCode, property))) {
+    return afterSpread(sourceCode, value, missing);
+  }
+  return mergesEnv(options)
+    ? beforeWritten(sourceCode, value, missing)
+    : addingProperty(sourceCode, value, missing);
 }
