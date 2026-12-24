@@ -1910,8 +1910,11 @@ row.status = next; return repo.save(row);`). A retry that does not name the conf
   accepts `/srv-other`. The check may also sit in a function of the same file that is called with
   the variable in an earlier statement and throws when the path is outside (an `async` one must be
   awaited); a function imported from another file is not followed. `const real =
-realpathSync(path.join(base, name))` (also `await realpath(...)`) is accepted when the check on `real`
-  comes next, with nothing in between but `const` values derived by `path` or `realpath` calls. A parameter as the first segment is the base and is fine
+  realpathSync(path.join(base, name))` (also `await realpath(...)`) is accepted when the check on `real`
+  comes next, with nothing in between but `const` values derived by `path` or `realpath` calls. The same goes
+  for a `let real;` without a value that the last statement of a `try` sets, when there is no `finally` and the
+  `catch` leaves. The check leaves when `real` is outside, or it is an `if` that proves it inside and holds every
+  other use of `real` and of the values derived from it. A parameter as the first segment is the base and is fine
   (`path.join(dir, 'package.json')`). An entry of a directory listing is a single name, so it is
   fine when it is joined onto the directory that was listed
   (`readdirSync(dir).map((name) => path.join(dir, name))`, also `for (const name of
@@ -2485,7 +2488,10 @@ Handler>` instead, and call the predicate where the value arrives unparsed.
   that recovers from errors puts an error node in place of any expected child, and the rest of the tree looks normal.
   Exported functions are reported too: only a check in the function itself or in a same-file caller counts, an export
   or a mention at the top level of the file does not (a top-level mention counts only when the top level of the file
-  has a check). Not reported: `?.` access, text-only reads.
+  has a check). Not reported: `?.` access, text-only reads,
+  and a walk over a value whose declared type is not a parser node: a type of the project that declares its own
+  `children` and none of the parser's members (a plain `type: string` counts as one), or a type from a package other
+  than tree-sitter.
 - A positional element is tested before use in plain JavaScript (`nitpicker/no-unchecked-positional-element`,
   `.js`, `.mjs` and `.cjs` files without `@ts-check`). Reported: an element taken by position from an array that is a
   property of a parameter (`({ children: [first] }) => ...`, or a `map`/`flatMap`/`forEach`/`filter` callback

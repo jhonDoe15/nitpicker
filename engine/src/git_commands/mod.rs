@@ -30,19 +30,29 @@ const SEPARATORS: [&str; 5] = ["&", "&&", ";", "|", "||"];
 static SHELL_WORDS: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\d*[<>]+&?\s*\S+|&&|\|\||[;|&]|[^\s;|&<>]+").expect("regex"));
 static ASSIGNMENT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\w+=").expect("regex"));
-static HANDLES_GIT_VARIABLES: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(concat!(
-        r#"GIT_(DIR|INDEX_FILE|WORK_TREE|COMMON_DIR)\b|local-env-vars|["'`^/]GIT_["'`/)]"#,
-        r"|\b(?i:assert|clean|clear|remove|sanitize|scrub|strip|unset|without)\w*",
-        r"(?i:git_?env(ironment)?(_?(isolated|unset|variables|vars))?)\(",
-    ))
-    .expect("regex")
+static NAMES_GIT_VARIABLES: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"GIT_(DIR|INDEX_FILE|WORK_TREE|COMMON_DIR)\b|local-env-vars|["'`^/]GIT_["'`/)]"#).expect("regex")
 });
+const CLEANING: &str = concat!(
+    r"\b(?i:assert|clean|clear|remove|sanitize|scrub|strip|unset|without)\w*",
+    r"(?i:git_?env(ironment)?(_?(isolated|unset|variables|vars))?)",
+);
+static CLEANING_CALL: LazyLock<Regex> = LazyLock::new(|| Regex::new(&format!(r"{CLEANING}\(")).expect("regex"));
+static CLEANING_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(&format!("{CLEANING}$")).expect("regex"));
 
-/// Whether the text names the variables that tell git which repository to use, or names a function after
-/// cleaning or checking them, such as `scrub_git_env()`, so it is taken to handle them.
+/// Whether the text names the variables that tell git which repository to use.
+pub fn names_git_variables(text: &str) -> bool {
+    NAMES_GIT_VARIABLES.is_match(text)
+}
+
+/// Whether a function is named after cleaning or checking git's variables, such as `scrub_git_env`.
+pub fn is_cleaning_name(name: &str) -> bool {
+    CLEANING_NAME.is_match(name)
+}
+
+/// Whether the text names git's variables or calls a function named after cleaning them, so it is taken to handle them.
 pub fn handles_git_variables(text: &str) -> bool {
-    HANDLES_GIT_VARIABLES.is_match(text)
+    names_git_variables(text) || CLEANING_CALL.is_match(text)
 }
 
 /// Whether a program is git, by its name or its path.

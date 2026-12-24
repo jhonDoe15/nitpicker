@@ -4,7 +4,8 @@ import { resolveConstant, type SourceContext } from '../../analysis/constant-res
 import { staticText } from '../../child-heaps/child-calls.mts';
 import { calleeMethod, trackedBindings } from '../process-callees.mts';
 import { isGit, ofLine, ofList, type GitCommand } from './git-command.mts';
-import { movesWithInheritedEnvironment } from './git-options.mts';
+import { cleansEnvironment, cleansProcess } from './git-cleaning.mts';
+import { environmentOf, movesWithInheritedEnvironment } from './git-options.mts';
 
 const NODE_FILE_FORMS = new Set(['spawn', 'spawnSync', 'execFile', 'execFileSync']);
 const NODE_SHELL_FORMS = new Set(['exec', 'execSync']);
@@ -15,13 +16,6 @@ const TEST_CODE =
   /(?:^|\/)(?:__tests__|test|test-support|tests|e2e|testing)\/|\.(?:test|spec|e2e)\.[cm]?[jt]sx?$/u;
 const TEMPORARY_FOLDER =
   /\b(?:mkdtemp(?:Sync)?|tmpdir|temporaryDirectory|tempy|getTempDir|tmp-promise)\b/u;
-const HANDLES_GIT_VARIABLES =
-  /GIT_(?:DIR|INDEX_FILE|WORK_TREE|COMMON_DIR)\b|local-env-vars|["'`^/]GIT_["'`/)]/u;
-const CLEANING_VERBS = 'assert|clean|clear|remove|sanitize|scrub|strip|unset|without';
-const CLEANS_GIT_VARIABLES = new RegExp(
-  `\\b(?:${CLEANING_VERBS})\\w*git_?env(?:ironment)?(?:_?(?:isolated|unset|variables|vars))?\\(`,
-  'iu',
-);
 
 type Run = {
   readonly command: GitCommand;
@@ -107,17 +101,14 @@ export const rule: TSESLint.RuleModule<'inherited'> = {
   },
   create(context) {
     const { text } = context.sourceCode;
-    if (
-      !text.includes('git') ||
-      HANDLES_GIT_VARIABLES.test(text) ||
-      CLEANS_GIT_VARIABLES.test(text)
-    ) {
+    if (!text.includes('git')) {
       return {};
     }
     const relative = path.relative(context.cwd, context.filename).split(path.sep).join('/');
     if (!TEST_CODE.test(relative)) {
       return {};
     }
+    const leaks: TSESTree.CallExpression[] = [];
     const temporary = TEMPORARY_FOLDER.test(text);
     return trackedBindings('promisified-imports', (bindings) => ({
       CallExpression(node) {
@@ -128,8 +119,19 @@ export const rule: TSESLint.RuleModule<'inherited'> = {
         }
         const { verdict } = run.command;
         const changes = verdict === 'writes' || (verdict === 'unknown' && temporary);
-        if (changes && leaksEnvironment(context, run)) {
-          context.report({ node, messageId: 'inherited' });
+        if (
+          changes &&
+          leaksEnvironment(context, run) &&
+          !cleansEnvironment(context, node, environmentOf(resolveConstant(context, run.options)))
+        ) {
+          leaks.push(node);
+        }
+      },
+      'Program:exit'() {
+        if (leaks.length > 0 && !cleansProcess(context)) {
+          for (const node of leaks) {
+            context.report({ node, messageId: 'inherited' });
+          }
         }
       },
     }));

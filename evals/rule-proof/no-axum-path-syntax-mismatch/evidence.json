@@ -1,0 +1,205 @@
+{
+  "id": "no-axum-path-syntax-mismatch",
+  "comparedWith": "every other engine rule",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 12,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "tile-server-0-8",
+      "kind": "fix",
+      "total": 3,
+      "findings": [
+        {
+          "key": "6d93a29f4dc0",
+          "rule": "no-axum-path-syntax-mismatch",
+          "file": "crates/utiles/src/server/mod.rs",
+          "line": 149,
+          "message": "`:dataset` is the path syntax of another axum version: axum 0.8 panics on this form when the router is built. Write `{dataset}`.",
+          "verdict": "true"
+        },
+        {
+          "key": "71371d922375",
+          "rule": "no-axum-path-syntax-mismatch",
+          "file": "crates/utiles/src/server/mod.rs",
+          "line": 150,
+          "message": "`:dataset` is the path syntax of another axum version: axum 0.8 panics on this form when the router is built. Write `{dataset}`.",
+          "verdict": "true"
+        },
+        {
+          "key": "6c348bf775c6",
+          "rule": "no-axum-path-syntax-mismatch",
+          "file": "crates/utiles/src/server/mod.rs",
+          "line": 151,
+          "message": "`:dataset` is the path syntax of another axum version: axum 0.8 panics on this form when the router is built. Write `{dataset}`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "wildcard-0-8",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "6e2f81e0667c",
+          "rule": "no-axum-path-syntax-mismatch",
+          "file": "crates/wsrx/src/cli/serve.rs",
+          "line": 84,
+          "message": "`*key` is the path syntax of another axum version: axum 0.8 panics on this form when the router is built. Write `{*key}`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "metrics-0-8",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "877bd5a026a1",
+          "rule": "no-axum-path-syntax-mismatch",
+          "file": "hiqlite/src/server/proxy/mod.rs",
+          "line": 60,
+          "message": "`:raft_type` is the path syntax of another axum version: axum 0.8 panics on this form when the router is built. Write `{raft_type}`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "new-syntax-0-7",
+      "kind": "fix",
+      "total": 2,
+      "findings": [
+        {
+          "key": "cad75de28cef",
+          "rule": "no-axum-path-syntax-mismatch",
+          "file": "src/api/routes/rest.rs",
+          "line": 28,
+          "message": "`{function}` is the path syntax of another axum version: axum 0.7 reads this as plain text, so the route never matches a real value. Write `:function`.",
+          "verdict": "true"
+        },
+        {
+          "key": "6665a303816c",
+          "rule": "no-axum-path-syntax-mismatch",
+          "file": "src/api/routes/rest.rs",
+          "line": 30,
+          "message": "`{table}` is the path syntax of another axum version: axum 0.7 reads this as plain text, so the route never matches a real value. Write `:table`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "auth-api",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "856a389a1f19",
+          "rule": "no-axum-path-syntax-mismatch",
+          "file": "crates/api/src/plugins/oauth/mod.rs",
+          "line": 210,
+          "message": "`:provider` is the path syntax of another axum version: axum 0.8 panics on this form when the router is built. Write `{provider}`.",
+          "verdict": "true"
+        },
+        {
+          "key": "30e19baa9352",
+          "rule": "no-axum-path-syntax-mismatch",
+          "file": "crates/api/src/plugins/password_management/mod.rs",
+          "line": 387,
+          "message": "`:token` is the path syntax of another axum version: axum 0.8 panics on this form when the router is built. Write `{token}`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "node-example",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "20924e7c2ec9",
+          "rule": "no-axum-path-syntax-mismatch",
+          "file": "node/bft/examples/simple_node.rs",
+          "line": 512,
+          "message": "`:round` is the path syntax of another axum version: axum 0.8 panics on this form when the router is built. Write `{round}`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "config-server",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "ef3944cc3106",
+          "rule": "no-axum-path-syntax-mismatch",
+          "file": "crates/zino-cli/src/cli/serve.rs",
+          "line": 31,
+          "message": "`:file_name` is the path syntax of another axum version: axum 0.8 panics on this form when the router is built. Write `{file_name}`.",
+          "verdict": "true"
+        },
+        {
+          "key": "05b70780ff95",
+          "rule": "no-axum-path-syntax-mismatch",
+          "file": "crates/zino-cli/src/cli/serve.rs",
+          "line": 33,
+          "message": "`:path` is the path syntax of another axum version: axum 0.8 panics on this form when the router is built. Write `{path}`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

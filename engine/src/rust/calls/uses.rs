@@ -1,6 +1,6 @@
 use super::sites::{Site, binds};
 use super::values;
-use crate::context::calls::Use;
+use crate::context::calls::{Constant, Use};
 use crate::engine::source::{named_children, parent};
 use tree_sitter::Node;
 
@@ -49,7 +49,7 @@ fn passed(site: &Site, list: Node, child: Node) -> Use {
 }
 
 impl Walk {
-    fn check(&mut self, against: Option<String>) {
+    fn check(&mut self, against: Option<Constant>) {
         self.uses.push(Use::Check { against });
     }
 

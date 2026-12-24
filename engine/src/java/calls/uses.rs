@@ -1,6 +1,6 @@
 use super::sites::Site;
 use super::values::{self, listed};
-use crate::context::calls::{Catch, Use};
+use crate::context::calls::{Catch, Constant, Use};
 use crate::engine::source::{named_children, parent, walk};
 use crate::java::fields::Fields;
 use crate::java::types::model::Type;
@@ -69,7 +69,7 @@ fn passed(site: &Site, list: Node, child: Node) -> Use {
 }
 
 impl Walk {
-    fn check(&mut self, against: Option<String>) {
+    fn check(&mut self, against: Option<Constant>) {
         self.uses.push(Use::Check { against });
     }
 
@@ -189,16 +189,16 @@ impl Walk {
     }
 }
 
-fn substitute(site: &Site, value: Node) -> Option<String> {
+fn substitute(site: &Site, value: Node) -> Option<Constant> {
     let shown: String = text(site, value).split_whitespace().collect();
     let made =
         |kinds: &[&str]| kinds.iter().any(|kind| shown.starts_with(&format!("new{kind}<")) && shown.ends_with("()"));
     match shown.as_str() {
-        "List.of()" | "Set.of()" | "Collections.emptyList()" | "Collections.emptySet()" => Some("[]".to_string()),
-        "Map.of()" | "Collections.emptyMap()" => Some("{}".to_string()),
-        "Optional.empty()" => Some("Optional.empty".to_string()),
-        _ if made(&["ArrayList", "LinkedList", "HashSet"]) => Some("[]".to_string()),
-        _ if made(&["HashMap", "LinkedHashMap", "TreeMap"]) => Some("{}".to_string()),
+        "List.of()" | "Set.of()" | "Collections.emptyList()" | "Collections.emptySet()" => Some("[]".to_string().into()),
+        "Map.of()" | "Collections.emptyMap()" => Some("{}".to_string().into()),
+        "Optional.empty()" => Some("Optional.empty".to_string().into()),
+        _ if made(&["ArrayList", "LinkedList", "HashSet"]) => Some("[]".to_string().into()),
+        _ if made(&["HashMap", "LinkedHashMap", "TreeMap"]) => Some("{}".to_string().into()),
         _ => values::constant(site, value),
     }
 }

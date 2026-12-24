@@ -18,7 +18,7 @@ const PATH_OPTIONS = new Set([
 ]);
 const PATH_LIST_OPTIONS = new Set(['rootDirs', 'typeRoots']);
 const PATH_LISTS = ['files', 'include', 'exclude'];
-const CONFIG_DIRECTORY = `\${configDir}`;
+const CONFIG_DIRECTORY = /^\$\{configDir\}/iu;
 
 type Layer = { readonly config: Fields; readonly directory: string };
 
@@ -30,9 +30,13 @@ export function forOlderCompilers(transform: ConfigText): ConfigText {
   return (text, targetPath) => {
     const written = transform(text, targetPath);
     const config = fieldsOf(parseJson(written));
-    const accepted = withAcceptedOptions(config, targetPath, olderOptions);
+    const accepted = acceptedByOlderCompilers(config, targetPath);
     return accepted === config ? written : `${JSON.stringify(accepted, null, 2)}\n`;
   };
+}
+
+export function acceptedByOlderCompilers(config: Fields, configPath: string): Fields {
+  return withAcceptedOptions(config, configPath, olderOptions);
 }
 
 export function withoutRejectedOptions(config: Fields, configPath: string): Fields {
@@ -169,7 +173,7 @@ function flattened(config: Fields, inherited: readonly Layer[], accepted: Accept
 }
 
 function absolutePath(directory: string, value: unknown): unknown {
-  return typeof value === 'string' && !value.startsWith(CONFIG_DIRECTORY)
+  return typeof value === 'string' && !CONFIG_DIRECTORY.test(value)
     ? path.resolve(directory, value).replaceAll('\\', '/')
     : value;
 }

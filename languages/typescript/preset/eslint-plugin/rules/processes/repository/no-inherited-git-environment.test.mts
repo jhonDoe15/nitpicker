@@ -79,9 +79,6 @@ tester.run('no-inherited-git-environment', rule, {
       `${EXECA} await execa('git', ['init'], { cwd: dir, env: { LANG: 'C' }, extendEnv: false });`,
     ),
     valid(`${CP} delete process.env.GIT_DIR; execFileSync('git', ['init'], { cwd: dir });`),
-    valid(
-      `${CP} const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_'))); execFileSync('git', ['init'], { cwd: dir });`,
-    ),
     valid(`${CP} execFileSync('git', args, { cwd: dir });`),
     valid(
       `${CP} ${TMP} const git = (args) => execFileSync('git', args, { cwd: root });`,
@@ -193,5 +190,77 @@ tester.run('no-inherited-git-environment: which git commands write', rule, {
     invalid(`${CP} execFileSync('git', ['init'], { 'cwd': dir });`),
     invalid(`${CP} ${TMP} execFileSync('git', [command], { cwd: dir });`),
     invalid(`${SPAWN} spawnSync('git', ['init'], { cwd: dir });`),
+  ],
+});
+
+const INIT = "execFileSync('git', ['init'], { cwd: dir, env });";
+const PLAIN = "execFileSync('git', ['add', 'a'], { cwd: dir, env: { ...process.env } });";
+const SPREAD = 'const env = { ...process.env };';
+
+const cleanedCalls = [
+  `const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_'))); ${INIT}`,
+  `const env = { ...process.env, GIT_DIR: undefined, GIT_INDEX_FILE: undefined }; ${INIT}`,
+  "execFileSync('git', ['init'], { cwd: dir, env: { ...process.env, GIT_DIR: undefined } });",
+  "const options = { cwd: dir, env: { ...process.env, GIT_DIR: undefined } }; execFileSync('git', ['init'], options);",
+  `const unset = { GIT_DIR: undefined }; const env = { ...process.env, ...unset }; ${INIT}`,
+  `const unset = () => ({ GIT_DIR: undefined }); const env = { ...process.env, ...unset() }; ${INIT}`,
+  `${SPREAD} delete env.GIT_DIR; ${INIT}`,
+  `${SPREAD} env.GIT_DIR = undefined; ${INIT}`,
+  `${SPREAD} for (const name of ['GIT_DIR', 'GIT_INDEX_FILE']) { delete env[name]; } ${INIT}`,
+  `${SPREAD} Object.keys(env).forEach((name) => { if (name.startsWith('GIT_')) { Reflect.deleteProperty(env, name); } }); ${INIT}`,
+  `${SPREAD} Object.assign(env, { GIT_DIR: undefined }); ${INIT}`,
+  `function drop(all) { delete all.GIT_DIR; } ${SPREAD} drop(env); ${INIT}`,
+  "execSync('env -u GIT_DIR git init', { cwd: dir });",
+  "import { withoutGitEnv } from './h.js'; execFileSync('git', ['init'], { cwd: dir, env: { ...process.env, ...withoutGitEnv() } });",
+  `${SPREAD} for (const name of variables) { env[name] = undefined; } note('GIT_DIR'); ${INIT}`,
+];
+
+tester.run('no-inherited-git-environment: a call is judged by its own environment', rule, {
+  valid: [
+    ...cleanedCalls.map((code) => valid(`${CP} ${code}`)),
+    ...[
+      'delete process.env.GIT_DIR;',
+      "delete process.env['GIT_DIR'];",
+      "for (const name of ['GIT_DIR']) { delete process.env[name]; }",
+      "Reflect.deleteProperty(process.env, 'GIT_DIR');",
+      'const { env } = process; const all = process.env; delete all.GIT_DIR;',
+      "process.env = { ...process.env, GIT_DIR: '' };",
+      'process.env = withoutGitEnv(process.env);',
+      "for (const name of ['GIT_DIR']) { process.env[name] = ''; }",
+      'process.env.GIT_DIR = other;',
+      "Object.assign(process.env, { GIT_DIR: '' });",
+      'function drop(all) { delete all.GIT_DIR; } drop(process.env);',
+      "vi.stubEnv('GIT_DIR', undefined);",
+      "for (const name of ['GIT_DIR']) { vi.stubEnv(name, undefined); }",
+      'beforeAll(() => scrubGitEnvironment());',
+      'await tools.unset_git_env();',
+    ].map((code) => valid(`${CP} ${PLAIN} ${code}`)),
+  ],
+  invalid: [
+    ...cleanedCalls.map((code) => invalid(`${CP} ${code} ${PLAIN}`)),
+    ...[
+      '// GIT_DIR points elsewhere under a hook',
+      "it('works with GIT_DIR set', () => {});",
+      "delete process.env['PATH']; const name = 'GIT_DIR';",
+      "const PATH = 'PATH'; delete process.env[PATH]; const name = 'GIT_DIR';",
+      "process.env.PATH = 'GIT_DIR';",
+      "process.env = { ...process.env, HOME: '/h' }; note('GIT_DIR');",
+      "const saved = { ...process.env }; process.env = saved; note('GIT_DIR');",
+      "process.env[key] = value; note('GIT_DIR');",
+      "vi.stubEnv('PATH', 'GIT_DIR');",
+      "vi.stubEnv(); use('GIT_DIR');",
+      "Object.assign(process.env, { PATH: '' }); use('GIT_DIR');",
+      "use(process.env); note('GIT_DIR');",
+      "(() => note('GIT_DIR'))(process.env);",
+      "const held = withoutGitEnv(process.env); note('GIT_DIR');",
+      'delete held; delete held.GIT_DIR;',
+      'function withoutGitEnvironment() { return {}; }',
+    ].map((code) => invalid(`${CP} ${PLAIN} ${code}\n`)),
+    ...[
+      `${SPREAD} env.PATH = '/bin'; note('GIT_DIR'); ${INIT}`,
+      `${SPREAD} env[key] = '1'; note('GIT_DIR'); ${INIT}`,
+      `${SPREAD} commitAll(env); note('GIT_DIR'); ${INIT}`,
+      `const more = { ...more }; const env = { ...process.env, ...more, ...load() }; note('GIT_DIR'); ${INIT}`,
+    ].map((code) => invalid(`${CP} ${code}`)),
   ],
 });

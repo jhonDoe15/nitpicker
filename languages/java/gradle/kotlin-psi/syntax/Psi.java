@@ -1,12 +1,17 @@
 package nitpicker.kotlinpsi.syntax;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
+import org.jetbrains.kotlin.com.intellij.lang.ASTNode;
+import org.jetbrains.kotlin.com.intellij.openapi.util.TextRange;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
+import org.jetbrains.kotlin.lexer.KtTokens;
 import org.jetbrains.kotlin.psi.KtAnnotated;
 import org.jetbrains.kotlin.psi.KtAnnotationEntry;
 import org.jetbrains.kotlin.psi.KtAnnotationUseSiteTarget;
@@ -68,6 +73,32 @@ public final class Psi {
             && qualified.getSelectorExpression() == selector
         ? qualified.getReceiverExpression()
         : null;
+  }
+
+  public static TextRange significantRange(PsiElement element) {
+    ASTNode first = element.getNode().getFirstChildNode();
+    while (first != null && isBlank(first)) {
+      first = first.getTreeNext();
+    }
+    if (first == null) {
+      return element.getTextRange();
+    }
+    ASTNode last = element.getNode().getLastChildNode();
+    while (isBlank(last)) {
+      last = last.getTreePrev();
+    }
+    return new TextRange(first.getStartOffset(), last.getTextRange().getEndOffset());
+  }
+
+  private static boolean isBlank(ASTNode node) {
+    return KtTokens.WHITESPACES.contains(node.getElementType())
+        || KtTokens.COMMENTS.contains(node.getElementType());
+  }
+
+  public static List<PsiElement> childrenReversed(PsiElement element) {
+    List<PsiElement> children = new ArrayList<>(Arrays.asList(element.getChildren()));
+    Collections.reverse(children);
+    return children;
   }
 
   public static List<String> annotationNames(KtAnnotated annotated) {

@@ -1,0 +1,50 @@
+{
+  "6d93a29f4dc0": {
+    "verdict": "true",
+    "reason": "The workspace is on axum 0.8, where a segment that starts with a colon panics when the server starts. The fix commit writes {dataset}."
+  },
+  "71371d922375": {
+    "verdict": "true",
+    "reason": "The workspace is on axum 0.8, where a segment that starts with a colon panics when the server starts. The fix commit writes {dataset}."
+  },
+  "6c348bf775c6": {
+    "verdict": "true",
+    "reason": "The workspace is on axum 0.8, where a segment that starts with a colon panics when the server starts. The fix commit writes {dataset}."
+  },
+  "6e2f81e0667c": {
+    "verdict": "true",
+    "reason": "axum 0.8 panics on a segment that starts with an asterisk. The fix commit writes {*key}."
+  },
+  "877bd5a026a1": {
+    "verdict": "true",
+    "reason": "axum 0.8 panics on /metrics/:raft_type when the proxy starts. The fix commit writes {raft_type} and names the start-up panic."
+  },
+  "cad75de28cef": {
+    "verdict": "true",
+    "reason": "The manifest asks for axum 0.7, which takes the braces as plain text, so no real function or table name reaches the handler. The fix commit writes the colon form."
+  },
+  "6665a303816c": {
+    "verdict": "true",
+    "reason": "The manifest asks for axum 0.7, which takes the braces as plain text, so no real function or table name reaches the handler. The fix commit writes the colon form."
+  },
+  "856a389a1f19": {
+    "verdict": "true",
+    "reason": "The workspace asks for axum 0.8, so building the plugin's router panics on /callback/:provider."
+  },
+  "30e19baa9352": {
+    "verdict": "true",
+    "reason": "The workspace asks for axum 0.8, so building the plugin's router panics on /reset-password/:token."
+  },
+  "20924e7c2ec9": {
+    "verdict": "true",
+    "reason": "The workspace asks for axum 0.8 and the example builds this router with an axum Router, so it panics when the example starts."
+  },
+  "ef3944cc3106": {
+    "verdict": "true",
+    "reason": "The crate asks for axum 0.8 and hands these routes to an axum Router, so the command panics when it starts."
+  },
+  "05b70780ff95": {
+    "verdict": "true",
+    "reason": "The crate asks for axum 0.8 and hands these routes to an axum Router, so the command panics when it starts."
+  }
+}
