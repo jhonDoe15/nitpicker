@@ -1,4 +1,5 @@
 import { readTextInside } from '../discovery/repository-files.mts';
+import { cargoPackageName, readCargoManifest } from '../discovery/cargo/cargo-manifest.mts';
 import { readPyproject } from '../../configuration/project-checks/uv-workspace.mts';
 import { fieldOf } from '../../../shared/values/readers.mts';
 
@@ -50,6 +51,10 @@ function gradleName(directory: string): string[] {
   );
 }
 
+function crateName(directory: string): string[] {
+  return textName(cargoPackageName(readCargoManifest(directory)));
+}
+
 export function projectNames(directory: string): string[] {
   return [
     ...new Set([
@@ -57,6 +62,7 @@ export function projectNames(directory: string): string[] {
       ...pythonName(directory),
       ...mavenName(directory),
       ...gradleName(directory),
+      ...crateName(directory),
     ]),
   ];
 }

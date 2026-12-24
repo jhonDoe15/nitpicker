@@ -15,6 +15,7 @@ import {
   PRINTING_MODULE,
   TESTED_LOOKUP,
   UNFORMATTED,
+  UNWRAPPING_MAIN,
   WORKSPACE_FILES,
 } from './test-support/rust-fixtures.mts';
 import { loadLanguages } from '../../../../core/languages/language-table.mts';
@@ -26,6 +27,11 @@ const BASE_CHECKS = /^(?:clippy|rustc|rustfmt|build)\//u;
 
 function baseFindings(result: Awaited<ReturnType<typeof gate>>): string[] {
   return newFindings(result).filter((finding) => BASE_CHECKS.test(finding));
+}
+
+function memberFindings(result: Awaited<ReturnType<typeof gate>>, member: string): string[] {
+  expect(toolErrors(result, member)).toEqual([]);
+  return newFindings(result, member).filter((finding) => BASE_CHECKS.test(finding));
 }
 
 describe.skipIf(!rustE2eEnabled)('Rust preset end to end', () => {
@@ -53,6 +59,8 @@ describe.skipIf(!rustE2eEnabled)('Rust preset end to end', () => {
     commitBranch(members, 'printing', {
       'crates/core/src/lib.rs': `${WORKSPACE_FILES['crates/core/src/lib.rs'] ?? ''}pub mod greet;\n`,
       'crates/core/src/greet.rs': PRINTING_MODULE,
+      'crates/cli/src/main.rs': UNWRAPPING_MAIN,
+      'src/lib.rs': PANICKING_LOOKUP,
     });
   });
 
@@ -86,11 +94,15 @@ describe.skipIf(!rustE2eEnabled)('Rust preset end to end', () => {
     expect(baseFindings(result)).toEqual(['build/compile-error src/label.rs']);
   });
 
-  it("checks every member of a workspace and leaves a binary's own printing alone", async () => {
-    const result = await gate(members, 'printing');
+  it("reports a workspace member's finding under that member, past a lint it denies", async () => {
+    const result = await gate(members, 'printing', process.env);
 
     expect(await result.exitCode).toBe(1);
-    expect(toolErrors(result)).toEqual([]);
-    expect(baseFindings(result)).toEqual(['clippy/print_stdout crates/core/src/greet.rs']);
+    expect(memberFindings(result, 'crates/core')).toEqual([
+      'clippy/print_stdout src/greet.rs',
+      'clippy/unwrap_used src/greet.rs',
+    ]);
+    expect(memberFindings(result, 'crates/cli')).toEqual(['clippy/unwrap_used src/main.rs']);
+    expect(memberFindings(result, '_root')).toEqual(['clippy/unwrap_used src/lib.rs']);
   });
 });

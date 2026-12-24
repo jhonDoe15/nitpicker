@@ -53,6 +53,7 @@ export function pythonWorkspace(
   const members = workspaceMembers(uvPatterns(workspace), pythonDirectories);
   return {
     declared: true,
+    presets: ['python'],
     members: [...own, ...members.map((directory) => ({ path: directory, origin: UV_ORIGIN }))],
   };
 }

@@ -24,6 +24,7 @@ import { withPreparedDependencies } from './snapshots/dependencies.mts';
 import { type AnalyzerRun, analyzerRunOptions, runAnalyzers } from '../execution/run-analyzers.mts';
 import type { ComparisonRun } from './base-red/compare-analyzers.mts';
 import { carried, planOf, runnableOf, stopsEarly, unlessSkipped } from './snapshots/skips.mts';
+import { baselineOf, runWithoutProject } from './snapshots/new-project/new-project.mts';
 import type { CaptureHead } from './snapshots/run-types.mts';
 import type { Checkpoints } from '../execution/tasks.mts';
 import type {
@@ -248,6 +249,11 @@ function runBaseAnalyzers(
 function runBaseSide(context: RunContext): Promise<ComparisonRun> {
   const { settings, comparison, layout, roots, baseSetup } = context;
   const analyzers = quickScoped(settings, layout, listOf(baseSetup.analyzers));
+  if (baselineOf(roots.baseProjectRoot) === undefined) {
+    return unlessSkipped(analyzers, context.skipPlan, (runnable) =>
+      Promise.resolve(runWithoutProject(runnable)),
+    );
+  }
   if (settings.cacheStore === undefined) {
     return runBaseAnalyzers(context, analyzers);
   }
