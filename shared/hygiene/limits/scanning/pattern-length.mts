@@ -37,7 +37,7 @@ const QUANTIFIER = new RegExp(`^${QUANTIFIER_SOURCE}$`, 'u');
 const LOOKAROUND = /^\(\?(?:=|!|<=|<!)/u;
 const ZERO_WIDTH = /^(?:[$^]|\\[bBAzZ]|\(\?[imsuxUaLd-]+\))$/u;
 const START = /^(?:\^|\\A)/u;
-const END = /(?:[^\\]|^)\$$|\\[zZ]$/u;
+const END = /(?<!\\)(?:\\\\)*(?:\$|\\[zZ])$/u;
 
 const SPACED_FLAG = /\(\?[imsuUaLd]*x[imsuxUaLd]*[-:)]/u;
 

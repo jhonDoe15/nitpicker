@@ -36,6 +36,17 @@ describe('the length a pattern allows', () => {
     expect(patternLength(pattern)).toEqual({ min, max });
   });
 
+  it('reads an end anchor that follows an escaped backslash', () => {
+    expect(patternLength(String.raw`^C:\\$|^/$`)).toEqual({ min: 1, max: 3 });
+  });
+
+  it.each([String.raw`^a\$`, String.raw`^a\\z`, String.raw`^a\$|^b$`])(
+    'reads the escaped end of %s as a character, not as an anchor',
+    (pattern) => {
+      expect(patternLength(pattern)).toBeUndefined();
+    },
+  );
+
   it('anchors both ends of every branch where the whole value must match', () => {
     expect(patternLength('a|bcd', { implicitAnchors: true })).toEqual({ min: 1, max: 3 });
   });
