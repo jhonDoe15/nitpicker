@@ -23,6 +23,7 @@ export const GOOGLE_CHECKS = [
   '<module name="Checker">',
   '<module name="TreeWalker">',
   '<module name="MethodName"><property name="format" value="^[a-z]+$"/></module>',
+  '<module name="IllegalTokenText"><property name="format" value="x"/></module>',
   '<module name="GoogleNonConstantFieldName"/>',
   '<module name="TodoComment"><property name="id" value="TodoFormat"/></module>',
   '</module>',

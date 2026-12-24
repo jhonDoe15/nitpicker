@@ -74,12 +74,11 @@ async function layerOptions(
 }
 
 async function projectOptions(prettier: OptionsReader, file: string): Promise<Prettier.Options> {
-  const options = (await prettier.resolveConfig(file, { editorconfig: true })) ?? {};
-  const { plugins = [] } = options;
-  if (plugins.length > 0) {
-    await prettier.getSupportInfo({ plugins });
+  const options = await prettier.resolveConfig(file, { editorconfig: true });
+  if (options?.plugins !== undefined) {
+    await prettier.getSupportInfo({ plugins: options.plugins });
   }
-  return options;
+  return { ...options };
 }
 
 function conventionOptions(
