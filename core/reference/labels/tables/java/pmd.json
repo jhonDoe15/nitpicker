@@ -164,6 +164,7 @@
   "pmd/MutationIgnoreMarker": ["tests"],
   "pmd/NegatedOperands": ["simplification"],
   "pmd/NegativeWaitInTest": ["tests"],
+  "pmd/NestedTernary": ["maintainability"],
   "pmd/NetworkInTest": ["tests"],
   "pmd/NonExhaustiveSwitch": ["bug"],
   "pmd/NonStaticInitializer": ["maintainability"],

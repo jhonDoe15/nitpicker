@@ -3834,6 +3834,20 @@ return (
       </property>
     </properties>
   </rule>
+  <rule name="NestedTernary" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+        message="Do not nest ternaries. Use early returns, a switch expression, or one variable per branch.">
+    <priority>3</priority>
+    <properties>
+      <property name="xpath">
+        <value><![CDATA[
+//ConditionalExpression
+  [not(ancestor::*[not(self::CastExpression)][1][self::ConditionalExpression])]
+  [*[self::ConditionalExpression] or .//CastExpression[ancestor::*[not(self::CastExpression)][1]
+       [self::ConditionalExpression]]/ConditionalExpression]
+]]></value>
+      </property>
+    </properties>
+  </rule>
   <rule name="NewlineOnlyLineSplit" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
         message="This splits text read from a file on &quot;\n&quot; only, so every line of a CRLF file keeps a trailing carriage return, comparisons and regular expressions are off, and text that uses a lone carriage return is not split at all. Split on every line terminator with split(&quot;\\R&quot;) or lines(), or read it line by line with a BufferedReader. Text the program generated itself is fine.">
     <priority>3</priority>
