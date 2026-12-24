@@ -10,9 +10,11 @@ import {
   supportsRedirect,
 } from './api-redirect.mts';
 
-function resolvedTypeScript(resolve: (id: string) => string): string | undefined {
+type Resolve = (id: string, packageRoot: string) => string;
+
+function resolvedTypeScript(resolve: Resolve, packageRoot: string): string | undefined {
   try {
-    return resolve('typescript');
+    return resolve('typescript', packageRoot);
   } catch (error) {
     if (errorCode(error) === 'MODULE_NOT_FOUND') {
       return undefined;
@@ -37,8 +39,7 @@ export type SelectedTypeScriptApi = { file: string; bundled: boolean };
 
 const BUNDLED_API = 'typescript-js-api';
 
-function ownResolve(id: string): string {
-  const packageRoot = path.resolve(import.meta.dirname, '../../..');
+function ownResolve(id: string, packageRoot: string): string {
   const shipped = id === BUNDLED_API ? shippedCompilerManifest(id, packageRoot) : undefined;
   return shipped === undefined
     ? createRequire(import.meta.url).resolve(id)
@@ -46,16 +47,17 @@ function ownResolve(id: string): string {
 }
 
 export function selectTypeScriptApi(
-  resolve: (id: string) => string = ownResolve,
+  resolve: Resolve = ownResolve,
   installedRoot: string | undefined = installedTypeScriptRoot(),
+  packageRoot: string = path.resolve(import.meta.dirname, '../../..'),
 ): SelectedTypeScriptApi {
-  const resolved = resolvedTypeScript(resolve);
+  const resolved = resolvedTypeScript(resolve, packageRoot);
   return resolved !== undefined &&
     (supportsRedirect() ? drivesApi(resolved) : hasJavaScriptApi(resolved)) &&
     installedRoot !== undefined &&
     packageHasJavaScriptApi(installedRoot)
     ? { file: resolved, bundled: false }
-    : { file: resolve(BUNDLED_API), bundled: true };
+    : { file: resolve(BUNDLED_API, packageRoot), bundled: true };
 }
 
 export function redirectToBundledTypeScriptApi(

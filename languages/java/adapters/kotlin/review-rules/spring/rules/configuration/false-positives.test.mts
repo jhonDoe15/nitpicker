@@ -139,6 +139,7 @@ describe('SpringProxySelfCall in Kotlin with overloads of one arity', () => {
     ['"a"', 'Boolean', 'String'],
     ['1', 'String', 'Long'],
     ['id', 'Boolean', 'String'],
+    ['"a"', 'Boolean', 'CharSequence'],
   ])('reports %s when the annotated overload can take it', (argument, plain, annotated) => {
     expect(reported(argument, plain, annotated)).toEqual([11]);
   });

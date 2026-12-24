@@ -104,14 +104,8 @@ function contains(range: Span, offset: number): boolean {
   return range.start <= offset && offset < range.end;
 }
 
-function innermost<T extends { range: Span }>(candidates: T[], offset: number): T | undefined {
-  return candidates
-    .filter(({ range }) => contains(range, offset))
-    .reduce<T | undefined>(
-      (best, candidate) =>
-        best === undefined || candidate.range.start > best.range.start ? candidate : best,
-      undefined,
-    );
+function innermost<T extends { range: Span }>(inSourceOrder: T[], offset: number): T | undefined {
+  return inSourceOrder.findLast(({ range }) => contains(range, offset));
 }
 
 function symbolFinder(scanned: TestScanned, suites: Suite[]): (offset: number) => string {

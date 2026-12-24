@@ -133,8 +133,11 @@ function accepts(argument: string | undefined, parameter: string | undefined): b
   ) {
     return true;
   }
+  return argument === parameter || widens(argument, parameter);
+}
+
+function widens(argument: string, parameter: string): boolean {
   return (
-    argument === parameter ||
     (NUMBERS.has(argument) && NUMBERS.has(parameter)) ||
     (argument === STRING && parameter === 'CharSequence')
   );

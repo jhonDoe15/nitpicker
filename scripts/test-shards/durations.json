@@ -175,7 +175,7 @@
   "core/projects/run/execution/shared-head.test.mts": 2,
   "core/projects/run/execution/workers/worker-pool.test.mts": 2,
   "core/projects/run/integration/execution/parallel.integration.test.mts": 26,
-  "core/projects/run/integration/execution/shared-base.test.mts": 20,
+  "core/projects/run/integration/execution/shared-base.integration.test.mts": 20,
   "core/projects/run/integration/execution/shared-head.test.mts": 6,
   "core/projects/run/integration/kinds/lockfiles.test.mts": 13,
   "core/projects/run/integration/kinds/workspace-kinds.test.mts": 26,

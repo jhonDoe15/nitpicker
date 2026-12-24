@@ -20,7 +20,7 @@ export type Case = {
   readonly kind: Kind;
   readonly repo: string;
   readonly commit: string;
-  readonly fixed: string | undefined;
+  readonly fixed: string;
   readonly base: string | undefined;
   readonly files: readonly string[];
   readonly at: readonly Spot[];
@@ -103,11 +103,10 @@ function inside(file: string, what: string): string {
 
 function spotOf(value: unknown, what: string): Spot {
   const [first, last] = listOf(fieldOf(value, 'lines')).map(Number);
-  required(
-    first !== undefined && last !== undefined && first >= 1 && last >= first,
-    `${what}: at.lines`,
-  );
-  return { file: inside(textOf(fieldOf(value, 'file')), what), lines: [first ?? 0, last ?? 0] };
+  if (first === undefined || last === undefined || !(first >= 1 && last >= first)) {
+    throw new Error(`${what}: at.lines`);
+  }
+  return { file: inside(textOf(fieldOf(value, 'file')), what), lines: [first, last] };
 }
 
 function jarOf(value: unknown, what: string): Jar {
@@ -149,12 +148,9 @@ function commitIn(value: unknown, key: string, what: string): string | undefined
   return commit;
 }
 
-function requireKind(one: Case, what: string): void {
+function requireKind(one: Case, fixed: string | undefined, what: string): void {
   required(one.kind === 'sample' || one.at.length > 0, `${what}: a ${one.kind} case needs at`);
-  required(
-    one.kind !== 'fix' || one.fixed !== undefined,
-    `${what}: a fix case needs the fixed commit`,
-  );
+  required(one.kind !== 'fix' || fixed !== undefined, `${what}: a fix case needs the fixed commit`);
   required(one.kind !== 'seeded' || one.patch !== undefined, `${what}: a seeded case needs patch`);
 }
 
@@ -166,12 +162,16 @@ function caseOf(value: unknown): Case {
   const name = textOf(fieldOf(value, 'name'));
   const what = `case ${name}`;
   const patch = fieldOf(value, 'patch');
+  const kind = oneOf(KINDS, fieldOf(value, 'kind'), `${what}: kind`);
+  const repo = textOf(fieldOf(value, 'repo'));
+  const commit = commitIn(value, 'commit', what) ?? '';
+  const fixed = commitIn(value, 'fixed', what);
   const one: Case = {
     name,
-    kind: oneOf(KINDS, fieldOf(value, 'kind'), `${what}: kind`),
-    repo: textOf(fieldOf(value, 'repo')),
-    commit: commitIn(value, 'commit', what) ?? '',
-    fixed: commitIn(value, 'fixed', what),
+    kind,
+    repo,
+    commit,
+    fixed: fixed ?? commit,
     base: commitIn(value, 'base', what),
     files: textsOf(fieldOf(value, 'files')).map((file) => inside(file, what)),
     at: listOf(fieldOf(value, 'at')).map((spot) => spotOf(spot, what)),
@@ -187,7 +187,7 @@ function caseOf(value: unknown): Case {
   required(/^(?:https|file):\/\//u.test(one.repo), `${what}: repo must be an https URL`);
   required(one.commit !== '', `${what}: commit must be 40 hex digits`);
   required(one.files.length > 0, `${what}: files is empty`);
-  requireKind(one, what);
+  requireKind(one, fixed, what);
   return one;
 }
 
