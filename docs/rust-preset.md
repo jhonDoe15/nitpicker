@@ -133,14 +133,16 @@ The three rules the other presets have run on the crate's module graph: `feature
 feature and a `shared` folder is shared; `layout.featureRoots` and `layout.sharedRoots` change
 both. Top-level modules of a crate are not features by default.
 
-- `a.rs` and `a/mod.rs` are the same module, so `features/billing.rs` is the `billing` feature.
+- `a.rs` and `a/mod.rs` are the same module, so `features/billing.rs` is the `billing` feature when
+  `features/billing/` holds its modules. A single file directly in `features` is not a feature, as
+  in the other presets, and neither is the `src` folder of a crate. Generated files are left out.
 - A feature is used through its root module (`src/lib.rs` when the feature is a crate) or a module
   directly under it. Anything deeper is internal.
 - The graph has one edge per `use`, `pub use` and written path (`crate::`, `self::`, `super::`, a
   child module, an imported name or a workspace crate reached by a path dependency). Re-exports are
   not followed.
 - Test code adds no edge. A path the module tree cannot place adds none, and neither does a path
-  inside a macro call.
+  inside a macro call, a module a macro declares, or a path reached only through a glob import.
 - A source-only run has them too. Without the engine they do not run.
 
 ## Format check
@@ -371,8 +373,9 @@ the build.
 The preset reads `thresholds` (`fileLines`, `testFileLines`, `lineLength`, `folderFiles`,
 `crapLimit`, `unitTestSeconds`, `integrationTestSeconds`), `exclude`, `exceptions`,
 `legacyInventory`, `disable` and `analyzerTimeoutMinutes`. It has no
-`tools` entries and no `rust` settings yet. The TypeScript layout keys (`layout`, `react`, `i18n`)
-are an error with `"preset": "rust"`.
+`tools` entries and no `rust` settings yet. Of `layout` it takes only `sharedRoots` and
+`featureRoots`, for the [feature boundary rules](#feature-boundaries). Its other keys, `react` and
+`i18n` are errors with `"preset": "rust"`.
 
 ## Remaining slices
 

@@ -40,6 +40,21 @@ describe('rustBoundaryFindings', () => {
     ]);
   });
 
+  it('counts neither a single file in a features folder nor a crate source folder', () => {
+    const helper = 'src/features/error.rs';
+    const flags = 'crates/features/src/parse/flags.rs';
+    const sources = [...SOURCES, ...[helper, flags].map((path) => ({ ...SOURCES[0]!, path }))];
+    const imports = [edge(helper, BILLING), edge(BILLING, helper), edge(ORDERS, flags)];
+    expect(rustBoundaryFindings({ imports }, sources, {})).toEqual([]);
+  });
+
+  it('leaves generated files out', () => {
+    const sources = SOURCES.map((source) =>
+      source.path === SHARED ? { ...source, text: '// @generated\n' } : source,
+    );
+    expect(rustBoundaryFindings({ imports: [edge(SHARED, ORDERS)] }, sources, {})).toEqual([]);
+  });
+
   it('follows the configured feature roots', () => {
     const imports = [edge(SHARED, ORDERS)];
     expect(found(imports, { layout: { featureRoots: [] } })).toEqual([]);

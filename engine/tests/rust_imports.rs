@@ -5,10 +5,14 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 static RUNS: AtomicUsize = AtomicUsize::new(0);
 
 fn imports(edition: &str, files: &[(&str, &str)]) -> Vec<String> {
+    imports_with(edition, "", &["src"], files)
+}
+
+fn imports_with(edition: &str, dependencies: &str, roots: &[&str], files: &[(&str, &str)]) -> Vec<String> {
     let run = RUNS.fetch_add(1, Ordering::Relaxed);
     let project = std::env::temp_dir().join(format!("nitpicker-engine-rust-imports-{}-{run}", std::process::id()));
     let manifest = format!(
-        "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nedition = \"{edition}\"\n[dependencies]\nserde = \"1\"\n"
+        "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nedition = \"{edition}\"\n[dependencies]\nserde = \"1\"\n{dependencies}\n"
     );
     for (file, text) in files.iter().chain(&[("Cargo.toml", manifest.as_str())]) {
         let path = project.join(file);
@@ -16,7 +20,7 @@ fn imports(edition: &str, files: &[(&str, &str)]) -> Vec<String> {
         std::fs::write(path, text).expect("source");
     }
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
-    let out = command.current_dir(&project).args(["rust", "--imports", "src"]).output().expect("engine runs");
+    let out = command.current_dir(&project).args(["rust", "--imports"]).args(roots).output().expect("engine runs");
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
     let report: Value = serde_json::from_slice(&out.stdout).expect("json");
     std::fs::remove_dir_all(&project).expect("clean up");
@@ -72,6 +76,8 @@ fn adds_no_edge_for_tests_unknown_paths_or_other_crates() {
         "#[cfg(test)]\nmod tests { use crate::a::Row; }\n",
         "#[test]\nfn t() { crate::a::deep::load(); }\n",
         "#[cfg(test)]\nuse crate::a::Row;\n",
+        "mod tests { #![cfg(test)] use crate::a::Row; }\n",
+        "#![cfg(test)]\nuse crate::a::Row;\n",
         "use crate::a::gone::Row;\n",
         "use serde::de::Deserialize;\n",
         "fn f() { std::fs::read(\"a\"); Vec::<u8>::new(); }\n",
@@ -79,6 +85,32 @@ fn adds_no_edge_for_tests_unknown_paths_or_other_crates() {
     for text in silent {
         assert_eq!(with_b(text), Vec::<String>::new(), "{text}");
     }
+}
+
+#[test]
+fn marks_only_a_public_glob_of_a_module_as_passing_the_module_on() {
+    assert_eq!(with_b("pub use crate::a::deep::*;\n"), ["b.rs -> a/deep.rs * (pub)"]);
+    assert_eq!(with_b("pub use crate::a::deep::Row::*;\n"), ["b.rs -> a/deep.rs Row (pub)"]);
+    assert_eq!(with_b("pub(self) use crate::a::deep::*;\n"), ["b.rs -> a/deep.rs *"]);
+}
+
+#[test]
+fn keeps_the_edge_to_a_module_whose_names_a_macro_may_declare() {
+    let files = [("src/lib.rs", "mod a;\nmod b;\n"), ("src/a.rs", "lazy_static! {}\n"), ("src/b.rs", "use crate::a::TABLE;\n")];
+    assert_eq!(imports("2021", &files), ["b.rs -> a.rs TABLE"]);
+}
+
+#[test]
+fn follows_a_path_dependency_of_the_workspace() {
+    let files = [
+        ("src/lib.rs", "use other::inner::Row;\n"),
+        ("other/Cargo.toml", "[package]\nname = \"other\"\nversion = \"0.1.0\"\n"),
+        ("other/src/lib.rs", "pub mod inner;\n"),
+        ("other/src/inner.rs", "pub struct Row;\n"),
+    ];
+    assert_eq!(imports_with("2021", "other = { path = \"other\" }", &["src", "other/src"], &files), [
+        "lib.rs -> other/src/inner.rs Row"
+    ]);
 }
 
 #[test]

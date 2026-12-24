@@ -12,6 +12,7 @@ import {
 } from './test-support/rust-e2e-support.mts';
 import {
   CRATE_FILES,
+  FEATURE_CHANGE,
   PANICKING_LOOKUP,
   SOURCE_ONLY_CRATE_FILES,
   TESTED_LOOKUP,
@@ -29,6 +30,7 @@ const PATH_WITHOUT_CARGO = (process.env['PATH'] ?? '')
   .join(path.delimiter);
 const CARGO_CHECKS = /^(?:clippy|rustc|rustfmt|build)\//u;
 const FILE_LIMITS = /^structure\//u;
+const BOUNDARIES = /^coupling\//u;
 const SKIPPED = '/build-skipped: ';
 const SKIPPED_PARTS = ['mutation', 'rust', 'rust-dependencies', 'rust-tests'];
 const WIDE_CHANGE = {
@@ -63,6 +65,7 @@ describe.skipIf(!rustE2eEnabled)('Rust preset source-only runs', () => {
     sourceOnly = rustRepository(workspace, SOURCE_ONLY_CRATE_FILES);
     commitBranch(sourceOnly, 'wide', WIDE_CHANGE);
     commitBranch(sourceOnly, 'green', GREEN_CHANGE);
+    commitBranch(sourceOnly, 'features', FEATURE_CHANGE);
     full = rustRepository(workspace, CRATE_FILES);
     commitBranch(full, 'wide', WIDE_CHANGE);
   });
@@ -96,6 +99,20 @@ describe.skipIf(!rustE2eEnabled)('Rust preset source-only runs', () => {
     expect(toolErrors(result)).toEqual([]);
     expect(newFindings(result)).toEqual([]);
     expect(skippedParts(result)).toEqual(SKIPPED_PARTS);
+  });
+
+  it('reports the feature boundaries a change breaks, without cargo', async () => {
+    vi.stubEnv('PATH', PATH_WITHOUT_CARGO);
+
+    const result = await gate(sourceOnly, 'features');
+
+    expect(toolErrors(result)).toEqual([]);
+    expect(matching(result, BOUNDARIES).toSorted()).toEqual([
+      'coupling/feature-cycle src/features/billing/rates.rs',
+      'coupling/feature-cycle src/features/orders/mod.rs',
+      'coupling/feature-internal-import src/features/orders/mod.rs',
+      'coupling/shared-imports-feature src/shared/money.rs',
+    ]);
   });
 
   it('runs the cargo steps too on the same change with cargo and no "build" in "disable"', async () => {

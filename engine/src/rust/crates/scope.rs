@@ -26,6 +26,8 @@ pub struct Scope {
     pub globs: Vec<Vec<String>>,
     /// Every path a `use` in the scope names, `as _` ones and repeated names included.
     pub used: Vec<Used>,
+    /// Whether the scope holds what may declare names that are not read: a macro call or a foreign block.
+    pub open: bool,
 }
 
 pub struct Used {
@@ -40,6 +42,10 @@ pub fn of(file: &SourceFile, holder: Node) -> Scope {
         match item.kind() {
             "use_declaration" => uses(&tokens(file.text_of(item)), &mut scope),
             "extern_crate_declaration" => extern_crate(&tokens(file.text_of(item)), &mut scope),
+            "macro_invocation" | "foreign_mod_item" => scope.open = true,
+            "expression_statement" if item.named_child(0).is_some_and(|inner| inner.kind() == "macro_invocation") => {
+                scope.open = true
+            }
             kind if ITEMS.contains(&kind) => {
                 if let Some(name) = item.child_by_field_name("name") {
                     scope.items.insert(plain(file.text_of(name)));

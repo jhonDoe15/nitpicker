@@ -62,13 +62,9 @@ pub fn module_name(file: &Path) -> Option<String> {
 /// How many lookups deep a resolution may go before it gives up as unknown: re-exports of re-exports, globs of globs.
 const DEPTH: usize = 32;
 
-pub(in crate::rust) fn normal_path(path: &Path) -> PathBuf {
-    normal(path)
-}
-
 /// The absolute form of a path with `.` and `..` taken out by their text, so the same file has one key however
 /// it was reached (`#[path = "../x.rs"]`, a relative run root).
-fn normal(path: &Path) -> PathBuf {
+pub(in crate::rust) fn normal(path: &Path) -> PathBuf {
     let absolute = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
     let mut clean = PathBuf::new();
     for part in absolute.components() {

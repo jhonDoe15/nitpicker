@@ -140,7 +140,7 @@ fn imports(files: &[(String, String)]) -> Vec<serde_json::Value> {
     let paths: Vec<PathBuf> = files.iter().map(|(path, _)| PathBuf::from(path)).collect();
     let tests = super::test_modules::TestModules::of(&paths);
     let shown: std::collections::HashMap<PathBuf, &str> =
-        files.iter().map(|(path, shown)| (super::crates::normal_path(std::path::Path::new(path)), shown.as_str())).collect();
+        files.iter().map(|(path, shown)| (super::crates::normal(std::path::Path::new(path)), shown.as_str())).collect();
     let found = each(files, "rust", |file, from| {
         let path = std::path::Path::new(&file.path);
         let used = if tests.holds(path) { Vec::new() } else { super::crates::Model::of(file).imports() };

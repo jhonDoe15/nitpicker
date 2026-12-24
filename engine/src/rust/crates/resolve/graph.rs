@@ -6,11 +6,13 @@ use super::{CRATE, EXTERN, FIRST_EDITION, GLOB_IMPORT, Home, Lookup, Model, Posi
 use crate::engine::source::{named_children, parent};
 use crate::rust::crates::DEPTH;
 use crate::rust::crates::scope;
+use crate::rust::structure::inner_test;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 use tree_sitter::Node;
 
 const GLOB: &str = "*";
+const PUBLIC: &[&str] = &["pub", "pub(crate)"];
 const PATHS: &[&str] = &["scoped_identifier", "scoped_type_identifier"];
 
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
@@ -27,7 +29,8 @@ impl<'f> Model<'f> {
         let mut found = BTreeSet::new();
         let mut pending = vec![self.file.tree.root_node()];
         while let Some(node) = pending.pop() {
-            if crate::rust::is_test(&crate::rust::attributes(self.file, node)) {
+            let holds_items = matches!(node.kind(), "source_file" | "declaration_list");
+            if crate::rust::is_test(&crate::rust::attributes(self.file, node)) || holds_items && inner_test(self.file, node) {
                 continue;
             }
             match node.kind() {
@@ -45,28 +48,33 @@ impl<'f> Model<'f> {
     }
 
     fn used(&self, declaration: Node<'f>, found: &mut BTreeSet<Import>) {
-        let reexport = named_children(declaration).iter().any(|child| child.kind() == "visibility_modifier");
+        let reexport = named_children(declaration)
+            .iter()
+            .any(|child| child.kind() == "visibility_modifier" && PUBLIC.contains(&self.file.text_of(*child)));
         for used in scope::used(self.file.text_of(declaration)) {
-            let Some(to) = self.module_file(declaration, &used.path, true) else { continue };
-            let name = if used.glob { GLOB.to_string() } else { used.path.last().cloned().unwrap_or_default() };
+            let Some((to, whole)) = self.module_file(declaration, &used.path, true) else { continue };
+            let name = if used.glob && whole { GLOB.to_string() } else { used.path.last().cloned().unwrap_or_default() };
             found.insert(Import { to, name, reexport });
         }
     }
 
     fn written_path(&self, node: Node<'f>, found: &mut BTreeSet<Import>) {
         let Some(path) = segments(self.file.text_of(node)) else { return };
-        let Some(to) = self.module_file(node, &path, false) else { return };
+        let Some((to, _)) = self.module_file(node, &path, false) else { return };
         let name = path.last().cloned().unwrap_or_default();
         found.insert(Import { to, name, reexport: false });
     }
 
-    /// The file of the deepest module a path walks through, when the module tree places all of it.
-    fn module_file(&self, node: Node<'f>, path: &[String], in_use: bool) -> Option<PathBuf> {
+    /// The file of the deepest module a path walks through, when the module tree places all of it, and whether the
+    /// whole path names modules.
+    fn module_file(&self, node: Node<'f>, path: &[String], in_use: bool) -> Option<(PathBuf, bool)> {
         let here = Position::Lexical(holder(node)?);
         let (home, mut module, rest) = self.start(&here, path, in_use, 0)?;
         let tree = home.package.crates.get(home.root)?;
+        let mut whole = true;
         while !module.is_empty() && tree.module(&module).is_none() {
             module.pop();
+            whole = false;
         }
         for segment in rest {
             module.push(segment.clone());
@@ -74,15 +82,17 @@ impl<'f> Model<'f> {
                 continue;
             }
             module.pop();
+            whole = false;
             let holds = tree.module(&module).is_some_and(|outer| {
-                outer.scope.items.contains(&segment) || outer.scope.imports.contains_key(&segment) || !outer.scope.globs.is_empty()
+                let scope = &outer.scope;
+                scope.items.contains(&segment) || scope.imports.contains_key(&segment) || !scope.globs.is_empty() || scope.open
             });
             if !holds {
                 return None;
             }
             break;
         }
-        tree.module(&module).map(|reached| reached.file.clone())
+        tree.module(&module).map(|reached| (reached.file.clone(), whole))
     }
 
     /// Where the first segments of a path lead, as written: a crate of the workspace, a module path in it, and the

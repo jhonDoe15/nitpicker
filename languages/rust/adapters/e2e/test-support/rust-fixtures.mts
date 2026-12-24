@@ -143,6 +143,19 @@ export const SOURCE_ONLY_CRATE_FILES: Readonly<Record<string, string>> = {
   'nitpicker.config.json': `${JSON.stringify({ preset: 'rust', disable: ['build'] })}\n`,
 };
 
+export const FEATURE_CHANGE: Readonly<Record<string, string>> = {
+  'src/lib.rs': 'pub mod features;\npub mod lookup;\npub mod price;\npub mod shared;\n',
+  'src/features/mod.rs': 'pub mod billing;\npub mod orders;\n',
+  'src/features/billing/mod.rs': 'pub mod rates;\npub mod store;\n',
+  'src/features/billing/store/mod.rs': 'pub mod rows;\n',
+  'src/features/billing/store/rows.rs': 'pub fn load() {}\n',
+  'src/features/billing/rates.rs': 'pub fn charge() {\n    crate::features::orders::place();\n}\n',
+  'src/features/orders/mod.rs':
+    'use crate::features::billing::store::rows;\n\npub fn place() {\n    rows::load();\n}\n',
+  'src/shared/mod.rs': 'pub mod money;\n',
+  'src/shared/money.rs': 'pub use crate::features::orders::place;\n',
+};
+
 export const WIDE_FEES = `/// The price with every fee added, in cents.
 #[must_use]
 pub fn with_fees(cents: u64) -> u64 {
