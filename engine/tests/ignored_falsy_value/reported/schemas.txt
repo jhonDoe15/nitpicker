@@ -1,0 +1,114 @@
+=== a required number may be zero and a required flag may be false
+--- src/product.model.js
+const { Schema, model } = require('mongoose');
+const product = new Schema({
+  name: { type: String, required: true },
+  fee: { type: Number, required: true },
+  visible: { type: Boolean, required: true },
+});
+module.exports = model('Product', product);
+--- src/products.js
+const Product = require('./product.model');
+exports.update = async (req, res) => {
+  const product = await Product.findById(req.params.id);
+  product.name = req.body.name || product.name;
+  product.fee = «req.body.fee || product.fee»;
+  product.visible = «req.body.visible || product.visible»;
+  res.json(await product.save());
+};
+=== IsNotEmpty refuses empty text only
+--- src/update-room.dto.ts
+import { IsBoolean, IsNotEmpty, IsNumber, IsString } from 'class-validator';
+export class UpdateRoomDto {
+  @IsNotEmpty() @IsString() description: string;
+  @IsNotEmpty() @IsNumber() fee: number;
+  @IsNotEmpty() @IsBoolean() heated: boolean;
+}
+--- src/rooms.service.ts
+import type { Repository } from 'typeorm';
+import type { Room } from './room.entity';
+import type { UpdateRoomDto } from './update-room.dto';
+export class RoomsService {
+  constructor(private readonly rooms: Repository<Room>) {}
+  async update(id: string, dto: UpdateRoomDto) {
+    const room = await this.rooms.findOneByOrFail({ id });
+    if (dto.description) room.description = dto.description;
+    if («dto.fee») room.fee = dto.fee;
+    if («dto.heated») room.heated = dto.heated;
+    return this.rooms.save(room);
+  }
+}
+=== a body that a schema has checked
+--- src/route.ts
+import { z } from 'zod';
+import { prisma } from './prisma';
+const changesSchema = z.object({
+  title: z.string().optional(),
+  progress: z.number().min(0).max(100).optional(),
+  archived: z.boolean().optional(),
+});
+type Changes = z.infer<typeof changesSchema>;
+export async function PATCH(request: Request, { params }: { params: { id: string } }) {
+  const changes = changesSchema.parse(await request.json());
+  await prisma.goal.update({
+    where: { id: params.id },
+    data: {
+      ...(changes.title && { title: changes.title }),
+      ...(«changes.progress» && { progress: changes.progress }),
+    },
+  });
+  return Response.json({ ok: true });
+}
+export const archive = (id: string, changes: Changes) =>
+  prisma.goal.update({ where: { id }, data: { archived: «changes.archived || undefined» } });
+export async function PUT(request: Request, { params }: { params: { id: string } }) {
+  const checked = changesSchema.safeParse(await request.json());
+  if (!checked.success) return new Response(null, { status: 400 });
+  const goal = await prisma.goal.findUniqueOrThrow({ where: { id: params.id } });
+  const progress = «checked.data.progress || goal.progress»;
+  return Response.json(await prisma.goal.update({ where: { id: params.id }, data: { progress } }));
+}
+=== a name that rarely means zero, but a schema that allows it
+--- src/update-person.dto.ts
+import { IsInt, IsOptional, Min } from 'class-validator';
+export class UpdatePersonDto {
+  @IsOptional() @IsInt() @Min(0) age?: number;
+}
+--- src/people.service.ts
+import { prisma } from './prisma';
+import type { UpdatePersonDto } from './update-person.dto';
+export const update = (id: string, dto: UpdatePersonDto) =>
+  prisma.person.update({ where: { id }, data: { ...(«dto.age» && { age: dto.age }) } });
+=== every way to drop all falsy fields
+--- src/settings.ts
+import _ from 'lodash';
+import { prisma } from './prisma';
+type Settings = { theme?: string; volume?: number };
+export async function save(id: string, settings: Settings) {
+  await prisma.settings.update({ where: { id }, data: «_.pickBy(settings)» });
+  await prisma.settings.update({ where: { id }, data: «_.pickBy(settings, Boolean)» });
+  await prisma.settings.update({ where: { id }, data: «_.pickBy(settings, _.identity)» });
+}
+=== the block does more than save the value
+--- src/tasks.js
+const Task = require('./task.model');
+exports.update = async (req, res) => {
+  const task = await Task.findById(req.params.id);
+  if («req.body.completed») {
+    task.completed = req.body.completed;
+    task.completedAt = new Date();
+  }
+  res.json(await task.save());
+};
+=== an emptied text of a form is an empty text
+--- src/upload.js
+const multer = require('multer');
+const Product = require('./product.model');
+const upload = multer({ dest: 'uploads' });
+module.exports = (app) => {
+  app.put('/products/:id', upload.single('image'), async (req, res) => {
+    const product = await Product.findById(req.params.id);
+    if («req.body.description») product.description = req.body.description;
+    res.json(await product.save());
+  });
+};

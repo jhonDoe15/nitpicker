@@ -1,0 +1,93 @@
+=== declared numbers that are never zero on purpose
+--- src/books.ts
+import { prisma } from './prisma';
+type Filter = { page?: number; limit?: number; categoryId?: number; year?: number };
+export const list = (filter: Filter) =>
+  prisma.book.findMany({
+    where: {
+      ...(filter.categoryId && { categoryId: filter.categoryId }),
+      ...(filter.year && { year: filter.year }),
+    },
+    skip: ((filter.page || 1) - 1) * (filter.limit || 20),
+    take: filter.limit || 20,
+  });
+=== the middleware of the form is in another file
+--- src/routes.js
+const multer = require('multer');
+const { update } = require('./products');
+const upload = multer({ dest: 'uploads' });
+module.exports = (app) => app.put('/products/:id', upload.single('image'), update);
+--- src/products.js
+const Product = require('./product.model');
+exports.update = async (req, res) => {
+  const product = await Product.findById(req.params.id);
+  if (req.body.stock) product.stock = req.body.stock;
+  product.isActive = req.body.isActive || product.isActive;
+  res.json(await product.save());
+};
+=== an app that reads forms only
+--- src/app.js
+const express = require('express');
+const Product = require('./product.model');
+const app = express();
+app.use(express.urlencoded({ extended: true }));
+app.post('/products/:id', async (req, res) => {
+  const product = await Product.findById(req.params.id);
+  if (req.body.stock) product.stock = req.body.stock;
+  await product.save();
+  res.redirect('/products');
+});
+=== a value that is converted when it is saved may be text
+--- src/products.js
+const Product = require('./product.model');
+exports.update = async (req, res) => {
+  const product = await Product.findById(req.params.id);
+  if (req.body.stock) product.stock = Number(req.body.stock);
+  res.json(await product.save());
+};
+=== another test already leaves out zero
+--- src/rooms.js
+const Room = require('./room.model');
+exports.update = async (req, res) => {
+  const { price, stock } = req.body;
+  if (price && price < 0) return res.status(400).json({ message: 'The price is negative' });
+  const room = await Room.findById(req.params.id);
+  if (price && price > 0) room.price = price;
+  if (stock && stock >= 1) room.stock = stock;
+  res.json(await room.save());
+};
+=== a refusal that is not about a missing value
+--- src/cart.js
+exports.add = async (req, res) => {
+  const { productId, quantity } = req.body;
+  if (!productId || !quantity) return res.status(400).json({ message: 'Fields are missing' });
+  if (!req.user.isVerified) return res.status(403).json({ message: 'Verify your address first' });
+  res.json(await req.db.carts.insertOne({ productId, quantity }));
+};
+=== only the fields that were not given are dropped
+--- src/settings.ts
+import _ from 'lodash';
+import { prisma } from './prisma';
+type Settings = { volume?: number; darkMode?: boolean };
+type Names = { first?: string; name?: string };
+export async function save(id: string, settings: Settings, names: Names) {
+  await prisma.settings.update({ where: { id }, data: _.omitBy(settings, _.isNil) });
+  await prisma.settings.update({ where: { id }, data: _.pickBy(settings, (value) => value !== undefined) });
+  const given = Object.fromEntries(Object.entries(settings).filter(([, value]) => value != null));
+  await prisma.settings.update({ where: { id }, data: given });
+  await prisma.settings.update({ where: { id }, data: Object.fromEntries(Object.entries(settings).filter(Boolean)) });
+  await prisma.person.update({ where: { id }, data: _.pickBy(names) });
+}
+=== states that start at one or are text
+--- src/orders.ts
+import { prisma } from './prisma';
+enum Size {
+  Small = 1,
+  Large = 2,
+}
+enum State {
+  Open = 'open',
+  Sent = 'sent',
+}
+export const list = (filter: { size?: Size; state?: State }) =>
+  prisma.order.findMany({ where: { size: filter.size || undefined, state: filter.state || undefined } });
