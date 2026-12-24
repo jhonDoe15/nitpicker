@@ -227,7 +227,8 @@ function keptText(pyproject: string, fail: FailWith): string {
 }
 
 export function writeMutmutConfig({ context, fail }: MutmutRequest): void {
-  const settings = mutmutSettings({ context, fail });
   const pyproject = path.join(context.projectRoot, PYPROJECT);
-  writeFileSync(pyproject, `${keptText(pyproject, fail)}\n${sectionText(settings)}`);
+  const kept = keptText(pyproject, fail);
+  const settings = mutmutSettings({ context, fail });
+  writeFileSync(pyproject, `${kept}\n${sectionText(settings)}`);
 }
