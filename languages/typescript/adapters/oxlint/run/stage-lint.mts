@@ -22,6 +22,7 @@ export type StageRun = LintTiming & {
   readonly stage: string;
   readonly naming: Naming;
   readonly replay?: ReplayHook | undefined;
+  readonly unfilteredKeys: boolean;
 };
 
 export type ReportSpawner = typeof spawnJsonAsync;

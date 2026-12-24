@@ -34,9 +34,11 @@ const FILES = {
     },
     include: ['src', 'test'],
   }),
-  'vitest.config.js': "export default { test: { setupFiles: ['./test/setup.js'] } };\n",
+  'vitest.config.js':
+    "export default { test: { setupFiles: ['./test/setup.js'], globalSetup: './test/global.js' } };\n",
   'src/run.js': 'export const run = () => 1;\n',
   'test/setup.js': "import { run } from '../src/run.js';\nrun();\n",
+  'test/global.js': "import { run } from '../src/run.js';\nrun();\n",
   'test/unit/git.test.js': RUN_GIT,
   'test/integration/git.test.js': RUN_GIT,
   'test/unit/pure.test.js':
@@ -93,6 +95,10 @@ describe('test rules that need no types, in the JavaScript preset', () => {
 
   it('flags a setup file that imports production code', () => {
     expect(reported('test/setup.js', SETUP_IMPORTS)).toEqual([SETUP_IMPORTS]);
+  });
+
+  it('allows a global setup file, which coverage does not count, to import production code', () => {
+    expect(reported('test/global.js', SETUP_IMPORTS)).toEqual([]);
   });
 
   it('allows a test file to import production code', () => {

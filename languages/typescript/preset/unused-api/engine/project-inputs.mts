@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { fieldOf, optionalText } from '../../../../../shared/values/readers.mts';
 import { typescriptApi } from '../../../adapters/typed/typescript-program.mts';
+import { olderDefaults } from '../../../adapters/typecheck/project-defaults/older-defaults.mts';
 import { optionOverrides } from '../../../typescript-api/typescript7-options.mts';
 import type { ProgramInputs } from '../program.mts';
 import type { ContextLayout, FileInfo } from '../typed/context-types.mts';
@@ -68,6 +69,7 @@ export function engineProjectConfig(
   return {
     extends: path.resolve(configPath),
     compilerOptions: {
+      ...olderDefaults(configPath, options),
       noEmit: true,
       allowJs: true,
       checkJs: false,

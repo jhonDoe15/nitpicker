@@ -15,14 +15,14 @@ pub enum Target {
 }
 
 pub struct Project<'p> {
-    request: &'p Request<'p>,
+    pub request: &'p Request<'p>,
     pub files: &'p [Scanned],
     pub at: HashMap<&'p str, usize>,
     targets: RefCell<HashMap<(usize, String), Target>>,
     exports: Vec<BTreeMap<String, (usize, String)>>,
     spaces: Vec<BTreeMap<String, Vec<usize>>>,
-    /// The names the project's own manifests give, which a registry package of the same name does not stand for.
-    own: HashSet<String>,
+    /// The names the project's own manifests give, with their folders. A registry package of the same name is another one.
+    pub own: HashMap<String, String>,
 }
 
 pub fn package_of(source: &str) -> String {
@@ -44,7 +44,7 @@ fn local_version(version: &Value) -> bool {
     ["workspace:", "file:", "link:", "portal:"].iter().any(|scheme| version.starts_with(scheme))
 }
 
-fn installed(source: &str, containing: &Path) -> bool {
+pub(super) fn installed(source: &str, containing: &Path) -> bool {
     let name = package_of(source);
     let outside = |found: PathBuf| found.components().any(|part| part.as_os_str() == "node_modules");
     is_builtin(source)
@@ -53,12 +53,12 @@ fn installed(source: &str, containing: &Path) -> bool {
         })
 }
 
-fn own_names(project: &Path, files: &[Scanned]) -> HashSet<String> {
+fn own_names(project: &Path, files: &[Scanned]) -> HashMap<String, String> {
     let folders: HashSet<&Path> = files.iter().flat_map(|file| Path::new(&file.file).ancestors().skip(1)).collect();
-    let manifests = folders.into_iter().map(|folder| project.join(folder).join("package.json"));
-    let named = manifests.filter_map(|manifest| {
+    let named = folders.into_iter().filter_map(|folder| {
+        let manifest = project.join(folder).join("package.json");
         let manifest: Value = serde_json::from_str(&std::fs::read_to_string(manifest).ok()?).ok()?;
-        manifest["name"].as_str().map(str::to_string)
+        Some((manifest["name"].as_str()?.to_string(), folder.to_str()?.to_string()))
     });
     named.collect()
 }
@@ -83,13 +83,18 @@ impl<'p> Project<'p> {
         project
     }
 
+    /// The listed files an import stands for, none when it reaches another file, or nothing when it does not resolve.
+    pub fn followed(&self, containing: &Path, source: &str) -> Option<Vec<usize>> {
+        let found = Modules::shared().followed(source, containing)?;
+        let relative = found.strip_prefix(self.request.project).ok();
+        let relative = relative.map(|path| path.to_string_lossy().replace('\\', "/")).unwrap_or_default();
+        let listed = std::iter::once(relative.clone()).chain(implementations(&relative));
+        Some(listed.filter_map(|path| self.at.get(path.as_str()).copied()).collect())
+    }
+
     fn resolve(&self, from: usize, source: &str) -> Target {
         let containing = self.request.project.join(&self.files[from].file);
-        if let Some(found) = Modules::shared().followed(source, &containing) {
-            let relative = found.strip_prefix(self.request.project).ok();
-            let relative = relative.map(|path| path.to_string_lossy().replace('\\', "/")).unwrap_or_default();
-            let listed = std::iter::once(relative.clone()).chain(implementations(&relative));
-            let found: Vec<usize> = listed.filter_map(|path| self.at.get(path.as_str()).copied()).collect();
+        if let Some(found) = self.followed(&containing, source) {
             return if found.is_empty() { Target::Unknown } else { Target::Project(found) };
         }
         let name = package_of(source);
@@ -99,7 +104,7 @@ impl<'p> Project<'p> {
             return if source == name && !entries.is_empty() { Target::Project(entries) } else { Target::Unknown };
         }
         let local = source.starts_with('.') || source.starts_with('/');
-        if !local && !self.own.contains(&name) && installed(source, &containing) { Target::Library } else { Target::Unknown }
+        if !local && !self.own.contains_key(&name) && installed(source, &containing) { Target::Library } else { Target::Unknown }
     }
 
     pub fn target(&self, from: usize, source: &str) -> Target {
@@ -200,22 +205,5 @@ impl<'p> Project<'p> {
         let mut into = Vec::new();
         self.shown(file, &mut HashSet::new(), &mut into);
         into
-    }
-
-    pub fn under(&self, from: usize, pattern: &str) -> Vec<usize> {
-        let prefix = pattern.split('*').next().unwrap_or_default();
-        let folder = Path::new(&self.files[from].file).parent().unwrap_or(Path::new(""));
-        let mut parts: Vec<&str> = folder.to_str().unwrap_or_default().split('/').filter(|p| !p.is_empty()).collect();
-        for part in prefix.split('/') {
-            match part {
-                "." | "" => {}
-                ".." => {
-                    parts.pop();
-                }
-                other => parts.push(other),
-            }
-        }
-        let start = parts.join("/");
-        (0..self.files.len()).filter(|at| self.files[*at].file.starts_with(&start)).collect()
     }
 }

@@ -170,10 +170,38 @@ def case_groups(scope, cases):
     return groups, otherwise
 
 
+def is_idle(body):
+    first = body[0]
+    if len(body) != 1 or isinstance(first, (ast.Raise, ast.Pass)):
+        return len(body) == 1
+    if not isinstance(first, ast.Expr):
+        return False
+    value = first.value
+    never = isinstance(value, ast.Call) and chain_text(value.func) or ""
+    return never.split(".")[-1] == "assert_never" or (
+        isinstance(value, ast.Constant) and value.value is ...
+    )
+
+
+def answers_yes_or_no(body):
+    return (
+        len(body) == 1
+        and isinstance(body[0], ast.Return)
+        and isinstance(body[0].value, ast.Constant)
+        and isinstance(body[0].value.value, bool)
+    )
+
+
 def match_decision(scope, node):
     identifier = subject_id(scope, node.subject)
     arms = case_groups(scope, node.cases) if identifier is not None else None
-    return decision(identifier, arms, node.lineno) if arms is not None else None
+    if arms is None:
+        return None
+    fact = decision(identifier, arms, node.lineno)
+    bodies = [case.body for case in node.cases]
+    if not all(is_idle(body) or answers_yes_or_no(body) for body in bodies):
+        fact["selects"] = True
+    return fact
 
 
 def decisions(scope):

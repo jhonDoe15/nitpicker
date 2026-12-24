@@ -137,3 +137,16 @@ describe('integer-slip on JVM literals and conversions', () => {
     ]);
   });
 });
+
+describe('integer-slip on a callee without a name', () => {
+  it('skips a remainder of its result', () => {
+    const text = [
+      'fun f(a: Int): Int {',
+      '    if ((::foo)(a) % 2 == 1) { return 1 }',
+      '    return 2',
+      '}',
+    ].join('\n');
+
+    expect(slips(text, 'src/main/kotlin/shop/Rules.kt')).toEqual([]);
+  });
+});

@@ -85,6 +85,14 @@ describe('buildIndexFindings', () => {
     );
   });
 
+  it('leaves out a row of a source folder outside the project folder', () => {
+    const outside = path.join(projectWith({ 'demo/Clock.java': '' }), 'demo/Clock.java');
+
+    expect(findingsFor([{ ...ROW, source: outside }, ROW]).map((finding) => finding.path)).toEqual([
+      SOURCE,
+    ]);
+  });
+
   it('leaves out a row that names no values', () => {
     expect(findingsFor([{ ...ROW, values: undefined }])).toEqual([]);
   });

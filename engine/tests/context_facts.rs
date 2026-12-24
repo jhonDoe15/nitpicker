@@ -332,3 +332,23 @@ fn io_call_in_loop_asks_the_kind_table_about_library_callees() {
     let found = lines_with_classpath("call-kinds", "IoCallInLoop", rule("IoCallInLoop"));
     assert_eq!(found, ["Calls.java:21", "Calls.java:27", "Calls.java:33", "Calls.java:45", "Calls.java:51"]);
 }
+
+/// A query in a branch that always returns, throws or breaks out of every loop runs once (#5831). Still reported: a
+/// `continue` on the way, a `catch` or a `finally` that goes on, a `break` out of the inner loop or the `switch` only,
+/// and a loop in a callback that runs per item.
+#[test]
+fn io_call_in_loop_leaves_branches_that_leave_the_loop_alone() {
+    let source = std::fs::read_to_string(manifest().join("tests/fixtures/context-facts/leaving-loops/Leaving.java")).expect("source");
+    let first_going_on = source.lines().position(|line| line.contains("Note everyNote(")).expect("method");
+    let queries = source.lines().enumerate().filter(|(at, line)| *at > first_going_on && line.contains("notes.findById("));
+    let expected: Vec<String> = queries.map(|(at, _)| format!("Leaving.java:{}", at + 1)).collect();
+    assert_eq!(expected.len(), 15);
+    assert_eq!(lines("leaving-loops", "IoCallInLoop"), expected);
+}
+
+#[test]
+fn lookups_in_a_branch_that_leaves_the_loop_run_once() {
+    assert_eq!(lines("leaving-lookups", "ConstantLookupInLoop"), ["Lookups.java:18"]);
+    assert_eq!(lines("leaving-lookups", "RegexCompiledInLoop"), ["Lookups.java:33"]);
+    assert_eq!(lines("leaving-lookups", "LinearLookupInLoop"), ["Lookups.java:48"]);
+}

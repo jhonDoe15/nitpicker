@@ -1,6 +1,8 @@
 //! `path-containment.mts`: a sink argument guarded by a containment check on the same variable: inside an
 //! `if (full.startsWith(base + sep))`, or after an `if` that leaves when `path.relative(...)` starts with `..` (or
 //! equals `..` or starts with `..` and a separator).
+mod bases;
+
 use super::Scope;
 use super::guard_calls::calls_throwing_guard;
 use super::listed::unwrap_of;
@@ -195,14 +197,14 @@ impl<'s> Check<'_, '_, '_, 's> {
         [(left, right), (right, left)].into_iter().any(|(relative, parent)| self.is_parent_text(parent) && self.is_relative_of(relative))
     }
 
-    pub fn outside_operands(&self, test: Node<'s>) -> Vec<(Node<'s>, bool)> {
-        let wanted = Containment::Outside;
+    /// `checkOperands`: the operands of the chain that can prove `wanted`, each with whether it is such a check.
+    pub fn check_operands(&self, test: Node<'s>, wanted: Containment) -> Vec<(Node<'s>, bool)> {
         let checks = |node: Node<'s>| self.containment(node) == Some(wanted) || self.is_separator_escape(node, wanted) || self.is_parent_equality(node, wanted);
-        logical_operands(test, "||").into_iter().map(|node| (node, checks(node))).collect()
+        logical_operands(test, operator_of(wanted)).into_iter().map(|node| (node, checks(node))).collect()
     }
 
-    fn proves(&self, test: Node<'s>, wanted: Containment) -> bool {
-        let operands = logical_operands(test, if wanted == Containment::Outside { "||" } else { "&&" });
+    pub fn proves(&self, test: Node<'s>, wanted: Containment) -> bool {
+        let operands = logical_operands(test, operator_of(wanted));
         operands.iter().any(|operand| self.containment(*operand) == Some(wanted))
             || (operands.iter().any(|operand| self.is_separator_escape(*operand, wanted))
                 && operands.iter().any(|operand| self.is_parent_equality(*operand, wanted)))
@@ -212,17 +214,6 @@ impl<'s> Check<'_, '_, '_, 's> {
         let Some(consequent) = statement.node("consequent").filter(|_| statement.is("IfStatement")) else { return false };
         let last = if consequent.is("BlockStatement") { consequent.nodes("body").into_iter().last() } else { Some(consequent) };
         last.is_some_and(|last| exits.contains(&last.kind())) && statement.node("test").is_some_and(|test| self.proves(test, Containment::Outside))
-    }
-
-    fn containment(&self, node: Node<'s>) -> Option<Containment> {
-        let test = wrapped(node);
-        if test.is("UnaryExpression") && test.text("operator").as_deref() == Some("!") {
-            return match self.direct_containment(test.node("argument")?)? {
-                Containment::Inside => Some(Containment::Outside),
-                Containment::Outside => Some(Containment::Inside),
-            };
-        }
-        self.direct_containment(test)
     }
 
     fn checks_before(&self, statements: &[Node<'s>], child: Node<'s>) -> bool {
@@ -245,6 +236,10 @@ impl<'s> Check<'_, '_, '_, 's> {
         let statements: Vec<Node> = items.into_iter().flatten().collect();
         self.checks_before(&statements, child)
     }
+}
+
+fn operator_of(wanted: Containment) -> &'static str {
+    if wanted == Containment::Outside { "||" } else { "&&" }
 }
 
 fn joins(node: Node, operator: &str) -> bool {

@@ -1,0 +1,118 @@
+{
+  "be66a8fd24b6": {
+    "verdict": "true",
+    "reason": "setup_cc_mode reads self.settings.lock().accumulate_time for pop-on captions while the caller holds the settings guard; the fix passes the value down"
+  },
+  "2080f4dd0285": {
+    "verdict": "true",
+    "reason": "stop_task locks self.state, which this function locked two lines above; the fix removes the second lock"
+  },
+  "10313354c493": {
+    "verdict": "true",
+    "reason": "handle_stream_selection locks self.state while the guard of this function is alive; the fix drops it first"
+  },
+  "e5116081a94c": {
+    "verdict": "true",
+    "reason": "iroh_data_dir reads self.0 while set_author holds its write guard; the fix reads the folder first"
+  },
+  "9701146dac85": {
+    "verdict": "true",
+    "reason": "is_collection_exists reads self.collections under the write guard taken to make the alias change atomic"
+  },
+  "56354e9a900a": {
+    "verdict": "true",
+    "reason": "is_collection_exists reads self.collections under the write guard taken to make the alias change atomic"
+  },
+  "7198cc97d8bd": {
+    "verdict": "true",
+    "reason": "self.collections.write() is taken again while its write guard from the top of the block is alive; the fix uses the first guard"
+  },
+  "b7a5510792e3": {
+    "verdict": "true",
+    "reason": "delete_collection takes self.collections.write() under the write guard of this block, which is alive as its keys are walked"
+  },
+  "f618349d0f2c": {
+    "verdict": "true",
+    "reason": "add_listener locks self.store, whose guard is still alive; the fix passes the store down"
+  },
+  "d74b2a27e162": {
+    "verdict": "true",
+    "reason": "initialize_leader_state locks self.peers first, and the peers guard lives to the end of this block"
+  },
+  "75603fd59198": {
+    "verdict": "true",
+    "reason": "update_commit_index locks self.current_term first, whose guard is alive since the top of the block"
+  },
+  "f9b6cf228a96": {
+    "verdict": "true",
+    "reason": "rebalance_partitions starts by reading self.storage_nodes under this function's write guard"
+  },
+  "932f71b5e69c": {
+    "verdict": "true",
+    "reason": "check_and_scale starts by locking self.metrics, whose guard is alive"
+  },
+  "bccc1071fe7d": {
+    "verdict": "true",
+    "reason": "get_cluster_health writes self.stats at its end while this function holds a read guard of it"
+  },
+  "66679d8979bb": {
+    "verdict": "true",
+    "reason": "send_alert stores the alert in self.metrics with write() while this function holds a read guard of it"
+  },
+  "9bba639325f8": {
+    "verdict": "true",
+    "reason": "send_alert stores the alert in self.metrics with write() while this function holds a read guard of it"
+  },
+  "293e57674afb": {
+    "verdict": "true",
+    "reason": "send_alert stores the alert in self.metrics with write() while this function holds a read guard of it"
+  },
+  "b4d12e345070": {
+    "verdict": "true",
+    "reason": "send_alert stores the alert in self.metrics with write() while this function holds a read guard of it"
+  },
+  "1376a6c6f971": {
+    "verdict": "true",
+    "reason": "send_alert stores the alert in self.metrics with write() while this function holds a read guard of it"
+  },
+  "3cd7098543f1": {
+    "verdict": "true",
+    "reason": "measure_inter_region_latency stores the average with self.topology.write() while the loop walks a read guard of it"
+  },
+  "4d81cb682723": {
+    "verdict": "true",
+    "reason": "greedy_action takes self.rng.write() while the write guard of this function is alive"
+  },
+  "0ebd6fea89b5": {
+    "verdict": "true",
+    "reason": "save_app_state reads self.app_state while the write guard of this function is alive"
+  },
+  "66deb8f3cf98": {
+    "verdict": "true",
+    "reason": "save_app_state reads self.app_state while the write guard of this function is alive"
+  },
+  "46c22d2c4f71": {
+    "verdict": "true",
+    "reason": "save_app_state reads self.app_state while the write guard of this function is alive"
+  },
+  "2e778ef79c02": {
+    "verdict": "true",
+    "reason": "save_app_state reads self.app_state while the write guard of this function is alive"
+  },
+  "05e6fff89055": {
+    "verdict": "true",
+    "reason": "save_app_state reads self.app_state while the write guard of this function is alive"
+  },
+  "d1f6582d9958": {
+    "verdict": "true",
+    "reason": "save_app_state reads self.app_state while the write guard of this function is alive"
+  },
+  "4a3adf9d5c7c": {
+    "verdict": "true",
+    "reason": "save_app_state reads self.app_state while the write guard of this function is alive"
+  },
+  "1a5e1b378a8c": {
+    "verdict": "true",
+    "reason": "save_app_state reads self.app_state while the write guard of this function is alive"
+  }
+}

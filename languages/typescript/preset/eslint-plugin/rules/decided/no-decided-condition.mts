@@ -34,6 +34,7 @@ type Scan = {
   readonly sourceCode: SourceCode;
   readonly services: ParserServicesWithTypeInformation;
   readonly flow: FlowContext;
+  readonly reported: Set<TSESTree.Node>;
 };
 type Found = { readonly reason: string };
 type Deciding = { readonly reason: string | undefined; readonly term?: Term | undefined };
@@ -108,7 +109,10 @@ function report(scan: Scan, { node, facts, verdict, query }: Hit): void {
 }
 
 function check(scan: Scan, node: TSESTree.Node, facts: readonly Fact[]): boolean {
-  const { sourceCode } = scan;
+  const { sourceCode, reported } = scan;
+  if (reported.has(node)) {
+    return true;
+  }
   if (isNarrowingTest(node)) {
     return false;
   }
@@ -119,6 +123,7 @@ function check(scan: Scan, node: TSESTree.Node, facts: readonly Fact[]): boolean
   if (verdict === undefined || !isNarrowed(node, scan.services)) {
     return false;
   }
+  reported.add(node);
   report(scan, { node, facts: known, verdict, query });
   return true;
 }
@@ -234,7 +239,7 @@ export const rule: TSESLint.RuleModule<
       effects: new WeakMap(),
       captured: new Map(),
     };
-    const scan: Scan = { context, sourceCode, services, flow };
+    const scan: Scan = { context, sourceCode, services, flow, reported: new Set() };
     function analyzeFunction(node: FunctionNode): void {
       const facts = flow.captured.get(node) ?? [];
       if (node.body.type === AST_NODE_TYPES.BlockStatement) {

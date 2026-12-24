@@ -103,11 +103,13 @@ To learn why a rule is on and what form it allows before you write or change cod
   arguments on to another layer. Do not add such a forwarding module.
 - `structure/repeated-policy-decision` (report-only) names variants of one enum that two files treat as one case.
   Give the enum one function that answers it.
-- `structure/repeated-condition` (report-only) names one `&&` or `||` condition on a type of the project that two
+- `structure/repeated-condition` names one `&&` or `||` condition on a type of the project that two
   files write. Give the type one method that answers it, or call the method the message names.
 - `structure/caller-protocol` (report-only) names three or more changing or consuming calls in a row on one value that three
   callers repeat. Give the type one method that runs them.
 - `structure/repeated-format` (report-only) names a regex written in two files. Define it once.
+- `rust-rules/no-unused-public-item` (report-only) names a `pub` item of an unpublished library that nothing else in the
+  repository writes. Delete it, unless another repository uses it.
 - `structure/second-library` (report-only) names a second crate for one job, such as `ureq` beside
   `reqwest`. Use the one the crate already uses.
 - A compile error is a finding (`build/compile-error`): the gate never passes a crate that does not
@@ -116,6 +118,10 @@ To learn why a rule is on and what form it allows before you write or change cod
   (`rust-rules/no-moving-image-in-tests`).
 - Check the status of a `reqwest` answer before you decode it: `.send().await?.error_for_status()?.json().await?`
   (`rust-rules/no-unchecked-response-json`).
+- Bind values in SQL (`$1`, `?1`), never put them between quotes with `format!`. Where a statement takes no
+  parameters (`CREATE ROLE ... PASSWORD`), double the quotes: `value.replace('\'', "''")` (`rust-rules/no-formatted-sql-query`).
+- Write axum paths for the version in `Cargo.toml`: `/{id}` and `/{*rest}` from 0.8 on, `/:id` and `/*rest` before
+  (`rust-rules/no-axum-path-syntax-mismatch`).
 - A test that runs git in a temporary repository removes git's variables first: `env_remove("GIT_DIR")`,
   `GIT_INDEX_FILE`, `GIT_WORK_TREE` and the others of `git rev-parse --local-env-vars`. Under a git
   hook they point git at your own repository (`rust-rules/no-inherited-git-environment-in-tests`).

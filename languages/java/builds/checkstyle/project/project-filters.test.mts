@@ -69,6 +69,12 @@ describe('filteredByAny', () => {
     expect(fromFile(entries)).toBeUndefined();
   });
 
+  it('finds the suppression file in a folder with dollar signs in its name', () => {
+    const entry = '<suppressions><suppress files="." checks="."/></suppressions>';
+    const folder = path.join(projectWith({ '$$work$&/suppressions.xml': entry }), '$$work$&');
+    expect(filtered([filter('SuppressionFilter', { file: LOCATION })], folder)?.(ROW)).toBe(true);
+  });
+
   it('reads one suppression from the filter that holds it', () => {
     const single = filter('SuppressionSingleFilter', { files: 'Legacy', checks: 'MethodName' });
     expect(filtered([single])?.(ROW)).toBe(true);

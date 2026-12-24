@@ -5,8 +5,9 @@ import type { Finding } from '../../../static-checks/shared.mts';
 import type { TestReport } from '../../../test-runners/typed/runner-types.mts';
 import type { QualityAreaOptions } from '../../typed/area-types.mts';
 import type { CoverageReport } from '../../typed/reporting.mts';
-import { withBranchSourceHashes } from '../source-hashes.mts';
+import { readProjectSource, withBranchSourceHashes } from '../source-hashes.mts';
 import { sourceFilesCoverage } from './source-coverage.mts';
+import { withoutUnreachableFallbacks } from './fallbacks/unreachable-fallbacks.mts';
 import { findingPath, projectFile, toolErrorFinding } from '../test-report.mts';
 import { normalizeCoverage } from '../tests.mts';
 
@@ -66,6 +67,15 @@ export function coverageReportProblem(options: QualityAreaOptions): Finding | un
   return 'unreadable' in read ? read.unreadable : negativeCountProblem(options, read.report);
 }
 
+function reachableCoverage(report: CoverageReport, projectRoot: string): CoverageReport {
+  return Object.fromEntries(
+    Object.entries(report).map(([file, coverage]) => [
+      file,
+      withoutUnreachableFallbacks(coverage, readProjectSource(projectRoot, file), file),
+    ]),
+  );
+}
+
 export function readCoverageFindings(
   options: QualityAreaOptions,
   testReport: TestReport,
@@ -80,7 +90,7 @@ export function readCoverageFindings(
   }
   return normalizeCoverage(
     withBranchSourceHashes(
-      sourceFilesCoverage(read.report, options.projectRoot),
+      reachableCoverage(sourceFilesCoverage(read.report, options.projectRoot), options.projectRoot),
       options.projectRoot,
     ),
     options.analyzerName,

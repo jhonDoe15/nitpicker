@@ -1,5 +1,7 @@
 //! Methods of exported interfaces that classes implement and no caller reaches through the interface or the
 //! class from outside it. The engine walks its own trees; symbols, types and signatures come from the compiler.
+pub mod assigned;
+
 use super::plan::{self, FilePlan, Place};
 use super::sources::{self, Sources};
 use crate::typescript::rules::typed::types::FileKind;
@@ -228,20 +230,21 @@ pub fn check(session: &mut Session, sources: &Sources, input: &Input, all_reads:
         }
         let mut handles = Vec::new();
         let mut asked = Vec::new();
-        for (from, name, class) in &plan.picks {
-            if !all_reads && !named.contains(name.as_str()) {
+        for pick in &plan.picks {
+            if !all_reads && !named.contains(pick.name.as_str()) {
                 continue;
             }
-            if let Some(handle) = handle(session, path, plan, *from)? {
+            if let Some(handle) = handle(session, path, plan, pick.from)? {
                 handles.push(handle);
-                asked.push((name, class.map(|(start, _)| (file, start))));
+                asked.push(pick);
             }
         }
         counts.picks_asked += handles.len();
-        for (kind, (name, class)) in session.types_at(&handles)?.into_iter().zip(asked) {
-            let Some(kind) = kind else { continue };
-            if let Some(symbol) = session.property_of(kind.id, name)? {
-                uses.mark(&symbol, class);
+        for ((kind, pick), location) in session.types_at(&handles)?.into_iter().zip(asked).zip(&handles) {
+            let Some(whole) = kind else { continue };
+            let Some(kind) = assigned::reached(session, whole, &pick.steps, location)? else { continue };
+            if let Some(symbol) = session.property_of(kind.id, &pick.name)? {
+                uses.mark(&symbol, pick.class.map(|(start, _)| (file, start)));
             }
         }
         session.release_table(path);

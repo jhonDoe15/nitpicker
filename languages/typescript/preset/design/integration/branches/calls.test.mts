@@ -177,6 +177,7 @@ export async function run(job: Job, mode: number): Promise<void> {
   } catch { job.close(); } finally { job.close(); }
   switch (mode) { case 1: job.open(); job.close(); break; default: job.open(); }
   void job.open();; (await job.send());
+  try { job.open(); } catch { mode; }
   if (mode > 2) job.close();
   return job.send();
 }
@@ -195,6 +196,7 @@ export async function run(job: Job, mode: number): Promise<void> {
       'open 3:0',
       'open 0:6',
       'send 0:7',
+      'open 0:8',
       'close',
       'send',
     ]);

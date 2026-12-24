@@ -18,6 +18,7 @@ import { startedPythonFiles } from '../../rules/started-files/started-files.mts'
 import { designFiles } from './design/design-files.mts';
 import { designDistributions } from './design/design-distributions.mts';
 import { boundaryRoots, detectLibraries } from '../../rules/libraries/project-libraries.mts';
+import { pythonBehaviours } from '../../libraries/behaviours/python-behaviours.mts';
 import { dropGeneratedFindings } from '../../libraries/generated-files.mts';
 import {
   featureRoleContract,
@@ -118,6 +119,7 @@ function rulesOptions(
     boundaryRoots: boundaryRoots(detectLibraries(projectRoot)),
     modules: Object.fromEntries(modules.map(({ file, module }) => [file, module])),
     contractFaces: contractFaces(sources, layout),
+    libraryBehaviours: pythonBehaviours(projectRoot),
     ...packageFacts,
     entryModules: [...new Set([...packageFacts.entryModules, ...started.modules])].toSorted(byText),
   };

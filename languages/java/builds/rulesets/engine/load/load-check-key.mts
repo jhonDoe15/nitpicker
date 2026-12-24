@@ -20,26 +20,30 @@ function withoutLiteralPaths(text: string): string {
 }
 
 function referencedFiles(text: string): string[] {
-  const files = childrenNamed(parseXml(text), 'rule').flatMap(({ attrs }) => {
+  return childrenNamed(parseXml(text), 'rule').flatMap(({ attrs }) => {
     const file = RULE_OF_FILE.exec(attrs['ref'] ?? '')?.groups?.['file'];
     return file !== undefined && path.isAbsolute(file) && existsSync(file) ? [file] : [];
   });
-  return [...new Set(files)].toSorted((left, right) => right.length - left.length);
 }
 
-function rulesetDigest(file: string, holders: readonly string[] = []): string {
-  const text = readFileSync(file, 'utf8');
-  const inside = [...holders, file];
-  const references = referencedFiles(text)
-    .filter((name) => !inside.includes(name))
-    .map((name) => ({ name, digest: rulesetDigest(name, inside) }));
-  return digest([
-    references.reduce(
-      (kept, reference) => kept.replaceAll(reference.name, reference.digest),
-      withoutLiteralPaths(text),
+function rulesetDigest(ruleset: string): string {
+  const texts = new Map<string, string>();
+  const files = new Set([ruleset]);
+  for (const file of files) {
+    const text = readFileSync(file, 'utf8');
+    texts.set(file, withoutLiteralPaths(text));
+    for (const reference of referencedFiles(text)) {
+      files.add(reference);
+    }
+  }
+  const names = [...files]
+    .map((name, index) => ({ name, place: `<${String(index)}>` }))
+    .toSorted((left, right) => right.name.length - left.name.length);
+  return digest(
+    [...texts.values()].map((text) =>
+      names.reduce((kept, { name, place }) => kept.replaceAll(name, () => place), text),
     ),
-    ...references.map((reference) => reference.digest),
-  ]);
+  );
 }
 
 export function loadCheckKey(
