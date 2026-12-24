@@ -340,7 +340,12 @@ describe.skipIf(process.platform === 'win32')('runSpotbugs', () => {
 
       expect(run.engineRan).toBe(false);
       expect(run.spotbugsRuns).toHaveLength(1);
-      expect(noticeOf(run)).toMatchObject({ reason: 'of the weather', ranInstead: true });
+      expect(noticeOf(run)).toEqual({
+        ...SPOTBUGS_NOTICE,
+        reason: 'of the weather',
+        failed: false,
+        ranInstead: true,
+      });
     });
   });
 

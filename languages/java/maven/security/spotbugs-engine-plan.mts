@@ -99,6 +99,12 @@ function sourceNamesIn(directory: string, named: SourceNames): ReadonlySet<strin
   return names;
 }
 
+const ENGINE_LOG = process.stderr;
+
+export function noteLeftToSpotbugs(reportDir: string, reason: string): void {
+  leftToSpotbugs(reportDir, reason, { log: ENGINE_LOG });
+}
+
 function declinedReason(
   compiler: CompilerSettings,
   sources: readonly SourceFile[],
@@ -212,9 +218,9 @@ export function startSpotbugsEngine(
     auxiliary,
     javaHome: jdkHome(engine.environment),
     analyzeGenerated,
-    log: process.stderr,
+    log: ENGINE_LOG,
   });
   return plan === undefined
     ? undefined
-    : startSpotbugsOnEngine(plan, engine.environment, { log: process.stderr });
+    : startSpotbugsOnEngine(plan, engine.environment, { log: ENGINE_LOG });
 }

@@ -44,7 +44,7 @@ function distributionUrl(
 export function mavenWrapperFailure(
   output: string,
   projectRoot: string,
-  environment: Readonly<Record<string, string | undefined>> = process.env,
+  environment: Readonly<Record<string, string | undefined>>,
 ): string | undefined {
   if (output.split(LINE_BREAK).some((line) => BUILD_STARTED.test(line))) {
     return undefined;

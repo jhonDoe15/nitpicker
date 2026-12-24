@@ -96,7 +96,9 @@ describe('what runs with the project listed', () => {
         'include("**/*.kt")\nplugins { id("org.jlleitschuh.gradle.ktlint") }\n/* end */\n',
     });
 
-    expect(kotlinGradleArguments(root, {})).toContain('-Pnitpicker.kotlin.formatter=ktlint');
+    expect(kotlinGradleArguments(root, {})).toEqual(
+      kotlinGradleArguments(project({ 'build.gradle.kts': 'ktlint' }), {}),
+    );
   });
 
   it('puts the .editorconfig files of the head checkout into the ktlint style file, nested ones included, with the followed values last', () => {

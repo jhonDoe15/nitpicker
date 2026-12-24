@@ -20,13 +20,11 @@ import {
   type SpotbugsEngineStart,
   withoutSpotbugsEngineReport,
 } from '../../builds/spotbugs/spotbugs-engine.mts';
-import {
-  leftToSpotbugs,
-  OWN_SETTINGS_REASON,
-} from '../../builds/spotbugs/results/spotbugs-engine-notice.mts';
+import { OWN_SETTINGS_REASON } from '../../builds/spotbugs/results/spotbugs-engine-notice.mts';
 import { EMPTY_SARIF } from '../results/empty-sarif.mts';
 import {
   existingEntries,
+  noteLeftToSpotbugs,
   startSpotbugsEngine,
   type SpotbugsEngineInput,
 } from './spotbugs-engine-plan.mts';
@@ -62,7 +60,7 @@ function settingsNextToEngine(
   const settings = textsOf(declared ?? spotbugsArguments(NITPICKER_SPOTBUGS));
   const reason = leftBecause ?? (declared === undefined ? undefined : OWN_SETTINGS_REASON);
   if (reason !== undefined) {
-    leftToSpotbugs(reportDir, reason, { log: process.stderr });
+    noteLeftToSpotbugs(reportDir, reason);
   }
   const started =
     reason === undefined

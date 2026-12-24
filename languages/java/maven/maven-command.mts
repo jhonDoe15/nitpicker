@@ -161,13 +161,14 @@ export function runMaven({
   timeoutMs = commandTimeoutMs(),
   spawn = spawnWithOutputFile,
 }: MavenRunRequest): string {
+  const environment = process.env;
   const target = mavenTarget({ projectRoot, configured: maven, args: [...MAVEN_FLAGS, ...args] });
   const result = spawn(target.command, target.args, {
     cwd: projectRoot,
     encoding: 'utf8',
     maxBuffer: MAX_OUTPUT_BYTES,
     shell: target.shell,
-    ...(length === 'short' ? { env: shortRunEnvironment(process.env) } : {}),
+    ...(length === 'short' ? { env: shortRunEnvironment(environment) } : {}),
     timeout: timeoutMs,
   });
   if (result.error !== undefined) {
@@ -175,7 +176,7 @@ export function runMaven({
   }
   if (result.status !== 0) {
     const output = `${result.stdout}\n${result.stderr}`;
-    const undelivered = mavenWrapperFailure(output, projectRoot);
+    const undelivered = mavenWrapperFailure(output, projectRoot, environment);
     if (undelivered !== undefined) {
       throw explained(undelivered);
     }

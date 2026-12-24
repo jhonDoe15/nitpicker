@@ -11,7 +11,7 @@ import { GRADLE_STEP_TIMEOUT_MS } from '../../test-support/gradle-e2e.mts';
 
 const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
 const gradle = process.env['NITPICKER_GRADLE'] ?? 'gradle';
-const TEST_TIMEOUT_MS = 2 * GRADLE_STEP_TIMEOUT_MS;
+const TEST_TIMEOUT_MS = 180_000;
 const project = temporaryProjectMaker('nitpicker-engine-hand-off-');
 const EDGE = /^\s+(?<from>\S+)\s+->\s+(?<to>\S+)/u;
 
@@ -68,7 +68,9 @@ function fakeEngine(root: string, exit: number): string {
   return file;
 }
 
-function edgesOf(root: string): { main: string[]; test: string[] } {
+type Edges = { readonly main: string[]; readonly test: string[] };
+
+function edgesOf(root: string): Edges {
   const read = (name: string) =>
     readFileSync(path.join(root, 'build', 'nitpicker', name), 'utf8')
       .split('\n')
@@ -81,12 +83,14 @@ function edgesOf(root: string): { main: string[]; test: string[] } {
 }
 
 const JDEPS_EDGES = {
-  main: expect.arrayContaining(['demo.Shop demo.Price']) as unknown,
-  test: expect.arrayContaining([
-    'demo.ShopCheck demo.Price',
-    'demo.ShopCheck demo.Shop',
-  ]) as unknown,
+  main: ['demo.Shop demo.Price'],
+  test: ['demo.ShopCheck demo.Price', 'demo.ShopCheck demo.Shop'],
 };
+
+function withoutJdk({ main, test }: Edges): Edges {
+  const own = (edge: string) => !edge.includes(' java.');
+  return { main: main.filter(own), test: test.filter(own) };
+}
 
 describe.skipIf(!enabled)('the class graph of a Gradle module', () => {
   it(
@@ -101,9 +105,7 @@ describe.skipIf(!enabled)('the class graph of a Gradle module', () => {
       });
 
       runTask(root, { task: 'nitpickerJdeps', engine: fakeEngine(root, 3) });
-      const edges = edgesOf(root);
-      expect(edges).toEqual(JDEPS_EDGES);
-      expect(JSON.stringify(edges)).not.toContain('engine.');
+      expect(withoutJdk(edgesOf(root))).toEqual(JDEPS_EDGES);
     },
     TEST_TIMEOUT_MS,
   );
@@ -118,7 +120,7 @@ describe.skipIf(!enabled)('the class graph of a Gradle module', () => {
       const fromEngine = edgesOf(root);
       runTask(root, { task: 'nitpickerJdeps', engine: 'off' });
 
-      expect(fromEngine).toEqual(JDEPS_EDGES);
+      expect(withoutJdk(fromEngine)).toEqual(JDEPS_EDGES);
       expect(edgesOf(root)).toEqual(fromEngine);
     },
     TEST_TIMEOUT_MS,
@@ -186,16 +188,16 @@ describe.skipIf(!enabled)('a Gradle module the engine leaves to SpotBugs', () =>
         task: 'nitpickerSpotbugs',
         properties: [`-Pnitpicker.spotbugs.settings=${settings}`],
       });
-      expect(noticeIn(root, '.')).toMatchObject({
-        reason: 'the run uses SpotBugs settings of the project',
-        ranInstead: true,
-      });
+      expect(noticeIn(root, '.')).toEqual(
+        ranInstead('the run uses SpotBugs settings of the project'),
+      );
 
       runTask(root, { task: 'nitpickerSpotbugs', properties: ['-Pnitpicker.kotlin=true'] });
-      expect(noticeIn(root, '.')).toMatchObject({
-        reason: 'with the Kotlin preset SpotBugs reads the Java classes next to the Kotlin ones',
-        ranInstead: true,
-      });
+      expect(noticeIn(root, '.')).toEqual(
+        ranInstead(
+          'with the Kotlin preset SpotBugs reads the Java classes next to the Kotlin ones',
+        ),
+      );
     },
     TEST_TIMEOUT_MS,
   );
