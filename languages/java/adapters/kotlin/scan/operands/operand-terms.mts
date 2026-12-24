@@ -12,6 +12,7 @@ import type {
   Token,
   Tree,
 } from '../typed/operand-shapes.mts';
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 const MIRRORED = new Map<string, string>([
   ['<', '>'],
@@ -170,18 +171,22 @@ export function nodeKey(forest: Forest, node: Tree): string {
   return `${textOf(ordered[0])} ${inner.operator} ${textOf(ordered[1])}`;
 }
 
+function isCallee(before: Token, parenthesis: Token): boolean {
+  return (
+    (CALLERS.has(before.kind) || [')', ']', '>', '!!'].includes(before.text)) &&
+    (before.text !== '>' || before.end === parenthesis.start) &&
+    !OPERATOR_WORDS.has(before.text) &&
+    !LITERAL_WORDS.has(before.text)
+  );
+}
+
 function isCall(tokens: Token[], index: number): boolean {
-  const text = tokens[index]?.text;
-  if (text === '{') {
+  const token = present(tokens[index]);
+  if (token.text === '{') {
     return true;
   }
   const before = tokens[index - 1];
-  const callee =
-    before !== undefined &&
-    (CALLERS.has(before.kind) || [')', ']', '>', '!!'].includes(before.text)) &&
-    (before.text !== '>' || before.end === tokens[index]?.start) &&
-    !OPERATOR_WORDS.has(before.text);
-  return text === '(' && callee && !LITERAL_WORDS.has(before.text);
+  return token.text === '(' && before !== undefined && isCallee(before, token);
 }
 
 export function isEffectFree(forest: Forest, node: Tree): boolean {
@@ -196,7 +201,7 @@ export function isEffectFree(forest: Forest, node: Tree): boolean {
 }
 
 function namesBinding(tokens: Token[], index: number): boolean {
-  const { kind = '', text = '' } = tokens[index] ?? {};
+  const { kind, text } = present(tokens[index]);
   const before = tokens[index - 1]?.text ?? '';
   return kind === 'word' && !LITERAL_WORDS.has(text) && !MEMBER_MARKS.has(before);
 }

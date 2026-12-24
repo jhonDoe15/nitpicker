@@ -7,7 +7,10 @@ import { shapeOf } from '../extract/creation/factories.mts';
 import { innerProblem } from '../extract/creation/factory-problems.mts';
 import { nameClash } from '../extract/creation/result/interface-names.mts';
 import { classNameFor, packageFolders, packageScanner } from '../extract/cross/shared-class.mts';
-import { filesOf } from '../../../fix/recipes/extract/test-support/cross-sources.mts';
+import {
+  filesOf,
+  plannedOutcome,
+} from '../../../fix/recipes/extract/test-support/cross-sources.mts';
 import { present } from '../tree/nodes.mts';
 import { nodesOf, javaTrees } from '../test-support/in-process/java-nodes.mts';
 import type { NamedTypeHole } from '../extract-types.mts';

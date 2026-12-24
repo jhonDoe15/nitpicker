@@ -1,3 +1,4 @@
+import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import type { InvocationFact, ScopeFact, SpringView } from '../../spring/typed/spring-shapes.mts';
 import { BUILDERS, MAPPERS, UNBOUNDED_EXECUTORS } from './typed/site-names.mts';
 import type { Collection, Frame, Link, SiteLike } from './typed/fan-out-types.mts';
@@ -139,7 +140,8 @@ function mentionsSize(
       entry.name === text.trim() && view.chain(scopeId).some(({ id }) => id === entry.scope),
   );
   return (
-    local?.alias !== undefined && SIZE.test(`.${local.alias.split('.').at(-1) ?? local.alias}`)
+    local?.alias !== undefined &&
+    SIZE.test(`.${local.alias.slice(local.alias.lastIndexOf('.') + 1)}`)
   );
 }
 
@@ -245,10 +247,7 @@ export function isFixed(view: SpringView, site: SiteLike): boolean {
   if (site.host === REPEAT) {
     return !mentionsSize(view, site.parent, site.argument);
   }
-  const { collection } = site;
-  if (collection === undefined) {
-    return false;
-  }
+  const collection = present(site.collection);
   return (
     collection.links.some((link) => sizedLink({ view, scopeId: site.parent }, link, WINDOWS)) ||
     fixedRoot(view, site, collection)

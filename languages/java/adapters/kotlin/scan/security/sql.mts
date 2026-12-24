@@ -19,6 +19,7 @@ import type {
   Segment,
   SqlPiece,
 } from './sql-types.mts';
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 const SINK_NAMES = [
   String.raw`query\w*`,
@@ -126,7 +127,7 @@ function primaryEnd(code: string, at: number): number {
       segments.push(segment(code, next));
     }
   }
-  return segments.at(-1)?.end ?? at;
+  return present(segments.at(-1)).end;
 }
 
 function nextOperand(scanned: Scanned, end: number): { operand: Operand; end: number } | undefined {
@@ -156,11 +157,15 @@ function operandsAfter(
       steps.push(next);
     }
   }
-  return { end: steps.at(-1)?.end ?? start, operands: steps.map(({ operand }) => operand) };
+  return { end: present(steps.at(-1)).end, operands: steps.map(({ operand }) => operand) };
 }
 
 function literalPieces(literal: Literal): SqlPiece[] {
   return literal.template ? templatePieces(literal) : [{ text: literal.text }];
+}
+
+function leadingPieces(before: string): SqlPiece[] {
+  return PLUS_BEFORE.test(before) ? [{ expression: NAME_BEFORE.exec(before)?.[1] ?? '()' }] : [];
 }
 
 function concatenation(scanned: Scanned, literal: Literal): Candidate | undefined {
@@ -172,8 +177,7 @@ function concatenation(scanned: Scanned, literal: Literal): Candidate | undefine
     return undefined;
   }
   const { end, operands } = operandsAfter(scanned, literal.end, { literal });
-  const leading = NAME_BEFORE.exec(before);
-  const lead: SqlPiece[] = PLUS_BEFORE.test(before) ? [{ expression: leading?.[1] ?? '()' }] : [];
+  const lead = leadingPieces(before);
   if (operands.length === 1 && lead.length === 0) {
     return literal.template
       ? { start: literal.start, end, pieces: literalPieces(literal) }
@@ -216,11 +220,8 @@ function formatCalls(scanned: Scanned): Candidate[] {
     if (formatAt === -1) {
       return [];
     }
-    const formatPart = parts[formatAt];
-    const literal = formatPart === undefined ? undefined : literalOf(scanned, formatPart);
-    if (formatPart === undefined || literal === undefined) {
-      return [];
-    }
+    const formatPart = present(parts[formatAt]);
+    const literal = present(literalOf(scanned, formatPart));
     const pieces = formatPieces(scanned, literal, parts.slice(formatAt + 1));
     return [{ start: match.index, end: formatPart.end, pieces }];
   });

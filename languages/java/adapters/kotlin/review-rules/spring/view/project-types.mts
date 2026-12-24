@@ -1,3 +1,4 @@
+import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import {
   javaConverted,
   javaSource,
@@ -251,7 +252,7 @@ function pointcutTargets(resolve: Resolve, fn: FunctionFact): string[] {
   return (fn.annotationEntries ?? [])
     .filter((entry) => resolvesTo(resolve, entry.type ?? entry.name, ADVICE))
     .flatMap((entry) => entry.arguments.map(({ text }) => text))
-    .flatMap((text) => [...text.matchAll(ANNOTATION_POINTCUT)].map((match) => match[1] ?? ''))
+    .flatMap((text) => [...text.matchAll(ANNOTATION_POINTCUT)].map((match) => present(match[1])))
     .map(
       (target) =>
         fn.parameters.find(({ name }) => BINDING.test(target) && name === target)?.type ?? target,

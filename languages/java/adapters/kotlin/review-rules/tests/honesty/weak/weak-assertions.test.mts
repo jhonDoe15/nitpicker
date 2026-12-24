@@ -1,5 +1,9 @@
 import { WEAK_RULE } from '../../../../../../catalog/kotlin/rules/review-rule-names.mts';
 import { describe, expect, it } from 'vitest';
+import { present } from '../../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
+import { scanTestFile } from '../../discovery/test-units.mts';
+import { receiverStart } from './call-scan.mts';
+import { chainedExactly } from './later/exact-checks.mts';
 import { JUNIT_HEAD, KOTEST_HEAD, rulesOf, summaryOf } from '../../../test-support/sources.mts';
 
 const FIRST_BODY_LINE = 12;
@@ -278,5 +282,52 @@ describe('guards confirmed by a later check', () => {
     ],
   ])('reports exactly the marked lines for %s', (_name, body) => {
     expect(flagged(body)).toEqual(marked(body));
+  });
+});
+
+describe('weak assertions at the edges of a chain', () => {
+  it.each([
+    '        order?.id.shouldNotBeNull()',
+    '        assertThat(order.items()).hasSizeGreaterThanOrEqualTo(1)',
+  ])('reports %s', (line) => {
+    expect(flagged(`${line} // weak`)).toEqual([line.trim()]);
+  });
+
+  it.each([
+    '        verify(repository).saved',
+    '        orders.size shouldBeGreaterThan 3',
+    '        orders.size shouldBeGreaterThanOrEqual 2',
+    '        orders shouldHaveAtLeastSize 2',
+    '        assertThat(order.total).isGreaterThan(0)',
+    '        assertThat(order.total).isPositive()',
+  ])('allows %s', (line) => {
+    expect(flagged(line)).toEqual([]);
+  });
+
+  it('reports a check that ends a file without a closing brace', () => {
+    const text = `${JUNIT_HEAD}class OrderTest {
+    @Test
+    fun checks() {
+        order.items.shouldNotBeEmpty()`;
+
+    expect(rulesOf(text, WEAK_RULE)).toEqual(['OrderTest.checks@12']);
+  });
+
+  it('starts a receiver at a closing bracket that nothing opens', () => {
+    const scanned = present(scanTestFile('orders).size'));
+
+    expect(receiverStart(scanned, 'orders).size'.length)).toBe('orders).'.length);
+  });
+
+  it('reads an exact check through a chain that never calls assertThat', () => {
+    expect(chainedExactly('order.items().isEqualTo(3)')).toBe(true);
+  });
+});
+
+describe('size assertions that lack their usual parts', () => {
+  it('judges a bound without a value and a size that should not be zero', () => {
+    const body = ['assertThat(list).hasSizeGreaterThan()', 'items.size shouldNotBe 0'];
+
+    expect(flagged(body.join('\n'))).toEqual(['items.size shouldNotBe 0']);
   });
 });

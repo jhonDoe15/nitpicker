@@ -1,3 +1,5 @@
+import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
+import { lastSegment } from '../../../scan/typed/last-segment.mts';
 import {
   MOCKED_SUBJECT_RULE,
   STATIC_MOCK_RULE,
@@ -75,7 +77,7 @@ function staticTarget(text: string, scanned: Scanned, part: Span): StaticTarget 
   }
   if (STRING_LITERAL.test(trimmed)) {
     const found = scanned.literals.find(({ start }) => start >= part.start && start < part.end);
-    return found === undefined ? undefined : { kind: 'facade', name: found.text };
+    return { kind: 'facade', name: present(found).text };
   }
   return OBJECT_NAME.test(trimmed)
     ? { kind: 'type', name: trimmed.replace(COMPANION, '') }
@@ -120,7 +122,7 @@ function staticSites(scanned: Scanned, file: KotlinFile, checks: Checks): Site[]
         return [];
       }
       seen.add(target.name);
-      const name = target.name.split('.').at(-1) ?? '';
+      const name = lastSegment(target.name);
       return [
         {
           rule: STATIC_MOCK_RULE,

@@ -191,7 +191,7 @@ export type HelperRequest = HelperParts & {
   readonly isStatic: boolean;
   readonly outdent?: number;
   readonly visibility?: string;
-  readonly indent?: string;
+  readonly indent: string;
 };
 
 export type PairRequest = {

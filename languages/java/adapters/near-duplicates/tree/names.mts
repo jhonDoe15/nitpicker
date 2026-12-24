@@ -22,27 +22,32 @@ const DECLARING = new Set([
   'record_pattern_component',
 ]);
 
+function identifierTexts(node: Node): string[] {
+  return codeChildren(node)
+    .filter((child) => child.type === 'identifier')
+    .map(({ text }) => text);
+}
+
+function lambdaNames(node: Node): string[] {
+  const parameters = required(node, 'parameters');
+  return parameters.type === 'identifier' ? [parameters.text] : identifierTexts(parameters);
+}
+
 function declaredNames(node: Node): string[] {
   if (node.type === 'spread_parameter') {
-    const declarator = codeChildren(node).find((child) => child.type === 'variable_declarator');
-    return declarator === undefined ? [] : [required(declarator, 'name').text];
+    return codeChildren(node)
+      .filter((child) => child.type === 'variable_declarator')
+      .map((declarator) => required(declarator, 'name').text);
   }
   if (node.type === 'ERROR') {
     const rest = annotatedRest(node);
     return rest === undefined ? [] : [rest.name];
   }
   if (node.type === 'lambda_expression') {
-    const parameters = required(node, 'parameters');
-    return parameters.type === 'identifier'
-      ? [parameters.text]
-      : codeChildren(parameters)
-          .filter((child) => child.type === 'identifier')
-          .map(({ text }) => text);
+    return lambdaNames(node);
   }
   if (node.type === 'type_pattern') {
-    return codeChildren(node)
-      .filter((child) => child.type === 'identifier')
-      .map(({ text }) => text);
+    return identifierTexts(node);
   }
   const name = DECLARING.has(node.type) ? field(node, 'name') : undefined;
   return name === undefined ? [] : [name.text];
@@ -147,12 +152,12 @@ function memberNames(body: Node): MemberNames {
 
 export function classScope(
   outer: ClassScope,
-  { qualifier, body }: { qualifier: string; body: Node | undefined },
+  { qualifier, body }: { qualifier: string; body: Node },
 ): ClassScope {
   const none: MemberNames = { fields: [], methods: [], unstable: [] };
-  const { fields, methods, unstable } = body === undefined ? none : memberNames(body);
+  const { fields, methods, unstable } = memberNames(body);
   const enumBody =
-    body?.type === 'enum_body'
+    body.type === 'enum_body'
       ? codeChildren(body).find((child) => child.type === 'enum_body_declarations')
       : undefined;
   const extra = enumBody === undefined ? none : memberNames(enumBody);

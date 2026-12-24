@@ -15,10 +15,13 @@ export type LazyRelationFact = Method & {
   readonly origin: string;
 };
 export type HeldCallFact = Method & CallPath & Held;
-export type RetryWriteFact = HeldCallFact & { readonly write: string };
+export type RetryWriteFact = HeldCallFact & {
+  readonly write: 'payment' | 'insert' | 'message';
+};
 export type DualWriteFact = Method &
   CallPath & { readonly form: string; readonly write: readonly string[] };
-export type GraphqlFact = Method & CallPath & { readonly framework: string; readonly kind: string };
+export type GraphqlFact = Method &
+  CallPath & { readonly framework: 'spring' | 'dgs'; readonly kind: string };
 export type ReactiveFact = Method & CallPath & { readonly kind: string; readonly limited: boolean };
 export type RowsChangedFact = Method & {
   readonly form: string;
@@ -57,7 +60,8 @@ export type HandlerAuthFact = {
   readonly declared: number;
   readonly total: number;
 };
-export type JobLoopFact = Method & CallPath & { readonly job: string; readonly kind: string };
+export type JobLoopFact = Method &
+  CallPath & { readonly job: string; readonly kind: 'database' | 'remote' };
 export type CheckThenWriteFact = Method & { readonly read: string; readonly write: string };
 export type StaticAccessFact = Method &
   CallPath & { readonly holder: string; readonly kind: string };

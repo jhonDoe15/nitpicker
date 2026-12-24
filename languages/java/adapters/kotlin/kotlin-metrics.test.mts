@@ -4,7 +4,6 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { parseAnalyzerReport as untypedParseAnalyzerReport } from '../../../../core/diff/comparison/finding-schema.mts';
 import {
-  kotlinModules,
   readKotlinCrapFindings,
   readKotlinMetrics,
   readKotlinStructureFindings,
@@ -433,6 +432,28 @@ describe('readKotlinCrapFindings', () => {
     ).toEqual([]);
   });
 
+  it('scores a function of a file that names no package and whose source is gone', () => {
+    const { root } = project();
+    const gone = 'src/main/kotlin/Gone.kt';
+    const metrics = {
+      functions: [{ ...entry({ name: 'gone', start: 1, end: 1 }), file: gone }],
+      files: [{ file: gone, classes: ['GoneKt'] }],
+    };
+    const jacocoReport = `<report name="demo"><package name="">
+  <class name="GoneKt" sourcefilename="Gone.kt">
+    <method name="gone" desc="()I" line="1">${lines(0, 1)}</method>
+  </class>
+</package></report>`;
+
+    expect(
+      readKotlinCrapFindings(metrics, {
+        projectRoot: root,
+        jacoco: jacocoReport,
+        crapLimit: 2,
+      }).map(({ symbol, path: file }) => [symbol, file]),
+    ).toEqual([['gone', gone]]);
+  });
+
   it('keeps the identity of an over-limit function when it only moves, and ratchets its score', () => {
     const { root, reportRoot } = project();
     const run = (metrics: Metrics, shift = 0) =>
@@ -457,23 +478,6 @@ describe('readKotlinCrapFindings', () => {
     expect({ key: base?.ratchet?.key, value: base?.ratchet?.value }).toEqual({
       key: 'function:tier:crap',
       value: 6,
-    });
-  });
-});
-
-describe('kotlinModules', () => {
-  it('maps every class of a file, facade included, to one module named after the first class', () => {
-    const { moduleOf, fileOf } = kotlinModules(METRICS);
-
-    expect(moduleOf.get('demo.TiersKt')).toBe('demo.Counter');
-    expect(moduleOf.get('demo.Counter')).toBe('demo.Counter');
-    expect(fileOf.get('demo.Counter')).toBe('src/main/kotlin/demo/Tiers.kt');
-  });
-
-  it('has no module for a file without classes', () => {
-    expect(kotlinModules({ functions: [], files: [{ file: 'a.kt', classes: [] }] })).toEqual({
-      moduleOf: new Map(),
-      fileOf: new Map(),
     });
   });
 });

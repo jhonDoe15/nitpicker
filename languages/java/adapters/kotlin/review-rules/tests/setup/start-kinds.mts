@@ -1,5 +1,6 @@
 import type { HeavyDeclaration, HeavyKind } from '../typed/rule-types.mts';
 import type { TestScanned } from '../typed/discovery-types.mts';
+import { lastSegment } from '../../../scan/typed/last-segment.mts';
 import { groupOf } from '../typed/indexing.mts';
 import { importsOf } from '../discovery/imports.mts';
 import {
@@ -73,7 +74,7 @@ function candidates(scanned: TestScanned, name: string): string[] {
 }
 
 export function imports(scanned: TestScanned, qualified: string): boolean {
-  const simple = qualified.split('.').at(-1) ?? '';
+  const simple = lastSegment(qualified);
   const pack = qualified.slice(0, -simple.length - 1);
   const { explicit, stars } = importsOf(scanned);
   const parent = pack.slice(0, pack.lastIndexOf('.'));
@@ -81,7 +82,7 @@ export function imports(scanned: TestScanned, qualified: string): boolean {
 }
 
 export function heavyKind(scanned: TestScanned, name: string): HeavyKind | undefined {
-  const simple = name.split('.').at(-1) ?? '';
+  const simple = lastSegment(name);
   return candidates(scanned, name).reduce<HeavyKind | undefined>((found, qualified) => {
     if (found !== undefined) {
       return found;

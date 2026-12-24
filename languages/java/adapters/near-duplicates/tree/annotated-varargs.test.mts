@@ -1,15 +1,22 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { ShapeNode, Unit } from '../jvm-types.mts';
 import { findNearDuplicates } from '../test-support/engine-views.mts';
+import { javaTree, type JavaTree } from '../extraction/java/test-support/java-tree.mts';
+import { descendants } from '../extract/syntax.mts';
 import { javaParser, type JvmParser } from '../test-support/parse-jvm.mts';
 import { shapeNodesOf } from '../test-support/shape-views.mts';
-import { present } from './nodes.mts';
+import { annotatedRest, present } from './nodes.mts';
 
 const parsers: JvmParser[] = [];
+const trees: JavaTree[] = [];
 
 beforeAll(async () => {
   parsers.push(await javaParser());
+  trees.push(await javaTree());
 });
+
+const NULLABLE_REST = 'Object @Nullable ... params';
+const STRING = 'String';
 
 function methodWith(parameter: string, name = 'buildUrl'): string {
   return `
@@ -48,7 +55,7 @@ function bindingsOf(parameter: string): (string | undefined)[] {
 
 describe('Java varargs parameters with an annotation before the ellipsis', () => {
   it.each([
-    'Object @Nullable ... params',
+    NULLABLE_REST,
     'Object @Nullable... params',
     'final Object @Nullable @Other ... params',
     '@Nullable Object @org.jspecify.annotations.Nullable ... params',
@@ -58,20 +65,30 @@ describe('Java varargs parameters with an annotation before the ellipsis', () =>
     expect(bindingsOf(parameter)).toEqual(['bound']);
   });
 
+  it.each(['@Nullable ... params', 'Object @Nullable ... '])(
+    'reads no rest parameter from %s',
+    (parameter) => {
+      const root = present(trees[0])(`class A { void f(${parameter}) {} }`);
+      const broken = descendants(root).filter(({ type }) => type === 'ERROR');
+      const read = broken.filter(({ parent }) => parent?.type === 'formal_parameters');
+      expect(read.map(annotatedRest)).toEqual([undefined]);
+    },
+  );
+
   it('reads a parameter name outside ASCII', () => {
     expect(parametersOf('Object @Nullable ... größen')).toEqual(parametersOf('Object... größen'));
   });
 
   it('keeps the type of every other annotated parameter form', () => {
-    expect(typesOf('Object @Nullable [] params')).toEqual(['String', 'Object@Nullable[]']);
-    expect(typesOf('@Nullable Object... params')).toEqual(['String', 'Object']);
-    expect(typesOf('List<String> @Nullable ... params')).toEqual(['String', 'List<String>']);
+    expect(typesOf('Object @Nullable [] params')).toEqual([STRING, 'Object@Nullable[]']);
+    expect(typesOf('@Nullable Object... params')).toEqual([STRING, 'Object']);
+    expect(typesOf('List<String> @Nullable ... params')).toEqual([STRING, 'List<String>']);
   });
 
   it('compares two methods that both take such a parameter', () => {
     const units = unitsOf(
-      methodWith('Object @Nullable ... params'),
-      methodWith('Object @Nullable ... params', 'buildVersionedUrl'),
+      methodWith(NULLABLE_REST),
+      methodWith(NULLABLE_REST, 'buildVersionedUrl'),
     );
 
     expect(findNearDuplicates(units).map(({ verdict, units: pair }) => [verdict, pair])).toEqual([
