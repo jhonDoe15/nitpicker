@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { useTemporaryProjects } from '../../test-support/temporary-projects.mts';
 import {
-  nearestAncestorAmbientFiles,
+  ancestorAmbientFiles,
   withAncestorSourceOptions,
   withRootFiles,
 } from './ancestor-options.mts';
@@ -105,7 +105,7 @@ describe('the ambient files a project takes from an ancestor tsconfig', () => {
       'shared/helper.ts': 'export const helper = 1;\n',
     });
 
-    expect(nearestAncestorAmbientFiles(`${root}/app`)).toEqual([
+    expect(ancestorAmbientFiles(`${root}/app`)).toEqual([
       '../shared/http.ts',
       '../shared/setup.ts',
       '../types/assets.d.ts',
