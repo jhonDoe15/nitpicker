@@ -120,7 +120,10 @@ fn unused_local_variable_skips_try_with_resources_variables() {
 
 #[test]
 fn string_appends_reported_only_when_repeated_in_a_loop() {
-    assert_eq!(lines("appends", "UseStringBufferForStringAppends"), ["Sb.java:12", "Sb.java:18"]);
+    assert_eq!(
+        lines("appends", "UseStringBufferForStringAppends"),
+        ["Once.java:20", "Once.java:25", "Once.java:30", "Sb.java:12", "Sb.java:18"]
+    );
 }
 
 #[test]

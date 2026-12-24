@@ -1,0 +1,62 @@
+## concat in a loop
+    String names(List<User> users) {
+        String text = "";
+        for (User user : users) {
+            text = text.concat(user.name()); // reported
+        }
+        return text;
+    }
+## two concat calls in one statement
+    String names(List<User> users) {
+        String text = "";
+        for (User user : users) {
+            text = text.concat(user.name()).concat(", "); // reported
+        }
+        return text;
+    }
+## the text is a value of String.format
+    String names(List<User> users) {
+        String text = "";
+        for (User user : users) {
+            text = String.format("%s%s;", text, user.name()); // reported
+        }
+        return text;
+    }
+## the text is a value of formatted
+    String names(Iterator<User> users) {
+        String text = "";
+        while (users.hasNext()) {
+            text = "%s%s;".formatted(text, users.next().name()); // reported
+        }
+        return text;
+    }
+## a stream reduced with plus
+    String names(List<User> users) {
+        return users.stream().map(User::name).reduce("", (left, right) -> left + right); // reported
+    }
+## a stream reduced with a separator
+    String names(List<User> users) {
+        return users.stream().map(User::name).reduce("", (left, right) -> left + ", " + right); // reported
+    }
+## a stream reduced with concat
+    String names(List<User> users) {
+        return users.stream().map(User::name).reduce("", String::concat); // reported
+    }
+## a stream of users reduced with three arguments
+    String names(List<User> users) {
+        return users.stream().reduce("", (text, user) -> text + user.name(), String::concat); // reported
+    }
+## a text in an array, added to in a lambda
+    String names(List<User> users) {
+        String[] text = {""};
+        users.forEach(user -> text[0] += user.name()); // reported
+        return text[0];
+    }
+## each piece put at the front of a builder
+    String path(User start, Map<String, User> parents) {
+        StringBuilder path = new StringBuilder();
+        for (User user = start; user != null; user = parents.get(user.id())) {
+            path.insert(0, user.name()); // reported
+        }
+        return path.toString();
+    }
