@@ -126,3 +126,53 @@ fn the_shared_server_runs_the_typed_rules_as_the_call_itself_would() {
     let _ = Command::new("kill").arg(pid.to_string()).status();
     let _ = std::fs::remove_file(&socket);
 }
+
+fn with_sessions(compiler: &Path, sessions: &str, name: &str) -> Vec<Row> {
+    let named = |text| std::ffi::OsStr::new(text);
+    lint(&[named("--compiler"), compiler.as_os_str(), named("--typed-sessions"), named(sessions)], name)
+}
+
+/// A compiler that runs `first` on its first start and is the real one on every later start.
+#[cfg(unix)]
+fn failing_first(real: &Path, name: &str, first: &str) -> PathBuf {
+    use std::os::unix::fs::PermissionsExt;
+    let folder = std::env::temp_dir().join(format!("nitpicker-engine-typed-lint-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).expect("folder");
+    let script = folder.join("tsc");
+    let (real, started) = (real.display(), folder.join("started").display().to_string());
+    std::fs::write(&script, format!("#!/bin/sh\nif mkdir '{started}' 2>/dev/null; then\n  real='{real}'\n  {first}\nfi\nexec '{real}' \"$@\"\n")).expect("script");
+    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).expect("executable");
+    script
+}
+
+#[test]
+fn several_sessions_share_the_files_and_give_the_same_findings() {
+    let Some(compiler) = compiler() else {
+        eprintln!("no TypeScript 7 compiler installed; several sessions are not compared with one");
+        return;
+    };
+    assert_eq!(with_sessions(&compiler, "4", "shared"), with_sessions(&compiler, "1", "single"));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_session_that_does_not_open_leaves_its_files_to_the_others() {
+    let Some(compiler) = compiler() else {
+        eprintln!("no TypeScript 7 compiler installed; a session that does not open is not tested");
+        return;
+    };
+    let failing = failing_first(&compiler, "unopened", "exit 1");
+    assert_eq!(with_sessions(&failing, "2", "unopened"), with_sessions(&compiler, "1", "opened"));
+    std::fs::remove_dir_all(failing.parent().expect("folder")).expect("removed");
+}
+
+#[test]
+fn refuses_a_session_count_that_is_no_number_above_zero() {
+    for given in ["0", "many"] {
+        let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--typed-sessions", given]).output().expect("engine runs");
+        assert!(!output.status.success());
+        let told = String::from_utf8_lossy(&output.stderr).into_owned();
+        assert!(told.contains("--typed-sessions needs a number above zero"), "{told}");
+    }
+}

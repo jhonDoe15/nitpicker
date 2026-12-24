@@ -661,6 +661,14 @@ pub fn without_types(files: &[&Listed], reason: &str) -> Vec<Reported> {
 
 /// The typed rules' findings on the files, one file after another against one compiler session.
 pub fn typed_findings(files: &[&Listed], rules: &Selection, types: &std::cell::RefCell<typed::types::Types>) -> Vec<Reported> {
+    let (findings, _) = typed_findings_until_failure(files, rules, types);
+    trace_round_trips(types);
+    findings
+}
+
+/// `typed_findings`, and whether the session can take more files. A panic can leave it half way through a request,
+/// and the files after that one get a `!types` row.
+fn typed_findings_until_failure(files: &[&Listed], rules: &Selection, types: &std::cell::RefCell<typed::types::Types>) -> (Vec<Reported>, bool) {
     let mut findings = Vec::new();
     let mut failed: Option<String> = None;
     for file in files {
@@ -677,10 +685,13 @@ pub fn typed_findings(files: &[&Listed], rules: &Selection, types: &std::cell::R
             }
         }
     }
+    (findings, failed.is_none())
+}
+
+fn trace_round_trips(types: &std::cell::RefCell<typed::types::Types>) {
     if crate::engine::settings::debugging("trace") {
         eprintln!("compiler round trips: {}", types.borrow().session.server.channel.round_trips);
     }
-    findings
 }
 
 fn sorted(mut findings: Vec<Reported>) -> Vec<Reported> {

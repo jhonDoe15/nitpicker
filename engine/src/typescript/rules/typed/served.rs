@@ -2,6 +2,7 @@
 //! instead of a compiler of the call's own. The call lints with its untyped rules itself, hands the files its typed
 //! rules run on to the server, and gets their findings back in the answer; when no server answers, it opens its own
 //! compiler as before.
+use super::sessions;
 use super::types::Types;
 use crate::engine::finding::Finding;
 use crate::typescript::rules::support::fixes::{Offered, Resolved};
@@ -100,23 +101,19 @@ pub fn forward(address: &str, (compiler, project): (&Path, &str), selected: &[&s
     }
 }
 
-/// The typed rules' findings: from the run's shared server when one answers at `server`, else against a
-/// compiler of this call's own. Without the compiler's types each file gets a `!types` row.
-pub fn findings(files: &[&Listed], selection: &rules::Selection, (compiler, project): (&Path, &str), server: Option<&str>) -> Vec<Reported> {
+/// The typed rules' findings: from the run's shared server when one answers at `server`, else against up to
+/// `sessions` compilers of this call's own. Without the compiler's types each file gets a `!types` row.
+pub fn findings(files: &[&Listed], selection: &rules::Selection, (compiler, project): (&Path, &str), (server, sessions): (Option<&str>, usize)) -> Vec<Reported> {
     if files.is_empty() {
         return Vec::new();
     }
-    let types = match server.and_then(|address| forward(address, (compiler, project), selection.names(), files)) {
-        Some(Ok(findings)) => return findings,
-        Some(Err(reason)) => Err(reason),
-        None => Types::open(compiler, project).map_err(|reason| format!("types unavailable: {reason}")),
-    };
-    match types {
-        Ok(types) => rules::typed_findings(files, selection, &RefCell::new(types)),
-        Err(reason) => {
+    match server.and_then(|address| forward(address, (compiler, project), selection.names(), files)) {
+        Some(Ok(findings)) => findings,
+        Some(Err(reason)) => {
             eprintln!("{reason}");
-            rules::without_types(files, "the TypeScript 7 compiler did not open the project")
+            rules::without_types(files, sessions::NOT_OPENED)
         }
+        None => sessions::findings(files, selection, (compiler, project), sessions),
     }
 }
 

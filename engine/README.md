@@ -1277,6 +1277,13 @@ compiler's own diagnostics (`configErrors`, `program`, `diagnostics`, `rootFiles
 tsconfig's `files`), and nitpicker turns them into findings as it does with a compiler of the check's own, which it
 opens when no answer comes.
 
+A `typescript-lint` call that runs alone starts one compiler, or up to `--typed-sessions <n>` of them
+(`src/typescript/rules/typed/sessions.rs`). A compiler answers one question at a time, so one of them leaves the other
+cores idle. Each loads the whole project, then takes the next 32 files of the list until none is left; the findings are
+the same for any `n`. One that does not open leaves its files to the others. nitpicker asks for one per 500 files, at
+most `NITPICKER_MAX_PARALLEL`, and only while the run's memory ledger has 1,536 MB free for each one after the first
+(`languages/typescript/adapters/oxlint/run/typed-sessions/`).
+
 The served calls run at once. `typescript-typed-serve` reads one job line after another, each with an `id` the run's
 server adds, runs each on a thread of its own and writes each answer with the same `id` when it is done. A compiler
 answers one call at a time over the MessagePack pipe, the same one a call outside the server uses: a call takes the
