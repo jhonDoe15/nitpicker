@@ -1,7 +1,9 @@
-import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { onTestFinished, vi } from 'vitest';
+import { engineEnvironment } from '../../../../../../../shared/engine/engine-environment.config.mts';
 import { compareText } from '../../../../../../../shared/paths/path-order.mts';
 import { writeFileTree } from '../../../../test-support/file-tree.mts';
 import { runDeadCode } from '../../../runners/repository.mts';
@@ -26,7 +28,7 @@ export async function deadCodeIn(
   const root = projectWith(files);
   const policyFile = path.join(root, '.nitpicker-test-policy.json');
   const layout = { sourceRoots: ['src'] };
-  writeFileSync(
+  await writeFile(
     policyFile,
     JSON.stringify({ exclude: [], layout, exceptions: [], thresholds: {} }),
   );
@@ -45,7 +47,7 @@ export async function deadCodeIn(
     baselineRoot: undefined,
     baselineMovesFile: undefined,
     mutationScope: undefined,
-    environment: process.env,
+    environment: engineEnvironment(),
   });
   return findings
     .filter(({ rule }) => ['files', 'exports', 'types', 'test-only-export'].includes(rule))
