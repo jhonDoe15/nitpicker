@@ -1,6 +1,6 @@
 [
  [
-  "f01/src/imported-function.ts",
+  "f01/src/case-imported-function.ts",
   "nitpicker/unbounded-fan-out",
   4,
   9,
@@ -9,7 +9,7 @@
   67
  ],
  [
-  "f01/src/renamed-export.ts",
+  "f01/src/case-renamed-export.ts",
   "nitpicker/unbounded-fan-out",
   4,
   9,
@@ -18,7 +18,7 @@
   44
  ],
  [
-  "f01/src/injected-client.ts",
+  "f01/src/case-injected-client.ts",
   "nitpicker/unbounded-fan-out",
   11,
   12,
@@ -27,7 +27,7 @@
   75
  ],
  [
-  "f01/src/collected-in-a-loop.ts",
+  "f01/src/case-collected-in-a-loop.ts",
   "nitpicker/unbounded-fan-out",
   8,
   9,
