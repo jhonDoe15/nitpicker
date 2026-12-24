@@ -1,6 +1,7 @@
 import { Worker } from 'node:worker_threads';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { javaCommand } from '../../../maven/programs/java-command.mts';
 import { hostedToolSpawn } from '../client/host-tools.mts';
@@ -13,6 +14,7 @@ const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
 // `vitest list` (the e2e shard-plan check) imports this file and must not touch the network.
 const START_TIMEOUT_MS = 300_000;
 const WAIT_MS = 30_000;
+const IDLE_MS = 8000;
 const HOSTS_AFTER_TOOLS = 4;
 const EXPECTED_ERROR =
   '<sources>/B.java:1: Fehler: Symbol nicht gefunden\nclass B { A a; int y = "text"; }\n          ^\n  Symbol: Klasse A\n  Ort: Klasse B\n<sources>/B.java:1: Fehler: Inkompatible Typen: String kann nicht in int konvertiert werden\nclass B { A a; int y = "text"; }\n                       ^\n2 Fehler\n';
@@ -119,6 +121,27 @@ describe.skipIf(!enabled)('a shared tool JVM', () => {
 
     expect([slow?.status, Reflect.get(slow?.error ?? {}, 'code')]).toEqual([null, 'ETIMEDOUT']);
     expect(host().run(['echo'])?.stdout).toBe('out 1\n');
+  });
+});
+
+function collections(): number {
+  return Number(host().run(['collections'])?.stdout);
+}
+
+describe.skipIf(!enabled)('the heap of a shared tool JVM', () => {
+  it('is not collected between two jobs, and is once the host stays idle', async () => {
+    const before = collections();
+    const between = collections();
+    await sleep(IDLE_MS);
+
+    expect([between, collections()]).toEqual([before, before + 1]);
+  });
+
+  it('is collected right after a job that left it large', () => {
+    const before = collections();
+    host().run(['fill', '600']);
+
+    expect(collections()).toBe(before + 1);
   });
 });
 
