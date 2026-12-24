@@ -38,7 +38,6 @@ import org.jetbrains.kotlin.psi.KtThisExpression;
 import org.jetbrains.kotlin.psi.KtThrowExpression;
 import org.jetbrains.kotlin.psi.KtTypeArgumentList;
 import org.jetbrains.kotlin.psi.KtTypeReference;
-import org.jetbrains.kotlin.psi.KtWhenEntry;
 import org.jetbrains.kotlin.psi.KtWhenExpression;
 import org.jetbrains.kotlin.psi.ValueArgument;
 
@@ -154,9 +153,7 @@ public final class ReadWalk {
       walk(branch.getThen(), context);
       walk(branch.getElse(), context);
     } else if (element instanceof KtWhenExpression choice) {
-      for (KtWhenEntry entry : choice.getEntries()) {
-        walk(entry.getExpression(), context);
-      }
+      choice.getEntries().forEach(entry -> walk(entry.getExpression(), context));
     } else {
       nested(element, context);
     }

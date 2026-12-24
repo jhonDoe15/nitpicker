@@ -48,17 +48,18 @@ public final class Chain {
       outer = qualified;
       KtExpression selector = qualified.getSelectorExpression();
       String next = Shapes.nameOrCallee(selector);
-      if (next == null || after.size() == LIMIT) {
-        continue;
-      }
-      after.add(next);
-      if (selector instanceof KtCallExpression call && throwing.test(call)) {
-        afterThrowing.add(next);
+      if (next != null && after.size() < LIMIT) {
+        after.add(next);
+        afterThrowing.addAll(isThrowing(selector) ? List.of(next) : List.of());
       }
     }
     data.put("after", after.isEmpty() ? null : after);
     data.put("afterThrowing", afterThrowing.isEmpty() ? null : afterThrowing);
     return outer;
+  }
+
+  private boolean isThrowing(KtExpression selector) {
+    return selector instanceof KtCallExpression call && throwing.test(call);
   }
 
   private void place(KtExpression whole) {
