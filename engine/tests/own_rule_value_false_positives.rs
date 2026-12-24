@@ -95,3 +95,8 @@ fn a_superclass_release_of_its_own_field_does_not_release_a_shadowing_one() {
 fn a_value_named_as_a_whole_pattern_is_not_quoted() {
     assert_reports_marked("UnquotedRegexValue", "Patterns.java", "// reported");
 }
+
+#[test]
+fn a_wait_on_an_http_client_with_a_default_timeout_is_bounded() {
+    assert_reports_marked("UnboundedWait", "Waited.java", "// reported");
+}

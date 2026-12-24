@@ -6132,11 +6132,17 @@ let $timeouts := ('orTimeout', 'completeOnTimeout'),
       or exists($a[self::StringLiteral][matches(@Image, '^"([1-9][0-9]*\s*[a-zA-Z]*|PT?([0-9]+[DHMS])+)"$')]
                   [matches(@Image, '[1-9]')]) },
     $sends := ('getAsync', 'postAsync', 'putAsync', 'deleteAsync', 'execute', 'executeAsync', 'send', 'sendAsync'),
+    $limiters := ('timeout', 'withTimeout', 'requestTimeout', 'setRequestTimeout', 'setTimeout'),
+    $clientDefault := function($e) {
+      let $stages := $chain($e, $chain), $root := $stages[last()]/*[1]
+      return exists($e/self::MethodCall[@MethodName = $sends]) and empty($stages[@MethodName = $limiters])
+        and (exists($root/self::TypeExpression[pmd-java:typeIs('play.libs.WS')])
+             or exists($root[pmd-java:typeIs('org.asynchttpclient.AsyncHttpClient')])) },
     $bounded := function($e) {
       let $stages := $chain($e, $chain)
-      return some $limit in $stages[@MethodName = ('timeout', 'withTimeout', 'requestTimeout', 'setRequestTimeout')]
+      return $clientDefault($e) or (some $limit in $stages[@MethodName = $limiters]
                                [ArgumentList[@Size >= 1]][$literal(ArgumentList/*[1])]
-             satisfies (every $later in $stages[. << $limit] satisfies $later/@MethodName = $sends) },
+             satisfies (every $later in $stages[. << $limit] satisfies $later/@MethodName = $sends)) },
     $scope := function($e) { $e/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration][1] },
     $reassigned := function($e, $name) { exists($scope($e)//AssignmentExpression/*[1][self::VariableAccess][@Name = $name]) },
     $operands := function($e, $operator, $self) {
