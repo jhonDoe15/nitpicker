@@ -144,12 +144,17 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   bound parameter per element: Kysely and Knex `where(column, 'in' | 'not in', array)` (also the
   expression builder `eb(column, 'in', array)`), Knex `whereIn`/`whereNotIn`, TypeORM `In(array)`
   and `whereInIds`, Drizzle `inArray`/`notInArray`, and multi-row inserts (Kysely and Drizzle
-  `values(array)`, Knex `insert(array)`, TypeORM `insert(array)`). An empty array is a syntax
+  `values(array)`, Knex `insert(array)`, TypeORM `insert(array)`). It also reads placeholders built by
+  hand (`` `in (${ids.map(() => '?').join(',')})` ``, also `$1`, `$2`) and TypeORM's
+  `where('u.id IN (:...ids)', { ids })`. An empty array is a syntax
   error or a thrown error, and PostgreSQL rejects more than 65,535 parameters in one statement.
   Allowed: the enclosing function reads the array's `length` (or the length of the array it was
   mapped, filtered or copied from), the array is a chunk (`for (const part of chunk(ids, 1000))`, a
   callback of a helper whose name says chunk, batch or partition, or a method decorated with one),
-  a literal or fixed-size window (`ids.slice(0, 100)`), a subquery, and one array parameter
+  a literal, a choice between literals, an imported constant (`ROLES`) or a fixed-size window
+  (`ids.slice(0, 100)`), a list from a query of the same function with a `limit` or `take`, a value
+  parsed by a zod schema of the same file whose array has `.max(...)` or `.length(...)`, the parameter
+  of a function that is not exported and only gets chunks from its callers in the file, a subquery, and one array parameter
   (`` sql`id = any(${ids}::uuid[])` ``). Inserts are reported only when the value is known to be
   an array (its type, an array annotation, or a `map`/`filter` result). Same rule as Java and
   Kotlin `UnboundedQueryArray` and Python `unbounded-query-array`.

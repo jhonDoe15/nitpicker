@@ -3499,33 +3499,6 @@
  ],
  [
   "no-unordered-query/order-18.ts",
-  "nitpicker/no-unbounded-query-array",
-  39,
-  222,
-  "rows.map(({ id }) => id) goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
-  39,
-  246
- ],
- [
-  "no-unordered-query/order-18.ts",
-  "nitpicker/no-unbounded-query-array",
-  41,
-  202,
-  "rows.map((row) => row.id) goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
-  41,
-  227
- ],
- [
-  "no-unordered-query/order-18.ts",
-  "nitpicker/no-unbounded-query-array",
-  42,
-  199,
-  "rows.map((row) => row.id) goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
-  42,
-  224
- ],
- [
-  "no-unordered-query/order-18.ts",
   "nitpicker/no-unordered-query",
   14,
   114,
@@ -3984,15 +3957,6 @@
   139
  ],
  [
-  "no-unordered-query/order-22.ts",
-  "nitpicker/no-unbounded-query-array",
-  11,
-  141,
-  "ids goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
-  11,
-  144
- ],
- [
   "no-unbounded-query-array/array-11.ts",
   "nitpicker/no-unbounded-query-array",
   6,
@@ -4054,6 +4018,483 @@
   "input.ids goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
   6,
   55
+ ],
+ [
+  "no-unbounded-query-array/array-18.ts",
+  "nitpicker/no-unbounded-query-array",
+  100,
+  58,
+  "ids goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  100,
+  61
+ ],
+ [
+  "no-unbounded-query-array/array-18.ts",
+  "nitpicker/no-unbounded-query-array",
+  104,
+  58,
+  "ids goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  104,
+  61
+ ],
+ [
+  "no-unbounded-query-array/array-18.ts",
+  "nitpicker/no-unbounded-query-array",
+  109,
+  58,
+  "ids goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  109,
+  61
+ ],
+ [
+  "no-unbounded-query-array/array-18.ts",
+  "nitpicker/no-unbounded-query-array",
+  113,
+  58,
+  "ids goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  113,
+  61
+ ],
+ [
+  "no-unbounded-query-array/array-18.ts",
+  "nitpicker/no-unbounded-query-array",
+  120,
+  58,
+  "ids goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  120,
+  61
+ ],
+ [
+  "no-unbounded-query-array/array-18.ts",
+  "nitpicker/no-unbounded-query-array",
+  126,
+  58,
+  "ids goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  126,
+  61
+ ],
+ [
+  "no-unbounded-query-array/array-18.ts",
+  "nitpicker/no-unbounded-query-array",
+  130,
+  58,
+  "ids goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  130,
+  61
+ ],
+ [
+  "no-unbounded-query-array/array-18.ts",
+  "nitpicker/no-unbounded-query-array",
+  134,
+  58,
+  "ids goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  134,
+  61
+ ],
+ [
+  "no-unbounded-query-array/array-18.ts",
+  "nitpicker/no-unbounded-query-array",
+  138,
+  58,
+  "ids goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  138,
+  61
+ ],
+ [
+  "no-unbounded-query-array/array-18.ts",
+  "nitpicker/no-unbounded-query-array",
+  70,
+  58,
+  "ids goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  70,
+  61
+ ],
+ [
+  "no-unbounded-query-array/array-18.ts",
+  "nitpicker/no-unbounded-query-array",
+  74,
+  58,
+  "ids goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  74,
+  61
+ ],
+ [
+  "no-unbounded-query-array/array-18.ts",
+  "nitpicker/no-unbounded-query-array",
+  78,
+  58,
+  "ids goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  78,
+  61
+ ],
+ [
+  "no-unbounded-query-array/array-18.ts",
+  "nitpicker/no-unbounded-query-array",
+  82,
+  58,
+  "ids goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  82,
+  61
+ ],
+ [
+  "no-unbounded-query-array/array-18.ts",
+  "nitpicker/no-unbounded-query-array",
+  92,
+  58,
+  "ids goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  92,
+  61
+ ],
+ [
+  "no-unbounded-query-array/array-18.ts",
+  "nitpicker/no-unbounded-query-array",
+  96,
+  58,
+  "ids goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  96,
+  61
+ ],
+ [
+  "no-unbounded-query-array/array-24.ts",
+  "nitpicker/no-unbounded-query-array",
+  6,
+  58,
+  "ids goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  6,
+  61
+ ],
+ [
+  "no-unbounded-query-array/array-25.ts",
+  "nitpicker/no-unbounded-query-array",
+  6,
+  58,
+  "ids goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  6,
+  61
+ ],
+ [
+  "no-unbounded-query-array/array-29.ts",
+  "nitpicker/no-unbounded-query-array",
+  6,
+  58,
+  "ids goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  6,
+  61
+ ],
+ [
+  "no-unbounded-query-array/array-31.ts",
+  "nitpicker/no-unbounded-query-array",
+  6,
+  58,
+  "ids goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  6,
+  61
+ ],
+ [
+  "no-unbounded-query-array/array-18.ts",
+  "nitpicker/no-unbounded-query-array",
+  142,
+  58,
+  "ids goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  142,
+  61
+ ],
+ [
+  "no-unbounded-query-array/array-18.ts",
+  "nitpicker/no-unbounded-query-array",
+  146,
+  58,
+  "ids goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  146,
+  61
+ ],
+ [
+  "no-unbounded-query-array/array-18.ts",
+  "nitpicker/no-unbounded-query-array",
+  149,
+  58,
+  "n[id] goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  149,
+  63
+ ],
+ [
+  "no-unbounded-query-array/array-18.ts",
+  "nitpicker/no-unbounded-query-array",
+  179,
+  58,
+  "ids goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  179,
+  61
+ ],
+ [
+  "no-unbounded-query-array/array-18.ts",
+  "nitpicker/no-unbounded-query-array",
+  183,
+  60,
+  "ids goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  183,
+  63
+ ],
+ [
+  "no-unbounded-query-array/array-18.ts",
+  "nitpicker/no-unbounded-query-array",
+  188,
+  60,
+  "ids goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  188,
+  63
+ ],
+ [
+  "no-unbounded-query-array/array-18.ts",
+  "nitpicker/no-unbounded-query-array",
+  193,
+  58,
+  "IDS goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  193,
+  61
+ ],
+ [
+  "no-unbounded-query-array/array-18.ts",
+  "nitpicker/no-unbounded-query-array",
+  196,
+  58,
+  "lists.Roles goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  196,
+  69
+ ],
+ [
+  "no-unbounded-query-array/array-18.ts",
+  "nitpicker/no-unbounded-query-array",
+  199,
+  58,
+  "IDS.ids goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  199,
+  65
+ ],
+ [
+  "no-unbounded-query-array/array-26.ts",
+  "nitpicker/no-unbounded-query-array",
+  5,
+  58,
+  "ids goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  5,
+  61
+ ],
+ [
+  "no-unbounded-query-array/array-26.ts",
+  "nitpicker/no-unbounded-query-array",
+  9,
+  58,
+  "ids goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  9,
+  61
+ ],
+ [
+  "no-unbounded-query-array/array-27.ts",
+  "nitpicker/no-unbounded-query-array",
+  6,
+  58,
+  "ids goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  6,
+  61
+ ],
+ [
+  "no-unbounded-query-array/array-28.ts",
+  "nitpicker/no-unbounded-query-array",
+  8,
+  58,
+  "ids goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  8,
+  61
+ ],
+ [
+  "no-unbounded-query-array/array-30.ts",
+  "nitpicker/no-unbounded-query-array",
+  7,
+  58,
+  "ids goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  7,
+  61
+ ],
+ [
+  "no-unbounded-query-array/array-32.ts",
+  "nitpicker/no-unbounded-query-array",
+  6,
+  58,
+  "ids goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  6,
+  61
+ ],
+ [
+  "no-unbounded-query-array/array-33.ts",
+  "nitpicker/no-unbounded-query-array",
+  6,
+  58,
+  "ids goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  6,
+  61
+ ],
+ [
+  "no-unbounded-query-array/array-34.ts",
+  "nitpicker/no-unbounded-query-array",
+  6,
+  58,
+  "ids goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  6,
+  61
+ ],
+ [
+  "no-unbounded-query-array/array-36.ts",
+  "nitpicker/no-unbounded-query-array",
+  4,
+  58,
+  "list goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  4,
+  62
+ ],
+ [
+  "no-unbounded-query-array/array-38.ts",
+  "nitpicker/no-unbounded-query-array",
+  4,
+  58,
+  "list goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  4,
+  62
+ ],
+ [
+  "no-unbounded-query-array/array-39.ts",
+  "nitpicker/no-unbounded-query-array",
+  3,
+  83,
+  "list goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  3,
+  87
+ ],
+ [
+  "no-unbounded-query-array/array-40.ts",
+  "nitpicker/no-unbounded-query-array",
+  4,
+  58,
+  "list goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  4,
+  62
+ ],
+ [
+  "no-unbounded-query-array/array-41.ts",
+  "nitpicker/no-unbounded-query-array",
+  3,
+  85,
+  "list goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  3,
+  89
+ ],
+ [
+  "no-unbounded-query-array/array-42.ts",
+  "nitpicker/no-unbounded-query-array",
+  35,
+  54,
+  "ids goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  35,
+  57
+ ],
+ [
+  "no-unbounded-query-array/array-42.ts",
+  "nitpicker/no-unbounded-query-array",
+  38,
+  54,
+  "ids goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  38,
+  57
+ ],
+ [
+  "no-unbounded-query-array/array-42.ts",
+  "nitpicker/no-unbounded-query-array",
+  41,
+  49,
+  "ids goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  41,
+  52
+ ],
+ [
+  "no-unbounded-query-array/array-42.ts",
+  "nitpicker/no-unbounded-query-array",
+  44,
+  51,
+  "ids goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  44,
+  54
+ ],
+ [
+  "no-unbounded-query-array/array-42.ts",
+  "nitpicker/no-unbounded-query-array",
+  47,
+  59,
+  "ids goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  47,
+  62
+ ],
+ [
+  "no-unbounded-query-array/array-42.ts",
+  "nitpicker/no-unbounded-query-array",
+  50,
+  40,
+  "ids goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  50,
+  43
+ ],
+ [
+  "no-unbounded-query-array/array-42.ts",
+  "nitpicker/no-unbounded-query-array",
+  53,
+  17,
+  "ids goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  53,
+  20
+ ],
+ [
+  "no-unbounded-query-array/array-42.ts",
+  "nitpicker/no-unbounded-query-array",
+  63,
+  37,
+  "Object.keys(row) goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  63,
+  53
+ ],
+ [
+  "no-unbounded-query-array/array-43.ts",
+  "nitpicker/no-unbounded-query-array",
+  25,
+  77,
+  "ids goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  25,
+  80
+ ],
+ [
+  "no-unbounded-query-array/array-43.ts",
+  "nitpicker/no-unbounded-query-array",
+  31,
+  41,
+  "ids goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  31,
+  44
+ ],
+ [
+  "no-unbounded-query-array/array-43.ts",
+  "nitpicker/no-unbounded-query-array",
+  37,
+  53,
+  "ids goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  37,
+  56
+ ],
+ [
+  "no-unbounded-query-array/array-43.ts",
+  "nitpicker/no-unbounded-query-array",
+  37,
+  58,
+  "n goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+  37,
+  59
  ],
  [
   "no-unordered-query/order-22.ts",
@@ -4288,5 +4729,302 @@
   "take: n picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
   4,
   107
+ ],
+ [
+  "no-unbounded-query-array/array-18.ts",
+  "nitpicker/no-unordered-query",
+  103,
+  77,
+  "limit(5) picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  103,
+  82
+ ],
+ [
+  "no-unbounded-query-array/array-18.ts",
+  "nitpicker/no-unordered-query",
+  107,
+  71,
+  "limit(5) picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  107,
+  76
+ ],
+ [
+  "no-unbounded-query-array/array-18.ts",
+  "nitpicker/no-unordered-query",
+  112,
+  89,
+  "limit(5) picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  112,
+  94
+ ],
+ [
+  "no-unbounded-query-array/array-18.ts",
+  "nitpicker/no-unordered-query",
+  117,
+  57,
+  "limit(5) picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  117,
+  62
+ ],
+ [
+  "no-unbounded-query-array/array-18.ts",
+  "nitpicker/no-unordered-query",
+  124,
+  57,
+  "limit(5) picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  124,
+  62
+ ],
+ [
+  "no-unbounded-query-array/array-18.ts",
+  "nitpicker/no-unordered-query",
+  133,
+  79,
+  "limit(5) picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  133,
+  84
+ ],
+ [
+  "no-unbounded-query-array/array-18.ts",
+  "nitpicker/no-unordered-query",
+  24,
+  74,
+  "limit(5) picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  24,
+  79
+ ],
+ [
+  "no-unbounded-query-array/array-18.ts",
+  "nitpicker/no-unordered-query",
+  30,
+  75,
+  "limit(5) picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  30,
+  80
+ ],
+ [
+  "no-unbounded-query-array/array-18.ts",
+  "nitpicker/no-unordered-query",
+  37,
+  78,
+  "limit(5) picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  37,
+  83
+ ],
+ [
+  "no-unbounded-query-array/array-18.ts",
+  "nitpicker/no-unordered-query",
+  4,
+  74,
+  "limit(n) picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  4,
+  79
+ ],
+ [
+  "no-unbounded-query-array/array-18.ts",
+  "nitpicker/no-unordered-query",
+  41,
+  83,
+  "limit(5) picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  41,
+  88
+ ],
+ [
+  "no-unbounded-query-array/array-18.ts",
+  "nitpicker/no-unordered-query",
+  46,
+  57,
+  "limit(5) picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  46,
+  62
+ ],
+ [
+  "no-unbounded-query-array/array-18.ts",
+  "nitpicker/no-unordered-query",
+  55,
+  21,
+  "take: 20 picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  55,
+  29
+ ],
+ [
+  "no-unbounded-query-array/array-18.ts",
+  "nitpicker/no-unordered-query",
+  67,
+  74,
+  "limit(undefined) picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  67,
+  79
+ ],
+ [
+  "no-unbounded-query-array/array-18.ts",
+  "nitpicker/no-unordered-query",
+  73,
+  74,
+  "limit(null) picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  73,
+  79
+ ],
+ [
+  "no-unbounded-query-array/array-18.ts",
+  "nitpicker/no-unordered-query",
+  77,
+  74,
+  "limit() picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  77,
+  79
+ ],
+ [
+  "no-unbounded-query-array/array-18.ts",
+  "nitpicker/no-unordered-query",
+  81,
+  74,
+  "limit(n.length) picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  81,
+  79
+ ],
+ [
+  "no-unbounded-query-array/array-18.ts",
+  "nitpicker/no-unordered-query",
+  90,
+  8,
+  "limit((eb) => eb.x) picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  90,
+  13
+ ],
+ [
+  "no-unbounded-query-array/array-18.ts",
+  "nitpicker/no-unordered-query",
+  95,
+  74,
+  "limit(5) picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  95,
+  79
+ ],
+ [
+  "no-unbounded-query-array/array-18.ts",
+  "nitpicker/no-unordered-query",
+  99,
+  73,
+  "limit(5) picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  99,
+  78
+ ],
+ [
+  "no-unbounded-query-array/array-18.ts",
+  "nitpicker/no-unordered-query",
+  141,
+  82,
+  "limit(5) picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  141,
+  87
+ ],
+ [
+  "no-unbounded-query-array/array-18.ts",
+  "nitpicker/no-unordered-query",
+  145,
+  77,
+  "limit(5) picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  145,
+  82
+ ],
+ [
+  "no-unordered-query/order-32.ts",
+  "nitpicker/no-unordered-query",
+  20,
+  82,
+  "limit(5) picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  20,
+  87
+ ],
+ [
+  "no-unordered-query/order-32.ts",
+  "nitpicker/no-unordered-query",
+  24,
+  85,
+  "limit(5) picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  24,
+  90
+ ],
+ [
+  "no-unordered-query/order-32.ts",
+  "nitpicker/no-unordered-query",
+  28,
+  84,
+  "limit(5) picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  28,
+  89
+ ],
+ [
+  "no-unordered-query/order-32.ts",
+  "nitpicker/no-unordered-query",
+  32,
+  79,
+  "limit(5) picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  32,
+  84
+ ],
+ [
+  "no-unordered-query/order-32.ts",
+  "nitpicker/no-unordered-query",
+  35,
+  70,
+  "limit(5) picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  35,
+  75
+ ],
+ [
+  "no-unordered-query/order-32.ts",
+  "nitpicker/no-unordered-query",
+  40,
+  70,
+  "limit(5) picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  40,
+  75
+ ],
+ [
+  "no-unordered-query/order-32.ts",
+  "nitpicker/no-unordered-query",
+  44,
+  70,
+  "limit(5) picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  44,
+  75
+ ],
+ [
+  "no-unordered-query/order-32.ts",
+  "nitpicker/no-unordered-query",
+  51,
+  6,
+  "limit(5) picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  51,
+  11
+ ],
+ [
+  "no-unordered-query/order-32.ts",
+  "nitpicker/no-unordered-query",
+  55,
+  91,
+  "limit(5) picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  55,
+  96
+ ],
+ [
+  "no-unordered-query/order-32.ts",
+  "nitpicker/no-unordered-query",
+  58,
+  91,
+  "limit(1) picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  58,
+  96
+ ],
+ [
+  "no-unordered-query/order-33.ts",
+  "nitpicker/no-unordered-query",
+  2,
+  62,
+  "take: 1 picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  2,
+  69
  ]
 ]

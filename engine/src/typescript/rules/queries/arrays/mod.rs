@@ -3,3 +3,4 @@ mod bounds;
 mod fixed;
 pub mod no_unbounded_query_array;
 mod sinks;
+mod sources;

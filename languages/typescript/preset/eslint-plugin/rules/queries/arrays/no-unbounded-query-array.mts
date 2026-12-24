@@ -2,7 +2,8 @@ import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 import { unwrapped, type Context } from '../../security/security-values.mts';
 import { queryScope } from '../query-chains.mts';
 import { isBounded, isRuntimeArray } from './array-bounds.mts';
-import { arraySink, IN } from './array-sinks.mts';
+import { arraySinks, IN } from './array-sinks.mts';
+import { isLimitedList } from './sources/limited-lists.mts';
 
 const NAME_LENGTH = 30;
 const LIMIT =
@@ -32,22 +33,19 @@ export const rule: TSESLint.RuleModule<'inList' | 'insertRows', readonly []> = {
     const scope = queryScope(context);
     return {
       CallExpression(node) {
-        const sink = arraySink(scope, node);
-        if (sink === undefined) {
-          return;
+        const unbounded = arraySinks(scope, node).filter(
+          ({ kind, array }) =>
+            isRuntimeArray(context, array, { needsEvidence: kind !== IN }) &&
+            !isBounded(context, node, array) &&
+            !isLimitedList(scope, array),
+        );
+        for (const { kind, array } of unbounded) {
+          context.report({
+            node: array,
+            messageId: kind === IN ? 'inList' : 'insertRows',
+            data: { name: arrayName(context, array) },
+          });
         }
-        const needsEvidence = sink.kind !== IN;
-        if (
-          !isRuntimeArray(context, sink.array, { needsEvidence }) ||
-          isBounded(context, node, sink.array)
-        ) {
-          return;
-        }
-        context.report({
-          node: sink.array,
-          messageId: sink.kind === IN ? 'inList' : 'insertRows',
-          data: { name: arrayName(context, sink.array) },
-        });
       },
     };
   },

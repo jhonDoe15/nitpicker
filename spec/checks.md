@@ -1663,7 +1663,9 @@ Java and Kotlin presets.
 
 Query arrays: `nitpicker/no-unbounded-query-array` reports a runtime array expanded into an SQL in list or a
 multi-row insert with no empty check, size check or chunking: an empty array renders `in ()`, and PostgreSQL
-takes at most 65,535 bound parameters. One array parameter (`= any($1::uuid[])`) passes. The same rule runs as
+takes at most 65,535 bound parameters. Placeholders built with `ids.map(() => '?')` and TypeORM's `:...ids`
+count too. One array parameter (`= any($1::uuid[])`) passes, and so does a list that gets its limit where it
+comes from: a query with a `limit`, a zod schema with a `.max(...)`, or callers that pass chunks. The same rule runs as
 `unbounded-query-array` in the Python preset, `pmd/UnboundedQueryArray` in the Java preset and
 `kotlin-source/UnboundedQueryArray` in the Kotlin preset. Go has no counterpart: the Go preset runs the Go
 toolchain's own checks and has no rule engine of its own.

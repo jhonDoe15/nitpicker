@@ -1,7 +1,8 @@
 //! `no-unbounded-query-array`: a runtime array expanded into an SQL `in` list or a multi-row insert with no
 //! empty check, size check or chunking around it.
 use super::bounds::{is_bounded, is_runtime_array};
-use super::sinks::{SinkKind, array_sink};
+use super::sinks::{SinkKind, array_sinks};
+use super::sources::limited_lists::is_limited_list;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::database::modules::ModuleScope;
 use crate::typescript::rules::queries::libraries::QueryScope;
@@ -28,13 +29,14 @@ pub fn check(context: &mut Context) {
     let scope = QueryScope::of(ModuleScope::of(view, scopes, context.file.text));
     let mut found = Vec::new();
     for node in view.nodes().filter(|node| node.is("CallExpression")) {
-        let Some((kind, array)) = array_sink(&scope, node) else { continue };
-        if !is_runtime_array(scopes, array, kind != SinkKind::In) || is_bounded(&scope.module, node, array) {
-            continue;
+        for (kind, array) in array_sinks(&scope, node) {
+            if !is_runtime_array(scopes, array, kind != SinkKind::In) || is_bounded(&scope.module, node, array) || is_limited_list(&scope, array) {
+                continue;
+            }
+            let text = scope.module.source(unwrapped(array));
+            let name = if text.encode_utf16().count() > NAME_LENGTH || text.contains('\n') { "this array" } else { text };
+            found.push((array.start(), array.end(), message(kind, name)));
         }
-        let text = scope.module.source(unwrapped(array));
-        let name = if text.encode_utf16().count() > NAME_LENGTH || text.contains('\n') { "this array" } else { text };
-        found.push((array.start(), array.end(), message(kind, name)));
     }
     for (start, end, text) in found {
         context.report_range(RULE, start, Some(end), text);
