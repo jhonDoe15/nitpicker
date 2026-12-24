@@ -1,0 +1,154 @@
+{
+  "001c534d835b": {
+    "verdict": "true",
+    "reason": "The line writes Combinators: `private final static char[] Combinators = {'>', '+', '~'}; // ' ' is also a comb`."
+  },
+  "003e31e538bc": {
+    "verdict": "true",
+    "reason": "The line writes framesetOk: `framesetOk = true;`."
+  },
+  "00afcd0dd14f": {
+    "verdict": "true",
+    "reason": "The line writes submittable: `private static final Evaluator submittable = Selector.evaluatorOf(StringUtil.joi`."
+  },
+  "00de55b627f5": {
+    "verdict": "true",
+    "reason": "The line writes endPending: `endPending = new Token.EndTag(treeBuilder);`."
+  },
+  "00de6b6770fb": {
+    "verdict": "true",
+    "reason": "The line writes pos: `this.pos = pos;`."
+  },
+  "010149c4cdf0": {
+    "verdict": "true",
+    "reason": "The line writes byteBuf: `byteBuf = BufferPool.borrow();`."
+  },
+  "012527077eae": {
+    "verdict": "true",
+    "reason": "The line writes lineStarts: `lineStarts = Arrays.copyOf(lineStarts, newSize);`."
+  },
+  "01c580f92eaa": {
+    "verdict": "true",
+    "reason": "The line writes dataStartPos: `dataStartPos = UnsetPos;`."
+  },
+  "01d1ee9d1514": {
+    "verdict": "true",
+    "reason": "The line writes statusCode: `res.statusCode = conn.getResponseCode();`."
+  },
+  "0315b47fff40": {
+    "verdict": "true",
+    "reason": "The line writes vals: `vals = Arrays.copyOf(vals, newCap);`."
+  },
+  "03624e26989d": {
+    "verdict": "true",
+    "reason": "The line writes data: `data = new ArrayList<>(); // data not copied`."
+  },
+  "03e2fc376c5d": {
+    "verdict": "true",
+    "reason": "The line writes Empty: `private static final int[] Empty = new int[0];`."
+  },
+  "03e6f6b2beb5": {
+    "verdict": "true",
+    "reason": "The line writes reader: `reader = null;`."
+  },
+  "03f36b53be01": {
+    "verdict": "true",
+    "reason": "The line writes indentAmount: `private int indentAmount = 1;`."
+  },
+  "0421e1b447fa": {
+    "verdict": "true",
+    "reason": "The line writes tags: `tags.put(namespaceEntry.getKey(), nsTags);`."
+  },
+  "046c391b2699": {
+    "verdict": "true",
+    "reason": "The line writes attributes: `attributes.put(dataKey, value);`."
+  },
+  "048644710fb2": {
+    "verdict": "true",
+    "reason": "The line writes InTableBodyEndIgnore: `static final String[] InTableBodyEndIgnore = new String[]{\"body\", \"caption\", \"co`."
+  },
+  "049ba7e6a3db": {
+    "verdict": "true",
+    "reason": "The line writes sortedEvaluators: `sortedEvaluators.sort(Comparator.comparingInt(Evaluator::cost));`."
+  },
+  "059aee831747": {
+    "verdict": "true",
+    "reason": "The line writes doctypePending: `t.doctypePending.forceQuirks = true;`."
+  },
+  "05d006dcca72": {
+    "verdict": "true",
+    "reason": "The line writes doctypePending: `t.doctypePending.forceQuirks = true;`."
+  },
+  "05d449a1016c": {
+    "verdict": "true",
+    "reason": "The line writes nameKeys: `e.nameKeys = new String[size];`."
+  },
+  "05d5868a7a9a": {
+    "verdict": "true",
+    "reason": "The line writes sortedEvaluators: `sortedEvaluators.clear();`."
+  },
+  "06015f9e9eb6": {
+    "verdict": "true",
+    "reason": "The line writes InTableEndIgnore: `static final String[] InTableEndIgnore = new String[]{\"tbody\", \"tfoot\", \"thead\"}`."
+  },
+  "0643e5f596cb": {
+    "verdict": "true",
+    "reason": "The line writes tagNames: `if(tagNames.remove(tagName)) { // Only look in sub-maps if tag was allowed`."
+  },
+  "06795e9a0b1d": {
+    "verdict": "true",
+    "reason": "The line writes contentLength: `contentLength = readPos;`."
+  },
+  "06c7e663f47f": {
+    "verdict": "true",
+    "reason": "The line writes lineMap: `this.lineMap = lineMap;`."
+  },
+  "06d5c37b62e5": {
+    "verdict": "true",
+    "reason": "The line writes InCellNames: `static final String[] InCellNames = new String[]{\"td\", \"th\"};`."
+  },
+  "071ffcc5c4a0": {
+    "verdict": "true",
+    "reason": "The line writes attrRanges: `copy.attrRanges = attrRanges.length == 0 ? UnsetAttrRanges : attrRanges.clone();`."
+  },
+  "072ec8624256": {
+    "verdict": "true",
+    "reason": "The line writes lookahead: `lookahead = -1;`."
+  },
+  "07626b488840": {
+    "verdict": "true",
+    "reason": "The line writes clientConstructor: `clientConstructor = httpClass.getConstructor(Request.class, Response.class);`."
+  },
+  "18843d9b2efa": {
+    "verdict": "true",
+    "reason": "The line writes cachedString: `this.cachedString = null;`."
+  },
+  "27ad302d7f9e": {
+    "verdict": "true",
+    "reason": "The line writes currentWrite: `private final CurrentWrite currentWrite = new CurrentWrite();`."
+  },
+  "30f36f84343e": {
+    "verdict": "true",
+    "reason": "The line writes appendable: `this.appendable = appendable;`."
+  },
+  "4d3903cf17e8": {
+    "verdict": "true",
+    "reason": "The line writes chars: `this.chars = chars;`."
+  },
+  "78760500733c": {
+    "verdict": "true",
+    "reason": "The line writes INSTANCE: `JsonReaderInternalAccess.INSTANCE = JsonReaderInternalAccess.INSTANCE;`."
+  },
+  "79d2dcf59882": {
+    "verdict": "true",
+    "reason": "The line writes cachedString: `cachedString = new String(chars);`."
+  },
+  "9869acfea094": {
+    "verdict": "unrelated",
+    "reason": "Reports the seeded statement for another reason, not the write of the field."
+  },
+  "f37533bc4229": {
+    "verdict": "unrelated",
+    "reason": "Reports the seeded statement for another reason, not the write of the field."
+  }
+}

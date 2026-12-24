@@ -2,6 +2,7 @@ import type TypeScript from 'typescript';
 import { chainOf, childrenOf, typescriptApi } from '../../../adapters/typed/typescript-program.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 import { appendAll } from '../../../../../shared/lists/lists.mts';
+import { TYPESCRIPT_FILE } from '../../../../../shared/patterns/file-patterns.mts';
 
 type Role = 'other' | 'member' | 'shorthand' | 'declaration' | 'reference';
 
@@ -213,5 +214,5 @@ export function isLiteralValue(node: TypeScript.Node): boolean {
 }
 
 export function isTypeScriptFile(name: string): boolean {
-  return /\.[cm]?tsx?$/u.test(name);
+  return TYPESCRIPT_FILE.test(name);
 }

@@ -1,0 +1,105 @@
+{
+  "id": "no-unhandled-request-passthrough",
+  "comparedWith": "every other engine rule that needs no types",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 4,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 2,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "leaked-fetches",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "9e45d5d726b3",
+          "rule": "no-unhandled-request-passthrough",
+          "file": "frontend/tests/setup.ts",
+          "line": 18,
+          "message": "This mock server sends a request that no handler matches to the real network, so a test can depend on a live service and pass or fail with it. Listen with `onUnhandledRequest: 'error'`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "7c3a79b01fb4",
+          "rule": "nitpicker/report-module-load-effects",
+          "file": "frontend/tests/setup.ts",
+          "line": 17,
+          "message": "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "72352a6bfe55",
+          "rule": "nitpicker/no-comments",
+          "file": "frontend/tests/setup.ts",
+          "line": 19,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "setups-that-fail-unmatched-requests",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "examples-listening-with-defaults",
+      "kind": "sample",
+      "total": 3,
+      "findings": [
+        {
+          "key": "1efe32ac0cfd",
+          "rule": "no-unhandled-request-passthrough",
+          "file": "examples/with-angular/src/test-setup.ts",
+          "line": 5,
+          "message": "This mock server sends a request that no handler matches to the real network, so a test can depend on a live service and pass or fail with it. Listen with `onUnhandledRequest: 'error'`.",
+          "verdict": "true"
+        },
+        {
+          "key": "4db6bfd783c0",
+          "rule": "no-unhandled-request-passthrough",
+          "file": "examples/with-jest-jsdom/jest.setup.ts",
+          "line": 5,
+          "message": "This mock server sends a request that no handler matches to the real network, so a test can depend on a live service and pass or fail with it. Listen with `onUnhandledRequest: 'error'`.",
+          "verdict": "true"
+        },
+        {
+          "key": "a67b44770da4",
+          "rule": "no-unhandled-request-passthrough",
+          "file": "examples/with-jest/jest.setup.ts",
+          "line": 5,
+          "message": "This mock server sends a request that no handler matches to the real network, so a test can depend on a live service and pass or fail with it. Listen with `onUnhandledRequest: 'error'`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

@@ -2,9 +2,9 @@ import { existsSync, rmSync } from 'node:fs';
 import { fieldOf, listOf } from '../../../../shared/values/readers.mts';
 import path from 'node:path';
 import { trackTemporaryPath } from '../typed/tooling.mts';
-import { type Layout, readHeadPolicy, readLayout } from '../typed/head-policy.mts';
+import { readLayout } from '../typed/head-policy.mts';
 import { TEST_TIMEOUT_CEILING_MS } from '../../../../shared/test-timeouts/resolve.mts';
-import { projectTestRunner, readHeadPolicyFile, readTestReport } from './typed/runner-tools.mts';
+import { readHeadPolicyFile, readTestReport } from './typed/runner-tools.mts';
 import {
   isIntegrationTestFor,
   resolveTestTimeouts,
@@ -129,30 +129,6 @@ export function runnableTestFiles(options: TestOptions): string[] {
     options,
     layout.projectCodeFiles(options.projectRoot).filter(layout.isRunnableTestFile),
   );
-}
-
-function knowsRunnableTests(options: TestOptions): boolean {
-  return (
-    fieldOf(fieldOf(readHeadPolicy().tools, 'tests'), 'testFiles') !== undefined ||
-    projectTestRunner(options).runner === 'vitest'
-  );
-}
-
-export function projectTestFiles(
-  options: TestOptions,
-  layout: Layout,
-  files: readonly string[],
-): string[] {
-  const isTest = knowsRunnableTests(options) ? layout.isRunnableTestFile : layout.isTestFile;
-  return files.filter(isTest);
-}
-
-export function hasProjectTests(
-  options: TestOptions,
-  layout: Layout,
-  files: readonly string[],
-): boolean {
-  return projectTestFiles(options, layout, files).length > 0;
 }
 
 export function coverageSourceFiles(options: TestOptions): string[] {
