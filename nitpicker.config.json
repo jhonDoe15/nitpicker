@@ -186,6 +186,11 @@
       "reason": "Test support: the lint run under test gets the environment the test process was started with, plus the case's policy and project variables."
     },
     {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": ["languages/java/adapters/reuse/source/jvm-stated-values.mts"],
+      "reason": "The Java report readers are handed no environment, and the engine this starts must be found with the variables of this process."
+    },
+    {
       "rule": "nitpicker/no-production-console",
       "paths": ["languages/typescript/adapters/test-runners/v8-coverage/loaded-sources.cjs"],
       "reason": "The test run preload records what tests print, so it wraps the global console itself."
