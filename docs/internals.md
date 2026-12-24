@@ -1078,7 +1078,7 @@ file that is not a module` or `only tests call it`.
 
 - `unusedResults`: `{ file, line, name, calls, failure }` for a function outside the test files whose callers are
   all known and all discard a result it builds (`unused-result`). Built means a returned value that is not `this`,
-  `undefined`, a parameter handed back or a new promise, under a written type that is not `void`, `never`, `any`,
+  `undefined`, a parameter handed back, a function (unless another path returns something else) or a new promise, under a written type that is not `void`, `never`, `any`,
   `unknown` or a type parameter; without a written type, a call that is returned on does not count. `failure` is
   the member of the value that reports a failure (`error`, `errors`, `failure`, `failed`, `ok`, `success`), else
   `null`.

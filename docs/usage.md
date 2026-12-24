@@ -2210,7 +2210,8 @@ remove it. The same rules run on every preset whose column in the
 - `unread-result-field` (TypeScript and JavaScript): a field of the object a function or hook
   returns that none of its callers reads.
 - `unused-result` (TypeScript and JavaScript): a function that builds a value none of its callers
-  reads, such as a result with an `error` member that every call drops.
+  reads, such as a result with an `error` member that every call drops. A function that returns only a
+  function, such as one that hands back an unsubscribe callback, is left out.
 - `shallow-module` (Java, Rust, TypeScript and JavaScript): a package (in Rust, a module) whose
   exported interface is about as large as the code behind it, because most of its methods and
   functions hand their parameters on unchanged to another layer (a service that repeats its
