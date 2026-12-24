@@ -23,6 +23,7 @@ export function readEffectivePom({
     maven,
     spawn,
     timeoutMs,
+    shortRun: true,
     args: ['--quiet', `${MAVEN_PLUGINS.help}:effective-pom`, `-Doutput=${output}`],
   });
   return readFileSync(output, 'utf8');

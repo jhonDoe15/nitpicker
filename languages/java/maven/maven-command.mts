@@ -15,6 +15,7 @@ import { describeProcessEnd } from '../../../shared/processes/process-failure.mt
 import { fieldOf, numberOr, textOf } from '../../../shared/values/readers.mts';
 import type { JavaSpawn } from '../adapters/typed/java-values.mts';
 import { floorOf } from '../../../shared/support/versions.mts';
+import { shortRunEnvironment } from './parallel/slots/tool-slots.mts';
 
 type SpawnTarget = { readonly command: string; readonly args: string[]; readonly shell: boolean };
 type TargetRequest = {
@@ -30,6 +31,7 @@ type MavenRunRequest = {
   readonly projectRoot: string;
   readonly maven?: string | undefined;
   readonly args: readonly string[];
+  readonly shortRun?: boolean;
   readonly timeoutMs?: number | undefined;
   readonly spawn?: JavaSpawn | undefined;
 };
@@ -165,6 +167,7 @@ export function runMaven({
   projectRoot,
   maven,
   args,
+  shortRun = false,
   timeoutMs = commandTimeoutMs(),
   spawn = spawnWithOutputFile,
 }: MavenRunRequest): string {
@@ -174,6 +177,7 @@ export function runMaven({
     encoding: 'utf8',
     maxBuffer: MAX_OUTPUT_BYTES,
     shell: target.shell,
+    ...(shortRun ? { env: shortRunEnvironment(process.env) } : {}),
     timeout: timeoutMs,
   });
   if (result.error !== undefined) {
