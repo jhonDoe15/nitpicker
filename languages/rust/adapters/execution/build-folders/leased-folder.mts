@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { acquireFileLock, type FileLock } from '../../../../../core/tooling/file-lock.mts';
+import { fieldOf } from '../../../../../shared/values/readers.mts';
 import { attempt } from '../../../../../shared/values/attempt/attempt.mts';
 
 const PARALLEL_RUNS = 32;
@@ -11,7 +12,9 @@ function leaseOf(folder: string, user: string): Lease | undefined {
   mkdirSync(folder, { recursive: true, mode: OWNER_ONLY });
   const taken = attempt((): FileLock => acquireFileLock(`${folder}.${user}.lock`));
   if (!taken.ok) {
-    return { folder, release: () => undefined };
+    return typeof fieldOf(taken.error, 'code') === 'string'
+      ? { folder, release: () => undefined }
+      : undefined;
   }
   return taken.value.acquired ? { folder, release: taken.value.release } : undefined;
 }

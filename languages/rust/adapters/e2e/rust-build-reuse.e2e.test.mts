@@ -122,4 +122,23 @@ describe.skipIf(!rustE2eEnabled)('the Rust builds of two checkouts of one projec
     expect(builtDependencies(own)).toEqual(built);
     expect(existsSync(path.join(own.liveRoot, 'target'))).toBe(false);
   });
+
+  it('stay apart when the project builds on a package outside its workspace', () => {
+    const own = project();
+    function withHelper(helper: string): string {
+      const root = checkout(TESTED_LOOKUP);
+      writeFiles(root, {
+        'Cargo.toml': `${CRATE_FILES['Cargo.toml'] ?? ''}helper = { path = "helper" }\n`,
+        'src/lookup.rs': '/// One.\n#[must_use]\npub fn one() -> u8 {\n    helper::one()\n}\n',
+        'helper/Cargo.toml': '[package]\nname = "helper"\nversion = "0.1.0"\nedition = "2021"\n',
+        'helper/src/lib.rs': helper,
+      });
+      return root;
+    }
+    const broken = withHelper('');
+    const working = withHelper('/// One.\n#[must_use]\npub fn one() -> u8 {\n    1\n}\n');
+
+    expect(analyze(own, working)).toEqual([]);
+    expect(analyze(own, broken)).toContain('build/compile-error src/lookup.rs');
+  });
 });

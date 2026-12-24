@@ -17,10 +17,11 @@ import {
   RUST_LINT_TOOLS,
   RUST_PART_NAMES,
 } from '../catalog/rust-config.mts';
+import { canReuseBuild } from './execution/build-folders/reusable-build.mts';
 import { withLeasedFolder } from './execution/build-folders/leased-folder.mts';
 import { createRustContext, runRustSteps } from './rust-steps.mts';
 import type { Environment } from '../../../shared/processes/environment.mts';
-import type { FindingRow, RustPolicy, Spawn } from './rust-types.mts';
+import type { FindingRow, RustContext, RustPolicy, Spawn } from './rust-types.mts';
 
 type Output = { write(text: string): unknown };
 
@@ -31,6 +32,15 @@ function rustRouteRule(finding: { tool: string; rule: string }): string | undefi
   return OWN_ROUTE_TOOLS.includes(finding.tool)
     ? `${finding.tool}/${finding.rule}`
     : sharedRouteRule(finding);
+}
+
+type Given = Parameters<typeof createRustContext>[0] & { readonly policy: RustPolicy };
+
+function buildContext(given: Given): RustContext {
+  const context = createRustContext(given);
+  return given.policy['buildOff'] === true || canReuseBuild(context)
+    ? context
+    : createRustContext({ ...given, policy: { ...given.policy, liveRoot: undefined } });
 }
 
 /**
@@ -50,7 +60,7 @@ export function analyzeRustSnapshot({
   spawn?: Spawn | undefined;
   part?: string | undefined;
 }): { findings: FindingRow[] } {
-  const context = createRustContext({ projectRoot, policy, environment, spawn });
+  const context = buildContext({ projectRoot, policy, environment, spawn });
   const { findings, failures } = withLeasedFolder(
     context.targetDirectory,
     part,

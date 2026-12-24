@@ -37,7 +37,7 @@ export function targetDirectoryOf(
   const directory = containedPath(root, snapshot, {
     outside: (name) => `snapshot name ${name} leaves ${root}`,
   });
-  useProjectFolder(root);
+  useProjectFolder(root, path.resolve(liveRoot));
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   return directory;
 }

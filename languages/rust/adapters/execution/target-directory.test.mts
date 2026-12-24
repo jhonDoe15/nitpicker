@@ -39,15 +39,22 @@ describe('the build folder of a project', () => {
     ['a relative CARGO_TARGET_DIR', () => ({ CARGO_TARGET_DIR: 'out' })],
   ])('is the same in %s for each checkout of one project', (_name, environment) => {
     const liveRoot = temporaryRoot();
-    const [first, second] = [temporaryRoot(), temporaryRoot()].map((projectRoot) =>
-      createRustContext({
+    const [first, second] = [temporaryRoot(), temporaryRoot()].map((workspaceRoot) => {
+      writeFiles(workspaceRoot, { 'crates/a/Cargo.toml': '' });
+      const projectRoot = path.join(workspaceRoot, 'crates/a');
+      const context = createRustContext({
         projectRoot,
-        policy: { liveRoot, policyRoot: projectRoot },
+        policy: { liveRoot: path.join(liveRoot, 'crates/a'), policyRoot: projectRoot },
         environment: environment(liveRoot),
-      }),
-    );
+      });
+      return {
+        targetDirectory: context.targetDirectory,
+        shared: inWorkspaceBuild(context, { workspaceRoot, packages: [] }).targetDirectory,
+      };
+    });
 
-    expect(second?.targetDirectory).toBe(first?.targetDirectory);
+    expect(second).toEqual(first);
+    expect(first?.shared).not.toBe(first?.targetDirectory);
     expect(first?.targetDirectory.startsWith(liveRoot)).toBe(true);
   });
 });

@@ -27,7 +27,7 @@ describe('useProjectFolder', () => {
     usedDaysAgo(path.join(root, `${'d'.repeat(16)}.unused`), 0);
     usedDaysAgo(path.join(root, 'debug'), 100);
 
-    useProjectFolder(path.join(root, USED));
+    useProjectFolder(path.join(root, USED), root);
 
     expect(readdirSync(root).toSorted()).toEqual([USED, RECENT, 'debug']);
   });
@@ -36,10 +36,24 @@ describe('useProjectFolder', () => {
     const folder = path.join(temporaryRoot(), OLD);
     usedDaysAgo(folder, 100);
 
-    useProjectFolder(folder);
+    useProjectFolder(folder, folder);
 
     expect(readdirSync(path.join(folder, 'head'))).toEqual(['artifact']);
     expect(Date.now() - statSync(folder).mtimeMs).toBeLessThan(DAY_MS);
+  });
+
+  it('removes the folder of a checkout that is gone after a day', () => {
+    const root = temporaryRoot();
+    const builds = { [OLD]: path.join(root, 'gone'), [RECENT]: root, ['d'.repeat(16)]: '/gone' };
+    for (const [name, source] of Object.entries(builds)) {
+      usedDaysAgo(path.join(root, name), 0);
+      writeFileSync(path.join(root, name, 'source-folder'), source);
+      usedDaysAgo(path.join(root, name), name === 'd'.repeat(16) ? 0 : 2);
+    }
+
+    useProjectFolder(path.join(root, USED), root);
+
+    expect(readdirSync(root).toSorted()).toEqual([USED, RECENT, 'd'.repeat(16)]);
   });
 
   it('removes nothing where no lock can be made', () => {
@@ -47,7 +61,7 @@ describe('useProjectFolder', () => {
     usedDaysAgo(path.join(root, OLD), 100);
     mkdirSync(path.join(root, 'folders.lock'));
 
-    useProjectFolder(path.join(root, USED));
+    useProjectFolder(path.join(root, USED), root);
 
     expect(readdirSync(root).toSorted()).toEqual([USED, OLD, 'folders.lock']);
   });

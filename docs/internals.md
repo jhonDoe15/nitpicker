@@ -1241,6 +1241,22 @@ Known limits:
 - Unreachable code is read like any other, and `off` does not remove a listener.
 - A path longer than 8 calls keeps its first 7 and its last.
 
+## Rust build folders (`languages/rust/adapters/execution/build-folders/`)
+
+Below `cargo-target/` (or `nitpicker/` in the `CARGO_TARGET_DIR` of the project):
+
+- `<hash>/`: the builds of one project, by the SHA-256 of its live path (16 hex digits). Its modification time is
+  the time of the last run that used it, and `source-folder` in it holds the path.
+- `<hash>/head`, `<hash>/base`: the Cargo target folder of a snapshot, with the reports of the parts in it. `head-2`
+  and so on are for runs that overlap.
+- `<hash>/<folder>.<part>.lock`: held while an analyzer part of one run is in that folder. The clippy build of a
+  workspace takes no lock: Cargo has its own, and `--cfg nitpicker_checkout` keeps the checkouts apart.
+- `folders.lock`: held while a folder is marked as used and unused ones are renamed to `<hash>.unused`. They are
+  deleted after it is released.
+
+A project with a package built by path that is no workspace member gets a `<hash>` of its checkout instead, because
+nothing tells Cargo to build such a package again.
+
 ## Engine leftover work, Rust (`engine/src/rust/starts/`)
 
 What a Rust call leaves running when it returns, read from the sources and the crate model. A rule asks

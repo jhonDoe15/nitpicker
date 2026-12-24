@@ -33,6 +33,14 @@ describe('withLeasedFolder', () => {
     expect(withLeasedFolder(head, 'mutation', (folder) => folder)).toBe(head);
   });
 
+  it('moves on when another process is taking over the lock', () => {
+    const head = path.join(temporaryRoot(), 'head');
+    writeFileSync(`${head}.${PART}.lock`, '0\n');
+    writeFileSync(`${head}.${PART}.lock.steal`, `${String(process.ppid)}\n`);
+
+    expect(withLeasedFolder(head, PART, (folder) => folder)).toBe(`${head}-2`);
+  });
+
   it('refuses to wait for more runs than a machine can hold', () => {
     const head = path.join(temporaryRoot(), 'head');
     heldByAnotherRun(head);
