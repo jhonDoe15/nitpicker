@@ -254,3 +254,33 @@ fn the_ternary_message_says_what_to_do() {
         ],
     );
 }
+
+#[test]
+fn a_long_condition_with_both_operators_is_reported() {
+    check_rule(
+        "MixedCondition",
+        "mixed-reported",
+        include_str!("java_complexity/mixed-condition.txt"),
+    );
+}
+
+#[test]
+fn conditions_that_read_as_a_list_are_left_alone() {
+    check_rule(
+        "MixedCondition",
+        "mixed-silent",
+        include_str!("java_complexity/plain-condition.txt"),
+    );
+}
+
+#[test]
+fn the_condition_message_says_what_to_do() {
+    check_message(
+        "MixedCondition",
+        &[
+            "This condition joins five or more checks with both && and ||,",
+            "so a reader has to work out which belong together.",
+            "Give each group a name: a boolean variable or a small method.",
+        ],
+    );
+}
