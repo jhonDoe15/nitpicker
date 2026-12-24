@@ -5885,7 +5885,9 @@
               {
                 "type": "object",
                 "properties": {
-                  "fetch": { "type": "boolean" },
+                  "fetch": {
+                    "anyOf": [{ "type": "boolean" }, { "type": "string", "enum": ["server-code"] }]
+                  },
                   "nodeFetchTimeout": { "type": "boolean" },
                   "projectDefaults": {
                     "type": "array",

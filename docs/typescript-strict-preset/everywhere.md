@@ -2142,8 +2142,18 @@ express()`, `express.Router()`, `new Router()`, also through a chain such as
     production module of the project. node-fetch 2's `timeout` option counts when the project's
     node-fetch is 2.x. `fetch(request)` passthrough (a service worker's `event.request`, an edge
     handler's `Request`), `data:` and `blob:` URLs and `new URL(path, import.meta.url)` are not
-    reported, and `axios.getUri` sends nothing. `fetch` is not checked in browser projects (React,
-    Preact, Vue, Svelte, Solid, Angular, read from `package.json`). Allowed:
+    reported, and `axios.getUri` sends nothing. `http.get(url)` with only an address counts when the
+    address is written as text or a `URL`, or its type says so (`url: string`). A superagent request
+    (`get`, `post`, `put`, `patch`, `delete`, `del`, `head`) that is awaited or gets
+    `.then`, `.catch` or `.end` needs `.timeout(...)` on the chain or on the variable that holds it;
+    one that is handed on is not reported. For got
+    and superagent a limit on one phase that can still hang (`{ connect }`, `{ timeout: {} }`) is not
+    enough. In browser projects (React, Preact, Vue, Svelte, Solid, Angular, read from
+    `package.json`) `fetch` is checked only in code that runs on the server: a file with
+    `'use server'`, an `app/**/route.*` or `pages/api/**` file, or a file that loads a Node module
+    (other than ones with a browser twin, such as `path`) or a server framework, type-only imports
+    left out. A file with `'use client'` or one that asks where it runs (`typeof window`) is not
+    server code. Allowed:
     `fetch(url, { signal: AbortSignal.timeout(10_000) })`.
   - `nitpicker/require-client-timeout`: a database or AWS SDK client built without a timeout, whose
     default wait has no limit. An AWS SDK v3 client (any client class from `@aws-sdk/client-*`, such as
@@ -2203,7 +2213,7 @@ express()`, `express.Router()`, `new Router()`, also through a chain such as
     instance, `http`/`https`) are left to that rule: without a timeout it reports them, so the code
     gets one finding, and with one (`axios.get(url, { timeout })`, `axios.create({ timeout })`, a
     project default) the call has its own deadline. A browser project's `fetch`, which that rule
-    does not check, is checked here. Allowed: create an `AbortController`, abort it in the timeout
+    does not check outside server code, is checked here, also in server code. Allowed: create an `AbortController`, abort it in the timeout
     path and pass `{ signal: controller.signal }`, or pass `AbortSignal.timeout(ms)` to an API that
     takes `signal` and remove the race. Production source only: tests, stories and support files are
     not checked. Not recognized (so never reported): a race built from a spread or a computed array,

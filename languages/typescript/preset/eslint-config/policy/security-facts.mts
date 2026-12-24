@@ -139,11 +139,11 @@ export function securityFactsFor(
 }
 
 export function httpClientOptions({ react, security = {} }: SecurityScope): {
-  fetch: boolean;
+  fetch: true | 'server-code';
   nodeFetchTimeout: boolean;
 } {
   return {
-    fetch: !(react || security.browser === true),
+    fetch: react || security.browser === true ? 'server-code' : true,
     nodeFetchTimeout: security.nodeFetchTimeout !== false,
   };
 }

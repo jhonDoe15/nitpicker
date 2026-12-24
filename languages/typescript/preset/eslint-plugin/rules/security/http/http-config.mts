@@ -7,6 +7,7 @@ import {
   resolveFunction,
   stringValue,
 } from '../../analysis/constant-resolution.mts';
+import { isWrittenAddress } from './forms/address-types.mts';
 import {
   leafValues,
   memberName,
@@ -20,6 +21,11 @@ const MISSING = 'missing';
 const UNKNOWN = 'unknown';
 
 export type ConfigState = typeof MISSING | 'set' | typeof UNKNOWN | 'url';
+
+type Reader = {
+  readonly context: Context;
+  readonly isNone: (context: Context, value: TSESTree.Node) => boolean;
+};
 
 const NO_VALUE = new Set(['undefined', 'null']);
 const CALLBACK_NAME = /^(?:resolve|reject|cb|callback|done|next|listener|on[A-Z]\w*|handle\w*)$/u;
@@ -152,15 +158,15 @@ function laterWrites(
 }
 
 function objectState(
-  context: Context,
+  { context, isNone }: Reader,
   resolved: TSESTree.ObjectExpression,
   keys: readonly string[],
 ): ConfigState {
-  for (const key of keys) {
-    const value = propertyNamed(context, resolved, key);
-    if (value !== undefined) {
-      return isAbsent(context, value) ? MISSING : 'set';
-    }
+  const values = keys
+    .map((key) => propertyNamed(context, resolved, key))
+    .filter((value) => value !== undefined);
+  if (values.length > 0) {
+    return values.every((value) => isNone(context, value)) ? MISSING : 'set';
   }
   const spreads = resolved.properties.filter(
     (entry) => entry.type === AST_NODE_TYPES.SpreadElement,
@@ -177,15 +183,18 @@ function isUrlValue(context: Context, node: TSESTree.Node, resolved: TSESTree.No
   return (
     resolved.type === AST_NODE_TYPES.Literal ||
     resolved.type === AST_NODE_TYPES.TemplateLiteral ||
+    isWrittenAddress(context, node) ||
+    isWrittenAddress(context, resolved) ||
     isUrlType(context, node)
   );
 }
 
-export function configState(
-  context: Context,
+function stateFor(
+  reader: Reader,
   node: TSESTree.Node | undefined,
   keys: readonly string[],
 ): ConfigState {
+  const { context } = reader;
   if (node === undefined) {
     return MISSING;
   }
@@ -196,8 +205,25 @@ export function configState(
   if (resolved.type !== AST_NODE_TYPES.ObjectExpression) {
     return isAbsent(context, resolved) ? MISSING : UNKNOWN;
   }
-  const state = objectState(context, resolved, keys);
+  const state = objectState(reader, resolved, keys);
   return state === 'set' ? state : (laterWrites(context, node, keys) ?? state);
+}
+
+export function configState(
+  context: Context,
+  node: TSESTree.Node | undefined,
+  keys: readonly string[],
+): ConfigState {
+  return stateFor({ context, isNone: isAbsent }, node, keys);
+}
+
+export function lacksLimit(
+  reader: Reader,
+  nodes: readonly (TSESTree.Node | undefined)[],
+  keys: readonly string[],
+): boolean {
+  const states = nodes.map((node) => stateFor(reader, node, keys));
+  return !(states.includes('set') || states.includes(UNKNOWN));
 }
 
 export function lacksTimeout(
@@ -205,8 +231,7 @@ export function lacksTimeout(
   nodes: readonly (TSESTree.Node | undefined)[],
   keys: readonly string[],
 ): boolean {
-  const states = nodes.map((node) => configState(context, node, keys));
-  return !(states.includes('set') || states.includes(UNKNOWN));
+  return lacksLimit({ context, isNone: isAbsent }, nodes, keys);
 }
 
 export function configNodes(

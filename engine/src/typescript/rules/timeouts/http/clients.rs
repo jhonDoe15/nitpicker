@@ -1,6 +1,7 @@
 //! `http-clients.mts` and `http-modules.mts`: the outbound HTTP calls of fetch, node-fetch, undici, axios, got and
 //! Node's `http`, and the options each reads its timeout from.
-use super::super::config::{config_nodes, config_state, constant_of, is_callback, is_local_url, lacks_timeout};
+use super::super::config::{Config, config_nodes, config_state, constant_of, is_absent, is_callback, is_local_url, lacks_timeout, lacks_timeout_but};
+use super::superagent::unlimited_superagent;
 use crate::typescript::rules::module_values::{Bindings, bindings_of, imported_function};
 use crate::typescript::rules::security_values::{defs, member_name, unwrapped, variable_of};
 use crate::typescript::rules::support::scope::Scopes;
@@ -14,6 +15,7 @@ pub const GOT_METHODS: [&str; 7] = ["get", "post", "put", "patch", "delete", "he
 pub const HTTP_METHODS: [&str; 2] = ["request", "get"];
 const CHAINED_LISTENERS: [&str; 5] = ["on", "once", "prependListener", "setHeader", "setNoDelay"];
 const GLOBAL_OBJECTS: [&str; 4] = ["globalThis", "window", "self", "global"];
+const GOT_ANSWER_LIMITS: [&str; 3] = ["request", "response", "read"];
 const TIMEOUT_KEYS: [&str; 2] = ["timeout", "signal"];
 const AXIOS_CALL_POSITIONS: [(&str, usize); 11] =
     [("request", 0), ("get", 1), ("delete", 1), ("head", 1), ("options", 1), ("post", 2), ("put", 2), ("patch", 2), ("postForm", 2), ("putForm", 2), ("patchForm", 2)];
@@ -29,6 +31,7 @@ pub struct ClientScope<'c, 'a, 's> {
     pub axios: Bindings,
     pub got: Bindings,
     pub http: Bindings,
+    superagent: Bindings,
 }
 
 /// `Found`: the client, the call as the message names it, and for axios the owner and the created instance.
@@ -86,7 +89,7 @@ fn is_global_fetch<'s>(scopes: &Scopes<'_, 's>, callee: Node<'s>) -> bool {
     let Some(target) = constant_of(scopes, Some(callee)) else { return false };
     if target.is("MemberExpression") {
         let owner = target.node("object").map(unwrapped);
-        let global = owner.is_some_and(|owner| owner.is("Identifier") && owner.name().is_some_and(|name| GLOBAL_OBJECTS.contains(&name.as_ref())));
+        let global = owner.is_some_and(|owner| owner.is("Identifier") && defs(scopes, owner).iter().all(|def| def.node.kind().starts_with("Import")) && owner.name().is_some_and(|name| GLOBAL_OBJECTS.contains(&name.as_ref())));
         return global && member_name(target).as_deref() == Some(FETCH);
     }
     target.is("Identifier") && target.name().as_deref() == Some(FETCH) && defs(scopes, target).is_empty()
@@ -111,6 +114,10 @@ fn is_request_value(node: Option<Node>) -> bool {
     (target.is("MemberExpression") && member_name(target).as_deref() == Some("request")) || (target.is("Identifier") && target.name().is_some_and(|name| REQUEST_NAME.is_match(&name)))
 }
 
+fn ends_before_answer<'s>(scopes: &Scopes<'_, 's>, limit: Node<'s>) -> bool {
+    is_absent(scopes, Some(limit)) || config_state(scopes, Some(limit), &GOT_ANSWER_LIMITS) == Config::Missing
+}
+
 impl<'s> ClientScope<'_, '_, 's> {
     pub fn of<'c, 'a>(scopes: &'c Scopes<'a, 's>, program: Node<'s>, check_fetch: bool, node_fetch_timeout: bool) -> ClientScope<'c, 'a, 's> {
         ClientScope {
@@ -123,6 +130,7 @@ impl<'s> ClientScope<'_, '_, 's> {
             axios: bindings_of(program, &[AXIOS]),
             got: bindings_of(program, &["got"]),
             http: bindings_of(program, &["http", "node:http", "https", "node:https"]),
+            superagent: bindings_of(program, &["superagent"]),
         }
     }
 
@@ -161,7 +169,7 @@ impl<'s> ClientScope<'_, '_, 's> {
         }
         let arguments = node.list("arguments");
         let config = if method.as_deref() == Some("extend") { vec![argument(node, 0)] } else { config_nodes(self.scopes, &arguments) };
-        if lacks_timeout(self.scopes, &config, &TIMEOUT_KEYS) { found("got", "got()".into()) } else { None }
+        if lacks_timeout_but(self.scopes, &config, &TIMEOUT_KEYS, &ends_before_answer) { found("got", "got()".into()) } else { None }
     }
 
     fn check_http(&self, node: Node<'s>) -> Option<Found> {
@@ -200,6 +208,10 @@ impl<'s> ClientScope<'_, '_, 's> {
     /// `clientCall`: the HTTP call a call is, when it has no timeout.
     pub fn client_call(&self, node: Node<'s>) -> Option<Found> {
         let callee = unwrapped(node.node("callee")?);
-        self.check_fetch(node).or_else(|| self.check_axios(node, callee)).or_else(|| self.check_got(node, callee)).or_else(|| self.check_http(node))
+        self.check_fetch(node)
+            .or_else(|| self.check_axios(node, callee))
+            .or_else(|| self.check_got(node, callee))
+            .or_else(|| self.check_http(node))
+            .or_else(|| found("superagent", unlimited_superagent(self.scopes, &self.superagent, node)?))
     }
 }
