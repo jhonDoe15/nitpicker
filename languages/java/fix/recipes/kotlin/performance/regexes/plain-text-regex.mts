@@ -7,6 +7,7 @@ import { kotlinRecipe } from '../../shared/kotlin-recipe.mts';
 import { splitArguments } from '../../shared/kotlin-scan.mts';
 import type { KotlinFound, ScannedKotlin, Span } from '../../shared/kotlin-scan.mts';
 import { receiverKind } from './receiver-kind.mts';
+import { captured } from '../../shared/captured.mts';
 
 type RegexSite = {
   readonly part: Span | undefined;
@@ -26,26 +27,24 @@ const METACHARACTERS = /[\\^$.|?*+()[\]{}]/u;
 const NARROW_RECEIVER = /\b(?:CharSequence|StringBuilder|StringBuffer|Appendable|buildString)\b/u;
 const REPLACING = new Set(['replace', 'replaceFirst']);
 
-function replacementIsPlain(scanned: ScannedKotlin, part: Span | undefined): boolean {
-  const text = part === undefined ? undefined : literalText(scanned, part);
-  return text !== undefined && !GROUP_REFERENCE.test(text);
+function replacementIsPlain(scanned: ScannedKotlin, parts: readonly Span[]): boolean {
+  return parts.slice(1).every((part) => {
+    const text = literalText(scanned, part);
+    return text !== undefined && !GROUP_REFERENCE.test(text);
+  });
 }
 
-function accepted(
-  scanned: ScannedKotlin,
-  match: RegExpMatchArray,
-  parts: readonly Span[],
-): boolean {
-  const kind = receiverKind(scanned.code, match.index ?? 0);
+function accepted(scanned: ScannedKotlin, match: RegExpExecArray, parts: readonly Span[]): boolean {
+  const kind = receiverKind(scanned.code, match.index);
   if (kind === undefined) {
     return false;
   }
-  if (REPLACING.has(match[1] ?? '')) {
+  if (REPLACING.has(captured(match, 1))) {
     return (
       kind === 'String' &&
       parts.length === 2 &&
       !NARROW_RECEIVER.test(scanned.code) &&
-      replacementIsPlain(scanned, parts[1])
+      replacementIsPlain(scanned, parts)
     );
   }
   return parts.length === 1;

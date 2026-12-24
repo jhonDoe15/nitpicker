@@ -1,3 +1,5 @@
+import { textAt } from '../../reuse/source/jvm-members.mts';
+import { partnerAt } from '../max-value-sums/source/positions.mts';
 import { MUTATING_METHOD_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { findingFactory } from '../../kotlin/review-rules/finding/review-finding.mts';
 import { isDomain } from '../../domain/domain-roles.mts';
@@ -51,12 +53,12 @@ function reassigned(source: SourceFile, body: Span, name: string): boolean {
       ({ text }, offset) =>
         text === name &&
         tokens[body.from + offset + 1]?.text === '=' &&
-        !MEMBER_ACCESS.has(tokens[body.from + offset - 1]?.text ?? ''),
+        !MEMBER_ACCESS.has(textAt(tokens, body.from + offset - 1)),
     );
 }
 
 function givenValues(source: SourceFile, frame: Frame): Given[] {
-  const close = source.partner[frame.open] ?? -1;
+  const close = partnerAt(source, frame.open);
   return splitTopLevel(source, { from: frame.open + 1, to: close }).flatMap((segment) => {
     const given = givenOf(source, segment);
     return given === undefined || reassigned(source, frame.body, given.name) ? [] : [given];
@@ -76,11 +78,11 @@ function mutationsIn(source: SourceFile, frame: Frame): Mutation[] {
   const values = new Map(givenValues(source, frame).map((given) => [given.name, given]));
   return tokens.slice(frame.body.from, frame.body.to).flatMap((method, offset): Mutation[] => {
     const index = frame.body.from + offset;
-    const given = values.get(tokens[index - RECEIVER]?.text ?? '');
+    const given = values.get(textAt(tokens, index - RECEIVER));
     return method.kind === 'identifier' &&
       opensCall(source, index) &&
-      MEMBER_ACCESS.has(tokens[index - 1]?.text ?? '') &&
-      !MEMBER_ACCESS.has(tokens[index - BEFORE_RECEIVER]?.text ?? '') &&
+      MEMBER_ACCESS.has(textAt(tokens, index - 1)) &&
+      !MEMBER_ACCESS.has(textAt(tokens, index - BEFORE_RECEIVER)) &&
       given !== undefined &&
       mutates(given.kind, method.text) &&
       frameAt(source, index) === frame

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
@@ -6,7 +6,14 @@ import { spawnResult } from '../../adapters/test-support/spawn-result.mts';
 import type { JavaSpawn } from '../../adapters/typed/java-values.mts';
 import { errorProneFamilies } from './errorprone-families.mts';
 import { writeArguments } from './errorprone-arguments.mts';
-import { processorOutput, runErrorProne, runnerFlags } from './maven-errorprone.mts';
+import {
+  finishErrorProne,
+  prepareErrorProne,
+  processorOutput,
+  processorPath,
+  runErrorProne,
+  runnerFlags,
+} from './maven-errorprone.mts';
 
 const NOW = 1_000_000;
 const LEVEL = { release: undefined, source: undefined, target: undefined };
@@ -299,5 +306,82 @@ describe('writeArguments', () => {
 
     expect(all.filter((line) => line === '--module-path')).toEqual(['--module-path']);
     expect(none.filter((line) => line === '--module-path')).toEqual([]);
+  });
+});
+
+describe('the Error Prone compile of the sets the engine handed back', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  function finishing({ writesReport }: { readonly writesReport: boolean }) {
+    const { context } = contextFor(
+      { 'set.args': '--sources\n/src/A.java\n', 'home/.keep': '' },
+      '',
+    );
+    vi.stubEnv('HOME', path.join(context.module.basedir, 'home'));
+    const report = path.join(context.module.basedir, 'errorprone.json');
+    const spawn: JavaSpawn = (_command, args) => {
+      if (args.includes('-XshowSettings:properties')) {
+        return spawnResult({ status: 0, stderr: 'java.vendor = Fake\njava.version = 21\n' });
+      }
+      if (writesReport) {
+        writeFileSync(report, 'ran');
+      }
+      return spawnResult({ status: 0 });
+    };
+    const argumentFiles = [path.join(context.module.basedir, 'set.args')];
+    return {
+      report,
+      finish: () => {
+        finishErrorProne({ ...context, spawn }, { report, argumentFiles, java: '/jdk/bin/java' });
+      },
+    };
+  }
+
+  it('keeps the report the compile writes and fails a compile that writes none', () => {
+    const written = finishing({ writesReport: true });
+    written.finish();
+
+    expect(readFileSync(written.report, 'utf8')).toBe('ran');
+    expect(finishing({ writesReport: false }).finish).toThrow(
+      'Error Prone failed with exit code 0',
+    );
+  });
+
+  it('writes an empty report when the engine took every set', () => {
+    const { context } = contextFor({}, '');
+    const report = path.join(context.module.basedir, 'errorprone.json');
+
+    finishErrorProne(context, { report, argumentFiles: [], java: '' });
+
+    expect(readFileSync(report, 'utf8')).toBe('[]\n');
+  });
+});
+
+describe('the processor path', () => {
+  it('is empty when the POM declares an empty list of processor paths', () => {
+    const compiler = { processorPaths: [], processorRepositories: [], proc: undefined };
+
+    expect(processorPath(['/m2/lombok.jar'], compiler, {})).toEqual([]);
+  });
+});
+
+describe('the generated sources of a project that analyzes them', () => {
+  it('are not listed as folders to skip', () => {
+    const { context } = contextFor(
+      { 'src/main/java/demo/A.java': 'class A {}' },
+      'openjdk version "21"',
+    );
+    const prepared = (configs: unknown) => {
+      const [file = ''] = prepareErrorProne(
+        { ...context, configs, environment: {} },
+        false,
+      ).argumentFiles;
+      return readFileSync(file, 'utf8').includes('--generated-root=');
+    };
+    vi.stubEnv('JAVA_HOME', '/nitpicker-absent-jdk');
+
+    expect(prepared({ generated: { analyze: true } })).toBe(false);
   });
 });

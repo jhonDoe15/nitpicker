@@ -77,3 +77,19 @@ describe('withRenderedPlaceholders', () => {
     expect(messages([rendered, checkstyle])).toEqual([rendered.message, checkstyle.message]);
   });
 });
+
+describe('a finding whose column is inside no address', () => {
+  it('names the first address of its line', () => {
+    expect(messages([ip(4, 40)])).toEqual(['Do not hard code the IP address "10.0.0.1"']);
+  });
+});
+
+describe('a hard coded address finding without a location', () => {
+  it('drops the placeholder', () => {
+    const unplaced = { ...ip(4, 1), location: undefined };
+
+    expect(withRenderedPlaceholders([unplaced], { sourceText })[0]?.message).toBe(
+      'Do not hard code the IP address',
+    );
+  });
+});

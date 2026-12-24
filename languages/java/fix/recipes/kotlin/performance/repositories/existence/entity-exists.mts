@@ -115,19 +115,15 @@ export const entityExistsRecipe = kotlinRecipe({
     if (removal === undefined) {
       return sites.map(({ offset, edit }) => ({ offset, edits: [edit] }));
     }
-    const [first, ...others] = sites.filter(({ orNull }) => orNull);
-    const plain = sites.filter(({ orNull }) => !orNull);
+    const orNull = sites.filter((site) => site.orNull);
+    const plain = sites.filter((site) => !site.orNull);
     return [
       ...plain.map(({ offset, edit }) => ({ offset, edits: [edit] })),
-      ...(first === undefined
-        ? []
-        : [
-            {
-              offset: first.offset,
-              alsoOffsets: others.map(({ offset }) => offset),
-              edits: [first.edit, ...others.map(({ edit }) => edit), removal],
-            },
-          ]),
+      ...orNull.slice(0, 1).map(({ offset }) => ({
+        offset,
+        alsoOffsets: orNull.slice(1).map((site) => site.offset),
+        edits: [...orNull.map(({ edit }) => edit), removal],
+      })),
     ];
   },
 });

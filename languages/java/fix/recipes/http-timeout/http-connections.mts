@@ -45,11 +45,10 @@ export function connectionFixes(source: Source): Found[] {
     const typed = new RegExp(String.raw`\bURL\s+${escapeRegExp(receiver)}\b`, 'u').test(
       source.code,
     );
-    const body = method === undefined ? '' : source.code.slice(method.open, method.close);
     const settled =
       method !== undefined &&
       typed &&
-      !body.includes('setReadTimeout') &&
+      !source.code.slice(method.open, method.close).includes('setReadTimeout') &&
       usedOnlyThroughCalls({ code: source.code, name, from: end, to: method.close });
     return settled
       ? [

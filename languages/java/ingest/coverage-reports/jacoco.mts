@@ -34,8 +34,7 @@ function packageFindings(pkg: XmlElement, sourceRoot: unknown, tool: string): un
   function pathFor(fileName: string): string | undefined {
     const parts: unknown[] = [sourceRoot, packageName, fileName];
     const joined = parts.filter((part) => part !== undefined && part !== '').join('/');
-    const normalized = normalizeReportPath(joined);
-    return typeof normalized === 'string' ? normalized : undefined;
+    return normalizeReportPath(joined);
   }
   return [
     ...childrenNamed(pkg, 'sourcefile').flatMap((sourcefile) =>

@@ -1,3 +1,5 @@
+import { textAt } from '../../../reuse/source/jvm-members.mts';
+import { lineAt, openerAt } from '../../hidden-fields/own-regions.mts';
 import { WALL_CLOCK_RULE } from '../../../../catalog/rules/review-rule-names.mts';
 import { startsNewLine } from '../../max-value-sums/source/source-file.mts';
 import { declarations, eachFrame, ownUses, statementEnd, textsOf } from '../scan.mts';
@@ -20,24 +22,22 @@ const RECORDERS = /^(?:record|observe|timing|distribution)/u;
 
 type Uses = { readonly range: Span; readonly use: number; readonly walls: ReadonlySet<string> };
 
-function isWallRead(tokens: readonly Token[], from: number, to: number): boolean {
-  for (const [offset] of tokens.slice(from, to).entries()) {
-    const index = from + offset;
-    const text = tokens[index]?.text;
-    const next = tokens[index + 1]?.text;
-    const owner = tokens[index - 2]?.text ?? '';
-    const dotted = tokens[index - 1]?.text === '.';
-    if (text === 'currentTimeMillis' && owner === 'System' && dotted) {
-      return true;
-    }
-    if (text === 'now' && next === '(' && WALL_STATIC.has(owner) && dotted) {
-      return true;
-    }
-    if (CLOCK_METHODS.has(text ?? '') && next === '(' && dotted && /clock/iu.test(owner)) {
-      return true;
-    }
+function isWallCall(tokens: readonly Token[], index: number): boolean {
+  const text = textAt(tokens, index);
+  const owner = textAt(tokens, index - 2);
+  if (textAt(tokens, index - 1) !== '.') {
+    return false;
   }
-  return false;
+  if (text === 'currentTimeMillis') {
+    return owner === 'System';
+  }
+  const now = text === 'now' && WALL_STATIC.has(owner);
+  const clocked = CLOCK_METHODS.has(text) && /clock/iu.test(owner);
+  return textAt(tokens, index + 1) === '(' && (now || clocked);
+}
+
+function isWallRead(tokens: readonly Token[], from: number, to: number): boolean {
+  return [...tokens.slice(from, to).keys()].some((offset) => isWallCall(tokens, from + offset));
 }
 
 function wallNames(source: SourceFile, range: Span): Set<string> {
@@ -51,12 +51,11 @@ function wallNames(source: SourceFile, range: Span): Set<string> {
 
 function elapsedUse(source: SourceFile, { range, use, walls }: Uses): boolean {
   const { tokens } = source;
-  const before = tokens[use - 1]?.text;
-  const lastBefore = tokens[use - 2];
+  const before = textAt(tokens, use - 1);
   const subtraction =
     before === '-' &&
     (isWallRead(tokens, Math.max(range.from, use - SUBTRACTION_WINDOW), use - 1) ||
-      walls.has(lastBefore?.text ?? ''));
+      walls.has(textAt(tokens, use - 2)));
   const between =
     textsOf(source, use - 2, use).join('') === 'between(' &&
     isWallRead(tokens, use, use + BETWEEN_WINDOW);
@@ -65,16 +64,16 @@ function elapsedUse(source: SourceFile, { range, use, walls }: Uses): boolean {
 
 function statementStart(source: SourceFile, range: Span, use: number): number {
   const { tokens } = source;
-  const candidates = Array.from(
-    { length: Math.max(0, use - range.from) },
-    (_, offset) => use - offset,
-  );
-  const boundary = candidates.find(
-    (start) =>
-      [';', '{', '}'].includes(tokens[start - 1]?.text ?? '') ||
-      (source.kotlin && startsNewLine(tokens, start)),
-  );
-  return boundary ?? range.from;
+  function startsAt(start: number): boolean {
+    return (
+      [';', '{', '}'].includes(textAt(tokens, start - 1)) ||
+      (source.kotlin && startsNewLine(tokens, start))
+    );
+  }
+  const offset = tokens
+    .slice(range.from, use + 1)
+    .findLastIndex((_, at) => at > 0 && startsAt(range.from + at));
+  return range.from + Math.max(offset, 0);
 }
 
 function usedAsLimit(source: SourceFile, range: Span, use: number): boolean {
@@ -100,15 +99,14 @@ function reachesSink(source: SourceFile, range: Span, use: number): boolean {
   }
   return ownUses(source, { from: declared.end, to: range.to }, declared.name).some(
     (next) =>
-      RELATIONS.has(tokens[next + 1]?.text ?? '') ||
-      RELATIONS.has(tokens[next - 1]?.text ?? '') ||
-      RECORDERS.test(tokens[(source.opener[next] ?? 0) - 1]?.text ?? ''),
+      RELATIONS.has(textAt(tokens, next + 1)) ||
+      RELATIONS.has(textAt(tokens, next - 1)) ||
+      RECORDERS.test(textAt(tokens, openerAt(source, next) - 1)),
   );
 }
 
 function findIn(source: SourceFile, range: Span, frame: Frame): ValueFound[] {
   const walls = wallNames(source, range);
-  const { tokens } = source;
   const found: ValueFound[] = [];
   for (const declaration of declarations(source, range)) {
     if (!walls.has(declaration.name)) {
@@ -122,7 +120,7 @@ function findIn(source: SourceFile, range: Span, frame: Frame): ValueFound[] {
       uses.some((use) => reachesSink(source, range, use))
     ) {
       found.push({
-        line: tokens[declaration.at]?.line ?? 0,
+        line: lineAt(source, declaration.at, 0),
         name: declaration.name,
         method: frame.name,
       });

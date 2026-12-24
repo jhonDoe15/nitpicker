@@ -119,3 +119,11 @@ describe('sortForExtremeRecipe', () => {
     expect(fix(text)).toBe(text);
   });
 });
+
+describe('sortForExtremeRecipe on the last line of a file', () => {
+  it('rewrites a chain that ends without a line break', () => {
+    expect(fix('fun f(a: List<Int>) = a.sorted().firstOrNull()')).toBe(
+      'fun f(a: List<Int>) = a.minWithOrNull(naturalOrder())',
+    );
+  });
+});

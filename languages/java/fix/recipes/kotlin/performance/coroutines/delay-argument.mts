@@ -80,7 +80,7 @@ function unwrapped(text: string): string | undefined {
       return undefined;
     }
   }
-  return depth === 0 ? inner : undefined;
+  return inner;
 }
 
 function partsOf(code: string, part: string): readonly string[] | undefined {

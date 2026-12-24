@@ -1,6 +1,6 @@
+import { textAt } from '../../reuse/source/jvm-members.mts';
 import { forward, startsNewLine } from '../max-value-sums/source/source-file.mts';
 import { OPAQUE } from '../../../../../shared/rules/query-text/query-text.mts';
-import { literalText } from '../affix-boundaries/boundaries.mts';
 import type { Token } from '../../reuse/jvm-reuse-types.mts';
 import type { BareSource } from '../max-value-sums/sum-types.mts';
 
@@ -69,22 +69,21 @@ export function stringText(token: Token, { kotlin }: { kotlin: boolean }): strin
   if (block !== undefined && kotlin) {
     return block.replaceAll(TEMPLATE_PART, OPAQUE);
   }
-  const text =
-    block ?? literalText({ kind: 'string', text: token.text }) ?? token.text.slice(1, -1);
+  const text = block ?? token.text.slice(1, -1);
   return kotlin ? text.replaceAll(KOTLIN_PART, kotlinPart) : decoded(text);
 }
 
-function operandEnd(source: BareSource, from: number): number {
+function stopsOperand(source: BareSource, from: number, index: number): boolean {
   const { tokens } = source;
+  const text = textAt(tokens, index);
+  const newLine = source.kotlin && index > from && startsNewLine(tokens, index);
+  return STOPS.has(text) || text === '+' || newLine;
+}
+
+function operandEnd(source: BareSource, from: number): number {
   let end = from;
   for (const { index, end: next, group } of forward(source, from)) {
-    const text = tokens[index]?.text ?? '';
-    const stops =
-      !group &&
-      (STOPS.has(text) ||
-        text === '+' ||
-        (source.kotlin && index > from && startsNewLine(tokens, index)));
-    if (stops) {
+    if (!group && stopsOperand(source, from, index)) {
       return end;
     }
     end = next;

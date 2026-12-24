@@ -121,3 +121,9 @@ describe('compileErrorsIn', () => {
     ).toEqual(['src/A.java:1', 'src/A.java:2', 'src/A.java:3']);
   });
 });
+
+describe('compileErrorsIn for a project folder that is not there', () => {
+  it('finds no error inside it', () => {
+    expect(compileErrorsIn('/gone/project/A.java:1: error: broken', '/gone/project')).toEqual([]);
+  });
+});

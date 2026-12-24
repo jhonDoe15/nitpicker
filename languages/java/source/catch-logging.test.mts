@@ -129,3 +129,11 @@ describe('catchLogViolations in Java', () => {
     expect(java(inJavaCatch(statement))).toEqual([{ receiver: 'LOG', level, caught: 'e' }]);
   });
 });
+
+describe('a log in a catch block that throws something else', () => {
+  it('still reports the dropped exception when the thrown value is not named after throw', () => {
+    const source = inCatch('log.error(e.message)\n    throw (if (retry) other else last)');
+
+    expect(kotlin(source)).toEqual([{ receiver: 'log', level: 'error', caught: 'e' }]);
+  });
+});

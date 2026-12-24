@@ -96,3 +96,17 @@ describe('formatterProfile', () => {
     expect(formatterProfile(tabs)).toBe('none');
   });
 });
+
+describe('formatterProfile on a layout neither formatter writes', () => {
+  it('names no formatter for a three-space indent', () => {
+    expect(formatterProfile(wrappedCall({ step: 3, last: 85 }))).toBeUndefined();
+  });
+});
+
+describe('a wrapped call that nothing follows', () => {
+  it('still gives the width', () => {
+    const lines = wrappedCall({ step: 4, last: 100 }).split('\n').slice(0, 4);
+
+    expect(javaLineLength(lines.join('\n'))).toBe('120');
+  });
+});

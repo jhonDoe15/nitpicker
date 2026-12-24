@@ -1,3 +1,4 @@
+import { parseSource } from '../../max-value-sums/source/source-file.mts';
 import { describe, expect, it } from 'vitest';
 import { checkRunner } from '../../test-support/check-runner.mts';
 import { INDEX_BOUND_CHECK as check } from './index-bound.mts';
@@ -81,5 +82,15 @@ describe('IndexBoundOffByOne in Kotlin', () => {
         { kotlin: true },
       ),
     ).toEqual(['index>']);
+  });
+});
+
+describe('IndexBoundOffByOne outside any block', () => {
+  it('reads a top-level Kotlin expression body without failing on it', () => {
+    const source = parseSource('fun guard(i: Int) = if (i > items.size) throw Bad()\n', {
+      file: 'A.kt',
+      kotlin: true,
+    });
+    expect(check.find(source)).toEqual([]);
   });
 });

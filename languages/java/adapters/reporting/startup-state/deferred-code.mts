@@ -82,7 +82,7 @@ export function lambdasOf(clean: string): LambdaBody[] {
 }
 
 function inside(type: OutlineType, offset: number): boolean {
-  return Number(type.start) <= offset && offset <= Number(type.end);
+  return type.start <= offset && offset <= Number(type.end);
 }
 
 /** A type and every type that encloses it, innermost first. */
@@ -136,7 +136,7 @@ export function handsOff(
   return (
     HAND_OFF.test(file.clean.slice(body.start, body.end)) ||
     file.lambdas.some(([start]) => within(body, start)) ||
-    file.types.some((type) => within(body, Number(type.start)))
+    file.types.some((type) => within(body, type.start))
   );
 }
 

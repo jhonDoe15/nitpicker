@@ -136,15 +136,14 @@ function wrapperOf(type: TypeDecl, context: Context): Wrapper | undefined {
 
 export function wrappersIn(types: readonly TypeDecl[], index: TypeIndex): Wrapper[] {
   const classes = types.filter(({ kind }) => kind === 'class');
-  const chains = new Map(classes.map((type) => [type, classChain(type, index)]));
-  return classes.flatMap((type) => {
-    const chain = chains.get(type) ?? [type];
+  const linked = classes.map((type) => ({ type, chain: classChain(type, index) }));
+  return linked.flatMap(({ type, chain }) => {
     if (hasExternalSuperclass(chain, index)) {
       return [];
     }
-    const subclasses = classes.filter(
-      (other) => other !== type && (chains.get(other) ?? []).includes(type),
-    );
+    const subclasses = linked
+      .filter((other) => other.type !== type && other.chain.includes(type))
+      .map((other) => other.type);
     const implemented = new Set(
       chain.flatMap((link) =>
         link.interfaces.flatMap((name) => {
