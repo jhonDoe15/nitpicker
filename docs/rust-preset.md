@@ -70,6 +70,20 @@ Apache-2.0); a missing one is a tool error of its own analyzer that names its in
 In CI, an action that downloads prebuilt binaries (such as `taiki-e/install-action`) saves the
 build time of `cargo install`.
 
+### Upgrading a workspace from 0.1.0-rc.5
+
+Up to 0.1.0-rc.5 a Cargo workspace was one project. To keep that, set `"projects": []` in the top
+`nitpicker.config.json`. That turns off every other workspace kind too, so a repository that also has
+npm, pnpm, uv or other workspace members lists its earlier projects instead, such as
+`"projects": [".", "packages/*"]`. Otherwise:
+
+- Reports and thresholds are per member. An `exceptions` or `exclude` path in the top config is
+  still written from the top; one in a member's own config is written from the member.
+- Each member needs tests of its own. A test in one member no longer covers the code of another.
+- The feature boundary rules no longer see a use of another member (#5550).
+- A repository whose top project is in another language gets a Rust project for each member of a
+  Cargo workspace at its top, and those runs need the Rust tools.
+
 ## How it works
 
 The preset has four analyzers, so a missing tool or a slow step holds up only its own part:
