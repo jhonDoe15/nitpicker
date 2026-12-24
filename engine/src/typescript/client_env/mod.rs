@@ -8,6 +8,7 @@ mod names;
 use crate::engine::report::{self, Reason};
 use crate::stated::facts::{is_generated, is_test};
 use crate::typescript::resolve::{Modules, take_unread, with_side_parsed};
+use crate::typescript::support::each_file::Request;
 use apps::{App, Bundler};
 use code::live::{Found, Live, Want};
 use code::module::Module;
@@ -185,28 +186,8 @@ fn check(app: &App, mut level: Vec<Step>, project: &Path) -> (Findings, Unread) 
 }
 
 pub fn run(args: &[String]) {
-    let mut arguments = crate::cli::Args::new(COMMAND, args);
-    let (mut out, mut project, mut files) = (None, None, None);
-    while let Some(argument) = arguments.next() {
-        match argument.as_str() {
-            "--out" => out = Some(arguments.value("--out")),
-            "--project" => project = Some(arguments.value("--project")),
-            "--files" => files = Some(arguments.value("--files")),
-            _ => arguments.unknown(&argument),
-        }
-    }
-    let out = arguments.required(out, "--out");
-    let project = arguments.required(project, "--project");
-    let list = arguments.required(files, "--files");
-    let project = std::path::absolute(&project).unwrap_or_else(|_| project.clone().into());
-    let listed = crate::cli::args::read(&list);
-    let mut names: Vec<String> = listed
-        .lines()
-        .map(|line| line.trim().replace('\\', "/"))
-        .filter(|name| considered(name) && crate::context::command::inside(name))
-        .collect();
-    names.sort();
-    names.dedup();
+    let wanted = |name: &str| considered(name) && crate::context::command::inside(name);
+    let Request { out, project, names } = Request::read(COMMAND, args, wanted);
     let mut folders: HashMap<PathBuf, Option<Arc<App>>> = HashMap::new();
     let mut apps: BTreeMap<PathBuf, (Arc<App>, Vec<PathBuf>)> = BTreeMap::new();
     for file in names.iter().map(|name| project.join(name)) {
