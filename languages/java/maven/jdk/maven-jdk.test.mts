@@ -244,3 +244,15 @@ describe('the choice between several installed JDKs', () => {
     });
   });
 });
+
+describe('detekt on a project whose JDK is too new for it', () => {
+  it('runs on the newest installed JDK it can, here the one a versioned variable names', () => {
+    const home = mkdtempSync(path.join(tmpdir(), 'nitpicker-detekt-jdk-'));
+    roots.push(home);
+    const installed = path.join(fakeJdk(home), 'bin', 'java');
+    const spawn = (command: string) =>
+      spawnResult({ status: 0, stderr: VERSION_OUTPUT(command === installed ? '21' : '26') });
+
+    expect(detektJava({ spawn, environment: { JAVA_HOME_21_X64: home } })).toBe(installed);
+  });
+});

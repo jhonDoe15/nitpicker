@@ -124,6 +124,18 @@ describe('detekt on a Kotlin module', () => {
     }).toThrow(`detekt failed with exit code ${String(status)}`);
   });
 
+  it('notes a selected toolchain that no toolchains file lists', () => {
+    const run = workspace(SOURCE);
+    const report = path.join(run.reportDir, 'detekt.sarif');
+    const module = { ...run.module, kotlin: { ...run.module.kotlin, jdkToolchain: { version: '99' } } };
+
+    detekt({ ...run, module }, javaRunning({ writes: report }).spawn);
+
+    expect(readFileSync(path.join(run.reportDir, 'kotlin-notes.json'), 'utf8')).toContain(
+      'which no toolchains file lists',
+    );
+  });
+
   it('asks for a JDK when java names no home', () => {
     const run = workspace(SOURCE);
 

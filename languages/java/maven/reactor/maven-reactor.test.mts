@@ -223,3 +223,38 @@ describe('the modules a change reaches', () => {
     expect(scope([]).notAffected).toEqual([]);
   });
 });
+
+describe('a build the Maven preset refuses', () => {
+  const effectiveOnly = (effective: string) => (_command: string, args: string[]) => {
+    const output = args.find((argument) => argument.startsWith('-Doutput='));
+    writeFileSync(String(output).slice('-Doutput='.length), effective);
+    return { status: 0, stdout: '', stderr: '' };
+  };
+
+  it('is one where every module has packaging pom', () => {
+    const { root, effective } = reactorOn({ '.': { packaging: 'pom' } });
+
+    expect(() =>
+      runMavenPreset(root, { maven: 'mvn', spawn: effectiveOnly(effective) }),
+    ).toThrow(`No Maven module under ${root} builds Java classes: every module has packaging pom`);
+  });
+
+  it('is one of a preset that needs Gradle', () => {
+    const { root } = reactorOn({ '.': {} });
+
+    expect(() => runMavenPreset(root, { maven: 'mvn', policy: { preset: 'android' } })).toThrow(
+      'The android preset needs a Gradle build, and this project builds with Maven',
+    );
+  });
+});
+
+describe('a reactor whose effective POM names no artifact of a module file', () => {
+  it('matches the module by its build directory and skips an empty module entry', () => {
+    const root = path.resolve('/nitpicker-absent-reactor');
+    const effective =
+      '<project><groupId>demo</groupId><artifactId>app</artifactId><modules><module/></modules>' +
+      `<build><directory>${root}/target</directory></build></project>`;
+
+    expect(readReactor(root, effective).map((module) => module.coordinates)).toEqual(['demo:app']);
+  });
+});
