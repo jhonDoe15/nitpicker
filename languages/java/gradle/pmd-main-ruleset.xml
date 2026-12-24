@@ -8352,7 +8352,7 @@ return (
                              $near := $scope/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration][1]
                                         [empty($id)]//AssignmentExpression[$named(*[1], $wanted)]
                                         [not(*[2][self::NullLiteral])],
-                             $room := if (exists($id)) then $id/ancestor::*[self::Block or self::SwitchFork][1]
+                             $room := if (exists($id)) then $id/ancestor::*[self::Block or self::SwitchFallthroughBranch][1]
                                       else if (exists($near)) then () else $fieldRoom($scope, $wanted)
                          return ($near/*[2], $id/parent::VariableDeclarator[@Initializer = true()]/*[last()],
                                  $room[empty($id)]/FieldDeclaration/VariableDeclarator[VariableId/@Name = $wanted]
@@ -8479,7 +8479,7 @@ return (
                              $near := $scope/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration][1]
                                         [empty($id)]//AssignmentExpression[$named(*[1], $wanted)]
                                         [not(*[2][self::NullLiteral])],
-                             $room := if (exists($id)) then $id/ancestor::*[self::Block or self::SwitchFork][1]
+                             $room := if (exists($id)) then $id/ancestor::*[self::Block or self::SwitchFallthroughBranch][1]
                                       else if (exists($near)) then () else $fieldRoom($scope, $wanted)
                          return ($near/*[2], $id/parent::VariableDeclarator[@Initializer = true()]/*[last()],
                                  $room[empty($id)]/FieldDeclaration/VariableDeclarator[VariableId/@Name = $wanted]
@@ -8559,7 +8559,7 @@ return (
                              $near := $scope/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration][1]
                                         [empty($id)]//AssignmentExpression[$named(*[1], $wanted)]
                                         [not(*[2][self::NullLiteral])],
-                             $room := if (exists($id)) then $id/ancestor::*[self::Block or self::SwitchFork][1]
+                             $room := if (exists($id)) then $id/ancestor::*[self::Block or self::SwitchFallthroughBranch][1]
                                       else if (exists($near)) then () else $fieldRoom($scope, $wanted)
                          return ($near/*[2], $id/parent::VariableDeclarator[@Initializer = true()]/*[last()],
                                  $room[empty($id)]/FieldDeclaration/VariableDeclarator[VariableId/@Name = $wanted]

@@ -19,7 +19,7 @@ type Clause = {
   readonly wildcard: boolean;
 };
 
-const CLAUSE = /^(~=|==|!=|<=|>=|<|>|=|\^|~|)\s*v?(\d+(?:\.\d+){0,2})(\.\*)?(\S*)$/u;
+const CLAUSE = /^(~=|==|!=|<=|>=|<|>|=|\^|~)?\s*v?(\d+(?:\.\d+){0,2})(\.\*)?([^\d\s]\S*)?$/u;
 const EXACT = new Set(['==', '=', '']);
 const BUILD = /^(?:[-_.]?(?:alpha|beta|post|dev|rc|a|b|c)\d*)*(?:\+[\w.]+)?$/u;
 

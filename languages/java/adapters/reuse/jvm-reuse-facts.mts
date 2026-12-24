@@ -1,11 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
-import {
-  fieldOf,
-  listOf,
-  optionalText,
-  parseJson,
-  textsOf,
-} from '../../../../shared/values/readers.mts';
+import { fieldOf, optionalText, parseJson, textsOf } from '../../../../shared/values/readers.mts';
 import {
   callUntyped,
   findingsOf,
