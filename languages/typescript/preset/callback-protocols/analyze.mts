@@ -47,7 +47,9 @@ function createReporter(
   const emitted = new Set();
   return (rule, node, callee) => {
     const key = `${rule}:${String(node.getStart(tree))}`;
-    if (emitted.has(key)) return;
+    if (emitted.has(key)) {
+      return;
+    }
     emitted.add(key);
     const location = tree.getLineAndCharacterOfPosition(node.getStart(tree));
     findings.push({ rule, file, line: location.line + 1, column: location.character + 1, callee });
@@ -55,9 +57,13 @@ function createReporter(
 }
 
 function calledFrame(frame: Frame): Frame[] {
-  if (!ts.isCallExpression(frame.node)) return [];
+  if (!ts.isCallExpression(frame.node)) {
+    return [];
+  }
   const fn = resolveCallback(unwrap(frame.node.expression), frame.bindings);
-  if (!fn?.body || frame.active.has(fn)) return [];
+  if (!fn?.body || frame.active.has(fn)) {
+    return [];
+  }
   return [
     {
       node: fn.body,
@@ -78,10 +84,14 @@ function inspectSource(
   { target, contract }: { readonly target: string; readonly contract: Contract },
   report: Report,
 ): void {
-  if (!callback.body) return;
+  if (!callback.body) {
+    return;
+  }
   const root: Frame = { node: callback.body, bindings: new Map(), active: new Set([callback]) };
   for (const { node, bindings } of depthFirst(root, callbackChildren)) {
-    if (!ts.isCallExpression(node)) continue;
+    if (!ts.isCallExpression(node)) {
+      continue;
+    }
     const invoked = unwrap(node.expression);
     const readName = invokedReadName(invoked);
     if (
@@ -116,8 +126,9 @@ function inspectProperty(
     target &&
     property.name !== undefined &&
     contract.sourceCallbacks.includes(property.name)
-  )
+  ) {
     inspectSource(callback, { target, contract }, report);
+  }
 }
 
 function inspectInvocation(
@@ -125,9 +136,13 @@ function inspectInvocation(
   contracts: readonly Contract[],
   report: Report,
 ): void {
-  if (!ts.isNewExpression(node) && !ts.isCallExpression(node)) return;
+  if (!(ts.isNewExpression(node) || ts.isCallExpression(node))) {
+    return;
+  }
   const contract = contracts.find((item) => item.callee === calleeName(node.expression));
-  if (!contract) return;
+  if (!contract) {
+    return;
+  }
   const options = node.arguments?.[contract.optionsArgument];
   const target = constructedTarget(node);
   for (const property of options ? optionProperties(options, new Map()) : []) {
@@ -145,7 +160,9 @@ export function analyzeCallbackProtocols(
   const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
   const findings: CallbackFinding[] = [];
   const report = createReporter(tree, file, findings);
-  for (const node of depthFirst(tree, syntaxChildren)) inspectInvocation(node, contracts, report);
+  for (const node of depthFirst(tree, syntaxChildren)) {
+    inspectInvocation(node, contracts, report);
+  }
   return findings;
 }
 

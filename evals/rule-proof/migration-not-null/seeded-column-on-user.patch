@@ -1,0 +1,6 @@
+diff --git a/packages/prisma/migrations/29990101000000_add_region/migration.sql b/packages/prisma/migrations/29990101000000_add_region/migration.sql
+new file mode 100644
+--- /dev/null
++++ b/packages/prisma/migrations/29990101000000_add_region/migration.sql
+@@ -0,0 +1 @@
++ALTER TABLE "User" ADD COLUMN "region" TEXT NOT NULL;

@@ -91,13 +91,13 @@ import { rule as ruleReactNoRandomKey } from '../../rules/react/render/react-no-
 import { rule as ruleReactNoRenderSideEffect } from '../../rules/react/purity/react-no-render-side-effect.mts';
 import { rule as ruleReactNoStaleStateUpdate } from '../../rules/react/state/react-no-stale-state-update.mts';
 import { rule as ruleReactNoUncachedUsePromise } from '../../rules/react/purity/react-no-uncached-use-promise.mts';
+import { rule as ruleReactNoUnstableHookDependency } from '../../rules/react/hook-values/react-no-unstable-hook-dependency.mts';
 import { rule as ruleReactNoUnstableMemoProps } from '../../rules/react/memo-props/react-no-unstable-memo-props.mts';
 import { rule as ruleReactNoUnstableSelectorResult } from '../../rules/react/stores/react-no-unstable-selector-result.mts';
 import { rule as ruleReactNoUnstableStoreSubscribe } from '../../rules/react/stores/react-no-unstable-store-subscribe.mts';
 import { rule as ruleReactPureStateUpdater } from '../../rules/react/state/react-pure-state-updater.mts';
 import { rule as ruleReactSingleStylingApproach } from '../../rules/react/react-single-styling-approach.mts';
 import { rule as ruleReactTestNoImplementationDetails } from '../../rules/react-tests/react-test-no-implementation-details.mts';
-import { rule as ruleReleaseListenersOnClose } from '../../rules/lifecycles/handles/release-listeners-on-close.mts';
 
 export const partRules = {
   'no-task-outliving-resource': ruleNoTaskOutlivingResource,
@@ -193,11 +193,11 @@ export const partRules = {
   'react-no-render-side-effect': ruleReactNoRenderSideEffect,
   'react-no-stale-state-update': ruleReactNoStaleStateUpdate,
   'react-no-uncached-use-promise': ruleReactNoUncachedUsePromise,
+  'react-no-unstable-hook-dependency': ruleReactNoUnstableHookDependency,
   'react-no-unstable-memo-props': ruleReactNoUnstableMemoProps,
   'react-no-unstable-selector-result': ruleReactNoUnstableSelectorResult,
   'react-no-unstable-store-subscribe': ruleReactNoUnstableStoreSubscribe,
   'react-pure-state-updater': ruleReactPureStateUpdater,
   'react-single-styling-approach': ruleReactSingleStylingApproach,
   'react-test-no-implementation-details': ruleReactTestNoImplementationDetails,
-  'release-listeners-on-close': ruleReleaseListenersOnClose,
 };

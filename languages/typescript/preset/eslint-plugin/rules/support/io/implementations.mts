@@ -3,6 +3,7 @@ import type TypeScript from 'typescript';
 import { cachedValue } from '../../../../../../../shared/values/caching/cached-value.mts';
 import { readLayout } from '../../typed/policy-views.mts';
 import { ts } from '../../typed/typescript-views.mts';
+import { addToGroup } from '../../../../../../../shared/lists/lists.mts';
 
 export type TsFunction = (
   | TypeScript.FunctionDeclaration
@@ -176,7 +177,7 @@ function implementationIndex({ program, checker }: ImplementationState): Impleme
   for (const node of pending) {
     for (const [typeName, implementation] of implementedTypes(node)) {
       const symbol = resolvedSymbol(checker, typeName);
-      index.set(symbol, [...(index.get(symbol) ?? []), implementation]);
+      addToGroup(index, symbol, implementation);
     }
     ts.forEachChild(node, (child) => {
       pending.push(child);

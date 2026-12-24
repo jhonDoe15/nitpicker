@@ -4,6 +4,7 @@ mod colors;
 pub mod effects;
 pub mod forms;
 pub mod handles;
+mod hook_values;
 mod hydration;
 mod i18n;
 mod ids;
@@ -46,6 +47,7 @@ pub const RULES: &[(&str, Rule)] = &[
     ("react-no-render-side-effect", render::side_effect::check),
     ("react-no-stale-state-update", state::stale_update::check),
     ("react-no-uncached-use-promise", purity::uncached_promise::check),
+    ("react-no-unstable-hook-dependency", hook_values::check),
     ("react-no-unstable-memo-props", memo_props::unstable_props::check),
     ("react-no-unstable-selector-result", stores::selector_result::check),
     ("react-no-unstable-store-subscribe", stores::store_subscribe::check),

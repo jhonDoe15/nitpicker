@@ -53,7 +53,7 @@ function aliasTargets({ aliases }: Resolution, specifier: string): readonly stri
       : specifier === pattern;
     if (matches) {
       const middle = specifier.slice(prefix.length, specifier.length - suffix.length);
-      return targets.map((target) => target.replace(WILDCARD, middle));
+      return targets.map((target) => target.replace(WILDCARD, () => middle));
     }
   }
   return undefined;
@@ -86,7 +86,7 @@ function rememberedTargets(
 }
 
 function stringOption(options: TypeScript.CompilerOptions, name: string): string | undefined {
-  const value: unknown = Reflect.get(options, name);
+  const value = Reflect.get(options, name);
   return typeof value === 'string' ? value : undefined;
 }
 

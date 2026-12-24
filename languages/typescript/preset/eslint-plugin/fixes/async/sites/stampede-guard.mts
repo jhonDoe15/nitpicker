@@ -3,6 +3,7 @@ import { findVariable } from '../../../rules/analysis/constant-resolution.mts';
 import type { Context } from '../../../rules/security/security-values.mts';
 import { ancestorsOf, contains } from '../../../rules/typed/node-views.mts';
 import { containsNode } from '../../support/nodes.mts';
+import { addToGroup } from '../../../../../../../shared/lists/lists.mts';
 
 type FunctionNode =
   TSESTree.FunctionDeclaration | TSESTree.FunctionExpression | TSESTree.ArrowFunctionExpression;
@@ -116,7 +117,7 @@ function readsThenWritesAround(
   for (const reference of context.sourceCode.getScope(fn).through) {
     const { resolved } = reference;
     if (resolved !== null) {
-      byVariable.set(resolved, [...(byVariable.get(resolved) ?? []), reference]);
+      addToGroup(byVariable, resolved, reference);
     }
   }
   return [...byVariable.values()].some(
