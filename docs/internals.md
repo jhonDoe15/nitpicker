@@ -696,7 +696,7 @@ the file the code model takes. Java is described under [Java call sites](#java-c
 framework or tool`, `declared in a namespace`, `its module is used as a whole` (a namespace passed around,
   `require`, `import x = require()`, `import()`, `typeof import()`, `requireActual`, `importActual`,
   `import.meta.glob`), `imported by a path that does not resolve` (also a bare name that is no built-in, installed or
-  declared package), `named by a file that was not read`, `declared in a
+  declared package; a dependency declared as `workspace:`, `file:`, `link:` or `portal:` is not one), `named by a file that was not read`, `declared in a
 file that is not a module` or `only tests call it`.
 - A call is `{ file, line, caller, test, args, uses, catch, awaited }`.
   - `args`: `constant` (`value` as written, a named constant or enum member resolved, across files too), `derived`

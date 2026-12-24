@@ -1,0 +1,388 @@
+{
+  "id": "needless-parameter",
+  "comparedWith": "every other engine rule that needs no types",
+  "status": "not-supported",
+  "reasons": [
+    "41 findings are not judged",
+    "no case shows a problem that today's rules miss"
+  ],
+  "counts": {
+    "true": 0,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 41
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "excalidraw",
+      "kind": "sample",
+      "total": 17,
+      "findings": [
+        {
+          "key": "c5d56d0c3e6a",
+          "rule": "needless-parameter",
+          "file": "packages/common/src/utils.test.ts",
+          "line": 248,
+          "message": "`runScheduledFrame` takes `timestamp`, but none of its 3 calls pass it. Remove the parameter and keep what the body does without it.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "977d4c93b79b",
+          "rule": "needless-parameter",
+          "file": "packages/excalidraw/components/FontPicker/FontPicker.test.tsx",
+          "line": 1303,
+          "message": "`openAndSearch` takes `elements`, but none of its 8 calls pass it. Remove the parameter and keep what the body does without it.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "1e3b2c3f1e9d",
+          "rule": "needless-parameter",
+          "file": "packages/excalidraw/tests/arrowEndpointTextBinding.test.tsx",
+          "line": 61,
+          "message": "`endpointOf` takes `which`, but all 15 calls pass `\"end\"`. Remove the parameter and fold the value into the body, which drops the branches no caller reaches.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "bf4874d5c2f5",
+          "rule": "needless-parameter",
+          "file": "packages/excalidraw/tests/element/flowchart.test.tsx",
+          "line": 604,
+          "message": "`link` takes `elbowed`, but none of its 16 calls pass it. Remove the parameter and keep what the body does without it.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "95763e46e34a",
+          "rule": "needless-parameter",
+          "file": "packages/excalidraw/tests/element/linearElementEditor.test.tsx",
+          "line": 80,
+          "message": "`createTwoPointerLinearElement` takes `roughness`, but none of its 27 calls pass it. Remove the parameter and keep what the body does without it.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "c67c1502438f",
+          "rule": "needless-parameter",
+          "file": "packages/excalidraw/tests/element/linearElementEditor.test.tsx",
+          "line": 80,
+          "message": "`createTwoPointerLinearElement` takes `roundness`, but none of its 27 calls pass it. Remove the parameter and keep what the body does without it.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "96d8a6d2d04d",
+          "rule": "needless-parameter",
+          "file": "packages/excalidraw/tests/element/linearElementEditor.test.tsx",
+          "line": 101,
+          "message": "`createThreePointerLinearElement` takes `roughness`, but none of its 8 calls pass it. Remove the parameter and keep what the body does without it.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "536aa8ac385a",
+          "rule": "needless-parameter",
+          "file": "packages/excalidraw/tests/fitToContent.test.tsx",
+          "line": 24,
+          "message": "`waitForAnimationProgress` takes `frames`, but none of its 3 calls pass it. Remove the parameter and keep what the body does without it.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "2da9a9ec0e64",
+          "rule": "needless-parameter",
+          "file": "packages/excalidraw/tests/flip.test.tsx",
+          "line": 106,
+          "message": "`createAndSelectOneArrow` takes `angle`, but none of its 2 calls pass it. Remove the parameter and keep what the body does without it.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "377d8cec6e4f",
+          "rule": "needless-parameter",
+          "file": "packages/excalidraw/tests/flip.test.tsx",
+          "line": 116,
+          "message": "`createAndSelectOneLine` takes `angle`, but none of its 2 calls pass it. Remove the parameter and keep what the body does without it.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "6d64c68b171b",
+          "rule": "needless-parameter",
+          "file": "packages/excalidraw/tests/flip.test.tsx",
+          "line": 136,
+          "message": "`createLinearElementWithCurveInsideMinMaxPoints` takes `extraProps`, but none of its 6 calls pass it. Remove the parameter and keep what the body does without it.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "fd4502c37148",
+          "rule": "needless-parameter",
+          "file": "packages/excalidraw/tests/flip.test.tsx",
+          "line": 167,
+          "message": "`createLinearElementsWithCurveOutsideMinMaxPoints` takes `extraProps`, but none of its 8 calls pass it. Remove the parameter and keep what the body does without it.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "571b104d24bd",
+          "rule": "needless-parameter",
+          "file": "packages/excalidraw/tests/scrollConstraints.test.tsx",
+          "line": 70,
+          "message": "`waitForAnimationToStop` takes `maxFrames`, but none of its 3 calls pass it. Remove the parameter and keep what the body does without it.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "8feb60c6abd7",
+          "rule": "needless-parameter",
+          "file": "packages/excalidraw/tests/tooltip.test.tsx",
+          "line": 178,
+          "message": "`show` takes `owner`, but none of its 3 calls pass it. Remove the parameter and keep what the body does without it.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "3117df7fbc4e",
+          "rule": "needless-parameter",
+          "file": "packages/excalidraw/tests/wrap.test.tsx",
+          "line": 50,
+          "message": "`createLabeled` takes `boundElements`, but none of its 2 calls pass it. Remove the parameter and keep what the body does without it.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "e03957c8dd5b",
+          "rule": "needless-parameter",
+          "file": "packages/sloppy/src/renderer.ts",
+          "line": 535,
+          "message": "`_line` takes `move`, but all 2 calls pass `true`. Remove the parameter and fold the value into the body, which drops the branches no caller reaches.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "c8c06dfcc6fc",
+          "rule": "needless-parameter",
+          "file": "packages/sloppy/src/renderer.ts",
+          "line": 645,
+          "message": "`_curve` takes `closePoint`, but all 4 calls pass `null`. Remove the parameter and fold the value into the body, which drops the branches no caller reaches.",
+          "verdict": "unjudged"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "outline",
+      "kind": "sample",
+      "total": 15,
+      "findings": [
+        {
+          "key": "5ab114b6c61a",
+          "rule": "needless-parameter",
+          "file": "app/hooks/usePrevious.ts",
+          "line": 10,
+          "message": "`usePrevious` takes `onlyTruthy`, but none of its 10 calls pass it. Remove the parameter and keep what the body does without it.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "7c8e711dfbc2",
+          "rule": "needless-parameter",
+          "file": "server/errors.ts",
+          "line": 245,
+          "message": "`RequestTimeoutError` takes `message`, but none of its 2 calls pass it. Remove the parameter and keep what the body does without it.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "38d3df443f25",
+          "rule": "needless-parameter",
+          "file": "server/errors.ts",
+          "line": 254,
+          "message": "`ServiceUnavailableError` takes `message`, but none of its 2 calls pass it. Remove the parameter and keep what the body does without it.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "31fdda348ad5",
+          "rule": "needless-parameter",
+          "file": "server/errors.ts",
+          "line": 266,
+          "message": "`DatabaseReadOnlyError` takes `message`, but none of its 2 calls pass it. Remove the parameter and keep what the body does without it.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "d95cae8d13c4",
+          "rule": "needless-parameter",
+          "file": "server/policies/utils.ts",
+          "line": 154,
+          "message": "`isTeamMutable` takes `_model`, but none of its 41 calls pass it. Remove the parameter and keep what the body does without it.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "4ccf3c5c0da2",
+          "rule": "needless-parameter",
+          "file": "server/presenters/document.ts",
+          "line": 176,
+          "message": "`presentDocuments` takes `options`, but none of its 17 calls pass it. Remove the parameter and keep what the body does without it.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "36105efa1180",
+          "rule": "needless-parameter",
+          "file": "server/utils/ZipHelper.test.ts",
+          "line": 10,
+          "message": "`writeZip` takes `postfix`, but none of its 6 calls pass it. Remove the parameter and keep what the body does without it.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "86bf5309b054",
+          "rule": "needless-parameter",
+          "file": "server/utils/embeds.ts",
+          "line": 229,
+          "message": "`convertBareUrlsToEmbedMarkdown` takes `embedDescriptors`, but none of its 17 calls pass it. Remove the parameter and keep what the body does without it.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "16dee1a1b9bd",
+          "rule": "needless-parameter",
+          "file": "server/utils/readManifestFile.ts",
+          "line": 21,
+          "message": "`readManifestFile` takes `file`, but none of its 2 calls pass it. Remove the parameter and keep what the body does without it.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "0c7c960df2d2",
+          "rule": "needless-parameter",
+          "file": "shared/editor/commands/table.ts",
+          "line": 162,
+          "message": "`createTableInner` takes `withHeaderRow`, but none of its 2 calls pass it. Remove the parameter and keep what the body does without it.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "1f111c1f6333",
+          "rule": "needless-parameter",
+          "file": "shared/editor/lib/markInputRule.ts",
+          "line": 80,
+          "message": "`markInputRuleForPattern` takes `getAttrs`, but none of its 7 calls pass it. Remove the parameter and keep what the body does without it.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "b782f661da5b",
+          "rule": "needless-parameter",
+          "file": "shared/editor/lib/trailingNode.ts",
+          "line": 44,
+          "message": "`withTrailingNode` takes `notAfter`, but none of its 7 calls pass it. Remove the parameter and keep what the body does without it.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "3a7e6513efce",
+          "rule": "needless-parameter",
+          "file": "shared/editor/utils.ts",
+          "line": 464,
+          "message": "`ancestors` takes `pred`, but none of its 7 calls pass it. Remove the parameter and keep what the body does without it.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "b368c9d625bd",
+          "rule": "needless-parameter",
+          "file": "shared/styles/index.ts",
+          "line": 57,
+          "message": "`borderRadius` takes `exponent`, but none of its 10 calls pass it. Remove the parameter and keep what the body does without it.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "6083a841cd56",
+          "rule": "needless-parameter",
+          "file": "shared/utils/color.ts",
+          "line": 87,
+          "message": "`round` takes `base`, but none of its 7 calls pass it. Remove the parameter and keep what the body does without it.",
+          "verdict": "unjudged"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "documenso-lib",
+      "kind": "sample",
+      "total": 9,
+      "findings": [
+        {
+          "key": "2c01f24ff9d8",
+          "rule": "needless-parameter",
+          "file": "apps/remix/app/utils/truncate-title.ts",
+          "line": 1,
+          "message": "`truncateTitle` takes `maxLength`, but none of its 2 calls pass it. Remove the parameter and keep what the body does without it.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "62add59d4458",
+          "rule": "needless-parameter",
+          "file": "packages/app-tests/constants/content-alignment-pdf.ts",
+          "line": 249,
+          "message": "`image` takes `meta`, but none of its 9 calls pass it. Remove the parameter and keep what the body does without it.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "1ecdfeb9beca",
+          "rule": "needless-parameter",
+          "file": "packages/app-tests/constants/field-alignment-pdf.ts",
+          "line": 27,
+          "message": "`calculatePositionPageOne` takes `width`, but none of its 30 calls pass it. Remove the parameter and keep what the body does without it.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "495d433c092d",
+          "rule": "needless-parameter",
+          "file": "packages/app-tests/constants/field-alignment-pdf.ts",
+          "line": 51,
+          "message": "`calculatePositionPageThree` takes `width`, but all 3 calls pass `'full'`. Remove the parameter and fold the value into the body, which drops the branches no caller reaches.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "9f5c2c9f98e4",
+          "rule": "needless-parameter",
+          "file": "packages/app-tests/constants/field-alignment-pdf.ts",
+          "line": 51,
+          "message": "`calculatePositionPageThree` takes `column`, but all 3 calls pass `0`. Remove the parameter and fold the value into the body, which drops the branches no caller reaches.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "70992fdf06c3",
+          "rule": "needless-parameter",
+          "file": "packages/app-tests/e2e/envelope-editor-v2/envelope-item-edit-dialog.spec.ts",
+          "line": 86,
+          "message": "`openEditDialogOnFieldsPage` takes `index`, but none of its 3 calls pass it. Remove the parameter and keep what the body does without it.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "28000c888fa6",
+          "rule": "needless-parameter",
+          "file": "packages/app-tests/e2e/organisations/organisation-analytics.spec.ts",
+          "line": 254,
+          "message": "`analyticsPath` takes `range`, but none of its 6 calls pass it. Remove the parameter and keep what the body does without it.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "c5ac3e81acac",
+          "rule": "needless-parameter",
+          "file": "packages/lib/utils/document-audit-logs.test.ts",
+          "line": 6,
+          "message": "`text` takes `dataContentId`, but none of its 4 calls pass it. Remove the parameter and keep what the body does without it.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "bc39b278434c",
+          "rule": "needless-parameter",
+          "file": "packages/lib/utils/field-group-reconciliation.test.ts",
+          "line": 29,
+          "message": "`textMeta` takes `overrides`, but none of its 2 calls pass it. Remove the parameter and keep what the body does without it.",
+          "verdict": "unjudged"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

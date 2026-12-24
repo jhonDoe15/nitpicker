@@ -33,7 +33,13 @@ fn declares(manifest: &Path, name: &str) -> bool {
     let Ok(manifest) = serde_json::from_str::<Value>(&text) else { return false };
     ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"]
         .iter()
-        .any(|kind| manifest[kind].get(name).is_some())
+        .any(|kind| manifest[kind].get(name).is_some_and(|version| !local_version(version)))
+}
+
+/// Whether a dependency is another folder of the project, whose calls are not those of a library.
+fn local_version(version: &Value) -> bool {
+    let version = version.as_str().unwrap_or_default();
+    ["workspace:", "file:", "link:", "portal:"].iter().any(|scheme| version.starts_with(scheme))
 }
 
 fn installed(source: &str, containing: &Path) -> bool {

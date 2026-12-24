@@ -1,0 +1,104 @@
+{
+  "id": "rust-handwritten-derive",
+  "comparedWith": "every other engine rule",
+  "status": "not-supported",
+  "reasons": [
+    "4 findings are not judged",
+    "no case shows a problem that today's rules miss"
+  ],
+  "counts": {
+    "true": 0,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 4
+  },
+  "missed": [
+    "nushell-clone"
+  ],
+  "cases": [
+    {
+      "name": "nushell-clone",
+      "kind": "fix",
+      "total": 4,
+      "findings": [
+        {
+          "key": "05d17ec52194",
+          "rule": "no-handwritten-derive",
+          "file": "crates/nu-utils/src/strings/shared.rs",
+          "line": 115,
+          "message": "This `impl Clone for SharedString` does what `#[derive(Clone)]` does: derive it, so there is no impl to keep in step with the struct.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "4c9bdd251896",
+          "rule": "no-handwritten-derive",
+          "file": "crates/nu-utils/src/strings/shared.rs",
+          "line": 182,
+          "message": "This `impl PartialEq for SharedString` does what `#[derive(PartialEq)]` does: derive it, so a field added later is not left out.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "4d97e7531cab",
+          "rule": "no-handwritten-derive",
+          "file": "crates/nu-utils/src/strings/unique.rs",
+          "line": 112,
+          "message": "This `impl Clone for UniqueString` does what `#[derive(Clone)]` does: derive it, so there is no impl to keep in step with the struct.",
+          "verdict": "unjudged"
+        },
+        {
+          "key": "b95aa01af21f",
+          "rule": "no-handwritten-derive",
+          "file": "crates/nu-utils/src/strings/unique.rs",
+          "line": 179,
+          "message": "This `impl PartialEq for UniqueString` does what `#[derive(PartialEq)]` does: derive it, so a field added later is not left out.",
+          "verdict": "unjudged"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "no",
+      "newVsToday": "no",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "ripgrep-globset-ignore",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "ripgrep-printer-searcher",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "fd",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

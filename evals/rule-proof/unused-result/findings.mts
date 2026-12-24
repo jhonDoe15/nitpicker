@@ -1,0 +1,35 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { withCallFacts } from '../../../languages/typescript/preset/design/model/call-facts.mts';
+import type { DesignFacts } from '../../../languages/typescript/preset/design/design-types.mts';
+import {
+  loadPackages,
+  readHeadPolicy,
+  readLayout,
+} from '../../../languages/typescript/preset/design/typed/views.mts';
+import { needlessParameterFindings } from '../../../shared/rules/design/results/needless-parameter.mts';
+import { unusedResultFindings } from '../../../shared/rules/design/results/unused-result.mts';
+import type { DesignFinding } from '../../../shared/rules/design/typed/design-types.mts';
+
+const [projectRoot = '', list = '', out = '', rule = ''] = process.argv.slice(2);
+const layout = readLayout(process.env);
+const facts = withCallFacts(
+  {
+    modules: readFileSync(list, 'utf8')
+      .split('\n')
+      .filter((file) => file !== '')
+      .map((file) => ({ file })),
+  } as unknown as DesignFacts,
+  {
+    projectRoot,
+    layout,
+    packagesInfo: loadPackages(projectRoot, layout),
+    frameworks: readHeadPolicy(process.env).frameworks,
+    environment: process.env,
+  },
+);
+const finding: DesignFinding = (found) => [found as unknown as ReturnType<DesignFinding>[number]];
+const evaluate = rule === 'unused-result' ? unusedResultFindings : needlessParameterFindings;
+const findings = evaluate(facts as unknown as Parameters<typeof evaluate>[0], finding).map(
+  (found) => ({ ...found, file: (found as unknown as { readonly path: string }).path, column: 0 }),
+);
+writeFileSync(out, JSON.stringify({ findings }));
