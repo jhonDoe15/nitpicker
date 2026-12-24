@@ -4,7 +4,12 @@ import {
   resolveConstant,
   type SourceContext,
 } from '../analysis/constant-resolution.mts';
-import { ASSERTION_FORMS, isFunction, unwrapOf } from '../typed/syntax-views.mts';
+import {
+  ASSERTION_FORMS,
+  isFunction,
+  unwrapOf,
+  type FunctionNode,
+} from '../typed/syntax-views.mts';
 import { nameOf } from '../typed/node-views.mts';
 
 const FILE_READS = new Set(['readFile', 'readFileSync']);
@@ -62,10 +67,7 @@ function isProjectFile(context: SourceContext, path: TSESTree.Node | undefined):
   );
 }
 
-function isMessageHandler(node: TSESTree.Node | undefined): boolean {
-  if (node === undefined || !isFunction(node)) {
-    return false;
-  }
+function isMessageHandler(node: FunctionNode): boolean {
   const call = node.parent;
   if (call.type !== AST_NODE_TYPES.CallExpression) {
     return false;
@@ -78,12 +80,19 @@ function isMessageHandler(node: TSESTree.Node | undefined): boolean {
   );
 }
 
+function parameterDefinition(context: SourceContext, node: TSESTree.Identifier) {
+  const [definition, ...others] = findVariable(context, node, node.name)?.defs ?? [];
+  return others.length === 0 && definition?.type === TSESLint.Scope.DefinitionType.Parameter
+    ? definition
+    : undefined;
+}
+
 function isMessageParameter(context: SourceContext, node: TSESTree.Node): boolean {
   if (node.type !== AST_NODE_TYPES.Identifier) {
     return false;
   }
-  const [definition, ...others] = findVariable(context, node, node.name)?.defs ?? [];
-  if (others.length > 0 || definition?.type !== TSESLint.Scope.DefinitionType.Parameter) {
+  const definition = parameterDefinition(context, node);
+  if (definition === undefined) {
     return false;
   }
   const owner = definition.node;
@@ -91,36 +100,19 @@ function isMessageParameter(context: SourceContext, node: TSESTree.Node): boolea
 }
 
 function peeled(context: SourceContext, node: TSESTree.Node): TSESTree.Node {
-  const steps = [resolveConstant(context, unwrapOf(node, ASSERTION_FORMS))];
+  let last = resolveConstant(context, unwrapOf(node, ASSERTION_FORMS));
+  const steps = [last];
   for (const current of steps) {
+    last = current;
     const next = steps.length > MAX_PEELS ? undefined : peelOnce(current);
-    if (next === undefined) {
-      break;
+    if (next !== undefined) {
+      steps.push(resolveConstant(context, next));
     }
-    steps.push(resolveConstant(context, next));
   }
-  return steps.at(-1) ?? node;
+  return last;
 }
 
-function peelOnce(node: TSESTree.Node): TSESTree.Node | undefined {
-  if (node.type === AST_NODE_TYPES.AwaitExpression) {
-    return node.argument;
-  }
-  if (
-    node.type === AST_NODE_TYPES.ChainExpression ||
-    node.type === AST_NODE_TYPES.TSNonNullExpression
-  ) {
-    return node.expression;
-  }
-  if (node.type === AST_NODE_TYPES.LogicalExpression && node.operator !== '&&') {
-    return node.left;
-  }
-  if (node.type === AST_NODE_TYPES.TSAsExpression) {
-    return node.expression;
-  }
-  if (node.type !== AST_NODE_TYPES.CallExpression) {
-    return undefined;
-  }
+function peelCall(node: TSESTree.CallExpression): TSESTree.Node | undefined {
   const [first] = node.arguments;
   if (
     node.callee.type === AST_NODE_TYPES.MemberExpression &&
@@ -129,6 +121,24 @@ function peelOnce(node: TSESTree.Node): TSESTree.Node | undefined {
     return node.callee.object;
   }
   return nameOf(node.callee) === 'String' ? first : undefined;
+}
+
+function wrappedExpression(node: TSESTree.Node): TSESTree.Node | undefined {
+  return node.type === AST_NODE_TYPES.ChainExpression ||
+    node.type === AST_NODE_TYPES.TSNonNullExpression ||
+    node.type === AST_NODE_TYPES.TSAsExpression
+    ? node.expression
+    : undefined;
+}
+
+function peelOnce(node: TSESTree.Node): TSESTree.Node | undefined {
+  if (node.type === AST_NODE_TYPES.AwaitExpression) {
+    return node.argument;
+  }
+  if (node.type === AST_NODE_TYPES.LogicalExpression && node.operator !== '&&') {
+    return node.left;
+  }
+  return node.type === AST_NODE_TYPES.CallExpression ? peelCall(node) : wrappedExpression(node);
 }
 
 export function isStoredText(context: SourceContext, argument: TSESTree.Node): boolean {

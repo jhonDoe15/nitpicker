@@ -19,13 +19,10 @@ const PASS_THROUGH = new Set<string>([
 ]);
 
 function uses(context: Context, call: TSESTree.CallExpression): TSESTree.Node[] {
-  const chain: TSESTree.Node[] = [call];
-  for (const link of chain) {
-    if (link.parent !== undefined && PASS_THROUGH.has(link.parent.type)) {
-      chain.push(link.parent);
-    }
+  let top: TSESTree.Node = call;
+  while (top.parent !== undefined && PASS_THROUGH.has(top.parent.type)) {
+    top = top.parent;
   }
-  const top = chain.at(-1) ?? call;
   const declarator = top.parent;
   if (declarator?.type !== AST_NODE_TYPES.VariableDeclarator || declarator.init !== top) {
     return [call];
@@ -33,32 +30,27 @@ function uses(context: Context, call: TSESTree.CallExpression): TSESTree.Node[] 
   if (declarator.id.type !== AST_NODE_TYPES.Identifier) {
     return [];
   }
-  const variable = findVariable(context, declarator.id, declarator.id.name);
-  const writes = variable?.references.filter((reference) => reference.isWrite()) ?? [];
-  return writes.length === 1
-    ? (variable?.references.filter((reference) => reference.isRead()) ?? []).map(
-        (reference) => reference.identifier,
-      )
+  const references = context.sourceCode
+    .getDeclaredVariables(declarator)
+    .flatMap((variable) => variable.references);
+  return references.filter((reference) => reference.isWrite()).length === 1
+    ? references.filter((reference) => reference.isRead()).map((reference) => reference.identifier)
     : [];
 }
 
 type Flow = { readonly context: Context; readonly source: DecodedSource };
 
-function isSinkCall(flow: Flow, call: TSESTree.CallExpression, carried: TSESTree.Node): boolean {
+function writesBack(flow: Flow, call: TSESTree.CallExpression, carried: TSESTree.Node): boolean {
   const { context, source } = flow;
-  const name = plainName(call.callee) ?? '';
+  return (
+    call.arguments[1] === carried &&
+    call.arguments[0] !== undefined &&
+    context.sourceCode.getText(call.arguments[0]) === source.path
+  );
+}
+
+function consumesText(context: Context, call: TSESTree.CallExpression, name: string): boolean {
   const callee = unwrapped(call.callee);
-  if (source.kind === 'file') {
-    return (
-      WRITES.has(name) &&
-      call.arguments[1] === carried &&
-      call.arguments[0] !== undefined &&
-      context.sourceCode.getText(call.arguments[0]) === source.path
-    );
-  }
-  if (WRITES.has(name)) {
-    return call.arguments[1] === carried;
-  }
   const owner = callee.type === AST_NODE_TYPES.MemberExpression ? callee.object : undefined;
   if (name === 'parse') {
     return owner !== undefined && context.sourceCode.getText(owner) === 'JSON';
@@ -66,6 +58,14 @@ function isSinkCall(flow: Flow, call: TSESTree.CallExpression, carried: TSESTree
   return (
     name === 'update' && owner !== undefined && /hash/iu.test(context.sourceCode.getText(owner))
   );
+}
+
+function isSinkCall(flow: Flow, call: TSESTree.CallExpression, carried: TSESTree.Node): boolean {
+  const name = plainName(call.callee) ?? '';
+  if (flow.source.kind === 'file') {
+    return WRITES.has(name) && writesBack(flow, call, carried);
+  }
+  return WRITES.has(name) ? call.arguments[1] === carried : consumesText(flow.context, call, name);
 }
 
 function isConstantSide(context: Context, node: TSESTree.Node): boolean {
@@ -87,6 +87,17 @@ function carryThrough(parent: TSESTree.Node, current: TSESTree.Node): TSESTree.N
   return isMethodReceiver ? parent.parent : undefined;
 }
 
+function callOutcome(
+  flow: Flow,
+  call: TSESTree.CallExpression,
+  current: TSESTree.Node,
+): boolean | typeof CONTINUE {
+  if (isSinkCall(flow, call, current)) {
+    return true;
+  }
+  return flow.source.kind === 'file' ? CONTINUE : false;
+}
+
 function sinkOutcome(
   flow: Flow,
   parent: TSESTree.Node,
@@ -96,10 +107,7 @@ function sinkOutcome(
     parent.type === AST_NODE_TYPES.CallExpression &&
     parent.arguments.some((argument) => argument === current)
   ) {
-    if (isSinkCall(flow, parent, current)) {
-      return true;
-    }
-    return flow.source.kind === 'file' ? CONTINUE : false;
+    return callOutcome(flow, parent, current);
   }
   if (parent.type === AST_NODE_TYPES.BinaryExpression && EQUALITY.has(parent.operator)) {
     const other = parent.left === current ? parent.right : parent.left;
@@ -109,18 +117,15 @@ function sinkOutcome(
 }
 
 function reachesSink(flow: Flow, start: TSESTree.Node): boolean {
-  const chain: TSESTree.Node[] = [start];
-  for (const current of chain) {
-    const parent = current.parent;
-    if (parent === undefined) {
-      return false;
-    }
+  let current = start;
+  while (current.parent !== undefined) {
+    const { parent } = current;
     const carried = carryThrough(parent, current);
     const outcome = carried === undefined ? sinkOutcome(flow, parent, current) : CONTINUE;
     if (outcome !== CONTINUE) {
       return outcome;
     }
-    chain.push(carried ?? parent);
+    current = carried ?? parent;
   }
   return false;
 }

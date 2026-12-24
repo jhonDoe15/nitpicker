@@ -92,13 +92,11 @@ function refersToParameter(
 }
 
 function outermost(node: TypeScript.Node): TypeScript.Node {
-  return (
-    chainOf<TypeScript.Node>(node, (current) =>
-      ts.isParenthesizedExpression(current.parent) || ts.isNonNullExpression(current.parent)
-        ? current.parent
-        : undefined,
-    ).at(-1) ?? node
-  );
+  return chainOf<TypeScript.Node>(node, (current) =>
+    ts.isParenthesizedExpression(current.parent) || ts.isNonNullExpression(current.parent)
+      ? current.parent
+      : undefined,
+  ).reduce((_inner, outer) => outer, node);
 }
 
 function forwardsToLookup(

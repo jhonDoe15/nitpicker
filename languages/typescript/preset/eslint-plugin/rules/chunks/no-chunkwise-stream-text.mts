@@ -36,18 +36,16 @@ function judged(
   ) {
     return false;
   }
-  const identifier = chunk.variable.identifiers[0];
-  if (identifier === undefined) {
-    return false;
-  }
-  if (isBinaryChunk(services, identifier)) {
-    return true;
-  }
-  return (
-    isAny(services, identifier) &&
-    isStreamReceiver(services, chunk.receiver) &&
-    !hasEncodingEvidence(sourceCode.text)
-  );
+  return chunk.variable.identifiers.slice(0, 1).some((identifier) => {
+    if (isBinaryChunk(services, identifier)) {
+      return true;
+    }
+    return (
+      isAny(services, identifier) &&
+      isStreamReceiver(services, chunk.receiver) &&
+      !hasEncodingEvidence(sourceCode.text)
+    );
+  });
 }
 
 export const rule: TSESLint.RuleModule<MessageId, [], { readonly requiresTypeChecking: boolean }> =

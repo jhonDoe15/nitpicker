@@ -2,6 +2,7 @@ import path from 'node:path';
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { enclosingFunction, isFunctionNode, variableOf } from '../caches/scope-names.mts';
 import type { SourceCode } from '../typed/node-views.mts';
+import { nextOfVariable } from './server-origins.mts';
 
 const LOCAL_HELPER = new RegExp(
   'oauth|redirect|authori[sz]|loopback|login|auth_?code|openbrowser|callbackserver|' +
@@ -20,37 +21,25 @@ export type Listen = {
   readonly filename: string;
 };
 
+function identifierName(node: TSESTree.Node | null | undefined): string[] {
+  return node?.type === AST_NODE_TYPES.Identifier ? [node.name] : [];
+}
+
 function ownerNames(owner: TSESTree.Node): string[] {
   const parent = owner.parent;
-  const own = 'id' in owner && owner.id?.type === AST_NODE_TYPES.Identifier ? [owner.id.name] : [];
+  const own = 'id' in owner ? identifierName(owner.id) : [];
   const declared =
-    parent?.type === AST_NODE_TYPES.VariableDeclarator &&
-    parent.id.type === AST_NODE_TYPES.Identifier
-      ? [parent.id.name]
-      : [];
-  const method =
-    parent?.type === AST_NODE_TYPES.MethodDefinition &&
-    parent.key.type === AST_NODE_TYPES.Identifier
-      ? [parent.key.name]
-      : [];
+    parent?.type === AST_NODE_TYPES.VariableDeclarator ? identifierName(parent.id) : [];
+  const method = parent?.type === AST_NODE_TYPES.MethodDefinition ? identifierName(parent.key) : [];
   return [...own, ...declared, ...method];
 }
 
 function creationOf(sourceCode: SourceCode, receiver: TSESTree.Node): Creation | undefined {
-  if (
-    receiver.type === AST_NODE_TYPES.CallExpression ||
-    receiver.type === AST_NODE_TYPES.NewExpression
-  ) {
-    return receiver;
-  }
-  if (receiver.type !== AST_NODE_TYPES.Identifier) {
-    return undefined;
-  }
-  const [definition] = variableOf(sourceCode, receiver)?.defs ?? [];
-  const init =
-    definition?.node.type === AST_NODE_TYPES.VariableDeclarator ? definition.node.init : undefined;
-  return init?.type === AST_NODE_TYPES.CallExpression || init?.type === AST_NODE_TYPES.NewExpression
-    ? init
+  const value =
+    receiver.type === AST_NODE_TYPES.Identifier ? nextOfVariable(sourceCode, receiver) : receiver;
+  return typeof value !== 'boolean' &&
+    (value.type === AST_NODE_TYPES.CallExpression || value.type === AST_NODE_TYPES.NewExpression)
+    ? value
     : undefined;
 }
 

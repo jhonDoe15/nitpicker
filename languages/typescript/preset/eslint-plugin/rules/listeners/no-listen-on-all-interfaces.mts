@@ -22,6 +22,10 @@ function hasHost(argument: TSESTree.CallExpressionArgument | undefined): boolean
   return false;
 }
 
+function isTextLiteral(node: TSESTree.Node): boolean {
+  return node.type === AST_NODE_TYPES.Literal && typeof node.value === 'string';
+}
+
 function listensWithoutHost(call: TSESTree.CallExpression): boolean {
   const [first, second, third] = call.arguments;
   if (first === undefined || first.type === AST_NODE_TYPES.SpreadElement) {
@@ -30,12 +34,22 @@ function listensWithoutHost(call: TSESTree.CallExpression): boolean {
   if (first.type === AST_NODE_TYPES.ObjectExpression) {
     return !hasHost(first);
   }
-  if (first.type === AST_NODE_TYPES.Literal && typeof first.value === 'string') {
-    return false;
-  }
   return (
-    third === undefined && (second === undefined || isFunctionNode(second)) && !hasHost(second)
+    !isTextLiteral(first) &&
+    third === undefined &&
+    (second === undefined || isFunctionNode(second)) &&
+    !hasHost(second)
   );
+}
+
+function listenReceiver(node: TSESTree.CallExpression): TSESTree.Node | undefined {
+  const { callee } = node;
+  return callee.type === AST_NODE_TYPES.MemberExpression &&
+    !callee.computed &&
+    callee.property.type === AST_NODE_TYPES.Identifier &&
+    callee.property.name === 'listen'
+    ? callee.object
+    : undefined;
 }
 
 export const rule: TSESLint.RuleModule<'allInterfaces'> = {
@@ -60,31 +74,19 @@ export const rule: TSESLint.RuleModule<'allInterfaces'> = {
     const localPath = LOCAL_PATH.test(context.filename.replaceAll('\\', '/'));
     return {
       CallExpression(node) {
-        const { callee } = node;
-        const listens =
-          callee.type === AST_NODE_TYPES.MemberExpression &&
-          !callee.computed &&
-          callee.property.type === AST_NODE_TYPES.Identifier &&
-          callee.property.name === 'listen';
+        const receiver = listenReceiver(node);
         if (
-          !listens ||
+          receiver === undefined ||
           !listensWithoutHost(node) ||
           isProbeOrOptions(node, sourceCode) ||
-          !isServer(sourceCode, callee.object, names) ||
-          !(
-            localHost ||
-            localPath ||
-            mentionsLocalHelper({
-              sourceCode,
-              call: node,
-              receiver: callee.object,
-              filename: context.filename,
-            })
-          )
+          !isServer(sourceCode, receiver, names)
         ) {
           return;
         }
-        context.report({ node, messageId: 'allInterfaces' });
+        const listen = { sourceCode, call: node, receiver, filename: context.filename };
+        if (localHost || localPath || mentionsLocalHelper(listen)) {
+          context.report({ node, messageId: 'allInterfaces' });
+        }
       },
     };
   },
