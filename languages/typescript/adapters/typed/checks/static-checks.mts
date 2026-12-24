@@ -1,25 +1,15 @@
-import type { ReachModule } from '../../preset/architecture/typed/rule-types.mts';
-import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
-import type { CruiseViolation } from '../dependency-graph/project-dependency-graph.mts';
-import {
-  prepareSnapshotDependencies as prepareUntypedSnapshotDependencies,
-  removeSnapshotDependencies as removeUntypedSnapshotDependencies,
-} from '../static-checks/dependencies.mts';
-import { sharedReachPath as untypedSharedReachPath } from '../../preset/architecture/strict-boundary-rules.mts';
-import { existingRoots as untypedExistingRoots } from '../../preset/layout.mts';
-
-export type SnapshotDependencyRequest = {
-  readonly projectRoot: string;
-  readonly policyRoot: string;
-  readonly liveProjectRoot: string;
-};
+import type { ReachModule } from '../../../preset/architecture/typed/rule-types.mts';
+import { fieldOf, textOf } from '../../../../../shared/values/readers.mts';
+import type { CruiseViolation } from '../../dependency-graph/project-dependency-graph.mts';
+import { sharedReachPath as untypedSharedReachPath } from '../../../preset/architecture/strict-boundary-rules.mts';
+import { existingRoots as untypedExistingRoots } from '../../../preset/layout.mts';
 
 export {
   type CruiseReport,
   type CruiseSummary,
   type CruiseViolation,
   loadDependencyGraph,
-} from '../dependency-graph/project-dependency-graph.mts';
+} from '../../dependency-graph/project-dependency-graph.mts';
 
 type ReachDependency = NonNullable<ReachModule['dependencies']>[number];
 
@@ -65,9 +55,3 @@ export function sharedReachPath(
 
 export const existingRoots: (projectRoot: string, roots: readonly string[]) => string[] =
   untypedExistingRoots;
-
-export const prepareSnapshotDependencies: (options: SnapshotDependencyRequest) => unknown =
-  prepareUntypedSnapshotDependencies;
-
-export const removeSnapshotDependencies: (dependencies: unknown) => void =
-  removeUntypedSnapshotDependencies;

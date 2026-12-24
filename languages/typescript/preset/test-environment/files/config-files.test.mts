@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { PROJECT_CONFIG_NAMES, projectConfigFile } from './config-files.mts';
 
 const qualityConfig = readFileSync(
-  path.join(import.meta.dirname, '../defaults/vitest.quality.config.ts'),
+  path.join(import.meta.dirname, '../../defaults/vitest.quality.config.ts'),
   'utf8',
 );
 const roots: string[] = [];

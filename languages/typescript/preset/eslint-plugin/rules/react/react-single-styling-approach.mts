@@ -1,5 +1,5 @@
 import { cssInJsSource, stylesheetSpecifier } from '../../../layout.mts';
-import { variableNamed } from '../analysis/ancestry.mts';
+import { variableNamed } from '../analysis/ancestry/ancestry.mts';
 import { expandsFully as untypedExpandsFully } from '../../../../../../shared/traversal.mts';
 import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 import type {

@@ -1,7 +1,7 @@
 import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
-import { isVariableDefinition } from '../../../syntax/kinds/node-kinds.mts';
-import { lastOf } from '../../../../../../shared/lists/lists.mts';
-import { chainOf as untypedChainOf } from '../../../../../../shared/traversal.mts';
+import { isVariableDefinition } from '../../../../syntax/kinds/node-kinds.mts';
+import { lastOf } from '../../../../../../../shared/lists/lists.mts';
+import { chainOf as untypedChainOf } from '../../../../../../../shared/traversal.mts';
 
 const chainOf: <Item>(
   start: Item | undefined,

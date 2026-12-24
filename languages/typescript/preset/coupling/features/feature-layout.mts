@@ -1,8 +1,8 @@
 import path from 'node:path';
-import { fieldOf, textsOf } from '../../../../shared/values/readers.mts';
-import { isInsideRoot, relativeToRoot, underRoot } from '../layout/source-root/root-paths.mts';
-import type { RoleLayout, RoleOf } from '../../../../shared/rules/features/typed/role-types.mts';
-import type { Matcher } from './typed/coupling-types.mts';
+import { fieldOf, textsOf } from '../../../../../shared/values/readers.mts';
+import { isInsideRoot, relativeToRoot, underRoot } from '../../layout/source-root/root-paths.mts';
+import type { RoleLayout, RoleOf } from '../../../../../shared/rules/features/typed/role-types.mts';
+import type { Matcher } from '../typed/coupling-types.mts';
 
 export const FEATURES_FOLDER = 'main/features';
 export const SHARED_FOLDER = 'main/shared';

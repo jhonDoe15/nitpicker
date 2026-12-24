@@ -7,7 +7,7 @@ import {
   nodesWithoutNested,
   type FunctionNode,
 } from '../../typed/node-views.mts';
-import { contains } from '../../analysis/ancestry.mts';
+import { contains } from '../../analysis/ancestry/ancestry.mts';
 
 export type IsRead = (call: TSESTree.CallExpression) => boolean;
 

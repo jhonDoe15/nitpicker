@@ -1,7 +1,8 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { resolveConstant, type SourceContext } from '../../analysis/constant-resolution.mts';
 import { propertyKeyName } from '../../analysis/test-code-analysis.mts';
-import { ASSERTION_FORMS, resolvedThrough } from '../../typed/syntax-views.mts';
+import { ASSERTION_FORMS } from '../../typed/syntax-views.mts';
+import { resolvedThrough } from '../../analysis/constants/const-definitions.mts';
 
 type MaybeNode = TSESTree.Node | undefined;
 

@@ -9,7 +9,7 @@ import {
   type Unit,
 } from './unit-views.mts';
 import { foldTree } from '../../typed/node-views.mts';
-import { constDefinition } from '../../typed/syntax-views.mts';
+import { constDefinition } from '../../analysis/constants/const-definitions.mts';
 
 export type UnitValue = { readonly unit: Unit; readonly epoch: boolean };
 type MaybeUnit = UnitValue | undefined;

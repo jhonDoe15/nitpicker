@@ -14,12 +14,7 @@ import { loadPackages } from '../../../preset/unused-api/workspace/packages.mts'
 import { exceptionMatcher } from '../../../preset/unused-api/analysis-views.mts';
 import { layoutOf } from '../model/project-model.mts';
 import { projectGraph as untypedProjectGraph } from '../model/project-graph.mts';
-import type {
-  FixInputs,
-  FixLayout,
-  Project,
-  ProjectFix,
-} from './project-types.mts';
+import type { FixInputs, FixLayout, Project, ProjectFix } from './project-types.mts';
 
 type ProjectDependency = {
   readonly resolved: string;

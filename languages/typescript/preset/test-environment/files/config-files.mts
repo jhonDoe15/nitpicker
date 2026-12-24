@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { firstProjectFile } from '../test-runner/typed/shared-views.mts';
+import { firstProjectFile } from '../../test-runner/typed/shared-views.mts';
 
 const EXTENSIONS = ['ts', 'mts', 'cts', 'js', 'mjs', 'cjs'];
 

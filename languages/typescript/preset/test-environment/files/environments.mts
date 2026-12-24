@@ -4,8 +4,8 @@ import {
   isPlainObject as isRecord,
   isText,
   listOf,
-} from '../../../../shared/values/readers.mts';
-import type { EnvironmentScope, Environments, TestFiles } from './typed/environment-types.mts';
+} from '../../../../../shared/values/readers.mts';
+import type { EnvironmentScope, Environments, TestFiles } from '../typed/environment-types.mts';
 
 type Fields = Readonly<Record<string, unknown>>;
 type RootOptions = {

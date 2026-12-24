@@ -2,8 +2,12 @@ import type { SpawnSyncReturns } from 'node:child_process';
 import { PACKAGE_ROOT } from '../../../../../../core/tooling/tool-resolution.mts';
 import type { CruiseReport } from '../../../dependency-graph/project-dependency-graph.mts';
 import { loadProjectModules } from '../../../dependency-graph/shared-graph/project-modules.mts';
-import { existingRoots } from '../../../typed/static-checks.mts';
-import { spawnSyncWithOutputFile, toolBinaryPath, toolNameForPath } from '../../../typed/tooling.mts';
+import { existingRoots } from '../../../typed/checks/static-checks.mts';
+import {
+  spawnSyncWithOutputFile,
+  toolBinaryPath,
+  toolNameForPath,
+} from '../../../typed/tooling.mts';
 import type { Layout } from '../../../typed/head-policy.mts';
 import type { NodeToolResult } from '../../../static-checks/shared.mts';
 import type { QualityAreaOptions } from '../../typed/area-types.mts';

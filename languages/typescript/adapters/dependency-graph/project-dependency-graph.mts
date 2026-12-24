@@ -17,7 +17,7 @@ import { readLayout } from '../../preset/head-policy.mts';
 import { revivedExpression as untypedRevivedExpression } from '../../preset/project-tools/config-values.mts';
 import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts';
 import { textOf } from '../../../../shared/values/readers.mts';
-import { policyPath } from '../static-checks/shared.mts';
+import { policyPath } from '../static-checks/policy/policy-path.mts';
 import {
   type GraphLayer,
   projectExcludePaths,

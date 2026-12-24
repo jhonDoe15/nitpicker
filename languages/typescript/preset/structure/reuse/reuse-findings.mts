@@ -5,7 +5,7 @@ import { sharedFactFindings as untypedSharedFactFindings } from '../../../../../
 import { importSourceText, neutralReuseFacts } from './definition-facts.mts';
 import { baselineFileReader, productionFacts, svgFiles } from './project-files.mts';
 import { projectPathOf } from './reuse-paths.mts';
-import { typescriptFeatureLayout } from '../../coupling/feature-layout.mts';
+import { typescriptFeatureLayout } from '../../coupling/features/feature-layout.mts';
 import { iconAssetFindings } from './rules/icon-assets.mts';
 import { redefinedLibraryComponentFindings } from './rules/library-components.mts';
 import { listItemFetchFindings } from '../../../../../shared/engine/project-checks/list-item-fetches.mts';

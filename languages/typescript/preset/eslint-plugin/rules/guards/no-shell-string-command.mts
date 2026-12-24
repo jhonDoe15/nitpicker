@@ -9,7 +9,8 @@ import {
   type ModuleBindings,
 } from '../analysis/subprocess-calls.mts';
 import { isPlainString, variableNamed, type SourceCode } from '../typed/node-views.mts';
-import { ASSERTION_FORMS, resolvedThrough } from '../typed/syntax-views.mts';
+import { ASSERTION_FORMS } from '../typed/syntax-views.mts';
+import { resolvedThrough } from '../analysis/constants/const-definitions.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
 
 type Node = TSESTree.Node;

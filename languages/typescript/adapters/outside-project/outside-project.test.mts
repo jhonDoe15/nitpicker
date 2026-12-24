@@ -6,7 +6,7 @@ import { typescriptApi } from '../typed/typescript-program.mts';
 import { isReportedDiagnostic } from '../static-checks/typescript.mts';
 import { projectFile } from '../static-checks/shared.mts';
 import { normalizeArchitectureViolations } from '../static-checks-runner.mts';
-import { layeredPrettierOptions } from '../typed/prettier-layers.mts';
+import { layeredPrettierOptions } from '../typed/checks/prettier-layers.mts';
 
 const ts = typescriptApi();
 const workspace = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-outside-project-')));

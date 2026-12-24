@@ -6,7 +6,7 @@ import { restrictedBrowserGlobals as untypedRestrictedBrowserGlobals } from '../
 import { productionScope } from '../../eslint-config/scope-support.mts';
 import { domainGlobsFor } from '../../eslint-config/strict/strict-domain.mts';
 import { escapedGlob as untypedEscapedGlob } from '../../test-runner/test-files/test-file-patterns.mts';
-import { isDomEnvironment as untypedIsDomEnvironment } from '../environments.mts';
+import { isDomEnvironment as untypedIsDomEnvironment } from '../files/environments.mts';
 import {
   hasDomDirective as untypedHasDomDirective,
   projectText as untypedProjectText,

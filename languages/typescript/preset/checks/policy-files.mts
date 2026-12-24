@@ -89,7 +89,7 @@ export const TEST_RUNNER_CONFIGURATION_FILES = [
   'languages/typescript/preset/project-configs/test-runner/mocha-config.mjs',
   'languages/typescript/preset/project-configs/test-runner/test-retry.mjs',
   'languages/typescript/preset/project-configs/test-runner/test-runner-config.mjs',
-  'languages/typescript/preset/test-environment/config-files.mjs',
+  'languages/typescript/preset/test-environment/files/config-files.mjs',
   'languages/typescript/preset/test-environment/read-environment.mjs',
   'languages/typescript/preset/test-runner/detect-runner.mjs',
   'languages/typescript/preset/test-runner/mocha-config-files.mjs',

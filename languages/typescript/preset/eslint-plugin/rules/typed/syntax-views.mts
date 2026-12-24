@@ -1,10 +1,5 @@
 import { lastOf } from '../../../../../../shared/lists/lists.mts';
-import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import {
-  findVariable,
-  resolveConstant,
-  type SourceContext,
-} from '../analysis/constant-resolution.mts';
+import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { ancestorsOf, chainOf, nameOf } from './node-views.mts';
 
 export type FunctionNode =
@@ -21,9 +16,6 @@ type Wrapper =
   | TSESTree.TSInstantiationExpression
   | TSESTree.ChainExpression
   | TSESTree.AwaitExpression;
-type VariableDefinition = TSESLint.Scope.Definitions.VariableDefinition;
-
-const { DefinitionType } = TSESLint.Scope;
 
 export const TYPE_ASSERTIONS = [
   AST_NODE_TYPES.TSAsExpression,
@@ -84,21 +76,6 @@ export function unwrapOf(
   kinds: readonly AST_NODE_TYPES[],
 ): TSESTree.Node | undefined {
   return chainOf(node, (link) => wrappedExpression(link, kinds)).at(-1);
-}
-
-export function resolvedThrough(
-  context: SourceContext,
-  node: TSESTree.Node | undefined,
-  kinds: readonly AST_NODE_TYPES[],
-): TSESTree.Node | undefined {
-  const pending = [resolveConstant(context, node)];
-  for (const current of pending) {
-    const inner = current === undefined ? undefined : wrappedExpression(current, kinds);
-    if (inner !== undefined) {
-      pending.push(resolveConstant(context, inner));
-    }
-  }
-  return pending.at(-1);
 }
 
 export function outermostOf(node: TSESTree.Node, kinds: readonly AST_NODE_TYPES[]): TSESTree.Node {
@@ -268,17 +245,6 @@ export function isExportedStatement(
         other.specifiers.some((specifier) => nameOf(specifier.local) === name),
     )
   );
-}
-
-export function constDefinition(
-  context: SourceContext,
-  node: TSESTree.Identifier,
-): VariableDefinition | undefined {
-  const variable = findVariable(context, node, node.name);
-  const definition = variable?.defs.length === 1 ? variable.defs[0] : undefined;
-  return definition?.type === DefinitionType.Variable && definition.parent.kind === 'const'
-    ? definition
-    : undefined;
 }
 
 export function chainRootName(node: TSESTree.Node): string | undefined {

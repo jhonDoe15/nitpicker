@@ -5,7 +5,7 @@ import { hasOnlyTypeFlags } from '../../../rules/support/checked-types.mts';
 import { ts } from '../../../rules/typed/typescript-views.mts';
 import { ancestorsOf, contains } from '../../../rules/typed/node-views.mts';
 import { MUTATING_METHODS } from './invariants.mts';
-import { constDefinition } from '../../../rules/typed/syntax-views.mts';
+import { constDefinition } from '../../../rules/analysis/constants/const-definitions.mts';
 import { visibleVariable } from '../../support/scope.mts';
 
 const DELETE = 'delete';

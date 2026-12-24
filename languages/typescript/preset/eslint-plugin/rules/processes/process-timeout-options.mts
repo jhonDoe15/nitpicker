@@ -7,7 +7,8 @@ import {
 } from '../analysis/constant-resolution.mts';
 import { propertyKeyName } from '../analysis/test-code-analysis.mts';
 import { variableNamed } from '../typed/node-views.mts';
-import { ASSERTION_FORMS, resolvedThrough } from '../typed/syntax-views.mts';
+import { ASSERTION_FORMS } from '../typed/syntax-views.mts';
+import { resolvedThrough } from '../analysis/constants/const-definitions.mts';
 import { optionsMayChange } from './process-options-mutations.mts';
 
 type MaybeNode = TSESTree.Node | undefined;
