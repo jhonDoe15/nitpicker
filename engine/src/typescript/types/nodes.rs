@@ -66,6 +66,10 @@ impl NodeTable {
     fn field(&self, index: u32, offset: usize) -> u32 {
         word(&self.bytes, self.first + index as usize * NODE_LENGTH + offset)
     }
+    /// Bytes of the table as the server sent it.
+    pub fn size(&self) -> usize {
+        self.bytes.len()
+    }
     pub fn count(&self) -> u32 {
         self.count
     }
@@ -260,17 +264,22 @@ fn is_documentation(kind: u32) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
 
     fn table(nodes: &[(u32, u32, u32, u32)]) -> NodeTable {
+        table_with_children(&nodes.iter().map(|(kind, pos, end, parent)| (*kind, *pos, *end, *parent, 0)).collect::<Vec<_>>())
+    }
+
+    /// A table from kind, start, end, parent and the bits of the child properties each node has.
+    pub fn table_with_children(nodes: &[(u32, u32, u32, u32, u32)]) -> NodeTable {
         let mut bytes = vec![0u8; HEADER_LENGTH];
         bytes[0..4].copy_from_slice(&(PROTOCOL << 24).to_le_bytes());
         bytes[HEADER_NODES..HEADER_NODES + 4].copy_from_slice(&(HEADER_LENGTH as u32).to_le_bytes());
         bytes[HEADER_FILE..HEADER_FILE + 8].copy_from_slice(&77u64.to_le_bytes());
-        for (at, (kind, pos, end, parent)) in nodes.iter().enumerate() {
+        for (at, (kind, pos, end, parent, present)) in nodes.iter().enumerate() {
             let next = nodes.iter().enumerate().skip(at + 1).find(|(_, later)| later.3 == *parent && at > 0).map_or(0, |(later, _)| later as u32);
-            let length = if *kind == NODE_LIST { nodes.iter().filter(|later| later.3 == at as u32).count() as u32 } else { 0 };
+            let length = if *kind == NODE_LIST { nodes.iter().filter(|later| later.3 == at as u32).count() as u32 } else { *present };
             for word in [*kind, *pos, *end, next, *parent, length, 0] {
                 bytes.extend_from_slice(&word.to_le_bytes());
             }

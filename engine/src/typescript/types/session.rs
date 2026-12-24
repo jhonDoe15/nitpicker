@@ -1,6 +1,8 @@
 //! One server and one loaded project for a whole engine run. Every typed check asks through the same session,
 //! so the program is loaded once, each type is computed once, and answers that several checks need are kept.
+use super::ahead::likely_nodes;
 use super::compiler;
+use super::kept_types::KeptTypes;
 use super::nodes::NodeTable;
 use super::server::{Project, Server, Symbol, Type};
 use serde::Serialize;
@@ -9,7 +11,18 @@ use std::path::Path;
 use std::rc::Rc;
 use std::time::Instant;
 
-const KEPT_METHODS: [&str; 5] = ["getNonNullableType", "typeToString", "getTypeFromTypeNode", "getAliasSymbolOfType", "getApparentType"];
+/// Bytes of source file tables kept between files before they are released.
+const KEPT_TABLE_BYTES: usize = 32 << 20;
+
+const KEPT_METHODS: [&str; 7] = [
+    "getNonNullableType",
+    "typeToString",
+    "getTypeFromTypeNode",
+    "getAliasSymbolOfType",
+    "getApparentType",
+    "getResolvedSignature",
+    "getTypePredicateOfSignature",
+];
 
 #[derive(Serialize, Default, Clone)]
 pub struct SessionCounts {
@@ -38,6 +51,7 @@ pub struct Session {
     type_symbols: HashMap<u64, Option<Rc<Symbol>>>,
     properties: HashMap<(u64, String), Option<Rc<Symbol>>>,
     located: HashMap<String, Option<Rc<Symbol>>>,
+    typed: KeptTypes,
     aliased: HashMap<u64, Option<Rc<Symbol>>>,
     exports: HashMap<u64, Rc<Vec<Rc<Symbol>>>>,
     answers: HashMap<(String, String), serde_json::Value>,
@@ -109,7 +123,7 @@ impl Session {
             Ok((project, directory, files)) => {
                 let root = project.root_dir.clone().unwrap_or_else(|| directory.clone()).trim_end_matches('/').to_string();
                 let counts = SessionCounts { program_files: files.len(), open_ms: started.elapsed().as_millis(), ..SessionCounts::default() };
-                Ok(Session { server, project, version, directory, root, files, tables: HashMap::new(), type_symbols: HashMap::new(), properties: HashMap::new(), located: HashMap::new(), aliased: HashMap::new(), exports: HashMap::new(), answers: HashMap::new(), counts, baseline })
+                Ok(Session { server, project, version, directory, root, files, tables: HashMap::new(), type_symbols: HashMap::new(), properties: HashMap::new(), located: HashMap::new(), typed: KeptTypes::default(), aliased: HashMap::new(), exports: HashMap::new(), answers: HashMap::new(), counts, baseline })
             }
             Err(error) => Err((error, server)),
         }
@@ -148,9 +162,13 @@ impl Session {
 
     /// Forgets the node tables of every file but the one being visited, keeping declaration files (the
     /// libraries every file's callees and forwarding questions reach again). Tables of the files that
-    /// callees live in are otherwise held until the run ends.
+    /// callees live in are otherwise held until the run ends; while they are small together they stay, because
+    /// neighbouring files mostly reach the same callees.
     pub fn release_tables_but_libraries(&mut self, current: &str) {
-        retain_libraries(&mut self.tables, current);
+        let sources = self.tables.iter().filter(|(path, _)| !is_library(path)).map(|(_, table)| table.size()).sum::<usize>();
+        if sources > KEPT_TABLE_BYTES {
+            retain_libraries(&mut self.tables, current);
+        }
     }
 
     /// The compiler's name for a node of the engine's tree: its kind there (or `None` for "the expression
@@ -176,6 +194,29 @@ impl Session {
 
     pub fn types_at(&mut self, handles: &[String]) -> Result<Vec<Option<Type>>, String> {
         self.server.types_at(&self.project, handles)
+    }
+
+    /// `getTypeAtLocation` of one node, kept for the run.
+    pub fn type_at(&mut self, handle: &str) -> Result<Option<Type>, String> {
+        if let Some(known) = self.typed.known(handle) {
+            return Ok(known);
+        }
+        let found = self.types_at(&[handle.to_string()])?.pop().flatten();
+        self.typed.keep(handle, found.clone());
+        Ok(found)
+    }
+
+    /// Asks for the types of a file's likely nodes in one question, so `type_at` finds them kept. When the
+    /// server refuses the question, each node is asked on its own as before.
+    pub fn types_ahead(&mut self, path: &str) -> Result<(), String> {
+        let table = self.table(path)?;
+        let handles: Vec<String> = likely_nodes(&table).into_iter().map(|index| table.handle(index, path)).filter(|handle| self.typed.known(handle).is_none()).collect();
+        if let Ok(found) = self.types_at(&handles) {
+            for (handle, kind) in handles.iter().zip(found) {
+                self.typed.keep(handle, kind);
+            }
+        }
+        Ok(())
     }
 
     pub fn symbol_of_type(&mut self, kind: &Type) -> Result<Option<Rc<Symbol>>, String> {
@@ -307,7 +348,11 @@ impl Session {
 }
 
 fn retain_libraries<V>(tables: &mut HashMap<String, V>, current: &str) {
-    tables.retain(|path, _| path == current || [".d.ts", ".d.mts", ".d.cts"].iter().any(|suffix| path.ends_with(suffix)));
+    tables.retain(|path, _| path == current || is_library(path));
+}
+
+fn is_library(path: &str) -> bool {
+    [".d.ts", ".d.mts", ".d.cts"].iter().any(|suffix| path.ends_with(suffix))
 }
 
 #[cfg(test)]
