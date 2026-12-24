@@ -1,9 +1,10 @@
 import {
   OVERRIDE_DROPS_BASE_STATE,
   RETRY_WITH_STALE_OBJECT,
+  STATIC_IO_ACCESS,
 } from '../../../catalog/rules/effects-rule-names.mts';
-import { code } from './text.mts';
-import type { BaseStateFact, StaleRetryFact } from './message-facts.mts';
+import { callPath, code } from './text.mts';
+import type { BaseStateFact, StaleRetryFact, StaticAccessFact } from './message-facts.mts';
 
 function staleRetry({ method, scope, object, write }: StaleRetryFact): string {
   const where =
@@ -29,7 +30,16 @@ function baseState({ method, field, reader }: BaseStateFact): string {
   ].join(' ');
 }
 
+function staticAccess({ method, holder, kind, path }: StaticAccessFact): string {
+  return [
+    `Make what ${code(holder)} holds a bean and inject it:`,
+    `${code(`${method}()`)} ${callPath(path)}, which reaches ${kind} I/O through a static field,`,
+    'so no constructor shows the dependency and no test or configuration can replace it.',
+  ].join(' ');
+}
+
 export const STATE_MESSAGES = {
   [RETRY_WITH_STALE_OBJECT]: staleRetry,
   [OVERRIDE_DROPS_BASE_STATE]: baseState,
+  [STATIC_IO_ACCESS]: staticAccess,
 };
