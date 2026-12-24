@@ -1,12 +1,30 @@
 package nitpicker.designfacts.scan;
 
-import com.sun.source.tree.*;
+import com.sun.source.tree.AssignmentTree;
+import com.sun.source.tree.BindingPatternTree;
+import com.sun.source.tree.BlockTree;
+import com.sun.source.tree.CatchTree;
+import com.sun.source.tree.ClassTree;
+import com.sun.source.tree.CompoundAssignmentTree;
+import com.sun.source.tree.ConditionalExpressionTree;
+import com.sun.source.tree.DoWhileLoopTree;
+import com.sun.source.tree.EnhancedForLoopTree;
+import com.sun.source.tree.ForLoopTree;
+import com.sun.source.tree.IdentifierTree;
+import com.sun.source.tree.LambdaExpressionTree;
+import com.sun.source.tree.MemberSelectTree;
+import com.sun.source.tree.MethodTree;
+import com.sun.source.tree.Tree;
+import com.sun.source.tree.UnaryTree;
+import com.sun.source.tree.VariableTree;
+import com.sun.source.tree.WhileLoopTree;
 import com.sun.source.util.TreePathScanner;
 import com.sun.source.util.TreeScanner;
-import java.util.*;
-import nitpicker.designfacts.model.*;
-import nitpicker.designfacts.resolve.*;
-import nitpicker.designfacts.scope.*;
+import java.util.HashSet;
+import java.util.Set;
+import nitpicker.designfacts.model.Ty;
+import nitpicker.designfacts.resolve.Typer;
+import nitpicker.designfacts.scope.Ctx;
 import nitpicker.designfacts.syntax.Nullable;
 
 abstract class ScopeScanner extends TreePathScanner<Void, Void> {

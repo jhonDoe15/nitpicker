@@ -1,5 +1,5 @@
 import { readReportWithEngine } from '../../builds/checkstyle/checkstyle-xml.mts';
-import { reviewJavadoc } from './checkstyle-javadoc.mts';
+import { reviewJavadoc } from './javadoc/checkstyle-javadoc.mts';
 import { reviewStraySemicolon } from './checkstyle/stray-semicolon.mts';
 import { ingestCheckstyle } from '../../ingest/formatting/checkstyle.mts';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';

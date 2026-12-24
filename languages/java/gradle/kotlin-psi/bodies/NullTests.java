@@ -1,8 +1,9 @@
 package nitpicker.kotlinpsi.bodies;
 
-import static nitpicker.kotlinpsi.common.Psi.*;
+import static nitpicker.kotlinpsi.syntax.Psi.*;
 
 import java.util.*;
+import nitpicker.kotlinpsi.syntax.Nullable;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
 import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil;
 import org.jetbrains.kotlin.lexer.KtTokens;
@@ -15,7 +16,7 @@ final class NullTests {
 
   private final List<Object> tests = new ArrayList<>();
 
-  void binary(KtBinaryExpression expression, int line, Integer scope) {
+  void binary(KtBinaryExpression expression, int line, @Nullable Integer scope) {
     Object token = expression.getOperationToken();
     KtExpression left = KtPsiUtil.safeDeparenthesize(expression.getLeft());
     KtExpression right = KtPsiUtil.safeDeparenthesize(expression.getRight());

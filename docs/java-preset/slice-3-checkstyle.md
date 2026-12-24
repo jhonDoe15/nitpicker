@@ -113,8 +113,10 @@ differs from the original tool's:
   checks. The naming checks skip the innermost such type around a finding, so a production type nested in a fixture
   still reports. The match is by name within one file: a serializer call in another file does not make a type a
   fixture, and a `CheckstyleUnparsed` file still gets the Checkstyle run's findings (#4180).
-- **Identifier-shaped first words in SummaryJavadoc.** A summary whose first word looks like an identifier is
-  not reported by `SummaryJavadoc`, where Checkstyle would flag it.
+- **Identifier-shaped first words in SummaryJavadoc.** A summary whose first word looks like an identifier
+  (`orderId`, `order_id`, or a dotted name such as `app.name` with at least two characters around the dot) is
+  not reported by `SummaryJavadoc`, where Checkstyle would flag it. A hyphenated word (`non-null`) and an
+  abbreviation (`e.g.`) are prose and are reported; a hyphenated name goes in `{@code ...}` (#4339).
 - **Own-line braces in four-space code.** google_checks sets the `Indentation` check's `braceAdjustment` to 2 for
   its two-space layout. When an unformatted project is indented with four spaces, nitpicker scales the offsets to
   4 and sets `braceAdjustment` to 0, so a brace on its own line (`if (x)` then `{` below it) is expected at the

@@ -2,6 +2,7 @@ import java.awt.RenderingHints;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 class Lc {
@@ -15,5 +16,6 @@ class Lc {
   private ConcurrentHashMap<String, String> c = new ConcurrentHashMap<>();
   ArrayList<String> names() { return new ArrayList<>(); }
   void days(EnumSet<Day> days) {}
+  private final IdentityHashMap<Object, String> byIdentity = new IdentityHashMap<>();
   List<String> fine() { return List.of(); }
 }

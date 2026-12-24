@@ -1,0 +1,1 @@
+rows.sort((a, b) => (a.v.includes(b.v) || b.v.includes(a.v) ? 1 : 0));

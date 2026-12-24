@@ -1,6 +1,6 @@
 package nitpicker.kotlinpsi.facts.lifetimes;
 
-import static nitpicker.kotlinpsi.common.Psi.*;
+import static nitpicker.kotlinpsi.syntax.Psi.*;
 
 import java.util.*;
 import java.util.function.IntUnaryOperator;

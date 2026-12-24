@@ -289,3 +289,33 @@ fn building_a_jooq_query_is_not_io() {
 fn a_delete_of_what_was_read_is_not_a_race() {
     check("CheckThenWriteWithoutLock", "Purges", &["purgeAll", "purgeOne"], &["replaceOne", "createOne"]);
 }
+
+/// The last `parallel` or `sequential` on a pipeline decides for all of its steps (#3532): a remote call per element of
+/// a pipeline that ends up sequential, or parallel on one way only, is reported, one of a pipeline that ends up parallel
+/// is not.
+#[test]
+fn the_last_mode_of_a_stream_decides_whether_its_calls_run_at_once() {
+    let quiet = ["parallelEach", "parallelAgainEach", "parallelLaterEach", "parallelInLocalEach"];
+    let loud = ["sequentialEach", "sequentialLaterEach", "maybeParallelEach", "maybeParallelReturned", "pulledEach"];
+    check("IoCallInLoop", "Pipelines", &quiet, &loud);
+    assert!(reported("IoCallInLoop", "Pipelines.otherParallelEach"), "{:?}", rows());
+}
+
+/// A concrete method that every subclass replaces with a query is I/O for its callers when nothing makes the class
+/// itself (#4324). Not reported: a class the code makes, whose constructor or class literal it names or that
+/// carries an annotation, a method one subclass keeps in memory, and a `super.` call, which runs the method it names.
+/// `SiteRepository`, whose subclass queries, is such a class too.
+#[test]
+fn a_method_every_subclass_replaces_with_a_query_is_io_when_nothing_makes_the_class() {
+    let quiet = ["madeEach", "referencedEach", "markedEach", "namedEach", "halfwayEach", "Queried.plainEach"];
+    check("IoCallInLoop", "Branches", &quiet, &["unmadeEach"]);
+    assert!(reported("IoCallInLoop", "Remembered.knownEach"), "{:?}", rows());
+}
+
+/// The lambdas and method references that implement an interface count next to its classes (#5823): a helper that runs
+/// one does I/O only when all of them do. A lambda or reference that hands the work on to an object this view does not
+/// know (`logged`, `adapted`, `handled`) says nothing, and a stand-in for a page does not hide a paging loop.
+#[test]
+fn a_lambda_without_io_is_not_blamed_for_a_class_of_its_interface() {
+    check("IoCallInLoop", "Callbacks", &["printEach", "printEachByReference", "drainPages"], &["askEach"]);
+}

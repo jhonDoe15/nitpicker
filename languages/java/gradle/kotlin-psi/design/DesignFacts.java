@@ -1,9 +1,10 @@
 package nitpicker.kotlinpsi.design;
 
-import static nitpicker.kotlinpsi.common.Psi.m;
+import static nitpicker.kotlinpsi.syntax.Psi.m;
 
+import java.io.PrintStream;
 import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -15,13 +16,15 @@ import nitpicker.kotlinpsi.design.model.Source;
 public final class DesignFacts {
   private DesignFacts() {}
 
-  public static Map<String, Object> build(List<Source> sources, boolean published) {
+  public static Map<String, Object> build(
+      PrintStream problems, List<Source> sources, boolean published) {
     Ctx ctx = new Ctx(new Index(sources));
     ctx.library = published && Published.library(ctx);
-    Set<String> failed = new HashSet<>();
+    Map<String, String> failed = new LinkedHashMap<>();
     List<Map<String, Object>> callables = callables(ctx, failed);
+    failed.values().forEach(problems::println);
     List<Object> types = TypeFacts.build(ctx);
-    dropFailed(callables, types, failed);
+    dropFailed(callables, types, failed.keySet());
     return m("modules", modules(sources), "types", types, "callables", new ArrayList<Object>(callables));
   }
 
@@ -33,7 +36,7 @@ public final class DesignFacts {
     return modules;
   }
 
-  private static List<Map<String, Object>> callables(Ctx ctx, Set<String> failed) {
+  private static List<Map<String, Object>> callables(Ctx ctx, Map<String, String> failed) {
     List<Map<String, Object>> callables = new ArrayList<>();
     for (Owner owner : ctx.index.owners) {
       if (owner.listed) {
@@ -56,7 +59,7 @@ public final class DesignFacts {
     }
   }
 
-  private static List<Map<String, Object>> callablesOf(Ctx ctx, Owner owner, Set<String> failed) {
+  private static List<Map<String, Object>> callablesOf(Ctx ctx, Owner owner, Map<String, String> failed) {
     List<Map<String, Object>> callables = new ArrayList<>();
     List<Fun> funs = new ArrayList<>(owner.constructors);
     funs.addAll(owner.funs);
@@ -64,8 +67,8 @@ public final class DesignFacts {
       try {
         callables.add(CallableFacts.build(ctx, function));
       } catch (StackOverflowError tooDeep) {
-        failed.add(function.id);
-        System.err.println(owner.source.path + ": " + function.name + " is too deeply nested for design facts");
+        failed.put(
+            function.id, owner.source.path + ": " + function.name + " is too deeply nested for design facts");
       }
     }
     return callables;

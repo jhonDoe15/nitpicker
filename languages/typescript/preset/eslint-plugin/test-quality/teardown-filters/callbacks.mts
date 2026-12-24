@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { ancestorsOf, chainOf, contains } from '../../rules/typed/node-views.mts';
+import { lastOf } from '../../../../../../shared/lists/lists.mts';
 
 const TEARDOWNS = new Set(['after', 'afterAll', 'afterEach']);
 const SETUPS = new Set(['before', 'beforeAll', 'beforeEach', 'it', 'test']);
@@ -7,10 +8,10 @@ const ONCE_SETUPS = new Set(['before', 'beforeAll']);
 const SUITES = new Set(['context', 'describe', 'suite']);
 
 function calledName(call: TSESTree.CallExpression): string | undefined {
-  let callee =
-    chainOf<TSESTree.Expression>(call.callee, (node) =>
-      node.type === AST_NODE_TYPES.CallExpression ? node.callee : undefined,
-    ).at(-1) ?? call.callee;
+  const curried = chainOf<TSESTree.Expression>(call.callee, (node) =>
+    node.type === AST_NODE_TYPES.CallExpression ? node.callee : undefined,
+  );
+  let callee = lastOf(curried, call.callee);
   if (callee.type === AST_NODE_TYPES.MemberExpression) {
     const { property, object } = callee;
     if (

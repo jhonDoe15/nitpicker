@@ -1,8 +1,9 @@
 package nitpicker.kotlinpsi.timeouts;
 
-import static nitpicker.kotlinpsi.common.Psi.*;
+import static nitpicker.kotlinpsi.syntax.Psi.*;
 
 import java.util.*;
+import nitpicker.kotlinpsi.syntax.Nullable;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
 import org.jetbrains.kotlin.psi.*;
 
@@ -51,7 +52,7 @@ final class TimeoutTrees {
     return bare instanceof KtNameReferenceExpression name ? name.getReferencedName() : null;
   }
 
-  static String simpleName(KtExpression expression) {
+  static @Nullable String simpleName(KtExpression expression) {
     KtExpression bare = plain(expression);
     if (bare instanceof KtQualifiedExpression qualified) {
       bare = qualified.getSelectorExpression();
@@ -59,7 +60,7 @@ final class TimeoutTrees {
     return bare instanceof KtCallExpression call ? nameOf(call.getCalleeExpression()) : nameOf(bare);
   }
 
-  static String rootName(KtExpression expression) {
+  static @Nullable String rootName(KtExpression expression) {
     KtExpression current = plain(expression);
     for (int step = 0; step < CHAIN_LIMIT && current instanceof KtQualifiedExpression qualified; step++) {
       KtExpression receiver = plain(qualified.getReceiverExpression());

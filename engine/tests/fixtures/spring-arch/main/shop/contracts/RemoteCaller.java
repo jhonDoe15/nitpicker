@@ -8,6 +8,10 @@ public class RemoteCaller {
   private RestTemplate client;
 
   public ResponseEntity<String> post(HttpEntity<String> body) {
-    return null;
+    return client.exchange("/orders", body, String.class);
+  }
+
+  public ResponseEntity<String> accepted() {
+    return new ResponseEntity<>();
   }
 }
