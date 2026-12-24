@@ -3,16 +3,16 @@ import { callUntyped, findingsOf, type JavaFinding } from '../typed/java-values.
 import type { BoundEntry, Definition, ProjectIndex, Reexport, Token } from './jvm-reuse-types.mts';
 import { present } from '../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
-function folderOf(file: string): string {
-  return file.slice(0, file.lastIndexOf('/') + 1);
-}
-
 const ENTRY_POINTS_TOOL = 'entry-points';
 const ENTRY_POINT_RULES = ['public-alternative-bypass'];
 const ALIAS_KEYWORD = 'typealias';
 const HIDDEN_MODIFIERS = new Set(['private', 'internal']);
 const ASSIGN = '=';
 const DOT = '.';
+
+function folderOf(file: string): string {
+  return file.slice(0, file.lastIndexOf('/') + 1);
+}
 
 function targetNames(tokens: readonly Token[]): string[] {
   const isPath = tokens.every((token, index) =>
