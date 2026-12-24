@@ -37,6 +37,18 @@ export function outsideFunctions(root: TSESTree.Node): Iterable<TSESTree.Node> {
   return depthFirst(root, (node) => (isFunction(node) ? [] : syntaxChildren(node)));
 }
 
+export function chainOperands(chain: TSESTree.LogicalExpression): TSESTree.Node[] {
+  return [
+    ...depthFirst<TSESTree.Node>(chain, (node) =>
+      node.type === AST_NODE_TYPES.LogicalExpression && node.operator === chain.operator
+        ? [node.left, node.right]
+        : [],
+    ),
+  ].filter(
+    (node) => node.type !== AST_NODE_TYPES.LogicalExpression || node.operator !== chain.operator,
+  );
+}
+
 const REFERENCES = new Set<string>([
   AST_NODE_TYPES.Identifier,
   AST_NODE_TYPES.MemberExpression,

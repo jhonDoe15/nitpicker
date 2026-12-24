@@ -53,7 +53,7 @@ fn in_cleanup(node: Node) -> bool {
     node.ancestors().find(|ancestor| is_function(*ancestor)).is_some_and(is_cleanup_function)
 }
 
-fn sequential(block: Node, text: &dyn Fn(Option<Node>) -> String) -> Option<(u32, u32, String)> {
+fn sequential(block: Node, text: &dyn Fn(Node) -> String) -> Option<(u32, u32, String)> {
     if !in_cleanup(block) {
         return None;
     }
@@ -66,7 +66,7 @@ fn sequential(block: Node, text: &dyn Fn(Option<Node>) -> String) -> Option<(u32
     let skipped: Vec<String> = body[index + 1..].iter().filter_map(|later| later_step(*later, text)).collect();
     let message = format!(
         "{}() can reject, so {} never run. Release with Promise.allSettled and rethrow the first failure, or reset state in try {{ ... }} finally {{ ... }}.{EXCEPTION_ROUTE}",
-        text(release.node("callee")),
+        text(release.node("callee")?),
         limited_list(&skipped, MAX_NAMED)
     );
     Some((first.start(), first.end(), message))
@@ -75,8 +75,7 @@ fn sequential(block: Node, text: &dyn Fn(Option<Node>) -> String) -> Option<(u32
 pub fn check(context: &mut Context) {
     let Some((view, _)) = context.estree else { return };
     let file = context.file;
-    let whole = file.text.strip_prefix('\u{feff}').unwrap_or(file.text);
-    let text = |node: Option<Node>| node.map_or_else(|| whole.to_string(), |node| file.slice(node.start(), node.end()).to_string());
+    let text = |node: Node| file.slice(node.start(), node.end()).to_string();
     let mut found = Vec::new();
     for node in view.nodes() {
         match node.kind() {

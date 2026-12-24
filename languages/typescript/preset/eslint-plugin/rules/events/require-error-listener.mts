@@ -168,7 +168,7 @@ function checkConnection(scope: EmitterScope, node: CallLike): void {
     return;
   }
   const declared = scope.context.sourceCode.getDeclaredVariables(listener);
-  for (const variable of declared.filter((entry) => entry.name === socket.name).slice(0, 1)) {
+  for (const variable of declared.filter((entry) => entry.identifiers.includes(socket))) {
     check(scope, { node: socket, name: socket.name, references: variableReferences(variable) });
   }
 }
