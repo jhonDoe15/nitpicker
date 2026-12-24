@@ -181,7 +181,7 @@ function fileEdges(
 }
 
 export function cycleFindings(
-  { modules, edges, packageOf, fileOf }: CycleGraph,
+  { modules, edges, packageOf, fileOf, hasFile = () => true }: CycleGraph,
   tool: string,
   features: CycleFeatures = NO_FEATURES,
 ): Finding[] {
@@ -190,7 +190,8 @@ export function cycleFindings(
   const internal = edges.filter((edge) => known.has(edge.source) && known.has(edge.target));
   const sorted = [...known].sort((left, right) => left.localeCompare(right));
   function anchorOf(member: string): string {
-    return fileOf(String(sorted.find((name) => packageOf(name) === member)));
+    const names = sorted.filter((name) => packageOf(name) === member);
+    return fileOf(String(names.find(hasFile) ?? names[0]));
   }
   const packaged = fileEdges(internal, { packageOf, fileOf });
   const components = cyclicComponents([...known].map(packageOf), packageEdges(internal, packageOf));

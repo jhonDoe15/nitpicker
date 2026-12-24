@@ -168,15 +168,25 @@ export function resultEntity(types: Types, call: TSESTree.Node): TypeScript.Type
   return listElement(types, types.checker.getAwaitedType(type));
 }
 
+export function declaringFile(
+  types: Types,
+  call: TSESTree.CallExpression,
+  packages: readonly string[],
+): string | undefined {
+  const node = types.services.esTreeNodeToTSNodeMap.get(call);
+  const file = types.checker.getResolvedSignature(node)?.declaration?.getSourceFile().fileName;
+  const normalized = file?.replaceAll('\\', '/') ?? '';
+  return packages.some((name) => normalized.includes(`/node_modules/${name}/`))
+    ? normalized
+    : undefined;
+}
+
 export function declaredInPackage(
   types: Types,
   call: TSESTree.CallExpression,
   packages: readonly string[],
 ): boolean {
-  const node = types.services.esTreeNodeToTSNodeMap.get(call);
-  const file = types.checker.getResolvedSignature(node)?.declaration?.getSourceFile().fileName;
-  const normalized = file?.replaceAll('\\', '/') ?? '';
-  return packages.some((name) => normalized.includes(`/node_modules/${name}/`));
+  return declaringFile(types, call, packages) !== undefined;
 }
 
 export function keyUnder(prefix: string, name: string): string {

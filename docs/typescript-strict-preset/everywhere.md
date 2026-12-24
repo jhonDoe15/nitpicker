@@ -1720,8 +1720,10 @@ row.status = next; return repo.save(row);`). A retry that does not name the conf
   `findAndCount`, and query builder `leftJoinAndSelect`/`innerJoinAndSelect` chains from
   `createQueryBuilder`; Sequelize `include` of `findAll`, `findOne`, `findByPk`, `findAndCountAll`
   and `findOrCreate` (by `as`, `association`, a string or the model); and MikroORM `populate`, which
-  joins by default since MikroORM 6 (unless the find sets `strategy: 'select-in'`, the project's
-  `mikro-orm.config` file sets `loadStrategy: 'select-in'`, or MikroORM 5 is installed). Relations come from the declared entity types:
+  joins by default in MikroORM 6 only. In every other version, or when the installed version cannot
+  be read, it reports a find only when the find sets `strategy: 'joined'` or the project's
+  `mikro-orm.config` file sets `loadStrategy: 'joined'`. Any other strategy set there, also one that
+  cannot be read, is left alone. Relations come from the declared entity types:
   an array, a MikroORM `Collection` or `LoadedCollection` is to-many, and `Ref`, `Reference` and
   `Promise` are unwrapped. A chain along one collection (`'lines'` and `'lines.parts'`), a
   collection next to to-one relations, TypeORM `relationLoadStrategy: 'query'`, a Sequelize
@@ -1907,10 +1909,12 @@ row.status = next; return repo.save(row);`). A retry that does not name the conf
   ``relative === '..' || relative.startsWith(`..${path.sep}`)``; the second half alone is reported,
   because the parent of the base passes it). The prefix must end in a
   separator (`base + path.sep`, `` `${base}/` ``, `'/srv/'`): `full.startsWith(base)` also
-  accepts `/srv-other`. The check may also sit in a function of the same file that is called with
+  accepts `/srv-other`. The base itself may pass as well (`full !== base && !full.startsWith(base + path.sep)`,
+  or `full === base || full.startsWith(base + path.sep)`), when both halves name the same variable or the same
+  member of it (`this.root`). The check may also sit in a function of the same file that is called with
   the variable in an earlier statement and throws when the path is outside (an `async` one must be
   awaited); a function imported from another file is not followed. `const real =
-  realpathSync(path.join(base, name))` (also `await realpath(...)`) is accepted when the check on `real`
+realpathSync(path.join(base, name))` (also `await realpath(...)`) is accepted when the check on `real`
   comes next, with nothing in between but `const` values derived by `path` or `realpath` calls. The same goes
   for a `let real;` without a value that the last statement of a `try` sets, when there is no `finally` and the
   `catch` leaves. The check leaves when `real` is outside, or it is an `if` that proves it inside and holds every
@@ -2491,7 +2495,7 @@ Handler>` instead, and call the predicate where the value arrives unparsed.
   has a check). Not reported: `?.` access, text-only reads,
   and a walk over a value whose declared type is not a parser node: a type of the project that declares its own
   `children` and none of the parser's members (a plain `type: string` counts as one), or a type from a package other
-  than tree-sitter.
+  than tree-sitter. The type is followed through named, default and namespace imports, re-exports and `export *`.
 - A positional element is tested before use in plain JavaScript (`nitpicker/no-unchecked-positional-element`,
   `.js`, `.mjs` and `.cjs` files without `@ts-check`). Reported: an element taken by position from an array that is a
   property of a parameter (`({ children: [first] }) => ...`, or a `map`/`flatMap`/`forEach`/`filter` callback

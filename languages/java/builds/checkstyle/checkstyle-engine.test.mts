@@ -410,7 +410,8 @@ describe('checkstyleOnEngine', () => {
   });
 
   describe('with a project configuration', () => {
-    const SUPPRESSED = '<suppressions><suppress files="B[.]java" checks="MethodName"/></suppressions>';
+    const SUPPRESSED =
+      '<suppressions><suppress files="B[.]java" checks="MethodName"/></suppressions>';
     const FILTER_MODULE = `<module name="SuppressionFilter"><property name="file" value="\${config_loc}/suppressions.xml"/></module>`;
     function projectSetup(module = '') {
       const config = covered(ALL).replace(

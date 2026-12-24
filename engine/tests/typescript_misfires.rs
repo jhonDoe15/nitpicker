@@ -6,8 +6,8 @@ use std::process::Command;
 
 type Row = Vec<serde_json::Value>;
 
-const UNTYPED: [&str; 10] =
-    ["affix.ts", "listings.ts", "parse.ts", "prefix.ts", "processes.ts", "realpaths.ts", "recursion.ts", "report.ts", "spread.ts", "timeouts.test.ts"];
+const UNTYPED: [&str; 11] =
+    ["affix.ts", "listings.ts", "parse.ts", "prefix.ts", "processes.ts", "realpath-bases.ts", "realpaths.ts", "recursion.ts", "report.ts", "spread.ts", "timeouts.test.ts"];
 const UNTYPED_RULES: &str = "no-unanchored-affix-replace,no-prefix-without-boundary,no-unguarded-json-parse,\
                              no-accumulating-group-spread,no-raised-test-timeout,\
                              require-promise-reject,no-filtered-positional-pairing,\
@@ -107,7 +107,7 @@ fn other_spellings_report_only_the_real_findings() {
 #[test]
 fn types_and_functions_of_other_files_settle_what_a_name_holds() {
     let rules = "no-partial-output-assertion,require-tree-sitter-error-check";
-    let files = ["lists/membership.test.ts", "trees/walks.ts"];
+    let files = ["lists/membership.test.ts", "lists/imported.test.ts", "trees/passed.ts", "trees/walks.ts"];
     assert_eq!(lint("declared", &files, rules, None), expected("declared.expected.json"));
 }
 

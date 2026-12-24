@@ -120,7 +120,7 @@ impl<'a> Walker<'a> {
         }
         let repeats = |found: &super::loops::Loop| {
             let counted = !(self.fixed && found.fixed) && (self.polls || !found.polling);
-            found.contains(index) && !found.paging && counted && !found.attempt(index)
+            found.repeats(index) && !found.paging && counted && !found.attempt(index)
         };
         if self.program.loops(flow).iter().any(repeats) { Ctx::each(ctx.concurrent) } else { ctx }
     }

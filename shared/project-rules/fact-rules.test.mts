@@ -33,6 +33,8 @@ describe('designRules', () => {
     expect(rules.filter(({ reportOnly }) => reportOnly !== true).map(({ id }) => id)).toEqual([
       'mutable-state-escape',
       'protocol-contract',
+      'unread-result-field',
+      'needless-parameter',
     ]);
   });
 });

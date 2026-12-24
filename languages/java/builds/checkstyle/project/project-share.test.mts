@@ -22,11 +22,17 @@ function shared(modules: readonly string[], settings?: string, suppressions = '<
   return projectShare({ ...request, config: config(modules, settings) });
 }
 
+function keysOf(text: string | undefined): string[] {
+  return text === undefined ? [] : modulesIn(parseXml(text)).map(moduleKey);
+}
+
+function leftKeys(request: Parameters<typeof projectShare>[0]): string[] {
+  return keysOf(projectShare(request)?.checkstyle);
+}
+
 function split(modules: readonly string[]): { engine: string[]; checkstyle: string[] } {
   const share = shared(modules);
-  const keys = (text: string | undefined): string[] =>
-    text === undefined ? [] : modulesIn(parseXml(text)).map(moduleKey);
-  return { engine: keys(share?.engine), checkstyle: keys(share?.checkstyle) };
+  return { engine: keysOf(share?.engine), checkstyle: keysOf(share?.checkstyle) };
 }
 
 describe('projectShare', () => {
@@ -56,10 +62,10 @@ describe('projectShare', () => {
       `<module name="EmptyBlock"><message ${message}/></module>`;
     const answered = config([module('key="a" value="b"')]);
     const request = { answered, suppressions: '<suppressions/>', configFolder: '/work' };
-    const left = (message: string): string | undefined =>
-      projectShare({ ...request, config: config([module(message)]) })?.checkstyle;
-    expect(left('value="b" key="a"')).toBeUndefined();
-    expect(left('value="c" key="a"')).toContain('value="c"');
+    const left = (message: string): string[] =>
+      leftKeys({ ...request, config: config([module(message)]) });
+    expect(left('value="b" key="a"')).toEqual([]);
+    expect(left('value="c" key="a"')).toEqual(['EmptyBlock']);
   });
 
   it('counts a module class of the project as one that may read Javadoc', () => {
@@ -95,9 +101,7 @@ describe('projectShare', () => {
     const misplaced = METHOD_NAME.replace('MethodName', 'FileLength');
     const answered = `<module name="Checker">${misplaced}</module>`;
     const request = { answered, suppressions: '<suppressions/>', configFolder: '/work' };
-    expect(projectShare({ ...request, config: config([misplaced], '') })?.checkstyle).toContain(
-      'FileLength',
-    );
+    expect(leftKeys({ ...request, config: config([misplaced], '') })).toEqual(['FileLength']);
   });
 
   it('does not split a configuration with a suppression filter inside the TreeWalker', () => {

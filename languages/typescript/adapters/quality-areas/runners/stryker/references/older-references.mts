@@ -44,10 +44,8 @@ function referencedProjects(config: Fields, configPath: string): Project[] {
 function projectsToCopy(projects: readonly Project[]): Project[] {
   const copied = new Set(projects.filter(({ isRefused }) => isRefused).map(({ file }) => file));
   for (const file of copied) {
-    for (const project of projects) {
-      if (project.references.includes(file)) {
-        copied.add(project.file);
-      }
+    for (const project of projects.filter(({ references }) => references.includes(file))) {
+      copied.add(project.file);
     }
   }
   return projects.filter(({ file }) => copied.has(file));

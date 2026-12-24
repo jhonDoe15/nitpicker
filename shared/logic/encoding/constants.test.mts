@@ -52,8 +52,8 @@ describe('folding arithmetic on literals', () => {
 
 describe('deciding with literals', () => {
   it('reads two spellings of one number as the same value', async () => {
-    const [short, long] = ['1.5', '1.50'].map((value) => binary('===', name('a'), number(value)));
+    const isValue = (value: string) => binary('===', name('a'), number(value));
 
-    await expect(decide([short!], long!)).resolves.toBe('true');
+    await expect(decide([isValue('1.5')], isValue('1.50'))).resolves.toBe('true');
   });
 });

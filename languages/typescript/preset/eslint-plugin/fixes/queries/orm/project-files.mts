@@ -1,8 +1,6 @@
 import path from 'node:path';
 import { nearestManifest } from '../../../rules/dependencies/package-manifest.mts';
-import { parseJsonText, readFileText } from '../../support/project/read-file.mts';
 
-const NODE_MODULES = '/node_modules/';
 const VERSION = /^(\d+)\.(\d+)/u;
 
 export function projectDependencies(filename: string): ReadonlySet<string> {
@@ -19,30 +17,6 @@ export function projectDependencies(filename: string): ReadonlySet<string> {
     pending.add(path.dirname(path.dirname(manifest.file)));
   }
   return names;
-}
-
-export function packageVersion(declarationFile: string, name: string): string | undefined {
-  const normalized = declarationFile.replaceAll('\\', '/');
-  const index = normalized.lastIndexOf(NODE_MODULES);
-  if (index === -1) {
-    return undefined;
-  }
-  const base = path.resolve(normalized.slice(0, index + NODE_MODULES.length));
-  const folder = path.resolve(base, name);
-  if (!folder.startsWith(`${base}${path.sep}`)) {
-    return undefined;
-  }
-  const read = readFileText(path.resolve(folder, 'package.json'));
-  const parsed = read.kind === 'text' ? parseJsonText(read.text) : read;
-  return parsed.kind === 'json' ? versionOf(parsed.value) : undefined;
-}
-
-function versionOf(manifest: unknown): string | undefined {
-  const version: unknown =
-    typeof manifest === 'object' && manifest !== null
-      ? Reflect.get(manifest, 'version')
-      : undefined;
-  return typeof version === 'string' ? version : undefined;
 }
 
 const TYPEORM_MINOR = 3;

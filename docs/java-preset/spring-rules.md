@@ -216,7 +216,8 @@ when the code is right, for example `{ "rule": "pmd/SpringDataNoSaveInLoop", "pa
   and values passed as bind parameters are the allowed form; for a list of values,
   `NamedParameterJdbcTemplate` or `JdbcClient` with `in (:ids)`. `EntityManager.createNativeQuery` also falls under `SpringDataNativeQuery`:
   the method needs the same `@SuppressWarnings("PMD.SpringDataNativeQuery")` marker.
-- Per-row writes. `SpringDataNoSaveInLoop` (direct `save`, `delete`, `persist`, ... in a loop)
+- Per-row writes. A write in a branch that always returns, throws or breaks out of every loop runs
+  once and none of these rules reports it. `SpringDataNoSaveInLoop` (direct `save`, `delete`, `persist`, ... in a loop)
   also covers `forEachRemaining(repository::save)` and a `Consumer` variable holding
   `repository::save` that a loop calls or a `forEach` receives. `SpringDataBatchOfOne` fires on
   `saveAll`/`deleteAll`/`deleteAllById` called in a loop with a one-element `List.of`, `Set.of`,

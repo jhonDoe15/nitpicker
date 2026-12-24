@@ -90,10 +90,36 @@ describe.skipIf(!pythonUsable())('the Python design producer decisions', () => {
   it.each([
     [
       'match_enum',
-      [{ subject: STATUS, groups: [['OPEN', 'PAID'], ['VOID']], line: 24, otherwise: true }],
+      [
+        {
+          subject: STATUS,
+          groups: [['OPEN', 'PAID'], ['VOID']],
+          line: 24,
+          otherwise: true,
+          selects: true,
+        },
+      ],
     ],
-    ['match_literal', [{ subject: MODE, groups: [['fast'], ['slow', 'off']], line: 34 }]],
-    ['match_field', [{ subject: `${POLICY}#Order.kind`, groups: [['a'], ['b']], line: 58 }]],
+    [
+      'match_literal',
+      [{ subject: MODE, groups: [['fast'], ['slow', 'off']], line: 34, selects: true }],
+    ],
+    [
+      'match_field',
+      [{ subject: `${POLICY}#Order.kind`, groups: [['a'], ['b']], line: 58, selects: true }],
+    ],
+    [
+      'match_answers',
+      [{ subject: STATUS, groups: [['OPEN', 'PAID']], line: 149, otherwise: true }],
+    ],
+    [
+      'match_answers_or_raises',
+      [{ subject: STATUS, groups: [['OPEN', 'PAID'], ['VOID']], line: 166, otherwise: true }],
+    ],
+    [
+      'match_answers_partly',
+      [{ subject: STATUS, groups: [['OPEN', 'PAID']], line: 157, otherwise: true, selects: true }],
+    ],
     [
       'chain_equality',
       [{ subject: STATUS, groups: [['OPEN', 'PAID'], ['VOID']], line: 66, otherwise: true }],

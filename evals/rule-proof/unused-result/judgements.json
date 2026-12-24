@@ -30,5 +30,25 @@
   "54380e41cace": {
     "verdict": "true",
     "reason": "The local helper has one call, inside the seed loop, which drops the envelope."
+  },
+  "15e2be9bd3a8": {
+    "verdict": "true",
+    "reason": "It logs the points and also builds a map of them that its one call drops."
+  },
+  "8dc2cddc21ab": {
+    "verdict": "true",
+    "reason": "It stores the rules in the state and hands them back too; none of its five calls reads them."
+  },
+  "3ba7717e8139": {
+    "verdict": "true",
+    "reason": "It fills an array for its callers and adds up a total that neither of them reads."
+  },
+  "920357993eed": {
+    "verdict": "true",
+    "reason": "It keeps the list in a module variable, which the caller reads; the returned list goes nowhere."
+  },
+  "4e0d290af529": {
+    "verdict": "true",
+    "reason": "It returns the number of deleted rows, and its one call does not look whether anything was deleted."
   }
 }

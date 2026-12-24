@@ -18,3 +18,8 @@ export function testAndSupportGlobs(extension: string): string[] {
     `**/{${SUPPORT_FOLDERS.join(',')}}/**/*.${extension}`,
   ];
 }
+
+export const IMPORT_FORMS: { readonly minShare: number; readonly mixed: string } = {
+  minShare: 0.75,
+  mixed: 'wildcard',
+};

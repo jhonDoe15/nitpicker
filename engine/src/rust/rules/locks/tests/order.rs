@@ -1,5 +1,5 @@
 use crate::rust::rules::locks::order::OppositeLockOrder;
-use crate::rust::rules::per_item::tests::{findings, run};
+use crate::rust::rules::per_item::tests::{messages, run};
 
 const HEAD: &str = "use std::sync::{Arc, Mutex, RwLock};
 pub struct Pool {
@@ -239,8 +239,8 @@ fn the_message_names_the_other_method_and_the_way_there() {
     let text = |name: &str, methods: &str| {
         let source = format!("{HEAD}{methods}\n}}\n");
         let sources = [("src/lib.rs", source.as_str())];
-        let found = findings(&OppositeLockOrder::default(), &format!("order-message-{name}"), "", &sources);
-        found.into_iter().map(|one| one.message).collect::<Vec<_>>().join("\n")
+        let name = format!("order-message-{name}");
+        messages(&OppositeLockOrder::default(), &name, "", &sources).join("\n")
     };
     let through = format!("fn one(&self) {{\n{JOBS}\nself.total();\n}}\nfn other(&self) {{\n{WORKERS}\n{JOBS}\n}}\n");
     assert!(

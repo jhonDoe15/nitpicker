@@ -136,7 +136,10 @@ function firstChoice(
   );
 }
 
-function unreachableStarts(source: string, file: string): ReadonlySet<string> {
+export function unreachableStarts(source: string, file: string): ReadonlySet<string> {
+  if (!source.includes('??')) {
+    return new Set();
+  }
   const constants = constantReader(source, file);
   const { sourceFile } = constants;
   const fallbacks = [...depthFirst<TypeScript.Node>(sourceFile, childrenOf)]
@@ -190,7 +193,7 @@ export function withoutUnreachableFallbacks(
   file: string,
 ): FileCoverage {
   const missed = missedChoices(coverage);
-  if (missed.length === 0 || !source.includes('??')) {
+  if (missed.length === 0) {
     return coverage;
   }
   const unreachable = unreachableStarts(source, file);

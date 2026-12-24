@@ -113,6 +113,7 @@ decides what counts as a literal secret, and `java-spring.mjs` applies the rules
   TypeScript half of the rule does count a test, because it goes by the name alone and a test may be
   the only place that spells out a name the code puts together.)
   Not reported:
+  - A setting of a class whose file lies outside the project folder.
   - A setting of a public type, or of a protected nested one, in a published module, a deprecated one, and one whose class, field or
     accessor carries an annotation the rule does not know.
   - A key that code, an annotation or a resource names in any relaxed spelling: whole, as an

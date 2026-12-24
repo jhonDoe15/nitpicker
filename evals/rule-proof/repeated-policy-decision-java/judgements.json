@@ -1,0 +1,18 @@
+{
+  "5a8c6ec219be": {
+    "verdict": "true",
+    "reason": "Two classes hold the same private test for a finished migration, which the state could answer."
+  },
+  "b5833e90a6d2": {
+    "verdict": "true",
+    "reason": "Two files decide which outcomes count as staged, and one of them checks the result of the other."
+  },
+  "afb2896d9c47": {
+    "verdict": "true",
+    "reason": "Three places treat the two unknown outcomes as one kind of failure, which the code could answer."
+  },
+  "a72eabb3e53b": {
+    "verdict": "true",
+    "reason": "Two classes repeat the whole test for a rollback that began at start-up, down to these two origins."
+  }
+}

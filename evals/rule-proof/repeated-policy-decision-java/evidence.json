@@ -1,0 +1,113 @@
+{
+  "id": "repeated-policy-decision-java",
+  "comparedWith": "every other engine rule",
+  "status": "not-supported",
+  "reasons": [
+    "no case shows a problem that today's rules miss"
+  ],
+  "counts": {
+    "true": 4,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "shenyu",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "halo",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "metersphere",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "hertzbeat",
+      "kind": "sample",
+      "total": 4,
+      "findings": [
+        {
+          "key": "5a8c6ec219be",
+          "rule": "repeated-policy-decision",
+          "file": "hertzbeat-manager/src/main/java/org/apache/hertzbeat/manager/setup/api/DeploymentApiContract.java",
+          "line": 91,
+          "message": "5 decisions over MigrationOperationState treat `FAILED`, `ROLLED_BACK` and `SUCCEEDED` as one case: hertzbeat-manager/src/main/java/org/apache/hertzbeat/manager/setup/api/MigrationContractValidator.java:215, hertzbeat-manager/src/main/java/org/apache/hertzbeat/manager/setup/workflow/MigrationOperationSnapshot.java:67, hertzbeat-manager/src/main/java/org/apache/hertzbeat/manager/setup/workflow/MigrationOperationTransitionPolicy.java:45, hertzbeat-manager/src/main/java/org/apache/hertzbeat/manager/setup/workflow/MigrationRestartClassifier.java:55 and 1 more. That grouping is a rule of its own: give MigrationOperationState one function that answers it, and call it from each place. If this is intended, add {\"rule\":\"repeated-policy-decision\",\"paths\":[\"hertzbeat-manager/src/main/java/org/apache/hertzbeat/manager/setup/api/DeploymentApiContract.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "b5833e90a6d2",
+          "rule": "repeated-policy-decision",
+          "file": "hertzbeat-manager/src/main/java/org/apache/hertzbeat/manager/setup/config/ManagedMigrationConfigurationTransaction.java",
+          "line": 248,
+          "message": "3 decisions over StageOutcome treat `ALREADY_STAGED` and `STAGED` as one case: hertzbeat-manager/src/main/java/org/apache/hertzbeat/manager/setup/config/ManagedMetadataTargetStage.java:71, hertzbeat-manager/src/main/java/org/apache/hertzbeat/manager/setup/config/ManagedMigrationConfigurationTransaction.java:212, hertzbeat-manager/src/main/java/org/apache/hertzbeat/manager/setup/workflow/DurableCutoverPreparation.java:118. That grouping is a rule of its own: give StageOutcome one function that answers it, and call it from each place, or call MetadataTargetStageResult.MetadataTargetStageResult if answering it is all that does. If this is intended, add {\"rule\":\"repeated-policy-decision\",\"paths\":[\"hertzbeat-manager/src/main/java/org/apache/hertzbeat/manager/setup/config/ManagedMigrationConfigurationTransaction.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "afb2896d9c47",
+          "rule": "repeated-policy-decision",
+          "file": "hertzbeat-manager/src/main/java/org/apache/hertzbeat/manager/setup/workflow/MetadataMigrationErrorCode.java",
+          "line": 21,
+          "message": "3 decisions over MetadataMigrationErrorCode treat `COMMIT_OUTCOME_UNKNOWN` and `ROLLBACK_OUTCOME_UNKNOWN` as one case: hertzbeat-manager/src/main/java/org/apache/hertzbeat/manager/setup/workflow/DeploymentWorkflowFailureMapper.java:76, hertzbeat-manager/src/main/java/org/apache/hertzbeat/manager/setup/workflow/JdbcMetadataMigrationAttempt.java:191, hertzbeat-manager/src/main/java/org/apache/hertzbeat/manager/setup/workflow/JdbcMetadataMigrationAttempt.java:256. That grouping is a rule of its own: give MetadataMigrationErrorCode one function that answers it, and call it from each place. If this is intended, add {\"rule\":\"repeated-policy-decision\",\"paths\":[\"hertzbeat-manager/src/main/java/org/apache/hertzbeat/manager/setup/workflow/MetadataMigrationErrorCode.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "a72eabb3e53b",
+          "rule": "repeated-policy-decision",
+          "file": "hertzbeat-manager/src/main/java/org/apache/hertzbeat/manager/setup/workflow/MigrationRollbackOrigin.java",
+          "line": 24,
+          "message": "2 decisions over MigrationRollbackOrigin treat `ACTIVATION_FAILURE` and `RESTART_FAILURE` as one case: hertzbeat-manager/src/main/java/org/apache/hertzbeat/manager/setup/workflow/ManagedMigrationStartupReconciler.java:151, hertzbeat-manager/src/main/java/org/apache/hertzbeat/manager/setup/workflow/ManagedMigrationStartupRecoverySession.java:131. That grouping is a rule of its own: give MigrationRollbackOrigin one function that answers it, and call it from each place. If this is intended, add {\"rule\":\"repeated-policy-decision\",\"paths\":[\"hertzbeat-manager/src/main/java/org/apache/hertzbeat/manager/setup/workflow/MigrationRollbackOrigin.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "nacos",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

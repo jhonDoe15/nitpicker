@@ -1,0 +1,11 @@
+{
+  "mikro-orm/find-joins-collections": {
+    "ecosystem": "npm",
+    "library": "@mikro-orm/core",
+    "versions": ">=6.0.0 <7.0.0",
+    "behaviour": "a find without a strategy joins every populated collection into one query",
+    "otherwise": "5 and 7 load each collection in its own query",
+    "source": "loadStrategy in utils/Configuration.js of 5.9.8, 6.6.21 and 7.2.16; the find run on 6.6.21 and 7.2.16",
+    "rules": ["eslint/nitpicker/no-multiple-collection-joins"]
+  }
+}

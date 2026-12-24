@@ -9,6 +9,7 @@ import { installedDependencies } from '../adapters/dependency-graph/installed-de
 import { detectPackageManager } from '../adapters/dependency-graph/dependency-install/detect.mts';
 import { missingDependenciesMessage } from '../adapters/dependency-graph/dependency-install/install.mts';
 import { tsgolintBinary } from '../adapters/oxlint/oxlint-process.mts';
+import { findEngine } from '../../../shared/engine/engine-binary.mts';
 import { typedLinterOf } from '../adapters/oxlint/programs/typed-linter/typed-linter-choice.mts';
 import {
   compilerSetting,
@@ -21,6 +22,7 @@ import { versionChecks } from './version-checks.mts';
 const JSCPD = 'jscpd';
 const TYPED_LINT = 'type-aware lint';
 
+const WITHOUT_ENGINE = 'the engine that drops wrong reports of the linter inside tsrs is missing';
 const LINTER_SETTING = '"tools.eslint.typedLinter" in the config';
 const COMPILER_SETTING = '"tools.typescript.compiler" in the config';
 
@@ -72,11 +74,13 @@ function typedLintCheck({ config, environment }: DoctorProject): DoctorCheck {
   }
   return checked(TYPED_LINT, LINTER_SETTING, () => {
     const linter = typedLinterOf(config, environment);
-    if (linter.name === 'tsrs') {
+    const unfiltered =
+      linter.name === 'tsrs' && linter.byDefault && findEngine(environment) === undefined;
+    if (linter.name === 'tsrs' && !unfiltered) {
       return whenStarts(linter.file, ok(`tsrs at ${linter.file}`));
     }
     const file = tsgolintBinary();
-    const { insteadOfTsrs } = linter;
+    const insteadOfTsrs = linter.name === 'tsrs' ? WITHOUT_ENGINE : linter.insteadOfTsrs;
     return whenStarts(
       file,
       insteadOfTsrs === undefined

@@ -9,7 +9,11 @@ pub fn run(rule: &dyn FileRule, name: &str, manifest: &str, sources: &[(&str, &s
     findings(rule, name, manifest, sources).iter().map(|one| (file(&one.file), one.line)).collect()
 }
 
-pub fn findings(rule: &dyn FileRule, name: &str, manifest: &str, sources: &[(&str, &str)]) -> Vec<Finding> {
+pub fn messages(rule: &dyn FileRule, name: &str, manifest: &str, sources: &[(&str, &str)]) -> Vec<String> {
+    findings(rule, name, manifest, sources).into_iter().map(|one| one.message).collect()
+}
+
+fn findings(rule: &dyn FileRule, name: &str, manifest: &str, sources: &[(&str, &str)]) -> Vec<Finding> {
     let root: PathBuf = std::env::temp_dir().join(format!("nitpicker-per-item-{}-{name}", std::process::id()));
     std::fs::create_dir_all(root.join("src")).expect("folder");
     let package = format!("[package]\nname = \"demo\"\nedition = \"2021\"\n[dependencies]\n{manifest}");
