@@ -104,18 +104,25 @@ public final class Psi {
   public static List<Object> arguments(KtCallExpression call) {
     List<Object> list = new ArrayList<>();
     for (ValueArgument argument : call.getValueArguments()) {
-      list.add(
-          m(
-              "name",
-              argumentName(argument),
-              "text",
-              clip(argument.getArgumentExpression()),
-              "spread",
-              argument.getSpreadElement() != null,
-              "lambda",
-              argument instanceof KtLambdaArgument));
+      list.add(argument(argument));
     }
     return list;
+  }
+
+  public static Map<String, Object> argument(ValueArgument argument) {
+    return m(
+        "name",
+        argumentName(argument),
+        "text",
+        clip(argument.getArgumentExpression()),
+        "spread",
+        argument.getSpreadElement() != null,
+        "lambda",
+        argument instanceof KtLambdaArgument);
+  }
+
+  public static @Nullable Object flag(boolean set) {
+    return set ? Boolean.TRUE : null;
   }
 
   private static @Nullable String argumentName(ValueArgument argument) {

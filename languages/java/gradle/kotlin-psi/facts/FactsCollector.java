@@ -38,7 +38,7 @@ public final class FactsCollector {
   private final Bodies bodies;
   private int frames;
   private final LoadCalls loads;
-  private final Throwing throwing;
+  private final Catches catches;
 
   public FactsCollector(KtFile file, String text, String relative, boolean test, Set<String> nothing) {
     this.file = file;
@@ -49,11 +49,12 @@ public final class FactsCollector {
     this.timeouts = new Timeouts(file, text, state.timeouts);
     this.predicates = new Predicates(state);
     this.updates = new Updates(state::lineOf);
-    this.throwing = new Throwing(nothing, file);
+    Throwing throwing = new Throwing(nothing, file);
+    this.catches = new Catches(state::lineOf, throwing);
     this.locking = new Locking(file, state::lineOf);
     this.lifetimes = new Lifetimes(file, state::lineOf);
     this.coroutines = new CoroutineFacts(file, text);
-    this.bodies = new Bodies(text, test, throwing, state.namesOf(HANDLER), reads);
+    this.bodies = new Bodies(new Bodies.Source(text, test, state.namesOf(HANDLER)), throwing, reads);
     this.loads = test ? null : new LoadCalls(file, state::lineOf);
   }
 
@@ -161,7 +162,7 @@ public final class FactsCollector {
     } else if (element instanceof KtTryExpression) {
       lifetimes.tryExpression((KtTryExpression) element, frame);
       state.handlers.addAll(
-          Catches.completing((KtTryExpression) element, state::lineOf, Predicates.symbolAt(frame, element), throwing));
+          catches.completing((KtTryExpression) element, Predicates.symbolAt(frame, element)));
     } else if (element instanceof KtCallExpression) {
       lifetimes.call((KtCallExpression) element, frame);
       calls.call((KtCallExpression) element, frame);

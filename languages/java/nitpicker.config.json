@@ -161,6 +161,14 @@
       "reason": "The writer goes one level down a JSON value per call, and the program runs with a 512 MB stack."
     },
     {
+      "rule": "pmd/SelfRecursion",
+      "paths": [
+        "gradle/kotlin-psi/bodies/reads/ReadWalk.java",
+        "gradle/kotlin-psi/catches/Handler.java"
+      ],
+      "reason": "These walks go one level down a syntax tree per call, and the program runs with a 512 MB stack."
+    },
+    {
       "rule": "structure/near-duplicate",
       "paths": ["gradle/kotlin-psi/json/Json.java", "gradle/kotlin-psi/syntax/Lines.java"],
       "reason": "The build compiles each helper program from its own folder, so this one cannot share a class with the Java ones."
