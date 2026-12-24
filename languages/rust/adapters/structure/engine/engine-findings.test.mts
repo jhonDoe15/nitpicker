@@ -199,6 +199,13 @@ describe.skipIf(!hasEngine)('copies that differ in patterns and macros', () => {
       '    total\n}',
       `    if let ${pattern} = item.state() {\n        log.push(extra);\n    }\n    total\n}`,
     );
+  const matching = (name: string, arm: string) =>
+    read(name, 'Alpha', plain).replace(
+      '    total\n}',
+      `    match item.state() {\n        ${arm} => log.push(extra),\n        _ => log.stop(),\n    }\n    total\n}`,
+    );
+  const brief = (name: string, arm: string) =>
+    matching(name, arm).replace(`    log.push(${plain});\n`, '').replace(' * item.scale()', '');
   const hint = exceptionHint('near-duplicate', 'src/lib.rs');
 
   it('calls copies that match the same type the same, whatever they name its content', () => {
@@ -218,9 +225,31 @@ describe.skipIf(!hasEngine)('copies that differ in patterns and macros', () => {
       testing('one', 'State::Open { extra }'),
       testing('two', 'State::Closed { extra }'),
     ],
+    ['if let with constants', '15-19', testing('one', 'Some(ALPHA)'), testing('two', 'Some(BETA)')],
+    ['match arm', '16-20', matching('one', 'Beta(extra)'), matching('two', 'Gamma(extra)')],
+    ['match arm with constants', '16-20', matching('one', 'ALPHA'), matching('two', 'BETA')],
   ])('finds only the shared lines when a %s matches different types', (_, run, left, right) => {
     expect(messages(left, right)).toEqual([
       `two is a copy of one (src/lib.rs:1) in lines ${run} here and 3-7 there. Extract lines ${run} into one function, and call it from both places. ${hint}`,
+    ]);
+  });
+
+  it('calls copies whose arms only name the content differently the same', () => {
+    const renamed = brief('two', 'Beta(extra)').replaceAll('extra', 'found');
+
+    expect(messages(brief('one', 'Beta(extra)'), renamed)).toEqual([
+      `two is a copy of one (src/lib.rs:1) apart from renamed names. Keep one, and call it from both places. ${hint}`,
+    ]);
+  });
+
+  it.each([
+    ['a limit', 'extra > 3', 'extra > 5', '5 / 3'],
+    ['a function', 'is_open(extra)', 'is_shut(extra)', 'is_shut / is_open'],
+  ])('offers %s in the guard of an arm as a parameter', (_, left, right, shown) => {
+    const guarded = (name: string, guard: string) => brief(name, `Beta(extra) if ${guard}`);
+
+    expect(messages(guarded('one', left), guarded('two', right))).toEqual([
+      `two is a copy of one (src/lib.rs:1) apart from 1 value (${shown}). Extract one function that takes the differing values as parameters, and call it from both places. ${hint}`,
     ]);
   });
 
