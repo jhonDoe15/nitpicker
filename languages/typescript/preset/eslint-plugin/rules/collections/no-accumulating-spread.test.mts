@@ -47,8 +47,16 @@ tester.run('no-accumulating-spread', rule, {
     'let out = [];\nconst reset = () => { out = []; };\nfor (const x of xs) {\n  out = [...out, x];\n}',
     'let out = [];\nfor (const x of xs) {\n  out = [...out, x];\n  out += 1;\n}',
     'let out = [];\nfor (const x of xs) {\n  out = [...out, x];\n}\n[out] = [[]];',
+    'xs[1]((acc, x) => [...acc, x], [])',
+    'xs[method]((acc, x) => [...acc, x], [])',
+    'xs[`re${kind}`]((acc, x) => [...acc, x], [])',
+    'class Sum { #reduce(fn, start) {} run() { this.#reduce((acc, x) => [...acc, x], []); } }',
+    'reduce((acc, x) => [...acc, x], [])',
   ].map((code) => ({ filename, code })),
   invalid: [
+    { code: "xs['reduce']((acc, x) => [...acc, x], [])", errors: [at('reduceArray', 1, 27, 33)] },
+    { code: 'xs[`reduce`]((acc, x) => [...acc, x], [])', errors: [at('reduceArray', 1, 27, 33)] },
+    { code: '(xs?.reduce)((acc, x) => [...acc, x], [])', errors: [at('reduceArray', 1, 27, 33)] },
     {
       code: 'export const byId = (xs: readonly Row[]) =>\n  xs.reduce((acc, x) => ({ ...acc, [x.id]: x }), {});',
       errors: [at('reduceObject', 2, 28, 34)],

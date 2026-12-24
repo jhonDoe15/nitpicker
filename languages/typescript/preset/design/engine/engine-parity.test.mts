@@ -65,6 +65,22 @@ const FILES = {
   ].join('\n'),
   'src/uses-global.ts':
     'export function useLimit(): number { return SCRIPT_LIMIT + scriptHelper(1); }\n',
+  'src/passes.ts': [
+    'export class Index { size = 3; knows(name: string) { return name.length < this.size; } }',
+    'export class Money { isZero() { return true; } equals(other: Money) { return other === this; } }',
+    'export interface Clock { isPast(time: number): boolean }',
+    'export class Ctx {',
+    '  readonly index = new Index();',
+    '  next = new Index();',
+    '  readonly spare?: Index;',
+    '  readonly price = new Money();',
+    '  constructor(readonly own: Index, readonly clock: Clock) {}',
+    '  usable() { return this.index.knows("a"); }',
+    '}',
+    'export function asks(ctx: Ctx) { if (ctx.index.knows("a") && (ctx.own).knows("b") && ctx.clock.isPast(1) && ctx.spare!.knows("c")) return 1; }',
+    'export function decides(ctx: Ctx) { if (ctx.next.knows("a") || ctx.price.isZero() || ctx.spare?.knows("b")) return 1; }',
+    'export function compares(ctx: Ctx) { if (ctx.index === ctx.own || ctx["index"].knows("a")) return 1; }',
+  ].join('\n'),
   'src/wired.ts': [
     'declare const register: ClassDecorator;',
     'declare const lookup: () => unknown;',

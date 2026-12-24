@@ -101,6 +101,9 @@ export function everyInstanceCallTimed(context: Context, call: TSESTree.CallExpr
   const instance = createdInstance(call);
   const variable =
     instance === undefined ? undefined : findVariable(context, instance, instance.name);
-  const reads = (variable?.references ?? []).filter((reference) => !reference.init);
+  const reads = [variable]
+    .filter((found) => found !== undefined)
+    .flatMap((found) => found.references)
+    .filter((reference) => !reference.init);
   return reads.length > 0 && reads.every((reference) => timedInstanceCall(context, reference));
 }

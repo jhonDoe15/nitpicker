@@ -95,3 +95,29 @@ typescriptRuleTester().run('no-blank-number-coercion without types', rule, {
   valid: [{ code: 'export const n = Number(input.value);' }],
   invalid: [],
 });
+
+function parsed(before: string, after = 'return Number.isNaN(n);'): string {
+  return `${HEADER}export function f(text: string, other: number) { ${before} const n = Number(text); ${after} }`;
+}
+
+tester.run('no-blank-number-coercion blank tests and bounds', rule, {
+  valid: [
+    parsed('if (text) { other += 1; }'),
+    parsed('const shown = text ? 1 : 2;'),
+    parsed('const shown = text && other;'),
+    parsed('const shown = text === "";'),
+    parsed('', 'return n <= 0 || Number.isNaN(n);'),
+    parsed('', 'return 0 < n && Number.isFinite(n);'),
+  ].map((code) => typed(code)),
+  invalid: [
+    typed(parsed('const shown = text === "x";'), found('text')),
+    typed(parsed('const shown = other ? text : "";'), found('text')),
+    typed(parsed('', 'log(other, n); return Number.isNaN(n);'), found('text')),
+    typed(parsed('', 'return n < 0 || Number.isNaN(n);'), found('text')),
+    typed(parsed('', 'return n + other > 0 || Number.isNaN(n);'), found('text')),
+    typed(
+      `${HEADER}export function f(text: string) { return isNaN(Number(text)); }`,
+      found('text'),
+    ),
+  ],
+});

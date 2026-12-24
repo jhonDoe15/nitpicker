@@ -111,6 +111,31 @@
   "disable": ["mutation", "test-console"],
   "exceptions": [
     {
+      "rule": "nitpicker/no-shell-string-command",
+      "paths": ["core/doctor/doctor-checks.mts"],
+      "reason": "On Windows the Gradle and Maven launchers are batch files that start only through a shell. The caller passes the command and arguments already quoted by the same target functions that run the build."
+    },
+    {
+      "rule": "large-file",
+      "paths": ["engine/tests/rules/all.json"],
+      "reason": "Generated list of the PMD XPath rules a Java run sends to the engine, which the engine tests read as one rule selection."
+    },
+    {
+      "rule": "sibling-copy-edit",
+      "paths": ["languages/java/adapters/comments/commented-out-code.mts"],
+      "reason": "The edit only moved the bracket skipping of readsAsProse into shared/conventions/lines.mts, which the Kotlin copy uses as well; the Python fix recipe's copy strips only balanced brackets, for its own comment shapes."
+    },
+    {
+      "rule": "sibling-copy-edit",
+      "paths": ["languages/python/adapters/execution/processes/python-process.mts"],
+      "reason": "Its run shares a name and shape with the Go adapter's, but takes other options and another context, so a change to one does not belong in the other."
+    },
+    {
+      "rule": "nitpicker/no-production-imports-in-setup-files",
+      "paths": ["scripts/test-engine/global-setup.mts"],
+      "reason": "A Vitest globalSetup file runs once in the main process, not before every test file, and the module it imports has its own tests in engine-warnings.test.mts."
+    },
+    {
       "rule": "nitpicker/no-process-access-outside-composition-root",
       "paths": ["languages/java/adapters/reuse/source/jvm-stated-values.mts"],
       "reason": "The reuse step hands the engine lookup the environment this process was started with; it is reached from the Java report readers and the ahead-of-time reuse build, and no composition root above them passes a config down."

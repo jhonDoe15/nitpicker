@@ -9,7 +9,7 @@ import {
   type MetadataMap,
   metadataValue,
 } from '../execution/report/analyzer-metadata.mts';
-import { fieldOf } from '../../../shared/values/readers.mts';
+import { fieldOf, messageOf } from '../../../shared/values/readers.mts';
 
 type ResolvableAnalyzer = {
   readonly name: string;
@@ -125,7 +125,7 @@ function recordAnalyzerResolutionError({
     errors.push({
       tool,
       snapshot: 'aggregation',
-      message: error instanceof Error ? error.message : String(error),
+      message: messageOf(error),
     });
   }
 }

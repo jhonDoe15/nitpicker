@@ -1,5 +1,6 @@
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { textOf } from '../../../shared/values/readers.mts';
 import { PACKAGE_ROOT } from '../../tooling/tool-resolution.mts';
 import { insideProject, projectFileText, writableProjectFile } from '../support/inside-project.mts';
 
@@ -15,7 +16,7 @@ export function readSnippet(packageRoot: string = PACKAGE_ROOT): string {
 }
 
 function snippetHeading(snippet: string): string {
-  return snippet.split('\n')[0] ?? '';
+  return textOf(snippet.split('\n')[0]);
 }
 
 function appended(existing: string | undefined, snippet: string): string {

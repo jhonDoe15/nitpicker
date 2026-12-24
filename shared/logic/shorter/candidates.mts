@@ -6,49 +6,42 @@ import type {
   Deletion,
   Guard,
   Merge,
-  Negation,
   Site,
   Skeleton,
 } from '../typed/skeleton-types.mts';
+import { required } from '../typed/term-parts.mts';
 
-type Inner = Negation | Chain;
 type Pair = [number, number];
+
+const OPERAND = 'operand';
 
 const MAX_POOL = 6;
 
-function kidsOf(node: Inner): Skeleton[] {
-  return node.op === 'not' ? [node.kid] : node.kids;
+function childrenOf(node: Skeleton): Skeleton[] {
+  if (node.op === 'not') {
+    return [node.kid];
+  }
+  return node.op === 'leaf' ? [] : node.kids;
 }
 
-function replaceChild(node: Inner, index: number, child: Skeleton): Skeleton {
-  if (node.op === 'not') {
+function replaceChild(node: Skeleton, index: number, child: Skeleton): Skeleton {
+  if (node.op !== 'and' && node.op !== 'or') {
     return negation(child);
   }
   const kids = node.kids.map((kid, at) => (at === index ? child : kid));
   return chain(node.op, kids);
 }
 
-function innerNode(node: Skeleton | undefined): Inner {
-  if (node === undefined || node.op === 'leaf') {
-    throw new TypeError('A path through a skeleton must pass through operators');
-  }
-  return node;
-}
-
 function withReplaced(root: Skeleton, path: number[], replacement: Skeleton): Skeleton {
-  const ancestors: Skeleton[] = [root];
+  const steps: { readonly node: Skeleton; readonly index: number }[] = [];
+  let current = root;
   for (const index of path) {
-    const kid = kidsOf(innerNode(ancestors.at(-1)))[index];
-    if (kid === undefined) {
-      throw new TypeError('A path through a skeleton must name existing operands');
-    }
-    ancestors.push(kid);
+    steps.push({ node: current, index });
+    current = required(childrenOf(current)[index], OPERAND);
   }
-  let current = replacement;
-  for (const [depth, index] of [...path.entries()].toReversed()) {
-    current = replaceChild(innerNode(ancestors[depth]), index, current);
-  }
-  return current;
+  return steps
+    .toReversed()
+    .reduce((child, { node, index }) => replaceChild(node, index, child), replacement);
 }
 
 function chainSites(root: Skeleton): Site[] {
@@ -58,8 +51,7 @@ function chainSites(root: Skeleton): Site[] {
     if (node.op === 'and' || node.op === 'or') {
       sites.push({ node, path });
     }
-    const kids = node.op === 'leaf' ? [] : kidsOf(node);
-    for (const [index, kid] of kids.entries()) {
+    for (const [index, kid] of childrenOf(node).entries()) {
       pending.push({ node: kid, path: [...path, index] });
     }
   }
@@ -124,11 +116,8 @@ function mergesOfPair(
   pair: Pair,
 ): Merge[] {
   const [first, second] = pair;
-  const firstKid = node.kids[first];
-  const secondKid = node.kids[second];
-  if (firstKid === undefined || secondKid === undefined) {
-    return [];
-  }
+  const firstKid = required(node.kids[first], OPERAND);
+  const secondKid = required(node.kids[second], OPERAND);
   const sides = [atomsOf(firstKid, node.op), atomsOf(secondKid, node.op)];
   const pool = sides.flat();
   const isFree = pool.every(
@@ -162,13 +151,6 @@ function hasRepeatedKids(node: Skeleton): boolean {
   }
   const keys = node.kids.map((kid) => skeletonKey(kid));
   return new Set(keys).size < keys.length;
-}
-
-function childrenOf(node: Skeleton): Skeleton[] {
-  if (node.op === 'not') {
-    return [node.kid];
-  }
-  return node.op === 'leaf' ? [] : node.kids;
 }
 
 function hasTwins(root: Skeleton): boolean {

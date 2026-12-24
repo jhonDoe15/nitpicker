@@ -1,5 +1,6 @@
 import { RULE_IDS } from '../../policy.mts';
 import { appendAll } from '../../lists/lists.mts';
+import { present } from '../../near-duplicates/tree/nodes.mts';
 import type { Finding } from '../../values/findings.mts';
 import { groupBy, reexportSteps, type ReexportStep } from '../facts/fact-graph.mts';
 import type { FactImport } from '../facts/typed/fact-types.mts';
@@ -94,7 +95,7 @@ function importedOrigins(
   path: string,
   { index, importsByFile }: Environment,
 ): { name: string; keepsName: boolean; origin: Origin | undefined }[] {
-  return (importsByFile.get(path) ?? []).flatMap(({ to, names }) =>
+  return present(importsByFile.get(path)).flatMap(({ to, names }) =>
     names
       .filter(({ name }) => name !== '*')
       .map(({ name, alias }) => ({

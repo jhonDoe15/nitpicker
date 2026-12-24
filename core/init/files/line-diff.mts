@@ -1,3 +1,5 @@
+import { numberOr, textOf } from '../../../shared/values/readers.mts';
+
 type Cursor = { readonly row: number; readonly column: number };
 
 type Sides = {
@@ -18,34 +20,37 @@ function linesOf(text: string): string[] {
 }
 
 function commonLengths(before: readonly string[], after: readonly string[]): number[][] {
-  const rows: number[][] = [Array.from({ length: after.length + 1 }, () => 0)];
+  let below = Array.from({ length: after.length + 1 }, () => 0);
+  const rows: number[][] = [below];
   for (const line of [...before].reverse()) {
-    const below = rows[0] ?? [];
     const row = Array.from({ length: after.length + 1 }, () => 0);
     for (const column of [...after.keys()].reverse()) {
       row[column] =
         line === after[column]
-          ? (below[column + 1] ?? 0) + 1
-          : Math.max(below[column] ?? 0, row[column + 1] ?? 0);
+          ? numberOr(below[column + 1], 0) + 1
+          : Math.max(numberOr(below[column], 0), numberOr(row[column + 1], 0));
     }
     rows.unshift(row);
+    below = row;
   }
   return rows;
 }
 
 function nextStep({ before, after, table }: Sides, { row, column }: Cursor): Step {
   if (row === before.length) {
-    return { operation: `+${after[column] ?? ''}`, next: { row, column: column + 1 } };
+    return { operation: `+${textOf(after[column])}`, next: { row, column: column + 1 } };
   }
-  const removal = { operation: `-${before[row] ?? ''}`, next: { row: row + 1, column } };
+  const removal = { operation: `-${textOf(before[row])}`, next: { row: row + 1, column } };
   if (column === after.length) {
     return removal;
   }
   if (before[row] === after[column]) {
-    return { operation: ` ${before[row] ?? ''}`, next: { row: row + 1, column: column + 1 } };
+    return { operation: ` ${textOf(before[row])}`, next: { row: row + 1, column: column + 1 } };
   }
-  const addition = { operation: `+${after[column] ?? ''}`, next: { row, column: column + 1 } };
-  return (table[row + 1]?.[column] ?? 0) >= (table[row]?.[column + 1] ?? 0) ? removal : addition;
+  const addition = { operation: `+${textOf(after[column])}`, next: { row, column: column + 1 } };
+  return numberOr(table[row + 1]?.[column], 0) >= numberOr(table[row]?.[column + 1], 0)
+    ? removal
+    : addition;
 }
 
 function walk(sides: Sides): string[] {
@@ -110,12 +115,13 @@ function rangeOf(start: number, count: number): string {
 }
 
 function hunk(positions: readonly Position[], group: readonly number[]): string[] {
-  const lines = group.flatMap((index) => positions[index] ?? []);
-  const first = lines[0] ?? { operation: '', before: 1, after: 1 };
+  const lines = group.flatMap((index) => positions.slice(index, index + 1));
   const before = lines.filter(({ operation }) => !operation.startsWith('+')).length;
   const after = lines.filter(({ operation }) => !operation.startsWith('-')).length;
   return [
-    `@@ -${rangeOf(first.before, before)} +${rangeOf(first.after, after)} @@`,
+    ...lines
+      .slice(0, 1)
+      .map((first) => `@@ -${rangeOf(first.before, before)} +${rangeOf(first.after, after)} @@`),
     ...lines.map(({ operation }) => operation),
   ];
 }

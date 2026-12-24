@@ -25,10 +25,12 @@ import { byText } from '../../../../../shared/text-order/by-text.mts';
 import { fieldOf, fieldsOf, listOf, numberOr } from '../../../../../shared/values/readers.mts';
 import { writePieces } from '../../../../../shared/report-output/pieces/json-pieces.mts';
 import { jsonFile } from '../../../../../shared/values/json/json-file.mts';
+import { liesUnderRoot, ownFilesOf, underRoot } from '../../../builds/paths/module-path.mts';
 
 export type DesignModule = {
   readonly dir: string;
   readonly sourceRoots: readonly string[];
+  readonly testSourceRoots?: readonly string[] | undefined;
   readonly published: boolean;
   readonly sourceJava?: unknown;
 };
@@ -60,13 +62,17 @@ function javaFilesUnder(projectRoot: string, sourceRoot: string): string[] {
   return readdirSync(directory, { recursive: true, encoding: 'utf8' })
     .map((name) => name.replaceAll('\\', '/'))
     .filter((name) => name.endsWith('.java') && !SKIPPED_FILES.has(path.posix.basename(name)))
-    .map((name) => `${sourceRoot.replaceAll('\\', '/')}/${name}`);
+    .map((name) => underRoot(sourceRoot.replaceAll('\\', '/'), name));
 }
 
 export function designSourceFiles(projectRoot: string, modules: readonly DesignModule[]): string[] {
   const files = new Set(
     modules.flatMap((module) =>
-      module.sourceRoots.flatMap((root) => javaFilesUnder(projectRoot, root)),
+      module.sourceRoots.flatMap((root) =>
+        javaFilesUnder(projectRoot, root).filter(
+          ownFilesOf(projectRoot, root, module.testSourceRoots ?? []),
+        ),
+      ),
     ),
   );
   return [...files].filter((file) => !isGeneratedJvm(projectRoot, file)).toSorted(byText);
@@ -91,7 +97,7 @@ function isPublishedType(type: unknown, roots: readonly string[]): boolean {
   return (
     fieldOf(type, 'exported') === true &&
     typeof file === 'string' &&
-    roots.some((root) => file.startsWith(`${root}/`))
+    roots.some((root) => liesUnderRoot(root, file))
   );
 }
 

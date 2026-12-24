@@ -103,4 +103,15 @@ describe('--fix verification analysis', () => {
     expect(existsSync(path.dirname(seen[0]?.projectRoot ?? ''))).toBe(false);
     expect(readFileSync(path.join(live, 'src/a.ts'), 'utf8')).toBe('export const a = 1;\n');
   });
+  it('fails a narrow verification when no analyzer list was given', async () => {
+    const verify = fixAnalysis({
+      options: { quick: true, analyzerNames: [] },
+      currentProjectRoot: projectWithSource(),
+      headPolicy: {},
+    });
+
+    await expect(
+      verify({ tools: ['typescript-typecheck'], files: ['src/a.ts'], mode: 'narrow' }),
+    ).rejects.toThrow(new Error('no analyzer reports the fixed rules'));
+  });
 });

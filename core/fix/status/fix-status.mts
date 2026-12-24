@@ -5,7 +5,7 @@ import { concatenated } from '../typed/fix-types.mts';
 import { FORMATTER_RULES } from './tool-fixers.mts';
 import { SELECTED_FIXER_RULES } from './selected-fixers.mts';
 import { PRESETS } from '../../../shared/reference/entry.mts';
-import { fieldOf } from '../../../shared/values/readers.mts';
+import { fieldOf, textsOf } from '../../../shared/values/readers.mts';
 import { FIX_RANK, FIX_STATUS } from '../../../shared/reference/fix-status.mts';
 import { matcherOf, recipeListings, type Fields } from './status-types.mts';
 import type {
@@ -25,7 +25,7 @@ export const DEFAULT_FIX_SOURCES: FixStatusSources = {
 };
 
 function namesRule(entry: RuleMatcher, { tool, rule }: RuleRef) {
-  const tools = [entry.tool, ...(entry.findingTools ?? [])];
+  const tools = [entry.tool, ...textsOf(entry.findingTools)];
   if (!tools.includes(tool)) {
     return false;
   }

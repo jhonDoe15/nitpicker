@@ -52,8 +52,8 @@ function alternativesOf(pattern: string): string[] | undefined {
   const prefix = pattern.slice(0, start);
   const suffix = pattern.slice(group.end + 1);
   return bounds
-    .slice(1)
-    .map((end, index) => `${prefix}${pattern.slice((bounds[index] ?? 0) + 1, end)}${suffix}`);
+    .slice(0, -1)
+    .map((begin, index) => `${prefix}${pattern.slice(begin + 1, bounds[index + 1])}${suffix}`);
 }
 
 function expandedBraces(pattern: string): string[] {

@@ -24,6 +24,7 @@ import {
   summarizeOutcomes,
 } from './outcomes.mts';
 import { checkpointed } from './checkpoints.mts';
+import { present } from '../../../../shared/near-duplicates/tree/nodes.mts';
 import { describeFailure } from '../../../../shared/messages/crashes/internal-error.mts';
 
 type Executor = (task: AnalyzerTask) => unknown;
@@ -102,12 +103,7 @@ export async function runTaskGraph(
     },
     onSettled,
   });
-  const outcomes = await Promise.all(
-    taskList.flatMap((task) => {
-      const outcome = taskPromises.get(task.name);
-      return outcome === undefined ? [] : [outcome];
-    }),
-  );
+  const outcomes = await Promise.all(taskList.map((task) => present(taskPromises.get(task.name))));
   return summarizeOutcomes(outcomes);
 }
 

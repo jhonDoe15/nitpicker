@@ -36,10 +36,14 @@ function isImportedHelper(sourceCode: SourceCode, node: TSESTree.Node, name: str
   if (node.type !== AST_NODE_TYPES.Identifier || node.name !== name) {
     return false;
   }
-  const [definition, ...others] = variableNamed(sourceCode, node)?.defs ?? [];
+  const definitions = variableNamed(sourceCode, node)?.defs;
+  const definition = definitions?.length === 1 ? definitions[0] : undefined;
+  return definition !== undefined && importsHelper(definition, name);
+}
+
+function importsHelper(definition: TSESLint.Scope.Definition, name: string): boolean {
   return (
-    others.length === 0 &&
-    definition?.type === DefinitionType.ImportBinding &&
+    definition.type === DefinitionType.ImportBinding &&
     definition.node.type === AST_NODE_TYPES.ImportSpecifier &&
     definition.parent.type === AST_NODE_TYPES.ImportDeclaration &&
     nameOf(definition.node.imported) === name &&

@@ -49,3 +49,38 @@ tester.run('no-child-exit-event', rule, {
     ),
   ],
 });
+
+const running = (body: string) =>
+  `${CP} export const run = () => new Promise((resolve) => { const child = spawn('tool'); const out = []; ${body} });`;
+
+tester.run('no-child-exit-event collected output', rule, {
+  valid: [
+    `${CP} export const run = () => { this.child.on('exit', (code) => resolve(code ?? 0)); };`,
+    `${CP} export const run = () => { let child; child.on('exit', (code) => resolve(code ?? 0)); };`,
+    `${CP} export const run = () => { const child = spawn('tool'); child.on(eventName, (code) => resolve(code ?? 0)); };`,
+    running("child.on('exit');"),
+    running("child.stdout.on('data', collect); child.on('exit', () => resolve(out));"),
+    running("child.stdout.on('data'); child.on('exit', () => resolve(out));"),
+    running("child.stdin.on('data', (d) => out.push(d)); child.on('exit', () => resolve(out));"),
+    running("for (const item of items) { out.push(item); } child.on('exit', () => resolve(out));"),
+    running("child.stdout.on('data', (d) => log.write(d)); child.on('exit', () => resolve(log));"),
+    running("child.on('exit', ([code]) => resolve(code ?? 0));"),
+  ],
+  invalid: [
+    invalid(
+      running("child.stdout.on('data', (d) => out.push(d)); child.on('exit', () => resolve(out));"),
+    ),
+    invalid(
+      running("child.stdout.on('data', (d) => out.add(d)); child.on('exit', () => resolve(out));"),
+    ),
+    invalid(
+      running(
+        "let all = ''; child.stderr.on('data', (d) => { all = all.concat(d); }); child.on('exit', () => resolve(all));",
+      ),
+    ),
+    invalid(running("child.on('exit', (code) => resolve([, code ?? 0]));")),
+    invalid(
+      `${CP} const child = spawn('tool', [], { stdio: [, 'ignore'] }); child.on('exit', (code) => done(code ?? 0));`,
+    ),
+  ],
+});

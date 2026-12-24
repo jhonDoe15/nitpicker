@@ -306,6 +306,74 @@ describe('gradleEnvironmentError', () => {
   });
 });
 
+const INIT_SCRIPT = '/tool/languages/java/gradle/nitpicker.init.gradle';
+const BUG = "> BUG! exception in phase 'semantic analysis' in source unit '_BuildScript_' ";
+
+function failedWith(...lines: readonly string[]): string {
+  return ['FAILURE: Build failed with an exception.', '', '* What went wrong:', ...lines, ''].join(
+    '\n',
+  );
+}
+
+function scriptCache(folder: string): string {
+  return `Could not open init generic class cache for initialization script '${INIT_SCRIPT}' (${folder}).`;
+}
+
+describe('gradleEnvironmentError on a class file version Gradle cannot read', () => {
+  it.each([
+    ['/home/ci/.gradle/caches/7.6.4/scripts/44eyt3pcdoax5aynncmq5yry9', '7.6.4'],
+    [String.raw`C:\Users\ci\.gradle\caches\8.0-rc-1\scripts\44eyt3pcdoax5a`, '8.0-rc-1'],
+  ])('names the Gradle version of the script cache %s and the JDK', (folder, version) => {
+    const output = failedWith(scriptCache(folder), `${BUG}Unsupported class file major version 65`);
+    const message = `Gradle ${version} does not run on JDK 21. Set JAVA_HOME to a JDK this Gradle supports.`;
+
+    expect(gradleEnvironmentError(output)?.message).toBe(message);
+    expect(gradleEnvironmentError(output.replaceAll('\n', '\r\n'))?.message).toBe(message);
+  });
+
+  it('names the JDK alone when the script failed to compile and no line has the version', () => {
+    const error = gradleEnvironmentError(
+      failedWith(
+        `Could not compile initialization script '${INIT_SCRIPT}'.`,
+        '> startup failed:',
+        '  General error during semantic analysis: Unsupported class file major version 61',
+        '  ',
+        '  java.lang.IllegalArgumentException: Unsupported class file major version 61',
+      ),
+    );
+
+    expect(error?.message).toBe(
+      "The build's Gradle version does not run on JDK 17. Set JAVA_HOME to a JDK this Gradle supports.",
+    );
+    expect(isExplainedError(error)).toBe(true);
+  });
+
+  it.each([
+    [
+      'a task that reads a newer class file',
+      ["Execution failed for task ':shadowJar'.", '> Unsupported class file major version 65'],
+    ],
+    [
+      'a build script whose plugin has newer classes',
+      [
+        "Could not compile build file '/project/build.gradle'.",
+        '> startup failed:',
+        '  General error during conversion: Unsupported class file major version 65',
+      ],
+    ],
+    [
+      'another failure of the init script',
+      [
+        scriptCache('/home/ci/.gradle/caches/7.6.4/scripts/44e'),
+        '> No space left on device',
+        'Unsupported class file major version 65',
+      ],
+    ],
+  ])('leaves %s alone', (_name, lines) => {
+    expect(gradleEnvironmentError(failedWith(...lines))).toBeUndefined();
+  });
+});
+
 describe('gradleSpawnFailure', () => {
   it('explains a timeout and names the setting that raises it, which is the whole fix', () => {
     const cause = Object.assign(new Error('spawnSync ./gradlew ETIMEDOUT'), { code: 'ETIMEDOUT' });

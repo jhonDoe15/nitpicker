@@ -234,6 +234,16 @@ describe('the settings of a "projects" entry', () => {
     });
   });
 
+  it('names the projects inside this one beside the globs that leave them out', () => {
+    const root = repository({ 'shop/a': '' });
+    const exclude = ['crates/a/**', 'crates/b/**'];
+
+    expect(load(root, 'shop', { overlay: { exclude } })).toEqual({
+      exclude,
+      nestedProjects: ['crates/a', 'crates/b'],
+    });
+  });
+
   it('cannot set the preset, projects or extends', () => {
     const root = repository({ 'shop/a': '' });
 

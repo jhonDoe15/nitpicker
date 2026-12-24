@@ -67,6 +67,15 @@ describe('foreign-feature-persistence', () => {
     expect(findings(facts)).toEqual([]);
   });
 
+  it('reports a module that imports one target twice only once', () => {
+    const invoice = edge(`${ORDERS}/cart.py`, `${BILLING}/models.py`, ['Invoice']);
+    const facts = factsOf([invoice, { ...invoice, names: [{ name: 'Line' }] }], {
+      persistence: PERSISTENCE,
+    });
+
+    expect(findings(facts)).toHaveLength(1);
+  });
+
   it("reports a feature module using another feature's entity or data access module", () => {
     const facts = factsOf(
       [

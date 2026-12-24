@@ -23,6 +23,7 @@ export const PER_REQUEST_SETTINGS: ReadonlySet<string> = new Set([
   '--spotbugs-audit-classes',
   '--xpath-only',
   '--main-roots',
+  '--main-classpath',
   '--checkreturnvalue-packages',
   '--nullaway-packages',
   '--errorprone-quiet-generated',

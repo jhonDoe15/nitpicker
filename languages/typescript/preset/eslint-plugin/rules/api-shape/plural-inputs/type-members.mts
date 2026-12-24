@@ -27,12 +27,16 @@ function isExpanding(node: Declared): node is Expanding {
   );
 }
 
-function elementTypeOf(declared: TSESTree.TypeNode): TSESTree.TypeNode | undefined {
+function withoutReadonly(declared: TSESTree.TypeNode): TSESTree.TypeNode {
   const operand =
     declared.type === AST_NODE_TYPES.TSTypeOperator && declared.operator === 'readonly'
       ? declared.typeAnnotation
       : undefined;
-  const type = operand ?? declared;
+  return operand ?? declared;
+}
+
+function elementTypeOf(declared: TSESTree.TypeNode): TSESTree.TypeNode | undefined {
+  const type = withoutReadonly(declared);
   if (type.type === AST_NODE_TYPES.TSArrayType) {
     return type.elementType;
   }

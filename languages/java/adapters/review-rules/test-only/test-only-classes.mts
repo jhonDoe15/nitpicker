@@ -35,6 +35,8 @@ export type ReportProject = {
   readonly sourceRoots: readonly string[];
   readonly kotlinSourceRoots?: readonly string[] | undefined;
   readonly resourceRoots?: readonly string[] | undefined;
+  readonly testSourceRoots?: readonly string[] | undefined;
+  readonly kotlinTestSourceRoots?: readonly string[] | undefined;
 };
 
 export type ReadProject = ReportProject &

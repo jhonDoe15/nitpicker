@@ -33,10 +33,10 @@ const VIEWS = new Set(['ViewEntity']);
 const CLASS_INDEXES = new Set(['Index', 'Unique']);
 const COLUMNS = new Set(['Column', 'Property']);
 const JOIN_COLUMN = new Set(['JoinColumn']);
-const NO_FOREIGN_KEY = new Map<DecoratedOrm, string>([
-  [TYPEORM, 'createForeignKeyConstraints'],
-  [MIKRO_ORM, 'createForeignKeyConstraint'],
-]);
+const NO_FOREIGN_KEY: Readonly<Record<DecoratedOrm, string>> = {
+  [TYPEORM]: 'createForeignKeyConstraints',
+  [MIKRO_ORM]: 'createForeignKeyConstraint',
+};
 const MIKRO_COLUMN_KEYS = ['joinColumn', 'fieldName'];
 const MIKRO_COLUMN_LISTS = ['joinColumns', 'fieldNames'];
 const UPPER = /[A-Z]/gu;
@@ -215,9 +215,7 @@ function relationOf(sourceCode: SourceCode, member: TSESTree.ClassElement): Rela
   }
   const options = optionsOf(sourceCode, found.call);
   const persisted = literalOf(options.get('persist')) !== false;
-  const noForeignKey = NO_FOREIGN_KEY.get(found.orm);
-  const constrained =
-    (noForeignKey === undefined ? undefined : literalOf(options.get(noForeignKey))) !== false;
+  const constrained = literalOf(options.get(NO_FOREIGN_KEY[found.orm])) !== false;
   return persisted && constrained ? { ...found, member, options } : undefined;
 }
 

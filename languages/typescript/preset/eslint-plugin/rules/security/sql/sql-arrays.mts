@@ -61,6 +61,19 @@ function isArrayFrom(call: TSESTree.CallExpression): boolean {
   );
 }
 
+function isMethodCall(node: TSESTree.Node): node is MethodCall {
+  return (
+    node.type === AST_NODE_TYPES.CallExpression &&
+    node.callee.type === AST_NODE_TYPES.MemberExpression
+  );
+}
+
+function isIndexCallback(call: MethodCall, fn: TSESTree.Node): boolean {
+  return isArrayFrom(call)
+    ? call.arguments[1] === fn
+    : INDEX_CALLBACKS.has(memberName(call.callee)) && call.arguments[0] === fn;
+}
+
 export function isIndexParameter(context: Context, identifier: TSESTree.Identifier): boolean {
   const definition = findVariable(context, identifier, identifier.name)?.defs[0];
   if (definition?.type !== TSESLint.Scope.DefinitionType.Parameter) {
@@ -68,20 +81,22 @@ export function isIndexParameter(context: Context, identifier: TSESTree.Identifi
   }
   const fn = definition.node;
   const call = fn.parent;
-  if (
-    call.type !== AST_NODE_TYPES.CallExpression ||
-    call.callee.type !== AST_NODE_TYPES.MemberExpression
-  ) {
-    return false;
-  }
-  const isCallback = isArrayFrom(call)
-    ? call.arguments[1] === fn
-    : INDEX_CALLBACKS.has(memberName(call.callee)) && call.arguments[0] === fn;
-  return isCallback && fn.params[1] === definition.name;
+  return isMethodCall(call) && isIndexCallback(call, fn) && fn.params[1] === definition.name;
 }
 
 function functionChildren(node: TSESTree.Node): TSESTree.Node[] {
   return nodeChildren(node).filter((value) => !isFunctionNode(value));
+}
+
+function returnedObligations(body: TSESTree.BlockStatement): Obligation[] | undefined {
+  const returns = [...depthFirst<TSESTree.Node>(body, functionChildren)].filter(
+    (node) => node.type === AST_NODE_TYPES.ReturnStatement,
+  );
+  const results = returns.map((node) => node.argument);
+  const valued = results.filter((result) => result !== null);
+  return valued.length > 0 && valued.length === results.length
+    ? valued.map((result) => textOf(result))
+    : undefined;
 }
 
 function callbackObligations(callback: TSESTree.Node | undefined): Obligation[] | undefined {
@@ -90,16 +105,9 @@ function callbackObligations(callback: TSESTree.Node | undefined): Obligation[] 
       callback?.type === AST_NODE_TYPES.Identifier && NUMERIC_MAPPERS.has(callback.name);
     return numeric ? [] : undefined;
   }
-  if (callback.body.type !== AST_NODE_TYPES.BlockStatement) {
-    return [textOf(callback.body)];
-  }
-  const returns = [...depthFirst(callback.body, functionChildren)].filter(
-    (node) => node.type === AST_NODE_TYPES.ReturnStatement,
-  );
-  const valued = returns.length > 0 && returns.every((node) => node.argument !== null);
-  return valued
-    ? returns.flatMap((node) => (node.argument === null ? [] : [textOf(node.argument)]))
-    : undefined;
+  return callback.body.type === AST_NODE_TYPES.BlockStatement
+    ? returnedObligations(callback.body)
+    : [textOf(callback.body)];
 }
 
 function hasNumericElements(context: Context, node: TSESTree.Node): boolean {
@@ -129,14 +137,14 @@ function elementObligations(
   );
 }
 
-function referenceObligations(reference: TSESLint.Scope.Reference): Obligation[] | undefined {
-  if (reference.isWrite()) {
-    return reference.init === true ? [] : [arrayOf(reference.writeExpr ?? undefined)];
-  }
-  const member = reference.identifier.parent;
-  if (member.type !== AST_NODE_TYPES.MemberExpression || member.object !== reference.identifier) {
-    return undefined;
-  }
+function assignedObligations(
+  owner: TSESTree.AssignmentExpression,
+  member: TSESTree.MemberExpression,
+): Obligation[] | undefined {
+  return member.computed ? [textOf(owner.right)] : undefined;
+}
+
+function memberUseObligations(member: TSESTree.MemberExpression): Obligation[] | undefined {
   const owner = member.parent;
   const name = memberName(member);
   const adder = name === undefined ? undefined : ADDERS.get(name);
@@ -148,19 +156,35 @@ function referenceObligations(reference: TSESLint.Scope.Reference): Obligation[]
     return elementObligations(owner.arguments.slice(adder));
   }
   if (owner.type === AST_NODE_TYPES.AssignmentExpression && owner.left === member) {
-    return member.computed ? [textOf(owner.right)] : undefined;
+    return assignedObligations(owner, member);
   }
   return name === 'fill' ? undefined : [];
 }
 
-function localArrayObligations(
+function referenceObligations(reference: TSESLint.Scope.Reference): Obligation[] | undefined {
+  if (reference.isWrite()) {
+    return reference.init === true ? [] : [arrayOf(reference.writeExpr ?? undefined)];
+  }
+  const member = reference.identifier.parent;
+  if (member.type !== AST_NODE_TYPES.MemberExpression || member.object !== reference.identifier) {
+    return undefined;
+  }
+  return memberUseObligations(member);
+}
+
+function soleDeclarator(
+  variable: TSESLint.Scope.Variable,
+): TSESTree.VariableDeclarator | undefined {
+  const definition = variable.defs.length === 1 ? variable.defs[0] : undefined;
+  return definition?.type === TSESLint.Scope.DefinitionType.Variable ? definition.node : undefined;
+}
+
+function declaredList(
   context: Context,
   identifier: TSESTree.Identifier,
-): Obligation[] | undefined {
+): { variable: TSESLint.Scope.Variable; init: TSESTree.Expression | undefined } | undefined {
   const variable = findVariable(context, identifier, identifier.name);
-  const definition = variable?.defs.length === 1 ? variable.defs[0] : undefined;
-  const declarator =
-    definition?.type === TSESLint.Scope.DefinitionType.Variable ? definition.node : undefined;
+  const declarator = variable === undefined ? undefined : soleDeclarator(variable);
   if (
     variable === undefined ||
     declarator?.id.type !== AST_NODE_TYPES.Identifier ||
@@ -168,16 +192,20 @@ function localArrayObligations(
   ) {
     return undefined;
   }
-  const parts = variable.references.map((reference) => referenceObligations(reference));
-  const known = parts.filter((part) => part !== undefined);
-  return known.length < parts.length ? undefined : [arrayOf(declarator.init), ...known.flat()];
+  return { variable, init: declarator.init };
 }
 
-function isMethodCall(node: TSESTree.Node): node is MethodCall {
-  return (
-    node.type === AST_NODE_TYPES.CallExpression &&
-    node.callee.type === AST_NODE_TYPES.MemberExpression
-  );
+function localArrayObligations(
+  context: Context,
+  identifier: TSESTree.Identifier,
+): Obligation[] | undefined {
+  const list = declaredList(context, identifier);
+  if (list === undefined) {
+    return undefined;
+  }
+  const parts = list.variable.references.map((reference) => referenceObligations(reference));
+  const known = parts.filter((part) => part !== undefined);
+  return known.length < parts.length ? undefined : [arrayOf(list.init), ...known.flat()];
 }
 
 function methodObligations(call: MethodCall): Obligation[] | undefined {
@@ -195,14 +223,8 @@ function methodObligations(call: MethodCall): Obligation[] | undefined {
   return PRESERVING.has(name) ? [arrayOf(call.callee.object)] : undefined;
 }
 
-export function arrayObligations(
-  context: Context,
-  node: TSESTree.Node | undefined,
-): Obligation[] | undefined {
+export function arrayObligations(context: Context, node: TSESTree.Node): Obligation[] | undefined {
   const start = unwrapped(node);
-  if (start === undefined) {
-    return undefined;
-  }
   if (hasNumericElements(context, start)) {
     return [];
   }

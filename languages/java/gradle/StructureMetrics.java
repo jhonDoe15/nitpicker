@@ -41,7 +41,7 @@ public final class StructureMetrics {
     List<Path> files = new ArrayList<>();
     for (int i = 3; i < args.length; i++) {
       Path root = projectDir.resolve(args[i]);
-      if (Files.isDirectory(root)) {
+      if (Files.exists(root)) {
         try (Stream<Path> walk = Files.walk(root)) {
           walk.filter(p -> p.toString().endsWith(".java")).sorted().forEach(files::add);
         }

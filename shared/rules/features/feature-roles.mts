@@ -1,5 +1,5 @@
 import { globMatcher } from '../../paths/glob.mts';
-import { fieldOf, objectOf } from '../../values/readers.mts';
+import { fieldOf, objectOf, textOf } from '../../values/readers.mts';
 import type {
   FeatureLayout,
   FeatureLayoutInput,
@@ -171,12 +171,13 @@ export function withPublicFace<Role extends RoleLike>(
     if (role.kind !== 'feature') {
       return role;
     }
-    const inside = placed.slice((role.folder ?? role.directory ?? '').length + 1);
+    const directory = textOf(role.directory);
+    const inside = placed.slice((role.folder ?? directory).length + 1);
     return {
       ...role,
       isPublic:
         (publicFace.nested === true || !inside.includes('/')) && publicFace.isPublic(inside),
-      face: publicFace.describe(role.directory ?? ''),
+      face: publicFace.describe(directory),
     };
   };
 }

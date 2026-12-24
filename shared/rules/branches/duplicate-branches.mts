@@ -22,7 +22,6 @@ type ArmClass = [string, Arm[]];
 
 const MIN_BLOCK_NODES = 3;
 const SHORT_KEY = 12;
-const CONSTRUCTS: Readonly<Record<string, string>> = { if: '`if`', when: '`when`' };
 
 function isJava(file: string): boolean {
   return file.endsWith('.java');
@@ -128,7 +127,7 @@ function sharedText(
   group: BranchGroup,
   { end, count }: SharedEnd,
 ): { readonly subject: string; readonly fix: string } {
-  const construct = CONSTRUCTS[group.kind] ?? '';
+  const construct = group.kind === 'when' ? '`when`' : '`if`';
   const statements = count === 1 ? 'statement' : `${String(count)} statements`;
   const where = end === 'start' ? 'before' : 'after';
   return {

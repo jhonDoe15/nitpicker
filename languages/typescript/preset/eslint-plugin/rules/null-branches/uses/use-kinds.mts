@@ -7,11 +7,7 @@ export function isPattern(node: TSESTree.Node): boolean {
   return node.type === AST_NODE_TYPES.ObjectPattern || node.type === AST_NODE_TYPES.ArrayPattern;
 }
 
-export function isDereference(node: TSESTree.Node): boolean {
-  const { parent } = node;
-  if (parent === undefined) {
-    return false;
-  }
+function dereferences(parent: TSESTree.Node, node: TSESTree.Node): boolean {
   if (parent.type === AST_NODE_TYPES.MemberExpression) {
     return parent.object === node && !parent.optional;
   }
@@ -24,11 +20,20 @@ export function isDereference(node: TSESTree.Node): boolean {
   if (parent.type === AST_NODE_TYPES.VariableDeclarator) {
     return parent.init === node && isPattern(parent.id);
   }
+  return isDestructuredFrom(parent, node);
+}
+
+function isDestructuredFrom(parent: TSESTree.Node, node: TSESTree.Node): boolean {
   return (
     parent.type === AST_NODE_TYPES.AssignmentExpression &&
     parent.right === node &&
     isPattern(parent.left)
   );
+}
+
+export function isDereference(node: TSESTree.Node): boolean {
+  const { parent } = node;
+  return parent !== undefined && dereferences(parent, node);
 }
 
 function ownChain(node: TSESTree.Node): TSESTree.Node[] {

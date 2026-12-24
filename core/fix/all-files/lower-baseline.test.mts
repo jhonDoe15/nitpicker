@@ -27,6 +27,7 @@ function lower(inventory: string, fixedFindings: readonly string[], selectedRule
 }
 
 const fixed = (file: string, rule: string) => `${file}:1 ${rule} (recipe)`;
+import { configuredInventory } from './baseline-types.mts';
 
 describe('lowerBaseline', () => {
   it('lowers the site of a fixed finding and keeps a file without a final newline so', () => {
@@ -89,5 +90,14 @@ describe('lowerBaseline', () => {
       changed: [],
       errors: [],
     });
+  });
+});
+
+describe('configuredInventory', () => {
+  it('reads the inventory path of a config that names one', () => {
+    expect([
+      configuredInventory({ legacyInventory: 'legacy.json' }),
+      configuredInventory({}),
+    ]).toEqual(['legacy.json', undefined]);
   });
 });

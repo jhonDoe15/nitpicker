@@ -1,5 +1,5 @@
 import { PACKAGE_ROOT } from '../../tooling/tool-resolution.mts';
-import { fieldOf, textOf } from '../../../shared/values/readers.mts';
+import { fieldOf, numberOr, textOf } from '../../../shared/values/readers.mts';
 import { typescriptRuntime } from '../../languages/typescript-runtime.mts';
 import { minimumOf } from './peer-pins.mts';
 import { satisfiesRange } from './version-range.mts';
@@ -10,7 +10,7 @@ const FIRST_VERSION = /(?<major>\d+)(?:\.(?<minor>\d+))?(?:\.(?<patch>\d+))?/u;
 const PEER_RANGES = fieldOf(typescriptRuntime.readManifest(PACKAGE_ROOT), 'peerDependencies');
 const redirects: (versions: NodeJS.ProcessVersions) => boolean = typescriptRuntime.supportsRedirect;
 
-export function versionParts(text: unknown): number[] {
+function versionParts(text: unknown): number[] {
   const found = FIRST_VERSION.exec(String(text))?.groups;
   return [found?.['major'], found?.['minor'], found?.['patch']]
     .filter((part) => part !== undefined)
@@ -24,7 +24,7 @@ function declaredVersionParts(declared: unknown): number[] {
 
 function isAtLeast(version: readonly number[], minimum: readonly number[]): boolean {
   const index = version.findIndex((part, position) => part !== (minimum[position] ?? 0));
-  return index === -1 || (version[index] ?? 0) > (minimum[index] ?? 0);
+  return index === -1 || numberOr(version[index], 0) > (minimum[index] ?? 0);
 }
 
 export function supportedRange(name: string): unknown {

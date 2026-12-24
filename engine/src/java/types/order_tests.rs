@@ -51,7 +51,8 @@ fn table(count: usize) -> String {
 /// The type of an expression, and for a lambda the type it is checked against.
 fn ask(resolver: &Resolver, node: Node) -> String {
     let target = if node.kind() == "lambda_expression" { resolver.lambda_target(node) } else { None };
-    format!("{:?} {target:?}", resolver.type_of(node))
+    let kind = resolver.type_of(node);
+    format!("{kind:?} {target:?}")
 }
 
 /// The expressions of the file in a shuffled order, the same for the same seed.
@@ -66,24 +67,24 @@ fn shuffled<'a>(all: &[Node<'a>], seed: u64) -> Vec<(usize, Node<'a>)> {
 }
 
 /// Every expression of the file asked first to last, last to first and in shuffled orders, each order of a fresh
-/// resolver: all give the same answers. Returns how long the first two orders took.
-fn same_in_any_order(file: &SourceFile) -> std::time::Duration {
+/// resolver: all give the same answers. Returns how many types the resolvers worked out in all orders.
+fn same_in_any_order(file: &SourceFile) -> u64 {
     let project = build(std::slice::from_ref(file), &crate::engine::Options::default());
     let scope = FileScope::of(file);
     let mut all = vec![];
     expressions(file.tree.root_node(), &mut all);
+    let work = std::cell::Cell::new(0);
     let answers = |order: Vec<(usize, Node)>| {
         let resolver = Resolver::exact(&project.index, file, &scope);
         let mut found = vec![String::new(); all.len()];
         for (at, node) in order {
             found[at] = ask(&resolver, node);
         }
+        work.set(work.get() + resolver.steps.get());
         found
     };
-    let started = std::time::Instant::now();
     let first = answers(all.iter().copied().enumerate().collect());
     let second = answers(all.iter().copied().enumerate().rev().collect());
-    let took = started.elapsed();
     let others: Vec<Vec<String>> = (1..=4).map(|seed| answers(shuffled(&all, seed))).collect();
     for (index, node) in all.iter().enumerate() {
         let shown = format!("`{}` at row {}", file.text_of(*node), node.start_position().row + 1);
@@ -92,7 +93,7 @@ fn same_in_any_order(file: &SourceFile) -> std::time::Duration {
             assert_eq!(first[index], other[index], "{shown}");
         }
     }
-    took
+    work.get()
 }
 
 #[test]
@@ -100,11 +101,18 @@ fn types_do_not_depend_on_the_order_of_the_questions() {
     same_in_any_order(&source_file(SOURCE));
 }
 
+/// Counted in types worked out, which is the same on every machine. Twice the entries take five to six times the work;
+/// typing the entries again for each other entry takes far more.
 #[test]
-fn a_table_of_lambdas_is_typed_in_time_and_in_any_order() {
+fn the_work_for_a_table_of_lambdas_grows_with_its_size() {
+    let (small, large) = (same_in_any_order(&source_file(&table(8))), same_in_any_order(&source_file(&table(16))));
+    assert!(large < 8 * small, "{small} types for 8 entries, {large} for 16");
+}
+
+#[test]
+fn a_table_of_lambdas_is_typed_in_any_order() {
     let file = source_file(&table(30));
-    let took = same_in_any_order(&file);
-    assert!(took < std::time::Duration::from_secs(60), "took {took:?}");
+    same_in_any_order(&file);
     let project = build(std::slice::from_ref(&file), &crate::engine::Options::default());
     let scope = FileScope::of(&file);
     let resolver = Resolver::exact(&project.index, &file, &scope);

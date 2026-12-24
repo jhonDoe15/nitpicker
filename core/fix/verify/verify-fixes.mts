@@ -8,7 +8,7 @@ import {
 } from './judge-findings.mts';
 import { fixesToLeaveOut } from './narrow/blame.mts';
 import { restoreFiles, withOriginals } from './tree-states.mts';
-import { fieldOf, messageOf } from '../../../shared/values/readers.mts';
+import { fieldOf, messageOf, textsOf } from '../../../shared/values/readers.mts';
 import { findingLabeler } from '../../labels/finding-labels.mts';
 import type { Journal } from '../dry-run/journal-types.mts';
 import {
@@ -123,14 +123,14 @@ function judged({ journal, runs, after, before, mode, narrow }: Verdict): Verify
       recipe: run.id,
       whole: run.key === run.id,
       files: [...run.files],
-      reasons: reasons.get(run.key) ?? [],
+      reasons: textsOf(reasons.get(run.key)),
     })),
     leftOut,
     notes: [
       ...after.unmatched.map((tool) => `--fix could not verify ${tool}: no analyzer reports it`),
       ...rolled
         .filter((run) => ![...run.files].every((name) => retried.has(name)))
-        .map((run) => rollbackNote(run, reasons.get(run.key) ?? [])),
+        .map((run) => rollbackNote(run, textsOf(reasons.get(run.key)))),
       ...kept.map(keptNote),
     ],
   };

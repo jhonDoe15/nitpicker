@@ -1,12 +1,11 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { escapeRegExp as untypedEscapeRegExp } from '../../../../shared/paths/glob.mts';
 import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
 import { escapeXml } from '../../../../shared/xml/xml-write.mts';
 import { MAIN_RULESET, pmdLayerFiles, TEST_RULESET } from './layer-files.mts';
 import type { PmdLayerFiles, RulesetsOptions } from './pmd-types.mts';
-
-const escapeRegExp: (text: string) => string = untypedEscapeRegExp;
+import { sourcePattern } from '../../builds/rulesets/pmd-rulesets.mts';
+import { walkedRoots } from '../../maven/generated/walked-roots.mts';
 
 function reference(file: string): string {
   return `  <rule ref="${escapeXml(file)}"/>`;
@@ -46,10 +45,7 @@ function rulesetExcluding({
   rules: readonly string[];
   roots: readonly string[];
 }): string {
-  const excludes = roots.map(
-    (root) =>
-      `  <exclude-pattern>${escapeXml(`${escapeRegExp(root + path.sep)}.*`)}</exclude-pattern>`,
-  );
+  const excludes = roots.map((root) => sourcePattern('exclude', root));
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     `<ruleset name="${name}" xmlns="http://pmd.sourceforge.net/ruleset/2.0.0">`,
@@ -101,7 +97,7 @@ export function writeRulesets({ module, reportDir, configs, ...options }: Rulese
       name: 'nitpicker-main',
       description: "Nitpicker's main-only rules on main sources only.",
       rules: mainRules(layers, options),
-      roots: module.testSourceRoots,
+      roots: walkedRoots(module, module.testSourceRoots),
     }),
   );
   const testsRuleset = path.join(reportDir, 'pmd-tests.xml');
@@ -116,7 +112,7 @@ export function writeRulesets({ module, reportDir, configs, ...options }: Rulese
           reference,
         ),
       ],
-      roots: module.sourceRoots,
+      roots: walkedRoots(module, module.sourceRoots),
     }),
   );
   return { mainRuleset, testsRuleset, layers };

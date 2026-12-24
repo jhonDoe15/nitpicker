@@ -22,6 +22,7 @@ export type Checkout = {
   readonly files: readonly string[];
   readonly every: readonly string[];
   readonly jars: readonly string[];
+  readonly runtimeJars: readonly string[];
   readonly base?: Checkout | undefined;
 };
 
@@ -140,6 +141,12 @@ function unpack(store: Store, pinned: Pinned, files: readonly string[]): string 
   return dir;
 }
 
+function runtimeOf(one: Case, version: Version): readonly Jar[] {
+  return version === 'fixed' && one.fixedRuntimeClasspath.length > 0
+    ? one.fixedRuntimeClasspath
+    : one.runtimeClasspath;
+}
+
 function single(store: Store, wanted: Wanted): Checkout {
   const { proof, one, version } = wanted;
   const pinned = fetched(store, one.repo, commitOf(one, version));
@@ -159,6 +166,7 @@ function single(store: Store, wanted: Wanted): Checkout {
     files: every.filter((file) => EXTENSIONS[proof.language].test(file)),
     every,
     jars: one.classpath.map((jar) => jarPath(store, jar)),
+    runtimeJars: runtimeOf(one, version).map((jar) => jarPath(store, jar)),
   };
 }
 

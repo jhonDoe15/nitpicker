@@ -1,4 +1,5 @@
 import { snapshotOf } from './edits/snapshot.mts';
+import { textOf } from '../../../shared/values/readers.mts';
 import type { FixEntry, PlannedFinding } from '../typed/edit-types.mts';
 import type { FixWriter } from '../typed/fix-types.mts';
 
@@ -34,7 +35,7 @@ export function writeTexts(
   const { applied, changedMeanwhile, errors } = writer.apply(snapshot, entries, tool);
   const stale = new Set(changedMeanwhile);
   return {
-    written: applied.flatMap(({ name }) => (name === undefined ? [] : [name])),
+    written: applied.map(({ name }) => textOf(name)),
     changedMeanwhile: planned.map(({ name }) => name).filter((name) => stale.has(name)),
     unwritable: errors,
   };

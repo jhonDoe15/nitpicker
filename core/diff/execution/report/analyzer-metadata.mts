@@ -1,4 +1,4 @@
-import { fieldOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, messageOf } from '../../../../shared/values/readers.mts';
 
 export type MetadataContext = { readonly liveProjectRoot: unknown; readonly policyRoot: unknown };
 
@@ -132,7 +132,7 @@ class PartialMetadataError extends Error {
   readonly metadata: AnalyzerMetadata;
 
   constructor(cause: unknown, metadata: AnalyzerMetadata) {
-    super(cause instanceof Error ? cause.message : String(cause), { cause });
+    super(messageOf(cause), { cause });
     this.metadata = metadata;
   }
 }

@@ -231,9 +231,27 @@ def declaredSourceDirs = { sourceSet ->
     sourceSet.allSource.srcDirs + sourceDirsOfLanguages(sourceSet, ['kotlin'] + UNREAD_LANGUAGES)
 }
 
+// The build folder of the project, and those of all projects when a source folder of the project contains its own.
+def buildDirsOf = { Project project ->
+    def own = project.layout.buildDirectory.get().asFile
+    def nested = project.sourceSets.any { set ->
+        declaredSourceDirs(set).any { own.toPath().startsWith(it.toPath()) }
+    }
+    (nested ? project.rootProject.allprojects.collect { it.layout.buildDirectory.get().asFile } : [own]) as Set
+}
+// The files of a source folder that contains the build folder, without listing the build folder: other tasks write
+// and delete files there meanwhile, which fails Gradle's walk.
+def outsideBuild = { Project project, FileTree tree ->
+    def outputs = buildDirsOf(project)
+    def nested = project.sourceSets.any { set ->
+        declaredSourceDirs(set).any { directory -> outputs.any { it.toPath().startsWith(directory.toPath()) } }
+    }
+    nested ? tree.matching { exclude { it.file in outputs } } : tree
+}
+
 def callerSources = { Project project, sourceSet ->
     declaredSourceDirs(sourceSet).findAll { it.exists() }.collectMany {
-        project.fileTree(it) { include '**/*.kt', '**/*.java', '**/*.groovy', '**/*.scala' }.files
+        outsideBuild(project, project.fileTree(it) { include '**/*.kt', '**/*.java', '**/*.groovy', '**/*.scala' }).files
     }
 }
 
@@ -245,6 +263,22 @@ def isGeneratedRoot = { Project project, File directory ->
 def handWrittenDirs = { Project project, Collection<File> directories ->
     analyzeGenerated ? directories.toList() : directories.findAll { !isGeneratedRoot(project, it) }
 }
+// A source folder that contains the build folder or another source folder is read as the entries beside them.
+def withoutInner
+withoutInner = { File directory, Collection<File> apart ->
+    def inner = apart.findAll { it != directory && it.toPath().startsWith(directory.toPath()) }
+    if (inner.isEmpty() || !directory.exists()) {
+        return [directory]
+    }
+    directory.listFiles().findAll { entry ->
+        !entry.name.startsWith('.') && !inner.contains(entry) &&
+            (entry.directory || entry.name.endsWith('.java') || entry.name.endsWith('.kt'))
+    }.sort().collectMany { withoutInner(it, inner) }
+}
+def walkedDirs = { Project project, Collection<File> directories ->
+    def apart = buildDirsOf(project) + project.sourceSets.collectMany { it.allJava.srcDirs }
+    handWrittenDirs(project, directories).collectMany { withoutInner(it, apart) }
+}
 def generatedSourceSet = { Project project, sourceSet ->
     def dirs = declaredSourceDirs(sourceSet)
     dirs.any { isGeneratedRoot(project, it) } && !dirs.any { it.exists() && !isGeneratedRoot(project, it) }
@@ -253,7 +287,7 @@ def generatedSourceSet = { Project project, sourceSet ->
 def unreadCallerSources = { Project project, sourceSet ->
     def dirs = sourceSet.allSource.srcDirs + sourceDirsOfLanguages(sourceSet, UNREAD_LANGUAGES)
     dirs.findAll { it.exists() }.collectMany {
-        project.fileTree(it) { include '**/*.groovy', '**/*.scala' }.files
+        outsideBuild(project, project.fileTree(it) { include '**/*.groovy', '**/*.scala' }).files
     }
 }
 
@@ -456,7 +490,9 @@ def escapeXml = { String text -> groovy.xml.XmlUtil.escapeXml(text) }
 
 def rulesetExcluding = { String name, String description, List<String> rules, Collection<File> excludedDirectories ->
     def excludes = excludedDirectories.collect { directory ->
-        "  <exclude-pattern>${escapeXml(java.util.regex.Pattern.quote(directory.absolutePath + File.separator))}.*</exclude-pattern>"
+        def pattern = directory.file ? java.util.regex.Pattern.quote(directory.absolutePath)
+            : java.util.regex.Pattern.quote(directory.absolutePath + File.separator) + '.*'
+        "  <exclude-pattern>${escapeXml(pattern)}</exclude-pattern>"
     }
     (['<?xml version="1.0" encoding="UTF-8"?>',
       "<ruleset name=\"${name}\" xmlns=\"http://pmd.sourceforge.net/ruleset/2.0.0\">",
@@ -627,6 +663,8 @@ allprojects {
         def kotlinPreset = nitpickerArgument('nitpicker.kotlin') == 'true'
         project.ext.nitpickerReportDir = reportDir
         project.ext.nitpickerAnalyzeGenerated = analyzeGenerated
+        project.ext.nitpickerOutsideBuild = { tree -> outsideBuild(project, tree) }
+        project.ext.nitpickerLintedDirs = { dirs -> walkedDirs(project, dirs) }
         project.ext.nitpickerHandWrittenDirs = { dirs -> handWrittenDirs(project, dirs) }
         project.ext.nitpickerIsGeneratedDirectory = { File directory -> isGeneratedRoot(project, directory) }
         project.ext.nitpickerGeneratedSourceSet = { sourceSet -> generatedSourceSet(project, sourceSet) }
@@ -719,8 +757,8 @@ allprojects {
                 .findAll { it.exists() && !insideAnalysisRoot(it) }
                 .collect { projectDir.toPath().relativize(it.toPath()).toString().replace('\\', '/') }.sort()
         }
-        def lintedMainDirs = { handWrittenDirs(project, mainSources.files) }
-        def lintedTestDirs = { handWrittenDirs(project, testSourceDirectories()) }
+        def lintedMainDirs = { walkedDirs(project, mainSources.files) }
+        def lintedTestDirs = { walkedDirs(project, testSourceDirectories()) }
         def lintedSources = { (lintedMainDirs() + lintedTestDirs()).findAll { it.exists() } }
         def javaFiles = {
             (lintedMainDirs() + lintedTestDirs()).findAll { it.exists() }
@@ -1037,6 +1075,16 @@ allprojects {
                 []
             }
         }
+        // Empty when it does not resolve: the engine then reports nothing that depends on it.
+        def validationClasspath = {
+            try {
+                (sourceSets.main.compileClasspath.files + sourceSets.main.runtimeClasspath.files)
+                    .collect { it.absolutePath }.unique()
+            } catch (Exception failure) {
+                logger.warn("nitpicker: could not resolve the runtime classpath of ${project.path} for pmd/ValidationProviderMissing: ${failure.message}")
+                []
+            }
+        }
         def hasGuava = { sourceSet -> sourceSet.compileClasspath.files.any { it.name ==~ /guava-\d.*\.jar/ } }
         def hasAwaitility = { sourceSets.test.compileClasspath.files.any { it.name ==~ /awaitility-\d.*\.jar/ } }
 
@@ -1087,6 +1135,7 @@ allprojects {
                     sources: lintedSources().collect { it.toString() },
                     // The engine-only rules read the main sources only, all of them in one run.
                     mainSources: lintedMainDirs().findAll { it.exists() }.collect { it.toString() },
+                    mainClasspath: usesSpring() ? validationClasspath() : [],
                     auxClasspath: auxClasspath.absolutePath,
                     pmdJar: configurations.nitpickerPmd.files.find { it.name.startsWith('pmd-java-') }?.absolutePath,
                     javaHome: projectJava.absolutePath,
@@ -1203,7 +1252,7 @@ allprojects {
                     enginePlan = new File(directory, 'spotbugs-engine-plan.json')
                     enginePlan.text = groovy.json.JsonOutput.toJson([
                         reportDir    : directory.absolutePath,
-                        sources      : compileTask.source.files.findAll { it.name.endsWith('.java') }*.absolutePath.sort(),
+                        sources      : outsideBuild(project, compileTask.source).files.findAll { it.name.endsWith('.java') }*.absolutePath.sort(),
                         classpath    : sourceSets.main.compileClasspath.files
                             .findAll { it.exists() && !classDirs.contains(it) }*.absolutePath,
                         // The entries SpotBugs loads (-auxclasspathFromFile): the engine hides classes of the rest.
@@ -1224,7 +1273,7 @@ allprojects {
                     launcher : project.ext.nitpickerSourceJava().java,
                     arguments: classDirs.collectMany { ['--classes', it.absolutePath] } +
                         generatedRoots.collectMany { ['--generated', it.absolutePath] } +
-                        lintedMainDirs().collectMany { ['--written', it.absolutePath] },
+                        handWrittenDirs(project, mainSources.files).collectMany { ['--written', it.absolutePath] },
                 ] : null
                 def auxiliaryFile = new File(directory, 'spotbugs-aux-classpath.txt')
                 // The engine arguments follow -pluginList: -omitVisitors names plugin detectors, which
@@ -1553,7 +1602,8 @@ allprojects {
         project.apply from: new File(initScriptDir, 'pit/pit-process.gradle')
         project.apply from: new File(initScriptDir, 'pit/pit-retry.gradle')
         def scopedPitTargets = {
-            project.ext.nitpickerScopedPitTargets(mutatedClassDirs().findAll { it.exists() }, sourceSets.main.allSource.files)
+            project.ext.nitpickerScopedPitTargets(mutatedClassDirs().findAll { it.exists() },
+                outsideBuild(project, sourceSets.main.allSource).files)
         }
         def registerPit = { String pitName, TaskProvider<Test> sourceTask ->
             def source = sourceTask.get()
@@ -1690,6 +1740,7 @@ allprojects {
                 tasks.named('jacocoTestReport') {
                     enabled = true
                     classDirectories.setFrom(sourceSets.main.output.classesDirs)
+                    sourceDirectories.setFrom()
                     dependsOn { checkedTestTasks() }
                     executionData.setFrom(emptyExecutionData,
                         files { ranTestTasks().collect { jacocoExecutionFile(it) } })
@@ -2052,7 +2103,7 @@ allprojects {
                 def kotlinSourceDirs = { kotlinSourceDirsOf('main') }
                 def kotlinLintedDirs = { (kotlinSourceDirs() + kotlinSourceDirsOf('test')).unique() }
                 def filesOf = { Collection<File> dirs ->
-                    dirs.collectMany { dir -> fileTree(dir) { include '**/*.kt' }.files.sort() }.unique()
+                    dirs.collectMany { dir -> outsideBuild(project, fileTree(dir) { include '**/*.kt' }).files.sort() }.unique()
                 }
                 def kotlinFiles = { filesOf(kotlinSourceDirs()) }
                 def kotlinLintedFiles = { filesOf(kotlinLintedDirs()) }
@@ -2062,7 +2113,7 @@ allprojects {
                         ? project.extensions.getByType(JavaToolchainService).launcherFor(toolchain).get().metadata.installationPath.asFile.absolutePath
                         : System.getProperty('java.home')
                 }
-                def hasJavaSources = { !(sourceSets.main.java.files + sourceSets.test.java.files).isEmpty() }
+                def hasJavaSources = { [sourceSets.main, sourceSets.test].any { !outsideBuild(project, it.java).isEmpty() } }
                 def hasJavaClasses = { analyzedClassDirs().any { it.exists() && it.list()?.length } }
                 def kotlinFormatter = { nitpickerArgument('nitpicker.kotlin.formatter')?.toString() ?: 'none' }
 
@@ -2141,7 +2192,7 @@ allprojects {
                 def compiledKotlinFiles = { String sourceSet ->
                     def kotlinSourceSet = project.kotlin.sourceSets.findByName(sourceSet)
                     (kotlinSourceSet == null ? [] : kotlinSourceSet.kotlin.srcDirs).findAll { it.exists() }.sort()
-                        .collectMany { dir -> fileTree(dir) { include '**/*.kt' }.files.sort() }.unique()
+                        .collectMany { dir -> outsideBuild(project, fileTree(dir) { include '**/*.kt' }).files.sort() }.unique()
                 }
                 project.ext.nitpickerKotlinLintSpecs = [
                     [task: 'nitpickerKotlinLint',

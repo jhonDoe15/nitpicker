@@ -28,6 +28,16 @@ export function globalName(context: SourceContext, node: TSESTree.Node, name: st
   return variable === undefined || variable.defs.length === 0;
 }
 
+function isIntl(context: SourceContext, owner: TSESTree.Node): boolean {
+  return (
+    globalName(context, owner, 'Intl') ||
+    (owner.type === AST_NODE_TYPES.MemberExpression &&
+      !owner.computed &&
+      globalName(context, owner.object, 'globalThis') &&
+      owner.property.name === 'Intl')
+  );
+}
+
 function intlType(context: SourceContext, callee: TSESTree.Node): string | undefined {
   if (
     callee.type !== AST_NODE_TYPES.MemberExpression ||
@@ -36,14 +46,7 @@ function intlType(context: SourceContext, callee: TSESTree.Node): string | undef
   ) {
     return undefined;
   }
-  const owner = callee.object;
-  const intl =
-    globalName(context, owner, 'Intl') ||
-    (owner.type === AST_NODE_TYPES.MemberExpression &&
-      !owner.computed &&
-      globalName(context, owner.object, 'globalThis') &&
-      owner.property.name === 'Intl');
-  return intl && INTL_TYPES.has(callee.property.name)
+  return isIntl(context, callee.object) && INTL_TYPES.has(callee.property.name)
     ? `${INTL_PREFIX}${callee.property.name}`
     : undefined;
 }

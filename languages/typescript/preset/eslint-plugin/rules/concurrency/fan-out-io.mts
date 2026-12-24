@@ -22,6 +22,16 @@ export type Io = {
   readonly helperOf: (call: Invocation) => FunctionNode | undefined;
 };
 
+function callsModule(base: Extract<Origin, { instance: false }>, name: string): boolean {
+  const { spec } = base;
+  return (
+    base.member === undefined &&
+    ((spec.methods !== '*' && spec.methods.has(name)) ||
+      spec.functions.has(name) ||
+      (name === 'default' && spec.callable))
+  );
+}
+
 function memberKind(base: Origin | undefined, name: string | undefined): Kind | undefined {
   if (base === undefined || name === undefined) {
     return undefined;
@@ -30,12 +40,7 @@ function memberKind(base: Origin | undefined, name: string | undefined): Kind | 
   if (base.instance) {
     return spec.methods === '*' || spec.methods.has(name) ? spec.kind : undefined;
   }
-  const callsModule =
-    base.member === undefined &&
-    ((spec.methods !== '*' && spec.methods.has(name)) ||
-      spec.functions.has(name) ||
-      (name === 'default' && spec.callable));
-  return callsModule ? spec.kind : undefined;
+  return callsModule(base, name) ? spec.kind : undefined;
 }
 
 function identifierKind(ref: Origin | undefined): Kind | undefined {

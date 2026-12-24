@@ -48,25 +48,40 @@ function callbackParameter(callback: TSESTree.Node | undefined): string | undefi
     : undefined;
 }
 
-export function lookupShape(call: TSESTree.CallExpression): LookupShape | undefined {
+type Site = Pick<LookupShape, 'method' | 'receiver'>;
+
+function isPlainUnaryCall(
+  call: TSESTree.CallExpression,
+  member: TSESTree.MemberExpression | undefined,
+): boolean {
+  return member?.optional !== true && !call.optional && call.arguments.length === 1;
+}
+
+function lookupSite(call: TSESTree.CallExpression): Site | undefined {
   const member = calledMember(call);
-  const method = member === undefined ? undefined : memberName(member);
+  const method = member && memberName(member);
+  const receiver = member?.object;
+  return isLookupMethod(method) &&
+    isPlainUnaryCall(call, member) &&
+    receiver?.type === AST_NODE_TYPES.Identifier
+    ? { method, receiver }
+    : undefined;
+}
+
+export function lookupShape(call: TSESTree.CallExpression): LookupShape | undefined {
+  const site = lookupSite(call);
   const [callback] = call.arguments;
   const parameter = callbackParameter(callback);
   const sides = equalitySides(returnedExpression(callback));
-  const receiver = member?.object;
   if (
-    !isLookupMethod(method) ||
-    member?.optional === true ||
-    call.optional ||
-    call.arguments.length !== 1 ||
+    site === undefined ||
     parameter === undefined ||
     sides === undefined ||
-    receiver?.type !== AST_NODE_TYPES.Identifier ||
-    receiver.name === parameter
+    site.receiver.name === parameter
   ) {
     return undefined;
   }
+  const { method, receiver } = site;
   const [left, right] = sides;
   const keyed: readonly (readonly [string | undefined, TSESTree.Node, TSESTree.Node])[] = [
     [keyOf(left, parameter), left, right],

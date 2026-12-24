@@ -10,16 +10,20 @@ export type ProjectEntry = {
   readonly origin?: unknown;
   readonly workspace?: string;
   readonly later?: true;
+  readonly detectedPreset?: string;
 };
 
 export type WorkspaceMember = {
   readonly path: string;
   readonly origin: string;
+  readonly detectedPreset?: string;
+  readonly workspace?: string;
 };
 
 export type WorkspaceDeclaration = {
   readonly declared: boolean;
   readonly members: readonly WorkspaceMember[];
+  readonly presets?: readonly string[];
 };
 
 export type DetectedProjects = {
@@ -51,7 +55,7 @@ export type Inspection = {
 
 export type PlanProject = {
   readonly path: string;
-  readonly folder?: string;
+  readonly folder: string;
   readonly absolute: string;
   readonly repoPath: string;
   readonly origin?: unknown;

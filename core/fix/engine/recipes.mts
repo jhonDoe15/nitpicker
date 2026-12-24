@@ -28,7 +28,7 @@ function isFixRecipe(value: unknown): value is FixRecipe {
   return typeof value === 'object' && value !== null;
 }
 
-function checkShape(recipe: unknown): void {
+function checkShape(recipe: unknown): asserts recipe is FixRecipe {
   const presets = fieldOf(recipe, 'presets');
   if (!Array.isArray(presets) || presets.length === 0) {
     throw invalid(recipe, 'lists no presets');
@@ -53,9 +53,6 @@ export function checkRecipe(recipe: unknown): FixRecipe {
   }
   checkRules(recipe);
   checkShape(recipe);
-  if (!isFixRecipe(recipe)) {
-    throw invalid(recipe, 'is not an object');
-  }
   return recipe;
 }
 

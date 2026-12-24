@@ -1,9 +1,14 @@
-import { randomUUID } from 'node:crypto';
-import { rmSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
+import { rmSync } from 'node:fs';
 import { afterAll } from 'vitest';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 import { rule } from './no-multiple-collection-joins.mts';
+import {
+  caseIn,
+  crossed,
+  type JoinCase,
+  type JoinCaseWithErrors,
+  type JoinError,
+} from './test-support/join-cases.mts';
 import { ormProject } from './test-support/orm-stubs.mts';
 
 const MANIFEST = JSON.stringify({ dependencies: { '@mikro-orm/core': '^6.0.0' } });
@@ -39,40 +44,12 @@ const MIKRO = [
 ].join('\n');
 const SEQUELIZE = "import { Invoice, Line } from './entities';";
 
-type JoinError = {
-  messageId: string;
-  data: { first: string; second: string };
-  suggestions?: { messageId: string; output: string }[];
-};
-type JoinCase = { filename: string; code: string };
-type JoinCaseWithErrors = JoinCase & { errors: JoinError[] };
-type CaseSource = { header: string; body: string };
-
-function caseIn(projectRoot: string, source: CaseSource & { errors?: undefined }): JoinCase;
-function caseIn(
-  projectRoot: string,
-  source: CaseSource & { errors: JoinError[] },
-): JoinCaseWithErrors;
-function caseIn(
-  projectRoot: string,
-  { header, body, errors }: CaseSource & { errors?: JoinError[] | undefined },
-): JoinCase | JoinCaseWithErrors {
-  const code = `${header}\nexport async function run() {\n${body}\n}\n`;
-  const filename = path.join(projectRoot, `src/case-${randomUUID()}.ts`);
-  writeFileSync(filename, code);
-  return { filename, code, ...(errors === undefined ? {} : { errors }) };
-}
-
 function typed(header: string, body: string): JoinCase;
 function typed(header: string, body: string, errors: JoinError[]): JoinCaseWithErrors;
 function typed(header: string, body: string, errors?: JoinError[]): JoinCase | JoinCaseWithErrors {
   return errors === undefined
     ? caseIn(root, { header, body })
     : caseIn(root, { header, body, errors });
-}
-
-function crossed(messageId: string, first: string, second: string): JoinError[] {
-  return [{ messageId, data: { first, second } }];
 }
 
 function suggested(

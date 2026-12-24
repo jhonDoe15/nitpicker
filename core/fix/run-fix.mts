@@ -12,7 +12,7 @@ import { verifyFixes as untypedVerifyFixes } from './verify/verify-fixes.mts';
 import { languageFixer } from './language-fixers.mts';
 import { allRecipes } from './engine/all-recipes.mts';
 import { emptyRuleNotes as untypedEmptyRuleNotes } from './status/rule-notes.mts';
-import { fieldOf } from '../../shared/values/readers.mts';
+import { fieldOf, optionalText, textsOf } from '../../shared/values/readers.mts';
 import type { Journal, LeftOutFix } from './dry-run/journal-types.mts';
 import type {
   DryRunPlan,
@@ -95,10 +95,7 @@ const spawn: (command: string, args: readonly string[], options: object) => unkn
   spawnSyncWithOutputFile;
 
 function presetOf(config: unknown): string | undefined {
-  if (typeof config !== 'object' || config === null || !('preset' in config)) {
-    return undefined;
-  }
-  return typeof config.preset === 'string' ? config.preset : undefined;
+  return optionalText(fieldOf(config, 'preset'));
 }
 
 function spawnEnvironment(
@@ -158,7 +155,7 @@ function withoutUndone(result: FixOutcome, rolledBack: readonly RolledBack[]): F
     ...(result.fixedFindings === undefined
       ? {}
       : { fixedFindings: result.fixedFindings.filter((line) => !isUndone(line, rolledBack)) }),
-    notes: (result.notes ?? []).filter((note) => !rewroteAny(note, undone)),
+    notes: textsOf(result.notes).filter((note) => !rewroteAny(note, undone)),
   };
 }
 
@@ -181,8 +178,10 @@ function merged(earlier: FixOutcome | undefined, fixed: FixOutcome): FixOutcome 
     ...fixed,
     toolErrors: [...errors.values()],
     fixedFiles: [...new Set([...earlier.fixedFiles, ...fixed.fixedFiles])],
-    fixedFindings: [...new Set([...(earlier.fixedFindings ?? []), ...(fixed.fixedFindings ?? [])])],
-    notes: [...(earlier.notes ?? []), ...(fixed.notes ?? [])],
+    fixedFindings: [
+      ...new Set([...textsOf(earlier.fixedFindings), ...textsOf(fixed.fixedFindings)]),
+    ],
+    notes: [...textsOf(earlier.notes), ...textsOf(fixed.notes)],
   };
 }
 
@@ -205,7 +204,7 @@ async function fixVerified(
   const undone = new Set(rolledBack.flatMap(({ files }) => files));
   const kept = journal.leftOut.filter(({ path: name }) => !undone.has(name)).map(leftOutNote);
   return {
-    result: { ...result, notes: [...new Set([...(result.notes ?? []), ...notes, ...kept])] },
+    result: { ...result, notes: [...new Set([...textsOf(result.notes), ...notes, ...kept])] },
     leftOut,
   };
 }
@@ -236,7 +235,7 @@ function withLoweredBaseline(
     writer,
     config: options.config,
     selectedRules: options.selectedRules,
-    fixedFindings: result.fixedFindings ?? [],
+    fixedFindings: textsOf(result.fixedFindings),
   });
   return {
     ...result,
@@ -245,7 +244,7 @@ function withLoweredBaseline(
       ...result.toolErrors,
       ...errors.map((message) => fixerError('fix-baseline', new Error(message))),
     ],
-    notes: [...(result.notes ?? []), ...notes],
+    notes: [...textsOf(result.notes), ...notes],
   };
 }
 
@@ -256,7 +255,7 @@ function withRuleNotes(options: RunOptions, result: FixOutcome): FixOutcome {
     recipes: options.recipes ?? allRecipes(),
     result,
   });
-  return notes.length === 0 ? result : { ...result, notes: [...(result.notes ?? []), ...notes] };
+  return notes.length === 0 ? result : { ...result, notes: [...textsOf(result.notes), ...notes] };
 }
 
 async function fixInTree(options: RunOptions): Promise<FixOutcome> {
@@ -277,7 +276,7 @@ async function fixInTree(options: RunOptions): Promise<FixOutcome> {
     return await run();
   }
   const { result, recovered, ...plan } = await dryRun({ repositoryRoot, journal, run });
-  return { ...result, notes: [...recovered, ...(result.notes ?? [])], dryRun: plan };
+  return { ...result, notes: [...recovered, ...textsOf(result.notes)], dryRun: plan };
 }
 
 export async function fixWorkingTree(options: FixOptions): Promise<FixOutcome> {

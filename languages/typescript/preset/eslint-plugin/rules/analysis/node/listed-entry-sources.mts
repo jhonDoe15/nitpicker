@@ -35,6 +35,37 @@ function isUtf8(value: unknown): boolean {
   return typeof value === 'string' && UTF8_ENCODINGS.has(value);
 }
 
+type RequireCall = TSESTree.CallExpression & { readonly callee: TSESTree.Identifier };
+
+function isRequireCall(init: TSESTree.Node | undefined): init is RequireCall {
+  return (
+    init?.type === AST_NODE_TYPES.CallExpression &&
+    init.callee.type === AST_NODE_TYPES.Identifier &&
+    init.callee.name === 'require'
+  );
+}
+
+function isGlobal(sourceCode: SourceCode, identifier: TSESTree.Identifier): boolean {
+  const shadow = variableNamed(sourceCode, identifier);
+  return shadow === undefined || shadow.defs.length === 0;
+}
+
+function isRequireFrom(
+  sourceCode: SourceCode,
+  init: TSESTree.Node | undefined,
+  modules: ReadonlySet<string>,
+): boolean {
+  if (!(isRequireCall(init) && isGlobal(sourceCode, init.callee))) {
+    return false;
+  }
+  const [argument] = init.arguments;
+  return (
+    argument?.type === AST_NODE_TYPES.Literal &&
+    typeof argument.value === 'string' &&
+    modules.has(argument.value)
+  );
+}
+
 function importedDefinition(
   sourceCode: SourceCode,
   definition: TSESLint.Scope.Definition,
@@ -46,16 +77,9 @@ function importedDefinition(
       modules.has(definition.parent.source.value)
     );
   }
-  const init = definition.type === DefinitionType.Variable ? definition.node.init : undefined;
-  const argument = init?.type === AST_NODE_TYPES.CallExpression ? init.arguments[0] : undefined;
   return (
-    init?.type === AST_NODE_TYPES.CallExpression &&
-    init.callee.type === AST_NODE_TYPES.Identifier &&
-    init.callee.name === 'require' &&
-    (variableNamed(sourceCode, init.callee)?.defs.length ?? 0) === 0 &&
-    argument?.type === AST_NODE_TYPES.Literal &&
-    typeof argument.value === 'string' &&
-    modules.has(argument.value)
+    definition.type === DefinitionType.Variable &&
+    isRequireFrom(sourceCode, definition.node.init ?? undefined, modules)
   );
 }
 
@@ -76,6 +100,12 @@ function stableImportReference(reference: TSESLint.Scope.Reference): boolean {
   );
 }
 
+function soleDefinition(
+  variable: TSESLint.Scope.Variable | undefined,
+): TSESLint.Scope.Definition | undefined {
+  return variable?.defs.length === 1 ? variable.defs[0] : undefined;
+}
+
 function isModuleCall(
   scope: ListingScope,
   call: TSESTree.CallExpression,
@@ -87,7 +117,7 @@ function isModuleCall(
     return false;
   }
   const variable = variableNamed(scope.sourceCode, identifier);
-  const definition = variable?.defs.length === 1 ? variable.defs[0] : undefined;
+  const definition = soleDefinition(variable);
   return (
     variable !== undefined &&
     definition !== undefined &&
@@ -108,13 +138,6 @@ export function isPathBuilder(scope: ListingScope, call: TSESTree.CallExpression
   return isModuleCall(scope, call, PATH_MODULES);
 }
 
-function keyName(key: TSESTree.Node): unknown {
-  if (key.type === AST_NODE_TYPES.Identifier) {
-    return key.name;
-  }
-  return key.type === AST_NODE_TYPES.Literal ? key.value : undefined;
-}
-
 export function usesOrdinaryEncoding(call: TSESTree.CallExpression): boolean {
   const option = call.arguments[1];
   if (option === undefined) {
@@ -132,7 +155,9 @@ export function usesOrdinaryEncoding(call: TSESTree.CallExpression): boolean {
       !property.computed &&
       property.kind === 'init' &&
       !property.method &&
-      (keyName(property.key) !== 'encoding' ||
+      ((property.key.type === AST_NODE_TYPES.Identifier
+        ? property.key.name
+        : property.key.value) !== 'encoding' ||
         (property.value.type === AST_NODE_TYPES.Literal && isUtf8(property.value.value))),
   );
 }
@@ -202,6 +227,15 @@ function isTextLiteral(node: TSESTree.Node | null): boolean {
   return node?.type === AST_NODE_TYPES.Literal && typeof node.value === 'string';
 }
 
+function isIteratingCall(member: TSESTree.MemberExpression): boolean {
+  return (
+    member.parent.type === AST_NODE_TYPES.CallExpression &&
+    member.parent.callee === member &&
+    !member.computed &&
+    ITERATION_METHODS.has(String(nameOf(member.property)))
+  );
+}
+
 function isIteration({ identifier }: TSESLint.Scope.Reference): boolean {
   const parent = identifier.parent;
   if (parent?.type === AST_NODE_TYPES.ForOfStatement) {
@@ -210,10 +244,20 @@ function isIteration({ identifier }: TSESLint.Scope.Reference): boolean {
   return (
     parent?.type === AST_NODE_TYPES.MemberExpression &&
     parent.object === identifier &&
-    parent.parent.type === AST_NODE_TYPES.CallExpression &&
-    parent.parent.callee === parent &&
-    !parent.computed &&
-    ITERATION_METHODS.has(String(nameOf(parent.property)))
+    isIteratingCall(parent)
+  );
+}
+
+function isFixedConst(definition: TSESLint.Scope.Definitions.VariableDefinition): boolean {
+  return (
+    definition.parent.kind === 'const' &&
+    definition.parent.parent.type !== AST_NODE_TYPES.ExportNamedDeclaration
+  );
+}
+
+function isOnlyIterated(variable: TSESLint.Scope.Variable): boolean {
+  return variable.references.every(
+    (reference) => reference.init === true || isIteration(reference),
   );
 }
 
@@ -222,13 +266,11 @@ function constantInitializer(
   identifier: TSESTree.Identifier,
 ): TSESTree.Node | undefined {
   const variable = variableNamed(sourceCode, identifier);
-  const definition = variable?.defs.length === 1 ? variable.defs[0] : undefined;
-  const constant =
-    variable !== undefined &&
-    definition?.type === DefinitionType.Variable &&
-    definition.parent.kind === 'const' &&
-    definition.parent.parent.type !== AST_NODE_TYPES.ExportNamedDeclaration &&
-    variable.references.every((reference) => reference.init === true || isIteration(reference));
+  const definition = soleDefinition(variable);
+  if (variable === undefined || definition?.type !== DefinitionType.Variable) {
+    return undefined;
+  }
+  const constant = isFixedConst(definition) && isOnlyIterated(variable);
   return constant ? (definition.node.init ?? undefined) : undefined;
 }
 

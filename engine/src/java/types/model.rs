@@ -421,6 +421,11 @@ pub struct BoundedMember {
 }
 
 impl ClassInfo {
+    /// The direct supertypes, with bounded wildcards in their type arguments when asked for.
+    pub fn supers(&self, bounded: bool) -> &[Type] {
+        if bounded && !self.bounded_supers.is_empty() { &self.bounded_supers } else { &self.generic_supers }
+    }
+
     /// The declared type of a field, or the result of a method, with its bounded wildcards kept.
     pub fn bounded_member(&self, name: &str, parameters: Option<&[Type]>) -> Option<&Type> {
         self.bounded_members.iter().find(|member| member.name == name && member.parameters.as_deref() == parameters).map(|member| &member.kind)

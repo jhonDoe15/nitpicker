@@ -187,6 +187,17 @@ describe('duplicates in Java sources', () => {
     ]);
   });
 
+  it('searches a source folder that is the project folder', () => {
+    const files = {
+      'demo/One.java': javaFile('One', '', BODY),
+      'demo/Two.java': javaFile('Two', '', BODY),
+    };
+
+    expect(clones(project(files, { sourceRoots: [''] })).map(({ path: file }) => file)).toEqual([
+      'demo/One.java',
+    ]);
+  });
+
   it('names both files in the message, which tells to exclude either', () => {
     const projectRoot = project({
       'src/main/java/demo/One.java': javaFile('One', '', BODY),

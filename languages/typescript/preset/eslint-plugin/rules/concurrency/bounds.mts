@@ -87,17 +87,21 @@ function isWithin(node: TSESTree.Node, root: TSESTree.Node): boolean {
   return chainOf<TSESTree.Node>(node, (current) => current.parent).includes(root);
 }
 
+function isOpenOptions(argument: TSESTree.Node | undefined): boolean {
+  const options = skipped(argument);
+  return (
+    options === undefined ||
+    (options.type === AST_NODE_TYPES.ObjectExpression &&
+      options.properties.every((property) => property.type === AST_NODE_TYPES.Property) &&
+      !hasProperty(options, 'concurrency'))
+  );
+}
+
 function isUnboundedPMap(moduleRef: Origins['moduleRef'], call: TSESTree.CallExpression): boolean {
   const callee = skipped(call.callee);
   const ref =
     callee.type === AST_NODE_TYPES.Identifier ? moduleRef(callee, callee.name) : undefined;
-  const options = call.arguments[2] === undefined ? undefined : skipped(call.arguments[2]);
-  const open =
-    options === undefined ||
-    (options.type === AST_NODE_TYPES.ObjectExpression &&
-      options.properties.every((property) => property.type === AST_NODE_TYPES.Property) &&
-      !hasProperty(options, 'concurrency'));
-  return ref?.source === 'p-map' && ref.imported === DEFAULT && open;
+  return ref?.source === 'p-map' && ref.imported === DEFAULT && isOpenOptions(call.arguments[2]);
 }
 
 function holderOf(callee: TSESTree.Node): TSESTree.Node {

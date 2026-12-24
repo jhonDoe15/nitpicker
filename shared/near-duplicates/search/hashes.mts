@@ -15,14 +15,17 @@ function mix(hash: number, value: number): number {
 
 function textHash(text: string, seed: number): number {
   return Array.from(text).reduce(
-    (hash, character) => mix(hash, character.codePointAt(0) ?? 0),
+    (hash, character) => mix(hash, Number(character.codePointAt(0))),
     seed,
   );
 }
 
 function combine(start: readonly number[], parts: readonly Hashed[]): number[] {
   return start.map((seed, lane) =>
-    parts.reduce((hash, part) => mix(mix(hash, part.hashes[lane] ?? 0), STEPS[lane] ?? 0), seed),
+    parts.reduce(
+      (hash, part) => mix(mix(hash, Number(part.hashes[lane])), Number(STEPS[lane])),
+      seed,
+    ),
   );
 }
 

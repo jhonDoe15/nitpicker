@@ -42,6 +42,13 @@ const FALSY_LITERALS: readonly (readonly [string | number | boolean, string])[] 
   [false, BOOLEAN_CLASS],
 ];
 
+function literalFalsyClass(part: TypeScript.Type): string | undefined {
+  if (part.isStringLiteral()) {
+    return part.value === '' ? STRING_CLASS : undefined;
+  }
+  return part.isNumberLiteral() && part.value === 0 ? NUMBER_CLASS : undefined;
+}
+
 function falsyClassOf(part: TypeScript.Type): string | undefined {
   const { flags } = part;
   const wide = WIDE_CLASSES.find(([flag]) => flags & flag);
@@ -51,10 +58,7 @@ function falsyClassOf(part: TypeScript.Type): string | undefined {
   if (flags & ts.TypeFlags.BooleanLiteral && 'intrinsicName' in part) {
     return part.intrinsicName === 'false' ? BOOLEAN_CLASS : undefined;
   }
-  if (part.isStringLiteral()) {
-    return part.value === '' ? STRING_CLASS : undefined;
-  }
-  return part.isNumberLiteral() && part.value === 0 ? NUMBER_CLASS : undefined;
+  return literalFalsyClass(part);
 }
 
 function falsyClasses(type: TypeScript.Type): Set<string> {
@@ -64,17 +68,21 @@ function falsyClasses(type: TypeScript.Type): Set<string> {
   return nullable ? classes : new Set<string>();
 }
 
+function isEmptyTemplate(node: TSESTree.Node): boolean {
+  return (
+    node.type === AST_NODE_TYPES.TemplateLiteral &&
+    node.quasis.length === 1 &&
+    node.quasis[0]?.value.cooked === ''
+  );
+}
+
 function literalClass(node: TSESTree.Node): string | undefined {
   if (node.type === AST_NODE_TYPES.Literal) {
     return 'bigint' in node && node.bigint === '0'
       ? 'bigint'
       : FALSY_LITERALS.find(([value]) => value === node.value)?.[1];
   }
-  return node.type === AST_NODE_TYPES.TemplateLiteral &&
-    node.quasis.length === 1 &&
-    node.quasis[0]?.value.cooked === ''
-    ? STRING_CLASS
-    : undefined;
+  return isEmptyTemplate(node) ? STRING_CLASS : undefined;
 }
 
 function isAbsentValue(node: TSESTree.Node): boolean {
@@ -155,34 +163,47 @@ function reportParameter({ context, sourceCode }: Scope, identifier: TSESTree.No
 
 type Defaulted = { readonly identifiers: TSESTree.Node[]; readonly fallback: TSESTree.Node };
 
+type Candidate = {
+  readonly report: TSESTree.Node;
+  readonly identifier: TSESTree.Node;
+  readonly fallback: TSESTree.Node;
+  readonly operands: number;
+};
+
+function onlyOf(classes: ReadonlySet<string>, name: string | undefined): boolean {
+  return classes.size === 1 && name !== undefined && classes.has(name);
+}
+
+function discardsValue(scope: Scope, candidate: Candidate): boolean {
+  const { report, identifier, fallback, operands } = candidate;
+  const classes = falsyClasses(scope.services.getTypeAtLocation(identifier));
+  const member = isMemberRead(identifier);
+  if (isAbsentValue(fallback) && !(member && onlyOf(classes, BOOLEAN_CLASS))) {
+    return false;
+  }
+  const use = { member: identifier, fallback, classes, operands };
+  const intentional = member ? isIntentionalMemberDefault(use) : isIntentionalTextDefault(use);
+  return (
+    !intentional &&
+    classes.size > 0 &&
+    !onlyOf(classes, literalClass(fallback)) &&
+    !isCondition(report)
+  );
+}
+
 function checkDefault(
   scope: Scope,
   report: TSESTree.Node,
   { identifiers, fallback }: Defaulted,
 ): void {
-  const clearsValue = isAbsentValue(fallback);
-  const finalClass = literalClass(fallback);
   const parameters = identifiers.filter((identifier) =>
     identifier.type === AST_NODE_TYPES.Identifier
       ? isParameter(scope.sourceCode, identifier)
       : isMemberRead(identifier),
   );
+  const operands = identifiers.length;
   for (const identifier of parameters) {
-    const classes = falsyClasses(scope.services.getTypeAtLocation(identifier));
-    if (
-      clearsValue &&
-      !(isMemberRead(identifier) && classes.size === 1 && classes.has(BOOLEAN_CLASS))
-    ) {
-      continue;
-    }
-    const use = { member: identifier, fallback, classes, operands: identifiers.length };
-    if (
-      isMemberRead(identifier) ? isIntentionalMemberDefault(use) : isIntentionalTextDefault(use)
-    ) {
-      continue;
-    }
-    const equal = classes.size === 1 && finalClass !== undefined && classes.has(finalClass);
-    if (classes.size > 0 && !equal && !isCondition(report)) {
+    if (discardsValue(scope, { report, identifier, fallback, operands })) {
       reportParameter(scope, identifier);
     }
   }
@@ -216,8 +237,7 @@ export const rule: TSESLint.RuleModule<MessageIds, [], Docs> = {
       LogicalExpression(node: TSESTree.LogicalExpression) {
         if (node.operator === '||' && isOuterChain(node)) {
           const operands = orderedOperandsOf(node, '||');
-          const fallback = operands.at(-1);
-          if (fallback !== undefined) {
+          for (const fallback of operands.slice(-1)) {
             checkDefault(scope, node, { identifiers: operands.slice(0, -1), fallback });
           }
         }

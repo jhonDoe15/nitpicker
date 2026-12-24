@@ -8,6 +8,7 @@ import { depthFirst, nodeChildren } from '../typed/node-views.mts';
 import { unwrapped } from '../typed/syntax-views.mts';
 import { endsWithBoundary, startsWithBoundary } from './boundaries.mts';
 import { isDirectoryName, isHostName, isLocationName, isPrefixName, nameText } from './names.mts';
+import { chainEnd } from '../../../../../../shared/traversal.mts';
 
 type MessageId = 'prefix' | 'suffix' | 'origin';
 type Node = TSESTree.Node;
@@ -34,14 +35,9 @@ function climbs(parent: Node | undefined, current: Node): parent is Node {
 }
 
 function conditionRoot(node: Node): Node {
-  const chain = [node];
-  for (const current of chain) {
-    const { parent } = current;
-    if (climbs(parent, current)) {
-      chain.push(parent);
-    }
-  }
-  return chain.at(-1) ?? node;
+  return chainEnd(node, (current) =>
+    climbs(current.parent, current) ? current.parent : undefined,
+  );
 }
 
 function sameText(context: SourceContext, left: Node, right: Node): boolean {
@@ -115,7 +111,10 @@ function leadingText(context: SourceContext, node: Node): string | undefined {
   for (const item of pending) {
     const resolved = resolveConstant(context, item);
     if (resolved.type === AST_NODE_TYPES.TemplateLiteral) {
-      return resolved.quasis[0]?.value.cooked ?? undefined;
+      return resolved.quasis
+        .slice(0, 1)
+        .map((quasi) => String(quasi.value.cooked))
+        .join('');
     }
     if (resolved.type !== AST_NODE_TYPES.BinaryExpression || resolved.operator !== '+') {
       return undefined;
@@ -129,6 +128,15 @@ function leadingText(context: SourceContext, node: Node): string | undefined {
   return undefined;
 }
 
+function isBuiltPath(context: SourceContext, receiver: Node, arg: Node): boolean {
+  const built = leadingText(context, arg);
+  return built !== undefined && PATH_SHAPED.test(built) && isLocationName(receiver);
+}
+
+function namesDirectory(receiver: Node, arg: Node): boolean {
+  return isDirectoryName(arg) || (isPrefixName(arg) && isDirectoryName(receiver));
+}
+
 function startsWithMessage(
   context: SourceContext,
   receiver: Node,
@@ -136,17 +144,10 @@ function startsWithMessage(
 ): MessageId | undefined {
   const literal = literalOf(context, arg);
   if (literal !== undefined) {
-    if (ORIGIN_ONLY.test(literal)) {
-      return 'origin';
-    }
-    return undefined;
+    return ORIGIN_ONLY.test(literal) ? 'origin' : undefined;
   }
-  const built = leadingText(context, arg);
-  if (built !== undefined && PATH_SHAPED.test(built) && isLocationName(receiver)) {
-    return endsWithBoundary(context, arg) ? undefined : 'prefix';
-  }
-  const named = isDirectoryName(arg) || (isPrefixName(arg) && isDirectoryName(receiver));
-  return named && !endsWithBoundary(context, arg) ? 'prefix' : undefined;
+  const isPath = isBuiltPath(context, receiver, arg) || namesDirectory(receiver, arg);
+  return isPath && !endsWithBoundary(context, arg) ? 'prefix' : undefined;
 }
 
 function endsWithMessage(context: SourceContext, receiver: Node, arg: Node): MessageId | undefined {

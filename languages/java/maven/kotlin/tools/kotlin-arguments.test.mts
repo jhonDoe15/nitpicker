@@ -146,6 +146,13 @@ describe('formatter and metrics arguments', () => {
     ]);
   });
 
+  it('hands ktlint a relative glob for a Kotlin root that is the module folder', () => {
+    const { basedir, kotlin } = module;
+    const flat = { basedir, kotlin: { ...kotlin, sourceRoots: [basedir], testSourceRoots: [] } };
+
+    expect(ktlintArguments({ module: flat, report: 'r.sarif' }).at(-1)).toBe('**/*.kt');
+  });
+
   it('hands ktlint the defaults file of the followed conventions before the globs', () => {
     expect(
       ktlintArguments({ module, report: 'r.sarif', defaultsFile: '/tmp/defaults.editorconfig' }),

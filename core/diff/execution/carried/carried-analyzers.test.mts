@@ -11,6 +11,7 @@ type Scheduled = {
   readonly reports?: unknown[];
   readonly errors?: unknown[];
   readonly skipped?: unknown[];
+  readonly timings?: unknown[];
 };
 
 function finding(tool: string, rule: string) {
@@ -129,6 +130,32 @@ describe('analyzers carried by another analyzer', () => {
       ['errors', 'no version'],
     ]);
     expect([...result.reports.keys()]).toEqual(['lint']);
+  });
+  it('reports no second failure for a carried analyzer that already has one', async () => {
+    const broken = analyzer('errors', {
+      carriedBy: 'lint',
+      resolveVersion: () => {
+        throw new Error('no version');
+      },
+    });
+
+    const { result } = await run([carrier(), broken], {
+      errors: [{ name: 'lint', message: 'crashed' }],
+    });
+
+    expect(result.toolErrors.map(({ tool, message }) => [tool, message])).toEqual([
+      ['errors', 'no version'],
+      ['lint', 'crashed'],
+    ]);
+  });
+
+  it('drops a report that is not one and a time that is not a number', async () => {
+    const { result } = await run([analyzer('lint')], {
+      reports: [['lint', { findings: 'none' }]],
+      timings: [{ name: 'lint', elapsedMs: 'soon' }],
+    });
+
+    expect([[...result.reports], [...result.timings]]).toEqual([[], [['lint', undefined]]]);
   });
 });
 

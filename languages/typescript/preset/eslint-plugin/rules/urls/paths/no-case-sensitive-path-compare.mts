@@ -22,6 +22,15 @@ function sameSource(sourceCode: SourceCode, first: Operand, second: Operand): bo
   );
 }
 
+function isWorthFolding(first: Operand, second: Operand): boolean {
+  return (
+    (first.strong || second.strong) &&
+    (first.kind !== 'path' || first.foreign || second.foreign) &&
+    !first.folded &&
+    !second.folded
+  );
+}
+
 function mismatch(
   sourceCode: SourceCode,
   left: TSESTree.Node,
@@ -33,10 +42,7 @@ function mismatch(
     first === undefined ||
     second === undefined ||
     first.kind !== second.kind ||
-    first.folded ||
-    second.folded ||
-    !(first.strong || second.strong) ||
-    (first.kind === 'path' && !(first.foreign || second.foreign)) ||
+    !isWorthFolding(first, second) ||
     sameSource(sourceCode, first, second)
   ) {
     return undefined;
@@ -85,7 +91,7 @@ export const rule: TSESLint.RuleModule<MessageId> = {
         const [argument] = node.arguments;
         if (
           callee.type === AST_NODE_TYPES.MemberExpression &&
-          CONTAINMENT.has(nameOf(callee.property) ?? '') &&
+          CONTAINMENT.has(String(nameOf(callee.property))) &&
           argument !== undefined &&
           argument.type !== AST_NODE_TYPES.SpreadElement
         ) {

@@ -41,22 +41,23 @@ export function isStringLike(type: TypeScript.Type): boolean {
   return unionMembers(type).every((member) => (member.flags & ts.TypeFlags.StringLike) !== 0);
 }
 
+function isPrintable(text: string): boolean {
+  return (
+    !text.includes('import(') &&
+    !text.includes('typeof ') &&
+    text.length <= MAX_TEXT &&
+    !/\b(?:any|unknown|never)\b/u.test(text)
+  );
+}
+
 export function printedType(
   context: Context,
   site: TSESTree.Node,
   type: TypeScript.Type,
 ): string | undefined {
   const services = typeServices(context);
-  if (services === undefined) {
-    return undefined;
-  }
-  const checker = services.program.getTypeChecker();
-  const text = checker.typeToString(
-    type,
-    services.esTreeNodeToTSNodeMap.get(site),
-    ts.TypeFormatFlags.NoTruncation,
-  );
-  const printable =
-    !text.includes('import(') && !text.includes('typeof ') && text.length <= MAX_TEXT;
-  return printable && !/\b(?:any|unknown|never)\b/u.test(text) ? text : undefined;
+  const text = services?.program
+    .getTypeChecker()
+    .typeToString(type, services.esTreeNodeToTSNodeMap.get(site), ts.TypeFormatFlags.NoTruncation);
+  return text !== undefined && isPrintable(text) ? text : undefined;
 }

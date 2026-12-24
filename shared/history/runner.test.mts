@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { fixtureGit } from '../../core/diff/git/test-support/git-repository.mts';
 import { useHistoryRepositories } from '../../core/diff/git/test-support/history-repository.mts';
 import { configurationFiles } from '../hygiene/analyzers.mts';
@@ -111,6 +111,19 @@ describe('the history configuration hash', () => {
 });
 
 describe('runHistoryCheck', () => {
+  it('reads the current directory when no project root is given', () => {
+    const current = vi.spyOn(process, 'cwd').mockReturnValue(roots.full);
+    const run = (given: { projectRoot?: string }) =>
+      runHistoryCheck({
+        check: 'change-history',
+        ...given,
+        policy: { history: { coChange: true } },
+      }).map(({ identity }) => identity);
+
+    expect(run({})).toEqual(['src/billing|src/invoicing']);
+    current.mockRestore();
+  });
+
   it('rejects a check it does not know', () => {
     expect(() => runHistoryCheck({ check: 'nope', projectRoot: '/' })).toThrow(
       new Error('Unknown history check: nope'),

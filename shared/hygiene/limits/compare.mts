@@ -64,7 +64,7 @@ export function analyse(
     explicitBounds: combineBounds(explicit.map((fact) => fact.bounds)),
     limiting: smallestBy(
       effective.filter((fact) => fact.bounds.max !== undefined),
-      (fact) => fact.bounds.max ?? Number.POSITIVE_INFINITY,
+      (fact) => Number(fact.bounds.max),
     ),
     bound: boundIn(
       bound,

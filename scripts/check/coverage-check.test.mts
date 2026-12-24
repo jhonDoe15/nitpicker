@@ -1,0 +1,162 @@
+import { execFileSync } from 'node:child_process';
+import { existsSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { temporaryProjectMaker } from '../../core/test-support/temporary-roots.mts';
+import { checkoutEffects, coverageCheckExitCode } from './coverage-check.mts';
+
+const project = temporaryProjectMaker('coverage-check-');
+const GIT_TIMEOUT_MS = 10_000;
+
+function recorded(changed: readonly string[], outcomes: readonly boolean[] = [true, true]) {
+  const write = vi.fn<(text: string) => void>();
+  const runs: { args: readonly string[]; results: string | undefined }[] = [];
+  const clear = vi.fn<(folder: string) => void>();
+  return {
+    clear,
+    runs,
+    write,
+    effects: {
+      changed: () => changed,
+      filesIn: () => ['one.mts', 'one.test.mts'],
+      clear,
+      passes: (args: readonly string[], environment: NodeJS.ProcessEnv) => {
+        runs.push({ args, results: environment['NITPICKER_TEST_RESULTS'] });
+        return outcomes[runs.length - 1] ?? false;
+      },
+      stderr: { write },
+    },
+  };
+}
+
+function filters(args: readonly string[] | undefined): readonly string[] {
+  return (args ?? []).slice(4, args?.indexOf('--passWithNoTests'));
+}
+
+describe('the coverage check', () => {
+  it('runs the tests beside each changed source, then judges their coverage', () => {
+    const { effects, runs, clear } = recorded([
+      'core/a/one.mts',
+      'shared/b/two.test.mts',
+      'README.md',
+    ]);
+
+    expect(coverageCheckExitCode([], {}, effects)).toBe(0);
+    expect(filters(runs[0]?.args)).toEqual(['core/a/one.test.mts', 'shared/b/two.test.mts']);
+    expect(runs[0]?.args.filter((arg) => arg.startsWith('--coverage.include='))).toEqual([
+      '--coverage.include=core/a/one.mts',
+    ]);
+    expect(clear).toHaveBeenCalledExactlyOnceWith('reports/coverage-check');
+    expect(runs[0]?.args.slice(-5)).toEqual([
+      '--coverage.reporter=json',
+      '--coverage.reportsDirectory=reports/coverage-check/results',
+      '--reporter=default',
+      '--reporter=json',
+      '--outputFile.json=reports/coverage-check/results/test-report.json',
+    ]);
+    expect(runs[1]).toEqual({
+      args: [
+        'core/cli.mts',
+        '--base',
+        'origin/integration',
+        '--analyzer',
+        'coverage',
+        '--analyzer',
+        'crap',
+        '--output',
+        'reports/coverage-check/report',
+      ],
+      results: 'reports/coverage-check/results',
+    });
+  });
+
+  it('runs no test file outside the change when nothing is beside a source', () => {
+    const { effects, runs } = recorded(['core/a/one.mts']);
+
+    coverageCheckExitCode([], {}, { ...effects, filesIn: () => ['one.mts'] });
+
+    expect(filters(runs[0]?.args)).toEqual(['core/a/one.mts']);
+  });
+
+  it.each([
+    [['docs/a.md']],
+    [['core/a/fixtures/x.mts']],
+    [['core/a/types.d.mts']],
+    [['engine/src/lib.rs']],
+  ])('says that nothing was checked for %o', (changed) => {
+    const { effects, runs, write } = recorded(changed);
+
+    expect(coverageCheckExitCode([], {}, effects)).toBe(0);
+    expect(runs).toEqual([]);
+    expect(write).toHaveBeenCalledExactlyOnceWith(
+      'coverage check: no TypeScript or JavaScript code changed, nothing was checked\n',
+    );
+  });
+
+  it.each([
+    [true, 0, 'coverage check: only tests changed, they passed and no coverage was judged\n'],
+    [false, 1, 'coverage check failed: the tests did not pass\n'],
+  ])('runs changed tests when no source changed, passing: %o', (passed, exitCode, message) => {
+    const { effects, runs, write } = recorded(['core/a/one.test.mts'], [passed]);
+
+    expect(coverageCheckExitCode([], {}, effects)).toBe(exitCode);
+    expect(runs.map(({ args }) => args.slice(4))).toEqual([
+      ['core/a/one.test.mts', '--passWithNoTests'],
+    ]);
+    expect(write).toHaveBeenCalledExactlyOnceWith(message);
+  });
+
+  it('runs the test files named after the base too', () => {
+    const { effects, runs } = recorded(['core/a/one.mts']);
+
+    coverageCheckExitCode(['main', 'core/far.test.mts'], {}, effects);
+
+    expect(filters(runs[0]?.args)).toEqual(['core/a/one.test.mts', 'core/far.test.mts']);
+  });
+
+  it.each([
+    [[false], 'coverage check failed: the tests did not pass\n'],
+    [
+      [true, false],
+      'coverage check failed: add tests beside the reported code, or name the test files that reach it\n',
+    ],
+  ])('fails when a step fails: %o', (outcomes, message) => {
+    const { effects, write } = recorded(['core/a/one.mts'], outcomes);
+
+    expect(coverageCheckExitCode(['main'], {}, effects)).toBe(1);
+    expect(write).toHaveBeenCalledExactlyOnceWith(message);
+  });
+});
+
+describe('the coverage check on a checkout', () => {
+  let root: string;
+
+  beforeAll(() => {
+    root = project({ 'core/kept.mts': 'one', 'core/gone.mts': 'two' });
+    git('init', '-q');
+    git('add', '.');
+    git('commit', '-qm', 'base');
+    writeFileSync(path.join(root, 'core/kept.mts'), 'changed');
+    writeFileSync(path.join(root, 'core/new.mts'), 'new');
+    git('rm', '-q', 'core/gone.mts');
+  });
+
+  function git(...args: string[]): void {
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], {
+      cwd: root,
+      env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
+      timeout: GIT_TIMEOUT_MS,
+    });
+  }
+
+  it('lists what differs from the base and runs commands there', () => {
+    const effects = checkoutEffects(root, process.stderr);
+
+    expect(effects.changed('HEAD')).toEqual(['core/kept.mts', 'core/new.mts']);
+    expect(effects.filesIn('core')).toEqual(['kept.mts', 'new.mts']);
+    expect(effects.passes(['-e', 'process.exit(0)'], process.env)).toBe(true);
+    expect(effects.passes(['-e', 'process.exit(1)'], process.env)).toBe(false);
+    effects.clear('core');
+    expect(existsSync(path.join(root, 'core'))).toBe(false);
+  });
+});

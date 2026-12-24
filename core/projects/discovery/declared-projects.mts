@@ -3,10 +3,13 @@ import { globMatcher as untypedGlobMatcher } from '../../../shared/paths/glob.mt
 import { textOf } from '../../../shared/values/readers.mts';
 import type { DeclaredEntry } from '../../configuration/layers/settings.mts';
 import type { ProjectEntry } from '../project-types.mts';
+import { CARGO_MANIFEST } from './cargo/cargo-manifest.mts';
+import { CARGO_ORIGIN } from './cargo/cargo-workspace.mts';
 import { JVM_MARKERS, isBuildModule } from './jvm-builds.mts';
 import { PYTHON_MARKERS } from './python-projects.mts';
 import { directoriesWith, isInside, outermost, statInside } from './repository-files.mts';
 import { detectProjects } from './detect.mts';
+import { present } from '../../../shared/near-duplicates/tree/nodes.mts';
 
 type Matcher = { test(path: string): boolean };
 const globMatcher: (glob: string) => Matcher = untypedGlobMatcher;
@@ -17,8 +20,15 @@ const DECLARING_FILES = new Map<string, string>([
   ['pnpm-workspace.yaml', 'pnpm-workspace.yaml'],
   ['package.json workspaces', 'package.json'],
   ['uv workspace', 'pyproject.toml'],
+  [CARGO_ORIGIN, CARGO_MANIFEST],
 ]);
-const OWN_MARKERS = ['package.json', 'project.json', ...PYTHON_MARKERS, CONFIG_FILE_NAME];
+const OWN_MARKERS = [
+  'package.json',
+  'project.json',
+  ...PYTHON_MARKERS,
+  CARGO_MANIFEST,
+  CONFIG_FILE_NAME,
+];
 export const PROJECT_FILES = [...JVM_MARKERS, ...OWN_MARKERS];
 
 type Files = { readonly root: string; readonly files: readonly string[] };
@@ -74,7 +84,7 @@ function expand(
   if (matches.length === 0) {
     throw configError(
       `"projects" entry ${entry.path} matches no folder with a package.json, Nx project.json, Python project file, ` +
-        `build file or ${CONFIG_FILE_NAME} that is not a module of another Gradle or Maven build`,
+        `Cargo.toml, build file or ${CONFIG_FILE_NAME} that is not a module of another Gradle or Maven build`,
     );
   }
   return matches.map((directory) => ({ ...entry, path: directory }));
@@ -104,6 +114,7 @@ function workspaceMembersOf(entry: DeclaredEntry, { root, files }: Files): Proje
     path: member.path === '.' ? entry.path : `${entry.path}/${member.path}`,
     origin: `${entry.path}/${textOf(declaring)}`,
     workspace: entry.path,
+    ...(member.detectedPreset === undefined ? {} : { detectedPreset: member.detectedPreset }),
   }));
 }
 
@@ -118,7 +129,7 @@ function isRepeat(entry: ProjectEntry, kept: readonly ProjectEntry[]): boolean {
 function withIdentities(entries: readonly ProjectEntry[]): ProjectEntry[] {
   const byPath = Map.groupBy(entries, (entry) => entry.path);
   return entries.map((entry) => {
-    const sharers = byPath.get(entry.path) ?? [];
+    const sharers = present(byPath.get(entry.path));
     if (sharers.length === 1) {
       return entry;
     }

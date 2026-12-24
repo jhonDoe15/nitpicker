@@ -72,7 +72,7 @@ const MIN_SPECIFIC_CHARACTERS = 3;
 const MAX_MESSAGE_LENGTH = 300;
 
 function lastSegment(match: string): string {
-  const name = match.split(/[\\/]/u).at(-1) ?? '';
+  const name = match.slice(match.search(/[^\\/]*$/u));
   return TEMPORARY_DIRECTORY_PATTERN.test(match) && RANDOM_SUFFIX_NAME_PATTERN.test(name)
     ? '<id>'
     : name;

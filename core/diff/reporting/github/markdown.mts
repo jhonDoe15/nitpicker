@@ -3,6 +3,7 @@ import { pluralize as nounFor } from '../summary.mts';
 import { ROUTE_SENTENCE } from '../../../../shared/messages/exception-sentence.mts';
 import type { ReportEntry } from '../../../../shared/values/findings.mts';
 import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
+import { present } from '../../../../shared/near-duplicates/tree/nodes.mts';
 
 export type LinkContext = {
   readonly linkBase: string | undefined;
@@ -67,7 +68,7 @@ export function truncated(text: string, limit: number): string {
   if (text.length <= limit) {
     return text;
   }
-  const splitsPair = (text.codePointAt(limit - 1) ?? 0) > LAST_SINGLE_UNIT_CODE_POINT;
+  const splitsPair = present(text.codePointAt(limit - 1)) > LAST_SINGLE_UNIT_CODE_POINT;
   return `${text.slice(0, splitsPair ? limit - 1 : limit)}...`;
 }
 

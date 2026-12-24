@@ -9,6 +9,8 @@ import type { DoctorCheck } from './doctor-types.mts';
 
 export type Found = Omit<DoctorCheck, 'name' | 'override'>;
 
+const PROBLEM = 'problem';
+
 export function ok(found: string): Found {
   return { status: 'ok', found };
 }
@@ -17,7 +19,7 @@ export function checked(name: string, override: string | undefined, run: () => F
   try {
     return { name, override, ...run() };
   } catch (error) {
-    return { name, override, status: 'problem', found: textOf(describeError(error)) };
+    return { name, override, status: PROBLEM, found: textOf(describeError(error)) };
   }
 }
 
@@ -27,9 +29,7 @@ export function whenStarts(
   args: readonly string[] = ['--version'],
 ): Found {
   const probe = probeBinary(file, args);
-  return probe.usable
-    ? found
-    : { status: 'problem', found: `${file} cannot start: ${probe.reason}` };
+  return probe.usable ? found : { status: PROBLEM, found: `${file} cannot start: ${probe.reason}` };
 }
 
 export type Detected = { readonly version: string | undefined; readonly at: string };
@@ -43,7 +43,7 @@ export function versionFound(id: SupportId, { version, at }: Detected): Found {
   }
   const { floor, below, effect } = SUPPORT[id];
   return {
-    status: below === 'refused' ? 'problem' : 'skipped',
+    status: below === 'refused' ? PROBLEM : 'skipped',
     found: `${version} (${at}); nitpicker needs ${floor} or newer, so ${effect}`,
   };
 }
@@ -51,14 +51,14 @@ export function versionFound(id: SupportId, { version, at }: Detected): Found {
 type VersionCommand = {
   readonly args: readonly string[];
   readonly pattern: RegExp;
-  readonly shell?: boolean | undefined;
+  readonly shell: boolean;
   readonly cwd?: string | undefined;
   readonly environment?: NodeJS.ProcessEnv | undefined;
 };
 
 export function reportedVersion(
   file: string,
-  { args, pattern, shell = false, cwd, environment }: VersionCommand,
+  { args, pattern, shell, cwd, environment }: VersionCommand,
 ): string | undefined {
   const { error, status, stdout, stderr } = spawnSync(file, [...args], {
     shell,

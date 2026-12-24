@@ -50,6 +50,20 @@ tester.run('no-raw-http-value', rule, {
     "headers.set('Content-Type', 'text/plain');",
     "function f(value: string) { return value === 'application/json'; }",
     "const mode = headers.get(name); if (mode === 'Fast') { run(); }",
+    "class A { #has(value) {} f() { this.#has(headers.get('content-type')); } }",
+    "class A { #includes(value) {} f() { this.#includes('A'); } }",
+    "if (/^\\d+$/.test(headers.get('content-type'))) { run(); }",
+    "switch (headers.get('accept')) { case '*/*': run(); }",
+    "class A { #id; f() { return this.#id.get('content-type') === 'text/html'; } }",
+    "if (readType() === 'text/html') { run(); }",
+    "if (bag['get']('content-type') === 'text/html') { run(); }",
+    "if (factory()() === 'text/html') { run(); }",
+    "class A { #read() {} f() { return this.#read() === 'text/html'; } }",
+    "if ((headers.get('content-type') && other) === 'text/plain') { run(); }",
+    "if (getBag().get('content-type') === 'text/html') { run(); }",
+    "if (getRequest().header('accept') === 'text/html') { run(); }",
+    "if (getRequest().get('accept') === 'text/html') { run(); }",
+    "if (getTarget().protocol === 'HTTPS:') { run(); }",
   ].map((code) => ({ filename, code })),
   invalid: (
     [
@@ -144,6 +158,10 @@ tester.run('no-raw-http-value', rule, {
         "const headers = request.headers; if ('Accept' in headers) { run(); }",
         { messageId: 'nameCase' },
       ],
+      [
+        "if (new Headers(init).get('content-type') === 'text/html') { run(); }",
+        valueCase('content-type'),
+      ],
       ["if (name.startsWith('__Host-')) { run(); }", { messageId: 'cookiePrefix' }],
       ['if (/^__Secure-/.test(name)) { run(); }', { messageId: 'cookiePrefix' }],
       [
@@ -178,11 +196,19 @@ typedTester.run('no-raw-http-value with types', rule, {
     typed("export const f = (u: URL) => u.protocol === 'https:';"),
     typed("export const f = (h: Headers) => h.get('content-type')?.toLowerCase() === 'text/html';"),
     typed("export const f = (m: Map<string, string>) => m.get('content-type') === 'text/html';"),
+    typed(
+      "export const f = (h: Map<string, string> | string[]) => (h as never as string).get('content-type') === 'text/html';",
+    ),
+    typed("export const f = (x: string | Map<string, string>) => x.get('content-type') === 'a/b';"),
   ],
   invalid: [
     typed("export const f = (h: Headers) => h.get('content-type') === 'text/html';", [
       valueCase('content-type'),
     ]),
+    typed(
+      "export const f = (h: Headers | string) => (h as Headers | { get(n: string): string }).get('content-type') === 'text/html';",
+      [valueCase('content-type')],
+    ),
     typed("export const f = (x: Request) => x.headers.get('accept')?.startsWith('text/');", [
       valueCase('accept'),
     ]),

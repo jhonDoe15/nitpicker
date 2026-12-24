@@ -5,7 +5,7 @@ import { compiledProgram } from '../programs/helper-programs.mts';
 import { toolCommand } from '../../builds/tools/tool-commands.mts';
 import { callUntyped } from '../../adapters/typed/java-values.mts';
 import { fieldOf, fieldsOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
-import { handWrittenRoots } from '../generated/generated-roots.mts';
+import { lintedRoots } from '../generated/walked-roots.mts';
 import { mavenModuleOf } from '../typed/maven-values.mts';
 import { cpdSteps, environmentOf } from '../../builds/cpd/cpd-engine.mts';
 import { runSteps, type EngineSteps } from '../../../../shared/engine/module/engine-steps.mts';
@@ -62,7 +62,7 @@ function removeStale(files: readonly string[]): void {
 
 function cpdDirectories(options: CpdOptions): string[] {
   const module = mavenModuleOf(options['module']);
-  return handWrittenRoots(
+  return lintedRoots(
     module,
     [...textsOf(module['sourceRoots']), ...textsOf(module['testSourceRoots'])],
     options['configs'],

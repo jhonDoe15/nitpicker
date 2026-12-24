@@ -115,11 +115,31 @@ public final class Usage {
     String member = select.getIdentifier().toString();
     Tree parent = path.getParentPath().getLeaf();
     if (!(parent instanceof MethodInvocationTree call && call.getMethodSelect() == select)) {
-      return new Member(member, isStored(type, member));
+      return new Member(member, holdsState(type, member, path));
     }
     MethodInfo target = typer.calls.resolve(parent, ctx).target();
     String stored = target == null ? null : returnedField(target);
-    return stored == null ? new Member(member, false) : new Member(stored, true);
+    return stored == null
+        ? new Member(member, false)
+        : new Member(stored, holdsState(target.owner, stored, path.getParentPath()));
+  }
+
+  private boolean holdsState(TypeInfo type, String name, TreePath read) {
+    FieldInfo field = typer.lookup.field(type, name);
+    boolean stored = field != null && !field.isStatic;
+    return stored && !(asksObject(read) && typer.isCollaborator(field));
+  }
+
+  private static boolean asksObject(TreePath read) {
+    TreePath value = read;
+    while (value.getParentPath().getLeaf() instanceof ParenthesizedTree) {
+      value = value.getParentPath();
+    }
+    TreePath parent = value.getParentPath();
+    return parent.getLeaf() instanceof MemberSelectTree select
+        && parent.getParentPath().getLeaf() instanceof MethodInvocationTree call
+        && call.getMethodSelect() == select
+        && !select.getIdentifier().contentEquals("equals");
   }
 
   private String returnedField(MethodInfo method) {

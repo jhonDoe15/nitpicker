@@ -56,7 +56,7 @@ What changes the findings of a run is a flag that every command takes (`src/engi
 `nitpicker-engine --help`): `--xpath-rules`, `--suppress-marker`, `--jdk`, `--slow-files`, `--nullaway-packages`, `--checkreturnvalue-packages`,
 `--errorprone-may-report`, `--errorprone-quiet-generated`, `--errorprone-context-roots`,
 `--errorprone-audit-classes`, `--spotbugs-context-roots`, `--spotbugs-audit-classes`, `--spotbugs-low-priority`, `--spotbugs-exact`,
-`--main-roots`, `--deeply-nested-max-depth`, `--errorprone-only`, `--spotbugs-only` and `--xpath-only`. Path lists are split like a class path (`:`, `;` on Windows); a flag given twice
+`--main-roots`, `--main-classpath`, `--deeply-nested-max-depth`, `--errorprone-only`, `--spotbugs-only` and `--xpath-only`. Path lists are split like a class path (`:`, `;` on Windows); a flag given twice
 adds to the list. Debug and tracing switches go under one flag, `--debug <name>[=<value>],...` (`trace`,
 `xpath-stats`, `slow-xpath`, `resolver`, `steps`, `tree-out`, `cpd-tokens`, `errorprone-profile`, `nullness`,
 `custom-stats`, `test-panic` and more; a part that names no switch belongs to the value before it).
@@ -64,7 +64,7 @@ adds to the list. Debug and tracing switches go under one flag, `--debug <name>[
 The settings that differ between the source sets of one build are values of the request, not of the process
 (`src/engine/request/`, `PER_REQUEST`): `--errorprone-only`, `--errorprone-may-report`, `--errorprone-context-roots`,
 `--errorprone-audit-classes`, `--spotbugs-only`, `--spotbugs-context-roots`, `--spotbugs-audit-classes`,
-`--xpath-only`, `--main-roots`, `--checkreturnvalue-packages`, `--nullaway-packages`,
+`--xpath-only`, `--main-roots`, `--main-classpath`, `--checkreturnvalue-packages`, `--nullaway-packages`,
 `--errorprone-quiet-generated`, `--xpath-rules` and `--suppress-marker` (parsed rule files are kept by path, and read
 again when their length or modification time changes), with the group members `--rules` names and the
 custom Java rules (`--custom-rules-root` is an argument of the call, not a setting). The command line fills them from the same flags; they travel in `Options::request` and the
@@ -531,8 +531,8 @@ as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the repor
   test sources (files outside `--main-roots`) and prints as `pmd/ReflectionOnPrivateMemberInTest`.
   `UnawaitedAsyncVerificationInTest` runs the same way and reads the main sources for how they call what a
   `@SpringBootTest` class verifies.
-- Eight engine rules with no PMD counterpart run in the same engine call when the plan lists the module's main
-  source folders (`mainSources`): `--rules _XPath,ReflectionOnPrivateMemberInTest,UnawaitedAsyncVerificationInTest,ThreadLocalNeverRemoved,BypassedCollaborator,HttpClientWithoutBootBuilder,SelfBuiltClient,HandBuiltBean,SpringSecurityShadowedMatcher,ConfigurationPropertiesNotValidated,NestedConstraintsNotCascaded,...` and `--main-roots`.
+- Ten engine rules with no PMD counterpart run in the same engine call when the plan lists the module's main
+  source folders (`mainSources`): `--rules _XPath,ReflectionOnPrivateMemberInTest,UnawaitedAsyncVerificationInTest,ThreadLocalNeverRemoved,BypassedCollaborator,HttpClientWithoutBootBuilder,SelfBuiltClient,HandBuiltBean,SpringSecurityShadowedMatcher,ConfigurationPropertiesNotValidated,NestedConstraintsNotCascaded,ServiceConstraintsNotValidated,ValidationProviderMissing,...` and `--main-roots`.
   Their rows print as `pmd/ThreadLocalNeverRemoved`, `pmd/BypassedCollaborator`,
   `pmd/HttpClientWithoutBootBuilder`,
   `pmd/SelfBuiltClient`, `pmd/HandBuiltBean`, `pmd/SpringSecurityShadowedMatcher` and
@@ -546,7 +546,11 @@ as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the repor
   container. `SpringSecurityShadowedMatcher` reports an authorization rule that an earlier rule of the same chain
   shadows. `ConfigurationPropertiesNotValidated` reports constraints on configuration properties that are never
   checked. `NestedConstraintsNotCascaded` reads every main file and reports a nested object or list that validation
-  never goes into. When the engine does not run,
+  never goes into. `ServiceConstraintsNotValidated` prints as `pmd/ServiceConstraintsNotValidated` and reports constraints
+  on the parameters of a bean that is not `@Validated`.
+  `ValidationProviderMissing` (`pmd/ValidationProviderMissing`) reports a Spring Boot application whose
+  class path (`--main-classpath`, the module's compile and runtime class path, which the plan gives as
+  `mainClasspath`) has no Bean Validation provider. When the engine does not run,
   none of them runs: PMD has no
   implementation of them.
 - Vouched rules: an entry of the rule list may carry `vouch: true`. The engine then answers it only while it stays
@@ -4677,6 +4681,11 @@ still does). `tests/javac_lint.rs` compares it with the warnings each of those j
 `tests/fixtures/javac-lint`, with the JDK of `NITPICKER_JDK_<major>`, `JAVA_HOME_<major>_X64` or `JAVA_HOME` (a
 major with no JDK is skipped, and fails the test under `CI`); `parity/javac/lint.sh` writes
 `tests/expected/javac-lint.json` (javac 21) or `javac-lint-<major>.json` again with the javac of `JAVA_HOME`.
+
+The lint of a source set that uses Lombok is still a real compile (#4517). A test in `tests/javac_lint.rs` lists what
+the engine gets wrong on the `lombok` fixtures: the builder of a `@Builder` method and generated constructors are not
+found, `@lombok.NonNull` is part of the type names Lombok's compile prints, and rows on a `@Getter(lazy = true)` field
+and on a `val` local differ. `parity/javac/lint.sh --lombok lombok.jar` writes `tests/expected/javac-lint-lombok.json`.
 
 - Anonymous and local classes (`Outer$1`, `Outer$1Local`) are numbered per enclosing class and simple name, in
   the order the compiler works through the code: members in source order, and inside a call the receiver, then

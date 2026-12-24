@@ -30,6 +30,7 @@ import { uniqueFindings } from '../reuse/reuse-finding.mts';
 import { siblingCopyEditFindings } from '../reuse/sibling-copy-edits.mts';
 import { nearDuplicateFindings } from '../near-duplicates/near-duplicates.mts';
 import { proveSameLogicWith } from '../../near-duplicates/proof/prove.mts';
+import { present } from '../../near-duplicates/tree/nodes.mts';
 import { decidedConditionFindings } from '../decided/decided-conditions.mts';
 import { resultSlipFindings } from '../slips/slip-findings.mts';
 import { integerSlipFindings } from '../decided/slips/integer-slips.mts';
@@ -95,7 +96,7 @@ const EVALUATORS: Readonly<Record<string, FactEvaluator>> = {
       { ...context, privateFix: optionalText(options.privateCopyFix) },
     ),
   'exported-name-collision': ({ facts, modules, context, options }) =>
-    exportedNameCollisionFindings(modules, facts.imports ?? [], {
+    exportedNameCollisionFindings(modules, present(facts.imports), {
       ...context,
       fixFor: fixForOf(options.collisionFixFor),
     }),
@@ -127,10 +128,10 @@ const EVALUATORS: Readonly<Record<string, FactEvaluator>> = {
     publicAlternativeFindings(publicAlternativeBypasses(moduleGraph(facts)), context),
   'test-only-export': ({ facts, context }) => testOnlyFactFindings(facts, context),
   'doc-comment-content': ({ facts, context }) =>
-    docCommentFindings(facts.docComments ?? [], context),
+    docCommentFindings(present(facts.docComments), context),
   'test-console-output': ({ facts, context, options }) =>
     testConsoleFindings(
-      { entries: facts.console ?? [] },
+      { entries: present(facts.console) },
       {
         analyzerName: context.analyzerName,
         allow: options.policy.testConsole?.allow ?? [],
@@ -144,7 +145,7 @@ const EVALUATORS: Readonly<Record<string, FactEvaluator>> = {
 
 function missingList(facts: Facts, rules: readonly string[], language: string): string | undefined {
   const missing = rules.flatMap((rule) =>
-    (FACT_RULE_LISTS[rule] ?? [])
+    present(FACT_RULE_LISTS[rule])
       .filter((list) => !Array.isArray(facts[list]))
       .map((list) => `${rule} needs "${list}"`),
   );

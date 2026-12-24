@@ -29,8 +29,17 @@ tester.run('no-directory-passing-existence-check', rule, {
     'const files = paths.filter((p) => fs.existsSync(p)).map((p) => p.length);',
     "const p = join(root, 'nx.json'); const text = existsSync(p) ? readFileSync(p, 'utf8') : '';",
     'const files = paths.filter((p) => isReadable(p)).map((p) => fs.readFileSync(p));',
+    'const files = paths.filter(guards.exists).map((p) => fs.readFileSync(p));',
+    'if (fs["existsSync"](options.file)) { fs.readFileSync(options.file); }',
+    'if (fs.existsSync(target)) { fs.readFileSync(target); }',
+    'if (fs.existsSync(options.file) || fs.readFileSync(options.file)) { done(); }',
+    'async function f() { if (flag) await fsp.access(options.file); return fsp.readFile(options.file); }',
   ],
   invalid: [
+    flagged('if (fs.existsSync(options.files[0])) { fs.readFileSync(options.files[0]); }'),
+    flagged(
+      'function f() { if (!fs.existsSync(options.file)) return; fs.readFileSync(options.file); }',
+    ),
     flagged(
       'async function f() { await fs.promises.access(options.fullPath); return fs.promises.readFile(options.fullPath, "utf8"); }',
     ),

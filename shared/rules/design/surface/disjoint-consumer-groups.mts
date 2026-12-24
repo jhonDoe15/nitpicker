@@ -2,6 +2,7 @@ import { DESIGN_RULE_IDS } from '../../../project-rules/design/design-rules.mts'
 import { quoted } from '../design-finding.mts';
 import { listSites } from '../design-index.mts';
 import { byText } from '../../../text-order/by-text.mts';
+import { present } from '../../../near-duplicates/tree/nodes.mts';
 import { addToGroup, appendAll, reachableFrom } from '../../../lists/lists.mts';
 import type { Finding } from '../../../values/findings.mts';
 import type {
@@ -65,7 +66,7 @@ function componentOf(
 ): string[] {
   const group = [
     ...reachableFrom([start], (id) =>
-      [...(links.get(id) ?? [])].filter((linked) => !seen.has(linked)),
+      [...present(links.get(id))].filter((linked) => !seen.has(linked)),
     ),
   ];
   for (const id of group) {
@@ -80,10 +81,8 @@ function linkedGroups(ids: readonly string[]): Linked {
     join(group: readonly string[]): void {
       const [head] = group;
       for (const id of group.slice(1)) {
-        if (head !== undefined) {
-          links.get(head)?.add(id);
-          links.get(id)?.add(head);
-        }
+        present(links.get(present(head))).add(id);
+        present(links.get(id)).add(present(head));
       }
     },
     groups(): string[][] {
@@ -127,30 +126,20 @@ function internalResources(member: DesignCallable, index: DesignIndex): Set<stri
 
 function holdsState(group: readonly string[], index: DesignIndex): boolean {
   return group.some((id) => {
-    const member = index.callable(id);
-    const resources = member === undefined ? [] : [...internalResources(member, index)];
+    const resources = [...internalResources(present(index.callable(id)), index)];
     return resources.some((resource) => resource.startsWith('field:'));
   });
 }
 
-function joinByConsumers(used: readonly string[], consumers: Consumers, sets: Linked): void {
-  const byFile = new Map<string, string[]>();
-  for (const id of used) {
-    for (const file of consumers.get(id) ?? []) {
-      addToGroup(byFile, file, id);
-    }
-  }
-  for (const ids of byFile.values()) {
-    sets.join(ids);
-  }
-}
-
-function joinByResources(used: readonly string[], index: DesignIndex, sets: Linked): void {
+function joinSharing(
+  used: readonly string[],
+  sharedBy: (id: string) => Iterable<string>,
+  sets: Linked,
+): void {
   const holders = new Map<string, string[]>();
   for (const id of used) {
-    const member = index.callable(id);
-    for (const resource of member === undefined ? [] : internalResources(member, index)) {
-      addToGroup(holders, resource, id);
+    for (const shared of sharedBy(id)) {
+      addToGroup(holders, shared, id);
     }
   }
   for (const ids of holders.values()) {
@@ -162,8 +151,8 @@ function groupText(
   group: readonly string[],
   { consumers, index }: { readonly consumers: Consumers; readonly index: DesignIndex },
 ): string {
-  const names = group.map((id) => index.callable(id)?.name ?? id).sort(byText);
-  const files = [...new Set(group.flatMap((id) => [...(consumers.get(id) ?? [])]))].sort(byText);
+  const names = group.map((id) => present(index.callable(id)).name).sort(byText);
+  const files = [...new Set(group.flatMap((id) => [...present(consumers.get(id))]))].sort(byText);
   return `${quoted(names)} (used by ${listSites(files, MAX_LISTED_FILES)})`;
 }
 
@@ -180,8 +169,8 @@ function ownerGroups(
     return { groups: [], consumers };
   }
   const sets = linkedGroups(used);
-  joinByConsumers(used, consumers, sets);
-  joinByResources(used, index, sets);
+  joinSharing(used, (id) => present(consumers.get(id)), sets);
+  joinSharing(used, (id) => internalResources(present(index.callable(id)), index), sets);
   const groups = sets.groups().filter((group) => group.length >= MIN_GROUP_MEMBERS);
   return { groups: groups.filter((group) => holdsState(group, index)), consumers };
 }

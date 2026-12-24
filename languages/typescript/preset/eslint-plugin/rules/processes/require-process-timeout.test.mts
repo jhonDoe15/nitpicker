@@ -120,3 +120,35 @@ tester.run('require-process-timeout', rule, {
     ),
   ],
 });
+
+const opts = (body: string) => `${CP} const o = { timeout: 1000 }; ${body} execSync('make', o);`;
+
+tester.run('require-process-timeout option mutations and shapes', rule, {
+  valid: [
+    `${CP} let o; execSync('make', o);`,
+    opts('o.timeout++;'),
+    opts('adjust(o as object);'),
+    opts('new Config(o);'),
+    opts('const alias = o!; alias.timeout = 0;'),
+    `${CP} const run = (key) => execSync('make', { [key]: 1 });`,
+    `${CP} export function f(o) { let other; const same = other; return execSync('make', o); }`,
+    `${CP} promisify()('git');`,
+    `${CP} spawn\`make\`;`,
+    "import { execa } from 'execa'; export function f() { const { stdout } = execa('tool'); }",
+    `${CP} export function f() { const { pid } = spawn('server', []); }`,
+    'const run = String; run`make`;',
+  ],
+  invalid: [
+    invalid(
+      opts('log(typeof o);').replace('timeout: 1000', 'cwd: "/r"'),
+      'execSync',
+      'missingTimeout',
+    ),
+    invalid(`${CP} execSync('make', null);`, 'execSync', 'missingTimeout'),
+    invalid(
+      `${CP} const o = null; execSync('make', { ...null, ...o });`,
+      'execSync',
+      'missingTimeout',
+    ),
+  ],
+});

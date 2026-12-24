@@ -1,4 +1,4 @@
-import { ESLint } from 'eslint';
+import { ESLint, Linter } from 'eslint';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -112,5 +112,16 @@ describe('no-mutating-method-in-domain', () => {
       '15 Date.setFullYear',
       '16 Uint8Array.set',
     ]);
+  });
+
+  it('says type information is missing instead of staying silent', () => {
+    const config: Linter.Config = {
+      plugins: { nitpicker: { rules: { 'no-mutating-method-in-domain': ruleModule(rule) } } },
+      rules: { 'nitpicker/no-mutating-method-in-domain': 'error' },
+    };
+
+    expect(() => new Linter().verify('list.push(1);', config)).toThrow(
+      'no-mutating-method-in-domain needs type information (parserOptions.projectService)',
+    );
   });
 });

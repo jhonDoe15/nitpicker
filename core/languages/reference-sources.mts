@@ -19,7 +19,7 @@ const LIST: readonly ReferenceSource[] = Object.values(REFERENCE_SOURCES);
 
 /** The rule entries of every language. */
 export function languageRuleEntries(): Readonly<Record<string, unknown>>[] {
-  return LIST.flatMap(({ ruleEntries }) => ruleEntries?.() ?? []);
+  return LIST.flatMap(({ ruleEntries }) => ruleEntries());
 }
 
 /** The fix recipes of every language. */

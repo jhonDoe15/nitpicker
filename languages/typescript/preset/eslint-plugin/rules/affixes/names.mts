@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 
 import { wordsOf as untypedWords } from '../../../../../../shared/naming/name-words.mts';
+import { chainEnd } from '../../../../../../shared/traversal.mts';
 
 export const wordsOf: (name: string) => string[] = untypedWords;
 const PENULTIMATE = -2;
@@ -32,30 +33,27 @@ const LOCATION_WORDS = new Set([
   'filename',
 ]);
 
-export function nameText(node: TSESTree.Node): string | undefined {
-  const pending = [node];
-  for (const item of pending) {
-    if (item.type === AST_NODE_TYPES.Identifier) {
-      return item.name;
-    }
-    if (item.type === AST_NODE_TYPES.MemberExpression) {
-      return item.computed || item.property.type !== AST_NODE_TYPES.Identifier
-        ? undefined
-        : item.property.name;
-    }
-    if (item.type === AST_NODE_TYPES.CallExpression) {
-      pending.push(item.callee);
-    } else if (
-      item.type === AST_NODE_TYPES.ChainExpression ||
-      item.type === AST_NODE_TYPES.TSNonNullExpression ||
-      item.type === AST_NODE_TYPES.TSAsExpression
-    ) {
-      pending.push(item.expression);
-    } else {
-      return undefined;
-    }
+function wrappedNode(node: TSESTree.Node): TSESTree.Node | undefined {
+  if (node.type === AST_NODE_TYPES.CallExpression) {
+    return node.callee;
   }
-  return undefined;
+  return node.type === AST_NODE_TYPES.ChainExpression ||
+    node.type === AST_NODE_TYPES.TSNonNullExpression ||
+    node.type === AST_NODE_TYPES.TSAsExpression
+    ? node.expression
+    : undefined;
+}
+
+export function nameText(node: TSESTree.Node): string | undefined {
+  const end = chainEnd(node, wrappedNode);
+  if (end.type === AST_NODE_TYPES.Identifier) {
+    return end.name;
+  }
+  return end.type === AST_NODE_TYPES.MemberExpression &&
+    !end.computed &&
+    end.property.type === AST_NODE_TYPES.Identifier
+    ? end.property.name
+    : undefined;
 }
 
 function nameHas(node: TSESTree.Node, words: ReadonlySet<string>): boolean {

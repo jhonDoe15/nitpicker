@@ -1,0 +1,146 @@
+{
+  "1c730bbfaf01": {
+    "verdict": "true",
+    "reason": "The same start-time state and timing handlers as the element it names; one hook taking the element id, the timings and their setter holds them."
+  },
+  "416849cb487b": {
+    "verdict": "true",
+    "reason": "The same start-time state and timing handlers as the element it names; one hook taking the element id, the timings and their setter holds them."
+  },
+  "4b8a342fb9b8": {
+    "verdict": "true",
+    "reason": "The same start-time state and timing handlers as the element it names; one hook taking the element id, the timings and their setter holds them."
+  },
+  "fcd6b2580f60": {
+    "verdict": "true",
+    "reason": "The same start-time state and timing handlers as the element it names; one hook taking the element id, the timings and their setter holds them."
+  },
+  "0cc0647247f8": {
+    "verdict": "true",
+    "reason": "The same start-time state and timing handlers as the element it names; one hook taking the element id, the timings and their setter holds them."
+  },
+  "b2f5d6af843c": {
+    "verdict": "true",
+    "reason": "The same start-time state and timing handlers as the element it names; one hook taking the element id, the timings and their setter holds them."
+  },
+  "d3e04a02ecf4": {
+    "verdict": "true",
+    "reason": "The same start-time state and timing handlers as the element it names; one hook taking the element id, the timings and their setter holds them."
+  },
+  "2e46809b7b95": {
+    "verdict": "true",
+    "reason": "The same start-time state and timing handlers as the element it names; one hook taking the element id, the timings and their setter holds them."
+  },
+  "de8c9663c752": {
+    "verdict": "true",
+    "reason": "The same start-time state and timing handlers as the element it names; one hook taking the element id, the timings and their setter holds them."
+  },
+  "5f47a3b364ae": {
+    "verdict": "true",
+    "reason": "The workspace switcher state, load effect and change handler are written the same way in the main navigation."
+  },
+  "e0c7f596f297": {
+    "verdict": "true",
+    "reason": "The two modal states and the add-workspace handler are written the same way in the main navigation, under one other name."
+  },
+  "715afc2310e7": {
+    "verdict": "true",
+    "reason": "Both read the last used login method from local storage into state after mounting."
+  },
+  "9557b17a4f8e": {
+    "verdict": "true",
+    "reason": "The two dialogs have the same open and resetting state and the same reset handler."
+  },
+  "5d9d6ac9dba3": {
+    "verdict": "true",
+    "reason": "Both keep the window scroll position in state with the same listener."
+  },
+  "c3b16665b308": {
+    "verdict": "true",
+    "reason": "The same derived flag and the state it starts, in both recipient forms."
+  },
+  "02bc716c6b6c": {
+    "verdict": "true",
+    "reason": "The whole drag logic of the slider exists twice."
+  },
+  "8a4a1f321a3e": {
+    "verdict": "true",
+    "reason": "The same ref and focus-on-open effect in two modals."
+  },
+  "72dddbd4a551": {
+    "verdict": "true",
+    "reason": "The same reset counter and reset handler in both support chats."
+  },
+  "4e5a939dc92e": {
+    "verdict": "true",
+    "reason": "Both views keep the same snapshot-ready state, callback and reset effect."
+  },
+  "fcd06fdc3653": {
+    "verdict": "true",
+    "reason": "The same tooltip state and tooltip handler as the chart it names."
+  },
+  "c9e45ae552c6": {
+    "verdict": "true",
+    "reason": "The same tooltip state and tooltip handler as the chart it names."
+  },
+  "c75d966c7087": {
+    "verdict": "unrelated",
+    "reason": "Reports no-null on the same lines, not that the logic is written twice."
+  },
+  "6f1cb875b794": {
+    "verdict": "unrelated",
+    "reason": "Reports no-restricted-syntax on the same lines, not that the logic is written twice."
+  },
+  "10a95bdb3d47": {
+    "verdict": "unrelated",
+    "reason": "Reports function-structure on the same lines, not that the logic is written twice."
+  },
+  "8e405c32dcf5": {
+    "verdict": "unrelated",
+    "reason": "Reports function-structure on the same lines, not that the logic is written twice."
+  },
+  "b40c22c464b8": {
+    "verdict": "unrelated",
+    "reason": "Reports function-structure on the same lines, not that the logic is written twice."
+  },
+  "dcce124a0ecd": {
+    "verdict": "unrelated",
+    "reason": "Reports function-structure on the same lines, not that the logic is written twice."
+  },
+  "5cb840ecd766": {
+    "verdict": "unrelated",
+    "reason": "Reports no-unsafe-assignment on the same lines, not that the logic is written twice."
+  },
+  "66f2e0c8b63c": {
+    "verdict": "unrelated",
+    "reason": "Reports no-unsafe-assignment on the same lines, not that the logic is written twice."
+  },
+  "0c6fb0f6fb5a": {
+    "verdict": "unrelated",
+    "reason": "Reports no-unsafe-member-access on the same lines, not that the logic is written twice."
+  },
+  "66d971ec45fa": {
+    "verdict": "unrelated",
+    "reason": "Reports no-magic-numbers on the same lines, not that the logic is written twice."
+  },
+  "3b197e806630": {
+    "verdict": "unrelated",
+    "reason": "Reports TS2353 on the same lines, not that the logic is written twice."
+  },
+  "1bd20da1bed4": {
+    "verdict": "unrelated",
+    "reason": "Reports restrict-template-expressions on the same lines, not that the logic is written twice."
+  },
+  "7081e834218d": {
+    "verdict": "unrelated",
+    "reason": "Reports restrict-template-expressions on the same lines, not that the logic is written twice."
+  },
+  "37d3e96c7820": {
+    "verdict": "unrelated",
+    "reason": "Reports no-magic-numbers on the same lines, not that the logic is written twice."
+  },
+  "ce787e06c17d": {
+    "verdict": "unrelated",
+    "reason": "Reports no-null on the same lines, not that the logic is written twice."
+  }
+}

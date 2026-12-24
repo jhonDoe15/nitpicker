@@ -1,4 +1,5 @@
 import { afterAll } from 'vitest';
+import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 import { typedCases } from '../../test-support/typed-cases.mts';
 import { rule } from './no-ambiguous-lookup-key.mts';
 
@@ -40,8 +41,12 @@ tester.run('no-ambiguous-lookup-key', rule, {
     body(`const log = { get(k: string) { return k; } }; log.get(\`\${row}-\${col}\`);`),
     body(`const seenByDay: Record<string, number> = {}; seenByDay[\`\${n}-\${n}\`] = 1;`),
     body('const list = [1]; list[n] = 2;'),
+    body('cells.set(`${new Date()}-${n}`, 1);'),
+    body('cells.set([row, , col].join("-"), 1);'),
+    body('cells.set([...id, col].join("-"), 1);'),
   ].map((code) => typed(code)),
   invalid: [
+    body(`cells.set(\`\${row.trim()}-\${col}\`, 1);`),
     body(`cells.set(\`\${row}-\${col}\`, 1);`),
     body(`cells.get(\`\${row}-\${col}\`);`),
     body(`cells.has(\`\${row}_\${col}\`);`),
@@ -73,6 +78,11 @@ tester.run('no-ambiguous-lookup-key on tables of ids and NUL delimiters', rule, 
       'const keys = [`${row}/${col}`]; const joined = new Set(keys); joined.has(`${col}/${row}`);',
     ),
   ].map((code) => typed(code, [{ messageId: 'ambiguousKey' }])),
+});
+
+typescriptRuleTester().run('no-ambiguous-lookup-key without types', rule, {
+  valid: [{ code: 'const groups = {}; groups[`${row}/${col}`] = 1;' }],
+  invalid: [],
 });
 
 const STEP = [

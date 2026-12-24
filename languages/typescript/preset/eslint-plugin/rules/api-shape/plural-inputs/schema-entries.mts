@@ -2,6 +2,7 @@ import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/util
 import { staticKeyName } from '../../analysis/static-shapes.mts';
 import type { SourceCode } from '../../typed/node-views.mts';
 import type { Input, InputSet } from './type-members.mts';
+import { lastOf } from '../../../../../../../shared/lists/lists.mts';
 
 type Schema = { readonly inner: TSESTree.Node; readonly optional: boolean };
 
@@ -53,10 +54,10 @@ function importedFromSchemaModule(
   );
 }
 
-function libraryCallName(sourceCode: SourceCode, node: TSESTree.Node): string | undefined {
-  if (node.type !== AST_NODE_TYPES.CallExpression) {
-    return undefined;
-  }
+function libraryCallName(
+  sourceCode: SourceCode,
+  node: TSESTree.CallExpression,
+): string | undefined {
   const { callee } = node;
   const root = callee.type === AST_NODE_TYPES.MemberExpression ? callee.object : callee;
   const isLibrary =
@@ -97,14 +98,15 @@ function unwrapped(
   sourceCode: SourceCode,
   schema: TSESTree.Node,
 ): { readonly node: TSESTree.Node; readonly optional: boolean } {
-  const steps: Schema[] = [{ inner: schema, optional: false }];
+  const first = { inner: schema, optional: false };
+  const steps: Schema[] = [first];
   for (const step of steps) {
     const next = innerSchema(sourceCode, step.inner);
     if (next !== undefined) {
       steps.push(next);
     }
   }
-  return { node: steps.at(-1)?.inner ?? schema, optional: steps.some((step) => step.optional) };
+  return { node: lastOf(steps, first).inner, optional: steps.some((step) => step.optional) };
 }
 
 function withoutArrayChecks(sourceCode: SourceCode, schema: TSESTree.Node): TSESTree.Node {
@@ -118,7 +120,7 @@ function withoutArrayChecks(sourceCode: SourceCode, schema: TSESTree.Node): TSES
       pending.push(node.callee.object);
     }
   }
-  return pending.at(-1) ?? schema;
+  return lastOf(pending, schema);
 }
 
 function elementOf(
@@ -157,16 +159,21 @@ function entryInput(sourceCode: SourceCode, property: TSESTree.Property): Input 
   };
 }
 
-export function schemaEntryInputs(sourceCode: SourceCode, call: TSESTree.CallExpression): InputSet {
+function shapeProperties(
+  sourceCode: SourceCode,
+  call: TSESTree.CallExpression,
+): readonly TSESTree.ObjectLiteralElement[] {
   const [shape] = call.arguments;
-  const properties =
-    shape?.type === AST_NODE_TYPES.ObjectExpression &&
+  return shape?.type === AST_NODE_TYPES.ObjectExpression &&
     OBJECT_FACTORIES.has(calleeName(call.callee)) &&
     OBJECT_FACTORIES.has(libraryCallName(sourceCode, call))
-      ? shape.properties
-      : [];
+    ? shape.properties
+    : [];
+}
+
+export function schemaEntryInputs(sourceCode: SourceCode, call: TSESTree.CallExpression): InputSet {
   const inputs: InputSet = new Map();
-  for (const property of properties) {
+  for (const property of shapeProperties(sourceCode, call)) {
     if (property.type !== AST_NODE_TYPES.Property) {
       continue;
     }

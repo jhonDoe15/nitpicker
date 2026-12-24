@@ -17,28 +17,28 @@ const NON_EMPTY_CALLS = new Set([
 
 function isNonEmptyText(node: TSESTree.Node): boolean {
   return node.type === AST_NODE_TYPES.TemplateLiteral
-    ? node.quasis.some((quasi) => (quasi.value.cooked ?? '') !== '')
+    ? node.quasis.some((quasi) => quasi.value.cooked !== '')
     : node.type === AST_NODE_TYPES.Literal && typeof node.value === 'string' && node.value !== '';
 }
 
+function isNonZeroNumber(node: TSESTree.Node): boolean {
+  return node.type === AST_NODE_TYPES.Literal && typeof node.value === 'number' && node.value !== 0;
+}
+
+function isNonEmptyCall(call: TSESTree.CallExpression): boolean {
+  const callee =
+    call.callee.type === AST_NODE_TYPES.MemberExpression ? call.callee.property : call.callee;
+  return NON_EMPTY_CALLS.has(nameOf(callee) ?? '');
+}
+
 function isNonEmptyLeaf(target: TSESTree.Node): boolean {
-  if (target.type === AST_NODE_TYPES.Literal) {
-    return isNonEmptyText(target) || (typeof target.value === 'number' && target.value !== 0);
-  }
-  if (target.type === AST_NODE_TYPES.TemplateLiteral) {
-    return isNonEmptyText(target);
-  }
   if (target.type === AST_NODE_TYPES.BinaryExpression) {
     return target.operator === '+' && (isNonEmptyText(target.left) || isNonEmptyText(target.right));
   }
   if (target.type === AST_NODE_TYPES.CallExpression) {
-    const callee =
-      target.callee.type === AST_NODE_TYPES.MemberExpression
-        ? target.callee.property
-        : target.callee;
-    return NON_EMPTY_CALLS.has(nameOf(callee) ?? '');
+    return isNonEmptyCall(target);
   }
-  return false;
+  return isNonEmptyText(target) || isNonZeroNumber(target);
 }
 
 function isNonEmpty(node: TSESTree.Node): boolean {

@@ -189,10 +189,7 @@ fn anonymous_var(resolver: &Resolver, declared: Node) -> Option<String> {
     if statement.child_by_field_name("type").is_none_or(|written| resolver.file.text_of(written) != "var") {
         return None;
     }
-    let mut value = declared.child_by_field_name("value")?;
-    while value.kind() == "parenthesized_expression" {
-        value = value.named_child(0)?;
-    }
+    let value = crate::engine::source::unparenthesized(declared.child_by_field_name("value")?);
     let body = value.kind() == "object_creation_expression" && children(value).iter().any(|part| part.kind() == "class_body");
     body.then(|| resolver.scope.names.get(&value.id()).cloned()).flatten()
 }

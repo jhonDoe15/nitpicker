@@ -24,7 +24,7 @@ function plusOperands(node: TSESTree.Node): TSESTree.Node[] {
 
 function templatePieces(context: Context, node: TSESTree.TemplateLiteral): Piece[] {
   return node.quasis.flatMap((quasi, index) => {
-    const text = { text: quasi.value.cooked ?? '' };
+    const text = { text: String(quasi.value.cooked) };
     const value = node.expressions[index];
     return value === undefined ? [text] : [text, classify(context, value)];
   });
@@ -38,30 +38,33 @@ function concatPieces(context: Context, node: TSESTree.BinaryExpression): Piece[
   return hasText ? leaves.map((leaf) => classify(context, leaf)) : undefined;
 }
 
+function methodParts(
+  callee: TSESTree.MemberExpression,
+  args: readonly TSESTree.CallExpressionArgument[],
+): (TSESTree.Node | undefined)[] | undefined {
+  const name = memberName(callee);
+  const list = unwrapped(callee.object);
+  if (name === 'concat') {
+    return [callee.object, ...args];
+  }
+  if (name === 'join' && list.type === AST_NODE_TYPES.ArrayExpression) {
+    return list.elements.map((part) => part ?? undefined);
+  }
+  if ((name === 'replace' || name === 'replaceAll') && args.length === 2) {
+    return [callee.object, args[1]];
+  }
+  return undefined;
+}
+
 function methodPieces(
   context: Context,
   node: TSESTree.CallExpression,
   isFormatCall: (call: TSESTree.CallExpression) => boolean,
 ): Piece[] | undefined {
   const { callee } = node;
-  if (isFormatCall(node)) {
-    return node.arguments.map((part) => classify(context, part));
-  }
-  if (callee.type !== AST_NODE_TYPES.MemberExpression) {
-    return undefined;
-  }
-  const name = memberName(callee);
-  const list = unwrapped(callee.object);
-  if (name === 'concat') {
-    return [callee.object, ...node.arguments].map((part) => classify(context, part));
-  }
-  if (name === 'join' && list.type === AST_NODE_TYPES.ArrayExpression) {
-    return list.elements.map((part) => classify(context, part ?? undefined));
-  }
-  if ((name === 'replace' || name === 'replaceAll') && node.arguments.length === 2) {
-    return [callee.object, node.arguments[1]].map((part) => classify(context, part));
-  }
-  return undefined;
+  const member = callee.type === AST_NODE_TYPES.MemberExpression ? callee : undefined;
+  const parts = isFormatCall(node) ? node.arguments : member && methodParts(member, node.arguments);
+  return parts?.map((part) => classify(context, part));
 }
 
 export function compositionKind(node: TSESTree.Node): string {

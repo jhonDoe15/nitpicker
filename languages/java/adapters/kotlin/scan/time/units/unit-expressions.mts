@@ -33,11 +33,11 @@ const NAMED_ARGUMENT_TOKENS = 2;
 const COMMA = new Set([',']);
 const NAVIGATING = new Set(['.', '?.']);
 const OPENING = new Set(['(', '[', '{']);
-const PRIMARY_CALLS: Readonly<Record<string, string>> = {
-  delay: 'ms',
-  withTimeout: 'ms',
-  withTimeoutOrNull: 'ms',
-};
+const PRIMARY_CALLS: ReadonlyMap<string, string> = new Map([
+  ['delay', 'ms'],
+  ['withTimeout', 'ms'],
+  ['withTimeoutOrNull', 'ms'],
+]);
 
 function mismatch(left: UnitValue, right: UnitValue): boolean {
   return left.unit !== undefined && right.unit !== undefined && left.unit !== right.unit;
@@ -215,7 +215,7 @@ function called(parser: Parser, token: UnitToken): UnitValue {
   if (at(parser, '(')) {
     const args = argumentsOf(parser);
     trailingLambda(parser);
-    const call = { name, nameIndex, args, receiver: {}, unit: PRIMARY_CALLS[name] };
+    const call = { name, nameIndex, args, receiver: {}, unit: PRIMARY_CALLS.get(name) };
     checkCall(parser.file, call);
     return callValue(name);
   }

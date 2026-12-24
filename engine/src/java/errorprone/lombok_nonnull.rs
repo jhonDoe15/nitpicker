@@ -3,6 +3,7 @@
 //! the leading statements, delving into `try` and `synchronized` bodies, already check that parameter.
 use super::Context;
 use super::lombok_config::{NullCheck, null_check};
+use super::nodes::unparenthesized;
 use crate::engine::source::{children, named_children, parent};
 use tree_sitter::Node;
 
@@ -66,14 +67,6 @@ fn name_of<'a>(context: &'a Context, parameter: Node) -> Option<&'a str> {
     Some(context.text(name))
 }
 
-fn unparenthesized(node: Node) -> Option<Node> {
-    let mut at = node;
-    while at.kind() == "parenthesized_expression" {
-        at = named_children(at).into_iter().find(|part| !part.kind().ends_with("comment"))?;
-    }
-    Some(at)
-}
-
 /// Lombok's `returnVarNameIfNullCheck`: the variable a statement checks for null.
 fn checked_name<'a>(context: &'a Context, statement: Node) -> Option<&'a str> {
     match statement.kind() {
@@ -110,7 +103,7 @@ fn checked_name<'a>(context: &'a Context, statement: Node) -> Option<&'a str> {
 
 /// `x == null` (or `!=`): the name `x`.
 fn compared<'a>(context: &'a Context, condition: Node, operator: &str) -> Option<&'a str> {
-    let condition = unparenthesized(condition)?;
+    let condition = unparenthesized(condition);
     let same = condition.kind() == "binary_expression" && condition.child_by_field_name("operator").is_some_and(|op| context.text(op) == operator);
     let left = condition.child_by_field_name("left").filter(|_| same)?;
     let right = condition.child_by_field_name("right")?;

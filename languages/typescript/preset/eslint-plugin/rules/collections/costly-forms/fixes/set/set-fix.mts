@@ -23,14 +23,19 @@ function elementTypeText(
   if (annotation?.type === AST_NODE_TYPES.TSArrayType) {
     return sourceCode.getText(annotation.elementType);
   }
-  const [only] =
-    annotation?.type === AST_NODE_TYPES.TSTypeReference
-      ? (annotation.typeArguments?.params ?? [])
-      : [];
-  return annotation?.type === AST_NODE_TYPES.TSTypeReference &&
-    annotation.typeName.type === AST_NODE_TYPES.Identifier &&
-    annotation.typeName.name === 'Array' &&
-    annotation.typeArguments?.params.length === 1 &&
+  return annotation?.type === AST_NODE_TYPES.TSTypeReference
+    ? genericArrayElement(sourceCode, annotation)
+    : undefined;
+}
+
+function genericArrayElement(
+  sourceCode: Context['sourceCode'],
+  { typeName, typeArguments }: TSESTree.TSTypeReference,
+): string | undefined {
+  const [only, ...others] = typeArguments?.params ?? [];
+  return typeName.type === AST_NODE_TYPES.Identifier &&
+    typeName.name === 'Array' &&
+    others.length === 0 &&
     only !== undefined
     ? sourceCode.getText(only)
     : undefined;
@@ -50,28 +55,37 @@ type MethodSite = {
   readonly references: ReadonlySet<TSESTree.Node>;
 };
 
+function pushEdit(
+  context: Context,
+  push: TSESTree.CallExpression,
+  references: ReadonlySet<TSESTree.Node>,
+): Edit | undefined {
+  const { callee } = push;
+  return callee.type === AST_NODE_TYPES.MemberExpression &&
+    push.arguments.length === 1 &&
+    isGuardedPush(context.sourceCode, push, references)
+    ? { range: callee.property.range, text: 'add', strict: false }
+    : undefined;
+}
+
+function sizeEdit(method: ReturnType<typeof methodCallOn>): Edit | undefined {
+  return method?.member !== undefined &&
+    method.name === 'length' &&
+    !isAssignmentTarget(method.member)
+    ? { range: method.member.property.range, text: 'size', strict: false }
+    : undefined;
+}
+
 function methodEdit(
   context: Context,
   { name, reference, references }: MethodSite,
 ): Edit | undefined {
   const method = methodCallOn(reference);
   if (method?.call !== undefined && method.name === 'push') {
-    const callee = method.call.callee;
-    return callee.type === AST_NODE_TYPES.MemberExpression &&
-      method.call.arguments.length === 1 &&
-      isGuardedPush(context.sourceCode, method.call, references)
-      ? { range: callee.property.range, text: 'add', strict: false }
-      : undefined;
+    return pushEdit(context, method.call, references);
   }
   const membership = membershipOf(reference);
-  if (membership !== undefined) {
-    return membershipEdit(context, name, membership);
-  }
-  return method?.member !== undefined &&
-    method.name === 'length' &&
-    !isAssignmentTarget(method.member)
-    ? { range: method.member.property.range, text: 'size', strict: false }
-    : undefined;
+  return membership === undefined ? sizeEdit(method) : membershipEdit(context, name, membership);
 }
 
 function isFinalReturn(
@@ -81,7 +95,7 @@ function isFinalReturn(
 ): boolean {
   const owner = enclosingFunction(declarator);
   const chain = ancestorsOf(reference);
-  const inside = owner === undefined ? chain : chain.slice(0, chain.indexOf(owner));
+  const inside = chain.slice(0, owner && chain.indexOf(owner));
   const guarded = inside.some(
     (ancestor) => ancestor.type === AST_NODE_TYPES.TryStatement && ancestor.finalizer !== null,
   );
@@ -138,9 +152,11 @@ function editsOf(
 
 function overlap(edits: readonly Edit[]): boolean {
   const sorted = edits.toSorted((left, right) => left.range[0] - right.range[0]);
-  return sorted.some(
-    (edit, index) => index > 0 && (sorted[index - 1]?.range[1] ?? 0) > edit.range[0],
-  );
+  return sorted
+    .slice(1)
+    .some((edit, index) =>
+      sorted.slice(index, index + 1).some((previous) => previous.range[1] > edit.range[0]),
+    );
 }
 
 function excludesNaN(context: Context, id: TSESTree.Identifier, edits: readonly Edit[]): boolean {
@@ -169,6 +185,18 @@ function emptyArrayOf(
     : undefined;
 }
 
+function isSafeRewrite(
+  context: Context,
+  id: TSESTree.Identifier,
+  { declared, edits }: { declared: Edit; edits: readonly Edit[] },
+): boolean {
+  return (
+    !overlap(edits) &&
+    excludesNaN(context, id, edits) &&
+    ![declared, ...edits].some((edit) => hasCommentIn(context.sourceCode, edit.range))
+  );
+}
+
 export function setFix(
   context: Context,
   declarator: TSESTree.VariableDeclarator,
@@ -191,12 +219,7 @@ export function setFix(
     text: `${id.name} = new Set<${elementType}>()`,
     strict: false,
   };
-  if (
-    edits === undefined ||
-    overlap(edits) ||
-    !excludesNaN(context, id, edits) ||
-    [declared, ...edits].some((edit) => hasCommentIn(sourceCode, edit.range))
-  ) {
+  if (edits === undefined || !isSafeRewrite(context, id, { declared, edits })) {
     return undefined;
   }
   return allOf([declared, ...edits].map((edit) => replacing(edit.range, edit.text)));

@@ -1,10 +1,21 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+  openBuildSessions,
+  stopSessions,
+} from '../../../../shared/engine/module/session/build-sessions.mts';
+import { SESSIONS_VARIABLE } from '../../../../shared/engine/module/session/session-launch.mts';
+import { fakeSessionEngine } from '../../../../shared/engine/module/session/test-support/fake-session-engine.mts';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import type { EngineRun } from '../../../../shared/engine/engine-run.mts';
 import { parseJson } from '../../../../shared/values/readers.mts';
-import { awaitSessionEffects, requestIdOf, submitEffectsModule } from './effects-requests.mts';
+import {
+  awaitSessionEffects,
+  effectsSession,
+  requestIdOf,
+  submitEffectsModule,
+} from './effects-requests.mts';
 import { EFFECTS_ENGINE_REQUEST, finishGradleEffects } from './gradle-effects.mts';
 import { requestedOutputs } from './test-support/requested-outputs.mts';
 
@@ -52,6 +63,43 @@ function recordingRun(started: number[]) {
 function answered(reportRoot: string, output = '{"session":true}\n'): void {
   writeFileSync(path.join(reportRoot, 'effects.json'), output);
 }
+
+describe('effectsSession', () => {
+  const opened: string[] = [];
+  afterEach(() => {
+    for (const directory of opened.splice(0)) {
+      stopSessions(directory);
+    }
+  });
+
+  it('gives the folder of the session it starts for the JDK', () => {
+    const { root } = setup();
+    const { binary, log } = fakeSessionEngine(root);
+    const directory = openBuildSessions({})?.directory ?? '';
+    opened.push(directory);
+    const javaHome = path.join(root, 'jdk');
+    const environment = { NITPICKER_ENGINE: binary };
+
+    const folder = effectsSession({ javaHome, environment }, { [SESSIONS_VARIABLE]: directory });
+
+    expect(readdirSync(directory).map((name) => path.join(directory, name))).toEqual([folder]);
+    expect(readFileSync(log, 'utf8')).toBe(`--jdk ${javaHome} session --inbox ${String(folder)}\n`);
+  });
+
+  it.each([
+    ['the engine is missing', 'no-engine', 'jdk'],
+    ['the engine cannot read the JDK', 'nitpicker-engine', 'no-jdk'],
+  ])('gives nothing when %s', (_, engine, jdk) => {
+    const { root, session } = setup();
+    const environment = { NITPICKER_ENGINE: path.join(root, engine) };
+    const javaHome = path.join(root, jdk);
+
+    expect(
+      effectsSession({ javaHome, environment }, { [SESSIONS_VARIABLE]: session }),
+    ).toBeUndefined();
+    expect(readdirSync(session)).toEqual(['.keep']);
+  });
+});
 
 describe('submitEffectsModule', () => {
   it('writes one whole request that names the needed modules by their request ids', () => {

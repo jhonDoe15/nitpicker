@@ -12,19 +12,21 @@ const DISPOSERS = new Set(['close', 'dispose', 'destroy', 'release', 'disconnect
 const DECLARATION_OWNER = 'using declaration';
 const FINALLY_OWNER = 'finally block';
 
-function disposedIdentifier(statement: TSESTree.Statement): TSESTree.Identifier | undefined {
+function statementExpression(statement: TSESTree.Statement): TSESTree.Expression | undefined {
   if (statement.type !== AST_NODE_TYPES.ExpressionStatement) {
     return undefined;
   }
-  const expression =
-    statement.expression.type === AST_NODE_TYPES.AwaitExpression
-      ? statement.expression.argument
-      : statement.expression;
-  const callee = expression.type === AST_NODE_TYPES.CallExpression ? expression.callee : undefined;
+  const { expression } = statement;
+  return expression.type === AST_NODE_TYPES.AwaitExpression ? expression.argument : expression;
+}
+
+function disposedIdentifier(statement: TSESTree.Statement): TSESTree.Identifier | undefined {
+  const expression = statementExpression(statement);
+  const callee = expression?.type === AST_NODE_TYPES.CallExpression ? expression.callee : undefined;
   return callee?.type === AST_NODE_TYPES.MemberExpression &&
     !callee.computed &&
     callee.object.type === AST_NODE_TYPES.Identifier &&
-    DISPOSERS.has(nameOf(callee.property) ?? '')
+    DISPOSERS.has(String(nameOf(callee.property)))
     ? callee.object
     : undefined;
 }
