@@ -12,6 +12,7 @@ struct Table {
     columns: HashSet<String>,
     new: bool,
     emptied: bool,
+    partial: bool,
 }
 
 #[derive(Default)]
@@ -76,8 +77,12 @@ impl Schema {
             new,
             ..Table::default()
         };
+        table.partial = tokens
+            .iter()
+            .any(|token| token.is("like") || token.is("inherits"));
         if tokens.get(at).is_some_and(|token| token.is("(")) {
-            let body = &tokens[at + 1..tokens.len().saturating_sub(1)];
+            let end = tokens.len().saturating_sub(1);
+            let body = tokens.get(at + 1..end).unwrap_or_default();
             for part in parts(body) {
                 if let Some(first) = part
                     .first()
@@ -126,6 +131,10 @@ impl Schema {
             self.tables.remove(&name);
             skip(tokens, &mut at, &[","]);
         }
+    }
+
+    pub fn forget(&mut self) {
+        self.unfilled.clear();
     }
 
     pub fn apply(&mut self, source: &str, new: bool) -> Vec<Failure> {

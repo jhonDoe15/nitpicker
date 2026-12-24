@@ -112,7 +112,7 @@ export const HYGIENE_RULES: RuleEntry[] = [
     id: HYGIENE_RULE_IDS.migrationChanged,
     check: REPOSITORY_HYGIENE,
     limit:
-      'a migration the base branch already has that the change edits, renames or deletes (Flyway, Prisma and sqlx: any change but line endings; other runners: a change to the statements or code)',
+      'a migration the base branch already has whose record the change breaks: an edit of a SQL migration, or a rename or delete the runner notices (Flyway, Prisma, sqlx)',
     enforcedBy: EVERY_LANGUAGE,
   },
   {

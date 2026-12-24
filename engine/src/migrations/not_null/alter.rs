@@ -27,10 +27,14 @@ impl Schema {
         };
         let definition = outside_parentheses(&action[at..]);
         let has = |word: &str| definition.iter().any(|token| token.is(word));
-        let filled = has("default")
+        let defaulted = definition.iter().enumerate().any(|(found, token)| {
+            token.is("default") && (found == 0 || !definition[found - 1].is("set"))
+        });
+        let mut kind_at = at;
+        let filled = defaulted
             || has("generated")
-            || definition.first().is_some_and(|kind| {
-                FILLING_TYPES.contains(&kind.text.as_str()) || self.domains.contains(&kind.text)
+            || named(action, &mut kind_at).is_some_and(|kind| {
+                FILLING_TYPES.contains(&kind.as_str()) || self.domains.contains(&kind)
             });
         let required = definition
             .windows(2)
@@ -39,7 +43,7 @@ impl Schema {
         let Some(known) = self.tables.get_mut(table) else {
             return;
         };
-        if !known.columns.insert(column.clone()) && conditional {
+        if (!known.columns.insert(column.clone()) || known.partial) && conditional {
             return;
         }
         if known.new || known.emptied || filled {
@@ -70,6 +74,9 @@ impl Schema {
             .iter()
             .map(|token| token.text.as_str())
             .collect();
+        if rest.starts_with(&["set", "default"]) {
+            return;
+        }
         if rest != ["set", "not", "null"] {
             self.unfilled.remove(&(table.to_string(), column));
             return;
@@ -89,6 +96,19 @@ impl Schema {
         }
     }
 
+    fn rename_column(&mut self, table: &str, action: &[Token]) {
+        let mut at = 1;
+        skip(action, &mut at, &["column"]);
+        let old = named(action, &mut at);
+        skip(action, &mut at, &["to"]);
+        if let (Some(old), Some(new), Some(known)) =
+            (old, named(action, &mut at), self.tables.get_mut(table))
+        {
+            known.columns.remove(&old);
+            known.columns.insert(new);
+        }
+    }
+
     pub(super) fn alter(&mut self, tokens: &[Token], failures: &mut Vec<Failure>) {
         let mut at = 2;
         skip(tokens, &mut at, &["if", "exists", "only"]);
@@ -103,7 +123,9 @@ impl Schema {
                 self.add_column(&table, action, failures);
             } else if first.is("alter") {
                 self.set_not_null(&table, action, failures);
-            } else if first.is("rename") && action.get(1).is_some_and(|token| token.is("to")) {
+            } else if first.is("rename") && !action.get(1).is_some_and(|token| token.is("to")) {
+                self.rename_column(&table, action);
+            } else if first.is("rename") {
                 let mut to = 2;
                 if let (Some(new), Some(known)) =
                     (named(action, &mut to), self.tables.remove(&table))

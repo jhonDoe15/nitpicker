@@ -1,9 +1,13 @@
 use std::cmp::Ordering;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Compare {
-    Bytes,
-    Statements,
+pub enum Runner {
+    Flyway,
+    FlywayCode,
+    Prisma,
+    Sqlx,
+    Numbered,
+    Code,
 }
 
 #[derive(Debug, Clone)]
@@ -12,10 +16,14 @@ pub struct Migration {
     pub set: String,
     pub name: String,
     pub version: Vec<u128>,
-    pub compare: Compare,
+    pub runner: Runner,
 }
 
-const TEST_FOLDERS: [&str; 9] = [
+const TEST_FOLDERS: [&str; 13] = [
+    "__fixtures__",
+    "inttest",
+    "integration-test",
+    "integrationtests",
     "test",
     "tests",
     "__tests__",
@@ -63,19 +71,19 @@ fn flyway(name: &str) -> Option<Vec<u128>> {
     (known && !parts.is_empty() && number.split(['.', '_']).count() == parts.len()).then_some(parts)
 }
 
-pub fn migration(path: &str, sqlx: bool) -> Option<Migration> {
+pub fn migration(path: &str) -> Option<Migration> {
     if in_tests(path) {
         return None;
     }
     let mut folders: Vec<&str> = path.split('/').collect();
     let name = folders.pop()?;
-    let build = |set, name: &str, version, compare| {
+    let build = |set, name: &str, version, runner| {
         Some(Migration {
             path: path.to_string(),
             set,
             name: name.to_string(),
             version,
-            compare,
+            runner,
         })
     };
     if let [.., "migrations", folder] = folders[..]
@@ -83,10 +91,15 @@ pub fn migration(path: &str, sqlx: bool) -> Option<Migration> {
     {
         let parts = leading_version(folder)?;
         let set = folders[..folders.len() - 1].join("/");
-        return build(set, folder, parts, Compare::Bytes);
+        return build(set, folder, parts, Runner::Prisma);
     }
     if let Some(parts) = flyway(name) {
-        return build(set_of(&folders), name, parts, Compare::Bytes);
+        let runner = if name.ends_with(".sql") {
+            Runner::Flyway
+        } else {
+            Runner::FlywayCode
+        };
+        return build(set_of(&folders), name, parts, runner);
     }
     let folder = folders.last()?.to_lowercase();
     let script = [".sql", ".ts", ".js", ".mjs", ".cjs", ".go"]
@@ -111,16 +124,16 @@ pub fn migration(path: &str, sqlx: bool) -> Option<Migration> {
         let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
         (digits.len() == 14).then(|| version(&digits))
     });
-    let compare = if sqlx && name.ends_with(".sql") {
-        Compare::Bytes
+    let runner = if name.ends_with(".sql") {
+        Runner::Numbered
     } else {
-        Compare::Statements
+        Runner::Code
     };
     build(
         folders.join("/"),
         name,
         parts.or_else(|| leading_version(name))?,
-        compare,
+        runner,
     )
 }
 

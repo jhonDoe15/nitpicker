@@ -125,7 +125,7 @@ impl Reader<'_> {
 
 pub fn statements(source: &str) -> Vec<Statement> {
     let mut reader = Reader {
-        chars: source.chars().peekable(),
+        chars: source.trim_start_matches('\u{feff}').chars().peekable(),
         line: 1,
     };
     let mut found = Vec::new();

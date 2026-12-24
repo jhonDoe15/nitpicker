@@ -1,3 +1,5 @@
+import { chmodSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
 import { findEngine } from '../../../engine/engine-binary.mts';
@@ -40,6 +42,16 @@ describe('engine migration rules', () => {
         'fails as soon as the table has a row. Give it a DEFAULT, or add it nullable, ' +
         'fill it and then set NOT NULL.',
     );
+  });
+
+  it.skipIf(process.platform === 'win32')('reports nothing with an older engine', () => {
+    const older = createGitRepository({
+      engine: "#!/bin/sh\necho 'nitpicker-engine: unknown command migrations' >&2\nexit 2\n",
+    }).root;
+    chmodSync(path.join(older, 'engine'), 0o755);
+    const given = trees({ 'pom.xml': POM, [FIRST]: 'select 2;\n' });
+    const binary = path.join(older, 'engine');
+    expect(engineMigrationFindings('repository-hygiene', given, binary)).toEqual([]);
   });
 
   it('reports nothing without a base', () => {

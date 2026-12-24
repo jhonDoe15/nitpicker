@@ -35,6 +35,9 @@ function engineRows(binary: string, trees: Trees): readonly unknown[] {
       ],
       { binary, timeoutMs: TOOL_RUN_CEILING_MS },
     );
+    if (run.status === 2 && run.stderr.includes('unknown command')) {
+      return [];
+    }
     if (run.status !== 0) {
       throw new Error(`nitpicker-engine migrations failed: ${run.stderr.trim()}`);
     }

@@ -2,11 +2,13 @@ mod changed;
 mod dialect;
 mod layout;
 mod not_null;
+mod scope;
 mod sql;
 
 use crate::cli::args;
 use crate::engine::report;
-use layout::Migration;
+use layout::{Migration, Runner};
+use scope::Config;
 use serde_json::{Map, Value, json};
 use std::path::{Path, PathBuf};
 
@@ -14,7 +16,7 @@ const PASS: &str = "migrations";
 
 struct Tree {
     migrations: Vec<changed::Version>,
-    configs: Vec<String>,
+    configs: Vec<Config>,
 }
 
 fn relative(root: &Path, listed: &str) -> String {
@@ -34,18 +36,23 @@ fn tree(root: &str, list: &str) -> Tree {
             .ok()
             .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
     };
-    let configs: Vec<(String, String)> = names
+    let configs: Vec<Config> = names
         .iter()
         .filter(|name| dialect::is_config(name))
-        .filter_map(|name| Some((name.clone(), read(name)?)))
+        .filter_map(|name| {
+            Some(Config {
+                path: name.clone(),
+                text: read(name)?,
+            })
+        })
         .collect();
-    let sqlx = configs
-        .iter()
-        .any(|(name, text)| name.ends_with("Cargo.toml") && text.contains("sqlx"));
     let mut migrations: Vec<changed::Version> = names
         .iter()
-        .filter_map(|name| layout::migration(name, sqlx))
-        .filter_map(|migration| {
+        .filter_map(|name| layout::migration(name))
+        .filter_map(|mut migration| {
+            if migration.runner == Runner::Numbered && uses_sqlx(&configs, &migration.path) {
+                migration.runner = Runner::Sqlx;
+            }
             Some(changed::Version {
                 text: read(&migration.path)?,
                 migration,
@@ -55,16 +62,50 @@ fn tree(root: &str, list: &str) -> Tree {
     migrations.sort_by(|left, right| layout::order(&left.migration, &right.migration));
     Tree {
         migrations,
-        configs: configs.into_iter().map(|(_, text)| text).collect(),
+        configs,
     }
 }
 
-fn validation_off(configs: &[String]) -> bool {
-    let pattern = regex::Regex::new(
-        r"(?i)(validate-?on-?migrate\s*[:=>]\s*false|clean-?on-?validation-?error\s*[:=>]\s*true)",
-    )
-    .expect("pattern");
-    configs.iter().any(|text| pattern.is_match(text))
+fn uses_sqlx(configs: &[Config], path: &str) -> bool {
+    scope::nearest(configs, path, |config| config.path.ends_with("Cargo.toml"))
+        .iter()
+        .any(|config| config.text.contains("sqlx"))
+}
+
+const VALIDATION_OFF: &str =
+    r"(?i)(validate-?on-?migrate\s*[:=>]\s*false|clean-?on-?validation-?error\s*[:=>]\s*true)";
+const MISSING_IGNORED: &str = r"(?i)ignore-?migration-?patterns.*:\s*missing";
+
+fn allows(config: &Config, pattern: &regex::Regex) -> bool {
+    let name = config.path.rsplit('/').next().unwrap_or_default();
+    let profile = ["-dev.", "-test.", "-local."]
+        .iter()
+        .any(|profile| name.contains(profile));
+    !profile
+        && config.text.lines().any(|line| {
+            let line = line.trim_start();
+            !["#", "//", "<!--"]
+                .iter()
+                .any(|mark| line.starts_with(mark))
+                && pattern.is_match(line)
+        })
+}
+
+fn allowed(head: &Tree, path: &str, pattern: &str) -> bool {
+    let pattern = regex::Regex::new(pattern).expect("pattern");
+    let flyway =
+        |migration: &Migration| matches!(migration.runner, Runner::Flyway | Runner::FlywayCode);
+    let mine = head
+        .migrations
+        .iter()
+        .map(|version| &version.migration)
+        .filter(|migration| flyway(migration));
+    head.configs
+        .iter()
+        .filter(|config| allows(config, &pattern))
+        .any(|config| {
+            config.covers(path) || !mine.clone().any(|migration| config.covers(&migration.path))
+        })
 }
 
 fn finding(file: &str, rule: &str, line: usize, message: &str) -> Value {
@@ -72,7 +113,6 @@ fn finding(file: &str, rule: &str, line: usize, message: &str) -> Value {
 }
 
 fn not_null(base: &Tree, head: &Tree) -> Vec<Value> {
-    let declared = dialect::declared(&head.configs);
     let known = |migration: &Migration| {
         base.migrations
             .iter()
@@ -83,10 +123,13 @@ fn not_null(base: &Tree, head: &Tree) -> Vec<Value> {
     let mut found = Vec::new();
     for version in &head.migrations {
         let migration = &version.migration;
-        if !migration.name.ends_with(".sql") && !migration.path.ends_with(".sql") {
+        let new = !known(migration);
+        if matches!(migration.runner, Runner::Code | Runner::FlywayCode) {
+            if new && let Some(schema) = schemas.get_mut(migration.set.as_str()) {
+                schema.forget();
+            }
             continue;
         }
-        let new = !known(migration);
         let failures = schemas
             .entry(&migration.set)
             .or_default()
@@ -100,7 +143,11 @@ fn not_null(base: &Tree, head: &Tree) -> Vec<Value> {
             .filter(|other| other.migration.set == migration.set)
             .map(|other| other.text.as_str())
             .collect();
-        if dialect::postgres(&migration.path, &set, declared) {
+        if dialect::postgres(
+            &migration.path,
+            &set,
+            dialect::declared(&head.configs, &migration.path),
+        ) {
             found.extend(failures.iter().map(|failure| {
                 finding(
                     &migration.path,
@@ -117,15 +164,22 @@ fn not_null(base: &Tree, head: &Tree) -> Vec<Value> {
 pub fn findings(base: (&str, &str), head: (&str, &str)) -> Vec<Value> {
     let (base, head) = (tree(base.0, base.1), tree(head.0, head.1));
     let mut found = not_null(&base, &head);
-    if !validation_off(&head.configs) {
-        found.extend(
-            changed::changed(&base.migrations, &head.migrations)
-                .iter()
-                .map(|changed| {
-                    finding(&changed.file, changed::RULE, changed.line, &changed.message)
-                }),
-        );
-    }
+    let edits = changed::changed(&base.migrations, &head.migrations);
+    let tolerated = |change: &changed::Changed| {
+        let flyway = base.migrations.iter().any(|old| {
+            old.migration.path == change.file
+                && matches!(old.migration.runner, Runner::Flyway | Runner::FlywayCode)
+        });
+        flyway
+            && (allowed(&head, &change.file, VALIDATION_OFF)
+                || change.deleted && allowed(&head, &change.file, MISSING_IGNORED))
+    };
+    found.extend(
+        edits
+            .iter()
+            .filter(|change| !tolerated(change))
+            .map(|change| finding(&change.file, changed::RULE, change.line, &change.message)),
+    );
     found
 }
 

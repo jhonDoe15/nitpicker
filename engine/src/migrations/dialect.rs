@@ -1,7 +1,11 @@
+use super::scope::{self, Config};
 use regex::Regex;
 use std::sync::LazyLock;
 
-const OTHERS: [&str; 7] = [
+const OTHERS: [&str; 10] = [
+    "hsqldb",
+    "derby",
+    "db2",
     "mysql",
     "mariadb",
     "sqlite",
@@ -15,7 +19,7 @@ static CONFIG: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(concat!(
         r"(^|/)(package\.json|pom\.xml|build\.gradle(\.kts)?|Cargo\.toml|go\.mod|",
         r"[^/]*\.versions\.toml|[^/]*\.prisma|persistence\.xml|hibernate\.properties|",
-        r"application[^/]*\.(properties|ya?ml|conf))$",
+        r"application[^/]*\.(properties|ya?ml|conf)|flyway\.(conf|toml))$",
     ))
     .expect("pattern")
 });
@@ -31,7 +35,8 @@ static OTHER: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(concat!(
         r#"mysql-connector|org\.mariadb|jdbc:(mysql|mariadb|sqlserver|oracle|sqlite):|"#,
         r#"provider\s*=\s*"(mysql|sqlite|sqlserver)"|"(mysql2?|mariadb|better-sqlite3|mssql)"\s*:|"#,
-        r#"go-sql-driver/mysql|sqlx[^\n]*"(mysql|sqlite)""#,
+        r#"go-sql-driver/mysql|sqlx[^\n]*"(mysql|sqlite)"|"@planetscale/database"|"#,
+        r#"com\.oracle|ojdbc|org\.hsqldb|jdbc:hsqldb:"#,
     )).expect("pattern")
 });
 static POSTGRES_SQL: LazyLock<Regex> = LazyLock::new(|| {
@@ -42,21 +47,26 @@ static POSTGRES_SQL: LazyLock<Regex> = LazyLock::new(|| {
 });
 static OTHER_SQL: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
-        r"(?i)`|\bauto_increment\b|\bengine\s*=|\bautoincrement\b|\bnvarchar\b|\bidentity\s*\(",
+        r"(?i)`|\bauto_increment\b|\bengine\s*=|\bautoincrement\b|\bnvarchar\b|\bidentity\s*\(\s*-?\d+\s*,",
     )
     .expect("pattern")
 });
 
 static COMMENT: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?s)/\*.*?\*/|--[^\n]*").expect("pattern"));
+    LazyLock::new(|| Regex::new(r"(?s)/\*.*?\*/|--[^\n]*|'(?:[^']|'')*'").expect("pattern"));
 
 pub fn is_config(path: &str) -> bool {
     !super::layout::in_tests(path) && !path.contains("src/test/") && CONFIG.is_match(path)
 }
 
-pub fn declared(configs: &[String]) -> Option<bool> {
-    let postgres = configs.iter().any(|text| POSTGRES.is_match(text));
-    let other = configs.iter().any(|text| OTHER.is_match(text));
+pub fn declared(configs: &[Config], path: &str) -> Option<bool> {
+    let names = |config: &Config| POSTGRES.is_match(&config.text) || OTHER.is_match(&config.text);
+    let mut near = scope::nearest(configs, path, names);
+    if near.is_empty() {
+        near = configs.iter().collect();
+    }
+    let postgres = near.iter().any(|config| POSTGRES.is_match(&config.text));
+    let other = near.iter().any(|config| OTHER.is_match(&config.text));
     (postgres != other).then_some(postgres)
 }
 
