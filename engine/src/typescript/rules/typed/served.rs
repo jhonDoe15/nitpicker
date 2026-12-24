@@ -161,7 +161,7 @@ pub fn answer(args: &[String], (files, settings): (Vec<ServedFile>, Vec<Vec<Stri
         Err(error) => return Answer::failed(serve::TYPES_UNAVAILABLE, format!("types unavailable: {error}")),
     };
     let types = RefCell::new(Types::on(session));
-    let findings = rules::typed_findings(&listed.iter().collect::<Vec<_>>(), &selection, &types);
+    let findings = rules::typed::sessions::typed_findings(&listed.iter().collect::<Vec<_>>(), &selection, &types);
     let session = types.into_inner().into_session();
     let counts = serde_json::to_string(&session.counts()).unwrap_or_default();
     *kept = Some(Kept::of(&call.compiler, session));

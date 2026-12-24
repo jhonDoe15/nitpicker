@@ -638,7 +638,7 @@ fn guarded(file: &Listed, rules: (&[&'static str], &[Rule], bool)) -> Vec<Report
 /// another. Without `types` the typed rules are left to the caller.
 pub fn lint_files(files: &[Listed], rules: &Selection, types: Option<typed::types::Types>) -> Vec<Reported> {
     lint_files_typed_by(files, rules, |typed_files| match types {
-        Some(types) => typed_findings(typed_files, rules, &std::cell::RefCell::new(types)),
+        Some(types) => typed::sessions::typed_findings(typed_files, rules, &std::cell::RefCell::new(types)),
         None => without_types(typed_files, "the TypeScript 7 compiler did not open the project"),
     })
 }
@@ -657,44 +657,6 @@ pub fn lint_files_typed_by(files: &[Listed], rules: &Selection, typed: impl FnOn
 /// A `!types` row for each file: the typed rules on it are left to ESLint.
 pub fn without_types(files: &[&Listed], reason: &str) -> Vec<Reported> {
     files.iter().flat_map(|file| unparsed(&file.display, "!types", reason)).collect()
-}
-
-/// The typed rules' findings on the files, one file after another against one compiler session.
-pub fn typed_findings(files: &[&Listed], rules: &Selection, types: &std::cell::RefCell<typed::types::Types>) -> Vec<Reported> {
-    let (findings, _) = typed_findings_until_failure(files, rules, types);
-    trace_round_trips(types);
-    findings
-}
-
-/// `typed_findings`, and whether the session can take more files. A panic can leave it half way through a request, and
-/// a compiler that stopped answers nothing, which reads like a file without findings: that file and the ones after it
-/// get a `!types` row.
-fn typed_findings_until_failure(files: &[&Listed], rules: &Selection, types: &std::cell::RefCell<typed::types::Types>) -> (Vec<Reported>, bool) {
-    let mut findings = Vec::new();
-    let mut failed: Option<String> = None;
-    for file in files {
-        if let Some(reason) = &failed {
-            findings.extend(unparsed(&file.display, "!types", reason));
-            continue;
-        }
-        let typed = || lint_file(&file.path, &file.display, &file.settings, (&rules.names, &rules.typed, true), Some(types));
-        let linted = crate::engine::guard::file("typescript-lint types", &file.display, typed);
-        let answered = types.try_borrow_mut().is_ok_and(|mut types| types.session.server.channel.is_usable());
-        match linted.and_then(|found| if answered { Ok(found) } else { Err("the compiler stopped answering".to_string()) }) {
-            Ok(found) => findings.extend(found),
-            Err(reason) => {
-                findings.extend(unparsed(&file.display, "!types", &reason));
-                failed = Some(format!("the compiler session was left unusable on {}", file.display));
-            }
-        }
-    }
-    (findings, failed.is_none())
-}
-
-fn trace_round_trips(types: &std::cell::RefCell<typed::types::Types>) {
-    if crate::engine::settings::debugging("trace") {
-        eprintln!("compiler round trips: {}", types.borrow().session.server.channel.round_trips);
-    }
 }
 
 fn sorted(mut findings: Vec<Reported>) -> Vec<Reported> {

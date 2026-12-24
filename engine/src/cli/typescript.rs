@@ -97,8 +97,8 @@ pub fn structure(rest: &[String]) {
 }
 
 /// `typescript-lint --files <list> [--rules <a,b>] [--out <file>] [--testing-library-utils-module <suffix>]
-/// [--compiler <tsc of TypeScript 7> --project <tsconfig.json> [--server <address>] [--typed-sessions <n>]]`: each line of
-/// the list is the path to read, the path to report and `key=value` settings for that file, tabs between them; a
+/// [--compiler <tsc of TypeScript 7> --project <tsconfig.json> [--server <address>] [--typed-sessions <n>]]`: each line
+/// of the list is the path to read, the path to report and `key=value` settings for that file, tabs between them; a
 /// setting `<rule>.<fact>=<answer>` is a fact the caller worked out for that rule and file from its options. The
 /// module suffix is `test-utils` unless given, and empty for none; `testing-library/utils-module=<suffix>` sets it for
 /// one file and `testing-library/scope=off` leaves the file to no testing-library rule.
@@ -111,8 +111,7 @@ pub fn structure(rest: &[String]) {
 /// Rules that ask about types run only with `--compiler` and `--project`, on the files of that program; every other
 /// file gets a `!types` row, and so does every file when the compiler's types are not available. With `--server`,
 /// the run's shared compiler server runs the rules that ask about types, when one listens there and no custom rule
-/// is given. Otherwise the call starts a compiler of its own, or up to `--typed-sessions` of them, which share the
-/// files out between them and give the same findings.
+/// is given; otherwise up to `--typed-sessions` compilers of the call's own, 1 unless given, share the files out.
 pub fn lint(rest: &[String]) {
     let mut arguments = Args::new("typescript-lint", rest);
     let (mut list, mut out, mut only) = (None, None, None::<Vec<String>>);
@@ -125,10 +124,7 @@ pub fn lint(rest: &[String]) {
             "--compiler" => compiler = Some(PathBuf::from(arguments.value("--compiler"))),
             "--project" => project = Some(arguments.value("--project")),
             "--server" => server = Some(arguments.value("--server")),
-            "--typed-sessions" => {
-                let given = arguments.value("--typed-sessions");
-                sessions = given.parse::<std::num::NonZeroUsize>().unwrap_or_else(|_| args::fail("typescript-lint: --typed-sessions needs a number above zero")).get();
-            }
+            "--typed-sessions" => sessions = typescript::rules::typed::sessions::count(&arguments.value("--typed-sessions")).unwrap_or_else(|problem| args::fail(&format!("typescript-lint: {problem}"))),
             "--out" => out = Some(arguments.value("--out")),
             "--rules" => only.get_or_insert_with(Vec::new).extend(arguments.value("--rules").split(',').filter(|name| !name.is_empty()).map(String::from)),
             "--testing-library-utils-module" => {

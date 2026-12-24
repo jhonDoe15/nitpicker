@@ -186,6 +186,7 @@ fn a_compiler_that_stops_part_way_leaves_files_without_types_instead_of_without_
     let before = whole.iter().filter(|row| without_types(row)).count();
     assert!(unanswered.len() > before && unanswered.len() < 35, "{} files without types", unanswered.len());
     assert_eq!(answered(&stopped), answered(&whole));
+    assert!(stopped.iter().filter(|row| without_types(row)).all(|row| !row[4].to_string().contains("did not open")), "{stopped:?}");
     std::fs::remove_dir_all(stopping.parent().expect("folder")).expect("removed");
 }
 
