@@ -17,4 +17,16 @@ public class Reader {
     }
     return given instanceof Box box ? box.size() : 0;
   }
+
+  public int hidesField(Object given) {
+    return given instanceof Box box ? box.size() : 0;
+  }
+
+  public int readsPattern(Object given) {
+    return given instanceof Box found ? found.size() : 0;
+  }
+
+  public int orField(Object given) {
+    return given instanceof Box found ? found.size() : fallback;
+  }
 }

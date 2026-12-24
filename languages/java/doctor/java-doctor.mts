@@ -10,7 +10,8 @@ import type { DoctorCheck, DoctorProject } from '../../../core/doctor/doctor-typ
 import { optionalText, fieldOf } from '../../../shared/values/readers.mts';
 import { detectJavaBuild } from '../catalog/java-build.mts';
 import { featureJdks, installedJdks, projectJava } from '../maven/jdk/jdk-probe.mts';
-import { mavenTarget, pinnedMavenVersion } from '../maven/maven-command.mts';
+import { mavenTarget } from '../maven/maven-command.mts';
+import { pinnedMavenVersion } from '../maven/programs/wrapper/maven-wrapper.mts';
 import { gradleTarget, pinnedGradleVersion } from '../adapters/gradle-wrapper/gradle-command.mts';
 import { floorOf } from '../../../shared/support/versions.mts';
 

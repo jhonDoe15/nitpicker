@@ -96,11 +96,11 @@ function jsonFileProperty(value: unknown, { target, property }: JsonFileTarget):
 }
 
 function pitDeadlineProperties(budget: JavaBudget | undefined): string[] {
-  return budget === undefined
-    ? []
-    : [
-        `-Pnitpicker.pit.deadline=${String(Math.floor(gradlePitDeadlineMs(budget, REPORT_OVERHEAD_MS)))}`,
-      ];
+  const deadline =
+    budget === undefined
+      ? Number.POSITIVE_INFINITY
+      : Math.floor(gradlePitDeadlineMs(budget, REPORT_OVERHEAD_MS));
+  return Number.isFinite(deadline) ? [`-Pnitpicker.pit.deadline=${String(deadline)}`] : [];
 }
 
 export function gradleStages(

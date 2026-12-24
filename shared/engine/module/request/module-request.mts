@@ -1,6 +1,6 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { runTemporaryFolder } from '../../../processes/run-folder/run-folder.mts';
 import {
   NOT_FINISHED,
   type EngineEnvironment,
@@ -181,7 +181,7 @@ function sorted(settings: BuildWide): BuildWide {
 export function togetherStart(group: Group, pool: Pool): Start {
   return guarded(group, () => {
     const [first] = group;
-    const directory = mkdtempSync(path.join(tmpdir(), 'nitpicker-module-'));
+    const directory = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-module-'));
     function cleaned(): void {
       rmSync(directory, { recursive: true, force: true });
     }

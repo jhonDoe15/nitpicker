@@ -1,3 +1,5 @@
+import { MixedSortError } from './atoms.mts';
+import { inTurn } from './solver-context.mts';
 import type { Z3, Z3Bool, Z3Solver } from '../typed/solver-types.mts';
 import type { CheckSatResult } from 'z3-solver';
 
@@ -25,4 +27,18 @@ export function satisfiable(
   resourceLimit: number,
 ): Promise<CheckSatResult> {
   return released(solverOf(z3, assertions, resourceLimit), (result) => result);
+}
+
+export async function answeredUnlessMixed<Answer>(
+  mixed: Answer,
+  ask: () => Promise<Answer>,
+): Promise<Answer> {
+  try {
+    return await inTurn(ask);
+  } catch (error) {
+    if (error instanceof MixedSortError) {
+      return mixed;
+    }
+    throw error;
+  }
 }

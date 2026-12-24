@@ -10,6 +10,7 @@ use crate::engine::source::children;
 use tree_sitter::Node;
 mod bodies;
 mod bounds;
+mod calls;
 mod declared;
 mod patterns;
 mod rejected;
@@ -308,7 +309,7 @@ impl<'a> Resolver<'a> {
         if kind.open() && !self.symbolic { field.kind.clone() } else { kind }
     }
 
-    fn raw(&self, kind: &Type) -> bool {
+    pub fn raw(&self, kind: &Type) -> bool {
         matches!(kind, Type::Class(name, given) if given.is_empty() && self.index.generic(name))
     }
 
@@ -318,6 +319,11 @@ impl<'a> Resolver<'a> {
             return Some(field.kind.clone());
         }
         Some(self.field_type(owner, declaring, field))
+    }
+
+    /// The type a `var` that goes over the elements of a type gets.
+    pub fn loop_element(&self, iterated: Type) -> Option<Type> {
+        self.element_as_declared(&iterated).or_else(|| self.element(iterated))
     }
 
     fn element(&self, iterated: Type) -> Option<Type> {
@@ -401,7 +407,7 @@ impl<'a> Resolver<'a> {
                     if named(node) && node.field("value") != Some(inner) {
                         let inferred = node.field("type").is_none_or(|kind| self.inferred_local(self.file.text_of(kind)));
                         let kind = if inferred {
-                            node.field("value").and_then(|value| self.type_of(value)).and_then(|kind| self.element(kind))
+                            node.field("value").and_then(|value| self.type_of(value)).and_then(|kind| self.loop_element(kind))
                         } else {
                             self.declared_type(node, None)
                         };
@@ -531,7 +537,7 @@ impl<'a> Resolver<'a> {
         while let Some(node) = at {
             if node.kind() == "guard" {
                 let label = crate::engine::source::parent(node);
-                return !label.is_some_and(|label| label.start_byte() <= start && start < node.start_byte());
+                return self.in_guards || !label.is_some_and(|label| label.start_byte() <= start && start < node.start_byte());
             }
             if matches!(node.kind(), "switch_rule" | "switch_block_statement_group" | "lambda_expression" | "class_body") {
                 return true;
@@ -789,7 +795,7 @@ impl<'a> Resolver<'a> {
             if declared.peek().is_none() {
                 continue;
             }
-            if listed.iter().any(|(start, known, _)| known == name && *start < usage.start_byte() && !self.pattern_visible(*start, usage)) {
+            if !self.in_guards && listed.iter().any(|(start, known, _)| known == name && *start < usage.start_byte() && !self.pattern_visible(*start, usage)) {
                 return None;
             }
             return declared.last().and_then(|(_, _, kind)| kind.clone());
@@ -1039,9 +1045,9 @@ impl<'a> Resolver<'a> {
                     }) => Shape::Function(Vec::new(), true, true, false, Vec::new()),
                     _ if self.is_busy(argument) => self.erased_result(argument).map_or(Shape::Unknown, Shape::Typed),
                     _ if nested => {
-                        self.settled(argument, Guard::Picked(call.id())).map_or(Shape::Unknown, |kind| Shape::Typed(self.passed(argument, kind)))
+                        self.settled(argument, Guard::Picked(call.id())).map_or(Shape::Unknown, |kind| self.shaped(argument, self.passed(argument, kind)))
                     }
-                    _ => self.type_of(argument).map_or(Shape::Unknown, |kind| Shape::Typed(self.passed(argument, kind))),
+                    _ => self.type_of(argument).map_or(Shape::Unknown, |kind| self.shaped(argument, self.passed(argument, kind))),
                 }
             })
             .collect()
@@ -1327,7 +1333,7 @@ impl<'a> Resolver<'a> {
             return None;
         }
         let visible: Vec<(&ClassInfo, &Method)> =
-            candidates.iter().filter(|(class, method)| self.visible(class, method)).copied().collect();
+            self.fitting(candidates, shapes).iter().filter(|(class, method)| self.visible(class, method)).copied().collect();
         for phase in 0..3 {
             let mut kept: Vec<(&ClassInfo, &Method)> = Vec::new();
             for (class, method) in visible.iter().copied() {
@@ -1412,11 +1418,11 @@ impl<'a> Resolver<'a> {
 
     /// javac's choice among `candidates` for arguments of the given types, as for a method reference.
     pub fn select_typed(&self, owner: Type, candidates: &[(&ClassInfo, &Method)], taken: &[Type]) -> Option<Call> {
-        let shapes: Vec<Shape> = taken.iter().cloned().map(Shape::Typed).collect();
+        let shapes: Vec<Shape> = taken.iter().cloned().map(|kind| Shape::Typed(calls::without_arguments(kind))).collect();
         self.select(owner, candidates, &shapes)
     }
 
-    fn select(&self, owner: Type, candidates: &[(&ClassInfo, &Method)], shapes: &[Shape]) -> Option<Call> {
+    fn select_among(&self, owner: Type, candidates: &[(&ClassInfo, &Method)], shapes: &[Shape]) -> Option<Call> {
         let visible: Vec<(&ClassInfo, &Method)> = candidates
             .iter()
             .filter(|(class, method)| self.visible(class, method))
@@ -2527,6 +2533,7 @@ impl<'a> Resolver<'a> {
         self.depth.set(self.depth.get() + 1);
         let before = self.skipped.get();
         let mark = self.mark_refusals();
+        self.type_long_chain(expression);
         let kind = self.compute_type(expression);
         self.depth.set(self.depth.get() - 1);
         if self.work.get() > WORK_LIMIT {

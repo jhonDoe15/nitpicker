@@ -1,0 +1,176 @@
+{
+  "id": "async-read-before-commit",
+  "comparedWith": "the other effects rules",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 7,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "conversion-job",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "4473abdc8860",
+          "rule": "AsyncReadBeforeCommit",
+          "file": "spotease-backend/src/main/java/com/spotease/service/ConversionService.java",
+          "line": 95,
+          "message": "ConversionService.createJob|@Transactional|ConversionWorker.processConversionJob()>ConversionJobRepository.findById()",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "lead-event",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "19935904894b",
+          "rule": "AsyncReadBeforeCommit",
+          "file": "src/main/java/io/whatap/picker/lead/LeadService.java",
+          "line": 122,
+          "message": "LeadService.submit|@Transactional|ApplicationEventPublisher.publishEvent()>SheetsSyncService.syncOne()>LeadRepository.findById()",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "team-audit-log",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "ffe85316e0c2",
+          "rule": "AsyncReadBeforeCommit",
+          "file": "src/main/java/com/taskengine/backend/service/impl/TeamServiceImpl.java",
+          "line": 85,
+          "message": "TeamServiceImpl.createTeam|@Transactional|AuditLogService.logTeamAction()>TeamRepository.getReferenceById()",
+          "verdict": "true"
+        },
+        {
+          "key": "17bfaad45156",
+          "rule": "AsyncReadBeforeCommit",
+          "file": "src/main/java/com/taskengine/backend/service/impl/TeamServiceImpl.java",
+          "line": 99,
+          "message": "TeamServiceImpl.createTeam|@Transactional|AuditLogService.logTeamAction()>TeamRepository.getReferenceById()",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "animal-event",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "dfe1ce8ddf00",
+          "rule": "AsyncReadBeforeCommit",
+          "file": "src/main/java/slaughterhouse/assignment/tracker/services/ReceptionService.java",
+          "line": 50,
+          "message": "ReceptionService.registerAnimal|@Transactional|ApplicationEventPublisher.publishEvent()>ButcheringService.butcherAndTrayAnimal()>AnimalRepository.findById()",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "reconciliation-job",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "0c01ce57ad76",
+          "rule": "AsyncReadBeforeCommit",
+          "file": "src/main/java/tz/dse/trading/reconciliation/service/impl/AtsComprehensiveReconciliationServiceImpl.java",
+          "line": 125,
+          "message": "AtsComprehensiveReconciliationServiceImpl.startReconcileAsync|@Transactional|AtsComprehensiveReconciliationService.reconcileAsync()>ReconciliationJobRepository.findById()",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "outline-task",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "424ec541cbe8",
+          "rule": "AsyncReadBeforeCommit",
+          "file": "backend/src/main/java/com/lingxi/memory/OutlineTaskService.java",
+          "line": 96,
+          "message": "OutlineTaskService.start|@Transactional|ExecutorService.submit()>OutlineTaskService.run()>OutlineTaskService.load()>OutlineTaskRepository.findById()",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "own-after-commit-helper",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "after-commit-through-service",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

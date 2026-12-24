@@ -1,25 +1,26 @@
 package nitpicker.kotlinpsi.design.model;
 
+import nitpicker.kotlinpsi.syntax.Nullable;
 import org.jetbrains.kotlin.KtNodeTypes;
 import org.jetbrains.kotlin.psi.KtConstantExpression;
 
 public final class Ty {
   public static final Ty UNKNOWN = new Ty(null, null);
 
-  public final Owner owner;
-  public final String text;
+  public final @Nullable Owner owner;
+  public final @Nullable String text;
 
-  private Ty(Owner owner, String text) {
+  private Ty(@Nullable Owner owner, @Nullable String text) {
     this.owner = owner;
     this.text = text;
   }
 
-  public static Ty of(Owner owner) {
+  public static Ty of(@Nullable Owner owner) {
     return owner == null ? UNKNOWN : new Ty(owner, null);
   }
 
   public static Ty text(String text) {
-    return text == null || text.isEmpty() ? UNKNOWN : new Ty(null, text);
+    return new Ty(null, text);
   }
 
   public static Ty ofConstant(KtConstantExpression e) {
@@ -44,9 +45,9 @@ public final class Ty {
     return owner != null || text != null;
   }
 
-  public String normalized() {
+  public @Nullable String normalized() {
     if (owner != null) {
-      return owner.listed ? owner.id : owner.name;
+      return owner.listed() ? owner.id() : owner.name;
     }
     return text;
   }

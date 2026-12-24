@@ -7689,7 +7689,7 @@ return
     </properties>
   </rule>
   <rule name="StatPerListedEntry" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
-        message="This asks the file system about every entry of a directory listing, one system call per entry, to learn something the listing could have handed over with it. Walk with Files.find(dir, depth, (path, attributes) -> attributes.isRegularFile()) or Files.walkFileTree, which pass the attributes of each entry along.">
+        message="This asks the file system about every entry of a directory listing, one system call per entry, to learn something the listing could have handed over with it. Walk with Files.find(dir, depth, (path, attributes) -> attributes.isRegularFile()) or Files.walkFileTree, which pass the attributes of each entry along. Those attributes describe a symbolic link itself, while Files.isRegularFile follows it: pass FileVisitOption.FOLLOW_LINKS to either method when linked files count, which also enters linked folders.">
     <priority>3</priority>
     <properties>
       <property name="xpath">

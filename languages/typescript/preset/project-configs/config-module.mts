@@ -1,7 +1,7 @@
 import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { runTemporaryFolder } from '../../../../shared/processes/run-folder/run-folder.mts';
 import { fieldOf, isPlainObject, messageOf } from '../../../../shared/values/readers.mts';
 import { isRealPathInside, resolveInside } from '../project-tools/typed/shared-views.mts';
 import type { ChildLoad } from './project-config-types.mts';
@@ -112,7 +112,7 @@ function spawnedOutcome(
 
 export function loadInChild({ timeoutMs = LOAD_TIMEOUT_MS, ...load }: ChildLoad): unknown {
   const directory = trackTemporaryPath(
-    mkdtempSync(path.join(tmpdir(), 'nitpicker-project-config-')),
+    mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-project-config-')),
   );
   try {
     const outcome = spawnedOutcome({ ...load, timeoutMs }, directory);

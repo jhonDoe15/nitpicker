@@ -1,10 +1,10 @@
 package nitpicker.kotlinpsi.design.walk;
 
-import nitpicker.kotlinpsi.design.Ctx;
+import nitpicker.kotlinpsi.design.lookup.Binding;
 import nitpicker.kotlinpsi.design.model.Fun;
 import nitpicker.kotlinpsi.design.model.Prop;
 import nitpicker.kotlinpsi.design.model.Ty;
-import nitpicker.kotlinpsi.design.resolve.Binding;
+import nitpicker.kotlinpsi.design.resolve.Ctx;
 import nitpicker.kotlinpsi.design.syntax.Ps;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
 import org.jetbrains.kotlin.lexer.KtTokens;
@@ -51,8 +51,7 @@ public final class Scope {
     return false;
   }
   public int parameterOf(KtNameReferenceExpression ref) {
-    Binding binding = ctx.bindings.bind(ref);
-    return binding.kind == Binding.Kind.LOCAL ? paramIndex(binding.declaration) : -1;
+    return paramIndex(ctx.bindings.bind(ref).local());
   }
   public int paramIndex(PsiElement declaration) {
     for (int i = 0; i < function.params.size(); i++) {
@@ -80,14 +79,12 @@ public final class Scope {
     KtExpression e = Ps.strip(expression);
     if (e instanceof KtNameReferenceExpression) {
       Binding binding = ctx.bindings.bind((KtNameReferenceExpression) e);
-      if (binding.kind == Binding.Kind.LOCAL) {
-        Ty type = ctx.typer.localType(binding.declaration);
-        return new Value(binding.declaration, type, paramIndex(binding.declaration));
+      PsiElement declaration = binding.local();
+      if (declaration != null) {
+        return new Value(declaration, ctx.typer.localType(declaration), paramIndex(declaration));
       }
-      if (binding.kind == Binding.Kind.FIELD && !binding.receiver) {
-        return new Value(binding.prop, ctx.typer.propType(binding.prop), -1);
-      }
-      return null;
+      Prop field = binding.field();
+      return field == null ? null : new Value(field, ctx.typer.propType(field), -1);
     }
     Prop prop = thisField(e);
     return prop == null ? null : new Value(prop, ctx.typer.propType(prop), -1);

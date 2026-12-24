@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { runTemporaryFolder } from '../../../shared/processes/run-folder/run-folder.mts';
 import { readEffectivePom } from './configuration/effective-pom.mts';
 import { readReactor } from './maven-project.mts';
 import { missingLauncherVersions } from './maven-tests.mts';
@@ -272,7 +272,7 @@ function presetInWork(
 
 export function runMavenPreset(projectRoot: string, options: MavenPresetOptions): MavenPresetRun {
   requireMavenPreset(options.policy?.preset);
-  const work = mkdtempSync(path.join(tmpdir(), 'nitpicker-maven-'));
+  const work = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-maven-'));
   try {
     return withBuildSessions(() => presetInWork(projectRoot, options, work));
   } finally {

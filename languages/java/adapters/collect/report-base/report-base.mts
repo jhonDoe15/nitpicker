@@ -1,6 +1,6 @@
 import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { runTemporaryFolder } from '../../../../../shared/processes/run-folder/run-folder.mts';
 import { attempt } from '../../../../../shared/values/attempt/attempt.mts';
 
 type Remove = (directory: string) => void;
@@ -22,7 +22,8 @@ export function withReportBase<T>(
   run: (reportBase: string) => T,
   remove: Remove = removeTree,
 ): T {
-  const reportBase = given ?? mkdtempSync(path.join(tmpdir(), 'nitpicker-java-reports-'));
+  const reportBase =
+    given ?? mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-java-reports-'));
   try {
     return run(reportBase);
   } catch (error) {

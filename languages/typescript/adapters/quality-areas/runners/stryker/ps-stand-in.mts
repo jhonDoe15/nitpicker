@@ -1,10 +1,8 @@
-import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { probeBinary } from '../../../../../../core/tooling/native-binary/probe.mts';
-import {
-  realTemporaryDirectory,
-  trackTemporaryPath,
-} from '../../../../../../core/tooling/temporary-files.mts';
+import { trackTemporaryPath } from '../../../../../../core/tooling/temporary-files.mts';
+import { runTemporaryFolder } from '../../../../../../shared/processes/run-folder/run-folder.mts';
 
 const EXECUTABLE_MODE = 0o755;
 const CHILD_PIDS_SCRIPT = `#!/bin/sh
@@ -34,7 +32,7 @@ export function listsChildProcesses(command: string): boolean {
 
 export function standInFolder(): string {
   const folder = trackTemporaryPath(
-    mkdtempSync(path.join(realTemporaryDirectory(), 'nitpicker-ps-')),
+    mkdtempSync(path.join(realpathSync.native(runTemporaryFolder()), 'nitpicker-ps-')),
   );
   const file = path.join(folder, 'ps');
   writeFileSync(file, CHILD_PIDS_SCRIPT);

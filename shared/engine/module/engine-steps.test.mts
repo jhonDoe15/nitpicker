@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { EngineHandle, EngineLaunch, EngineRun } from '../engine-run.mts';
 import { runSteps, runStepsTogether, type EngineStep, type EngineSteps } from './engine-steps.mts';
+import { SESSIONS_VARIABLE } from './session/session-launch.mts';
 
 const DONE: EngineRun = { status: 0, stdout: '', stderr: '' };
 
@@ -30,6 +31,24 @@ function recording(events: string[]): EngineLaunch {
 }
 
 describe('runSteps', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('runs a call with a deadline in a process of its own when the build has no sessions', () => {
+    vi.stubEnv(SESSIONS_VARIABLE, '');
+    function* timed(): EngineSteps<EngineRun> {
+      return yield {
+        argumentList: ['--print', '1 + 1'],
+        binary: process.execPath,
+        environment: {},
+        timeoutMs: 60_000,
+      };
+    }
+
+    expect(runSteps(timed())).toStrictEqual({ status: 0, stdout: '2\n', stderr: '' });
+  });
+
   it('resumes the family with each result in turn', () => {
     const seen: string[] = [];
     const ran: string[] = [];
