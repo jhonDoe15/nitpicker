@@ -1,0 +1,63 @@
+name: keep-clean
+
+on:
+  push:
+    branches: [integration]
+  workflow_dispatch:
+
+# Unlike typescript.yml, a newer push does not cancel a started run: the run takes longer than the
+# usual gap between pushes to `integration`, so it would never finish. GitHub keeps only the newest
+# waiting run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # The self-gate judges only what a change adds. This runs nitpicker on the whole checkout and fails
+  # on a finding outside the folders scripts/keep-clean/clean-areas.json lists as not yet clean.
+  # Coverage and CRAP are off: the run has no test results.
+  keep-clean:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/cache/restore@v5.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            engine/target
+          key: java-e2e-engine-v1-${{ runner.os }}-${{ hashFiles('engine/Cargo.lock', 'engine/rust-toolchain.toml') }}
+          restore-keys: |
+            java-e2e-engine-v1-${{ runner.os }}-
+      - run: cargo build --release --locked
+        working-directory: engine
+        env:
+          CARGO_PROFILE_RELEASE_LTO: 'false'
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - name: Give the slow analyzers a CI time budget and leave out what needs test results
+        run: |
+          node -e "const fs = require('node:fs'); const file = 'nitpicker.config.json'; const config = JSON.parse(fs.readFileSync(file, 'utf8')); config.analyzerTimeoutMinutes = { ...config.analyzerTimeoutMinutes, 'eslint-lint': 30, structure: 20 }; config.disable = [...new Set([...(config.disable ?? []), 'coverage', 'crap'])]; fs.writeFileSync(file, JSON.stringify(config, null, 2) + '\\n');"
+          npx prettier --write nitpicker.config.json
+      # Findings make the run exit 1, so the step below judges its reports instead.
+      - name: nitpicker on the whole repository
+        env:
+          NITPICKER_ENGINE: ${{ github.workspace }}/engine/target/release/nitpicker-engine
+        run: node core/cli.mts --all --no-cache --output reports/keep-clean || true
+      - name: The clean areas have no finding
+        run: node scripts/keep-clean/keep-clean.mts reports/keep-clean
+      # Kept on success too: it is the current list of what is left to clean.
+      - uses: actions/upload-artifact@v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: keep-clean-report
+          path: reports/keep-clean
+          if-no-files-found: ignore
