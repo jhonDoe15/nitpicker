@@ -7,7 +7,7 @@ use super::facts::Stated;
 use crate::engine::finding::Finding;
 use std::collections::{BTreeMap, BTreeSet};
 
-pub use resolve::exact_optional;
+pub use resolve::{exact_optional, module_path};
 
 pub const RULE: &str = "restated-schema";
 

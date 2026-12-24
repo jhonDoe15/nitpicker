@@ -86,6 +86,7 @@ describe('stated value findings', () => {
       { typescript: true, javascript: false, java: false },
       { typescript: false, javascript: false, java: true },
       { typescript: false, javascript: false, java: true },
+      { typescript: true, javascript: true, java: false },
       { typescript: false, java: true, rust: false },
     ]);
   });
