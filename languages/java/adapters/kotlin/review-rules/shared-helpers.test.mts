@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { buildViews, factsView, memoizer } from './build-view.mts';
 import { checkedRecording } from './design/design-support.mts';
+import { findingFactory } from './finding/review-finding.mts';
 import { annotationNamed, compactType } from './kotlin-facts.mts';
 import { productionTypeResolver } from './production-types.mts';
 import { readKotlinReviewFindings } from './review-findings.mts';
+import { routeOf } from './test-support/facts.mts';
 import { file, klass } from './test-support/loose-facts.mts';
 
 describe('Kotlin fact helpers', () => {
@@ -82,6 +84,22 @@ describe('Kotlin fact helpers', () => {
 
     expect(() => readKotlinReviewFindings(context)).toThrow(
       new TypeError('no Kotlin facts were read for /reports/app'),
+    );
+  });
+});
+
+describe('Kotlin finding factory', () => {
+  it('still prints the exception route when a rule has no message', () => {
+    const made = findingFactory()({
+      rule: 'Rule',
+      file: 'A.kt',
+      line: 2,
+      symbol: 'load',
+      message: undefined,
+    });
+
+    expect(routeOf(made.message)).toBe(
+      'If this is intended, add {"rule":"pmd/Rule","paths":["A.kt"],"reason":"..."} to "exceptions" in nitpicker.config.json.',
     );
   });
 });

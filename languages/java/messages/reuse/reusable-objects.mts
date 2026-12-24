@@ -17,9 +17,9 @@ const MAPPER_BUILDERS = [
   'com.fasterxml.jackson.dataformat.xml.XmlMapper',
   'com.fasterxml.jackson.dataformat.yaml.YAMLMapper',
   'tools.jackson.databind.json.JsonMapper',
-].map((type) => [type, ['builder']]);
+].map((type): [string, string[]] => [type, ['builder']]);
 
-export const REUSABLE_FACTORIES = [
+export const REUSABLE_FACTORIES: [string, string[]][] = [
   ...MAPPER_BUILDERS,
   ['jakarta.xml.bind.JAXBContext', ['newInstance']],
   ['javax.xml.bind.JAXBContext', ['newInstance']],
@@ -33,7 +33,9 @@ export const REUSABLE_FACTORIES = [
   ],
 ];
 
-export const CONSTANT_PATTERN_FACTORIES = [['java.time.format.DateTimeFormatter', ['ofPattern']]];
+export const CONSTANT_PATTERN_FACTORIES: [string, string[]][] = [
+  ['java.time.format.DateTimeFormatter', ['ofPattern']],
+];
 
 export const REUSABLE_RESULT_TYPES = [
   'ObjectMapper',

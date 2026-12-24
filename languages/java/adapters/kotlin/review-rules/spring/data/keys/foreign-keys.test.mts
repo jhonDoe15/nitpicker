@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  file,
   findingFactory,
   klass,
   parameter,
+  sourceFile,
   springFindings,
   type Loose,
 } from '../../spring-test-facts.mts';
@@ -41,19 +41,7 @@ function entity(
 }
 
 function sourceOf(classes: Loose[], overrides: Loose = {}): Loose {
-  return file({
-    imports: [JPA],
-    classes,
-    scopes: [],
-    invocations: [],
-    locals: [],
-    catches: [],
-    literals: [],
-    nullReturns: [],
-    exceptionUses: [],
-    throws: [],
-    ...overrides,
-  });
+  return sourceFile({ imports: [JPA], classes, ...overrides });
 }
 
 function reported(

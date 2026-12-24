@@ -4,7 +4,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { RuleFinding } from '../../test-support/facts.mts';
 import { routed, run } from '../../test-support/facts.mts';
-import { recordedFiles } from '../../test-support/loose-facts.mts';
+import { file, fn, importOf, recordedFiles, type Loose } from '../../test-support/loose-facts.mts';
 import { KOTLIN_REUSABLE_OBJECT_MESSAGE, reusableObjectFindings } from './reusable-objects.mts';
 
 const PROJECT = path.resolve(
@@ -73,5 +73,37 @@ describe('ReusableObjectPerCall on Kotlin sources', () => {
     const tests = files.map((entry) => ({ ...entry, test: true }));
 
     expect(run(reusableObjectFindings, tests)).toEqual([]);
+  });
+});
+
+describe('ReusableObjectPerCall inside lambdas', () => {
+  const load = { id: 1, k: 'fun', name: 'load', line: 1 };
+
+  function built(lambdaScopes: Loose[], scope: number): string[] {
+    const facts = file({
+      imports: [importOf('com.google.gson.Gson')],
+      functions: [fn('load'), fn('get', { line: 3 })],
+      scopes: [load, ...lambdaScopes],
+      invocations: [{ line: 5, scope, name: 'Gson', arguments: [] }],
+    });
+    return located(run(reusableObjectFindings, [facts]));
+  }
+
+  it('allows an object built once by a caching call', () => {
+    expect(built([{ id: 2, k: 'lambda', parent: 1, host: 'getOrPut' }], 2)).toEqual([]);
+  });
+
+  it.each([
+    ['a lambda of a call that does not cache', { host: 'map' }],
+    ['a lambda passed to no call', {}],
+  ])('reports an object built in %s', (_, host) => {
+    expect(built([{ id: 2, k: 'lambda', parent: 1, ...host }], 2)).toEqual(['load.Gson 5']);
+  });
+
+  it('reports an object built on each call of a function inside a cached value', () => {
+    const cached = { id: 2, k: 'lambda', parent: 1, host: 'lazy' };
+    const get = { id: 3, k: 'fun', parent: 2, name: 'get', line: 3 };
+
+    expect(built([cached, get], 3)).toEqual(['get.Gson 5']);
   });
 });
