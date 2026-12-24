@@ -1,4 +1,5 @@
 //! `flow/Program.java`: the methods of one module view, with their lambdas and loops.
+use super::functions::{self, Functions};
 use super::lambdas::{self, Use};
 use super::loops::{self, Loop};
 use super::method::{Budget, MethodFlow};
@@ -25,6 +26,7 @@ pub struct Program {
     io: RefCell<Io>,
     /// The call sites the summaries go over, by method; see `kinds::summaries`.
     pub summary_sites: OnceCell<Rc<CallSites>>,
+    functions: OnceCell<Functions>,
 }
 
 /// `Program.key`.
@@ -55,7 +57,12 @@ impl Program {
         let kinds = Kinds::new(index.clone());
         let io: Io = Rc::new(|_, _, _| false);
         let (flows, uses, summary_sites) = (RefCell::default(), RefCell::default(), OnceCell::new());
-        Program { index, kinds, budget, flows, uses, io: RefCell::new(io), summary_sites }
+        Program { index, kinds, budget, flows, uses, io: RefCell::new(io), summary_sites, functions: OnceCell::new() }
+    }
+
+    /// The lambdas and method references of the view, by the name of the interface method they implement.
+    pub fn functions(&self) -> &Functions {
+        self.functions.get_or_init(|| functions::of(self))
     }
 
     /// `Program.io`: sets the test the paging loops use from here on; loops found earlier keep their answer.
@@ -234,6 +241,18 @@ impl Program {
             queue.extend(node.class.super_name.iter().chain(&node.class.interfaces).cloned());
         }
         None
+    }
+
+    /// Whether a class below `owner` has a body of its own for the method.
+    pub fn replaced(&self, owner: &str, name: &str, desc: &str) -> bool {
+        if self.sealed(owner, name, desc) {
+            return false;
+        }
+        let Some((declaring, _)) = self.declaration(owner, name, desc) else { return false };
+        self.index.implementations(owner).iter().any(|class| {
+            let run = self.declaration(&class.class.name, name, desc);
+            run.is_some_and(|(other, _)| other.class.name != declaring.class.name)
+        })
     }
 
     /// Whether a call to the method runs the body it resolves to whatever the receiver is: the declaration is
