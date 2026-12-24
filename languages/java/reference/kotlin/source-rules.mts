@@ -53,7 +53,7 @@ function kotlincEntries(): RuleEntry[] {
       {
         ...KOTLIN,
         tool: 'kotlinc',
-        why: 'The kotlinc lint compiles the main Kotlin sources with the pinned compiler and reports these warnings as findings, like -Werror on the code the change touched; a build setting cannot hide them.',
+        why: "The kotlinc lint compiles the main Kotlin sources with the compiler of the project's Kotlin version and reports these warnings as findings, like -Werror on the code the change touched; a build setting cannot hide them.",
         docs: [{ label: GUIDE_LABEL, path: GUIDE, anchor: 'compiler-warnings' }],
       },
       Object.entries(kotlincAdvice).map(([rule, allowed]): EntryRow => [

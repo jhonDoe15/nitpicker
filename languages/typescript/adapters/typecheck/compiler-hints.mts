@@ -1,6 +1,6 @@
 import type TypeScript from 'typescript';
 import { formatDiagnostic, withoutProjectRoot } from './typescript-program.mts';
-import { withoutSnapshotFolder } from './snapshot-folder/snapshot-folder.mts';
+import { type MessageRoots, withRelativePaths } from './message-paths/message-paths.mts';
 
 const INDEX_SIGNATURE_ACCESS = 4111;
 
@@ -19,9 +19,9 @@ function hintFor(code: number, message: string): string {
 export function diagnosticMessages(
   ts: typeof TypeScript,
   diagnostic: TypeScript.Diagnostic,
-  projectRoot: string,
+  roots: MessageRoots,
 ): { message: string; display: string } {
-  const relocated = withoutProjectRoot(formatDiagnostic(ts, diagnostic), projectRoot);
-  const message = withoutSnapshotFolder(relocated, projectRoot);
+  const relocated = withoutProjectRoot(formatDiagnostic(ts, diagnostic), roots.projectRoot);
+  const message = withRelativePaths(relocated, roots);
   return { message, display: `${message}${hintFor(diagnostic.code, message)}` };
 }

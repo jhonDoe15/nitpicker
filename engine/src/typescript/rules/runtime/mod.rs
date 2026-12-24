@@ -22,7 +22,7 @@ mod memory_peaks;
 mod native_handles;
 pub(crate) mod processes;
 mod registrations;
-mod races;
+pub mod races;
 mod registry;
 mod release;
 mod stream_rows;

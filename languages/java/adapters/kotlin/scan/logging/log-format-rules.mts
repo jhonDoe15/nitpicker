@@ -4,7 +4,7 @@ import {
   LOG_EXCEPTION_FIRST,
 } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { escapeRegExp } from '../typed/typed-scan.mts';
-import { literalAt, literalsIn, splitArguments } from '../kotlin-source.mts';
+import { insideLiteral, literalAt, literalsIn, splitArguments } from '../kotlin-source.mts';
 import { templatePieces } from '../security/sql-values.mts';
 import {
   IDENTIFIER,
@@ -47,11 +47,14 @@ const KINDS = [
   },
 ];
 
-export function operands(code: string, { start, end }: Span): Span[] {
+export function operands(scanned: Scanned, { start, end }: Span): Span[] {
   const parts: Span[] = [];
   let depth = 0;
   let from = start;
-  for (const { index, 0: mark } of code.slice(start, end).matchAll(/[()[\]{}+]/gu)) {
+  for (const { index, 0: mark } of scanned.code.slice(start, end).matchAll(/[()[\]{}+]/gu)) {
+    if (insideLiteral(scanned, { start, end }, start + index)) {
+      continue;
+    }
     if (mark === '+' && depth === 0) {
       parts.push({ start: from, end: start + index });
       from = start + index + 1;
@@ -102,7 +105,7 @@ function operandValue(scanned: Scanned, operand: Span): FormatValue {
 }
 
 function formatValue(scanned: Scanned, part: Span): FormatValue {
-  const values = operands(scanned.code, part).map((operand) => operandValue(scanned, operand));
+  const values = operands(scanned, part).map((operand) => operandValue(scanned, operand));
   if (values.length === 1 && values[0]?.dynamic === true && values[0].template !== true) {
     return { unknown: true };
   }
