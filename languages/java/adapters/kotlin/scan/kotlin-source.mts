@@ -14,7 +14,9 @@ export {
 } from './kotlin-brackets.mts';
 
 const CHARACTER_LITERAL = /'(?:\\(?:u[0-9a-fA-F]{4}|.)|[^'\\\n])'/y;
-const TOKEN = /"+|\\|'|\/\/|\/\*|\$\{|\$[A-Za-z_`]|[{}\n]/g;
+const TOKEN = /"+|\\|'|\/\/|\/\*|\$\{|\$[A-Za-z_`]|[{}\n`]/g;
+const BACKTICKED_NAME = /`[^`\n]*`/y;
+const UNREAD_IN_NAME = /["'{}()[\]/]/g;
 const BLOCK_COMMENT_MARK = /\/\*|\*\//g;
 const STRING_MODE = 'string';
 const RAW_QUOTES = '"""';
@@ -83,6 +85,19 @@ function characterLiteral(state: ScanState, index: number): void {
   }
 }
 
+function backtickedName(state: ScanState, index: number): void {
+  const name = new RegExp(BACKTICKED_NAME.source, 'y');
+  name.lastIndex = index;
+  const found = name.exec(state.source);
+  if (found === null) {
+    return;
+  }
+  for (const mark of found[0].matchAll(UNREAD_IN_NAME)) {
+    blank(state, index + mark.index, index + mark.index + 1);
+  }
+  state.position = name.lastIndex;
+}
+
 function codeEntry(template: boolean, expressionStart: number): StackEntry {
   return {
     mode: 'code',
@@ -117,6 +132,7 @@ const CODE_TOKENS: Readonly<Record<string, (state: ScanState, index: number) => 
   '//': lineComment,
   '/*': blockComment,
   "'": characterLiteral,
+  '`': backtickedName,
   '{': openBrace,
   '${': openBrace,
   '}': closeBrace,
