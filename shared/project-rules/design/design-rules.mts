@@ -74,18 +74,12 @@ const TYPESCRIPT_AND_JAVA: LanguageColumns = {
   rust: false,
 };
 
-const EVERY_LANGUAGE: LanguageColumns = {
-  ...MODEL_LANGUAGES,
-  python: true,
-  kotlin: true,
-  go: true,
-};
+const RUST_DESIGN_RULES = new Set<string>([DESIGN_RULE_IDS.repeatedPolicyDecision]);
 
 const TYPESCRIPT_ONLY: LanguageColumns = { ...MODEL_LANGUAGES, java: false, rust: false };
 
 const OWN_LANGUAGE_COLUMNS: Readonly<Record<string, LanguageColumns>> = {
   [DESIGN_RULE_IDS.shallowModule]: MODEL_LANGUAGES,
-  [DESIGN_RULE_IDS.repeatedPolicyDecision]: EVERY_LANGUAGE,
   [DESIGN_RULE_IDS.refusedMember]: TYPESCRIPT_AND_JAVA,
   [DESIGN_RULE_IDS.passThroughModule]: TYPESCRIPT_AND_JAVA,
   [DESIGN_RULE_IDS.unusedResult]: TYPESCRIPT_ONLY,
@@ -102,7 +96,7 @@ export const DESIGN_RULE_LANGUAGES: Readonly<Record<string, LanguageColumns>> = 
       python: true,
       kotlin: true,
       go: GO_DESIGN_RULES.has(rule),
-      rust: false,
+      rust: RUST_DESIGN_RULES.has(rule),
     },
   ]),
 );

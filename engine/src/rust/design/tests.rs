@@ -56,3 +56,17 @@ mod tests {{ fn f(m: super::Method) -> bool {{ matches!(m, super::Method::Card |
     );
     assert_eq!(decided("silent", &[("lib.rs", &lib)]), Vec::<String>::new());
 }
+
+#[test]
+fn a_name_that_stands_for_two_enums_or_code_for_tests_only_says_nothing() {
+    let other = "use crate::State;\nfn f(s: State) -> u8 { match s { State::On | State::Off => 1, State::Idle => 2 } }\n";
+    let lib = "mod x;\npub enum State { On, Off, Idle }
+fn local(s: u8) -> u8 { enum State { On, Off, Broken } match pick(s) { State::On | State::Off => 1, State::Broken => 2 } }
+fn block(s: State) { #[cfg(test)] { let _ = matches!(s, State::On | State::Off); } }
+fn arm(s: State) -> u8 { match s { #[cfg(test)] State::On | State::Off => 1, _ => 2 } }
+fn panics(s: State) { match s { State::On | State::Off => std::unreachable!(), State::Idle => go() } }
+";
+    assert_eq!(decided("shadowed", &[("lib.rs", lib), ("x.rs", other)]), vec![r#"f: ["Off","On"]"#]);
+    let twins = "mod x;\n#[cfg(unix)] pub enum State { On, Off, Idle }\n#[cfg(not(unix))] pub enum State { On, Off, Idle }\n";
+    assert_eq!(decided("twins", &[("lib.rs", twins), ("x.rs", other)]), Vec::<String>::new());
+}

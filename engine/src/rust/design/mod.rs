@@ -2,12 +2,13 @@
 //! per function, the arms of each `match` and `matches!` that treat several variants of one of them alike. A
 //! decision is written down only when every variant of the arm resolves to the same enum of the run; an arm with a
 //! guard or a pattern that looks into a variant says nothing about the variants alone and is left out, and so is an
-//! arm that does nothing or only panics, which decides nothing about them.
+//! arm that does nothing or only panics, which decides nothing about them. A name two declarations share (two
+//! crate roots of one package, two `cfg` twins) names neither of them, and so does a name a block declares anew.
 mod patterns;
 #[cfg(test)]
 mod tests;
 
-use crate::engine::source::{SourceFile, ancestor, named_children, walk};
+use crate::engine::source::{SourceFile, ancestor, named_children, parent, walk};
 use crate::engine::{self, Language};
 use crate::rust::context::Listed;
 use crate::rust::crates::Model;
@@ -89,6 +90,11 @@ fn read(listed: &Listed) -> Option<Design> {
 
 /// Drops the decisions over what is not an enum of the run, and over names that are not its variants.
 fn keep_known(design: &mut Design) {
+    let mut declared: HashMap<String, usize> = HashMap::new();
+    for found in &design.types {
+        *declared.entry(found.id.clone()).or_default() += 1;
+    }
+    design.types.retain(|found| declared[&found.id] == 1);
     let cases: HashMap<&str, &[String]> = design.types.iter().map(|found| (found.id.as_str(), found.cases.as_slice())).collect();
     for callable in &mut design.callables {
         callable.decisions.retain(|decision| {
@@ -162,8 +168,8 @@ impl<'f> Reader<'f> {
         let (Some(name), Some(body)) = (item.child_by_field_name("name"), item.child_by_field_name("body")) else { return };
         let mut decisions = Vec::new();
         walk(body, |node| match node.kind() {
-            "match_expression" => self.matched(node, &mut decisions),
-            "macro_invocation" => self.asked(node, &mut decisions),
+            "match_expression" if !self.test_only(node) => self.matched(node, &mut decisions),
+            "macro_invocation" if !self.test_only(node) => self.asked(node, &mut decisions),
             _ => {}
         });
         if decisions.is_empty() {
@@ -186,7 +192,7 @@ impl<'f> Reader<'f> {
         let Some(body) = node.child_by_field_name("body") else { return };
         let mut groups: Vec<(String, Vec<String>)> = Vec::new();
         for arm in named_children(body).into_iter().filter(|arm| arm.kind() == "match_arm") {
-            if arm.child_by_field_name("value").is_none_or(|value| self.idle(value)) {
+            if self.test_only(arm) || arm.child_by_field_name("value").is_none_or(|value| self.idle(value)) {
                 continue;
             }
             let Some(pattern) = arm.child_by_field_name("pattern").filter(|pattern| pattern.child_by_field_name("condition").is_none()) else { continue };
@@ -194,6 +200,24 @@ impl<'f> Reader<'f> {
             groups.extend(patterns::alternatives(&self.file.text, pattern).and_then(|found| self.group(node, found)));
         }
         record(node, groups, decisions);
+    }
+
+    /// Whether an attribute on the node, or on anything around it inside its function, keeps it to test builds.
+    fn test_only(&self, node: Node<'f>) -> bool {
+        std::iter::successors(Some(node), |inner| parent(*inner))
+            .take_while(|inner| inner.kind() != "function_item")
+            .any(|inner| {
+                let own: Vec<&str> = named_children(inner).into_iter().filter(|child| child.kind() == "attribute_item").map(|child| self.file.text_of(child)).collect();
+                is_test(&attributes(self.file, inner)) || (inner.kind() == "match_arm" && is_test(&own))
+            })
+    }
+
+    /// Whether a block around the node declares `name` itself, which the path of its module does not tell apart.
+    fn declared_in_block(&self, at: Node<'f>, name: &str) -> bool {
+        std::iter::successors(Some(at), |inner| parent(*inner))
+            .filter(|inner| inner.kind() == "block")
+            .flat_map(named_children)
+            .any(|item| item.child_by_field_name("name").is_some_and(|found| self.file.text_of(found) == name))
     }
 
     /// `()`, `{}` or a panic.
@@ -206,7 +230,7 @@ impl<'f> Reader<'f> {
                 [only] => self.idle(only.named_child(0).filter(|_| only.kind() == "expression_statement").unwrap_or(*only)),
                 _ => false,
             },
-            "macro_invocation" => value.child_by_field_name("macro").is_some_and(|name| PANICS.contains(&self.file.text_of(name))),
+            "macro_invocation" => value.child_by_field_name("macro").is_some_and(|name| PANICS.contains(&self.file.text_of(name).rsplit("::").next().unwrap_or_default().trim())),
             _ => false,
         }
     }
@@ -228,6 +252,9 @@ impl<'f> Reader<'f> {
         for written in alternatives {
             let (holder, variant) = written.rsplit_once("::")?;
             let holder = if holder == "Self" { self.file.text_of(ancestor(at, &["impl_item"])?.child_by_field_name("type")?) } else { holder };
+            if self.declared_in_block(at, holder.split("::").next().unwrap_or(holder)) {
+                return None;
+            }
             let found = self.model.resolve_type(at, holder)?;
             if subject.get_or_insert_with(|| found.clone()) != &found {
                 return None;

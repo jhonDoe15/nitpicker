@@ -14,7 +14,7 @@ const files = readFileSync(list, 'utf8')
   .filter((file) => file.endsWith('.rs'))
   .map((file) => path.resolve(file))
   .map((file) => ({ file, shown: path.relative(root, file).replaceAll('\\', '/') }))
-  .filter(({ shown }) => !/(?:^|\/)(?:tests|benches|examples)\//u.test(shown));
+  .filter(({ shown }) => !/(?:^|\/)(?:tests|benches)\//u.test(shown));
 const work = mkdtempSync(path.join(tmpdir(), 'nitpicker-rust-design-'));
 
 try {
