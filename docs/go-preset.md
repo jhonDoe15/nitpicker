@@ -1058,7 +1058,7 @@ functions or methods of 2 or more files. A type is written without spaces (`func
 `[]*Item`, `context.Context`), and a struct or interface of the project is its id, so two packages'
 `Item` types stay apart. Blank (`_`) and variadic parameters, a method's receiver, entries and
 functions of a package other modules can import are left out, and so are numeric parameters with
-coordinate names (`x, y, z float64`).
+coordinate names (`x, y, z float64`) and the parameters of a text scan (`text string, start, end int`).
 
 **`repeated-policy-decision`.** Report-only. Two decisions in different files over the same enum or
 field that group its constants the same way, with an arm covering 2 or more constants (and, for an
