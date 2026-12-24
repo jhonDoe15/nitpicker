@@ -249,8 +249,11 @@ module also has still counts as the needed module's own. What each module found 
 for the session, for the modules that come later. A needed module whose request failed is analysed in the consumer's
 view, like a dependency no module compiled. So is one that never arrived, once the session is told to finish (or goes
 idle); modules that need each other are then answered too, after one of them stops waiting. Decoded classes are kept
-between requests and dropped, like class path entries, under memory pressure; when a file of an entry changes, the
-session reads every entry again. The answer file of a request is `<id>.answer.json` as above, so ids are unique
+between requests and dropped, like class path entries, under memory pressure. When a jar or a class folder on a class
+path changed, the session reads every entry again. A jar is checked at each request. A class folder is walked once
+(`effects/build/stamps.rs`), and again when a request names it as its `main` or when the folder's own size or time
+changed, so a folder that is no module's `main` and is rebuilt in place during the session is not noticed. The answer
+file of a request is `<id>.answer.json` as above, so ids are unique
 across both kinds of request in an inbox. Gradle sends a module's
 request as its `nitpickerEffects` task runs and names the modules of the build whose main classes or jars it compiles
 against; Maven sends all of them after its compile. Both take a missing or unreadable report as the sign to run the
