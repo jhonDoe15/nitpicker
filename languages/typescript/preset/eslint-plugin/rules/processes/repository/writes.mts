@@ -1,7 +1,11 @@
+const APPLY = 'apply';
+const PRUNE = 'prune';
+const DELETE = '--delete';
+const FORMAT = '--format';
 const ALWAYS = new Set([
   'add',
   'am',
-  'apply',
+  APPLY,
   'checkout',
   'checkout-index',
   'cherry-pick',
@@ -28,7 +32,7 @@ const ALWAYS = new Set([
 const INDEX = new Set([
   'add',
   'am',
-  'apply',
+  APPLY,
   'checkout',
   'checkout-index',
   'cherry-pick',
@@ -45,7 +49,7 @@ const INDEX = new Set([
   'switch',
   'update-index',
 ]);
-const SHORT_DRY_RUN = /^-\p{L}*n\p{L}*$/u;
+const SHORT_OPTIONS = /^-\p{L}+$/u;
 const LIST = '--list';
 const DRY_RUN_SHORT = new Set(['add', 'clean', 'mv', 'push', 'rm']);
 const APPLY_CHECKS = ['--check', '--numstat', '--stat', '--summary'];
@@ -75,7 +79,7 @@ const CONFIG_VALUED = ['--blob', '--default', '--type'];
 
 const BRANCH_EDITS = [
   '--copy',
-  '--delete',
+  DELETE,
   '--move',
   '--unset-upstream',
   '-C',
@@ -88,7 +92,7 @@ const BRANCH_EDITS = [
 const BRANCH_LISTINGS = [
   '--all',
   '--contains',
-  '--format',
+  FORMAT,
   LIST,
   '--merged',
   '--no-contains',
@@ -103,10 +107,10 @@ const BRANCH_LISTINGS = [
   '-v',
   '-vv',
 ];
-const TAG_EDITS = ['--annotate', '--delete', '--force', '--sign', '-a', '-d', '-f', '-m', '-s'];
+const TAG_EDITS = ['--annotate', DELETE, '--force', '--sign', '-a', '-d', '-f', '-m', '-s'];
 const TAG_LISTINGS = [
   '--contains',
-  '--format',
+  FORMAT,
   LIST,
   '--merged',
   '--no-contains',
@@ -118,9 +122,9 @@ const TAG_LISTINGS = [
   '-n',
   '-v',
 ];
-const REMOTE_EDITS = new Set([
+const REMOTE_EDITS = [
   'add',
-  'prune',
+  PRUNE,
   'remove',
   'rename',
   'rm',
@@ -128,7 +132,7 @@ const REMOTE_EDITS = new Set([
   'set-head',
   'set-url',
   'update',
-]);
+];
 const PRUNING = new Set(['notes', 'remote', 'worktree']);
 const INIT_VALUED = ['--initial-branch', '--object-format', '--template', '-b'];
 
@@ -166,57 +170,47 @@ function isDry(command: string, rest: Words, has: Has): boolean {
   return (
     has(['--dry-run']) ||
     (DRY_RUN_SHORT.has(command) &&
-      rest.some((argument) => argument !== undefined && SHORT_DRY_RUN.test(argument))) ||
-    (command === 'apply' && has(APPLY_CHECKS))
+      rest.some(
+        (argument) =>
+          argument !== undefined && SHORT_OPTIONS.test(argument) && argument.includes('n'),
+      )) ||
+    (command === APPLY && has(APPLY_CHECKS))
   );
 }
 
-const EDITS_BY_NAME = new Map([
-  ['notes', new Set(['add', 'append', 'copy', 'prune', 'remove'])],
-  ['reflog', new Set(['delete', 'expire'])],
-  ['remote', REMOTE_EDITS],
-  ['submodule', new Set(['add', 'deinit', 'init', 'sync', 'update'])],
-]);
-const READS_BY_NAME = new Map([
-  ['stash', new Set(['list', 'show'])],
-  ['worktree', new Set(['list'])],
-]);
-const EDITS_BY_OPTIONS = new Map<string, (rest: Words, has: Has) => boolean>([
+const WRITES_BY_COMMAND = new Map<string, (rest: Words, has: Has) => boolean>([
   ['branch', (rest, has) => has(BRANCH_EDITS) || (!has(BRANCH_LISTINGS) && namesAny(rest))],
   ['config', configWrites],
   ['init', (rest, has) => !(has(['--bare']) && namesAFolder('init', rest))],
-  ['replace', (rest, has) => !has([LIST, '-l']) && namesAny(rest, ['--format'])],
-  ['symbolic-ref', (rest, has) => operandsOf(rest, []).length > 1 || has(['--delete', '-d'])],
+  ['notes', (rest) => startsWithOneOf(rest, ['add', 'append', 'copy', PRUNE, 'remove'])],
+  ['reflog', (rest) => startsWithOneOf(rest, ['delete', 'expire'])],
+  ['remote', (rest) => startsWithOneOf(rest, REMOTE_EDITS)],
+  ['replace', (rest, has) => !has([LIST, '-l']) && namesAny(rest, [FORMAT])],
+  ['stash', (rest) => !startsWithOneOf(rest, ['list', 'show'])],
+  ['submodule', (rest) => startsWithOneOf(rest, ['add', 'deinit', 'init', 'sync', 'update'])],
+  ['symbolic-ref', (rest, has) => operandsOf(rest, []).length > 1 || has([DELETE, '-d'])],
   ['tag', (rest, has) => has(TAG_EDITS) || (!has(TAG_LISTINGS) && namesAny(rest))],
+  ['worktree', (rest) => !startsWithOneOf(rest, ['list'])],
 ]);
 
 function namesAny(rest: Words, valued: readonly string[] = []): boolean {
   return operandsOf(rest, valued).length > 0;
 }
 
-function writesByName(command: string, [first]: Words): boolean | undefined {
-  const reads = READS_BY_NAME.get(command);
-  if (reads) {
-    return first === undefined || !reads.has(first);
-  }
-  const edits = EDITS_BY_NAME.get(command);
-  return edits && first !== undefined && edits.has(first);
+function startsWithOneOf(rest: Words, names: readonly string[]): boolean {
+  const [first] = operandsOf(rest, []);
+  return first !== undefined && names.includes(first);
 }
 
 export function writes(command: string, rest: Words): boolean {
   function has(flags: readonly string[]): boolean {
     return rest.some((argument) => argument !== undefined && flags.includes(flagOf(argument)));
   }
-  const operands = operandsOf(rest, []);
-  if (operands[0] === 'prune' && PRUNING.has(command) && has(['--dry-run', '-n'])) {
+  if (startsWithOneOf(rest, [PRUNE]) && PRUNING.has(command) && has(['--dry-run', '-n'])) {
     return false;
   }
-  const byOptions = EDITS_BY_OPTIONS.get(command);
-  return (
-    byOptions?.(rest, has) ??
-    writesByName(command, operands) ??
-    (ALWAYS.has(command) && !isDry(command, rest, has))
-  );
+  const judge = WRITES_BY_COMMAND.get(command);
+  return judge ? judge(rest, has) : ALWAYS.has(command) && !isDry(command, rest, has);
 }
 
 export function usesIndex(command: string): boolean {
