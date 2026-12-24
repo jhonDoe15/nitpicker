@@ -288,7 +288,7 @@ describe('running the engine', () => {
     expect(runEngineSync(['-e', script], { binary: node })).toEqual({
       status: undefined,
       stdout: '',
-      stderr: '',
+      stderr: 'killed by SIGKILL\n',
     });
   });
 

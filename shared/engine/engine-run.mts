@@ -71,9 +71,15 @@ export function runEngineSync(
     maxBuffer: MAX_OUTPUT_BYTES,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
-  return result.error === undefined
-    ? { status: result.status ?? undefined, stdout: result.stdout, stderr: result.stderr }
-    : notStarted(result.error);
+  if (result.error !== undefined) {
+    return notStarted(result.error);
+  }
+  const killed = result.signal === null ? '' : `killed by ${result.signal}\n`;
+  return {
+    status: result.status ?? undefined,
+    stdout: result.stdout,
+    stderr: `${result.stderr}${killed}`,
+  };
 }
 
 export const NOT_FINISHED = 'the engine did not finish';
