@@ -65,7 +65,7 @@ fn has_literal_bound(node: Node) -> bool {
         && test.node("right").is_some_and(|right| right.is("Literal") && matches!(right.get("value"), Value::Number(..)))
 }
 
-fn iterates_fixed_list<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> bool {
+pub fn iterates_fixed_list<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> bool {
     if node.is("ForOfStatement") {
         return node.node("right").is_some_and(|list| is_short_list(scopes, list));
     }

@@ -5,7 +5,7 @@ mod array_membership;
 pub(super) mod lookup;
 mod matches;
 pub(super) mod runs;
-mod scans;
+pub(crate) mod scans;
 mod sorted_extreme;
 
 use super::fixes::{sets::set_fix, suggesting};

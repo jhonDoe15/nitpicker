@@ -24,7 +24,7 @@ function hasLiteralBound(loop: TSESTree.ForStatement): boolean {
   );
 }
 
-function iteratesFixedList(sourceCode: SourceCode, node: TSESTree.Node): boolean {
+export function iteratesFixedList(sourceCode: SourceCode, node: TSESTree.Node): boolean {
   if (node.type === AST_NODE_TYPES.ForOfStatement) {
     return isShortList(sourceCode, node.right);
   }

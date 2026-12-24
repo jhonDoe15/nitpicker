@@ -1,9 +1,16 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { ancestorsOf, type SourceCode } from '../typed/node-views.mts';
-import { isCallback, TYPE_ASSERTIONS, unwrapOf, type Callback } from '../typed/syntax-views.mts';
+import {
+  isCallback,
+  isFunction,
+  TYPE_ASSERTIONS,
+  unwrapOf,
+  type Callback,
+} from '../typed/syntax-views.mts';
 import {
   accumulatingSpreadMessageId,
   accumulatingSpreadMessages,
+  propertyMessages,
   spreadSuggestionMessages,
   type RuleMessageId,
   type SpreadKind,
@@ -11,6 +18,8 @@ import {
 } from './accumulating-spread-messages.mts';
 import { loopSites } from './loop-accumulators/loop-spread-sites.mts';
 import { isFixedShape } from './spreads/spread-shapes.mts';
+import { iteratesFixedList, onlyFixedRepeats } from './costly-forms/scans/fixed-repeats.mts';
+import { grownProperty, helpedCopy, namedReduceCall } from './growing-copies/spread-sites.mts';
 import { reduceArrayFix } from '../../fixes/collections/reduce/reduce-array-fix.mts';
 import { reduceObjectFix } from '../../fixes/collections/reduce/reduce-object-fix.mts';
 import { fixable, suggestible } from '../../fixes/support/descriptors.mts';
@@ -114,26 +123,47 @@ function reduceKind(call: TSESTree.CallExpression): SpreadKind {
   return kind ?? 'reduce';
 }
 
+function inlineReduce(fn: Callback): TSESTree.CallExpression | undefined {
+  const call = fn.parent;
+  return isReduceCall(call) && call.arguments[0] === fn ? call : undefined;
+}
+
 function reduceReport(
   definition: ParameterDefinition,
   spread: TSESTree.SpreadElement,
+  sourceCode: SourceCode,
 ): Report | undefined {
   const fn = definition.node;
   const parameters = formalParameters(fn);
   if (
-    !isCallback(fn) ||
+    !isFunction(fn) ||
     parameters.length !== 2 ||
-    bindingIdentifier(parameters[0]) !== definition.name
+    bindingIdentifier(parameters[0]) !== definition.name ||
+    ancestorsOf(spread).find((node) => FUNCTION_TYPES.has(node.type)) !== fn
   ) {
     return undefined;
   }
-  const call = fn.parent;
-  if (!isReduceCall(call) || call.arguments[0] !== fn) {
+  const inline = isCallback(fn) ? inlineReduce(fn) : undefined;
+  const call = inline ?? namedReduceCall(sourceCode, fn);
+  if (call === undefined || (isCallback(fn) && iteratesFixedList(sourceCode, fn))) {
     return undefined;
   }
-  return ancestorsOf(spread).find((node) => FUNCTION_TYPES.has(node.type)) === fn
-    ? { kind: reduceKind(call), descriptor: { node: spread }, callback: fn, primary: false }
-    : undefined;
+  const callback = inline && isCallback(fn) ? { callback: fn } : {};
+  return { kind: reduceKind(call), descriptor: { node: spread }, ...callback, primary: false };
+}
+
+function parameterReport(
+  definition: ParameterDefinition,
+  spread: TSESTree.SpreadElement,
+  sourceCode: SourceCode,
+): Report | undefined {
+  const reduced = reduceReport(definition, spread, sourceCode);
+  const fn = definition.node;
+  if (reduced !== undefined || !isFunction(fn)) {
+    return reduced;
+  }
+  const helped = helpedCopy(sourceCode, spread, { fn, name: definition.name });
+  return helped && { kind: helped.kind, descriptor: { node: spread }, primary: false };
 }
 
 function loopReport({ definition, variable, spread, sourceCode }: LoopFinding): Report | undefined {
@@ -143,7 +173,7 @@ function loopReport({ definition, variable, spread, sourceCode }: LoopFinding): 
   }
   const sites = loopSites(variable, declaration, { sourceCode, inner: innerExpression });
   const site = sites?.find((candidate) => candidate.spread === spread);
-  return site === undefined
+  return site === undefined || onlyFixedRepeats(sourceCode, spread, definition.name)
     ? undefined
     : { variable, kind: site.kind, primary: site === sites?.[0], descriptor: { node: spread } };
 }
@@ -176,7 +206,7 @@ function spreadReport(spread: TSESTree.SpreadElement, sourceCode: SourceCode): R
   const variable = resolvedVariable(sourceCode, argument);
   const definition = variable?.defs[0];
   if (definition?.type === DefinitionType.Parameter) {
-    return reduceReport(definition, spread);
+    return parameterReport(definition, spread, sourceCode);
   }
   return variable !== undefined && definition?.type === DefinitionType.Variable
     ? loopReport({ definition, variable, spread, sourceCode })
@@ -218,12 +248,21 @@ export const rule: TSESLint.RuleModule<RuleMessageId> = {
         'Disallow spreading a reduce accumulator or a loop accumulator into its own next value',
     },
     schema: [],
-    messages: { ...accumulatingSpreadMessages, ...spreadSuggestionMessages },
+    messages: {
+      ...accumulatingSpreadMessages,
+      ...propertyMessages,
+      ...spreadSuggestionMessages,
+    },
   },
   create(context) {
     const { sourceCode } = context;
     return {
       SpreadElement(spread) {
+        const property = grownProperty(sourceCode, spread);
+        if (property !== undefined && !isFixedShape(spread)) {
+          context.report({ node: spread, messageId: 'loopProperty', data: { name: property } });
+          return;
+        }
         const report = spreadReport(spread, sourceCode);
         if (report !== undefined && !isFixedShape(spread)) {
           const messageId = accumulatingSpreadMessageId(report.kind, context.filename);

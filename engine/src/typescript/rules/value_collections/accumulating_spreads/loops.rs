@@ -1,6 +1,7 @@
 //! `loop-spread-sites.mts`: the assignments in a loop that spread a `let` variable into its own next value.
 use super::messages::Kind;
 use super::shapes::LOOPS;
+use crate::typescript::rules::repeated_runs::{callback_role, is_function, Role};
 use crate::typescript::rules::Context;
 use crate::typescript::strings::is_space;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
@@ -62,7 +63,8 @@ fn site_of<'v>(identifier: Node<'v>, declaration: Node, spreads: &[Node<'v>]) ->
         _ => return None,
     };
     let spread = spreads.iter().copied().find(|candidate| contains(value, *candidate))?;
-    let in_loop = assignment.ancestors().any(|node| LOOPS.contains(&node.kind()) && !contains(node, declaration));
+    let repeats = |node: Node| LOOPS.contains(&node.kind()) || (is_function(node) && callback_role(node) == Some(Role::Callback));
+    let in_loop = assignment.ancestors().any(|node| repeats(node) && !contains(node, declaration));
     in_loop.then_some((spread, kind))
 }
 

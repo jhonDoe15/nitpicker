@@ -5,6 +5,8 @@ mod loops;
 mod messages;
 mod shapes;
 
+use super::costly_forms::scans::fixed::{iterates_fixed_list, only_fixed_repeats};
+use super::growing_copies::spreads::{grown_property, helped_copy, named_reduce_call};
 use crate::typescript::rules::value_checks::bounds::guard::in_discriminant;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::collections::fixes::loop_plan::{loop_plan, spread_write, Rewrite, Write};
@@ -13,7 +15,7 @@ use crate::typescript::rules::support::fixes::{Edit, Fixes, Suggestion};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use loops::{inner, loop_sites, parenthesized};
-use messages::{in_domain, text_of, Kind};
+use messages::{in_domain, property_text, text_of, Kind};
 use oxc_semantic::SymbolId;
 use shapes::is_fixed_shape;
 
@@ -64,7 +66,7 @@ fn reduce_kind(call: Node) -> Kind {
     }
 }
 
-fn reduce_report(function: Node, name: Node, spread: Node) -> Option<Kind> {
+fn reduce_report<'v>(scopes: &Scopes<'_, 'v>, function: Node<'v>, name: Node<'v>, spread: Node<'v>) -> Option<Kind> {
     let parameters: Vec<Node> = function
         .nodes("params")
         .into_iter()
@@ -73,12 +75,20 @@ fn reduce_report(function: Node, name: Node, spread: Node) -> Option<Kind> {
     if parameters.len() != 2 || binding_identifier(parameters.first().copied()) != Some(name) {
         return None;
     }
-    let call = function.parent().filter(|call| is_reduce_call(*call))?;
-    if call.nodes("arguments").first() != Some(&function) {
+    if spread.ancestors().find(|node| FUNCTIONS.contains(&node.kind())) != Some(function) {
         return None;
     }
-    let enclosing = spread.ancestors().find(|node| FUNCTIONS.contains(&node.kind()));
-    (enclosing == Some(function)).then(|| reduce_kind(call))
+    let inline = function.parent().filter(|call| is_reduce_call(*call) && call.nodes("arguments").first() == Some(&function));
+    let call = inline.filter(|_| !function.is("FunctionDeclaration")).or_else(|| named_reduce_call(scopes, function))?;
+    (function.is("FunctionDeclaration") || !iterates_fixed_list(scopes, function)).then(|| reduce_kind(call))
+}
+
+fn parameter_report<'v>(context: &Context, scopes: &Scopes<'_, 'v>, function: Node<'v>, name: Node<'v>, spread: Node<'v>) -> Option<Kind> {
+    reduce_report(scopes, function, name, spread).or_else(|| {
+        let container = spread.parent()?;
+        let kind = if container.is("ArrayExpression") { Kind::LoopArray } else { Kind::LoopObject };
+        (FUNCTIONS.contains(&function.kind()) && helped_copy(scopes, context.file.text, spread, function, name)).then_some(kind)
+    })
 }
 
 /// What a spread reports: its kind, and for the first loop site of an array the accumulator it rebuilds.
@@ -87,7 +97,7 @@ struct Site {
     primary: Option<SymbolId>,
 }
 
-fn spread_kind(context: &Context, scopes: &Scopes, spread: Node) -> Option<Site> {
+fn spread_kind<'v>(context: &Context, scopes: &Scopes<'_, 'v>, spread: Node<'v>) -> Option<Site> {
     let argument = spread.node("argument").filter(|argument| argument.is("Identifier"))?;
     if parenthesized(context, argument) || in_discriminant(argument) {
         return None;
@@ -97,10 +107,13 @@ fn spread_kind(context: &Context, scopes: &Scopes, spread: Node) -> Option<Site>
     definitions.sort_by_key(|definition| (definition.kind != DefKind::Parameter, definition.name.start()));
     let definition = definitions.first()?;
     match definition.kind {
-        DefKind::Parameter => reduce_report(definition.node, definition.name, spread).map(|kind| Site { kind, primary: None }),
+        DefKind::Parameter => parameter_report(context, scopes, definition.node, definition.name, spread).map(|kind| Site { kind, primary: None }),
         DefKind::Variable => {
             let declaration = definition.node.parent().filter(|declaration| declaration.text("kind").as_deref() == Some("let"))?;
             let sites = loop_sites(context, scopes, symbol, declaration)?;
+            if only_fixed_repeats(scopes, spread, definition.name) {
+                return None;
+            }
             let kind = sites.iter().find(|(candidate, _)| *candidate == spread).map(|(_, kind)| *kind)?;
             let primary = sites.first().is_some_and(|(first, _)| *first == spread);
             Some(Site { kind, primary: primary.then_some(symbol) })
@@ -130,6 +143,10 @@ pub fn no_accumulating_spread(context: &mut Context) {
     let path = context.file.path.to_string();
     let mut found = Vec::new();
     for spread in view.nodes().filter(|node| node.is("SpreadElement")) {
+        if let Some(name) = grown_property(scopes, context.file.text, spread).filter(|_| !is_fixed_shape(spread)) {
+            found.push((spread.start(), spread.end(), property_text(&name), Fixes { fix: Vec::new(), suggest: Vec::new() }));
+            continue;
+        }
         let Some(site) = spread_kind(context, scopes, spread) else { continue };
         if !is_fixed_shape(spread) {
             let symbol = site.primary.filter(|_| site.kind == Kind::LoopArray && !in_domain(&path));

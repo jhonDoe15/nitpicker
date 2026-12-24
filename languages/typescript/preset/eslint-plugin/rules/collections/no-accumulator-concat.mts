@@ -7,9 +7,11 @@ import { concatReduceFix } from '../../fixes/collections/reduce/concat-reduce-fi
 import { loopConcatFix } from '../../fixes/collections/loops/loop-concat-fix.mts';
 import { fixable, suggestible } from '../../fixes/support/descriptors.mts';
 import { accumulatorCopy } from './accumulator-copies.mts';
+import { collectionCopy, joinedBytes, propertyConcat } from './growing-copies/copy-sites.mts';
+import { iteratesFixedList, onlyFixedRepeats } from './costly-forms/scans/fixed-repeats.mts';
 
 type FunctionNode = TSESTree.ArrowFunctionExpression | TSESTree.FunctionExpression;
-type MessageId = 'concat' | 'copy' | 'loopConcat' | 'pushOntoArray';
+type MessageId = 'concat' | 'copy' | 'joinBytes' | 'loopConcat' | 'loopCopy' | 'pushOntoArray';
 type Docs = { readonly requiresTypeChecking: boolean };
 type Context = Readonly<TSESLint.RuleContext<MessageId, []>>;
 type Reducer = { readonly node: FunctionNode; readonly start: TSESTree.Node | undefined };
@@ -88,7 +90,9 @@ function loopCopyVariable(
   const definition = found && outsideDefinition(context, left, found);
   const start =
     definition?.type === DefinitionType.Variable ? (definition.node.init ?? undefined) : undefined;
-  return definition !== undefined && isArrayValue(context, left, start)
+  return definition !== undefined &&
+    !onlyFixedRepeats(context.sourceCode, node, definition.name) &&
+    isArrayValue(context, left, start)
     ? findVariable(context, left, left.name)
     : undefined;
 }
@@ -139,6 +143,50 @@ function reduceCopy(
   return holds ? found.copy : undefined;
 }
 
+function reportCall(
+  context: Context,
+  node: TSESTree.CallExpression,
+  reducers: readonly Reducer[],
+): void {
+  const reducer = enclosingReducer(node, reducers);
+  if (reducer !== undefined && iteratesFixedList(context.sourceCode, reducer.node)) {
+    return;
+  }
+  const found = reduceConcatReducer(context, node, reducers);
+  if (found !== undefined) {
+    context.report(fixable({ node, messageId: 'concat' }, concatReduceFix(context, found)));
+    return;
+  }
+  const copy = reduceCopy(context, node, reducers);
+  if (copy !== undefined) {
+    context.report({ node, messageId: 'copy', data: { copy } });
+    return;
+  }
+  const bytes = joinedBytes(context.sourceCode, node);
+  if (bytes !== undefined) {
+    context.report({ node, messageId: 'joinBytes', data: { name: bytes } });
+  }
+}
+
+function reportAssignment(context: Context, node: TSESTree.AssignmentExpression): void {
+  const variable = loopCopyVariable(context, node);
+  if (variable !== undefined) {
+    context.report(
+      suggestible(
+        { node, messageId: 'loopConcat', data: { name: nameOf(node.left) } },
+        { messageId: 'pushOntoArray', plan: loopConcatFix(context, variable) },
+      ),
+    );
+    return;
+  }
+  const name = propertyConcat(context.sourceCode, node, (value, start) =>
+    isArrayValue(context, value, start),
+  );
+  if (name !== undefined) {
+    context.report({ node, messageId: 'loopConcat', data: { name } });
+  }
+}
+
 export const rule: TSESLint.RuleModule<MessageId, [], Docs> = {
   meta: {
     type: 'problem',
@@ -154,6 +202,10 @@ export const rule: TSESLint.RuleModule<MessageId, [], Docs> = {
       concat:
         'Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.',
       copy: 'Copying the accumulator with `{{copy}}` on every step of `reduce` makes the work grow with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or change a fresh accumulator created for this `reduce` in place and return it. An exception fits only when the list is always tiny.',
+      loopCopy:
+        'This loop copies `{{name}}` with `{{copy}}` on every pass, so the work grows with the square of the list. Create it once before the loop and change it in place. An exception fits only when the list is always tiny.',
+      joinBytes:
+        '`Buffer.concat` copies all of `{{name}}` again for every chunk, so the work grows with the square of the data. Collect the chunks in an array and join them once at the end. An exception fits only when the data is always tiny.',
       pushOntoArray:
         'Push onto the array in place instead of copying it on every pass. This changes the array in place, so it is offered only when nothing else holds the array during the loop.',
       loopConcat:
@@ -168,25 +220,15 @@ export const rule: TSESLint.RuleModule<MessageId, [], Docs> = {
         if (reducer !== undefined) {
           reducers.push(reducer);
         }
-        const found = reduceConcatReducer(context, node, reducers);
-        if (found !== undefined) {
-          context.report(fixable({ node, messageId: 'concat' }, concatReduceFix(context, found)));
-          return;
-        }
-        const copy = reduceCopy(context, node, reducers);
-        if (copy !== undefined) {
-          context.report({ node, messageId: 'copy', data: { copy } });
-        }
+        reportCall(context, node, reducers);
       },
       AssignmentExpression(node) {
-        const variable = loopCopyVariable(context, node);
-        if (variable !== undefined) {
-          context.report(
-            suggestible(
-              { node, messageId: 'loopConcat', data: { name: nameOf(node.left) } },
-              { messageId: 'pushOntoArray', plan: loopConcatFix(context, variable) },
-            ),
-          );
+        reportAssignment(context, node);
+      },
+      NewExpression(node) {
+        const found = collectionCopy(context.sourceCode, node);
+        if (found !== undefined) {
+          context.report({ node, messageId: 'loopCopy', data: found });
         }
       },
     };

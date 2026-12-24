@@ -1,6 +1,8 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { ancestorsOf, contains, type SourceCode } from '../../typed/node-views.mts';
 import { LOOP_TYPES } from '../spreads/spread-shapes.mts';
+import { isFunction } from '../../typed/syntax-views.mts';
+import { callbackRole } from '../costly-forms/repeated-runs.mts';
 import type { SpreadKind } from '../accumulating-spread-messages.mts';
 
 type Variable = TSESLint.Scope.Variable;
@@ -49,7 +51,9 @@ function siteOf(
   const kind = LOOP_KINDS.get(value.type);
   const spread = context.spreads.find((candidate) => contains(value, candidate));
   const inLoop = ancestorsOf(assignment).some(
-    (node) => LOOP_TYPES.has(node.type) && !contains(node, context.declaration),
+    (node) =>
+      (LOOP_TYPES.has(node.type) || (isFunction(node) && callbackRole(node) === 'callback')) &&
+      !contains(node, context.declaration),
   );
   return kind === undefined || spread === undefined || !inLoop ? undefined : { spread, kind };
 }

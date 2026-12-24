@@ -180,8 +180,14 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   TypeScript 5.7 and later accept. The message follows the file: in `domain/` it names only the
   one-pass forms. An exception fits only when the input stays small. In `domain/` the loop form is
   already reported by the loop ban and `functional/no-let`, so this rule does not report it a second
-  time. Known limit: the rule reads the inline callback, so a reducer passed by name
-  (`xs.reduce(addInvoice, none)`) is not checked, and the same spread there is just as quadratic. A
+  time. It also reports a write inside a `forEach` or other iteration callback; a property spread into its
+  own next value on every pass (`this.items = [...this.items, x]`); a reducer of the same file passed
+  by name (`xs.reduce(addInvoice, none)`); and a function of the same file that returns its argument
+  with one more entry and is fed its own result in a loop (`entries = add(entries, user)`). A
+  property is left alone when it belongs to the element of the loop, when its key changes from pass
+  to pass, when the loop writes it some other way as well, or when the write leaves the loop. Loops
+  that all run over a list written out in the file, or to a literal bound, are left alone. Known
+  limit: a helper or reducer in another file is not followed. A
   spread of the current element (`{ ...x, total }`), a spread inside a function nested in the
   reducer and a callback with one or three parameters are not reported either. A spread in `map`
   that adds a field (`items.map((item) => ({ ...item, done: true }))`) is the allowed immutable
@@ -1283,7 +1289,12 @@ find(...) }`, judged by the classes and object literals that implement it outsid
   the other copies of the accumulator, or of a `const` alias of it: `Object.assign({}, acc, ...)`,
   `Array.from(acc)` and `acc.slice()`, `toSpliced`, `toSorted`, `toReversed` and `with`; the array
   copies follow the same array test, and `Object.assign(acc, item)`, which changes the accumulator
-  in place, is not reported. Allowed forms: `flatMap`, `Object.fromEntries`, `Object.groupBy`, push
+  in place, is not reported. In a loop or iteration callback it also reports a map or set copied to add one entry and put back
+  (`seen = new Set(seen).add(id)`), a field of the class joined to itself
+  (`this.items = this.items.concat(group)`), and bytes joined again for every chunk
+  (`data = Buffer.concat([data, chunk])`, also in a `data` or `message` listener). These are left
+  alone when something else keeps each copy, when the loop starts the target again or cuts it back,
+  and when the loop has only a few fixed turns. Allowed forms: `flatMap`, `Object.fromEntries`, `Object.groupBy`, push
   into an array created before the loop, or change a fresh accumulator created for the `reduce` in
   place and return it.
 - `nitpicker/no-array-spread-arguments`: a list of unknown length is not spread into `push`,
