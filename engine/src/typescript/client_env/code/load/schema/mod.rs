@@ -74,7 +74,10 @@ impl<'m, 'b> Eval<'m, 'b> {
     fn shape(&self, argument: Option<&'b Expression<'b>>) -> Option<Keys> {
         match argument?.get_inner_expression() {
             Expression::ObjectExpression(shape) => Some(self.keys(shape)),
-            Expression::Identifier(identifier) => self.shape(self.module.initializer(identifier)),
+            Expression::Identifier(identifier) => {
+                let shape = self.shape(self.module.initializer(identifier));
+                shape.filter(|_| self.is_only_read(identifier))
+            }
             _ => None,
         }
     }

@@ -60,7 +60,27 @@ impl<'m, 'b> Live<'m, 'b> {
                     self.symbol(symbol, want);
                 }
             }
-            other => self.regions.push((other.span(), true)),
+            other => {
+                self.regions.push((other.span(), true));
+                self.of_class(other, want);
+            }
+        }
+    }
+
+    /// `const cart = Cart.shared` and `const cart = Cart.create()`: what is called on the name is called on the class.
+    fn of_class(&mut self, expression: &'b Expression<'b>, want: &Want) {
+        let given = match expression {
+            Expression::CallExpression(call) => call.callee.get_inner_expression(),
+            other => other,
+        };
+        if let Expression::StaticMemberExpression(member) = given
+            && !want.members.is_empty()
+            && let Expression::Identifier(class) = member.object.get_inner_expression()
+            && let Some(symbol) = self.module.symbol(class)
+            && matches!(self.module.declaration(symbol), AstKind::Class(_))
+        {
+            let members = [&[member.property.name.to_string()], want.members.as_slice()].concat();
+            self.symbol(symbol, &Want { members, ..want.clone() });
         }
     }
 

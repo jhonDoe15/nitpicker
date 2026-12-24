@@ -17,6 +17,7 @@ impl<'m, 'b> Eval<'m, 'b> {
             match holder.state {
                 State::Undefined => return Ok(holder),
                 State::Schema(keys) => return self.validated(keys, &name, call),
+                State::Growing(_) if matches!(name.as_str(), "push" | "unshift") => return self.added(call),
                 State::List(entries) => return self.walked(&entries, &name, first),
                 _ => {}
             }
@@ -43,6 +44,18 @@ impl<'m, 'b> Eval<'m, 'b> {
             None if name == "Boolean" => Ok(as_boolean(given.first())),
             None => Ok(Val::unknown()),
         }
+    }
+
+    fn added(&mut self, call: &'b CallExpression<'b>) -> Evaluated {
+        for argument in call.arguments.iter().filter_map(Argument::as_expression) {
+            self.value(argument)?;
+        }
+        if let Some((list, _)) = member(&call.callee)
+            && call.arguments.iter().any(|argument| !argument.is_spread())
+        {
+            self.grow(list);
+        }
+        Ok(Val::unknown())
     }
 
     /// A helper that is handed the name of a variable fails at the call, not inside itself.

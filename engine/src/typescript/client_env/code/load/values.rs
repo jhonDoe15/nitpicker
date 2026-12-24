@@ -17,6 +17,8 @@ pub enum State {
     Null,
     Bool(bool),
     Number(usize),
+    /// A number above zero.
+    Positive,
     Text(String),
     /// Some object, function or text that is not empty.
     Present,
@@ -27,6 +29,8 @@ pub enum State {
     Parsed,
     Object(BTreeMap<String, Val>),
     List(Vec<Val>),
+    /// A list that code adds to, and whether it surely has entries by now; its causes are why.
+    Growing(bool),
     /// The promise of an `async` function that throws; its causes are why.
     Rejected,
     Unknown,

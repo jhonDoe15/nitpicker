@@ -2,6 +2,7 @@
 mod calls;
 
 use super::eval::Eval;
+use super::steady::Kept;
 use super::values::{Cause, State, Thrown, Val};
 use oxc_ast::AstKind;
 use oxc_ast::ast::{
@@ -23,10 +24,21 @@ enum Flow {
 }
 
 impl<'m, 'b> Eval<'m, 'b> {
-    /// A name that is set again later has no certain value.
+    /// A name that is set again later, or whose object changes, has no certain value.
     fn bind(&mut self, symbol: SymbolId, value: Val) {
-        let mutated = self.module.semantic.scoping().symbol_is_mutated(symbol);
-        self.locals.insert(symbol, if mutated { Val::unknown() } else { value });
+        self.grown.remove(&symbol);
+        let is_mutated = self.module.semantic.scoping().symbol_is_mutated(symbol);
+        let known = match self.kept(symbol, &value) {
+            _ if is_mutated => Val::unknown(),
+            Kept::Same => value,
+            Kept::Changes => Val::unknown(),
+            Kept::Grows => {
+                let is_filled = matches!(&value.state, State::List(entries) if !entries.is_empty());
+                self.grown.insert(symbol, Val::of(State::Growing(is_filled)));
+                Val::unknown()
+            }
+        };
+        self.locals.insert(symbol, known);
     }
 
     fn declared(&mut self, declaration: &'b VariableDeclaration<'b>, server: &HashSet<SymbolId>) -> Result<(), Thrown> {
@@ -57,6 +69,17 @@ impl<'m, 'b> Eval<'m, 'b> {
         self.returns(span) || self.module.within(span).any(|(_, kind)| ends(kind))
     }
 
+    /// The code can leave more than this loop or `switch`: a `continue` in a `switch` is for the loop around it.
+    fn leaves_more(&self, statement: &Statement) -> bool {
+        let is_switch = matches!(statement, Statement::SwitchStatement(_));
+        self.returns(statement.span())
+            || self.module.within(statement.span()).any(|(_, kind)| match kind {
+                AstKind::BreakStatement(end) => end.label.is_some(),
+                AstKind::ContinueStatement(end) => is_switch || end.label.is_some(),
+                _ => false,
+            })
+    }
+
     fn branch(&mut self, branch: &'b IfStatement<'b>, server: &HashSet<SymbolId>) -> Result<Flow, Thrown> {
         let test = self.value(&branch.test)?;
         let taken = match test.truth() {
@@ -66,14 +89,15 @@ impl<'m, 'b> Eval<'m, 'b> {
             None => None,
         };
         match taken {
-            Some(taken) => self.statement(taken, server).map_err(|thrown| thrown.under(&test.causes)),
+            Some(taken) => self
+                .given(&test.causes, |eval| eval.statement(taken, server))
+                .map_err(|thrown| thrown.under(&test.causes)),
             None => Ok(Flow::Next),
         }
     }
 
     /// `for (const name of ['A', 'B'])`, entry by entry while each is certain to be reached.
-    fn each(&mut self, each: &'b ForOfStatement<'b>, server: &HashSet<SymbolId>) -> Result<Flow, Thrown> {
-        let after = if self.returns(each.span) { Flow::Unsure } else { Flow::Next };
+    fn each(&mut self, each: &'b ForOfStatement<'b>, after: Flow, server: &HashSet<SymbolId>) -> Result<Flow, Thrown> {
         let list = self.value(&each.right)?;
         let holder = match &each.left {
             ForStatementLeft::VariableDeclaration(declared) => declared.declarations.first(),
@@ -124,7 +148,10 @@ impl<'m, 'b> Eval<'m, 'b> {
             Statement::BreakStatement(_) | Statement::ContinueStatement(_) => return Ok(Flow::Unsure),
             Statement::BlockStatement(block) => return self.statements(&block.body, server),
             Statement::IfStatement(branch) => return self.branch(branch, server),
-            Statement::ForOfStatement(each) => return self.each(each, server),
+            Statement::ForOfStatement(each) => {
+                let after = if self.leaves_more(statement) { Flow::Unsure } else { Flow::Next };
+                return self.each(each, after, server);
+            }
             Statement::TryStatement(attempt) => {
                 let mut flow = self.statements(&attempt.block.body, server);
                 if let (Err(_), Some(handler)) = (&flow, &attempt.handler) {
@@ -141,7 +168,7 @@ impl<'m, 'b> Eval<'m, 'b> {
             | Statement::ForInStatement(_)
             | Statement::WhileStatement(_)
             | Statement::DoWhileStatement(_)
-                if self.returns(statement.span()) =>
+                if self.leaves_more(statement) =>
             {
                 return Ok(Flow::Unsure);
             }

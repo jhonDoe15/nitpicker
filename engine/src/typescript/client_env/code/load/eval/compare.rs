@@ -16,6 +16,7 @@ fn strictly(left: &State, right: &State) -> Option<bool> {
         (State::Text(one), State::Text(other)) => Some(one == other),
         (State::Bool(one), State::Bool(other)) => Some(one == other),
         (State::Number(one), State::Number(other)) => Some(one == other),
+        (State::Positive, State::Number(0)) | (State::Number(0), State::Positive) => Some(false),
         _ if is_nothing(left) || is_nothing(right) => Some(false),
         _ => None,
     }
@@ -28,6 +29,8 @@ fn compared(operator: BinaryOperator, left: &Val, right: &Val) -> Option<bool> {
     };
     let ordered = |test: fn(&usize, &usize) -> bool| match (&left.state, &right.state) {
         (State::Number(one), State::Number(other)) => Some(test(one, other)),
+        (State::Positive, State::Number(other)) if test(&1, other) == test(&usize::MAX, other) => Some(test(&1, other)),
+        (State::Number(one), State::Positive) if test(one, &1) == test(one, &usize::MAX) => Some(test(one, &1)),
         _ => None,
     };
     match operator {
@@ -96,7 +99,7 @@ impl<'m, 'b> Eval<'m, 'b> {
             },
         };
         match goes_on {
-            Some(true) => match self.value(right) {
+            Some(true) => match self.given(&left.causes, |eval| eval.value(right)) {
                 Ok(value) => Ok(value.under(&left.causes)),
                 Err(thrown) => Err(thrown.under(&left.causes)),
             },

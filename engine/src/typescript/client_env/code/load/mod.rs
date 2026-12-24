@@ -5,6 +5,7 @@ mod exec;
 pub mod memo;
 mod schema;
 pub mod server;
+mod steady;
 pub mod values;
 
 use super::super::apps::App;

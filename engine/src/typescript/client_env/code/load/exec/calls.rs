@@ -65,6 +65,7 @@ impl<'m, 'b> Eval<'m, 'b> {
             return Ok(Val::unknown());
         }
         let outer = self.locals.clone();
+        let before = called.is_async.then(|| self.grown.clone());
         self.depth += 1;
         let found = self.receive(called.params, given).and_then(|_| match called.body {
             Body::Value(value) => self.value(value),
@@ -75,6 +76,9 @@ impl<'m, 'b> Eval<'m, 'b> {
         });
         self.depth -= 1;
         self.locals = outer;
+        if let Some(before) = before {
+            self.grown = before;
+        }
         match (called.is_async, found) {
             (false, found) => found,
             (true, Ok(_)) => Ok(Val::unknown()),

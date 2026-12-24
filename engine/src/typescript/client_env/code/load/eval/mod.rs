@@ -7,9 +7,10 @@ use super::super::super::apps::{App, Bundler};
 use super::super::module::{Env, Module, literal};
 use super::super::reads::key_text;
 use super::memo::{Memo, Question};
-use super::values::{Evaluated, State, Thrown, Val};
+use super::steady::Kept;
+use super::values::{Cause, Evaluated, State, Thrown, Val};
 use crate::typescript::resolve::{Modules, with_side_parsed};
-use oxc_ast::ast::{AssignmentTarget, Expression, ObjectExpression, ObjectPropertyKind};
+use oxc_ast::ast::{Expression, ObjectExpression, ObjectPropertyKind};
 use oxc_semantic::SymbolId;
 use oxc_span::GetSpan;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -25,6 +26,10 @@ pub struct Eval<'m, 'b> {
     file: PathBuf,
     pub depth: usize,
     pub locals: HashMap<SymbolId, Val>,
+    /// The lists that code adds to.
+    pub grown: HashMap<SymbolId, Val>,
+    /// The variables whose absence led to the code that runs.
+    pub conditions: Vec<Cause>,
     resolving: HashSet<SymbolId>,
     /// A `?.` of the chain being read found nothing, so the rest of the chain does not run.
     is_cut_short: bool,
@@ -32,8 +37,18 @@ pub struct Eval<'m, 'b> {
 
 impl<'m, 'b> Eval<'m, 'b> {
     pub fn new(module: &'m Module<'b>, app: &'m App, memo: &'m Memo, file: &Path, depth: usize) -> Eval<'m, 'b> {
-        let (locals, resolving) = (HashMap::new(), HashSet::new());
-        Eval { module, app, memo, file: file.to_path_buf(), depth, locals, resolving, is_cut_short: false }
+        Eval {
+            module,
+            app,
+            memo,
+            file: file.to_path_buf(),
+            depth,
+            locals: HashMap::new(),
+            grown: HashMap::new(),
+            conditions: Vec::new(),
+            resolving: HashSet::new(),
+            is_cut_short: false,
+        }
     }
 
     /// A read of `name` from the environment; `computed` when the code does not spell it out.
@@ -75,11 +90,12 @@ impl<'m, 'b> Eval<'m, 'b> {
     }
 
     fn symbol(&mut self, symbol: SymbolId) -> Evaluated {
-        if let Some(known) = self.locals.get(&symbol) {
+        if let Some(known) = self.grown.get(&symbol).or_else(|| self.locals.get(&symbol)) {
             return Ok(known.clone());
         }
         if self.module.is_import(symbol) {
-            return Ok(self.elsewhere(symbol, None).and_then(Result::ok).unwrap_or_else(Val::unknown));
+            let value = self.elsewhere(symbol, None).and_then(Result::ok).unwrap_or_else(Val::unknown);
+            return Ok(self.unchanged(symbol, value));
         }
         let mutated = self.module.semantic.scoping().symbol_is_mutated(symbol);
         let Some(declarator) = self.module.declarator(symbol).filter(|_| !mutated) else {
@@ -89,10 +105,23 @@ impl<'m, 'b> Eval<'m, 'b> {
             Some(init) if declarator.id.get_binding_identifier().is_some() && self.resolving.insert(symbol) => {
                 let found = self.value(init);
                 self.resolving.remove(&symbol);
-                found
+                found.map(|value| self.unchanged(symbol, value))
             }
             _ => Ok(Val::unknown()),
         }
+    }
+
+    fn unchanged(&self, symbol: SymbolId, value: Val) -> Val {
+        if self.kept(symbol, &value) == Kept::Same { value } else { Val::unknown() }
+    }
+
+    /// Runs code that is reached because of `causes`.
+    pub fn given<T>(&mut self, causes: &[Cause], run: impl FnOnce(&mut Self) -> T) -> T {
+        let nearer = if causes.is_empty() { self.conditions.clone() } else { causes.to_vec() };
+        let outer = std::mem::replace(&mut self.conditions, nearer);
+        let found = run(self);
+        self.conditions = outer;
+        found
     }
 
     fn object(&mut self, object: &'b ObjectExpression<'b>) -> Evaluated {
@@ -124,7 +153,7 @@ impl<'m, 'b> Eval<'m, 'b> {
             Some(false) => &choice.alternate,
             None => return Ok(Val::unknown()),
         };
-        match self.value(taken) {
+        match self.given(&test.causes, |eval| eval.value(taken)) {
             Ok(value) => Ok(value.under(&test.causes)),
             Err(thrown) => Err(thrown.under(&test.causes)),
         }
@@ -191,11 +220,6 @@ impl<'m, 'b> Eval<'m, 'b> {
             Expression::AssignmentExpression(write) => {
                 if write.operator.is_assign() {
                     self.value(&write.right)?;
-                }
-                match &write.left {
-                    AssignmentTarget::StaticMemberExpression(member) => self.forget(&member.object),
-                    AssignmentTarget::ComputedMemberExpression(member) => self.forget(&member.object),
-                    _ => {}
                 }
                 Val::unknown()
             }

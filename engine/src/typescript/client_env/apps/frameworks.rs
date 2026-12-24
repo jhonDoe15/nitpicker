@@ -1,7 +1,9 @@
 //! Tools beside the bundler that decide which variables browser code gets.
 use super::uses;
+use regex::Regex;
 use serde_json::Value;
 use std::path::Path;
+use std::sync::LazyLock;
 
 /// Frameworks on Vite that also run the code on a server, or that choose their own prefix.
 const OTHER_PREFIXES: [&str; 32] = [
@@ -47,6 +49,7 @@ const BABEL_PLUGINS: [&str; 6] = [
     "dotenv-import",
     "babel-plugin-dotenv",
 ];
+static TEST_CONFIG: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"vitest/config|\btest\s*:").expect("pattern"));
 const BABEL_FILES: [&str; 11] = [
     ".babelrc",
     ".babelrc.json",
@@ -71,6 +74,14 @@ pub fn has_node(manifest: &Value) -> bool {
     ["electron", "nw"].iter().any(|name| uses(manifest, name))
 }
 
+/// The config sets up tests, and nothing says that Vite also builds or serves the folder.
+fn is_for_tests(manifest: &Value, config: &str) -> bool {
+    let scripts = manifest.get("scripts").and_then(Value::as_object);
+    let commands = scripts.into_iter().flat_map(|scripts| scripts.values().filter_map(Value::as_str));
+    let is_run = commands.flat_map(str::split_whitespace).any(|word| word == "vite" || word.ends_with("/vite"));
+    TEST_CONFIG.is_match(config) && !is_run && !config.contains("input")
+}
+
 /// The config is there for the tests or the build of a package. An app that bundles the package has its own rules, and
 /// is judged by them. The `main` that `npm init` writes says nothing while its file does not exist.
 pub fn is_library(folder: &Path, manifest: &Value, config: &str) -> bool {
@@ -78,7 +89,7 @@ pub fn is_library(folder: &Path, manifest: &Value, config: &str) -> bool {
     let is_main = main.is_some_and(|main| main != "index.js" || folder.join(main).is_file());
     let is_entered = is_main || ["module", "exports"].iter().any(|field| manifest.get(field).is_some());
     let has_page = folder.join("index.html").is_file() || config.contains(".html");
-    !has_page && (is_entered || config.contains("lib:"))
+    !has_page && (is_entered || config.contains("lib:") || is_for_tests(manifest, config))
 }
 
 /// A Babel config, of its own or inside the bundler's, names a plugin that puts variables in.

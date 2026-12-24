@@ -62,23 +62,34 @@ impl<'m, 'b> Live<'m, 'b> {
         self.made(class, wanted, want);
     }
 
-    /// `Cart.create().total()`: a static method that gives an object of its own class, and what is called on that.
+    /// A static member that makes an object of the class, or gives another static member that does.
+    fn gives_own(&self, class: &Class, wanted: &str, seen: &mut HashSet<String>) -> bool {
+        if !seen.insert(wanted.to_string()) {
+            return false;
+        }
+        let is_class = |expression: &Expression| match expression.get_inner_expression() {
+            Expression::Identifier(name) => class.id.as_ref().is_some_and(|id| id.name == name.name),
+            other => matches!(other, Expression::ThisExpression(_)),
+        };
+        class.body.body.iter().filter(|element| name_of(element).as_deref() == Some(wanted)).any(|element| {
+            let span = match element {
+                ClassElement::MethodDefinition(method) if method.r#static => method.span,
+                ClassElement::PropertyDefinition(property) if property.r#static => property.span,
+                _ => return false,
+            };
+            self.module.within(span).any(|(_, kind)| match kind {
+                AstKind::NewExpression(new) => is_class(&new.callee),
+                AstKind::StaticMemberExpression(member) => {
+                    is_class(&member.object) && self.gives_own(class, member.property.name.as_str(), seen)
+                }
+                _ => false,
+            })
+        })
+    }
+
+    /// `Cart.create().total()` and `Cart.shared.total()`: a static member that gives an object of its own class, and what is called on that.
     fn made(&mut self, class: &'b Class<'b>, wanted: &str, want: &Want) {
-        let is_factory = class.body.body.iter().any(|element| match element {
-            ClassElement::MethodDefinition(method) => {
-                method.r#static
-                    && name_of(element).as_deref() == Some(wanted)
-                    && self.module.within(method.span).any(|(_, kind)| match kind {
-                        AstKind::NewExpression(new) => match new.callee.get_inner_expression() {
-                            Expression::Identifier(name) => class.id.as_ref().is_some_and(|id| id.name == name.name),
-                            other => matches!(other, Expression::ThisExpression(_)),
-                        },
-                        _ => false,
-                    })
-            }
-            _ => false,
-        });
-        if is_factory && want.members.len() > 1 {
+        if want.members.len() > 1 && self.gives_own(class, wanted, &mut HashSet::new()) {
             self.class(class, &Want { members: want.members[1..].to_vec(), ..want.clone() });
         }
     }

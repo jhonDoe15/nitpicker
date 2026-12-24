@@ -74,6 +74,7 @@ impl<'m, 'b> Eval<'m, 'b> {
                 Val::truthy(false).because(&holder.causes)
             }
             State::Object(entries) => entries.get(name).cloned().unwrap_or_else(Val::unknown),
+            State::Growing(true) if name == "length" => Val::of(State::Positive).because(&holder.causes),
             State::List(entries) if name == "length" => Val::of(State::Number(entries.len())).because(&holder.causes),
             _ => Val::unknown(),
         })

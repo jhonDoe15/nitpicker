@@ -41,6 +41,11 @@ fn variables_that_the_tools_around_the_app_provide_are_there() {
 }
 
 #[test]
+fn a_value_counts_only_while_no_code_changes_it() {
+    assert_every_case(include_str!("client_env/cases/hardened/changes.txt"));
+}
+
+#[test]
 fn a_crash_names_the_other_variables_that_the_same_check_wants() {
     let crash = message(LOADING, "a_schema_of_many_names_is_one_crash");
     assert!(crash.contains("`A_URL` is undefined in the browser, like `B_URL`, `C_URL`,"), "{crash}");

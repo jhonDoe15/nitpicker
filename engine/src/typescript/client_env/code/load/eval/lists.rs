@@ -78,17 +78,18 @@ impl<'m, 'b> Eval<'m, 'b> {
         })
     }
 
-    /// Code may have changed the object behind a name.
-    pub(super) fn forget(&mut self, target: &Expression<'b>) {
-        let mut root = target.get_inner_expression();
-        while let Some(member) = root.as_member_expression() {
-            root = member.object().get_inner_expression();
+    /// `missing.push(name)`: from here on the list surely has entries, for want of what led here. What other code adds
+    /// or not makes no difference to that.
+    pub(in super::super) fn grow(&mut self, list: &Expression<'b>) {
+        let Expression::Identifier(name) = list.get_inner_expression() else { return };
+        let Some(known) = self.module.symbol(name).and_then(|symbol| self.grown.get_mut(&symbol)) else { return };
+        let is_filled_anyway = known.state == State::Growing(true) && known.causes.is_empty();
+        if self.conditions.is_empty() {
+            known.causes.clear();
+        } else if !is_filled_anyway {
+            known.causes.extend(self.conditions.iter().cloned());
         }
-        if let Expression::Identifier(name) = root
-            && let Some(symbol) = self.module.symbol(name)
-        {
-            self.locals.insert(symbol, Val::unknown());
-        }
+        known.state = State::Growing(true);
     }
 
     pub(in super::super) fn cause(&self, name: &str, source: Source, at: &impl GetSpan) -> Cause {

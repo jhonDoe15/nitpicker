@@ -457,7 +457,8 @@ on, a default parameter or looked up by name. Names that `env`, `define`, `Defin
 out are there, and so are names that a replace plugin lists and names that the app's own code assigns. An app whose
 configuration takes names from somewhere it does not show is not judged: that includes a Babel plugin that puts
 variables in, and a Vite plugin of the project that sets `envPrefix` or `define`. A package whose `vite.config.*` is
-for its tests or a library build is judged as part of the app that imports it.
+for its tests or a library build, with no page and no script that runs Vite, is judged as part of the app that
+imports it.
 
 It stays silent for:
 
@@ -471,7 +472,9 @@ It stays silent for:
   between bundlers;
 - `process.env` in a Vite app whose code sets `window.process`, or that lists `electron` or `nw`, and the whole of
   other apps that list one of these;
-- a value that a check on load cannot settle, such as a parameter that is set again or an object changed later;
+- a value that a check on load cannot settle, such as a parameter that is set again, or an object or list that any code
+  of the module may change. A list that code only adds to counts once an entry surely went in
+  (`missing.push(name)`, then `if (missing.length) throw`);
 - tools' own names (`NODE_ENV`, `CI`, `LOG_LEVEL`, test runners' names).
 
 It does not see `globalThis.process.env`, and `.vue` or `.svelte` files. Other frameworks on Vite (Astro, SvelteKit,
