@@ -1,3 +1,4 @@
+pub mod callers;
 pub mod command;
 pub mod needless;
 pub mod skipped_check;
@@ -45,6 +46,10 @@ pub struct Call {
     pub uses: Vec<Use>,
     pub catch: Option<Catch>,
     pub awaited: bool,
+    /// Whether a use of the result may run at another time than the call, not run after it, or also take another
+    /// value.
+    #[serde(skip)]
+    pub apart: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -91,6 +96,9 @@ pub struct Function {
 pub struct Built {
     /// The member of the value that reports a failure, such as `error`.
     pub failure: Option<String>,
+    /// The fields of the object, when every returned value is an object written out with the same ones and no type
+    /// is stated for it.
+    pub keys: Option<Vec<String>>,
 }
 
 #[derive(Clone, Debug, Serialize)]

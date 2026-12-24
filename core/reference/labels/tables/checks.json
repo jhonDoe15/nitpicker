@@ -97,6 +97,8 @@
   "structure/pass-through-module": ["maintainability", "simplification"],
   "structure/refused-member": ["maintainability"],
   "structure/needless-parameter": ["simplification"],
+  "structure/repeated-caller-step": ["maintainability"],
+  "structure/unread-result-field": ["simplification"],
   "structure/unused-result": ["simplification", "bug"],
   "structure/repeated-policy-decision": ["maintainability"],
   "structure/result-slip": ["bug"],

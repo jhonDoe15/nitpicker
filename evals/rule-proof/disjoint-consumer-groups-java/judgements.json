@@ -1,0 +1,18 @@
+{
+  "485346d648f7": {
+    "verdict": "true",
+    "reason": "One group copies the files of a request, the other builds task records and script settings; they share no field, and the class name says only \"common\"."
+  },
+  "698b915b2117": {
+    "verdict": "debatable",
+    "reason": "Pausing and draining serve maintenance, grouping serves alerts, but the first controls the timer that sends the groups the second fills."
+  },
+  "f138127ae066": {
+    "verdict": "true",
+    "reason": "The reading group only forwards to the query service, which its two callers could use directly; the other group writes relations and resolves references."
+  },
+  "cc060d494141": {
+    "verdict": "debatable",
+    "reason": "One group sends data to other servers and one answers them; two directions of one protocol, which could be two types."
+  }
+}

@@ -1,0 +1,91 @@
+{
+  "id": "disjoint-consumer-groups-java",
+  "comparedWith": "every other engine rule",
+  "status": "not-supported",
+  "reasons": [
+    "no case shows a problem that today's rules miss"
+  ],
+  "counts": {
+    "true": 2,
+    "false": 0,
+    "debatable": 2,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "metersphere-api",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "485346d648f7",
+          "rule": "disjoint-consumer-groups",
+          "file": "backend/services/api-test/src/main/java/io/metersphere/api/service/ApiCommonService.java",
+          "line": 74,
+          "message": "ApiCommonService serves 2 separate groups of callers that each use fields of their own: `copyFiles2TempDir`, `getApiFilesByFileId` and `replaceApiFileInfo` (used by backend/services/api-test/src/main/java/io/metersphere/api/service/debug/ApiDebugService.java, backend/services/api-test/src/main/java/io/metersphere/api/service/definition/ApiDefinitionService.java, backend/services/api-test/src/main/java/io/metersphere/api/service/definition/ApiTestCaseService.java and 1 more); `getApiDefinitionExecuteInfoMap`, `getApiReportRelateTask`, `getMsCommonElement`, `newExecTask`, `newExecTaskItem`, `setCommonElementEnableCommonScriptInfo`, `setEnvCommonScriptInfo` and `setScriptElementEnableCommonScriptInfo` (used by backend/services/api-test/src/main/java/io/metersphere/api/job/ApiScenarioScheduleJob.java, backend/services/api-test/src/main/java/io/metersphere/api/service/ApiExecuteService.java, backend/services/api-test/src/main/java/io/metersphere/api/service/definition/ApiTestCaseBatchRunService.java and 4 more). Each caller still depends on all of ApiCommonService; give each group its own smaller module or interface. If this is intended, add {\"rule\":\"disjoint-consumer-groups\",\"paths\":[\"backend/services/api-test/src/main/java/io/metersphere/api/service/ApiCommonService.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "hertzbeat",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "698b915b2117",
+          "rule": "disjoint-consumer-groups",
+          "file": "hertzbeat-alerter/src/main/java/org/apache/hertzbeat/alert/reduce/AlarmGroupReduce.java",
+          "line": 53,
+          "message": "AlarmGroupReduce serves 2 separate groups of callers that each use fields of their own: `awaitDrained`, `pauseAdmission` and `resumeAdmission` (used by hertzbeat-manager/src/main/java/org/apache/hertzbeat/manager/maintenance/AlertMetadataMaintenanceParticipant.java); `processGroupAlert`, `processGroupAlert` and `refreshGroupDefines` (used by hertzbeat-alerter/src/main/java/org/apache/hertzbeat/alert/reduce/AlarmCommonReduce.java, hertzbeat-alerter/src/main/java/org/apache/hertzbeat/alert/service/impl/AlertGroupConvergeServiceImpl.java). Each caller still depends on all of AlarmGroupReduce; give each group its own smaller module or interface. If this is intended, add {\"rule\":\"disjoint-consumer-groups\",\"paths\":[\"hertzbeat-alerter/src/main/java/org/apache/hertzbeat/alert/reduce/AlarmGroupReduce.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "debatable"
+        },
+        {
+          "key": "f138127ae066",
+          "rule": "disjoint-consumer-groups",
+          "file": "hertzbeat-manager/src/main/java/org/apache/hertzbeat/manager/service/entity/EntityRelationService.java",
+          "line": 35,
+          "message": "EntityRelationService serves 2 separate groups of callers that each use fields of their own: `countEntityRelations`, `countEntityRelationsByEntityIds`, `findEntityRelations` and `findEntityRelations` (used by hertzbeat-manager/src/main/java/org/apache/hertzbeat/manager/service/entity/EntityDetailReadModelService.java, hertzbeat-manager/src/main/java/org/apache/hertzbeat/manager/service/entity/EntitySummaryReadModelService.java); `deleteRelationsForEntity`, `replaceRelations`, `resolveDirectEntityReference` and `resolveEntityReference` (used by hertzbeat-manager/src/main/java/org/apache/hertzbeat/manager/service/entity/EntityDefinitionMappingService.java, hertzbeat-manager/src/main/java/org/apache/hertzbeat/manager/service/entity/EntityDeletionWriteModelService.java, hertzbeat-manager/src/main/java/org/apache/hertzbeat/manager/service/entity/EntityMutationWorkflowService.java). Each caller still depends on all of EntityRelationService; give each group its own smaller module or interface. If this is intended, add {\"rule\":\"disjoint-consumer-groups\",\"paths\":[\"hertzbeat-manager/src/main/java/org/apache/hertzbeat/manager/service/entity/EntityRelationService.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "nacos",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "cc060d494141",
+          "rule": "disjoint-consumer-groups",
+          "file": "core/src/main/java/com/alibaba/nacos/core/distributed/distro/DistroProtocol.java",
+          "line": 42,
+          "message": "DistroProtocol serves 2 separate groups of callers that each use fields of their own: `onQuery`, `onReceive`, `onSnapshot` and `onVerify` (used by naming/src/main/java/com/alibaba/nacos/naming/remote/rpc/handler/DistroDataRequestHandler.java); `sync` and `syncToTarget` (used by naming/src/main/java/com/alibaba/nacos/naming/consistency/ephemeral/distro/v2/DistroClientDataProcessor.java). Each caller still depends on all of DistroProtocol; give each group its own smaller module or interface. If this is intended, add {\"rule\":\"disjoint-consumer-groups\",\"paths\":[\"core/src/main/java/com/alibaba/nacos/core/distributed/distro/DistroProtocol.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "debatable"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}
