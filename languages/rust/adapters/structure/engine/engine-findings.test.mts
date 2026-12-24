@@ -106,10 +106,26 @@ describe.skipIf(!hasEngine)('copies that differ in types', () => {
       '',
     ].join('\n');
 
+  const shared = 'Extract one function for both types, generic or over a shared trait or supertype';
+  const rest = 'Pass in what it cannot get from the type, such as a constructor.';
+  const exception =
+    'If this is intended, add {"rule":"near-duplicate","paths":["src/lib.rs"],"reason":"..."} ' +
+    'to "exceptions" in nitpicker.config.json.';
+
   it.each([
-    ['only types', 'one', 'supertype, and call it from both places'],
-    ['types and values', 'two', 'takes the differing values as parameters'],
-  ])('advises a generic when they differ in %s', (_, key, advice) => {
+    [
+      'only types',
+      'one',
+      '2 types (Vec<Beta> / Vec<Alpha> and Beta / Alpha)',
+      ', and call it from both places.',
+    ],
+    [
+      'types and values',
+      'two',
+      '1 value and 2 types (Vec<Beta> / Vec<Alpha>, Beta / Alpha and "two" / "one")',
+      ', that takes the differing values as parameters, and call it from both places.',
+    ],
+  ])('advises a generic when they differ in %s', (_, key, difference, advice) => {
     const root = tree({
       'src/lib.rs': `${load('alphas', 'Alpha', 'one')}${load('betas', 'Beta', key)}`,
     });
@@ -120,8 +136,10 @@ describe.skipIf(!hasEngine)('copies that differ in types', () => {
       functions: engineFunctions(given, sources) ?? [],
     });
 
-    expect(found?.message).toContain('generic or over a shared trait or supertype');
-    expect(found?.message).toContain(advice);
+    expect(found?.message).toBe(
+      `betas is a copy of alphas (src/lib.rs:1) apart from ${difference}. ` +
+        `${shared}${advice} ${rest} ${exception}`,
+    );
   });
 });
 

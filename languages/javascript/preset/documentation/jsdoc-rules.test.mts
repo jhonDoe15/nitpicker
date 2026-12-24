@@ -252,15 +252,18 @@ tester.run('report-module-load-effects with CommonJS exports', reportModuleLoadE
     { code: 'module.exports.pad = pad;', options: commonJs },
     { code: 'exports.pad = pad;', options: commonJs },
     { code: 'exports.nested.pad = pad;', options: commonJs },
+    { code: 'module.exports = { pad };' },
+    { code: 'module.exports = { pad };', options: [{ commonJsExports: false }] },
+    { code: 'exports.pad = pad;' },
   ],
   invalid: [
-    { code: 'module.exports = { pad };', errors: [{ messageId: 'topLevelExpression' }] },
+    { code: 'module.exports = { pad: load() };', errors: [{ messageId: 'topLevelExpression' }] },
     {
-      code: 'module.exports = { pad };',
+      code: 'module.exports = load();',
       options: [{ commonJsExports: false }],
       errors: [{ messageId: 'topLevelExpression' }],
     },
-    { code: 'exports.pad = pad;', errors: [{ messageId: 'topLevelExpression' }] },
+    { code: 'exports.pad = load();', errors: [{ messageId: 'topLevelExpression' }] },
     { code: 'module.exports();', options: commonJs, errors: [{ messageId: 'topLevelExpression' }] },
     {
       code: 'module.exports += pad;',
