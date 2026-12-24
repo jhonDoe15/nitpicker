@@ -1,6 +1,6 @@
 import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { runTemporaryFolder } from '../../processes/run-folder/run-folder.mts';
 import type { EngineHooks } from '../engine-run.mts';
 import { fieldOf, listOf } from '../../values/readers.mts';
 import { removeQuietly } from '../../values/cleanup/remove-quietly.mts';
@@ -33,7 +33,7 @@ export function modelDepth(
     return [];
   }
   const files = request.files.map((file) => path.posix.normalize(file.replaceAll('\\', '/')));
-  const work = mkdtempSync(path.join(tmpdir(), 'nitpicker-model-packages-'));
+  const work = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-model-packages-'));
   try {
     const command: [string, ...string[]] = ['context', '--language', language];
     if (packages.length > 0) {

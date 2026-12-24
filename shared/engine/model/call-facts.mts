@@ -1,6 +1,6 @@
 import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { runTemporaryFolder } from '../../processes/run-folder/run-folder.mts';
 import type { EngineHooks } from '../engine-run.mts';
 import { fieldOf, listOf } from '../../values/readers.mts';
 import { removeQuietly } from '../../values/cleanup/remove-quietly.mts';
@@ -34,7 +34,7 @@ export function callRows(
   if (request.files.length === 0) {
     return { unused: [], needless: [], steps: [], unread: [] };
   }
-  const work = mkdtempSync(path.join(tmpdir(), 'nitpicker-call-facts-'));
+  const work = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-call-facts-'));
   try {
     const command: [string, ...string[]] = ['call-sites'];
     for (const [flag, text] of [

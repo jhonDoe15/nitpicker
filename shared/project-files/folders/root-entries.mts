@@ -1,6 +1,7 @@
 import { type Dirent, readdirSync } from 'node:fs';
 import { textOf } from '../../values/readers.mts';
 import type { TreeListing, TreeSources } from '../project-files-types.mts';
+import { folderMarks, nameOfMark } from './entry-digests.mts';
 
 const ROOT_DIRECTORY = '.';
 const GIT_ENTRY = '.git';
@@ -36,9 +37,24 @@ function isIgnoredFolder(top: string, name: string, ignored: TreeSources['ignore
   return ignored?.(top, [name])?.includes(name) === true;
 }
 
+type ListedRoot = {
+  readonly tree: TreeListing;
+  readonly folders: readonly string[];
+  readonly rootFolders: readonly string[];
+};
+
+function hasSameFolders(
+  top: string,
+  listed: ReadonlyMap<string, RootKind>,
+  rootFolders: readonly string[],
+): boolean {
+  const before = new Set(rootFolders);
+  return folderMarks(top).every((mark) => before.has(mark) || !listed.has(nameOfMark(mark)));
+}
+
 export function rootAddsOnlyIgnored(
   top: string,
-  { tree, folders }: { readonly tree: TreeListing; readonly folders: readonly string[] },
+  { tree, folders, rootFolders }: ListedRoot,
   ignored: TreeSources['ignored'],
 ): boolean {
   const entries = readdirSync(top, { withFileTypes: true });
@@ -46,7 +62,8 @@ export function rootAddsOnlyIgnored(
   const listed = listedKinds(tree, folders);
   if (
     !present.has(GIT_ENTRY) ||
-    [...listed].some(([name, kind]) => !isSameKind(kind, present.get(name)))
+    [...listed].some(([name, kind]) => !isSameKind(kind, present.get(name))) ||
+    !hasSameFolders(top, listed, rootFolders)
   ) {
     return false;
   }

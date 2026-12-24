@@ -8,6 +8,7 @@ import { foldersUnder } from './folders/walked-folders.mts';
 import { rootAddsOnlyIgnored } from './folders/root-entries.mts';
 import { withinRelistLimit } from './folders/relist-limit.mts';
 import {
+  folderMarks,
   hasStampedEntries,
   isRacy,
   isRunFile,
@@ -23,7 +24,7 @@ import {
   stampedPaths,
   STORED_LISTINGS_VARIABLE,
 } from './stored/stored-listings.mts';
-import { hasRepositoryMarker } from './tree-walk.mts';
+import { hasRepositoryMarker, touchesSubmodule } from './tree-walk.mts';
 
 const ROOT_DIRECTORY = '.';
 
@@ -31,6 +32,7 @@ type Listed = {
   readonly tree: TreeListing;
   readonly startedAt: number;
   readonly walked: readonly string[];
+  readonly rootFolders: string[];
   readonly known?: ReadonlyMap<string, number>;
   readonly digests?: ReadonlyMap<string, string | undefined>;
 };
@@ -72,7 +74,7 @@ function walkedFolders(
 }
 
 function stamped(top: string, listed: Listed): StampedListing {
-  const { tree, startedAt, walked, known = new Map<string, number>() } = listed;
+  const { tree, startedAt, walked, rootFolders, known = new Map<string, number>() } = listed;
   const folders = [...new Set([...foldersOf(tree.files), ...walked])];
   const paths = stampedPaths(top, tree, folders);
   const times = paths.map((file) => known.get(file) ?? timeOf(file));
@@ -87,7 +89,7 @@ function stamped(top: string, listed: Listed): StampedListing {
       })
     );
   });
-  return { tree, folders, digests, paths, times, stampedAt: startedAt };
+  return { tree, folders, digests, rootFolders, paths, times, stampedAt: startedAt };
 }
 
 type Observed = readonly (readonly [string, number])[];
@@ -100,18 +102,6 @@ function changedIndexes(entry: StampedListing, observed: Observed): number[] {
   return observed.flatMap(([, time], index) =>
     time === entry.times[index] && !isRacy(time, entry.stampedAt) ? [] : [index],
   );
-}
-
-function touchesSubmodule(top: string, tree: TreeListing, folders: readonly string[]): boolean {
-  return folders.some((folder) => {
-    const absolute = absoluteOf(top, folder);
-    return [...tree.submodules].some(
-      (submodule) =>
-        submodule === absolute ||
-        submodule.startsWith(`${absolute}${path.sep}`) ||
-        absolute.startsWith(`${submodule}${path.sep}`),
-    );
-  });
 }
 
 function patched(
@@ -168,7 +158,8 @@ function relisted(
     ...kept.map(([folder]) => folder),
     ...walkedFolders(top, sources.ignored, folders),
   ];
-  return stamped(top, { tree, startedAt, walked, known, digests: new Map(kept) });
+  const { rootFolders } = entry;
+  return stamped(top, { tree, startedAt, walked, rootFolders, known, digests: new Map(kept) });
 }
 
 function refreshed(
@@ -191,7 +182,7 @@ function refreshed(
   const folders = withinRelistLimit(
     settled ? touched.filter((folder) => folder !== ROOT_DIRECTORY) : touched,
   );
-  if (folders.includes(ROOT_DIRECTORY) || touchesSubmodule(top, entry.tree, folders)) {
+  if (folders.includes(ROOT_DIRECTORY) || touchesSubmodule(top, entry.tree.submodules, folders)) {
     return undefined;
   }
   return relisted({ top, entry, sources }, folders, observed);
@@ -199,12 +190,14 @@ function refreshed(
 
 function loaded(top: string, sources: TreeSources): StampedListing | undefined {
   const startedAt = Date.now();
+  const rootFolders = folderMarks(top);
   const tree = sources.load(top);
   return tree === undefined
     ? undefined
     : stamped(top, {
         tree,
         startedAt,
+        rootFolders,
         walked: walkedFolders(top, sources.ignored, [ROOT_DIRECTORY]),
       });
 }

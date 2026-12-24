@@ -101,15 +101,30 @@ fn parsed<R>(path: &str, text: &str, tokens: bool, run: impl FnOnce(&ParsedFile)
     parsed_as(path, text, tokens, source_type_of(path), run)
 }
 
+/// The `#!` line of a script, after a byte order mark if the text starts with one.
+pub fn hashbang(text: &str) -> Option<std::ops::Range<usize>> {
+    let start = text.len() - text.strip_prefix('\u{feff}').unwrap_or(text).len();
+    let end = || text.find(['\n', '\r', '\u{2028}', '\u{2029}']).unwrap_or(text.len());
+    text[start..].starts_with("#!").then(|| start..end())
+}
+
+/// The text with the byte order mark before a `#!` line moved into that line as spaces: oxc reads a hashbang only at
+/// the first byte, TypeScript after the mark too. Every later byte keeps its offset.
+fn marked_hashbang(text: &str) -> Option<String> {
+    text.strip_prefix("\u{feff}#!").map(|rest| format!("#!   {rest}"))
+}
+
 fn parsed_as<R>(path: &str, text: &str, tokens: bool, source_type: SourceType, run: impl FnOnce(&ParsedFile) -> R) -> R {
     let allocator = Allocator::default();
     let options = ParseOptions { preserve_parens: true, allow_return_outside_function: true, ..ParseOptions::default() };
-    let deep = depth::text_too_deep(text, source_type, options);
-    let text = if deep { "" } else { text };
+    let marked = marked_hashbang(text);
+    let read = marked.as_deref().unwrap_or(text);
+    let deep = depth::text_too_deep(read, source_type, options);
+    let (text, read) = if deep { ("", "") } else { (text, read) };
     let parsed = if tokens {
-        Parser::new(&allocator, text, source_type).with_options(options).with_config(TokensParserConfig).parse()
+        Parser::new(&allocator, read, source_type).with_options(options).with_config(TokensParserConfig).parse()
     } else {
-        Parser::new(&allocator, text, source_type).with_options(options).parse()
+        Parser::new(&allocator, read, source_type).with_options(options).parse()
     };
     let html_comment = parsed.program.comments.iter().any(|comment| {
         let written = &text[comment.span.start as usize..];

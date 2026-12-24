@@ -1,6 +1,6 @@
 import { existsSync, mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { runTemporaryFolder } from '../../processes/run-folder/run-folder.mts';
 import { findEngine } from '../engine-binary.mts';
 import {
   type EngineEnvironment,
@@ -32,7 +32,7 @@ export function engineAnswer(
   if (binary === undefined) {
     return { ended: NOT_FOUND };
   }
-  const work = mkdtempSync(path.join(tmpdir(), 'nitpicker-design-engine-'));
+  const work = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-design-engine-'));
   try {
     const fileList = path.join(work, 'files.txt');
     const target = path.join(work, 'facts.json');
