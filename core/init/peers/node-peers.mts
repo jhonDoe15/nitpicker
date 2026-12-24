@@ -3,7 +3,7 @@ import path from 'node:path';
 import { ancestorDirectories } from '../../../shared/filesystem.mts';
 import { packageVersion } from '../../help/package-version.mts';
 import { PACKAGE_ROOT } from '../../tooling/tool-resolution.mts';
-import { describePackageManager } from '../detection/install-commands.mts';
+import { describePackageManager } from '../support/install-commands.mts';
 import { fieldOf, textOf } from '../../../shared/values/readers.mts';
 import {
   cappedRange,

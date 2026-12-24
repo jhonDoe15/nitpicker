@@ -1,5 +1,5 @@
-import { defineRecipes } from './recipes.mts';
-import { SHARED_RECIPES } from '../recipes/shared-recipes.mts';
+import { defineRecipes } from '../engine/recipes.mts';
+import { SHARED_RECIPES } from './shared-recipes.mts';
 import { loadedEntries } from '../../languages/language-table.mts';
 import { concatenated, type FixRecipe } from '../typed/fix-types.mts';
 
