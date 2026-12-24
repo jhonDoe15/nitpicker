@@ -11,8 +11,9 @@ import {
 const STEP = {
   step: 'stated-values',
   tool: 'structure',
-  label: 'the check for repeated formats, restated lists and second libraries',
-  unchecked: 'Regexes written in several files, lists written out twice and second libraries',
+  label: 'the check for repeated formats, restated lists and schemas and second libraries',
+  unchecked:
+    'Regexes written in several files, lists and schema types written out twice and second libraries',
 };
 
 const COPY_STEP = {

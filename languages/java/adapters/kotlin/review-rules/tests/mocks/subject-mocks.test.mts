@@ -221,3 +221,35 @@ class OrderServiceTest {
     expect(rawFindings(`package demo\n\n${body}`, TEST_FILE, () => true)).toEqual([]);
   });
 });
+
+describe('mocks of the subject that are bound late or never', () => {
+  it('reads an unnamed mock, an assigned one and a method reference', () => {
+    const body = `class OrderServiceTest {
+  lateinit var assigned: OrderService
+
+  fun setUp() {
+    this.assigned = mockk()
+    use(mockk<OrderService>())
+    mockkStatic(Repo::find)
+  }
+}
+`;
+
+    expect(summary(body)).toEqual([
+      'MockedSubjectInTest@5',
+      'MockedSubjectInTest@6',
+      'StaticMockOfProjectType@7',
+    ]);
+  });
+});
+
+describe('mocks that nothing names', () => {
+  it('gives an argument mock without a declared type no subject', () => {
+    const body = `class OrderServiceTest {
+  private val used = service.use(mockk())
+}
+`;
+
+    expect(summary(body)).toEqual([]);
+  });
+});

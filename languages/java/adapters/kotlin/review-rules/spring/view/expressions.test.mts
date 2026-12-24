@@ -80,6 +80,28 @@ describe('Kotlin expression text', () => {
   });
 });
 
+describe('Kotlin expression text that is unfinished', () => {
+  it('finds no selector after a stray closer and none at the start of the text', () => {
+    expect(lastSelector('a).b')).toBeUndefined();
+    expect(lastSelector('.a')).toBeUndefined();
+    expect(lastSelector('a.')).toEqual({ head: 'a', selector: '' });
+  });
+
+  it('keeps unbalanced arguments as one', () => {
+    expect(splitArguments('a), b').map(({ text }) => text)).toEqual(['a), b']);
+  });
+
+  it('reads no selector without a name or with an open argument list', () => {
+    expect(parseSelector('(a)')).toBeUndefined();
+    expect(parseSelector('f(a')).toBeUndefined();
+  });
+
+  it('reads no lambda and empty text from a missing expression', () => {
+    expect(lambdaParts(undefined)).toBeUndefined();
+    expect(normalized(undefined)).toBe('');
+  });
+});
+
 describe('Kotlin local types through calls, map entries and pages', () => {
   it.each([
     [57, 'group.map { it.id!! }', 'List<Any>'],

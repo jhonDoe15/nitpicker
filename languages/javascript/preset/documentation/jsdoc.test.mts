@@ -351,6 +351,10 @@ describe('tags the JSDoc type checks skip', () => {
     expect(unknownMemberTags([{ tag: 'returns', type: 'unknown)' }])).toEqual([]);
   });
 
+  it('finds no type predicate in a return tag without a type', () => {
+    expect(typePredicateTags([{ tag: 'returns' }])).toEqual([]);
+  });
+
   it('flags an optional boolean parameter but neither an untyped nor an unnamed one', () => {
     expect(
       triStateBooleanTags([

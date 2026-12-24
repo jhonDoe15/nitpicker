@@ -99,7 +99,7 @@ function expressionRoot(node: Node): Node {
 function narrowsAt(parent: Node): boolean {
   if (parent.type === 'variable_declarator') {
     const declaration = parentOf(parent);
-    return NARROW.has(squashed(present(field(declaration, 'type') ?? declaration.child(0))));
+    return NARROW.has(squashed(required(declaration, 'type')));
   }
   return NARROWING_PARENTS.has(parent.type);
 }
@@ -109,7 +109,7 @@ function declaredNarrow(parent: Node, types: ReadonlySet<string>): boolean {
     return false;
   }
   const declaration = parentOf(parent);
-  return types.has(squashed(present(field(declaration, 'type') ?? declaration.child(0))));
+  return types.has(squashed(required(declaration, 'type')));
 }
 
 function narrowsConstant(node: Node): boolean {
@@ -139,6 +139,10 @@ function directValue(node: Node, side: number, context: FullContext): Direct | u
   if (node.type !== 'identifier' || roleOf(node) !== 'reference') {
     return undefined;
   }
+  return parameterValue(node, side, context);
+}
+
+function parameterValue(node: Node, side: number, context: FullContext): Direct | undefined {
   const parameter = methodParameter(node, present(context.units[side]));
   const written = present(context.written[side]).has(node.text);
   return parameter === undefined || written
@@ -185,6 +189,11 @@ function identifierStep(pair: Pair, context: FullContext, state: AlignState): st
   if (role === 'member' || role === 'other') {
     return x.text === y.text ? undefined : 'the copies call or read differently named members';
   }
+  return referenceStep(pair, context, state);
+}
+
+function referenceStep(pair: Pair, context: FullContext, state: AlignState): string | undefined {
+  const [x, y] = pair;
   const locals = [present(context.locals[0]).has(x.text), present(context.locals[1]).has(y.text)];
   if (locals[0] !== locals[1]) {
     return 'one copy names a local where the other names an outer value';
@@ -217,6 +226,11 @@ function step(pair: Pair, context: FullContext, state: AlignState): string | und
   if (x.type !== y.type || (context.wide && isDifferentMember(pair))) {
     return addHole(state, context, pair);
   }
+  return sameTypeStep(pair, context, state);
+}
+
+function sameTypeStep(pair: Pair, context: FullContext, state: AlignState): string | undefined {
+  const [x, y] = pair;
   if (isTypeNode(x)) {
     return squashed(x) === squashed(y) ? undefined : 'the copies use different types';
   }

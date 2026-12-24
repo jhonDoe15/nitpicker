@@ -11,7 +11,7 @@ const RULE: &str = "test-mirrors-implementation";
 
 type Methods = Vec<(String, usize, Option<Method>)>;
 
-fn in_tests(path: &str) -> bool {
+pub fn in_tests(path: &str) -> bool {
     let folders: Vec<&str> = path.split('/').collect();
     folders.windows(2).any(|pair| {
         pair[0] == "src" && (pair[1].ends_with("test") || pair[1].ends_with("Test"))

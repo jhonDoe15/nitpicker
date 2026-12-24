@@ -1,3 +1,4 @@
+import { present } from '../../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import type { ClassInfo, Suite, TestScanned } from '../../typed/discovery-types.mts';
 import type { Keyed } from '../../typed/report-types.mts';
 import { chainName, classesOf } from '../../discovery/declarations.mts';
@@ -51,7 +52,7 @@ function configRetries(suites: Suite[], zeros: Set<string>): Keyed[] {
 function constructorNames(scanned: TestScanned): string[] {
   const { explicit, aliases, stars } = importsOf(scanned);
   const imported = [...CONFIG_CONSTRUCTORS].filter((name) =>
-    explicit.has(name) ? isKotest(explicit.get(name) ?? '') : [...stars].some(isKotest),
+    explicit.has(name) ? isKotest(present(explicit.get(name))) : [...stars].some(isKotest),
   );
   const renamed = [...aliases]
     .filter(([, { target, qualified }]) => CONFIG_CONSTRUCTORS.has(target) && isKotest(qualified))
@@ -99,7 +100,7 @@ function memberText(code: string, from: number): string {
   const indent =
     from - lineStartOf(code, from) - code.slice(lineStartOf(code, from), from).trimStart().length;
   const lines = code.slice(from).split('\n');
-  const own = [lines[0] ?? ''];
+  const own = lines.slice(0, 1);
   for (const line of lines.slice(1, MAX_MEMBER_LINES)) {
     const deeper = line.search(/\S/u) > indent;
     if (line.trim() === '' || !(deeper || CONTINUATION.test(line))) {

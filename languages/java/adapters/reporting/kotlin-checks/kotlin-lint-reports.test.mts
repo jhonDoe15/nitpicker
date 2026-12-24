@@ -312,3 +312,12 @@ describe('readJavaFindings with the kotlin preset: detekt, ktlint and ktfmt', ()
     ).toEqual([]);
   });
 });
+
+describe('a detekt report with parts left out', () => {
+  it.each(['{}', '{"runs":[{}]}'])('has no findings when it reads %s', (text) => {
+    const root = projectWithKotlinReports();
+    writeFileSync(path.join(rootReports(root), 'detekt.sarif'), text);
+
+    expect(kotlinFindings(root, 'detekt')).toEqual([]);
+  });
+});

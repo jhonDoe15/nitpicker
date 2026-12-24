@@ -2,6 +2,7 @@ import { classAt, lastCode, type JavaClass } from '../source-facts/java-model.mt
 import { sourceIndex, type IndexRoots, type SourceIndex } from '../source-facts/source-index.mts';
 import { viewOf, type Finding } from '../source-facts/finding-view.mts';
 import { boundTypes, classesByName } from './bound-types.mts';
+import { present } from '../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 const SPOTBUGS_RULES = new Set([
   'NP_UNWRITTEN_FIELD',
@@ -46,9 +47,7 @@ function ownersOf(finding: Finding, facts: Facts): string[] {
   if (finding.owner !== undefined && finding.owner !== '') {
     return [finding.owner];
   }
-  return finding.field === undefined
-    ? []
-    : declaring(finding.field, facts.byName).map((candidate) => candidate.name);
+  return declaring(present(finding.field), facts.byName).map((candidate) => candidate.name);
 }
 
 type Facts = {

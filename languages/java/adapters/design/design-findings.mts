@@ -3,7 +3,7 @@ import { registeredFactRules } from '../../../../shared/project-rules/fact-rules
 import { MODELLED_DESIGN_RULES } from '../../../../shared/project-rules/design/design-rules.mts';
 import { sharedFactFindings } from '../../../../shared/rules/facts/evaluate.mts';
 import { type DesignModule, produceDesignFacts } from './producer/design-facts.mts';
-import { fieldsOf } from '../../../../shared/values/readers.mts';
+import { fieldsOf, messageOf } from '../../../../shared/values/readers.mts';
 import {
   type JavaEnvironment,
   type JavaFinding,
@@ -28,13 +28,12 @@ export const DESIGN_FACTS_FAILURE_RULE = 'design-facts-failure';
 export const DESIGN_FACTS_FILE = 'design-facts.json';
 
 function toolError(analyzerName: string, error: unknown): JavaFinding {
-  const message = error instanceof Error ? error.message : String(error);
   return {
     tool: analyzerName,
     rule: DESIGN_FACTS_FAILURE_RULE,
     path: '.',
     identity: DESIGN_FACTS_FAILURE_RULE,
-    message: `The design rules could not read the Java sources: ${message}`,
+    message: `The design rules could not read the Java sources: ${messageOf(error)}`,
     classification: 'tool-error',
   };
 }

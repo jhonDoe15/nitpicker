@@ -6,6 +6,7 @@ import { createIdentityCounter as untypedCreateIdentityCounter } from '../../../
 import { fieldOf, parseJson, textOf } from '../../../../../shared/values/readers.mts';
 import type { Finding } from '../../../../../shared/values/findings.mts';
 import { compilerWarningRule } from './kotlin-rules.mts';
+import { present } from '../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 type Warning = { file: string; line: number; rule: string; text: string };
 type Kind = 'main' | 'test';
@@ -75,7 +76,7 @@ function warningFinding(
     rule,
     path: file,
     identity: next(`${rule}:${hash(subject)}`),
-    message: `${advice[rule] ?? ''} The compiler warns: ${text.replace(/\.$/, '')}.`,
+    message: `${present(advice[rule])} The compiler warns: ${text.replace(/\.$/, '')}.`,
     classification: 'enforceable',
     location: { line },
   };

@@ -133,6 +133,18 @@ describe('readKotlinClassLimitFindings', () => {
     ]);
   });
 
+  it('reads a file that lists no package and no imports', () => {
+    const report = {
+      functions: [],
+      files: [{ file, classes: [] }],
+      types: [type('Orders', { methods: 21 })],
+    };
+
+    expect(readKotlinClassLimitFindings(report).map(({ identity }) => identity)).toEqual([
+      'methods:Orders:occurrence:1:21',
+    ]);
+  });
+
   it('survives a cycle and reads a report without types', () => {
     const cycle = [type('A', { extends: 'B' }), type('B', { extends: 'A' })];
 

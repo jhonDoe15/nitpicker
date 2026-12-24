@@ -255,3 +255,12 @@ describe('a copied string constant', () => {
     );
   });
 });
+
+describe('a copied number constant sent as a number', () => {
+  it('is quoted as the number it is', () => {
+    const message = JSON.stringify({ names: ['Limit'], owner: 'shop', kind: 'number', value: 50 });
+    expect(lintMessage({ tool: 'go-rules', rule: 'copied-constant-in-test', message })).toBe(
+      'This literal copies Limit from package shop: when Limit changes, the test keeps checking the old value or stops testing the case it was written for. Use Limit (or an expression on it, such as Limit + 1). If the value is a contract the test pins on purpose, assert it next to the constant: `if Limit != 50 { t.Fatalf(...) }`, or `assert.Equal(t, 50, Limit)`.',
+    );
+  });
+});

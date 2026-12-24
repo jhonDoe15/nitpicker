@@ -93,3 +93,15 @@ describe('the Go rules of the reference', () => {
     expect(kept('react')).toEqual([]);
   });
 });
+
+describe('a preset guide that says little', () => {
+  it('lists no rule without the section of own rules', () => {
+    expect(ownRuleTable('# Go preset')).toEqual(new Map());
+  });
+
+  it('leaves the allowed form empty in a row of one cell', () => {
+    expect(ownRuleTable('## Own rules\n| `one` | reports it |\n## Next\n')).toEqual(
+      new Map([['one', { reports: 'reports it', allowed: '' }]]),
+    );
+  });
+});

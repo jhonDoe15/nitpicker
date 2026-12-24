@@ -330,3 +330,14 @@ describe('readKotlinSourceFindings in a Git checkout', () => {
     ]);
   });
 });
+
+describe('source roots the scan cannot use', () => {
+  it('reports nothing for a manifest without roots or a root outside the project', () => {
+    const projectRoot = projectWith({ 'kept.txt': '' });
+
+    expect([
+      readKotlinSourceFindings(projectRoot, {}),
+      readKotlinSourceFindings(projectRoot, { kotlinSourceRoots: ['../outside'] }),
+    ]).toEqual([[], []]);
+  });
+});

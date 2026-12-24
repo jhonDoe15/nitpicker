@@ -63,6 +63,11 @@ function isLiteralPart({ name, dotted, call, qualifier }: Token): boolean {
   return WORDS.has(name) || (qualifier && /^[A-Z]/u.test(name)) || (dotted && CONSTANT.test(name));
 }
 
+function initializersOf({ name, call, dotted }: Token, scopes: Scopes): string[] | undefined {
+  const known = call || dotted ? undefined : scopes.initializers(name);
+  return known?.length === 0 && !CONSTANT.test(name) ? undefined : known;
+}
+
 function expressionStep(
   expression: string,
   scopes: Scopes,
@@ -74,8 +79,8 @@ function expressionStep(
     if (isLiteralPart(token) || seen.has(token.name) || visited.has(token.name)) {
       continue;
     }
-    const known = token.call || token.dotted ? undefined : scopes.initializers(token.name);
-    if (known === undefined || (known.length === 0 && !CONSTANT.test(token.name))) {
+    const known = initializersOf(token, scopes);
+    if (known === undefined) {
       return undefined;
     }
     visited.add(token.name);

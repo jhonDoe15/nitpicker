@@ -1,5 +1,6 @@
 import type { Span, TestScanned } from '../../typed/discovery-types.mts';
 import type { ArgCall, Form } from '../../typed/rule-types.mts';
+import { present } from '../../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { groupOf } from '../../typed/indexing.mts';
 import { trimmedEnd } from '../../discovery/text-scan.mts';
 import {
@@ -30,6 +31,11 @@ const SIZE_BOUNDS: Record<string, number> = {
   hasSizeGreaterThanOrEqualTo: 1,
 };
 const VALUE_BOUNDS: Record<string, number> = { isGreaterThan: 0, isGreaterThanOrEqualTo: 1 };
+const INFIX_BOUNDS: Record<string, string> = {
+  shouldBeGreaterThan: '0',
+  shouldBeGreaterThanOrEqual: '1',
+  shouldHaveAtLeastSize: '1',
+};
 const KOTEST_INFIX =
   /(?<=[\w)\]"}!][ \t]+)(shouldNotBe|shouldBeGreaterThan|shouldBeGreaterThanOrEqual|shouldHaveAtLeastSize)[ \t]+(\w+(?:<[^<>]*>)?(?:\(\))?|"")/gu;
 const EMPTY_VALUE = /^(?:empty\w*(?:<.*>)?\(\)|"")$/u;
@@ -54,7 +60,7 @@ function sizeComparison(argument: string): boolean {
     return false;
   }
   const [, bound = '', operator = '', subject = ''] = reversed;
-  return isSizeExpression(subject) && positiveBound(flipped[operator] ?? '', bound);
+  return isSizeExpression(subject) && positiveBound(present(flipped[operator]), bound);
 }
 
 function assertionCall(call: ArgCall): boolean {
@@ -69,6 +75,22 @@ function assertionCall(call: ArgCall): boolean {
   return Object.hasOwn(sized, name) && sized[name]?.() === true;
 }
 
+function boundOf({ args }: ArgCall): number {
+  return args.length === 1 ? Number(squeezed(present(args[0])).replace(/L$/u, '')) : NaN;
+}
+
+function sizedForm(receiver: string, call: ArgCall): boolean {
+  const subject = SIZE_ASSERT_ROOT.exec(receiver)?.[1];
+  const sizeSubject = subject !== undefined && isSizeExpression(subject);
+  const { name } = call;
+  return (
+    (name in SIZE_BOUNDS && boundOf(call) === SIZE_BOUNDS[name]) ||
+    (sizeSubject &&
+      (ASSERTJ_ZERO_ARG.has(name) ||
+        (name in VALUE_BOUNDS && boundOf(call) === VALUE_BOUNDS[name])))
+  );
+}
+
 function assertJ(scanned: TestScanned, call: ArgCall): boolean {
   const receiver = dotReceiver(scanned, call.offset);
   const judged =
@@ -79,16 +101,8 @@ function assertJ(scanned: TestScanned, call: ArgCall): boolean {
   if (!judged) {
     return false;
   }
-  const subject = SIZE_ASSERT_ROOT.exec(receiver.text)?.[1];
-  const sizeSubject = subject !== undefined && isSizeExpression(subject);
-  const bound =
-    call.args.length === 1 ? Number(squeezed(call.args[0] ?? '').replace(/L$/u, '')) : NaN;
-  const { name } = call;
   return (
-    (ASSERTJ_NOT_EMPTY.has(name) && call.args.length === 0) ||
-    (name in SIZE_BOUNDS && bound === SIZE_BOUNDS[name]) ||
-    (sizeSubject && ASSERTJ_ZERO_ARG.has(name)) ||
-    (sizeSubject && name in VALUE_BOUNDS && bound === VALUE_BOUNDS[name])
+    (ASSERTJ_NOT_EMPTY.has(call.name) && call.args.length === 0) || sizedForm(receiver.text, call)
   );
 }
 
@@ -105,20 +119,32 @@ function kotestCall(scanned: TestScanned, call: ArgCall): boolean {
 
 type InfixForm = Form & { operand: string; end: number };
 
+function boundedInfix({
+  verb,
+  value,
+  operand,
+}: {
+  verb: string;
+  value: string;
+  operand: string;
+}): boolean {
+  if (INFIX_BOUNDS[verb] === value) {
+    return true;
+  }
+  if (verb !== 'shouldNotBe') {
+    return false;
+  }
+  return EMPTY_VALUE.test(value) || (value === '0' && isSizeExpression(operand));
+}
+
 function kotestInfix(
   scanned: TestScanned,
   { verb, value, start, end }: { verb: string; value: string; start: number; end: number },
 ): InfixForm | undefined {
   const left = receiverStart(scanned, start);
   const operand = scanned.code.slice(left, trimmedEnd(scanned, start)).trim();
-  const bounded =
-    (verb === 'shouldBeGreaterThan' && value === '0') ||
-    (verb === 'shouldBeGreaterThanOrEqual' && value === '1') ||
-    (verb === 'shouldHaveAtLeastSize' && value === '1') ||
-    (verb === 'shouldNotBe' && value === '0' && isSizeExpression(operand));
   const sizeSubject = !verb.startsWith('shouldBeGreater') || isSizeExpression(operand);
-  const emptied = verb === 'shouldNotBe' && EMPTY_VALUE.test(value);
-  return operand !== '' && sizeSubject && (bounded || emptied)
+  return operand !== '' && sizeSubject && boundedInfix({ verb, value, operand })
     ? { offset: left, form: verb, operand, end }
     : undefined;
 }

@@ -22,6 +22,11 @@ describe('compatibilityShims', () => {
     ],
     ['a class', '@Deprecated("gone")\nclass Old\n', [[1, '@Deprecated']]],
     [
+      'an enum entry, which has no declaration keyword',
+      'enum class Color { @Deprecated("x") RED, GREEN }\n',
+      [[1, '@Deprecated']],
+    ],
+    [
       'a type alias of a type of the file',
       'class Order\n\ntypealias Purchase = Order\n',
       [[3, 'typealias Purchase']],

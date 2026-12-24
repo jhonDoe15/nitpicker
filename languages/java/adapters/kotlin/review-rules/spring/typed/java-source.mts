@@ -1,3 +1,4 @@
+import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { existsSync, readFileSync } from 'node:fs';
 import { javaFilesUnder, pathInside } from '../../../../review-rules/java-sources.mts';
 import { typeName } from '../spring-names.mts';
@@ -45,7 +46,7 @@ function javaImport(text: string, type: string): string | undefined {
 
 export function javaSupers(context: ProjectContext, candidate: string): Super[] {
   const text = javaSource(context, candidate);
-  const simple = candidate.split('.').at(-1) ?? '';
+  const simple = candidate.slice(candidate.lastIndexOf('.') + 1);
   const extended = text === undefined ? undefined : javaExtends(simple).exec(text)?.[1];
   if (extended === undefined) {
     return [];
@@ -67,7 +68,7 @@ export function readConverted({ projectRoot, javaRoots }: JavaRoots): Set<string
     javaRoots
       .flatMap((root) => javaFilesUnder(pathInside(projectRoot, root)))
       .flatMap((file) => [...readFileSync(file, 'utf8').matchAll(JAVA_CONVERTER)])
-      .map((match) => (match[1] ?? '').split('.').at(-1)),
+      .map((match) => present(match[1]).split('.').at(-1)),
   );
 }
 
@@ -82,7 +83,7 @@ function enclosingFiles(candidate: string): string[] {
 
 export function isJavaEnum(context: ProjectContext, candidates: string[]): boolean {
   return candidates.some((candidate) => {
-    const simple = candidate.split('.').at(-1) ?? candidate;
+    const simple = candidate.slice(candidate.lastIndexOf('.') + 1);
     const declaration = new RegExp(String.raw`\benum\s+${escapeRegExp(simple)}\b`, 'u');
     return enclosingFiles(candidate).some((file) =>
       declaration.test(javaSource(context, file) ?? ''),

@@ -6,6 +6,7 @@ import { useTempProjects } from './test-support/temp-projects.mts';
 import type { Finding } from '../../../../../shared/values/findings.mts';
 import { compareFindings as untypedCompare } from '../../../../../core/diff/comparison/compare.mts';
 import {
+  lintNotRun,
   parseCompilerWarnings as untypedParseCompilerWarnings,
   readCompilerFindings as untypedReadCompilerFindings,
 } from './kotlin-compiler.mts';
@@ -53,6 +54,14 @@ describe('parseCompilerWarnings', () => {
     expect(
       parseCompilerWarnings(OUTPUT).map(({ rule, line }) => `${rule}@${String(line)}`),
     ).toEqual(['deprecation@7', 'cast@8', 'unchecked@10', 'unchecked@12', 'deprecation@1']);
+  });
+});
+
+describe('lintNotRun', () => {
+  it('says the compiler exited with an error when its output names none', () => {
+    expect(lintNotRun('BUILD FAILED', 'main').message.split(', so ')[0]).toBe(
+      'No kotlinc lint report from the lint compile of the main sources (kotlinc exited with an error)',
+    );
   });
 });
 

@@ -244,6 +244,10 @@ function detektProperties(tools: KotlinTools, conventions: Conventions, roots: R
   ];
 }
 
+function optionalProperty(name: string, value: string | number | undefined): string[] {
+  return value === undefined ? [] : [`-Pnitpicker.kotlin.${name}=${String(value)}`];
+}
+
 export function kotlinGradleArguments(
   projectRoot: string,
   options?: ToolOptions,
@@ -254,13 +258,9 @@ export function kotlinGradleArguments(
     '-Pnitpicker.kotlin=true',
     `-Pnitpicker.kotlin.formatter=${tools.formatter}`,
     `-Pnitpicker.kotlin.ktfmtStyle=${tools.ktfmtStyle}`,
-    ...(tools.ktfmtMaxWidth === undefined
-      ? []
-      : [`-Pnitpicker.kotlin.ktfmtMaxWidth=${tools.ktfmtMaxWidth}`]),
+    ...optionalProperty('ktfmtMaxWidth', tools.ktfmtMaxWidth),
     ...(tools.ktfmtEditorconfig ? ['-Pnitpicker.kotlin.ktfmtEditorconfig=true'] : []),
-    ...(options?.styleFile === undefined
-      ? []
-      : [`-Pnitpicker.kotlin.styleFile=${options.styleFile}`]),
+    ...optionalProperty('styleFile', options?.styleFile),
     ...detektProperties(tools, options?.conventions ?? {}, { projectRoot, configRoot }),
   ];
 }

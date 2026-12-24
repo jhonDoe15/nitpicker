@@ -88,6 +88,22 @@ export function literalFrom(scanned: TestScanned, offset: number): string | unde
   return undefined;
 }
 
+function callStep(
+  scanned: TestScanned,
+  stop: number,
+): { literal: string | undefined; next: number[] } {
+  const { code } = scanned;
+  const open = matchingOpen(scanned, stop - 1);
+  const callee = wordBefore(scanned, open);
+  const before = code.slice(Math.max(0, callee.start - CREATE_WINDOW), callee.start);
+  if (callee.word === 'URL' || callee.word === 'URI' || URI_CREATE.test(before)) {
+    return { literal: literalFrom(scanned, open + 1), next: [] };
+  }
+  const dotBefore = trimmedEnd(scanned, callee.start) - 1;
+  const converts = callee.word === 'toURL' || callee.word === 'toUri';
+  return { literal: undefined, next: converts && code[dotBefore] === '.' ? [dotBefore] : [] };
+}
+
 function receiverStep(
   scanned: TestScanned,
   dot: number,
@@ -101,15 +117,7 @@ function receiverStep(
     const name = wordBefore(scanned, stop).word;
     return { literal: name === '' ? undefined : bindingLiteral(scanned, name), next: [] };
   }
-  const open = matchingOpen(scanned, stop - 1);
-  const callee = wordBefore(scanned, open);
-  const before = code.slice(Math.max(0, callee.start - CREATE_WINDOW), callee.start);
-  if (callee.word === 'URL' || callee.word === 'URI' || URI_CREATE.test(before)) {
-    return { literal: literalFrom(scanned, open + 1), next: [] };
-  }
-  const dotBefore = trimmedEnd(scanned, callee.start) - 1;
-  const converts = callee.word === 'toURL' || callee.word === 'toUri';
-  return { literal: undefined, next: converts && code[dotBefore] === '.' ? [dotBefore] : [] };
+  return callStep(scanned, stop);
 }
 
 export function receiverLiteral(scanned: TestScanned, dot: number): string | undefined {

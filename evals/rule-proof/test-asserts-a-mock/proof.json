@@ -1,0 +1,53 @@
+{
+  "issue": 5031,
+  "language": "java",
+  "rules": ["test-asserts-a-mock"],
+  "expect": "Reports a test whose every assertion asks a mock, so it passes whatever the code under test does, which no other check sees. No wrong reports.",
+  "runner": "command",
+  "command": ["mock-assertions", "--root", "{dir}", "--files", "{list}", "--out", "{out}"],
+  "cases": [
+    {
+      "name": "seeded-mock",
+      "kind": "seeded",
+      "repo": "https://github.com/TheAlgorithms/Java",
+      "commit": "fa085d9dea07e1821581927af56dde59150ea81c",
+      "files": [
+        "src/main/java/com/thealgorithms/conversions/TemperatureConverter.java",
+        "src/test/java/com/thealgorithms/conversions/TemperatureConverterTest.java"
+      ],
+      "patch": "seeded-mock.patch",
+      "at": [
+        {
+          "file": "src/test/java/com/thealgorithms/conversions/TemperatureConverterTest.java",
+          "lines": [58, 58]
+        }
+      ]
+    },
+    {
+      "name": "shenyu-apollo",
+      "kind": "sample",
+      "repo": "https://github.com/apache/shenyu",
+      "commit": "0b69b8df886be458e55a9e1794dc8c1cdae85921",
+      "files": [
+        "shenyu-admin-listener/shenyu-admin-listener-apollo/src/test/java",
+        "shenyu-registry/shenyu-registry-apollo/src/test/java"
+      ]
+    },
+    {
+      "name": "hertzbeat-push",
+      "kind": "sample",
+      "repo": "https://github.com/apache/hertzbeat",
+      "commit": "5051825bd24492a0c4779eefe7516890334dfcb5",
+      "files": ["hertzbeat-push/src/test/java"]
+    },
+    {
+      "name": "thingsboard-geofencing",
+      "kind": "sample",
+      "repo": "https://github.com/thingsboard/thingsboard",
+      "commit": "5b2d31e9b9ce1012d2c24d53bce9c4b480c6a3ca",
+      "files": [
+        "common/data/src/test/java/org/thingsboard/server/common/data/cf/configuration/geofencing"
+      ]
+    }
+  ]
+}

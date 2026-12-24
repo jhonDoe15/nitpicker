@@ -14,11 +14,14 @@ const DEPTH_STEPS = new Map([
 const DECLARATION = /^(?:[\w<>[\],.?\s]+\s)?[A-Za-z_$][\w$]*\s*=(?!=)([\s\S]*)$/u;
 
 function previousCharacter(clean: string, index: number): string {
-  return clean.slice(0, index).trimEnd().at(-1) ?? '';
+  return clean.slice(0, index).trimEnd().slice(-1);
 }
 
 function nextCharacter(clean: string, index: number): string {
-  return clean.slice(index + 1).trimStart()[0] ?? '';
+  return clean
+    .slice(index + 1)
+    .trimStart()
+    .charAt(0);
 }
 
 function isArrayBrace(clean: string, index: number): boolean {
