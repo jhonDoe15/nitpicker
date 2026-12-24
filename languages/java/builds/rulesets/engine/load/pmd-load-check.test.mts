@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadCheckJava, spawnedLoadCheck } from './pmd-fallback.mts';
+import { loadCheckJava, spawnedLoadCheck } from './pmd-load-check.mts';
 
 const javaHome = process.env['JAVA_HOME'] ?? '';
 
