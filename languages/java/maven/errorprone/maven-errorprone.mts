@@ -27,6 +27,7 @@ import {
   javaHomeOf,
 } from '../../builds/errorprone/errorprone-engine.mts';
 import { ENGINE_REPORT } from '../../builds/errorprone/engine-diagnostics.mts';
+import { walkedRoots } from '../generated/walked-roots.mts';
 
 export type ErrorProneContext = {
   readonly module: SourceModule;
@@ -237,7 +238,7 @@ function runReport(
 }
 
 function analyzeWithFallback(context: ErrorProneContext): void {
-  const modular = isModular(javaFiles(context.module.sourceRoots));
+  const modular = isModular(javaFiles(walkedRoots(context.module, context.module.sourceRoots)));
   try {
     analyze(context, modular);
   } catch (error) {

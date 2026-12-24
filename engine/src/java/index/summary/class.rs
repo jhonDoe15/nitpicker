@@ -255,7 +255,7 @@ impl Summary {
             _ => (format!("{}{}", member.name, member.desc), Kind::Call),
         };
         if handle.tag == 8 {
-            self.refer(&member.owner, None, from, Kind::Instantiate);
+            self.refer(&member.owner, None, from, Kind::Lambda);
         }
         self.refer(&member.owner, Some(&signature), from, kind);
     }

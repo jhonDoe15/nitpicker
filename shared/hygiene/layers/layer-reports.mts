@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { isStrictlyInside } from '../../filesystem.mts';
+import { appendAll } from '../../lists/lists.mts';
 import { childrenNamed, parseXml, type XmlElement } from '../../ingest/report-records.mts';
 import { normalizeReportPath } from '../../ingest/paths/report-path.mts';
 import { fieldOf, isPlainObject, parseJson } from '../../values/readers.mts';
@@ -10,7 +11,7 @@ export const TEST_LAYERS_VARIABLE = 'NITPICKER_TEST_LAYERS';
 export const LAYERS = ['unit', 'integration', 'end-to-end'] as const;
 
 export type Layer = (typeof LAYERS)[number];
-export type FileLines = { readonly measured: Set<number>; readonly ran: Set<number> };
+type FileLines = { readonly measured: Set<number>; readonly ran: Set<number> };
 export type LayerCoverage = Map<string, FileLines>;
 
 type Hit = { readonly file: string; readonly line: number; readonly ran: boolean };
@@ -57,11 +58,14 @@ function lcovHits(text: string): Hit[] {
   return hits;
 }
 
-function jacocoPackages(element: XmlElement): XmlElement[] {
-  return [
-    ...childrenNamed(element, 'package'),
-    ...childrenNamed(element, 'group').flatMap(jacocoPackages),
-  ];
+function jacocoPackages(report: XmlElement): XmlElement[] {
+  const packages: XmlElement[] = [];
+  const pending = [report];
+  for (const element of pending) {
+    appendAll(packages, childrenNamed(element, 'package'));
+    appendAll(pending, childrenNamed(element, 'group'));
+  }
+  return packages;
 }
 
 function jacocoHits(text: string): Hit[] {
@@ -108,7 +112,7 @@ function trackedPathResolver(
   const relativeAccepted = acceptsRelativePaths(folder, liveRoot);
   const byName = Map.groupBy(files, (file) => path.posix.basename(file));
   const resolved = new Map<string, string | undefined>();
-  const resolve = (reported: string): string | undefined => {
+  function resolve(reported: string): string | undefined {
     const absolute = path.isAbsolute(reported);
     const relative = roots
       .map((root) => normalizeReportPath(reported, root))
@@ -120,13 +124,33 @@ function trackedPathResolver(
       (file) => file === relative || (!absolute && file.endsWith(`/${relative}`)),
     );
     return matches.length === 1 ? matches[0] : undefined;
-  };
+  }
   return (reported) => {
     if (!resolved.has(reported)) {
       resolved.set(reported, resolve(reported));
     }
     return resolved.get(reported);
   };
+}
+
+function coverageOf(
+  hits: readonly Hit[],
+  resolve: (reported: string) => string | undefined,
+): LayerCoverage {
+  const coverage: LayerCoverage = new Map();
+  for (const { file: reported, line, ran } of hits) {
+    const file = resolve(reported);
+    if (file === undefined || !Number.isInteger(line)) {
+      continue;
+    }
+    const lines = coverage.get(file) ?? { measured: new Set(), ran: new Set() };
+    coverage.set(file, lines);
+    lines.measured.add(line);
+    if (ran) {
+      lines.ran.add(line);
+    }
+  }
+  return coverage;
 }
 
 export function readLayers(
@@ -138,23 +162,9 @@ export function readLayers(
   const layers = new Map<Layer, LayerCoverage>();
   for (const layer of LAYERS) {
     const hits = reportFiles(path.join(folder, layer)).flatMap(hitsOf);
-    if (hits.length === 0) {
-      continue;
+    if (hits.length > 0) {
+      layers.set(layer, coverageOf(hits, resolve));
     }
-    const coverage: LayerCoverage = new Map();
-    for (const hit of hits) {
-      const file = resolve(hit.file);
-      if (file === undefined || !Number.isInteger(hit.line)) {
-        continue;
-      }
-      const lines = coverage.get(file) ?? { measured: new Set(), ran: new Set() };
-      coverage.set(file, lines);
-      lines.measured.add(hit.line);
-      if (hit.ran) {
-        lines.ran.add(hit.line);
-      }
-    }
-    layers.set(layer, coverage);
   }
   return layers;
 }

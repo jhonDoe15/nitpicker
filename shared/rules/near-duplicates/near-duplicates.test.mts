@@ -103,9 +103,8 @@ describe('near-duplicate over near-duplicate units', () => {
       units.map((unit) => ({ ...unit, tree: withoutClassValues(unit.tree) })),
     );
 
-    expect(found?.message).toContain('apart from 1 type (URL / URI).');
-    expect(found?.message).toContain(
-      'Extract one function for both types, generic or over a shared trait or supertype, and call it',
+    expect(found?.message).toBe(
+      `readUrl is a copy of readUri (${FILE}:10) apart from 1 type (URL / URI). Extract one function for both types, generic or over a shared trait or supertype, and call it from both places. Pass in what it cannot get from the type, such as a constructor. ${hint()}`,
     );
   });
 

@@ -7,6 +7,7 @@ type ScriptState = {
   buffer: string;
   depth: number;
 };
+type LastCode = { readonly before: string; readonly spaced: boolean };
 
 const OPENERS = new Set(['(', '[']);
 const CLOSERS = new Set([')', ']']);
@@ -21,11 +22,62 @@ const TOKEN = new RegExp(
     String.raw`/\*[\s\S]*?(?:\*/|$)`,
     String.raw`[\s\S]`,
   ].join('|'),
-  'gu',
+  'uy',
 );
+const INTERPOLATION = String.raw`\$\{[^{}]*\}`;
+const SLASHY = new RegExp(
+  [
+    String.raw`/(?![/*])(?:\\/|${INTERPOLATION}|\$(?!\{[^{}]*\})|[^/$\n])+/`,
+    String.raw`\$/(?:\$[$/]|${INTERPOLATION}|\$(?![$/]|\{[^{}]*\})|/(?!\$)|[^$/])*/\$`,
+  ].join('|'),
+  'uy',
+);
+const COMMENT = /^\/[*/]/u;
+const WORD_CHARACTER = /^[\p{L}\p{N}_$]$/u;
+const OPERAND_END = /(?:[\p{L}\p{N}_$)\]}"`\\]|\+\+|--|!!)$/u;
+const DOUBLED = /^[-+!]$/u;
+const KEYWORD_BEFORE_OPERAND = /^(?:return|in|case|assert|throw|else|do)$/u;
+const STRING_END = '"';
+
+function matchAt(pattern: RegExp, text: string, position: number): string | undefined {
+  pattern.lastIndex = position;
+  return pattern.exec(text)?.[0];
+}
+
+function endsOperand(before: string): boolean {
+  return OPERAND_END.test(before) && !KEYWORD_BEFORE_OPERAND.test(before);
+}
+
+function wordBefore({ before, spaced }: LastCode, token: string): string {
+  if (token.length > 1) {
+    return STRING_END;
+  }
+  const continues =
+    (WORD_CHARACTER.test(token) && WORD_CHARACTER.test(before.slice(-1))) ||
+    (DOUBLED.test(token) && token === before);
+  return continues && !spaced ? before + token : token;
+}
+
+function nextCode(last: LastCode, token: string): LastCode {
+  return /^\s$/u.test(token)
+    ? { before: last.before, spaced: true }
+    : { before: wordBefore(last, token), spaced: false };
+}
 
 export function gradleTokens(text: string): string[] {
-  return text.match(TOKEN)?.filter((token) => !/^\/[*/]/u.test(token)) ?? [];
+  const tokens: string[] = [];
+  let last: LastCode = { before: '', spaced: false };
+  let position = 0;
+  while (position < text.length) {
+    const slashy = endsOperand(last.before) ? undefined : matchAt(SLASHY, text, position);
+    const token = textOf(slashy ?? matchAt(TOKEN, text, position));
+    position += token.length;
+    if (slashy !== undefined || !COMMENT.test(token)) {
+      tokens.push(token);
+      last = nextCode(last, token);
+    }
+  }
+  return tokens;
 }
 
 function normalized(text: string): string {

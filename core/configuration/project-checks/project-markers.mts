@@ -62,6 +62,10 @@ export function markerFilesIn(projectRoot: string, files: readonly string[]): st
   return files.filter((file) => existsSync(pathInside(projectRoot, file) ?? ''));
 }
 
+export function hasMarkerOf(preset: string, projectRoot: string): boolean {
+  return markerFilesIn(projectRoot, PRESET_MARKERS.get(preset)?.files ?? []).length > 0;
+}
+
 function firstPythonFile(projectRoot: string): string | undefined {
   const files = filesUnder(projectRoot, {
     skipDirectory: (_absolute, entry) =>

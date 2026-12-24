@@ -1,8 +1,15 @@
 use serde_json::Value;
 use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+static PROJECTS: AtomicUsize = AtomicUsize::new(0);
 
 fn reported(case: &str, body: &str) -> usize {
-    let root = std::env::temp_dir().join(format!("nitpicker-mocked-{}-{case}", std::process::id()));
+    let project = PROJECTS.fetch_add(1, Ordering::Relaxed);
+    let root = std::env::temp_dir().join(format!(
+        "nitpicker-mocked-{}-{project}-{case}",
+        std::process::id()
+    ));
     let folder = root.join("src/test/java");
     std::fs::create_dir_all(&folder).expect("folder");
     let text = format!(

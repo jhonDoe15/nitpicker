@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { pathInside } from '../../review-rules/java-sources.mts';
 import type { KotlinFile } from './typed/kotlin-fact-types.mts';
+import { underRoot } from '../../../builds/paths/module-path.mts';
 
 type DeclaringFile = Pick<KotlinFile, 'test' | 'package'> & {
   classes: readonly { readonly qualified: string }[];
@@ -32,7 +33,9 @@ function javaDeclares(projectRoot: string, javaRoots: string[]): (qualified: str
       const relative = parts.slice(0, parts.length - index).join('/');
       return (
         relative !== '' &&
-        javaRoots.some((root) => existsSync(pathInside(projectRoot, `${root}/${relative}.java`)))
+        javaRoots.some((root) =>
+          existsSync(pathInside(projectRoot, underRoot(root, `${relative}.java`))),
+        )
       );
     });
   };

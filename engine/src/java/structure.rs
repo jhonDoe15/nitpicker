@@ -136,7 +136,7 @@ fn java_files(project: &Path, roots: &[String]) -> Vec<PathBuf> {
     let mut files = Vec::new();
     for root in roots {
         let root = project.join(root);
-        if !root.is_dir() {
+        if !root.exists() {
             continue;
         }
         let mut found = Vec::new();

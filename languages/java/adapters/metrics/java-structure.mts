@@ -26,6 +26,7 @@ import type {
 } from './java-structure-types.mts';
 import type { SourceCache } from '../../../../shared/ingest/typed/report-types.mts';
 import { pathInside } from '../review-rules/java-sources.mts';
+import { ownFilesOf } from '../../builds/paths/module-path.mts';
 import { isGeneratedSourcePath } from '../generated/generated-sources.mts';
 
 const globMatcher: (glob: string) => { test(file: string): boolean } = untypedGlobMatcher;
@@ -66,14 +67,14 @@ const KOTLIN_ROOT_KEYS = {
 } as const;
 
 const JAVA_EXTENSION = '.java';
-const OUTSIDE_SOURCES = /^(?:$|\.\.(?:\/|$)|build(?:\/|$))/u;
+const OUTSIDE_SOURCES = /^(?:\.\.|build)(?:\/|$)/u;
 
 function rootsOf(manifest: ProjectManifest, kind: CodeKind, kotlin: boolean): string[] {
   return [
     ...(manifest[SOURCE_ROOT_KEYS[kind]] ?? []),
     ...(kotlin ? (manifest[KOTLIN_ROOT_KEYS[kind]] ?? []) : []),
   ]
-    .map((root) => (root === '' ? root : path.posix.normalize(root)))
+    .map((root) => path.posix.normalize(root))
     .filter((root) => !OUTSIDE_SOURCES.test(root));
 }
 
@@ -86,13 +87,18 @@ function projectCodeFiles(
   }: { readonly manifest: ProjectManifest; readonly kotlin: boolean; readonly exclude?: unknown },
 ): CodeEntry[] {
   const excluders = textsOf(exclude).map((glob) => globMatcher(glob));
+  const roots = {
+    source: rootsOf(manifest, 'source', kotlin),
+    test: rootsOf(manifest, 'test', kotlin),
+  };
   return [
     ...codeFiles(projectRoot, {
-      roots: rootsOf(manifest, 'source', kotlin),
+      roots: roots.source,
+      others: roots.test,
       kind: 'source',
       kotlin,
     }),
-    ...codeFiles(projectRoot, { roots: rootsOf(manifest, 'test', kotlin), kind: 'test', kotlin }),
+    ...codeFiles(projectRoot, { roots: roots.test, others: roots.source, kind: 'test', kotlin }),
   ].filter(
     (entry) =>
       !(
@@ -169,18 +175,26 @@ function codeFiles(
   projectRoot: string,
   {
     roots,
+    others,
     kind,
     kotlin,
-  }: { readonly roots: readonly string[]; readonly kind: CodeKind; readonly kotlin: boolean },
+  }: {
+    readonly roots: readonly string[];
+    readonly others: readonly string[];
+    readonly kind: CodeKind;
+    readonly kotlin: boolean;
+  },
 ): CodeEntry[] {
   const extensions = kotlin ? [JAVA_EXTENSION, '.kt'] : [JAVA_EXTENSION];
-  return [...new Set(roots)].flatMap((root) =>
-    textsOf(callUntyped(projectFilePaths, path.join(projectRoot, root)))
+  return [...new Set(roots)].flatMap((root) => {
+    const isOwn = ownFilesOf(projectRoot, root, others);
+    return textsOf(callUntyped(projectFilePaths, path.join(projectRoot, root)))
       .filter((file) => extensions.includes(path.extname(file)))
       .map((file) => ({
         path: path.posix.join(root, file),
         packagePath: path.posix.dirname(file).replace(/^\.$/u, ''),
         kind,
-      })),
-  );
+      }))
+      .filter((entry) => isOwn(entry.path));
+  });
 }

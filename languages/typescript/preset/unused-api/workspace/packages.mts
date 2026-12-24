@@ -9,6 +9,7 @@ import {
   parseJson,
 } from '../../../../../shared/values/readers.mts';
 import { globMatcher as untypedGlobMatcher } from '../../layout.mts';
+import { isPackageReportFolder } from '../../layout/code-files/report-folders.mts';
 import { pnpmPackagePatterns } from './pnpm-workspace.mts';
 import { sharedWithin } from '../inputs/shared-inputs.mts';
 import type { PackagesInfo, ProgramLayout, PublishableEntry } from './workspace-types.mts';
@@ -71,17 +72,18 @@ function ancestorsUpToRepository(start: string): string[] {
   return directories;
 }
 
-function isSkippedDirectory(relative: string, layout: PackageLayout): boolean {
+function isSkippedDirectory(root: string, absolute: string, layout: PackageLayout): boolean {
+  const relative = path.relative(root, absolute).split(path.sep).join('/');
   return (
     path.posix.basename(relative).startsWith('.') ||
-    layout.excludedGlobs.some((glob) => path.posix.matchesGlob(`${relative}/x`, glob))
+    layout.excludedGlobs.some((glob) => path.posix.matchesGlob(`${relative}/x`, glob)) ||
+    isPackageReportFolder(absolute)
   );
 }
 
 function directoriesUnder(root: string, layout: PackageLayout): string[] {
   const manifests = projectFilePaths(root, {
-    skipDirectory: (absolute) =>
-      isSkippedDirectory(path.relative(root, absolute).split(path.sep).join('/'), layout),
+    skipDirectory: (absolute) => isSkippedDirectory(root, absolute, layout),
     keepFile: (file) => path.posix.basename(file) === MANIFEST,
   });
   return [...new Set(manifests.map((file) => path.posix.dirname(file)))].filter(

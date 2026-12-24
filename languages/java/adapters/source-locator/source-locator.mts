@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { resolveInside as untypedResolveInside } from '../../../../shared/conventions/read-inside.mts';
+import { underRoot } from '../../builds/paths/module-path.mts';
 
 type Locate = (packageDirectory: string, fileName: string) => string | undefined;
 type KotlinFile = { readonly path: string; readonly packageName: string };
@@ -50,7 +51,7 @@ function declaredKotlinFiles(projectRoot: string, sourceRoots: readonly string[]
     return readdirSync(directory, { recursive: true, encoding: 'utf8' })
       .filter((entry) => entry.endsWith('.kt'))
       .map((entry) => {
-        const relative = `${sourceRoot}/${entry.replaceAll('\\', '/')}`;
+        const relative = underRoot(sourceRoot, entry.replaceAll('\\', '/'));
         return {
           path: relative,
           packageName: declaredPackage(readFileSync(path.join(directory, entry), 'utf8')),

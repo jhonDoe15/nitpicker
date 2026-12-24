@@ -144,10 +144,12 @@ def lookupLines = { Collection<File> classpath, Collection<File> own, String mod
     (modules ? ['--module-path', paths(modules)] : []) + ['-classpath', paths(plain)]
 }
 
+def sourcesOf = { JavaCompile compile -> project.ext.nitpickerOutsideBuild(compile.source) }
+
 // The lines of one source set's arguments file, read from the build model on the task's thread; the
 // worker writes them to <name>.args.
 def argumentLines = { String name, JavaCompile compile, boolean test, String mode ->
-    def sources = compile.source.files.findAll { mode != 'plain' || it.name != 'module-info.java' }.sort()
+    def sources = sourcesOf(compile).files.findAll { mode != 'plain' || it.name != 'module-info.java' }.sort()
     def processors = (compile.options.annotationProcessorPath?.files ?: []).findAll {
         !(it.name.startsWith('error_prone_') || it.name.startsWith('nullaway-'))
     }
@@ -181,7 +183,7 @@ def compileTasks = {
     [main: tasks.named('compileJava').get()] + project.ext.nitpickerTestSourceSets()
         .collectEntries { [(it.name): tasks.named(it.compileJavaTaskName).get()] }
 }
-def hasSources = { !compileTasks().values().every { it.source.isEmpty() } }
+def hasSources = { !compileTasks().values().every { sourcesOf(it).isEmpty() } }
 def runner = new File(scriptDir, 'ErrorProneReport.java')
 
 // On a worker: runs Error Prone's JVM over the arguments files left; returns why it could not compile them, or null.
@@ -223,10 +225,10 @@ def prepareRun = { Task engineTask ->
     skipped.delete()
     new File(report.parentFile, 'errorprone-engine.json').delete()
     def compiles = compileTasks()
-    def modular = compiles.main.source.files.any { it.name == 'module-info.java' }
+    def modular = sourcesOf(compiles.main).files.any { it.name == 'module-info.java' }
     def java
     try {
-        java = runnerJava(compiles.values().findAll { !it.source.isEmpty() })
+        java = runnerJava(compiles.values().findAll { !sourcesOf(it).isEmpty() })
     } catch (GradleException e) {
         skipped.text = e.message.replaceAll(/\s+/, ' ').trim() + '\n'
         report.text = '[]\n'

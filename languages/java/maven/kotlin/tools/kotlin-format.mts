@@ -8,6 +8,7 @@ import { relativeTo } from '../../paths/module-paths.mts';
 import { callUntyped } from '../../../adapters/typed/java-values.mts';
 import { fieldOf, numberOr, textOf } from '../../../../../shared/values/readers.mts';
 import type { KotlinModule, KotlinOptions, ToolClasspaths } from '../../typed/kotlin-types.mts';
+import { underRoot } from '../../../builds/paths/module-path.mts';
 
 type FormatRun = {
   readonly module: KotlinModule;
@@ -33,7 +34,9 @@ export function ktlintArguments({
     '--relative',
     `--reporter=sarif,output=${report}`,
     ...(defaultsFile === undefined ? [] : [`--editorconfig=${defaultsFile}`]),
-    ...lintedRoots(module.kotlin).map((root) => `${relativeTo(module.basedir, root)}/**/*.kt`),
+    ...lintedRoots(module.kotlin).map((root) =>
+      underRoot(relativeTo(module.basedir, root), '**/*.kt'),
+    ),
   ];
 }
 
