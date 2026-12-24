@@ -1,6 +1,6 @@
 import { rmSync } from 'node:fs';
 import { afterAll } from 'vitest';
-import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
+import { typescriptRuleTester, type TypedRuleTester } from '../../test-support/rule-tester.mts';
 import { rule } from './no-multiple-collection-joins.mts';
 import {
   caseIn,
@@ -26,6 +26,10 @@ const version7 = ormProject({
   'package.json': MANIFEST,
   [CORE]: JSON.stringify({ version: '7.2.16' }),
 });
+const mongo = ormProject({
+  'package.json': JSON.stringify({ dependencies: { '@mikro-orm/mongodb': '^6.0.0' } }),
+  'mikro-orm.config.ts': 'export default { loadStrategy: LoadStrategy.JOINED };',
+});
 const noVersion = ormProject({ 'package.json': MANIFEST, [CORE]: '{}' });
 const joinedConfig = ormProject({
   'package.json': MANIFEST,
@@ -33,12 +37,21 @@ const joinedConfig = ormProject({
   'mikro-orm.config.ts': 'export default { loadStrategy: LoadStrategy.JOINED };',
 });
 afterAll(() => {
-  for (const projectRoot of [root, selectInConfig, version5, version7, noVersion, joinedConfig]) {
+  const versions = [version5, version7, noVersion];
+  for (const projectRoot of [root, selectInConfig, joinedConfig, mongo, ...versions]) {
     rmSync(projectRoot, { recursive: true, force: true });
   }
 });
 
-const tester = typescriptRuleTester({ project: './tsconfig.json', tsconfigRootDir: root });
+function typedTester(projectRoot: string): TypedRuleTester {
+  return typescriptRuleTester({
+    project: './tsconfig.json',
+    tsconfigRootDir: projectRoot,
+    disallowAutomaticSingleRunInference: true,
+  });
+}
+
+const tester = typedTester(root);
 
 const TYPEORM = [
   "import { EntityManager, Repository } from 'typeorm';",
@@ -250,51 +263,51 @@ for (const [name, projectRoot] of [
   ['a project on MikroORM 7, which balances by default', version7],
   ['a project whose MikroORM version cannot be read', noVersion],
 ] satisfies [string, string][]) {
-  typescriptRuleTester({ project: './tsconfig.json', tsconfigRootDir: projectRoot }).run(
-    name,
-    rule,
-    {
-      valid: [
-        caseIn(projectRoot, {
-          header: MIKRO,
-          body: "return em.find(Author, {}, { populate: ['books', 'prizes'] });",
-        }),
-      ],
-      invalid: [
-        caseIn(projectRoot, {
-          header: MIKRO,
-          body: "return em.find(Author, {}, { populate: ['books', 'prizes'], strategy: 'joined' });",
-          errors: crossed('mikroOrm', 'books', 'prizes'),
-        }),
-      ],
-    },
-  );
-}
-
-typescriptRuleTester({ project: './tsconfig.json', tsconfigRootDir: joinedConfig }).run(
-  'a MikroORM 7 project whose config joins by default',
-  rule,
-  {
+  typedTester(projectRoot).run(name, rule, {
     valid: [
-      caseIn(joinedConfig, {
+      caseIn(projectRoot, {
         header: MIKRO,
-        body: "return em.find(Author, {}, { populate: ['books', 'prizes'], strategy: 'select-in' });",
+        body: "return em.find(Author, {}, { populate: ['books', 'prizes'] });",
       }),
     ],
     invalid: [
-      caseIn(joinedConfig, {
+      caseIn(projectRoot, {
         header: MIKRO,
-        body: "return em.find(Author, {}, { populate: ['books', 'prizes'] });",
-        errors: suggested(
-          MIKRO,
-          "return em.find(Author, {}, { populate: ['books', 'prizes'], strategy: 'select-in' });",
-          crossed('mikroOrm', 'books', 'prizes'),
-          'selectIn',
-        ),
+        body: "return em.find(Author, {}, { populate: ['books', 'prizes'], strategy: 'joined' });",
+        errors: crossed('mikroOrm', 'books', 'prizes'),
       }),
     ],
-  },
-);
+  });
+}
+
+typedTester(joinedConfig).run('a MikroORM 7 project whose config joins by default', rule, {
+  valid: [
+    caseIn(joinedConfig, {
+      header: MIKRO,
+      body: "return em.find(Author, {}, { populate: ['books', 'prizes'], strategy: 'select-in' });",
+    }),
+  ],
+  invalid: [
+    caseIn(joinedConfig, {
+      header: MIKRO,
+      body: "return em.find(Author, {}, { populate: ['books', 'prizes'] });",
+      errors: suggested(
+        MIKRO,
+        "return em.find(Author, {}, { populate: ['books', 'prizes'], strategy: 'select-in' });",
+        crossed('mikroOrm', 'books', 'prizes'),
+        'selectIn',
+      ),
+    }),
+  ],
+});
+
+typedTester(mongo).run('a MikroORM 6 project on MongoDB, which never joins', rule, {
+  valid: [
+    "return em.find(Author, {}, { populate: ['books', 'prizes'] });",
+    "return em.find(Author, {}, { populate: ['books', 'prizes'], strategy: 'joined' });",
+  ].map((body) => caseIn(mongo, { header: MIKRO, body })),
+  invalid: [],
+});
 
 typescriptRuleTester().run('no-multiple-collection-joins without types', rule, {
   valid: ["em.find(Author, {}, { populate: ['books', 'prizes'], strategy: 'joined' });"],

@@ -3,6 +3,7 @@ export type DependencyEntry = {
   readonly normalized: string;
   readonly group: string;
   readonly file: string;
+  readonly versions: string;
 };
 
 export type DependencySource = {

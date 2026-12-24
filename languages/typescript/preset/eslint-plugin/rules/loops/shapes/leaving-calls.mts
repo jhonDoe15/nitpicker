@@ -4,6 +4,7 @@ import { ancestorsOf, contains, type SourceCode } from '../../typed/node-views.m
 import { isFunction } from '../../typed/syntax-views.mts';
 import { cachedValue } from '../../../../../../../shared/values/caching/cached-value.mts';
 import { appendAll } from '../../../../../../../shared/lists/lists.mts';
+import { chainEnd } from '../../../../../../../shared/traversal.mts';
 import { descendants, enclosingLoop, isLoop } from './loop-shapes.mts';
 
 type Jump = TSESTree.BreakStatement | TSESTree.ContinueStatement;
@@ -143,14 +144,7 @@ function runsOnce(node: TSESTree.Node, context: Context): boolean {
 }
 
 function outermostLoop(loop: TSESTree.Node, context: Context): TSESTree.Node {
-  const loops = [loop];
-  for (const inner of loops) {
-    const outer = enclosingLoop(inner, context)?.loop;
-    if (outer !== undefined) {
-      loops.push(outer);
-    }
-  }
-  return loops.at(-1) ?? loop;
+  return chainEnd(loop, (inner) => enclosingLoop(inner, context)?.loop);
 }
 
 function leaves(node: TSESTree.Node, context: Context): boolean {

@@ -107,6 +107,9 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
 - A value from `.json()` or `JSON.parse` never gets a type with a `Date`, `Map` or `Set` in it: declare the string or
   list that JSON holds and convert it where it is read, `{ ...raw, at: new Date(raw.at) }`
   (`structure/lossy-json-type`, report-only).
+- A function never changes what another module exports (`settings.verbose = true`, `languages.sort()` on an
+  imported list): export a function from the owning module that makes the change, or work on a copy
+  (`structure/no-imported-state-change`, report-only).
 - A price becomes whole cents with `Math.round(price * 100)`, never with `Math.floor`, `parseInt` or `| 0` and never
   unrounded in a payment request, a stored value or a comparison (`structure/unrounded-cents`, report-only).
 - A value a caller sends is tested for being missing, `!== undefined` or `??`, never for being truthy, where `0`,

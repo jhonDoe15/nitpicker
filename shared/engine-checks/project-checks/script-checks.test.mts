@@ -29,11 +29,25 @@ describe('scriptCheckFindings', () => {
     'stale-prop-copy',
     'lossy-json-type',
     'skipped-request-validation',
+    'no-imported-state-change',
     'unrounded-cents',
     'ignored-falsy-value',
   ])('reports %s', (rule) => {
     const found = scriptCheckFindings(REQUEST, answering({ findings: [{ ...ROW, rule }] }));
     expect(found.map((finding) => finding.rule)).toEqual([rule]);
+  });
+
+  it('knows a skipped request rule by its place, whatever the message says', () => {
+    const row = { ...ROW, rule: 'skipped-request-validation', file: 'src/order.ts' };
+    const rows = [
+      { ...row, message: 'nothing goes into it', data: { subject: 'Order.lines' } },
+      { ...row, message: 'its class is not built', data: { subject: 'Order.lines' } },
+      { ...row, message: 'its class is not built', data: { subject: 'Order.first' } },
+    ];
+    const found = scriptCheckFindings(REQUEST, answering({ findings: rows }));
+    const identities = found.map((finding) => finding.identity);
+    expect(identities[1]).toBe(identities[0]);
+    expect(identities[2]).not.toBe(identities[0]);
   });
 
   it('keeps an excepted file quiet', () => {
@@ -47,6 +61,7 @@ describe('scriptCheckFindings', () => {
       ['src/env.js'],
       [
         'undefined-client-env',
+        'no-imported-state-change',
         'skipped-request-validation',
         'unrounded-cents',
         'ignored-falsy-value',
@@ -57,6 +72,7 @@ describe('scriptCheckFindings', () => {
       [
         'undefined-client-env',
         'lossy-json-type',
+        'no-imported-state-change',
         'skipped-request-validation',
         'unrounded-cents',
         'ignored-falsy-value',
@@ -68,6 +84,7 @@ describe('scriptCheckFindings', () => {
         'list-item-fetch',
         'undefined-client-env',
         'stale-prop-copy',
+        'no-imported-state-change',
         'skipped-request-validation',
         'unrounded-cents',
         'ignored-falsy-value',

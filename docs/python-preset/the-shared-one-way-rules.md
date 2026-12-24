@@ -680,8 +680,12 @@ import`: `done, pending = await asyncio.wait(tasks, timeout=...)` (or a `return_
   `yaml.full_load` and their `_all` forms, `yaml.load_all` without a safe loader (`SafeLoader`, `CSafeLoader`,
   `BaseLoader` or a project class deriving from one at any depth; `S506` covers `yaml.load` only, and its
   finding is dropped when the loader is such a class), ruamel `YAML(typ="unsafe")` (also `y.typ = "unsafe"`
-  set afterwards), `torch.load` without `weights_only` bound to `True` (a literal or a constant; torch 2.6
-  made it the default, and the explicit form holds on every version), `numpy.load(..., allow_pickle=True)`,
+  set afterwards), `torch.load` with a `weights_only` that is not bound to `True` (a literal or a constant)
+  or with an imported `pickle_module`, and without either only when the project uses torch below 2.6, where the
+  default still unpickles (`weights_only=None` counts as leaving it out, and options that cannot be read say
+  nothing; the installed version decides, then the lock file, then the declared range, where a pin in
+  `requirements.txt` counts as a lock; when they
+  leave it open the call is not reported), `numpy.load(..., allow_pickle=True)`,
   the pickle-based `joblib.load`, `cloudpickle.load` and `cloudpickle.loads`, keras and `tf.keras`
   `load_model(..., safe_mode=False)` and lxml `XMLParser(resolve_entities=True)` or `no_network=False`,
   also through an options dict or `functools.partial`. `jsonpickle.decode`,

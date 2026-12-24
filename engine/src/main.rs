@@ -74,6 +74,7 @@ fn run(command: &str, rest: &[String]) {
         "undefined-client-env" => typescript::client_env::run(rest),
         "server-action-without-auth" => typescript::server_actions::run(rest),
         "stale-prop-copy" => typescript::stale_copy::run(rest),
+        "no-imported-state-change" => typescript::imported_state::run(rest),
         "lossy-json-type" => typescript::lossy_json::run(rest),
         "ignored-falsy-value" => typescript::ignored_falsy::run(rest),
         "unrounded-cents" => typescript::unrounded_cents::run(rest),

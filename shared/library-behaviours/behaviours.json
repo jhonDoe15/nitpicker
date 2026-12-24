@@ -7,5 +7,59 @@
     "otherwise": "5 and 7 load each collection in its own query",
     "source": "loadStrategy in utils/Configuration.js of 5.9.8, 6.6.21 and 7.2.16; the find run on 6.6.21 and 7.2.16",
     "rules": ["eslint/nitpicker/no-multiple-collection-joins"]
+  },
+  "jdk/default-charset-varies": {
+    "ecosystem": "jdk",
+    "library": "java",
+    "versions": "<18.0.0",
+    "behaviour": "the default charset follows the locale and the settings of the JVM",
+    "otherwise": "from 18 it is always UTF-8, unless the JVM is started with another -Dfile.encoding",
+    "source": "JEP 400; Charset.defaultCharset() on JDK 21 with LC_ALL=POSIX prints UTF-8",
+    "rules": ["errorprone/DefaultCharset", "spotbugs/DM_DEFAULT_ENCODING"]
+  },
+  "torch/load-unpickles-by-default": {
+    "ecosystem": "pypi",
+    "library": "torch",
+    "versions": "<2.6.0",
+    "behaviour": "torch.load without weights_only, or with None, unpickles any object in the file",
+    "otherwise": "from 2.6 it loads weights only, unless a pickle_module is passed",
+    "source": "load in torch/serialization.py of 1.13.1, 2.5.1, 2.6.0 and 2.9.1",
+    "rules": ["python-rules/unsafe-deserialization"]
+  },
+  "vitest/keeps-mock-calls": {
+    "ecosystem": "npm",
+    "library": "vitest",
+    "versions": "<5.0.0",
+    "behaviour": "a mock keeps its calls from one test to the next unless something clears it",
+    "otherwise": "from 5 the runner clears every mock before each test (clearMocks is on by default)",
+    "source": "a shared mock counted in the second test on 1.6.1, 2.1.9, 3.2.7, 4.1.12 and 5.1.2",
+    "rules": ["eslint/nitpicker/no-uncleared-shared-mock"]
+  },
+  "vitest/restore-all-keeps-calls": {
+    "ecosystem": "npm",
+    "library": "vitest",
+    "versions": ">=4.0.0",
+    "behaviour": "vi.restoreAllMocks() and the restoreMocks setting leave the calls of a mock in place",
+    "otherwise": "before 4 they reset every mock",
+    "source": "both run on 1.6.1, 2.1.9, 3.2.7 and 4.1.12; restoreAllMocks in @vitest/spy 4.0.0; 5.1.2 with clearMocks off",
+    "rules": ["eslint/nitpicker/no-uncleared-shared-mock"]
+  },
+  "smithy/request-timeout-only-warns": {
+    "ecosystem": "npm",
+    "library": "@smithy/node-http-handler",
+    "versions": ">=4.4.0",
+    "behaviour": "requestTimeout of NodeHttpHandler only logs a warning unless throwOnRequestTimeout is true",
+    "otherwise": "before 4.4.0 it ends the request with a TimeoutError",
+    "source": "a server slower than the limit on 2.1.0, 3.3.3, 4.0.4, 4.3.0, 4.4.0 and 4.14.2; socketTimeout and NodeHttp2Handler end the request on all of them",
+    "rules": ["eslint/nitpicker/require-client-timeout"]
+  },
+  "nestjs/global-pipes-skip-gateways": {
+    "ecosystem": "npm",
+    "library": "@nestjs/websockets",
+    "versions": "<12.0.0",
+    "behaviour": "the pipes of the application, APP_PIPE included, do not run for a websocket gateway",
+    "otherwise": "from 12 they run for gateways too",
+    "source": "gateways run on 8.4, 9.4, 10.4, 11.2, 12.0.0 and 12.7; socket-module.js of 11.2.0 and 12.0.0",
+    "rules": ["structure/skipped-request-validation"]
   }
 }

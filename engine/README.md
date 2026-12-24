@@ -1,9 +1,13 @@
-# nitpicker-engine (prototype)
+# nitpicker-engine
 
-A Rust program that runs nitpicker's Java rules without a JVM: tree-sitter parses the sources, a type index
-reads class files, and an XPath 3.1 evaluator runs the PMD XPath rules of the Java rulesets unchanged. The
-goal is the same findings as PMD in a fraction of the time. A Java run of nitpicker sends the XPath rules of a
-module to the engine and leaves PMD the rules it implements in Java (see "In a Java run").
+The Rust program behind much of nitpicker's static analysis. It runs rules for TypeScript, JavaScript, Java
+and Rust, the custom rules of a project, and checks that nitpicker used to need other tools for (see "What runs
+on the engine, per tool"). It has two goals: the same findings as the tool it replaces in a fraction of the
+time, and one shared picture of the project, so that a rule can see more than one file.
+
+For Java it needs no JVM: tree-sitter parses the sources, a type index reads class files, and an XPath 3.1
+evaluator runs the PMD XPath rules of the Java rulesets unchanged. A Java run of nitpicker sends the XPath
+rules of a module to the engine and leaves PMD the rules it implements in Java (see "In a Java run").
 
 ## Layout
 

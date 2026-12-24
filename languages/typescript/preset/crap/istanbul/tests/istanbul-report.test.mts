@@ -85,6 +85,42 @@ describe('parsing an istanbul report', () => {
     ]);
   });
 
+  function fallbackHits(source: string, hits: readonly number[], arms?: unknown) {
+    const starts = [source.indexOf('match[1]'), source.indexOf("''")];
+    const locations = starts.map((column) => ({
+      start: { line: 1, column },
+      end: { line: 1, column: column + 2 },
+    }));
+    const branch = { type: 'binary-expr', loc: location(1), locations: arms ?? locations };
+    const root = project({
+      'a.ts': source,
+      'coverage.json': JSON.stringify({ 'a.ts': { branchMap: { 0: branch }, b: { 0: hits } } }),
+    });
+    const files = parseCoverageReport(path.join(root, 'coverage.json'), root);
+    return [...(files?.values() ?? [])].flatMap(({ branches }) =>
+      branches.map((each) => each.hits),
+    );
+  }
+
+  const REQUIRED = "const match = /(a)/.exec(text); if (match) { use(match[1] ?? ''); }";
+  const OPTIONAL = "const match = /(a)?/.exec(text); if (match) { use(match[1] ?? ''); }";
+
+  it('leaves out the fallback that can never run and counts one that can', () => {
+    expect(fallbackHits(REQUIRED, [3, 0])).toEqual([[3]]);
+    expect(fallbackHits(REQUIRED, [0, 0])).toEqual([[0]]);
+    expect(fallbackHits(REQUIRED, [3, 2])).toEqual([[3, 2]]);
+    expect(fallbackHits(OPTIONAL, [3, 0])).toEqual([[3, 0]]);
+    expect(fallbackHits(REQUIRED, [3, 0], 'none')).toEqual([[3, 0]]);
+  });
+
+  it('counts every arm of a file that is not there', () => {
+    const branch = { type: 'binary-expr', locations: [location(1), location(2)] };
+
+    expect(coverageOf({ branchMap: { 0: branch }, b: { 0: [1, 0] } })).toEqual([
+      { ...EMPTY, branches: [{ span: span(1), hits: [1, 0] }] },
+    ]);
+  });
+
   it('names a file by its path, else its key, and skips entries with neither', () => {
     const { root, report } = parse(
       JSON.stringify({ first: { path: 'src/a.ts' }, 'src/b.ts': {}, '': {}, c: 'not an entry' }),

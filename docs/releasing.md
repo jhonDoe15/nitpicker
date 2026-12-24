@@ -41,8 +41,12 @@ Work from a clean checkout of `main` with full history.
    - Pull requests do not edit [CHANGELOG.md](../CHANGELOG.md); its entry for the release is written
      in step 2. Fetch the tags and enough history to reach the last one:
      `git fetch --depth=2000 origin main --tags`.
-   - The README's claims match the release, and the base image versions in the `Dockerfile` are
-     current (see [Container images](#container-images)).
+   - The README's claims match the release, and each example in its opening is still reported. Its
+     install commands and its `npx skills add` tag name this release; when the package is on npm, change them to
+     `npm install --save-dev nitpicker` and `npx nitpicker init`, and remove the sentence that says it
+     is not there yet.
+   - The base image versions in the `Dockerfile` are current (see
+     [Container images](#container-images)).
    - The npm page renders the README and resolves its relative links against the GitHub
      repository. While the repository is private, those links (docs, LICENSE, CONTRIBUTING) open
      only for people with access to it.
@@ -149,7 +153,7 @@ Work from a clean checkout of `main` with full history.
 The root `Dockerfile` has one target per image variant (`typescript`, `jvm`, `python`, `all`; see
 [Container images](usage.md#container-images)). It installs the package from source with
 `npm ci`, copies the compilers in and then prunes the development dependencies, so the images must be built from the same commit as the tag, and base images are
-pinned to exact versions. Bump them together, and keep Node, Bun, the JDK, Gradle, Python, uv and
+pinned to exact versions. The three JDK images also carry the digest of their multi-arch index: Docker follows the digest and ignores the tag, so change both at once. Bump the images together, and keep Node, Bun, the JDK, Gradle, Python, uv and
 Poetry equal to the versions CI uses (`core/container-image.test.mts` fails when they drift, and when
 the `container` workflow's matrix misses a variant). The base images are tags of multi-arch indexes
 that include `linux/arm64`, and the images are built for `linux/amd64` and `linux/arm64`.

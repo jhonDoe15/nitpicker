@@ -1068,7 +1068,8 @@ but drops tests and coverage too.
 (NITPICKER_ENGINE=off) or has no binary for this platform. nitpicker does not start PMD CPD in their
 place; install or fix the engine to check them.` The same note can name nitpicker's PMD rules, the
 Checkstyle checks, the structure metrics, the Spring architecture rules or the engine's SpotBugs
-patterns, and on TypeScript the lint rules that run on the engine, the coding-standards rules, the typed fact checks
+patterns, the shallow-module rule, conditions and conversions written again, or restated formats, lists and
+settings, and on TypeScript the lint rules that run on the engine, the coding-standards rules, the typed fact checks
 (unused API, design signals, public contract use), the structure metrics and the reuse checks, or the near-duplicate
 check.
 

@@ -5,7 +5,6 @@ import { again, endless, missing, namesOf, nothing, sometimes, steps, text, text
 import { AMBIENT, LOOPED, 'quoted names' as QUOTED } from './values';
 import { PLAIN } from './plain.js';
 import fallback from './values';
-import * as all from './values';
 import { fromPackage } from 'some-package';
 
 type Local = string[];
@@ -45,10 +44,9 @@ export function spelled(rows: Rows) {
   expect(PLAIN).toContain('a');
 }
 
-export function reported(listed: Listed, ready: boolean, keys: Keys, member: all.Ids) {
+export function reported(listed: Listed, ready: boolean, keys: Keys) {
   expect().toContain('a');
   expect(keys).toContain('a');
-  expect(member).toContain('a');
   expect(AMBIENT).toContain('a');
   expect(LOOPED).toContain('a');
   expect(listed).toContain('a');
@@ -67,7 +65,6 @@ export function reported(listed: Listed, ready: boolean, keys: Keys, member: all
   expect(again()).toContain('a');
   expect(missing()).toContain('a');
   expect(fallback).toContain('a');
-  expect(all.NAMES).toContain('a');
   expect(fromPackage).toContain('a');
 }
 

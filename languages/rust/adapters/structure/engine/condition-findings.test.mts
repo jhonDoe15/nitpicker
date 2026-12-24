@@ -202,6 +202,31 @@ const SILENT: readonly (readonly [string, string])[] = [
       '}',
     ),
   ],
+  [
+    'a call of `{ f }`',
+    rust('pub fn g() -> u32 {', '    if { f }() > 1 { return 1; }', '    2', '}'),
+  ],
+  [
+    'a call of `unsafe { f }`',
+    rust('pub fn g() -> u32 {', '    if unsafe { f }() > 1 { return 1; }', '    2', '}'),
+  ],
+  [
+    'a call of `(if a > 0 { b } else { c })`',
+    rust(
+      'pub fn g() -> u32 {',
+      '    if (if a > 0 { b } else { c })() > 1 { return 1; }',
+      '    2',
+      '}',
+    ),
+  ],
+  [
+    'a call of `(match a { _ => b })`',
+    rust('pub fn g() -> u32 {', '    if (match a { _ => b })() > 1 { return 1; }', '    2', '}'),
+  ],
+  [
+    'a call of `(loop { break f })`',
+    rust('pub fn g() -> u32 {', '    if (loop { break f })() > 1 { return 1; }', '    2', '}'),
+  ],
 ];
 
 describe.skipIf(findEngine({}) === undefined)('Rust condition rules from the engine', () => {
