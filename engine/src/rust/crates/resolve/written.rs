@@ -1,6 +1,6 @@
 //! A written path read in the scope of a node of the file's tree. The text of a macro argument has no node of its own
 //! in that tree, so the node holding it (the macro's token tree) gives the scope the text is read in.
-use super::{Lookup, Model, Position, bound_locally, holder, segments};
+use super::{Lookup, Model, Position, holder, locals::bound_locally, segments};
 use std::path::PathBuf;
 use tree_sitter::Node;
 
