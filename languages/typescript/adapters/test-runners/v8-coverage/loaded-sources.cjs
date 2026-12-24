@@ -14,10 +14,9 @@ const LINES_VARIABLE = 'NITPICKER_TEST_CONSOLE_LINES';
 const RUNNER_VARIABLE = 'NITPICKER_TEST_CONSOLE_RUNNER';
 const MAX_CONTENT_LENGTH = 4000;
 const NO_PLACE = { file: '', test: '' };
-const IN_PROCESS_OPTION = /(?:^|\s)--(?:experimental-)?test-isolation[=\s]+none(?:\s|$)/u;
+const { DEPENDENCY_SEGMENT, IN_PROCESS_OPTION } = require('../../patterns/node-patterns.cjs');
 const TEST_OF = Symbol('nitpicker test');
 const PROJECT_SCRIPT = /^(?:file:\/\/|\/|[A-Za-z]:\\)/u;
-const DEPENDENCY = /[\\/]node_modules[\\/]/u;
 const OWN_URLS = new Set([__filename, pathToFileURL(__filename).href]);
 const BYTE_ORDER_MARK = '﻿';
 const APPEND_STANDARD_INPUT =
@@ -49,7 +48,7 @@ function saveSource(url = '', source = '') {
 }
 
 function isProjectScript(url = '') {
-  return PROJECT_SCRIPT.test(url) && !DEPENDENCY.test(url) && !OWN_URLS.has(url);
+  return PROJECT_SCRIPT.test(url) && !DEPENDENCY_SEGMENT.test(url) && !OWN_URLS.has(url);
 }
 
 function recordLoadedSources(session = new Session()) {

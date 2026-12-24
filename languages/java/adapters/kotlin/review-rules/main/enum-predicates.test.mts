@@ -235,3 +235,42 @@ describe('exhaustive enum predicate in Kotlin', () => {
     expect(run(enumPredicateFindings, files)).toEqual([]);
   });
 });
+
+describe('enum declarations reached through other imports', () => {
+  const symbols = (predicates: unknown[], extra: Loose) =>
+    findingsFor(predicates, extra).map(({ symbol }) => symbol);
+  const imported = (path: string, all = false) => ({ path, alias: undefined, all });
+  const bare = membership(['PAID', 'SHIPPED']);
+
+  it('reads a qualified constant of an enum in another package without its import', () => {
+    expect(
+      symbols([SETTLED], { package: 'other', imports: [imported('unrelated.Thing')] }),
+    ).toEqual(['isSettled']);
+  });
+
+  it('takes bare constants from the one wildcard import of an enum', () => {
+    const imports = [imported('demo.Status', true), imported('kotlinx.coroutines', true)];
+
+    expect(symbols([bare], { imports })).toEqual(['isOpen']);
+    expect(symbols([bare], { imports: [imported('kotlinx.coroutines', true)] })).toEqual([]);
+  });
+
+  it('takes bare constants from their single imports', () => {
+    const imports = [imported('demo.Status.PAID'), imported('demo.Status.SHIPPED')];
+
+    expect(symbols([bare], { imports })).toEqual(['isOpen']);
+  });
+
+  it('skips an enum recorded without entries and a file without predicates', () => {
+    const files = [
+      file({
+        file: 'src/main/kotlin/demo/Empty.kt',
+        classes: [klass('Status', { kind: 'enum', entries: undefined })],
+        predicates: undefined,
+      }),
+      file({ predicates: [SETTLED] }),
+    ];
+
+    expect(run(enumPredicateFindings, files)).toEqual([]);
+  });
+});

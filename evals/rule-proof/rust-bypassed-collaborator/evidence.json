@@ -1,0 +1,67 @@
+{
+  "id": "rust-bypassed-collaborator",
+  "comparedWith": "every other engine rule",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 3,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "nl-wallet-admin-portal",
+      "kind": "fix",
+      "total": 3,
+      "findings": [
+        {
+          "key": "3bbb63427a82",
+          "rule": "no-bypassed-collaborator",
+          "file": "wallet_core/wallet_provider/service/src/admin_portal/mod.rs",
+          "line": 306,
+          "message": "This type is given `time` but calls `Utc::now()` here. Use `self.time`, so that what the caller passes in, a test's fake included, also applies to this call.",
+          "verdict": "true"
+        },
+        {
+          "key": "480636647646",
+          "rule": "no-bypassed-collaborator",
+          "file": "wallet_core/wallet_provider/service/src/admin_portal/mod.rs",
+          "line": 405,
+          "message": "This type is given `time` but calls `Utc::now()` here. Use `self.time`, so that what the caller passes in, a test's fake included, also applies to this call.",
+          "verdict": "true"
+        },
+        {
+          "key": "40f750f7cd2f",
+          "rule": "no-bypassed-collaborator",
+          "file": "wallet_core/wallet_provider/service/src/admin_portal/mod.rs",
+          "line": 522,
+          "message": "This type is given `time` but calls `Utc::now()` here. Use `self.time`, so that what the caller passes in, a test's fake included, also applies to this call.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "nl-wallet-provider-service",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

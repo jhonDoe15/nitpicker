@@ -1,3 +1,4 @@
+import { textOf } from '../../../../../../shared/values/readers.mts';
 import { NULL_MAP_VALUE } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { escapeRegExp } from '../typed/typed-scan.mts';
 import { closingIndex, splitArguments } from '../kotlin-brackets.mts';
@@ -58,14 +59,14 @@ function nullableEntries(code: string, call: RegExpExecArray): boolean {
 
 function testedExpressions(statement: string): string[] {
   return [...statement.matchAll(FILTER_LAMBDA)]
-    .map((filter) => filter[1] ?? '')
+    .map((filter) => textOf(filter[1]))
     .filter((body) => !body.includes('||'))
     .flatMap((body) => body.replace(/^\s*\w+\s*->/, '').split('&&'))
     .map((part) => part.trim())
     .flatMap((part) => {
       const check =
         /^(.+)!=\s*null$/.exec(part) ?? /^Objects\s*\.\s*nonNull\s*\((.+)\)$/.exec(part);
-      return check === null ? [] : [(check[1] ?? '').replace(/\s+/g, '')];
+      return check === null ? [] : [textOf(check[1]).replace(/\s+/g, '')];
     });
 }
 
@@ -103,7 +104,7 @@ function valueText(code: string, call: RegExpExecArray): string | undefined {
     return code.slice(open, closingIndex(code, open) + 1);
   }
   const { parts } = splitArguments(code, open);
-  const part = parts[VALUE_COLLECTORS.has(call[1] ?? '') ? 1 : 0];
+  const part = parts[VALUE_COLLECTORS.has(textOf(call[1])) ? 1 : 0];
   return part === undefined ? undefined : code.slice(part.start, part.end).trim();
 }
 

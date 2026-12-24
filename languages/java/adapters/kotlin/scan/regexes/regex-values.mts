@@ -1,3 +1,4 @@
+import { textOf } from '../../../../../../shared/values/readers.mts';
 import {
   UNQUOTED_REGEX_VALUE,
   PLAIN_TEXT_REGEX,
@@ -60,7 +61,7 @@ function plusOperands(code: string, depths: Int32Array, part: Span): Span[] {
     .filter((index) => depths[index] === level);
   const starts = [part.start, ...pluses.map((index) => index + 1)];
   const ends = [...pluses, part.end];
-  return starts.map((start, index) => trimmed(code, { start, end: ends[index] ?? part.end }));
+  return starts.map((start, index) => trimmed(code, { start, end: Number(ends[index]) }));
 }
 
 function closingBrace(text: string, open: number): number {
@@ -71,7 +72,7 @@ function isEscapedDollar(literal: Literal, index: number): boolean {
   if (literal.raw) {
     return false;
   }
-  const slashes = (/\\*$/.exec(literal.text.slice(0, index))?.[0] ?? '').length;
+  const slashes = textOf(/\\*$/.exec(literal.text.slice(0, index))?.[0]).length;
   return slashes % 2 === 1;
 }
 

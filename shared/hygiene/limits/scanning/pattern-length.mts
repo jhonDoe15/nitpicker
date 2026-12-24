@@ -17,24 +17,29 @@ const SYMBOLS: Readonly<Record<string, Range>> = {
   '?': [0, 1],
 };
 const BRACES = /^\{(\d+)(,(\d*))?\}/u;
-const OPEN_SOURCE = String.raw`\((?:\?(?::|=|!|<=|<!|<\w+>|P<\w+>))?`;
+const OPEN_SOURCE = String.raw`\((?:\?(?::|=|!|<=|<!|<\w+>|P<\w+>|[imsuxUaLd-]+:))?`;
 const QUANTIFIER_SOURCE = String.raw`(?:[*+?]|\{\d+(?:,\d*)?\})[?+]?`;
+const FLAGS_SOURCE = String.raw`\(\?[imsuxUaLd-]+\)`;
+const ESCAPE_SOURCE = String.raw`\\(?:[pPN]\{[A-Za-z][^}]*\}|[pP][A-Za-z]|x\{[\dA-Fa-f]+\}|x[\dA-Fa-f]{2}|U[\dA-Fa-f]{8}|u[\dA-Fa-f]{4}|c[\s\S]|0(?:[0-3][0-7]{2}|[0-7]{1,2})|[\s\S])`;
 const CLASS_SOURCE = String.raw`\[\^?\]?(?:\\[\s\S]|[^\]\\])*\]`;
 const TOKEN_SOURCES = [
   QUANTIFIER_SOURCE,
+  FLAGS_SOURCE,
   OPEN_SOURCE,
   String.raw`\)`,
   String.raw`\|`,
   CLASS_SOURCE,
-  String.raw`\\[\s\S]`,
+  ESCAPE_SOURCE,
   String.raw`[\s\S]`,
 ];
 const TOKEN = new RegExp(TOKEN_SOURCES.join('|'), 'gu');
 const QUANTIFIER = new RegExp(`^${QUANTIFIER_SOURCE}$`, 'u');
 const LOOKAROUND = /^\(\?(?:=|!|<=|<!)/u;
-const ZERO_WIDTH = /^(?:[$^]|\\[bBAzZ])$/u;
+const ZERO_WIDTH = /^(?:[$^]|\\[bBAzZ]|\(\?[imsuxUaLd-]+\))$/u;
 const START = /^(?:\^|\\A)/u;
 const END = /(?:[^\\]|^)\$$|\\[zZ]$/u;
+
+const SPACED_FLAG = /\(\?[imsuUaLd]*x[imsuxUaLd]*[-:)]/u;
 
 function product(left: number, right: number): number {
   return left === 0 || right === 0 ? 0 : left * right;
@@ -100,10 +105,12 @@ function applyStructure(token: string, frame: Frame, stack: Frame[]): void {
     }
   } else if (token === '|') {
     frame.branches.push([0, 0]);
+  } else if (ZERO_WIDTH.test(token)) {
+    frame.pending = NONE;
   } else if (token.startsWith('(')) {
     stack.push(newFrame(LOOKAROUND.test(token)));
   } else if (token !== ')') {
-    frame.pending = ZERO_WIDTH.test(token) ? NONE : ONE;
+    frame.pending = ONE;
   }
 }
 
@@ -125,7 +132,7 @@ export function patternLength(
   { implicitAnchors }: { implicitAnchors: boolean } = { implicitAnchors: false },
 ): LengthRange | undefined {
   const text = implicitAnchors ? `^${source}$` : source;
-  if (!(START.test(text) && END.test(text))) {
+  if (!(START.test(text) && END.test(text)) || SPACED_FLAG.test(text)) {
     return undefined;
   }
   const root = newFrame();

@@ -12,6 +12,7 @@ on:
       - 'package-lock.json'
       - 'vitest.config.mts'
       - 'scripts/test-shards/**'
+      - 'scripts/test-coverage/**'
       - 'evals/**/*.test.mjs'
       - 'evals/**/*.test.mts'
       - 'scripts/ci/**'
@@ -95,8 +96,18 @@ jobs:
             printf '{"files":%s,"shards":%s}' "$FILES" "$SHARDS" > "$RUNNER_TEMP/selection.json"
             echo "NITPICKER_TEST_SELECTION=$RUNNER_TEMP/selection.json" >> "$GITHUB_ENV"
           fi
-      - run: npm run test:go -- --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=json --outputFile=reports/go-e2e/shard-${{ matrix.shard }}.json
+      - run: >-
+          node scripts/test-coverage/e2e/run-recorded.mts reports/e2e-coverage
+          npm run test:go -- --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=json --outputFile=reports/go-e2e/shard-${{ matrix.shard }}.json
+          --coverage --coverage.reporter=json --coverage.reportsDirectory=reports/e2e-coverage/coverage --coverage.reportOnFailure
         if: env.SHARD_RUNS == 'true'
+      - uses: actions/upload-artifact@v7.0.2
+        if: always() && env.SHARD_RUNS == 'true'
+        with:
+          name: e2e-coverage-go-${{ matrix.shard }}
+          path: reports/e2e-coverage/e2e-coverage.json
+          overwrite: true
+          if-no-files-found: warn
       - uses: actions/upload-artifact@v7.0.2
         if: always() && env.SHARD_RUNS == 'true'
         with:
