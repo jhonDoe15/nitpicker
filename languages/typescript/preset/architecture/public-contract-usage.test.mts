@@ -112,6 +112,7 @@ it.each([
 
 it.each([
   'const required = 1; const optional = 2; const held = { required, optional }; held;',
+  "const key = 'required'; const read = (port: Port) => { const { [key]: x, ...others } = port; return x; }; read;",
   'let held; const run = () => {}; held = { required: run, optional: [{ optional: run }] };',
 ])('does not count an object literal that is no pattern: %s', (consumer) => {
   expect(analyzeFixture(consumer).map(({ method }) => method)).toEqual(['optional', 'required']);

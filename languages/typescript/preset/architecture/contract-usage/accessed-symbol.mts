@@ -47,7 +47,7 @@ function writtenName(name: TypeScript.PropertyName | TypeScript.BindingName): st
 function patternAround(node: TypeScript.Node): TypeScript.Node | undefined {
   const { parent } = node;
   if (ts.isPropertyAssignment(parent)) {
-    return parent.initializer === node ? parent.parent : undefined;
+    return parent.parent;
   }
   return ts.isArrayLiteralExpression(parent) ? parent : undefined;
 }
