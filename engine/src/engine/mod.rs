@@ -93,6 +93,10 @@ pub trait Language: Sync + Send {
     fn grammar_text(&self, _text: &str) -> Option<String> {
         None
     }
+    /// The text to try when the grammar rejects the first one, kept only if it parses. Byte offsets must stay the same.
+    fn second_text(&self, _text: &str) -> Option<String> {
+        None
+    }
     /// The names the language reads other than as written, such as identifiers with escapes.
     fn names(&self, _text: &str, _tree: &tree_sitter::Tree) -> super::engine::source::Names {
         super::engine::source::Names::default()
