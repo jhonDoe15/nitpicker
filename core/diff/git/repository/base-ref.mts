@@ -1,4 +1,4 @@
-import { configError } from '../../../../shared/config.mts';
+import { configError, isNonEmptyString } from '../../../../shared/config.mts';
 import { GitCommandError, listRemotes, runGit } from './command.mts';
 
 type BaseChoice = { readonly baseRef: string; readonly source: string };
@@ -72,14 +72,14 @@ export function resolveBase({
   staged,
 }: BaseRequest): BaseChoice {
   assertHasCommit(repositoryRoot, staged ? NO_COMMITS_FOR_HOOK_MESSAGE : NO_COMMITS_MESSAGE);
-  if (isNonEmpty(explicitBase)) {
+  if (isNonEmptyString(explicitBase)) {
     return { baseRef: explicitBase, source: 'argument' };
   }
 
   const ciTarget = CI_TARGET_VARIABLES.map((name) => environment[name])
-    .filter(isNonEmpty)
+    .filter(isNonEmptyString)
     .map(branchName)
-    .find(isNonEmpty);
+    .find(isNonEmptyString);
   if (ciTarget !== undefined) {
     return {
       baseRef: ciTarget.startsWith('origin/') ? ciTarget : `origin/${ciTarget}`,
@@ -87,7 +87,7 @@ export function resolveBase({
     };
   }
 
-  if (isNonEmpty(configuredBase)) {
+  if (isNonEmptyString(configuredBase)) {
     return { baseRef: notCheckedOutCommit(repositoryRoot, configuredBase), source: 'config' };
   }
 
@@ -144,7 +144,7 @@ function upstreamBase(repositoryRoot: string, branch: string | undefined): BaseC
     '--symbolic-full-name',
     `${branch}@{upstream}`,
   ])?.trim();
-  return isNonEmpty(upstream) ? { baseRef: upstream, source: 'upstream' } : undefined;
+  return isNonEmptyString(upstream) ? { baseRef: upstream, source: 'upstream' } : undefined;
 }
 
 function nearestBase(
@@ -277,10 +277,6 @@ export function commitOf(repositoryRoot: string, ref: string): string | undefine
 
 function branchName(target: string): string {
   return target.startsWith(BRANCH_REF_PREFIX) ? target.slice(BRANCH_REF_PREFIX.length) : target;
-}
-
-function isNonEmpty(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0;
 }
 
 function gitOrUndefined(repositoryRoot: string, args: readonly string[]): string | undefined {

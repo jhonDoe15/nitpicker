@@ -21,6 +21,10 @@ function remapped(text: string, renames: ReadonlyMap<string, string> = MOVED): s
 }
 
 describe('qualified names of moved sources', () => {
+  it('maps no package for a source that sits in none', () => {
+    expect(packageMoves('audit.py', 'journal.py')).toEqual(new Map());
+  });
+
   it('maps a moved class by its package, keeping members, nested classes and descriptors', () => {
     expect(remapped('class:shop.service.Audit')).toBe('class:shop.audit.Audit');
     expect(remapped('shop.service.Audit$Entry#agent(Lshop/service/Request;I)V')).toBe(

@@ -34,12 +34,19 @@ function failingTestsHeadline(report: ReportData): string | undefined {
     : 'Tests fail in more than one test run';
 }
 
-function headline(report: ReportData): string {
-  if (report.summary['skippedAll'] === true && report.toolErrors.length === 0) {
+function nothingToCheckHeadline({ summary }: ReportData): string | undefined {
+  if (summary['skippedAll'] === true) {
     return '✓ No analyzer reads the changed files; nothing to check';
   }
-  if (report.summary['noChanges'] === true && report.toolErrors.length === 0) {
-    return '✓ No changes since the merge base; nothing to check';
+  return summary['noChanges'] === true
+    ? '✓ No changes since the merge base; nothing to check'
+    : undefined;
+}
+
+function headline(report: ReportData): string {
+  const idle = report.toolErrors.length === 0 ? nothingToCheckHeadline(report) : undefined;
+  if (idle !== undefined) {
+    return idle;
   }
   const enforceable = report.newFindings.filter(
     ({ classification }) => classification === 'enforceable',

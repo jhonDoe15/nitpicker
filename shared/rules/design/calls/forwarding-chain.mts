@@ -18,7 +18,7 @@ function isTyped(type: string | undefined): boolean {
   return type !== undefined && !UNTYPED.has(type);
 }
 
-export function passesAllInOrder(callable: DesignCallable, forward: DesignForward): boolean {
+function passesAllInOrder(callable: DesignCallable, forward: DesignForward): boolean {
   const { arguments: passed } = forward;
   const params = callable.params ?? [];
   return (
@@ -28,33 +28,52 @@ export function passesAllInOrder(callable: DesignCallable, forward: DesignForwar
   );
 }
 
+export function plainForward(callable: DesignCallable): DesignForward | undefined {
+  const { forward } = callable;
+  return forward !== undefined && callable.entry !== true && passesAllInOrder(callable, forward)
+    ? forward
+    : undefined;
+}
+
+function sameTypedParameters(from: DesignCallable, to: DesignCallable): boolean {
+  const params = from.params ?? [];
+  const targetParams = to.params ?? [];
+  return (
+    params.length === targetParams.length &&
+    params.every(({ type }, index) => isTyped(type) && type === targetParams[index]?.type)
+  );
+}
+
 export function sameContract(
   from: DesignCallable,
   forward: DesignForward,
   to: DesignCallable,
 ): boolean {
-  const params = from.params ?? [];
-  const targetParams = to.params ?? [];
   return (
-    params.length === targetParams.length &&
-    params.every(({ type }, index) => isTyped(type) && type === targetParams[index]?.type) &&
+    sameTypedParameters(from, to) &&
     from.returns === to.returns &&
     (from.returns === undefined || isTyped(from.returns)) &&
     (forward.returned || from.returns === undefined)
   );
 }
 
+function canHopTo(from: DesignCallable, target: DesignCallable, index: DesignIndex): boolean {
+  return (
+    (target.exported || !from.exported) &&
+    target.entry !== true &&
+    target.file !== from.file &&
+    index.isProduction(target)
+  );
+}
+
 function hopTarget(callable: DesignCallable, index: DesignIndex): DesignCallable | undefined {
-  const { forward } = callable;
-  if (forward === undefined || callable.entry === true || !passesAllInOrder(callable, forward)) {
+  const forward = plainForward(callable);
+  if (forward === undefined) {
     return undefined;
   }
   const target = index.callable(forward.target);
-  const reachable = target !== undefined && (target.exported || !callable.exported);
-  return reachable &&
-    target.entry !== true &&
-    target.file !== callable.file &&
-    index.isProduction(target) &&
+  return target !== undefined &&
+    canHopTo(callable, target, index) &&
     sameContract(callable, forward, target)
     ? target
     : undefined;

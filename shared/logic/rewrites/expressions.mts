@@ -33,9 +33,13 @@ function doubleNegation(node: Term, context: RewriteContext): Term | undefined {
     : undefined;
 }
 
+function isJunction(node: Term): boolean {
+  return isLogical(node, '&&') || isLogical(node, '||');
+}
+
 function deMorgan(node: Term): Term | undefined {
   const operand = isNot(node) ? node.children[0] : undefined;
-  if (operand === undefined || !(isLogical(operand, '&&') || isLogical(operand, '||'))) {
+  if (operand === undefined || !isJunction(operand)) {
     return undefined;
   }
   const [left, right] = required(pairOf(operand), OPERANDS);
@@ -56,8 +60,21 @@ function negatedBooleanLiteral(node: Term): Term | undefined {
     : undefined;
 }
 
+type ConstantRight = {
+  readonly left: Term;
+  readonly right: Term;
+  readonly range: Term['range'];
+};
+
+function constantRight({ left, right, range }: ConstantRight, absorbing: string): Term | undefined {
+  if (right.value !== absorbing) {
+    return withRange(left, range);
+  }
+  return cannotThrow(left) ? withRange(right, range) : undefined;
+}
+
 function constantOperands(node: Term, context: RewriteContext): Term | undefined {
-  if (!(isLogical(node, '&&') || isLogical(node, '||'))) {
+  if (!isJunction(node)) {
     return undefined;
   }
   const [left, right] = required(pairOf(node), OPERANDS);
@@ -65,13 +82,9 @@ function constantOperands(node: Term, context: RewriteContext): Term | undefined
   if (isBooleanLiteral(left)) {
     return withRange(left.value === absorbing ? left : right, node.range);
   }
-  if (!(isBooleanLiteral(right) && truthinessKept(left, context))) {
-    return undefined;
-  }
-  if (right.value !== absorbing) {
-    return withRange(left, node.range);
-  }
-  return cannotThrow(left) ? withRange(right, node.range) : undefined;
+  return isBooleanLiteral(right) && truthinessKept(left, context)
+    ? constantRight({ left, right, range: node.range }, absorbing)
+    : undefined;
 }
 
 type TernaryParts = {
@@ -88,9 +101,20 @@ function keptTestTernary({ test, consequent, alternate, range }: TernaryParts): 
   return isBooleanLiteral(alternate, FALSE) ? logical('&&', [test, consequent], range) : undefined;
 }
 
-function booleanTernary(node: Term, context: RewriteContext): Term | undefined {
+function conditionalParts(node: Term): ReturnType<typeof tripleOf> {
   const parts = tripleOf(node);
-  if (node.kind !== 'conditional' || parts === undefined) {
+  return node.kind === 'conditional' ? parts : undefined;
+}
+
+function falseConsequentTernary({ test, alternate, range }: TernaryParts): Term {
+  return isBooleanLiteral(alternate, 'true')
+    ? not(test, range)
+    : logical('&&', [not(test), alternate], range);
+}
+
+function booleanTernary(node: Term, context: RewriteContext): Term | undefined {
+  const parts = conditionalParts(node);
+  if (parts === undefined) {
     return undefined;
   }
   const [test, consequent, alternate] = parts;
@@ -99,9 +123,7 @@ function booleanTernary(node: Term, context: RewriteContext): Term | undefined {
     return testKept ? withRange(test, node.range) : not(not(test), node.range);
   }
   if (isBooleanLiteral(consequent, FALSE)) {
-    return isBooleanLiteral(alternate, 'true')
-      ? not(test, node.range)
-      : logical('&&', [not(test), alternate], node.range);
+    return falseConsequentTernary({ test, consequent, alternate, range: node.range });
   }
   if (isBooleanLiteral(alternate, 'true')) {
     return logical('||', [not(test), consequent], node.range);
@@ -110,8 +132,8 @@ function booleanTernary(node: Term, context: RewriteContext): Term | undefined {
 }
 
 function negatedTernary(node: Term): Term | undefined {
-  const parts = tripleOf(node);
-  if (node.kind !== 'conditional' || parts === undefined || !isNot(node.children[0])) {
+  const parts = conditionalParts(node);
+  if (parts === undefined || !isNot(node.children[0])) {
     return undefined;
   }
   const [test, consequent, alternate] = parts;

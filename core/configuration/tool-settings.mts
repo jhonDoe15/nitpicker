@@ -234,20 +234,30 @@ function validateTypeScriptCompiler(compiler: unknown): void {
   }
 }
 
+function leavesProject(normalized: string): boolean {
+  return (
+    path.posix.isAbsolute(normalized) ||
+    DRIVE_LETTER.test(normalized) ||
+    PARENT_SEGMENT.test(normalized)
+  );
+}
+
+function isProjectConfigPath(normalized: string): boolean {
+  return (
+    normalized.trim().length > 0 &&
+    !normalized.includes('\0') &&
+    !leavesProject(normalized) &&
+    !GLOB_CHARACTER.test(normalized) &&
+    normalized.endsWith('.json')
+  );
+}
+
 function validateTypeScriptProject(project: unknown): void {
   if (project === undefined) {
     return;
   }
   const normalized = typeof project === 'string' ? project.replaceAll('\\', '/') : '';
-  if (
-    normalized.trim().length === 0 ||
-    normalized.includes('\0') ||
-    path.posix.isAbsolute(normalized) ||
-    DRIVE_LETTER.test(normalized) ||
-    PARENT_SEGMENT.test(normalized) ||
-    GLOB_CHARACTER.test(normalized) ||
-    !normalized.endsWith('.json')
-  ) {
+  if (!isProjectConfigPath(normalized)) {
     throw configError('"tools.typescript.project" must name a JSON config file inside the project');
   }
 }

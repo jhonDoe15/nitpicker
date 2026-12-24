@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { renameFile, writeFiles } from '../../../git/test-support/fixture-files.mts';
 import { commit, fixtureGit, useGitFixtures } from '../../../git/test-support/git-repository.mts';
+import { MAX_CANDIDATES } from '../declared/git-sources.mts';
 import { readMovedPackages } from './read-moved-packages.mts';
 
 const { createGitRepository } = useGitFixtures();
@@ -17,16 +18,28 @@ function inScope(scope: string, files: Record<string, string>): Record<string, s
   );
 }
 
+function commitMentions(root: string, count: number): void {
+  const sha = fixtureGit(root, ['hash-object', '-w', '--stdin'], { input: '// place\n' }).trim();
+  const entries = Array.from(
+    { length: count },
+    (_, index) => `100644 ${sha}\tm/M${String(index)}.java\n`,
+  );
+  fixtureGit(root, ['update-index', '--index-info'], { input: entries.join('') });
+  fixtureGit(root, ['commit', '-q', '--allow-empty', '-m', 'mentions']);
+}
+
 function movedRepository({
   before,
   after,
   renames,
   scope = '',
+  mentions = 0,
 }: {
   readonly before: Record<string, string>;
   readonly after: Record<string, string>;
   readonly renames: [string, string][];
   readonly scope?: string;
+  readonly mentions?: number;
 }) {
   const at = (file: string): string => (scope === '' ? file : `${scope}/${file}`);
   const repository = createGitRepository(inScope(scope, before));
@@ -35,6 +48,7 @@ function movedRepository({
   }
   writeFiles(repository.root, inScope(scope, after));
   commit(repository.root, 'move');
+  commitMentions(repository.root, mentions);
   const headSha = fixtureGit(repository.root, ['rev-parse', 'HEAD']).trim();
   const snapshot = {
     repositoryRoot: repository.root,
@@ -64,6 +78,16 @@ function wholeMove(packageName: string, target: string) {
 }
 
 describe('packages and names read from the files of a move', () => {
+  it('claims no package moves when too many files mention the packages to read them all', () => {
+    const { before, after, renames } = wholeMove('old.place', 'new.place');
+    const mentions = MAX_CANDIDATES + 1;
+
+    expect(movedRepository({ before, after, renames }).packages).toEqual(
+      new Map([['old.place', 'new.place']]),
+    );
+    expect(movedRepository({ before, after, renames, mentions }).packages).toEqual(new Map());
+  });
+
   it('maps a Kotlin package whose folders omit the common root, and its classes', () => {
     const before = {
       [`${KOTLIN}/service/A.kt`]: unit('shop.service', 'A'),

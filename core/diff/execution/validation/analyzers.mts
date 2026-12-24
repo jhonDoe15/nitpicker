@@ -81,20 +81,21 @@ function isIntegerAtLeast(value: unknown, minimum: number): boolean {
   return typeof value === 'number' && Number.isInteger(value) && value >= minimum;
 }
 
+export function isNonNegativeSafeInteger(value: unknown): boolean {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
 function validateAnalyzerCapacity(analyzer: unknown): void {
   const weight = fieldOf(analyzer, 'concurrencyWeight');
   if (weight !== undefined && !isIntegerAtLeast(weight, 1)) {
     throw new TypeError(`${nameOf(analyzer)} concurrencyWeight must be a positive integer`);
   }
   const group = fieldOf(analyzer, 'concurrencyGroup');
-  if (group !== undefined && (typeof group !== 'string' || group.length === 0)) {
+  if (group !== undefined && !(typeof group === 'string' && isPresentText(group))) {
     throw new TypeError(`${nameOf(analyzer)} concurrencyGroup must be a non-empty string`);
   }
   const priority = fieldOf(analyzer, 'executionPriority');
-  if (
-    priority !== undefined &&
-    (typeof priority !== 'number' || !Number.isSafeInteger(priority) || priority < 0)
-  ) {
+  if (priority !== undefined && !isNonNegativeSafeInteger(priority)) {
     throw new TypeError(
       `${nameOf(analyzer)} executionPriority must be a non-negative safe integer`,
     );

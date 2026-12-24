@@ -1,5 +1,6 @@
-import { readFileSync, realpathSync, statSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
+import { isFile } from '../filesystem.mts';
 
 export function resolveInside(root: string, relative: string): string | undefined {
   const base = path.resolve(root);
@@ -7,14 +8,10 @@ export function resolveInside(root: string, relative: string): string | undefine
   return full.startsWith(base + path.sep) ? full : undefined;
 }
 
-function isRegularFile(file: string): boolean {
-  return statSync(file, { throwIfNoEntry: false })?.isFile() === true;
-}
-
 export function firstProjectFile(root: string, names: readonly string[]): string | undefined {
   return names.find((name) => {
     const file = resolveInside(root, name);
-    return file !== undefined && isRegularFile(file);
+    return file !== undefined && isFile(file);
   });
 }
 
@@ -30,7 +27,7 @@ export function readInside(
   encoding?: BufferEncoding,
 ): Buffer | string | undefined {
   const full = resolveInside(root, relative);
-  return full !== undefined && isRegularFile(full) ? readFileSync(full, encoding) : undefined;
+  return full !== undefined && isFile(full) ? readFileSync(full, encoding) : undefined;
 }
 
 export function isRealPathInside(root: string, full: string): boolean {
@@ -45,7 +42,7 @@ export function isRealPathInside(root: string, full: string): boolean {
 
 export function realFileInside(root: string, relative: string): string | undefined {
   const full = resolveInside(root, relative);
-  if (full === undefined || !isRegularFile(full)) {
+  if (full === undefined || !isFile(full)) {
     return undefined;
   }
   return isRealPathInside(root, full) ? full : undefined;

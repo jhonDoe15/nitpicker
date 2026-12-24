@@ -32,6 +32,8 @@ describe('satisfiesRange', () => {
     ['2.0.0', '~1', false],
     ['1.2.3', '1.2.3', true],
     ['1.2.4', '=1.2.3', false],
+    ['0.9.0', '^0', true],
+    ['1.0.0', '^0.0', false],
   ])('%s against %s is %s', (version, range, expected) => {
     expect(satisfiesRange(version, range)).toBe(expected);
   });

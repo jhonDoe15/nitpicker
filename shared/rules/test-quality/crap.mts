@@ -57,6 +57,10 @@ function crapText(
   return messageFields(template, { name: shown, crap: crap.toFixed(2), limit });
 }
 
+function measuredCrap({ crap }: CrapFunction): number | undefined {
+  return typeof crap === 'number' && Number.isFinite(crap) ? crap : undefined;
+}
+
 export function crapFindings(
   functions: readonly CrapFunction[],
   {
@@ -67,7 +71,7 @@ export function crapFindings(
 ): Finding[] {
   const findings: Finding[] = [];
   for (const fn of functions) {
-    const crap = typeof fn.crap === 'number' && Number.isFinite(fn.crap) ? fn.crap : undefined;
+    const crap = measuredCrap(fn);
     if (crap !== undefined && crap < limit) {
       continue;
     }

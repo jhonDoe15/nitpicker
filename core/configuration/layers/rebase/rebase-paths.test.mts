@@ -35,6 +35,13 @@ describe('root settings rebased onto a member folder', () => {
     ]);
   });
 
+  it('reads an escaped brace or comma as text, not as the end of a group', () => {
+    expect([
+      rebased({ exclude: ['{packages/a,libs/\\}x}/src/**'] }),
+      rebased({ exclude: ['{packages/a\\,libs,b}/src/**'] }),
+    ]).toEqual([{ exclude: ['src/**'] }, undefined]);
+  });
+
   it('keeps exceptions without paths and drops the ones for other folders', () => {
     const reason = { rule: 'r' };
 
