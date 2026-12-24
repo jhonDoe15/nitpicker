@@ -27,7 +27,13 @@ describe('prepareSarif', () => {
     expect(prepared).toEqual({
       runs: [
         {
-          results: [{ locations: [{ physicalLocation: { artifactLocation: { uri: file } } }] }],
+          results: [
+            {
+              level: 'warning',
+              locations: [{ physicalLocation: { artifactLocation: { uri: file } } }],
+              partialFingerprints: { 'nitpicker/subject': 'subject' },
+            },
+          ],
         },
       ],
     });

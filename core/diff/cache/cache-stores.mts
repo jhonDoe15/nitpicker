@@ -222,7 +222,14 @@ function cacheUrl(environment: NodeJS.ProcessEnv, warnings: string[]): string | 
     return undefined;
   }
   if (!/^https?:\/\/[^\s/]/u.test(url)) {
-    warnings.push(ignoredSetting('NITPICKER_CACHE_URL ignored: it must be an http(s) URL.'));
+    warnings.push(
+      textOf(
+        withTroubleshooting(
+          'NITPICKER_CACHE_URL ignored: it must be an http(s) URL.',
+          TROUBLESHOOTING_ANCHORS.staleCache,
+        ),
+      ),
+    );
     return undefined;
   }
   return url;
@@ -234,13 +241,16 @@ function authHeader(environment: NodeJS.ProcessEnv, warnings: string[]): string 
     return header;
   }
   if (header !== undefined && header !== '') {
-    warnings.push(ignoredSetting('NITPICKER_CACHE_AUTH_HEADER ignored: expected "Name: value".'));
+    warnings.push(
+      textOf(
+        withTroubleshooting(
+          'NITPICKER_CACHE_AUTH_HEADER ignored: expected "Name: value".',
+          TROUBLESHOOTING_ANCHORS.staleCache,
+        ),
+      ),
+    );
   }
   return undefined;
-}
-
-function ignoredSetting(message: string): string {
-  return textOf(withTroubleshooting(message, TROUBLESHOOTING_ANCHORS.staleCache));
 }
 
 function cacheTimeoutMs(environment: NodeJS.ProcessEnv): number {
