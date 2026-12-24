@@ -113,6 +113,77 @@ fn members_of_a_type_variable_come_from_its_bounds() {
     }
 }
 
+const INVARIANT: &str = "interface Iterable<T> {}
+interface Collection<E> extends Iterable<E> {}
+interface List<E> extends Collection<E> {}
+interface Named {}
+class Text {}
+class Loud extends Text {}
+class Names implements List<Text> {}
+class Bare implements List {}
+class Out {
+  void bound(Collection<Text> values) {}
+  void bound(Object value) {}
+  void field(Collection<Text> values, String name) {}
+  void field(Iterable<?> values, String name) {}
+  void wide(Collection<? extends Text> values) {}
+  void wide(Iterable<?> values) {}
+  void low(Collection<? super Loud> values) {}
+  void low(Iterable<?> values) {}
+  void boxed(Collection<Text> values) {}
+  void boxed(Object... values) {}
+  void deep(List<List<Text>> values) {}
+  void deep(Iterable<?> values) {}
+  void only(Collection<Text> values) {}
+  <T> void open(Collection<T> values) {}
+  <T> void open(Iterable<?> values) {}
+}
+class Shop {
+  List<Text> texts; List<Loud> louds; List<Integer> numbers; List raw; Names names; Bare bare;
+  List<List<Loud>> nested; List<List<Text>> same;
+  <X> List<X> any() { return null; }
+  <X> List<X> any(X one) { return null; }
+  List<Loud> loud(int size) { return null; }
+  <X extends Collection<Text>> void one(Out out, X values) { out.bound(values); }
+  <X extends Named & Collection<Text>> void two(Out out, X values) { out.bound(values); }
+  void run(Out out) {
+    out.field(texts, \"a\"); out.field(louds, \"a\"); out.field(raw, \"a\"); out.field(names, \"a\"); out.field(bare, \"a\"); out.field(any(), \"a\");
+    out.wide(louds); out.wide(numbers); out.wide(raw);
+    out.low(texts); out.low(louds); out.low(numbers);
+    out.boxed(texts); out.boxed(louds);
+    out.deep(same); out.deep(nested);
+    out.only(louds);
+    out.open(louds);
+    out.field(loud(1), \"a\"); out.field(any(new Text()), \"a\");
+  }
+}
+";
+
+#[test]
+fn an_overload_whose_type_arguments_differ_does_not_apply() {
+    let found = picked(INVARIANT, false);
+    let first: Vec<(&str, String)> = found
+        .iter()
+        .filter(|(call, _)| call.starts_with("out."))
+        .map(|(call, to)| (call.as_str(), to.clone().unwrap_or_default()))
+        .collect();
+    let wanted = [
+        "Collection", "Collection",
+        "Collection", "Iterable", "Collection", "Collection", "Collection", "Collection",
+        "Collection", "Iterable", "Collection",
+        "Collection", "Collection", "Iterable",
+        "Collection", "java.lang.Object[]",
+        "List", "Iterable",
+        "Collection",
+        "Collection",
+        "Iterable", "Collection",
+    ];
+    for ((call, to), wanted) in first.iter().zip(wanted) {
+        assert_eq!(*to, format!("Out({wanted})"), "{call}");
+    }
+    assert_eq!(first.len(), wanted.len());
+}
+
 #[test]
 fn a_static_import_brings_in_a_member_type_the_named_class_inherits() {
     let holder = "package q; public class Holder implements Marked { public @interface Nullable {} private static class Hidden {} static class Near {} }";

@@ -10,6 +10,7 @@ use crate::engine::source::children;
 use tree_sitter::Node;
 mod bodies;
 mod bounds;
+mod calls;
 mod declared;
 mod patterns;
 mod rejected;
@@ -1024,9 +1025,9 @@ impl<'a> Resolver<'a> {
                     }) => Shape::Function(Vec::new(), true, true, false, Vec::new()),
                     _ if self.is_busy(argument) => self.erased_result(argument).map_or(Shape::Unknown, Shape::Typed),
                     _ if nested => {
-                        self.settled(argument, Guard::Picked(call.id())).map_or(Shape::Unknown, |kind| Shape::Typed(self.passed(argument, kind)))
+                        self.settled(argument, Guard::Picked(call.id())).map_or(Shape::Unknown, |kind| self.shaped(argument, self.passed(argument, kind)))
                     }
-                    _ => self.type_of(argument).map_or(Shape::Unknown, |kind| Shape::Typed(self.passed(argument, kind))),
+                    _ => self.type_of(argument).map_or(Shape::Unknown, |kind| self.shaped(argument, self.passed(argument, kind))),
                 }
             })
             .collect()
@@ -1312,7 +1313,7 @@ impl<'a> Resolver<'a> {
             return None;
         }
         let visible: Vec<(&ClassInfo, &Method)> =
-            candidates.iter().filter(|(class, method)| self.visible(class, method)).copied().collect();
+            self.fitting(candidates, shapes).iter().filter(|(class, method)| self.visible(class, method)).copied().collect();
         for phase in 0..3 {
             let mut kept: Vec<(&ClassInfo, &Method)> = Vec::new();
             for (class, method) in visible.iter().copied() {
@@ -1397,11 +1398,11 @@ impl<'a> Resolver<'a> {
 
     /// javac's choice among `candidates` for arguments of the given types, as for a method reference.
     pub fn select_typed(&self, owner: Type, candidates: &[(&ClassInfo, &Method)], taken: &[Type]) -> Option<Call> {
-        let shapes: Vec<Shape> = taken.iter().cloned().map(Shape::Typed).collect();
+        let shapes: Vec<Shape> = taken.iter().cloned().map(|kind| Shape::Typed(calls::without_arguments(kind))).collect();
         self.select(owner, candidates, &shapes)
     }
 
-    fn select(&self, owner: Type, candidates: &[(&ClassInfo, &Method)], shapes: &[Shape]) -> Option<Call> {
+    fn select_among(&self, owner: Type, candidates: &[(&ClassInfo, &Method)], shapes: &[Shape]) -> Option<Call> {
         let visible: Vec<(&ClassInfo, &Method)> = candidates
             .iter()
             .filter(|(class, method)| self.visible(class, method))
