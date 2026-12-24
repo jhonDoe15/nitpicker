@@ -9,6 +9,7 @@ import { parseJson } from '../../../../../shared/values/readers.mts';
 import { ENGINE_LOG, ENGINE_SARIF, enginePlanOf, pmdRulesetsWithEngine } from './pmd-engine.mts';
 import {
   GIT_ENVIRONMENT_RULE,
+  LIVE_JOB_RULE,
   PRIVATE_REFLECTION_RULE,
   UNAWAITED_ASYNC_RULE,
 } from './arguments/rule-arguments.mts';
@@ -96,7 +97,7 @@ describe('pmdRulesetsWithEngine', () => {
       'java',
       ...plan.sources,
       '--rules',
-      '_XPath,ReflectionOnPrivateMemberInTest,UnawaitedAsyncVerificationInTest,GitWithInheritedEnvironmentInTest',
+      '_XPath,ReflectionOnPrivateMemberInTest,UnawaitedAsyncVerificationInTest,GitWithInheritedEnvironmentInTest,LiveScheduledJobInTest',
       '--classpath',
       plan.auxClasspath,
       ...['--xpath-rules', path.join(plan.reportDir, 'pmd-engine-rules.json')],
@@ -174,6 +175,7 @@ describe('pmdRulesetsWithEngine', () => {
           PRIVATE_REFLECTION_RULE,
           UNAWAITED_ASYNC_RULE,
           GIT_ENVIRONMENT_RULE,
+          LIVE_JOB_RULE,
           ...MAIN_SOURCE_RULES,
         ].join(','),
       ],

@@ -1,0 +1,1 @@
+package shop; import org.springframework.context.annotation.*; @Configuration class Off { @Bean java.util.concurrent.ScheduledExecutorService taskScheduler(){ return org.mockito.Mockito.mock(java.util.concurrent.ScheduledExecutorService.class);} }

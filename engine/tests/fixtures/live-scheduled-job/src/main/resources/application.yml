@@ -1,0 +1,2 @@
+relay:
+  delay-ms: ${RELAY_DELAY:2000}

@@ -1,0 +1,1 @@
+package shop; @org.springframework.stereotype.Service public class Sender { @org.springframework.beans.factory.annotation.Autowired private EventRepository events; public void send(Event event) { event.markSent(); events.save(event); } }
