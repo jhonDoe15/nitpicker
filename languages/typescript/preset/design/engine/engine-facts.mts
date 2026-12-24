@@ -124,7 +124,7 @@ export function engineDesignPart(request: Request): EnginePart<DesignFacts> | un
           },
         ]),
         anySpecifier: Reflect.get(inputs.options, 'baseUrl') !== undefined,
-        pathPrefixes: Object.keys(inputs.options.paths ?? {}).map((pattern) =>
+        pathPrefixes: Object.keys({ ...inputs.options.paths }).map((pattern) =>
           pattern.endsWith('*') ? pattern.slice(0, -1) : pattern,
         ),
         published: published !== undefined,

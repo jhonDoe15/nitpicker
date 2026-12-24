@@ -153,7 +153,7 @@ function fieldsOf(state: State, entry: TypeEntry) {
   if (entry.kind === 'module' && ts.isSourceFile(entry.node)) {
     return moduleFields(
       entry.node,
-      state.registry.exportedByFile.get(entry.node.fileName) ?? new Set(),
+      new Set(state.registry.exportedByFile.get(entry.node.fileName)),
     );
   }
   return entry.kind === 'enum' ? [] : propertyFields(state, entry);

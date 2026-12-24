@@ -92,10 +92,7 @@ function groupClauses(
       pending = [];
       continue;
     }
-    const value = values[index];
-    if (value !== undefined) {
-      pending.push(value);
-    }
+    pending.push(String(values[index]));
     if (clause.statements.length > 0) {
       groups.push(pending);
       pending = [];
