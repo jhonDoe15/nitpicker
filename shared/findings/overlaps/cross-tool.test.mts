@@ -225,3 +225,14 @@ describe('withoutSharedCrossToolOverlaps', () => {
     expect(newFindings).toEqual([]);
   });
 });
+
+describe('a shared comparison without tool errors', () => {
+  it('treats every tool with findings as run', () => {
+    const run = { reports: new Map([['eslint-errors', { findings: [SILENT] }]]) };
+
+    expect(withoutSharedCrossToolOverlaps({ baseRun: run, headRun: run })).toEqual({
+      baseRun: run,
+      headRun: run,
+    });
+  });
+});

@@ -69,7 +69,7 @@ const orders = owner('orders/place.go');
 const billing = owner('billing/charge.go');
 const rates = owner('billing/rate.go');
 
-function threaded(rateFields = ['Rates'], module = 'shop') {
+function threaded(rateFields = ['Clock'], module = 'shop') {
   const rate = fn(rates, 'Rate', {
     params: contextParams,
     paramUses: [{ param: 0, fields: rateFields, forwards: [] }],
@@ -90,7 +90,7 @@ function threaded(rateFields = ['Rates'], module = 'shop') {
 }
 
 describe('context-threading on Go facts', () => {
-  it('reports the head of a chain that reads two of six fields', () => {
+  it('reports the head of a chain that reads one of six fields', () => {
     expect(threaded()).toEqual([
       {
         path: 'orders/place.go',
@@ -101,11 +101,11 @@ describe('context-threading on Go facts', () => {
     ]);
   });
 
-  it('passes a chain that reads three of six fields', () => {
-    expect(threaded(['Rates', 'DB'])).toEqual([]);
+  it('passes a chain that reads two of six fields', () => {
+    expect(threaded(['Rates'])).toEqual([]);
   });
 
   it('passes a head in a package other modules can import', () => {
-    expect(threaded(['Rates'], MODULE)).toEqual([]);
+    expect(threaded(['Clock'], MODULE)).toEqual([]);
   });
 });

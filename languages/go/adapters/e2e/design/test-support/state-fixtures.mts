@@ -52,7 +52,7 @@ export const THREADING_FILES = {
 import "shop/internal/app"
 
 func Rate(ctx *app.Context, id string) int {
-	return ctx.Rates[id]
+	return ctx.Clock() + len(id)
 }
 `,
 };

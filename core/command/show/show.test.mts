@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { runCli as nitpickerCli } from '../../cli.mts';
+import { runShowCommand } from './show.mts';
 import {
   finding,
   findingLine,
@@ -358,5 +359,51 @@ describe('nitpicker show after an --all run', () => {
     );
     expect(shown.exitCode).toBe(1);
     expect(fieldOf(summary, 'workingTree')).toMatch(/^[0-9a-f]{64}$/u);
+  });
+});
+
+describe('nitpicker show of a report that records little about its run', () => {
+  it('names only what the summary holds', () => {
+    const outputRoot = makeOutputRoot();
+    writeFiles(outputRoot, {
+      'summary.json': JSON.stringify({ workingTree: 1 }),
+      'findings.json': '[]',
+    });
+    const output = captureOutput();
+
+    const exitCode = runShowCommand({
+      arguments_: ['--all', '--output', outputRoot, '--rule', 'none'],
+      currentProjectRoot: outputRoot,
+      environment: {},
+      stdout: output.stdout,
+      stderr: output.stderr,
+    });
+
+    expect([exitCode, output.stdoutText]).toEqual([
+      0,
+      'Showing the last --all run\nFiltered by --rule none.\nNo findings match the filters.\n',
+    ]);
+  });
+});
+
+describe('the --path filter of show without a working folder', () => {
+  it('takes a path that names the project itself', () => {
+    const root = makeOutputRoot();
+    writeFiles(root, { 'summary.json': '{}', 'findings.json': '[]' });
+    const output = captureOutput();
+
+    runShowCommand({
+      arguments_: ['--all', '--output', root, '--path', root],
+      currentProjectRoot: root,
+      environment: {},
+      stdout: output.stdout,
+      stderr: output.stderr,
+    });
+
+    expect(output.stdoutText.split('\n').slice(0, 3)).toEqual([
+      'Showing the last --all run',
+      `Filtered by --path ${root}.`,
+      'No findings match the filters.',
+    ]);
   });
 });

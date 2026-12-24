@@ -36,6 +36,12 @@ describe('patternDefects', () => {
     ['a backreference outside a loop', '(a)|\\1b', '', ['part regexp/no-useless-backreference']],
     ['an assertion that always rejects', '^(?=a)b', '', ['part regexp/no-useless-assertions']],
     ['a clean pattern', '^[a-z]+-\\d+$', '', []],
+    [
+      'an escaped hyphen kept inside a class',
+      '[a\\-z]|[\\-az]',
+      '',
+      ['part regexp/no-dupe-disjunctions'],
+    ],
   ])('reports %s', (_name, pattern, flags, expected) => {
     expect(rules(pattern, flags)).toEqual(expected);
   });
@@ -57,6 +63,7 @@ describe('patternDefects', () => {
     ['an empty pattern', '', '', java, 'an empty pattern'],
     ['a character above ASCII', 'é|é', '', java, 'a character above ASCII'],
     ['a hex escape above ASCII', '\\xe9|\\xe9', '', java, 'an escape above ASCII'],
+    ['a four-digit escape above ASCII', '\\u00e9|\\u00e9', '', java, 'an escape above ASCII'],
     ['a braced escape', '[\\u{41}A]', '', java, 'a braced escape'],
     ['a class intersection', '[a-z&&[^aa]]', '', java, 'class intersection `&&`'],
     ['a lookbehind', '(?<=a+)b|(?<=a+)b', '', python, 'a lookbehind'],

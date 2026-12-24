@@ -1,0 +1,24 @@
+{
+  "issue": 4004,
+  "language": "rust",
+  "rules": ["no-uncommitted-transaction"],
+  "expect": "Reports a function that writes in a transaction and returns success without commit(), where today's rules report nothing. Silent after the fix. No wrong reports on the sample.",
+  "cases": [
+    {
+      "name": "modrinth-bank-balances",
+      "kind": "fix",
+      "repo": "https://github.com/modrinth/code",
+      "commit": "bcec478a64a779f700296b0eba22cce8f3431492",
+      "fixed": "33d26238ce992a94d5f97a4542edda850062519b",
+      "files": ["apps/labrinth/src/queue/payouts.rs", "apps/labrinth/Cargo.toml", "Cargo.toml"],
+      "at": [{ "file": "apps/labrinth/src/queue/payouts.rs", "lines": [1080, 1080] }]
+    },
+    {
+      "name": "modrinth-backend",
+      "kind": "sample",
+      "repo": "https://github.com/modrinth/code",
+      "commit": "bcec478a64a779f700296b0eba22cce8f3431492",
+      "files": ["apps/labrinth/src", "apps/labrinth/Cargo.toml", "Cargo.toml"]
+    }
+  ]
+}

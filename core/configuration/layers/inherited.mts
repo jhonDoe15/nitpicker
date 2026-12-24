@@ -49,12 +49,9 @@ function inheritedConfig(config: unknown, memberSegments: readonly string[]): un
 
 function inheritedLayerFiles(
   projectRoot: string,
-  inherits: string | undefined,
+  inherits: string,
   { repositoryRoot }: { readonly repositoryRoot?: string | undefined } = {},
 ): readonly ConfigLayer[] {
-  if (inherits === undefined) {
-    return [];
-  }
   const rootFolder = path.resolve(projectRoot, inherits);
   const configPath = path.resolve(rootFolder, CONFIG_FILE_NAME);
   if (!configPath.startsWith(rootFolder + path.sep)) {

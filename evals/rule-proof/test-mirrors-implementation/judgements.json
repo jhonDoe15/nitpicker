@@ -1,0 +1,38 @@
+{
+  "09228a798c62": {
+    "verdict": "true",
+    "reason": "Seeded assertion whose expected value is the converter's own formula."
+  },
+  "0ba90d6824fb": {
+    "verdict": "unrelated",
+    "reason": "A magic-number finding on the seeded literals."
+  },
+  "6a842d6032f1": {
+    "verdict": "unrelated",
+    "reason": "A magic-number finding on the seeded literals."
+  },
+  "b8005b12af99": {
+    "verdict": "unrelated",
+    "reason": "A magic-number finding on the seeded literals."
+  },
+  "e613d7d4d161": {
+    "verdict": "unrelated",
+    "reason": "A magic-number finding on the seeded literals."
+  },
+  "063caeb561c4": {
+    "verdict": "unrelated",
+    "reason": "A magic-number finding on the seeded literals."
+  },
+  "1883f602c0e4": {
+    "verdict": "unrelated",
+    "reason": "A magic-number finding on the seeded literals."
+  },
+  "8485291fbb24": {
+    "verdict": "unrelated",
+    "reason": "A magic-number finding on the seeded literals."
+  },
+  "c24375f185f7": {
+    "verdict": "unrelated",
+    "reason": "A magic-number finding on the seeded literals."
+  }
+}

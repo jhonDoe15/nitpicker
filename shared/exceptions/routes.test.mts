@@ -103,3 +103,21 @@ describe('withExceptionRoutes', () => {
     expect(withExceptionRoutes([named])).toEqual([named]);
   });
 });
+
+describe('routes limited to listed rules', () => {
+  const finding = (rule: string) => ({
+    tool: 't',
+    rule,
+    path: 'a.ts',
+    identity: 'i',
+    classification: 'enforceable',
+    message: 'Fix it.',
+  });
+
+  it('adds the exception sentence to the listed rules only', () => {
+    const [listed, other] = withExceptionRoutes([finding('a'), finding('b')], ['a']);
+
+    expect(listed?.message).not.toBe('Fix it.');
+    expect(other?.message).toBe('Fix it.');
+  });
+});

@@ -70,7 +70,7 @@ function closings(tokens: readonly Token[]): Map<number, number> {
     const step = token.string ? 0 : (DEPTH[token.value] ?? 0);
     if (step > 0) {
       opened.push(index);
-    } else if (step < 0 && opened.length > 0) {
+    } else if (step < 0) {
       closeLast(ends, opened, index);
     }
   }
