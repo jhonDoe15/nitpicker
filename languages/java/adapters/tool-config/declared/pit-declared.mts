@@ -159,14 +159,18 @@ function scalarsOf(value: unknown): Scalar[] {
   );
 }
 
+function rejectedText(value: string, setting: string): boolean {
+  const everything = /^[*.?]+$/u.test(value) && LISTS.includes(setting);
+  const removal = setting === MUTATORS && /^[-!]/u.test(value);
+  const split = setting === JVM_ARGS && value.includes(',');
+  return value.includes('$') || value.includes('@{') || everything || removal || split;
+}
+
 function usable(value: Scalar, setting: string): boolean {
   if (typeof value === 'number') {
     return setting !== THREADS || (Number.isInteger(value) && value >= 1);
   }
-  const everything = /^[*.?]+$/u.test(value) && LISTS.includes(setting);
-  const removal = setting === MUTATORS && /^[-!]/u.test(value);
-  const split = setting === JVM_ARGS && value.includes(',');
-  return !(value.includes('$') || value.includes('@{') || everything || removal || split);
+  return !rejectedText(value, setting);
 }
 
 function valuesOf(declarations: readonly Declaration[], setting: string): Scalar[] {

@@ -81,6 +81,14 @@ function isTrue(value: string): boolean {
   return (text.startsWith('(') ? text.slice(1).trimStart() : text).startsWith('true');
 }
 
+function toggleFlags({ name, value }: FoundSetting): string[] {
+  if (name === 'enabled') {
+    return isTrue(value) ? [] : ['errorprone.enabled = false'];
+  }
+  const flag = BOOLEAN_FLAGS.get(name);
+  return isTrue(value) && flag !== undefined ? [flag] : [];
+}
+
 function errorproneFlags(found: FoundSetting): string[] {
   if (SEVERITY_CALLS.has(found.name) || found.name === 'check') {
     return severityFlags(found);
@@ -92,14 +100,7 @@ function errorproneFlags(found: FoundSetting): string[] {
   if (found.name === 'excludedPaths') {
     return literals(found.value).map((pattern) => `-XepExcludedPaths:${pattern}`);
   }
-  if (found.name === 'errorproneArgs') {
-    return pluginTokens(literals(found.value));
-  }
-  if (found.name === 'enabled') {
-    return isTrue(found.value) ? [] : ['errorprone.enabled = false'];
-  }
-  const flag = BOOLEAN_FLAGS.get(found.name);
-  return isTrue(found.value) && flag !== undefined ? [flag] : [];
+  return found.name === 'errorproneArgs' ? pluginTokens(literals(found.value)) : toggleFlags(found);
 }
 
 function nullawayFlags(found: FoundSetting): string[] {
@@ -200,11 +201,17 @@ function optionFlag(flag: string, checks: ErrorproneChecks): FlagOutcome {
   return raising || listed ? flag : DROPPED;
 }
 
+function otherFlag(flag: string, projectWins: boolean): FlagOutcome {
+  if (MOOT_FLAGS.has(flag)) {
+    return 'moot';
+  }
+  return WINNING_FLAGS.has(flag) && projectWins ? flag : DROPPED;
+}
+
 function classified(
   flag: string,
   context: { projectWins: boolean; checks: ErrorproneChecks },
 ): FlagOutcome {
-  const { projectWins } = context;
   if (/\s/u.test(flag) || flag.includes('$')) {
     return DROPPED;
   }
@@ -217,10 +224,7 @@ function classified(
   if (flag.startsWith('-XepExcludedPaths:')) {
     return pathCheck(flag.slice('-XepExcludedPaths:'.length)).kind === 'kept' ? flag : DROPPED;
   }
-  if (MOOT_FLAGS.has(flag)) {
-    return 'moot';
-  }
-  return WINNING_FLAGS.has(flag) && projectWins ? flag : DROPPED;
+  return otherFlag(flag, context.projectWins);
 }
 
 export function errorproneLayers(

@@ -57,6 +57,10 @@ const ROOT_MARK = '\u0000root';
 const MODULE_MARK = '\u0000module';
 const CONDITIONAL = /^(?:if|when|else|onlyIf)\b/u;
 
+function testSources(name: string, relative: string): boolean {
+  return (relative === 'src' || relative.endsWith('/src')) && TEST_SOURCE_SET.test(name);
+}
+
 function skipped(name: string, relative: string): boolean {
   if (name.startsWith('.') || SKIPPED_DIRECTORIES.has(name)) {
     return true;
@@ -64,10 +68,7 @@ function skipped(name: string, relative: string): boolean {
   if (name === 'src' && !LOGIC_ROOT.test(relative)) {
     return true;
   }
-  if ((relative === 'src' || relative.endsWith('/src')) && TEST_SOURCE_SET.test(name)) {
-    return true;
-  }
-  return name === 'resources' && SOURCE_SET_ROOT.test(relative);
+  return testSources(name, relative) || (name === 'resources' && SOURCE_SET_ROOT.test(relative));
 }
 
 function relativeOf(directory: string, name: string): string {

@@ -145,7 +145,7 @@ function readYamlLine(state: YamlState, raw: string, line: number): void {
     return;
   }
   const row = { content, indent, line };
-  if (content === '-' || content.startsWith('- ')) {
+  if (/^-(?: |$)/u.test(content)) {
     readListItem(state, row);
   } else if (state.listIndent === undefined || indent <= state.listIndent) {
     state.listIndent = undefined;

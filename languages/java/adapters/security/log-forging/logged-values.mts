@@ -162,6 +162,28 @@ function constantName(site: Site, part: string): boolean {
   return owner !== undefined && (STATUS_TYPES.has(owner) || site.isEnum(owner));
 }
 
+function safety(safe: boolean): Logged {
+  return safe ? 'safe' : 'unknown';
+}
+
+function wrappedName(part: string): string | undefined {
+  const inner = TEXT_CALL.exec(part);
+  const wrapped = inner?.[1] ?? inner?.[2];
+  return wrapped !== undefined && NAME.test(wrapped) ? wrapped : undefined;
+}
+
+function callOperand(site: Site, part: string): Logged {
+  const thrown = MESSAGE_CALL.exec(part)?.[1];
+  if (thrown !== undefined) {
+    return caughtMessage(site, thrown) ?? 'unknown';
+  }
+  const wrapped = wrappedName(part);
+  if (wrapped !== undefined) {
+    return safety(safeName(site, wrapped));
+  }
+  return safety(constantName(site, part) || statusOfResponse(site, part));
+}
+
 function operand(site: Site, part: string): Logged {
   if (part.includes('?')) {
     return 'unknown';
@@ -170,19 +192,9 @@ function operand(site: Site, part: string): Logged {
     return 'safe';
   }
   if (NAME.test(part)) {
-    const caught = caughtMessage(site, part);
-    return caught ?? (safeName(site, part) ? 'safe' : 'unknown');
+    return caughtMessage(site, part) ?? safety(safeName(site, part));
   }
-  const thrown = MESSAGE_CALL.exec(part)?.[1];
-  if (thrown !== undefined) {
-    return caughtMessage(site, thrown) ?? 'unknown';
-  }
-  const inner = TEXT_CALL.exec(part);
-  const wrapped = inner?.[1] ?? inner?.[2];
-  if (wrapped !== undefined && NAME.test(wrapped)) {
-    return safeName(site, wrapped) ? 'safe' : 'unknown';
-  }
-  return constantName(site, part) || statusOfResponse(site, part) ? 'safe' : 'unknown';
+  return callOperand(site, part);
 }
 
 function combined(found: readonly Logged[]): Logged {

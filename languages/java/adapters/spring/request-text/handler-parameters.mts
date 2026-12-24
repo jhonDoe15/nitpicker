@@ -93,12 +93,16 @@ function classify({ annotations, type }: ParsedParameter): ParameterKind | undef
 function handlerAt(code: string, mapping: RegExpExecArray, kotlin: boolean): Handler | undefined {
   const afterMapping = afterAnnotations(code, mapping.index);
   const open = code.indexOf('(', afterMapping);
-  const name =
-    open === -1 ? undefined : (FUNCTION_NAME.exec(code.slice(afterMapping, open)) ?? undefined);
-  const split = open === -1 ? undefined : splitArguments(code, open);
-  const body =
-    name === undefined || split === undefined ? undefined : bodyOf(code, split.close + 1, kotlin);
-  return body === undefined || name === undefined || split === undefined
+  if (open === -1) {
+    return undefined;
+  }
+  const name = FUNCTION_NAME.exec(code.slice(afterMapping, open));
+  const split = splitArguments(code, open);
+  if (name === null || split === undefined) {
+    return undefined;
+  }
+  const body = bodyOf(code, split.close + 1, kotlin);
+  return body === undefined
     ? undefined
     : { method: String(name[1] ?? name[2]), parts: split.parts, body };
 }

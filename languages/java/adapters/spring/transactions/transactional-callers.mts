@@ -58,6 +58,19 @@ function beforeIndex(text: string, index: number, length: number): string {
   return text.slice(Math.max(0, index - length), index);
 }
 
+function declaresJava(callee: string | undefined, kotlin: boolean): boolean {
+  return callee !== undefined && !CONTROL.has(callee) && !kotlin;
+}
+
+function codeKind(trimmed: string, kotlin: boolean): BodyKind {
+  const callee = /([\w$]+)\s*\([^]*\)\s*(?:throws[^]*)?$/u.exec(trimmed)?.[1];
+  const control = CONTROL.has(String(callee));
+  if (/\bfun\b/u.test(trimmed) || declaresJava(callee, kotlin)) {
+    return 'method';
+  }
+  return control || CONTROL_HEADER.test(trimmed) || !kotlin ? BLOCK_BODY : LAMBDA_BODY;
+}
+
 function kindOf(header: string, kotlin: boolean): BodyKind {
   const trimmed = header.trim();
   if (
@@ -69,14 +82,7 @@ function kindOf(header: string, kotlin: boolean): BodyKind {
   if (TYPE_KEYWORD.test(trimmed) && !/\bfun\b/u.test(trimmed)) {
     return 'class';
   }
-  const call = /([\w$]+)\s*\([^]*\)\s*(?:throws[^]*)?$/u.exec(trimmed);
-  if (/\bfun\b/u.test(trimmed) || (call !== null && !CONTROL.has(String(call[1])) && !kotlin)) {
-    return 'method';
-  }
-  if (CONTROL_HEADER.test(trimmed) || (call !== null && CONTROL.has(String(call[1])))) {
-    return BLOCK_BODY;
-  }
-  return kotlin ? LAMBDA_BODY : BLOCK_BODY;
+  return codeKind(trimmed, kotlin);
 }
 
 function runsIn(header: string, text: string): StepOutcome {

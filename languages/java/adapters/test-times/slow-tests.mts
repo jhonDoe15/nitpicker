@@ -182,6 +182,11 @@ function isChanged(slow: SlowTest, baselineRoot: string): boolean {
   return !movedFrom(baselineRoot, slow).some((moved) => sameTest(moved, compared));
 }
 
+function slowFix(task: string, integration: boolean): string {
+  const move = integration ? '' : MOVE_ADVICE[MAVEN_TASKS.has(task) ? 'maven' : 'gradle'];
+  return renderMessage(SLOW_TEST_FIXES.java, { move });
+}
+
 function slowTestFinding({
   testCase,
   method,
@@ -191,15 +196,16 @@ function slowTestFinding({
   ...slow
 }: SlowTest): JavaFinding {
   const source = slow.declaring?.source ?? slow.source;
+  const file = source ?? '.';
   const exception = JSON.stringify({
     rule: RULE_IDS.slowTest,
-    paths: [inModule(modulePath, source ?? '.')],
+    paths: [inModule(modulePath, file)],
     reason: '...',
   });
   return {
     tool: SLOW_TEST_TOOL,
     rule: RULE_IDS.slowTest,
-    path: source ?? '.',
+    path: file,
     identity: `test:${testCase.className}#${testCase.name}`,
     ...(method === undefined ? {} : { location: { line: method.line } }),
     ...messageFields(MESSAGES.slowTest, {
@@ -207,9 +213,7 @@ function slowTestFinding({
       seconds: shownSeconds(testCase.seconds, limit),
       kind: integration ? 'an integration' : 'a unit',
       limit,
-      fix: renderMessage(SLOW_TEST_FIXES.java, {
-        move: integration ? '' : MOVE_ADVICE[MAVEN_TASKS.has(testCase.task) ? 'maven' : 'gradle'],
-      }),
+      fix: slowFix(testCase.task, integration),
       exception,
     }),
     classification: 'enforceable',

@@ -128,13 +128,13 @@ function javaMember(segment: string, className: string): PropertyMember[] {
     const open = constructor[0].length - 1;
     return parameterMembers(text.slice(open + 1, closingIndex(text, open)), false);
   }
-  const [declaration, ...others] = topLevelParts(text, [',']).map((part) =>
+  const [declaration = '', ...others] = topLevelParts(text, [',']).map((part) =>
     String(part.text.split('=')[0]).trim(),
   );
-  if (/\bstatic\b/u.test(declaration ?? '') || (text.includes('{') && !text.includes('='))) {
+  if (/\bstatic\b/u.test(declaration) || (text.includes('{') && !text.includes('='))) {
     return [];
   }
-  const field = JAVA_FIELD.exec((declaration ?? '').replace(JAVA_MODIFIERS, ''));
+  const field = JAVA_FIELD.exec(declaration.replace(JAVA_MODIFIERS, ''));
   return field === null
     ? []
     : [String(field[2]), ...others.filter((name) => /^\w+$/u.test(name))].map((name) => ({

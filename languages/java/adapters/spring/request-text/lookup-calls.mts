@@ -63,7 +63,7 @@ function openingsBefore(body: string, start: number): { open: number; commas: nu
   let commas = 0;
   const reversed = Array.from(body).slice(0, start).reverse();
   for (const [offset, character] of reversed.entries()) {
-    depth += character === ')' ? 1 : 0;
+    depth += Number(character === ')');
     const encloses = character === '(' && depth === 0;
     if (encloses) {
       openings.push({ open: start - 1 - offset, commas });
