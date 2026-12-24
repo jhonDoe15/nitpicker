@@ -17,18 +17,18 @@ const MESSAGES: ReadonlyMap<string, string> = new Map([
 
 type Place = { readonly projectRoot: string; readonly report: string };
 
-function valuesOf(row: unknown): Record<string, string> | null {
+function valuesOf(row: unknown): Record<string, string> | undefined {
   const values = fieldOf(row, 'values');
   return typeof values === 'object' && values !== null
     ? Object.fromEntries(Object.entries(values).map(([name, value]) => [name, textOf(value)]))
-    : null;
+    : undefined;
 }
 
 function findingOf(row: unknown, projectRoot: string): JavaFinding[] {
   const id = textOf(fieldOf(row, 'rule'));
   const message = MESSAGES.get(id);
   const values = valuesOf(row);
-  if (message === undefined || values === null) {
+  if (message === undefined || values === undefined) {
     return [];
   }
   const [tool = '', rule = ''] = id.split('/');
