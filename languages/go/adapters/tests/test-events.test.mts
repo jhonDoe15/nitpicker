@@ -254,3 +254,23 @@ describe('parseTestEvents', () => {
     expect(parsed.testsRan).toBe(false);
   });
 });
+
+describe('Go tests that end early or untimed', () => {
+  it('keeps the output of a package whose unfinished test printed nothing', () => {
+    const run = parseTestEvents(
+      [
+        event({ Action: 'run', Package: 'example.com/shop', Test: 'TestHang' }),
+        event({ Action: 'output', Package: 'example.com/shop', Output: 'panic: boom\n' }),
+        event({ Action: 'fail', Package: 'example.com/shop' }),
+      ].join('\n'),
+    );
+    expect(run.failures).toEqual([
+      { id: 'example.com/shop', package: 'example.com/shop', output: 'panic: boom\n' },
+    ]);
+  });
+
+  it('times a test that reports no duration as instant', () => {
+    const run = parseTestEvents(event({ Action: 'pass', Package: 'a', Test: 'TestA' }));
+    expect(run.tests).toEqual([{ package: 'a', name: 'TestA', seconds: 0, outcome: 'passed' }]);
+  });
+});

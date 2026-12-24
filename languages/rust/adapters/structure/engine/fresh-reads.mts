@@ -2,8 +2,10 @@ import type { TreeNode } from '../../../../../shared/near-duplicates/tree/tree-t
 import { fieldOf, textsOf } from '../../../../../shared/values/readers.mts';
 import type { FactUnit } from '../../../../../shared/rules/facts/typed/fact-types.mts';
 
+const RANGES = new Set(['..', '..=']);
+
 function isFreshAtEveryRead(node: TreeNode, changing: ReadonlySet<string>): boolean {
-  if (node.kind === 'call' || (node.kind === 'binary' && node.value === '..')) {
+  if (node.kind === 'call' || (node.kind === 'binary' && RANGES.has(node.value ?? ''))) {
     return true;
   }
   const name = node.kind === 'this' ? 'self' : node.value;

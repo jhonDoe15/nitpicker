@@ -117,3 +117,15 @@ describe('race run', () => {
     ]);
   });
 });
+
+describe('a race run that could not be repeated', () => {
+  it('says why the detector was left out after a start failure', () => {
+    expect(raceUnavailable({ error: Object.assign(new Error('denied'), { code: 'EACCES' }) })).toBe(
+      'go test -race could not finish (denied), so the tests ran again without it.',
+    );
+  });
+
+  it('counts no failure as passing when the rerun printed no events', () => {
+    expect(raceOnlyFailures(runWith([], []), RACED_RUN)).toEqual([]);
+  });
+});

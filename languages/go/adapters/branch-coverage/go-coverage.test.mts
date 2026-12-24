@@ -233,3 +233,35 @@ example.com/shop/shop/size.go:13.2,13.15 1 0
     ).toEqual([]);
   });
 });
+
+describe('Go branches the profile cannot answer', () => {
+  const profile = parseCoverProfile(PROFILE, 'example.com/shop');
+  const branch = (file: string, line: number, column: number) => ({
+    file,
+    function: 'Grade',
+    at: at(line, 2),
+    arms: [arm('the if body', at(line, column))],
+  });
+
+  it('leaves out a file the profile lacks, an arm with no block and a line past the file', () => {
+    const findings = goBranchFindings({
+      branches: [
+        branch('shop/other.go', 4, 16),
+        branch('shop/grade.go', 4, 99),
+        branch('shop/grade.go', 10, 15),
+      ],
+      profile,
+      sourceLines: () => [],
+    });
+    expect(findings).toEqual([]);
+  });
+
+  it('numbers two branches with the same source line', () => {
+    const findings = goBranchFindings({
+      branches: [branch('shop/grade.go', 10, 15), branch('shop/grade.go', 10, 15)],
+      profile,
+      sourceLines: () => SOURCE,
+    });
+    expect(new Set(findings.map(({ identity }) => identity)).size).toBe(2);
+  });
+});

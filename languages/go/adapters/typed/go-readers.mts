@@ -12,7 +12,7 @@ import {
   moduleFileText as untypedModuleFileText,
   readGoModule as untypedReadGoModule,
 } from '../execution/go-module.mts';
-import { execute as untypedExecute } from '../execution/go-process.mts';
+import { execute } from '../execution/go-process.mts';
 import {
   buildFlags as untypedBuildFlags,
   readVetFindings as untypedReadVetFindings,
@@ -43,7 +43,6 @@ import type {
   GoPackages,
   InspectReport,
   Position,
-  ProcessResult,
   RaceAccess,
   RaceCheck,
   RaceReport,
@@ -69,27 +68,6 @@ const readGoModule: (projectRoot: string) => { module: string | undefined } | un
   untypedReadGoModule;
 const moduleFileText: (root: string | undefined, file: string) => string | undefined =
   untypedModuleFileText;
-function processResultOf(value: unknown): ProcessResult {
-  const stdout = fieldOf(value, 'stdout');
-  const stderr = fieldOf(value, 'stderr');
-  const status = fieldOf(value, 'status');
-  const error = fieldOf(value, 'error');
-  return {
-    ...(typeof stdout === 'string' ? { stdout } : {}),
-    ...(typeof stderr === 'string' ? { stderr } : {}),
-    ...(typeof status === 'number' || status === null ? { status } : {}),
-    ...(error instanceof Error ? { error } : {}),
-  };
-}
-
-function execute(
-  context: object,
-  command: readonly string[],
-  options?: { timeout?: number },
-): ProcessResult {
-  return processResultOf(call(untypedExecute, context, command, options));
-}
-
 function buildFlags(settings: object): string[] {
   return textsOf(call(untypedBuildFlags, settings));
 }

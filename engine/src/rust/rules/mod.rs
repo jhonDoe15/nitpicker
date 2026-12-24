@@ -2,6 +2,7 @@
 //! code the language has a simpler form for.
 pub mod crates;
 pub mod flags;
+pub mod honesty;
 pub mod loops;
 pub mod memory;
 pub mod order;
@@ -13,6 +14,7 @@ pub mod state;
 pub mod support;
 pub mod temp;
 pub mod text;
+pub mod timeouts;
 pub mod unsafety;
 pub mod wiring;
 
@@ -39,6 +41,9 @@ pub fn all() -> Vec<Box<dyn FileRule>> {
         Box::new(order::hash::HashOrderOutput),
         Box::new(temp::shared_path::SharedTempPath),
         Box::new(flags::BooleanFlagParameter::default()),
+        Box::new(timeouts::client::ClientWithoutTimeout),
+        Box::new(honesty::assertion::TestWithoutAssertion),
+        Box::new(honesty::sleep::SleepBeforeAssertion),
         Box::new(sql::UncommittedTransaction),
         Box::new(memory::UnboundedInputAllocation),
         Box::new(unsafety::DanglingRawPointer),
