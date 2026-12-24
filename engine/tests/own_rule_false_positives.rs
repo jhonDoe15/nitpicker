@@ -154,6 +154,21 @@ fn a_loop_that_works_in_batches_is_not_per_item() {
     assert_eq!(lines_of("IoCallInLoop", "chunk-loops"), [120, 128, 134, 142, 149, 156]);
 }
 
+/// A built request can take no limit any more, so one kept in a variable is as open as one built in the call. A wait
+/// with a limit on the answer, and a client whose requests all have a limit, are fine.
+#[test]
+fn an_http_wait_is_limited_on_the_request_or_on_the_answer() {
+    let requests = ["Quotes.java:18", "Quotes.java:23", "Quotes.java:27", "Quotes.java:33"];
+    let clients = ["Clients.java:34", "Clients.java:41", "Clients.java:46", "Clients.java:54"];
+    assert_eq!(locations_of("HttpWithoutTimeout", "http-limits"), [clients, requests].concat());
+}
+
+/// `timeout` in the chain limits the wait of `block`, unless a later step starts more remote work.
+#[test]
+fn a_blocking_wait_is_limited_by_a_timeout_in_the_chain() {
+    assert_eq!(lines_of("ReactorBlockWithoutTimeout", "block-limits"), [36, 40, 44, 51, 55]);
+}
+
 /// A value after a manual backslash escape (`"\\" + separator`) is escaped and is not reported; a separator from a
 /// parameter and a value after an escaped backslash pair still are. A variable named as a regex or pattern holds one
 /// on purpose and is not reported.
