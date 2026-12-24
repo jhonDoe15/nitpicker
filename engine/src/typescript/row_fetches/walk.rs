@@ -1,13 +1,16 @@
 //! A component or hook read statement by statement: what its names hold, and what makes it fetch for a row.
 use super::fetch::{is_query_hook, requested, sent_by_project};
 use super::find::{Body, Callable, Module, resolve};
+use super::render::{few, written};
 use super::value::{Bound, Env, Value, bound, eval, is_hook_name, key_name};
 use oxc_ast::ast::{Argument, BindingPattern, CallExpression, Expression, Statement, VariableDeclarator};
 use std::collections::HashMap;
 
 const MAX_STACK: usize = 8;
+const MAX_VISITS: usize = 3000;
 
 /// The fetch a row leads to, and the element of the list's file that leads there.
+#[derive(Clone)]
 pub struct Hit {
     pub path: String,
     pub hook: String,
@@ -27,6 +30,16 @@ pub struct Site {
 #[derive(Default)]
 pub struct Walk {
     pub sites: Vec<Site>,
+    /// The file under check, the only one whose lists are reported.
+    pub root: String,
+    /// Some file on the way fills the query cache or batches lookups.
+    pub batched: bool,
+    /// Too many components were read to say anything about the file.
+    pub exhausted: bool,
+    visits: usize,
+    /// How often a walk was cut short by the depth limit or by a component inside itself.
+    cuts: usize,
+    known: HashMap<String, (Option<Hit>, bool)>,
     stack: Vec<(String, String)>,
 }
 
@@ -96,6 +109,10 @@ pub fn bind_parameters(env: &mut Env, callable: Callable, given: &[Bound]) {
 }
 
 impl Walk {
+    pub fn of(root: &str) -> Self {
+        Walk { root: root.to_string(), ..Walk::default() }
+    }
+
     pub fn body(&mut self, frame: &mut Frame, body: Body) {
         match body {
             Body::Block(block) => self.statements(frame, &block.statements),
@@ -131,7 +148,18 @@ impl Walk {
                 if let Some(alternate) = &branch.alternate {
                     self.statement(frame, alternate);
                 }
-                frame.guarded = before || frame.row && outside && returns(&branch.consequent);
+                let leaves = returns(&branch.consequent) || branch.alternate.as_ref().is_some_and(returns);
+                frame.guarded = before || frame.row && outside && leaves;
+            }
+            Statement::SwitchStatement(choice) => {
+                let outside = eval(&frame.env, &choice.discriminant).other;
+                let before = frame.guarded;
+                frame.guarded = before || frame.row && outside;
+                for case in &choice.cases {
+                    self.statements(frame, &case.consequent);
+                }
+                let leaves = choice.cases.iter().any(|case| case.consequent.iter().any(returns));
+                frame.guarded = before || frame.row && outside && leaves;
             }
             _ => {}
         }
@@ -144,12 +172,24 @@ impl Walk {
                 Some(fetches) => Bound::One(if fetches { Value::data() } else { Value::other() }),
                 None => {
                     self.expression(frame, init);
-                    Bound::One(memoized(&frame.env, call).unwrap_or_else(|| eval(&frame.env, init)))
+                    let mut value = memoized(&frame.env, call).unwrap_or_else(|| eval(&frame.env, init));
+                    value.short = few(frame.module, init);
+                    Bound::One(value)
                 }
             },
+            Expression::ArrayExpression(array) if written(array) => {
+                self.expression(frame, init);
+                Bound::One(Value::default())
+            }
             _ => {
                 self.expression(frame, init);
-                bound(&frame.env, init)
+                match bound(&frame.env, init) {
+                    Bound::One(mut value) => {
+                        value.short = value.short || few(frame.module, init);
+                        Bound::One(value)
+                    }
+                    record => record,
+                }
             }
         };
         bind(&mut frame.env, &declarator.id, bound);
@@ -190,11 +230,23 @@ impl Walk {
     /// queries at all.
     pub fn function(&mut self, module: Module, name: &str, given: &[Bound], row: bool) -> (Option<Hit>, bool) {
         let mut answer = (None, false);
-        resolve(module, name, &mut |found, callable| {
+        let batched = resolve(module, name, &mut |found, callable| {
             let key = (found.path.to_string(), name.to_string());
-            if self.stack.len() >= MAX_STACK || self.stack.contains(&key) {
+            let asked = format!("{key:?}{row}{given:?}");
+            if let Some(known) = self.known.get(&asked) {
+                answer = known.clone();
                 return;
             }
+            if self.stack.len() >= MAX_STACK || self.stack.contains(&key) {
+                self.cuts += 1;
+                return;
+            }
+            self.visits += 1;
+            if self.visits > MAX_VISITS {
+                self.exhausted = true;
+                return;
+            }
+            let cuts = self.cuts;
             self.stack.push(key);
             let mut env = HashMap::new();
             bind_parameters(&mut env, callable, given);
@@ -203,7 +255,11 @@ impl Walk {
             self.stack.pop();
             let data = inner.env.values().any(|bound| bound.value().data);
             answer = (inner.hit, data);
+            if cuts == self.cuts {
+                self.known.insert(asked, answer.clone());
+            }
         });
+        self.batched = self.batched || batched;
         answer
     }
 }
@@ -226,5 +282,8 @@ fn memoized(env: &Env, call: &CallExpression) -> Option<Value> {
         return None;
     }
     let Expression::ArrowFunctionExpression(arrow) = call.arguments.first()?.as_expression()? else { return None };
-    Some(arrow.get_expression().map_or_else(Value::other, |expression| eval(env, expression)))
+    Some(arrow.get_expression().map_or_else(Value::other, |expression| match expression.get_inner_expression() {
+        Expression::ArrayExpression(array) if written(array) => Value::default(),
+        other => eval(env, other),
+    }))
 }

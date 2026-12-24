@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { EngineHooks } from '../../../../../../shared/engine/engine-run.mts';
+import type { EngineHooks } from '../engine-run.mts';
 import { listItemFetchFindings } from './list-item-fetches.mts';
 
 const REQUEST = {
@@ -26,7 +26,19 @@ const ROW = { rule: 'list-item-fetch', file: 'src/list.tsx', line: 6, message: '
 describe('listItemFetchFindings', () => {
   it('reports each row the engine names', () => {
     const found = listItemFetchFindings(REQUEST, answering({ findings: [ROW] }));
-    expect(found).toMatchObject([{ path: 'src/list.tsx', location: { line: 6 } }]);
+    expect(found).toEqual([
+      {
+        tool: 'structure',
+        rule: 'list-item-fetch',
+        classification: 'descriptive',
+        identity: 'list-item-fetch:4a71f62e12c08129e9e30b9c',
+        path: 'src/list.tsx',
+        location: { line: 6 },
+        message:
+          'rows fetch If this is intended, add {"rule":"list-item-fetch","paths":["src/list.tsx"],' +
+          '"reason":"..."} to "exceptions" in nitpicker.config.json.',
+      },
+    ]);
   });
 
   it('keeps an excepted file quiet', () => {

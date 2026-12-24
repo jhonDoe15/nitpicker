@@ -186,3 +186,161 @@ fn test_files_are_not_read() {
     let moved = [("list.tsx", "export {};\n"), ("list.test.tsx", LIST)];
     assert_eq!(reported("tests", &moved), []);
 }
+
+fn row(body: &str) -> String {
+    ROW.replace("  return <li><Customer id={order.customerId} /></li>;", body)
+}
+
+const ELEMENT: &str = "<Customer id={order.customerId} />";
+
+#[test]
+fn a_list_inside_a_hook_of_another_file_is_not_placed_in_this_one() {
+    let hooks = "import { OrderRow } from './row';
+export function useRows(orders) {
+  return orders.map((order) => <OrderRow key={order.id} order={order} />);
+}
+";
+    let list = "import { useRows } from './rows';
+export const OrderList = ({ orders }) => <ul>{useRows(orders)}</ul>;
+";
+    let found = reported("hook-list", &[("rows.tsx", hooks), ("list.tsx", list)]);
+    assert_eq!(found, [("rows.tsx".to_string(), 3)]);
+}
+
+#[test]
+fn a_query_that_is_off_for_every_row_is_left_alone() {
+    let off = customer(&ASKS.replace("(id) });", "(id), enabled: false });"));
+    silent("enabled-false", "customer.tsx", &off);
+    let by_default = customer(&ASKS.replace("(id) });", "(id), enabled: live });"))
+        .replace("{ id }", "{ id, live = false }");
+    silent("enabled-default", "customer.tsx", &by_default);
+    let spread = customer(&ASKS.replace("(id) });", "(id), ...options });"))
+        .replace("  useQuery", "  const options = useSettings();\n  useQuery");
+    silent("spread", "customer.tsx", &spread);
+    let built = API.replace("queryFn: () => getCustomer(id) });", "queryFn: () => getCustomer(id), enabled: false });");
+    silent("builder", "api.ts", &built);
+    let keyed = customer("  useSWR(`/api/customers/${id}`, null);\n  return null;")
+        .replace("import { useQuery } from '@tanstack/react-query';", "import useSWR from 'swr';");
+    silent("null-fetcher", "customer.tsx", &keyed);
+}
+
+#[test]
+fn a_cut_or_written_list_kept_in_a_name_is_left_alone() {
+    let cut = LIST.replace("  return <ul>{orders.map", "  const top = orders.slice(0, 3);\n  return <ul>{top.map");
+    silent("cut-name", "list.tsx", &cut);
+    let tabs = "import { OrderRow } from './row';
+export function OrderList({ t }) {
+  const tabs = [{ id: 'open', label: t('open') }];
+  return tabs.map((tab) => <OrderRow key={tab.id} order={tab} />);
+}
+";
+    silent("written-local", "list.tsx", tabs);
+}
+
+#[test]
+fn a_hook_that_fills_the_cache_keeps_its_list_quiet() {
+    let data = "import { useQuery, useQueryClient } from '@tanstack/react-query';
+export function useOrders() {
+  const client = useQueryClient();
+  return useQuery({ queryKey: ['orders'], queryFn: async () => {
+    const orders = await fetch('/api/orders').then((r) => r.json());
+    orders.forEach((o) => client.setQueryData(['customer', o.customerId], o.customer));
+    return orders;
+  } });
+}
+";
+    let list = "import { useOrders } from './data';
+import { OrderRow } from './row';
+export function OrderList() {
+  const { data: orders = [] } = useOrders();
+  return <ul>{orders.map((order) => <OrderRow key={order.id} order={order} />)}</ul>;
+}
+";
+    assert_eq!(reported("seeded-hook", &[("data.ts", data), ("list.tsx", list)]), []);
+}
+
+#[test]
+fn a_server_of_others_named_by_a_constant_is_left_alone() {
+    let local = API.replace("fetch(`/api/customers/${id}`)", "fetch(`${BASE}/customers/${id}`)");
+    let local = format!("const BASE = 'https://api.example.com';\n{local}");
+    silent("local-base", "api.ts", &local);
+    let imported = local.replace("const BASE = 'https://api.example.com';", "import { BASE } from './base';");
+    let base = "export const BASE = 'https://api.example.com';\n";
+    assert_eq!(reported("imported-base", &[("api.ts", &imported), ("base.ts", base)]), []);
+}
+
+#[test]
+fn a_slash_that_asks_for_nothing_is_no_evidence() {
+    let local = customer(
+        "  useQuery({ queryKey: ['digest', id], queryFn: () => digest(id.split('/')[0]),
+    onError: () => router.push('/login') });\n  return null;",
+    );
+    silent("slashes", "customer.tsx", &local);
+}
+
+#[test]
+fn a_wrapper_or_guard_that_may_show_nothing_is_left_alone() {
+    let item = format!("<li>{ELEMENT}</li>");
+    for name in ["Tabs.Panel", "Transition", "SelectContent", "Activity"] {
+        let wrapped = ROW.replace(&item, &format!("<{name}>{ELEMENT}</{name}>"));
+        silent("wrapper", "row.tsx", &wrapped);
+    }
+    let either = row(&format!("  const [open] = useState(false);\n  return <li>{{!open || {ELEMENT}}}</li>;"));
+    silent("either", "row.tsx", &either);
+    let switched = row(&format!(
+        "  const [mode] = useState('a');\n  switch (mode) {{ case 'a': return null; }}\n  return <li>{ELEMENT}</li>;"
+    ));
+    silent("switch", "row.tsx", &switched);
+    let other = row(&format!(
+        "  const [open] = useState(false);
+  if (open) {{ track(); }} else {{ return null; }}\n  return <li>{ELEMENT}</li>;"
+    ));
+    silent("else", "row.tsx", &other);
+    let holder = "export function Holder({ children, ...rest }) {
+  const [open] = useState(false);
+  return <div {...rest}>{open && children}</div>;
+}
+";
+    let inside = ROW.replace(&item, &format!("<Holder>{ELEMENT}</Holder>"));
+    let held = format!("import {{ Holder }} from './holder';\n{inside}");
+    assert_eq!(reported("holder", &[("holder.tsx", holder), ("row.tsx", &held)]), []);
+}
+
+#[test]
+fn names_that_only_contain_a_wrapper_word_are_reported() {
+    for name in ["OrderDetailRow", "FeatureCard", "Aggregate"] {
+        let wrapped = ROW.replace("<li>", &format!("<{name}>")).replace("</li>", &format!("</{name}>"));
+        assert_eq!(reported("word", &[("row.tsx", &wrapped)]).len(), 1, "{name}");
+    }
+}
+
+#[test]
+fn optional_chains_async_functions_and_default_exports_are_read() {
+    let chained = "import { OrderRow } from './row';
+export default ({ data }) => data?.items.map((order) => <OrderRow key={order.id} order={order} />);
+";
+    assert_eq!(reported("chained", &[("list.tsx", chained)]).len(), 1);
+    let waited = API.replace("(id) => fetch(`", "async (id) => fetch(`");
+    assert_eq!(reported("async", &[("api.ts", &waited)]).len(), 1);
+}
+
+#[test]
+fn the_part_of_the_item_that_tells_rows_apart_is_the_one_followed() {
+    let two = ASKS.replace("'customer', id", "'customer', kind, id");
+    let asks = two.replace("getCustomer(id)", "getCustomer(kind, id)");
+    let keyed = customer(&asks).replace("{ id }", "{ kind, id }");
+    let typed = ROW.replace("id={order.customerId}", "kind={order.type} id={order.customerId}");
+    assert_eq!(reported("two-parts", &[("customer.tsx", &keyed), ("row.tsx", &typed)]).len(), 1);
+}
+
+#[test]
+fn many_components_that_call_each_other_are_read_once() {
+    let chain: String = (0..40)
+        .map(|n| format!("export const C{n} = ({{ id }}) => <p><C{m} id={{id}} /><C{m} id={{id}} /></p>;\n", m = n + 1))
+        .collect();
+    let deep = format!("{chain}export const C40 = ({{ id }}) => <b>{{id}}</b>;\n");
+    let list = "import { C0 } from './deep';
+export const OrderList = ({ orders }) => orders.map((order) => <C0 key={order.id} id={order.id} />);
+";
+    assert_eq!(reported("deep", &[("deep.tsx", &deep), ("list.tsx", list)]), []);
+}

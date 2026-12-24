@@ -93,7 +93,7 @@ pub struct Callable<'b, 'a> {
 }
 
 pub fn function<'b, 'a>(function: &'b Function<'a>) -> Option<Callable<'b, 'a>> {
-    let body = function.body.as_deref().filter(|_| !function.r#async && !function.generator)?;
+    let body = function.body.as_deref().filter(|_| !function.generator)?;
     Some(Callable { params: &function.params, body: Body::Block(body) })
 }
 
@@ -107,7 +107,7 @@ fn value<'b, 'a>(expression: &'b Expression<'a>) -> Option<Declared<'b, 'a>> {
     match expression.get_inner_expression() {
         Expression::Identifier(identifier) => Some(Declared::Alias(identifier.name.as_str())),
         Expression::FunctionExpression(found) => function(found).map(Declared::Function),
-        Expression::ArrowFunctionExpression(arrow) if !arrow.r#async => {
+        Expression::ArrowFunctionExpression(arrow) => {
             let body = match arrow.get_expression() {
                 Some(expression) => Body::Expression(expression),
                 None => Body::Block(arrow.get_function_body()?),
@@ -175,6 +175,7 @@ type Seen = Vec<(String, String)>;
 struct Search<'v, 'w> {
     visit: &'w mut Visit<'v>,
     seen: Seen,
+    batched: bool,
 }
 
 impl Search<'_, '_> {
@@ -217,6 +218,7 @@ impl Search<'_, '_> {
     }
 
     fn exported(&mut self, module: Module, name: &str, depth: usize) {
+        self.batched = self.batched || module.batches();
         if depth > MAX_DEPTH || module.batches() {
             return;
         }
@@ -258,7 +260,17 @@ impl Search<'_, '_> {
     }
 }
 
-/// Visits the function `name` stands for in `module`, when a project file declares one.
-pub fn resolve(module: Module, name: &str, visit: &mut Visit) {
-    Search { visit, seen: Vec::new() }.local(module, name, 0);
+/// Visits the function `name` stands for in `module`, when a project file declares one. Says whether the way there
+/// passed a file that fills the query cache or batches lookups.
+pub fn resolve(module: Module, name: &str, visit: &mut Visit) -> bool {
+    let mut search = Search { visit, seen: Vec::new(), batched: false };
+    search.local(module, name, 0);
+    search.batched
+}
+
+/// Visits the function a module exports by default, named or not.
+pub fn default_function(module: Module, visit: &mut Visit) {
+    if let Some(found) = default_value(module) {
+        Search { visit, seen: Vec::new(), batched: false }.found(module, found, 0);
+    }
 }

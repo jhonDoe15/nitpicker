@@ -3,26 +3,44 @@ use super::value::{Bound, Env, Value, eval};
 use super::walk::{Frame, Hit, Site, Walk, bind_parameters};
 use super::find::{Body, Callable, Module, resolve};
 use oxc_ast::ast::{
-    Argument, CallExpression, Expression, JSXAttributeItem, JSXAttributeValue, JSXChild, JSXElement, JSXElementName,
-    JSXExpressionContainer, LogicalOperator,
+    Argument, ArrayExpression, ArrayExpressionElement, CallExpression, ChainElement, Expression, JSXAttributeItem,
+    JSXAttributeValue, JSXChild, JSXElement, JSXElementName, JSXExpressionContainer, LogicalOperator,
 };
 use oxc_span::GetSpan;
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
 const LISTS: [&str; 2] = ["map", "flatMap"];
 /// A list cut to this many entries or fewer is not worth a bulk request.
 const FEW: f64 = 5.0;
 /// Words in the names of wrappers that may not render what they are given until later.
-const DEFERRED: [&str; 27] = [
-    "modal", "dialog", "drawer", "popover", "tooltip", "hover", "dropdown", "menu", "collaps", "accordion", "tabs",
-    "tabpanel", "tabcontent", "lazy", "expand", "disclosure", "sheet", "overlay", "popup", "popper", "detail", "when",
-    "gate", "guard", "feature", "access", "permission",
+const DEFERRED: [&str; 29] = [
+    "modal", "dialog", "drawer", "popover", "tooltip", "hover", "dropdown", "menu", "collapse", "collapsible",
+    "collapsed", "accordion", "tab", "tabs", "lazy", "expand", "expandable", "disclosure", "sheet", "overlay", "popup",
+    "popper", "when", "gate", "guard", "select", "transition",
+    "activity", "if",
 ];
-const PASSED_ON: [&str; 3] = ["{children}", "{props.children}", "{..."];
+/// Words that hide what they wrap only when they name the wrapper itself, as `Feature` does and `FeatureCard` not.
+const DEFERRED_LAST: [&str; 5] = ["details", "detail", "feature", "access", "permission"];
+const PASSED_ON: [&str; 2] = ["{children}", "{props.children}"];
+
+fn words(name: &str) -> Vec<String> {
+    let mut words = vec![String::new()];
+    for character in name.chars() {
+        if character == '.' || character.is_ascii_uppercase() {
+            words.push(String::new());
+        }
+        if character != '.' && let Some(word) = words.last_mut() {
+            word.push(character.to_ascii_lowercase());
+        }
+    }
+    words.retain(|word| !word.is_empty());
+    words
+}
 
 fn deferred(name: &str) -> bool {
-    let lower = name.to_ascii_lowercase();
-    DEFERRED.iter().any(|word| lower.contains(word)) || lower == "if" || lower == "show" || lower == "switch"
+    let words = words(name);
+    let last = words.last().is_some_and(|word| DEFERRED_LAST.contains(&word.as_str()));
+    last || words.iter().any(|word| DEFERRED.contains(&word.as_str())) || matches!(name, "Show" | "Switch")
 }
 
 fn passes_on(frame: &Frame, name: &str) -> bool {
@@ -33,9 +51,18 @@ fn passes_on(frame: &Frame, name: &str) -> bool {
             Body::Expression(expression) => expression.span(),
         };
         let written = span.source_text(found.text);
-        answer = PASSED_ON.iter().any(|sign| written.contains(sign));
+        answer = if written.contains("children") {
+            PASSED_ON.iter().any(|sign| written.contains(sign))
+        } else {
+            written.contains("{...")
+        };
     });
     answer
+}
+
+/// An array literal is a list written in the code, whatever its entries are worked out from.
+pub fn written(array: &ArrayExpression) -> bool {
+    !array.elements.iter().any(|element| matches!(element, ArrayExpressionElement::SpreadElement(_)))
 }
 
 fn number(module: Module, expression: &Expression) -> Option<f64> {
@@ -46,8 +73,19 @@ fn number(module: Module, expression: &Expression) -> Option<f64> {
     }
 }
 
-fn few(module: Module, list: &Expression) -> bool {
-    let Expression::CallExpression(call) = list.get_inner_expression() else { return false };
+fn chained<'b, 'a>(expression: &'b Expression<'a>) -> Option<&'b CallExpression<'a>> {
+    match expression.get_inner_expression() {
+        Expression::CallExpression(call) => Some(call),
+        Expression::ChainExpression(chain) => match &chain.expression {
+            ChainElement::CallExpression(call) => Some(call),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+pub fn few(module: Module, list: &Expression) -> bool {
+    let Some(call) = chained(list) else { return false };
     let Expression::StaticMemberExpression(member) = &call.callee else { return false };
     let end = call.arguments.get(1).and_then(Argument::as_expression);
     let short = end.and_then(|end| number(module, end)).is_some_and(|end| end > 0.0 && end <= FEW);
@@ -60,6 +98,11 @@ impl Walk {
             Expression::JSXElement(element) => self.element(frame, element),
             Expression::JSXFragment(fragment) => self.children(frame, &fragment.children),
             Expression::CallExpression(call) => self.call(frame, call),
+            Expression::ChainExpression(chain) => {
+                if let ChainElement::CallExpression(call) = &chain.expression {
+                    self.call(frame, call);
+                }
+            }
             Expression::ConditionalExpression(choice) => {
                 if !(frame.row && eval(&frame.env, &choice.test).other) {
                     self.expression(frame, &choice.consequent);
@@ -67,9 +110,11 @@ impl Walk {
                 }
             }
             Expression::LogicalExpression(logical) => {
-                let outside = logical.operator == LogicalOperator::And && eval(&frame.env, &logical.left).other;
-                if !(frame.row && outside) {
+                let outside = eval(&frame.env, &logical.left).other;
+                if !(frame.row && outside && logical.operator == LogicalOperator::And) {
                     self.expression(frame, &logical.left);
+                }
+                if !(frame.row && outside) {
                     self.expression(frame, &logical.right);
                 }
             }
@@ -114,7 +159,9 @@ impl Walk {
     /// One row of the list: the callback read with its first parameter holding an entry.
     fn list(&mut self, frame: &mut Frame, list: &Expression, callback: Callable) {
         let value = eval(&frame.env, list);
-        if few(frame.module, list) || !(frame.row || value.other || value.data || value.item.is_some()) {
+        let inline = matches!(list.get_inner_expression(), Expression::ArrayExpression(array) if written(array));
+        let runtime = frame.row || value.other || value.data || value.item.is_some();
+        if inline || value.short || few(frame.module, list) || !runtime {
             return;
         }
         let name = list.span().source_text(frame.module.text).to_string();
@@ -132,13 +179,16 @@ impl Walk {
         }
         let mut row = Frame::new(frame.module, frame.owner, env, true);
         self.body(&mut row, callback.body);
+        if frame.module.path != self.root {
+            return;
+        }
         if let Some(hit) = row.hit.filter(|hit| hit.sent && !hit.row.is_empty()) {
             self.sites.push(Site { list: name, hit });
         }
     }
 
     fn attributes(&mut self, frame: &mut Frame, element: &JSXElement) -> Bound {
-        let mut fields = HashMap::new();
+        let mut fields = BTreeMap::new();
         let mut rest = Value::default();
         for attribute in &element.opening_element.attributes {
             match attribute {
@@ -180,7 +230,7 @@ impl Walk {
             JSXElementName::MemberExpression(_) => None,
             _ => return self.children(frame, &element.children),
         };
-        if frame.guarded || deferred(written) {
+        if frame.guarded || !element.children.is_empty() && deferred(written) {
             return;
         }
         if let Some(component) = component {

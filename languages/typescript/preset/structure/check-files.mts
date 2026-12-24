@@ -79,6 +79,8 @@ export const STRUCTURE_CHECK_FILES = [
   'shared/rules/families/tables/repeated-key-tables.mjs',
   'shared/paths/glob.mjs',
   'shared/engine/stated-values/stated-values.mjs',
+  'shared/engine/project-checks/engine-rule-findings.mjs',
+  'shared/engine/project-checks/list-item-fetches.mjs',
   'shared/project-rules/families/stated-rules.mjs',
   'shared/project-rules/families/list-fetch-rules.mjs',
 ];

@@ -1,7 +1,7 @@
 //! What an expression holds of the list item a row was rendered for, and what else it depends on.
 use oxc_ast::ast::{Argument, ArrayExpressionElement, Expression, ObjectPropertyKind};
 use oxc_ast::ast::{ChainElement, LogicalOperator, PropertyKey};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 /// `item` is the path to the item data the value contains; `tests` are the paths a condition in it was worked out
 /// from; `other` says it also depends on something a row does not get from the list, such as state; `data` says it is
@@ -12,6 +12,8 @@ pub struct Value {
     pub tests: Vec<String>,
     pub other: bool,
     pub data: bool,
+    /// A list cut to a few entries.
+    pub short: bool,
 }
 
 impl Value {
@@ -29,7 +31,10 @@ impl Value {
 
     pub fn with(mut self, more: Value) -> Value {
         self.tests.extend(more.tests);
-        self.item = self.item.or(more.item);
+        self.item = match (self.item, more.item) {
+            (Some(known), Some(other)) if !identifies(&known) && identifies(&other) => Some(other),
+            (known, other) => known.or(other),
+        };
         self.other = self.other || more.other;
         self.data = self.data || more.data;
         self
@@ -41,21 +46,17 @@ impl Value {
     }
 }
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub enum Bound {
     One(Value),
-    Record(HashMap<String, Value>, Value),
+    Record(BTreeMap<String, Value>, Value),
 }
 
 impl Bound {
     pub fn value(&self) -> Value {
         match self {
             Bound::One(value) => value.clone(),
-            Bound::Record(fields, rest) => {
-                let mut names: Vec<&String> = fields.keys().collect();
-                names.sort();
-                names.into_iter().fold(rest.clone(), |all, name| all.with(fields[name].clone()))
-            }
+            Bound::Record(fields, rest) => fields.values().fold(rest.clone(), |all, field| all.with(field.clone())),
         }
     }
 
@@ -73,6 +74,18 @@ fn member_of(mut value: Value, name: &str) -> Value {
         path.push_str(name);
     }
     value
+}
+
+const IDENTIFIERS: [&str; 10] = ["Id", "Ids", "Uuid", "Slug", "Key", "Name", "Sha", "Email", "Url", "Handle"];
+
+/// Whether the field the data came from tells rows apart, unlike a kind or a status that many rows share.
+pub fn identifies(path: &str) -> bool {
+    let Some((_, field)) = path.rsplit_once('.') else { return true };
+    let lower = field.to_ascii_lowercase();
+    IDENTIFIERS.iter().any(|ending| {
+        let whole = ending.to_ascii_lowercase();
+        lower == whole || field.ends_with(ending) || field.ends_with(&format!("_{whole}"))
+    })
 }
 
 /// Names bound in a function; a name not bound here belongs to the module or the platform and never changes by row.
@@ -144,7 +157,7 @@ pub fn bound(env: &Env, expression: &Expression) -> Bound {
         Expression::ObjectExpression(found) => found,
         other => return Bound::One(eval(env, other)),
     };
-    let mut fields = HashMap::new();
+    let mut fields = BTreeMap::new();
     let mut rest = Value::default();
     for property in &found.properties {
         match property {

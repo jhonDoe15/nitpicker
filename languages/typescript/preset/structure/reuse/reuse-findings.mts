@@ -8,7 +8,7 @@ import { projectPathOf } from './reuse-paths.mts';
 import { typescriptFeatureLayout } from '../../coupling/feature-layout.mts';
 import { iconAssetFindings } from './rules/icon-assets.mts';
 import { redefinedLibraryComponentFindings } from './rules/library-components.mts';
-import { listItemFetchFindings } from './rules/list-item-fetches.mts';
+import { listItemFetchFindings } from '../../../../../shared/engine/project-checks/list-item-fetches.mts';
 import { statedValueFindings } from '../../../../../shared/engine/stated-values/stated-values.mts';
 import {
   exceptionMatcher,
