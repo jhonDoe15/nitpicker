@@ -418,6 +418,16 @@ counts code of another workspace package.
   network, and the test passes or fails with that service. `'error'`, a function, options built
   elsewhere, a server or setup that listens for `request:unhandled` or handles `http.all('*')`, and a
   file that imports `supertest` (its own requests would fail) pass.
+- `nitpicker/no-inherited-git-environment`: in test code (a `test`, `tests`, `test-support`, `testing`,
+  `__tests__` or `e2e` folder, or a `.test.`, `.spec.` or `.e2e.` file), `git` does not change a repository in another
+  folder (`cwd`, `-C`, `cd` or `git init <path>`) with the caller's environment. Under a git hook `GIT_DIR` and
+  `GIT_INDEX_FILE` are set, and git then ignores the folder and writes to the real repository: a fixture's `git init`,
+  `git config` and `git commit` land there. Reported for `spawn`, `exec`, `execFile` and execa calls whose subcommand
+  writes, and for a subcommand held in a variable where the file makes a temporary folder. Passing: reading commands,
+  dry runs and `clone`, a file that handles the `GIT_` variables, options the file does not spell out, and a Node
+  `env` that does not spread `process.env` (execa adds it unless `extendEnv: false`). Not seen: tagged templates
+  (``$`git init` ``), a command line built with `+`, and a scrub in a separate setup file (pass the cleaned `env` at
+  the call, or switch the rule off for those tests).
 - `nitpicker/no-fixed-port-in-tests`: a test, hook or `describe` body does not start a server on a fixed
   port: `listen(<port>)` or `listen({ port: <port> })` on any server, and `new WebSocketServer({ port })`
   (`WebSocket.Server` too), with a port from 1 to 65535 written in the file (a literal or a same-file

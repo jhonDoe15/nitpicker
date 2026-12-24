@@ -1,4 +1,4 @@
-import { directoryOf } from '../typed/go-readers.mts';
+import { directoryOf } from './go-packages.mts';
 import type { GoFacts, GoPackages, InspectReport } from '../go-types.mts';
 
 function publishedLookup(packages: GoPackages) {

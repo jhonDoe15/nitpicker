@@ -1,6 +1,7 @@
 type RuleLoaders = Readonly<Record<string, () => Promise<{ readonly rule: unknown }>>>;
 
 export const partLoaders: RuleLoaders = {
+  'no-lazy-relation-in-loop': () => import('../../rules/effects/no-lazy-relation-in-loop.mts'),
   'no-listen-on-all-interfaces': () =>
     import('../../rules/listeners/no-listen-on-all-interfaces.mts'),
   'no-listing-order-in-assertions': () =>
@@ -156,5 +157,4 @@ export const partLoaders: RuleLoaders = {
     import('../../rules/text-truncation/no-surrogate-splitting-cut.mts'),
   'no-swapped-arguments': () => import('../../rules/arguments/no-swapped-arguments.mts'),
   'no-switched-off-tests': () => import('../../test-assertions/no-switched-off-tests.mts'),
-  'no-sync-node-api-in-async': () => import('../../rules/async/no-sync-node-api-in-async.mts'),
 };

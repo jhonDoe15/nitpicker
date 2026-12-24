@@ -2,9 +2,8 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { formatFindings } from '../typed/go-run-readers.mts';
+import { formatFindings, unformattedFiles } from './go-format.mts';
 import { createGoContext } from '../go-steps.mts';
-import { unformattedFiles } from './go-format.mts';
 
 const roots: string[] = [];
 

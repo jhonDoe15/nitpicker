@@ -57,6 +57,7 @@ pub const RULES: &[(&str, Rule)] = &[
     ("no-cleanup-skipped-on-failure", fresh!(cleanup::skipped_on_failure::check)),
     ("no-growing-process-arguments", fresh!(processes::arguments::no_growing_process_arguments::check)),
     ("no-head-cut-error-output", fresh!(processes::messages::no_head_cut_error_output::check)),
+    ("no-inherited-git-environment", fresh!(processes::repository::no_inherited_git_environment::check)),
     ("no-overflowing-backoff", fresh!(backoff::no_overflowing_backoff::check)),
     ("no-parse-held-across-project-read", fresh!(memory_peaks::no_parse_held_across_project_read::check)),
     ("no-per-call-debounce", fresh!(debounce::per_call::check)),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fieldOf } from '../../../../shared/values/readers.mts';
-import { parseCoverProfile } from '../typed/go-readers.mts';
+import { parseCoverProfile } from './coverage-profile.mts';
 import { goBranchFindings } from './go-branch-coverage.mts';
 import { goCrapFindings } from './go-crap.mts';
 import type { FindingRow, Position } from '../go-types.mts';

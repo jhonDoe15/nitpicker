@@ -2,10 +2,9 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { lint } from './go-lint.mts';
+import { lint, lintFindings } from './go-lint.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 import { createGoContext } from '../go-steps.mts';
-import { lintFindings } from '../typed/go-run-readers.mts';
 
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-go-lint-'));
 const projectRoot = path.join(root, 'project');

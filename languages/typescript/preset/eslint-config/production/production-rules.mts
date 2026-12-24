@@ -97,6 +97,7 @@ export const productionGuardEntries: Record<string, Linter.RuleEntry> = {
   'nitpicker/require-process-timeout': 'error',
   'nitpicker/no-unguarded-option-list': 'error',
   'nitpicker/no-growing-process-arguments': 'error',
+  'nitpicker/no-inherited-git-environment': 'error',
   'nitpicker/no-wrapper-only-timeout': 'error',
   'nitpicker/no-head-cut-error-output': 'error',
   'nitpicker/require-compiler-file-name': 'error',
