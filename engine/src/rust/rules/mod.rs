@@ -33,7 +33,7 @@ use crate::engine::FileRule;
 
 /// Every built-in Rust rule.
 pub fn all() -> Vec<Box<dyn FileRule>> {
-    vec![
+    let mut rules: Vec<Box<dyn FileRule>> = vec![
         Box::new(text::byte_slice::UncheckedByteSlice),
         Box::new(text::pools::SkippedPoolSettings),
         Box::new(text::pools::IgnoredGlobalInit),
@@ -67,10 +67,11 @@ pub fn all() -> Vec<Box<dyn FileRule>> {
         Box::new(tokio::unflushed::UnflushedAsyncWriter),
         Box::new(tokio::select::CancelUnsafeSelect::default()),
         Box::new(unused::UnusedPublicItem::default()),
-        Box::new(locks::LockTakenTwice::default()),
         Box::new(files::UnbufferedFileIo::default()),
         Box::new(clients::HttpClientPerCall::default()),
-    ]
+    ];
+    rules.extend(locks::rules());
+    rules
 }
 
 /// The ids of the built-in rules.

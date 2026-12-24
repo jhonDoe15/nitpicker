@@ -7,5 +7,23 @@
     "otherwise": "5 and 7 load each collection in its own query",
     "source": "loadStrategy in utils/Configuration.js of 5.9.8, 6.6.21 and 7.2.16; the find run on 6.6.21 and 7.2.16",
     "rules": ["eslint/nitpicker/no-multiple-collection-joins"]
+  },
+  "jdk/default-charset-varies": {
+    "ecosystem": "jdk",
+    "library": "java",
+    "versions": "<18.0.0",
+    "behaviour": "the default charset follows the locale and the settings of the JVM",
+    "otherwise": "from 18 it is always UTF-8, unless the JVM is started with another -Dfile.encoding",
+    "source": "JEP 400; Charset.defaultCharset() on JDK 21 with LC_ALL=POSIX prints UTF-8",
+    "rules": ["errorprone/DefaultCharset", "spotbugs/DM_DEFAULT_ENCODING"]
+  },
+  "torch/load-unpickles-by-default": {
+    "ecosystem": "pypi",
+    "library": "torch",
+    "versions": "<2.6.0",
+    "behaviour": "torch.load without weights_only, or with None, unpickles any object in the file",
+    "otherwise": "from 2.6 it loads weights only, unless a pickle_module is passed",
+    "source": "load in torch/serialization.py of 1.13.1, 2.5.1, 2.6.0 and 2.9.1",
+    "rules": ["python-rules/unsafe-deserialization"]
   }
 }

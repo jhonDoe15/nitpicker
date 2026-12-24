@@ -1723,7 +1723,9 @@ row.status = next; return repo.save(row);`). A retry that does not name the conf
   joins by default in MikroORM 6 only. In every other version, or when the installed version cannot
   be read, it reports a find only when the find sets `strategy: 'joined'` or the project's
   `mikro-orm.config` file sets `loadStrategy: 'joined'`. Any other strategy set there, also one that
-  cannot be read, is left alone. Relations come from the declared entity types:
+  cannot be read, is left alone. The MongoDB driver never joins, so a project whose nearest
+  `package.json` with a MikroORM driver lists only `@mikro-orm/mongodb` is not reported; next to an
+  SQL driver the find or the config has to ask for `joined`. Relations come from the declared entity types:
   an array, a MikroORM `Collection` or `LoadedCollection` is to-many, and `Ref`, `Reference` and
   `Promise` are unwrapped. A chain along one collection (`'lines'` and `'lines.parts'`), a
   collection next to to-one relations, TypeORM `relationLoadStrategy: 'query'`, a Sequelize

@@ -1902,12 +1902,15 @@ Python: `asyncio.wait(..., timeout=...)` or `return_when=FIRST_COMPLETED` whose 
 cancelled, awaited or handed on (directly or through the awaited collection), and
 `asyncio.wait_for(asyncio.shield(task), ...)` with nothing cancelling or awaiting the task afterwards;
 `asyncio.wait_for`, `asyncio.timeout`, task groups and Trio and AnyIO scopes cancel and are allowed.
-Java: `Future.get(timeout, unit)` whose `TimeoutException` handler neither rethrows nor hands the
-future on while the method never calls `cancel(true)` on it, `shutdownNow()` on its executor or
-`interrupt()` on its thread (`shutdown()` and `cancel(false)` let it finish), and `get`, `orTimeout`
-or `completeOnTimeout` on a `CompletableFuture` that `supplyAsync` or `runAsync` started, which no
-cancel interrupts (two PMD rules, one per message, printed under the one id). Kotlin: the same forms,
-plus `withTimeout { deferred.await() }` (or `awaitAll`) on a `Deferred` another scope started that the
+Java: `Future.get(timeout, unit)` on a future that the file shows to come from a task (`submit`,
+`schedule`, a `FutureTask`), whose `TimeoutException` handler does not rethrow and whose method
+hands the future to nobody and does not wait for it again, while nothing calls `cancel(true)` on it,
+ends its executor (`shutdownNow()`, `close()`, `awaitTermination`) or calls `interrupt()` on its
+thread (`shutdown()` and `cancel(false)` let it finish), and `get`, `orTimeout` or
+`completeOnTimeout` on a `CompletableFuture` that `supplyAsync` or `runAsync` started, which no
+cancel interrupts (two PMD rules, one per message, printed under the one id). Kotlin: the same forms
+on a future started in the same function, without `FutureTask`, a second wait or `close()`, plus
+`withTimeout { deferred.await() }` (or `awaitAll`) on a `Deferred` another scope started that the
 timeout path does not cancel. The precision limits are in
 [TypeScript](../docs/typescript-strict-preset.md), [Python](../docs/python-preset.md),
 [Java](../docs/java-preset.md) and [Kotlin](../docs/kotlin-preset.md).

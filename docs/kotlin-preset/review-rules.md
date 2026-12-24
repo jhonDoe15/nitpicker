@@ -177,35 +177,37 @@ Limits, all chosen to flag less rather than guess:
   stereotype (`@Component`, `@Service`, `@Repository`, `@Controller`, `@RestController`, `@ControllerAdvice`,
   `@RestControllerAdvice`, `@Configuration`, `@SpringBootApplication`, `@AutoConfiguration`,
   `@TestConfiguration`), resolved through the imports or written fully qualified, as in the Spring rules.
-- Timeouts (`pmd/timeout-abandons-operation`, main sources only, the Kotlin form of the rule every preset
-  has under that name; the facts come from `kotlin-psi/timeouts/`): `withTimeout` and `withTimeoutOrNull`
-  cancel the coroutines they start, so they pass. Three forms are reported, with the Java rule's
-  semantics. `x.get(timeout, unit)` inside a `try` that catches `TimeoutException`, when the second
-  argument is a `TimeUnit` constant (`TimeUnit.SECONDS`, or `SECONDS` imported from
-  `java.util.concurrent.TimeUnit`, also under an alias or a star import; the facts carry no types, so
-  the catch and the unit identify `Future.get`, and `cache.get("key", "fallback")` is not read as one),
-  when a timeout handler neither throws (a `throw` inside a lambda or a local function does not count)
-  nor passes `x` to a call other than a log or print call, and the function never stops the work:
-  `cancel(...)` on `x` unless its argument is `false`, `shutdownNow()` on the executor `x` comes from
-  (`val x = pool.submit(...)`, or a call that receives `x`), or `interrupt()` on a local
-  `val t = Thread(x)`; for an `x` of unknown origin (a parameter or a property) `shutdownNow()` or
-  `interrupt()` on any named receiver counts. `shutdown()` and `Thread.currentThread().interrupt()`
-  never count. A `get` on a future that `CompletableFuture.supplyAsync(...)` or `runAsync(...)`
-  started is reported whatever the handler cancels, as is `orTimeout` or `completeOnTimeout` on a
-  chain that starts there, directly or through a local `val`, because cancelling or completing a
-  `CompletableFuture` never interrupts its task; only a rethrow, a hand-off or `shutdownNow()` on the
-  executor passed to `supplyAsync` lets that `get` pass. And a `withTimeout`/`withTimeoutOrNull` block
-  (imported from `kotlinx.coroutines`, also under an alias or a star import) whose lambda calls
-  `await()` or `join()` on a local `val`, or `awaitAll`/`joinAll` with it (`awaitAll(a, b)`,
-  `listOf(a, b).awaitAll()`), that `<scope>.async` or `<scope>.launch` started before the block with
-  an explicit receiver (`GlobalScope`, a stored `CoroutineScope`), when neither the value nor that
-  scope is cancelled (`cancel`, `cancelAndJoin`, `cancelChildren`, also through
-  `scope.coroutineContext.cancelChildren()`) anywhere in the function. An `async` without a receiver
-  is a child of the enclosing `coroutineScope` and is cancelled with it, a `Deferred` from a
-  parameter, a property or a function result has an unknown owner, and neither is reported. The
-  identity is `<owner>.<function>:<form>:<name>` (the enclosing class and function, the form, and the
-  waited variable or the call it is chained on), so it holds no source text and an edit elsewhere
-  does not renumber it.
+- Timeouts (`pmd/timeout-abandons-operation`, main sources only, the Kotlin form of the rule every
+  preset has under that name; the facts come from `kotlin-psi/timeouts/`): `withTimeout` and
+  `withTimeoutOrNull` cancel the coroutines they start, so they pass. Three forms are reported.
+  `x.get(timeout, unit)` inside a `try` that catches `TimeoutException`, when the second argument is a
+  `TimeUnit` constant (`TimeUnit.SECONDS`, or `SECONDS` imported from `java.util.concurrent.TimeUnit`,
+  also under an alias or a star import; the facts carry no types, so the catch and the unit identify
+  `Future.get`, and `cache.get("key", "fallback")` is not read as one), when a timeout handler neither
+  throws (a `throw` inside a lambda or a local function does not count) nor passes `x` to a call other
+  than a log or print call, and the function never stops the work: `cancel(...)` on `x` unless its
+  argument is `false`, `shutdownNow()` on the executor `x` comes from (`val x = pool.submit(...)`, or a
+  call that receives `x`), or `interrupt()` on a local `val t = Thread(x)`. An `x` that does not show a
+  task (`submit`, `schedule`, `supplyAsync` or `runAsync`, in place or through a local `val`), such as
+  a parameter or a property, passes. `shutdown()` and `Thread.currentThread().interrupt()` never count.
+  Unlike the Java rule, it reads only a future started in the function that waits (no property, list or
+  caller), and it does not see a second wait for the same future, `close()` or `awaitTermination`, a
+  hand-off outside the handler, or `shutdownNow()` after `orTimeout`, so it reports those. A `get` on a
+  future that `CompletableFuture.supplyAsync(...)` or `runAsync(...)` started is reported whatever the
+  handler cancels, as is `orTimeout` or `completeOnTimeout` on a chain that starts there, directly or
+  through a local `val`, because cancelling or completing a `CompletableFuture` never interrupts its
+  task; only a rethrow, a hand-off or `shutdownNow()` on the executor passed to `supplyAsync` lets that
+  `get` pass. And a `withTimeout`/`withTimeoutOrNull` block (imported from `kotlinx.coroutines`, also
+  under an alias or a star import) whose lambda calls `await()` or `join()` on a local `val`, or
+  `awaitAll`/`joinAll` with it (`awaitAll(a, b)`, `listOf(a, b).awaitAll()`), that `<scope>.async` or
+  `<scope>.launch` started before the block with an explicit receiver (`GlobalScope`, a stored
+  `CoroutineScope`), when neither the value nor that scope is cancelled (`cancel`, `cancelAndJoin`,
+  `cancelChildren`, also through `scope.coroutineContext.cancelChildren()`) anywhere in the function.
+  An `async` without a receiver is a child of the enclosing `coroutineScope` and is cancelled with it,
+  a `Deferred` from a parameter, a property or a function result has an unknown owner, and neither is
+  reported. The identity is `<owner>.<function>:<form>:<name>` (the enclosing class and function, the
+  form, and the waited variable or the call it is chained on), so it holds no source text and an edit
+  elsewhere does not renumber it.
 - Swallowed cancellation and interrupt: the handler's control flow is followed in the syntax tree, and
   the `finally` of its `try` with it. A path is handled when it reaches a `throw`; a call that never
   returns (`error`, `TODO`, `exitProcess`, `kotlin.test.fail`, JUnit's and AssertJ's `fail`, or a function of

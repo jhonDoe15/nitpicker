@@ -103,13 +103,8 @@ describeRules('unsafe-deserialization', () => {
     ],
     [
       'torch, numpy and ruamel',
-      'import numpy as np\nimport torch\nfrom ruamel.yaml import YAML\n\n\ndef f(path, text):\n    torch.load(path)\n    torch.load(path, weights_only=False)\n    np.load(path, allow_pickle=True)\n    return YAML(typ="unsafe").load(text)\n',
-      [
-        `${LOAD}:7 torch.load`,
-        `${LOAD}:8 torch.load`,
-        `${LOAD}:9 numpy.load`,
-        `${LOAD}:10 ruamel.yaml.YAML`,
-      ],
+      'import numpy as np\nimport torch\nfrom ruamel.yaml import YAML\n\n\ndef f(path, text):\n    torch.load(path, weights_only=False)\n    np.load(path, allow_pickle=True)\n    return YAML(typ="unsafe").load(text)\n',
+      [`${LOAD}:7 torch.load`, `${LOAD}:8 numpy.load`, `${LOAD}:9 ruamel.yaml.YAML`],
     ],
     [
       'the safe forms',

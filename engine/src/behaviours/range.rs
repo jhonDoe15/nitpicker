@@ -1,14 +1,14 @@
 //! Whether a version lies in a range of `>=` and `<` bounds, with `||` between ranges.
 use super::Answer;
 
-type Release = (u64, u64, u64);
+pub type Release = (u64, u64, u64);
 
 fn number(text: &str) -> Option<u64> {
     text.bytes().all(|byte| byte.is_ascii_digit()).then(|| text.parse().ok()).flatten()
 }
 
 /// The three numbers of a full version. A prerelease or build suffix is dropped, so `7.0.0-dev.3` counts as 7.0.0.
-fn release(version: &str) -> Option<Release> {
+pub fn release(version: &str) -> Option<Release> {
     let core = version.split(['-', '+']).next()?;
     let mut parts = core.split('.').map(number);
     let found = (parts.next()??, parts.next()??, parts.next()??);

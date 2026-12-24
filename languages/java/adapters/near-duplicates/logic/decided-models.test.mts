@@ -124,6 +124,12 @@ describe('decided-condition value models on Kotlin', () => {
     expect(decided(text, 'src/main/kotlin/shop/Rules.kt')).toEqual([]);
   });
 
+  it.each(['(::foo)()', '(::random)()'])('reads the call %s as an unknown value', (call) => {
+    const text = ['fun f(): Boolean {', `    return ${call} >= 1`, '}'].join('\n');
+
+    expect(decided(text, 'src/main/kotlin/shop/Rules.kt')).toEqual([]);
+  });
+
   it('knows sizes, isEmpty, index searches and floating-point absolute values', () => {
     const text = [
       'fun f(list: List<String>, s: String, a: IntArray, d: Double): Int {',

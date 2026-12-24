@@ -1,7 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import path from 'node:path';
 import { stringValue } from '../analysis/constant-resolution.mts';
-import { findJoinsByDefault } from './load-strategy.mts';
+import { configuredStrategy, findJoinsByDefault } from './load-strategy.mts';
 import {
   memberName,
   propertyNamed,
@@ -111,9 +111,10 @@ function isUndefined(node: TSESTree.Node): boolean {
 
 function mikroOrmJoins(context: Context, options: MaybeNode, declaredIn: string): boolean {
   const given = propertyNamed(context, options, 'strategy');
+  const directory = path.dirname(context.filename);
   return given === undefined || isUndefined(given)
-    ? findJoinsByDefault(path.dirname(context.filename), declaredIn)
-    : ownStrategyJoins(context, given);
+    ? findJoinsByDefault(directory, declaredIn)
+    : ownStrategyJoins(context, given) && configuredStrategy(directory) !== 'never-joined';
 }
 
 type OrmShape = {

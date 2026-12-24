@@ -26,6 +26,10 @@ const version7 = ormProject({
   'package.json': MANIFEST,
   [CORE]: JSON.stringify({ version: '7.2.16' }),
 });
+const mongo = ormProject({
+  'package.json': JSON.stringify({ dependencies: { '@mikro-orm/mongodb': '^6.0.0' } }),
+  'mikro-orm.config.ts': 'export default { loadStrategy: LoadStrategy.JOINED };',
+});
 const noVersion = ormProject({ 'package.json': MANIFEST, [CORE]: '{}' });
 const joinedConfig = ormProject({
   'package.json': MANIFEST,
@@ -33,7 +37,8 @@ const joinedConfig = ormProject({
   'mikro-orm.config.ts': 'export default { loadStrategy: LoadStrategy.JOINED };',
 });
 afterAll(() => {
-  for (const projectRoot of [root, selectInConfig, version5, version7, noVersion, joinedConfig]) {
+  const versions = [version5, version7, noVersion];
+  for (const projectRoot of [root, selectInConfig, joinedConfig, mongo, ...versions]) {
     rmSync(projectRoot, { recursive: true, force: true });
   }
 });
@@ -293,6 +298,18 @@ typescriptRuleTester({ project: './tsconfig.json', tsconfigRootDir: joinedConfig
         ),
       }),
     ],
+  },
+);
+
+typescriptRuleTester({ project: './tsconfig.json', tsconfigRootDir: mongo }).run(
+  'a MikroORM 6 project on MongoDB, which never joins',
+  rule,
+  {
+    valid: [
+      "return em.find(Author, {}, { populate: ['books', 'prizes'] });",
+      "return em.find(Author, {}, { populate: ['books', 'prizes'], strategy: 'joined' });",
+    ].map((body) => caseIn(mongo, { header: MIKRO, body })),
+    invalid: [],
   },
 );
 
