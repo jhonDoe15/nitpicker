@@ -83,6 +83,8 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   into a sibling package through; the import rules of that package do not see it.
 - `src/main/composition-root.{ts,tsx,mts,js,jsx,mjs}` and `src/main/composition-root/index.*` are knip entry
   points, since nothing imports the composition root.
+- An export that a Gradle script calls by name is used: `exports` and `test-only-export` skip it when one
+  `*.gradle` or `*.gradle.kts` file of the project holds both the export's name and its file name as quoted text.
 - Touched code is enforced by the diff engine (see "How touched code is detected").
 - Exceptions go through `exceptions` in `nitpicker.config.json`. An exception names one rule id and
   turns that rule off for the listed paths. For a dependency-cruiser boundary rule (the `domain-*`
