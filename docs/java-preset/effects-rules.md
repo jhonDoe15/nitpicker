@@ -105,7 +105,8 @@ engine also records each direct call it classifies (`covered` in `effects.json`)
 call, a non-database call in a concurrent per-item form, a batch method or a call in a callback
 that runs later is exempt, and PMD's `IoCallInLoop` finding on a line with only exempt calls is
 dropped, so a Kafka `send` per item or a `parallelStream()` of HTTP calls is not reported by
-either tool. A line the engine records nothing for keeps its PMD finding.
+either tool. The last `parallel()` or `sequential()` on a stream decides for the whole pipeline, also when it
+comes after the call, as in the stream API (#3532). A line the engine records nothing for keeps its PMD finding.
 
 The same exemptions as PMD's rule apply: paging and polling loops (a loop exit whose condition
 reads what an I/O call in the loop returned, as in

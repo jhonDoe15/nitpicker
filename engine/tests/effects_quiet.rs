@@ -289,3 +289,14 @@ fn building_a_jooq_query_is_not_io() {
 fn a_delete_of_what_was_read_is_not_a_race() {
     check("CheckThenWriteWithoutLock", "Purges", &["purgeAll", "purgeOne"], &["replaceOne", "createOne"]);
 }
+
+/// The last `parallel` or `sequential` on a pipeline decides for all of its steps (#3532): a remote call per element of
+/// a pipeline that ends up sequential, or parallel on one way only, is reported, one of a pipeline that ends up parallel
+/// is not.
+#[test]
+fn the_last_mode_of_a_stream_decides_whether_its_calls_run_at_once() {
+    let quiet = ["parallelEach", "parallelAgainEach", "parallelLaterEach", "parallelInLocalEach"];
+    let loud = ["sequentialEach", "sequentialLaterEach", "maybeParallelEach", "maybeParallelReturned", "pulledEach"];
+    check("IoCallInLoop", "Pipelines", &quiet, &loud);
+    assert!(reported("IoCallInLoop", "Pipelines.otherParallelEach"), "{:?}", rows());
+}
