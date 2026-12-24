@@ -1,0 +1,55 @@
+{
+  "issue": 4968,
+  "language": "java",
+  "rules": [
+    "UnawaitedAsyncVerificationInTest"
+  ],
+  "expect": "Reports a verify in a Spring context test that does not wait for a method the code calls only on another thread. Silent once it waits. No wrong reports.",
+  "cases": [
+    {
+      "name": "recovery-mail-on-virtual-thread",
+      "kind": "fix",
+      "repo": "https://github.com/financas-ia/financas-ia-backend-java",
+      "commit": "fd1b9e617ac0e9af48eac88150dcc637bfc962b2",
+      "fixed": "b59421017600c7154b54f99922a68ee7f7e5688c",
+      "files": [
+        "src"
+      ],
+      "at": [
+        {
+          "file": "src/test/java/com/example/financas/db/NormalizeEmailCpfIT.java",
+          "lines": [
+            104,
+            104
+          ]
+        },
+        {
+          "file": "src/test/java/com/example/financas/db/RlsHttpIT.java",
+          "lines": [
+            268,
+            269
+          ]
+        }
+      ]
+    },
+    {
+      "name": "financas-later",
+      "kind": "sample",
+      "repo": "https://github.com/financas-ia/financas-ia-backend-java",
+      "commit": "5530c6163b02b57086a53e0b6d96cc2abd0acff0",
+      "files": [
+        "src"
+      ]
+    },
+    {
+      "name": "jhipster-mocked-async-mail",
+      "kind": "sample",
+      "repo": "https://github.com/jhipster/jhipster-sample-app",
+      "commit": "cd6f935f6733d51b7051d1f50d418263ebc0dcd2",
+      "files": [
+        "src/main/java",
+        "src/test/java"
+      ]
+    }
+  ]
+}
