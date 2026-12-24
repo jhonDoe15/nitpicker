@@ -86,6 +86,18 @@ off (a PR that adds or removes React keeps linting on both sides); a misspelled 
   ternary or `&&` guard, since each render builds a new one (not in an async component or a
   `*.server.*` file, where each request builds one); `react-x/no-create-ref` reports
   `createRef()` in a function component.
+- **No answer shown without checking that it is the latest one**
+  (`nitpicker/react-no-out-of-order-response`). `onChange={(e) => search(e.target.value)}` starts a
+  request for every change, and the answers can arrive in another order: when the one for "be" comes
+  after the one for "berlin", the list shows results for an earlier value. Reported when `onChange`,
+  `onInput` or `onChangeText`, directly or through functions of the same file, awaits a request made
+  from the event's value (`fetch`, `axios` or a client's `get`) and a `useState` setter gets what
+  came back. Abort the previous request, or keep a number in a ref and compare it before the setter.
+  Not reported when something may already keep old answers away: a condition that reads anything that
+  can have changed since the request, a ref, a signal, a request number or a lock, options built
+  somewhere else, a setter that takes an updater or also stores the value, a state that is compared
+  with something, a control that can be locked or waits between changes, a call in a timer. Requests
+  made in another file and `.then(...)` callbacks are not checked.
 - **No state update built from a stale value** (`nitpicker/react-no-stale-state-update`). A
   `useState` setter given an array, an object or arithmetic that reads its own state
   (`setItems([...items, tag])`, `setForm({ ...form, dirty: true })`, `setPage(page + 1)`) uses the

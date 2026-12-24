@@ -1,0 +1,144 @@
+{
+  "id": "repeated-caller-step",
+  "comparedWith": "every other engine rule that needs no types, and what the gate reports with eslint-lint",
+  "status": "supported-seeded-only",
+  "reasons": [],
+  "counts": {
+    "true": 4,
+    "false": 0,
+    "debatable": 1,
+    "same": 0,
+    "unrelated": 1,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "outline",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "b2ee723fab56",
+          "rule": "repeated-caller-step",
+          "file": "shared/utils/sessions.ts",
+          "line": 23,
+          "message": "All 3 callers of `parseSessionsCookie` only pass its result to `getRememberedSessions` (shared/utils/sessions.ts). Do that step inside `parseSessionsCookie` and return the finished result, so that no caller can forget it.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "formbricks",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "495689e2e14e",
+          "rule": "repeated-caller-step",
+          "file": "apps/web/app/lib/api/survey-transformation.ts",
+          "line": 542,
+          "message": "All 4 callers of `withDerivedQuestions` only pass its result to `withoutInternalSurveyProjections` (apps/web/app/lib/api/survey-transformation.ts). Do that step inside `withDerivedQuestions` and return the finished result, so that no caller can forget it.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "openstatus",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "9cce8e6367d7",
+          "rule": "repeated-caller-step",
+          "file": "apps/dashboard/src/data/monitor-history.client.ts",
+          "line": 52,
+          "message": "All 3 callers of `checkSuccess` only pass its result to `formatAvailability` (apps/dashboard/src/data/monitor-report.client.ts). Do that step inside `checkSuccess` and return the finished result, so that no caller can forget it.",
+          "verdict": "debatable"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "umami",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "adba8fe6028e",
+          "rule": "repeated-caller-step",
+          "file": "src/queries/prisma/team.ts",
+          "line": 110,
+          "message": "All 3 callers of `getAllUserTeams` only pass its result to `addTeamBillingStatus` (src/lib/load.ts). Do that step inside `getAllUserTeams` and return the finished result, so that no caller can forget it.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "linkwarden",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "outline-csrf-token",
+      "kind": "seeded",
+      "total": 1,
+      "findings": [
+        {
+          "key": "a35dd577fa33",
+          "rule": "repeated-caller-step",
+          "file": "app/utils/csrf.ts",
+          "line": 10,
+          "message": "All 4 callers of `getCSRFToken` add the same fallback, `?? \"\"`. Return that value from `getCSRFToken`, so that no caller has to know it.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "590e9fcd93e8",
+          "rule": "eslint-lint/nitpicker/no-null",
+          "file": "app/utils/csrf.ts",
+          "line": 10,
+          "message": "Use `undefined` for an absent value, and an optional field or parameter (`value?: T`) where it may be missing. `null` is only for strict comparison with a library value and as a value in the data passed to `JSON.stringify` (an object field, an array element, or its replacer argument), where it is the JSON value for nothing, and the `useRef` and `createContext` argument. An exception fits only when a framework or library requires it. Type it as optional with `undefined`. If this is intended, add {\"rule\":\"nitpicker/no-null\",\"paths\":[\"app/utils/csrf.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    }
+  ]
+}

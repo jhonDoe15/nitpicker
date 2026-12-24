@@ -1,0 +1,212 @@
+{
+  "issue": 4982,
+  "language": "typescript-lint",
+  "gate": ["eslint-lint", "typescript-typecheck"],
+  "rules": ["react-no-out-of-order-response"],
+  "expect": "Reports a field whose change handler starts a request each time and shows the answer without checking that it belongs to the latest text, so an older answer can replace a newer one.",
+  "cases": [
+    {
+      "name": "ticket-airport-suggestions",
+      "kind": "fix",
+      "repo": "https://github.com/ivstripe/1ticket-frontend",
+      "commit": "6244e37a21bd5c00e71e4b2a91d37cd86bf156f1",
+      "fixed": "cdf11a0b425c2caa9614035d06d8ac257c7fe7ef",
+      "files": ["src/components/SearchForm.jsx", "package.json"],
+      "at": [
+        {
+          "file": "src/components/SearchForm.jsx",
+          "lines": [16, 49]
+        }
+      ]
+    },
+    {
+      "name": "sdn-mma-project",
+      "kind": "sample",
+      "repo": "https://github.com/ChanhVM103/SDN-MMA-Project",
+      "commit": "5e5c4909e8f9f8ba403a4d3a20b9d76fdfbfb36c",
+      "files": ["FE/components/map/LocationPicker.tsx", "FE/components/map/LocationPicker.web.tsx"]
+    },
+    {
+      "name": "ipost-demo",
+      "kind": "sample",
+      "repo": "https://github.com/ErikaYeon/iPost-Demo",
+      "commit": "a3ead0f91931363c7994a63a8f487cc2a1ce017e",
+      "files": ["app/AddLocation.tsx"]
+    },
+    {
+      "name": "cs320-project",
+      "kind": "sample",
+      "repo": "https://github.com/Jamie11111/CS320_Project",
+      "commit": "49e53b01452c0389c4cf2a24bcaced18331e4960",
+      "files": ["frontend/components/my-profile-banner.tsx"]
+    },
+    {
+      "name": "tourix",
+      "kind": "sample",
+      "repo": "https://github.com/Mastermind730/Tourix",
+      "commit": "871c9ee988e2f764d16b73a020ba652af8c3289e",
+      "files": ["app/create-trip/search-place.tsx"]
+    },
+    {
+      "name": "hackyeah2025",
+      "kind": "sample",
+      "repo": "https://github.com/Maylayloo/Hackyeah2025",
+      "commit": "e2597e85ec239d3bad0f802df2ef37c6de628e96",
+      "files": ["my-app/app/(map)/destination.tsx", "my-app/app/(map)/start.tsx"]
+    },
+    {
+      "name": "safepath",
+      "kind": "sample",
+      "repo": "https://github.com/RudraPatel-19/SafePath",
+      "commit": "c5eb9b282ec1416770f63aeb8c89f1d0f560b32c",
+      "files": ["src/screens/RouteSelectionScreen.tsx"]
+    },
+    {
+      "name": "studoapp",
+      "kind": "sample",
+      "repo": "https://github.com/Shmulls/StudoApp",
+      "commit": "ff7e8e51c4eca5b9c65835743ded7741312329d6",
+      "files": ["components/AddTaskModal.tsx"]
+    },
+    {
+      "name": "livingconnect",
+      "kind": "sample",
+      "repo": "https://github.com/TAUSEEF-01/LivingConnect",
+      "commit": "9976785a76b3e98452b86593c25e1f8e47794533",
+      "files": ["Frontend/app/pages/Map/GoogleMapView.tsx"]
+    },
+    {
+      "name": "portfolio",
+      "kind": "sample",
+      "repo": "https://github.com/christy0503/Portfolio",
+      "commit": "7300f960edc59fa51fc148bd803f9f4eb34bea98",
+      "files": ["expolocation-app/app/(screens)/index.tsx", "expolocation-app/app/+not-found.tsx"]
+    },
+    {
+      "name": "eventhub",
+      "kind": "sample",
+      "repo": "https://github.com/eventsOrganizer/eventHub",
+      "commit": "04f901702325e219f7027ad5adfdf1dc900858af",
+      "files": ["my-app/app/screens/MapScreen.tsx"]
+    },
+    {
+      "name": "fast-van-v2",
+      "kind": "sample",
+      "repo": "https://github.com/matheuskarnas/fast-van-v2",
+      "commit": "ec03b5d0c2aa2c4b0427cace7652d202822f47bb",
+      "files": ["mobile/app/(app)/(passenger)/suggest-point.tsx"]
+    },
+    {
+      "name": "i-bank",
+      "kind": "sample",
+      "repo": "https://github.com/shahabAbid/i-Bank",
+      "commit": "bc91e605753af51a7c24deab74483bdb55ff110f",
+      "files": ["src/screens/App/Search/Branch/index.tsx"]
+    },
+    {
+      "name": "weather-app",
+      "kind": "sample",
+      "repo": "https://github.com/someart/Weather-app",
+      "commit": "265a4e0a051662570018ee0827cfe38cc02c9d0f",
+      "files": ["App.tsx"]
+    },
+    {
+      "name": "turf",
+      "kind": "sample",
+      "repo": "https://github.com/vijesh11kumar11/Turf",
+      "commit": "bc12db68d347a87ae4d39e481f5c542897c02f7f",
+      "files": ["frontend/screens/SearchComponent.tsx"]
+    },
+    {
+      "name": "sharespace-epics",
+      "kind": "sample",
+      "repo": "https://github.com/AshenWitch96/ShareSpace_EPICS",
+      "commit": "6e38f30ac3357d4d086eba0f246f68b618e25086",
+      "files": ["components/Map.tsx"]
+    },
+    {
+      "name": "meteorology-app",
+      "kind": "sample",
+      "repo": "https://github.com/GuiiizeeraSouza/meteorology-app",
+      "commit": "1cde9e488477b980e380750ad8a9cef9ff5ea41a",
+      "files": ["src/app/page.tsx"]
+    },
+    {
+      "name": "stock-screening",
+      "kind": "sample",
+      "repo": "https://github.com/Kohnnn/stock-screening",
+      "commit": "5cf19b70930b376546c1d8767c9f14a3cfb8e913",
+      "files": ["src/App.tsx"]
+    },
+    {
+      "name": "financial-report-generator",
+      "kind": "sample",
+      "repo": "https://github.com/Saatvikbirla/Financial-Report-Generator",
+      "commit": "bd0c2e4fb3b02463886ab10e8bbd84ec3b3ad7dd",
+      "files": ["frontend/app/page.tsx"]
+    },
+    {
+      "name": "mechanicnow",
+      "kind": "sample",
+      "repo": "https://github.com/SimplyServiceLLC/MechanicNow",
+      "commit": "1f3732ed9c6f592ef529e1485c0ddf5867231f31",
+      "files": ["views/Booking.tsx"]
+    },
+    {
+      "name": "best-tonight",
+      "kind": "sample",
+      "repo": "https://github.com/fungjessica/best-tonight",
+      "commit": "8afdd9eef7cfd231dc508d83d14c5ebdd858ddeb",
+      "files": ["src/app/page.tsx"]
+    },
+    {
+      "name": "resume-keyword-checker",
+      "kind": "sample",
+      "repo": "https://github.com/himanshuteotia/resume-keyword-checker",
+      "commit": "b446622e74d7a49b1053d178fa1c40d3b42b572d",
+      "files": ["src/App.tsx"]
+    },
+    {
+      "name": "pokemonproyect",
+      "kind": "sample",
+      "repo": "https://github.com/naflashDev/PokemonProyect",
+      "commit": "e1d1954af0354c69a64a547e8a356b5fc13b70b2",
+      "files": ["app/admin/page.tsx"]
+    },
+    {
+      "name": "weather-app-v2",
+      "kind": "sample",
+      "repo": "https://github.com/omarHJ/Weather-App-V2",
+      "commit": "75299e8161d1da426c0873efef6f9a814f681dce",
+      "files": ["app/page.tsx"]
+    },
+    {
+      "name": "shalomhub",
+      "kind": "sample",
+      "repo": "https://github.com/MateuszWitkowiak/ShalomHub",
+      "commit": "a44502bb2a30f0bc3b1106323588fb639196e6eb",
+      "files": ["shalomhub/src/app/home/components/searchbar.tsx"]
+    },
+    {
+      "name": "nexus-education",
+      "kind": "sample",
+      "repo": "https://github.com/Sudarshan2412/nexus-education",
+      "commit": "b615256356f480c97cd5173abd5ece83fd00152c",
+      "files": ["src/app/search/page.tsx"]
+    },
+    {
+      "name": "team-team-sih-23",
+      "kind": "sample",
+      "repo": "https://github.com/Winter-Soren/team-team-sih-23",
+      "commit": "5fcd92c4d82b75e4f679feefe93b9b51424bac57",
+      "files": ["dashboard-ts/src/components/Stepper/SearchMap.tsx"]
+    },
+    {
+      "name": "library",
+      "kind": "sample",
+      "repo": "https://github.com/nghieu-204/library",
+      "commit": "d9cd0edc4ab1231ca21f936c44652ba96e1fe61a",
+      "files": ["frontend/app/search/page.tsx"]
+    }
+  ]
+}

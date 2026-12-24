@@ -1,0 +1,36 @@
+{
+  "issue": 4995,
+  "language": "java",
+  "runner": "script",
+  "command": [
+    "evals/rule-proof/pass-through-module-java/probe.mts",
+    "{dir}",
+    "disjoint-consumer-groups",
+    "{out}"
+  ],
+  "rules": ["disjoint-consumer-groups"],
+  "expect": "Reports one class that does unrelated work for separate callers. Settings, builders and data classes stay silent.",
+  "cases": [
+    {
+      "name": "metersphere-api",
+      "kind": "sample",
+      "repo": "https://github.com/metersphere/metersphere",
+      "commit": "f60a337aa3afe15d19e2ba0d8d983965b5a0f657",
+      "files": ["backend/services/api-test/src/main/java"]
+    },
+    {
+      "name": "hertzbeat",
+      "kind": "sample",
+      "repo": "https://github.com/dromara/hertzbeat",
+      "commit": "fcf3cfd9d3b7e0c0d6ad5924f03fac8b24aedbac",
+      "files": ["hertzbeat-alerter/src/main/java", "hertzbeat-manager/src/main/java"]
+    },
+    {
+      "name": "nacos",
+      "kind": "sample",
+      "repo": "https://github.com/alibaba/nacos",
+      "commit": "9bd54266dd0ca7a850aabdb02acecbb181946df0",
+      "files": ["core/src/main/java", "naming/src/main/java"]
+    }
+  ]
+}
