@@ -69,7 +69,7 @@ const REPORTED = [
   ],
 ];
 
-function cased([name = '', statements]: readonly string[]) {
+function cased([name = '', statements = '']: readonly string[]) {
   return { name, ...typed(`${HEADER}export async function run() { ${statements} }`) };
 }
 
