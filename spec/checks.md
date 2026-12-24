@@ -1143,6 +1143,12 @@ repository or ORM read, update or delete whose filter holds an id taken from the
 queries on the same model carry (at least five). An earlier access-check call, a comparison of the record's owner,
 an unreadable filter and admin or internal code are not reported.
 
+Optional filter values: `nitpicker/no-optional-orm-filter` (production source, in `eslint-lint`, type-aware) reports a
+changed Prisma or TypeORM query whose filter takes a value that can be `undefined`, which both clients leave out, so the
+query matches every row. A list or count is reported only for an owner field or the signed-in user's id or email, a
+parameter or request value only as the sole condition of a write or a one-record read. A checked value, one left out on
+purpose, Prisma with `strictUndefinedChecks` and TypeORM 1.0 and later are not reported.
+
 Route auth: `nitpicker/no-route-without-auth` (production source, in `eslint-lint`) reports a NestJS handler that lacks the
 auth decorator shape almost every handler declares (90%, for example `@Authenticated({ permission })`), or, when no
 shape has a majority but some handlers use a guard and there is no global guard, a handler with no guard and no public

@@ -55,11 +55,21 @@ const ENTRY_FILES = [
   'languages/java/adapters/java-analyzer.mjs',
   'languages/java/adapters/java-runner.mjs',
 ];
+<<<<<<< HEAD
 const ARCHUNIT_DIRECTORY = 'languages/java/gradle/archunit';
 const KOTLIN_PSI_DIRECTORY = 'languages/java/gradle/kotlin-psi';
 const DESIGN_DIRECTORY = 'languages/java/gradle/design';
 const HOST_DIRECTORY = 'languages/java/gradle/host';
 const ERROR_PRONE_DIRECTORY = 'languages/java/gradle/errorprone/report';
+=======
+const PROGRAM_DIRECTORIES = [
+  'languages/java/gradle/kotlin-psi',
+  'languages/java/gradle/archunit',
+  'languages/java/gradle/design',
+  'languages/java/gradle/host',
+  'languages/java/gradle/structure',
+];
+>>>>>>> origin/integration
 const RESOURCE_FILES = [
   'languages/java/adapters/gradle-wrapper/gradle-supervisor.mjs',
   'languages/java/gradle/nitpicker.init.gradle',
@@ -127,13 +137,14 @@ const RESOURCE_FILES = [
   'languages/java/messages/spotbugs.json',
 ];
 
-function javaSources(directory: string, entries: readonly string[]): string[] {
-  return entries
+function javaSources(directory: string): string[] {
+  return readdirSync(path.join(packageRoot, directory), { recursive: true, encoding: 'utf8' })
     .filter((entry) => entry.endsWith('.java'))
     .map((entry) => `${directory}/${entry.replaceAll(path.sep, '/')}`);
 }
 
 function configurationContents(): Map<string, string> {
+<<<<<<< HEAD
   const kotlinPsi = readdirSync(path.join(packageRoot, KOTLIN_PSI_DIRECTORY), {
     recursive: true,
     encoding: 'utf8',
@@ -164,6 +175,10 @@ function configurationContents(): Map<string, string> {
       ...javaSources(HOST_DIRECTORY, host),
       ...javaSources(ERROR_PRONE_DIRECTORY, errorProne),
     ],
+=======
+  return closureOf(
+    [...ENTRY_FILES, ...RESOURCE_FILES, ...PROGRAM_DIRECTORIES.flatMap(javaSources)],
+>>>>>>> origin/integration
     packageRoot,
   );
 }

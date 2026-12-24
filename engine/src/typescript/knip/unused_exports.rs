@@ -4,7 +4,7 @@
 //! follow exactly hands the workspace back to knip.
 mod collect;
 mod explore;
-mod imports;
+pub(super) mod imports;
 mod refs;
 
 #[cfg(test)]
@@ -84,6 +84,12 @@ fn read_facts(dir: &Path, config: &Value) -> Result<(Analysed, BTreeMap<PathBuf,
         }
     }
     Ok((analysed, facts))
+}
+
+/// The modules named by every project file the entries reach, for the dependency checks.
+pub(super) fn module_names(dir: &Path, config: &Value) -> Result<(Analysed, BTreeMap<PathBuf, imports::Names>), Hand> {
+    let (analysed, facts) = read_facts(dir, config)?;
+    Ok((analysed, facts.into_iter().map(|(path, found)| (path, found.names)).collect()))
 }
 
 /// `typescript-knip-unused-exports --imports`: knip's `imports.external` and `imports.unresolved` of every project

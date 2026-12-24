@@ -36,8 +36,22 @@ describe('proof manifest', () => {
     [{ kind: 'seeded', at: [{ file: 'a', lines: [1, 2] }] }, 'patch'],
     [{ kind: 'seeded' }, 'needs at'],
     [{ classpath: [{ url: 'https://x/a.jar', sha256: 'short' }] }, 'sha256'],
+    [{ packages: [{ name: '../x', url: 'https://x/a.tgz' }] }, 'not a package name'],
+    [{ paths: { '@/*': ['../*'] } }, 'not a path inside'],
   ])('refuses %o', (change, message) => {
     expect(proof(change)).toThrow(message);
+  });
+
+  it('takes types for the engine rules of TypeScript only', () => {
+    const value = { language: 'java', types: true, rules: ['R'], cases: [CASE] };
+    expect(() => proofOf(JSON.stringify(value), '/proofs/r')).toThrow('types is for');
+  });
+
+  it.each([
+    { packages: [{ name: 'x', url: 'https://x/a.tgz', sha256: 'a'.repeat(64) }] },
+    { paths: { '@/*': ['src/*'] } },
+  ])('refuses %o without types', (change) => {
+    expect(proof(change)).toThrow('packages and paths need types');
   });
 
   it('wants a reason for every judgement', () => {

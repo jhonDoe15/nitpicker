@@ -47,28 +47,23 @@ public final class Arity {
     Tree leaf = at.getLeaf();
     TreePath parentPath = at.getParentPath();
     return switch (parentPath.getLeaf()) {
-      case VariableTree variable when variable.getInitializer() == leaf ->
-          ofTy(typer.tyOf(variable.getType(), ctx));
+      case VariableTree variable -> ofTy(typer.tyOf(variable.getType(), ctx));
       case TypeCastTree cast -> ofTy(typer.tyOf(cast.getType(), ctx));
-      case AssignmentTree assignment when assignment.getExpression() == leaf ->
-          ofTy(typer.typeOf(assignment.getVariable(), ctx));
+      case AssignmentTree assignment -> ofTy(typer.typeOf(assignment.getVariable(), ctx));
       case ReturnTree returned -> returned(parentPath);
       default -> argument(parentPath.getLeaf(), leaf);
     };
   }
 
   private int returned(TreePath path) {
-    for (TreePath current = path; current != null; current = current.getParentPath()) {
-      Tree leaf = current.getLeaf();
-      if (leaf instanceof LambdaExpressionTree || leaf instanceof ClassTree) {
-        return UNKNOWN;
-      }
-      if (leaf instanceof MethodTree method) {
-        boolean own = ctx.method != null && method == ctx.method.tree;
-        return own ? ofTy(typer.tyOf(method.getReturnType(), ctx)) : UNKNOWN;
-      }
+    TreePath current = path;
+    while (!(current.getLeaf() instanceof LambdaExpressionTree
+        || current.getLeaf() instanceof MethodTree
+        || current.getLeaf() instanceof ClassTree)) {
+      current = current.getParentPath();
     }
-    return UNKNOWN;
+    MethodInfo own = Objects.requireNonNull(ctx.method);
+    return current.getLeaf() == own.tree ? ofTy(typer.tyOf(own.returnType, ctx)) : UNKNOWN;
   }
 
   private int argument(Tree call, Tree leaf) {
