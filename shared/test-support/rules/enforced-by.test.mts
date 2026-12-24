@@ -86,6 +86,11 @@ const LIBRARY_COPIES_NEED_WRITTEN_TYPES = {
   evidence: /parameter\.type_annotation\.as_ref\(\)\?/u,
 };
 
+const JSON_TYPES_ONLY_IN_TYPESCRIPT = {
+  file: 'shared/engine-checks/project-checks/script-checks.mts',
+  evidence: /const TYPED = \/\\\.\[cm\]\?tsx\?\$\/u;/u,
+};
+
 const NOT_ENFORCED_ALTHOUGH_EMITTED: Documented = {
   rust: {
     ...RUST_STRUCTURE_NOT_RUN,
@@ -140,6 +145,7 @@ const NOT_ENFORCED_ALTHOUGH_EMITTED: Documented = {
     },
   },
   javascript: {
+    'lossy-json-type': JSON_TYPES_ONLY_IN_TYPESCRIPT,
     'restated-list': UNIONS_ONLY_IN_TYPESCRIPT,
     'library-copy': LIBRARY_COPIES_NEED_WRITTEN_TYPES,
     'repeated-condition': REPEATS_READ_ONLY_IN_JAVA,
