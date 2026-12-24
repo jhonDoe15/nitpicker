@@ -8,11 +8,16 @@ import { buildIndexFindings } from './index-rows.mts';
 const projectWith = useTempProjects('nitpicker-index-rows-');
 const SOURCE = 'core/src/main/java/app/Shop.java';
 
-function findingsFor(rows: readonly object[], files: Readonly<Record<string, string>> = {}) {
+function findingsFor(
+  rows: readonly object[],
+  files: Readonly<Record<string, string>> = {},
+  compiled: readonly string[] = [],
+) {
   const projectRoot = projectWith({ [SOURCE]: '', '.nitpicker/kept.txt': '', ...files });
   const report = path.join(projectRoot, '.nitpicker', INDEX_REPORT);
   const placed = rows.map((row) => ({ source: path.join(projectRoot, SOURCE), ...row }));
-  writeFileSync(report, JSON.stringify({ findings: placed }));
+  const sources = compiled.map((file) => path.join(projectRoot, file));
+  writeFileSync(report, JSON.stringify({ findings: placed, sources }));
   return buildIndexFindings({ projectRoot, report });
 }
 
@@ -83,6 +88,21 @@ describe('buildIndexFindings', () => {
     expect(findingsFor([row, ROW], { 'samples/Demo.java': 'new Shop().stale(1);' })).toHaveLength(
       1,
     );
+  });
+
+  it('keeps an unused method when a source the index has read calls the same name on another class', () => {
+    const row = {
+      rule: 'coupling/unused-method',
+      line: 7,
+      symbol: 'app.Shop#empty()',
+      values: { callers: 'nothing in the build calls it' },
+    };
+    const caller = 'core/src/main/java/app/Checkout.java';
+    const code = 'class Checkout { Shop shop; Cart cart; void done() { cart.empty(); } }';
+
+    expect(findingsFor([row], { [caller]: code }, [SOURCE, caller])).toHaveLength(1);
+    expect(findingsFor([row], { [caller]: code }, [SOURCE])).toEqual([]);
+    expect(findingsFor([row], { 'web/page.jsp': '${shop.empty()}' }, [SOURCE, caller])).toEqual([]);
   });
 
   it('leaves out a row of a source folder outside the project folder', () => {
