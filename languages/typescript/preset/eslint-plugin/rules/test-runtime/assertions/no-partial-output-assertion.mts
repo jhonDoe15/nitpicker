@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { isExpectCall, memberName } from '../../analysis/test-code-analysis.mts';
-import { chainOf } from '../../typed/node-views.mts';
+import { chainOf, containedValues } from '../../typed/node-views.mts';
 import { appendAll } from '../../../../../../../shared/lists/lists.mts';
 import {
   type AssertionVerdict,
@@ -72,18 +72,7 @@ function isPartialAsymmetricMatcher(node: TSESTree.Node): boolean {
 }
 
 function expectedValueParts(node: TSESTree.Node): TSESTree.Node[] {
-  if (node.type === AST_NODE_TYPES.ObjectExpression) {
-    return node.properties.map((property) =>
-      property.type === AST_NODE_TYPES.Property ? property.value : property,
-    );
-  }
-  if (node.type === AST_NODE_TYPES.ArrayExpression) {
-    return node.elements.filter((element) => element !== null);
-  }
-  if (node.type === AST_NODE_TYPES.SpreadElement) {
-    return [node.argument];
-  }
-  return [];
+  return node.type === AST_NODE_TYPES.SpreadElement ? [node.argument] : containedValues(node);
 }
 
 function containsPartialMatcher(expected: TSESTree.Node): boolean {

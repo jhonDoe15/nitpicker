@@ -2,7 +2,7 @@
 //! `if (full.startsWith(base + sep))`, or after an `if` that leaves when `path.relative(...)` starts with `..` (or
 //! equals `..` or starts with `..` and a separator).
 use super::Scope;
-use super::helpers::calls_throwing_guard;
+use super::guard_calls::calls_throwing_guard;
 use super::listed::unwrap_of;
 use super::quasi_cooked;
 use crate::typescript::rules::security_values::{resolve_constant, string_value, variable_of};
@@ -110,7 +110,7 @@ impl<'s> Check<'_, '_, '_, 's> {
             let parent = string_value(prefix.node("left")).as_deref() == Some("..");
             return parent && prefix.node("right").is_some_and(|right| self.is_separator(right));
         }
-        string_value(Some(prefix)).as_deref() == Some("../")
+        false
     }
 
     fn is_separator_escape(&self, node: Node<'s>, wanted: Containment) -> bool {

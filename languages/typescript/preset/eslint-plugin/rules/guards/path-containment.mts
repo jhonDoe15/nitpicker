@@ -6,12 +6,11 @@ import {
   CONTAINMENT_WRAPPERS,
   INSIDE,
   leavesWhenOutside,
-  OUTSIDE,
   proves,
   type Check,
   type ContainmentScope,
 } from './containment/containment-tests.mts';
-import { callsThrowingGuard } from './containment/throwing-helpers.mts';
+import { callsThrowingGuard } from './containment/guard-calls.mts';
 
 export { CONTAINMENT_WRAPPERS, type ContainmentScope } from './containment/containment-tests.mts';
 

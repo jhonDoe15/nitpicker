@@ -16,7 +16,7 @@ import { unwrapOf } from '../../typed/syntax-views.mts';
 
 type Node = TSESTree.Node;
 export const INSIDE = 'inside';
-export const OUTSIDE = 'outside';
+const OUTSIDE = 'outside';
 const PARENT = '..';
 
 type Containment = typeof INSIDE | typeof OUTSIDE;
@@ -132,7 +132,7 @@ function isParentPrefix(check: Check, node: Node): boolean {
   if (prefix.type === AST_NODE_TYPES.BinaryExpression && prefix.operator === '+') {
     return stringValue(prefix.left) === PARENT && isSeparator(check, prefix.right);
   }
-  return stringValue(prefix) === `${PARENT}/`;
+  return false;
 }
 
 function isSeparatorEscape(check: Check, node: Node, wanted: Containment): boolean {

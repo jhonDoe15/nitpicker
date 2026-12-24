@@ -296,7 +296,6 @@ tester.run('no-unsafe-path-join with a separator-exact relative check', noUnsafe
   valid: [
     relativeCheck('rel === ".." || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)'),
     relativeCheck('rel.startsWith(".." + path.sep) || ".." === rel'),
-    relativeCheck('rel === ".." || rel.startsWith("../")'),
   ]
     .map((body) => ({ code: inFunction(body) }))
     .concat({
@@ -305,6 +304,7 @@ tester.run('no-unsafe-path-join with a separator-exact relative check', noUnsafe
   invalid: [
     relativeCheck('rel.startsWith(`..${path.sep}`)'),
     relativeCheck('rel === ".."'),
+    relativeCheck('rel === ".." || rel.startsWith("../")'),
     relativeCheck('rel === ".." && rel.startsWith(`..${path.sep}`)'),
     relativeCheck('rel !== ".." || rel.startsWith(`..${path.sep}`)'),
     relativeCheck('rel === ".." || rel.startsWith(`..${name}`)'),
@@ -314,6 +314,7 @@ tester.run('no-unsafe-path-join with a separator-exact relative check', noUnsafe
 tester.run('no-unsafe-path-join with a helper that throws outside the base', noUnsafePathJoin, {
   valid: [
     helper(`function inside(file) { ${THROWING} }`, 'inside(full);'),
+    helper(`function inside(this: void, file) { ${THROWING} }`, 'inside(full);'),
     helper(`const inside = (file) => { ${THROWING} };`, 'inside(full);'),
     helper(`async function inside(file) { ${THROWING} }`, 'await inside(full);').replace(
       'export function f',
@@ -330,6 +331,18 @@ tester.run('no-unsafe-path-join with a helper that throws outside the base', noU
   ].map((code) => ({ code })),
   invalid: [
     helper('function inside(file) { if (!file.startsWith("/srv/")) { return; } }', 'inside(full);'),
+    helper(
+      'function inside(file) { if (!file.startsWith("/srv/")) { if (lax) { return; } throw new Error(); } }',
+      'inside(full);',
+    ),
+    helper(
+      'function inside(file) { if (!file.startsWith("/srv/")) { try { return; } finally {} throw new Error(); } }',
+      'inside(full);',
+    ),
+    helper(
+      'function inside(this: void, a, b) { if (!a.startsWith("/srv/")) { throw new Error(); } }',
+      'inside("/srv/ok", full);',
+    ),
     helper(`function inside(file) { if (quick) { return; } ${THROWING} }`, 'inside(full);'),
     helper(`function inside(file) { if (strict) { ${THROWING} } }`, 'inside(full);'),
     helper(`function inside(file) { try { ${THROWING} } catch {} }`, 'inside(full);'),

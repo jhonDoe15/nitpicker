@@ -143,9 +143,12 @@ async function layeredFormattingFindings(
     liveProjectRoot: options.liveProjectRoot,
   };
   const configErrors: unknown[] = [];
+  function onConfigError(error: unknown): void {
+    configErrors.push(error);
+  }
   const perFile = await Promise.all(
     candidates.map(async (relativePath) => {
-      if (await isIgnoredByLayers(prettier, { ...layers, relativePath })) {
+      if (await isIgnoredByLayers(prettier, { ...layers, relativePath, onConfigError })) {
         return [];
       }
       const source = await readFile(path.join(options.projectRoot, relativePath), 'utf8');
@@ -153,9 +156,7 @@ async function layeredFormattingFindings(
         ...layers,
         policyOptions,
         relativePath,
-        onConfigError: (error) => {
-          configErrors.push(error);
-        },
+        onConfigError,
       });
       const filepath = path.join(options.projectRoot, relativePath);
       const result = await formattedOrUnparsed(() =>

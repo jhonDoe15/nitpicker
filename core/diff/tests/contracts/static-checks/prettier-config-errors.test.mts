@@ -2,7 +2,11 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HEAD_POLICY_ENV } from '../../../../../shared/head-policy.mts';
-import { parseArguments } from '../../../../../languages/typescript/adapters/static-checks/arguments.mts';
+import {
+  parseArguments,
+  POLICY_ROOT_OPTION,
+  PROJECT_ROOT_OPTION,
+} from '../../../../../languages/typescript/adapters/static-checks/arguments.mts';
 import { runPrettier } from '../../../../../languages/typescript/adapters/static-checks/prettier.mts';
 import { toolRoot, useStaticCheckFixtures } from './test-support/static-check-fixtures.mts';
 import { writeFiles } from '../../../git/test-support/fixture-files.mts';
@@ -20,11 +24,11 @@ function runPrettierOn(projectRoot: string) {
       'prettier-format',
       '--kind',
       'prettier',
-      '--project-root',
+      PROJECT_ROOT_OPTION,
       projectRoot,
       '--live-project-root',
       projectRoot,
-      '--policy-root',
+      POLICY_ROOT_OPTION,
       toolRoot,
       '--config',
       'languages/typescript/preset/defaults/.prettierrc.json',

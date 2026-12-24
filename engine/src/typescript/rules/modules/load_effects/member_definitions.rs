@@ -1,11 +1,10 @@
 //! `isMemberDefinition`: a top-level statement that only fills in a function, class or object defined in this file
 //! with values that run nothing: functions, classes, literals, static templates and plain names or member chains.
 use crate::typescript::rules::support::scope::{DefKind, ScopeKind, Scopes};
-use super::paths::member_path;
 use crate::typescript::rules::support::view::Node;
 
 const DESCRIPTOR_CALLS: [&str; 3] = ["assign", "defineProperty", "defineProperties"];
-const ARITHMETIC: [&str; 9] = ["+", "-", "*", "/", "%", "**", "<<", ">>", "|"];
+const ARITHMETIC: [&str; 12] = ["+", "-", "*", "/", "%", "**", "<<", ">>", ">>>", "|", "&", "^"];
 const SIGNS: [&str; 2] = ["+", "-"];
 const VALUE_WRAPPERS: [&str; 4] = ["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression", "TSTypeAssertion"];
 
@@ -109,15 +108,23 @@ fn is_definition_part(node: Node) -> bool {
     node.is("ArrayExpression") || is_arithmetic(node) || is_signed(node) || is_definition_leaf(node)
 }
 
-fn is_definition_value(value: Node) -> bool {
+fn all_parts(value: Node, is_part: impl Fn(Node) -> bool) -> bool {
     let mut pending = vec![value];
     while let Some(node) = pending.pop() {
-        if !is_definition_part(node) {
+        if !is_part(node) {
             return false;
         }
         pending.extend(nested_values(node));
     }
     true
+}
+
+fn is_definition_value(value: Node) -> bool {
+    all_parts(value, is_definition_part)
+}
+
+fn is_exported_value(value: Node) -> bool {
+    all_parts(value, |node| is_definition_part(node) && !node.is("ClassExpression"))
 }
 
 fn is_global_name(scopes: &Scopes, node: Node, name: &str) -> bool {
@@ -146,12 +153,16 @@ fn is_member_assignment_link(scopes: &Scopes, node: Node) -> bool {
 
 fn is_export_target(scopes: &Scopes, node: Node) -> bool {
     let Some(root) = member_root(node) else { return false };
-    if !root.name().is_some_and(|name| is_global_name(scopes, root, &name)) {
-        return false;
+    let Some(name) = root.name().filter(|name| is_global_name(scopes, root, name)) else { return false };
+    if name == "exports" {
+        return true;
     }
-    let path = member_path(node);
-    let at = |index: usize| path.get(index).and_then(|segment| segment.as_deref());
-    at(0) == Some("exports") || (at(0) == Some("module") && at(1) == Some("exports"))
+    let mut member = node;
+    while let Some(object) = member.node("object").filter(|object| member.is("MemberExpression") && object.is("MemberExpression")) {
+        member = object;
+    }
+    let exports = member.node("property").and_then(|property| property.name()).as_deref() == Some("exports");
+    name == "module" && member.is("MemberExpression") && !member.flag("computed") && exports
 }
 
 fn is_export_link(scopes: &Scopes, node: Node) -> bool {
@@ -161,7 +172,7 @@ fn is_export_link(scopes: &Scopes, node: Node) -> bool {
 pub fn is_constant_export(scopes: &Scopes, expression: Node) -> bool {
     let chain = assignment_chain(expression);
     let Some((value, links)) = chain.split_last() else { return false };
-    !links.is_empty() && links.iter().all(|link| is_export_link(scopes, *link)) && is_definition_value(*value)
+    !links.is_empty() && links.iter().all(|link| is_export_link(scopes, *link)) && is_exported_value(*value)
 }
 
 pub fn is_member_definition(scopes: &Scopes, expression: Node) -> bool {

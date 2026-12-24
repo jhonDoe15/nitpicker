@@ -119,3 +119,7 @@ exports = module.exports = { kind: `a` };
 module.exports = { value: load() };
 module.exports = [...names];
 module.exports = 1 + load();
+exports['key'] = 1;
+module.exports = class {
+  static db = connect();
+};

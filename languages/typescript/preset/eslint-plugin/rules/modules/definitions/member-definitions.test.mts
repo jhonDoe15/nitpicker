@@ -97,10 +97,18 @@ const constantExports = [
   'exports.LIMIT = 10;',
   'module.exports.NAMES = ["a"];',
   'exports = module.exports = { kind: `a` };',
+  'exports["a"] = 1;',
+  'module.exports["a"] = "x";',
+  'const k = "a";\nmodule.exports[k] = 1;',
+  'module.exports = 1 >>> 0 & 3 ^ 5;',
 ];
 
 const workingExports = [
   'module.exports = load();',
+  'module.exports = class { static db = connect(); };',
+  'module.exports = { Repo: class { static db = connect(); } };',
+  'module.exports = class extends mixin(Base) {};',
+  'module["exports"] = 1;',
   'module.exports = { value: load() };',
   'module.exports = [load()];',
   'module.exports = [...names];',

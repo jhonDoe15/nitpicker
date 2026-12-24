@@ -253,3 +253,14 @@ export function blockTail(statement: TSESTree.Node): TSESTree.Node | undefined {
 export function isImport(statement: TSESTree.Node): boolean {
   return statement.type === AST_NODE_TYPES.ImportDeclaration;
 }
+
+export function containedValues(node: TSESTree.Node): TSESTree.Node[] {
+  if (node.type === AST_NODE_TYPES.ObjectExpression) {
+    return node.properties.map((property) =>
+      property.type === AST_NODE_TYPES.Property ? property.value : property,
+    );
+  }
+  return node.type === AST_NODE_TYPES.ArrayExpression
+    ? node.elements.filter((element) => element !== null)
+    : [];
+}

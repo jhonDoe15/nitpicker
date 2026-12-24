@@ -86,7 +86,7 @@ export function relativeExact(name) {
 export function relativeNegated(name) {
   const full = path.join('/srv', name);
   const rel = path.relative('/srv', full);
-  if (rel !== '..' && !rel.startsWith('../')) {
+  if (rel !== '..' && !rel.startsWith(`..${path.sep}`)) {
     return readFileSync(full);
   }
   return '';
@@ -97,5 +97,41 @@ export function relativeParentPasses(name) {
   if (path.relative('/srv', full).startsWith(`..${path.sep}`)) {
     return '';
   }
+  return readFileSync(full);
+}
+
+function lenient(file) {
+  if (!file.startsWith(BASE)) {
+    if (quick) {
+      return;
+    }
+    throw new Error();
+  }
+}
+
+export function lenientlyChecked(name) {
+  const full = path.join('/srv', name);
+  lenient(full);
+  return readFileSync(full);
+}
+
+export function backslashAssumed(name) {
+  const full = path.join('/srv', name);
+  const rel = path.relative('/srv', full);
+  if (rel === '..' || rel.startsWith('../')) {
+    return '';
+  }
+  return readFileSync(full);
+}
+
+function typedReceiver(this: void, other, file) {
+  if (!other.startsWith(BASE)) {
+    throw new Error();
+  }
+}
+
+export function otherArgumentChecked(name) {
+  const full = path.join('/srv', name);
+  typedReceiver('/srv/a', full);
   return readFileSync(full);
 }

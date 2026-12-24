@@ -5662,6 +5662,33 @@ null,
 28
 ],
 [
+"no-unsafe-path-join/10.ts",
+"nitpicker/no-unsafe-path-join",
+115,
+10,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+115,
+28
+],
+[
+"no-unsafe-path-join/10.ts",
+"nitpicker/no-unsafe-path-join",
+124,
+10,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+124,
+28
+],
+[
+"no-unsafe-path-join/10.ts",
+"nitpicker/no-unsafe-path-join",
+136,
+10,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+136,
+28
+],
+[
 "no-unvalidated-schema-field/00.ts",
 "nitpicker/no-unvalidated-schema-field",
 1,
@@ -12522,6 +12549,33 @@ null
 28
 ],
 [
+"no-unsafe-path-join/10.ts",
+"nitpicker/no-unsafe-path-join",
+115,
+10,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+115,
+28
+],
+[
+"no-unsafe-path-join/10.ts",
+"nitpicker/no-unsafe-path-join",
+124,
+10,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+124,
+28
+],
+[
+"no-unsafe-path-join/10.ts",
+"nitpicker/no-unsafe-path-join",
+136,
+10,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+136,
+28
+],
+[
 "no-unvalidated-schema-field/00.ts",
 "nitpicker/no-unvalidated-schema-field",
 1,
@@ -18959,6 +19013,33 @@ null,
 28
 ],
 [
+"no-unsafe-path-join/10.ts",
+"nitpicker/no-unsafe-path-join",
+115,
+10,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+115,
+28
+],
+[
+"no-unsafe-path-join/10.ts",
+"nitpicker/no-unsafe-path-join",
+124,
+10,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+124,
+28
+],
+[
+"no-unsafe-path-join/10.ts",
+"nitpicker/no-unsafe-path-join",
+136,
+10,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+136,
+28
+],
+[
 "no-unvalidated-schema-field/00.ts",
 "nitpicker/no-unvalidated-schema-field",
 1,
@@ -24685,6 +24766,33 @@ null
 10,
 "A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
 100,
+28
+],
+[
+"no-unsafe-path-join/10.ts",
+"nitpicker/no-unsafe-path-join",
+115,
+10,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+115,
+28
+],
+[
+"no-unsafe-path-join/10.ts",
+"nitpicker/no-unsafe-path-join",
+124,
+10,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+124,
+28
+],
+[
+"no-unsafe-path-join/10.ts",
+"nitpicker/no-unsafe-path-join",
+136,
+10,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+136,
 28
 ],
 [

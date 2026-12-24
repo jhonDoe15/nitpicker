@@ -1,27 +1,37 @@
-import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
+import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { isFunctionNode } from '../../analysis/constant-resolution.mts';
 import { variableNamed } from '../../typed/node-views.mts';
+import { appendAll } from '../../../../../../../shared/lists/lists.mts';
 import { isPathOf, leavesWhenOutside, type Check } from './containment-tests.mts';
+
+const { DefinitionType } = TSESLint.Scope;
 
 type Node = TSESTree.Node;
 const THROWS = new Set<string>(['ThrowStatement']);
 
-function cannotReturn(statement: TSESTree.Statement): boolean {
-  if (
-    statement.type === AST_NODE_TYPES.VariableDeclaration ||
-    statement.type === AST_NODE_TYPES.ExpressionStatement
-  ) {
-    return true;
+function statementsOf(statement: TSESTree.Statement): TSESTree.Statement[] {
+  return statement.type === AST_NODE_TYPES.BlockStatement ? statement.body : [statement];
+}
+
+function cannotReturn(first: TSESTree.Statement): boolean {
+  const pending = [first];
+  for (const statement of pending) {
+    if (
+      statement.type === AST_NODE_TYPES.VariableDeclaration ||
+      statement.type === AST_NODE_TYPES.ExpressionStatement
+    ) {
+      continue;
+    }
+    if (statement.type !== AST_NODE_TYPES.IfStatement || statement.alternate !== null) {
+      return false;
+    }
+    const body = statementsOf(statement.consequent);
+    if (body.at(-1)?.type !== AST_NODE_TYPES.ThrowStatement) {
+      return false;
+    }
+    appendAll(pending, body.slice(0, -1));
   }
-  if (statement.type !== AST_NODE_TYPES.IfStatement || statement.alternate !== null) {
-    return false;
-  }
-  const { consequent } = statement;
-  const body = consequent.type === AST_NODE_TYPES.BlockStatement ? consequent.body : [consequent];
-  return (
-    body.at(-1)?.type === AST_NODE_TYPES.ThrowStatement &&
-    body.slice(0, -1).every((inner) => cannotReturn(inner))
-  );
+  return true;
 }
 
 function localFunction(check: Check, callee: Node): TSESTree.FunctionLike | undefined {
@@ -30,14 +40,17 @@ function localFunction(check: Check, callee: Node): TSESTree.FunctionLike | unde
   }
   const variable = variableNamed(check.sourceCode, callee);
   const definition = variable?.defs.length === 1 ? variable.defs[0] : undefined;
-  if (definition === undefined || writesOf(variable) > Number(definition.type === 'Variable')) {
+  if (
+    definition === undefined ||
+    writesOf(variable) > Number(definition.type === DefinitionType.Variable)
+  ) {
     return undefined;
   }
-  if (definition.type === 'FunctionName') {
+  if (definition.type === DefinitionType.FunctionName) {
     return definition.node;
   }
-  const value = definition.type === 'Variable' ? definition.node.init : null;
-  return value !== null && isFunctionNode(value) ? value : undefined;
+  const value = definition.type === DefinitionType.Variable ? definition.node.init : undefined;
+  return value && isFunctionNode(value) ? value : undefined;
 }
 
 function writesOf(variable: TSESLint.Scope.Variable | undefined): number {
@@ -45,7 +58,9 @@ function writesOf(variable: TSESLint.Scope.Variable | undefined): number {
 }
 
 function throwsWhenOutside(check: Check, helper: TSESTree.FunctionLike, index: number): boolean {
-  const parameter = helper.params[index];
+  const parameter = helper.params.filter(
+    (candidate) => !(candidate.type === AST_NODE_TYPES.Identifier && candidate.name === 'this'),
+  )[index];
   const { body } = helper;
   if (
     parameter?.type !== AST_NODE_TYPES.Identifier ||
@@ -59,7 +74,7 @@ function throwsWhenOutside(check: Check, helper: TSESTree.FunctionLike, index: n
   }
   const inner = { ...check, variable };
   const barrier = body.body.findIndex((statement) => !cannotReturn(statement));
-  const reached = barrier === -1 ? body.body : body.body.slice(0, barrier + 1);
+  const reached = barrier === -1 ? body.body : body.body.slice(0, barrier);
   return reached.some((statement) => leavesWhenOutside(inner, statement, THROWS));
 }
 
