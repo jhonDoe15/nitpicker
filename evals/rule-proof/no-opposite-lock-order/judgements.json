@@ -1,0 +1,134 @@
+{
+  "078af5f09225": {
+    "verdict": "true",
+    "reason": "handle_reply locks state while settings is held and attach_plugin has the other order; the fix writes down one order and follows it"
+  },
+  "c8006a8c80f3": {
+    "verdict": "true",
+    "reason": "create_session holds settings when it calls send, which locks state; attach_plugin has the other order, and the fix copies the value out first"
+  },
+  "72351599c904": {
+    "verdict": "true",
+    "reason": "set_property locks state under settings, against the order of reconfigure_transcription_bin; the fix swaps the two lines and names the lock order violation"
+  },
+  "377e8033ff02": {
+    "verdict": "true",
+    "reason": "src_query locks state while settings is held and disable_transcription_bin has the other order; the fix commit describes this deadlock"
+  },
+  "ee0ea1c9c813": {
+    "verdict": "true",
+    "reason": "set_property locks state while settings is held and chain, on the streaming thread, has the other order; the fix sets one order"
+  },
+  "45150f7838f6": {
+    "verdict": "true",
+    "reason": "snapshot locks wal while persistent is held and recover_first_voter has the other order; the fix locks wal first and says why"
+  },
+  "75d6b93dfc52": {
+    "verdict": "true",
+    "reason": "map_next_sst_id locks the two in one order at its start and in the other at its end, so two tasks in it can wait for each other; the fix is named incorrect lock order"
+  },
+  "a4d6b5faa081": {
+    "verdict": "true",
+    "reason": "user_roles is held when roles is locked, and delete_role holds roles when it locks user_roles; both take &self, one side of each lock is exclusive, and no outer lock is shared"
+  },
+  "4a647bb1c67d": {
+    "verdict": "true",
+    "reason": "user_roles is held when roles is locked, and delete_role holds roles when it locks user_roles; both take &self, one side of each lock is exclusive, and no outer lock is shared"
+  },
+  "5600af360a4c": {
+    "verdict": "true",
+    "reason": "stats is held when available_buffers is locked, and acquire_buffer holds available_buffers when it locks stats; both take &self, one side of each lock is exclusive, and no outer lock is shared"
+  },
+  "48635176b4c8": {
+    "verdict": "true",
+    "reason": "stats is held when available_buffers is locked, and acquire_buffer holds available_buffers when it locks stats; both take &self, one side of each lock is exclusive, and no outer lock is shared"
+  },
+  "3a76f7b00b62": {
+    "verdict": "true",
+    "reason": "partition_suspects is held when isolated_nodes is locked, and update_cluster_health holds isolated_nodes when it locks partition_suspects; both take &self, one side of each lock is exclusive, and no outer lock is shared"
+  },
+  "d687fc076f1c": {
+    "verdict": "true",
+    "reason": "partition_suspects is held when active_nodes is locked, and update_cluster_health holds active_nodes when it locks partition_suspects; both take &self, one side of each lock is exclusive, and no outer lock is shared"
+  },
+  "f3eec184f28e": {
+    "verdict": "true",
+    "reason": "active_nodes is held when isolated_nodes is locked, and detect_network_partitions holds isolated_nodes when it locks active_nodes; both take &self, one side of each lock is exclusive, and no outer lock is shared"
+  },
+  "7cca5957552e": {
+    "verdict": "true",
+    "reason": "stats is held when active_migrations is locked, and rollback_migration holds active_migrations when it locks stats; both take &self, one side of each lock is exclusive, and no outer lock is shared"
+  },
+  "784d329f5384": {
+    "verdict": "true",
+    "reason": "tracer_provider is held when initialized is locked, and start holds initialized when it locks tracer_provider; both take &self, one side of each lock is exclusive, and no outer lock is shared"
+  },
+  "522e2ced94de": {
+    "verdict": "true",
+    "reason": "stats is held when node_health is locked, and update_metrics holds node_health when it locks stats; both take &self, one side of each lock is exclusive, and no outer lock is shared"
+  },
+  "e504f8f2ada9": {
+    "verdict": "true",
+    "reason": "usage is held when metrics is locked, and register_tenant holds metrics when it locks usage; both take &self, one side of each lock is exclusive, and no outer lock is shared"
+  },
+  "730c63a6d64b": {
+    "verdict": "true",
+    "reason": "histograms is held when counters is locked, and export_enhanced_metrics holds counters when it locks histograms; both take &self, one side of each lock is exclusive, and no outer lock is shared"
+  },
+  "877dc3bfddc3": {
+    "verdict": "true",
+    "reason": "upgrade_queue is held when node_statuses is locked through check_completion, and complete_node holds node_statuses when it locks upgrade_queue; both take &self, one side of each lock is exclusive, and no outer lock is shared"
+  },
+  "7a98a034c9a8": {
+    "verdict": "true",
+    "reason": "tx_locks is held when locks is locked, and acquire_read_lock holds locks when it locks tx_locks; both take &self, one side of each lock is exclusive, and no outer lock is shared"
+  },
+  "75eed7bba4bc": {
+    "verdict": "true",
+    "reason": "parameters is held when experiments is locked, and rollback_experiment holds experiments when it locks parameters; both take &self, one side of each lock is exclusive, and no outer lock is shared"
+  },
+  "0d6b86ee599c": {
+    "verdict": "true",
+    "reason": "by_connector is held when subscriptions is locked, and add holds subscriptions when it locks by_connector; both take &self, one side of each lock is exclusive, and no outer lock is shared"
+  },
+  "9fb0b44acd54": {
+    "verdict": "true",
+    "reason": "models is held when deployed is locked, and undeploy holds deployed when it locks models; both take &self, one side of each lock is exclusive, and no outer lock is shared"
+  },
+  "8542e4844114": {
+    "verdict": "true",
+    "reason": "default_device is held when devices is locked through get_device, and discover holds devices when it locks default_device; both take &self, one side of each lock is exclusive, and no outer lock is shared"
+  },
+  "63af219a19be": {
+    "verdict": "true",
+    "reason": "slots is held when available is locked, and register holds available when it locks slots; both take &self, one side of each lock is exclusive, and no outer lock is shared"
+  },
+  "7392014cf51e": {
+    "verdict": "true",
+    "reason": "locks is held when client_locks is locked, and list_client_locks holds client_locks when it locks locks; both take &self, one side of each lock is exclusive, and no outer lock is shared"
+  },
+  "1f5318cd64d4": {
+    "verdict": "true",
+    "reason": "client_locks is held when lock_by_id is locked through get, and cleanup_expired holds lock_by_id when it locks client_locks; both take &self, one side of each lock is exclusive, and no outer lock is shared"
+  },
+  "0045abd13c65": {
+    "verdict": "true",
+    "reason": "name_index is held when tenants is locked, and create_tenant holds tenants when it locks name_index; both take &self, one side of each lock is exclusive, and no outer lock is shared"
+  },
+  "f6d98a941265": {
+    "verdict": "true",
+    "reason": "reverse_cache is held when cache is locked, and invalidate holds cache when it locks reverse_cache; both take &self, one side of each lock is exclusive, and no outer lock is shared"
+  },
+  "d8d75d757943": {
+    "verdict": "true",
+    "reason": "client_sessions is held when sessions is locked, and create_session holds sessions when it locks client_sessions; both take &self, one side of each lock is exclusive, and no outer lock is shared"
+  },
+  "019ec1cdb735": {
+    "verdict": "true",
+    "reason": "delegations_by_inode is held when delegations is locked, and grant_delegation holds delegations when it locks delegations_by_inode; both take &self, one side of each lock is exclusive, and no outer lock is shared"
+  },
+  "d79a1de7363a": {
+    "verdict": "true",
+    "reason": "stats is held when queue is locked, and queue_migration holds queue when it locks stats; both take &self, one side of each lock is exclusive, and no outer lock is shared"
+  }
+}

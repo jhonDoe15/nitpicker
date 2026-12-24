@@ -1,6 +1,7 @@
-use super::methods::{Call, Held, called, switched_off};
+use super::methods::{Call, Held, called, enclosing, switched_off};
 use super::takes::{Take, taken_by};
 use crate::rust::bindings::{Binding, Bindings};
+use crate::rust::rules::per_item::graph;
 use crate::rust::rules::support::{View, callee, in_test};
 use std::ops::Range;
 
@@ -39,6 +40,10 @@ pub fn of(view: &View, bindings: &Bindings) -> Vec<Held> {
     guards.filter_map(|(binding, take)| held(view, bindings, binding, take)).collect()
 }
 
+pub fn is_guard(view: &View, binding: &Binding) -> bool {
+    guard(view, binding).is_some()
+}
+
 fn guard(view: &View, binding: &Binding) -> Option<Take> {
     if !matches!(view.kind(binding.holder), "let_declaration" | "let_condition") {
         return None;
@@ -58,7 +63,9 @@ fn held(view: &View, bindings: &Bindings, binding: &Binding, take: Take) -> Opti
     }
     let body = bindings.body(binding.holder)?.node;
     let live = live(view, bindings, binding, body);
-    let holder = super::methods::holder(view, binding.holder)?;
+    let method = enclosing(view, binding.holder)?;
+    let id = graph::declared(view, method)?;
+    let holder = id.rsplit_once("::")?.0.to_string();
     let (mut takes, mut calls) = (Vec::new(), Vec::new());
     for node in view.below(body).filter(|node| view.kind(*node) == "call_expression") {
         let span = &view.nodes[node as usize];
@@ -69,10 +76,10 @@ fn held(view: &View, bindings: &Bindings, binding: &Binding, take: Take) -> Opti
         takes.extend(Take::of(view, node));
         calls.extend(called(view, node).map(|(target, name)| Call::of(view, node, target, name)));
     }
-    (!takes.is_empty() || !calls.is_empty()).then_some(Held { holder, take, takes, calls })
+    Some(Held { holder, method: id, live, take, takes, calls })
 }
 
-fn live(view: &View, bindings: &Bindings, binding: &Binding, body: u32) -> Range<usize> {
+pub fn live(view: &View, bindings: &Bindings, binding: &Binding, body: u32) -> Range<usize> {
     let reads = view.below(body).filter(|node| {
         view.kind(*node) == "identifier" && bindings.resolve(*node).is_some_and(|read| read.node == binding.node)
     });
