@@ -1,9 +1,10 @@
 //! `orm-clients.mts`: whether the client a query runs on drops a condition whose value is `undefined`.
 use super::sites::{Client, Site};
+use crate::behaviours::npm::package_version;
 use crate::typescript::rules::contracts::infrastructure::package_of;
 use crate::typescript::rules::contracts::prisma::{has_strict_undefined, schemas_for};
 use crate::typescript::rules::effects::views::At;
-use crate::typescript::rules::io_loops::batch::orm::project_files::{is_at_least, package_version};
+use crate::typescript::rules::io_loops::batch::orm::project_files::is_at_least;
 use crate::typescript::rules::program_index::nodes::member_name;
 use crate::typescript::rules::typed::types::{Types, is_declaration_file};
 use crate::typescript::types::nodes::parse_handle;
