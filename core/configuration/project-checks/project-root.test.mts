@@ -96,3 +96,12 @@ describe('project root resolution', () => {
     );
   });
 });
+
+describe('project root outside Git', () => {
+  it('repeats what Git said', () => {
+    const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-no-git-')));
+    temporaryRoots.push(root);
+
+    expect(() => resolveProjectRoot(root)).toThrow(/\ngit said:\nfatal: not a git repository/u);
+  });
+});
