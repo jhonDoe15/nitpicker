@@ -1,11 +1,20 @@
 package nitpicker.designfacts.resolve;
 
-import com.sun.source.tree.*;
+import com.sun.source.tree.IdentifierTree;
+import com.sun.source.tree.LambdaExpressionTree;
+import com.sun.source.tree.MemberReferenceTree;
+import com.sun.source.tree.MethodInvocationTree;
+import com.sun.source.tree.Tree;
 import com.sun.source.util.TreeScanner;
-import java.util.*;
-import nitpicker.designfacts.model.*;
-import nitpicker.designfacts.scope.*;
-import nitpicker.designfacts.syntax.*;
+import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.List;
+import nitpicker.designfacts.model.FieldInfo;
+import nitpicker.designfacts.model.MethodInfo;
+import nitpicker.designfacts.model.TypeInfo;
+import nitpicker.designfacts.scope.Ctx;
+import nitpicker.designfacts.syntax.Names;
+import nitpicker.designfacts.syntax.Nullable;
 
 public final class References {
   private final Typer typer;

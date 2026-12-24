@@ -35,9 +35,10 @@ pub fn awaited(node: Node) -> Option<Node> {
 fn constant_query<'v>(scopes: &Scopes<'_, 'v>, identifier: Node<'v>, lp: Node<'v>) -> Option<Node<'v>> {
     let name = identifier.name()?;
     let variable = scopes.variable_by_name(&name, identifier.start())?;
-    let definition = scopes.defs(variable).into_iter().next()?;
-    let constant = definition.kind == DefKind::Variable && definition.node.parent().and_then(|declaration| declaration.text("kind")).as_deref() == Some("const");
-    if !constant || nearest_function(definition.node) != nearest_function(lp) {
+    let definitions = scopes.defs(variable);
+    let [definition] = definitions.as_slice() else { return None };
+    let rewritten = scopes.references(variable).iter().any(|reference| reference.write && reference.identifier != definition.name);
+    if definition.kind != DefKind::Variable || rewritten || nearest_function(definition.node) != nearest_function(lp) {
         return None;
     }
     awaited(definition.node.node("init")?)

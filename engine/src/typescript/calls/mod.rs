@@ -1,4 +1,4 @@
-mod link;
+pub(in crate::typescript) mod link;
 mod scan;
 mod sites;
 mod uses;

@@ -22,6 +22,7 @@ export const HYGIENE_RULE_IDS = {
   lintCheckSuppressedEverywhere: 'lint-check-suppressed-everywhere',
   pmdXpathRuleMistake: 'pmd-xpath-rule-mistake',
   onlyEndToEndCovered: 'only-end-to-end-covered',
+  newMemberHitsDefault: 'new-member-hits-default',
 };
 
 export const PACKAGE_RULE_IDS = {
@@ -178,6 +179,14 @@ export const HYGIENE_RULES: RuleEntry[] = [
     check: REPOSITORY_HYGIENE,
     limit:
       'a line that end-to-end tests run and unit and integration tests measure and never run, read from the coverage reports in `NITPICKER_TEST_LAYERS`; never fails',
+    enforcedBy: EVERY_LANGUAGE,
+    reportOnly: true,
+  },
+  {
+    id: HYGIENE_RULE_IDS.newMemberHitsDefault,
+    check: REPOSITORY_HYGIENE,
+    limit:
+      'Java and TypeScript files: a `switch` whose silent `default` takes a member that the change adds to an enum, or in TypeScript to a union of texts, when the switch names every earlier member and already had the same default on the base; a default that throws, logs, checks exhaustiveness, works with the value itself or shares its arm with a named member is left alone, and so is a value whose declared type cannot be followed to the enum or union; needs a base, never fails',
     enforcedBy: EVERY_LANGUAGE,
     reportOnly: true,
   },

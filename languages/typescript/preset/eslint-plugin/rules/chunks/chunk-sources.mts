@@ -1,6 +1,6 @@
-import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
+import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import type TypeScript from 'typescript';
-import { variableNamed } from '../typed/node-views.mts';
+import { contains, variableNamed } from '../typed/node-views.mts';
 import { calleeNameOf } from '../typed/syntax-views.mts';
 import { ts } from '../typed/typescript-views.mts';
 
@@ -8,6 +8,7 @@ export type Chunk = {
   readonly variable: TSESLint.Scope.Variable;
   readonly receiver: TSESTree.Node;
   readonly scopeNode: TSESTree.Node;
+  readonly outer?: TSESTree.Node;
 };
 
 export type Services = {
@@ -15,6 +16,7 @@ export type Services = {
   readonly toTs: (node: TSESTree.Node) => TypeScript.Node;
 };
 
+const { DefinitionType } = TSESLint.Scope;
 const LISTENERS = new Set(['on', 'once', 'addListener', 'prependListener']);
 const BINARY_TYPES = new Set(['Buffer', 'Uint8Array', 'ArrayBuffer', 'Uint8ClampedArray']);
 const STREAM_TYPE =
@@ -26,11 +28,13 @@ const STRING_ENCODING = new RegExp(
   'u',
 );
 
-function firstVariable(
+function firstParameter(
   sourceCode: Readonly<TSESLint.SourceCode>,
-  node: TSESTree.Node,
+  handler: TSESTree.Node,
 ): TSESLint.Scope.Variable | undefined {
-  return sourceCode.getDeclaredVariables(node)[0];
+  return sourceCode
+    .getDeclaredVariables(handler)
+    .find((variable) => variable.defs[0]?.type === DefinitionType.Parameter);
 }
 
 function listenerReceiver(callee: TSESTree.Node): TSESTree.Expression | undefined {
@@ -63,20 +67,40 @@ export function dataListener(
   if (receiver === undefined || handler === undefined) {
     return undefined;
   }
-  const variable = firstVariable(sourceCode, handler);
+  const variable = firstParameter(sourceCode, handler);
   return variable === undefined ? undefined : { variable, receiver, scopeNode: handler };
+}
+
+function outerChunk(
+  sourceCode: Readonly<TSESLint.SourceCode>,
+  { left, right: receiver, body: scopeNode }: TSESTree.ForOfStatement,
+): Chunk | undefined {
+  const variable =
+    left.type === AST_NODE_TYPES.Identifier ? variableNamed(sourceCode, left) : undefined;
+  const inside = (variable?.references ?? []).filter(({ identifier }) =>
+    contains(scopeNode, identifier),
+  );
+  const outer = inside[0]?.identifier;
+  return variable === undefined ||
+    outer === undefined ||
+    inside.some((reference) => reference.isWrite())
+    ? undefined
+    : { variable, receiver, scopeNode, outer };
 }
 
 export function streamLoop(
   sourceCode: Readonly<TSESLint.SourceCode>,
   node: TSESTree.ForOfStatement,
 ): Chunk | undefined {
-  const { left } = node;
-  const variable =
-    left.type === AST_NODE_TYPES.VariableDeclaration ? firstVariable(sourceCode, left) : undefined;
-  return node.await && variable !== undefined
-    ? { variable, receiver: node.right, scopeNode: node.body }
-    : undefined;
+  const { left, right: receiver, body: scopeNode } = node;
+  if (!node.await) {
+    return undefined;
+  }
+  if (left.type !== AST_NODE_TYPES.VariableDeclaration) {
+    return outerChunk(sourceCode, node);
+  }
+  const [variable] = sourceCode.getDeclaredVariables(left);
+  return variable === undefined ? undefined : { variable, receiver, scopeNode };
 }
 
 export function typeNames(services: Services, node: TSESTree.Node): string[] {
@@ -94,8 +118,9 @@ export function isBinaryChunk(services: Services, node: TSESTree.Node): boolean 
   return typeNames(services, node).some((name) => BINARY_TYPES.has(name));
 }
 
-export function isStreamReceiver(services: Services, receiver: TSESTree.Node): boolean {
-  const name = calleeNameOf(receiver);
+export function isStreamReceiver(services: Services, { receiver, outer }: Chunk): boolean {
+  const named = outer === undefined || isAny(services, receiver);
+  const name = named ? calleeNameOf(receiver) : undefined;
   return (
     (name !== undefined && STREAM_NAME.test(name)) ||
     typeNames(services, receiver).some((type) => STREAM_TYPE.test(type))
