@@ -1,5 +1,9 @@
 import { structureFindings } from '../../../../../shared/function-reports/structure-report.mts';
 import { sharedFactFindings as untypedSharedFactFindings } from '../../../../../shared/rules/facts/evaluate.mts';
+import {
+  hasGeneratorHeader,
+  hasGeneratorMarker,
+} from '../../../../../shared/conventions/generated/generator-marker.mts';
 import { RULE_IDS } from '../../../../../shared/policy.mts';
 import type { FactUnit } from '../../../../../shared/rules/facts/typed/fact-types.mts';
 import type { FindingRow, RustContext, RustPolicy, RustSource } from '../../rust-types.mts';
@@ -41,8 +45,13 @@ export function rustFunctionFindings(
       );
 }
 
-function isCallableSource({ file }: FactUnit): boolean {
-  return !STANDALONE_SOURCE.test(file);
+function isGenerated({ text }: RustSource): boolean {
+  return hasGeneratorMarker(text) || hasGeneratorHeader(text);
+}
+
+function unitsToJoin(units: readonly FactUnit[], sources: readonly RustSource[]): FactUnit[] {
+  const generated = new Set(sources.filter(isGenerated).map((source) => source.path));
+  return units.filter(({ file }) => !(STANDALONE_SOURCE.test(file) || generated.has(file)));
 }
 
 export { engineFunctions };
@@ -67,7 +76,7 @@ export function rustUnitFindings(
   };
   return [
     ...sharedFactFindings(
-      { nearDuplicateUnits: units.filter(isCallableSource) },
+      { nearDuplicateUnits: unitsToJoin(units, sources) },
       { ...options, rules: [RULE_IDS.nearDuplicate], exactCopies: 'reported' },
     ),
     ...sharedFactFindings(
