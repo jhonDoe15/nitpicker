@@ -81,7 +81,7 @@ def jdkIdentity = { File java ->
 }
 
 // The classes of a helper program, compiled once per JDK and source text into Gradle's user home;
-// null on a runtime without javac, where the caller starts the program from its source file.
+// null on a runtime without javac, where a caller can start a single-file program from its source.
 def compiled = { String name, Collection<File> sources, Collection<File> libraries, String launcher ->
     def javac = ['javac', 'javac.exe'].collect { new File(new File(launcher).parentFile, it) }.find { it.isFile() }
     if (javac == null) {

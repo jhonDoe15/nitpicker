@@ -11,6 +11,8 @@ def pinned = { String name ->
     found.group(1)
 }
 
+def compilerPackages = ['api', 'code', 'comp', 'file', 'main', 'model', 'parser', 'processing', 'tree', 'util']
+
 java {
     toolchain {
         languageVersion = JavaLanguageVersion.of(21)
@@ -35,7 +37,12 @@ sourceSets {
     }
 }
 
+configurations {
+    lombok
+}
+
 dependencies {
+    lombok 'org.projectlombok:lombok:1.18.36'
     implementation "com.google.errorprone:error_prone_check_api:${pinned('errorProne')}"
     implementation "com.tngtech.archunit:archunit:1.5.1"
     implementation "org.ow2.asm:asm-analysis:${pinned('asm')}"
@@ -43,11 +50,22 @@ dependencies {
     implementation "net.sourceforge.pmd:pmd-core:${pinned('pmd')}"
     implementation "net.sourceforge.pmd:pmd-java:${pinned('pmd')}"
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testRuntimeOnly "com.google.errorprone:error_prone_core:${pinned('errorProne')}"
+    testRuntimeOnly "com.uber.nullaway:nullaway:${pinned('nullAway')}"
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.11.4'
 }
 
 tasks.named('test') {
     useJUnitPlatform()
+    compilerPackages.each { jvmArgs "--add-exports=jdk.compiler/com.sun.tools.javac.${it}=ALL-UNNAMED" }
+    ['code', 'comp'].each { jvmArgs "--add-opens=jdk.compiler/com.sun.tools.javac.${it}=ALL-UNNAMED" }
+    def lombokJar = configurations.lombok
+    inputs.files(lombokJar).withPropertyName('lombok').withNormalizer(ClasspathNormalizer)
+    inputs.dir('gradle/errorprone/fix-checks').withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.file('gradle/errorprone/checks.json').withPathSensitivity(PathSensitivity.RELATIVE)
+    doFirst {
+        systemProperty 'helper.lombok', lombokJar.asPath
+    }
     inputs.dir('adapters/design/fixtures').withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.files(fileTree('../../engine/tests') {
         include 'fixtures/cpd/**', 'fixtures/cpd-errors/**', 'fixtures/java-structure/**'
@@ -58,7 +76,7 @@ tasks.named('test') {
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
-    ['api', 'code', 'comp', 'file', 'main', 'model', 'parser', 'processing', 'tree', 'util'].each {
+    compilerPackages.each {
         options.compilerArgs << "--add-exports=jdk.compiler/com.sun.tools.javac.${it}=ALL-UNNAMED".toString()
     }
 }

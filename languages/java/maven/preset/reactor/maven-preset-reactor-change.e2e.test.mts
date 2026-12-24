@@ -30,7 +30,7 @@ describe.skipIf(!enabled)('Java preset on a Maven reactor change', () => {
     );
 
     expect(failing).toEqual(
-      ['errorprone EmptyCatch', 'pit mutant-nocoverage'].map(
+      ['coupling unused-class', 'errorprone EmptyCatch', 'pit mutant-nocoverage'].map(
         (finding) => `${finding} app/src/main/java/demo/app/Parser.java`,
       ),
     );

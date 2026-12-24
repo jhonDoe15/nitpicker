@@ -286,7 +286,7 @@ PMD and Checkstyle ship no fixes. Where a rule has one correct rewrite, nitpicke
 Prone `BugChecker` that suggests it. The sources are in `languages/java/gradle/errorprone/fix-checks/`
 (package `nitpicker.fix`, Apache-2.0, registered through `META-INF/services`).
 
-- The patch compile of `--fix` passes `-XepNitpickerFixChecks:<folder>`. `ErrorProneReport.java`
+- The patch compile of `--fix` passes `-XepNitpickerFixChecks:<folder>`. `ErrorProneReport`
   compiles the folder against the same Error Prone jars the compile uses, puts the classes on the
   processor path and drops the flag before Error Prone sees it. Nothing else loads them: the gate
   never compiles or runs them, so they never produce a finding.
