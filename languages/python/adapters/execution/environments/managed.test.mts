@@ -251,13 +251,10 @@ describe('a manager that answers badly', () => {
   });
 
   it.each([
-    ['the base environment', 'name: base\n'],
-    ['no environment file', undefined],
-  ])('carries on with the PATH for a detected conda project that names %s', (_, text) => {
-    const root = scratch.directory();
-    if (text !== undefined) {
-      write(root, 'environment.yml', text);
-    }
+    ['the base environment', { 'environment.yml': 'name: base\n' }],
+    ['no environment file', {}],
+  ])('carries on with the PATH for a detected conda project that names %s', (_, files) => {
+    const root = scratch.write(scratch.directory(), files);
 
     expect(openEnvironment({ kind: 'conda', detected: true }, root).description).toBe('PATH');
   });

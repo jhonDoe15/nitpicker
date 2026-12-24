@@ -60,7 +60,7 @@ export function requireProjectConfig<T extends { file: string; unreadable?: stri
   if (!isReadable(found)) {
     throw troubleshootingError(
       [
-        `The ${tool} config ${found.file} could not be parsed (${found.unreadable}):`,
+        `The ${tool} config ${found.file} could not be parsed (${String(found.unreadable)}):`,
         `fix it, or remove "project" from tools.${tool}.precedence`,
       ].join(' '),
       TROUBLESHOOTING_ANCHORS.projectToolConfigMissing,

@@ -185,5 +185,8 @@ function matchFunction(
       ({ first, last }) =>
         first !== undefined && last !== undefined && fn.start <= first && last <= fn.end,
     )
-    .toSorted((left, right) => Number(left.first) - Number(right.first))[0];
+    .reduce<FunctionCoverage | undefined>(
+      (best, next) => (best === undefined || Number(next.first) < Number(best.first) ? next : best),
+      undefined,
+    );
 }

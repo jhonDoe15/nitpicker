@@ -195,7 +195,7 @@ describe('pythonDependenciesRecipe with poetry tables and findings it cannot fix
     );
 
     expect(result(POETRY_TEXT, planned)).toBe(
-      '[tool.poetry.dependencies]\nmock = "2"\n' + '[tool.poetry.group.dev.dependencies]\n',
+      '[tool.poetry.dependencies]\nmock = "2"\n[tool.poetry.group.dev.dependencies]\n',
     );
   });
 

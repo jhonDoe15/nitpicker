@@ -8,7 +8,7 @@ import {
   detectLibraries,
   validatorsOf,
 } from './project-libraries.mts';
-import { validatorNamed } from './library-tables.mts';
+import { DEFAULT_DATABASE, DEFAULT_VALIDATOR, validatorNamed } from './library-tables.mts';
 
 const { temporaryRoot } = useGitFixtures();
 
@@ -67,17 +67,17 @@ describe('the dependencies a project declares', () => {
 describe('the libraries a project uses', () => {
   it('default to %s placeholders, logging and pydantic', () => {
     expect(detectLibraries(project({}))).toEqual({
-      database: 'format',
+      database: DEFAULT_DATABASE,
       logging: 'logging',
-      validator: 'pydantic',
-      validators: ['pydantic'],
+      validator: DEFAULT_VALIDATOR,
+      validators: [DEFAULT_VALIDATOR],
     });
   });
 
   it.each([
     ['asyncpg', 'asyncpg>=0.29', 'asyncpg'],
-    ['psycopg', 'psycopg[binary]>=3', 'format'],
-    ['PyMySQL', 'PyMySQL', 'format'],
+    ['psycopg', 'psycopg[binary]>=3', DEFAULT_DATABASE],
+    ['PyMySQL', 'PyMySQL', DEFAULT_DATABASE],
     ['databases', 'databases[postgresql]', 'named'],
     ['aiosqlite', 'aiosqlite', 'sqlite'],
   ])('name the placeholder style of %s', (_name, requirement, expected) => {
@@ -100,8 +100,8 @@ describe('the libraries a project uses', () => {
     ['cattrs', 'cattrs', 'cattrs'],
     ['attrs', 'attrs', 'cattrs'],
     ['marshmallow', 'marshmallow-dataclass', 'marshmallow'],
-    ['pydantic', 'pydantic>=2', 'pydantic'],
-    ['pydantic-settings', 'pydantic-settings', 'pydantic'],
+    [DEFAULT_VALIDATOR, 'pydantic>=2', DEFAULT_VALIDATOR],
+    ['pydantic-settings', 'pydantic-settings', DEFAULT_VALIDATOR],
     ['dataclasses-json', 'dataclasses_json', 'dataclasses-json'],
     ['voluptuous', 'voluptuous', 'voluptuous'],
     ['cerberus', 'Cerberus', 'cerberus'],
@@ -124,10 +124,10 @@ describe('the libraries a project uses', () => {
     });
 
     expect(detectLibraries(root)).toEqual({
-      database: 'format',
+      database: DEFAULT_DATABASE,
       logging: 'structlog',
       validator: 'marshmallow',
-      validators: ['marshmallow', 'pydantic'],
+      validators: ['marshmallow', DEFAULT_VALIDATOR],
     });
   });
 
@@ -139,13 +139,13 @@ describe('the libraries a project uses', () => {
     const setup = project({ 'setup.cfg': '[options]\ninstall_requires =\n    voluptuous\n' });
 
     expect(detectLibraries(poetry)).toEqual({
-      database: 'format',
+      database: DEFAULT_DATABASE,
       logging: 'loguru',
       validator: 'msgspec',
       validators: ['msgspec'],
     });
     expect(detectLibraries(setup)).toEqual({
-      database: 'format',
+      database: DEFAULT_DATABASE,
       logging: 'logging',
       validator: 'voluptuous',
       validators: ['voluptuous'],
@@ -155,8 +155,8 @@ describe('the libraries a project uses', () => {
 
 describe('the import roots the validation boundary guards', () => {
   it('are the ones of pydantic when no library is declared', () => {
-    expect(boundaryRoots(undefined)).toEqual(['pydantic', 'pydantic_settings']);
-    expect(validatorsOf(undefined)).toEqual(['pydantic']);
+    expect(boundaryRoots(undefined)).toEqual([DEFAULT_VALIDATOR, 'pydantic_settings']);
+    expect(validatorsOf(undefined)).toEqual([DEFAULT_VALIDATOR]);
   });
 
   it('are the ones of every declared library', () => {

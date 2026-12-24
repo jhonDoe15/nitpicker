@@ -1,6 +1,7 @@
 import type { ExceptionEntry } from '../../configuration/python-exceptions.mts';
 import type { PackageFacts } from '../../../rules/libraries/package-facts.mts';
 import type { JsonNull, PythonModule } from '../../analysis/typed/python-graph-types.mts';
+import { byText } from '../../../../../shared/text-order/by-text.mts';
 
 export type Site = {
   readonly line?: number | undefined;
@@ -79,7 +80,7 @@ export type ScannedEntry = { readonly file: string; readonly facts: ScannedFile 
 export function scannedEntries(scanned: Scanned): ScannedEntry[] {
   return Object.entries(scanned)
     .map(([file, facts]) => ({ file, facts }))
-    .sort((left, right) => (left.file < right.file ? -1 : 1));
+    .sort((left, right) => byText(left.file, right.file));
 }
 
 export type NameRef = { readonly name: string; readonly alias?: string };

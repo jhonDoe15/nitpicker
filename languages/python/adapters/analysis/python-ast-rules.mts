@@ -29,6 +29,7 @@ export const ALLOWANCES_REPORT = 'rules-allowances.json';
 const REGEXES_REPORT = 'rules-regexes.json';
 const RULES_FAILED_RULE = 'rules-failed';
 const GENERATED_EXEMPT_RULES = ['forwarding-method-alias'];
+const PYTHON_MAJOR = 3;
 const FILE_LIST = 'python-files.txt';
 const OPTIONS_FILE = 'rule-options.json';
 const RULES_SCRIPT = path.resolve(
@@ -37,7 +38,7 @@ const RULES_SCRIPT = path.resolve(
 );
 
 function minimumPython(projectRoot: string): [number, number] {
-  return [3, Number(detectTargetVersion(projectRoot).slice('py3'.length))];
+  return [PYTHON_MAJOR, Number(detectTargetVersion(projectRoot).slice('py3'.length))];
 }
 
 export function readTestFiles(reportRoot: string): string[] {

@@ -113,7 +113,8 @@ describe('fixPython with settings it may omit', () => {
     const tools = fakePythonTools();
     const executeFixCommand = (call: FixInvocation) => {
       if (call.args.includes('ERA001')) {
-        throw 'no ruff';
+        const failure: unknown = 'no ruff';
+        throw failure;
       }
       return tools.executeFixCommand(call);
     };

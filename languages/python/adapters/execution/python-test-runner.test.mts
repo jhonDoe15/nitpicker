@@ -41,6 +41,21 @@ function project(files: Readonly<Record<string, string>>): string {
   return root;
 }
 
+function versionedContext(root: string, testRunner: string) {
+  return runnerContext({
+    projectRoot: root,
+    testRunner,
+    launcher: {
+      description: 'test',
+      launch: () => ({
+        command: process.execPath,
+        args: ['-e', 'console.log("5.1.0")'],
+        env: {},
+      }),
+    },
+  });
+}
+
 describe('test runner detection', () => {
   it.each([
     ['a [tool.pytest.ini_options] table', { 'pyproject.toml': '[tool.pytest.ini_options]\n' }],
@@ -196,21 +211,8 @@ describe('test runner detection', () => {
     expect(djangoSubdirectory(project(files))).toBe(expected);
   });
 });
-describe('Django and nose2 commands', () => {
-  const contextFor = (root: string, testRunner: string) =>
-    runnerContext({
-      projectRoot: root,
-      testRunner,
-      launcher: {
-        description: 'test',
-        launch: () => ({
-          command: process.execPath,
-          args: ['-e', 'console.log("5.1.0")'],
-          env: {},
-        }),
-      },
-    });
 
+describe('Django and nose2 commands', () => {
   it.each([
     ['django', { [DJANGO_SCRIPT]: DJANGO_MANAGE }, [DJANGO_SCRIPT, 'test', '--noinput']],
     [
@@ -220,9 +222,10 @@ describe('Django and nose2 commands', () => {
     ],
     ['nose2', {}, ['-m', 'nose2']],
   ])('runs %s as the project does', (testRunner, files, command) => {
-    expect(testCommand(contextFor(project(files), testRunner))).toEqual(command);
+    expect(testCommand(versionedContext(project(files), testRunner))).toEqual(command);
   });
 });
+
 describe('unittest command', () => {
   const contextFor = (root: string) => runnerContext({ projectRoot: root, testRunner: 'unittest' });
   const timed = [UNITTEST_SCRIPT, path.join('/reports', 'pytest-junit.xml'), 'discover'];
@@ -272,26 +275,12 @@ describe('detecting a run without tests', () => {
 });
 
 describe('runners the detection does not name', () => {
-  const contextFor = (root: string, testRunner: string) =>
-    runnerContext({
-      projectRoot: root,
-      testRunner,
-      launcher: {
-        description: 'test',
-        launch: () => ({
-          command: process.execPath,
-          args: ['-e', 'console.log("5.1.0")'],
-          env: {},
-        }),
-      },
-    });
-
   it('labels a runner with the version of the distribution of its own name', () => {
-    expect(testRunnerLabel(contextFor(project({}), 'green'))).toBe('green@5.1.0');
+    expect(testRunnerLabel(versionedContext(project({}), 'green'))).toBe('green@5.1.0');
   });
 
   it('refuses to run it', () => {
-    expect(() => testCommand(contextFor(project({}), 'green'))).toThrow(
+    expect(() => testCommand(versionedContext(project({}), 'green'))).toThrow(
       'Unknown test runner: green',
     );
   });
@@ -301,7 +290,7 @@ describe('runners the detection does not name', () => {
 
     expect(
       testEnvironment({
-        ...contextFor(root, 'pytest'),
+        ...versionedContext(root, 'pytest'),
         toolPrecedence: { tests: ['project'] },
       }),
     ).toEqual({ NITPICKER_CONFIG_RETRIES: '1' });

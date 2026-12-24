@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createScratch } from '../../test-support/scratch.mts';
-import { pyrightConfigLabel, readProjectPyright } from './pyright-project-config.mts';
+import { PYRIGHT_JSON, pyrightConfigLabel, readProjectPyright } from './pyright-project-config.mts';
 
 const scratch = createScratch();
 
@@ -19,8 +19,8 @@ describe('reading the pyright config of a project', () => {
     const base = path.join(root, 'base');
 
     expect(readProjectPyright(root, 'pyright')).toEqual({
-      file: path.join(root, 'pyrightconfig.json'),
-      files: [path.join(root, 'pyrightconfig.json'), path.join(base, 'shared.toml')],
+      file: path.join(root, PYRIGHT_JSON),
+      files: [path.join(root, PYRIGHT_JSON), path.join(base, 'shared.toml')],
       table: undefined,
       config: {
         venv: 'env',
@@ -38,8 +38,8 @@ describe('reading the pyright config of a project', () => {
     });
 
     expect(readProjectPyright(root, 'pyright')).toEqual({
-      file: path.join(root, 'pyrightconfig.json'),
-      files: [path.join(root, 'pyrightconfig.json'), path.join(root, 'base/pyproject.toml')],
+      file: path.join(root, PYRIGHT_JSON),
+      files: [path.join(root, PYRIGHT_JSON), path.join(root, 'base/pyproject.toml')],
       table: undefined,
       config: { strict: [path.join(root, 'a')] },
     });
@@ -57,7 +57,7 @@ describe('the label of the pyright config', () => {
     [undefined, 'config/pyrightconfig.json'],
     ['[tool.pyright]', '[tool.pyright] in config/pyrightconfig.json'],
   ])('names the table %s and the file relative to the project', (table, label) => {
-    const file = path.join('/project', 'config', 'pyrightconfig.json');
+    const file = path.join('/project', 'config', PYRIGHT_JSON);
 
     expect(pyrightConfigLabel({ file, files: [file], table }, '/project')).toBe(label);
   });
