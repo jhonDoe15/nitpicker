@@ -1378,7 +1378,9 @@ Incomplete cache keys: `nitpicker/no-incomplete-cache-key` (production source, i
 Query `queryKey` array that omits a variable the inline `queryFn` reads from the enclosing function, and a memo cache
 whose key (template, `+`, `join` or `JSON.stringify`) omits a parameter that the stored value is computed from.
 Loggers, abort signals, context objects, tokens and credentials, called functions and module-level values are not
-inputs, and a memo cache that the same file clears is not reported.
+inputs, and a memo cache that the same file clears is not reported. When `get(namespace, key)` and
+`set(namespace, key, value)` share their first two arguments, both are the key. A stored value that is built from the
+entry that was read (`{ ...known, data }`) is a changed item, not a cached result, and is not reported.
 
 Local servers on every interface: `nitpicker/no-listen-on-all-interfaces` (production source, in `eslint-lint`) reports
 `listen(port)`, `listen(port, callback)` and `listen({ port })` without a host on an `http`, `https`, `net`, `http2`,

@@ -664,5 +664,140 @@
   "The cache key does not use `source`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `source` to the key, or leave it out of the computation.",
   7,
   53
+ ],
+ [
+  "no-incomplete-cache-key/form-14.ts",
+  "nitpicker/no-incomplete-cache-key",
+  17,
+  167,
+  "The cache key does not use `data`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `data` to the key, or leave it out of the computation.",
+  17,
+  213
+ ],
+ [
+  "no-incomplete-cache-key/form-14.ts",
+  "nitpicker/no-incomplete-cache-key",
+  18,
+  167,
+  "The cache key does not use `data`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `data` to the key, or leave it out of the computation.",
+  18,
+  213
+ ],
+ [
+  "no-incomplete-cache-key/form-14.ts",
+  "nitpicker/no-incomplete-cache-key",
+  19,
+  167,
+  "The cache key does not use `data`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `data` to the key, or leave it out of the computation.",
+  19,
+  218
+ ],
+ [
+  "no-incomplete-cache-key/form-14.ts",
+  "nitpicker/no-incomplete-cache-key",
+  20,
+  167,
+  "The cache key does not use `data`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `data` to the key, or leave it out of the computation.",
+  20,
+  247
+ ],
+ [
+  "no-incomplete-cache-key/form-14.ts",
+  "nitpicker/no-incomplete-cache-key",
+  21,
+  202,
+  "The cache key does not use `data`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `data` to the key, or leave it out of the computation.",
+  21,
+  249
+ ],
+ [
+  "no-incomplete-cache-key/form-14.ts",
+  "nitpicker/no-incomplete-cache-key",
+  22,
+  167,
+  "The cache key does not use `data`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `data` to the key, or leave it out of the computation.",
+  22,
+  222
+ ],
+ [
+  "no-incomplete-cache-key/form-14.ts",
+  "nitpicker/no-incomplete-cache-key",
+  23,
+  212,
+  "The cache key does not use `data`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `data` to the key, or leave it out of the computation.",
+  23,
+  241
+ ],
+ [
+  "no-incomplete-cache-key/form-14.ts",
+  "nitpicker/no-incomplete-cache-key",
+  24,
+  175,
+  "The cache key does not use `data`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `data` to the key, or leave it out of the computation.",
+  24,
+  196
+ ],
+ [
+  "no-incomplete-cache-key/form-14.ts",
+  "nitpicker/no-incomplete-cache-key",
+  25,
+  175,
+  "The cache key does not use `data`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `data` to the key, or leave it out of the computation.",
+  25,
+  212
+ ],
+ [
+  "no-incomplete-cache-key/form-14.ts",
+  "nitpicker/no-incomplete-cache-key",
+  26,
+  176,
+  "The cache key does not use `data`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `data` to the key, or leave it out of the computation.",
+  26,
+  197
+ ],
+ [
+  "no-incomplete-cache-key/form-14.ts",
+  "nitpicker/no-incomplete-cache-key",
+  27,
+  147,
+  "The cache key does not use `data`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `data` to the key, or leave it out of the computation.",
+  27,
+  210
+ ],
+ [
+  "no-incomplete-cache-key/form-14.ts",
+  "nitpicker/no-incomplete-cache-key",
+  28,
+  175,
+  "The cache key does not use `data`, `more`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `data`, `more` to the key, or leave it out of the computation.",
+  28,
+  226
+ ],
+ [
+  "no-incomplete-cache-key/form-15.ts",
+  "nitpicker/no-incomplete-cache-key",
+  7,
+  222,
+  "The cache key does not use `c`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `c` to the key, or leave it out of the computation.",
+  7,
+  249
+ ],
+ [
+  "no-incomplete-cache-key/form-15.ts",
+  "nitpicker/no-incomplete-cache-key",
+  8,
+  188,
+  "The cache key does not use `c`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `c` to the key, or leave it out of the computation.",
+  8,
+  211
+ ],
+ [
+  "no-incomplete-cache-key/form-15.ts",
+  "nitpicker/no-incomplete-cache-key",
+  9,
+  145,
+  "The cache key does not use `c`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `c` to the key, or leave it out of the computation.",
+  9,
+  162
  ]
 ]
