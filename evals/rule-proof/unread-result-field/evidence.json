@@ -4,7 +4,7 @@
   "status": "supported",
   "reasons": [],
   "counts": {
-    "true": 19,
+    "true": 22,
     "false": 0,
     "debatable": 1,
     "same": 0,
@@ -86,14 +86,22 @@
     {
       "name": "actual",
       "kind": "sample",
-      "total": 4,
+      "total": 5,
       "findings": [
+        {
+          "key": "b0e2da12f32d",
+          "rule": "unread-result-field",
+          "file": "packages/desktop-client/src/components/modals/BudgetAutomationsModal/useBudgetAutomationsEditor.ts",
+          "line": 63,
+          "message": "`useBudgetAutomationsEditor` returns `indexedEntries`, but none of its 2 callers reads it. Remove what no caller reads, with the code that only fills it.",
+          "verdict": "true"
+        },
         {
           "key": "e9da92514bed",
           "rule": "unread-result-field",
           "file": "packages/desktop-client/src/components/modals/BudgetAutomationsModal/useBudgetAutomationsEditor.ts",
           "line": 63,
-          "message": "`useBudgetAutomationsEditor` returns `active` and `indexedEntries`, but none of its 2 callers reads them. Remove what no caller reads, with the code that only fills it.",
+          "message": "`useBudgetAutomationsEditor` returns `active`, but none of its 2 callers reads it. Remove what no caller reads, with the code that only fills it.",
           "verdict": "true"
         },
         {
@@ -197,7 +205,7 @@
     {
       "name": "karakeep",
       "kind": "sample",
-      "total": 9,
+      "total": 11,
       "findings": [
         {
           "key": "ad05a32fc2fe",
@@ -236,7 +244,15 @@
           "rule": "unread-result-field",
           "file": "apps/web/lib/hooks/bookmark-search.ts",
           "line": 136,
-          "message": "`useBookmarkSearch` returns `isPending` and `isPlaceholderData`, but its only caller does not read them. Remove what no caller reads, with the code that only fills it.",
+          "message": "`useBookmarkSearch` returns `isPending`, but its only caller does not read it. Remove what no caller reads, with the code that only fills it.",
+          "verdict": "true"
+        },
+        {
+          "key": "fb98e74eedcd",
+          "rule": "unread-result-field",
+          "file": "apps/web/lib/hooks/bookmark-search.ts",
+          "line": 136,
+          "message": "`useBookmarkSearch` returns `isPlaceholderData`, but its only caller does not read it. Remove what no caller reads, with the code that only fills it.",
           "verdict": "true"
         },
         {
@@ -244,7 +260,15 @@
           "rule": "unread-result-field",
           "file": "apps/web/lib/hooks/useBookmarkImport.ts",
           "line": 24,
-          "message": "`useBookmarkImport` returns `clearQuotaError` and `isImporting`, but its only caller does not read them. Remove what no caller reads, with the code that only fills it.",
+          "message": "`useBookmarkImport` returns `clearQuotaError`, but its only caller does not read it. Remove what no caller reads, with the code that only fills it.",
+          "verdict": "true"
+        },
+        {
+          "key": "ac1261861a8d",
+          "rule": "unread-result-field",
+          "file": "apps/web/lib/hooks/useBookmarkImport.ts",
+          "line": 24,
+          "message": "`useBookmarkImport` returns `isImporting`, but its only caller does not read it. Remove what no caller reads, with the code that only fills it.",
           "verdict": "true"
         },
         {
