@@ -14,7 +14,7 @@ export type SequencerContext = {
 
 type Specification = { readonly moduleId: string };
 
-type Shard = { readonly load: number; readonly files: readonly string[] };
+type Shard = { readonly load: number };
 
 function secondsByFile(parsed: unknown, file: string): Map<string, number> {
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
@@ -45,11 +45,9 @@ export function heaviestFirst(files: readonly string[], durations: Durations): s
   );
 }
 
-function lightestShard(shards: readonly Shard[]): number {
-  return shards.reduce(
-    (best, shard, index) => (shard.load < (shards[best]?.load ?? Infinity) ? index : best),
-    0,
-  );
+function lightestShard<Item extends Shard>(shards: readonly Item[]): Item | undefined {
+  const least = Math.min(...shards.map((shard) => shard.load));
+  return shards.find((shard) => shard.load === least);
 }
 
 export function assignShards(
@@ -59,9 +57,9 @@ export function assignShards(
 ): string[][] {
   const shards = Array.from({ length: count }, () => ({ load: 0, files: new Array<string>() }));
   for (const file of heaviestFirst([...new Set(files)], durations)) {
-    const target = shards[lightestShard(shards)];
-    target?.files.push(file);
+    const target = lightestShard(shards);
     if (target !== undefined) {
+      target.files.push(file);
       target.load += weightOf(durations, file);
     }
   }

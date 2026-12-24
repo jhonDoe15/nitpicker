@@ -1,5 +1,7 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { durationFile } from './duration-profile.mts';
 import { type MeasuredModule, mergeDurations } from './record-durations.mts';
 import {
@@ -95,6 +97,30 @@ describe('assignShards', () => {
     expect(
       heaviestFirst(['z.test.mjs', 'y.test.mjs', 'x.test.mjs'], new Map([['z.test.mjs', 2]])),
     ).toEqual(['z.test.mjs', 'x.test.mjs', 'y.test.mjs']);
+  });
+});
+
+describe('a profile that cannot be used', () => {
+  const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-profile-'));
+
+  afterAll(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  it.each([
+    { text: '[]', problem: 'must hold an object of seconds by test file' },
+    { text: 'null', problem: 'must hold an object of seconds by test file' },
+    { text: '1', problem: 'must hold an object of seconds by test file' },
+    { text: '{"a.test.mts":"slow"}', problem: 'must hold a number of seconds for a.test.mts' },
+  ])('refuses $text', ({ text, problem }) => {
+    const profile = path.join(folder, 'profile.json');
+    writeFileSync(profile, text);
+
+    expect(() => readDurations(profile)).toThrow(problem);
+  });
+
+  it('gives no files to no shards', () => {
+    expect(assignShards(files, durations, 0)).toEqual([]);
   });
 });
 
