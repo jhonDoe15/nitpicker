@@ -84,6 +84,22 @@ describe('public fields reached from outside the module', () => {
 
     expect(remaining({ ...files, 'Use.java': use }, [found[0] ?? {}, found[2] ?? {}])).toBe(1);
   });
+
+  it.each([
+    '@RestController\nclass Api {\n  @GetMapping("/e")\n  Event one() {\n    return null;\n  }\n}\n',
+    '@RestController\nclass Api {\n  @PostMapping\n  public ResponseEntity<List<Event>> all() {\n    return null;\n  }\n}\n',
+    '@Controller\nclass Api {\n  @RequestMapping("/e")\n  @ResponseBody\n  Event one() {\n    return null;\n  }\n}\n',
+  ])('drops the unread fields of a model a request handler returns: %s', (api) => {
+    expect(remaining({ ...files, 'Api.java': api }, [found[0] ?? {}])).toBe(0);
+  });
+
+  it.each([
+    '@Controller\nclass Api {\n  @GetMapping("/e")\n  Event view() {\n    return null;\n  }\n}\n',
+    '@RestController\nclass Api {\n  Event helper() {\n    return null;\n  }\n}\n',
+    '@RestController\nclass Api {\n  @PostMapping\n  void save(Event event) {}\n}\n',
+  ])('keeps them when no response holds the model: %s', (api) => {
+    expect(remaining({ ...files, 'Api.java': api }, [found[0] ?? {}])).toBe(1);
+  });
 });
 
 function entries(assignment: string, declaration = 'private Map<String, String> tags') {

@@ -58,7 +58,8 @@ file Y, continuing with next rule` and checks the file with the other rules. Bot
 - **SpotBugs fields reached from outside.** `URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD` and
   `UWF_UNWRITTEN_PUBLIC_OR_PROTECTED_FIELD` are dropped for a public class of a published library, whose consumers
   read and write its fields. An unread field is also dropped for a class a JSON library reads or writes (bound with
-  `fromJson` or `readValue`, annotated for Jackson or Gson, or passed to `toJson` or `writeValueAsString`).
+  `fromJson` or `readValue`, annotated for Jackson or Gson, passed to `toJson` or `writeValueAsString`, or named by the return type of a request
+  handler of a `@RestController` or `@ResponseBody` method).
   `DMI_ENTRY_SETS_MAY_REUSE_ENTRY_OBJECTS` is dropped when the private map field is only ever assigned a new
   `HashMap`, `LinkedHashMap`, `TreeMap` or `ConcurrentHashMap`, in a file with no Lombok annotation that writes
   setters or constructors. Only the module's Java sources are read: a Kotlin class, or a model another module
