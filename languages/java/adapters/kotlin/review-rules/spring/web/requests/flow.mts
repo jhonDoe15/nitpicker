@@ -10,7 +10,6 @@ import type {
   BindingIndex,
   Found,
   Holder,
-  Mode,
   Place,
   RequestFlow,
   Taint,

@@ -1,6 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
 import { writeFiles } from '../../../../../core/diff/git/test-support/fixture-files.mts';
 import { useGitFixtures } from '../../../../../core/diff/git/test-support/git-repository.mts';
 import messages from '../../../messages/spotbugs.json' with { type: 'json' };
@@ -48,8 +49,9 @@ function remaining(
   const log = withoutOutsideAccess(
     { runs: [{ results: found }] },
     { projectRoot: root, sourceRoots: ROOTS, published },
-  ) as { runs: { results: unknown[] }[] };
-  return log.runs[0]?.results.length ?? -1;
+  );
+  const [run] = listOf(fieldOf(log, 'runs'));
+  return listOf(fieldOf(run, 'results')).length;
 }
 
 const EVENT = 'public class Event {\n  public String source;\n}\n';
@@ -130,8 +132,9 @@ describe('the published flag of the manifest', () => {
         runs: [{ tool: { driver: { name: 'SpotBugs' } }, results: [found] }],
       }),
     );
-    const read = readingFrom(readJavaFindings)(root, {}) as { findings: { rule: string }[] };
-    return read.findings.filter(({ rule }) => rule === UNREAD).length;
+    const read = readingFrom(readJavaFindings)(root, {});
+    const findings = listOf(fieldOf(read, 'findings'));
+    return findings.filter((finding) => fieldOf(finding, 'rule') === UNREAD).length;
   }
 
   it('drops the fields of a published module only', () => {
@@ -172,8 +175,9 @@ describe('copied entry sets', () => {
 
 describe('CT_CONSTRUCTOR_THROW advice', () => {
   it('names a remedy for an abstract class', () => {
-    expect(messages.CT_CONSTRUCTOR_THROW.fix).toContain(
-      'Abstract class: move what throws into the subclass factory',
+    expect(messages.CT_CONSTRUCTOR_THROW.fix).toBe(
+      'Make the class final (records are), or validate in a static factory before a private constructor. ' +
+        'Abstract class: move what throws into the subclass factory.',
     );
   });
 });

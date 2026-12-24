@@ -8,6 +8,7 @@ import { importsOf, packageOf } from '../discovery/imports.mts';
 import { resetsBeforeEachTest } from './state-resets.mts';
 
 const SET_DEFAULT = 'setDefault';
+const MEMBER_GROUP = 3;
 const JAVA_NET = 'java.net';
 const JAVA_LANG = 'java.lang';
 const PROPERTY_FAMILY = 'property';
@@ -88,7 +89,7 @@ function accessAt(match: RegExpExecArray, kind: 'call' | 'write'): Access {
     qualifier: compactType(groupOf(match, 1)).replace(/\.$/u, ''),
     outer: present(types[0]),
     type: present(types.at(-1)),
-    member: groupOf(match, 3),
+    member: groupOf(match, MEMBER_GROUP),
   };
 }
 

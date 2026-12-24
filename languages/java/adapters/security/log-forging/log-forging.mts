@@ -50,7 +50,7 @@ function lineOf(result: SarifResult): number {
   );
 }
 
-function uriOf(result: SarifResult): string | undefined {
+export function uriOf(result: SarifResult): string | undefined {
   return result.locations?.[0]?.physicalLocation?.artifactLocation?.uri;
 }
 

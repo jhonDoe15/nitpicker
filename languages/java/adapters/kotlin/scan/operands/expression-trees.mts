@@ -207,12 +207,12 @@ function readSequence(state: TokenState): Sequence | undefined {
 
 function leaf(state: TokenState, { from, to, type }: Operand): Leaf {
   const items = state.items.slice(from, to);
-  const last = items.at(-1);
+  const last = present(items.at(-1));
   return {
     items,
     type,
     first: present(items[0]).token,
-    last: present(last).close ?? present(last).token,
+    last: last.close ?? last.token,
   };
 }
 

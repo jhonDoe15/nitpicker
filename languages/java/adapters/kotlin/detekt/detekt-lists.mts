@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import path from 'node:path';
+import { callModule, parseWithModule } from '../../../../../shared/values/parse-module.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 
 const NITPICKER_CONFIG = path.resolve(import.meta.dirname, '../../../detekt/nitpicker-detekt.yml');
@@ -19,8 +19,6 @@ export type ListSpec = {
 };
 
 export type ListEntry = { value: string; reason?: string };
-
-type Yaml = { parse: (text: string) => unknown; stringify: (value: unknown) => string };
 
 const METHODS: ListSpec = {
   ruleset: STYLE,
@@ -42,14 +40,9 @@ export const MERGED_LISTS: [ListSpec, ListSpec, ListSpec, ListSpec] = [
   },
 ];
 
-function yaml(): Yaml {
-  const loaded: Yaml = createRequire(import.meta.url)('yaml');
-  return loaded;
-}
-
 function parseOrEmpty(text: string): unknown {
   try {
-    return yaml().parse(text) ?? {};
+    return parseWithModule('yaml', text) ?? {};
   } catch {
     return {};
   }
@@ -125,6 +118,6 @@ export function writeDetektLists(
     return undefined;
   }
   mkdirSync(path.dirname(target), { recursive: true });
-  writeFileSync(target, yaml().stringify(lists));
+  writeFileSync(target, String(callModule('yaml', 'stringify', [lists])));
   return target;
 }

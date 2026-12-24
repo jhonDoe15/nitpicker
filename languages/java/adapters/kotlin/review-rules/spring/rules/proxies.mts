@@ -231,7 +231,7 @@ function scheduling(view: SpringView, { concurrentSchedules }: RuleOptions): Rep
     const scheduled = annotationIn(view.resolve, entries, SCHEDULED);
     const owner = fn === undefined ? undefined : view.classes.get(fn.owner);
     const overlapping =
-      concurrentSchedules === true ||
+      concurrentSchedules ||
       async !== undefined ||
       annotationIn(view.resolve, owner?.annotations ?? [], ASYNC) !== undefined;
     const future = fn !== undefined && view.is(returnTypeOf(view, fn), COMPLETABLE_FUTURE);

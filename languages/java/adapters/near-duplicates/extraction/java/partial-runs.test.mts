@@ -1,17 +1,13 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { inputsOf, thrownTypes } from '../../extract/partial/inputs.mts';
 import { insideCatchingTry, runStatements } from '../../extract/partial/runs.mts';
 import { present } from '../../tree/nodes.mts';
-import { javaTree, methodsIn, statementsIn, type JavaTree } from './test-support/java-tree.mts';
+import { javaTree, methodsIn, statementsIn } from './test-support/java-tree.mts';
 
-const trees: JavaTree[] = [];
-
-beforeAll(async () => {
-  trees.push(await javaTree());
-});
+const parse = await javaTree();
 
 function methods(text: string) {
-  return methodsIn(present(trees[0])(`class A { ${text} }`));
+  return methodsIn(parse(`class A { ${text} }`));
 }
 
 function inputs(first: string, second: string, bindings: [string, string][]): unknown {

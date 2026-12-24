@@ -1,16 +1,12 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { ownNodes, runAnalysis } from '../../extract/partial/flow.mts';
 import { present } from '../../tree/nodes.mts';
-import { javaTree, methodsIn, statementsIn, type JavaTree } from './test-support/java-tree.mts';
+import { javaTree, methodsIn, statementsIn } from './test-support/java-tree.mts';
 
-const trees: JavaTree[] = [];
-
-beforeAll(async () => {
-  trees.push(await javaTree());
-});
+const parse = await javaTree();
 
 function analysed(body: string, run = 1): unknown {
-  const method = present(methodsIn(present(trees[0])(`class A { int f(int p) { ${body} } }`))[0]);
+  const method = present(methodsIn(parse(`class A { int f(int p) { ${body} } }`))[0]);
   return runAnalysis(method, statementsIn(method).slice(0, run));
 }
 
@@ -81,9 +77,7 @@ describe('the control flow of a Java run', () => {
   });
 
   it('keeps the statements of a lambda out of the nodes of the run', () => {
-    const method = present(
-      methodsIn(present(trees[0])('class A { void f() { g(() -> h()); } }'))[0],
-    );
+    const method = present(methodsIn(parse('class A { void f() { g(() -> h()); } }'))[0]);
     const names = ownNodes(statementsIn(method))
       .filter(({ type }) => type === 'identifier')
       .map(({ text }) => text);

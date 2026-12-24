@@ -4,7 +4,7 @@ import { kotlinExtractions } from '../../../extract/kotlin/extractions.mts';
 import { withReplacements } from '../../../jvm-views.mts';
 import { present } from '../../../tree/nodes.mts';
 
-export type KotlinOutcome = {
+type KotlinOutcome = {
   readonly texts: readonly string[];
   readonly notes: readonly string[];
 };

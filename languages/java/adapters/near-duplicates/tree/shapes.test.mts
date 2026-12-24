@@ -1,22 +1,7 @@
-import { beforeAll, describe, expect, it } from 'vitest';
-import { javaParser, type JvmParser } from '../test-support/parse-jvm.mts';
-import { shownShape } from '../test-support/shape-views.mts';
-import { present } from './nodes.mts';
+import { describe, expect, it } from 'vitest';
+import { javaShapes } from '../test-support/parse-jvm.mts';
 
-const parsers: JvmParser[] = [];
-
-beforeAll(async () => {
-  parsers.push(await javaParser());
-});
-
-function unitsOf(text: string): string[] {
-  return present(parsers[0])(text, 'A.java').map(({ name, tree }) => `${name} ${shownShape(tree)}`);
-}
-
-function bodyOf(statement: string): string {
-  const [unit] = present(parsers[0])(`class A { void f() { ${statement} } }`, 'A.java');
-  return shownShape(present(present(unit).tree.children[2]));
-}
+const { unitsOf, bodyOf } = await javaShapes();
 
 describe('the shapes of Java code', () => {
   it.each([

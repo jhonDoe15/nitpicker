@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { classProblem, enclosingClass, instanceStateOf } from '../extract/class-shape.mts';
 import { present } from '../tree/nodes.mts';
-import { nodesOf, parseJava } from '../test-support/in-process/java-nodes.mts';
+import { javaParsing, nodesOf } from '../test-support/in-process/java-nodes.mts';
+
+const { parseJava } = await javaParsing();
 
 const SCOPE = 'an anonymous class sits in a generic method or next to a local type';
 

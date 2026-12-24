@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { AlignState, UsedTypeHole } from '../../extract-types.mts';
 import { nameTypeHoles, typeStep } from '../../extract/holes/type-holes.mts';
-import { nodesOf, parseJava } from '../../test-support/in-process/java-nodes.mts';
+import { javaParsing, nodesOf } from '../../test-support/in-process/java-nodes.mts';
 import { present } from '../../tree/nodes.mts';
+
+const { parseJava } = await javaParsing();
 
 const DIFFERENT = 'the copies use different types';
 

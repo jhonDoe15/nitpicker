@@ -92,31 +92,50 @@ function configurationOf(chain: readonly Located[], localConfiguration: boolean)
   return [...new Set(written), ...own, ...searched].toSorted().join('\n');
 }
 
+type Names = {
+  readonly byName: ReadonlyMap<string, Located>;
+  readonly ambiguous: ReadonlySet<string>;
+};
+type Configurations = Map<string, Map<string, Located[]>>;
+
+function bootChain(found: Located, { byName, ambiguous }: Names): readonly Located[] | undefined {
+  const chain = chainOf(found, byName);
+  const annotations = chain?.flatMap(({ annotations: written }) => written) ?? [];
+  const usable =
+    chain !== undefined &&
+    !chain.some(({ name }) => ambiguous.has(name)) &&
+    annotations.some((text) => BOOT_TEST.test(text)) &&
+    !annotations.some((text) => REBUILT.test(text));
+  return usable ? chain : undefined;
+}
+
+function addContext(
+  configurations: Configurations,
+  chain: readonly Located[],
+  { found, localConfiguration }: { found: Located; localConfiguration: boolean },
+): void {
+  const configuration = configurationOf(chain, localConfiguration);
+  const mocks = [...new Set(chain.flatMap((item) => item.mocks))].toSorted().join(', ');
+  const contexts = configurations.get(configuration) ?? new Map<string, Located[]>();
+  const sharing = contexts.get(mocks);
+  if (sharing) {
+    sharing.push(found);
+  } else {
+    contexts.set(mocks, [found]);
+  }
+  configurations.set(configuration, contexts);
+}
+
 function contextsOf(classes: readonly Located[], localConfiguration: boolean): Context[][] {
   const byName = new Map(classes.map((found) => [found.name, found]));
   const ambiguous = new Set(
     classes.filter((found) => byName.get(found.name) !== found).map(({ name }) => name),
   );
-  const configurations = new Map<string, Map<string, Located[]>>();
+  const configurations: Configurations = new Map();
   for (const found of classes.filter((item) => !item.abstract && item.tests)) {
-    const chain = chainOf(found, byName);
-    const annotations = chain?.flatMap(({ annotations: written }) => written) ?? [];
-    const usable =
-      chain !== undefined &&
-      !chain.some(({ name }) => ambiguous.has(name)) &&
-      annotations.some((text) => BOOT_TEST.test(text)) &&
-      !annotations.some((text) => REBUILT.test(text));
-    if (usable) {
-      const configuration = configurationOf(chain, localConfiguration);
-      const mocks = [...new Set(chain.flatMap((item) => item.mocks))].toSorted().join(', ');
-      const contexts = configurations.get(configuration) ?? new Map<string, Located[]>();
-      const sharing = contexts.get(mocks);
-      if (sharing) {
-        sharing.push(found);
-      } else {
-        contexts.set(mocks, [found]);
-      }
-      configurations.set(configuration, contexts);
+    const chain = bootChain(found, { byName, ambiguous });
+    if (chain !== undefined) {
+      addContext(configurations, chain, { found, localConfiguration });
     }
   }
   return [...configurations.values()].map((contexts) =>

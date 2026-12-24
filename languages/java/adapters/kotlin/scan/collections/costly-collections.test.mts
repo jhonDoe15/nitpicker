@@ -180,7 +180,7 @@ describe('RedundantStreamStep', () => {
   });
 });
 
-describe('LinearLookupInLoop', () => {
+describe('keyedLookups', () => {
   const lines = (lookup: string) => {
     const body = `fun f(users: List<User>, ids: List<Int>) {\n  for (id in ids) {\n    ${lookup}\n  }\n}\n`;
     const scanned = scanKotlinSource(body);

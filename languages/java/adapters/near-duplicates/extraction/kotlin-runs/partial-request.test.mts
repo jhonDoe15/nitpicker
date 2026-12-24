@@ -158,7 +158,7 @@ describe('the shared parts of two runs', () => {
 });
 
 describe('the block of an empty function', () => {
-  it('indents one step past the function', async () => {
+  it('indents one step past the function', () => {
     const found = request('fun one() {}', 'fun two() {}')({ runs: [] });
     const block = present(found.methods[0].namedChildren.at(-1)?.namedChildren[0]);
 

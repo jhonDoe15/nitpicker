@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { javaExtractInProcess as recipe } from '../test-support/in-process/java-recipe.mts';
+import { javaExtractRecipe } from '../test-support/in-process/java-recipe.mts';
 import { compileStatus, javacAvailable } from '../test-support/javac.mts';
 import { creator, creatorClass, urlAndUri } from '../test-support/creation-sources.mts';
 import { applied } from '../test-support/sources.mts';
+
+const recipe = await javaExtractRecipe();
 
 const PATH = 'src/main/java/demo/Adapters.java';
 

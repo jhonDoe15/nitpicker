@@ -1,18 +1,14 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { alignUnits, writtenNames } from '../../extract/lockstep.mts';
 import { pairOf, required } from '../../extract/syntax.mts';
 import { boundNames } from '../../tree/names.mts';
 import { present } from '../../tree/nodes.mts';
-import { javaTree, methodsIn, type JavaTree } from './test-support/java-tree.mts';
+import { javaTree, methodsIn } from './test-support/java-tree.mts';
 
-const trees: JavaTree[] = [];
-
-beforeAll(async () => {
-  trees.push(await javaTree());
-});
+const parse = await javaTree();
 
 function aligned(first: string, second: string, parameters = ''): unknown {
-  const root = present(trees[0])(
+  const root = parse(
     `class A { void a(${parameters}) { ${first} } void b(${parameters}) { ${second} } }`,
   );
   const methods = pairOf(methodsIn(root));

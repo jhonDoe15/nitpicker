@@ -131,7 +131,7 @@ function argumentType(text: string, types: Map<string, string | undefined>): str
 }
 
 function boundType(
-  binding: RegExpExecArray | null,
+  binding: RegExpExecArray | undefined,
   name: string | undefined,
   types: Map<string, string | undefined>,
 ): string | undefined {
@@ -148,7 +148,8 @@ function creationSite(
     code[open] === '('
       ? splitArguments(code, open).parts.map(({ start, end }) => code.slice(start, end))
       : [];
-  const binding = BINDING.exec(code.slice(Math.max(0, match.index - BINDING_WINDOW), match.index));
+  const before = code.slice(Math.max(0, match.index - BINDING_WINDOW), match.index);
+  const binding = BINDING.exec(before) ?? undefined;
   const name = binding?.[1] ?? binding?.[3];
   const type =
     simpleName(match[2]) ??

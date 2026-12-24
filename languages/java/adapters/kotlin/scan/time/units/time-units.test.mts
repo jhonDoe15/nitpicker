@@ -207,7 +207,7 @@ describe('timeUnitMismatches', () => {
     const values = kotlinTokens('0x1F 0xFFL 0x0fu 1.5f 10L 1_000F')
       .filter(({ kind }) => kind === 'num')
       .map(({ value }) => value);
-    expect(values).toEqual([31, 255, 15, 1.5, 10, 1000]);
+    expect(values).toEqual([31, 255, 15, expect.closeTo(1.5), 10, 1000]);
   });
 
   it('gives no value to a number too large to hold', () => {

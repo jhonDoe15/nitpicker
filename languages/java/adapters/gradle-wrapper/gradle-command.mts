@@ -1,7 +1,11 @@
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
-import { ancestorDirectories as untypedAncestorDirectories } from '../../../../shared/filesystem.mts';
+import {
+  ancestorDirectories as untypedAncestorDirectories,
+  firstFileIn,
+  isFile,
+} from '../../../../shared/filesystem.mts';
 import { explainedError } from '../../../../shared/messages/troubleshooting.mts';
 import { present } from '../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
@@ -39,15 +43,9 @@ export function gradleTarget(options: GradleRequest): SpawnTarget {
   });
 }
 
-function isFile(file: string): boolean {
-  return statSync(file, { throwIfNoEntry: false })?.isFile() === true;
-}
-
 function buildFolders(projectRoot: string): string[] {
   const folders = ancestorDirectories(path.resolve(projectRoot));
-  const root = folders.findIndex((folder) =>
-    BUILD_ROOT_MARKERS.some((marker) => existsSync(path.join(folder, marker))),
-  );
+  const root = folders.findIndex((folder) => firstFileIn(folder, BUILD_ROOT_MARKERS) !== undefined);
   return root === -1 ? folders : folders.slice(0, root + 1);
 }
 

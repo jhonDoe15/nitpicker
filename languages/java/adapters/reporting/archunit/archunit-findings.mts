@@ -8,6 +8,7 @@ import { readSpringArchFindings } from '../../spring-arch/spring-arch.mts';
 import { featureFaceMatcher } from '../../spring-arch/contract-types.mts';
 import { sourceFileOf, sourceLocator } from '../kotlin-reports.mts';
 import { callUntyped } from '../../typed/java-values.mts';
+import { insideFolder } from '../../../../../shared/paths/contained-path.mts';
 import {
   fieldOf,
   listOf,
@@ -69,7 +70,8 @@ export function springArchFindings(context: ReportContext): unknown {
 }
 
 function archunitReportText(archunitRoot: string, name: string): string {
-  const real = realpathSync(path.join(archunitRoot, name));
+  const report = insideFolder(archunitRoot, name, 'ArchUnit report');
+  const real = realpathSync(report);
   if (!real.startsWith(realpathSync(archunitRoot) + path.sep)) {
     throw new Error(`ArchUnit report ${name} is outside ${archunitRoot}.`);
   }

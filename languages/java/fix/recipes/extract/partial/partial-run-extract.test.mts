@@ -8,7 +8,9 @@ import {
   validationPair,
 } from '../test-support/partial-sources.mts';
 import { javaExtractPartialRunRecipe } from './partial-run-extract.mts';
-import { javaPartialInProcess as recipe } from '../test-support/in-process/java-recipe.mts';
+import { javaPartialRecipe } from '../test-support/in-process/java-recipe.mts';
+
+const recipe = await javaPartialRecipe();
 
 const PATH = 'src/main/java/demo/Align.java';
 

@@ -27,7 +27,8 @@ const MARKS = /[()[\]{};\n]/gu;
 const OPENERS = new Set(['(', '[', '{']);
 const CLOSERS = new Set([')', ']', '}']);
 
-function breaksStatement(code: string, char: string, line: Span, end: number): boolean {
+function breaksStatement(code: string, line: Span, end: number): boolean {
+  const char = code[line.end];
   return (
     char === ';' ||
     (char === '\n' &&
@@ -45,7 +46,7 @@ function statementsIn(code: string, { start, end }: Span): Span[] {
     const [char] = mark;
     depth += OPENERS.has(char) ? 1 : 0;
     depth -= CLOSERS.has(char) ? 1 : 0;
-    if (depth === 0 && breaksStatement(code, char, { start: from, end: at }, end)) {
+    if (depth === 0 && breaksStatement(code, { start: from, end: at }, end)) {
       found.push({ start: from, end: at });
       from = at + 1;
     }

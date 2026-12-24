@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { typeUseProblem } from '../../extract/holes/type-use.mts';
-import { nodeOf, nodesOf, parseJava } from '../../test-support/in-process/java-nodes.mts';
+import { javaParsing, nodeOf, nodesOf } from '../../test-support/in-process/java-nodes.mts';
+
+const { parseJava } = await javaParsing();
 
 const CONTEXT = 'a differing type is used where a type parameter cannot stand for it';
 const VALUES = 'the code uses a value of the differing type in a way a type parameter cannot cover';

@@ -74,6 +74,10 @@ export function failedToolTasks(output: string): FailedToolTask[] | undefined {
   return problems.length > 0 && tasks.length === problems.length ? tasks : undefined;
 }
 
+function taskKey({ project, task }: FailedToolTask): string {
+  return JSON.stringify([project, task]);
+}
+
 function withFailedTasks(
   noted: FailedToolTasks,
   { output, error }: FailedBuild,
@@ -82,8 +86,8 @@ function withFailedTasks(
   if (tasks === undefined) {
     return undefined;
   }
-  const known = new Set(noted.tasks.map(({ project, task }) => `${project}:${task}`));
-  const added = tasks.filter(({ project, task }) => !known.has(`${project}:${task}`));
+  const known = new Set(noted.tasks.map(taskKey));
+  const added = tasks.filter((task) => !known.has(taskKey(task)));
   return { ...noted, tasks: noted.tasks.concat(added), error: noted.error ?? error };
 }
 

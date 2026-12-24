@@ -100,12 +100,15 @@ describe('reactive sources and operators', () => {
     ['a lambda count that does not match the calls', { scopes: [] }],
     ['an operator argument that is no reference', { argument: 'mapper' }],
     ['a reference nothing records', { argument: '::relay' }],
-  ])('finds no worker for %s', (_, { scopes = [], argument }: Loose) => {
-    const passed = argument === undefined ? flatMap['arguments'] : [{ text: argument }];
-    const invocations = [from, { ...flatMap, arguments: passed }, request];
+  ])(
+    'finds no worker for %s',
+    (_, { scopes = [], argument }: { scopes?: Loose[]; argument?: string }) => {
+      const passed = argument === undefined ? flatMap['arguments'] : [{ text: argument }];
+      const invocations = [from, { ...flatMap, arguments: passed }, request];
 
-    expect(Array.isArray(scopes) ? messages({ invocations, scopes }) : []).toEqual([]);
-  });
+      expect(messages({ invocations, scopes })).toEqual([]);
+    },
+  );
 
   it.each([
     ['to a helper on another object', 'other'],

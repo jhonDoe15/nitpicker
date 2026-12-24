@@ -1,19 +1,15 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { Node } from 'web-tree-sitter';
 import type { NamedValueHole } from '../../extract-types.mts';
 import { bodyEdit, extrasFor, helperText } from '../../extract/render.mts';
 import { descendants } from '../../extract/syntax.mts';
 import { present } from '../../tree/nodes.mts';
-import { javaTree, methodsIn, type JavaTree } from './test-support/java-tree.mts';
+import { javaTree, methodsIn } from './test-support/java-tree.mts';
 
-const trees: JavaTree[] = [];
-
-beforeAll(async () => {
-  trees.push(await javaTree());
-});
+const parse = await javaTree();
 
 function method(text: string): Node {
-  return present(methodsIn(present(trees[0])(text))[0]);
+  return present(methodsIn(parse(text))[0]);
 }
 
 function helper(text: string, holes: readonly NamedValueHole[] = []): string {

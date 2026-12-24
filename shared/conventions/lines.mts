@@ -79,3 +79,24 @@ export function groupJoinLengths(
 export function lineAt(text: string, index: number): number {
   return text.slice(0, index).split('\n').length;
 }
+
+export function outsideGroups(
+  text: string,
+  {
+    openers,
+    closers,
+  }: { readonly openers: ReadonlySet<string>; readonly closers: ReadonlySet<string> },
+): string {
+  let depth = 0;
+  let kept = '';
+  for (const char of text) {
+    if (openers.has(char)) {
+      depth += 1;
+    } else if (closers.has(char)) {
+      depth = Math.max(depth - 1, 0);
+    } else if (depth === 0) {
+      kept += char;
+    }
+  }
+  return kept;
+}

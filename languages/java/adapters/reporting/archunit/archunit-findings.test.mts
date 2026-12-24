@@ -111,9 +111,7 @@ describe('springArchFindings', () => {
       'A|Missing',
     ]);
   });
-});
 
-describe('springArchFindings', () => {
   it('reports the feature boundary again when the more specific rule is excepted', () => {
     const { reportRoot, options } = project();
     const violation = (rule: string, className: string) => ({

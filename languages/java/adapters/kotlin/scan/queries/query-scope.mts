@@ -37,9 +37,11 @@ function declaredValue(
     String.raw`(?<![\w$])va[lr]\s+${escapeRegExp(name)}\s*(?::\s*String\s*)?=`,
     'g',
   );
-  const local = scope === undefined ? null : declaration.exec(scope.text);
-  if (scope !== undefined && local !== null) {
-    return scope.start + local.index + local[0].length;
+  if (scope !== undefined) {
+    const local = declaration.exec(scope.text);
+    if (local !== null) {
+      return scope.start + local.index + local[0].length;
+    }
   }
   declaration.lastIndex = 0;
   const found = declaration.exec(scanned.code);

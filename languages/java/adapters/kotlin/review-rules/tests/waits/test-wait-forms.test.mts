@@ -4,7 +4,8 @@ import { argument, importOf, klass, run, summary } from '../../test-support/fact
 import type { FileFacts, WaitFact } from '../../test-support/facts.mts';
 import { testFile, type Loose } from '../../test-support/loose-facts.mts';
 import { testWaitFindings } from '../test-waits.mts';
-import { fn, productionTypeResolver, wait } from '../wait-facts.mts';
+import { productionTypeResolver } from '../../production-types.mts';
+import { fn, wait } from '../wait-facts.mts';
 
 const SLEPT = `${FIXED_SLEEP_RULE} SampleTest.waits 5`;
 const TEST_CLASS = {

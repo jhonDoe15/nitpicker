@@ -9,7 +9,7 @@ import {
   parenDepths,
   splitArguments,
 } from '../kotlin-source.mts';
-import { trimmed } from '../regexes/regex-values.mts';
+import { plusOperands, trimmed } from '../regexes/regex-values.mts';
 import type { Scanned } from '../typed/scan-shapes.mts';
 import type { Span } from '../typed/rule-shapes.mts';
 
@@ -83,17 +83,6 @@ function innermostOpens(code: string): Int32Array {
   }
   opens.fill(Number(stack.at(-1)), cursor);
   return opens;
-}
-
-function plusOperands(file: UriFile, part: Span): Span[] {
-  const { code } = file.scanned;
-  const level = file.depths[part.start];
-  const pluses = [...code.slice(part.start, part.end).matchAll(/\+/g)]
-    .map(({ index }) => part.start + index)
-    .filter((index) => file.depths[index] === level);
-  const starts = [part.start, ...pluses.map((index) => index + 1)];
-  const ends = [...pluses, part.end];
-  return starts.map((start, index) => trimmed(code, { start, end: Number(ends[index]) }));
 }
 
 function isLiteralLine(scanned: Scanned, at: number): boolean {
@@ -224,7 +213,9 @@ function callsOf(file: UriFile, { pattern, caught, imported, maximum = 1 }: Call
     const argument = leadingArgument(code, match, maximum);
     return isSkipped(file, match, imported) ||
       argument === undefined ||
-      plusOperands(file, argument).every((operand) => isConstantOperand(file, operand)) ||
+      plusOperands(file.scanned.code, file.depths, argument).every((operand) =>
+        isConstantOperand(file, operand),
+      ) ||
       isHandled(file, match.index, caught)
       ? []
       : [{ rule: URI_CREATE_DYNAMIC, offset: match.index }];

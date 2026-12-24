@@ -36,7 +36,7 @@ type Merged = {
   readonly first?: string;
   readonly second?: string;
   readonly comments?: string;
-  readonly returned?: boolean;
+  readonly returned?: true;
 };
 
 export function merged(shape: Merged = {}): string {

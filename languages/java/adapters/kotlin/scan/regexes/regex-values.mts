@@ -55,7 +55,7 @@ export function trimmed(code: string, { start, end }: Span): Span {
   return { start: from, end: from + text.trim().length };
 }
 
-function plusOperands(code: string, depths: Int32Array, part: Span): Span[] {
+export function plusOperands(code: string, depths: Int32Array, part: Span): Span[] {
   const level = depths[part.start];
   const pluses = [...code.slice(part.start, part.end).matchAll(/\+/g)]
     .map(({ index }) => part.start + index)

@@ -51,7 +51,7 @@ function sameStableValue(forest: Forest, { left, right }: Node): boolean {
 
 function sameOperandMessage(forest: Forest, node: Node): string | undefined {
   const checked = SELF_OPERATORS.has(node.operator) || EQUALITIES.has(node.operator);
-  if (!checked || !sameStableValue(forest, node)) {
+  if (!(checked && sameStableValue(forest, node))) {
     return undefined;
   }
   const operand = nodeText(forest, node.left);

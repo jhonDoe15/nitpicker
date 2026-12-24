@@ -2,12 +2,18 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, truncateSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { filesOf } from '../../../../fix/recipes/extract/test-support/cross-sources.mts';
-import { javaExtractInProcess as recipe } from '../../../../fix/recipes/extract/test-support/in-process/java-recipe.mts';
+import {
+  filesOf,
+  plannedOutcome,
+} from '../../../../fix/recipes/extract/test-support/cross-sources.mts';
+import { javaExtractRecipe } from '../../../../fix/recipes/extract/test-support/in-process/java-recipe.mts';
 import { readTreeUnits } from '../../batches/tree-batches.mts';
 import { meaningProblem } from '../../extract/cross/names/imports.mts';
 import { diskProblem, packageScanner } from '../../extract/cross/shared-class.mts';
-import { parseJava } from '../../test-support/in-process/java-nodes.mts';
+import { javaParsing } from '../../test-support/in-process/java-nodes.mts';
+
+const recipe = await javaExtractRecipe();
+const { parseJava } = await javaParsing();
 
 const PACKAGE = 'demo';
 const SMALL = 'Small.java';
@@ -22,11 +28,6 @@ afterAll(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-function planned(files: Parameters<typeof recipe.plan>[0]['files']) {
-  const { fixes, notes = [] } = recipe.plan({ files, projectRoot: '/nonexistent' });
-  return [fixes.length, notes.map((note) => note.split('near-duplicate: ').at(-1))];
-}
-
 describe('a shared class for two files', () => {
   it('is written beside files that lie at the root of the project', () => {
     const files = filesOf().map((file) => ({ ...file, path: path.basename(file.path) }));
@@ -39,10 +40,9 @@ describe('a shared class for two files', () => {
   });
 
   it('is not made when the classes suppress different warnings', () => {
-    expect(planned(filesOf({}, { suppress: '@SuppressWarnings("unused")' }))).toEqual([
-      0,
-      ['the copies carry different @SuppressWarnings annotations'],
-    ]);
+    expect(
+      plannedOutcome(recipe, filesOf({}, { suppress: '@SuppressWarnings("unused")' })),
+    ).toEqual([0, ['the copies carry different @SuppressWarnings annotations']]);
   });
 
   it('cannot take the name of a JDK class', () => {

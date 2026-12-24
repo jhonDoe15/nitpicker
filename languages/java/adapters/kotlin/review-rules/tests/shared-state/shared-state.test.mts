@@ -279,8 +279,10 @@ class UntestedFixture {
     expect(shared(text)).toEqual(['TwiceTest.bump@21']);
   });
 
-  it('counts a prefix step and leaves a qualified write to a file property alone', () => {
-    const text = `${JUNIT}private var total = 0
+  it.each([
+    [
+      'counts a prefix step and leaves a qualified write to a file property alone',
+      `${JUNIT}private var total = 0
 
 class StepTest {
     @Test
@@ -293,13 +295,12 @@ class StepTest {
         other.total = 2
     }
 }
-`;
-
-    expect(shared(text)).toEqual(['StepTest.steps@15']);
-  });
-
-  it('takes a hook that a spec overrides as a reset', () => {
-    const text = `${KOTEST}class OverrideSpec : StringSpec() {
+`,
+      ['StepTest.steps@15'],
+    ],
+    [
+      'takes a hook that a spec overrides as a reset',
+      `${KOTEST}class OverrideSpec : StringSpec() {
     private var calls = 0
 
     override suspend fun beforeTest(testCase: TestCase) {
@@ -319,13 +320,12 @@ class AnnotatedSpec : AnnotationSpec() {
         calls++
     }
 }
-`;
-
-    expect(shared(text)).toEqual(['AnnotatedSpec.writes@25']);
-  });
-
-  it('reads a companion object outside any class as shared by the whole file', () => {
-    const text = `${JUNIT}companion object {
+`,
+      ['AnnotatedSpec.writes@25'],
+    ],
+    [
+      'reads a companion object outside any class as shared by the whole file',
+      `${JUNIT}companion object {
     var calls = 0
 }
 
@@ -335,9 +335,11 @@ class LooseTest {
         calls++
     }
 }
-`;
-
-    expect(shared(text)).toEqual(['LooseTest.writes@17']);
+`,
+      ['LooseTest.writes@17'],
+    ],
+  ])('%s', (_name, text, expected) => {
+    expect(shared(text)).toEqual(expected);
   });
 });
 

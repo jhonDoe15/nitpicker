@@ -22,7 +22,7 @@ ${extra}  log.info("stop", ${list}.size)
 export const FIRST_TAIL = '  notify.send(total, "a", total * total)\n';
 export const SECOND_TAIL = '  while (sum > 3) {\n    stop()\n  }\n';
 
-export function side(shape: Side, list: string, value: string): string {
+function side(shape: Side, list: string, value: string): string {
   const { head = `fun ${value === FIRST_VALUE ? 'one' : 'two'}(${list}: List<Int>)` } = shape;
   const { before = '', extra = '' } = shape;
   const { after = value === FIRST_VALUE ? FIRST_TAIL : SECOND_TAIL } = shape;

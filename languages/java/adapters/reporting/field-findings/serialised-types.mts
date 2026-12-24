@@ -7,7 +7,7 @@ const WRITE_CALL =
   /\b(?:toJson|writeValueAsString|writeValueAsBytes|writeValue|valueToTree)\s*\(/gu;
 const CREATED = /\bnew\s+(?:[a-z]\w*\s*\.\s*)*([A-Z][\w$]*)/gu;
 const FACTORY = /(?<![.\w$])([A-Z][\w$]*)\s*\.\s*[a-z_][\w$]*\s*\(/gu;
-const VARIABLE = /(?<![\w$])(?<!(?<!\bthis)\.)(?!this\b)[a-z_][\w$]*(?![\w$]*\s*[(.])/gu;
+const VARIABLE = /(?<![\w$])(?<!(?<!\bthis)\.)(?!this\b)[a-z_][\w$]*(?![\w$]|\s*[(.])/gu;
 const METHOD_NAME = /[\w$]+\s*\(.*$/su;
 const THIS = /(?<![.\w$])this(?![\w$]*\s*\.)\b/u;
 const CAPITALIZED = /\b[A-Z][\w$]*/gu;
@@ -25,7 +25,6 @@ function typesIn(text: string, variable: string): string[] {
   );
 }
 
-/** The types a variable is declared with in the method around an offset, or else as a field. */
 function declaredTypes(source: JavaSource, offset: number, variable: string): string[] {
   const method = methodAt(source, offset);
   const local =

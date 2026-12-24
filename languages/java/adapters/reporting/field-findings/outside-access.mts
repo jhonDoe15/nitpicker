@@ -1,3 +1,4 @@
+import { largest } from '../../../../../shared/lists/lists.mts';
 import { fieldOf, fieldsOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
 import { boundTypes, classesByName } from '../null-findings/bound-types.mts';
 import { viewOf } from '../source-facts/finding-view.mts';
@@ -20,11 +21,10 @@ type Facts = {
 
 function declaredPublic(source: JavaSource, found: JavaClass): boolean {
   const before = source.clean.slice(0, found.start);
-  const from = Math.max(...[';', '{', '}'].map((end) => before.lastIndexOf(end)));
+  const from = largest([';', '{', '}'].map((end) => before.lastIndexOf(end)));
   return /\bpublic\b/u.test(before.slice(from + 1));
 }
 
-/** Whether the class of a binary name such as `p.Outer$Inner`, and each class around it, is public. */
 function publicClass(index: SourceIndex, binary: string): boolean {
   const [top = '', ...nested] = binary.split('$');
   const wanted = `${top.replaceAll('.', '/')}.java`;
@@ -53,8 +53,6 @@ function factsOf({ published, ...roots }: OutsideAccess): Facts {
   };
 }
 
-/** A public or protected field a consumer of a published library, or a JSON library, may read or
- * write. An unwritten field of a bound type is left to `withoutBoundFields`. */
 function reachedOutside(result: unknown, facts: Facts): boolean {
   const rule = textOf(fieldOf(result, 'ruleId'));
   if (rule !== UNREAD && rule !== UNWRITTEN) {

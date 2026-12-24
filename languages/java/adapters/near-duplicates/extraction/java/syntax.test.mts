@@ -9,6 +9,7 @@ import {
   pairOf,
   roleOf,
   runsOf,
+  SHAPE,
 } from '../../extract/syntax.mts';
 import { present } from '../../tree/nodes.mts';
 import { inSourceOrder, javaTree, methodsIn, type JavaTree } from './test-support/java-tree.mts';
@@ -93,7 +94,7 @@ describe('the Java syntax queries of near-duplicate extraction', () => {
 
   it.each([
     ['the same statements', CALL, CALL, [undefined, 3]],
-    ['another number of parts', CALL, '', ['the copies are shaped differently', 0]],
+    ['another number of parts', CALL, '', [SHAPE, 0]],
   ])('steps into %s', (_name, first, second, expected) => {
     expect(stepped(first, second)).toEqual(expected);
   });

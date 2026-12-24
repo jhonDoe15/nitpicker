@@ -3,6 +3,7 @@ import type {
   RecipeFix,
   RecipeSource,
 } from '../../../../../../core/fix/typed/fix-types.mts';
+import type { javaExtractRecipe } from './in-process/java-recipe.mts';
 import { applied } from './sources.mts';
 
 export const BASE =
@@ -232,4 +233,11 @@ export function twoClasses(): RecipeSource[] {
     twoClassFile('Reader', 'StringBuilder', ['OrderReader', 'LineReader']),
     twoClassFile('Writer', 'StringBuffer', ['OrderWriter', 'LineWriter']),
   ];
+}
+
+type Recipe = Awaited<ReturnType<typeof javaExtractRecipe>>;
+
+export function plannedOutcome(recipe: Recipe, files: Parameters<Recipe['plan']>[0]['files']) {
+  const { fixes, notes = [] } = recipe.plan({ files, projectRoot: '/nonexistent' });
+  return [fixes.length, notes.map((note) => note.split('near-duplicate: ').at(-1))];
 }

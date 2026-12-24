@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { RecipeSource } from '../../../../../../core/fix/typed/fix-types.mts';
-import { javaExtractInProcess as recipe } from '../test-support/in-process/java-recipe.mts';
+import { javaExtractRecipe } from '../test-support/in-process/java-recipe.mts';
 import { type AdapterOverrides, filesOf } from '../test-support/cross-sources.mts';
+
+const recipe = await javaExtractRecipe();
 
 function reasons(files: readonly RecipeSource[]) {
   const { fixes, notes = [] } = recipe.plan({ files, projectRoot: '/nonexistent' });

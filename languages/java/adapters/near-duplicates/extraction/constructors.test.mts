@@ -4,8 +4,10 @@ import {
   readerFor,
   thrownBy,
 } from '../extract/creation/exceptions/constructors.mts';
-import { nodeOf, parseJava, parseTree } from '../test-support/in-process/java-nodes.mts';
+import { javaParsing, nodeOf } from '../test-support/in-process/java-nodes.mts';
 import type { TypeSources } from '../extract-types.mts';
+
+const { parseJava, parseTree } = await javaParsing();
 
 const NOWHERE = '/nonexistent';
 const MAKE = 'class Make';

@@ -103,7 +103,10 @@ function literalPair(
   if (elseMatch !== null) {
     return elsePair(code, afterFirst.slice(elseMatch[0].length), first);
   }
-  const next = first.returns && isBlockStatement(code, start) ? NEXT_RETURN.exec(afterFirst) : null;
+  if (!(first.returns && isBlockStatement(code, start))) {
+    return undefined;
+  }
+  const next = NEXT_RETURN.exec(afterFirst);
   return next !== null && ends(afterFirst.slice(next[0].length))
     ? { first, second: { literal: next[1] }, returns: true }
     : undefined;

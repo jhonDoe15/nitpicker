@@ -7,24 +7,34 @@ import {
 import { present } from '../../../../../adapters/near-duplicates/tree/nodes.mts';
 import type { RecipePlan } from '../../../../../../../core/fix/typed/fix-types.mts';
 
-await Parser.init();
-const grammars = await grammarsFor([]);
+type Grammars = Awaited<ReturnType<typeof grammarsFor>>;
 
-function read(
-  projectRoot: string | undefined,
-  texts: Readonly<Record<string, string>>,
-  mode: string,
-): RecipePlan {
-  const request = { root: present(projectRoot), files: Object.keys(texts), texts, mode };
-  return extractionResult(request, texts, grammars);
+function recipeOf(grammars: Grammars, id: string, mode: 'whole' | 'partial') {
+  function read(
+    projectRoot: string | undefined,
+    texts: Readonly<Record<string, string>>,
+    requested: string,
+  ): RecipePlan {
+    const request = {
+      root: present(projectRoot),
+      files: Object.keys(texts),
+      texts,
+      mode: requested,
+    };
+    return extractionResult(request, texts, grammars);
+  }
+  return extractionRecipe({ id, mode }, read);
 }
 
-export const javaExtractInProcess = extractionRecipe(
-  { id: 'java-extract-near-duplicate', mode: 'whole' },
-  read,
-);
+async function loadedRecipe(id: string, mode: 'whole' | 'partial') {
+  await Parser.init();
+  return recipeOf(await grammarsFor([]), id, mode);
+}
 
-export const javaPartialInProcess = extractionRecipe(
-  { id: 'java-extract-partial-run', mode: 'partial' },
-  read,
-);
+export function javaExtractRecipe() {
+  return loadedRecipe('java-extract-near-duplicate', 'whole');
+}
+
+export function javaPartialRecipe() {
+  return loadedRecipe('java-extract-partial-run', 'partial');
+}

@@ -184,6 +184,21 @@ describe('a back-reference of an unusual entity', () => {
     ]);
   });
 
+  it('reads the type after stacked annotations of a relation', () => {
+    const stacked =
+      '@ManyToOne\n@Lazy @a.b.Batch(size = 2)\n@JoinColumn(name = "o")private shop.Owner owner;\n';
+    const root = project({ [`${ROOT}/Stacked.java`]: stacked }, { jpa: false });
+    const { relations } = entityModel(root, ['src']);
+
+    expect(relations.map(({ element, field }) => [element, field])).toEqual([['Owner', 'owner']]);
+  });
+
+  it('keeps a finding when a default method calls a finder of its own', () => {
+    const text = repository('  default void all() { load(); }\n  void load();');
+
+    expect(kept({ [`${ROOT}/Rules.java`]: text })).toBe(1);
+  });
+
   it.each([
     ['no query names the entity', '  Rule first();', 0],
     ['the query has no alias', '  @Query("select 1 from Rule where owner = :o")\n  int f();', 0],

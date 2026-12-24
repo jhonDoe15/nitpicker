@@ -5,6 +5,7 @@ import path from 'node:path';
 import { GRADLE_DIRECTORY } from '../../../catalog/java-build.mts';
 import { javaCommand, runJava } from '../../../maven/maven-command.mts';
 import { cacheDirectory, publishDirectory } from '../../../maven/maven-tools.mts';
+import { insideFolder } from '../../../../../shared/paths/contained-path.mts';
 import { fieldOf, textOf } from '../../../../../shared/values/readers.mts';
 import { type JavaEnvironment, type JavaSpawn, callUntyped } from '../../typed/java-values.mts';
 import { PATTERN_SWITCH_JDK, javacBeside } from './design-jdk.mts';
@@ -86,7 +87,7 @@ export function compileDesignProgram({
   const root = cache ?? textOf(cacheDirectory('design-facts', environment));
   mkdirSync(root, { recursive: true });
   const javac = javacBeside(java);
-  const classes = path.join(root, keyOf(sources, java, spawn));
+  const classes = insideFolder(root, keyOf(sources, java, spawn), `${TOOL} classes`);
   if (existsSync(classes)) {
     return classes;
   }

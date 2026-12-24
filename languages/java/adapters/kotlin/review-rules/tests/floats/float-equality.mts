@@ -107,7 +107,11 @@ function contains(range: Span, offset: number): boolean {
 function innermost<T extends { range: Span }>(candidates: T[], offset: number): T | undefined {
   return candidates
     .filter(({ range }) => contains(range, offset))
-    .toSorted((left, right) => right.range.start - left.range.start)[0];
+    .reduce<T | undefined>(
+      (best, candidate) =>
+        best === undefined || candidate.range.start > best.range.start ? candidate : best,
+      undefined,
+    );
 }
 
 function symbolFinder(scanned: TestScanned, suites: Suite[]): (offset: number) => string {

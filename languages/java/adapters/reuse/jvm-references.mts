@@ -25,7 +25,7 @@ function qualified(packageName: string, name: string): string {
   return packageName === '' ? name : `${packageName}.${name}`;
 }
 
-function lastSegment(dotted: string): string {
+export function lastSegment(dotted: string): string {
   return dotted.slice(dotted.lastIndexOf('.') + 1);
 }
 

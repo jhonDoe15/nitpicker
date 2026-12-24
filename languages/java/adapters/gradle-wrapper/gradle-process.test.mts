@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { readFileSync } from 'node:fs';
-import { PassThrough } from 'node:stream';
+import { PassThrough, Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fieldOf } from '../../../../shared/values/readers.mts';
@@ -86,6 +86,8 @@ describe('Gradle process deadline', () => {
   });
 });
 
+const OVERFLOW = { code: 'ENOBUFS', message: 'Gradle output exceeded maxBuffer (ENOBUFS)' };
+
 class FakeGradle extends EventEmitter {
   readonly stdout = new PassThrough();
   readonly stderr = new PassThrough();
@@ -133,9 +135,12 @@ describe.skipIf(process.platform === 'win32')('a Gradle process that will not st
 
     await vi.advanceTimersByTimeAsync(2500);
 
-    expect(await outcome).toMatchObject({
+    expect(await outcome).toEqual({
       status: null,
+      signal: null,
       error: { code: 'ETIMEDOUT', message: 'spawnSync gradle ETIMEDOUT' },
+      stdout: '',
+      stderr: '',
     });
     expect(kill.mock.calls).toEqual([
       [-41, 'SIGTERM'],
@@ -152,7 +157,13 @@ describe.skipIf(process.platform === 'win32')('a Gradle process that will not st
     child.stdout.write('and more');
     child.emit('close', 1, null);
 
-    expect(await outcome).toMatchObject({ status: 1, stdout: '', error: { code: 'ENOBUFS' } });
+    expect(await outcome).toEqual({
+      status: 1,
+      signal: null,
+      error: OVERFLOW,
+      stdout: '',
+      stderr: '',
+    });
     expect(kill.mock.calls).toEqual([
       [-42, 'SIGTERM'],
       [-42, 'SIGKILL'],
@@ -166,7 +177,13 @@ describe.skipIf(process.platform === 'win32')('a Gradle process that will not st
     child.stdout.write('done');
     child.emit('close', 0, null);
 
-    expect(await outcome).toMatchObject({ status: 0, stdout: 'done', error: undefined });
+    expect(await outcome).toEqual({
+      status: 0,
+      signal: null,
+      error: undefined,
+      stdout: 'done',
+      stderr: '',
+    });
   });
 
   it('reports the error of a child that failed after it started', async () => {
@@ -176,8 +193,12 @@ describe.skipIf(process.platform === 'win32')('a Gradle process that will not st
     child.emit('error', Object.assign(new Error('gone'), { code: 'EIO' }));
     child.emit('close', 1, null);
 
-    expect(await outcome).toMatchObject({
+    expect(await outcome).toEqual({
+      status: 1,
+      signal: null,
       error: { code: 'EIO', message: 'spawnSync gradle EIO' },
+      stdout: '',
+      stderr: '',
     });
   });
 
@@ -191,7 +212,13 @@ describe.skipIf(process.platform === 'win32')('a Gradle process that will not st
     child.emit('close', null, 'SIGTERM');
     child.emit('close', null, 'SIGTERM');
 
-    expect(await outcome).toMatchObject({ signal: 'SIGTERM', error: { code: 'ENOBUFS' } });
+    expect(await outcome).toEqual({
+      status: null,
+      signal: 'SIGTERM',
+      error: OVERFLOW,
+      stdout: '',
+      stderr: '',
+    });
   });
 
   it('keeps the error of a child that could not start, without a process to signal', async () => {
@@ -202,14 +229,19 @@ describe.skipIf(process.platform === 'win32')('a Gradle process that will not st
     child.stdout.write('x');
     child.emit('close', 0, null);
 
-    expect(await outcome).toMatchObject({ error: { code: 'ENOBUFS' } });
+    expect(await outcome).toEqual({
+      status: 0,
+      signal: null,
+      error: OVERFLOW,
+      stdout: '',
+      stderr: '',
+    });
   });
 });
 
 describe('the request the Gradle supervisor reads', () => {
-  async function* chunks(text: string): AsyncGenerator<Buffer> {
-    yield Buffer.from(text.slice(0, 3));
-    yield Buffer.from(text.slice(3));
+  function chunks(text: string): Readable {
+    return Readable.from([Buffer.from(text.slice(0, 3)), Buffer.from(text.slice(3))]);
   }
 
   it('is the command, its arguments and the spawn options', async () => {

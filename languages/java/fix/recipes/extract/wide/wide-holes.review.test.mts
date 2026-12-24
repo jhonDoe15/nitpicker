@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { javaExtractInProcess as recipe } from '../test-support/in-process/java-recipe.mts';
+import { javaExtractRecipe } from '../test-support/in-process/java-recipe.mts';
 import { appliedPlan } from '../test-support/sources.mts';
 import { compileStatus, javacAvailable } from '../test-support/javac.mts';
+
+const recipe = await javaExtractRecipe();
 
 const PATH = 'src/main/java/demo/Wide.java';
 

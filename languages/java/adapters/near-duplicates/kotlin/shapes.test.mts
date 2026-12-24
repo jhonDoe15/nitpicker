@@ -1,22 +1,7 @@
-import { beforeAll, describe, expect, it } from 'vitest';
-import { kotlinParser, type JvmParser } from '../test-support/parse-jvm.mts';
-import { shownShape } from '../test-support/shape-views.mts';
-import { present } from '../tree/nodes.mts';
+import { describe, expect, it } from 'vitest';
+import { kotlinShapes } from '../test-support/parse-jvm.mts';
 
-const parsers: JvmParser[] = [];
-
-beforeAll(async () => {
-  parsers.push(await kotlinParser());
-});
-
-function unitsOf(text: string): string[] {
-  return present(parsers[0])(text, 'A.kt').map(({ name, tree }) => `${name} ${shownShape(tree)}`);
-}
-
-function bodyOf(statement: string): string {
-  const [unit] = present(parsers[0])(`fun f() { ${statement} }`, 'A.kt');
-  return shownShape(present(present(unit).tree.children[2]));
-}
+const { unitsOf, bodyOf } = await kotlinShapes();
 
 describe('the shapes of Kotlin code', () => {
   it.each([

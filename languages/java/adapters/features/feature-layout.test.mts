@@ -62,6 +62,8 @@ function springFindings({
   return rows(projectFindings(project, { policy: layout === undefined ? {} : { layout } }));
 }
 
+const BILLING: [string, number] = ['billing', 2];
+
 describe('Spring package-by-feature roles', () => {
   it('takes the root sub-packages as features and leaves their boundary edges to ArchUnit', () => {
     expect(springFindings()).toEqual([
@@ -100,29 +102,29 @@ describe('Spring package-by-feature roles', () => {
     expect(stability({})).toEqual([`package-edge:${ROOT}.service->${ROOT}.billing`]);
   });
 
-  it.each([
-    ...SPRING_WIRING_PACKAGES.map((name): [string, number] => [name, 0]),
-    ['billing', 2] as [string, number],
-  ])('counts the feature cycle through a top-level %s package %i times', (name, cycles) => {
-    const classes = [`${ROOT}.ShopApplication`, `${ROOT}.orders.Order`, `${ROOT}.${name}.Wiring`];
-    const project = featureProject({
-      files: javaSources(classes),
-      modules: [
-        {
-          classes,
-          edges: [
-            [`${ROOT}.orders.Order`, `${ROOT}.${name}.Wiring`],
-            [`${ROOT}.${name}.Wiring`, `${ROOT}.orders.Order`],
-          ],
-          springArch: { root: ROOT, violations: [] },
-        },
-      ],
-    });
+  it.each([...SPRING_WIRING_PACKAGES.map((name): [string, number] => [name, 0]), BILLING])(
+    'counts the feature cycle through a top-level %s package %i times',
+    (name, cycles) => {
+      const classes = [`${ROOT}.ShopApplication`, `${ROOT}.orders.Order`, `${ROOT}.${name}.Wiring`];
+      const project = featureProject({
+        files: javaSources(classes),
+        modules: [
+          {
+            classes,
+            edges: [
+              [`${ROOT}.orders.Order`, `${ROOT}.${name}.Wiring`],
+              [`${ROOT}.${name}.Wiring`, `${ROOT}.orders.Order`],
+            ],
+            springArch: { root: ROOT, violations: [] },
+          },
+        ],
+      });
 
-    expect(
-      rows(projectFindings(project)).filter(([rule]) => rule === 'feature-cycle'),
-    ).toHaveLength(cycles);
-  });
+      expect(
+        rows(projectFindings(project)).filter(([rule]) => rule === 'feature-cycle'),
+      ).toHaveLength(cycles);
+    },
+  );
 
   it('runs every rule with an explicit layout, without the edges ArchUnit already reports', () => {
     const found = springFindings({ layout: { featureRoots: ['**/com/acme/shop'] } });

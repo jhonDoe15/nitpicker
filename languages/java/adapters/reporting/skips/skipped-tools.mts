@@ -1,5 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
-import path from 'node:path';
+import { readOptional } from '../../../../../shared/filesystem.mts';
 import { TOOL_SKIPPED_RULE } from '../../../../../shared/rules/finding-parts.mts';
 import { JAVA_FORMATTER_TOOLS } from '../../style/java-style.mts';
 
@@ -20,8 +19,7 @@ export const STRUCTURE_SKIPPED = 'structure-skipped.txt';
 export const DETEKT_SKIPPED = 'detekt-skipped.txt';
 
 function reasonIn(reportRoot: string, file: string): string | undefined {
-  const full = path.join(reportRoot, file);
-  return existsSync(full) ? readFileSync(full, 'utf8').trim() : undefined;
+  return readOptional(reportRoot, file)?.trim();
 }
 
 export function skippedFiles(reportRoot: string): Set<string> {

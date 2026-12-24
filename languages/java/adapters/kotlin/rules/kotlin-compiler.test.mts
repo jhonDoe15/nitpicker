@@ -59,7 +59,7 @@ describe('parseCompilerWarnings', () => {
 
 describe('lintNotRun', () => {
   it('says the compiler exited with an error when its output names none', () => {
-    expect(String(lintNotRun('BUILD FAILED', 'main').message).split(', so ')[0]).toBe(
+    expect(lintNotRun('BUILD FAILED', 'main').message.split(', so ')[0]).toBe(
       'No kotlinc lint report from the lint compile of the main sources (kotlinc exited with an error)',
     );
   });

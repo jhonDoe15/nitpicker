@@ -89,9 +89,9 @@ function durationOf(file: UnitBase, { receiver, nameIndex }: Selector, unit: str
   return {};
 }
 
-function narrowed(file: UnitBase, index: number, value: UnitValue, operator: string): UnitValue {
-  reportNarrowed(file, { index, value, operator });
-  return { unit: value.unit, epoch: true };
+function narrowed(file: UnitBase, narrowedAt: Parameters<typeof reportNarrowed>[1]): UnitValue {
+  reportNarrowed(file, narrowedAt);
+  return { unit: narrowedAt.value.unit, epoch: true };
 }
 
 function narrowing(
@@ -102,11 +102,11 @@ function narrowing(
     return undefined;
   }
   if (name === 'toInt' && receiver.epoch === true) {
-    return narrowed(file, nameIndex, receiver, '.toInt()');
+    return narrowed(file, { index: nameIndex, value: receiver, operator: '.toInt()' });
   }
   const first = args[0]?.value;
   return name === 'toIntExact' && first?.epoch === true
-    ? narrowed(file, nameIndex, first, 'Math.toIntExact')
+    ? narrowed(file, { index: nameIndex, value: first, operator: 'Math.toIntExact' })
     : undefined;
 }
 

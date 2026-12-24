@@ -4,6 +4,8 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createJavaAnalyzer } from './java-analyzer.mts';
 import {
+  GRADLE_FAILURE_RULE,
+  INTERNAL_ERROR_RULE,
   MAVEN_FAILURE_RULE,
   analyzeJavaSnapshot,
   runJava,
@@ -17,8 +19,6 @@ import {
 } from '../../../shared/messages/troubleshooting.mts';
 import { fieldOf, parseJson, textOf } from '../../../shared/values/readers.mts';
 import { linkSentence } from '../../../shared/messages/test-support/link-sentence.mts';
-
-const GRADLE_FAILURE = 'gradle-failure';
 
 const spawnMock = vi.hoisted(() => vi.fn<(...args: unknown[]) => unknown>());
 
@@ -233,11 +233,13 @@ describe('the message of a build that failed', () => {
   it('is a build failure when the list of failing tests is empty', () => {
     const thrown = Object.assign(explained('empty'), { failures: [] });
 
-    expect(failedWith(thrown).map(({ rule }) => rule)).toEqual([GRADLE_FAILURE]);
+    expect(failedWith(thrown).map(({ rule }) => rule)).toEqual([GRADLE_FAILURE_RULE]);
   });
 
   it('is an internal error for a mistake of the analyzer itself', () => {
-    expect(failedWith(new TypeError('broken')).map(({ rule }) => rule)).toEqual(['internal-error']);
+    expect(failedWith(new TypeError('broken')).map(({ rule }) => rule)).toEqual([
+      INTERNAL_ERROR_RULE,
+    ]);
   });
 
   it('lists the compile errors of the change, but not of the base', () => {
@@ -245,7 +247,7 @@ describe('the message of a build that failed', () => {
     const thrown = Object.assign(explained('compile'), { compileErrors: errors });
 
     expect(failedWith(thrown).map(({ path: file }) => file)).toEqual(['src/A.java', '.']);
-    expect(failedWith(thrown, 'base').map(({ rule }) => rule)).toEqual([GRADLE_FAILURE]);
+    expect(failedWith(thrown, 'base').map(({ rule }) => rule)).toEqual([GRADLE_FAILURE_RULE]);
   });
 
   it('reads the project of the arguments with no options given', () => {
@@ -254,7 +256,7 @@ describe('the message of a build that failed', () => {
     spawnMock.mockReturnValue({ error: explained('no Gradle') });
 
     expect(runJava(['--project-root', root]).findings.map(({ rule }) => rule)).toEqual([
-      GRADLE_FAILURE,
+      GRADLE_FAILURE_RULE,
     ]);
   });
 });

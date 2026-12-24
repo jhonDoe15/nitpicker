@@ -68,7 +68,7 @@ export function isMappedClass(code: string, index: number): boolean {
 
 const DEFAULTED = /\bBoolean\?\s*=\s*(?:true|false|Boolean\.(?:TRUE|FALSE))\s*(?=$|[,)\n;])/u;
 const DEFAULT_VALUE = /@(?:\w+:)?(?:[\w.]+\.)?DefaultValue\s*\(\s*[^\s)]/u;
-const CONSTRAINED = /@(?:(?:field|get):)?(?:[\w.]+\.)?NotNull\b(?![^@\n]*\bgroups\b)/u;
+const CONSTRAINED = /@(?:(?:field|get):)?(?:[\w.]+\.)?NotNull\b(?![^@\n]+\bgroups\b)/u;
 const VALIDATION = /^\s*import\s+(?:jakarta|javax)\.validation\./mu;
 
 export function isAlwaysBound(code: string, header: number, member: string): boolean {
