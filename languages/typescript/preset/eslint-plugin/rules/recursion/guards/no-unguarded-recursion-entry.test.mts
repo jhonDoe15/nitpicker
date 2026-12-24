@@ -10,6 +10,7 @@ const GUARDED_CALL =
 
 tester.run('no-unguarded-recursion-entry', rule, {
   valid: [
+    `const seen = new Set<string>(); function relation(n) { if (n.cmp) return comparison(n); if (seen.has(n.id)) return 0; seen.add(n.id); return walk(n); } function comparison(n) { return walk(n.left); } function walk(n) { return relation(n.left) || relation(n.right); }`,
     `${SHAPES}${GUARDED_CALL}export function resolveConstructor(created) { if (!inProgress.add(created)) return undefined; try { return pick(created, shapes(created)); } finally { inProgress.delete(created); } }`,
     `${SHAPES}${GUARDED_CALL}export function resolveConstructor(created) { return resolveCall(created); }`,
     `${SHAPES}${GUARDED_CALL}export function resolveConstructor(created) { return pick(created, []); }`,
@@ -18,6 +19,14 @@ tester.run('no-unguarded-recursion-entry', rule, {
     `${SHAPES}${GUARDED_CALL}export function resolveConstructor(created) { return resolveConstructor(created.next); }`,
   ],
   invalid: [
+    {
+      code: `const seen = new Set<string>(); function relation(n) { if (seen.has(n.id)) return 0; seen.add(n.id); return helper(n) || walk(n); } function helper(n) { return helper(n.left) || walk(n); } function walk(n) { return relation(n.left) || relation(n.right); }`,
+      errors: [{ messageId: 'unguardedEntry' }],
+    },
+    {
+      code: `const seen = new Set<string>(); function checked(n) { if (seen.has(n.id)) return 0; seen.add(n.id); return step(n); } function open(n) { return step(n.left); } function step(n) { return checked(n.left) || open(n.right); }`,
+      errors: [{ messageId: 'unguardedEntry' }],
+    },
     {
       code: `${SHAPES}${GUARDED_CALL}export function resolveConstructor(created) { return pick(created, shapes(created)); }`,
       errors: [{ messageId: 'unguardedEntry' as const }],
