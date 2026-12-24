@@ -56,7 +56,7 @@ export function unfixedFindings(run: RecipeRun, { before, after }: Comparison): 
       const was = before.get(key)?.count ?? 0;
       return was > 0 && (after.get(key)?.count ?? 0) > was - entries.length;
     })
-    .flatMap(([, [first]]) => (first === undefined ? [] : [first]));
+    .flatMap(([, entries]) => entries.slice(0, 1));
 }
 
 function stillThere(run: RecipeRun, comparison: Comparison) {

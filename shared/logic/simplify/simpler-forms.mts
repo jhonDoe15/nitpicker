@@ -5,6 +5,7 @@ import { factorNegations } from './negation-factoring.mts';
 import { sameRange, SIMPLER_REWRITES } from './simpler-rewrites.mts';
 import { appendAll } from '../../lists/lists.mts';
 import type { AppliedRewrite, Range, Term } from '../typed/term-types.mts';
+import { required } from '../typed/term-parts.mts';
 
 type Found = {
   readonly range: Range;
@@ -58,10 +59,10 @@ function nextPairs(left: Term, right: Term, found: Term[]): [Term, Term][] {
     return blockPairs(left, right, found);
   }
   if (samePlaces(left, right)) {
-    return left.children.flatMap((child, index): [Term, Term][] => {
-      const other = right.children[index];
-      return other === undefined ? [] : [[child, other]];
-    });
+    return left.children.map((child, index): [Term, Term] => [
+      child,
+      required(right.children[index], 'paired child'),
+    ]);
   }
   found.push(right);
   return [];

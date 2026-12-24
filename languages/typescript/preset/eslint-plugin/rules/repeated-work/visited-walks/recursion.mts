@@ -94,7 +94,7 @@ function passesItself(call: TSESTree.CallExpression, name: string, first: string
   const [head] = call.arguments;
   const { callee } = call;
   return (
-    WALK_CALLS.has(calleeName(call) ?? '') &&
+    WALK_CALLS.has(String(calleeName(call))) &&
     call.arguments.some((argument) => isIdentifierNamed(argument, name)) &&
     ((head !== undefined && isIdentifierNamed(unwrapOf(head, TYPE_WRAPPERS), first)) ||
       (callee.type === AST_NODE_TYPES.MemberExpression && isPartOrWhole(callee.object, first)))

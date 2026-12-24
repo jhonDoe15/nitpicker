@@ -1,0 +1,385 @@
+{
+  "issue": 5012,
+  "language": "java",
+  "rules": ["ValidationProviderMissing"],
+  "expect": "Reports a Spring Boot application whose class path has the validation annotations but no Bean Validation provider, or one for the wrong namespace, so that nothing is checked. Silent once the fix adds the provider. The runtime class paths list the jars that decide it, out of the class path Maven resolves for each version. No wrong reports.",
+  "cases": [
+    {
+      "name": "memory-store-without-provider",
+      "kind": "fix",
+      "repo": "https://github.com/joaogabriel43/agent-memory-store",
+      "commit": "48b7cfcaa1e79248155460776b4e61b6415255d2",
+      "fixed": "3f8d0c8d9a0487d47ee0e7533b3ef62fa20f1d0f",
+      "files": [
+        "src/main/java/com/agentmemorystore/AgentMemoryStoreApplication.java",
+        "src/main/java/com/agentmemorystore/presentation/controller/MemoryController.java",
+        "src/main/java/com/agentmemorystore/application/dto/MemoryCreateRequest.java"
+      ],
+      "at": [
+        {
+          "file": "src/main/java/com/agentmemorystore/AgentMemoryStoreApplication.java",
+          "lines": [7, 7]
+        }
+      ],
+      "runtimeClasspath": [
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot/3.2.5/spring-boot-3.2.5.jar",
+          "sha256": "f0149646b350f16911b4525e0c2031abfd43da4b21ebedfe0d94e53aa21f9a7e"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/validation/jakarta.validation-api/3.0.2/jakarta.validation-api-3.0.2.jar",
+          "sha256": "291c25e6910cc6a7ebd96d4c6baebf6d7c37676c5482c2d96146e901b62c1fc9"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.1.6/spring-core-6.1.6.jar",
+          "sha256": "caf51f3d51c5d95e931f411027688f1dde3986d5f2aad67ff1096ddddac36ac5"
+        }
+      ],
+      "fixedRuntimeClasspath": [
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot/3.2.5/spring-boot-3.2.5.jar",
+          "sha256": "f0149646b350f16911b4525e0c2031abfd43da4b21ebedfe0d94e53aa21f9a7e"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/hibernate/validator/hibernate-validator/8.0.1.Final/hibernate-validator-8.0.1.Final.jar",
+          "sha256": "8c1244a498231091fe723d9666a93444ee9f93607245c6b29829dc5fe57a335c"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/validation/jakarta.validation-api/3.0.2/jakarta.validation-api-3.0.2.jar",
+          "sha256": "291c25e6910cc6a7ebd96d4c6baebf6d7c37676c5482c2d96146e901b62c1fc9"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.1.6/spring-core-6.1.6.jar",
+          "sha256": "caf51f3d51c5d95e931f411027688f1dde3986d5f2aad67ff1096ddddac36ac5"
+        }
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-web/6.1.3/spring-web-6.1.3.jar",
+          "sha256": "7c79d4815954d279a744e04892abb9e13ab730dc25db5813f0b1aef2c04bc818"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context/6.1.3/spring-context-6.1.3.jar",
+          "sha256": "48801f87034b107f66a199d946cf1f2d5c32b39d5345ca4f4bb26ac60159839e"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-beans/6.1.3/spring-beans-6.1.3.jar",
+          "sha256": "aa02cae7dbceb343bafb70f2a5b0140048b6ab6975afa9f9b7d777728901c91c"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.1.3/spring-core-6.1.3.jar",
+          "sha256": "f4448994a1eb4892b805020e7952aa96a8e3f101b7093a632635d2b0bab887eb"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot/3.2.2/spring-boot-3.2.2.jar",
+          "sha256": "c3019200b71836bc5a0607b10000a1b8542bc9e53006f97a0d79cc10754e5792"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot-autoconfigure/3.2.2/spring-boot-autoconfigure-3.2.2.jar",
+          "sha256": "78edfd15067b8eb6e23ee3ff7a610f3836849335db6cc51a6da2f9c12f564d30"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/validation/jakarta.validation-api/3.0.2/jakarta.validation-api-3.0.2.jar",
+          "sha256": "291c25e6910cc6a7ebd96d4c6baebf6d7c37676c5482c2d96146e901b62c1fc9"
+        }
+      ]
+    },
+    {
+      "name": "booking-requests-unchecked",
+      "kind": "fix",
+      "repo": "https://github.com/Shreyashkolhe22/liftNshift",
+      "commit": "7cac004068c99e260b30e4e196ff3b75581e811b",
+      "fixed": "092aac47317002beed613c92e83d2d8300b96800",
+      "files": [
+        "shifting/src/main/java/com/shifting/ShiftingApplication.java",
+        "shifting/src/main/java/com/shifting/controller/BookingController.java",
+        "shifting/src/main/java/com/shifting/payload/request/UpdateBookingStatusRequest.java"
+      ],
+      "at": [
+        {
+          "file": "shifting/src/main/java/com/shifting/ShiftingApplication.java",
+          "lines": [9, 9]
+        }
+      ],
+      "runtimeClasspath": [
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/validation/jakarta.validation-api/3.1.1/jakarta.validation-api-3.1.1.jar",
+          "sha256": "63ce00156388c365f3ac1be71fcfaf114682fc0c452020b5df6e7ec236e142ab"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/7.0.5/spring-core-7.0.5.jar",
+          "sha256": "768c7a3333dda332028b20ad925c2fdd3c89efad7a1daab65eb2beb762e3bc3e"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot/4.0.3/spring-boot-4.0.3.jar",
+          "sha256": "a1cafa61ab660f42286e5c690da5fb51b20b3cd8bc08a5f1cf7cb07db1d3e2a1"
+        }
+      ],
+      "fixedRuntimeClasspath": [
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/7.0.5/spring-core-7.0.5.jar",
+          "sha256": "768c7a3333dda332028b20ad925c2fdd3c89efad7a1daab65eb2beb762e3bc3e"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/hibernate/validator/hibernate-validator/9.0.1.Final/hibernate-validator-9.0.1.Final.jar",
+          "sha256": "25f40118fa4c50f8522d090d25d52d5a38953b0ccd1250835f052e7bd3164ce0"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/validation/jakarta.validation-api/3.1.1/jakarta.validation-api-3.1.1.jar",
+          "sha256": "63ce00156388c365f3ac1be71fcfaf114682fc0c452020b5df6e7ec236e142ab"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot/4.0.3/spring-boot-4.0.3.jar",
+          "sha256": "a1cafa61ab660f42286e5c690da5fb51b20b3cd8bc08a5f1cf7cb07db1d3e2a1"
+        }
+      ]
+    },
+    {
+      "name": "kafka-events-unchecked",
+      "kind": "fix",
+      "repo": "https://github.com/shirlenelss/thomas-cup-kafka",
+      "commit": "7b151cbca6fc49a326c462619fd7b4d45e476242",
+      "fixed": "c9352c6be7ada917632ece9b36651503910a4a00",
+      "files": [
+        "src/main/java/com/thomascup/ThomasCupKafkaApplication.java",
+        "src/main/java/com/thomascup/controller/EventController.java",
+        "src/main/java/com/thomascup/model/TrackingEvent.java"
+      ],
+      "at": [
+        {
+          "file": "src/main/java/com/thomascup/ThomasCupKafkaApplication.java",
+          "lines": [7, 7]
+        }
+      ],
+      "runtimeClasspath": [
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot/3.3.0/spring-boot-3.3.0.jar",
+          "sha256": "f4d6fd50467d2c7a956eebffc96336ec771fa629fa57ed87279a5f43329b7ac3"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/validation/jakarta.validation-api/3.0.2/jakarta.validation-api-3.0.2.jar",
+          "sha256": "291c25e6910cc6a7ebd96d4c6baebf6d7c37676c5482c2d96146e901b62c1fc9"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.1.8/spring-core-6.1.8.jar",
+          "sha256": "aa1bd77c5c3fc62c3bcc6e461a768864d301db489a8d6a9fe31907547c0e3568"
+        }
+      ],
+      "fixedRuntimeClasspath": [
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot/3.3.0/spring-boot-3.3.0.jar",
+          "sha256": "f4d6fd50467d2c7a956eebffc96336ec771fa629fa57ed87279a5f43329b7ac3"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/hibernate/validator/hibernate-validator/8.0.1.Final/hibernate-validator-8.0.1.Final.jar",
+          "sha256": "8c1244a498231091fe723d9666a93444ee9f93607245c6b29829dc5fe57a335c"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/validation/jakarta.validation-api/3.0.2/jakarta.validation-api-3.0.2.jar",
+          "sha256": "291c25e6910cc6a7ebd96d4c6baebf6d7c37676c5482c2d96146e901b62c1fc9"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.1.8/spring-core-6.1.8.jar",
+          "sha256": "aa1bd77c5c3fc62c3bcc6e461a768864d301db489a8d6a9fe31907547c0e3568"
+        }
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-web/6.1.3/spring-web-6.1.3.jar",
+          "sha256": "7c79d4815954d279a744e04892abb9e13ab730dc25db5813f0b1aef2c04bc818"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context/6.1.3/spring-context-6.1.3.jar",
+          "sha256": "48801f87034b107f66a199d946cf1f2d5c32b39d5345ca4f4bb26ac60159839e"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-beans/6.1.3/spring-beans-6.1.3.jar",
+          "sha256": "aa02cae7dbceb343bafb70f2a5b0140048b6ab6975afa9f9b7d777728901c91c"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.1.3/spring-core-6.1.3.jar",
+          "sha256": "f4448994a1eb4892b805020e7952aa96a8e3f101b7093a632635d2b0bab887eb"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot/3.2.2/spring-boot-3.2.2.jar",
+          "sha256": "c3019200b71836bc5a0607b10000a1b8542bc9e53006f97a0d79cc10754e5792"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot-autoconfigure/3.2.2/spring-boot-autoconfigure-3.2.2.jar",
+          "sha256": "78edfd15067b8eb6e23ee3ff7a610f3836849335db6cc51a6da2f9c12f564d30"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/validation/jakarta.validation-api/3.0.2/jakarta.validation-api-3.0.2.jar",
+          "sha256": "291c25e6910cc6a7ebd96d4c6baebf6d7c37676c5482c2d96146e901b62c1fc9"
+        }
+      ]
+    },
+    {
+      "name": "request-dtos-never-checked",
+      "kind": "fix",
+      "repo": "https://github.com/beatsbydan/almanac",
+      "commit": "f58ccee4bcd55bdf10cefd4302bdde5fc91bcb8f",
+      "fixed": "60f81193158d4e1bcc941a0d1f4c09b818329171",
+      "files": [
+        "server/src/main/java/com/project/server/ServerApplication.java",
+        "server/src/main/java/com/project/server/controllers/CollegeController.java",
+        "server/src/main/java/com/project/server/dtos/request/auth/VerifyOtpRequest.java"
+      ],
+      "at": [
+        {
+          "file": "server/src/main/java/com/project/server/ServerApplication.java",
+          "lines": [7, 7]
+        }
+      ],
+      "runtimeClasspath": [
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot/3.4.2/spring-boot-3.4.2.jar",
+          "sha256": "ffa5c7ce566a29ef592fda63c45f2d2dd5bcd90234dd4d43ecdc27be305c3e38"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/validation/jakarta.validation-api/3.0.2/jakarta.validation-api-3.0.2.jar",
+          "sha256": "291c25e6910cc6a7ebd96d4c6baebf6d7c37676c5482c2d96146e901b62c1fc9"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.2.2/spring-core-6.2.2.jar",
+          "sha256": "bdb5370f08156ca32be8ed1aa9b879b66d7125a55bc8659c1a60193037b700a3"
+        }
+      ],
+      "fixedRuntimeClasspath": [
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot/3.4.2/spring-boot-3.4.2.jar",
+          "sha256": "ffa5c7ce566a29ef592fda63c45f2d2dd5bcd90234dd4d43ecdc27be305c3e38"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/hibernate/validator/hibernate-validator/8.0.2.Final/hibernate-validator-8.0.2.Final.jar",
+          "sha256": "2f2224a5a19bdcfa73540e9ff5c971b6c425ad80415876f305259fe873a15b2f"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/validation/jakarta.validation-api/3.0.2/jakarta.validation-api-3.0.2.jar",
+          "sha256": "291c25e6910cc6a7ebd96d4c6baebf6d7c37676c5482c2d96146e901b62c1fc9"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.2.2/spring-core-6.2.2.jar",
+          "sha256": "bdb5370f08156ca32be8ed1aa9b879b66d7125a55bc8659c1a60193037b700a3"
+        }
+      ]
+    },
+    {
+      "name": "provider-of-the-old-namespace",
+      "kind": "fix",
+      "repo": "https://github.com/egovernments/Citizen-Complaint-Resolution-System",
+      "commit": "687c6e8c6c9e85a9af04613f900fc60b4ac39d59",
+      "fixed": "b0fad238379173616a91ae941e70f3ba2fcc152d",
+      "files": [
+        "backend/pgr-services/src/main/java/org/egov/pgr/PGRApp.java",
+        "backend/pgr-services/src/main/java/org/egov/pgr/web/controllers/MigrationController.java",
+        "backend/pgr-services/src/main/java/org/egov/pgr/web/models/pgrV1/ActionItem.java"
+      ],
+      "at": [
+        {
+          "file": "backend/pgr-services/src/main/java/org/egov/pgr/PGRApp.java",
+          "lines": [22, 22]
+        }
+      ],
+      "runtimeClasspath": [
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot/3.2.2/spring-boot-3.2.2.jar",
+          "sha256": "c3019200b71836bc5a0607b10000a1b8542bc9e53006f97a0d79cc10754e5792"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.1.3/spring-core-6.1.3.jar",
+          "sha256": "f4448994a1eb4892b805020e7952aa96a8e3f101b7093a632635d2b0bab887eb"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/validation/jakarta.validation-api/3.0.2/jakarta.validation-api-3.0.2.jar",
+          "sha256": "291c25e6910cc6a7ebd96d4c6baebf6d7c37676c5482c2d96146e901b62c1fc9"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/hibernate/validator/hibernate-validator/6.0.16.Final/hibernate-validator-6.0.16.Final.jar",
+          "sha256": "3933596d1db14963aa381f188037cd8018c08351d2d27af31a023e9d429f5d41"
+        }
+      ],
+      "fixedRuntimeClasspath": [
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot/3.2.2/spring-boot-3.2.2.jar",
+          "sha256": "c3019200b71836bc5a0607b10000a1b8542bc9e53006f97a0d79cc10754e5792"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.1.3/spring-core-6.1.3.jar",
+          "sha256": "f4448994a1eb4892b805020e7952aa96a8e3f101b7093a632635d2b0bab887eb"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/validation/jakarta.validation-api/3.0.2/jakarta.validation-api-3.0.2.jar",
+          "sha256": "291c25e6910cc6a7ebd96d4c6baebf6d7c37676c5482c2d96146e901b62c1fc9"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/hibernate/validator/hibernate-validator/8.0.1.Final/hibernate-validator-8.0.1.Final.jar",
+          "sha256": "8c1244a498231091fe723d9666a93444ee9f93607245c6b29829dc5fe57a335c"
+        }
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-web/6.1.3/spring-web-6.1.3.jar",
+          "sha256": "7c79d4815954d279a744e04892abb9e13ab730dc25db5813f0b1aef2c04bc818"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context/6.1.3/spring-context-6.1.3.jar",
+          "sha256": "48801f87034b107f66a199d946cf1f2d5c32b39d5345ca4f4bb26ac60159839e"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-beans/6.1.3/spring-beans-6.1.3.jar",
+          "sha256": "aa02cae7dbceb343bafb70f2a5b0140048b6ab6975afa9f9b7d777728901c91c"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.1.3/spring-core-6.1.3.jar",
+          "sha256": "f4448994a1eb4892b805020e7952aa96a8e3f101b7093a632635d2b0bab887eb"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot/3.2.2/spring-boot-3.2.2.jar",
+          "sha256": "c3019200b71836bc5a0607b10000a1b8542bc9e53006f97a0d79cc10754e5792"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot-autoconfigure/3.2.2/spring-boot-autoconfigure-3.2.2.jar",
+          "sha256": "78edfd15067b8eb6e23ee3ff7a610f3836849335db6cc51a6da2f9c12f564d30"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/validation/jakarta.validation-api/3.0.2/jakarta.validation-api-3.0.2.jar",
+          "sha256": "291c25e6910cc6a7ebd96d4c6baebf6d7c37676c5482c2d96146e901b62c1fc9"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-databind/2.15.3/jackson-databind-2.15.3.jar",
+          "sha256": "c3c53333a2172a80678bda1803e39cff45bec6ae3e9c7d4f44a81ec4e2ab18dc"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-core/2.15.3/jackson-core-2.15.3.jar",
+          "sha256": "51fab7aad51ed588482edc507fd542747936c5094d1ab76ed21ddb63b96b610d"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-annotations/2.15.3/jackson-annotations-2.15.3.jar",
+          "sha256": "aae865c3d88256d61b11523cb1e88bd48d5b9ad5855fa1fc859504fd2204708a"
+        }
+      ]
+    },
+    {
+      "name": "quiz-answers-unchecked",
+      "kind": "sample",
+      "repo": "https://github.com/sidhant1306/quiz-backend-springBoot",
+      "commit": "6752fa4e1c6577473c2f8e692ff031dbbac9f6af",
+      "files": ["src/main/java"],
+      "runtimeClasspath": [
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.1.3/spring-core-6.1.3.jar",
+          "sha256": "f4448994a1eb4892b805020e7952aa96a8e3f101b7093a632635d2b0bab887eb"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot/3.2.2/spring-boot-3.2.2.jar",
+          "sha256": "c3019200b71836bc5a0607b10000a1b8542bc9e53006f97a0d79cc10754e5792"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/validation/jakarta.validation-api/3.0.2/jakarta.validation-api-3.0.2.jar",
+          "sha256": "291c25e6910cc6a7ebd96d4c6baebf6d7c37676c5482c2d96146e901b62c1fc9"
+        }
+      ]
+    }
+  ]
+}

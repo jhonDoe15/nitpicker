@@ -1,4 +1,5 @@
 import { sharedPrefixLength } from '../../../shared/lists/lists.mts';
+import { numberOr } from '../../../shared/values/readers.mts';
 
 export type LineSpan = readonly [number, number];
 
@@ -25,10 +26,10 @@ function commonLengths({ left, right }: Sides): Uint32Array {
     for (const column of columns) {
       lengths[row * width + column] =
         left[row] === right[column]
-          ? (lengths[(row + 1) * width + column + 1] ?? 0) + 1
+          ? numberOr(lengths[(row + 1) * width + column + 1], 0) + 1
           : Math.max(
-              lengths[(row + 1) * width + column] ?? 0,
-              lengths[row * width + column + 1] ?? 0,
+              numberOr(lengths[(row + 1) * width + column], 0),
+              numberOr(lengths[row * width + column + 1], 0),
             );
     }
   }
@@ -47,9 +48,10 @@ function closeBlock(walk: Walk, offset: number, blocks: Block[]): void {
 
 function skipsLeft(walk: Walk, { left, right }: Sides, lengths: Uint32Array): boolean {
   const width = right.length + 1;
-  const down = walk.row < left.length ? (lengths[(walk.row + 1) * width + walk.column] ?? 0) : -1;
+  const down =
+    walk.row < left.length ? numberOr(lengths[(walk.row + 1) * width + walk.column], 0) : -1;
   const across =
-    walk.column < right.length ? (lengths[walk.row * width + walk.column + 1] ?? 0) : -1;
+    walk.column < right.length ? numberOr(lengths[walk.row * width + walk.column + 1], 0) : -1;
   return down >= across;
 }
 
@@ -156,7 +158,7 @@ export function lineAt(starts: readonly number[], offset: number): number {
       return low + 1;
     }
     const middle = Math.ceil((low + high) / 2);
-    spans.push((starts[middle] ?? 0) <= offset ? [middle, high] : [low, middle - 1]);
+    spans.push(numberOr(starts[middle], 0) <= offset ? [middle, high] : [low, middle - 1]);
   }
   return 1;
 }

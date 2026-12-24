@@ -13,6 +13,7 @@ import {
 import type { CargoCrate } from './cargo-crates.mts';
 import type { RepositoryContext } from '../check-types.mts';
 import type { Finding } from '../../values/findings.mts';
+import { textOf, textsOf } from '../../values/readers.mts';
 
 type CrateFacts = { readonly threaded: boolean; readonly allocator: boolean };
 type Gap = { readonly crate: CargoCrate; readonly build: string };
@@ -67,7 +68,7 @@ function crateFactsReader(
     if (cached !== undefined) {
       return cached;
     }
-    const texts = (sources.get(crate.folder) ?? []).map(
+    const texts = textsOf(sources.get(crate.folder)).map(
       (file) => readSmallText(projectRoot, file) ?? '',
     );
     const facts: CrateFacts = {
@@ -141,7 +142,7 @@ export function muslAllocatorFindings(
 ): Finding[] {
   const rule = HYGIENE_RULE_IDS.muslDefaultAllocator;
   return muslAllocatorGaps(projectRoot, files).map((gap) => {
-    const file = gap.crate.roots[0] ?? gap.crate.manifest;
+    const file = textOf(gap.crate.roots[0]);
     return {
       tool,
       rule,

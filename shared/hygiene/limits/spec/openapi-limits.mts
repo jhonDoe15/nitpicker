@@ -21,7 +21,7 @@ export function mightBeSpec(text: string): boolean {
 
 function schemaTarget(part: unknown, schemas: Readonly<Record<string, unknown>>): unknown {
   const reference = fieldOf(part, '$ref');
-  return typeof reference === 'string' ? schemas[reference.split('/').at(-1) ?? ''] : part;
+  return typeof reference === 'string' ? schemas[reference.split('/').slice(-1).join('')] : part;
 }
 
 function propertiesOf(
@@ -65,7 +65,7 @@ function boundsOf(property: Readonly<Record<string, unknown>>): CombinedBounds {
 }
 
 function declaresKey(line: string, name: string): boolean {
-  return (line.split(':')[0] ?? '').replaceAll(/["']/gu, '').trim() === name;
+  return line.split(':', 1).join('').replaceAll(/["']/gu, '').trim() === name;
 }
 
 function lineOfProperty(text: string, schema: string, property: string): number {

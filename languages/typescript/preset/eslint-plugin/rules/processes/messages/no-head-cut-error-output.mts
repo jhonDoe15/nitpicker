@@ -32,26 +32,45 @@ function calleeName(callee: TSESTree.Node): string | undefined {
   return callee.type === AST_NODE_TYPES.MemberExpression ? nameOf(callee.property) : nameOf(callee);
 }
 
+function isMeasuredEnd(end: TSESTree.CallExpressionArgument | undefined): boolean {
+  return (
+    end?.type === AST_NODE_TYPES.CallExpression && MEASURED_ENDS.has(String(calleeName(end.callee)))
+  );
+}
+
+function isShortEnd(end: TSESTree.CallExpressionArgument | undefined): boolean {
+  return (
+    end?.type === AST_NODE_TYPES.Literal && typeof end.value === 'number' && end.value < SHORT_CUT
+  );
+}
+
+function isSubtraction(end: TSESTree.CallExpressionArgument | undefined): boolean {
+  return end?.type === AST_NODE_TYPES.BinaryExpression && end.operator === '-';
+}
+
+function isDeliberateEnd(end: TSESTree.CallExpressionArgument | undefined): boolean {
+  return (
+    end?.type === AST_NODE_TYPES.UnaryExpression ||
+    end?.type === AST_NODE_TYPES.SpreadElement ||
+    isSubtraction(end) ||
+    isShortEnd(end) ||
+    isMeasuredEnd(end)
+  );
+}
+
+function isFromZero(start: TSESTree.CallExpressionArgument | undefined): boolean {
+  return start?.type === AST_NODE_TYPES.Literal && start.value === 0;
+}
+
 function headCut(node: TSESTree.CallExpression): TSESTree.Node | undefined {
   const { callee } = node;
   const [start, end] = node.arguments;
   return callee.type === AST_NODE_TYPES.MemberExpression &&
     !callee.computed &&
-    CUTS.has(nameOf(callee.property) ?? '') &&
+    CUTS.has(String(nameOf(callee.property))) &&
     node.arguments.length === 2 &&
-    start?.type === AST_NODE_TYPES.Literal &&
-    start.value === 0 &&
-    end?.type !== AST_NODE_TYPES.UnaryExpression &&
-    end?.type !== AST_NODE_TYPES.SpreadElement &&
-    !(
-      end?.type === AST_NODE_TYPES.Literal &&
-      typeof end.value === 'number' &&
-      end.value < SHORT_CUT
-    ) &&
-    !(end?.type === AST_NODE_TYPES.BinaryExpression && end.operator === '-') &&
-    !(
-      end?.type === AST_NODE_TYPES.CallExpression && MEASURED_ENDS.has(calleeName(end.callee) ?? '')
-    )
+    isFromZero(start) &&
+    !isDeliberateEnd(end)
     ? callee.object
     : undefined;
 }
@@ -63,7 +82,7 @@ function isSink(node: TSESTree.Node, value: TSESTree.Node): boolean {
   if (node.type !== AST_NODE_TYPES.NewExpression && node.type !== AST_NODE_TYPES.CallExpression) {
     return false;
   }
-  const name = calleeName(node.callee) ?? '';
+  const name = String(calleeName(node.callee));
   const level = node.callee.type === AST_NODE_TYPES.MemberExpression && LOG_LEVELS.has(name);
   return (
     node.arguments.some((argument) => argument === value) && (ERROR_CALLEE.test(name) || level)
@@ -85,7 +104,7 @@ function sinkStep(value: TSESTree.Node): TSESTree.Node | undefined {
 }
 
 function sinkOf(start: TSESTree.Node): TSESTree.Node | undefined {
-  const last = chainOf(start, sinkStep).at(-1) ?? start;
+  const last = chainOf(start, sinkStep).reduce((_, step) => step, start);
   return last.parent !== undefined && isSink(last.parent, last) ? last.parent : undefined;
 }
 
@@ -108,7 +127,7 @@ function keepsEnd(scope: TSESTree.Node): boolean {
   return [...depthFirst<TSESTree.Node>(scope, nodeChildren)].some(
     (node) =>
       node.type === AST_NODE_TYPES.CallExpression &&
-      CUTS.has(calleeName(node.callee) ?? '') &&
+      CUTS.has(String(calleeName(node.callee))) &&
       (node.arguments.length === 1 || node.arguments[0]?.type === AST_NODE_TYPES.UnaryExpression),
   );
 }

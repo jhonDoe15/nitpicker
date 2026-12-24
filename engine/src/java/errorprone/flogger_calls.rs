@@ -5,7 +5,7 @@ use super::fixes::Fix;
 use super::odd_calls::receiver_class;
 use super::positions::{arguments, preferred};
 use super::symbol_key::same_declaration;
-use crate::engine::source::{children, named_children};
+use crate::engine::source::{children, named_children, unparenthesized};
 use crate::java::javac::locals::{Found, declaration, is_use};
 use tree_sitter::Node;
 
@@ -108,10 +108,7 @@ fn unwrap(node: Node) -> Node {
     let mut current = node;
     loop {
         match current.kind() {
-            "parenthesized_expression" => match current.named_child(0) {
-                Some(inner) => current = inner,
-                None => return current,
-            },
+            "parenthesized_expression" if unparenthesized(current) != current => current = unparenthesized(current),
             "unary_expression" => match current.child_by_field_name("operand") {
                 Some(inner) => current = inner,
                 None => return current,

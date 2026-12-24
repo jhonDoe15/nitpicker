@@ -45,3 +45,52 @@ tester.run('no-subtree-search-per-ancestor', rule, {
     },
   ],
 });
+
+const climbing = (body: string, update = 'el = el.parentElement') =>
+  `export function f(start: any, other: any) { for (let el = start; el; ${update}) { ${body} } }`;
+
+tester.run('no-subtree-search-per-ancestor climbing shapes', rule, {
+  valid: [
+    climbing('el.querySelector("a");', 'el = next()'),
+    climbing('el.querySelector("a");', 'el += 1'),
+    climbing('el.querySelector("a");', 'el = el[key]'),
+    climbing('el.querySelector("a");', 'el = other.parentElement'),
+    'export function f(el: any) { for (;;) { el.querySelector("a"); } }',
+    'export function f(el: any) { while (el) el.querySelector("a"); }',
+    'export function f(el: any) { for (const item of el) { item.querySelector("a"); } }',
+    climbing('querySelector("a");'),
+    climbing('el[how]("a");'),
+    climbing('walk.forEachChild(); walk.forEachChild(other);'),
+    climbing('for (const child of other) { use(child); }'),
+    climbing('const copy = [...load(el)]; use(copy);'),
+    climbing('list(el).map(use); tools.run(el); el.children.join(); el.own().map(use);'),
+    climbing('if (el.kind) { el.querySelector("a"); }'),
+    climbing('switch (el.kind) { case 1: el.querySelector("a"); }'),
+    climbing('el.kind && el.querySelector("a");'),
+    climbing('el.kind ? el.querySelector("a") : 0;'),
+  ],
+  invalid: [
+    {
+      code: 'export function f(el: any) { while (el) el = el.parentElement, el.querySelector("a"); }'.replace(
+        'el = el.parentElement, el.querySelector("a");',
+        '{ el.querySelector("a"); el = el.parentElement; }',
+      ),
+      errors: [PER_LEVEL('el', 'el.querySelector("a")')],
+    },
+    {
+      code: climbing('for (const child of el.children) { use(child); }'),
+      errors: [PER_LEVEL('el', 'el.children')],
+    },
+    { code: climbing('use([...el.childNodes]);'), errors: [PER_LEVEL('el', 'el.childNodes')] },
+    {
+      code: climbing(
+        'el.querySelector("section[data-scope] article[data-kind] header > h2.title-of-section");',
+      ),
+      errors: [PER_LEVEL('el', 'el.querySelector("section[data-scope] article[data-kind] ...')],
+    },
+    {
+      code: climbing('el.getElementsByTagName(\n"a");'),
+      errors: [PER_LEVEL('el', 'el.getElementsByTagName(')],
+    },
+  ],
+});

@@ -123,12 +123,8 @@ function predicateSubject(node: TSESTree.Node): TSESTree.Identifier | undefined 
   ) {
     return undefined;
   }
-  const [param] = node.params;
-  if (param === undefined) {
-    return undefined;
-  }
   const returned = returnedIdentifier(returnedExpression(node));
-  return returned !== undefined && patternNames(param).includes(returned.name)
+  return returned !== undefined && node.params.flatMap(patternNames).includes(returned.name)
     ? returned
     : undefined;
 }

@@ -27,3 +27,13 @@ describe('markdown tables', () => {
     ]);
   });
 });
+
+describe('markdown tables with a cell beyond the header', () => {
+  it('writes that cell without padding', () => {
+    expect(markdownTableLines(['A'], [['x', 'extra']])).toEqual([
+      '| A |',
+      '| - |',
+      '| x | extra |',
+    ]);
+  });
+});

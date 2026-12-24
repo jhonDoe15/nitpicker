@@ -97,7 +97,7 @@ export const rule: TSESLint.RuleModule<'searchPerLevel'> = {
         (node) => !(isNarrowed(loop, node, name) || inNestedFunction(node, loop)),
       );
       if (search !== undefined) {
-        const text = sourceCode.getText(searchShown(search)).split('\n')[0] ?? '';
+        const text = sourceCode.getText(searchShown(search)).replace(/\n.*/su, '');
         context.report({
           node: search,
           messageId: 'searchPerLevel',

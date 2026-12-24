@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { appendAll } from '../../../../../shared/lists/lists.mts';
+import { inMatchingFolder } from '../../../../../shared/project-files/folders/matching-folders.mts';
 
 const FEATURE_FILE = '.feature';
 const STEP_FOLDERS = ['steps', 'step_defs'];
@@ -35,22 +36,9 @@ function holdsFeatureFiles(absolute: string): boolean {
   return false;
 }
 
-function ancestorFolders(file: string): string[] {
-  const parts = file.split('/').slice(0, -1);
-  return parts.map((_, index) => parts.slice(0, index + 1).join('/'));
-}
-
 export function bddFeatureMatcher(projectRoot: string): (file: string) => boolean {
-  const verdicts = new Map<string, boolean>();
-  function isBddFolder(folder: string): boolean {
-    const known = verdicts.get(folder);
-    if (known !== undefined) {
-      return known;
-    }
+  return inMatchingFolder((folder) => {
     const absolute = path.join(projectRoot, folder);
-    const verdict = hasStepCode(absolute) && holdsFeatureFiles(absolute);
-    verdicts.set(folder, verdict);
-    return verdict;
-  }
-  return (file: string) => ancestorFolders(file).some((folder) => isBddFolder(folder));
+    return hasStepCode(absolute) && holdsFeatureFiles(absolute);
+  });
 }

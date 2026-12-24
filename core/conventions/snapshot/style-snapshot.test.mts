@@ -147,6 +147,46 @@ describe('the copy of the style files of the merge base', () => {
   });
 });
 
+describe('style files that extend each other', () => {
+  it('are each copied once', () => {
+    const snapshot = snapshotOf({
+      'ruff.toml': 'extend = "base.toml"\n',
+      'base.toml': 'extend = "ruff.toml"\n',
+    });
+
+    expect(copiedFiles(snapshot.get().path)).toEqual(['base.toml', 'ruff.toml']);
+    snapshot.dispose();
+  });
+});
+
+describe('style files the system cannot hold', () => {
+  it('are named with the error code when the whole path is too long', () => {
+    const { root } = createGitRepository({ '.editorconfig': 'root = true\n' });
+    const blob = fixtureGit(root, ['rev-parse', 'HEAD:.editorconfig']).trim();
+    const longPath = `${`${'d'.repeat(250)}/`.repeat(20)}.editorconfig`;
+    fixtureGit(root, ['update-index', '--add', '--cacheinfo', `100644,${blob},${longPath}`]);
+    fixtureGit(root, ['commit', '-q', '-m', 'deep']);
+    const snapshot = snapshotOfRepository(root);
+
+    expect(copiedFiles(snapshot.get().path)).toEqual(['.editorconfig']);
+    expect(snapshot.notes()).toEqual([
+      `Could not copy these style files from the merge base: ${longPath}: ENAMETOOLONG`,
+    ]);
+    snapshot.dispose();
+  });
+
+  it('are counted under the project folder when there are too many', () => {
+    const many = Object.fromEntries(
+      Array.from({ length: 1001 }, (_, index) => [`app/m${String(index)}/.editorconfig`, 'x\n']),
+    );
+    const snapshot = snapshotOf(many, { projectDirectory: 'app' });
+
+    expect(() => snapshot.get()).toThrow(
+      'Found 1001 style files under app, more than the 1000 that nitpicker copies from the merge base: run it from a narrower project folder',
+    );
+  });
+});
+
 describe('a style file that extends a file the merge base lacks', () => {
   it('is copied alone, and a named file is read inside the project folder', () => {
     const snapshot = snapshotOf(

@@ -32,6 +32,14 @@ ruleTester.run('no-mismatched-precondition-message', rule, {
     "function f(title) { const stripped = title.trim(); if (!stripped) throw new Error('title must be non-empty'); }",
     "function f(target, targetType) { if (!target) throw new Error('targetType and target must be set'); }",
     "const name = 'x'; function f(value) { if (!value) throw new Error('name must be set'); }",
+    "function f(user) { assert(load(), 'user must exist'); }",
+    "function f(user, value) { assert(!value, 'user must be set'); }",
+    "function f(user, count) { assert(-count, 'user must be set'); }",
+    "function f(user, count) { if (count === 1) throw new Error('user must be set'); }",
+    "function f(user, count) { if (-count) throw new Error('user must be set'); }",
+    'function f(user, total) { assert(user); }',
+    'function f(user, value) { if (!value) throw failure; }',
+    'function f(user, value) { if (!value) throw new Error(); }',
   ]),
   invalid: failing([
     "function f(name, value) { if (!value) throw new Error('name must not be empty'); }",
@@ -42,5 +50,6 @@ ruleTester.run('no-mismatched-precondition-message', rule, {
     "function f(timeUnit, ttl) { if (ttl === undefined) throw new Error('TimeUnit must not be null'); }",
     "class A { name = ''; f(value) { if (!value) throw new Error('name must be set'); } }",
     "function f(user, token) { if (!user.id) { throw new Error('token must be set'); } }",
+    "function f(user) { let found; if (!found) throw new Error('user is required'); }",
   ]),
 });

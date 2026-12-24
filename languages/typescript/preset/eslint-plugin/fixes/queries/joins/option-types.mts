@@ -4,6 +4,20 @@ import { staticKey, typeServices, type Context } from '../../../rules/security/s
 import { ts } from '../../../rules/typed/typescript-views.mts';
 import { isPlainObject, keyName } from '../../support/objects.mts';
 
+function takesLiteral(
+  checker: TypeScript.TypeChecker,
+  type: TypeScript.Type,
+  literal: string,
+): boolean {
+  const accepts = Reflect.get(checker, 'isTypeAssignableTo');
+  const literalType = Reflect.get(checker, 'getStringLiteralType');
+  if (typeof accepts !== 'function' || typeof literalType !== 'function') {
+    return true;
+  }
+  const pair = [Reflect.apply(literalType, checker, [literal]), type];
+  return Object.is(Reflect.apply(accepts, checker, pair), true);
+}
+
 export function optionAccepts(
   context: Context,
   options: TSESTree.ObjectExpression,
@@ -23,14 +37,7 @@ export function optionAccepts(
   if (property === undefined) {
     return false;
   }
-  const type = checker.getTypeOfSymbolAtLocation(property, node);
-  const accepts = Reflect.get(checker, 'isTypeAssignableTo');
-  const literalType = Reflect.get(checker, 'getStringLiteralType');
-  if (typeof accepts !== 'function' || typeof literalType !== 'function') {
-    return true;
-  }
-  const literalOfText: unknown = Reflect.apply(literalType, checker, [literal]);
-  return Object.is(Reflect.apply(accepts, checker, [literalOfText, type]), true);
+  return takesLiteral(checker, checker.getTypeOfSymbolAtLocation(property, node), literal);
 }
 
 export function hasOnlyKeys(

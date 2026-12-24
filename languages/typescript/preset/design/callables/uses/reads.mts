@@ -11,6 +11,7 @@ import {
 } from '../../syntax/nodes.mts';
 import { entryOfNodeOrType } from '../../types/type-lookup.mts';
 import { isValueDeclaration, symbolOf } from '../scope.mts';
+import { isAskedCollaborator } from './collaborators.mts';
 import { ownFieldOf } from './own-fields.mts';
 import type { Fact, Scope } from '../../design-types.mts';
 
@@ -153,7 +154,7 @@ function readOf(
     value && {
       ...value,
       field: name,
-      decided: isDecided(node) && !isMethod(scope, node),
+      decided: isDecided(node) && !isMethod(scope, node) && !isAskedCollaborator(scope, node),
       line: lineOf(node),
     }
   );

@@ -20,7 +20,7 @@ import type { PmdEnginePlan } from '../../builds/rulesets/engine/pmd-engine.mts'
 import { pmdSafeRulesets } from '../../builds/rulesets/engine/safe/pmd-safe.mts';
 import { writeGuardRulesets } from '../../builds/rulesets/pmd-rulesets.mts';
 import { guardCompiler } from '../errorprone/maven-compiler.mts';
-import { handWrittenRoots } from '../generated/generated-roots.mts';
+import { lintedRoots } from '../generated/walked-roots.mts';
 import { EMPTY_SARIF } from '../kotlin/tools/kotlin-files.mts';
 import { javaFiles } from '../lint/java-files.mts';
 import { type SourceModule, compilerOf } from '../compile-sets/compiler-types.mts';
@@ -35,7 +35,7 @@ type PmdOptions = {
   readonly spawn?: JavaSpawn | undefined;
   readonly timeoutMs?: number | undefined;
   readonly module: SourceModule & { readonly buildDirectory?: string };
-  readonly classpaths: Pick<Classpaths, 'mainCompile' | 'testCompile'>;
+  readonly classpaths: Pick<Classpaths, 'mainCompile' | 'mainRuntime' | 'testCompile'>;
   readonly configs: unknown;
   readonly spring: unknown;
   readonly springRules?: unknown;
@@ -114,7 +114,7 @@ function pmdRulesets(
       fieldOf(written, 'mainRuleset'),
       ...writeGuardRulesets({
         reportDir,
-        testDirectories: handWrittenRoots(module, module.testSourceRoots, configs),
+        testDirectories: lintedRoots(module, module.testSourceRoots, configs),
         compiler: guardCompiler(compilerOf(module.compiler)),
       }),
     ]),
@@ -126,7 +126,7 @@ function enginePlans(options: PmdOptions, written: Written, files: Files) {
   if (environment === undefined) {
     return undefined;
   }
-  const main = handWrittenRoots(module, module.sourceRoots, configs);
+  const main = lintedRoots(module, module.sourceRoots, configs);
   const pmd = tools['pmd'] ?? [];
   const javaHome = jdkHome(environment);
   return {
@@ -142,6 +142,7 @@ function enginePlans(options: PmdOptions, written: Written, files: Files) {
       javaHome,
       suppressMarker: SUPPRESS_MARKER,
       mainSources: main.filter((root) => existsSync(root)),
+      mainClasspath: options.classpaths.mainRuntime,
     },
     custom: { reportDir, sources: files.dirs, auxClasspath: files.aux, javaHome },
     environment,
@@ -171,7 +172,7 @@ function pmdArguments(files: Files, rulesets: readonly string[]) {
 function prepared(options: PmdOptions): Prepared | undefined {
   const { module, reportDir, classpaths, configs } = options;
   const report = path.join(reportDir, 'pmd.sarif');
-  const linted = handWrittenRoots(
+  const linted = lintedRoots(
     module,
     [...module.sourceRoots, ...module.testSourceRoots],
     configs,

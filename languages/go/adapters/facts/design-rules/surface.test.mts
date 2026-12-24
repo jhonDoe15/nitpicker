@@ -7,11 +7,13 @@ type Fields = { readonly [field: string]: unknown };
 const store = owner('store/store.go', 'Store', {
   fields: [{ name: 'readings' }, { name: 'writes' }],
 });
+const sync = fn(owner('store/disk.go'), 'Sync');
+const works = { calls: [{ target: sync.id, line: 2, receiver: 's' }] };
 const members = {
-  readA: fn(store, 'ReadA', { ownFields: ['readings'] }),
-  readB: fn(store, 'ReadB', { ownFields: ['readings'] }),
-  writeX: fn(store, 'WriteX', { ownFields: ['writes'] }),
-  writeY: fn(store, 'WriteY', { ownFields: ['writes'] }),
+  readA: fn(store, 'ReadA', { ownFields: ['readings'], ...works }),
+  readB: fn(store, 'ReadB', { ownFields: ['readings'], ...works }),
+  writeX: fn(store, 'WriteX', { ownFields: ['writes'], ...works }),
+  writeY: fn(store, 'WriteY', { ownFields: ['writes'], ...works }),
 };
 
 function user(file: string, name: string, used: readonly DesignCallable[]) {
@@ -23,9 +25,12 @@ function user(file: string, name: string, used: readonly DesignCallable[]) {
 function split(extra: Readonly<Record<string, Fields>> = {}) {
   const reports = user('reports/report.go', 'Render', [members.readA, members.readB]);
   const imports = user('imports/load.go', 'Load', [members.writeX, members.writeY]);
-  const callables = [...Object.values(members), reports, imports];
+  const callables = [...Object.values(members), sync, reports, imports];
   return {
-    types: [store, owner('reports/report.go'), owner('imports/load.go')],
+    types: [
+      store,
+      ...['store/disk.go', 'reports/report.go', 'imports/load.go'].map((file) => owner(file)),
+    ],
     callables: callables.map((callable) => ({ ...callable, ...extra[callable.name] })),
   };
 }

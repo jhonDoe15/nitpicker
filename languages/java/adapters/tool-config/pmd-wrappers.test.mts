@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { writeRulesets } from './pmd-wrappers.mts';
@@ -10,7 +11,11 @@ function refsOf(options: { spring: boolean; springData: boolean; reactor?: true 
   tests: string[];
 } {
   const written = writeRulesets({
-    module: { sourceRoots: ['src/main/java'], testSourceRoots: ['src/test/java'] },
+    module: {
+      basedir: '/project',
+      sourceRoots: ['src/main/java'],
+      testSourceRoots: ['src/test/java'],
+    },
     reportDir: projectWith({}),
     configs: {},
     springRules: undefined,
@@ -54,5 +59,24 @@ describe('writeRulesets', () => {
       'IoCallInLoop',
       'spring-ruleset.xml',
     ]);
+  });
+
+  it('excludes the files and folders of a main root that holds the test folder', () => {
+    const basedir = projectWith({ 'Main.java': '', 'demo/A.java': '', 'tests/T.java': '' });
+    const { testsRuleset } = writeRulesets({
+      module: { basedir, sourceRoots: [basedir], testSourceRoots: [path.join(basedir, 'tests')] },
+      reportDir: projectWith({}),
+      configs: {},
+      spring: false,
+      springData: false,
+      springRules: undefined,
+    });
+    const patterns = [
+      ...readFileSync(testsRuleset, 'utf8').matchAll(/<exclude-pattern>(.*)<\/exclude-pattern>/gu),
+    ].map((match) => new RegExp(`^(?:${String(match[1])})$`, 'u'));
+    const excluded = ['Main.java', 'demo/A.java', 'tests/T.java'].filter((file) =>
+      patterns.some((pattern) => pattern.test(path.join(basedir, file))),
+    );
+    expect(excluded).toEqual(['Main.java', 'demo/A.java']);
   });
 });

@@ -61,7 +61,7 @@ export function runJavaDuplicates(
   mkdirSync(reportRoot, { recursive: true });
   runJscpd({
     cwd: projectRoot,
-    roots,
+    roots: roots.map((root) => root || '.'),
     format,
     ignore: [
       ...skippedFolderGlobs(skippedFolders),

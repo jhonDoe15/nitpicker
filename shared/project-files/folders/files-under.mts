@@ -7,7 +7,7 @@ function firstAtOrAfter(sorted: readonly string[], text: string): number {
   let high = sorted.length;
   while (low < high) {
     const middle = Math.floor((low + high) / 2);
-    if (byText(sorted[middle] ?? '', text) < 0) {
+    if (byText(String(sorted[middle]), text) < 0) {
       low = middle + 1;
     } else {
       high = middle;

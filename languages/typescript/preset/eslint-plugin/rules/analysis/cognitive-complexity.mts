@@ -1,7 +1,9 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
+import { lastOf } from '../../../../../../shared/lists/lists.mts';
 
 type FunctionNode =
   TSESTree.FunctionDeclaration | TSESTree.FunctionExpression | TSESTree.ArrowFunctionExpression;
+type Located = { readonly loc: TSESTree.SourceLocation };
 type Options = readonly [number?];
 type Context = Readonly<TSESLint.RuleContext<'tooComplex', Options>>;
 type Position = { readonly root: FunctionNode | undefined; readonly nesting: number };
@@ -99,9 +101,13 @@ function headLocation(
     return parent.key.loc;
   }
   if (fn.type === AST_NODE_TYPES.ArrowFunctionExpression) {
-    return (sourceCode.getTokenBefore(fn.body, (token) => token.value === '=>') ?? fn).loc;
+    const arrows = sourceCode.getTokensBefore(fn.body, {
+      count: 1,
+      filter: (token) => token.value === '=>',
+    });
+    return lastOf<Located>(arrows, fn).loc;
   }
-  return (sourceCode.getFirstToken(fn) ?? fn).loc;
+  return lastOf<Located>(sourceCode.getFirstTokens(fn, 1), fn).loc;
 }
 
 function reportFunction({ context, max, scores }: Report, fn: FunctionNode): void {

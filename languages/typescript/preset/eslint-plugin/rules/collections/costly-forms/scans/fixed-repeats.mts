@@ -20,10 +20,10 @@ const LOOPS = new Set<string>([
 ]);
 const BOUNDS = new Set(['<', '<=']);
 
-function isLiteralList(node: TSESTree.Node | undefined): boolean {
-  const value = node === undefined ? undefined : unwrapped(node);
+function isLiteralList(node: TSESTree.Node): boolean {
+  const value = unwrapped(node);
   return (
-    value?.type === AST_NODE_TYPES.ArrayExpression &&
+    value.type === AST_NODE_TYPES.ArrayExpression &&
     value.elements.every(
       (element) => element !== null && element.type !== AST_NODE_TYPES.SpreadElement,
     )
@@ -51,8 +51,12 @@ function iteratesFixedList(node: TSESTree.Node): boolean {
     return false;
   }
   const call = outerOf(node).parent;
-  const callee = call?.type === AST_NODE_TYPES.CallExpression ? unwrapped(call.callee) : undefined;
-  return callee?.type === AST_NODE_TYPES.MemberExpression && isLiteralList(callee.object);
+  return call?.type === AST_NODE_TYPES.CallExpression && calledOnLiteralList(call);
+}
+
+function calledOnLiteralList(call: TSESTree.CallExpression): boolean {
+  const callee = unwrapped(call.callee);
+  return callee.type === AST_NODE_TYPES.MemberExpression && isLiteralList(callee.object);
 }
 
 function repeats(node: TSESTree.Node): boolean {

@@ -25,7 +25,7 @@ function isInstanceofOf(expression: TSESTree.Node, name: string): boolean {
     expression.operator === 'instanceof' &&
     expression.left.type === AST_NODE_TYPES.Identifier &&
     expression.left.name === name &&
-    ERROR_CLASS.test(calleeNameOf(expression.right) ?? '')
+    ERROR_CLASS.test(String(calleeNameOf(expression.right)))
   );
 }
 
@@ -101,11 +101,15 @@ function guardsBranch(
   return parent.alternate === child && provesNotInstance(guard, parent.test);
 }
 
+function guardsOperand(guard: Guard, parent: TSESTree.LogicalExpression): boolean {
+  return parent.operator === '&&'
+    ? provesInstance(guard, parent.left)
+    : parent.operator === '||' && provesNotInstance(guard, parent.left);
+}
+
 function guardsChild(guard: Guard, parent: TSESTree.Node, child: TSESTree.Node): boolean {
   if (parent.type === AST_NODE_TYPES.LogicalExpression && parent.right === child) {
-    return parent.operator === '&&'
-      ? provesInstance(guard, parent.left)
-      : parent.operator === '||' && provesNotInstance(guard, parent.left);
+    return guardsOperand(guard, parent);
   }
   if (
     parent.type === AST_NODE_TYPES.IfStatement ||

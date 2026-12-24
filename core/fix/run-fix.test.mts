@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { fixtureGit, useGitFixtures } from '../diff/git/test-support/git-repository.mts';
 import { writeFiles } from '../diff/git/test-support/fixture-files.mts';
@@ -113,6 +115,25 @@ describe('fixWorkingTree', () => {
     expect(operations).toEqual(['python-probe', 'python-fix-edits', 'ruff-fix', 'ruff-format-fix']);
     expect(result.fixedFiles).toEqual(['src/a.py']);
   });
+  it('plans a dry run without an analysis and leaves the files as they were', async () => {
+    const created = repository();
+
+    const result = await fixWorkingTree({
+      ...BASE_OPTIONS,
+      environment: { XDG_CACHE_HOME: temporaryRoot('nitpicker-fix-cache-') },
+      dryRun: true,
+      repositoryRoot: created.root,
+      projectRoot: created.root,
+      baseRef: 'base',
+      selectedRules: [],
+      headPolicy: { exclude: [], conventions: {} },
+      config: { preset: 'python' },
+      executeFixCommand: fakePythonTools().executeFixCommand,
+    });
+
+    expect([result.fixedFiles, result.toolErrors]).toEqual([['src/a.py'], []]);
+    expect(readFileSync(path.join(created.root, 'src/a.py'), 'utf8')).toBe('a  =  1\n');
+  });
   it('runs only the Java fixers for the java preset', async () => {
     const { operations, result } = await operationsFor({ preset: 'java' });
 
@@ -166,6 +187,16 @@ describe('spawnInvocation', () => {
       [5, undefined],
       [TOOL_TIMEOUT_MS, { B: '2', A: '1' }],
     ]);
+  });
+  it('gives the child no environment of its own without a base or overrides', () => {
+    const envOf = (_command: string, _args: readonly string[], options: object) =>
+      fieldOf(options, 'env');
+    const bare = { ...base, environment: undefined };
+
+    expect([
+      spawnInvocation(bare, undefined, envOf),
+      spawnInvocation(bare, { B: '2' }, envOf),
+    ]).toEqual([undefined, { B: '2' }]);
   });
   it('asks for a shell only when the invocation says so', () => {
     const shellOf = (_command: string, _args: readonly string[], options: object) =>

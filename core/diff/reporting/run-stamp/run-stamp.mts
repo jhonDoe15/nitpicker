@@ -3,7 +3,7 @@ import { lstatSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { runGit } from '../../git/repository/command.mts';
 import { isStrictlyInside } from '../../../../shared/filesystem.mts';
-import { fieldOf, parseJson } from '../../../../shared/values/readers.mts';
+import { fieldOf, parseJson, messageOf } from '../../../../shared/values/readers.mts';
 
 export const RUN_WORKING_TREE_VARIABLE = 'NITPICKER_RUN_WORKING_TREE';
 
@@ -95,7 +95,7 @@ function attempted(compute: () => string | undefined): DigestResult {
       ? { kind: 'unavailable', reason: 'no digest of this repository was shared' }
       : { kind: 'digest', value };
   } catch (error) {
-    return { kind: 'unavailable', reason: error instanceof Error ? error.message : String(error) };
+    return { kind: 'unavailable', reason: messageOf(error) };
   }
 }
 

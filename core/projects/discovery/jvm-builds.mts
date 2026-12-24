@@ -8,6 +8,7 @@ import {
   statInside,
 } from './repository-files.mts';
 import { DESCRIPTORS } from '../../languages/descriptors.mts';
+import { present } from '../../../shared/near-duplicates/tree/nodes.mts';
 
 const {
   buildLogicFolders: BUILD_LOGIC_FOLDERS,
@@ -43,7 +44,7 @@ function relativeTo(directory: string, parent: string): string {
 function mavenModules(root: string, directory: string): string[] {
   const pom = readTextInside(root, path.join(directory, 'pom.xml'));
   return [...pom.matchAll(MAVEN_MODULE)].map((match) =>
-    path.posix.normalize((match[1] ?? '').replace(/\/?pom\.xml$/u, '')).replace(/\/+$/u, ''),
+    path.posix.normalize(present(match[1]).replace(/\/?pom\.xml$/u, '')).replace(/\/+$/u, ''),
   );
 }
 
@@ -110,6 +111,7 @@ export function gradleComposite(root: string): WorkspaceDeclaration {
   const own = includesSubprojects(root) || hasJvmSources(path.join(root, 'src'));
   return {
     declared: true,
+    presets: ['java', 'kotlin'],
     members: [
       ...(own ? [{ path: '.', origin: COMPOSITE_ORIGIN }] : []),
       ...builds.map((build) => ({ path: build, origin: COMPOSITE_ORIGIN })),

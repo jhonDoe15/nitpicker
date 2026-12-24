@@ -410,3 +410,11 @@ describe('a logical test inside a library match', () => {
     expect(bodyOf(found)?.commutes).toBe(commutes);
   });
 });
+
+describe('canonical order of bitwise operands', () => {
+  it('reads either order of the operands as the same value', () => {
+    const body = (value: string) => `\n  const flags = ${value};`;
+
+    expect(verdictOf(pair(body('limit | options'), body('options | limit')))).toBe('same');
+  });
+});

@@ -64,7 +64,7 @@ type SnapshotCli = {
   readonly scope: Scope | undefined;
   readonly labels?: LabelFilter | undefined;
   readonly setupErrors: readonly object[];
-  readonly additionalToolErrors?: readonly unknown[];
+  readonly additionalToolErrors: readonly unknown[];
   readonly sharedHeadWorktree?: SharedWorktree | undefined;
   readonly build: HeadBuild;
 };
@@ -136,7 +136,7 @@ export async function runSnapshotCli(cli: SnapshotCli): Promise<number> {
     { repositoryRoot, relativeProjectPath, snapshot, sharedHead, build: cli.build },
     inSnapshot,
   );
-  addToolErrors(report, cli.additionalToolErrors ?? []);
+  addToolErrors(report, cli.additionalToolErrors);
   Object.assign(
     report.summary,
     { headSha: capturedSha },

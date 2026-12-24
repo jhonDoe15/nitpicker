@@ -1,3 +1,4 @@
+import { textOf } from '../../values/readers.mts';
 const ROUTE =
   /\s*If this is intended, add (\{.*\}) to "(?:python\.)?exceptions" in nitpicker\.config\.json\.$/su;
 
@@ -14,6 +15,6 @@ export function adviceOf(message: string): string {
   if (match === null) {
     return message;
   }
-  requireJsonRoute(match[1] ?? '');
+  requireJsonRoute(textOf(match[1]));
   return message.slice(0, match.index).trim();
 }

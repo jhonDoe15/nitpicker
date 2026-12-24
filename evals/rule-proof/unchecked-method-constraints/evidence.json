@@ -1,0 +1,47 @@
+{
+  "id": "unchecked-method-constraints",
+  "comparedWith": "every other engine rule",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 2,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "courier-store",
+      "kind": "fix",
+      "total": 2,
+      "findings": [
+        {
+          "key": "7284a8fb00d4",
+          "rule": "ServiceConstraintsNotValidated",
+          "file": "src/main/java/com/aca/acacourierservice/service/StoreService.java",
+          "line": 45,
+          "message": "`@Min` on `storeId` of `getStoreById` is never checked: Spring validates method arguments only for a bean that is `@Validated`. Add `@Validated` to `StoreService`.",
+          "verdict": "true"
+        },
+        {
+          "key": "de23a20c59a7",
+          "rule": "ServiceConstraintsNotValidated",
+          "file": "src/main/java/com/aca/acacourierservice/service/UserService.java",
+          "line": 32,
+          "message": "`@Min` on `id` of `getUserById` is never checked: Spring validates method arguments only for a bean that is `@Validated`. Add `@Validated` to `UserService`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    }
+  ]
+}

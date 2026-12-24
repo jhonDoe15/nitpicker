@@ -2,6 +2,7 @@ import path from 'node:path';
 import { fieldOf, fieldsOf, isPlainObject, textOf } from '../../../../shared/values/readers.mts';
 import { parseToml as untypedParseToml } from '../../../configuration/project-checks/uv-workspace.mts';
 import { parseYaml as untypedParseYaml } from '../../../tooling/yaml/yaml-documents.mts';
+import { present } from '../../../../shared/near-duplicates/tree/nodes.mts';
 
 export type Lock = {
   readonly versions: Map<string, Set<string>>;
@@ -68,7 +69,7 @@ function npmLock(text: string): Lock | undefined {
 function pnpmName(key: string): { readonly name: string; readonly version: string } {
   const older = PNPM_V5_KEY.exec(key);
   if (older !== null) {
-    return { name: older[1] ?? '', version: older[2] ?? '' };
+    return { name: present(older[1]), version: present(older[2]) };
   }
   const plain = key.replace(/^\//u, '').replace(/\(.*$/u, '');
   const at = plain.indexOf('@', 1);

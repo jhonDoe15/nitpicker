@@ -1,3 +1,5 @@
+import { textOf } from '../../../../shared/values/readers.mts';
+
 const COMMENTS = /\/\*[\s\S]*?\*\/|\/\/[^\n]*/g;
 const COMMENT_TAIL = /^\s*(?:\*\/|\*(?:[ \t][^\n]*)?\n(?:\s*\*(?!\/)[^\n]*\n)*\s*\*\/)/;
 const UNCLOSED_COMMENT = /\/\*(?![\s\S]*\*\/)[\s\S]*$/;
@@ -38,7 +40,7 @@ export function jvmImportsOnly(fragment: string): boolean {
   const [first, ...rest] = text.split('\n');
   return (
     DECLARATION.test(text) &&
-    NAME_TAIL.test(withoutSemicolon(first ?? '')) &&
+    NAME_TAIL.test(withoutSemicolon(textOf(first))) &&
     rest.every(isDeclarationLine)
   );
 }

@@ -114,8 +114,7 @@ function afterType(text: string): string | undefined {
   return '';
 }
 
-function tagContent(line: string, blockTag: RegExp): string {
-  const [tag = ''] = blockTag.exec(line) ?? [];
+function tagContent(line: string, tag: string): string {
   const name = tag.slice(1).toLowerCase();
   const rest = line.slice(tag.length).trim();
   const typed = afterType(rest);
@@ -124,8 +123,8 @@ function tagContent(line: string, blockTag: RegExp): string {
   return named ? content.replace(NAME_WORD, '') : content;
 }
 
-function isMetadataTag(line: string, blockTag: RegExp): boolean {
-  return METADATA_TAGS.has((blockTag.exec(line)?.[0] ?? '').slice(1).toLowerCase());
+function isMetadataTag(tag: string): boolean {
+  return METADATA_TAGS.has(tag.slice(1).toLowerCase());
 }
 
 export function tagsHaveContent(text: string, { blockTag, marker = /^/u }: TagPatterns): boolean {
@@ -137,9 +136,9 @@ export function tagsHaveContent(text: string, { blockTag, marker = /^/u }: TagPa
     if (fences.has(index)) {
       insideFence = !insideFence;
     }
-    const startsTag = !insideFence && blockTag.test(line);
-    counted = startsTag ? !isMetadataTag(line, blockTag) : counted;
-    if (counted && HAS_WORD.test(startsTag ? tagContent(line, blockTag) : line)) {
+    const tag = insideFence ? undefined : blockTag.exec(line)?.[0];
+    counted = tag === undefined ? counted : !isMetadataTag(tag);
+    if (counted && HAS_WORD.test(tag === undefined ? line : tagContent(line, tag))) {
       return true;
     }
   }

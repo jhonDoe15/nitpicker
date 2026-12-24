@@ -120,6 +120,19 @@ function syncsModels(scope: ModuleScope, object: TSESTree.ObjectExpression): boo
   );
 }
 
+function syncForm(
+  scope: ModuleScope,
+  node: TSESTree.Property,
+  { key, object }: { readonly key: string; readonly object: TSESTree.ObjectExpression },
+): string | undefined {
+  if (SYNC_KEYS.has(key)) {
+    return `${key}: ${shortText(scope.context, node.value, 'true')}`;
+  }
+  return syncsModels(scope, object)
+    ? 'autoLoadModels: true` without `synchronize: false'
+    : undefined;
+}
+
 function checkProperty(scope: ModuleScope, node: TSESTree.Property): void {
   const { context } = scope;
   const key = propertyKey(node);
@@ -131,10 +144,9 @@ function checkProperty(scope: ModuleScope, node: TSESTree.Property): void {
   if (!(watched && isOrmOptions(scope, object) && isSwitchedOn(context, node.value))) {
     return;
   }
-  if (SYNC_KEYS.has(key)) {
-    report(context, node, `${key}: ${shortText(context, node.value, 'true')}`);
-  } else if (syncsModels(scope, object)) {
-    report(context, node, 'autoLoadModels: true` without `synchronize: false');
+  const form = syncForm(scope, node, { key, object });
+  if (form !== undefined) {
+    report(context, node, form);
   }
 }
 

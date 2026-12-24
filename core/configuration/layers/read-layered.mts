@@ -65,6 +65,14 @@ function withExcludes(merged: ConfigSettings, overlay: ProjectOverlay | undefine
   return { ...merged, exclude: [...new Set([...textsOf(merged['exclude']), ...overlay.exclude])] };
 }
 
+function withNestedProjects(
+  config: NitpickerConfig,
+  overlay: ProjectOverlay | undefined,
+): NitpickerConfig {
+  const nested = overlay?.exclude?.map((glob) => glob.replace(/\/\*\*$/u, '')) ?? [];
+  return nested.length === 0 ? config : { ...config, nestedProjects: nested };
+}
+
 function withOverlay(merged: ConfigSettings, overlay: ProjectOverlay | undefined): ConfigSettings {
   if (overlay?.preset === undefined || merged['preset'] === overlay.preset) {
     return merged;
@@ -177,8 +185,9 @@ export function readLayeredConfig(
   });
   const layers = [...checkedLayers(inherited.layers), ...own];
   const merged = withOverlay(mergeLayers(layers.map(({ settings }) => settings)), overlay);
-  return validateMerged(
+  const config = validateMerged(
     withExcludes(withInheritedPreset(merged, inherited.preset), overlay),
     layers,
   );
+  return withNestedProjects(config, overlay);
 }

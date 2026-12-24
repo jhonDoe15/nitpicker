@@ -1,3 +1,4 @@
+import { textOf } from '../../../shared/values/readers.mts';
 import {
   type CiContext,
   type PlacedFile,
@@ -59,7 +60,7 @@ function rootLines({ layout, rootConfig }: MonorepoPlaced): string[] {
   return layout.source === 'declared'
     ? ['nitpicker.config.json already lists the projects.']
     : [
-        `The projects are ${SOURCES[layout.source] ?? layout.source}, so the top config needs no "projects" list.`,
+        `The projects are ${textOf(SOURCES[layout.source])}, so the top config needs no "projects" list.`,
       ];
 }
 
@@ -85,7 +86,7 @@ export function renderMonorepoReport(placed: MonorepoPlaced): string {
   const { layout, setups, workflow, agents, ci, offers } = placed;
   const sections = [
     [
-      `nitpicker init: a monorepo of ${String(setups.length)} projects, ${SOURCES[layout.source] ?? layout.source}`,
+      `nitpicker init: a monorepo of ${String(setups.length)} projects, ${textOf(SOURCES[layout.source])}`,
     ],
     ...setups.map(memberLines),
     rootLines(placed),

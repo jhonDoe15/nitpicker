@@ -26,12 +26,18 @@ export function outermost(node: TSESTree.Node): TSESTree.Node {
   return outermostWrapper(node, WRAPPERS);
 }
 
-export function declaredName(lookup: TSESTree.Node): TSESTree.VariableDeclarator | undefined {
+type NamedDeclarator = TSESTree.VariableDeclarator & { readonly id: TSESTree.Identifier };
+
+function isNamed(node: TSESTree.VariableDeclarator): node is NamedDeclarator {
+  return node.id.type === AST_NODE_TYPES.Identifier;
+}
+
+export function declaredName(lookup: TSESTree.Node): NamedDeclarator | undefined {
   const value = outermost(lookup);
   const { parent } = value;
   return parent?.type === AST_NODE_TYPES.VariableDeclarator &&
     parent.init === value &&
-    parent.id.type === AST_NODE_TYPES.Identifier &&
+    isNamed(parent) &&
     parent.parent.declarations.length === 1
     ? parent
     : undefined;
@@ -54,6 +60,23 @@ function isNullish(side: TSESTree.Node): boolean {
   );
 }
 
+function comparesToNothing(parent: TSESTree.Node): boolean {
+  return (
+    parent.type === AST_NODE_TYPES.BinaryExpression &&
+    EQUALITY.has(parent.operator) &&
+    [parent.left, parent.right].some(isNullish)
+  );
+}
+
+function isBooleanCall(parent: TSESTree.Node): boolean {
+  return (
+    parent.type === AST_NODE_TYPES.CallExpression &&
+    parent.callee.type === AST_NODE_TYPES.Identifier &&
+    parent.callee.name === 'Boolean' &&
+    parent.arguments.length === 1
+  );
+}
+
 function isPresenceUse(parent: TSESTree.Node, value: TSESTree.Node): boolean {
   if (parent.type === AST_NODE_TYPES.UnaryExpression) {
     return parent.operator === '!';
@@ -67,15 +90,7 @@ function isPresenceUse(parent: TSESTree.Node, value: TSESTree.Node): boolean {
   if (parent.type === AST_NODE_TYPES.LogicalExpression) {
     return parent.operator === '&&' && parent.left === value;
   }
-  if (parent.type === AST_NODE_TYPES.BinaryExpression) {
-    return EQUALITY.has(parent.operator) && [parent.left, parent.right].some(isNullish);
-  }
-  return (
-    parent.type === AST_NODE_TYPES.CallExpression &&
-    parent.callee.type === AST_NODE_TYPES.Identifier &&
-    parent.callee.name === 'Boolean' &&
-    parent.arguments.length === 1
-  );
+  return comparesToNothing(parent) || isBooleanCall(parent);
 }
 
 export function isPresenceOnly(node: TSESTree.Node): boolean {

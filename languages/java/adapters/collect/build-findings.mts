@@ -32,6 +32,8 @@ import {
 import { checkedModules, isWholeBuild, missesModules } from './checked-modules.mts';
 import { runnerEnvironment } from '../../maven/parallel/calls/call-environment.config.mts';
 import { indexGradleBuild } from '../../builds/build-index/gradle-index.mts';
+import { INDEX_REPORT } from '../../builds/build-index/index-run.mts';
+import { settledByIndex } from '../../builds/build-index/settle.mts';
 import { startGradleEffects } from '../../builds/effects/gradle-effects.mts';
 import { withReportBase } from './report-base/report-base.mts';
 import { javaEngineFailures, javaRunNotes } from '../../builds/paths/outside-roots.mts';
@@ -92,7 +94,10 @@ function reportsAfterGradleExited(
     const design = gradleDesignFindings({ projectRoot, report, options, reportBase });
     return {
       findings: [
-        ...findingsOf(read.findings),
+        ...settledByIndex(findingsOf(read.findings), {
+          projectRoot,
+          report: path.join(reportBase, INDEX_REPORT),
+        }),
         ...design,
         ...keptModuleFindings(report.modules, failedTools),
         ...javaEngineFailures(report.modules),
@@ -194,7 +199,7 @@ function reportsAfterMavenExited(
   }));
   return {
     findings: [
-      ...read.findings,
+      ...settledByIndex(read.findings, { projectRoot, report: run.buildIndexReport }),
       ...design,
       ...failedModuleFindings(run.failedModules, projectRoot),
       ...javaEngineFailures(reported),

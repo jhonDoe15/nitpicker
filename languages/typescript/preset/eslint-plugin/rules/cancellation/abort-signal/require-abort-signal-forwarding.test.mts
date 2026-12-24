@@ -128,3 +128,52 @@ typescriptRuleTester().run('require-abort-signal-forwarding without types', rule
     },
   ],
 });
+
+tester.run('require-abort-signal-forwarding call and loop shapes', rule, {
+  valid: [
+    typed(code('async function f(signal: AbortSignal, job: Promise<string>) { await job; }')),
+    typed(code('async function f(signal: AbortSignal) { await sleep(10, { "signal": signal }); }')),
+    typed(code('async function f(signal: AbortSignal, args: [number]) { await sleep(...args); }')),
+    typed(
+      code(
+        'declare function log(...rest: AbortSignal[]): Promise<void>; async function f(signal: AbortSignal) { await log(); }',
+      ),
+    ),
+    typed(
+      code(
+        'async function f(signal: AbortSignal) { while (true) { void (async () => { await run("a"); })(); } }',
+      ),
+    ),
+  ],
+  invalid: [
+    typed(code('async function f(signal: AbortSignal) { await sleep?.(10); }'), NOT_FORWARDED),
+    typed(
+      code('async function f(signal: AbortSignal) { for (; true; ) { await run("a"); } }'),
+      LOOP,
+    ),
+    typed(
+      code(
+        'async function f(signal: AbortSignal, items: AsyncIterable<string>) { while (true) { for await (const item of items) { use(item); } } }',
+      ),
+      LOOP,
+    ),
+    typed(
+      code(
+        'async function f(signal: AbortSignal, key: string) { signal[`on${key}`]; while (true) { await run("a"); } }',
+      ),
+      LOOP,
+    ),
+    typed(
+      code(
+        'async function f(signal: AbortSignal) { const a = "x"; const b = a; const c = b; const d = c; while (true) { await run(d); } }',
+      ),
+      LOOP,
+    ),
+    typed(
+      code(
+        'async function f(signal: AbortSignal) { while (true) { await run("a"); const later = async () => { await run("b"); }; } }',
+      ),
+      LOOP,
+    ),
+  ],
+});

@@ -4,13 +4,14 @@ import path from 'node:path';
 import type { Finding } from '../../../../shared/values/findings.mts';
 import { type Fix, type Recipe, fixesOf, recipesOf } from './recipe-types.mts';
 import { smallest } from '../../../../shared/lists/lists.mts';
+import { present } from '../../../../shared/near-duplicates/tree/nodes.mts';
 
 const SINGLE_FILE_EDITS = new Set(['replace', 'write']);
 
 type ReadResult = { readonly text?: string; readonly failure?: string };
 
 type PlannedFile = {
-  readonly text: string | undefined;
+  readonly text: string;
   readonly fixes: readonly Fix[];
   readonly failure?: string;
 };
@@ -84,16 +85,19 @@ function fixData(recipe: Recipe, fix: Fix, text: string) {
 
 function plannedFixes(recipe: Recipe, finding: Finding, context: Context): PlannedFile {
   const key = `${recipe.id}\0${finding.path}`;
-  if (!context.plans.has(key)) {
-    context.plans.set(key, planned(recipe, finding, context.projectRoot));
+  const known = context.plans.get(key);
+  if (known !== undefined) {
+    return known;
   }
-  return context.plans.get(key) ?? { text: undefined, fixes: [] };
+  const plan = planned(recipe, finding, context.projectRoot);
+  context.plans.set(key, plan);
+  return plan;
 }
 
 function planned(recipe: Recipe, finding: Finding, projectRoot: string): PlannedFile {
   const text = readText(projectRoot, finding.path);
   if (text === undefined) {
-    return { text, fixes: [] };
+    return { text: '', fixes: [] };
   }
   try {
     const files = [{ path: finding.path, text }];
@@ -117,10 +121,7 @@ function siteKey({ tool, rule, path: name, location }: Finding): string {
 }
 
 function candidates(group: readonly Finding[], context: Context) {
-  const [finding] = group;
-  if (finding === undefined) {
-    return [];
-  }
+  const finding = present(group[0]);
   for (const recipe of context.recipes.filter((candidate) => covers(candidate, finding))) {
     const { text, fixes } = plannedFixes(recipe, finding, context);
     const own = fixes.filter((fix) => matches(fix, finding));
@@ -128,7 +129,7 @@ function candidates(group: readonly Finding[], context: Context) {
       return own.length === group.length
         ? own
             .toSorted((left, right) => startOf(left) - startOf(right))
-            .map((fix) => fixData(recipe, fix, text ?? ''))
+            .map((fix) => fixData(recipe, fix, text))
         : [];
     }
   }
@@ -144,10 +145,7 @@ function assignGroup(
     (left, right) => (left.location?.column ?? 0) - (right.location?.column ?? 0),
   );
   for (const [index, fix] of candidates(ordered, context).entries()) {
-    const finding = ordered[index];
-    if (finding !== undefined) {
-      assigned.set(finding, fix);
-    }
+    assigned.set(present(ordered[index]), fix);
   }
 }
 

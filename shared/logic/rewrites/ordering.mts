@@ -1,7 +1,7 @@
 import { foldTree } from '../../traversal.mts';
 import { cannotThrow, isSideEffectFree } from '../purity.mts';
 import { isEquality, key, logical, term, withRange } from '../terms.mts';
-import { operatorPairOf, pairOf } from '../typed/term-parts.mts';
+import { operatorPairOf, pairOf, required } from '../typed/term-parts.mts';
 import type { ExpressionRewrite, RewriteContext, Term } from '../typed/term-types.mts';
 
 const ORIENTED = new Map<string | undefined, string>([
@@ -9,6 +9,7 @@ const ORIENTED = new Map<string | undefined, string>([
   ['>=', '<='],
 ]);
 
+const OPERANDS = 'logical operands';
 const BITWISE = new Set<string | undefined>(['&', '|', '^']);
 
 function isCommutative(node: Term): boolean {
@@ -27,11 +28,7 @@ function comparisonOrientation(node: Term): Term | undefined {
 }
 
 function operandOrder(node: Term): Term | undefined {
-  const operands = pairOf(node);
-  if (operands === undefined) {
-    return undefined;
-  }
-  const [left, right] = operands;
+  const [left, right] = required(pairOf(node), OPERANDS);
   const ordered = isSideEffectFree(left) && isSideEffectFree(right) && key(left) > key(right);
   return ordered ? withRange(term('binary', node.value, [right, left]), node.range) : undefined;
 }
@@ -46,11 +43,9 @@ function chainOrder(node: Term): Term | undefined {
   if (sorted.every((entry, index) => entry.key === keyed[index]?.key)) {
     return undefined;
   }
-  const [first, ...rest] = sorted.map((entry) => entry.operand);
-  if (first === undefined) {
-    return undefined;
-  }
-  return rest.reduce((chain, operand) => logical(node.value, [chain, operand], node.range), first);
+  return sorted
+    .map((entry) => entry.operand)
+    .reduce((chain, operand) => logical(node.value, [chain, operand], node.range));
 }
 
 function commutativeOrder(node: Term, context: RewriteContext): Term | undefined {
@@ -66,12 +61,8 @@ function logicalGrouping(node: Term): Term | undefined {
   if (node.kind !== 'logical' || right?.kind !== 'logical' || right.value !== node.value) {
     return undefined;
   }
-  const rest = pairOf(right);
-  if (left === undefined || rest === undefined) {
-    return undefined;
-  }
-  const [middle, last] = rest;
-  const grouped = logical(node.value, [left, middle], node.range);
+  const [middle, last] = required(pairOf(right), OPERANDS);
+  const grouped = logical(node.value, [required(left, OPERANDS), middle], node.range);
   return logical(node.value, [grouped, last], node.range);
 }
 

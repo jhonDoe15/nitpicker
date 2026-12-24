@@ -52,6 +52,7 @@ nitpicker-engine typescript-lint --files <list> [flags]
   --custom-rules <path>       custom rule file or folder (repeatable)
   --compiler <tsc> --project <tsconfig.json>   run the rules that need types
   --server <address>          run them on the run's shared compiler server when one listens there
+  --typed-sessions <n>        without that server, share the files out between up to n compilers (default 1)
   --testing-library-utils-module <suffix>  --testing-library-scope  --end-to-end-root <folder>
   --testing-library-upstream
   --format json|sarif|legacy  the findings report (default), SARIF 2.1.0, or the rows before schemaVersion 1
@@ -172,7 +173,7 @@ nitpicker-engine state --language java|rust|typescript --out <file> --project <f
     internal("list-item-fetch", "list rows that each fetch their own data", "\
 nitpicker-engine list-item-fetch --out <file> --project <folder> --files <list>"),
     internal("stated-values", "formats, value lists, second libraries and defaults across files", "\
-nitpicker-engine stated-values --out <file> --project <folder> --files <list> [--rules repeated-format,restated-list,second-library,restated-schema,conflicting-default]"),
+nitpicker-engine stated-values --out <file> --project <folder> --files <list> [--rules repeated-format,restated-list,second-library,restated-schema,repeated-hook-logic,conflicting-default]"),
     internal("java-jar-annotations", "the annotation facts of class path jars", "\
 nitpicker-engine java-jar-annotations --jars <list> --out <file>"),
     internal("java-repeats", "business conditions and type conversions written again", "\

@@ -14,9 +14,10 @@ import { applyRunProfile, withoutTestRun } from '../../quick/profile.mts';
 import { withoutTroubleshooting } from '../../../shared/messages/troubleshooting.mts';
 import type { Analyzer, ProfiledAnalyzer } from '../../../shared/values/analyzers.mts';
 import { callUntyped } from '../../../shared/values/boundaries/untyped-call.mts';
-import { objectOf, textOf } from '../../../shared/values/readers.mts';
+import { messageOf, objectOf, textOf } from '../../../shared/values/readers.mts';
 import type { NitpickerConfig, ProjectOverlay } from '../../../shared/values/config-types.mts';
 import { typescriptRuntime } from '../../languages/typescript-runtime.mts';
+import { present } from '../../../shared/near-duplicates/tree/nodes.mts';
 
 type Warn = (message: string) => unknown;
 
@@ -65,7 +66,7 @@ type BaseRunnerContext = {
 
 function withBaseTestRunner(setup: object, context: BaseRunnerContext): object {
   const result: unknown = callUntyped(typescriptRuntime.withBaseTestRunner, setup, context);
-  return objectOf(result) ?? {};
+  return present(objectOf(result));
 }
 
 const configuredTimeout: (analyzer: Analyzer, timeouts: object | undefined) => Analyzer =
@@ -82,9 +83,7 @@ function readBaseConfig(
   try {
     return readConfigFile(baseProjectRoot, { overlay });
   } catch (error) {
-    const reason = textOf(
-      withoutTroubleshooting(error instanceof Error ? error.message : String(error)),
-    );
+    const reason = textOf(withoutTroubleshooting(messageOf(error)));
     warn(
       `The base's ${CONFIG_FILE_NAME} cannot be applied (${reason}); the base is analysed with the head config.`,
     );
@@ -172,7 +171,7 @@ function withoutTimeouts(config: NitpickerConfig): NitpickerConfig {
 
 function sameMode(base: ProfiledAnalyzer, head: Analyzer): ProfiledAnalyzer {
   return head['quick'] === true && base.quick !== true
-    ? (withoutTestRun([base]).analyzers[0] ?? base)
+    ? present(withoutTestRun([base]).analyzers[0])
     : base;
 }
 

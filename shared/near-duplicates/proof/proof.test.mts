@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { findNearDuplicates } from '../engine.mts';
+import { findNearDuplicates, prepareUnit } from '../engine.mts';
 import type { ProveLogic, Refutation, SkippedPair } from '../engine.mts';
 import { present, tripleOf } from '../tree/nodes.mts';
 import type { TreeNode } from '../tree/tree-types.mts';
 import { javascriptUnits } from '../test-support/javascript.mts';
 import { inlinedTrees } from './inline.mts';
+import { logicPairs } from './candidates.mts';
+import { programOf } from './program.mts';
 import { proveSameLogicWith } from './prove.mts';
 import type { AnswerFirst } from '../../logic/sync/ahead/decided-ahead.mts';
 
@@ -288,5 +290,38 @@ describe('copies proved equal after inlining same-file helpers', () => {
       undefined,
       undefined,
     ]);
+  });
+});
+
+describe('pairing functions whose guards give the same answers', () => {
+  const units = javascriptUnits(LOAN_CHECKS).map((unit) => prepareUnit(unit));
+  const guarded = present(
+    javascriptUnits(`
+      function pick(a, b) {
+        if (a > 10) { return send(a, b, a.id, b.id, a.kind, 'big'); }
+        if (b > 10) { return send(a, b, a.id, b.id, a.kind, 'bigger'); }
+        return send(a, b, a.id, b.id, a.kind, 'small');
+      }`)[0],
+  );
+  const twins = [prepareUnit(guarded), prepareUnit({ ...guarded, id: 'other' })];
+
+  it('keeps a pair when only its second function is in scope', () => {
+    expect(logicPairs(units, () => false)).toEqual([]);
+    expect(logicPairs(twins, (position) => position === 1)).toEqual([1]);
+  });
+});
+
+describe('reading a function as guards', () => {
+  const programFrom = (body: string) => {
+    const unit = present(javascriptUnits(`function read(a) {${body}}`)[0]);
+    return programOf(unit, unit.tree);
+  };
+
+  it('gives up on a conditional assignment to a local that holds nothing yet', () => {
+    expect(programFrom('let x; if (a) { x = 1; }').context.locals.get('x')).toBeUndefined();
+  });
+
+  it('has no statement left when the body only declares locals', () => {
+    expect(programFrom('const x = a;').fallback).toEqual({ body: [] });
   });
 });

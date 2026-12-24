@@ -1,3 +1,4 @@
+import { numberOr } from '../../../../shared/values/readers.mts';
 import { beyondReplacedOffsets } from '../../../diff/git/edited-lines.mts';
 
 type Hunk = {
@@ -34,7 +35,7 @@ function sharedEnds(a: Lines, b: Lines): { prefix: number; suffix: number } {
 }
 
 function cellOf(table: Int32Array, index: number): number {
-  return table[index] ?? 0;
+  return numberOr(table[index], 0);
 }
 
 function suffixTable(a: Lines, b: Lines): { table: Int32Array; width: number } {
@@ -96,11 +97,11 @@ export function lineHunks(a: Lines, b: Lines): Hunk[] {
     [a.length - suffix, b.length - suffix],
   ];
   return anchors
-    .slice(1)
-    .map(([aEnd, bEnd], index) => {
-      const [aBefore, bBefore] = anchors[index] ?? [0, 0];
-      return { aStart: aBefore + 1, aEnd, bStart: bBefore + 1, bEnd };
-    })
+    .flatMap(([aBefore, bBefore], index) =>
+      anchors
+        .slice(index + 1, index + 2)
+        .map(([aEnd, bEnd]) => ({ aStart: aBefore + 1, aEnd, bStart: bBefore + 1, bEnd })),
+    )
     .filter(({ aStart, aEnd, bStart, bEnd }) => aStart < aEnd || bStart < bEnd)
     .flatMap(lineByLine);
 }

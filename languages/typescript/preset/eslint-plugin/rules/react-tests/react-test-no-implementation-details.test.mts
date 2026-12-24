@@ -17,6 +17,8 @@ function fiberInternalsError(name: string) {
 
 tester.run('react-test-no-implementation-details', rule, {
   valid: [
+    'let wrapper; wrapper = other(); wrapper.state();',
+    "import R = Testing.React; vi.spyOn(R, 'useState');",
     "await userEvent.click(screen.getByRole('button', { name: 'Save' }));",
     "expect(screen.getByRole('status')).toHaveTextContent('Saved');",
     'const { result } = renderHook(() => useCounter()); expect(result.current.count).toBe(0);',
@@ -130,6 +132,7 @@ tester.run('react-test-no-implementation-details', rule, {
       "const R = React; vi.spyOn(R, 'useState');",
       "const R = React; const Q = R; vi.spyOn(Q, 'useState');",
       "vi.spyOn(React.default, 'useState');",
+      "const R = require('react') as typeof import('react'); vi.spyOn(R, 'useState');",
       "vi.spyOn(React, name as 'useState');",
       "vi.spyOn(React, 'useState' as const);",
       "it('a', () => { const R = require('react'); vi.spyOn(R, 'useState'); });",
@@ -158,6 +161,7 @@ tester.run('react-test-no-implementation-details', rule, {
           'useFormStatus',
         ],
         ["vi.mock('react');", 'react'],
+        ["vi.mock('react', () => ({ [key()]: 1, useId: () => 'id' }));", 'useId'],
         ["vi.mock('react', () => ({ createElement: vi.fn() }));", 'react'],
       ] satisfies [string, string][]
     ).map(([code, name]) => ({ code, errors: [{ messageId: 'reactMock', data: { name } }] })),

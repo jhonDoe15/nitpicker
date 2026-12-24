@@ -1,5 +1,5 @@
 import { explainedError } from '../../../../../shared/messages/troubleshooting.mts';
-import { fieldOf, textOf } from '../../../../../shared/values/readers.mts';
+import { fieldOf, optionalText, textOf } from '../../../../../shared/values/readers.mts';
 import type { JavaBudget } from '../../typed/java-run-options.mts';
 
 type SpawnContext = {
@@ -21,6 +21,13 @@ const UNSUPPORTED_JAVA = new RegExp(
     String.raw`(?:incompatible )?Java (?<java>\d+(?:\.\d+)*) and Gradle (?<gradle>\d+(?:\.\d+)*)`,
   'mu',
 );
+const UNSUPPORTED_CLASS_VERSION = new RegExp(
+  String.raw`nitpicker\.init\.gradle'(?: \([^\r\n]*[\\/]caches[\\/](?<gradle>\d[\w.-]*)[\\/]scripts[\\/][^\r\n]*\))?\.\r?\n` +
+    String.raw`> (?:BUG! [^\r\n]*|startup failed:\r?\n[ \t]*General error [^\r\n]*)` +
+    String.raw`\bUnsupported class file major version (?<major>\d+)[ \t]*\r?$`,
+  'mu',
+);
+const CLASS_VERSION_OF_JDK_0 = 44;
 const PKIX = /PKIX path building failed|unable to find valid certification path/u;
 const TLS_TYPE = /^(?:javax\.net\.ssl\.|sun\.security\.)/u;
 const DOWNLOAD_LINE = /^Downloading (?:from )?(?<url>https?:\/\/[^\s'"]+)/mu;
@@ -67,7 +74,7 @@ export function gradleEnvironmentError(output: string): Error | undefined {
 }
 
 function environmentMessage(output: string): string | undefined {
-  const unsupported = unsupportedJavaMessage(output);
+  const unsupported = unsupportedJavaMessage(output) ?? unsupportedClassVersionMessage(output);
   if (unsupported !== undefined) {
     return unsupported;
   }
@@ -82,9 +89,23 @@ function unsupportedJavaMessage(output: string): string | undefined {
   if (groups === undefined) {
     return undefined;
   }
-  const gradle = textOf(groups['gradle']);
-  const java = textOf(groups['java']);
-  return `Gradle ${gradle} does not run on JDK ${java}. Set JAVA_HOME to a JDK this Gradle supports.`;
+  return jdkMessage(`Gradle ${textOf(groups['gradle'])}`, textOf(groups['java']));
+}
+
+function unsupportedClassVersionMessage(output: string): string | undefined {
+  const groups = UNSUPPORTED_CLASS_VERSION.exec(output)?.groups;
+  if (groups === undefined) {
+    return undefined;
+  }
+  const gradle = optionalText(groups['gradle']);
+  return jdkMessage(
+    gradle === undefined ? "The build's Gradle version" : `Gradle ${gradle}`,
+    String(Number(groups['major']) - CLASS_VERSION_OF_JDK_0),
+  );
+}
+
+function jdkMessage(gradle: string, java: string): string {
+  return `${gradle} does not run on JDK ${java}. Set JAVA_HOME to a JDK this Gradle supports.`;
 }
 
 function downloadMessage(output: string, lines: readonly string[]): string | undefined {

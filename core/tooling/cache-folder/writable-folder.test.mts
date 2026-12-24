@@ -1,4 +1,5 @@
 import { chmodSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { userInfo } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../shared/test-support/temp-projects.mts';
@@ -70,5 +71,21 @@ describe.skipIf(process.platform === 'win32')('a fallback another user could hav
     symlinkSync(root, link);
 
     expect(isPrivateFolder(link)).toBe(false);
+  });
+});
+
+describe('a system without user ids', () => {
+  it('names the cache after the user and accepts the folder', () => {
+    const root = projectWith({ keep: '' });
+    const getuid = Object.getOwnPropertyDescriptor(process, 'getuid');
+    Object.defineProperty(process, 'getuid', { value: undefined, configurable: true });
+    try {
+      expect([temporaryCacheFolder('/scratch'), isPrivateFolder(root)]).toEqual([
+        path.join('/scratch', `nitpicker-cache-${userInfo().username}`),
+        true,
+      ]);
+    } finally {
+      Object.defineProperty(process, 'getuid', { ...getuid });
+    }
   });
 });

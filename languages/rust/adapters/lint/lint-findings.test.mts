@@ -65,6 +65,44 @@ describe('lintFindings', () => {
     );
   });
 
+  it('reports a lint the project denies wherever it is, since it fails the build', () => {
+    const denied = { error: true, level: 'lint' as const };
+
+    expect(
+      kept([
+        lint('unwrap_used', 'tests/api.rs', 1, denied),
+        lint('unwrap_used', 'src/lib.rs', 9, { error: true }),
+        lint('expect_used', 'src/lib.rs', 9),
+        lint('print_stdout', 'src/main.rs', 1, { ...denied, target: binary }),
+      ]),
+    ).toEqual([
+      'unwrap_used tests/api.rs:1',
+      'unwrap_used src/lib.rs:9',
+      'print_stdout src/main.rs:1',
+    ]);
+  });
+
+  it('keeps apart one lint denied by name in one module and by `deny(warnings)` elsewhere', () => {
+    expect(
+      kept([
+        lint('unwrap_used', 'src/lib.rs', 2, { error: true, level: 'lint' }),
+        lint('unwrap_used', 'src/lib.rs', 9, { error: true, level: 'warnings' }),
+      ]),
+    ).toEqual(['unwrap_used src/lib.rs:2']);
+  });
+
+  it('leaves out of scope what only `deny(warnings)` turned into an error', () => {
+    const raised = { error: true, level: 'warnings' as const };
+
+    expect(
+      kept([
+        lint('unwrap_used', 'src/lib.rs', 9, raised),
+        lint('unwrap_used', 'src/lib.rs', 10, { error: true }),
+        lint('unwrap_used', 'src/lib.rs', 2, { error: true }),
+      ]),
+    ).toEqual(['unwrap_used src/lib.rs:2']);
+  });
+
   it('reports unwrap and expect outside tests only', () => {
     expect(
       kept([

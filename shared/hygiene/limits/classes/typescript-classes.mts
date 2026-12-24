@@ -9,6 +9,7 @@ import {
   trailingAnnotations,
 } from './declarations.mts';
 import type { Annotation, ClassRecord, Fact, LocatedField } from '../fact-types.mts';
+import { textOf } from '../../../values/readers.mts';
 
 const CLASS = /\bclass\s+(\w+)\b([^{]*)\{/gu;
 const EXTENDS = /\bextends\s+(\w+)/u;
@@ -42,8 +43,8 @@ function classRecord(file: string, text: string, match: RegExpExecArray): ClassR
     lineAt(text, open + 1),
   );
   return {
-    name: match[1] ?? '',
-    parent: EXTENDS.exec(match[2] ?? '')?.[1],
+    name: textOf(match[1]),
+    parent: EXTENDS.exec(textOf(match[2]))?.[1],
     annotations,
     fields,
     file,
@@ -57,7 +58,7 @@ export function typescriptClasses(file: string, source: string): ClassRecord[] {
 function tableOf(entity: ClassRecord): string | undefined {
   const decorator = entity.annotations.find(({ name }) => name === 'Entity' || name === 'Table');
   const first = decorator?.args.positional[0];
-  return typeof first === 'string' ? first : TABLE_OPTION.exec(decorator?.raw ?? '')?.[1];
+  return typeof first === 'string' ? first : TABLE_OPTION.exec(String(decorator?.raw))?.[1];
 }
 
 function fieldFactsOf(

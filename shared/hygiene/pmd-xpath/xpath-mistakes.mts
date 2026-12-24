@@ -66,7 +66,12 @@ export function predicateScans(xpath: string): string[] {
   const depths = predicateDepths(xpath);
   const absolute = [...xpath.matchAll(/\//gu)]
     .filter(({ index }) => (depths[index] ?? 0) > 0 && startsAbsolutePath(xpath, index))
-    .map(({ index }) => xpath.slice(index).split(/[\s\][)]/u)[0] ?? '')
+    .map(({ index }) =>
+      xpath
+        .slice(index)
+        .split(/[\s\][)]/u, 1)
+        .join(''),
+    )
     .filter((path) => path.includes('//'))
     .map((path) => path.slice(0, SCAN_PREVIEW_LENGTH));
   const ancestors = [...xpath.matchAll(ANCESTOR_UNIT)]

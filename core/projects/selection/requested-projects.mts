@@ -16,7 +16,6 @@ type Request = {
 const MAX_SUGGESTIONS = 5;
 const GLOB = /[*?{[]/u;
 
-const editsBetween: (left: string, right: string) => number | undefined = editDistance;
 const matcherOf: (glob: string) => { readonly test: (value: string) => boolean } = globMatcher;
 const normalized: (value: string) => string = normalizeProjectPath;
 
@@ -70,9 +69,7 @@ function suggestions(value: string, named: readonly Named[]): string[] {
   const scored = named.flatMap((entry) =>
     [entry.path, ...entry.names].map((candidate) => ({
       candidate,
-      score: candidate.includes(value)
-        ? 0
-        : (editsBetween(value, candidate) ?? Number.POSITIVE_INFINITY),
+      score: candidate.includes(value) ? 0 : editDistance(value, candidate),
     })),
   );
   return [

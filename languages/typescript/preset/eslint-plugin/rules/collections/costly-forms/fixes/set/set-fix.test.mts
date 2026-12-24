@@ -25,6 +25,14 @@ function declines(code: string) {
   return { ...typed(`${HEAD}${code}`), errors: declined };
 }
 
+function looped(body: string): string {
+  return `export function f(rows: string[]) { const seen: string[] = []; for (const r of rows) { ${body} } return seen; }`;
+}
+
+function asSet(body: string): string {
+  return `export function f(rows: string[]) { const seen = new Set<string>(); for (const r of rows) { ${body} } return [...seen]; }`;
+}
+
 tester.run('no-costly-collection-form set suggestion', rule, {
   valid: [],
   invalid: [
@@ -202,6 +210,39 @@ tester.run('no-costly-collection-form set suggestion', rule, {
     ),
     declines(
       'export function f<T>(rows: T[], n: T) { const seen: T[] = []; for (const row of rows) { if (seen.indexOf(n) < 0) { seen.push(n); } } return seen; }',
+    ),
+    declines(looped('if (seen.includes(r) || seen.some(isOdd)) continue; seen.push(r);')),
+    declines(
+      looped('if (seen.includes(r) || seen.some((id) => id.length === 1)) continue; seen.push(r);'),
+    ),
+    declines(looped('if (seen.includes(r) || seen.some(() => true)) continue; seen.push(r);')),
+    declines(looped('if (seen.includes(r) || seen.some((id) => id == r)) continue; seen.push(r);')),
+    declines(
+      looped('if (seen.includes(r) || seen.some((id) => id === id)) continue; seen.push(r);'),
+    ),
+    declines(looped('if (seen.indexOf(r) > 0) continue; seen.push(r);')),
+    declines(looped('if (-1 !== seen.indexOf(r)) continue; seen.push(r);')),
+    declines(looped('if ((seen as string[]).includes(r)) continue; seen.push(r);')),
+    declines(looped('if (!seen.includes(r) && (last = r)) seen.push(r);')),
+    declines(looped('if (seen.includes(r)) use(r); else seen.push(r);')),
+    declines(
+      'export function f(rows: string[]) { const seen: string[] = []; for (const r of rows) seen.push(r); return rows.filter((r) => { for (const x of rows) { if (seen.includes(x)) return r; } return false; }); }',
+    ),
+    declines(
+      `type Names = string[]; ${looped('if (seen.includes(r)) continue; seen.push(r);').replace('const seen: string[]', 'const seen: Names')}`,
+    ),
+    fixes(
+      looped('if (seen.some((id) => r === id)) continue; seen.push(r);'),
+      asSet('if (seen.has(r)) continue; seen.add(r);'),
+    ),
+    fixes(
+      looped(
+        'if (seen.includes(r)) continue; seen.push(r); use(seen.indexOf(r) === -1 === strict);',
+      ).replace('rows: string[]', 'rows: string[], strict: boolean'),
+      asSet('if (seen.has(r)) continue; seen.add(r); use((!seen.has(r)) === strict);').replace(
+        'rows: string[]',
+        'rows: string[], strict: boolean',
+      ),
     ),
   ],
 });

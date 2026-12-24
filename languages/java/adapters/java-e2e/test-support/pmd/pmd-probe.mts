@@ -19,7 +19,7 @@ const ingestSarif: (
   options: { tool: string; root: string },
 ) => { findings: JavaFinding[] } = ingestSarifUntyped;
 const writeRulesets: (options: {
-  module: { sourceRoots: string[]; testSourceRoots: string[] };
+  module: { basedir: string; sourceRoots: string[]; testSourceRoots: string[] };
   reportDir: string;
   configs: { pmd: { projectWins: boolean } };
   spring: boolean;
@@ -32,6 +32,7 @@ const ruleset = path.resolve(import.meta.dirname, '../../../../gradle/pmd-rulese
 function scopedRulesets(root: string): string {
   const { mainRuleset, testsRuleset } = writeRulesets({
     module: {
+      basedir: root,
       sourceRoots: [path.join(root, 'src/main/java')],
       testSourceRoots: [path.join(root, 'src/test/java')],
     },

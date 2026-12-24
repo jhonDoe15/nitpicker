@@ -1,16 +1,25 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { findVariable, type SourceContext } from '../../analysis/constant-resolution.mts';
+import {
+  findVariable,
+  referencesOf,
+  type SourceContext,
+} from '../../analysis/constant-resolution.mts';
 import { chainOf, nameOf } from '../../typed/node-views.mts';
 import { outerText, outerValue } from '../messages/text-base.mts';
 
 const OUTPUT_MEMBERS = new Set(['stdout', 'output', 'all']);
 export type OutputShape = 'text' | 'result';
 
-function memberOf(node: TSESTree.Node): string | undefined {
+function memberAccess(node: TSESTree.Node): TSESTree.MemberExpression | undefined {
   const { parent } = node;
   return parent?.type === AST_NODE_TYPES.MemberExpression && parent.object === node
-    ? nameOf(parent.property)
+    ? parent
     : undefined;
+}
+
+function memberOf(node: TSESTree.Node): string | undefined {
+  const access = memberAccess(node);
+  return access === undefined ? undefined : nameOf(access.property);
 }
 
 function isJsonParseArgument(node: TSESTree.Node): boolean {
@@ -29,7 +38,7 @@ const MAX_USES = 64;
 export function textParsedWhole(context: SourceContext, start: TSESTree.Node): boolean {
   const pending = [start];
   for (const node of pending) {
-    const text = chainOf(node, outerText).at(-1) ?? node;
+    const text = chainOf(node, outerText).reduce((_, step) => step, node);
     if (isJsonParseArgument(text) || memberOf(text) === 'split') {
       return true;
     }
@@ -74,27 +83,28 @@ function destructuredOutputs(
   }
   const names = parent.id.properties.flatMap((property) =>
     property.type === AST_NODE_TYPES.Property &&
-    OUTPUT_MEMBERS.has(nameOf(property.key) ?? '') &&
+    OUTPUT_MEMBERS.has(String(nameOf(property.key))) &&
     property.value.type === AST_NODE_TYPES.Identifier
       ? [property.value]
       : [],
   );
-  return names.flatMap(
-    (id) =>
-      findVariable(context, id, id.name)
-        ?.references.filter((reference) => reference.isRead())
-        .map((reference) => outerValue(reference.identifier)) ?? [],
+  return names.flatMap((id) =>
+    referencesOf(context, id, id.name)
+      .filter((reference) => reference.isRead())
+      .map((reference) => outerValue(reference.identifier)),
   );
 }
 
-function resultOutputs(context: SourceContext, value: TSESTree.Node): TSESTree.Node[] {
-  const direct = OUTPUT_MEMBERS.has(memberOf(value) ?? '')
-    ? [outerValue(value.parent ?? value)]
+function outputAccess(node: TSESTree.Node): TSESTree.Node[] {
+  const access = memberAccess(node);
+  return access !== undefined && OUTPUT_MEMBERS.has(String(nameOf(access.property)))
+    ? [outerValue(access)]
     : [];
-  const held = (heldUses(context, value) ?? []).flatMap((use) =>
-    OUTPUT_MEMBERS.has(memberOf(use) ?? '') ? [outerValue(use.parent ?? use)] : [],
-  );
-  return [...direct, ...held];
+}
+
+function resultOutputs(context: SourceContext, value: TSESTree.Node): TSESTree.Node[] {
+  const held = (heldUses(context, value) ?? []).flatMap(outputAccess);
+  return [...outputAccess(value), ...held];
 }
 
 export function outputReads(

@@ -151,3 +151,35 @@ tester.run('require-client-timeout', rule, {
     },
   ],
 });
+
+tester.run('require-client-timeout unresolved shapes', rule, {
+  valid: [
+    `${S3} export const s3 = (make) => new (make())({});`,
+    'import * as pg from "pg"; const { ...Rest } = pg; export const pool = new Rest();',
+    'import * as sdk from "@aws-sdk/client-s3"; const { ...Rest } = sdk; export const s3 = new Rest();',
+    `${S3} ${HANDLER} export const s3 = (options) => new S3Client({ requestHandler: new NodeHttpHandler(options) });`,
+    `${S3} export const s3 = (make) => new S3Client({ requestHandler: make()() });`,
+    `${PG} export const pool = (ms) => new Pool({ options: \`-c statement_timeout=\${ms}\` });`,
+    'import postgres from "postgres"; export const sql = (tuning) => postgres(process.env.URL, { connection: tuning });',
+    `${SEQUELIZE} export const db = (options) => new Sequelize("postgres://db/app", options);`,
+  ],
+  invalid: [
+    {
+      code: `${PG} export const pool = new Pool("postgres://db/app");`,
+      errors: database('pg Pool'),
+    },
+    {
+      code: `${S3} ${HANDLER} export const s3 = new S3Client({ requestHandler: new NodeHttpHandler() });`,
+      errors: aws('S3Client'),
+    },
+    { code: `${PG} export const pool = new Pool();`, errors: database('pg Pool') },
+    {
+      code: `${PG} export const pool = new Pool({ options: "-c statement_timeout=0" });`,
+      errors: database('pg Pool'),
+    },
+    {
+      code: `${SEQUELIZE} export const db = new Sequelize("postgres://db/app", { dialect: "postgres" });`,
+      errors: database('Sequelize'),
+    },
+  ],
+});

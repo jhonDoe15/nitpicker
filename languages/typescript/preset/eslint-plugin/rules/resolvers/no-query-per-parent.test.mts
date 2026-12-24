@@ -225,3 +225,58 @@ typescriptRuleTester().run('no-query-per-parent without types', rule, {
     },
   ],
 });
+
+const DECORATED = [
+  "import { ApolloServer } from '@apollo/server';",
+  "import { Parent, Query, ResolveField, Resolver } from '@nestjs/graphql';",
+].join('\n');
+
+const fields = (list: string, member: string, decorator = '@Resolver(() => View)') =>
+  [
+    DECORATED,
+    `class Views { @Query(${list}) views() {} }`,
+    `${decorator} class ViewFields { ${member} }`,
+  ].join('\n');
+
+const OWNER =
+  '@ResolveField() owner(@Parent() view: View) { return this.ownerRepository.findOne(view.ownerId); }';
+
+const map = (body: string, suffix = '') =>
+  `${UNTYPED}\nconst resolvers = { View: { owner: (view) => ${body} } }${suffix};`;
+
+const FIND = 'ownerRepository.findOne(view.ownerId)';
+
+typescriptRuleTester().run('no-query-per-parent shapes', rule, {
+  valid: [
+    fields('() => [View, Owner]', OWNER),
+    fields('() => View', OWNER),
+    fields(
+      '() => [View]',
+      '@ResolveField() owner(@Parent() view: any) { return db.user.findMany(); }',
+      '@Resolver()',
+    ),
+    fields(
+      '() => [View]',
+      '@ResolveField() owner(@Parent() view = fallback) { return db.user.findMany(); }',
+      '@Resolver()',
+    ),
+    "import { ApolloServer } from '@apollo/server';\nconst typeDefs = `type Query { view: View }`;\n" +
+      `const resolvers = { View: { owner: (view) => ${FIND} } };`,
+    `${UNTYPED}\nconst resolvers = { View: { __resolveType: () => ${FIND} } };`,
+    `${UNTYPED}\nconst resolvers = { owner: (view) => ${FIND} };`,
+  ],
+  invalid: [
+    fields('() => ([View])', OWNER),
+    fields('() => [View]', OWNER.replace('@ResolveField()', '@ResolveField')),
+    fields('() => [View]', OWNER.replace('@ResolveField()', '@trace.time() @ResolveField()')),
+    "import { ApolloServer } from '@apollo/server';\nconst typeDefs = `type Query { views: [View!]! } ${more}`;\n" +
+      `const resolvers = { View: { owner: (view) => ${FIND} } };`,
+    map(FIND, ' satisfies Resolvers'),
+    map(FIND, ' as const'),
+    map(`${FIND}.then(format)`),
+    map('getOwnerRepository().findOne(view.ownerId)'),
+    map('view.db.prisma.$queryRaw`SELECT 1`'),
+    map('this.#ownerRepository.findOne(view.ownerId)'),
+    map('db.users[view.kind].findMany()'),
+  ].map((code) => ({ code, errors: [{ messageId: 'perParent' }] })),
+});

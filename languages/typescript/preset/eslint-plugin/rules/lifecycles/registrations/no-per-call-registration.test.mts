@@ -49,6 +49,9 @@ tester.run('no-per-call-registration', rule, {
     ),
     inClass('setup() { run(() => this.track(1)); } track(i: I) { this._register(new Row(i)); }'),
     { filename: '/repo/src/a.ts', code: 'function onTask() { process.on("exit", () => {}); }' },
+    inClass(
+      `${STORE} onAdd(x: X) { this.store.add(x.onDispose(() => {})); } reset() { this.store.dispose(); }`,
+    ),
   ],
   invalid: [
     bad('onPointerDown() { this.monitor = this._register(new Monitor()); }', 'store'),
@@ -74,6 +77,22 @@ tester.run('no-per-call-registration', rule, {
     bad(
       'schedule(t: T[]) { for (const x of t) { this.track(x); } } track(x: T) { process.on("exit", () => x.kill()); }',
       'process',
+    ),
+    bad(
+      `${STORE} onAdd(x: X) { this.store.add(x.onDispose(() => {})); } dispose() { this.store.dispose(); }`,
+      'store',
+    ),
+    bad(
+      `${STORE} onAdd(x: X) { this.store.add(x.onDispose(() => {})); } reset() { this.other.dispose(); }`,
+      'store',
+    ),
+    bad(
+      'onPointerDown() { if (!this.ready) { this.monitor = this._register(new Monitor()); } }',
+      'store',
+    ),
+    bad(
+      'constructor() { bus.on("x", this.add.bind(this)); } add() { this._register(new Row()); }',
+      'store',
     ),
   ],
 });

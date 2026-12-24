@@ -15,7 +15,7 @@ const ANALYZE_KEY = 'analyze';
 export const PROCESSOR_OUTPUT = textOf(fieldOf(ROOT_RULES, 'processorOutput'));
 const PROBE_FILE = textOf(fieldOf(ROOT_RULES, 'probeFile'));
 
-function strictlyInside(parent: string, directory: string): boolean {
+export function strictlyInside(parent: string, directory: string): boolean {
   return path.relative(parent, directory) !== '' && isInsideDirectory(parent, directory);
 }
 

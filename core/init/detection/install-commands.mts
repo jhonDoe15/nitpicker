@@ -5,7 +5,7 @@ import { repositoryDirectories as untypedRepositoryDirectories } from '../../../
 import { globMatcher } from '../../../shared/paths/glob.mts';
 import { hasProjectFile, insideProject } from '../support/inside-project.mts';
 import type { NodeTooling } from '../init-types.mts';
-import { fieldOf, textOf } from '../../../shared/values/readers.mts';
+import { fieldOf, textOf, textsOf } from '../../../shared/values/readers.mts';
 import { typescriptRuntime } from '../../languages/typescript-runtime.mts';
 
 type DetectedInstaller = {
@@ -145,7 +145,7 @@ function rejectPlugAndPlay(manager: DetectedInstaller): void {
 export function describePackageManager(projectRoot: string): NodeTooling {
   const found = managerIn(projectRoot);
   const detected = isWorkspaceMember(projectRoot, found) ? found : { ...found, root: projectRoot };
-  const locked = (LOCKFILES[textOf(detected.name)] ?? []).some((file) =>
+  const locked = textsOf(LOCKFILES[textOf(detected.name)]).some((file) =>
     hasProjectFile(detected.root, file),
   );
   const declaration = packageManagerDeclaration(projectRoot);

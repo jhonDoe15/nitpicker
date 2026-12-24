@@ -66,14 +66,18 @@ export function filterFirst(
   const takesFirst = member.computed
     ? numberValue(member.property) === 0
     : memberName(member) === 'at' && isFirstCall(member);
-  const outer = outerOf(member);
-  const written =
-    (outer.parent?.type === AST_NODE_TYPES.AssignmentExpression && outer.parent.left === outer) ||
-    outer.parent?.type === AST_NODE_TYPES.UpdateExpression;
   const [test] = filtered.call.arguments;
-  return takesFirst && !written && isCallback(test)
+  return takesFirst && !isWritten(outerOf(member)) && isCallback(test)
     ? { node: member, messageId: 'filterFirst' }
     : undefined;
+}
+
+function isWritten(outer: TSESTree.Node): boolean {
+  const { parent } = outer;
+  return (
+    (parent?.type === AST_NODE_TYPES.AssignmentExpression && parent.left === outer) ||
+    parent?.type === AST_NODE_TYPES.UpdateExpression
+  );
 }
 
 function isFirstCall(member: TSESTree.MemberExpression): boolean {
@@ -85,26 +89,33 @@ function isFirstCall(member: TSESTree.MemberExpression): boolean {
   );
 }
 
-function isBooleanUse(outer: TSESTree.Node): boolean {
-  const { parent } = outer;
-  if (parent === undefined) {
-    return false;
-  }
-  if (TEST_OWNERS.has(parent.type)) {
-    return 'test' in parent && parent.test === outer;
-  }
-  if (parent.type === AST_NODE_TYPES.UnaryExpression) {
-    return parent.operator === '!';
-  }
-  if (parent.type === AST_NODE_TYPES.BinaryExpression && EQUALITY.has(parent.operator)) {
-    return isNothing(parent.left === outer ? parent.right : parent.left, parent.operator);
-  }
+function isTestOf(parent: TSESTree.Node | undefined, outer: TSESTree.Node): boolean {
   return (
-    parent.type === AST_NODE_TYPES.CallExpression &&
+    parent !== undefined &&
+    TEST_OWNERS.has(parent.type) &&
+    'test' in parent &&
+    parent.test === outer
+  );
+}
+
+function isBooleanCall(parent: TSESTree.Node | undefined): boolean {
+  return (
+    parent?.type === AST_NODE_TYPES.CallExpression &&
     parent.arguments.length === 1 &&
     parent.callee.type === AST_NODE_TYPES.Identifier &&
     parent.callee.name === 'Boolean'
   );
+}
+
+function isBooleanUse(outer: TSESTree.Node): boolean {
+  const { parent } = outer;
+  if (parent?.type === AST_NODE_TYPES.UnaryExpression) {
+    return parent.operator === '!';
+  }
+  if (parent?.type === AST_NODE_TYPES.BinaryExpression && EQUALITY.has(parent.operator)) {
+    return isNothing(parent.left === outer ? parent.right : parent.left, parent.operator);
+  }
+  return isTestOf(parent, outer) || isBooleanCall(parent);
 }
 
 function isCallback(node: TSESTree.Node | undefined): boolean {
@@ -116,11 +127,11 @@ function isCallback(node: TSESTree.Node | undefined): boolean {
   );
 }
 
-function isInlineCallback(node: TSESTree.Node | undefined): boolean {
-  const value = node === undefined ? undefined : unwrapped(node);
+function isInlineCallback(node: TSESTree.Node): boolean {
+  const value = unwrapped(node);
   return (
-    value?.type === AST_NODE_TYPES.ArrowFunctionExpression ||
-    value?.type === AST_NODE_TYPES.FunctionExpression
+    value.type === AST_NODE_TYPES.ArrowFunctionExpression ||
+    value.type === AST_NODE_TYPES.FunctionExpression
   );
 }
 
@@ -129,11 +140,15 @@ export function findAsBoolean(
   call: TSESTree.CallExpression,
 ): TSESLint.ReportDescriptor<'findAsBoolean'> | undefined {
   const found = methodCall(call, 'find');
-  const [test] = found?.call.arguments ?? [];
-  const takesCallback = found?.call.arguments.length === 1 && isInlineCallback(test);
+  const takesCallback =
+    found?.call.arguments.length === 1 && found.call.arguments.some(isInlineCallback);
   return found !== undefined && takesCallback && isBooleanUse(outerOf(call))
     ? fixable({ node: call, messageId: 'findAsBoolean' }, findBooleanFix(context, found))
     : undefined;
+}
+
+function flattensOnce(depth: readonly TSESTree.Node[]): boolean {
+  return depth.length === 0 || (depth.length === 1 && numberValue(depth[0]) === 1);
 }
 
 export function mapFlat(
@@ -141,8 +156,7 @@ export function mapFlat(
   call: TSESTree.CallExpression,
 ): TSESLint.ReportDescriptor<'mapFlat'> | undefined {
   const flat = methodCall(call, 'flat');
-  const depth = flat?.call.arguments ?? [];
-  const once = depth.length === 0 || (depth.length === 1 && numberValue(depth[0]) === 1);
+  const once = flattensOnce(flat?.call.arguments ?? []);
   const map = flat === undefined ? undefined : methodCall(flat.receiver, 'map');
   return flat !== undefined && once && map !== undefined
     ? fixable({ node: call, messageId: 'mapFlat' }, mapFlatFix(context, call, map.call))
@@ -200,6 +214,19 @@ function lengthRead(node: TSESTree.Node): TSESTree.MemberExpression | undefined 
     : undefined;
 }
 
+function guardsSameList(
+  sourceCode: SourceCode,
+  called: MethodCall,
+  { length, tests }: { length: LengthTest | undefined; tests: ReadonlySet<string> },
+): boolean {
+  return (
+    length !== undefined &&
+    tests.has(length.test) &&
+    !hasCall(called.receiver) &&
+    sourceCode.getText(called.receiver) === length.receiver
+  );
+}
+
 export function lengthCheck(
   context: Context,
   logical: TSESTree.LogicalExpression,
@@ -212,13 +239,7 @@ export function lengthCheck(
   const method = logical.operator === '&&' ? 'some' : 'every';
   const tests = logical.operator === '&&' ? NON_EMPTY : EMPTY;
   const called = methodCall(logical.right, method);
-  const same =
-    length !== undefined &&
-    called !== undefined &&
-    tests.has(length.test) &&
-    !hasCall(called.receiver) &&
-    sourceCode.getText(called.receiver) === length.receiver;
-  return same
+  return called !== undefined && guardsSameList(sourceCode, called, { length, tests })
     ? fixable(
         {
           node: logical.left,

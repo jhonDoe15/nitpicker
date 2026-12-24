@@ -1,4 +1,4 @@
-import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
+import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable, resolveFunction } from '../../analysis/constant-resolution.mts';
 import {
   isFunction,
@@ -21,7 +21,7 @@ function objectCopy(node: TSESTree.ObjectExpression): Copy {
     if (property.type === AST_NODE_TYPES.SpreadElement) {
       sources.push(property.argument);
     } else {
-      own.add(nameOf(property.key) ?? '*');
+      own.add(String(nameOf(property.key)));
     }
   }
   return { sources, own };
@@ -33,17 +33,21 @@ function helperCopy(scope: MutationScope, call: TSESTree.CallExpression): Copy |
     return undefined;
   }
   const values = returnedValues(helper).map((value) => unwrapOf(value, ASSERTION_FORMS));
-  const copies = values.map((value) =>
-    value.type === AST_NODE_TYPES.ObjectExpression ? objectCopy(value) : undefined,
+  const copies = values.flatMap((value) =>
+    value.type === AST_NODE_TYPES.ObjectExpression ? [objectCopy(value)] : [],
   );
-  if (copies.length === 0 || copies.some((copy) => copy === undefined || copy.own.size > 0)) {
+  if (
+    copies.length === 0 ||
+    copies.length !== values.length ||
+    copies.some((copy) => copy.own.size > 0)
+  ) {
     return undefined;
   }
   return {
     sources: argumentsFor(
       helper,
       call,
-      copies.flatMap((copy) => copy?.sources ?? []),
+      copies.flatMap((copy) => copy.sources),
     ),
     own: new Set(),
   };
@@ -96,9 +100,8 @@ function chain(object: TSESTree.Node): { root: TSESTree.Identifier; first: strin
     : undefined;
 }
 
-function reassigned(scope: MutationScope, root: TSESTree.Identifier, first: string): boolean {
-  const variable = findVariable(scope, root, root.name);
-  return (variable?.references ?? []).some(({ identifier }) => {
+function reassigned(variable: TSESLint.Scope.Variable, first: string): boolean {
+  return variable.references.some(({ identifier }) => {
     const member = identifier.parent;
     const assigned: TSESTree.Node | undefined = member.parent;
     return (
@@ -110,33 +113,39 @@ function reassigned(scope: MutationScope, root: TSESTree.Identifier, first: stri
   });
 }
 
+type Copied = { readonly variable: TSESLint.Scope.Variable; readonly init: TSESTree.Node };
+
+function copiedVariable(scope: MutationScope, root: TSESTree.Identifier): Copied | undefined {
+  const variable = findVariable(scope, root, root.name);
+  const declarator = variable?.defs[0]?.node;
+  if (
+    variable === undefined ||
+    declarator?.type !== AST_NODE_TYPES.VariableDeclarator ||
+    declarator.init === null ||
+    variable.references.some((reference) => reference.isWrite() && !reference.init)
+  ) {
+    return undefined;
+  }
+  return { variable, init: declarator.init };
+}
+
 export function nestedCopyWrite(
   scope: MutationScope,
   mutation: Mutation,
   node: TSESTree.Node,
 ): ReturnType<typeof changedParameter> {
   const found = chain(mutation.object);
-  const variable =
-    found === undefined ? undefined : findVariable(scope, found.root, found.root.name);
-  const [definition] = variable?.defs ?? [];
-  const declarator = definition?.node;
-  const fixed = variable?.references.every((reference) => !reference.isWrite() || reference.init);
+  const copied = found === undefined ? undefined : copiedVariable(scope, found.root);
   if (
     found === undefined ||
-    mutation.object.type !== AST_NODE_TYPES.MemberExpression ||
-    declarator?.type !== AST_NODE_TYPES.VariableDeclarator ||
-    declarator.init === null ||
-    fixed !== true
+    copied === undefined ||
+    mutation.object.type !== AST_NODE_TYPES.MemberExpression
   ) {
     return undefined;
   }
-  const copy = copyOf(scope, declarator.init);
+  const copy = copyOf(scope, copied.init);
   const walk = parameterWalk(scope);
-  if (
-    copy === undefined ||
-    copy.own.has(found.first) ||
-    reassigned(scope, found.root, found.first)
-  ) {
+  if (copy === undefined || copy.own.has(found.first) || reassigned(copied.variable, found.first)) {
     return undefined;
   }
   return copy.sources

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { PassThrough, Readable, Writable } from 'node:stream';
 import { afterAll, describe, expect, it, vi } from 'vitest';
-import { type JobStreams, workerStreamsOf, workOnJobs } from '../../../../project-job.mts';
+import { type JobStreams, scopeOf, workerStreamsOf, workOnJobs } from '../../../../project-job.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 import { JOB_END_MARKER, JOB_START_MARKER, jobStream } from './job-streams.mts';
 import { startWorkerPool } from './worker-pool.mts';
@@ -184,6 +184,15 @@ function collector(): { readonly stream: PassThrough; readonly text: () => strin
   stream.on('data', (chunk: Buffer) => chunks.push(chunk));
   return { stream, text: () => Buffer.concat(chunks).toString('utf8') };
 }
+
+describe('scopeOf', () => {
+  it('reads the paths of the scope a job carries, and no scope when it carries none', () => {
+    expect([scopeOf({ paths: ['src', 2] }), scopeOf(undefined)]).toEqual([
+      { paths: ['src', '2'] },
+      undefined,
+    ]);
+  });
+});
 
 describe('project job loop', () => {
   it('marks each job on every stream and records a job that failed', async () => {

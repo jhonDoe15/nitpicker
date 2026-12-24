@@ -1,5 +1,6 @@
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { realPath } from '../../../../shared/paths/contained-path.mts';
 import { textOf } from '../../../../shared/values/readers.mts';
 import { ancestorDirectories as untypedAncestorDirectories } from '../../../../shared/filesystem.mts';
 
@@ -9,12 +10,8 @@ const MODULE_ENTRY = /<module>([^<]*)<\/module>/gu;
 const COMMENT = /<!--[\s\S]*?-->/gu;
 const PROFILES = /<profiles>[\s\S]*?<\/profiles>/gu;
 
-function real(file: string): string {
-  return existsSync(file) ? realpathSync.native(file) : file;
-}
-
 function same(left: string, right: string): boolean {
-  return real(left) === real(right);
+  return realPath(left) === realPath(right);
 }
 
 function listsModule(parent: string, child: string): boolean {

@@ -37,6 +37,7 @@ import {
   type ReportProject,
 } from './typed/project-wide-views.mts';
 import { jvmReuseAhead, reviewRulesAhead } from './reuse-ahead/reuse-ahead.mts';
+import { underRoot } from './paths/module-path.mts';
 
 const JDEPS_REPORT = 'jdeps.txt';
 const JDEPS_CLASSES = 'jdeps-classes.txt';
@@ -82,7 +83,7 @@ function sourceFile(
   className: string,
 ): string | undefined {
   const relative = `${outerClassOf(className).replaceAll('.', '/')}.java`;
-  const candidates = sourceRoots.map((root) => `${root}/${relative}`);
+  const candidates = sourceRoots.map((root) => underRoot(root, relative));
   return (
     candidates.find((candidate) => existsSync(path.join(projectRoot, candidate))) ?? candidates[0]
   );

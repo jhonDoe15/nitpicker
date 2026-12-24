@@ -65,7 +65,7 @@ function chainedListener(call: TSESTree.CallExpression): TSESTree.CallExpression
 }
 
 function requestHolder(call: TSESTree.CallExpression): TSESTree.CallExpression {
-  return chainOf(call, chainedListener).at(-1) ?? call;
+  return chainOf(call, chainedListener).reduce((_inner, outer) => outer, call);
 }
 
 function hasSetTimeoutCall(context: Context, call: TSESTree.CallExpression): boolean {
@@ -121,6 +121,16 @@ function axiosOwner(callee: TSESTree.Node): string | undefined {
   return owner.type === AST_NODE_TYPES.Identifier ? owner.name : undefined;
 }
 
+function createdAxios(
+  context: Context,
+  node: TSESTree.CallExpression,
+  found: AxiosBase,
+): Found | undefined {
+  const missing = lacksTimeout(context, [node.arguments[0]], TIMEOUT_KEYS);
+  const instance = createdInstance(node)?.name;
+  return missing ? { ...found, call: 'axios.create()', instance } : undefined;
+}
+
 function checkAxios(
   { context, axios }: ClientScope,
   node: TSESTree.CallExpression,
@@ -135,9 +145,7 @@ function checkAxios(
       : undefined;
   }
   if (method === 'create') {
-    const missing = lacksTimeout(context, [args[0]], TIMEOUT_KEYS);
-    const instance = createdInstance(node)?.name;
-    return missing ? { ...found, call: 'axios.create()', instance } : undefined;
+    return createdAxios(context, node, found);
   }
   const position = axiosPosition(method);
   return position !== undefined &&

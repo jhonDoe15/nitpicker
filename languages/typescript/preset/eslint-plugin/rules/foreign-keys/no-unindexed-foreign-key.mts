@@ -1,4 +1,4 @@
-import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
+import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 import { unindexedTableKeys } from './drizzle-tables.mts';
 import { unindexedRelations } from './entity-relations.mts';
 import { indexesItself, schemaSource } from './schema-source.mts';
@@ -8,7 +8,7 @@ import { appendAll } from '../../../../../../shared/lists/lists.mts';
 
 type MessageId = 'TypeORM' | 'MikroORM' | 'Drizzle' | 'addIndex';
 type Finding = {
-  readonly node: TSESTree.Node;
+  readonly node: TSESTree.CallExpression;
   readonly orm: Exclude<MessageId, 'addIndex'>;
   readonly property: string;
   readonly columns?: string;
@@ -66,10 +66,10 @@ export const rule: TSESLint.RuleModule<MessageId> = {
           return;
         }
         for (const entry of found.filter(({ orm }) => !indexesItself(source, orm))) {
-          const plan =
-            entry.node.type === AST_NODE_TYPES.CallExpression
-              ? indexFix(sourceCode, context.filename, { node: entry.node, orm: entry.orm })
-              : undefined;
+          const plan = indexFix(sourceCode, context.filename, {
+            node: entry.node,
+            orm: entry.orm,
+          });
           context.report(
             suggestible(
               {

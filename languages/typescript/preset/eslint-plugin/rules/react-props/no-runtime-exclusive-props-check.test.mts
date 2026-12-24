@@ -43,6 +43,9 @@ tester.run('no-runtime-exclusive-props-check', rule, {
     component('[a, b]', 'if (a && b) { throw new Error("x"); }'),
     component('', 'if (a && b) { throw new Error("x"); }'),
     component('{ [key]: a, b }', 'if (a && b) { throw new Error("x"); }'),
+    component('{ a: { x }, b }', 'if (x && b) { throw new Error("x"); }'),
+    component('{ a, b }', 'if (!a && !other) { throw new Error("x"); }'),
+    'const Panel = build()(({ a, b }) => { if (a && b) { throw new Error("x"); } return <div />; });',
     'const Panel = ({ a, b }) => (a ? <span /> : <div />);',
     'const Panel = ({ a, b }) => a && b && <span />;',
     'function check({ a, b }) { if (a && b) { throw new Error("x"); } return 1; }',
@@ -67,6 +70,10 @@ tester.run('no-runtime-exclusive-props-check', rule, {
         '{ a, b }',
         'if (a === undefined && b === undefined) { console.error("x"); return <i />; }',
       ),
+      errors: [exclusive('a', 'b')],
+    },
+    {
+      code: component('{ a, b }', 'if (a && b) { throw new Error("x"); } if (!a) return;'),
       errors: [exclusive('a', 'b')],
     },
     {

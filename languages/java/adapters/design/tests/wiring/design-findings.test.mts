@@ -47,7 +47,12 @@ afterEach(() => {
   }
 });
 
-const TYPESCRIPT_RULES = new Set(['unused-result', 'needless-parameter']);
+const TYPESCRIPT_RULES = new Set([
+  'unused-result',
+  'needless-parameter',
+  'repeated-caller-step',
+  'unread-result-field',
+]);
 const anyText: unknown = expect.any(String);
 const anyList: unknown = expect.any(Array);
 
@@ -193,6 +198,16 @@ describe('design sources', () => {
         { dir: '', sourceRoots: ['src/main/java', 'src/none'], published: false },
       ]),
     ).toEqual(['src/main/java/broken/Broken.java']);
+  });
+
+  it('leaves the test sources out of a root that is the project folder', () => {
+    const root = brokenProject('class A {}');
+
+    expect(
+      designSourceFiles(root, [
+        { dir: '', sourceRoots: [''], testSourceRoots: ['src/main'], published: false },
+      ]),
+    ).toEqual([]);
   });
 
   it('marks the exported types of a published module, and only those, as published', () => {

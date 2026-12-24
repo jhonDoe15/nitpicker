@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { normalize, sameCondition } from '../../../../../../../shared/logic/normalize.mts';
 import { print } from '../../../../../../../shared/logic/print.mts';
 import type { Term } from '../../../../../../../shared/logic/typed/term-types.mts';
+import { probed } from '../../../test-support/probes/probe.mts';
 import { programOf } from '../../../test-support/parser-program.mts';
 import { toTerm, type TermOptions } from './estree-terms.mts';
 
@@ -163,5 +164,39 @@ describe('TypeScript terms in normal form', () => {
     const { children } = expressionTerm('count < limit', { isInteger });
 
     expect(children.map((child) => child.integer)).toEqual([true, undefined]);
+  });
+
+  it('reads a template without parts as its text and keeps one with parts apart', () => {
+    expect(sameCondition(expressionTerm('kind === `a`'), expressionTerm("kind === 'a'"))).toBe(
+      true,
+    );
+    expect(sameCondition(expressionTerm('`a${b}`'), expressionTerm('`a${c}`'))).toBe(false);
+  });
+
+  it('keeps a throw and a private field apart from their look-alikes', () => {
+    expect(print(bodyTerm('throw error;'))).not.toBe(print(bodyTerm('return error;')));
+    const [privateField] = probed(
+      'class A { #size = 0; size = 0; f() { return this.#size; } }',
+      'MemberExpression',
+      (node, { sourceCode }) => toTerm(node, sourceCode),
+    );
+
+    expect([privateField?.kind, privateField?.value]).toEqual(['member', '#size']);
+  });
+
+  it('keeps break apart from continue, with their labels, and an index from a member', () => {
+    const loop = (jump: string) => {
+      const [jumped] = probed(
+        `outer: for (;;) { ${jump}; }`,
+        'BreakStatement, ContinueStatement',
+        (node, { sourceCode }) => toTerm(node, sourceCode),
+      );
+      return jumped === undefined ? '' : print(jumped);
+    };
+
+    expect(loop('break')).not.toBe(loop('continue'));
+    expect(loop('break outer')).not.toBe(loop('break'));
+    expect(sameCondition(expressionTerm('a[b]'), expressionTerm('a.b'))).toBe(false);
+    expect(sameCondition(expressionTerm('a[b]'), expressionTerm('a[b]'))).toBe(true);
   });
 });

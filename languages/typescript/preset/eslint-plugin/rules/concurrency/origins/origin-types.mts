@@ -55,7 +55,7 @@ export type Env = {
   readonly entries: readonly { readonly source: string; readonly bindings: ModuleBindings }[];
   readonly typeImports: ReadonlyMap<string, Ref>;
 };
-export type TypeName = { readonly owner?: string | undefined; readonly name: string | undefined };
+export type TypeName = { readonly owner?: string | undefined; readonly name: string };
 export type Invocation = {
   readonly callee: TSESTree.Expression;
   readonly parent?: TSESTree.Node | undefined;

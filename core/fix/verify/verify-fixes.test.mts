@@ -120,6 +120,36 @@ const RECIPES = [
   replacing('also-good', 'e', 'FLAG:t/e', 'fine', ['e.txt']),
 ];
 
+describe('verifyFixes without an analysis', () => {
+  it('says why the fixes stay unverified', async () => {
+    const root = project(FILES);
+
+    expect(await verifyFixes({ journal: runAll(root, [GOOD]), analyze: 'none' })).toEqual({
+      rolledBack: [],
+      leftOut: [],
+      notes: ['--fix could not verify the fixes: analyze is not a function'],
+    });
+  });
+});
+
+describe('verifyFixes in full mode', () => {
+  it('rolls back every recipe when a test starts failing in a file none of them changed', async () => {
+    const root = project(FILES);
+    const journal = runAll(root, [GOOD]);
+    const analyze = () => ({
+      findings:
+        read(root, 'a.txt') === 'ok\n'
+          ? [{ tool: 'tests', rule: 'failed', path: 'g.txt', classification: 'enforceable' }]
+          : [],
+    });
+
+    const narrow = await verifyFixes({ journal: runAll(project(FILES), [GOOD]), analyze });
+    const { rolledBack } = await verifyFixes({ journal, analyze, mode: 'full' });
+
+    expect([narrow.rolledBack, rolledBack.map(({ recipe }) => recipe)]).toEqual([[], ['good']]);
+  });
+});
+
 describe('verifyFixes', () => {
   it('rolls back the recipes that make things worse and keeps the others', async () => {
     const root = project(FILES);

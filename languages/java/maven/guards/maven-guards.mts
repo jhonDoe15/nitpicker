@@ -20,6 +20,7 @@ import { jdkHome } from '../programs/jdk-home.mts';
 import { callUntyped } from '../../adapters/typed/java-values.mts';
 import { fieldOf, fieldsOf, listOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import { type MavenModule, mavenModuleOf } from '../typed/maven-values.mts';
+import { walkedRoots } from '../generated/walked-roots.mts';
 
 type GuardContext = Readonly<Record<string, unknown>> & { readonly reportDir: string };
 
@@ -82,7 +83,7 @@ export function lintPlan(
     root: projectRoot,
     basedir: module.basedir,
     reportRoot: module.basedir,
-    sources: javaFiles(textsOf(module['sourceRoots'])),
+    sources: javaFiles(walkedRoots(module, textsOf(module['sourceRoots']))),
     generatedSources: [path.join(module.buildDirectory, 'generated-sources/annotations')],
     classDirectory: module['outputDirectory'],
     classpath,
@@ -103,7 +104,7 @@ function testLintPlan(
   const classpath = textsOf(fieldOf(context['classpaths'], 'testCompile'));
   const compiler = module['compiler'];
   return {
-    sources: javaFiles(textsOf(module['testSourceRoots'])),
+    sources: javaFiles(walkedRoots(module, textsOf(module['testSourceRoots']))),
     generatedSources: [path.join(module.buildDirectory, 'generated-test-sources/test-annotations')],
     classDirectory: module['testOutputDirectory'],
     classpath: [module['outputDirectory'], ...classpath],

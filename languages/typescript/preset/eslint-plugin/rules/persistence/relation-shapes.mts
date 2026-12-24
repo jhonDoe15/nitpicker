@@ -59,10 +59,10 @@ const SCHEMA_KINDS = new Map<string, RelationKind>([
   ['MANY_TO_MANY', MANY_TO_MANY],
 ]);
 const SCHEMA_CLASS = new Set(['EntitySchema']);
-const SCHEMA_RELATIONS = new Map<DecoratedOrm, SchemaShape>([
-  [TYPEORM, { container: 'relations', kindKeys: ['type'] }],
-  [MIKRO_ORM, { container: 'properties', kindKeys: ['kind', 'reference'] }],
-]);
+const SCHEMA_RELATIONS: Readonly<Record<DecoratedOrm, SchemaShape>> = {
+  [TYPEORM]: { container: 'relations', kindKeys: ['type'] },
+  [MIKRO_ORM]: { container: 'properties', kindKeys: ['kind', 'reference'] },
+};
 const BUILDER_OPTIONS = new Set<string | undefined>([EAGER, 'cascade']);
 
 function cascadeValues(sourceCode: SourceCode, expression: TSESTree.Node): TSESTree.Node[] {
@@ -131,10 +131,7 @@ function schemaEntries(
   orm: DecoratedOrm,
   schema: TSESTree.Node | undefined,
 ): Relation[] {
-  const shape = SCHEMA_RELATIONS.get(orm);
-  if (shape === undefined) {
-    return [];
-  }
+  const shape = SCHEMA_RELATIONS[orm];
   const container = propertiesOf(sourceCode, objectOf(sourceCode, schema)).get(shape.container);
   const entries = propertiesOf(sourceCode, objectOf(sourceCode, container?.value));
   return [...entries.values()].flatMap((entry) => {
@@ -152,28 +149,31 @@ function schemaRelations(sourceCode: SourceCode, expression: TSESTree.NewExpress
   return found === undefined ? [] : schemaEntries(sourceCode, found.orm, expression.arguments[0]);
 }
 
-function memberCallName(call: TSESTree.Node): string | undefined {
+function calledMember(call: TSESTree.Node): TSESTree.MemberExpression | undefined {
   return call.type === AST_NODE_TYPES.CallExpression &&
     call.callee.type === AST_NODE_TYPES.MemberExpression
-    ? staticKeyName(call.callee)
+    ? call.callee
     : undefined;
+}
+
+function memberCallName(call: TSESTree.Node): string | undefined {
+  const member = calledMember(call);
+  return member === undefined ? undefined : staticKeyName(member);
 }
 
 function builderKind(call: TSESTree.MemberExpression): RelationKind | undefined {
   const chain: TSESTree.Node[] = [call.object];
   for (const current of chain) {
+    const member = calledMember(current);
     const name = memberCallName(current);
-    const kind = name === undefined ? undefined : BUILDER_KINDS.get(name);
+    if (member === undefined || name === undefined) {
+      continue;
+    }
+    const kind = BUILDER_KINDS.get(name);
     if (kind !== undefined) {
       return kind;
     }
-    if (
-      name !== undefined &&
-      current.type === AST_NODE_TYPES.CallExpression &&
-      current.callee.type === AST_NODE_TYPES.MemberExpression
-    ) {
-      chain.push(current.callee.object);
-    }
+    chain.push(member.object);
   }
   return undefined;
 }

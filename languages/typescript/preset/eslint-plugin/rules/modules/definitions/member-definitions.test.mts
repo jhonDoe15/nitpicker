@@ -44,6 +44,7 @@ const invalid = [
   'function Shape() {}\nShape.prototype[key()] = function area() { return 0; };',
   'function Shape() {}\nShape.prototype.area += 1;',
   'function Shape() {}\nObject.assign(Shape.prototype, mixin());',
+  'function Shape() {}\nObject.assign(Shape.prototype, { ...mixin });',
   'function Shape() {}\nObject.assign(Other.prototype, { area() { return 0; } });',
   'function Shape() {}\nShape.prototype.size = registry.size = function size() {};',
   'const app = express();\napp.get = function get() {};',

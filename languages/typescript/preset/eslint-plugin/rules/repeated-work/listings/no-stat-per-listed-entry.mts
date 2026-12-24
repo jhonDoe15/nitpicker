@@ -16,7 +16,7 @@ function isKindTest(value: TSESTree.Node): boolean {
   return (
     member?.type === AST_NODE_TYPES.MemberExpression &&
     member.object === value &&
-    KIND_TESTS.has(memberName(member) ?? '') &&
+    KIND_TESTS.has(String(memberName(member))) &&
     member.parent.type === AST_NODE_TYPES.CallExpression &&
     member.parent.callee === member
   );

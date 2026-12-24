@@ -299,6 +299,8 @@ describe('design facts: decisions made on a field or a parameter', () => {
 });
 
 describe('design facts: what counts as state a condition decides on', () => {
+  const collaborators = fixtureFacts('collaborators').callables;
+
   it('counts fields and their getters, not query methods or static fields', () => {
     const run = fixtureFacts('stored-state').callables.find(
       ({ id }) => id === ref('rules/Runner.java', 'Runner.run'),
@@ -312,5 +314,32 @@ describe('design facts: what counts as state a condition decides on', () => {
         line: 5,
       },
     ]);
+  });
+
+  const held = ref('passes/Ctx.java', 'Ctx');
+
+  it.each([
+    ['asks', 7, ['index', 'clock'], undefined],
+    ['asksOwn', 11, ['index', 'clock'], undefined],
+    ['replaced', 15, ['next', 'ready'], ['next']],
+    [
+      'values',
+      19,
+      ['price', 'fee', 'weight', 'address', 'mode', 'name', 'tags'],
+      ['price', 'fee', 'weight', 'address', 'mode', 'name', 'tags'],
+    ],
+    ['missing', 29, ['index', 'clock'], ['index', 'clock']],
+    ['inspects', 33, ['index', 'clock'], ['index', 'clock']],
+  ])('leaves out the final objects that %s only asks', (member, line, fields, decided) => {
+    const found = collaborators.find(({ id }) => id === ref('passes/Pass.java', `Pass.${member}`));
+
+    expect(found?.['reads']).toEqual([{ type: held, fields, line, ...(decided && { decided }) }]);
+  });
+
+  it('keeps an object that one condition asks and another compares', () => {
+    const both = collaborators.find(({ id }) => id === ref('passes/Pass.java', 'Pass.both'));
+    const read = { type: held, fields: ['index'], decided: ['index'], line: 37 };
+
+    expect(both?.['reads']).toEqual([read, read]);
   });
 });
