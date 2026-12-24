@@ -1127,7 +1127,7 @@
   "languages/typescript/preset/eslint-plugin/rules/loops/false-positives/set-queries.test.mts": 2,
   "languages/typescript/preset/eslint-plugin/rules/loops/false-positives/unexecuted-builders.test.mts": 2,
   "languages/typescript/preset/eslint-plugin/rules/loops/no-io-in-loop.test.mts": 3,
-  "languages/typescript/preset/eslint-plugin/rules/loops/repeats/drain-loops.test.mts": 2,
+  "languages/typescript/preset/eslint-plugin/rules/loops/pages/drain-loops.test.mts": 2,
   "languages/typescript/preset/eslint-plugin/rules/loops/repeats/polling-loops.test.mts": 2,
   "languages/typescript/preset/eslint-plugin/rules/loops/typed-io-in-loop.test.mts": 7,
   "languages/typescript/preset/eslint-plugin/rules/loops/typed-io-resolution.test.mts": 4,

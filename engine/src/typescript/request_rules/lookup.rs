@@ -1,11 +1,12 @@
 //! Finds the class a name stands for, through imports and the files that pass names on, and gathers the fields it has
 //! with those it takes over from other classes.
-use super::facts::{Base, Decorator, Field, FileFacts, RequestClass};
-use super::signs::is_harmless;
+use super::facts::{Base, Decorator, Field, FileFacts, Pipe, RequestClass};
+use super::settings::is_harmless;
+use crate::typescript::nest::names::Files;
 use crate::typescript::resolve::Modules;
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::rc::Rc;
 
 const MAX_BASES: usize = 12;
@@ -14,9 +15,16 @@ type Key = (PathBuf, String);
 
 pub struct Lookup {
     pub bound: Vec<Rc<FileFacts>>,
-    files: RefCell<HashMap<PathBuf, Option<Rc<FileFacts>>>>,
+    files: Files<FileFacts>,
     known: RefCell<HashMap<Key, Option<Found>>>,
-    unread: RefCell<BTreeSet<PathBuf>>,
+}
+
+/// What a controller and the classes it extends put before its handlers.
+pub struct Inherited {
+    pub pipe: Pipe,
+    pub wrappers: Vec<(Rc<FileFacts>, String)>,
+    /// A class it extends cannot be read, and may bring a pipe.
+    pub is_open: bool,
 }
 
 /// A class and the file it stands in.
@@ -50,6 +58,7 @@ pub struct Source {
 
 /// A field as a class has it: declared here or in a class it takes fields from, with the decorators of all of them.
 pub struct Whole<'f> {
+    pub class: &'f str,
     pub file: &'f Rc<FileFacts>,
     pub field: &'f Field,
     pub decorators: Vec<&'f Decorator>,
@@ -79,6 +88,7 @@ impl Shape {
                 match whole.iter_mut().find(|one| one.field.name == field.name) {
                     Some(one) => one.decorators.extend(&field.decorators),
                     None => whole.push(Whole {
+                        class: &class.name,
                         file: &source.found.file,
                         field,
                         decorators: field.decorators.iter().collect(),
@@ -94,24 +104,13 @@ impl Shape {
 impl Lookup {
     pub fn new(bound: Vec<FileFacts>) -> Lookup {
         let bound: Vec<Rc<FileFacts>> = bound.into_iter().map(Rc::new).collect();
-        let files = bound.iter().map(|facts| (facts.path.clone(), Some(facts.clone()))).collect();
-        Lookup { bound, files: RefCell::new(files), known: RefCell::default(), unread: RefCell::default() }
+        let files = Files::default();
+        bound.iter().for_each(|facts| files.keep(facts.clone()));
+        Lookup { bound, files, known: RefCell::default() }
     }
 
     pub fn unread(&self) -> BTreeSet<PathBuf> {
-        self.unread.borrow().clone()
-    }
-
-    fn file(&self, path: &Path) -> Option<Rc<FileFacts>> {
-        if let Some(known) = self.files.borrow().get(path) {
-            return known.clone();
-        }
-        let read = crate::engine::source::read_text(path).and_then(|text| FileFacts::read(path, &text)).map(Rc::new);
-        if read.is_none() {
-            self.unread.borrow_mut().insert(path.to_path_buf());
-        }
-        self.files.borrow_mut().insert(path.to_path_buf(), read.clone());
-        read
+        self.files.unread()
     }
 
     /// The class `name` stands for where it is written in `file`.
@@ -120,40 +119,18 @@ impl Lookup {
         if let Some(known) = self.known.borrow().get(&key) {
             return known.clone();
         }
-        let found = self.named(file, name, &mut HashSet::new());
+        let found = self.files.declaration(file, name).map(|(file, name)| Found { file, name });
         self.known.borrow_mut().insert(key, found.clone());
         found
     }
 
-    fn named(&self, file: &Rc<FileFacts>, name: &str, seen: &mut HashSet<Key>) -> Option<Found> {
-        if file.classes.contains_key(name) {
-            return Some(Found { file: file.clone(), name: name.to_string() });
-        }
-        let imported = file.links.imports.get(name)?;
-        let target = Modules::shared().followed(&imported.source, &file.path)?;
-        self.exported(&target, &imported.name, seen)
-    }
-
-    /// The class a file exports under `name`. `seen` holds what was asked before: files may pass names on in circles.
-    fn exported(&self, path: &Path, name: &str, seen: &mut HashSet<Key>) -> Option<Found> {
-        if !seen.insert((path.to_path_buf(), name.to_string())) {
-            return None;
-        }
-        let file = self.file(path)?;
-        if let Some(local) = file.links.exports.get(name) {
-            return self.named(&file, local, seen);
-        }
-        if let Some(passed) = file.links.passed_on.get(name) {
-            let target = Modules::shared().followed(&passed.source, path)?;
-            return self.exported(&target, &passed.name, seen);
-        }
-        let stars = file.links.stars.iter().filter(|_| name != "default");
-        let targets: Vec<PathBuf> = stars.filter_map(|source| Modules::shared().followed(source, path)).collect();
-        targets.into_iter().find_map(|target| self.exported(&target, name, seen))
-    }
-
     pub fn shape(&self, found: &Found) -> Shape {
-        let start = Source { found: found.clone(), picked: Vec::new(), omitted: Vec::new() };
+        self.taken(found, Vec::new(), Vec::new())
+    }
+
+    /// The fields of a class when only those `picked` and not `omitted` are taken.
+    pub fn taken(&self, found: &Found, picked: Vec<Vec<String>>, omitted: Vec<String>) -> Shape {
+        let start = Source { found: found.clone(), picked, omitted };
         let mut shape = Shape { sources: vec![start], is_open: false };
         let mut index = 0;
         while index < shape.sources.len() {
@@ -173,6 +150,29 @@ impl Lookup {
         shape
     }
 
+    pub fn inherited(&self, file: &Rc<FileFacts>, name: &str) -> Inherited {
+        let mut inherited = Inherited { pipe: Pipe::None, wrappers: Vec::new(), is_open: false };
+        let Some(start) = self.class(file, name) else { return inherited };
+        let mut open = vec![start];
+        let mut seen = HashSet::new();
+        while let Some(found) = open.pop() {
+            if !seen.insert(found.key()) {
+                continue;
+            }
+            let class = found.class();
+            inherited.pipe = inherited.pipe.max(class.pipe);
+            inherited.wrappers.extend(class.wrappers.iter().map(|wrapper| (found.file.clone(), wrapper.clone())));
+            inherited.is_open |= class.is_mixed;
+            for base in &class.bases {
+                match self.class(&found.file, &base.name) {
+                    Some(base) => open.push(base),
+                    None => inherited.is_open = true,
+                }
+            }
+        }
+        inherited
+    }
+
     /// Whether a decorator of the project's own, or of a package, may put a pipe on the handler it stands on.
     pub fn may_pipe(&self, file: &FileFacts, wrapper: &str) -> bool {
         let Some(imported) = file.links.imports.get(wrapper) else { return true };
@@ -189,7 +189,7 @@ impl Lookup {
             if !seen.insert(path.clone()) {
                 continue;
             }
-            let Some(file) = self.file(&path) else { return true };
+            let Some(file) = self.files.file(&path) else { return true };
             if file.names_pipe {
                 return true;
             }

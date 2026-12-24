@@ -230,7 +230,8 @@ describe('default configs used in place', () => {
         const projectRoot = createProject({
           ...oldLayoutFiles(),
           'src/service.js': 'export const service = 1;\n',
-          'test/service.test.js': "import { service } from '../src/service.js';\nvoid service;\n",
+          'test/service.test.js':
+            "import { service } from '../src/service.js';\nexport const services = [service];\n",
         });
         const lintCheck = checkNamed(eslintChecks, 'eslint-lint');
         const cruiseCheck = checkNamed(staticChecks, 'dependency-architecture');
