@@ -416,3 +416,44 @@ async function bootstrap() {
   await app.listen(3000);
 }
 bootstrap();
+=== one_application_with_modules_of_a_package_takes_only_the_handlers_it_names
+--- apps/shop/main.ts
+export {};
+--- apps/admin/admin.module.ts
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { AdminController } from './admin.controller';
+@Module({ imports: [ConfigModule.forRoot()], controllers: [AdminController] })
+export class AdminModule {}
+!!! apps/admin/main.ts @ NestFactory.create | unpiped Line
+=== one_application_whose_modules_cannot_be_read_takes_every_handler
+--- apps/shop/main.ts
+export {};
+--- apps/admin/admin.module.ts
+import { Module } from '@nestjs/common';
+import { loadControllers } from './load-controllers';
+@Module({ controllers: [...loadControllers(__dirname)] })
+export class AdminModule {}
+--- apps/admin/load-controllers.ts
+export const loadControllers = (folder: string): any[] => [];
+!!! apps/admin/main.ts @ NestFactory.create | unpiped Line Order
+=== one_application_whose_modules_cannot_be_read_leaves_the_handlers_of_another_start
+--- apps/shop/main.ts
+import { NestFactory } from '@nestjs/core';
+import { ShopModule } from './shop.module';
+import { serve } from '../../libs/serve';
+NestFactory.create(ShopModule).then(serve);
+--- libs/serve.ts
+import { INestApplication } from '@nestjs/common';
+export async function serve(app: INestApplication) {
+  app.enableCors();
+  await app.listen(3000);
+}
+--- apps/admin/admin.module.ts
+import { Module } from '@nestjs/common';
+import { loadControllers } from './load-controllers';
+@Module({ controllers: [...loadControllers(__dirname)] })
+export class AdminModule {}
+--- apps/admin/load-controllers.ts
+export const loadControllers = (folder: string): any[] => [];
+!!! apps/admin/main.ts @ NestFactory.create | unpiped Line

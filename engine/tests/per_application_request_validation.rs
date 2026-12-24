@@ -24,4 +24,7 @@ request_cases! { CASES:
     a_script_that_never_closes_the_application_does_not_serve_it_either,
     settings_in_a_file_that_both_applications_import_count_for_both,
     settings_that_are_read_when_the_application_starts_are_unclear,
+    one_application_with_modules_of_a_package_takes_only_the_handlers_it_names,
+    one_application_whose_modules_cannot_be_read_takes_every_handler,
+    one_application_whose_modules_cannot_be_read_leaves_the_handlers_of_another_start,
 }
