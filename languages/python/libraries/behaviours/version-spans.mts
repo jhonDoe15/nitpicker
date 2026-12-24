@@ -1,8 +1,17 @@
-import {
-  isBefore,
-  type BehaviourAnswer,
-  type Release,
+import type {
+  BehaviourAnswer,
+  Release,
 } from '../../../../shared/library-behaviours/library-behaviours.mts';
+import {
+  caretIndex,
+  FIRST_RELEASE,
+  isEmpty,
+  overlap,
+  releaseAfter,
+  releaseOf,
+  spansAnswer,
+  type VersionSpan,
+} from '../../../../shared/library-behaviours/version-spans.mts';
 
 type Clause = {
   readonly release: Release;
@@ -10,42 +19,26 @@ type Clause = {
   readonly wildcard: boolean;
 };
 
-export type VersionSpan = { readonly from: Release; readonly before?: Release };
-
 const CLAUSE = /^(~=|==|!=|<=|>=|<|>|=|\^|~|)\s*v?(\d+(?:\.\d+){0,2})(\.\*)?(\S*)$/u;
 const EXACT = new Set(['==', '=', '']);
 const BUILD = /^(?:[-_.]?(?:alpha|beta|post|dev|rc|a|b|c)\d*)*(?:\+[\w.]+)?$/u;
-const START: Release = [0, 0, 0];
-
-function releaseOf([major = 0, minor = 0, patch = 0]: readonly number[]): Release {
-  return [major, minor, patch];
-}
-
-function after(parts: readonly number[], index: number): Release {
-  return releaseOf([...parts.slice(0, index), (parts[index] ?? 0) + 1]);
-}
-
-function caretIndex(parts: readonly number[]): number {
-  const index = parts.findIndex((part) => part > 0);
-  return index === -1 ? parts.length - 1 : index;
-}
 
 const SPANS: Readonly<Record<string, (clause: Clause) => VersionSpan>> = {
   '>=': ({ release }) => ({ from: release }),
-  '>': ({ release }) => ({ from: after(release, 2) }),
-  '<': ({ release }) => ({ from: START, before: release }),
-  '<=': ({ release }) => ({ from: START, before: after(release, 2) }),
-  '~=': ({ release, parts }) => ({ from: release, before: after(parts, parts.length - 2) }),
-  '^': ({ release, parts }) => ({ from: release, before: after(parts, caretIndex(parts)) }),
+  '>': ({ release }) => ({ from: releaseAfter(release, 2) }),
+  '<': ({ release }) => ({ from: FIRST_RELEASE, before: release }),
+  '<=': ({ release }) => ({ from: FIRST_RELEASE, before: releaseAfter(release, 2) }),
+  '~=': ({ release, parts }) => ({ from: release, before: releaseAfter(parts, parts.length - 2) }),
+  '^': ({ release, parts }) => ({ from: release, before: releaseAfter(parts, caretIndex(parts)) }),
   '~': ({ release, parts }) => ({
     from: release,
-    before: after(parts, Math.min(parts.length - 1, 1)),
+    before: releaseAfter(parts, Math.min(parts.length - 1, 1)),
   }),
-  '!=': () => ({ from: START }),
+  '!=': () => ({ from: FIRST_RELEASE }),
 };
 
 function exactSpan({ release, parts, wildcard }: Clause): VersionSpan {
-  return { from: release, before: after(release, wildcard ? parts.length - 1 : 2) };
+  return { from: release, before: releaseAfter(release, wildcard ? parts.length - 1 : 2) };
 }
 
 function clauseSpan(clause: string): VersionSpan | undefined {
@@ -62,21 +55,8 @@ function clauseSpan(clause: string): VersionSpan | undefined {
   return exact ? exactSpan(read) : SPANS[operator]?.(read);
 }
 
-function overlap(left: VersionSpan, right: VersionSpan): VersionSpan {
-  const from = isBefore(left.from, right.from) ? right.from : left.from;
-  const before =
-    left.before === undefined || (right.before !== undefined && isBefore(right.before, left.before))
-      ? right.before
-      : left.before;
-  return before === undefined ? { from } : { from, before };
-}
-
-function isEmpty({ from, before }: VersionSpan): boolean {
-  return before !== undefined && !isBefore(from, before);
-}
-
 function spanOf(clauses: readonly string[]): VersionSpan | undefined {
-  let span: VersionSpan = { from: START };
+  let span: VersionSpan = { from: FIRST_RELEASE };
   for (const clause of clauses) {
     const read = clauseSpan(clause.trim());
     if (read === undefined) {
@@ -85,11 +65,6 @@ function spanOf(clauses: readonly string[]): VersionSpan | undefined {
     span = overlap(span, read);
   }
   return isEmpty(span) ? undefined : span;
-}
-
-function isInside(inner: VersionSpan, outer: VersionSpan): boolean {
-  const shared = overlap(inner, outer);
-  return JSON.stringify(shared) === JSON.stringify(inner);
 }
 
 export function behaviourSpans(versions: string): VersionSpan[] {
@@ -101,11 +76,5 @@ export function behaviourSpans(versions: string): VersionSpan[] {
 
 export function answerWithin(spans: readonly VersionSpan[], versions: string): BehaviourAnswer {
   const declared = spanOf(versions.split(','));
-  if (declared === undefined) {
-    return 'unknown';
-  }
-  if (spans.some((span) => isInside(declared, span))) {
-    return 'holds';
-  }
-  return spans.every((span) => isEmpty(overlap(declared, span))) ? 'differs' : 'unknown';
+  return declared === undefined ? 'unknown' : spansAnswer([declared], spans);
 }
