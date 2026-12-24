@@ -37,7 +37,7 @@ const QUANTIFIER = new RegExp(`^${QUANTIFIER_SOURCE}$`, 'u');
 const LOOKAROUND = /^\(\?(?:=|!|<=|<!)/u;
 const ZERO_WIDTH = /^(?:[$^]|\\[bBAzZ]|\(\?[imsuxUaLd-]+\))$/u;
 const START = /^(?:\^|\\A)/u;
-const END = /(?:[^\\]|^)\$$|\\[zZ]$/u;
+const END = /(?<!\\)(?:\\\\)*(?:\$|\\[zZ])$/u;
 
 const SPACED_FLAG = /\(\?[imsuUaLd]*x[imsuxUaLd]*[-:)]/u;
 
@@ -127,17 +127,45 @@ function handleToken(token: string, stack: Frame[]): void {
   applyStructure(token, frame, stack);
 }
 
+function depthChange(token: string): number {
+  if (token === ')') {
+    return -1;
+  }
+  return token.startsWith('(') && !ZERO_WIDTH.test(token) ? 1 : 0;
+}
+
+function topLevelBranches(tokens: readonly string[]): string[] {
+  const branches: string[] = [];
+  let branch = '';
+  let depth = 0;
+  for (const token of tokens) {
+    if (depth === 0 && token === '|') {
+      branches.push(branch);
+      branch = '';
+    } else {
+      depth = Math.max(0, depth + depthChange(token));
+      branch += token;
+    }
+  }
+  return [...branches, branch];
+}
+
+function isAnchored(branch: string): boolean {
+  return START.test(branch) && END.test(branch);
+}
+
 export function patternLength(
   source: string,
   { implicitAnchors }: { implicitAnchors: boolean } = { implicitAnchors: false },
 ): LengthRange | undefined {
-  const text = implicitAnchors ? `^${source}$` : source;
-  if (!(START.test(text) && END.test(text)) || SPACED_FLAG.test(text)) {
+  const text = implicitAnchors ? `^(?:${source})$` : source;
+  const tokens = text.match(TOKEN) ?? [];
+  if (!topLevelBranches(tokens).every(isAnchored) || SPACED_FLAG.test(text)) {
     return undefined;
   }
   const root = newFrame();
   const stack = [root];
-  for (const [token] of text.matchAll(TOKEN)) {
+  for (const token of tokens) {
     handleToken(token, stack);
   }
   closeAll(stack);
