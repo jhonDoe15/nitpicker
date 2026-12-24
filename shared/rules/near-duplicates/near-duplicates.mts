@@ -27,6 +27,7 @@ const CLONE_ANALYZER_MINIMUM = { lines: 5, tokens: 100, exactTokens: 50 };
 const PARAMETERIZABLE = 'parameterizable';
 const SHOWN_TEXT = 40;
 const SHOWN_BEFORE = 12;
+const TYPE_HOME = /^(?<pointers>\**)[\w./~-]+#(?=\w+$)/u;
 const NORMALIZED_LITERALS = new Set<string | undefined>(['string', 'number', 'char']);
 
 const FIXES: Readonly<Record<string, string>> = {
@@ -76,8 +77,11 @@ function holeText(node: TreeNode, other: TreeNode): string {
   if (node.kind === 'none') {
     return 'nothing';
   }
-  if (node.kind === 'literal' || node.kind === 'type') {
+  if (node.kind === 'literal') {
     return shortText(node.value ?? '', SHOWN_TEXT);
+  }
+  if (node.kind === 'type') {
+    return shortText((node.value ?? '').replace(TYPE_HOME, '$<pointers>'), SHOWN_TEXT);
   }
   return nodeText(node, other);
 }

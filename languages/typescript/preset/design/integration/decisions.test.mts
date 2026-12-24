@@ -1,7 +1,13 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { validateFacts } from '../../../../../shared/rules/facts/schema.mts';
 import { sharedFactFindings } from '../../../../../shared/rules/facts/evaluate.mts';
-import { type ProjectFacts, byId, factsOfFiles, factsOfFixture } from '../test-support/project.mts';
+import {
+  type ProjectFacts,
+  byId,
+  callsOf,
+  factsOfFiles,
+  factsOfFixture,
+} from '../test-support/project.mts';
 
 let facts: ProjectFacts;
 
@@ -151,7 +157,7 @@ describe('the decisions of a fixture project', () => {
   ])(
     'lists the calls of %s, with the disposal of a using declaration as a cleanup',
     (id, expected) => {
-      expect(byId(facts.callables, id).calls).toEqual(expected);
+      expect(callsOf(facts, id)).toEqual(expected);
     },
   );
 

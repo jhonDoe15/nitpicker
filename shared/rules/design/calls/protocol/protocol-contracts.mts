@@ -1,8 +1,8 @@
-import { DESIGN_RULE_IDS } from '../../../project-rules/design/design-rules.mts';
-import { quoted } from '../design-finding.mts';
-import { displayName } from '../design-index.mts';
-import { lineage, receiverValueCalls } from './receiver-calls.mts';
-import type { Finding } from '../../../values/findings.mts';
+import { DESIGN_RULE_IDS } from '../../../../project-rules/design/design-rules.mts';
+import { quoted } from '../../design-finding.mts';
+import { displayName } from '../../design-index.mts';
+import { lineage, receiverValueCalls } from '../receiver-calls.mts';
+import type { Finding } from '../../../../values/findings.mts';
 import type {
   DesignCall,
   DesignCallable,
@@ -11,7 +11,7 @@ import type {
   DesignIndex,
   DesignType,
   ProtocolContract,
-} from '../typed/design-types.mts';
+} from '../../typed/design-types.mts';
 
 type Governed = { readonly subject: DesignType; readonly contract: ProtocolContract };
 type Scope = {

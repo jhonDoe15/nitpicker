@@ -189,6 +189,7 @@ public final class CallableFacts {
     map.put("cleanup", fact.call.cleanup() ? Boolean.TRUE : null);
     map.put("branch", fact.call.branch().isEmpty() ? null : fact.call.branch());
     map.put("mutation", fact.mutation());
+    map.put("statement", fact.call.receiver() == null ? null : fact.statement);
     return map;
   }
 

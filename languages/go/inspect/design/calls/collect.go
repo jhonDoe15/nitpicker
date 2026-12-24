@@ -10,12 +10,13 @@ import (
 )
 
 type Call struct {
-	Target   string   `json:"target"`
-	Line     int      `json:"line"`
-	Receiver string   `json:"receiver,omitempty"`
-	Cleanup  bool     `json:"cleanup,omitempty"`
-	Branch   []string `json:"branch,omitempty"`
-	Mutation string   `json:"mutation,omitempty"`
+	Target    string   `json:"target"`
+	Line      int      `json:"line"`
+	Receiver  string   `json:"receiver,omitempty"`
+	Cleanup   bool     `json:"cleanup,omitempty"`
+	Branch    []string `json:"branch,omitempty"`
+	Mutation  string   `json:"mutation,omitempty"`
+	Statement string   `json:"statement,omitempty"`
 }
 
 type site struct {
@@ -29,13 +30,14 @@ type collector struct {
 	known        func(string) bool
 	sites        []site
 	conditionals int
+	places       map[*ast.CallExpr]string
 }
 
 func Collect(env *scope.Env, body *ast.BlockStmt, known func(string) bool) []Call {
 	if body == nil {
 		return nil
 	}
-	c := &collector{env: env, known: known}
+	c := &collector{env: env, known: known, places: places(body)}
 	ast.Walk(visitor{collector: c}, body)
 	sort.SliceStable(c.sites, func(left, right int) bool { return c.sites[left].at < c.sites[right].at })
 	markMutations(env, body, c.sites)
@@ -81,6 +83,9 @@ func (c *collector) record(call *ast.CallExpr, state context) {
 	}
 	if callee.Kind == scope.Method {
 		entry.Receiver = receiverKey(c.env, callee.Receiver)
+		if entry.Receiver != "" {
+			entry.Statement = c.places[call]
+		}
 	}
 	c.sites = append(c.sites, site{call: entry, node: call, at: call.Lparen})
 }
