@@ -29,6 +29,9 @@ tester.run('no-decided-condition after effects earlier in the same expression', 
     typed(inConditional('(o.n === 1 || reset())'), [
       error(ALWAYS_TRUE, 'o.n === 1 || reset()', IN_BRANCH),
     ]),
+    typed(inConditional('o.n === 1 && show(() => reset())'), [
+      error(ALWAYS_TRUE, 'o.n === 1', IN_BRANCH),
+    ]),
     typed(inConditional('o.n === 1 && reset()'), [error(ALWAYS_TRUE, 'o.n === 1', IN_BRANCH)]),
     typed(inConditional('show(o.n === 1 || y, reset())'), [
       error(ALWAYS_TRUE, 'o.n === 1', IN_BRANCH),
