@@ -122,9 +122,7 @@ function verdictOf(
   if (isPartialAssertion(node, isArray)) {
     return 'partialOutput';
   }
-  return isPartialMatcherAssertion(node)
-    ? 'partialMatcher'
-    : runnerAssertionVerdict(node, isArray);
+  return isPartialMatcherAssertion(node) ? 'partialMatcher' : runnerAssertionVerdict(node, isArray);
 }
 
 function reportedNode(node: TSESTree.CallExpression): TSESTree.Node {

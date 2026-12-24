@@ -22,3 +22,20 @@ it('still reports a fragment of a text', (ids: string) => {
   expect(render()).to.include('some-id');
   assert.ok(output.includes('some-id'));
 });
+
+it('reads more array shapes', (...rest) => {
+  expect(rest).toContain('some-id');
+  expect(rules?.map(String)).toContain('some-id');
+});
+
+it('reads array types that may be absent', (all?: Readonly<string[]> | null) => {
+  expect(all).toContain('some-id');
+});
+
+it('still reports the lines of a text', (either: string | string[]) => {
+  expect(either).toContain('some-id');
+  expect(output.split('\n').filter(Boolean)).toContain('some-id');
+  const parts = output.split(',');
+  expect(parts.map(trim).sort()).toContain('some-id');
+  expect(constructor.from(seen)).toContain('some-id');
+});

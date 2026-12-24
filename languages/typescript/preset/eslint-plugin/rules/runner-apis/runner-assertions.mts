@@ -101,7 +101,11 @@ function textVerdict(node: Argument): AssertionVerdict {
   return isTextArgument(node) ? PARTIAL_OUTPUT : undefined;
 }
 
-function includedValueVerdict(subject: Argument, expected: Argument, isArray: IsArray): AssertionVerdict {
+function includedValueVerdict(
+  subject: Argument,
+  expected: Argument,
+  isArray: IsArray,
+): AssertionVerdict {
   if (expected?.type === AST_NODE_TYPES.ObjectExpression) {
     return PARTIAL_MATCHER;
   }

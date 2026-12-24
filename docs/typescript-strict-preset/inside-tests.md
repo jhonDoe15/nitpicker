@@ -257,8 +257,9 @@ counts code of another workspace package.
   Membership in a list is allowed too: `toContain` with text on an array literal, on a call that builds
   an array (`map`, `filter`, `flatMap`, `sort`, `toSorted`, `reverse`, `toReversed`, `Array.from`,
   `Array.of`, `Object.keys`, `values`, `entries`) or on a name declared with an array type, and the same
-  in the Chai `include` and `assert.ok(list.includes('x'))` forms. `split` is not in the list: the lines of
-  a text are still the text.
+  in the Chai `include` and `assert.ok(list.includes('x'))` forms. A chain that starts from `split` is still
+  reported: the lines of a text are still the text. A list the file cannot show to be one (an import, a
+  type alias, the result of a function) is reported too: declare its type.
   The same holds for `toMatchObject` and for `toEqual`/`toStrictEqual` given `expect.objectContaining`,
   `expect.stringContaining` or `expect.arrayContaining`, even nested inside an object or array
   literal: pass the whole expected value, using `expect.any(Type)` for a field that varies. Asymmetric

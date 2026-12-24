@@ -29,42 +29,73 @@ pub fn is_text_argument(node: Option<Node>) -> bool {
 const ARRAY_METHODS: [&str; 7] = ["map", "filter", "flatMap", "sort", "reverse", "toSorted", "toReversed"];
 const ARRAY_TYPE_NAMES: [&str; 2] = ["Array", "ReadonlyArray"];
 
+const MAX_CHAIN: usize = 50;
+
 fn is_array_type(kind: Node) -> bool {
     match kind.kind() {
         "TSTypeOperator" => kind.node("typeAnnotation").is_some_and(is_array_type),
-        "TSTypeReference" => kind
-            .node("typeName")
-            .is_some_and(|name| name.is("Identifier") && name.name().is_some_and(|name| ARRAY_TYPE_NAMES.contains(&name.as_ref()))),
+        "TSUnionType" => {
+            let values: Vec<Node> = kind.nodes("types").into_iter().filter(|member| !matches!(member.kind(), "TSUndefinedKeyword" | "TSNullKeyword")).collect();
+            !values.is_empty() && values.into_iter().all(is_array_type)
+        }
+        "TSTypeReference" => {
+            let name = kind.node("typeName").filter(|name| name.is("Identifier")).and_then(|name| name.name()).unwrap_or_default();
+            let argument = kind.node("typeArguments").and_then(|arguments| arguments.nodes("params").into_iter().next());
+            match argument.filter(|_| name == "Readonly") {
+                Some(argument) => is_array_type(argument),
+                None => ARRAY_TYPE_NAMES.contains(&name.as_ref()),
+            }
+        }
         "TSArrayType" | "TSTupleType" => true,
         _ => false,
     }
 }
 
-fn builds_array(call: Node) -> bool {
-    let callee = call.node("callee").filter(|callee| callee.is("MemberExpression") && !callee.flag("computed"));
-    let Some(property) = callee.and_then(|callee| callee.node("property")).filter(|property| property.is("Identifier")) else { return false };
-    let Some(method) = property.name() else { return false };
-    let object = callee.and_then(|callee| callee.node("object")).filter(|object| object.is("Identifier")).and_then(|object| object.name());
-    match object.as_deref() {
-        Some("Array") => matches!(method.as_ref(), "from" | "of"),
-        Some("Object") => matches!(method.as_ref(), "keys" | "values" | "entries"),
-        _ => ARRAY_METHODS.contains(&method.as_ref()),
+fn method_call(node: Node) -> Option<(Node, String)> {
+    let call = if node.is("ChainExpression") { node.node("expression")? } else { node };
+    let callee = call.node("callee").filter(|callee| call.is("CallExpression") && callee.is("MemberExpression") && !callee.flag("computed"))?;
+    let method = callee.node("property").filter(|property| property.is("Identifier"))?.name()?.into_owned();
+    Some((callee.node("object")?, method))
+}
+
+fn splits_text<'s>(scopes: &Scopes<'_, 's>, receiver: Node<'s>) -> bool {
+    let mut link = Some(receiver);
+    for _ in 0..MAX_CHAIN {
+        let Some((object, method)) = link.and_then(|link| resolve_constant(scopes, Some(link))).and_then(method_call) else { return false };
+        if method == "split" {
+            return true;
+        }
+        link = Some(object);
+    }
+    false
+}
+
+fn builds_array<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> bool {
+    let Some((object, method)) = method_call(node) else { return false };
+    let factory = object.is("Identifier").then(|| object.name()).flatten();
+    match factory.as_deref() {
+        Some("Array") => matches!(method.as_str(), "from" | "of"),
+        Some("Object") => matches!(method.as_str(), "keys" | "values" | "entries"),
+        _ => ARRAY_METHODS.contains(&method.as_str()) && !splits_text(scopes, object),
     }
 }
 
-/// `isKnownArray`: an array literal, a call that builds an array, or a name declared with an array type.
 pub fn is_known_array<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>>) -> bool {
     let Some(node) = node else { return false };
     if node.is("Identifier") {
         let declared = match defs(scopes, node).as_slice() {
-            [definition] => definition.name.node("typeAnnotation").and_then(|annotation| annotation.node("typeAnnotation")),
-            _ => None,
+            [definition] => {
+                let rest = definition.name.parent().is_some_and(|parent| parent.is("RestElement"));
+                let annotation = definition.name.node("typeAnnotation").and_then(|annotation| annotation.node("typeAnnotation"));
+                rest || annotation.is_some_and(is_array_type)
+            }
+            _ => false,
         };
-        if declared.is_some_and(is_array_type) {
+        if declared {
             return true;
         }
     }
-    resolve_constant(scopes, Some(node)).is_some_and(|value| value.is("ArrayExpression") || (value.is("CallExpression") && builds_array(value)))
+    resolve_constant(scopes, Some(node)).is_some_and(|value| value.is("ArrayExpression") || builds_array(scopes, value))
 }
 
 /// `isFragmentPattern`: a regular expression literal not anchored `^...$`.

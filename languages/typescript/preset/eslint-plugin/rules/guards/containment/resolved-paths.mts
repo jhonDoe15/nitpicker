@@ -1,11 +1,7 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { importedCalleeName } from '../../analysis/subprocess-calls.mts';
 import { variableNamed } from '../../typed/node-views.mts';
-import {
-  outsideOperands,
-  type Check,
-  type ContainmentScope,
-} from './containment-tests.mts';
+import { outsideOperands, type Check, type ContainmentScope } from './containment-tests.mts';
 import { exitsWhenOutside, statementsIn } from './checked-statements.mts';
 
 type Node = TSESTree.Node;
@@ -93,7 +89,10 @@ function boundConstant(
   scope: ContainmentScope,
   sink: TSESTree.CallExpression,
 ):
-  | { readonly variable: TSESLint.Scope.Variable; readonly declaration: TSESTree.VariableDeclaration }
+  | {
+      readonly variable: TSESLint.Scope.Variable;
+      readonly declaration: TSESTree.VariableDeclaration;
+    }
   | undefined {
   const value = sink.parent.type === AST_NODE_TYPES.AwaitExpression ? sink.parent : sink;
   const declarator = value.parent;
