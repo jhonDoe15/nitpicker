@@ -5,10 +5,10 @@ import { configurationFiles } from '../java-analyzer.mts';
 import {
   BLOCKING_REPOSITORIES as untypedBlockingRepositories,
   EVERY as untypedEvery,
-  EVIDENCE_CALLS as untypedEvidenceCalls,
   MEMBER_CALLS as untypedMemberCalls,
   STATIC_CALLS as untypedStaticCalls,
 } from '../kotlin/review-rules/blocking/blocking-catalog.mts';
+import { EVIDENCE_CALLS as untypedEvidenceCalls } from '../kotlin/scan/futures/evidence-calls.mts';
 import {
   guidePages as untypedGuidePages,
   guideText as untypedGuideText,

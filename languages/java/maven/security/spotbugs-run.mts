@@ -20,7 +20,7 @@ import {
   type SpotbugsEngineStart,
   withoutSpotbugsEngineReport,
 } from '../../builds/spotbugs/spotbugs-engine.mts';
-import { EMPTY_SARIF } from '../kotlin/tools/kotlin-files.mts';
+import { EMPTY_SARIF } from '../results/empty-sarif.mts';
 import {
   existingEntries,
   startSpotbugsEngine,

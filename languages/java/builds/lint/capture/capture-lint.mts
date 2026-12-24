@@ -5,7 +5,7 @@ import { fieldOf, listOf, numberOr, textOf } from '../../../../../shared/values/
 import type { LintPlan } from '../../typed/lint-plan.mts';
 import { javacHome, javacMajor, lintedCategories } from '../engine/lint-categories.mts';
 import { capturedWarnings, hasUnreadWarnings, relocated } from '../lint-output.mts';
-import { posix } from '../lint-staging.mts';
+import { posix } from '../../javac/lint-staging.mts';
 import { captureReason } from './capture-reason.mts';
 import { suppressesLint } from './suppressions.mts';
 

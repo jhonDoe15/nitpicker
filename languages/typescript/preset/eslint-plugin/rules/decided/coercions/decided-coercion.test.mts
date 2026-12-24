@@ -49,3 +49,34 @@ tester.run('no-decided-condition coercions', rule, {
     ]),
   ],
 });
+
+const DECLARED =
+  'declare function reset(): boolean; declare function show(...values: unknown[]): number; ';
+const FLAG = '(o: { on: boolean }, y: boolean)';
+
+tester.run('no-decided-condition coercions around calls', rule, {
+  valid: [
+    `export function f${FLAG} { return o.on && reset() && !!o.on; }`,
+    `export function f${FLAG} { return o.on && (y || reset()) && Boolean(o.on); }`,
+    `export function f${FLAG} { return !o.on || reset() || !!o.on; }`,
+    `export function f${FLAG} { return o.on ? (reset(), !!o.on) : y; }`,
+    `export function f${FLAG} { return o.on ? show(reset(), !!o.on) : 0; }`,
+    `export function f${FLAG} { return o.on && show(reset(), y ? !!o.on : 1); }`,
+    `export async function f${FLAG} { return o.on && (await null, !!o.on); }`,
+    'export function f() { let x = reset(); const g = () => { x = false; }; return x && show(g()) && !!x; }',
+  ].map((code) => typed(`${DECLARED}${code}`)),
+  invalid: [
+    ['o.on && !!o.on', '!!o.on', 'o.on'],
+    ['reset() && o.on && !!o.on', '!!o.on', 'o.on'],
+    ['o.on && y && Boolean(o.on)', 'Boolean(o.on)', 'o.on && y'],
+    ['y && reset() && !!y', '!!y', 'y'],
+    ['o.on ? show(!!o.on) : 0', '!!o.on', 'o.on'],
+    ['o.on ? show(!!o.on, reset()) : 0', '!!o.on', 'o.on'],
+    ['o.on ? show(() => reset(), !!o.on) : 0', '!!o.on', 'o.on'],
+    ['o.on ? (y ? show() : !!o.on) : 0', '!!o.on', 'o.on'],
+  ].map(([code = '', condition = '', test = '']) =>
+    typed(`${DECLARED}export function f${FLAG} { return ${code}; }`, [
+      error('coercionTrue', condition, `it is only reached when \`${test}\` is true`),
+    ]),
+  ),
+});

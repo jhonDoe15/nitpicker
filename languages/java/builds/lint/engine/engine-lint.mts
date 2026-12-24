@@ -18,9 +18,9 @@ import {
   textsOf,
 } from '../../../../../shared/values/readers.mts';
 import type { LintPlan } from '../../typed/lint-plan.mts';
-import { lintCompatible, lintCompiler } from '../javac-options.mts';
+import { lintCompatible, lintCompiler } from '../../javac/javac-options.mts';
 import { lombokPath } from '../lint-arguments.mts';
-import { posix } from '../lint-staging.mts';
+import { posix } from '../../javac/lint-staging.mts';
 import { engineLevel, unsupportedArgument } from './engine-options.mts';
 import { javacHome, javacMajor, lintedCategories } from './lint-categories.mts';
 
