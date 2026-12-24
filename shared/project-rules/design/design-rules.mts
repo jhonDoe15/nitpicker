@@ -118,7 +118,7 @@ const LIMITS: RuleKeys<typeof DESIGN_RULE_IDS> = {
   mutableStateEscape:
     'a caller in another module changes (push, add, put, an element assignment...) the value an exported member returned, and that value is a private mutable field of the owner of that member; return a copy or add the operation to the owner',
   contextThreading:
-    'report-only: a parameter of a project type with 5 or more fields passed whole through 2 or more callables, one in another module, that together read at most a third of its fields',
+    'report-only: a parameter of a project type with 5 or more fields passed whole through 2 or more callables, one in another module, that together read one field of it',
   callerProtocol:
     'report-only: the same 3 or more steps on one value of a project class repeated by 3 or more callables in 2 or more modules',
   protocolContract:

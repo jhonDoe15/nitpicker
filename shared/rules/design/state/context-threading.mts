@@ -35,8 +35,6 @@ type ThreadScope = {
 const RULE = DESIGN_RULE_IDS.contextThreading;
 const MIN_FIELDS = 5;
 const MIN_PASSES = 2;
-const MIN_READ_LIMIT = 2;
-const READ_SHARE = 3;
 const CONTEXT_KINDS = new Set(['class', 'data', 'interface']);
 
 function useOf(callable: DesignCallable, position: number): DesignParamUse | undefined {
@@ -120,12 +118,10 @@ function forwardedInto(index: DesignIndex): Set<string> {
   );
 }
 
-function isNarrow(thread: ThreadResult, type: DesignType, start: DesignCallable): boolean {
-  const limit = Math.max(MIN_READ_LIMIT, Math.floor((type.fields ?? []).length / READ_SHARE));
+function isNarrow(thread: ThreadResult, start: DesignCallable): boolean {
   const passes = [...new Map(thread.passes.map((callable) => [callable.id, callable])).values()];
   return (
-    thread.fields.length > 0 &&
-    thread.fields.length <= limit &&
+    thread.fields.length === 1 &&
     passes.length >= MIN_PASSES &&
     passes.some(({ file }) => file !== start.file)
   );
@@ -136,7 +132,7 @@ function threadMessage({ start, position, type, thread }: ThreadSite, index: Des
   const passes = [...new Set(thread.passes.map((callable) => displayName(callable, index)))];
   const whole = `${displayName(start, index)} takes the whole ${type.name} (${String((type.fields ?? []).length)} fields)`;
   const passed = `as \`${parameter}\` and passes it on through ${listSites(passes)}`;
-  const fix = `Pass those values, or a small type with just them, so callers need not build a whole ${type.name}.`;
+  const fix = `Pass that value, so callers need not build a whole ${type.name}.`;
   return `${whole} ${passed}, which together read only ${quoted(thread.fields)}. ${fix}`;
 }
 
@@ -167,7 +163,7 @@ function threadSites(
     const isForwarded = forwarded.has(`${start.id}#${String(position)}`);
     const isHead = !(isForwarded || index.isPublished(start));
     const thread = isHead ? threadOf({ callable: start, position }, type, index) : undefined;
-    return thread !== undefined && isNarrow(thread, type, start)
+    return thread !== undefined && isNarrow(thread, start)
       ? [{ start, position, type, thread }]
       : [];
   });

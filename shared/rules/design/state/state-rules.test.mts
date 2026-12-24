@@ -77,7 +77,7 @@ const tax = owner('src/billing/tax.ts');
 const orders = owner('src/orders/place.ts');
 
 function threaded({
-  taxUse = { param: 0, fields: ['rates'], forwards: [] },
+  taxUse = { param: 0, fields: ['clock'], forwards: [] },
   chargeFields = ['clock'],
 } = {}) {
   const taxOf = fn(tax, 'taxOf', { params: contextParam, paramUses: [taxUse] });
@@ -93,7 +93,7 @@ function threaded({
 }
 
 describe('context-threading', () => {
-  it('reports the head of a chain that passes a broad context and reads two of its fields', () => {
+  it('reports the head of a chain that passes a broad context and reads one of its fields', () => {
     const findings = designRun(threaded(), 'context-threading');
     expect(summaries(findings)).toEqual([
       {
@@ -105,13 +105,13 @@ describe('context-threading', () => {
       },
     ]);
     expect(findings[0]?.message).toBe(
-      'place takes the whole AppContext (6 fields) as `ctx` and passes it on through charge, taxOf, which together read only `clock` and `rates`. Pass those values, or a small type with just them, so callers need not build a whole AppContext. If this is intended, add {"rule":"context-threading","paths":["src/orders/place.ts"],"reason":"..."} to "exceptions" in nitpicker.config.json.',
+      'place takes the whole AppContext (6 fields) as `ctx` and passes it on through charge, taxOf, which together read only `clock`. Pass that value, so callers need not build a whole AppContext. If this is intended, add {"rule":"context-threading","paths":["src/orders/place.ts"],"reason":"..."} to "exceptions" in nitpicker.config.json.',
     );
   });
 
   it.each([
     ['an opaque use', { taxUse: { param: 0, fields: [], forwards: [], opaque: true } }],
-    ['a chain that reads three of six fields', { chargeFields: ['clock', 'db'] }],
+    ['a chain that reads two fields', { chargeFields: ['clock', 'db'] }],
   ])('passes %s', (_, shape) => {
     expect(designRun(threaded(shape), 'context-threading')).toEqual([]);
   });
