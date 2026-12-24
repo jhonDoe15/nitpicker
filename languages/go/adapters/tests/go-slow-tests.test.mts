@@ -16,12 +16,14 @@ function findings({
   run = RUN,
   base,
   retimed = '',
+  silent = false,
   sources = { 'cart/cart_test.go': SLOW },
 }: {
   goMod?: string;
   run?: typeof RUN;
   base?: { text: string; tests: readonly object[] };
-  retimed?: string | undefined;
+  retimed?: string;
+  silent?: boolean;
   sources?: Readonly<Record<string, string>>;
 } = {}) {
   const projectRoot = temporaryRoot('go-slow-');
@@ -42,7 +44,7 @@ function findings({
     settings: {},
     snapshot: 'head',
     environment: {},
-    spawn: () => ({ status: 0, ...(retimed === undefined ? {} : { stdout: retimed }) }),
+    spawn: () => ({ status: 0, ...(silent ? {} : { stdout: retimed }) }),
   };
   return goSlowTestFindings(context, { tests: [run] }, { tests: [TEST] });
 }
@@ -82,6 +84,6 @@ describe('a slow Go test whose file or output is absent', () => {
   });
 
   it('keeps the measured time when the second run prints nothing', () => {
-    expect(findings({ retimed: undefined })).toEqual(findings());
+    expect(findings({ silent: true })).toEqual(findings());
   });
 });

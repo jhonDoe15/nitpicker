@@ -133,7 +133,7 @@ describe('a race run that could not be repeated', () => {
 describe('a race run whose events leave fields out', () => {
   it('finds no broken race runtime in a build output event without a package', () => {
     const stdout = [
-      JSON.stringify({ Action: 'build-output' }),
+      JSON.stringify({ Action: 'build-output', Output: 'vendored.go:3: broken\n' }),
       JSON.stringify({ Action: 'build-output', ImportPath: 'runtime/race' }),
     ].join('\n');
 
