@@ -69,3 +69,36 @@ fn a_change_stored_rows_survive_is_silent() {
         0
     );
 }
+
+#[test]
+fn a_renamed_constant_keeps_its_position_and_converters_are_honoured() {
+    assert_eq!(run("renamed", ENTITY, "NEW, PAID", "NEW, SETTLED", &[]), 0);
+    let automatic = (
+        "src/a/StatusAttributeConverter.java",
+        "package a;\nimport jakarta.persistence.*;\n@Converter(autoApply = true)\n\
+         class StatusAttributeConverter extends CodeConverter<Status> {}\n",
+    );
+    assert_eq!(
+        run("named", ENTITY, "NEW, PAID", "PAID, NEW", &[automatic]),
+        0
+    );
+    let removed = (
+        "db/changelog/9.sql",
+        "DELETE FROM orders WHERE status = 'PAID';\n",
+    );
+    assert_eq!(run("deleted", NAMED, "NEW, PAID", "NEW", &[removed]), 0);
+}
+
+#[test]
+fn an_unrelated_file_does_not_silence_and_a_record_is_read() {
+    let audit = (
+        "db/migration/V9__a.sql",
+        "CREATE TABLE audit (status text, updated_at timestamp);\n",
+    );
+    assert_eq!(run("audit", ENTITY, "NEW, PAID", "PAID, NEW", &[audit]), 1);
+    let bot = (".github/dependabot.yml", "updates:\n  - status: update\n");
+    assert_eq!(run("bot", ENTITY, "NEW, PAID", "PAID, NEW", &[bot]), 1);
+    let record = "package a;\nimport jakarta.persistence.*;\n@Embeddable\n\
+        record Order(@Enumerated Status status) {}\n";
+    assert_eq!(run("record", record, "NEW, PAID", "PAID, NEW", &[]), 1);
+}

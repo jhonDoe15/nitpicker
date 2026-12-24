@@ -79,27 +79,43 @@ fn tree(root: &str, list: &str) -> Tree {
     }
 }
 
+const TEST_SOURCES: [&str; 3] = ["src/test/", "src/testFixtures/", "src/integrationTest/"];
+
 fn is_source(name: &str) -> bool {
-    !layout::in_tests(name)
-        && !name.contains("src/test/")
+    !TEST_SOURCES.iter().any(|tests| name.contains(tests))
         && [".java", ".sql", ".xml", ".yaml", ".yml"]
             .iter()
             .any(|end| name.ends_with(end))
 }
 
+fn moves_data(path: &str) -> bool {
+    let lower = format!("/{}", path.to_lowercase());
+    layout::migration(path).is_some()
+        || lower.ends_with(".sql")
+        || ["changelog", "liquibase", "/db/"]
+            .iter()
+            .any(|mark| lower.contains(mark))
+}
+
 fn enums(base: &Tree, head: &Tree) -> Vec<Value> {
-    let old: std::collections::HashMap<&str, &str> = base
-        .sources
-        .iter()
-        .map(|source| (source.path.as_str(), source.text.as_str()))
-        .collect();
+    let texts = |tree: &'_ Tree| -> std::collections::HashSet<(String, String)> {
+        tree.sources
+            .iter()
+            .map(|source| (source.path.clone(), source.text.clone()))
+            .collect()
+    };
+    let (old, new) = (texts(base), texts(head));
+    let an_enum_changed = old
+        .symmetric_difference(&new)
+        .any(|(path, text)| path.ends_with(".java") && text.contains("enum "));
+    if !an_enum_changed {
+        return Vec::new();
+    }
     let changes: Vec<&Source> = head
         .sources
         .iter()
-        .filter(|source| old.get(source.path.as_str()) != Some(&source.text.as_str()))
-        .filter(|source| {
-            !source.path.ends_with(".java") || layout::migration(&source.path).is_some()
-        })
+        .filter(|source| !old.contains(&(source.path.clone(), source.text.clone())))
+        .filter(|source| moves_data(&source.path))
         .collect();
     persisted::findings(&base.sources, &head.sources, &changes)
         .iter()

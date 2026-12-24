@@ -141,7 +141,7 @@ export const HYGIENE_RULES: RuleEntry[] = [
     id: HYGIENE_RULE_IDS.persistedEnumChanged,
     check: REPOSITORY_HYGIENE,
     limit:
-      'an enum that a JPA entity stores, changed so that stored rows read as another constant or no longer load, with no migration of the change rewriting the column',
+      'an enum that a Java JPA entity stores, changed so that stored rows read as another constant or no longer load, with no migration of the change rewriting the column',
     enforcedBy: EVERY_LANGUAGE,
   },
   {

@@ -781,10 +781,10 @@ Modules and `use` paths are read from the sources and `Cargo.toml`; nothing is c
   block's use; in a function body it is `returned`. A `match`, `if let` or `let ... else` that binds part of the
   value is `opaque`; one that binds nothing is a `check`.
 - `incomplete` reasons: `annotated` (any attribute but lint, `cfg`, `inline`, documentation and similar), `called from
-outside Rust`, `called by a framework or tool` (`main` of a crate root and `--entries`), `published`, `its module is
-not found`, `declared more than once`, `used as a value`, `named in a string` (in an attribute), `named in a macro`,
+  outside Rust`, `called by a framework or tool` (`main` of a crate root and `--entries`), `published`, `its module is
+  not found`, `declared more than once`, `used as a value`, `named in a string` (in an attribute), `named in a macro`,
   `named in another file`, `named by a file that was not read`, `a use of it does not resolve` and `only tests call
-it`.
+  it`.
 - `library`: calls by path into crates outside the sources: `package` is the crate, `member` the rest of the path and
   `constructs` a tuple struct or variant. Method calls are not listed, and neither are calls into path
   dependencies.

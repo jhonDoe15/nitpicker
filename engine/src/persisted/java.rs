@@ -22,11 +22,13 @@ pub struct Field {
 
 pub struct Entity {
     pub name: String,
+    pub extends: bool,
     pub fields: Vec<Field>,
 }
 
 #[derive(Default)]
 pub struct File {
+    pub path: String,
     pub package: String,
     pub imports: Vec<String>,
     pub enums: Vec<Enum>,
@@ -34,8 +36,17 @@ pub struct File {
     pub converted: Vec<String>,
 }
 
+const SKIPPED_ENTITY: [&str; 5] = [
+    "Access",
+    "Convert",
+    "Converts",
+    "AttributeOverride",
+    "AttributeOverrides",
+];
+
 const ENTITY: [&str; 3] = ["Entity", "MappedSuperclass", "Embeddable"];
-const MAPPED_BY_CODE: [&str; 6] = [
+const MAPPED_BY_CODE: [&str; 7] = [
+    "Formula",
     "Convert",
     "Converts",
     "Type",
@@ -48,7 +59,7 @@ const ON_A_GETTER: [&str; 4] = ["Id", "EmbeddedId", "Column", "Enumerated"];
 pub fn relevant(text: &str) -> bool {
     text.contains("enum ")
         || ENTITY.iter().any(|mark| text.contains(&format!("@{mark}")))
-        || text.contains("AttributeConverter")
+        || text.contains("@Converter")
 }
 
 fn children(node: Node) -> Vec<Node> {
@@ -110,7 +121,8 @@ impl<'a> Source<'a> {
             .and_then(|annotation| {
                 let after = annotation.arguments.split_once("name")?.1;
                 let quoted = after.trim_start().strip_prefix('=')?.trim_start();
-                Some(quoted.strip_prefix('"')?.split_once('"')?.0.to_string())
+                let written = quoted.strip_prefix('"')?.split_once('"')?.0;
+                Some(written.trim_matches(['`', '\\', '[', ']']).to_string())
             })
             .unwrap_or_else(|| name.to_string())
     }
@@ -133,9 +145,16 @@ impl<'a> Source<'a> {
             .find(|annotation| annotation.name == "Enumerated")
             .filter(|annotation| annotation.arguments.contains("STRING"))
             .map_or(Stored::Position, |_| Stored::Name);
-        children(declaration)
+        let named = if declaration.kind() == "formal_parameter" {
+            vec![declaration]
+        } else {
+            children(declaration)
+                .into_iter()
+                .filter(|part| part.kind() == "variable_declarator")
+                .collect()
+        };
+        named
             .into_iter()
-            .filter(|part| part.kind() == "variable_declarator")
             .filter_map(|part| {
                 let name = self.of(part.child_by_field_name("name")?);
                 Some(Field {
@@ -158,7 +177,7 @@ impl<'a> Source<'a> {
         }
         if annotations
             .iter()
-            .any(|annotation| annotation.name == "Access")
+            .any(|annotation| SKIPPED_ENTITY.contains(&annotation.name))
         {
             return None;
         }
@@ -173,34 +192,34 @@ impl<'a> Source<'a> {
         if by_getter {
             return None;
         }
+        let components = declaration
+            .child_by_field_name("parameters")
+            .map(children)
+            .unwrap_or_default();
         Some(Entity {
             name: name.to_string(),
+            extends: declaration.child_by_field_name("superclass").is_some(),
             fields: children(body)
                 .into_iter()
                 .filter(|member| member.kind() == "field_declaration")
+                .chain(components)
                 .flat_map(|member| self.field(member))
                 .collect(),
         })
     }
 
-    fn converted(&self, declaration: Node) -> Option<String> {
+    fn converted(&self, declaration: Node) -> Vec<String> {
         let applies = self.annotations(declaration).iter().any(|annotation| {
             annotation.name == "Converter" && annotation.arguments.contains("true")
         });
-        let header = self
-            .of(declaration)
-            .split_once("AttributeConverter")?
-            .1
-            .trim_start()
-            .strip_prefix('<')?;
-        let converted = header.split(',').next()?.trim();
-        applies.then(|| {
-            converted
-                .rsplit('.')
-                .next()
-                .unwrap_or(converted)
-                .to_string()
-        })
+        if !applies {
+            return Vec::new();
+        }
+        self.of(declaration)
+            .split(|letter: char| !(letter.is_alphanumeric() || letter == '_' || letter == '.'))
+            .filter(|word| word.starts_with(|letter: char| letter.is_alphabetic()))
+            .map(str::to_string)
+            .collect()
     }
 
     fn types(&self, node: Node, outer: &str, file: &mut File) {
@@ -211,6 +230,9 @@ impl<'a> Source<'a> {
             let name = format!("{outer}{}", self.of(name));
             match declaration.kind() {
                 "enum_declaration" => {
+                    if self.of(declaration).contains("@EnumeratedValue") {
+                        continue;
+                    }
                     let body = declaration.child_by_field_name("body");
                     let constants = body.map(children).unwrap_or_default();
                     file.enums.push(Enum {
@@ -250,7 +272,10 @@ pub fn read(path: &str, text: &str) -> Option<File> {
         path,
         persistence: text.contains("jakarta.persistence") || text.contains("javax.persistence"),
     };
-    let mut file = File::default();
+    let mut file = File {
+        path: path.to_string(),
+        ..File::default()
+    };
     for part in children(root) {
         let words = source
             .of(part)

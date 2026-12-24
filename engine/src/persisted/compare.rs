@@ -48,14 +48,32 @@ impl Project {
         entity: &Entity,
         written: &str,
     ) -> Option<&'a Enum> {
-        let nested = qualified(&file.package, &format!("{}.{written}", entity.name));
-        let imported = file.imports.iter().find(|import| {
-            import.ends_with(&format!(
-                ".{}",
-                written.split('.').next().unwrap_or(written)
-            ))
-        });
-        let candidates: Vec<String> = if enums.contains_key(&nested) {
+        let mut scope = entity.name.as_str();
+        let nested = loop {
+            let name = qualified(&file.package, &format!("{scope}.{written}"));
+            if enums.contains_key(&name) {
+                break Some(name);
+            }
+            match scope.rsplit_once('.') {
+                Some((outer, _)) => scope = outer,
+                None => break None,
+            }
+        };
+        let suffix = format!(".{written}");
+        let inheritable = entity.extends
+            && enums
+                .values()
+                .flatten()
+                .any(|value| value.name.ends_with(&suffix));
+        if nested.is_none() && inheritable {
+            return None;
+        }
+        let first_part = format!(".{}", written.split('.').next().unwrap_or(written));
+        let imported = file
+            .imports
+            .iter()
+            .find(|import| import.ends_with(&first_part));
+        let candidates: Vec<String> = if let Some(nested) = nested {
             vec![nested]
         } else if let Some(import) = imported {
             let rest = written
@@ -83,7 +101,7 @@ impl Project {
         matches.next().is_none().then_some(*first)
     }
 
-    fn persisted(&self) -> HashMap<(String, &str), Persisted<'_>> {
+    fn persisted(&self) -> HashMap<(&str, &str, &str), Persisted<'_>> {
         let mut enums: HashMap<String, Vec<&Enum>> = HashMap::new();
         for file in &self.files {
             for value in &file.enums {
@@ -93,23 +111,44 @@ impl Project {
                     .push(value);
             }
         }
-        let converted: Vec<&String> = self.files.iter().flat_map(|file| &file.converted).collect();
+        let converted: Vec<&str> = self
+            .files
+            .iter()
+            .flat_map(|file| {
+                file.converted.iter().flat_map(|written| {
+                    let imported = file
+                        .imports
+                        .iter()
+                        .find(|import| import.ends_with(&format!(".{written}")));
+                    let local = qualified(&file.package, written);
+                    imported
+                        .cloned()
+                        .into_iter()
+                        .chain([local, written.clone()])
+                })
+            })
+            .filter_map(|name| enums.get_key_value(&name).map(|(known, _)| known.as_str()))
+            .collect();
         let mut found = HashMap::new();
         for file in &self.files {
             for entity in &file.entities {
-                let owner = qualified(&file.package, &entity.name);
                 for field in &entity.fields {
                     let Some(value) = self.resolve(&enums, file, entity, &field.type_name) else {
                         continue;
                     };
-                    if converted
+                    let full = enums
                         .iter()
-                        .any(|name| value.name.rsplit('.').next() == Some(name.as_str()))
-                    {
+                        .find(|(_, known)| known.iter().any(|one| std::ptr::eq(*one, value)))
+                        .map(|(name, _)| name.as_str());
+                    if full.is_some_and(|full| converted.contains(&full)) {
                         continue;
                     }
                     found.insert(
-                        (owner.clone(), field.name.as_str()),
+                        (
+                            file.path.as_str(),
+                            entity.name.as_str(),
+                            field.name.as_str(),
+                        ),
                         Persisted {
                             stored: field.stored,
                             column: &field.column,
@@ -135,12 +174,21 @@ fn snake(name: &str) -> String {
     out
 }
 
-fn rewritten(changes: &[&Source], column: &str) -> bool {
+fn word(text: &str, wanted: &str) -> bool {
+    text.split(|letter: char| !(letter.is_alphanumeric() || letter == '_'))
+        .any(|found| found == wanted)
+}
+
+fn rewritten(changes: &[&Source], column: &str, constants: &[String]) -> bool {
     let names = [column.to_lowercase(), snake(column)];
     changes.iter().any(|change| {
         let text = change.text.to_lowercase();
-        (text.contains("update") || text.contains("alter"))
-            && names.iter().any(|name| text.contains(name))
+        let changes_rows = ["update", "alter", "delete", "modifydatatype"]
+            .iter()
+            .any(|verb| word(&text, verb));
+        let renames_type = text.contains("alter type")
+            && constants.iter().any(|one| word(&text, &one.to_lowercase()));
+        renames_type || changes_rows && names.iter().any(|name| word(&text, name))
     })
 }
 
@@ -153,10 +201,9 @@ fn harm(stored: Stored, base: &[String], head: &[String]) -> Option<String> {
                 format!("removes or renames {gone}. Rows that hold the name {gone} no longer load")
             }),
         Stored::Position => {
-            let (at, old) = base
-                .iter()
-                .enumerate()
-                .find(|(at, constant)| head.get(*at) != Some(constant))?;
+            let (at, old) = base.iter().enumerate().find(|(at, constant)| {
+                *at >= head.len() || head[*at] != **constant && head.contains(*constant)
+            })?;
             Some(match head.get(at) {
                 Some(new) => {
                     format!("moves {old}. Rows that hold the position {at} now read as {new}")
@@ -168,7 +215,8 @@ fn harm(stored: Stored, base: &[String], head: &[String]) -> Option<String> {
 }
 
 pub fn findings(base: &[Source], head: &[Source], changes: &[&Source]) -> Vec<Finding> {
-    if head.iter().any(|source| source.path.ends_with("orm.xml")) {
+    let overridden = |source: &Source| source.path.rsplit('/').next() == Some("orm.xml");
+    if head.iter().any(overridden) {
         return Vec::new();
     }
     let (base, head) = (Project::read(base), Project::read(head));
@@ -176,8 +224,8 @@ pub fn findings(base: &[Source], head: &[Source], changes: &[&Source]) -> Vec<Fi
     let mut fields: Vec<_> = head.persisted().into_iter().collect();
     fields.sort_by(|left, right| left.0.cmp(&right.0));
     let mut found: Vec<Finding> = Vec::new();
-    for ((owner, name), now) in fields {
-        let Some(then) = before.get(&(owner, name)) else {
+    for (key, now) in fields {
+        let Some(then) = before.get(&key) else {
             continue;
         };
         if then.stored != now.stored || then.value.name != now.value.name {
@@ -189,7 +237,7 @@ pub fn findings(base: &[Source], head: &[Source], changes: &[&Source]) -> Vec<Fi
         let reported = found
             .iter()
             .any(|finding| finding.file == now.value.path && finding.line == now.value.line);
-        if reported || rewritten(changes, now.column) {
+        if reported || rewritten(changes, now.column, &then.value.constants) {
             continue;
         }
         let stored = match now.stored {
@@ -204,6 +252,7 @@ pub fn findings(base: &[Source], head: &[Source], changes: &[&Source]) -> Vec<Fi
                  Keep the stored constants, or add a migration that rewrites the rows.",
                 enumeration = now.value.name,
                 entity = now.owner,
+                name = key.2,
             ),
         });
     }

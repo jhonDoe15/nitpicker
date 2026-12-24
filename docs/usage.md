@@ -1718,8 +1718,8 @@ tarball a `package.json` installs with a `file:` spec. Lock files (`package-lock
 `poetry.lock`, `Cargo.lock`, `go.sum` and the like) are never large files, and a file stored with Git
 LFS is sized by its pointer.
 
-`migration-changed` and `migration-not-null` run on the engine and also need the comparison; without an
-engine binary they report nothing. What `migration-changed` counts depends on the runner:
+`migration-changed`, `migration-not-null` and `persisted-enum-changed` run on the engine and also need the
+comparison; without an engine binary they report nothing. What `migration-changed` counts depends on the runner:
 
 - Flyway: any edit of a SQL migration but line endings and empty lines, and a rename or delete. A Java or Kotlin
   migration may be edited, because Flyway keeps no checksum for it. `validateOnMigrate=false` and
@@ -1733,8 +1733,10 @@ engine binary they report nothing. What `migration-changed` counts depends on th
 
 Removing a whole migration folder and moving a migration under its name are allowed. `migration-not-null`
 only reports a table that a migration on the base branch created. `persisted-enum-changed` reads Java
-entities with field access and is silent for a new field, a converter or custom type, an `orm.xml`, or a
-migration, SQL or changelog file of the change that rewrites the column. `migration-order` compares the head with the base checkout, so it only runs in a comparison and
+entities and embeddables with field access (not Kotlin, and not `@ElementCollection` sets or lists). It is silent
+for a new field, a converter or custom type, a converter or attribute override on the class, `@EnumeratedValue`,
+an `orm.xml`, a constant renamed in place in an enum stored by position, or an SQL, migration or changelog file of
+the change that updates, alters or deletes by the column's name. `migration-order` compares the head with the base checkout, so it only runs in a comparison and
 only reports migrations the change adds. A migration counts as added when its file name (Prisma: its
 folder name; Alembic: its revision id) is not in the same folder on the base. The fix is a new version:
 create the migration again with the tool, or rename it with the current timestamp; for Alembic and
