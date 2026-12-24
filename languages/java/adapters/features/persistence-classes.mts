@@ -5,6 +5,7 @@ import {
 } from '../review-rules/java-sources.mts';
 import { escapeRegExp as escapeRegExpUntyped } from '../../../../shared/paths/glob.mts';
 import type { ClassGraph } from '../domain/domain-types.mts';
+import { present } from '../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 const ENTITY = 'entity';
 
@@ -82,25 +83,38 @@ function isSpringDataRepository(className: string): boolean {
 }
 
 function simpleName(className: string): string {
-  return className.slice(className.lastIndexOf('.') + 1).split('$')[0] ?? '';
+  return className.slice(className.lastIndexOf('.') + 1).replace(/\$[\s\S]*$/u, '');
 }
 
 function supertypeReader(projectRoot: string): Headers {
   const headers = new Map<string, string>();
   return (file) => {
-    if (!headers.has(file)) {
+    let header = headers.get(file);
+    if (header === undefined) {
       const text = blankLiterals(readFileSync(pathInside(projectRoot, file), 'utf8'));
       const found = [...text.matchAll(DECLARATION_HEADER)].map((match) =>
-        (match[1] ?? '').replaceAll(PARAMETERS, '').replaceAll(PARAMETERS, ''),
+        present(match[1]).replaceAll(PARAMETERS, '').replaceAll(PARAMETERS, ''),
       );
-      headers.set(file, found.join('\n'));
+      header = found.join('\n');
+      headers.set(file, header);
     }
-    return headers.get(file) ?? '';
+    return header;
   };
 }
 
 function declaresSupertype(headers: Headers, file: string, className: string): boolean {
   return new RegExp(`\\b${escapeRegExp(simpleName(className))}\\b`, 'u').test(headers(file));
+}
+
+function isDataAccess(
+  library: string,
+  { headers, file }: { headers: Headers; file: string },
+): boolean {
+  return (
+    library === REPOSITORY_ANNOTATION ||
+    DATA_ACCESS_CLASSES.has(library) ||
+    (isSpringDataRepository(library) && declaresSupertype(headers, file, library))
+  );
 }
 
 function evidenceOf(
@@ -116,10 +130,7 @@ function evidenceOf(
   if (ENTITY_SUPERTYPES.includes(library) && declaresSupertype(headers, file, library)) {
     return ENTITY;
   }
-  const repository =
-    library === REPOSITORY_ANNOTATION ||
-    (isSpringDataRepository(library) && declaresSupertype(headers, file, library));
-  return repository || DATA_ACCESS_CLASSES.has(library) ? 'data-access' : undefined;
+  return isDataAccess(library, { headers, file }) ? 'data-access' : undefined;
 }
 
 function strongest(kinds: ReadonlySet<Evidence>): Evidence | undefined {

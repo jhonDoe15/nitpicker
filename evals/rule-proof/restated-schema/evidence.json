@@ -1,0 +1,160 @@
+{
+  "id": "restated-schema",
+  "comparedWith": "every other engine rule that needs no types, and what the gate reports with eslint-lint, typescript-typecheck, structure, duplicates, dead-code, repository-hygiene",
+  "status": "supported-seeded-only",
+  "reasons": [],
+  "counts": {
+    "true": 5,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 3,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "formbricks-types",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "9a887718551e",
+          "rule": "restated-schema",
+          "file": "packages/types/surveys/expressions.ts",
+          "line": 64,
+          "message": "`TExpressionStatic` writes out the fields of schema `ZExpressionStatic` (packages/types/surveys/expressions.ts:69). Declare it as `z.infer<typeof ZExpressionStatic>` so a new field reaches both.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "formbricks-api-cursors",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "5500e0010c55",
+          "rule": "restated-schema",
+          "file": "apps/web/app/api/v3/lib/sort-cursor.ts",
+          "line": 33,
+          "message": "`TSortCursor` writes out the fields of schema `ZSortCursor` (apps/web/app/api/v3/lib/sort-cursor.ts:47). Declare it as `z.infer<typeof ZSortCursor>` so a new field reaches both.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "formbricks-editor-drafts",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "4e6ad61eb0fa",
+          "rule": "restated-schema",
+          "file": "apps/web/modules/survey/editor/lib/embedded-field-draft.ts",
+          "line": 26,
+          "message": "`TEmbeddedFieldDraft` writes out the fields of schema `ZEmbeddedFieldDraft` (apps/web/modules/survey/editor/lib/embedded-field-draft.ts:78). Declare it as `z.infer<typeof ZEmbeddedFieldDraft>` so a new field reaches both.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "documenso-preference-forms",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "3a8659058c23",
+          "rule": "restated-schema",
+          "file": "apps/remix/app/components/forms/reminder-preferences-form.tsx",
+          "line": 23,
+          "message": "`TReminderPreferencesFormSchema` writes out the fields of schema `ZReminderPreferencesFormSchema` (apps/remix/app/components/forms/reminder-preferences-form.tsx:18). Declare it as `z.infer<typeof ZReminderPreferencesFormSchema>` so a new field reaches both.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "dub-google-ads",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "formbricks-written-out-again",
+      "kind": "seeded",
+      "total": 1,
+      "findings": [
+        {
+          "key": "de042d18ae6f",
+          "rule": "restated-schema",
+          "file": "packages/types/organizations.ts",
+          "line": 41,
+          "message": "`TOrganizationStripeExtraWorkspaces` writes out the fields of schema `ZOrganizationStripeExtraWorkspaces` (packages/types/organizations.ts:36). Declare it as `z.infer<typeof ZOrganizationStripeExtraWorkspaces>` so a new field reaches both.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "8d2eb55509ef",
+          "rule": "nitpicker/require-readable-spacing",
+          "file": "packages/types/organizations.ts",
+          "line": 41,
+          "message": "Add a blank line between these top-level declarations. A blank line at a structural boundary lets a reader see where one step ends; `--fix` inserts it and never removes a blank line.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "f7438d8aa49b",
+          "rule": "eslint-lint/nitpicker/no-null",
+          "file": "packages/types/organizations.ts",
+          "line": 43,
+          "message": "Use `undefined` for an absent value, and an optional field or parameter (`value?: T`) where it may be missing. `null` is only for strict comparison with a library value and as a value in the data passed to `JSON.stringify` (an object field, an array element, or its replacer argument), where it is the JSON value for nothing. An exception fits only when a framework or library requires it. Type it as optional with `undefined`. If this is intended, add {\"rule\":\"nitpicker/no-null\",\"paths\":[\"packages/types/organizations.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "7d43fb310fb1",
+          "rule": "eslint-lint/nitpicker/no-null",
+          "file": "packages/types/organizations.ts",
+          "line": 44,
+          "message": "Use `undefined` for an absent value, and an optional field or parameter (`value?: T`) where it may be missing. `null` is only for strict comparison with a library value and as a value in the data passed to `JSON.stringify` (an object field, an array element, or its replacer argument), where it is the JSON value for nothing. An exception fits only when a framework or library requires it. Type it as optional with `undefined`. If this is intended, add {\"rule\":\"nitpicker/no-null\",\"paths\":[\"packages/types/organizations.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    }
+  ]
+}

@@ -68,7 +68,7 @@ function classBodies(text: string): ClassBody[] {
 
 function patternBounds(text: string): { readonly min?: number; readonly max?: number } {
   const regex = PATTERN.exec(text)?.[2];
-  return regex === undefined ? {} : (patternLength(regex) ?? {});
+  return regex === undefined ? {} : (patternLength(regex, { python: true }) ?? {});
 }
 
 export function pythonFacts(file: string, source: string): Fact[] {

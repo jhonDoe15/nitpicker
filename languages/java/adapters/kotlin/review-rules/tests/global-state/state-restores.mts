@@ -184,12 +184,7 @@ function usesOwner(hosts: HostFrame[], change: Access, extensions: string[]): bo
 }
 
 export function functionAround(scanned: TestScanned, offset: number): FunctionInfo | undefined {
-  return functionsOf(scanned)
-    .filter(({ body }) => inside(body, offset))
-    .reduce<FunctionInfo | undefined>(
-      (best, fn) => (best === undefined || fn.body.start > best.body.start ? fn : best),
-      undefined,
-    );
+  return functionsOf(scanned).findLast(({ body }) => inside(body, offset));
 }
 
 export function isRestored(scanned: TestScanned, change: Access, suites: Suite[]): boolean {

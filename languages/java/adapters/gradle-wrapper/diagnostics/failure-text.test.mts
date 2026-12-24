@@ -256,3 +256,15 @@ describe('condenseFailure', () => {
     expect(condensed).toBe(`${'x'.repeat(300)}…`);
   });
 });
+
+describe('a condensed failure of an unusual shape', () => {
+  it('keeps a cause line that has no cause above it', () => {
+    expect(condenseFailure(banner(['* What went wrong:', '> Boom', '']), ROOT)).toBe('> Boom');
+  });
+
+  it('keeps a cause that no logged line owns', () => {
+    expect(condenseFailure('Caused by: java.io.IOException: gone', ROOT)).toBe(
+      'Caused by: java.io.IOException: gone',
+    );
+  });
+});

@@ -8,6 +8,7 @@ export type Scope = { readonly view: SourceView; readonly isEnum: (name: string)
 type Site = Scope & { readonly offset: number };
 
 const UNKNOWN = 'unknown';
+const MESSAGES = 'messages';
 const LOG_CALL = /(?<![\w$])[\w$]*[Ll][Oo][Gg][\w$]*\s*\.\s*(?:trace|debug|info|warn|error)\s*\(/gu;
 const SAFE_TYPES = new Set(
   [
@@ -81,7 +82,6 @@ function split(text: string, separator: string): string[] {
   return topLevel(text, separator).map(([start, end]) => text.slice(start, end).trim());
 }
 
-/** A piece of the source with each literal written as `_`, so it stays one word, and without comments. */
 function masked(piece: string): string {
   return piece.replaceAll(QUOTED, (text) => (text.startsWith('/') ? '' : '_'));
 }
@@ -90,17 +90,22 @@ function blockEnd(clean: string, from: number): number {
   return matchingClose(clean, clean.indexOf('{', from), '{}');
 }
 
-/** Whether the catch at an offset belongs to the chain that follows the block ending at `end`. */
 function chained(clean: string, end: number, clause: number): boolean {
-  const next = /^\s*catch\s*\(/u.exec(clean.slice(end + 1));
-  if (end === -1 || next === null) {
-    return false;
+  const ends = [end];
+  for (const last of ends) {
+    const next = /^\s*catch\s*\(/u.exec(clean.slice(last + 1));
+    if (last === -1 || next === null) {
+      continue;
+    }
+    const at = last + 1 + next[0].indexOf('catch');
+    if (at === clause) {
+      return true;
+    }
+    ends.push(blockEnd(clean, at));
   }
-  const at = end + 1 + next[0].indexOf('catch');
-  return at === clause || chained(clean, blockEnd(clean, at), clause);
+  return false;
 }
 
-/** The text of the `try` statement that owns a catch, up to the end of its block. */
 function triedBy(clean: string, clause: number): string {
   for (const match of clean.slice(0, clause).matchAll(/\btry\b/gu)) {
     const resources = /^try\s*\(/u.exec(clean.slice(match.index));
@@ -116,7 +121,6 @@ function triedBy(clean: string, clause: number): string {
   return clean.slice(0, clause);
 }
 
-/** How a catch parameter's message reads: undefined when the name is no catch parameter here. */
 function caughtMessage({ view, offset }: Site, name: string): Logged | undefined {
   const before = view.clean.slice(0, offset);
   const header = String.raw`\bcatch\s*\(\s*(?:final\s+)?([\w$.\s|]+?)\s+${name.replaceAll('$', String.raw`\$`)}\s*\)\s*\{`;
@@ -134,7 +138,7 @@ function caughtMessage({ view, offset }: Site, name: string): Logged | undefined
   const echoes = types.some(
     (type) => ECHOING.test(type) || (BROAD.has(type) && PARSING.test(tried)),
   );
-  return echoes ? UNKNOWN : 'messages';
+  return echoes ? UNKNOWN : MESSAGES;
 }
 
 function safeDeclared(site: Site, { type, initializer }: Declared): boolean {
@@ -202,7 +206,7 @@ function combined(found: readonly Logged[]): Logged {
   if (found.includes(UNKNOWN)) {
     return UNKNOWN;
   }
-  return found.includes('messages') ? 'messages' : 'safe';
+  return found.includes(MESSAGES) ? MESSAGES : 'safe';
 }
 
 /** What the one log call of the statement at a line writes besides its own text. */

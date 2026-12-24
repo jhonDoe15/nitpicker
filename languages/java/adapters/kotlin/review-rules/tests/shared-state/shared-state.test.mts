@@ -252,3 +252,130 @@ object ProjectConfig : AbstractProjectConfig() {
     expect(shared(text)).toEqual([]);
   });
 });
+
+describe('Kotlin shared state at the edges of a declaration', () => {
+  it('reports a helper write once when two tests call it', () => {
+    const text = `${JUNIT}@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+class TwiceTest {
+    private var calls = 0
+
+    @Test
+    fun first() = bump()
+
+    @Test
+    fun second() = bump()
+
+    private fun bump() {
+        calls++
+    }
+}
+
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+class UntestedFixture {
+    private var calls = 0
+}
+`;
+
+    expect(shared(text)).toEqual(['TwiceTest.bump@21']);
+  });
+
+  it.each([
+    [
+      'counts a prefix step and leaves a qualified write to a file property alone',
+      `${JUNIT}private var total = 0
+
+class StepTest {
+    @Test
+    fun steps() {
+        ++total
+    }
+
+    @Test
+    fun qualified() {
+        other.total = 2
+    }
+}
+`,
+      ['StepTest.steps@15'],
+    ],
+    [
+      'takes a hook that a spec overrides as a reset',
+      `${KOTEST}class OverrideSpec : StringSpec() {
+    private var calls = 0
+
+    override suspend fun beforeTest(testCase: TestCase) {
+        calls = 0
+    }
+
+    init {
+        "writes" { calls++ }
+    }
+}
+
+class AnnotatedSpec : AnnotationSpec() {
+    private var calls = 0
+
+    @Test
+    fun writes() {
+        calls++
+    }
+}
+`,
+      ['AnnotatedSpec.writes@25'],
+    ],
+    [
+      'reads a companion object outside any class as shared by the whole file',
+      `${JUNIT}companion object {
+    var calls = 0
+}
+
+class LooseTest {
+    @Test
+    fun writes() {
+        calls++
+    }
+}
+`,
+      ['LooseTest.writes@17'],
+    ],
+  ])('%s', (_name, text, expected) => {
+    expect(shared(text)).toEqual(expected);
+  });
+});
+
+describe('writes that a holder claims only one way', () => {
+  it('leaves a top-level property written through this', () => {
+    const text = `${JUNIT}private val items = mutableListOf<String>()
+
+class QualifiedTest {
+    @Test
+    fun writes() {
+        this.items.add("a")
+    }
+}
+`;
+
+    expect(shared(text)).toEqual([]);
+  });
+
+  it('reports a write once when a nested class declares the property again', () => {
+    const text = `${JUNIT}@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+class OuterTest {
+    private val items = mutableListOf<String>()
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class InnerTest {
+        private val items = mutableListOf<String>()
+
+        @Test
+        fun writes() {
+            items.add("b")
+        }
+    }
+}
+`;
+
+    expect(shared(text)).toEqual(['OuterTest.InnerTest.writes@21']);
+  });
+});

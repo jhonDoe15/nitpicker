@@ -1,0 +1,12 @@
+diff --git a/crates/core/flags/hiargs.rs b/crates/core/flags/hiargs.rs
+index 4acb4b1..f1214d9 100644
+--- a/crates/core/flags/hiargs.rs
++++ b/crates/core/flags/hiargs.rs
+@@ -115,6 +115,7 @@ impl HiArgs {
+     /// This process can fail for a variety of reasons. For example, invalid
+     /// globs or some kind of environment issue.
+     pub(crate) fn from_low_args(mut low: LowArgs) -> anyhow::Result<HiArgs> {
++        low.stats = low.stats;
+         // Callers should not be trying to convert low-level arguments when
+         // a short-circuiting special mode is present.
+         assert_eq!(None, low.special, "special mode demands short-circuiting");

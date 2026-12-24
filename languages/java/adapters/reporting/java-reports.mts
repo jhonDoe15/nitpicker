@@ -85,11 +85,6 @@ function projectRoots(projectRoot: string): string[] {
   return [...new Set([...roots, realpathSync.native(projectRoot)])];
 }
 
-function skippedSet(reportRoot: unknown): ReadonlySet<unknown> {
-  const files: unknown = callUntyped(skippedFiles, reportRoot);
-  return files instanceof Set ? files : new Set();
-}
-
 type ModuleFinish = () => Findings;
 
 type LazyFacts = { readonly nullFacts: () => NullFacts; readonly startup: () => StartupFacts };
@@ -101,7 +96,7 @@ function readModuleFindings(
 ): ModuleFinish {
   const { reportRoot, projectRoot, kotlin } = context;
   const testRoots = listsOf(context[MANIFEST], 'testSourceRoots', 'kotlinTestSourceRoots');
-  const skipped = skippedSet(reportRoot);
+  const skipped = skippedFiles(reportRoot);
   const structureSkipped = skipped.has(STRUCTURE_SKIPPED);
   const sources = { projectRoot, sourceRoots: listsOf(context[MANIFEST], SOURCE_ROOTS) };
   function spotbugsFilter(log: unknown): unknown {
@@ -272,7 +267,7 @@ export function readJavaFindings(projectRoot: string, options: Options = {}): Ja
       ...listOf(wide.findings),
       ...listOf(readInlineSuppressionFindings(projectRoot, lintedRoots(manifest))),
       ...listOf(readCommentFindings(projectRoot, lintedRoots(manifest))),
-      ...springFindings(projectRoot, manifest, options, modules),
+      ...springFindings(projectRoot, { manifest, options, modules }),
     ],
     { preset, javaStyle: options['javaStyle'] },
   );

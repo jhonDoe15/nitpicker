@@ -20,7 +20,13 @@ const MODULES = [
   { file: 'src/main/java/kin/call/Users.java', role: 'production' },
 ];
 const TYPES_0 = [
-  type({ file: 'kin/AbstractRes.java', symbol: 'AbstractRes', line: 3, kind: 'class' }),
+  type({
+    file: 'kin/AbstractRes.java',
+    symbol: 'AbstractRes',
+    adorned: true,
+    line: 3,
+    kind: 'class',
+  }),
   type({
     file: 'kin/Labeled.java',
     symbol: 'Labeled',
@@ -51,6 +57,7 @@ const TYPES_0 = [
   type({
     file: 'kin/Pool.java',
     symbol: 'Pool',
+    adorned: true,
     line: 3,
     kind: 'class',
     supertypes: [ref('kin/AbstractRes.java', 'AbstractRes'), ref('kin/Named.java', 'Named')],
@@ -62,6 +69,7 @@ const TYPES_1 = [
   type({
     file: 'kin/call/Overloads.java',
     symbol: 'Overloads.Store',
+    adorned: true,
     line: 13,
     kind: 'class',
     supertypes: [ref('kin/call/Overloads.java', 'Overloads.Finder')],
@@ -75,6 +83,7 @@ const TYPES_1 = [
   type({
     file: 'kin/call/Overloads.java',
     symbol: 'Overloads.Printer',
+    adorned: true,
     line: 30,
     kind: 'class',
     supertypes: [ref('kin/call/Overloads.java', 'Overloads.Visitor')],
@@ -88,6 +97,7 @@ const TYPES_1 = [
   type({
     file: 'kin/call/Overloads.java',
     symbol: 'Overloads.TextHandler',
+    adorned: true,
     line: 42,
     kind: 'class',
     supertypes: [ref('kin/call/Overloads.java', 'Overloads.Handler')],
@@ -95,6 +105,7 @@ const TYPES_1 = [
   type({
     file: 'kin/call/Overloads.java',
     symbol: 'Overloads.CountHandler',
+    adorned: true,
     line: 59,
     kind: 'class',
     supertypes: [ref('kin/call/Overloads.java', 'Overloads.Handler')],

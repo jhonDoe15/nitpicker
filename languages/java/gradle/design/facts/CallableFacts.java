@@ -27,6 +27,7 @@ public final class CallableFacts {
     Map<String, Object> map = header(method);
     map.put("params", params);
     map.put("returns", returns(method, ctx));
+    map.put("generics", generics(method));
     map.put("forward", forward(method, ctx));
     putBody(map, method, body);
     return map;
@@ -94,6 +95,18 @@ public final class CallableFacts {
     entry.put("type", ty.render());
     entry.put("variadic", param.varargs ? Boolean.TRUE : null);
     return entry;
+  }
+
+  private static String generics(MethodInfo method) {
+    List<String> written = new ArrayList<>();
+    method.params.forEach(param -> written.add(written(param.type)));
+    written.add(written(method.returnType));
+    String joined = String.join(";", written);
+    return joined.contains("<") ? joined : null;
+  }
+
+  private static String written(Object type) {
+    return type == null ? "" : type.toString().replaceAll("\\s", "");
   }
 
   private String returns(MethodInfo method, Ctx ctx) {

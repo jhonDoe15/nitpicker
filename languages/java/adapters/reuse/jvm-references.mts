@@ -9,6 +9,7 @@ import {
   type Scope,
   type Target,
 } from './jvm-reuse-types.mts';
+import { present } from '../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 const TYPE_KINDS = new Set(['class', 'interface', 'enum', 'type']);
 export const MEMBER_SEPARATORS: ReadonlySet<string | undefined> = new Set(['.', '::']);
@@ -43,8 +44,12 @@ function preferred<Candidate extends { module?: string | undefined }>(
   return candidates.find((candidate) => candidate.module === module) ?? candidates[0];
 }
 
+export function memberKey(file: string, owner: string, name: string): string {
+  return JSON.stringify([file, owner, name]);
+}
+
 export function typeFile(index: ProjectIndex, fqn: string, module: string): string {
-  return preferred(index.types.get(fqn) ?? [], module)?.file ?? '';
+  return present(preferred(present(index.types.get(fqn)), module)).file;
 }
 
 function addDefinition(
@@ -53,7 +58,7 @@ function addDefinition(
   { name, kind, owner }: { name: string; kind: string; owner?: string | undefined },
 ): void {
   if (owner !== undefined) {
-    index.members.add(`${file}\0${owner}.${name}`);
+    index.members.add(memberKey(file, owner, name));
     return;
   }
   const type = TYPE_KINDS.has(kind);
@@ -61,7 +66,7 @@ function addDefinition(
     const fqn = qualified(parsed.packageName, name);
     index.types.set(fqn, [...(index.types.get(fqn) ?? []), { file, module }]);
   }
-  const declared = index.packages.get(parsed.packageName) ?? new Map<string, Target[]>();
+  const declared = present(index.packages.get(parsed.packageName));
   const targets = declared.get(name) ?? [];
   if (!targets.some((target) => target.file === file)) {
     declared.set(name, [...targets, { file, name, type, module }]);

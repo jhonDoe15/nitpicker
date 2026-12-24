@@ -2,6 +2,7 @@ import { isTable, parseToml, readProjectFile } from '../project-files.mts';
 import { fieldOf, textsOf } from '../../../../../shared/values/readers.mts';
 import type { IniSource, OptionValue, PytestConfig, RawOptions } from '../typed/config-types.mts';
 import { parseIni } from './ini-file.mts';
+import { SHELL_WORD, SHELL_QUOTED } from '../../../../../shared/patterns/text-patterns.mts';
 
 export const DEFAULT_PYTHON_FILES = ['test_*.py', '*_test.py'];
 const DEFAULT_PYTHON_CLASSES = ['Test'];
@@ -65,8 +66,7 @@ function sourceOptions(
   if (text === undefined) {
     return undefined;
   }
-  const found =
-    file === 'pyproject.toml' ? pyprojectOptions(text) : iniOptions(text, section ?? PYTEST);
+  const found = section === undefined ? pyprojectOptions(text) : iniOptions(text, section);
   return found ?? (always ? {} : undefined);
 }
 
@@ -98,17 +98,8 @@ function listOr(value: unknown, fallback: string[]): string[] {
   return list.length === 0 ? fallback : list;
 }
 
-const SHELL_WORD = /(?:[^\s"']|"[^"]*"?|'[^']*'?)+/gu;
-const SHELL_QUOTED = /"([^"]*)"?|'([^']*)'?/gu;
-
 export function shellWords(text: string): string[] {
-  return [...text.matchAll(SHELL_WORD)].map(([word = '']) =>
-    word.replaceAll(
-      SHELL_QUOTED,
-      (_quoted: string, double: string | undefined, single: string | undefined) =>
-        double ?? single ?? '',
-    ),
-  );
+  return [...text.matchAll(SHELL_WORD)].map((match) => match[0].replaceAll(SHELL_QUOTED, '$1$2'));
 }
 
 const TRUE_WORDS = new Set(['1', 'true', 'yes', 'y', 'on', 't']);

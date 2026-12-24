@@ -3,6 +3,7 @@ import { inImport, literalAt, splitArguments } from '../kotlin-source.mts';
 import { isConfigurationRoot } from './configuration-roots.mts';
 import { escapeRegExp } from '../../../typed/regex-escape.mts';
 import type { Scanned } from '../typed/scan-shapes.mts';
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 const READS = [
   'System\\s*\\.\\s*getProperty',
@@ -77,8 +78,7 @@ function readerPatterns(
 
 function importedReaders(code: string): { calls: RegExp[]; references: RegExp[] } {
   const patterns = [...code.matchAll(READER_IMPORT)].flatMap(([, type = '', member, alias]) => {
-    const reader = readerOf(type);
-    const found = reader === undefined ? undefined : readerPatterns(reader, { member, alias });
+    const found = readerPatterns(present(readerOf(type)), { member, alias });
     return found === undefined ? [] : [found];
   });
   return {

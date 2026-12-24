@@ -1,12 +1,12 @@
-import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { applySkillSection, applySnippetSections } from '../core/skills/fix-loop.mts';
 import { SLOTS } from '../core/skills/fix-loop-slots.mts';
 import { applyGeneratedBlock, applyJscpdMode } from '../shared/reference/build/checks-catalog.mts';
 import { applyExamples } from './docs-examples/render.mts';
 import { applyActionReference } from './action-inputs.mts';
 import { applySupportMatrix } from './platforms/support-matrix.mts';
+import { whenInvoked } from '../shared/entry/when-invoked.mjs';
 
 const repositoryRoot = path.resolve(import.meta.dirname, '..');
 export const GENERATED_FILES = [
@@ -26,22 +26,38 @@ export const GENERATED_FILES = [
   })),
 ];
 
-export function staleFiles(): string[] {
-  return GENERATED_FILES.filter(
-    ({ file, generate }) => generate(readFileSync(file, 'utf8')) !== readFileSync(file, 'utf8'),
-  ).map(({ file }) => file);
+type GeneratedFile = {
+  readonly file: string;
+  readonly generate: (text: string) => string;
+};
+
+export function staleFiles(files: readonly GeneratedFile[] = GENERATED_FILES): string[] {
+  return files
+    .filter(
+      ({ file, generate }) => generate(readFileSync(file, 'utf8')) !== readFileSync(file, 'utf8'),
+    )
+    .map(({ file }) => file);
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
-  if (process.argv.includes('--check')) {
-    const stale = staleFiles();
-    if (stale.length > 0) {
-      console.error(`Stale (run npm run gen:checks): ${stale.join(', ')}`);
-      process.exitCode = 1;
-    }
-  } else {
-    for (const { file, generate } of GENERATED_FILES) {
+export function generateChecks(
+  args: readonly string[],
+  files: readonly GeneratedFile[],
+  stderr: { write(text: string): unknown },
+): number {
+  if (!args.includes('--check')) {
+    for (const { file, generate } of files) {
       writeFileSync(file, generate(readFileSync(file, 'utf8')));
     }
+    return 0;
   }
+  const stale = staleFiles(files);
+  if (stale.length === 0) {
+    return 0;
+  }
+  stderr.write(`Stale (run npm run gen:checks): ${stale.join(', ')}\n`);
+  return 1;
 }
+
+whenInvoked(import.meta.url, (args) => {
+  process.exitCode = generateChecks(args, GENERATED_FILES, process.stderr);
+});

@@ -1,4 +1,4 @@
-import { mkdtempSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -58,6 +58,18 @@ describe('pythonNotices', () => {
     );
 
     expect(notices(['lib/a.py', 'tools/b.py', 'vendor/c.py'])).toEqual([
+      '1 changed Python file is outside python.sourceRoots, so only the lint and format checks see it: ' +
+        'tools/b.py. Move it under a source root or add its folder to python.sourceRoots; ' +
+        'to leave it unchecked, list it in "exclude" in nitpicker.config.json.',
+    ]);
+  });
+  it('takes the source roots of the layout when the config declares none', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-python-notices-'));
+    mkdirSync(path.join(root, 'src/app'), { recursive: true });
+    writeFileSync(path.join(root, 'src/app/__init__.py'), '');
+    const notices = pythonNotices({ preset: 'python' }, {}, root);
+
+    expect(notices(['src/app/a.py', 'tools/b.py'])).toEqual([
       '1 changed Python file is outside python.sourceRoots, so only the lint and format checks see it: ' +
         'tools/b.py. Move it under a source root or add its folder to python.sourceRoots; ' +
         'to leave it unchecked, list it in "exclude" in nitpicker.config.json.',

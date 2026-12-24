@@ -7,7 +7,7 @@ import { fieldOf, listOf, parseJson, textOf } from '../../values/readers.mts';
 import { exceptionHint } from '../rules.mts';
 import type { Finding } from '../../values/findings.mts';
 
-export type ListFile = (name: string, files: readonly string[] | undefined) => string;
+type ListFile = (name: string, files: readonly string[] | undefined) => string;
 
 export type EngineRequest = {
   readonly tool: string;
@@ -44,14 +44,15 @@ export function engineHygieneFindings(request: EngineRequest): Finding[] {
       const rule = textOf(fieldOf(row, 'rule'));
       const file = textOf(fieldOf(row, 'file'));
       const message = textOf(fieldOf(row, 'message'));
-      const key = `${rule}|${file}|${message}`;
+      const key = JSON.stringify([rule, file, message]);
       const count = (seen.get(key) ?? 0) + 1;
       seen.set(key, count);
+      const identity = `${rule}|${file}|${message}`;
       return {
         tool: request.tool,
         rule,
         path: file,
-        identity: count === 1 ? key : `${key}|#${String(count)}`,
+        identity: count === 1 ? identity : `${identity}|#${String(count)}`,
         message: `${message} ${exceptionHint(rule, file)}`,
         classification: 'enforceable',
         location: { line: Number(fieldOf(row, 'line')) },

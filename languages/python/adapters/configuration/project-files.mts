@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseTomlText } from '../project-tools/typed/toml-module.mts';
-import { fieldOf, messageOf, textOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, fieldsOf, messageOf, textOf } from '../../../../shared/values/readers.mts';
 
 export type TomlTable = { readonly [key: string]: unknown };
 
@@ -38,8 +38,7 @@ export function readProjectFile(projectRoot: string, name: string): string | und
 
 export function parseToml(text: string): TomlParse {
   try {
-    const table = parseTomlText(text);
-    return isTable(table) ? { kind: 'table', table } : { kind: 'invalid', error: table };
+    return { kind: 'table', table: fieldsOf(parseTomlText(text)) };
   } catch (error) {
     return { kind: 'invalid', error };
   }

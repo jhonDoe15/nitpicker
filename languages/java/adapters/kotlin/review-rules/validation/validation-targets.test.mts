@@ -144,3 +144,13 @@ describe('validation annotations on Kotlin constructor properties', () => {
     ]);
   });
 });
+
+describe('a constraint annotation that records no type', () => {
+  it('is read by its name', () => {
+    const untyped = { ...annotation('NotBlank'), type: undefined };
+
+    expect(summary(findingsFor([member([untyped])]))).toEqual([
+      `${VALIDATION_TARGET_RULE} OrderRequest.item 4`,
+    ]);
+  });
+});

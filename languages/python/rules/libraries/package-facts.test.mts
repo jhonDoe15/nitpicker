@@ -84,6 +84,15 @@ describe('the entry points the package declares', () => {
     ]);
   });
 
+  it('reads a poetry script written as a table by its reference', () => {
+    const pyproject = [
+      '[tool.poetry.scripts]',
+      'shop = { reference = "shop.cli:main", type = "console" }',
+    ].join('\n');
+
+    expect(factsOf(pyproject).entryPoints).toEqual(['shop.cli:main']);
+  });
+
   it('reads every group of [project.entry-points]', () => {
     const pyproject = [
       '[project]',

@@ -1,4 +1,5 @@
 pub mod bytecode;
+pub mod conditions;
 pub mod context;
 pub mod errorprone;
 pub mod checkstyle;
@@ -68,6 +69,7 @@ impl Java {
         rules.push(Box::new(wiring::HandBuiltBean));
         rules.push(Box::new(security_matchers::SpringSecurityShadowedMatcher));
         rules.push(Box::new(validation::ConfigurationPropertiesNotValidated::default()));
+        rules.push(Box::new(validation::NestedConstraintsNotCascaded::default()));
         rules.push(Box::new(errorprone::ErrorProne));
         rules.push(Box::new(errorprone::call_audit::CallAudit));
         rules.push(Box::new(spotbugs::SpotBugs::default()));

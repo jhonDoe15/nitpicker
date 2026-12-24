@@ -1,3 +1,4 @@
+import { LIST_FETCH_RULE_IDS } from '../../../shared/project-rules/families/list-fetch-rules.mts';
 import { STATED_RULE_IDS } from '../../../shared/project-rules/families/stated-rules.mts';
 import path from 'node:path';
 import { floorOf } from '../../../shared/support/versions.mts';
@@ -22,7 +23,10 @@ type RuleOptions = { readonly projectRuff: boolean };
 
 const canonicalRule: (rule: string) => string = untypedCanonicalRule;
 
-const UNREAD_BY_PYTHON = new Set(Object.values(STATED_RULE_IDS));
+const UNREAD_BY_PYTHON = new Set([
+  ...Object.values(STATED_RULE_IDS),
+  ...Object.values(LIST_FETCH_RULE_IDS),
+]);
 
 export const PYTHON_TOP_LEVEL_EXCEPTION_RULES = [
   ...COMMON_EXCEPTION_RULES.filter((rule) => !UNREAD_BY_PYTHON.has(rule)),
@@ -59,10 +63,10 @@ export function validatePythonConfig(
   const unsupported = typescriptOnlyKeys.filter((key: string) => Object.hasOwn(config, key));
   if (unsupported.length > 0) {
     throw configError(
-      `"${unsupported[0] ?? ''}" is not supported with "preset": "python": it describes the TypeScript source layout and ESLint rules, which the Python preset does not have. Not supported with python: ${typescriptOnlyKeys.join(', ')}, except exceptions for ${PYTHON_TOP_LEVEL_EXCEPTION_RULES.join(', ')}. Shared by all presets: thresholds, exclude, legacyInventory`,
+      `"${String(unsupported[0])}" is not supported with "preset": "python": it describes the TypeScript source layout and ESLint rules, which the Python preset does not have. Not supported with python: ${typescriptOnlyKeys.join(', ')}, except exceptions for ${PYTHON_TOP_LEVEL_EXCEPTION_RULES.join(', ')}. Shared by all presets: thresholds, exclude, legacyInventory`,
     );
   }
-  if (config[PYTHON] !== undefined) {
+  if (Object.hasOwn(config, PYTHON) && config[PYTHON] !== undefined) {
     validateSettings(config[PYTHON], {
       projectRuff: listOf(
         fieldOf(fieldOf(fieldOf(config, 'tools'), 'ruff'), 'precedence'),

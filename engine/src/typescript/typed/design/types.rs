@@ -1,6 +1,6 @@
 //! The project's types: classes, interfaces, object type aliases, enums and each file as a module.
 use super::syntax::*;
-use super::{At, Cx, Found, TypeEntry};
+use super::{At, Cx, Found, TypeEntry, wiring};
 use crate::typescript::types::nodes::ROOT;
 use crate::typescript::types::server::{Symbol, Type};
 use crate::typescript::types::tables::kind as K;
@@ -477,6 +477,9 @@ pub fn fact(cx: &mut Cx, index: usize) -> Found<Value> {
     }
     if let Some(cases) = &entry.cases {
         fact["cases"] = json!(cases);
+    }
+    if wiring::adds(&cx.table(node.file), node.node) {
+        fact["adorned"] = json!(true);
     }
     Ok(fact)
 }

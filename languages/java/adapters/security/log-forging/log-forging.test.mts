@@ -217,8 +217,14 @@ describe('withTracedLogForging', () => {
       ),
     );
 
-    expect(traced.map(([line, level]) => [line, level])).toEqual([[7, 'note']]);
-    expect(traced[0]?.[2]).toContain('not through getMessage()');
+    expect(traced).toEqual([
+      [
+        7,
+        'note',
+        "Log input as a {} argument. Only a caught exception's text is logged here, which the code that throws it" +
+          ' writes. Log the exception as the last argument, not through getMessage().',
+      ],
+    ]);
   });
 
   it('leaves a log without the pattern as it is', () => {

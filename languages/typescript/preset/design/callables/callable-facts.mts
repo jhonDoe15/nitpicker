@@ -5,7 +5,7 @@ import { forwardFact } from './calls/forward.mts';
 import { decisionFacts } from './decisions/decisions.mts';
 import { createScope } from './scope.mts';
 import { isEntry } from './signature/entry.mts';
-import { declaredReturnType, paramFacts } from './signature/params.mts';
+import { declaredReturnType, genericSignature, paramFacts } from './signature/params.mts';
 import { ownFieldNames, returnedField } from './uses/own-fields.mts';
 import { paramUseFacts } from './uses/param-uses.mts';
 import { readFacts } from './uses/reads.mts';
@@ -47,6 +47,7 @@ export function callableFact(state: State, site: Site): CallableFact {
     ...(isEntry(state, site) ? { entry: true } : {}),
     ...listed('params', paramFacts(scope, site.node)),
     ...optionalValue('returns', returns),
+    ...optionalValue('generics', genericSignature(site.node)),
     ...(site.bodyless === true ? {} : bodyFacts(scope)),
   };
 }

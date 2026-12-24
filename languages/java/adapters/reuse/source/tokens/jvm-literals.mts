@@ -1,3 +1,4 @@
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 const STRING = 'string';
 
 type Mode = typeof STRING | 'raw' | 'code';
@@ -70,19 +71,24 @@ function inString(state: StringState, { mark, index, after }: Step): number | un
 function inRaw(state: StringState, { mark, after }: Step): number | undefined {
   if (mark === RAW_QUOTES) {
     EXTRA_QUOTES.lastIndex = after;
-    return finish(state, after + (EXTRA_QUOTES.exec(state.source)?.[0].length ?? 0));
+    return finish(state, after + present(EXTRA_QUOTES.exec(state.source))[0].length);
   }
   return mark === '${' ? enter(state, 'code', after) : after;
 }
 
-function inCode(state: StringState, { mark, index, after }: Step): number | undefined {
-  const top = state.stack.at(-1);
-  if (top !== undefined && (mark === '{' || (mark === '}' && top.depth > 0))) {
-    top.depth += mark === '{' ? 1 : -1;
-    return after;
-  }
-  if (mark === '}') {
+function braceInCode(state: StringState, { mark, after }: Step): number | undefined {
+  const top = present(state.stack.at(-1));
+  if (mark === '}' && top.depth === 0) {
     return finish(state, after);
+  }
+  top.depth += mark === '{' ? 1 : -1;
+  return after;
+}
+
+function inCode(state: StringState, found: Step): number | undefined {
+  const { mark, index, after } = found;
+  if (mark === '{' || mark === '}') {
+    return braceInCode(state, found);
   }
   if (mark === '"' || mark === RAW_QUOTES) {
     return enter(state, mark === '"' ? STRING : 'raw', after);
@@ -93,9 +99,8 @@ function inCode(state: StringState, { mark, index, after }: Step): number | unde
 const MODES = { string: inString, raw: inRaw, code: inCode };
 
 function step(state: StringState, at: number): number | undefined {
-  const mode = state.stack.at(-1)?.mode ?? STRING;
-  const pattern = state.marks[mode];
-  const found = pattern === undefined ? undefined : markFrom(pattern, state.source, at);
+  const { mode } = present(state.stack.at(-1));
+  const found = markFrom(present(state.marks[mode]), state.source, at);
   if (found === undefined) {
     state.end = state.source.length;
     return undefined;

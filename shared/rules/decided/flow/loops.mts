@@ -16,6 +16,7 @@ const KOTLIN_RANGES = new Map([
 ]);
 const KOTLIN_BINARY = new Map([
   ['..', 'inclusive'],
+  ['..=', 'inclusive'],
   ['..<', EXCLUSIVE],
 ]);
 const BOUND_LITERALS = new Set([NUMBER]);

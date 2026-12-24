@@ -4,7 +4,7 @@ import type { RuleHint } from '../hint-types.mts';
 
 const SWAPPED = 'swap ';
 
-function simplerForm(subject = ''): string {
+function simplerForm(subject: string): string {
   return subject.startsWith(SWAPPED)
     ? `Write this boolean logic in its simpler exact form: \`${subject.slice(SWAPPED.length)}\`, with the two branches swapped`
     : `Write this boolean logic in its simpler exact form: \`${subject}\``;

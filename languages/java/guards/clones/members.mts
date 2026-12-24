@@ -89,12 +89,12 @@ function lineNumbers(source: string): Int32Array {
 }
 
 function lineAt({ numbers }: Masks, offset: number): number {
-  return numbers[offset] ?? 0;
+  return Number(numbers[offset]);
 }
 
 function firstCode(text: string, from: number): number {
   NON_BLANK.lastIndex = from;
-  return NON_BLANK.exec(text)?.index ?? text.length;
+  return Number(NON_BLANK.exec(text)?.index);
 }
 
 function headerBefore(scan: Scan, at: number): string {
@@ -109,7 +109,7 @@ function addMember(scan: Scan, kind: Member['kind'], end: number): void {
   }
   scan.members.push({
     kind,
-    owner: scan.frames.at(-1)?.owner ?? 0,
+    owner: Number(scan.frames.at(-1)?.owner),
     start: lineAt(scan, written),
     end: lineAt(scan, end),
     annotations: scan.source.slice(scan.from, written),

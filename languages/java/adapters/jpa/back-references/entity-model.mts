@@ -8,7 +8,7 @@ const ARGUMENTS = String.raw`(?:\s*\((?:[^()]|\([^()]*\))*\))?`;
 const RELATION = new RegExp(
   [
     String.raw`@\s*(?:[\w.]*\.)?(ManyToOne|OneToOne|OneToMany|ManyToMany)\b(${ARGUMENTS})`,
-    String.raw`(?:\s*@\s*[\w.]+${ARGUMENTS})*`,
+    String.raw`(?:\s*@\s*[\w.]+(?![\w.])${ARGUMENTS})*`,
     String.raw`(?:\s*\b(?:private|protected|public|final|transient)\b)*`,
     String.raw`\s*([\w.]+(?:\s*<[^;=()]*>)?)\s+(\w+)\s*[;=]`,
   ].join(''),

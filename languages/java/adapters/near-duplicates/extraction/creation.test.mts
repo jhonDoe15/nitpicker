@@ -11,8 +11,10 @@ import { DECLARED, withUsage } from '../extract/creation/occurrences.mts';
 import { boundsOf } from '../extract/creation/result/bounds.mts';
 import { rewritten } from '../extract/creation/rewrite.mts';
 import { present } from '../tree/nodes.mts';
-import { nodeOf, nodesOf, parseJava } from '../test-support/in-process/java-nodes.mts';
+import { nodeOf, nodesOf, javaTrees } from '../test-support/in-process/java-nodes.mts';
 import type { FactoryGroup, NamedTypeHole } from '../extract-types.mts';
+
+const { parseJava } = await javaTrees();
 
 const TYPE_NAME = 'type_identifier';
 const RESULT = [

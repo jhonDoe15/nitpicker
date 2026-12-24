@@ -1,3 +1,4 @@
+import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { annotationIn, simpleTypeName, typeArguments } from '../spring-names.mts';
 import { BODY_STATUS } from '../../validation/constraint-names.mts';
 import { bodyConstraints } from './body-constraints.mts';
@@ -177,11 +178,9 @@ function responses(view: SpringView): Reported[] {
     .map((fn) => report('SpringTypedResponse', fn, `${fn.owner}.${fn.name}`));
   const nulls = view.file.nullReturns
     .filter(({ scope }) => known.has(view.functionAt(scope)))
-    .flatMap((site) => {
-      const fn = view.functionAt(site.scope);
-      return fn === undefined
-        ? []
-        : [report('SpringTypedResponse', site, `${fn.owner}.${fn.name}:null`)];
+    .map((site) => {
+      const fn = present(view.functionAt(site.scope));
+      return report('SpringTypedResponse', site, `${fn.owner}.${fn.name}:null`);
     });
   return [...typed, ...nulls];
 }

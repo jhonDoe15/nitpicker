@@ -205,3 +205,17 @@ describe('python config validation', () => {
     }).toThrow('names no rule nitpicker reports: "D100"');
   });
 });
+
+describe('python lists of paths and names', () => {
+  it.each([
+    ['entryPoints', 'python.entryPoints', 'main.py'],
+    ['blockingGetters', 'python.blockingGetters', 'main.py'],
+  ])('requires %s to be an array of strings', (key, name, text) => {
+    expect(() => {
+      validate({ preset: 'python', python: { [key]: text } });
+    }).toThrow(`"${name}"`);
+    expect(() => {
+      validate({ preset: 'python', python: { [key]: [text] } });
+    }).not.toThrow();
+  });
+});

@@ -208,3 +208,28 @@ describe('import-linter findings', () => {
     ]);
   });
 });
+
+describe('import-linter reports without chains', () => {
+  const report = (body: string) =>
+    ['Layers BROKEN', 'Contracts: 0 kept, 1 broken.', ...(body ? ['', body] : [])].join('\n');
+  const finding = (identity: string, detail: string) => ({
+    tool: 'import-linter',
+    rule: 'contract-broken',
+    path: '.',
+    identity,
+    message: `Import contract "Layers" is broken${detail}. Remove the import.`,
+    classification: 'enforceable',
+  });
+
+  it('reports a broken contract that has no section', () => {
+    expect(ingestImportLinter(report('')).findings).toEqual([finding('contract:Layers', '')]);
+  });
+
+  it('keeps the text of a chain line that names no import', () => {
+    const text = report('Broken contracts\n----------------\n\nLayers\n------\n- a is missing\n');
+
+    expect(ingestImportLinter(text).findings).toEqual([
+      finding('contract:Layers:a is missing', ': a is missing'),
+    ]);
+  });
+});

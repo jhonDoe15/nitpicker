@@ -14,6 +14,7 @@ export const DESIGN_RULE_IDS = {
   refusedMember: 'refused-member',
   unusedResult: 'unused-result',
   needlessParameter: 'needless-parameter',
+  passThroughModule: 'pass-through-module',
 };
 
 export const MODEL_DESIGN_RULES: string[] = [
@@ -81,6 +82,7 @@ const TYPESCRIPT_ONLY: LanguageColumns = { ...MODEL_LANGUAGES, java: false, rust
 const OWN_LANGUAGE_COLUMNS: Readonly<Record<string, LanguageColumns>> = {
   [DESIGN_RULE_IDS.shallowModule]: MODEL_LANGUAGES,
   [DESIGN_RULE_IDS.refusedMember]: TYPESCRIPT_AND_JAVA,
+  [DESIGN_RULE_IDS.passThroughModule]: TYPESCRIPT_AND_JAVA,
   [DESIGN_RULE_IDS.unusedResult]: TYPESCRIPT_ONLY,
   [DESIGN_RULE_IDS.needlessParameter]: TYPESCRIPT_ONLY,
 };
@@ -144,6 +146,8 @@ const LIMITS: RuleKeys<typeof DESIGN_RULE_IDS> = {
     'report-only: a function that builds a value none of its callers reads, judged only when every caller is known',
   needlessParameter:
     'report-only: a parameter that no caller chooses (never passed, or one constant the body branches on), judged only when every caller is known',
+  passThroughModule:
+    'report-only: a class or module whose 3 or more public functions each pass their parameters unchanged to one and the same project collaborator and return its result, when it shows the whole surface of the collaborator or a caller already goes around it; classes with a supertype, a framework annotation or decorator, or wiring of their own are left alone',
 };
 
 export function designRules(ids: RuleKeys<typeof DESIGN_RULE_IDS>): RuleEntry[] {

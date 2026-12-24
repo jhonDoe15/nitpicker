@@ -35,6 +35,7 @@ import {
   TROUBLESHOOTING_ANCHORS,
   troubleshootingError,
 } from '../../../../../shared/messages/troubleshooting.mts';
+import { insideFolder } from '../../../../../shared/paths/contained-path.mts';
 
 const MYPY_CONFIG = 'mypy.ini';
 const GLOBAL_OPTIONS = [
@@ -103,7 +104,7 @@ function tomlModel(text: string, name: string): TomlMypyModel | undefined {
 }
 
 function readCandidate(projectRoot: string, name: string): MypyFile | undefined {
-  const file = path.join(projectRoot, name);
+  const file = insideFolder(projectRoot, name, 'mypy config');
   if (!existsSync(file)) {
     return undefined;
   }

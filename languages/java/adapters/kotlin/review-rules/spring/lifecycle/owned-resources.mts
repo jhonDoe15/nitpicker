@@ -1,3 +1,4 @@
+import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { constructorName } from '../rules/clients.mts';
 import { group } from '../spring-types.mts';
 import type { CallShape } from '../rules/clients.mts';
@@ -69,8 +70,8 @@ function callOf(text: string): CallShape | undefined {
   if (match === null) {
     return undefined;
   }
-  const { receiver, name } = match.groups ?? {};
-  return { receiver, name: name ?? '' };
+  const { receiver, name } = present(match.groups);
+  return { receiver, name: present(name) };
 }
 
 export function ownsCall(view: SpringView, invocation: InvocationFact): boolean {
