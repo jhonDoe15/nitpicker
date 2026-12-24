@@ -1,19 +1,13 @@
 //! `analysis/imported/declared-types.mts`: the members of the type an expression is declared with, in this file or in
 //! the ones it imports from.
-use super::{Declared, Module, constant_value, declaration_of};
-use crate::typescript::rules::security_values::is_function_node;
+use super::members::{Step, is_const_assertion, key_of, member_step, property_value};
+use super::{Declared, Module, declaration_of, namespace_import};
 use crate::typescript::rules::signatures::name_of;
 use crate::typescript::rules::support::nodes::unparenthesized_type;
-use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::support::view::Node;
 
 const MAX_STEPS: usize = 50;
 const MAX_PARTS: usize = 200;
-
-#[derive(Clone, PartialEq)]
-enum Step {
-    Element,
-    Member(String),
-}
 
 /// A member with a name: what it is called, and whether it is declared as a plain `string`.
 pub struct Member {
@@ -29,25 +23,6 @@ pub enum DeclaredType {
 /// What is done with a node that was reached, while the file that holds it is parsed.
 type Visit<'v> = &'v mut dyn FnMut(Module, Node, Vec<Step>);
 
-fn key_of(node: Node) -> Option<String> {
-    let key = node.node("key").filter(|_| !node.flag("computed"))?;
-    if !key.is("Literal") {
-        return name_of(Some(key));
-    }
-    match key.get("value") {
-        Value::Text(..) => key.text("value").map(|text| text.into_owned()),
-        _ => key.text("raw").map(|text| text.into_owned()),
-    }
-}
-
-fn member_step(node: Node) -> Option<Step> {
-    if !node.flag("computed") {
-        return name_of(node.node("property")).map(Step::Member);
-    }
-    let index = node.node("property").filter(|property| property.is("Literal"))?;
-    matches!(index.get("value"), Value::Number(..)).then_some(Step::Element)
-}
-
 fn toward(step: Option<Step>, mut steps: Vec<Step>) -> Option<Vec<Step>> {
     steps.insert(0, step?);
     Some(steps)
@@ -56,11 +31,6 @@ fn toward(step: Option<Step>, mut steps: Vec<Step>) -> Option<Vec<Step>> {
 fn past_element(mut steps: Vec<Step>) -> Option<Vec<Step>> {
     (steps.first() == Some(&Step::Element)).then(|| steps.remove(0))?;
     Some(steps)
-}
-
-fn is_const_assertion(node: Node) -> bool {
-    let stated = node.node("typeAnnotation").filter(|stated| stated.is("TSTypeReference"));
-    name_of(stated.and_then(|stated| stated.node("typeName"))).as_deref() == Some("const")
 }
 
 /// `patternRoute`: from a declared name or pattern to its type, the pattern around it or the value it takes apart.
@@ -107,6 +77,10 @@ fn local_route<'s>(imported: bool, node: Node<'s>, steps: Vec<Step>) -> Option<(
             let [Some(element)] = elements.as_slice() else { return None };
             Some((*element, past_element(steps).filter(|_| !element.is("SpreadElement"))?))
         }
+        "ObjectExpression" => {
+            let value = property_value(node, steps.first())?;
+            Some((value, steps[1..].to_vec()))
+        }
         "MemberExpression" => Some((node.node("object")?, toward(member_step(node), steps)?)),
         "ArrayPattern" | "AssignmentPattern" | "ObjectPattern" => pattern_route(imported, node, steps),
         "TSAsExpression" => {
@@ -133,7 +107,6 @@ fn reference(module: Module, node: Node, steps: Vec<Step>, visit: Visit) -> Opti
         }
     }
     let mut library = None;
-    let name = Some(name).filter(|name| name.is("Identifier"))?;
     declaration_of(module, name, &mut |declared| match declared {
         Declared::Library(from) if steps.is_empty() => library = Some(from.to_string()),
         Declared::Here(module, definition) if definition.node.is("TSTypeAliasDeclaration") => {
@@ -149,23 +122,29 @@ fn reference(module: Module, node: Node, steps: Vec<Step>, visit: Visit) -> Opti
     library
 }
 
+/// `nameRoute`: from a name, or a member of a namespace, to its type or value.
+fn named(module: Module, node: Node, steps: &[Step], visit: Visit) {
+    declaration_of(module, node, &mut |declared| match declared {
+        Declared::Here(module, definition) => {
+            if let Some((node, steps)) = pattern_route(module.imported, definition.name, steps.to_vec()) {
+                visit(module, node, steps);
+            }
+        }
+        Declared::Default(module, value) => visit(module, value, steps.to_vec()),
+        _ => {}
+    });
+}
+
 /// `nextRoute`: visits what the node stands for, or gives the library its type comes from.
 fn next(module: Module, node: Node, steps: Vec<Step>, visit: Visit) -> Option<String> {
     match node.kind() {
         "TSTypeReference" => return reference(module, node, steps, visit),
-        "Identifier" => declaration_of(module, node, &mut |declared| {
-            let Declared::Here(module, definition) = declared else { return };
-            if let Some((node, steps)) = pattern_route(module.imported, definition.name, steps.clone()) {
-                visit(module, node, steps);
-            }
-        }),
+        "Identifier" => named(module, node, &steps, visit),
+        "MemberExpression" if namespace_import(module, node).is_some() => named(module, node, &steps, visit),
         "CallExpression" => {
-            let callee = node.node("callee").filter(|callee| callee.is("Identifier"))?;
-            declaration_of(module, callee, &mut |declared| {
-                let Declared::Here(module, definition) = declared else { return };
-                let named = Some(definition.node).filter(|node| is_function_node(*node));
-                let called = named.or_else(|| constant_value(definition)).filter(|called| is_function_node(*called));
-                let stated = called.and_then(|called| called.node("returnType"));
+            declaration_of(module, node.node("callee")?, &mut |declared| {
+                let (Declared::Here(module, _) | Declared::Default(module, _)) = declared else { return };
+                let stated = declared.function().and_then(|called| called.node("returnType"));
                 if let Some(stated) = stated.and_then(|stated| stated.node("typeAnnotation")) {
                     visit(module, stated, steps.clone());
                 }

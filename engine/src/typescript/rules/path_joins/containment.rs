@@ -1,6 +1,8 @@
 //! `path-containment.mts`: a sink argument guarded by a containment check on the same variable: inside an
 //! `if (full.startsWith(base + sep))`, or after an `if` that leaves when `path.relative(...)` starts with `..` (or
 //! equals `..` or starts with `..` and a separator).
+mod bases;
+
 use super::Scope;
 use super::guard_calls::calls_throwing_guard;
 use super::listed::unwrap_of;
@@ -212,17 +214,6 @@ impl<'s> Check<'_, '_, '_, 's> {
         let Some(consequent) = statement.node("consequent").filter(|_| statement.is("IfStatement")) else { return false };
         let last = if consequent.is("BlockStatement") { consequent.nodes("body").into_iter().last() } else { Some(consequent) };
         last.is_some_and(|last| exits.contains(&last.kind())) && statement.node("test").is_some_and(|test| self.proves(test, Containment::Outside))
-    }
-
-    fn containment(&self, node: Node<'s>) -> Option<Containment> {
-        let test = wrapped(node);
-        if test.is("UnaryExpression") && test.text("operator").as_deref() == Some("!") {
-            return match self.direct_containment(test.node("argument")?)? {
-                Containment::Inside => Some(Containment::Outside),
-                Containment::Outside => Some(Containment::Inside),
-            };
-        }
-        self.direct_containment(test)
     }
 
     fn checks_before(&self, statements: &[Node<'s>], child: Node<'s>) -> bool {
