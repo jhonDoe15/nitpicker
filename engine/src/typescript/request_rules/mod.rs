@@ -41,18 +41,19 @@ fn is_example(relative: &str) -> bool {
     relative.split('/').any(|folder| matches!(folder, "example" | "examples"))
 }
 
-/// The calls that create an application or connect a microservice to it, and whether the file serves one.
-fn calls(file: &Path, text: &str) -> Result<(nest::applications::Calls, bool), String> {
+/// The calls that create an application or connect a microservice to it, and whether the file serves one. `None`
+/// when a file that may have them cannot be parsed, such as a template that a code generator fills in.
+fn calls(file: &Path, text: &str) -> Option<(nest::applications::Calls, bool)> {
     if !text.contains("NestFactory") && !text.contains("connectMicroservice") {
-        return Ok(Default::default());
+        return Some(Default::default());
     }
     let read = with_side_parsed(&file.to_string_lossy(), text, |parsed| {
         let is_handler = nest::names::Links::of(parsed).exports.contains_key("handler");
         (nest::applications::calls(parsed), is_handler)
     });
-    let (calls, is_handler) = read.ok_or("cannot parse")?;
+    let (calls, is_handler) = read?;
     let serves = is_handler || [".listen(", "startAllMicroservices"].iter().any(|sign| text.contains(sign));
-    Ok((calls, serves))
+    Some((calls, serves))
 }
 
 /// What one listed file adds: what it says about the application, and the handlers it declares.
@@ -66,7 +67,10 @@ fn read(file: &Path, relative: &str) -> Result<(File, Option<FileFacts>), String
     if !TYPED.contains(&extension(relative)) || is_example(relative) {
         return Ok((found, None));
     }
-    (found.calls, found.serves) = calls(file, &text)?;
+    match calls(file, &text) {
+        Some((calls, serves)) => (found.calls, found.serves) = (calls, serves),
+        None => found.signs.has_unread_calls = true,
+    }
     if !facts::may_bind(&text) {
         return Ok((found, None));
     }

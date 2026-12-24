@@ -28,7 +28,17 @@ pub fn package_version(declaration_file: &str, name: &str) -> Option<String> {
     if !folder.starts_with(&base) || folder == base {
         return None;
     }
+    version_in(&folder)
+}
+
+fn version_in(folder: &Path) -> Option<String> {
     let text = std::fs::read_to_string(folder.join("package.json")).ok()?;
     let manifest: serde_json::Value = serde_json::from_str(&text).ok()?;
     manifest.get("version").and_then(|version| version.as_str()).map(str::to_string)
+}
+
+/// The version of the package that `file` gets: the nearest `node_modules/<name>` above it.
+pub fn installed_version(file: &Path, name: &str) -> Option<String> {
+    let mut folders = file.ancestors().skip(1).map(|folder| folder.join("node_modules").join(name));
+    version_in(&folders.find(|folder| folder.join("package.json").is_file())?)
 }

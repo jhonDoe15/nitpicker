@@ -268,8 +268,10 @@ three numbers; a prerelease counts as the version it leads to, so `7.0.0-dev.3` 
 
 An ecosystem needs a lookup before a rule can use its entries. Three have one so far:
 
-- `npm`, for typed rules: `beside_declaration` and `behaviourBesideDeclaration` read the `package.json` beside the
-  declaration file the compiler resolved, which also finds hoisted and pnpm installs.
+- `npm`: for typed rules, `beside_declaration` and `behaviourBesideDeclaration` read the `package.json` beside the
+  declaration file the compiler resolved, which also finds hoisted and pnpm installs. For rules without types,
+  `installed_for` reads the `package.json` in the nearest `node_modules` above the file; a package that is not
+  installed is unknown.
 - `jdk`: the Java release a module compiles for, from the report of its build (`javaRelease`). A module without
   compiler settings in the report is unknown.
 - `pypi`: `behaviour_answer` in `languages/python/rules/library_versions/` asks the environment the rules run in for
@@ -554,20 +556,27 @@ extends, on the parameter, or for all handlers), it reports class-validator rule
 - at a parameter that holds a list of a class with rules, because the type of the items is lost in the compiled code;
 - at a parameter whose written type is gone in the compiled code: a type-only import, `Partial`, `Pick`, `Omit`,
   `Required`, `Readonly`, `A & B`, a union of classes, and `A | undefined` or `A | null` where the nearest
-  `tsconfig.json`, with what it extends, turns `strictNullChecks` on.
+  `tsconfig.json`, with what it extends, turns `strictNullChecks` on, and no `tsconfig.app.json` or
+  `tsconfig.build.json` on the way there says otherwise.
 
 It reports where no pipe stands at all: a websocket handler without `@UsePipes`, a handler without a pipe in an
 application that puts `ValidationPipe` on single handlers, the `NestFactory.create` or
 `NestFactory.createMicroservice` call of an application that names no pipe and imports nothing that may bring one, and
 each `connectMicroservice` call whose messages take over no pipe, or only one registered after it. A list is reported
-for `ParseArrayPipe` also where no pipe stands. Each finding carries `data.subject`, the place it is recognised by:
+for `ParseArrayPipe` also where no pipe stands.
+
+A websocket handler is reported only when the `@nestjs/websockets` installed for its file is below 12, from which the
+pipes of the application reach gateways (`nestjs/global-pipes-skip-gateways` in the table of library behaviours). No
+missing pipe is reported where a file of the application calls class-validator, which may be for whatever class a
+handler takes, nor anywhere when a file that may create an application cannot be parsed. A pipe registered after
+`connectMicroservice` is reported only when `useGlobalPipes` is written once. Each finding carries `data.subject`, the place it is recognised by:
 `Order.lines`, `OrdersController.create.0`, `application` or `messages`.
 
 ### Which application a handler belongs to (`engine/src/typescript/nest/`)
 
 The module graph is a fact of its own, so that other rules can use it. `applications` reads the calls that create an
 application or connect a microservice, and `modules::members` follows the root module through `imports` (also
-`forwardRef` and `X.forRoot()`, by the class `X`) to the classes named as `controllers` and `providers` and those they
+`forwardRef`, `X.forRoot()` and `{ module: X }`, by the class `X`) to the classes named as `controllers` and `providers` and those they
 extend. It does not read what a call adds while the application runs.
 
 An application serves when the file that creates it calls `listen` or `startAllMicroservices`, or exports `handler`.
@@ -575,7 +584,8 @@ The only application, or the only one that serves, has the settings and pipes of
 serving applications has those of the listed files it imports. An application takes the handlers that its modules name,
 because NestJS serves no other. If the only serving application's modules cannot be read, it takes every handler that no
 other creating call names. They cannot be read when the root module or a module of the project on the way is not found,
-a list of a module holds something computed, or a call on a class of the project builds a module. A module from a
+the settings of `@Module` or one of its lists hold something computed, or a call or an object builds a module of a
+class of the project. A module from a
 package, such as `ConfigModule.forRoot()`, says nothing about the project's handlers. A handler that no application
 names is judged by the settings of all pipes together and is never reported as without a pipe.
 

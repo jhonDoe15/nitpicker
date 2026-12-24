@@ -46,11 +46,14 @@ pub fn class_name(expression: &Expression) -> Option<String> {
     }
 }
 
-/// The class that a call such as `X.forRoot()` builds a module of.
+/// The class that a call such as `X.forRoot()`, or an object such as `{ module: X }`, builds a module of.
 fn built(expression: &Expression) -> Option<String> {
-    let Expression::CallExpression(call) = expression.get_inner_expression() else { return None };
-    match &call.callee {
-        Expression::StaticMemberExpression(member) => class_name(&member.object),
+    match expression.get_inner_expression() {
+        Expression::CallExpression(call) => match &call.callee {
+            Expression::StaticMemberExpression(member) => class_name(&member.object),
+            _ => None,
+        },
+        Expression::ObjectExpression(object) => property(object, "module").and_then(class_name),
         _ => None,
     }
 }
@@ -89,7 +92,7 @@ fn is_written(entry: &Expression) -> bool {
 fn module(object: &ObjectExpression, declared: &mut Declared) {
     let (imports, mut is_whole) = listed(object, "imports");
     for entry in imports {
-        declared.imports.extend(class_name(entry));
+        declared.imports.extend(class_name(entry).or_else(|| built(entry)));
         is_whole &= is_written(entry) || built(entry).is_some();
     }
     for key in ["controllers", "providers"] {
@@ -106,12 +109,13 @@ fn declared(class: &Class) -> Declared {
     let mut found = Declared { base, ..Declared::default() };
     for decorator in &class.decorators {
         let Expression::CallExpression(call) = &decorator.expression else { continue };
-        let Some(Expression::ObjectExpression(object)) = call.arguments.first().and_then(Argument::as_expression)
-        else {
+        if !matches!(&call.callee, Expression::Identifier(name) if name.name == "Module") {
             continue;
-        };
-        if matches!(&call.callee, Expression::Identifier(name) if name.name == "Module") {
-            module(object, &mut found);
+        }
+        match call.arguments.first().and_then(Argument::as_expression) {
+            Some(Expression::ObjectExpression(object)) => module(object, &mut found),
+            Some(_) => found.is_computed = true,
+            None => {}
         }
     }
     found

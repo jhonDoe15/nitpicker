@@ -5,10 +5,14 @@ use super::super::settings::{ForAll, Signs};
 use super::applications::Application;
 use super::fields::Fields;
 use super::{Findings, messages, say};
+use crate::behaviours::{self, Answer};
 use crate::typescript::nest::applications::Takes;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+
+/// The behaviour of NestJS by which the pipes of an application leave its websocket gateways alone.
+const GATEWAYS: &str = "nestjs/global-pipes-skip-gateways";
 
 /// What a parameter hands to validation.
 enum Given {
@@ -54,6 +58,8 @@ struct Judge<'c> {
     project: &'c Path,
     findings: Findings,
     calls: Calls,
+    /// A file that may create an application could not be read.
+    is_unclear: bool,
 }
 
 impl Judge<'_> {
@@ -136,8 +142,17 @@ impl Judge<'_> {
         parameter.taken.names.first().cloned()
     }
 
-    fn at_handler(&mut self, parameter: &Parameter, message: fn(&str) -> String) {
+    /// No pipe can be said to be missing: a file that creates the application was not read, or the project calls
+    /// class-validator itself, which may be for whatever class the handler takes.
+    fn may_be_checked(&self, application: &Application) -> bool {
+        self.is_unclear || application.signs.calls_validator
+    }
+
+    fn at_handler(&mut self, parameter: &Parameter, application: &Application, message: fn(&str) -> String) {
         let Some(name) = self.unchecked(parameter) else { return };
+        if self.may_be_checked(application) {
+            return;
+        }
         let (bound, path) = (parameter.bound, parameter.file.path.clone());
         say(&mut self.findings, path, bound.place, &bound.subject, message(&name));
     }
@@ -148,9 +163,10 @@ impl Judge<'_> {
             _ if parameter.has_pipe => self.checked(parameter, &application.signs),
             ForAll::Nest => self.checked(parameter, &application.signs),
             ForAll::Unknown => {}
-            ForAll::Nothing if puts_pipes => self.at_handler(parameter, messages::handler),
+            ForAll::Nothing if puts_pipes => self.at_handler(parameter, application, messages::handler),
             ForAll::Nothing => {
-                if self.unchecked(parameter).is_some() && application.signs.names_no_pipe() {
+                let is_missing = self.unchecked(parameter).is_some() && application.signs.names_no_pipe();
+                if is_missing && !self.may_be_checked(application) {
                     let at = (application.file.clone(), application.created.place);
                     self.calls.unpiped.entry(at).or_default().extend(parameter.taken.names.iter().cloned());
                 }
@@ -166,17 +182,18 @@ impl Judge<'_> {
         for (file, connection) in &application.connections {
             let at = (file.clone(), connection.place);
             let is_late = connection.takes == Takes::Earlier
+                && application.signs.registrations < 2
                 && !application.signs.provides_pipe
                 && application.signs.for_all(self.listed) == ForAll::Nest;
             match connection.takes {
                 Takes::Unknown => {}
                 Takes::None => {
-                    if self.unchecked(parameter).is_some() {
+                    if self.unchecked(parameter).is_some() && !self.may_be_checked(application) {
                         self.calls.connected.entry(at).or_default().extend(parameter.taken.names.iter().cloned());
                     }
                 }
                 _ if is_late => {
-                    if self.unchecked(parameter).is_some() {
+                    if self.unchecked(parameter).is_some() && !self.may_be_checked(application) {
                         self.calls.late.entry(at).or_default().extend(parameter.taken.names.iter().cloned());
                     }
                 }
@@ -188,7 +205,10 @@ impl Judge<'_> {
     fn judge(&mut self, parameter: &Parameter, application: &Application, puts_pipes: bool) {
         match parameter.bound.transport {
             Transport::Socket if parameter.has_pipe => self.checked(parameter, &application.signs),
-            Transport::Socket => self.at_handler(parameter, messages::gateway),
+            Transport::Socket if behaviours::installed_for(GATEWAYS, &parameter.file.path) == Answer::Holds => {
+                self.at_handler(parameter, application, messages::gateway);
+            }
+            Transport::Socket => {}
             Transport::Request if application.created.is_microservice => {
                 if parameter.has_pipe {
                     self.checked(parameter, &application.signs);
@@ -235,7 +255,14 @@ pub fn findings(
     project: &Path,
 ) -> Findings {
     let fields = Fields { lookup, by_hand: &all.by_hand };
-    let mut judge = Judge { fields, listed, project, findings: Findings::new(), calls: Calls::default() };
+    let mut judge = Judge {
+        fields,
+        listed,
+        project,
+        findings: Findings::new(),
+        calls: Calls::default(),
+        is_unclear: all.has_unread_calls,
+    };
     let piping: Vec<bool> = applications.iter().map(|application| puts_pipes(lookup, application)).collect();
     for file in &lookup.bound {
         for bound in &file.bound {

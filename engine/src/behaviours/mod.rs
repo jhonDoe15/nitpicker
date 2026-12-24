@@ -28,9 +28,20 @@ struct Behaviour {
 static BEHAVIOURS: LazyLock<HashMap<String, Behaviour>> =
     LazyLock::new(|| serde_json::from_str(include_str!("../../../shared/library-behaviours/behaviours.json")).expect("behaviours.json is valid"));
 
-/// The answer for the npm package installed beside this declaration file.
-pub fn beside_declaration(id: &str, declaration_file: &str) -> Answer {
+fn npm_package(id: &str) -> &'static Behaviour {
     let behaviour = BEHAVIOURS.get(id).unwrap_or_else(|| panic!("{id} is not in behaviours.json"));
     assert_eq!(behaviour.ecosystem, "npm", "{id} is not about an npm package");
+    behaviour
+}
+
+/// The answer for the npm package installed beside this declaration file.
+pub fn beside_declaration(id: &str, declaration_file: &str) -> Answer {
+    let behaviour = npm_package(id);
     range::answer(&behaviour.versions, npm::package_version(declaration_file, &behaviour.library).as_deref())
+}
+
+/// The answer for the npm package installed for this file of the project, for a rule without types.
+pub fn installed_for(id: &str, file: &std::path::Path) -> Answer {
+    let behaviour = npm_package(id);
+    range::answer(&behaviour.versions, npm::installed_version(file, &behaviour.library).as_deref())
 }

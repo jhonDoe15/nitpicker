@@ -40,7 +40,7 @@ patterns! {
     HANDED = concat!(
         r"@\w+\(\s*new\s+ParseArrayPipe\s*\(\s*\{\s*items\s*:\s*\w+|",
         r"(@?)\b([\w.]+)\s*\(\s*([A-Z]\w*)\s*[,)]|",
-        r"\b(?:items|metatype|expectedType)\s*:\s*([A-Z]\w*)\s*[,})]",
+        r"\b(?:items|metatype|expectedType)\s*:\s*([A-Z]\w*)\s*(?:[,)]|\}\s*(?:[),;\]}]|as\b|satisfies\b))",
     );
 }
 /// Calls that take a class without checking anything against it.
@@ -68,6 +68,12 @@ pub struct Signs {
     pub keeps_exposed: bool,
     /// The settings of a pipe come from a package, or are read when the application starts.
     pub has_unknown_options: bool,
+    /// A file asks class-validator itself to check something.
+    pub calls_validator: bool,
+    /// How often `useGlobalPipes` is written.
+    pub registrations: usize,
+    /// A file that may create an application could not be read.
+    pub has_unread_calls: bool,
     /// The names of classes that are, or may be, checked by a call.
     pub by_hand: HashSet<String>,
     /// What the files that put the application together import, which may set up validation.
@@ -167,6 +173,9 @@ impl Signs {
             registers_for_all: FOR_ALL.is_match(text),
             provides_pipe: text.contains("APP_PIPE"),
             has_other_check: calls || OTHER_CHECK.is_match(text),
+            calls_validator: calls,
+            registrations: text.matches("useGlobalPipes").count(),
+            has_unread_calls: false,
             implicit_conversion: set(&IMPLICIT, text),
             is_strict: (calls && text.contains("PipeTransform")) || set(&STRICT, text),
             strips_unruled: set(&STRIPS, text),
@@ -184,6 +193,9 @@ impl Signs {
         self.registers_for_all |= other.registers_for_all;
         self.provides_pipe |= other.provides_pipe;
         self.has_other_check |= other.has_other_check;
+        self.calls_validator |= other.calls_validator;
+        self.registrations += other.registrations;
+        self.has_unread_calls |= other.has_unread_calls;
         self.implicit_conversion |= other.implicit_conversion;
         self.is_strict |= other.is_strict;
         self.strips_unruled |= other.strips_unruled;
