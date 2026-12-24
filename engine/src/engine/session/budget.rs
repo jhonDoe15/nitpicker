@@ -43,14 +43,15 @@ impl Budget {
 
     /// Drops class path entries no unit named in `named` needs until the next unit (`head`) would fit, or, with
     /// nothing running, until the resident memory is inside the budget. Returns the entries and bytes dropped.
-    pub fn relieve(&self, kinds: Kinds, head: Option<(usize, &Estimate)>, running: &[Running], named: &HashSet<PathBuf>) -> (usize, u64) {
+    pub fn relieve(&self, kinds: Kinds, head: Option<(usize, &Estimate)>, running: &[Running], named: impl FnOnce() -> HashSet<PathBuf>) -> (usize, u64) {
         let wanted = in_use(running) + head.map_or(0, |(kind, estimate)| self.footprint(kind, estimate));
         if wanted <= self.limit {
             return (0, 0);
         }
         let free = wanted - self.limit;
+        let named = named();
         let dropped = kinds.iter().fold((0, 0), |(entries, bytes), units| {
-            let (more, freed) = units.evict(named, free.saturating_sub(bytes));
+            let (more, freed) = units.evict(&named, free.saturating_sub(bytes));
             (entries + more, bytes + freed)
         });
         if dropped.0 > 0 {

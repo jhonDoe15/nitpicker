@@ -69,21 +69,22 @@ pub fn run(rest: &[String], kinds: Kinds) {
     let (mut waiting, mut running): (Vec<Waiting>, Vec<Running>) = (Vec::new(), Vec::new());
     let (started, mut quiet_since, mut served) = (Instant::now(), Instant::now(), 0usize);
     let mut settled: HashSet<String> = HashSet::new();
+    let suffixes: Vec<&str> = kinds.iter().map(|units| units.suffix()).collect();
     loop {
         let finishing = open.finishing();
-        for (kind, units) in kinds.iter().enumerate() {
-            for (id, request) in open.take(units.suffix()) {
-                let estimate = stop::family(|| units.estimate(&request)).unwrap_or_default();
-                if let Some(key) = &estimate.provides {
-                    settled.remove(key);
-                }
-                waiting.push(Waiting { kind, id, request, estimate, arrived: Instant::now() });
-                quiet_since = Instant::now();
+        for (kind, id, request) in open.take(&suffixes) {
+            let estimate = stop::family(|| kinds[kind].estimate(&request)).unwrap_or_default();
+            if let Some(key) = &estimate.provides {
+                settled.remove(key);
             }
+            waiting.push(Waiting { kind, id, request, estimate, arrived: Instant::now() });
+            quiet_since = Instant::now();
         }
-        let rss = budget::resident();
-        for unit in &mut running {
-            unit.peak_rss = unit.peak_rss.max(rss);
+        if !running.is_empty() {
+            let rss = budget::resident();
+            for unit in &mut running {
+                unit.peak_rss = unit.peak_rss.max(rss);
+            }
         }
         let mut ended = false;
         while let Ok((request, result)) = finished.try_recv() {
@@ -96,10 +97,10 @@ pub fn run(rest: &[String], kinds: Kinds) {
             served += 1;
             ended = true;
         }
-        if ended || (running.is_empty() && !waiting.is_empty()) {
-            let named = named(&waiting, &running);
-            let head = waiting.iter().find(|unit| order::ready(unit, &settled));
-            stats.evicted(budget.relieve(kinds, head.map(|unit| (unit.kind, &unit.estimate)), &running, &named));
+        let head = waiting.iter().find(|unit| order::ready(unit, &settled));
+        if ended || (running.is_empty() && head.is_some()) {
+            let head = head.map(|unit| (unit.kind, &unit.estimate));
+            stats.evicted(budget.relieve(kinds, head, &running, || named(&waiting, &running)));
         }
         while let Some(at) = waiting.iter().position(|unit| order::ready(unit, &settled)) {
             let Some(footprint) = budget.admit(waiting[at].kind, &waiting[at].estimate, &running) else { break };
@@ -149,7 +150,7 @@ pub fn run(rest: &[String], kinds: Kinds) {
     }
     let failed = open.finishing() && !finished_well(kinds, &open.plan());
     open.close();
-    for (id, request) in kinds.iter().flat_map(|units| open.take(units.suffix())) {
+    for (_, id, request) in open.take(&suffixes) {
         open.answer(&id, &request, &Err::<(), _>(stop::Stop { status: args::USAGE, line: "the session ended".into() }));
     }
     stats.session(served, started.elapsed());
