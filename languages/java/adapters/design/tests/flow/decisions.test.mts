@@ -316,27 +316,30 @@ describe('design facts: what counts as state a condition decides on', () => {
     ]);
   });
 
+  const held = ref('passes/Ctx.java', 'Ctx');
+
   it.each([
-    ['asks', ['index', 'clock'], undefined],
-    ['asksOwn', ['index', 'clock'], undefined],
-    ['replaced', ['next', 'ready'], ['next']],
+    ['asks', 7, ['index', 'clock'], undefined],
+    ['asksOwn', 11, ['index', 'clock'], undefined],
+    ['replaced', 15, ['next', 'ready'], ['next']],
     [
       'values',
+      19,
       ['price', 'fee', 'weight', 'address', 'mode', 'name', 'tags'],
       ['price', 'fee', 'weight', 'address', 'mode', 'name', 'tags'],
     ],
-    ['missing', ['index', 'clock'], ['index', 'clock']],
-    ['inspects', ['index', 'clock'], ['index', 'clock']],
-  ])('leaves out the final objects that %s only asks questions', (member, fields, decided) => {
+    ['missing', 29, ['index', 'clock'], ['index', 'clock']],
+    ['inspects', 33, ['index', 'clock'], ['index', 'clock']],
+  ])('leaves out the final objects that %s only asks', (member, line, fields, decided) => {
     const found = collaborators.find(({ id }) => id === ref('passes/Pass.java', `Pass.${member}`));
 
-    expect(found?.['reads']).toMatchObject([{ fields, ...(decided && { decided }) }]);
-    expect(JSON.stringify(found?.['reads']).includes('decided')).toBe(decided !== undefined);
+    expect(found?.['reads']).toEqual([{ type: held, fields, line, ...(decided && { decided }) }]);
   });
 
   it('keeps an object that one condition asks and another compares', () => {
     const both = collaborators.find(({ id }) => id === ref('passes/Pass.java', 'Pass.both'));
+    const read = { type: held, fields: ['index'], decided: ['index'], line: 37 };
 
-    expect(both?.['reads']).toMatchObject([{ decided: ['index'] }, { decided: ['index'] }]);
+    expect(both?.['reads']).toEqual([read, read]);
   });
 });

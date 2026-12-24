@@ -277,7 +277,9 @@ export class Ctx {
 `,
   'src/pass.ts': `
 import type { Ctx, Index } from './model';
-export function asks(ctx: Ctx) { if (ctx.index.knows('a') && (ctx.clock).isPast(1)) return ctx.spare!.knows('b') ? 1 : 2; }
+export function asks(ctx: Ctx) {
+  if (ctx.index.knows('a') && (ctx.clock).isPast(1)) return ctx.spare!.knows('b') ? 1 : 2;
+}
 export function replaced(ctx: Ctx) { if (ctx.next.knows('a')) return 1; }
 export function values(ctx: Ctx) {
   if (ctx.price.isZero() || ctx.fee.isWaived()) return 1;
@@ -288,6 +290,12 @@ export function compared(ctx: Ctx, index: Index) {
   if (ctx['clock'].isPast(1)) return 2;
 }
 export function inspected(ctx: Ctx) { if (ctx.index.size > 1 || ctx.index.knows('a')) return 1; }
+export function unknown(ctx: Ctx) { if (ctx.size.isFinite()) return 1; }
+`,
+  'src/plain.js': `
+export class Kept { constructor() { this.index = new Map(); } ready() { return this.index.has('a'); } }
+/** @param {Kept} kept */
+export function scripted(kept) { if (kept.index.has('a')) return 1; }
 `,
 };
 
@@ -299,16 +307,21 @@ describe('the objects a holder keeps for good', () => {
   });
 
   it.each([
-    ['asks', ['index', 'clock', 'spare'], undefined],
-    ['replaced', ['next'], ['next']],
-    ['values', ['price', 'fee', 'name', 'tags'], ['price', 'fee', 'name', 'tags']],
-    ['compared', ['index', 'spare', 'clock'], ['index', 'spare', 'clock']],
-    ['inspected', ['index'], ['index']],
-  ])('decides nothing in %s by asking them a question', (name, fields, decided) => {
-    const { reads } = byId(project.callables, `src/pass.ts#${name}`);
+    ['asks', ['index', 'clock', 'spare'], 4, undefined],
+    ['replaced', ['next'], 6, ['next']],
+    ['values', ['price', 'fee', 'name', 'tags'], 8, ['price', 'fee', 'name', 'tags']],
+    ['compared', ['index', 'spare', 'clock'], 12, ['index', 'spare', 'clock']],
+    ['inspected', ['index'], 15, ['index']],
+    ['unknown', ['size'], 16, ['size']],
+  ])('decides nothing in %s by asking them a question', (name, fields, line, decided) => {
+    expect(byId(project.callables, `src/pass.ts#${name}`).reads).toEqual([
+      { type: 'src/model.ts#Ctx', fields, line, ...(decided && { decided }) },
+    ]);
+  });
 
-    expect(reads).toEqual([
-      { type: 'src/model.ts#Ctx', fields, line: expect.any(Number), ...(decided && { decided }) },
+  it('still decides on a field that a script cannot mark as read-only', () => {
+    expect(byId(project.callables, 'src/plain.js#scripted').reads).toEqual([
+      { type: 'src/plain.js#Kept', fields: ['index'], line: 4, decided: ['index'] },
     ]);
   });
 });

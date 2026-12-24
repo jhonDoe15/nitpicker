@@ -49,18 +49,18 @@ function calls(file: string, name: string) {
 
 describe('the objects a holder keeps for good in the recorded facts', () => {
   it.each([
-    ['asks', ['index', 'clock', 'name'], ['name']],
-    ['asksOwn@Ctx', ['index', 'clock', 'name'], ['name']],
-    ['replaced', ['next', 'index'], ['next']],
-    ['values', ['price', 'fee', 'address', 'name'], ['price', 'fee', 'address', 'name']],
-    ['compared', ['index', 'clock', 'spare'], ['index', 'clock', 'spare']],
-    ['inspected', ['index'], ['index']],
-    ['asserted', ['spare', 'name'], ['name']],
-    ['computed', ['current', 'late', 'cents'], ['current', 'late', 'cents']],
-  ])('decides nothing in %s by asking them a question', (name, fields, decided) => {
+    ['asks', 44, ['index', 'clock', 'name'], ['name']],
+    ['asksOwn@Ctx', 46, ['index', 'clock', 'name'], ['name']],
+    ['replaced', 48, ['next', 'index'], ['next']],
+    ['values', 51, ['price', 'fee', 'address', 'name'], ['price', 'fee', 'address', 'name']],
+    ['compared', 54, ['index', 'clock', 'spare'], ['index', 'clock', 'spare']],
+    ['inspected', 56, ['index'], ['index']],
+    ['asserted', 58, ['spare', 'name'], ['name']],
+    ['computed', 60, ['current', 'late', 'cents'], ['current', 'late', 'cents']],
+  ])('decides nothing in %s by asking them a question', (name, line, fields, decided) => {
     const found = RECORDED.callables.find(({ id }) => id === `src/passes/Passes.kt#${name}`);
 
-    expect(found?.reads).toMatchObject([{ fields, decided }]);
+    expect(found?.reads).toEqual([{ type: 'src/passes/Passes.kt#Ctx', fields, decided, line }]);
   });
 });
 

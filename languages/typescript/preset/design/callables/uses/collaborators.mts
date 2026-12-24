@@ -31,7 +31,7 @@ function isReadonly(declaration: Node): boolean {
 }
 
 export function isAskedCollaborator(scope: Scope, access: Node): boolean {
-  if (!ts.isPropertyAccessExpression(access) || !asksObject(access)) {
+  if (!(ts.isPropertyAccessExpression(access) && asksObject(access))) {
     return false;
   }
   const declaration = scope.checker.getSymbolAtLocation(access.name)?.valueDeclaration;
