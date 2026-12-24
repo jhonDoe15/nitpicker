@@ -35,6 +35,29 @@ function namesIn(tree: ShapeNode): string[] {
   ].toSorted((left, right) => left.localeCompare(right));
 }
 
+function pairOf(head: string, other: string): string {
+  const body = (end: string): string =>
+    `{\n  val total = first + second.size\n  val doubled = total * 2\n  log("start", doubled)\n` +
+    `  store(second)\n  log("${end}", total)\n  audit(doubled, total)\n}\n`;
+  return `fun one(${head}) ${body('end')}\nfun two(${other}) ${body('done')}`;
+}
+
+describe('Kotlin parameter modifiers', () => {
+  const plain = 'second: Int, first: Int';
+
+  it('finds no copy where only one function takes a vararg', () => {
+    const units = unitsOf(pairOf(`vararg ${plain}`, plain), 'A.kt');
+
+    expect(findNearDuplicates(units)).toEqual([]);
+  });
+
+  it('finds the copy where both do', () => {
+    const units = unitsOf(pairOf(`vararg ${plain}`, `vararg ${plain}`), 'A.kt');
+
+    expect(findNearDuplicates(units)).toHaveLength(1);
+  });
+});
+
 describe('Kotlin trees for near-duplicate detection', () => {
   it('reports a copied function calling a different helper as parameterizable', () => {
     const finding = findingFor('sumWeights');
