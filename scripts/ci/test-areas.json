@@ -276,6 +276,12 @@
       "reason": "Loads the import entry of an installed sinon package's manifest."
     },
     {
+      "file": "languages/typescript/adapters/test-runners/mocha/restore-sinon.test.mts",
+      "kind": "package",
+      "calls": ["import(path.join(root, 'node_modules/sinon/esm.mjs'))"],
+      "reason": "Imports the sinon stand-in the test writes into its temporary project."
+    },
+    {
       "file": "languages/typescript/adapters/typecheck/native-diagnostics.mts",
       "kind": "package",
       "calls": ["import(pathToFileURL(apiPath).href)"],
