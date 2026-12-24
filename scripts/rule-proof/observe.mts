@@ -84,7 +84,7 @@ function reportFindings(found: Checkout, report: unknown, rules: readonly string
       column: numberOr(fieldOf(row, 'column'), 0),
       message: textOf(fieldOf(row, 'message')),
     }))
-    .filter((finding) => !finding.rule.startsWith('_'));
+    .filter((finding) => !finding.rule.startsWith('_') || rules.includes(finding.rule));
 }
 
 function withCall<Result>(
