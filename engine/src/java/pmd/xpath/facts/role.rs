@@ -4,6 +4,7 @@ use super::super::eval::Machine;
 use crate::java::context::{lifecycle, role};
 use crate::java::effects::kinds::table;
 use crate::java::pmd::tree::ROOT;
+use crate::java::types::identity::{compares_identity, fully_known};
 use crate::java::types::model::flag;
 
 const BUILDS: &[&str] = &["builder", "newBuilder", "mutate"];
@@ -67,6 +68,14 @@ impl<'a, 't> Machine<'a, 't> {
             return true;
         }
         self.class_name(self.node_type(node)).is_some_and(|name| self.resolver.index.extended_in_sources(&name))
+    }
+
+    /// `nitpicker:comparesIdentity()`: the expression's class has no `equals` of its own, so `==` and `equals` agree.
+    pub fn compares_identity(&self, node: u32) -> bool {
+        self.class_name(self.node_type(node)).is_some_and(|name| {
+            let index = self.resolver.index;
+            fully_known(index, &name) && compares_identity(index, &name)
+        })
     }
 
     /// `nitpicker:callKind()`: what the effects kind table says about a call of a JDK or class path type:
