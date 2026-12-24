@@ -266,9 +266,17 @@ A rule asks for the version one file uses, because a monorepo can hold several, 
 three numbers; a prerelease counts as the version it leads to, so `7.0.0-dev.3` behaves like 7.0.0. Anything else
 (no version, `6.1`, `^6.1.0`) is `unknown`. `fixtures/range-cases.json` holds the cases both sides are tested with.
 
-Only npm packages of typed rules have a lookup so far: `beside_declaration` and `behaviourBesideDeclaration` read
-the `package.json` beside the declaration file the compiler resolved, which also finds hoisted and pnpm installs.
-Every other ecosystem needs its lookup before a rule can use an entry.
+An ecosystem needs a lookup before a rule can use its entries. Three have one so far:
+
+- `npm`, for typed rules: `beside_declaration` and `behaviourBesideDeclaration` read the `package.json` beside the
+  declaration file the compiler resolved, which also finds hoisted and pnpm installs.
+- `jdk`: the Java release a module compiles for, from the report of its build (`javaRelease`). A module without
+  compiler settings in the report is unknown.
+- `pypi`: `behaviour_answer` in `languages/python/rules/library_versions/` asks the environment the rules run in for
+  the installed version. When the library is not installed there, the lock file answers, then the declared range:
+  `python-behaviours.mts` compares it with the table before the rules start. A pin in
+  `requirements.txt` counts as a lock, several declared ranges are taken together, and a range that is only partly
+  inside the table's range, or locks that disagree, are unknown.
 
 A setting that changes the behaviour does not go in the table. The rule reads it itself, and it wins over the
 version; a setting that cannot be read is `unknown`. A behaviour that is the same in every version needs no entry.

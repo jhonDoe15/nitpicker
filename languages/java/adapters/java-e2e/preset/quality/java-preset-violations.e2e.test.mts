@@ -19,7 +19,6 @@ describe.skipIf(!enabled)('Java preset end to end', () => {
 
     expect(result.failed).toBe(true);
     expect(summarize(result.newEnforceable)).toEqual([
-      'errorprone DefaultCharset Bad.java',
       'errorprone EmptyCatch Bad.java',
       'google-java-format format Bad.java',
       'pit mutant-nocoverage Bad.java', // Bad.decode has no test
