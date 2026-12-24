@@ -1,4 +1,5 @@
 pub(in crate::typescript) mod exports;
+mod patterns;
 mod settle;
 
 use super::Request;
@@ -7,6 +8,9 @@ use crate::context::calls::{Call, Facts, LibraryCall};
 use crate::typescript::context::module::Export;
 use exports::{Project, Target, package_of};
 use std::collections::{HashMap, HashSet};
+
+/// Members of every function that call it or hand it on.
+const BORROWED: [&str; 3] = ["bind", "call", "apply"];
 
 struct Verdicts {
     reasons: HashMap<(usize, usize), &'static str>,
@@ -36,6 +40,13 @@ fn import(
         imported = None;
     }
     for (member, used) in &found.uses {
+        if let (Target::Project(targets), Some(name), Some(member)) = (&target, imported, member)
+            && BORROWED.contains(&member.as_str())
+            && let Some(function) = targets.iter().find_map(|at| project.function(*at, name))
+        {
+            verdicts.refuse(function, "used as a value");
+            continue;
+        }
         let name = match imported {
             Some(imported) => member.is_none().then(|| imported.clone()),
             None => member.clone(),

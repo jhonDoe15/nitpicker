@@ -1,3 +1,4 @@
+mod callers;
 pub(in crate::typescript) mod link;
 mod scan;
 mod sites;
@@ -19,6 +20,8 @@ pub struct Request<'r> {
     pub packages: Vec<Package>,
     pub tests: Vec<String>,
     pub entries: Vec<String>,
+    /// Files that may call the functions and are only searched for their names.
+    pub callers: Vec<String>,
 }
 
 type Read = Result<scan::Scanned, (Value, String, String)>;
@@ -65,5 +68,6 @@ pub fn facts(request: &Request) -> (Facts, Vec<Value>) {
             }
         }
     }
+    lost.extend(request.callers.par_iter().filter_map(|file| callers::searched(request.project, file)).collect::<Vec<_>>());
     (link::facts(request, scanned, &lost), hand_backs)
 }

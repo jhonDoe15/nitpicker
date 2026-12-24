@@ -206,6 +206,7 @@ describe('call facts of a workspace', () => {
         layout,
         frameworks: undefined,
         environment: process.env,
+        importers: [],
       },
     );
 

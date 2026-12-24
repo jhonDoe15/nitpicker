@@ -3,9 +3,11 @@ use super::{Found, Import};
 use crate::context::calls::Call;
 use crate::typescript::calls::sites::Site;
 use oxc_ast::AstKind;
-use oxc_ast::ast::{BindingPattern, Expression};
+use oxc_ast::ast::{BinaryOperator, BindingPattern, Expression};
 use oxc_semantic::{NodeId, SymbolId};
 use oxc_span::GetSpan;
+
+const ANY: &str = "*";
 
 fn built(site: &Site, node: NodeId, into: &mut Vec<(String, Call)>) {
     let (_, parent) = site.up(node);
@@ -79,7 +81,22 @@ fn written(site: &Site, value: &Expression) -> Option<String> {
         Expression::TemplateLiteral(text) if text.expressions.is_empty() => {
             Some(site.file.slice(text.span.start + 1, text.span.end - 1).to_string())
         }
-        _ => None,
+        other => Some(pattern(other)).filter(|found| !found.starts_with(ANY)),
+    }
+}
+
+/// The path an expression builds, with `*` for the parts only known at run time.
+fn pattern(value: &Expression) -> String {
+    match value.get_inner_expression() {
+        Expression::StringLiteral(text) => text.value.as_str().unwrap_or(ANY).to_string(),
+        Expression::TemplateLiteral(text) => {
+            let parts: Vec<&str> = text.quasis.iter().map(|part| part.value.raw.as_str()).collect();
+            parts.join(ANY)
+        }
+        Expression::BinaryExpression(joined) if joined.operator == BinaryOperator::Addition => {
+            pattern(&joined.left) + &pattern(&joined.right)
+        }
+        _ => ANY.to_string(),
     }
 }
 

@@ -10,6 +10,7 @@ export type CallFactsRequest = EngineFactsRequest & {
   readonly tests: readonly string[];
   readonly entries: readonly string[];
   readonly packages: readonly object[];
+  readonly callers: readonly string[];
 };
 
 export type CallRows = {
@@ -20,7 +21,7 @@ export type CallRows = {
 };
 
 export function callRows(
-  { tests, entries, packages, ...request }: CallFactsRequest,
+  { tests, entries, packages, callers, ...request }: CallFactsRequest,
   hooks: EngineHooks = {},
 ): CallRows {
   if (request.files.length === 0) {
@@ -32,6 +33,7 @@ export function callRows(
     for (const [flag, text] of [
       ['--tests', tests.join('\n')],
       ['--entries', entries.join('\n')],
+      ['--callers', callers.join('\n')],
       ['--packages', JSON.stringify(packages)],
     ] as const) {
       const listed = path.join(work, flag.slice(2));

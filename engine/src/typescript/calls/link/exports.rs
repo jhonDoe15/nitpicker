@@ -201,21 +201,4 @@ impl<'p> Project<'p> {
         self.shown(file, &mut HashSet::new(), &mut into);
         into
     }
-
-    pub fn under(&self, from: usize, pattern: &str) -> Vec<usize> {
-        let prefix = pattern.split('*').next().unwrap_or_default();
-        let folder = Path::new(&self.files[from].file).parent().unwrap_or(Path::new(""));
-        let mut parts: Vec<&str> = folder.to_str().unwrap_or_default().split('/').filter(|p| !p.is_empty()).collect();
-        for part in prefix.split('/') {
-            match part {
-                "." | "" => {}
-                ".." => {
-                    parts.pop();
-                }
-                other => parts.push(other),
-            }
-        }
-        let start = parts.join("/");
-        (0..self.files.len()).filter(|at| self.files[*at].file.starts_with(&start)).collect()
-    }
 }

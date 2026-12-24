@@ -15,8 +15,10 @@ type Request = {
   readonly layout: DesignLayout;
   readonly frameworks: Frameworks | undefined;
   readonly environment: NodeJS.ProcessEnv;
+  readonly importers: readonly string[];
 };
 
+const PAGE = /\.html?$/u;
 const SOURCE = /(?<!\.d)\.(?:[cm]?[jt]s|[jt]sx|vue|svelte|astro|mdx)$/u;
 const LIBRARY_FIELDS = ['exports', 'types', 'typings', 'module', 'main'];
 
@@ -46,10 +48,9 @@ function reportable(list: readonly unknown[], { judged, published }: RowFilter):
 }
 
 export function withCallFacts(facts: DesignFacts, request: Request): DesignFacts {
-  const { projectRoot, layout, frameworks, environment } = request;
-  const files = projectFilePaths(projectRoot, { skipDirectory: isPackageReportFolder }).filter(
-    (file) => SOURCE.test(file),
-  );
+  const { projectRoot, layout, frameworks, environment, importers } = request;
+  const all = projectFilePaths(projectRoot, { skipDirectory: isPackageReportFolder });
+  const files = all.filter((file) => SOURCE.test(file));
   const called = [...(layout.entryPoints ?? []), ...(frameworks?.defaultExports ?? [])].map(
     (glob) => globMatcher(glob),
   );
@@ -62,6 +63,7 @@ export function withCallFacts(facts: DesignFacts, request: Request): DesignFacts
     tests: files.filter((file) => layout.isTestPath(file) || layout.isTestFile(file)),
     entries: files.filter((file) => called.some((matcher) => matcher.test(file))),
     packages: modelPackages(files, request),
+    callers: [...all.filter((file) => PAGE.test(file)), ...importers],
   });
   const filter = { judged, published };
   return {
