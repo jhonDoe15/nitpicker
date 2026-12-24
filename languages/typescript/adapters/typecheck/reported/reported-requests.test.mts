@@ -87,7 +87,9 @@ describe('the type check diagnostics requests', () => {
       },
     };
     const wanted = { files: ['/p/a.ts'], emitsDeclarations: false, asksGlobals: false };
-    const answers = await Promise.all(checkedRequests(older, wanted).map(async (request) => request()));
+    const answers = await Promise.all(
+      checkedRequests(older, wanted).map(async (request) => request()),
+    );
 
     expect(answers).toEqual([[], [], [found]]);
     expect(asked.filter((entry) => Array.isArray(entry) && entry[0] === 'semantic')).toEqual([
