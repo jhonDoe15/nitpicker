@@ -3,7 +3,7 @@ import { identifierName, memberRoot, nameOf } from '../../typed/node-views.mts';
 import { calleeName, isFunction, literalValue } from '../../typed/syntax-views.mts';
 import { chainArguments, type Call } from '../builders/chain-execution.mts';
 import { pageOffsets, pageSizes, resultTarget } from './page-reads.mts';
-import { isArithmeticSelfUpdate, isCounterStep } from '../paging-calls.mts';
+import { isArithmeticSelfUpdate, isCounterStep, namesIn } from '../paging-calls.mts';
 import { patternNames, referencedNames } from '../repeats/loop-names.mts';
 import {
   descendants,
@@ -76,6 +76,11 @@ function isPageOffset(offset: TSESTree.Node, pass: Pass): boolean {
   return factors.some((factor) => isPageNumber(factor, counters));
 }
 
+function measuredRoot(length: TSESTree.Node): TSESTree.Node {
+  const root = memberRoot(length);
+  return root.type === AST_NODE_TYPES.LogicalExpression ? memberRoot(root.left) : root;
+}
+
 function measures(
   value: TSESTree.Node,
   names: ReadonlySet<string>,
@@ -85,11 +90,24 @@ function measures(
     (node) =>
       node.type === AST_NODE_TYPES.MemberExpression &&
       calleeName(node) === 'length' &&
-      names.has(nameOf(memberRoot(node)) ?? ''),
+      names.has(nameOf(measuredRoot(node)) ?? ''),
   );
 }
 
-function sizeEndsLoop(names: ReadonlySet<string>, { loop, nodes, visitorKeys }: Pass): boolean {
+function withParts(page: readonly string[], { nodes, visitorKeys }: Pass): ReadonlySet<string> {
+  const parts = nodes
+    .filter((node) => node.type === AST_NODE_TYPES.VariableDeclarator)
+    .filter(({ init }) => {
+      const read = init === null ? new Set<string>() : namesIn(init, visitorKeys);
+      return page.some((name) => read.has(name));
+    })
+    .flatMap(({ id }) => patternNames(id));
+  return new Set([...page, ...parts]);
+}
+
+function sizeEndsLoop(page: readonly string[], pass: Pass): boolean {
+  const { loop, nodes, visitorKeys } = pass;
+  const names = withParts(page, pass);
   const sizes = nodes
     .filter((node) => node.type === AST_NODE_TYPES.VariableDeclarator)
     .filter(({ init }) => init !== null && measures(init, names, visitorKeys))
@@ -137,6 +155,6 @@ export function numberedPageNames(
     !single &&
     !picksByNumber(call, pass) &&
     offsets.some((offset) => isPageOffset(offset, pass)) &&
-    sizeEndsLoop(new Set(names), pass);
+    sizeEndsLoop(names, pass);
   return walks ? names : [];
 }

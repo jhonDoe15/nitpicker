@@ -3,8 +3,14 @@
 use super::bounded::page_reads::page_offsets;
 use super::names::{descendants, is_function, name_of, pass_roots};
 use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::writes::retry_loops::exits_loop;
+use regex::Regex;
 use std::collections::{HashMap, HashSet};
+use std::sync::LazyLock;
 
+static CURSOR: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("(?i)cursor|token|^(?:after|before|since)$|^next(?:page|link|url|key|id|offset)?$").unwrap()
+});
 const ARITHMETIC_OPERATORS: [&str; 6] = ["+", "-", "*", "/", "%", "**"];
 
 fn operator(node: Node) -> String {
@@ -140,11 +146,35 @@ fn loop_assignments(nodes: &[Node]) -> HashMap<String, bool> {
     varying
 }
 
+fn arguments_of(call: Node) -> Vec<Node> {
+    if call.is("CallExpression") { call.nodes("arguments") } else { Vec::new() }
+}
+
+/// `followsCursor`: a call that takes the cursor its last result gave, in a loop that ends when there is none.
+fn follows_cursor(call: Node, lp: Node, nodes: &[Node]) -> bool {
+    let arguments = arguments_of(call);
+    let mut taken = arguments.iter().flat_map(|argument| descendants(*argument, is_function));
+    let takes_one_item = taken.any(|node| node.is("MemberExpression") && node.flag("computed"));
+    if takes_one_item || !lp.node("body").is_some_and(exits_loop) {
+        return false;
+    }
+    let inputs: HashSet<String> = arguments.into_iter().flat_map(names_in).collect();
+    let results = result_names(call, nodes);
+    nodes.iter().filter(|node| is_identifier_assignment(**node) && operator(**node) == "=").any(|node| {
+        let (Some(name), Some(right)) = (left_name(*node), node.node("right")) else { return false };
+        let mut names = results.clone();
+        names.remove(&name);
+        let read = descendants(right, is_function).into_iter().filter_map(|each| name_of(Some(each)));
+        inputs.contains(&name)
+            && derives_from(right, call, &names)
+            && std::iter::once(name).chain(read).any(|each| CURSOR.is_match(&each))
+    })
+}
+
 /// `isPagingCall`; `lp` is the loop of the enclosing site (`None` for an iteration callback).
 pub fn is_paging_call(call: Node, lp: Option<Node>) -> bool {
     let Some(lp) = lp.filter(|lp| !(lp.is("ForOfStatement") || lp.is("ForInStatement"))) else { return false };
-    let arguments = if call.is("CallExpression") { call.nodes("arguments") } else { Vec::new() };
-    let inputs: Vec<String> = arguments.into_iter().flat_map(names_in).collect();
+    let inputs: Vec<String> = arguments_of(call).into_iter().flat_map(names_in).collect();
     let stepped = stepped_names(lp);
     let polling = lp.node("test").is_some_and(|test| test.contains(call));
     let offsets: Vec<String> = page_offsets(call).into_iter().flat_map(names_in).collect();
@@ -152,6 +182,9 @@ pub fn is_paging_call(call: Node, lp: Option<Node>) -> bool {
         return true;
     }
     let nodes = nodes_per_pass(call, lp);
+    if follows_cursor(call, lp, &nodes) {
+        return true;
+    }
     if !is_paging_loop(lp, &nodes) {
         return false;
     }

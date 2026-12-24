@@ -6,6 +6,7 @@ use super::batch::Ask;
 use super::exemptions::{is_concurrent_batch, is_pushed_for_concurrency, is_unexecuted_builder};
 use super::parts::passes_chunk;
 use super::parts::values::Values;
+use super::passed_functions::passed_function;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::collections::leaving_calls::leaves_its_loops;
 use crate::typescript::rules::collections::loops::{Site, enclosing_loop};
@@ -18,6 +19,7 @@ use crate::typescript::rules::effects::tags::{Effects, get, has, words_of};
 use crate::typescript::rules::held_scopes::estree_calls::{call_view, calls_within};
 use crate::typescript::rules::held_scopes::owners::compiler_call;
 use crate::typescript::rules::loop_repeats::bounded::worker_loops::is_worker_call;
+use crate::typescript::rules::loop_repeats::built_queries::only_builds_query;
 use crate::typescript::rules::loop_repeats::chains::{is_call, outer_calls};
 use crate::typescript::rules::loop_repeats::drains::Drained;
 use crate::typescript::rules::loop_repeats::names::pattern_identifiers;
@@ -60,6 +62,13 @@ struct Check<'c, 'a, 'v> {
     found: Vec<(u32, u32, String, Fixes)>,
 }
 
+fn effect_of(effects: &Effects) -> Option<IoEffect> {
+    let kind = KINDS.into_iter().find(|kind| has(effects, kind))?;
+    let path = get(effects, kind).cloned()?;
+    let cache = get(effects, "cache").is_some_and(|cached| cached.join(",") == path.join(","));
+    Some(IoEffect { kind, path, cache })
+}
+
 fn awaited(node: Option<Node>) -> Option<Node> {
     node.and_then(|node| if node.is("AwaitExpression") { node.node("argument") } else { Some(node) })
 }
@@ -95,10 +104,7 @@ impl<'a, 'v> Check<'_, 'a, 'v> {
     /// `ioEffect`; `None` when the compiler refused.
     fn io_effect(&mut self, call: Node<'v>) -> Option<Option<IoEffect>> {
         let effects = self.effects_of(call)?;
-        let Some(kind) = KINDS.into_iter().find(|kind| has(&effects, kind)) else { return Some(None) };
-        let Some(path) = get(&effects, kind).cloned() else { return Some(None) };
-        let cache = get(&effects, "cache").is_some_and(|cached| cached.join(",") == path.join(","));
-        Some(Some(IoEffect { kind, path, cache }))
+        Some(effect_of(&effects))
     }
 
     fn variables_of(&self, patterns: impl Iterator<Item = Node<'v>>) -> Vec<SymbolId> {
@@ -200,7 +206,8 @@ impl<'a, 'v> Check<'_, 'a, 'v> {
                 || self.is_relay_mark(call, found)?
                 || leaves_its_loops(call, self.types)?
                 || self.is_entity_factory(call)
-                || is_unexecuted_builder(self.scopes, call),
+                || is_unexecuted_builder(self.scopes, call)
+                || only_builds_query(self.types, self.scopes, call)?,
         )
     }
 
@@ -243,6 +250,22 @@ impl<'a, 'v> Check<'_, 'a, 'v> {
         }
         Some(())
     }
+
+    /// `reportPassed`: a function passed by its name to a method that runs it once per item.
+    fn check_passed(&mut self, call: Node<'v>) -> Option<()> {
+        let text = self.context.file.text;
+        let Some(passed) = passed_function(self.types, self.scopes, &mut self.state, text, call)? else { return Some(()) };
+        let Some(effect) = effect_of(&passed.effects) else { return Some(()) };
+        if effect.kind == "message" || (passed.concurrent && effect.kind == "remote") {
+            return Some(());
+        }
+        let wording = message(message_id(&effect, passed.concurrent, Advice::Query));
+        let message = interpolate(&wording, &[("callee", &describe_path(&effect.path)), ("form", batch_form("", None))]);
+        if !self.refused() {
+            self.found.push((passed.node.start(), passed.node.end(), message, Fixes::default()));
+        }
+        Some(())
+    }
 }
 
 pub fn no_io_in_loop(context: &mut Context) {
@@ -258,7 +281,7 @@ pub fn no_io_in_loop(context: &mut Context) {
     state.with_tests(setting.as_deref());
     let mut check = Check { context: &*context, program: view.program(), types, scopes, state, drained: Drained::default(), found: Vec::new() };
     for node in view.nodes().filter(|node| is_call(*node)) {
-        if check.check(node).is_none() {
+        if check.check(node).and_then(|()| check.check_passed(node)).is_none() {
             types.borrow_mut().refuse("a question of the per-item input/output check had no answer");
         }
         if check.refused() {

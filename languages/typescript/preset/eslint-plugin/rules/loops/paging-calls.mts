@@ -1,9 +1,10 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { contains, type VisitorKeys } from '../typed/node-views.mts';
+import { contains, nameOf, type VisitorKeys } from '../typed/node-views.mts';
 import { isFunction } from '../typed/syntax-views.mts';
 import { pageOffsets } from './pages/page-reads.mts';
 import {
   descendants,
+  exitsLoop,
   isIdentifierAssignment,
   type IdentifierAssignment,
   type LoopNode,
@@ -18,7 +19,12 @@ type Binding = {
   readonly assigned: boolean;
 };
 
+const CURSOR = /cursor|token|^(?:after|before|since)$|^next(?:page|link|url|key|id|offset)?$/iu;
 const ARITHMETIC_OPERATORS = new Set(['+', '-', '*', '/', '%', '**']);
+
+function argumentsOf(call: PagedCall): readonly TSESTree.Node[] {
+  return call.type === AST_NODE_TYPES.CallExpression ? call.arguments : [];
+}
 
 export function isArithmeticSelfUpdate({ operator, left, right }: IdentifierAssignment): boolean {
   if (operator !== '=') {
@@ -214,6 +220,36 @@ function loopAssignments(
   return varying;
 }
 
+function takesOneItem(call: PagedCall, visitorKeys: VisitorKeys): boolean {
+  return argumentsOf(call)
+    .flatMap((argument) => descendants(argument, visitorKeys, isFunction))
+    .some((node) => node.type === AST_NODE_TYPES.MemberExpression && node.computed);
+}
+
+function followsCursor(
+  call: PagedCall,
+  loop: TestedLoop,
+  nodes: readonly TSESTree.Node[],
+  visitorKeys: VisitorKeys,
+): boolean {
+  const inputs = argumentsOf(call).flatMap((argument) => [...namesIn(argument, visitorKeys)]);
+  const results = resultNames(call, nodes, visitorKeys);
+  return (
+    !takesOneItem(call, visitorKeys) &&
+    exitsLoop(loop.body, visitorKeys) &&
+    nodes.filter(isIdentifierAssignment).some(({ operator, left, right }) => {
+      const names = new Set([...results].filter((name) => name !== left.name));
+      const read = descendants(right, visitorKeys, isFunction).map(nameOf);
+      return (
+        operator === '=' &&
+        inputs.includes(left.name) &&
+        derivesFrom(right, { call, names }, visitorKeys) &&
+        [left.name, ...read].some((name) => name !== undefined && CURSOR.test(name))
+      );
+    })
+  );
+}
+
 function isPolling(call: TSESTree.Node, loop: TestedLoop): boolean {
   return loop.test !== null && contains(loop.test, call);
 }
@@ -226,9 +262,7 @@ export function isPagingCall(
   if (isCountingLoop(loop)) {
     return false;
   }
-  const inputs = (call.type === AST_NODE_TYPES.CallExpression ? call.arguments : []).flatMap(
-    (argument) => [...namesIn(argument, visitorKeys)],
-  );
+  const inputs = argumentsOf(call).flatMap((argument) => [...namesIn(argument, visitorKeys)]);
   const stepped = steppedNames(loop, visitorKeys);
   const offsets = pageOffsets(call, visitorKeys).flatMap((offset) => [
     ...namesIn(offset, visitorKeys),
@@ -237,6 +271,9 @@ export function isPagingCall(
     return true;
   }
   const nodes = nodesPerPass(call, loop, visitorKeys);
+  if (followsCursor(call, loop, nodes, visitorKeys)) {
+    return true;
+  }
   if (!isPagingLoop(loop, nodes, visitorKeys)) {
     return false;
   }

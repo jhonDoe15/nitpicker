@@ -7,7 +7,7 @@ use crate::typescript::rules::loop_repeats::names::{
     callee_name, descendants, is_function, name_of, pattern_names, referenced_names,
 };
 use crate::typescript::rules::loop_repeats::paging::{
-    is_arithmetic_self_update, is_counter_step, is_identifier_assignment,
+    is_arithmetic_self_update, is_counter_step, is_identifier_assignment, names_in,
 };
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::writes::retry_loops::exits_loop;
@@ -77,18 +77,33 @@ fn root(start: Node) -> Node {
         .unwrap_or(start)
 }
 
+fn measured_root(length: Node) -> Node {
+    let found = root(length);
+    found.node("left").filter(|_| found.is("LogicalExpression")).map_or(found, root)
+}
+
 fn measures(value: Node, names: &[String]) -> bool {
     let mut lengths = descendants(value, is_function)
         .into_iter()
         .filter(|node| node.is("MemberExpression") && callee_name(Some(*node)) == "length");
-    lengths.any(|length| name_of(Some(root(length))).is_some_and(|name| names.contains(&name)))
+    lengths.any(|length| name_of(Some(measured_root(length))).is_some_and(|name| names.contains(&name)))
 }
 
 fn assigns_flag(node: Node, flags: &HashSet<String>) -> bool {
     is_identifier_assignment(node) && name_of(node.node("left")).is_some_and(|name| flags.contains(&name))
 }
 
-fn size_ends_loop(lp: Node, nodes: &[Node], names: &[String]) -> bool {
+/// `withParts`: the names of the page, and those declared from it.
+fn with_parts(page: &[String], nodes: &[Node]) -> Vec<String> {
+    let parts = nodes.iter().filter(|node| {
+        let read = node.node("init").filter(|_| node.is("VariableDeclarator")).map(names_in);
+        read.is_some_and(|read| page.iter().any(|name| read.contains(name)))
+    });
+    page.iter().cloned().chain(parts.flat_map(|declarator| pattern_names(declarator.node("id")))).collect()
+}
+
+fn size_ends_loop(lp: Node, nodes: &[Node], page: &[String]) -> bool {
+    let names = &with_parts(page, nodes);
     let measured = nodes
         .iter()
         .filter(|node| node.is("VariableDeclarator") && node.node("init").is_some_and(|init| measures(init, names)));

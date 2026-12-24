@@ -1207,14 +1207,17 @@ i < workers; i++)` pass, while a count taken from a collection (`xs.length`, `xs
   `sort`/`toSorted` comparator). Calls are recognized as `support/io-effects.mts` classifies them:
   with the type checker first, a call whose receiver type or declaration comes from a database
   package (`pg`, `mysql2`, `mongodb`, `mongoose`, `redis`, `ioredis`, `typeorm`, `sequelize`,
-  `knex`, `drizzle-orm`, `@prisma/client`, `better-sqlite3`, `@aws-sdk/client-dynamodb` and
-  similar, or a Prisma client generated into the project's own source) is a query, and one from `node:http`/`https`, `axios`, `got`, `undici`, `ky`,
-  `superagent`, `@grpc/grpc-js` or another `@aws-sdk` client is a request, when it returns a
+  `knex`, `drizzle-orm`, `@prisma/client`, `better-sqlite3`, `@aws-sdk/client-dynamodb`,
+  `@supabase/supabase-js` and similar, or a Prisma client generated into the project's own source) is a query, and one from `node:http`/`https`, `axios`, `got`, `undici`, `ky`,
+  `superagent`, `@grpc/grpc-js`, `octokit` and the `@octokit` clients, `graphql-request` or another `@aws-sdk` client is a request, when it returns a
   promise or takes a callback (so `repository.create(...)`, which only builds an entity, is not
-  one). A query builder of `knex`, `mongoose`, `kysely`, `objection` or `drizzle-orm` counts only
+  one). A query builder of `knex`, `mongoose`, `kysely`, `objection`, `drizzle-orm` or Supabase counts only
   where the query runs: the call is awaited, `then`-ed, returned, pushed or passed to
   `Promise.all`, or is a terminal method (`exec`, `first`, `execute`, `getMany`, `getOne`), so
-  adding `query.where(...)` filters in a loop is not reported. Sequelize association getters
+  adding `query.where(...)` filters in a loop or in a `reduce` is not reported, and neither is a helper
+  that only returns the builder. A function passed by name (`ids.map(loadUser)`, `ids.forEach(this.load)`,
+  also with `.bind(...)`) to `map`, `flatMap` or `forEach` counts like a callback that calls it, unless
+  it takes a whole chunk. Sequelize association getters
   (`order.getCustomer()`) count as queries. A call to a project function or method counts when its
   body does, through up to four helpers, and the message names the shortest path
   (`` `loadOrder()`, which calls `pool.query()` ``); overloads, members of an object literal,
@@ -1253,7 +1256,7 @@ find(...) }`, judged by the classes and object literals that implement it outsid
   of one chunk, `part[0]`, `part.length`, `batch.id`, a chunk that is one piece of a text
   (`chunkText(text)` that returns strings), a slice of one item and a slice of the text of one item
   (`id.slice(0, 8)`) are items, so a query for each of them is reported. A walk over numbered pages
-  is not reported: the loop raises the page number by one, the query uses it in `skip` or `offset`,
+  is not reported: the loop raises the page number by one, the query uses it in `skip`, `offset`, `page` or `range(...)`,
   and the length of the result ends the loop; a query that takes one row of the page is
   reported. A worker loop such as `while (!signal.aborted) { await claimNext(db); }` is not reported
   either: it ends on an abort signal or a stop flag only,

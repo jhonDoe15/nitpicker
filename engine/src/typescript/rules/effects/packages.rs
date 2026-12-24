@@ -22,19 +22,33 @@ impl IoKind {
     }
 }
 
-const DATABASE_PACKAGES: [&str; 32] = [
+const DATABASE_PACKAGES: [&str; 34] = [
     "pg", "pg-pool", "pg-promise", "postgres", "mysql", "mysql2", "mysql2/promise", "mariadb", "mongodb", "mongoose", "redis", "@redis/client",
     "ioredis", "typeorm", "sequelize", "sequelize-typescript", "knex", "kysely", "objection", "drizzle-orm", "@prisma/client", ".prisma/client",
     "@aws-sdk/client-dynamodb", "@aws-sdk/lib-dynamodb", "@neondatabase/serverless", "@planetscale/database", "@libsql/client",
     "cassandra-driver", "@google-cloud/firestore", "@google-cloud/datastore", "@google-cloud/spanner", "@elastic/elasticsearch",
+    "@supabase/supabase-js", "@supabase/postgrest-js",
 ];
 const DATABASE_SCOPES: [&str; 2] = ["@mikro-orm/", "drizzle-orm/"];
-const BUILDER_PACKAGES: [&str; 5] = ["knex", "mongoose", "kysely", "objection", "drizzle-orm"];
+const BUILDER_PACKAGES: [&str; 7] =
+    ["knex", "mongoose", "kysely", "objection", "drizzle-orm", "@supabase/supabase-js", "@supabase/postgrest-js"];
 const CACHE_PACKAGES: [&str; 6] = ["redis", "@redis/client", "ioredis", "cache-manager", "keyv", "node-cache"];
 const SYNC_DATABASE_PACKAGES: [&str; 3] = ["better-sqlite3", "sqlite3", "node:sqlite"];
 const SYNC_DATABASE_CALLS: [&str; 7] = ["get", "all", "run", "iterate", "exec", "pragma", "each"];
-const REMOTE_PACKAGES: [&str; 12] = ["axios", "got", "undici", "undici-types", "node-fetch", "cross-fetch", "ky", "superagent", "needle", "@grpc/grpc-js", "stripe", "googleapis"];
+const REMOTE_PACKAGES: [&str; 19] = [
+    "axios", "got", "undici", "undici-types", "node-fetch", "cross-fetch", "ky", "superagent", "needle", "@grpc/grpc-js", "stripe", "googleapis",
+    "graphql-request", "octokit", "@octokit/core", "@octokit/graphql", "@octokit/plugin-rest-endpoint-methods",
+    "@octokit/request", "@octokit/rest",
+];
 const REMOTE_SCOPES: [&str; 3] = ["@aws-sdk/", "@google-cloud/", "@azure/"];
+const OCTOKIT_SETUP: &[&str] = &["auth", "getInstallationOctokit"];
+/// Calls that give a promise but only set a client up.
+const SETUP_CALLS: [(&str, &[&str]); 4] = [
+    ("@supabase/supabase-js", &["removeChannel", "removeAllChannels"]),
+    ("octokit", OCTOKIT_SETUP),
+    ("@octokit/core", OCTOKIT_SETUP),
+    ("@octokit/rest", OCTOKIT_SETUP),
+];
 const REQUESTS: &[&str] = &["request", "get"];
 const BUILT_IN_CALLS: [(&str, &[&str]); 7] = [
     ("http", REQUESTS),
@@ -132,7 +146,7 @@ pub fn is_cache_package(name: &str) -> bool {
     CACHE_PACKAGES.contains(&name)
 }
 
-fn is_builder_package(name: &str) -> bool {
+pub fn is_builder_package(name: &str) -> bool {
     BUILDER_PACKAGES.contains(&name) || name.starts_with("drizzle-orm/")
 }
 
@@ -156,7 +170,8 @@ fn is_expression_helper(package: &str, view: &CallView<impl Sized>) -> bool {
 /// the chain ends in an executing method or the result is consumed).
 pub fn library_kind<R>(specifier: &str, view: &CallView<R>, is_async: &mut dyn FnMut(bool) -> bool) -> Option<IoKind> {
     let name = module_name(specifier);
-    if is_expression_helper(name, view) {
+    let sets_up = SETUP_CALLS.iter().any(|(package, methods)| *package == name && has_method(methods, view));
+    if sets_up || is_expression_helper(name, view) {
         return None;
     }
     if let Some((_, calls)) = BUILT_IN_CALLS.iter().find(|(built_in, _)| *built_in == name) {

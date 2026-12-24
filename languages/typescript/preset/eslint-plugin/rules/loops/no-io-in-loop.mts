@@ -7,15 +7,17 @@ import { isRelayMark } from '../writes/relays.mts';
 import { isWorkerCall } from './bounded/worker-loops.mts';
 import { outerCalls } from './builders/chain-execution.mts';
 import { isEntityFactory } from './builders/entity-factories.mts';
+import { onlyBuildsQuery } from './builders/built-queries.mts';
 import { isUnexecutedBuilder } from './builders/unexecuted-calls.mts';
 import { passesChunk } from './chunked-loops.mts';
+import { passedFunction } from './clients/passed-functions.mts';
 import { isPushedForConcurrency } from './shapes/concurrent-batches.mts';
 import { enclosingLoop, isRetryAttempt, type EnclosingLoop } from './shapes/loop-shapes.mts';
 import { leavesItsLoops } from './shapes/leaving-calls.mts';
 import { isPagingCall } from './paging-calls.mts';
 import { isDrainCall } from './pages/drain-loops.mts';
 import { isPollingCall, isRereadInCatch } from './repeats/polling-loops.mts';
-import { batchForm } from './advice/batch-forms.mts';
+import { batchForm, GENERIC_FORM } from './advice/batch-forms.mts';
 import { IO_IN_LOOP_MESSAGES } from './advice/messages.mts';
 import { IO_IN_LOOP_SUGGESTIONS } from './advice/suggestion-messages.mts';
 import { adviceOf, isBatchable, type Advice } from './advice/query-advice.mts';
@@ -63,7 +65,8 @@ function isExempt(node: Call, { found, effect }: Repeated, context: Context): bo
     isRelayMark(node, context) ||
     leavesItsLoops(node, context) ||
     isEntityFactory(node, context) ||
-    isUnexecutedBuilder(node, context)
+    isUnexecutedBuilder(node, context) ||
+    onlyBuildsQuery(node, context)
   );
 }
 
@@ -107,6 +110,23 @@ function reportRepeated(context: Context, node: Call, { found, effect }: Repeate
   report(context, { node, descriptor }, advice);
 }
 
+function reportPassed(context: Context, call: TSESTree.CallExpression): void {
+  const passed = passedFunction(call, context);
+  if (
+    passed === undefined ||
+    passed.effect.kind === 'message' ||
+    (passed.concurrent && passed.effect.kind === 'remote')
+  ) {
+    return;
+  }
+  const { node, effect, concurrent } = passed;
+  context.report({
+    node,
+    messageId: messageIdOf(effect, concurrent, 'query'),
+    data: { callee: describePath(effect.path), form: GENERIC_FORM },
+  });
+}
+
 export const rule: TSESLint.RuleModule<MessageIds, [], Docs> = {
   meta: {
     type: 'problem',
@@ -125,6 +145,10 @@ export const rule: TSESLint.RuleModule<MessageIds, [], Docs> = {
         reportRepeated(context, node, repeated);
       }
     }
-    return { CallExpression: check, TaggedTemplateExpression: check };
+    function checkCall(node: TSESTree.CallExpression): void {
+      check(node);
+      reportPassed(context, node);
+    }
+    return { CallExpression: checkCall, TaggedTemplateExpression: check };
   },
 };
