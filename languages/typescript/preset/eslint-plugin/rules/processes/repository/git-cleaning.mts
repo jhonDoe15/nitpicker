@@ -164,7 +164,7 @@ function isCleanedLater(context: SourceContext, environment: TSESTree.Node): boo
   return references.some(({ identifier }) => {
     const { parent } = identifier;
     const holder = parent.type === AST_NODE_TYPES.MemberExpression ? parent.parent : parent;
-    return holder !== undefined && cleans(context, holder, (node) => uses.has(node));
+    return cleans(context, holder, (node) => uses.has(node));
   });
 }
 
