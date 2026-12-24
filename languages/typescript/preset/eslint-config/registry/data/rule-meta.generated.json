@@ -5523,6 +5523,19 @@
             }
           }
         },
+        "react-no-unstable-hook-dependency": {
+          "file": "rules/react/hook-values/react-no-unstable-hook-dependency.mjs",
+          "meta": {
+            "type": "problem",
+            "docs": {
+              "description": "Disallow effect dependencies that a project hook builds anew on every render"
+            },
+            "schema": [],
+            "messages": {
+              "unstableDependency": "`{{hook}}` returns a new {{kind}} on every render, so `{{name}}` changes every time and this effect, which calls `{{action}}`, runs after every render. Wrap the value in `{{stabiliser}}` inside `{{hook}}`, or depend on the fields the effect reads."
+            }
+          }
+        },
         "react-no-unstable-memo-props": {
           "file": "rules/react/memo-props/react-no-unstable-memo-props.mjs",
           "meta": {

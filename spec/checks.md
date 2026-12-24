@@ -201,6 +201,12 @@ those. `key`, `ref`, `children`, elements with JSX or expression children, eleme
 components, components with no parameters and no hook call, components from packages and projects with the React
 Compiler are left alone.
 
+React hook dependencies: `nitpicker/react-no-unstable-hook-dependency` (production source in a React project, in
+`eslint-lint`) reports a `useEffect` or `useLayoutEffect` dependency taken from a project hook that returns a new
+object, array or function on every render, when the effect sets state, sends a request, subscribes or navigates and
+has no condition that reads a value it writes. Package hooks, memoized values and projects with the React Compiler are
+left alone.
+
 React store selectors: `nitpicker/react-no-unstable-selector-result` (production source in a React project, in
 `eslint-lint`) reports an inline selector that returns an object or array literal, `Object.keys`, `values`, `entries`
 or `fromEntries`, or the result of `filter`, `map`, `flatMap`, `toSorted` or `toReversed`, passed without an equality
