@@ -21,6 +21,7 @@ export type DesignCall = {
   readonly cleanup?: true | false;
   readonly branch?: readonly string[] | undefined;
   readonly mutation?: string | undefined;
+  readonly run?: string | undefined;
 };
 
 type DesignForwardHop = { readonly target: string; readonly position: number };

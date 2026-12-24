@@ -23,7 +23,8 @@ One npm package (`nitpicker`) serves every language; the package root is the rep
   with Kotlin tools added (`kotlin-*.mjs`).
 - `languages/python/`: the nitpicker-owned ruff config (`ruff/`), the Python analyzer (`adapters/`),
   the coverage.py report ingester (`ingest/`) and the `ast`-based structure and complexity script
-  (`metrics/`); it reuses the generic ingesters in `shared/ingest/`.
+  (`metrics/`); it reuses the generic ingesters in `shared/ingest/` and
+  `shared/function-reports/`.
 - `languages/go/`: the Go analyzer (`adapters/`) and the `go/ast` metrics program (`inspect/`, a Go
   module on the standard library only).
 - `languages/rust/`: the Rust preset, whose checks run on the engine, and its lint catalogs.

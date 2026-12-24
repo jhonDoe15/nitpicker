@@ -203,10 +203,7 @@ const TERMINATION = 'termination';
 
 function createTaskController(run: RunningTask, task: AnalyzerTask): TaskController {
   const errors = new Map<string, unknown>();
-  const state: { settled: boolean; forceKillTimeout: NodeJS.Timeout | undefined } = {
-    settled: false,
-    forceKillTimeout: undefined,
-  };
+  const state: { forceKillTimeout: NodeJS.Timeout | undefined } = { forceKillTimeout: undefined };
   const timeout = setTimeout(() => {
     terminate(timeoutError(task));
   }, task.timeoutMs);
@@ -220,10 +217,6 @@ function createTaskController(run: RunningTask, task: AnalyzerTask): TaskControl
     state.forceKillTimeout = scheduleForceKill(run);
   }
   function finish(operation: () => void): void {
-    if (state.settled) {
-      return;
-    }
-    state.settled = true;
     clearTimeout(timeout);
     clearTimeout(state.forceKillTimeout);
     run.release();
@@ -270,7 +263,7 @@ function runAnalyzerChild(
     run.events.on('error', (error: Error) => {
       controller.recordError(error);
     });
-    run.events.on('close', (status: unknown, signal: unknown) => {
+    run.events.once('close', (status: unknown, signal: unknown) => {
       controller.finish(() => {
         stopSignal?.removeEventListener('abort', stop);
         output.stop();

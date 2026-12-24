@@ -1,4 +1,4 @@
-//! Where the values of a call come from: a static field of this module, or the caller.
+//! Where the values of a call come from: a static field of the build, or the caller.
 use super::Access;
 use crate::java::bytecode::class::{ACC_STATIC, Field};
 use crate::java::bytecode::code::opcodes::{ACONST_NULL, ARETURN, GETFIELD, GETSTATIC, INVOKESTATIC, PUTSTATIC};
@@ -50,7 +50,7 @@ impl Access<'_> {
         })
     }
 
-    /// Whether a static method only returns what static fields of this module hold.
+    /// Whether a static method only returns what static fields of the build hold.
     fn gives_static(&self, call: &Member) -> bool {
         let Some(body) = self.body(call) else { return false };
         let origins = Origins::new(&body);
@@ -66,7 +66,7 @@ impl Access<'_> {
         all && held
     }
 
-    /// Whether a field belongs to this module and no non-private method sets it from its parameter.
+    /// Whether a field belongs to the build and no non-private method sets it from its parameter.
     fn fixed_field(&self, field: &Member) -> bool {
         if !self.ours(&field.owner) {
             return false;
@@ -100,7 +100,7 @@ impl Access<'_> {
         })
     }
 
-    /// A client, or a class of this module that stands for one: an interface, a component or a class holding a client.
+    /// A client, or a class of the build that stands for one: an interface, a component or a class holding a client.
     fn collaborator(&self, kind: &str) -> bool {
         if self.program.kinds.is_client(kind) {
             return true;

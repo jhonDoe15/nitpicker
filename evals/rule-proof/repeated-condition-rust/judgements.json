@@ -1,0 +1,130 @@
+{
+  "eb7837a1169a": {
+    "verdict": "true",
+    "reason": "Every output format decides whether rule names replace codes, so a new format can get it wrong. One method on the config would own it."
+  },
+  "d06b38b26363": {
+    "verdict": "true",
+    "reason": "Every output format decides whether rule names replace codes, so a new format can get it wrong. One method on the config would own it."
+  },
+  "a9704e3b75c8": {
+    "verdict": "true",
+    "reason": "Every output format decides whether rule names replace codes, so a new format can get it wrong. One method on the config would own it."
+  },
+  "449a2c219838": {
+    "verdict": "true",
+    "reason": "Every output format decides whether rule names replace codes, so a new format can get it wrong. One method on the config would own it."
+  },
+  "9d42725b91ec": {
+    "verdict": "true",
+    "reason": "Every output format decides whether rule names replace codes, so a new format can get it wrong. One method on the config would own it."
+  },
+  "7ef06a611893": {
+    "verdict": "true",
+    "reason": "Every output format decides whether rule names replace codes, so a new format can get it wrong. One method on the config would own it."
+  },
+  "0129f830f336": {
+    "verdict": "true",
+    "reason": "Every output format decides whether rule names replace codes, so a new format can get it wrong. One method on the config would own it."
+  },
+  "2afcd9744925": {
+    "verdict": "true",
+    "reason": "Every output format decides whether rule names replace codes, so a new format can get it wrong. One method on the config would own it."
+  },
+  "d870658e9099": {
+    "verdict": "true",
+    "reason": "Every output format decides whether rule names replace codes, so a new format can get it wrong. One method on the config would own it."
+  },
+  "86196ea21c0a": {
+    "verdict": "true",
+    "reason": "Several servers decide whether a response header is the final one, where 101 is the exception to remember. It is a fact about the header."
+  },
+  "85b7cc1bf1b1": {
+    "verdict": "true",
+    "reason": "Several servers decide whether a response header is the final one, where 101 is the exception to remember. It is a fact about the header."
+  },
+  "e30c41118fde": {
+    "verdict": "true",
+    "reason": "Several servers decide whether a response header is the final one, where 101 is the exception to remember. It is a fact about the header."
+  },
+  "cf2e2f0735e8": {
+    "verdict": "true",
+    "reason": "Several servers decide whether a response header is the final one, where 101 is the exception to remember. It is a fact about the header."
+  },
+  "f766e87f97c5": {
+    "verdict": "true",
+    "reason": "Several servers decide whether a response header is the final one, where 101 is the exception to remember. It is a fact about the header."
+  },
+  "e8e75e3bcd0d": {
+    "verdict": "true",
+    "reason": "The proxy asks in four files whether the cache takes part in the request, which the cache could answer."
+  },
+  "d3461e10ecc0": {
+    "verdict": "true",
+    "reason": "The proxy asks in four files whether the cache takes part in the request, which the cache could answer."
+  },
+  "554bb6991c3e": {
+    "verdict": "true",
+    "reason": "The proxy asks in four files whether the cache takes part in the request, which the cache could answer."
+  },
+  "74834db00f9b": {
+    "verdict": "true",
+    "reason": "The proxy asks in four files whether the cache takes part in the request, which the cache could answer."
+  },
+  "427b4101e3f5": {
+    "verdict": "true",
+    "reason": "Three files list the server modes that own standard output. A new mode has to be added to each copy."
+  },
+  "b81225064a90": {
+    "verdict": "true",
+    "reason": "Three files list the server modes that own standard output. A new mode has to be added to each copy."
+  },
+  "2c1e48e41802": {
+    "verdict": "true",
+    "reason": "Both files ask whether a command takes any positional argument, a fact about the signature."
+  },
+  "549b28e64d94": {
+    "verdict": "true",
+    "reason": "Both files ask whether a command takes any positional argument, a fact about the signature."
+  },
+  "9a0b5d53bd5f": {
+    "verdict": "true",
+    "reason": "Both files decide whether a command accepts arguments it did not declare, a fact about the signature."
+  },
+  "97f2a67c6dbb": {
+    "verdict": "true",
+    "reason": "Both files decide whether a command accepts arguments it did not declare, a fact about the signature."
+  },
+  "335ba3e81cab": {
+    "verdict": "true",
+    "reason": "Three files list the server modes that own standard output. A new mode has to be added to each copy."
+  },
+  "4c5aa70206c9": {
+    "verdict": "true",
+    "reason": "The page and the static files must agree on when the copy script is needed, or the page links a missing file."
+  },
+  "d736e46ff572": {
+    "verdict": "true",
+    "reason": "The page and the static files must agree on when the copy script is needed, or the page links a missing file."
+  },
+  "e20c656380cb": {
+    "verdict": "true",
+    "reason": "Four popups decide whether the credentials step is over, which the credentials component knows."
+  },
+  "64567f7e4fe3": {
+    "verdict": "true",
+    "reason": "Four popups decide whether the credentials step is over, which the credentials component knows."
+  },
+  "60b1b2a4c31f": {
+    "verdict": "true",
+    "reason": "Four popups decide whether the credentials step is over, which the credentials component knows."
+  },
+  "9d03d1462679": {
+    "verdict": "true",
+    "reason": "Four popups decide whether the credentials step is over, which the credentials component knows."
+  },
+  "d8116fbc8f6b": {
+    "verdict": "true",
+    "reason": "The planted copy of `is_complete` asks the same question, and the message names that method."
+  }
+}

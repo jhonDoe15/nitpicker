@@ -1,0 +1,287 @@
+{
+  "issue": 5052,
+  "language": "java",
+  "runner": "script",
+  "command": ["evals/rule-proof/unread-setting/probe.mts", "{dir}", "{classpath}", "{out}"],
+  "rules": ["unread-setting"],
+  "expect": "Reports a setting of a @ConfigurationProperties type that nothing in the build reads. A setting stays unreported when its object is handed on whole, as Spring Boot Admin hands its page settings to a template.",
+  "cases": [
+    {
+      "name": "couchbase-jks-password",
+      "kind": "fix",
+      "repo": "https://github.com/spring-projects/spring-boot",
+      "commit": "b6d8e7289165c55b9c74d6fb61de549439b006ff",
+      "fixed": "498df4939f3de42d8390a9fdbcea0706925d5f8b",
+      "files": [
+        "spring-boot-project/spring-boot-autoconfigure/src/main/java/org/springframework/boot/autoconfigure/couchbase"
+      ],
+      "at": [
+        {
+          "file": "spring-boot-project/spring-boot-autoconfigure/src/main/java/org/springframework/boot/autoconfigure/couchbase/CouchbaseProperties.java",
+          "lines": [161, 161]
+        }
+      ],
+      "classpath": [
+        {
+          "url": "https://repo.maven.apache.org/maven2/com/couchbase/client/core-io/3.8.0/core-io-3.8.0.jar",
+          "sha256": "19f7c4619adb4ce623556876cdd047c42acbae5dbe50dc61ea5a793ead909238"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/com/couchbase/client/java-client/3.8.0/java-client-3.8.0.jar",
+          "sha256": "7cbe4ae74ca85f4500d8119c9af1a4cb64aa60d2da5ce0f5a86843b041e8aab8"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/com/fasterxml/jackson/core/jackson-core/2.19.0/jackson-core-2.19.0.jar",
+          "sha256": "da8e859bac94874528116a25f20c68560e4287acbf27628711b8a4f96b028430"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/com/fasterxml/jackson/core/jackson-databind/2.19.0/jackson-databind-2.19.0.jar",
+          "sha256": "ceda311f476c3b18e1d2b240c94e2dcb9c8d44e70f8afa9facab88bac4ddc03a"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot-autoconfigure/3.5.0/spring-boot-autoconfigure-3.5.0.jar",
+          "sha256": "27cf5447f6aca1c35695d53e489dba8aec9a36a1d734dbd47374879ec30089db"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot/3.5.0/spring-boot-3.5.0.jar",
+          "sha256": "304ce175de4c22314655a0f1fa5d94d84a70da1f9b9164b98a58b393f9b7aaa9"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/spring-beans/6.2.7/spring-beans-6.2.7.jar",
+          "sha256": "c623ab697867d060e29cdae8ac7443fabb63598e33e9596ef0722205ae4e654a"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/spring-context/6.2.7/spring-context-6.2.7.jar",
+          "sha256": "50f155f7b2e14b897ff288ff6c8032724317a9156719fc8182cfa4cc8bf5ed93"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/spring-core/6.2.7/spring-core-6.2.7.jar",
+          "sha256": "d7fe31a31ca3ea6226d003999df40153993af6d11e62df5eaf7d5d2b2189a511"
+        }
+      ]
+    },
+    {
+      "name": "conductor-redis-limit",
+      "kind": "sample",
+      "repo": "https://github.com/conductor-oss/conductor",
+      "commit": "78a0812af628b24d64f74abc4362accc101e9751",
+      "files": ["redis-concurrency-limit/src/main/java"],
+      "classpath": [
+        {
+          "url": "https://repo.maven.apache.org/maven2/com/fasterxml/jackson/core/jackson-annotations/2.17.3/jackson-annotations-2.17.3.jar",
+          "sha256": "2747f60343783a6ec8a68405c7c839fa0bbe30ee4e2459d21a1ac3b7365e1ed5"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/jakarta/validation/jakarta.validation-api/3.0.2/jakarta.validation-api-3.0.2.jar",
+          "sha256": "291c25e6910cc6a7ebd96d4c6baebf6d7c37676c5482c2d96146e901b62c1fc9"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/apache/commons/commons-lang3/3.17.0/commons-lang3-3.17.0.jar",
+          "sha256": "6ee731df5c8e5a2976a1ca023b6bb320ea8d3539fbe64c8a1d5cb765127c33b4"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/apache/commons/commons-pool2/2.12.1/commons-pool2-2.12.1.jar",
+          "sha256": "5273c8bc8c0dca2211175c0d27efbd7228efae99689aac001a8e1ef8e872e9ef"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/conductoross/conductor-common/3.23.0/conductor-common-3.23.0.jar",
+          "sha256": "10388e4adbae80b237db3dba6222b0ca5e30e51f09754475bf78ee8b04560a38"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/conductoross/conductor-core/3.23.0/conductor-core-3.23.0.jar",
+          "sha256": "5efb55e386772a5b54be66aeea53a9a8d9a6d1a40e295efdc8d8c7f6f767d373"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/slf4j/slf4j-api/2.0.17/slf4j-api-2.0.17.jar",
+          "sha256": "7b751d952061954d5abfed7181c1f645d336091b679891591d63329c622eb832"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot-autoconfigure/3.3.11/spring-boot-autoconfigure-3.3.11.jar",
+          "sha256": "1208dc518180e167fa88ec446b884c83e34dd725710d99a74f641b9365a18c06"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot/3.3.11/spring-boot-3.3.11.jar",
+          "sha256": "272efd80096c864ad93edb9c08f450cc37f7f997505a1b0c458587b71a3e6268"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/data/spring-data-redis/3.3.11/spring-data-redis-3.3.11.jar",
+          "sha256": "41d84fc6adae55b87e8edd3bfaf7db22deb2afa2ddd6763926472179834cf007"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/spring-beans/6.1.19/spring-beans-6.1.19.jar",
+          "sha256": "84150f8f35ddbf8369a64b657657778486bdae3286557be54b8b3d9f010fad06"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/spring-context/6.1.19/spring-context-6.1.19.jar",
+          "sha256": "656af67029d5ba799cfe30b24446645e91c8cf13b5ca726f12c184c5fe78bf74"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/spring-core/6.1.19/spring-core-6.1.19.jar",
+          "sha256": "a46e9b693d6be2cce3bc3f2b6ed144c4a7198dcc5c355ca3c63b383d8e911800"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/redis/clients/jedis/5.1.5/jedis-5.1.5.jar",
+          "sha256": "1f6f32b35dd4a30e87d7f4e4590b4c6877e3a216f5254feeaa27731d9488b49b"
+        }
+      ]
+    },
+    {
+      "name": "shenyu-sync-http",
+      "kind": "sample",
+      "repo": "https://github.com/apache/shenyu",
+      "commit": "0b69b8df886be458e55a9e1794dc8c1cdae85921",
+      "files": ["shenyu-sync-data-center/shenyu-sync-data-http/src/main/java"],
+      "classpath": [
+        {
+          "url": "https://repo.maven.apache.org/maven2/com/google/code/gson/gson/2.13.2/gson-2.13.2.jar",
+          "sha256": "dd0ce1b55a3ed2080cb70f9c655850cda86c206862310009dcb5e5c95265a5e0"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/com/google/errorprone/error_prone_annotations/2.50.0/error_prone_annotations-2.50.0.jar",
+          "sha256": "4667724877f1d37a689202da191e23efa7657c62eef93ccdac406eccfe5cdd0a"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/com/google/guava/guava/33.7.2-jre/guava-33.7.2-jre.jar",
+          "sha256": "b530942257fb935f8b2cfaa5f8eb5bd59c555fd8e8d01b8ce98912e077ea606c"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/com/squareup/okhttp3/okhttp/4.12.0/okhttp-4.12.0.jar",
+          "sha256": "b1050081b14bb7a3a7e55a4d3ef01b5dcfabc453b4573a4fc019767191d5f4e0"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/com/squareup/okio/okio-jvm/3.6.0/okio-jvm-3.6.0.jar",
+          "sha256": "67543f0736fc422ae927ed0e504b98bc5e269fda0d3500579337cb713da28412"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/apache/commons/commons-collections4/4.4/commons-collections4-4.4.jar",
+          "sha256": "1df8b9430b5c8ed143d7815e403e33ef5371b2400aadbe9bda0883762e0846d1"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/apache/commons/commons-lang3/3.18.0/commons-lang3-3.18.0.jar",
+          "sha256": "4eeeae8d20c078abb64b015ec158add383ac581571cddc45c68f0c9ae0230720"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/apache/shenyu/shenyu-common/2.7.2/shenyu-common-2.7.2.jar",
+          "sha256": "f8e669b944656491c5e65e4862fd167a4e61812cc19f99af286230c52f0954f0"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/apache/shenyu/shenyu-sync-data-api/2.7.2/shenyu-sync-data-api-2.7.2.jar",
+          "sha256": "3db43a0e8bb15b50537600f33f923d8f6c6ccdd6640c6c49bb03401360ee260b"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-stdlib/1.8.21/kotlin-stdlib-1.8.21.jar",
+          "sha256": "042a1cd1ac976cdcfe5eb63f1d8e0b0b892c9248e15a69c8cfba495d546ea52a"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/slf4j/slf4j-api/2.0.17/slf4j-api-2.0.17.jar",
+          "sha256": "7b751d952061954d5abfed7181c1f645d336091b679891591d63329c622eb832"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot/2.7.18/spring-boot-2.7.18.jar",
+          "sha256": "530f4e0fdfeb3a0e2b3a369d15cdea38fbdc1696f8b030c35a6ad65c27524950"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/spring-beans/5.3.39/spring-beans-5.3.39.jar",
+          "sha256": "b6697a5d8facb81aa75e5a46d959d4256da9ce3b40d33f3b5bbd42a8b1ed5722"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/spring-context/5.3.31/spring-context-5.3.31.jar",
+          "sha256": "38def055d1e22b5514b1cb19cef4474e5c1b0d2127c483e7d014bde87c4a4cf3"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/spring-core/5.3.39/spring-core-5.3.39.jar",
+          "sha256": "3a1ddcf05420a9181bd9cacb6062a3edc493e14d555961ad50e1a6360eb1e75f"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/spring-web/5.3.39/spring-web-5.3.39.jar",
+          "sha256": "444f243b936119b5488029f2d9399a3980855c60b493b9e2811464c6433a2b71"
+        }
+      ]
+    },
+    {
+      "name": "spring-boot-admin-ui",
+      "kind": "sample",
+      "repo": "https://github.com/codecentric/spring-boot-admin",
+      "commit": "bbb42c2bff0cccfaa4590678c292dfa154302779",
+      "files": ["spring-boot-admin-server-ui/src/main/java"],
+      "classpath": [
+        {
+          "url": "https://repo.maven.apache.org/maven2/com/fasterxml/jackson/core/jackson-annotations/2.21/jackson-annotations-2.21.jar",
+          "sha256": "53ca085f4a150f703f49e1aabd935bd03b43e1ea3d55d135438292af22cef56b"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/de/codecentric/spring-boot-admin-server/4.2.0/spring-boot-admin-server-4.2.0.jar",
+          "sha256": "3d60ad03fa6e43be9cae73faa80df36e2012b4e50042865ed98ff9ab307a90d4"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/io/projectreactor/reactor-core/3.8.0/reactor-core-3.8.0.jar",
+          "sha256": "d195fbaaff25fbd5ea482f721a832c1cb441e8c3e5e72ef8301f559adc6f3f14"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/jakarta/servlet/jakarta.servlet-api/6.1.0/jakarta.servlet-api-6.1.0.jar",
+          "sha256": "8a31f465f3593bf2351531a5c952014eb839da96a605b5825b93dd54714c48c4"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/jspecify/jspecify/1.0.0/jspecify-1.0.0.jar",
+          "sha256": "1fad6e6be7557781e4d33729d49ae1cdc8fdda6fe477bb0cc68ce351eafdfbab"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/projectlombok/lombok/1.18.42/lombok-1.18.42.jar",
+          "sha256": "3488a4e9994c26596baaceebee58cad36a50e3bdaec5be72b5834d3c3b560306"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/slf4j/slf4j-api/1.7.36/slf4j-api-1.7.36.jar",
+          "sha256": "d3ef575e3e4979678dc01bf1dcce51021493b4d11fb7f1be8ad982877c16a1c0"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot-autoconfigure/4.2.0/spring-boot-autoconfigure-4.2.0.jar",
+          "sha256": "08457337540344ea3878ed3d20d9a576f8392b4850b3147ca42e13d10f59d488"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot-webflux/4.2.0/spring-boot-webflux-4.2.0.jar",
+          "sha256": "108c6e396c06039ddc477ba9cd6d256d8ddecb8abc25ec41f2ba8ec6c879701e"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot/4.2.0/spring-boot-4.2.0.jar",
+          "sha256": "8c74737b2d6cc9fd3f7c8d0f7677fdef8e7b18ba484de571f867720e09f30661"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/spring-beans/7.0.1/spring-beans-7.0.1.jar",
+          "sha256": "29b15610e22f79d749f218d8ed062e896d627d1dc0fe2c7db1393627830c2ec5"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/spring-context/7.0.1/spring-context-7.0.1.jar",
+          "sha256": "8398d61b26ba08a9f98830ea0b9bbacb686f923d3f7b702e737a7e0a2ad691d4"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/spring-core/7.0.1/spring-core-7.0.1.jar",
+          "sha256": "2bceaaa6986c1b993cfdc730ee86367325fe26273f0fe298f5117f775bbb5085"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/spring-web/7.0.1/spring-web-7.0.1.jar",
+          "sha256": "2ce795c983617b3c1d034fe13368d62c7a23e74996630b850c11a9ae475d4be4"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/spring-webflux/7.0.1/spring-webflux-7.0.1.jar",
+          "sha256": "09ab73c152526693302960918b32323407e2e0b0b791e5f5bf396f52b004f4c0"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/springframework/spring-webmvc/7.0.1/spring-webmvc-7.0.1.jar",
+          "sha256": "21bd645bf79cb1fc9600eb4b99f8896cd3e96d4bd8841100f1ca886d6f382ffe"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/thymeleaf/thymeleaf-spring6/3.1.7.RELEASE/thymeleaf-spring6-3.1.7.RELEASE.jar",
+          "sha256": "97e5a6608549755ace566ced0e7ad8995f3753e7fc54da6d8e004af4e1b4a0fb"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/thymeleaf/thymeleaf/3.1.7.RELEASE/thymeleaf-3.1.7.RELEASE.jar",
+          "sha256": "3b10820d4b81f227c26a77426b376197fe2d2572dbae8007a7c48227a3cb5c02"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/tools/jackson/core/jackson-databind/3.1.8/jackson-databind-3.1.8.jar",
+          "sha256": "2e7583c96f3eaf11591a727c75278b25a0f1227d29a7c5e8306f252f441bfb58"
+        }
+      ]
+    }
+  ]
+}

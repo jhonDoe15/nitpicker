@@ -1,3 +1,4 @@
+import { required } from '../../values/required.mts';
 import { enforcementOf } from '../../project-rules/fact-rules.mts';
 import {
   COMMON_EXCEPTION_RULES,
@@ -62,7 +63,6 @@ const TEMPLATE_ROUTE =
   /\s*If this is intended, add \{exception\} to "[\w.]+" in nitpicker\.config\.json\.$/u;
 const SENTENCES = /(?<=[.!?])\s+(?=[A-Z])/u;
 const PARTIAL_JAVASCRIPT = 'The JavaScript preset enforces this check only in part.';
-const REPORT_ONLY = 'Report-only: it never fails the gate.';
 const NO_EXCEPTION_NOTE =
   'It has no exception: fix the sites instead of raising the allowance of the legacy inventory.';
 const JVM_COUPLING_RULES: Readonly<Record<string, Readonly<Record<string, string>>>> =
@@ -195,18 +195,11 @@ function findingToolsOf(id: string, check: string): string[] {
 }
 
 function scopeOf({ enforcedBy }: CatalogRule): string | undefined {
-  if (Object.values(enforcedBy).every((value) => value === 'reported' || value === false)) {
-    return REPORT_ONLY;
-  }
   return enforcedBy['javascript'] === 'partial' ? PARTIAL_JAVASCRIPT : undefined;
 }
 
 function checkEntry(rule: CatalogRule): RuleEntry {
-  const notes = NOTES[rule.id];
-  if (notes === undefined) {
-    throw new Error(`The rule reference has no text for the shared rule ${rule.id}`);
-  }
-  const [summary, why, allowed] = notes;
+  const [summary, why, allowed] = required(NOTES[rule.id], `reference text for ${rule.id}`);
   const tools = findingToolsOf(rule.id, rule.check);
   const scope = scopeOf(rule);
   const advice = messageAdvice(rule.id);

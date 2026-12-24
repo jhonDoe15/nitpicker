@@ -5,7 +5,8 @@ import path from 'node:path';
 import { rustDepthFindings } from '../../../languages/rust/adapters/rules/depth-rules.mts';
 import { DESIGN_RULE_IDS } from '../../../shared/project-rules/design/design-rules.mts';
 
-const [list = '', directory = '', out = ''] = process.argv.slice(2);
+const [list = '', directory = '', out = '', rule = DESIGN_RULE_IDS.repeatedPolicyDecision] =
+  process.argv.slice(2);
 const root = path.resolve(directory);
 const built = path.resolve(import.meta.dirname, '../../../engine/target/release/nitpicker-engine');
 const engine = process.env['NITPICKER_ENGINE'] ?? built;
@@ -26,7 +27,7 @@ try {
   const sources = files.map(({ shown }) => ({ path: shown, text: '', test: false, testLines: [] }));
   const found = rustDepthFindings(JSON.parse(readFileSync(report, 'utf8')), sources, {});
   const findings = found
-    .filter((finding) => finding.rule === DESIGN_RULE_IDS.repeatedPolicyDecision)
+    .filter((finding) => finding.rule === rule)
     .map((finding) => ({
       file: finding.path,
       rule: finding.rule,

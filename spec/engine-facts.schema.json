@@ -2274,7 +2274,32 @@
         "engine": { "$ref": "#/definitions/engine" },
         "command": { "const": "build-index" },
         "handBacks": { "type": "array", "maxItems": 0 },
-        "findings": { "type": "array", "maxItems": 0 },
+        "findings": {
+          "type": "array",
+          "description": "What the rules that ask the whole build report; empty when a module is unknown.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["rule", "source", "line", "symbol", "values"],
+            "properties": {
+              "rule": {
+                "type": "string",
+                "description": "The full rule id, such as structure/unread-setting."
+              },
+              "source": { "type": "string" },
+              "line": { "type": "integer" },
+              "symbol": {
+                "type": "string",
+                "description": "`package.Class#member`, stable across edits."
+              },
+              "values": {
+                "type": "object",
+                "description": "What the message names besides the symbol.",
+                "additionalProperties": { "type": "string" }
+              }
+            }
+          }
+        },
         "modules": {
           "type": "array",
           "items": {

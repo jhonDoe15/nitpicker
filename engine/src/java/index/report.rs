@@ -2,6 +2,7 @@ use super::query::{Answer, View};
 use super::settle::bounded_thread_locals;
 use super::store::Index;
 use super::summary::Symbol;
+use super::unread_settings::unread_settings;
 use crate::engine::report;
 use serde_json::{Value, json};
 
@@ -24,7 +25,7 @@ pub fn counters(view: &View) -> Value {
         })
         .collect();
     let body = json!({
-        "findings": [],
+        "findings": unread_settings(view),
         "modules": modules,
         "nameBytes": view.index.names.bytes(),
         "boundedThreadLocals": bounded_thread_locals(view),

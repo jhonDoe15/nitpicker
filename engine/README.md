@@ -291,6 +291,13 @@ static initializers run; Gradle and Maven runs drop `ThreadLocalUsage` there.
 `openBodies` lists the class methods with a body that a class of the build other than a test overrides, and the types declared
 twice or extended by such a type; the loop rule asks it about a client of another module (`effects/rules/loop_io/plain.rs`).
 
+The report's `findings` are the rows of rules that ask the whole build, each with the full rule id, the source file and
+line, the symbol, and the values its message names. They are empty when any module is unknown. `structure/unread-setting`
+(`unread_settings/`, #5052) is the first: `shapes/` follows `@ConfigurationProperties` types to their fields and keys,
+`escapes/` finds the types whose objects are handed on whole, with the frames of the effects analysis over every class
+that handles one, and `names.rs` the keys that code or resources spell out. To add a rule, append its rows in
+`report.rs` and its message in `languages/java/builds/build-index/rows/`.
+
 One request per module, `<id>.index-module.json`:
 
 ```json
@@ -1199,7 +1206,8 @@ analyzer's web-tree-sitter converters one for one, and TypeScript builds its tre
 with clippy. A walk of folders leaves out `target`, `node_modules` and hidden folders.
 
 - `rust <folders> | --files <list>`: the findings report of the custom Rust rules (above; `--depth` adds the code
-  model's row of each module, `--imports` one row per import from a listed file to a listed file), each function's metrics
+  model's row of each module, the design facts and the repeated conditions, `--imports` one row per import from a
+  listed file to a listed file), each function's metrics
   (`functions`) and, with `--duplicates <tokens>`, the token-window duplicates of the Java run: imports, attributes
   and comments are left out, and names count by their text, so renamed copies are the near-duplicate rules' job.
   A file the grammar cannot read is handed back as `unparsed`.

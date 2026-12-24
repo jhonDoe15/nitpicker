@@ -5,7 +5,7 @@ import type { RunNote } from '../../../../../shared/values/findings.mts';
 import {
   compactJsonLines,
   writePieces,
-} from '../../../../../shared/report-output/pieces/json-pieces.mts';
+} from '../../../../../shared/values/json/pieces/json-pieces.mts';
 import { compactMetricFindings as untypedCompactMetricFindings } from '../../../../../shared/report-output/metric-groups.mts';
 
 const compactMetricFindings: (findings: readonly Finding[]) => readonly unknown[] =

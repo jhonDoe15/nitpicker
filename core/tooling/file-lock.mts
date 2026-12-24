@@ -60,12 +60,7 @@ function readHolder(lockPath: string): Holder | undefined {
 }
 
 function siblingFile(lockPath: string, suffix: string): string {
-  const directory = path.dirname(path.resolve(lockPath));
-  const full = path.resolve(directory, `${path.basename(lockPath)}.${suffix}`);
-  if (path.dirname(full) !== directory) {
-    throw new Error(`${suffix} does not name a file next to ${lockPath}`);
-  }
-  return full;
+  return `${path.resolve(lockPath)}.${suffix}`;
 }
 
 function createLockFile(lockPath: string, { pid, identityOf }: Required<LockOwner>): boolean {

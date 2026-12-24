@@ -11,7 +11,7 @@ import { formatFindings, unformattedFiles } from './format/rustfmt-check.mts';
 import { readRustSources } from './structure/rust-sources.mts';
 import { rustStructureFindings } from './structure/rust-structure.mts';
 import { globsMatcher } from '../../../shared/paths/glob.mts';
-import { statedValueFindings } from '../../../shared/engine/stated-values/stated-values.mts';
+import { statedValueFindings } from '../../../shared/engine-checks/stated-values/stated-values.mts';
 import {
   engineFunctions,
   rustFunctionFindings,

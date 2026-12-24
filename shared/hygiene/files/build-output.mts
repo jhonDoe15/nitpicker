@@ -1,7 +1,8 @@
 import { addToGroup } from '../../lists/lists.mts';
 import path from 'node:path';
 import { escapeRegExp } from '../../paths/glob.mts';
-import { readJson, trackedText } from './known-files.mts';
+import { readJson } from '../../values/json/json-read.mts';
+import { trackedText } from './known-files.mts';
 import { holdsSources } from './output-sources.mts';
 import { fieldOf, stringsIn, textOf } from '../../values/readers.mts';
 

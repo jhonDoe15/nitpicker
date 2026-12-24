@@ -1,4 +1,4 @@
-import { structureFindings } from '../../../../../shared/ingest/structure-report.mts';
+import { structureFindings } from '../../../../../shared/function-reports/structure-report.mts';
 import { sharedFactFindings as untypedSharedFactFindings } from '../../../../../shared/rules/facts/evaluate.mts';
 import { RULE_IDS } from '../../../../../shared/policy.mts';
 import type { FindingRow, RustContext, RustPolicy, RustSource } from '../../rust-types.mts';

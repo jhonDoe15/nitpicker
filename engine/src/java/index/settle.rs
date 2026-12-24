@@ -144,7 +144,7 @@ fn values<'t>(file: &SourceFile, field: Node<'t>, fields: &[&str]) -> Vec<Node<'
         .collect()
 }
 
-fn binary_name(file: &SourceFile, node: Node) -> String {
+pub(super) fn binary_name(file: &SourceFile, node: Node) -> String {
     let mut types = Vec::new();
     let mut at = node.parent();
     while let Some(above) = at {

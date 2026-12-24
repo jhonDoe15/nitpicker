@@ -2,7 +2,7 @@ import { copyFileSync, mkdirSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { ENGINE_REPORT } from '../../languages/java/builds/errorprone/engine-diagnostics.mts';
 import type { EngineRun } from '../../shared/engine/engine-run.mts';
-import { readJson } from '../../shared/hygiene/files/known-files.mts';
+import { readJson } from '../../shared/values/json/json-read.mts';
 import { fieldOf, listOf } from '../../shared/values/readers.mts';
 import {
   type CallAudit,

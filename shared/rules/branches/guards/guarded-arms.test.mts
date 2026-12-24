@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { binary, call, free, local, member, num } from '../../decided/test-support/flow-nodes.mts';
+import {
+  binary,
+  call,
+  free,
+  local,
+  member,
+  node,
+  num,
+} from '../../decided/test-support/flow-nodes.mts';
+import { make, present } from '../../../near-duplicates/tree/nodes.mts';
 import type { Arm } from '../arm-types.mts';
 import { unguardedRuns } from './guarded-arms.mts';
 
@@ -22,10 +31,29 @@ describe('the arms with one body around another arm', () => {
     expect(startsOfRun(binary('==', x, num('2')))).toEqual([[1, 3]]);
   });
 
+  it('stay one run past a comparison without operands, which reads nothing', () => {
+    expect(startsOfRun(make('binary', [], { value: '==' }))).toEqual([[1, 3]]);
+  });
+
+  it('stay one run past a test of the same field with another literal', () => {
+    const field = member(node('this'), 'x');
+    const [first, last] = ['1', '3'].map((value) =>
+      arm(binary('==', field, num(value)), Number(value)),
+    );
+    const between = arm(binary('==', field, num('2')), 2);
+    const runs = unguardedRuns(
+      [present(first), between, present(last)],
+      [present(first), present(last)],
+    );
+
+    expect(runs.map((run) => run.map(({ start }) => start))).toEqual([[1, 3]]);
+  });
+
   it.each([
     ['the same literal', binary('==', x, num('1'))],
     ['a value that is no literal', binary('==', x, free('limit'))],
     ['a call that may write', effect],
+    ['a computed value', binary('==', binary('+', x, num('1')), num('2'))],
   ])('are split by a test with %s', (_name, between) => {
     expect(startsOfRun(between)).toEqual([]);
   });

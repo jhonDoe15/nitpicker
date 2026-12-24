@@ -6,6 +6,7 @@ import { globMatcher } from '../../../shared/paths/glob.mts';
 import { hasProjectFile, insideProject } from './inside-project.mts';
 import type { NodeTooling } from '../init-types.mts';
 import { fieldOf, textOf, textsOf } from '../../../shared/values/readers.mts';
+import { required } from '../../../shared/values/required.mts';
 import { typescriptRuntime } from '../../languages/typescript-runtime.mts';
 
 type DetectedInstaller = {
@@ -45,11 +46,7 @@ const NODE_LINKER = /^nodeLinker:[ \t]*["']?(?<linker>[\w-]+)/mu;
 const PLUG_AND_PLAY = 'pnp';
 
 function commandsOf(name: string | undefined): Commands {
-  const commands = COMMANDS[textOf(name)];
-  if (commands === undefined) {
-    throw new TypeError(`Unknown package manager: ${textOf(name)}`);
-  }
-  return commands;
+  return required(COMMANDS[textOf(name)], `commands of the package manager ${textOf(name)}`);
 }
 
 function searchDirectories(projectRoot: string): string[] {

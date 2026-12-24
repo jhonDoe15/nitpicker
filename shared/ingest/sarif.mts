@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
-import { isRecord } from '../rules/facts/shape/checks.mts';
-import { fieldOf, listOf, parseJson } from '../values/readers.mts';
+import { fieldOf, listOf, parseJson, isPlainObject } from '../values/readers.mts';
 import type { Finding } from '../values/findings.mts';
 import { IDENTITY_DIGEST_LENGTH } from './report-records.mts';
 import { normalizeUri } from './sarif/uri.mts';
@@ -22,7 +21,7 @@ const SKIPPED_KINDS = new Set(['pass', 'notApplicable']);
 const DEFAULT_LEVEL = 'warning';
 
 export function ingestSarif(log: unknown, options: SarifOptions = {}): SarifIngest {
-  if (!(isRecord(log) && Array.isArray(log['runs']))) {
+  if (!(isPlainObject(log) && Array.isArray(log['runs']))) {
     throw new TypeError('SARIF log must contain a runs array');
   }
   const findings: Finding[] = [];
@@ -44,7 +43,7 @@ export function ingestSarifText(text: string, options: SarifOptions = {}): Sarif
 }
 
 function ingestRun({ run, context, options, findings, skipped }: RunInput): void {
-  if (!isRecord(run)) {
+  if (!isPlainObject(run)) {
     throw new TypeError(`${context} must be an object`);
   }
   const driver = fieldOf(run['tool'], 'driver');
@@ -85,7 +84,7 @@ function classify(
   if (result['kind'] !== undefined && result['kind'] !== 'fail') {
     return 'descriptive';
   }
-  const declared = rules.find((candidate) => isRecord(candidate) && candidate['id'] === rule);
+  const declared = rules.find((candidate) => isPlainObject(candidate) && candidate['id'] === rule);
   const level =
     result['level'] ?? fieldOf(fieldOf(declared, 'defaultConfiguration'), 'level') ?? DEFAULT_LEVEL;
   return typeof level === 'string' && ENFORCEABLE_LEVELS.has(level) ? 'enforceable' : 'descriptive';
@@ -97,7 +96,7 @@ function messageOf(result: Record<string, unknown>, rule: string): string {
 }
 
 function primaryLocation(result: Record<string, unknown>): Record<string, unknown> | undefined {
-  return listOf(result['locations']).find(isRecord);
+  return listOf(result['locations']).find(isPlainObject);
 }
 
 function resultPath(result: Record<string, unknown>, root: string | undefined): string | undefined {
@@ -111,13 +110,13 @@ function resultPath(result: Record<string, unknown>, root: string | undefined): 
 }
 
 function symbolOf(result: Record<string, unknown>): string | undefined {
-  const logical = listOf(fieldOf(primaryLocation(result), 'logicalLocations')).find(isRecord);
+  const logical = listOf(fieldOf(primaryLocation(result), 'logicalLocations')).find(isPlainObject);
   return nonEmpty(fieldOf(logical, 'fullyQualifiedName')) ?? nonEmpty(fieldOf(logical, 'name'));
 }
 
 function locationOf(result: Record<string, unknown>): SarifLocation | undefined {
   const region = fieldOf(fieldOf(primaryLocation(result), 'physicalLocation'), 'region');
-  if (!isRecord(region)) {
+  if (!isPlainObject(region)) {
     return undefined;
   }
   const startLine = region['startLine'];
@@ -139,7 +138,7 @@ function identityOf({
   symbol,
 }: ResultIdentityParts & { readonly result: Record<string, unknown> }): string {
   const partial = result['partialFingerprints'];
-  const fingerprints = isRecord(partial) ? partial : {};
+  const fingerprints = isPlainObject(partial) ? partial : {};
   const entries = Object.entries(fingerprints)
     .flatMap(([key, value]): [string, string][] =>
       typeof value === 'string' && value !== '' ? [[key, value]] : [],
@@ -164,7 +163,7 @@ function ingestResult(
   resultContext: string,
   { tool, rules, options, seen, findings, skipped }: ResultContext,
 ): void {
-  if (!isRecord(result) || isIgnored(result)) {
+  if (!isPlainObject(result) || isIgnored(result)) {
     return;
   }
   const rule = ruleOf(result, rules);

@@ -65,6 +65,20 @@ describe('a name one module defines twice', () => {
     expect(paths(false)).toEqual(['a.ts', 'b.ts']);
   });
 
+  it('collides when only a later definition of it is exported', () => {
+    const hiddenFirst = {
+      ...moduleOf('a.ts', true),
+      definitions: [definition('a.ts', false, 'first'), definition('a.ts', true, 'second')],
+    };
+    const found = exportedNameCollisionFindings(
+      [hiddenFirst, moduleOf('b.ts', true)],
+      imports,
+      CONTEXT,
+    );
+
+    expect(found.map(({ path }) => path)).toEqual(['a.ts', 'b.ts']);
+  });
+
   it('is left alone when every definition of it is an overload', () => {
     expect(paths(true)).toEqual([]);
   });

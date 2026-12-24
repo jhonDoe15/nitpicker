@@ -141,9 +141,11 @@ describe('coverageFindings of a file outside its package folder', () => {
     const covered = rulesOf(coverageFindings(context(report(1)), options));
     const missed = rulesOf(coverageFindings(context(report(0)), options));
 
-    expect(covered).not.toContainEqual(['crap-coverage-unknown', calc.file]);
-    expect(covered).toContainEqual(['line-coverage', calc.file]);
-    expect(missed).toContainEqual(['uncovered-method', calc.file]);
+    expect(covered).toEqual([['line-coverage', calc.file]]);
+    expect(missed).toEqual([
+      ['line-coverage', calc.file],
+      ['uncovered-method', calc.file],
+    ]);
   });
 
   it('checks its branches', () => {

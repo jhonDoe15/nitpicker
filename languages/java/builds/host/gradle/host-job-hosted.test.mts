@@ -1,33 +1,23 @@
-import type * as ChildProcess from 'node:child_process';
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fieldOf, parseJson, textOf } from '../../../../../shared/values/readers.mts';
+import { parseJson } from '../../../../../shared/values/readers.mts';
 import { HOST_CONFIG_FILE } from '../config/host-config.mts';
-import { HOSTS_VARIABLE } from '../config/host-environment.config.mts';
+import { HOSTS_VARIABLE, TRACE_VARIABLE } from '../config/host-environment.config.mts';
+import {
+  type AnsweringHost,
+  answeringHost,
+  configureHosts,
+} from '../client/__tests__/test-support/answering-host.mts';
+import { stopAllHosts } from '../session/host-session.mts';
 import { PENDING_FILE } from './gradle-hosts.mts';
 import { answer } from './host-job.mts';
 
-const connect = vi.hoisted(() =>
-  vi.fn<(command: string, args: string[], options: object) => unknown>(),
-);
-
-vi.mock('node:child_process', async (importOriginal) => {
-  const actual = await importOriginal<typeof ChildProcess>();
-  return {
-    ...actual,
-    spawnSync: (command: string, args: string[], options: object) =>
-      command === process.execPath
-        ? connect(command, args, options)
-        : actual.spawnSync(command, args, options),
-  };
-});
-
 const roots: string[] = [];
 let directory = '';
-let java = '';
+let host: AnsweringHost;
 
 function temporary(prefix: string): string {
   const root = mkdtempSync(path.join(tmpdir(), prefix));
@@ -35,50 +25,32 @@ function temporary(prefix: string): string {
   return root;
 }
 
-function fakeJdk(): string {
-  const bin = temporary('nitpicker-hostjob-jdk-');
-  const scripts = {
-    java: `echo 'openjdk version "21.0.1"' >&2\necho 'java.vendor = probe'\necho 'java.version = 21.0.1'`,
-    javac: 'exit 0',
-    jdeps: 'exit 0',
-  };
-  for (const [name, body] of Object.entries(scripts)) {
-    writeFileSync(path.join(bin, name), `#!/bin/sh\n${body}\n`);
-    chmodSync(path.join(bin, name), 0o755);
-  }
-  return bin;
-}
-
 function written(name: string, value: object): void {
   writeFileSync(path.join(directory, name), JSON.stringify(value));
 }
 
 beforeEach(() => {
-  directory = temporary('nitpicker-hostjob-');
-  chmodSync(directory, 0o700);
-  java = fakeJdk();
+  host = answeringHost(temporary('nph-'));
+  directory = host.hosts;
+  for (const name of ['javac', 'jdeps']) {
+    const file = path.join(path.dirname(host.java), name);
+    writeFileSync(file, '#!/bin/sh\nexit 0\n');
+    chmodSync(file, 0o755);
+  }
   vi.stubEnv(HOSTS_VARIABLE, directory);
   vi.stubEnv('XDG_CACHE_HOME', temporary('nitpicker-hostjob-cache-'));
-  connect.mockReset().mockReturnValue({
-    status: 0,
-    stdout: JSON.stringify({ kind: 'result', status: 2, stdout: 'out', stderr: 'err' }),
-    stderr: '',
-  });
 });
 
 afterEach(() => {
+  stopAllHosts(directory);
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
-function configured(): void {
-  written(HOST_CONFIG_FILE, { owner: process.pid, classpath: '/none', maxHosts: 4 });
-}
-
 function job(more: object = {}): object {
   return {
-    java: path.join(java, 'java'),
+    java: host.java,
     jvmArgs: [],
     classpath: [],
     mainClass: 'net.sourceforge.pmd.cli.PmdCli',
@@ -88,29 +60,39 @@ function job(more: object = {}): object {
   };
 }
 
-function sentTimeout(): unknown {
-  const input = textOf(fieldOf(connect.mock.calls[0]?.[2], 'input'));
-  return fieldOf(parseJson(input), 'timeoutMs');
-}
-
 describe('answer in a run with hosts', () => {
-  it('answers with the status and output of a hosted run, within the time the build allows', () => {
-    configured();
-    written(PENDING_FILE, { owner: 1, maxHosts: 4, timeoutMs: 9000 });
+  it('answers with the status and output of a hosted run', () => {
+    configureHosts(directory);
 
     expect(answer('run', job())).toEqual({
       hosted: true,
-      status: 2,
-      stdout: 'out',
+      status: 3,
+      stdout: JSON.stringify([
+        'run',
+        'warm',
+        'net.sourceforge.pmd.cli.PmdCli',
+        directory,
+        '',
+        'check',
+      ]),
       stderr: 'err',
     });
-    expect(sentTimeout()).toBe(9000);
+  });
+
+  it('ends a hosted run after the time the build allows', () => {
+    const trace = path.join(directory, 'trace.log');
+    vi.stubEnv(TRACE_VARIABLE, trace);
+    configureHosts(directory);
+    written(PENDING_FILE, { owner: 1, maxHosts: 4, timeoutMs: 2000 });
+
+    expect(answer('run', job({ args: ['hang'] }))).toEqual({ hosted: false });
+    expect(readFileSync(trace, 'utf8')).toBe('hosted net.sourceforge.pmd.cli.PmdCli\n');
   });
 
   it('hands a tool job its output file', () => {
-    configured();
+    configureHosts(directory);
     const tool = {
-      command: path.join(java, 'jdeps'),
+      command: path.join(path.dirname(host.java), 'jdeps'),
       args: ['-s'],
       cwd: directory,
       stdoutFile: '/out.txt',
@@ -118,25 +100,16 @@ describe('answer in a run with hosts', () => {
 
     expect(answer('tool', tool)).toEqual({
       hosted: true,
-      status: 2,
-      stdout: 'out',
+      status: 3,
+      stdout: JSON.stringify(['tool', 'warm', 'jdeps', directory, '/out.txt', '-s']),
       stderr: 'err',
     });
-    const input = textOf(fieldOf(connect.mock.calls[0]?.[2], 'input'));
-    expect(fieldOf(parseJson(input), 'request')).toEqual([
-      'tool',
-      'warm',
-      'jdeps',
-      directory,
-      '/out.txt',
-      '-s',
-    ]);
   });
 
   it('writes the host configuration when the build asks it to prepare', () => {
     written(PENDING_FILE, { owner: 41, maxHosts: 5, timeoutMs: 0 });
 
-    const reply = answer('prepare', { libraries: [], java: path.join(java, 'java') });
+    const reply = answer('prepare', { libraries: [], java: host.java });
 
     expect(reply).toEqual({ hosted: true, status: 0, stdout: '', stderr: '' });
     const anyString: unknown = expect.any(String);

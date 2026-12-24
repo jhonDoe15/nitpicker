@@ -6,6 +6,7 @@ import {
   normalizeFunctionName,
   toolPrefixError,
 } from './rule-names.mts';
+import { STATED_RULE_IDS } from '../project-rules/families/stated-rules.mts';
 
 describe('canonicalRule', () => {
   it.each([
@@ -40,6 +41,13 @@ describe('isAddedRule', () => {
     ['TS2322', false],
   ])('%s is %s', (rule, expected) => {
     expect(isAddedRule(rule)).toBe(expected);
+  });
+});
+
+describe('the rules over stated values', () => {
+  it.each(Object.values(STATED_RULE_IDS))('%s takes exceptions with its tool prefix', (rule) => {
+    expect(isAddedRule(rule)).toBe(true);
+    expect(canonicalRule(`structure/${rule}`)).toBe(rule);
   });
 });
 

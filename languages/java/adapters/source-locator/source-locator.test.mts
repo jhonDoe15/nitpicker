@@ -52,6 +52,26 @@ describe('sourceLocator', () => {
     expect(locate('demo/old', 'App.java')).toBeUndefined();
   });
 
+  it('reads the package of a file that is not UTF-8', () => {
+    source('tools/App.java', '');
+    writeFileSync(
+      path.join(root, 'tools/App.java'),
+      Buffer.from('// Andr\u00E9\npackage demo.app;', 'latin1'),
+    );
+
+    expect(sourceLocator(root, ['tools'])('demo/app', 'App.java')).toBe('tools/App.java');
+  });
+
+  it('does not shorten a package name that is not UTF-8', () => {
+    source('tools/App.java', '');
+    writeFileSync(
+      path.join(root, 'tools/App.java'),
+      Buffer.from('package demo.caf\u00E9;', 'latin1'),
+    );
+
+    expect(sourceLocator(root, ['tools'])('demo/caf', 'App.java')).toBeUndefined();
+  });
+
   it('passes over a folder, a dead link and a root that is a file', () => {
     source('tools/first/App.java/note.txt', '');
     source('tools/second/other.txt', '');
