@@ -257,7 +257,8 @@ getSnapshot, () => serverValue)` or state set in an effect. Not reported: a bran
   object or array literal, `Object.keys`/`values`/`entries`/`fromEntries(...)`, the result of
   `.filter`, `.map`, `.flatMap`, `.toSorted`, `.toReversed`, `[...list].sort()` or `.reverse()`, or
   a branch of `??`, `||` or `? :` that is one of those (`state.items ?? []` is new on every call
-  while the value is missing), passed alone to react-redux `useSelector` (also a typed hook made
+  while the value is missing; a fallback behind a function call, such as `selectAll(state) ?? []`,
+  is not read, because it rarely runs, unless the call is `.get(key)`), passed alone to react-redux `useSelector` (also a typed hook made
   with `useSelector.withTypes()` or `TypedUseSelectorHook`), to a hook made with Zustand `create`,
   or as the second argument of Zustand `useStore(store, selector)`. With react-redux the component
   renders again after every dispatched action; Zustand 5 throws "Maximum update depth exceeded" and

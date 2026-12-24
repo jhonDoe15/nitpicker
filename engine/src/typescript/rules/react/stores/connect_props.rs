@@ -71,7 +71,7 @@ fn fresh_property<'s>(scopes: &Scopes<'_, 's>, property: Node<'s>, owner: Node<'
     }
     let prop = key_name(property)?;
     let value = own_constant(scopes, property.node("value")?, owner);
-    let what = branches_of(value).into_iter().find_map(fresh_branch)?;
+    let what = fresh_branch(value)?;
     Some(ConnectedProp { value, prop, what })
 }
 

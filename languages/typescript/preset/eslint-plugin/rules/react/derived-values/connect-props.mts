@@ -3,7 +3,7 @@ import { nameOf, variableNamed, type SourceCode } from '../../typed/node-views.m
 import type { FunctionNode } from '../../typed/syntax-views.mts';
 import {
   branchesOf,
-  freshValue,
+  freshBranch,
   plainExpression,
   returnedExpressions,
 } from '../stores/fresh-values.mts';
@@ -62,7 +62,12 @@ function comparesItself(options: TSESTree.Node): boolean {
   );
 }
 
-function keepsStateProps([, , merge, options]: readonly TSESTree.CallExpressionArgument[]): boolean {
+function keepsStateProps([
+  ,
+  ,
+  merge,
+  options,
+]: readonly TSESTree.CallExpressionArgument[]): boolean {
   const merged = merge !== undefined && !isNothing(merge);
   return merged || (options !== undefined && !isNothing(options) && comparesItself(options));
 }
@@ -96,9 +101,7 @@ function freshProperty(
   }
   const prop = keyName(property);
   const value = ownConstant(source, property.value, owner);
-  const what = branchesOf(value)
-    .map((branch) => freshValue(branch))
-    .find((described) => described !== undefined);
+  const what = freshBranch(value);
   return prop === undefined || what === undefined ? [] : [{ value, prop, what }];
 }
 

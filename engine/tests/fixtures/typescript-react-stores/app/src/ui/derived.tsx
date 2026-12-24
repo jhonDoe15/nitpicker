@@ -33,6 +33,8 @@ export const useAll = (id) => [
   useSelector((state) => (state.ready ? state.list : [])),
   useSelector((state) => state.orders[id] ?? NONE),
   useSelector(selectOpen),
+  useSelector((state) => selectList(state) ?? []),
+  useSelector((state) => state.byId.get(id) ?? []),
   useSelector(selectNames),
   useSelector(selectUsers),
   useSelector(selectOpen, shallowEqual),

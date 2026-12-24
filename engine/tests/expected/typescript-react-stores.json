@@ -74,82 +74,91 @@
  [
   "app/src/ui/derived.tsx",
   "nitpicker/react-no-unstable-selector-result",
-  36,
+  37,
+  15,
+  "This `useSelector` selector returns a new array on every call, so the component renders again after every dispatched action, whatever it changed. Select each stored value with its own `useSelector` call, move the work into a `createSelector` selector, or pass `shallowEqual` as the second argument. An exception fits only when the component must render on every action.",
+  37,
+  50
+ ],
+ [
+  "app/src/ui/derived.tsx",
+  "nitpicker/react-no-unstable-selector-result",
+  38,
   15,
   "This `useSelector` selector returns the new array from `.map(...)` on every call, so the component renders again after every dispatched action, whatever it changed. Select each stored value with its own `useSelector` call, move the work into a `createSelector` selector, or pass `shallowEqual` as the second argument. An exception fits only when the component must render on every action.",
-  36,
+  38,
   26
  ],
  [
   "app/src/ui/derived.tsx",
   "nitpicker/react-no-unstable-selector-result",
-  39,
+  41,
   11,
   "This store selector returns a new object on every call: Zustand 5 throws \"Maximum update depth exceeded\" and Zustand 4 renders the component on every store change. Select each stored value with its own call or wrap the selector in `useShallow(...)`. An exception fits only when the component must render on every store change.",
-  39,
+  41,
   41
  ],
  [
   "app/src/ui/derived.tsx",
   "nitpicker/react-no-unstable-selector-result",
-  40,
+  42,
   11,
   "This store selector returns the new array from `.filter(...)` on every call: Zustand 5 throws \"Maximum update depth exceeded\" and Zustand 4 renders the component on every store change. Select each stored value with its own call or wrap the selector in `useShallow(...)`. An exception fits only when the component must render on every store change.",
-  40,
+  42,
   21
  ],
  [
   "app/src/ui/derived.tsx",
   "nitpicker/react-no-unstable-selector-result",
-  41,
+  43,
   15,
   "This `useSelector` selector returns the new array from `.reverse(...)` on every call, so the component renders again after every dispatched action, whatever it changed. Select each stored value with its own `useSelector` call, move the work into a `createSelector` selector, or pass `shallowEqual` as the second argument. An exception fits only when the component must render on every action.",
-  41,
+  43,
   52
  ],
  [
   "app/src/ui/derived.tsx",
   "nitpicker/react-no-unstable-selector-result",
-  44,
+  46,
   44,
   "`users` is the new array from `.filter(...)` on every call of this function for `connect`, so the component renders again after every dispatched action, whatever it changed. Pick the stored value and work the rest out in the component with `useMemo`, or move the work into a `createSelector` selector made once for each component.",
-  44,
+  46,
   70
  ],
  [
   "app/src/ui/derived.tsx",
   "nitpicker/react-no-unstable-selector-result",
-  44,
+  46,
   97,
   "`all` is a new object on every call of this function for `connect`, so the component renders again after every dispatched action, whatever it changed. Pick the stored value and work the rest out in the component with `useMemo`, or move the work into a `createSelector` selector made once for each component.",
-  44,
+  46,
   110
  ],
  [
   "app/src/ui/derived.tsx",
   "nitpicker/react-no-unstable-selector-result",
-  46,
+  48,
   17,
   "`names` is a new array on every call of this function for `connect`, so the component renders again after every dispatched action, whatever it changed. Pick the stored value and work the rest out in the component with `useMemo`, or move the work into a `createSelector` selector made once for each component.",
-  46,
+  48,
   62
  ],
  [
   "app/src/ui/derived.tsx",
   "nitpicker/react-no-unstable-selector-result",
-  52,
+  54,
   36,
   "`names` is the new array from `.map(...)` on every call of this function for `connect`, so the component renders again after every dispatched action, whatever it changed. Pick the stored value and work the rest out in the component with `useMemo`, or move the work into a `createSelector` selector made once for each component.",
-  52,
+  54,
   96
  ],
  [
   "app/src/ui/derived.tsx",
   "nitpicker/react-no-unstable-selector-result",
-  58,
+  60,
   52,
   "`list` is the new array from `.map(...)` on every call of this function for `connect`, so the component renders again after every dispatched action, whatever it changed. Pick the stored value and work the rest out in the component with `useMemo`, or move the work into a `createSelector` selector made once for each component.",
-  58,
+  60,
   71
  ],
  [

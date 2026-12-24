@@ -217,7 +217,8 @@ left alone.
 React store selectors: `nitpicker/react-no-unstable-selector-result` (production source in a React project, in
 `eslint-lint`) reports a selector, inline or declared in the same file, that returns an object or array literal,
 `Object.keys`, `values`, `entries` or `fromEntries`, the result of `filter`, `map`, `flatMap`, `toSorted` or
-`toReversed`, a sorted or reversed spread copy, or a branch of `??`, `||` or `? :` that is one of those, passed
+`toReversed`, a sorted or reversed spread copy, or a branch of `??`, `||` or `? :` that is one of those (not
+a fallback behind a function call other than `.get(key)`), passed
 without an equality argument to react-redux `useSelector` (also typed hooks made from it), to a hook made with Zustand
 `create`, or to Zustand `useStore(store, selector)`. It also reports such a property of the object returned by the
 `mapStateToProps` of react-redux `connect` without `mergeProps` or `areStatePropsEqual`. Hooks are resolved to the
