@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs';
+import { rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { fieldOf } from '../../../../../../shared/values/readers.mts';
@@ -221,12 +221,15 @@ describe('call facts of a workspace', () => {
     const layout = layoutWithoutEntryPoints();
     const projectRoot = path.join(workspace, 'packages/app');
     const facts = { modules: [{ file: 'src/used.ts', role: 'production' }] };
-    const rowsWith = (importers: readonly string[]) => {
+    const rowsWith = (
+      importers: readonly string[],
+      packagesInfo = loadPackages(projectRoot, layout),
+    ) => {
       const { unused, needless } = withCallFacts(
         { ...facts, types: [], callables: [] },
         {
           projectRoot,
-          packagesInfo: loadPackages(projectRoot, layout),
+          packagesInfo,
           layout,
           frameworks: undefined,
           environment: process.env,
@@ -240,6 +243,15 @@ describe('call facts of a workspace', () => {
     writeFileSync(outside, "import * as all from '../../app/src/used';\nvoid all;\n");
     expect(rowsWith([])).toBe(2);
     expect(rowsWith([outside])).toBe(0);
+    const command = path.join(projectRoot, 'cli');
+    const packagesInfo = loadPackages(projectRoot, layout);
+    const named = packagesInfo.packages.map((entry) => ({ ...entry, manifest: { bin: './cli' } }));
+    writeFileSync(
+      command,
+      "#!/usr/bin/env node\nimport * as all from './src/used.js';\nvoid all;\n",
+    );
+    expect(rowsWith([], { ...packagesInfo, packages: named })).toBe(0);
+    rmSync(command);
     writeFileSync(page, '<script type="module">void import("./src/used.js");</script>\n');
     expect(rowsWith([])).toBe(0);
   });

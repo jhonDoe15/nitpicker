@@ -47,7 +47,7 @@ fn a_borrowed_function_is_used_as_a_value() {
 }
 
 fn loads(path: &str) -> bool {
-    let caller = format!("const PATH = '../use-x.js';\nexport const e = async (name: string) => (await import({path})).useX(9).b;\n");
+    let caller = format!("const PATH = '../use-x.js';\nconst HERE = path.dirname(fileURLToPath(import.meta.url));\nexport const e = async (name: string) => (await import({path})).useX(9).b;\n");
     !reported(&[], &[("src/pages/e.ts", &caller)])
 }
 
@@ -57,7 +57,13 @@ fn a_path_built_at_run_time_reaches_what_its_fixed_part_allows() {
     let queries = ["'../use-x.js?raw'", "`../use-x.js?t=${Date.now()}`", "`../${name}.js?raw`"];
     let chosen = ["name ? '../use-x.js' : '../c.js'", "PATH", "`${name}/use-x.js`", "`/${name}/use-x`"];
     let built = ["new URL('../use-x.js', import.meta.url).href", "path.join(import.meta.dirname, '..', 'use-x.js')"];
-    let reaching = [&reaching[..], &queries, &chosen, &built].concat();
+    let nodes = [
+        "join(import.meta.dirname, '../use-x.js')",
+        "pathToFileURL(path.join(HERE, '..', 'use-x.js')).href",
+        "`${process.cwd()}/src/use-x.js`",
+        "new URL('../use-x.js', import.meta.url).toString()",
+    ];
+    let reaching = [&reaching[..], &queries, &chosen, &built, &nodes].concat();
     for path in reaching {
         assert!(loads(path), "{path}");
     }
@@ -71,6 +77,7 @@ fn a_glob_reaches_what_it_matches() {
     let globs = [
         ("import.meta.glob(['./c.ts', '../use-*.ts'])", true),
         ("import.meta.glob('../{use-x,c}.ts')", true),
+        ("import.meta.glob('../@(use-x|c).ts')", true),
         ("require.context('..', true, /use/)", true),
         ("import.meta.glob(['../c*.ts', '!../use-x.ts'])", false),
     ];
@@ -82,11 +89,14 @@ fn a_glob_reaches_what_it_matches() {
 
 #[test]
 fn a_caller_outside_the_listed_files_keeps_open_only_what_it_imports() {
-    let own = ("package.json", "{\"name\": \"@x/lib\"}");
+    let own = ("package.json", r#"{"name": "@x/lib", "exports": {"./hooks": {"import": "./dist/use-x.js"}}}"#);
     let barrel = ("src/barrel.ts", "export { useX as z } from './use-x';\n");
     let taking = [
         "import { useX } from '@x/lib/src/use-x';\nexport const e = useX(4).b;\n",
         "import { z } from '../../lib/src/barrel.js';\nexport const e = z(4).b;\n",
+        "import { useX } from '@x/lib/hooks';\nexport const e = useX(4).b;\n",
+        "import { useX } from '@bundled/use-x';\nexport const e = useX(4).b;\n",
+        "const load = createRequire(import.meta.url);\nload('../../lib/src/use-x.js').useX(4).b;\n",
         "import * as all from '../../lib/src/use-x.js';\nregister(all);\n",
         "export * from '../../lib/src/use-x.js';\n",
         "export { useX } from '../../lib/src/use-x.js';\n",
@@ -105,6 +115,8 @@ fn a_caller_outside_the_listed_files_keeps_open_only_what_it_imports() {
     for text in other {
         assert!(reported(&["../app/src/n.ts"], &[own, barrel, ("../app/src/n.ts", text)]), "{text}");
     }
+    let command = "#!/usr/bin/env node\nimport { useX } from '../src/use-x.js';\nuseX(4).b;\n";
+    assert!(!reported(&["bin/cli"], &[("bin/cli", command)]));
     assert!(reported(&["gone.ts"], &[]));
 }
 

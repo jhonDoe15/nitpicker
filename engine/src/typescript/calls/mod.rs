@@ -31,12 +31,16 @@ fn parsed(file: &super::ParsedFile) -> Result<(), String> {
     Ok(())
 }
 
+fn text_of(path: &Path) -> Option<String> {
+    std::fs::read(path).ok().map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
+}
+
 type Read = Result<scan::Scanned, (Value, String, String)>;
 
 fn read(project: &Path, relative: &str, test: bool) -> Read {
     let path = project.join(relative);
     let inside = crate::context::command::inside(relative);
-    let text = if inside { std::fs::read_to_string(&path).unwrap_or_default() } else { String::new() };
+    let text = if inside { text_of(&path).unwrap_or_default() } else { String::new() };
     let lost = |detail: &str, text: String| {
         let hand_back = report::fact_hand_back(relative, Reason::Unparsed, Some(detail));
         Err((hand_back, relative.to_string(), text))

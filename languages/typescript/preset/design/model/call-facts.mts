@@ -22,6 +22,18 @@ type Request = {
 const SOURCE = /(?<!\.d)\.(?:[cm]?[jt]s|[jt]sx|vue|svelte|astro|mdx)$/u;
 const LIBRARY_FIELDS = ['exports', 'types', 'typings', 'module', 'main'];
 
+/** The files of `bin` without a source ending, which only their first line marks as scripts. */
+function plainCommands({ projectRoot, packagesInfo }: Request): string[] {
+  return packagesInfo.packages.flatMap(({ dir, manifest }) => {
+    const bin = fieldOf(manifest, 'bin');
+    const named = typeof bin === 'object' && bin !== null ? Object.values(bin) : [bin];
+    return named
+      .filter((file) => typeof file === 'string')
+      .filter((file) => path.extname(file) === '')
+      .map((file) => toPosix(path.relative(projectRoot, path.join(dir, file))));
+  });
+}
+
 function publishedDirectories({ projectRoot, packagesInfo }: Request): (file: string) => boolean {
   const packages = packagesInfo.packages
     .map(({ dir, manifest }) => ({
@@ -63,7 +75,11 @@ export function withCallFacts(facts: DesignFacts, request: Request): DesignFacts
     tests: files.filter((file) => layout.isTestPath(file) || layout.isTestFile(file)),
     entries: files.filter((file) => called.some((matcher) => matcher.test(file))),
     packages: modelPackages(files, request),
-    callers: [...all.filter((file) => PAGE_FILE.test(file)), ...importers],
+    callers: [
+      ...all.filter((file) => PAGE_FILE.test(file)),
+      ...plainCommands(request),
+      ...importers,
+    ],
   });
   const filter = { judged, published };
   return {

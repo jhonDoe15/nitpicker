@@ -44,7 +44,7 @@ fn local_version(version: &Value) -> bool {
     ["workspace:", "file:", "link:", "portal:"].iter().any(|scheme| version.starts_with(scheme))
 }
 
-fn installed(source: &str, containing: &Path) -> bool {
+pub(super) fn installed(source: &str, containing: &Path) -> bool {
     let name = package_of(source);
     let outside = |found: PathBuf| found.components().any(|part| part.as_os_str() == "node_modules");
     is_builtin(source)

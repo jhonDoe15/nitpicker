@@ -1115,11 +1115,13 @@ Both skip a function that a Vue, Svelte, Astro or MDX file calls, since a templa
 
 A function whose `bind`, `call` or `apply` is read counts as `used as a value`. A load through a path that is partly built
 at run time (`import(`./${name}.js`)`, `'./' + name`, a glob) marks every module that its fixed start and end allow, in any
-folder below the start, as used as a whole. Constants, both sides of a condition, `new URL(path, import.meta.url)`,
-`path.join(import.meta.dirname, ...)` and a query after the path are read.
+folder below the start, as used as a whole. Constants, both sides of a condition, `new URL(path, import.meta.url)`, the
+usual `node:path` and `node:url` calls on the file's own folder, `process.cwd()`, a `createRequire` result and a query
+after the path are read. An outside import that does not resolve, such as one through a bundler alias, marks the files
+whose path ends as it does.
 
 Known limits: a module loaded through a path with neither a fixed start nor a fixed end (`import(name)`) is not seen, and
-neither is a call by name from configuration, nor a file of a folder that no workspace lists.
+neither is a call by name from configuration, a script in a Markdown page, nor a file of a folder that no workspace lists.
 A function that returns a promise without saying so keeps the `catch` of a call that does not await
 it; `awaited` tells them apart. Pass such files with `--entries`.
 

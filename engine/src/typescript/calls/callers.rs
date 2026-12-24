@@ -1,5 +1,5 @@
 use super::scan::{self, Scanned};
-use super::{PASS, parsed};
+use super::{PASS, parsed, text_of};
 use std::path::Path;
 
 /// Endings of pages and page templates.
@@ -14,6 +14,19 @@ pub struct Outside {
     pub lost: Option<(String, String)>,
 }
 
+/// The value of the `type` attribute of a tag.
+fn kind(tag: &str) -> &str {
+    let attribute = tag.match_indices("type").find_map(|(at, name)| {
+        let value = tag[at + name.len()..].trim_start().strip_prefix('=')?;
+        tag[..at].ends_with(char::is_whitespace).then(|| value.trim_start())
+    });
+    let value = attribute.unwrap_or_default();
+    match value.chars().next() {
+        Some(quote @ ('"' | '\'')) => value[1..].split(quote).next().unwrap_or_default(),
+        _ => value.split([' ', '\n', '\t', '>']).next().unwrap_or_default(),
+    }
+}
+
 /// The scripts written inside an HTML page.
 fn inline_scripts(page: &str) -> Vec<&str> {
     let lower = page.to_ascii_lowercase();
@@ -22,8 +35,8 @@ fn inline_scripts(page: &str) -> Vec<&str> {
     while let Some(start) = lower[at..].find("<script").map(|start| start + at) {
         let Some(open) = lower[start..].find('>').map(|end| end + start + 1) else { break };
         let end = lower[open..].find("</script").map_or(page.len(), |end| end + open);
-        let tag = &lower[start..open];
-        if !NOT_CODE.iter().any(|kind| tag.contains(kind)) && !page[open..end].trim().is_empty() {
+        let kind = kind(&lower[start..open]);
+        if !NOT_CODE.iter().any(|other| kind.contains(other)) && !page[open..end].trim().is_empty() {
             found.push(&page[open..end]);
         }
         at = end;
@@ -33,15 +46,15 @@ fn inline_scripts(page: &str) -> Vec<&str> {
 
 /// Reads a caller outside the listed files, which can only take functions of the project by importing them.
 pub fn read(project: &Path, file: &str) -> Outside {
-    let Ok(bytes) = std::fs::read(project.join(file)) else { return Outside::default() };
-    let text = String::from_utf8_lossy(&bytes).into_owned();
-    let page = file.rsplit_once('.').is_some_and(|(_, ending)| PAGES.contains(&ending));
+    let Some(text) = text_of(&project.join(file)) else { return Outside::default() };
+    let ending = Path::new(file).extension().unwrap_or_default().to_string_lossy().to_ascii_lowercase();
+    let page = PAGES.contains(&ending.as_str());
     let scripts = if page { inline_scripts(&text) } else { vec![text.as_str()] };
     let mut outside = Outside::default();
     for script in scripts {
         let scanned = crate::engine::guard::file(PASS, file, || {
             let scan = |found: &crate::typescript::ParsedFile| parsed(found).map(|()| scan::file(found, file, false));
-            if page {
+            if page || ending.is_empty() {
                 crate::typescript::with_parsed_module(&format!("{file}.mjs"), script, scan)
             } else {
                 crate::typescript::with_parsed(file, script, scan)
@@ -66,8 +79,9 @@ mod tests {
     #[test]
     fn reads_only_inline_code() {
         let page = "<p>useX</p><script>old()</script>\n<SCRIPT defer type='module'>\nuseX(4).b\n</SCRIPT>\
-                    <script type=module src=a.js></script><script type=\"application/ld+json\">{}</script>";
+                    <script type=module src=a.js></script><script type=\"application/ld+json\">{}</script>\
+                    <script id=\"json-view\" type = 'module'>shown()</script>";
         let found: Vec<&str> = inline_scripts(page).into_iter().map(str::trim).collect();
-        assert_eq!(found, ["old()", "useX(4).b"]);
+        assert_eq!(found, ["old()", "useX(4).b", "shown()"]);
     }
 }

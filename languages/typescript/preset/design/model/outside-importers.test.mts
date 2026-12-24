@@ -22,6 +22,11 @@ beforeAll(() => {
       'packages/app/src/page.vue':
         "<script setup>\nimport { deep } from '../../lib/src/deep.js';\ndeep(4);\n</script>\n",
       'packages/app/index.html': '<script type="module">import "../lib/src/deep.js";</script>\n',
+      'packages/web/package.json': { ...PRIVATE, name: '@x/web' },
+      'packages/web/tsconfig.json': {
+        compilerOptions: { paths: { '@deep/*': ['../lib/src/*'] } },
+      },
+      'packages/web/src/alias.ts': "import { deep } from '@deep/deep';\ndeep(4);\n",
       'scripts/build.ts': "import { deep } from '../packages/lib/src/deep.js';\ndeep(4);\n",
       'scripts/other.ts': 'export const other = 1;\n',
       'packages/app/src/other.ts': "import { join } from 'node:path';\njoin('a');\n",
@@ -49,6 +54,7 @@ describe('outsideImporters', () => {
       'packages/app/src/named.ts',
       'packages/app/src/page.vue',
       'packages/app/src/relative.ts',
+      'packages/web/src/alias.ts',
       'scripts/build.ts',
     ]);
   });

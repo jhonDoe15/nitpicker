@@ -154,9 +154,9 @@ fn refusals(project: &Project, request: &Request, verdicts: &mut Verdicts) {
     for (from, file) in project.files.iter().enumerate() {
         for source in &file.loaded {
             let targets = match project.target(from, source) {
-                _ if source.contains('*') => project.under(&request.project.join(&file.file), source),
                 Target::Project(targets) => targets,
-                _ => Vec::new(),
+                Target::Unknown => outside::targets(project, &request.project.join(&file.file), source),
+                Target::Library => Vec::new(),
             };
             for function in targets.iter().flat_map(|at| project.all_shown(*at)) {
                 verdicts.refuse(function, "its module is used as a whole");
