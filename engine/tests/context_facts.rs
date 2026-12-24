@@ -168,6 +168,15 @@ fn spring_immutable_beans_leaves_plain_volatile_stores_alone() {
     assert_eq!(lines("bean-volatile", "SpringImmutableBeans"), ["Limits.java:9", "Limits.java:10", "Limits.java:11", "Limits.java:12"]);
 }
 
+/// A bean made anew for each use, request, session, step or job is not shared between callers, so its fields may change.
+/// `SpringBeanCollectionState` leaves the same classes alone. A scope the project defines itself is left alone too.
+/// Still reported: every way to say singleton, and a `static` field of a bean of any scope.
+#[test]
+fn spring_immutable_beans_leaves_beans_that_are_not_shared_alone() {
+    let shared = [12, 20, 28, 36, 44, 52].map(|line| format!("Shared.java:{line}"));
+    assert_eq!(lines("bean-scopes", "SpringImmutableBeans"), shared);
+}
+
 /// A plain collection of a bean filled only by set-up code is not reported (#4233): an `@Autowired` method, a lambda a
 /// set-up method runs at once, a private helper only `@PostConstruct` calls, an `ApplicationReadyEvent` listener.
 /// Still reported: a collection a public method can change after start-up, and one a lambda set-up code hands to an
