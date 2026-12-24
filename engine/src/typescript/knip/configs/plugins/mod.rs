@@ -134,7 +134,7 @@ fn changesets(config: &Value) -> Option<Vec<Value>> {
 }
 
 /// `getPackageNameFromFilePath` of knip for a path inside `node_modules`.
-fn package_from_path(value: &str) -> Option<String> {
+pub fn package_from_path(value: &str) -> Option<String> {
     let name = value.strip_prefix("file://").unwrap_or(value);
     if name.contains("node_modules/.bin/") || name.contains('\\') {
         return None;

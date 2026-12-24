@@ -15,6 +15,8 @@ import { declaringPackage } from './packages/declaring-package.mts';
 import { libraryKind, type AsyncCheck } from './packages/packages.mts';
 import { lastOf } from '../../../../../../../shared/lists/lists.mts';
 
+const PLAIN_VALUES = new Set<string | undefined>(['String', 'Number', 'Array', 'ReadonlyArray']);
+
 type TsView = CallView<TypeScript.Identifier>;
 type Site = { readonly call: TsCall; readonly view: TsView };
 export type Resolved =
@@ -200,6 +202,15 @@ function projectCall(
   return targets.length === 0 ? namedEffects(state, site) : { view: site.view, targets };
 }
 
+function isPlainValueMethod(
+  state: ImplementationState,
+  declaration: TypeScript.NamedDeclaration,
+): boolean {
+  return (
+    PLAIN_VALUES.has(containerName(declaration)) && declarationPackage(state, declaration) === 'lib'
+  );
+}
+
 export function resolveCall(state: ImplementationState, call: TsCall): Resolved {
   const site: Site = { call, view: tsCallView(call, state.checker) };
   const { callee, name, receiver } = calleeParts(call);
@@ -210,6 +221,9 @@ export function resolveCall(state: ImplementationState, call: TsCall): Resolved 
   const fn = functionLike(declaration);
   if (fn !== undefined && declarationPackage(state, declaration) === undefined) {
     return { view: site.view, targets: [fn] };
+  }
+  if (isPlainValueMethod(state, declaration)) {
+    return { view: site.view, effects: new Map<string, string[]>() };
   }
   const receiverType = receiver === undefined ? undefined : typeDeclaration(state, receiver);
   const calleeType = typeDeclaration(state, callee);

@@ -1,6 +1,7 @@
 //! Which libraries do input and output: database drivers and ORMs, HTTP and cloud clients, message brokers,
 //! and Node.js's own network modules. `library_kind` says what a call of a package's API does.
 use super::views::{Argument, CallView};
+use crate::typescript::rules::contracts::prisma::is_generated_prisma_client;
 use crate::typescript::rules::typed::types::Types;
 use std::io::{BufRead, BufReader};
 
@@ -113,7 +114,7 @@ impl Types {
         if let Some(known) = self.kept.get(&key) {
             return *known;
         }
-        let found = has_prisma_mark(file);
+        let found = has_prisma_mark(file) || is_generated_prisma_client(file);
         self.kept.insert(key, found);
         found
     }

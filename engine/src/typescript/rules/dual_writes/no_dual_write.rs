@@ -1,6 +1,6 @@
 //! `no-dual-write`: a function (or the module) that publishes a message and writes to the database, unless the
 //! publish relays a row it read and writes again. A publish after the transaction commits, or in an
-//! `afterCommit` hook, gets the other message.
+//! `afterCommit` hook, gets a message of its own, and so does one inside the transaction that is still open.
 use super::publishers::{Publishers, may_publish};
 use super::sites::{Site, sites_with};
 use crate::typescript::rules::Context;
@@ -24,6 +24,7 @@ const MESSAGE: &str = "message";
 const OUTBOX: &str = "Write the message to an outbox table in the same transaction and let a relay publish it (or use change data capture or a database-backed queue); a relay loop that reads rows from the database, publishes each and then updates that row is fine.";
 const DUAL_WRITE: &str = "This publishes {{message}} in the same function that writes {{write}}: if the write rolls back after the publish, consumers act on a change that never happened, and if the write commits and the process stops before the publish, the message is lost. Write the message to an outbox table in the same transaction and let a relay publish it (or use change data capture or a database-backed queue); a relay loop that reads rows from the database, publishes each and then updates that row is fine. An exception fits only when a lost or phantom message is acceptable.";
 const AFTER_COMMIT: &str = "This publishes {{message}} after the transaction that writes {{write}} commits: a rolled-back change is no longer published, but a crash between the commit and the publish loses the message. Write the message to an outbox table in the same transaction and let a relay publish it (or use change data capture or a database-backed queue); a relay loop that reads rows from the database, publishes each and then updates that row is fine. An exception fits only when a lost message is acceptable.";
+const INSIDE_TRANSACTION: &str = "This publishes {{message}} inside the open transaction that writes {{write}}: a consumer that starts before the commit does not find the change, and after a rollback it acts on one that never happened. Write the message to an outbox table in the same transaction and let a relay publish it (or use change data capture or a database-backed queue); a relay loop that reads rows from the database, publishes each and then updates that row is fine. Where a lost message is acceptable, publish after the transaction commits.";
 
 pub struct Check<'a, 'v> {
     pub types: &'v RefCell<Types>,
@@ -63,9 +64,15 @@ impl<'a, 'v> Check<'a, 'v> {
             }
         }
         let (Some(publish), Some(first)) = (chosen, writes.first()) else { return Some(()) };
-        let after_commit = self.publishes_after_commit(publish, &writes, unit);
+        let (template, write) = if self.publishes_after_commit(publish, &writes, unit) {
+            (AFTER_COMMIT, first)
+        } else if let Some(open) = self.write_in_open_transaction(publish, &writes) {
+            (INSIDE_TRANSACTION, open)
+        } else {
+            (DUAL_WRITE, first)
+        };
         let describe = |site: &Site, tag: &str| describe_path(get(&site.effects, tag).map(Vec::as_slice).unwrap_or_default());
-        let text = interpolate(if after_commit { AFTER_COMMIT } else { DUAL_WRITE }, &[("message", &describe(publish, MESSAGE)), ("write", &describe(first, WRITE))]);
+        let text = interpolate(template, &[("message", &describe(publish, MESSAGE)), ("write", &describe(write, WRITE))]);
         if self.refused() {
             return None;
         }

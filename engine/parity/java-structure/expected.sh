@@ -5,11 +5,11 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 engine=$(cd "$here/../.." && pwd)
-source_file=$(cd "$engine/.." && pwd)/languages/java/gradle/StructureMetrics.java
+programs=$(cd "$engine/.." && pwd)/languages/java/gradle
 fixture=$engine/tests/fixtures/java-structure
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-javac -d "$work/classes" "$source_file"
+javac -d "$work/classes" "$programs/StructureMetrics.java" "$programs"/structure/*.java "$programs"/structure/measure/*.java
 java -cp "$work/classes" StructureMetrics "$work/structure.json" "$work/classes.json" "$fixture" src/main/java
 python3 -m json.tool --indent 1 "$work/structure.json" > "$engine/tests/expected/java-structure.json"
 python3 -m json.tool --indent 1 "$work/classes.json" > "$engine/tests/expected/java-structure-classes.json"

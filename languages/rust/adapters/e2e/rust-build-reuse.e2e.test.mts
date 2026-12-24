@@ -57,7 +57,7 @@ function ofTool(findings: readonly string[], tool: string): string[] {
 }
 
 function builtDependencies({ cache }: Project): Map<string, number> {
-  const pattern = '**/.fingerprint/itoa-*/invoked.timestamp';
+  const pattern = '**/{.fingerprint/itoa-*,build/itoa/*/fingerprint}/invoked.timestamp';
   const folder = path.join(cache, 'nitpicker', 'cargo-target');
   return new Map(
     globSync(pattern, { cwd: folder }).map((file) => [

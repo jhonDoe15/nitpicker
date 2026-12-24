@@ -65,13 +65,19 @@ const dualWrites = Object.entries(HELPERS).flatMap(([client, helper]) => {
   return [
     {
       body: `await ${client}.$transaction(async (tx) => { await tx.order.create({ data: { id } }); ${SEND} });`,
+      messageId: 'insideTransaction' as const,
       write: '`tx.order.create()`',
     },
     {
       body: `await ${helper}(id); ${SEND}`,
+      messageId: 'dualWrite' as const,
       write: `\`${helper}()\`, which calls \`${write}\``,
     },
-    { body: `await ${client}.order.create({ data: { id } }); ${SEND}`, write: `\`${write}\`` },
+    {
+      body: `await ${client}.order.create({ data: { id } }); ${SEND}`,
+      messageId: 'dualWrite' as const,
+      write: `\`${write}\``,
+    },
   ];
 });
 
@@ -81,9 +87,9 @@ tester.run('no-dual-write with a client generated into the source', noDualWrite,
     run(`await late.create({ id }); ${SEND}`),
     run(`await js.order.findMany(); await ts.order.findMany(); ${SEND}`),
   ],
-  invalid: dualWrites.map(({ body, write }) => ({
+  invalid: dualWrites.map(({ body, messageId, write }) => ({
     ...run(body),
-    errors: [{ messageId: 'dualWrite', data: { message: '`producer.send()`', write } }],
+    errors: [{ messageId, data: { message: '`producer.send()`', write } }],
   })),
 });
 

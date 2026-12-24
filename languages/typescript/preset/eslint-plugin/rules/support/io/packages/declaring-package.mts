@@ -1,4 +1,6 @@
 import type TypeScript from 'typescript';
+import { cachedValue } from '../../../../../../../../shared/values/caching/cached-value.mts';
+import { isGeneratedPrismaClient } from '../../../contracts/prisma-client.mts';
 import { packageFromPath } from './packages.mts';
 
 const GENERATED_PRISMA = '.prisma/client';
@@ -9,10 +11,20 @@ const PRISMA_MARKS = [
 ];
 const MARKED_LINES = 20;
 
-function isGeneratedPrisma({ text }: TypeScript.SourceFile): boolean {
+const generated = new WeakMap<TypeScript.SourceFile, boolean>();
+
+function hasPrismaMark({ text }: TypeScript.SourceFile): boolean {
   return text
     .split('\n', MARKED_LINES)
     .some((line) => PRISMA_MARKS.some((mark) => line.startsWith(mark)));
+}
+
+function isGeneratedPrisma(file: TypeScript.SourceFile): boolean {
+  return cachedValue(
+    generated,
+    file,
+    () => hasPrismaMark(file) || isGeneratedPrismaClient(file.fileName),
+  );
 }
 
 export function declaringPackage(file: TypeScript.SourceFile): string | undefined {

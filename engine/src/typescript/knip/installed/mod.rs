@@ -70,7 +70,7 @@ fn parse(text: &str) -> Option<Value> {
 
 /// The `packageNames` of `addWorkspace`: dependencies, peer dependencies, and development dependencies unless the
 /// run is production.
-fn package_names(manifest: &Value, production: bool) -> Result<Vec<String>, String> {
+pub(super) fn package_names(manifest: &Value, production: bool) -> Result<Vec<String>, String> {
     let mut names = Vec::new();
     let mut fields = vec!["dependencies", "peerDependencies"];
     if !production {
@@ -121,7 +121,7 @@ fn truthy(value: Option<&Value>) -> bool {
     }
 }
 
-fn is_definitely_typed(name: &str) -> bool {
+pub(super) fn is_definitely_typed(name: &str) -> bool {
     name.starts_with("@types/")
 }
 
