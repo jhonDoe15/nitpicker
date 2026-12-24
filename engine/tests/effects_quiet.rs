@@ -348,3 +348,15 @@ fn io_in_a_branch_that_leaves_the_loop_is_not_per_item() {
 fn a_relation_read_in_a_branch_that_leaves_the_loop_is_not_per_item() {
     check("LazyRelationInLoop", "Shelves", &["notesOfOne"], &["notesOfAll"]);
 }
+
+/// A part of a list in a map, in a parameter object or in an earlier step of the query's chain is one query per part. A
+/// single item in the same places, a slice of one, a size or an item of the part, a map the query does not get, a part
+/// per item of an outer loop and a query per item of a part still are calls per item.
+#[test]
+fn a_part_inside_what_the_query_is_given_is_batched() {
+    let held = ["sliceInMap", "partInMap", "partInFilledMap", "partInSource", "partAddedToSource", "partInEntries"];
+    let quiet = [held.as_slice(), &["partInStep", "sliceInEarlyStep", "partInLambda"]].concat();
+    let single = ["idInMap", "idInListInMap", "idInStep", "idInLambda", "singleSliceInMap", "sizeInMap", "firstInMap"];
+    let loud = [single.as_slice(), &["partNotUsed", "eachOwnerPart", "eachIdOfPart"]].concat();
+    check("IoCallInLoop", "Parts", &quiet, &loud);
+}

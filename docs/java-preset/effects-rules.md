@@ -125,7 +125,9 @@ collection or iterator each round is never a paging loop, so
 (`saveAll`, `findAllById`, `deleteAllById`, `batchUpdate`, `multiGet`, `executePipelined` and
 similar), chunk calls (the argument is the loop element and itself a collection, or a `subList`,
 `partition`, `chunked` or `windowed` slice of it, or a copy of one, as in
-`for (List<Long> chunk : chunks) loader.forget(chunk)`), batches accumulated and flushed in steps
+`for (List<Long> chunk : chunks) loader.forget(chunk)`; also inside a map or a parameter object made for
+the call, `Map.of("ids", chunk)` or `new MapSqlParameterSource("ids", chunk)`, and in any step of the
+query's chain, `client.sql(...).param("ids", chunk).update()`), batches accumulated and flushed in steps
 (a call whose collection argument is a list or array declared before the loop and filled with
 `add`/`addAll`/`put` in it, as in
 `batch.add(id); if (batch.size() == 100) { repo.findByIdIn(batch); batch = new ArrayList<>(); }`; a

@@ -154,6 +154,17 @@ fn a_loop_that_works_in_batches_is_not_per_item() {
     assert_eq!(lines_of("IoCallInLoop", "chunk-loops"), [120, 128, 134, 142, 149, 156]);
 }
 
+/// The part may also be copied, streamed, assigned, put into a map or a parameter object, or added row by row to a
+/// batch. Its size, one of its items, a slice of one, slices per item of an outer loop and a batch per order still are
+/// calls per item.
+#[test]
+fn a_value_made_of_a_part_is_a_part_but_an_item_of_it_is_not() {
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/own-rule-fp/chunk-loop-edges/p");
+    let text = std::fs::read_to_string(source.join("ChunkLoopEdges.java")).expect("fixture");
+    let marked = text.lines().zip(1..).filter(|(line, _)| line.ends_with("// loud")).map(|(_, number)| number);
+    assert_eq!(lines_of("IoCallInLoop", "chunk-loop-edges"), marked.collect::<Vec<u64>>());
+}
+
 /// A value after a manual backslash escape (`"\\" + separator`) is escaped and is not reported; a separator from a
 /// parameter and a value after an escaped backslash pair still are. A variable named as a regex or pattern holds one
 /// on purpose and is not reported.

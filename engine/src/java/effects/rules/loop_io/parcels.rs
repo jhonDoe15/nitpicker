@@ -1,0 +1,169 @@
+//! A part of a list on its way to a call inside something the loop makes for it: a map or a parameter object
+//! (`Map.of("ids", part)`, `new Filter(part)`, `values.put("ids", part)`, `Filter.builder().ids(part).build()`).
+use super::slices::{COPIES, Repeat};
+use super::{COLLECTIONS, LoopIo};
+use crate::java::bytecode::code::Operand;
+use crate::java::bytecode::code::opcodes::{AASTORE, ANEWARRAY, CHECKCAST, INVOKESTATIC, NEW};
+use crate::java::bytecode::descriptor;
+use crate::java::effects::flow::method::{MethodFlow, Sources};
+use crate::java::effects::flow::origins::Origins;
+use std::ops::Range;
+
+/// The calls that give a map, an entry or a text holding what they are given.
+const WRAPS: &[&str] = &[
+    "of",
+    "ofEntries",
+    "entry",
+    "singletonMap",
+    "mapOf",
+    "mutableMapOf",
+    "to",
+    "join",
+    "joinToString",
+    "addValue",
+    "build",
+];
+const DEPTH: usize = 6;
+
+/// What a pass of one loop, or a lambda run per element, makes: the nodes of that pass and the test for a part.
+struct Parcels<'p> {
+    flow: &'p MethodFlow,
+    origins: &'p Origins<'p>,
+    pass: Range<usize>,
+    part: &'p dyn Fn(Option<Sources<'_>>) -> bool,
+}
+
+impl LoopIo<'_> {
+    /// Whether the call is given a part of a list, also inside a map or a parameter object made for it.
+    pub(super) fn parcelled(
+        &self,
+        flow: &MethodFlow,
+        origins: &Origins<'_>,
+        index: usize,
+        repeat: Option<&Repeat<'_>>,
+    ) -> bool {
+        let pass = repeat.map_or(0..flow.len(), |repeat| repeat.found.start..repeat.found.end + 1);
+        let taken = |call: usize| match repeat {
+            Some(repeat) => self.loop_parcel(repeat, call),
+            None => self.lambda_parcel(flow, origins, call),
+        };
+        let mut steps = vec![index];
+        while let Some(step) = steps.pop() {
+            if taken(step) {
+                return true;
+            }
+            steps.extend(pass.clone().filter(|later| *later > step && continues(flow, origins, step, *later)));
+        }
+        false
+    }
+
+    /// Whether the call runs in a function-object body run once per element, and in no loop inside that body.
+    pub(super) fn by_element(&self, flow: &MethodFlow, index: usize) -> bool {
+        let loops = self.program.loops(flow);
+        let repeated = loops.iter().any(|found| found.repeats(index) && !found.paging && !found.fixed);
+        let (entered, outer) = (self.entered.get(&flow.id).copied(), self.outer.get(&flow.id).copied());
+        let declared = self.declared.get(&flow.id).copied().unwrap_or(0);
+        !repeated && entered == Some(true) && outer == Some(false) && declared > 0
+    }
+
+    fn lambda_parcel(&self, flow: &MethodFlow, origins: &Origins<'_>, index: usize) -> bool {
+        let kinds = descriptor::arguments(&flow.def().desc);
+        if !self.by_element(flow, index) || !kinds.last().is_some_and(|kind| self.collection(kind)) {
+            return false;
+        }
+        let slot = flow.parameter_slot(kinds.len() - 1);
+        let part = |value: Option<Sources<'_>>| origins.identity(value).parameters.contains(slot);
+        Parcels { flow, origins, pass: 0..flow.len(), part: &part }.taken_by(index)
+    }
+
+    /// A part is a slice the loop strides to, or the loop's own element when the code casts it to a collection.
+    fn loop_parcel(&self, repeat: &Repeat<'_>, index: usize) -> bool {
+        let (flow, origins) = (repeat.flow, repeat.origins);
+        let pass = repeat.found.start..repeat.found.end + 1;
+        let casts = |cast: usize, at: u32| match flow.insn(cast).map(|insn| &insn.operand) {
+            Some(Operand::Type(kind)) if flow.is(cast, CHECKCAST) => {
+                flow.top(cast).is_some_and(|from| from.contains(&at))
+                    && self.program.index.is_subtype_of_any(kind, COLLECTIONS)
+            }
+            _ => false,
+        };
+        let collection = |at: u32| pass.clone().any(|cast| casts(cast, at));
+        let is_part = |at: &u32| repeat.strided(*at as usize) || (repeat.own(*at as usize) && collection(*at));
+        let part = |value: Option<Sources<'_>>| origins.identity(value).terminals.items().iter().any(is_part);
+        Parcels { flow, origins, pass: pass.clone(), part: &part }.taken_by(index)
+    }
+}
+
+/// Whether the call is the next step of the query that the earlier step built (`client.sql(...).param("ids", part)`):
+/// a method of the same class, or of a class nested in the same one, on what that step returned.
+fn continues(flow: &MethodFlow, origins: &Origins<'_>, step: usize, later: usize) -> bool {
+    let outer = |at: usize| flow.call(at).map(|call| call.owner.split('$').next().unwrap_or_default().to_string());
+    let made = |call: usize| origins.identity(flow.receiver(call)).terminals.contains(step as u32);
+    !flow.is(later, INVOKESTATIC) && outer(later).is_some() && outer(step) == outer(later) && made(later)
+}
+
+impl Parcels<'_> {
+    /// Whether an argument of the call is a part, or something made in this pass that holds one.
+    fn taken_by(&self, call: usize) -> bool {
+        self.given(call, 0)
+    }
+
+    fn given(&self, call: usize, depth: usize) -> bool {
+        let count = self.flow.call(call).map_or(0, |call| descriptor::argument_count(&call.desc));
+        (0..count).any(|position| self.holds(self.flow.argument(call, position), depth + 1))
+    }
+
+    fn holds(&self, value: Option<Sources<'_>>, depth: usize) -> bool {
+        if depth > DEPTH {
+            return false;
+        }
+        let made = |at: &u32| self.pass.contains(&(*at as usize)) && self.wraps(*at as usize, depth);
+        (self.part)(value) || self.origins.identity(value).terminals.items().iter().any(made)
+    }
+
+    fn wraps(&self, at: usize, depth: usize) -> bool {
+        let flow = self.flow;
+        if flow.is(at, NEW) {
+            return self.filled(at, depth);
+        }
+        if flow.is(at, ANEWARRAY) {
+            let stores = |store: usize| flow.is(store, AASTORE) && self.same(flow.operands(store).first().copied(), at);
+            let stored = |store: usize| self.holds(flow.operands(store).get(2).copied(), depth + 1);
+            return self.pass.clone().any(|store| stores(store) && stored(store));
+        }
+        if flow.calls_one_of(at, COPIES) {
+            return self.holds(flow.operands(at).first().copied(), depth + 1);
+        }
+        flow.calls_one_of(at, WRAPS) && (self.given(at, depth) || self.chained(at, depth))
+    }
+
+    /// Whether an earlier step of the chain that ends at the call is given a part, or starts at an object that is.
+    fn chained(&self, at: usize, depth: usize) -> bool {
+        if depth > DEPTH || self.flow.is(at, INVOKESTATIC) {
+            return false;
+        }
+        let step = |before: &u32| {
+            let before = *before as usize;
+            let called = self.flow.call(before).is_some();
+            let given = called && (self.given(before, depth) || self.chained(before, depth + 1));
+            self.pass.contains(&before) && (given || (self.flow.is(before, NEW) && self.filled(before, depth)))
+        };
+        self.origins.identity(self.flow.receiver(at)).terminals.items().iter().any(step)
+    }
+
+    /// Whether the constructor, or a call that puts something into the new object, is given a part.
+    fn filled(&self, made: usize, depth: usize) -> bool {
+        let fills = |at: usize| {
+            let named = self.flow.call(at).is_some_and(|call| {
+                let setter = call.name.strip_prefix("set").is_some_and(|rest| rest.starts_with(char::is_uppercase));
+                setter || matches!(&*call.name, "<init>" | "put" | "putAll" | "add" | "addAll" | "addValue")
+            });
+            named && !self.flow.is(at, INVOKESTATIC) && self.same(self.flow.receiver(at), made)
+        };
+        self.pass.clone().any(|at| fills(at) && self.given(at, depth))
+    }
+
+    fn same(&self, value: Option<Sources<'_>>, made: usize) -> bool {
+        self.origins.identity(value).terminals.contains(made as u32)
+    }
+}

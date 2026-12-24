@@ -16,18 +16,19 @@ const SLICES: &[&str] = &["subList", "partition", "chunked", "windowed"];
 /// The calls that give a list of the slices of a list.
 const PARTS: &[&str] = &["partition", "chunked", "windowed"];
 /// The calls that copy a collection or stream over it and keep its elements.
-const COPIES: &[&str] = &[
+pub(super) const COPIES: &[&str] = &[
     "copyOf", "toList", "toSet", "toMutableList", "unmodifiableList", "asList", "copyOfRange", "stream", "map",
     "filter", "distinct", "sorted", "collect", "boxed", "mapToObj", "mapToLong", "mapToInt",
+    "toArray",
 ];
 
 /// The loop whose passes repeat a call, and what the loops of its method are.
 pub(super) struct Repeat<'f> {
     program: &'f Program,
-    flow: &'f MethodFlow,
-    origins: &'f Origins<'f>,
+    pub(super) flow: &'f MethodFlow,
+    pub(super) origins: &'f Origins<'f>,
     loops: Vec<Loop>,
-    found: Loop,
+    pub(super) found: Loop,
 }
 
 impl LoopIo<'_> {
@@ -59,10 +60,6 @@ impl LoopIo<'_> {
         index: usize,
         value: Option<Sources<'_>>,
     ) -> bool {
-        let loops = self.program.loops(flow);
-        let repeated = loops.iter().any(|found| found.repeats(index) && !found.paging && !found.fixed);
-        let (entered, outer) = (self.entered.get(&flow.id).copied(), self.outer.get(&flow.id).copied());
-        let declared = self.declared.get(&flow.id).copied().unwrap_or(0);
         let parameters = descriptor::argument_count(&flow.def().desc);
         let last = |value: Option<Sources<'_>>| {
             origins.identity(value).parameters.contains(flow.parameter_slot(parameters.saturating_sub(1)))
@@ -76,8 +73,7 @@ impl LoopIo<'_> {
             let terminals = origins.identity(value).terminals;
             !terminals.is_empty() && terminals.items().iter().all(part)
         };
-        let by_element = !repeated && entered == Some(true) && outer == Some(false) && declared > 0;
-        by_element && copied(flow, origins, value, 0, &|value| last(value) || entry_part(value))
+        self.by_element(flow, index) && copied(flow, origins, value, 0, &|value| last(value) || entry_part(value))
     }
 }
 
@@ -138,7 +134,7 @@ impl Repeat<'_> {
     /// Whether the node is an element the loop takes itself on each pass, in no loop inside it: `next` on the
     /// iterator whose `hasNext` it tests, `get` or an array load at the index it counts with, or the key or value of
     /// such an entry.
-    fn own(&self, at: usize) -> bool {
+    pub(super) fn own(&self, at: usize) -> bool {
         self.taken(at, &mut Vec::new())
     }
 
@@ -180,7 +176,7 @@ impl Repeat<'_> {
 
     /// Whether the node is a `subList` from a local the loop moves by more than one each pass: `from += 500`, or
     /// `from = from + span` where `span` is the width of the slice.
-    fn strided(&self, at: usize) -> bool {
+    pub(super) fn strided(&self, at: usize) -> bool {
         let flow = self.flow;
         if !flow.calls_one_of(at, &["subList"]) {
             return false;

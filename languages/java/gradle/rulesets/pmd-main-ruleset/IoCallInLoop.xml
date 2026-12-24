@@ -10,10 +10,11 @@ let $ioTypes := '(Repository|Dao|DAO|Client|EntityManager|JdbcTemplate|RestTempl
     $writes := ('save', 'saveAndFlush', 'delete', 'deleteById', 'persist', 'merge', 'remove'),
     $batches := ('saveAll', 'saveAllAndFlush', 'deleteAll', 'deleteAllById', 'deleteAllInBatch', 'findAllById'),
     $loops := (//ForeachStatement | //ForStatement | //WhileStatement | //DoStatement),
+    $lambdas := //LambdaExpression[parent::ArgumentList/parent::MethodCall[@MethodName = ('forEach', 'forEachOrdered', 'map', 'flatMap', 'filter', 'peek', 'reduce', 'anyMatch', 'allMatch', 'noneMatch', 'mapToObj', 'mapToInt', 'mapToLong', 'collect')]
+          [not(*[1][pmd-java:typeIs('java.util.Optional') or pmd-java:typeIs('reactor.core.publisher.Mono')])]],
     $bodies := (
       //ForeachStatement/*[last()] | //ForStatement/*[last()] | //WhileStatement/*[last()] | //DoStatement/*[1]
-      | //LambdaExpression[parent::ArgumentList/parent::MethodCall[@MethodName = ('forEach', 'forEachOrdered', 'map', 'flatMap', 'filter', 'peek', 'reduce', 'anyMatch', 'allMatch', 'noneMatch', 'mapToObj', 'mapToInt', 'mapToLong', 'collect')]
-          [not(*[1][pmd-java:typeIs('java.util.Optional') or pmd-java:typeIs('reactor.core.publisher.Mono')])]]),
+      | $lambdas),
     $attempts := $loops/Block/TryStatement
       [Block[1]//(ReturnStatement | BreakStatement)]
       [CatchClause[not(Block/(ThrowStatement | ReturnStatement | BreakStatement))]]
@@ -118,10 +119,51 @@ return ($rows | $rows/*[1]/descendant-or-self::MethodCall | $rows ! $queryCalls(
     $batchedWrites := (//ForStatement | //ForeachStatement | //WhileStatement | //DoStatement | //LambdaExpression)
       [.//MethodCall[@MethodName = 'clear'][*[1][pmd-java:typeIs('jakarta.persistence.EntityManager') or pmd-java:typeIs('javax.persistence.EntityManager')]]]
       //MethodCall[@MethodName = ($writes, 'flush')],
-    $elements := //ArgumentList/VariableAccess[pmd-java:typeIs('java.lang.Iterable')]
+    $pieces := //VariableAccess
       [let $name := @Name
        return exists(ancestor::ForeachStatement/LocalVariableDeclaration//VariableId[@Name = $name]
-         | ancestor::LambdaExpression/LambdaParameterList//VariableId[@Name = $name])],
+         | ancestor::LambdaExpression/LambdaParameterList//VariableId[@Name = $name])]
+      [pmd-java:typeIs('java.lang.Iterable')],
+    $elements := $pieces[parent::ArgumentList],
+    $passes := $bodies[not((self::LambdaExpression | parent::*[not(self::ArgumentList)])[nitpicker:polling()])],
+    $slices := //MethodCall[@MethodName = 'subList']
+      [let $start := ArgumentList/*[1][self::VariableAccess]/@Name,
+           $loop := ancestor::*[self::ForStatement or self::WhileStatement or self::DoStatement][1]
+       return exists($loop//AssignmentExpression[*[1][self::VariableAccess][@Name = $start]]
+         [ancestor::*[self::ForStatement or self::ForeachStatement or self::WhileStatement or self::DoStatement][1] is $loop]
+         [(@Operator = '+=' and not(*[2][@ConstValue = 1 or @ValueAsInt = 1]))
+           or (@Operator = '=' and exists(*[2][self::InfixExpression][@Operator = '+'][VariableAccess/@Name = $start]
+             [not(*[@ConstValue = 1 or @ValueAsInt = 1])]))])],
+    $built := (for $build in //MethodCall[@MethodName = 'build']
+      return $build/descendant-or-self::MethodCall[empty(ancestor::ArgumentList intersect $build//ArgumentList)]),
+    $carriers := ('stream', 'parallelStream', 'map', 'filter', 'distinct', 'sorted', 'boxed', 'mapToObj', 'mapToInt',
+      'mapToLong', 'collect', 'toList', 'toSet', 'toArray', 'copyOf', 'asList', 'unmodifiableList', 'join',
+      'of', 'ofEntries', 'entry', 'singletonMap', 'addValue'),
+    $reached := function($part) {
+  $part/ancestor::* except $part/ancestor::*[self::LambdaExpression or self::ClassBody or self::ArrayAccess or self::FieldAccess
+    or self::MethodCall[not(@MethodName = $carriers)][empty(. intersect $built)]][1]/ancestor::*
+},
+    $kept := function($parts) {
+  $parts | (for $part in $parts, $pass in ($part/ancestor::* intersect $passes)[last()],
+      $holder in $reached($part)/(self::VariableDeclarator/VariableId
+        | self::AssignmentExpression[@Operator = '=']/*[1][self::VariableAccess]
+        | self::MethodCall[matches(@MethodName, '^(put|putAll|add|addAll|addValue|set[A-Z]\w*)$')]
+            /*[1][self::VariableAccess][@Name = $pass//VariableDeclarator/VariableId/@Name])
+    return $pass//VariableAccess[@Name = $holder/@Name][. >> $holder])
+},
+    $parts := $kept($kept($kept($pieces | $slices))),
+    $taking := (for $part in $parts
+      return $reached($part)[self::MethodCall][exists(ArgumentList intersect $part/ancestor::*)])
+      [count(ancestor::* intersect $passes) = 1],
+    $sent := //MethodCall[*[1][pmd-java:typeIs('java.sql.Statement')]]
+      [@MethodName = 'addBatch'
+        or @MethodName = ('executeBatch', 'executeLargeBatch')
+          and (let $pass := (ancestor::* intersect $bodies)[last()], $call := ., $statement := *[1]/@Name
+            return exists((ancestor::IfStatement intersect $pass/descendant-or-self::*)
+                [exists(*[position() > 1] intersect $call/ancestor::*)]
+              | (ancestor::* intersect $pass/descendant::*)/preceding-sibling::IfStatement[*[2]/descendant-or-self::ContinueStatement]
+              | $pass//ForeachStatement[*[2] intersect $parts]
+                  //MethodCall[@MethodName = 'addBatch'][*[1]/@Name = $statement]))],
     $windows := //ForStatement//MethodCall[@MethodName = 'setFirstResult']
       [ArgumentList//VariableAccess/@Name = ancestor::ForStatement/ForInit//VariableId/@Name]
       [let $first := .
@@ -130,13 +172,15 @@ return ($rows | $rows/*[1]/descendant-or-self::MethodCall | $rows ! $queryCalls(
          [@MethodName = 'setMaxResults'][not(ArgumentList/*[1][@ConstValue = 1 or @ValueAsInt = 1])])],
     $stepped := $windows | //ForStatement//MethodCall[@MethodName = 'setParameter'
         and ArgumentList/MethodCall[@MethodName = ('subList', 'partition')]]
+        [not(ArgumentList/MethodCall[@MethodName = 'subList']/ArgumentList/*[2][self::InfixExpression][@Operator = '+']
+          [VariableAccess][NumericLiteral[@ValueAsInt = 1]])]
       [ArgumentList//VariableAccess/@Name = ancestor::ForStatement/ForInit//VariableId/@Name],
-    $bound := $elements/parent::ArgumentList/parent::MethodCall | $stepped,
+    $bound := $elements/parent::ArgumentList/parent::MethodCall | $stepped | $taking,
     $chunks := $bound | $bound/*[1]/descendant-or-self::MethodCall
       | //MethodCall[exists(*[1]/descendant-or-self::MethodCall intersect $bound)],
     $polled := //(MethodCall | ConstructorCall)[ancestor::*[self::ForStatement or self::ForeachStatement
       or self::WhileStatement or self::DoStatement or self::LambdaExpression][1][nitpicker:polling()]],
-    $calls := ($bodies//(MethodCall | ConstructorCall) except $attempts) except $paging except $chunks except $polled
+    $calls := ($bodies//(MethodCall | ConstructorCall) except $attempts) except $paging except $chunks except $polled except $sent
 return
 (
   $calls[
