@@ -1,6 +1,9 @@
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+static RUNS: AtomicUsize = AtomicUsize::new(0);
 
 pub fn write_tree(folder: &Path, files: &[(&str, &str)]) -> PathBuf {
     std::fs::create_dir_all(folder).expect("folder");
@@ -23,8 +26,9 @@ pub fn found(
     head: &[(&str, &str)],
 ) -> Vec<(String, String, u64)> {
     let root = std::env::temp_dir().join(format!(
-        "nitpicker-migrations-{}-{case}",
-        std::process::id()
+        "nitpicker-migrations-{}-{}-{case}",
+        std::process::id(),
+        RUNS.fetch_add(1, Ordering::Relaxed)
     ));
     let base_list = write_tree(&root.join("base"), base);
     let head_list = write_tree(&root.join("head"), head);
