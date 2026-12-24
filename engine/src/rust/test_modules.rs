@@ -9,22 +9,38 @@ pub struct TestModules(Vec<PathBuf>);
 
 impl TestModules {
     pub fn of(paths: &[PathBuf]) -> TestModules {
-        let mut found = Vec::new();
+        let mut found = Found::default();
         for path in paths {
             let Ok(text) = std::fs::read_to_string(path) else { continue };
             let Some(beside) = path.parent() else { continue };
-            if !text.contains("test") || !text.contains("mod") {
+            if !text.contains("mod") {
                 continue;
             }
             let stem = path.file_stem().and_then(|stem| stem.to_str()).unwrap_or_default();
             let below = if matches!(stem, "mod" | "lib" | "main") { beside.to_path_buf() } else { beside.join(stem) };
             declared(&text, &Place { beside: beside.to_path_buf(), below, test: false }, &mut found);
         }
-        TestModules(found)
+        TestModules(found.test.into_iter().filter(|module| !found.other.contains(module)).collect())
     }
 
     pub fn holds(&self, path: &Path) -> bool {
         self.0.iter().any(|module| path.with_extension("") == *module || path.starts_with(module))
+    }
+}
+
+#[derive(Default)]
+struct Found {
+    test: Vec<PathBuf>,
+    other: std::collections::HashSet<PathBuf>,
+}
+
+impl Found {
+    fn add(&mut self, module: PathBuf, test: bool) {
+        if test {
+            self.test.push(module);
+        } else {
+            self.other.insert(module);
+        }
     }
 }
 
@@ -35,7 +51,7 @@ struct Place {
     test: bool,
 }
 
-fn declared(text: &str, place: &Place, found: &mut Vec<PathBuf>) {
+fn declared(text: &str, place: &Place, found: &mut Found) {
     let Some(tree) = crate::engine::runner::parse_text(text, &super::Rust) else { return };
     if !crate::engine::guard::within_limit(&tree) {
         return;
@@ -46,7 +62,7 @@ fn declared(text: &str, place: &Place, found: &mut Vec<PathBuf>) {
     items(&file, root, &Place { test, ..place.clone() }, found);
 }
 
-fn items(file: &SourceFile, holder: Node, place: &Place, found: &mut Vec<PathBuf>) {
+fn items(file: &SourceFile, holder: Node, place: &Place, found: &mut Found) {
     for item in named_children(holder) {
         let attributes = super::attributes(file, item);
         let test = place.test || super::is_test(&attributes);
@@ -63,17 +79,16 @@ fn items(file: &SourceFile, holder: Node, place: &Place, found: &mut Vec<PathBuf
     }
 }
 
-fn module(file: &SourceFile, item: Node, attributes: &[&str], place: &Place, found: &mut Vec<PathBuf>) {
+fn module(file: &SourceFile, item: Node, attributes: &[&str], place: &Place, found: &mut Found) {
     let Some(name) = item.child_by_field_name("name") else { return };
     let name = file.text_of(name).trim_start_matches("r#");
     let written = attributes.iter().find_map(|attribute| path_of(attribute));
     let Some(body) = item.child_by_field_name("body") else {
-        if place.test {
-            found.push(match written {
-                Some(written) => place.beside.join(written).with_extension(""),
-                None => place.below.join(name),
-            });
-        }
+        let module = match written {
+            Some(written) => place.beside.join(written).with_extension(""),
+            None => place.below.join(name),
+        };
+        found.add(module, place.test);
         return;
     };
     let folder = written.map_or_else(|| place.below.join(name), |written| place.beside.join(written));
@@ -81,7 +96,7 @@ fn module(file: &SourceFile, item: Node, attributes: &[&str], place: &Place, fou
     items(file, body, &Place { beside: folder.clone(), below: folder, test }, found);
 }
 
-fn scanned(text: &str, place: &Place, found: &mut Vec<PathBuf>) {
+fn scanned(text: &str, place: &Place, found: &mut Found) {
     static DECLARED: LazyLock<Regex> = LazyLock::new(|| {
         let before = r"((?:(?:#\[(?:[^\[\]]|\[[^\[\]]*\])*\]|//[^\n]*)\s*)*)";
         Regex::new(&format!(r"{before}(?:pub(?:\s*\([^)]*\))?\s+)?\bmod\s+(?:r#)?(\w+)\s*;")).expect("regex")
@@ -89,10 +104,9 @@ fn scanned(text: &str, place: &Place, found: &mut Vec<PathBuf>) {
     static ATTRIBUTE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)#\[(?:[^\[\]]|\[[^\[\]]*\])*\]|//[^\n]*").expect("regex"));
     for declaration in DECLARED.captures_iter(text) {
         let attributes: Vec<&str> = ATTRIBUTE.find_iter(&declaration[1]).map(|found| found.as_str()).filter(|found| found.starts_with('#')).collect();
-        if place.test || super::is_test(&attributes) {
-            let written = attributes.iter().find_map(|attribute| path_of(attribute));
-            found.push(written.map_or_else(|| place.below.join(&declaration[2]), |written| place.beside.join(written).with_extension("")));
-        }
+        let written = attributes.iter().find_map(|attribute| path_of(attribute));
+        let module = written.map_or_else(|| place.below.join(&declaration[2]), |written| place.beside.join(written).with_extension(""));
+        found.add(module, place.test || super::is_test(&attributes));
     }
 }
 

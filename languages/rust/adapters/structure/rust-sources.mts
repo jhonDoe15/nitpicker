@@ -1,5 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
+import { engineOutput, isListable } from '../../../../shared/engine/engine-files.mts';
 import { containedPath } from '../../../../shared/paths/contained-path.mts';
+import type { Environment } from '../../../../shared/processes/environment.mts';
+import { fieldOf, listOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
 import type { RustSource } from '../rust-types.mts';
 
 type Span = readonly [number, number];
@@ -125,10 +128,28 @@ function rustFiles(projectRoot: string): string[] {
   return found.toSorted();
 }
 
-export function readRustSources(projectRoot: string): RustSource[] {
-  return rustFiles(projectRoot).map((file) => {
+function declaredTests(
+  projectRoot: string,
+  paths: readonly string[],
+  environment: Environment,
+): ReadonlySet<string> {
+  const files = paths
+    .map((file) => ({ path: projectPath(projectRoot, file), display: file }))
+    .filter(isListable);
+  const declared = engineOutput(
+    'rust-structure',
+    { files, environment, flags: ['--test-files'] },
+    (out) => listOf(fieldOf(parseJson(readFileSync(out, 'utf8')), 'testFiles')).map(textOf),
+  );
+  return new Set(declared);
+}
+
+export function readRustSources(projectRoot: string, environment: Environment = {}): RustSource[] {
+  const paths = rustFiles(projectRoot);
+  const declared = declaredTests(projectRoot, paths, environment);
+  return paths.map((file) => {
     const text = readFileSync(projectPath(projectRoot, file), 'utf8');
-    const test = isTestPath(file);
+    const test = isTestPath(file) || declared.has(file);
     return { path: file, text, test, testLines: test ? [] : testSpans(text) };
   });
 }

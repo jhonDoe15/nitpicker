@@ -122,7 +122,8 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
 - `class-methods-limit` (20), `class-fields-limit` (10) and `inheritance-depth-limit` (3) hold a class in the
   production sources to the same limits as the Java, Kotlin and Python presets, and the JavaScript preset runs
   them too. A class declaration or class expression counts; an object literal or a module does not. Methods
-  include accessors and static methods but not the constructor, and an overload counts once. Fields are the
+  include accessors and static methods but not the constructor, and an overload counts once. A method that only calls
+  the same method, with the same parameters, of a field typed as an interface the class `implements` does not count. Fields are the
   instance fields: class fields and constructor parameter properties, not static ones. The depth is the length of
   the `extends` chain through the project's classes; a base class outside the project (a library class or a mixin
   call) ends the chain and counts one level, as in Java. `thresholds.classMethods`, `classFields` and
