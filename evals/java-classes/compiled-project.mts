@@ -6,6 +6,8 @@ import { TOOL_TIMEOUT_MS } from '../../shared/processes/deadlines.mts';
 
 export type CompiledProject = {
   readonly reportRoot: string;
+  readonly classes: string;
+  readonly testClasses: string;
   readonly qualifier: string;
   readonly sourceRoots: readonly string[];
   readonly testSourceRoots: readonly string[];
@@ -25,6 +27,10 @@ type Inputs = {
 };
 
 const JDEPS_LIMIT_BYTES = 1 << 28;
+const EXPORTS = ['--add-exports', 'java.base/sun.nio.ch=ALL-UNNAMED'];
+const LOMBOK_IMPORT = /^import lombok\./mu;
+const LOMBOK = ['-processor', 'lombok.launch.AnnotationProcessorHider$AnnotationProcessor'];
+const CLASS_FILE = /^(\S+)\.class$/gmu;
 const CLASS_LINE = /^ +(\S+) +->/gmu;
 
 export function javaFilesIn(list: string): string[] {
@@ -55,6 +61,15 @@ function rootsOf(root: string, files: readonly string[], set: string): string[] 
   ];
 }
 
+function classFilesIn(jar: string): string[] {
+  const listed = execFileSync('jar', ['tf', jar], {
+    encoding: 'utf8',
+    maxBuffer: JDEPS_LIMIT_BYTES,
+    timeout: TOOL_TIMEOUT_MS,
+  });
+  return [...listed.matchAll(CLASS_FILE)].map((match) => match[1] ?? '');
+}
+
 function edgesOf(classes: string): string {
   return execFileSync('jdeps', ['-verbose:class', '-filter:none', classes], {
     encoding: 'utf8',
@@ -71,12 +86,19 @@ function writeEdges(reportRoot: string, main: string, test: string): void {
   writeFileSync(path.join(reportRoot, 'jdeps-classes.txt'), [...new Set(names)].join('\n'));
 }
 
+function processing(sources: readonly string[]): string[] {
+  return sources.some((source) => LOMBOK_IMPORT.test(readFileSync(source, 'utf8')))
+    ? LOMBOK
+    : ['-proc:none'];
+}
+
 function compiled(folder: string, sources: readonly string[], onPath: string): Compiled {
   mkdirSync(folder, { recursive: true });
   if (sources.length === 0) {
     return { folder, edges: '' };
   }
-  const options = ['-proc:none', '-parameters', '-nowarn', '-cp', onPath, '-d', folder];
+  const target = ['-parameters', '-nowarn', '-cp', onPath, '-d', folder];
+  const options = [...EXPORTS, ...processing(sources), ...target];
   execFileSync('javac', [...options, ...sources], {
     stdio: ['ignore', 'ignore', 'inherit'],
     timeout: TOOL_TIMEOUT_MS,
@@ -112,11 +134,23 @@ export function compiledProject(
   writeEdges(reportRoot, main.edges, test.edges);
   return {
     reportRoot,
+    classes: main.folder,
+    testClasses: test.folder,
     qualifier: '',
     sourceRoots: rootsOf(root, files, 'main'),
     testSourceRoots: rootsOf(root, files, 'test'),
     resourceRoots: ['src/main/resources'],
   };
+}
+
+function unpacked(jar: string, folder: string): string {
+  mkdirSync(folder, { recursive: true });
+  execFileSync('jar', ['xf', path.resolve(jar)], {
+    cwd: folder,
+    stdio: ['ignore', 'ignore', 'inherit'],
+    timeout: TOOL_TIMEOUT_MS,
+  });
+  return folder;
 }
 
 export function releasedModules(
@@ -127,20 +161,21 @@ export function releasedModules(
   const files = new Set(javaFilesIn(list).map((file) => path.relative(root, file)));
   const roots = rootsOf(root, javaFilesIn(list), 'main');
   return classpath.split(path.delimiter).flatMap((jar, index) => {
-    const edges = edgesOf(jar);
-    const names = [...edges.matchAll(CLASS_LINE)].map((match) => match[1] ?? '');
+    const names = classFilesIn(jar);
     const sourceRoot = roots.find((folder) =>
-      names.some((name) => files.has(path.join(folder, `${name.replaceAll('.', '/')}.java`))),
+      names.some((name) => files.has(path.join(folder, `${name}.java`))),
     );
     if (sourceRoot === undefined) {
       return [];
     }
     const qualifier = sourceRoot.replace(/\/?src\/main\/java\/?$/u, '');
     const reportRoot = path.join(work, String(index));
-    writeEdges(reportRoot, edges, '');
+    writeEdges(reportRoot, edgesOf(jar), '');
     return [
       {
         reportRoot,
+        classes: unpacked(jar, path.join(reportRoot, 'classes')),
+        testClasses: '',
         qualifier,
         sourceRoots: [sourceRoot],
         testSourceRoots: [],

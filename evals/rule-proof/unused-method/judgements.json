@@ -1,0 +1,262 @@
+{
+  "45b212ec1d38": {
+    "verdict": "true",
+    "reason": "Only DebugTest calls it; the maintainers deleted it later (commit c95c25b2)."
+  },
+  "67452613a00e": {
+    "verdict": "true",
+    "reason": "Only DebugTest calls it; the maintainers deleted it later (commit c95c25b2)."
+  },
+  "0c39aa8adf04": {
+    "verdict": "true",
+    "reason": "Nothing in the repository calls it (searched every file at this commit); the maintainers deleted it later (commit c95c25b2)."
+  },
+  "1861afb1da17": {
+    "verdict": "true",
+    "reason": "Nothing in the repository calls it (searched every file at this commit); the next commit deletes it as unused."
+  },
+  "4eab5b88ec18": {
+    "verdict": "true",
+    "reason": "Nothing in the repository calls it (searched every file at this commit); the next commit deletes it as unused."
+  },
+  "2d29b1f3bcd2": {
+    "verdict": "debatable",
+    "reason": "Nothing in the repository calls it outside tests. Zuul is a published library, so a server built on it could call this; a run of Zuul itself counts the module as published and stays silent."
+  },
+  "4e2698417b4e": {
+    "verdict": "debatable",
+    "reason": "Nothing in the repository calls it outside tests. Zuul is a published library, so a server built on it could call this; a run of Zuul itself counts the module as published and stays silent."
+  },
+  "48d9dd8c7187": {
+    "verdict": "debatable",
+    "reason": "Nothing in the repository calls it outside tests. Zuul is a published library, so a server built on it could call this; a run of Zuul itself counts the module as published and stays silent."
+  },
+  "23903c65a778": {
+    "verdict": "debatable",
+    "reason": "Nothing in the repository calls it outside tests. Zuul is a published library, so a server built on it could call this; a run of Zuul itself counts the module as published and stays silent."
+  },
+  "46e122a74a76": {
+    "verdict": "debatable",
+    "reason": "Nothing in the repository calls it outside tests. Zuul is a published library, so a server built on it could call this; a run of Zuul itself counts the module as published and stays silent."
+  },
+  "1663863e7a94": {
+    "verdict": "debatable",
+    "reason": "Nothing in the repository calls it outside tests. Zuul is a published library, so a server built on it could call this; a run of Zuul itself counts the module as published and stays silent."
+  },
+  "5027f7532c73": {
+    "verdict": "debatable",
+    "reason": "Nothing in the repository calls it outside tests. Zuul is a published library, so a server built on it could call this; a run of Zuul itself counts the module as published and stays silent."
+  },
+  "23786bd71beb": {
+    "verdict": "debatable",
+    "reason": "Nothing in the repository calls it outside tests. Zuul is a published library, so a server built on it could call this; a run of Zuul itself counts the module as published and stays silent."
+  },
+  "3421616db5fb": {
+    "verdict": "debatable",
+    "reason": "Nothing in the repository calls it outside tests. Zuul is a published library, so a server built on it could call this; a run of Zuul itself counts the module as published and stays silent."
+  },
+  "6de7b0d11dd6": {
+    "verdict": "debatable",
+    "reason": "Nothing in the repository calls it outside tests. Zuul is a published library, so a server built on it could call this; a run of Zuul itself counts the module as published and stays silent."
+  },
+  "543725f9207f": {
+    "verdict": "debatable",
+    "reason": "Nothing in the repository calls it outside tests. Zuul is a published library, so a server built on it could call this; a run of Zuul itself counts the module as published and stays silent."
+  },
+  "27f84f670bb0": {
+    "verdict": "debatable",
+    "reason": "Nothing in the repository calls it outside tests. Zuul is a published library, so a server built on it could call this; a run of Zuul itself counts the module as published and stays silent."
+  },
+  "04687fdb3c2d": {
+    "verdict": "debatable",
+    "reason": "Nothing in the repository calls it outside tests. Zuul is a published library, so a server built on it could call this; a run of Zuul itself counts the module as published and stays silent."
+  },
+  "5785a6a9a42a": {
+    "verdict": "debatable",
+    "reason": "Nothing in the repository calls it outside tests. Zuul is a published library, so a server built on it could call this; a run of Zuul itself counts the module as published and stays silent."
+  },
+  "29af91a1c26c": {
+    "verdict": "debatable",
+    "reason": "Nothing in the repository calls it outside tests. Zuul is a published library, so a server built on it could call this; a run of Zuul itself counts the module as published and stays silent."
+  },
+  "59045d55875d": {
+    "verdict": "debatable",
+    "reason": "Nothing in the repository calls it outside tests. Zuul is a published library, so a server built on it could call this; a run of Zuul itself counts the module as published and stays silent."
+  },
+  "052eee6ae989": {
+    "verdict": "debatable",
+    "reason": "Nothing in the repository calls it outside tests. Zuul is a published library, so a server built on it could call this; a run of Zuul itself counts the module as published and stays silent."
+  },
+  "09bfc6c8b1f1": {
+    "verdict": "debatable",
+    "reason": "Nothing in the repository calls it outside tests. Zuul is a published library, so a server built on it could call this; a run of Zuul itself counts the module as published and stays silent."
+  },
+  "5aaab85c6e88": {
+    "verdict": "debatable",
+    "reason": "Nothing in the repository calls it outside tests. Zuul is a published library, so a server built on it could call this; a run of Zuul itself counts the module as published and stays silent."
+  },
+  "1d26d706ed8a": {
+    "verdict": "debatable",
+    "reason": "Nothing in the repository calls it outside tests. Zuul is a published library, so a server built on it could call this; a run of Zuul itself counts the module as published and stays silent."
+  },
+  "11a5bd8de329": {
+    "verdict": "debatable",
+    "reason": "Nothing in the repository calls it outside tests. Zuul is a published library, so a server built on it could call this; a run of Zuul itself counts the module as published and stays silent."
+  },
+  "60fa6c27a770": {
+    "verdict": "debatable",
+    "reason": "Nothing in the repository calls it outside tests. Zuul is a published library, so a server built on it could call this; a run of Zuul itself counts the module as published and stays silent."
+  },
+  "2f24eba2bbff": {
+    "verdict": "debatable",
+    "reason": "Nothing in the repository calls it outside tests. Zuul is a published library, so a server built on it could call this; a run of Zuul itself counts the module as published and stays silent."
+  },
+  "6d19a91df368": {
+    "verdict": "debatable",
+    "reason": "Nothing in the repository calls it outside tests. Zuul is a published library, so a server built on it could call this; a run of Zuul itself counts the module as published and stays silent."
+  },
+  "39e24d425caa": {
+    "verdict": "true",
+    "reason": "Nothing calls it on an AuthorizationContext; the calls with this name do not exist outside the two context classes that declare it."
+  },
+  "33523e62cf94": {
+    "verdict": "true",
+    "reason": "Nothing calls it on an AuthorizationContext; the calls with this name do not exist outside the two context classes that declare it."
+  },
+  "051b9ad36ee9": {
+    "verdict": "true",
+    "reason": "Nothing calls it on this service; only the test of the pop variant calls the method of the other class."
+  },
+  "2c1d418e7dd3": {
+    "verdict": "debatable",
+    "reason": "Nothing in the repository calls it on the pull consumer, but a user of the published client can reach the object through a getter and register a hook."
+  },
+  "2b3dea22f175": {
+    "verdict": "true",
+    "reason": "Nothing in the repository calls it (searched every file at this commit); other hits of the name are methods of other classes."
+  },
+  "303a18ee034b": {
+    "verdict": "true",
+    "reason": "Nothing in the repository calls it (searched every file at this commit); other hits of the name are methods of other classes."
+  },
+  "12a6127094e7": {
+    "verdict": "true",
+    "reason": "Nothing in the repository calls it (searched every file at this commit); other hits of the name are methods of other classes."
+  },
+  "0d5db494c8c2": {
+    "verdict": "true",
+    "reason": "Nothing in the repository calls it (searched every file at this commit); other hits of the name are methods of other classes."
+  },
+  "067f6610b5c1": {
+    "verdict": "true",
+    "reason": "Nothing in the repository calls it (searched every file at this commit); other hits of the name are methods of other classes."
+  },
+  "306d3657c0f8": {
+    "verdict": "true",
+    "reason": "Nothing in the repository calls it (searched every file at this commit); other hits of the name are methods of other classes."
+  },
+  "384be4bb9417": {
+    "verdict": "true",
+    "reason": "Nothing in the repository calls it (searched every file at this commit); other hits of the name are methods of other classes."
+  },
+  "216af07f84d5": {
+    "verdict": "true",
+    "reason": "Nothing in the repository calls it (searched every file at this commit); other hits of the name are methods of other classes."
+  },
+  "3c37248a534a": {
+    "verdict": "true",
+    "reason": "Nothing in the repository calls it (searched every file at this commit); other hits of the name are methods of other classes."
+  },
+  "1395e95b9092": {
+    "verdict": "true",
+    "reason": "Nothing in the repository calls it (searched every file at this commit); other hits of the name are methods of other classes."
+  },
+  "3b9cfa741d7d": {
+    "verdict": "true",
+    "reason": "Nothing in the repository calls it (searched every file at this commit); other hits of the name are methods of other classes."
+  },
+  "0bdd19b33eeb": {
+    "verdict": "debatable",
+    "reason": "Nothing in the repository calls it, but it is a public message accessor of the published client library."
+  },
+  "38d14b443f09": {
+    "verdict": "debatable",
+    "reason": "Nothing in the repository calls it, but it is a public message accessor of the published client library."
+  },
+  "1f423b75f933": {
+    "verdict": "debatable",
+    "reason": "Nothing in the repository calls it, but it is a public message accessor of the published client library."
+  },
+  "20e1876bbe31": {
+    "verdict": "true",
+    "reason": "Nothing in the repository calls it (searched every file at this commit); its sibling appendStartAndShutdown is the one in use."
+  },
+  "09fe80d4e672": {
+    "verdict": "true",
+    "reason": "Only an integration test calls it on the container (this case leaves test classes out, so the message says nothing calls it); the broker controller has its own method of that name."
+  },
+  "0e1cc7a24b79": {
+    "verdict": "true",
+    "reason": "Nothing in the repository calls it (searched every file at this commit); the calls of isCompaction go to CleanupPolicyUtils."
+  },
+  "0643e88cc351": {
+    "verdict": "true",
+    "reason": "Nothing calls it on TimerMetrics; the test calls the method of TransactionMetrics."
+  },
+  "0fa1b96fed53": {
+    "verdict": "true",
+    "reason": "Nothing in the repository calls it (searched every file at this commit), neither the integration tests this helper module serves nor the module itself."
+  },
+  "207f41cb82db": {
+    "verdict": "true",
+    "reason": "Nothing in the repository calls it (searched every file at this commit), neither the integration tests this helper module serves nor the module itself."
+  },
+  "2245432d19af": {
+    "verdict": "true",
+    "reason": "Nothing in the repository calls it (searched every file at this commit), neither the integration tests this helper module serves nor the module itself."
+  },
+  "0e1b63cc7e6e": {
+    "verdict": "true",
+    "reason": "Nothing in the repository calls it (searched every file at this commit), neither the integration tests this helper module serves nor the module itself."
+  },
+  "1954096c717f": {
+    "verdict": "true",
+    "reason": "Nothing in the repository calls it (searched every file at this commit), neither the integration tests this helper module serves nor the module itself."
+  },
+  "29cc76034dac": {
+    "verdict": "true",
+    "reason": "Nothing in the repository calls it (searched every file at this commit), neither the integration tests this helper module serves nor the module itself."
+  },
+  "0aed8ae1a3ec": {
+    "verdict": "true",
+    "reason": "Nothing in the repository calls it (searched every file at this commit), neither the integration tests this helper module serves nor the module itself."
+  },
+  "1a11dbe4b21f": {
+    "verdict": "true",
+    "reason": "Nothing in the repository calls it (searched every file at this commit), neither the integration tests this helper module serves nor the module itself."
+  },
+  "5e0b0b272af9": {
+    "verdict": "debatable",
+    "reason": "Nothing in the repository calls this interface method outside tests. Zuul is a published library, so a server built on it could call this; a run of Zuul itself counts the module as published and stays silent."
+  },
+  "4846272e8b21": {
+    "verdict": "debatable",
+    "reason": "Nothing in the repository calls this interface method outside tests. Zuul is a published library, so a server built on it could call this; a run of Zuul itself counts the module as published and stays silent."
+  },
+  "49d9d4920e2c": {
+    "verdict": "debatable",
+    "reason": "Nothing in the repository calls this interface method outside tests. Zuul is a published library, so a server built on it could call this; a run of Zuul itself counts the module as published and stays silent."
+  },
+  "34e282a49094": {
+    "verdict": "debatable",
+    "reason": "Nothing in the repository calls this interface method outside tests. Zuul is a published library, so a server built on it could call this; a run of Zuul itself counts the module as published and stays silent."
+  },
+  "3b29a3b27d8d": {
+    "verdict": "true",
+    "reason": "Only the broker container's method of the same name is called, by one integration test."
+  },
+  "012c495664bc": {
+    "verdict": "true",
+    "reason": "Nothing calls it: the interface declares it and two collectors implement it."
+  }
+}
