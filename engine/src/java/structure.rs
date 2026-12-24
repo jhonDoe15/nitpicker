@@ -4,8 +4,7 @@
 //! hold what that program writes, after the header every engine output starts with: the structure file's entries as
 //! `functions`, the classes file's `files` and `classes`. `parity/java-structure/` regenerates the expected answers
 //! from it. Exit status 3
-//! (reason on stderr) means "leave this module to StructureMetrics": a file the grammar rejects, a symbolic link,
-//! or a type spelling the printer does not cover.
+//! (reason on stderr) means "leave this module to StructureMetrics": a file the grammar rejects or a symbolic link.
 use crate::engine::source::Up;
 use crate::engine::report;
 use crate::engine::Language;
@@ -15,6 +14,10 @@ use serde_json::{Map, Value, json};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use tree_sitter::Node;
+
+mod spelling;
+
+use spelling::{Arrays, Variables, declared, named_parts, print_type};
 
 const LEAVE_TO_JVM: i32 = 3;
 const MAX_REPORTED_ERRORS: usize = 5;
@@ -209,115 +212,6 @@ fn describe_file(file: &SourceFile, root: Node) -> Value {
         }
     }
     json!({ "package": package, "imports": imports })
-}
-
-// ---- type spelling ----
-
-/// A type variable in scope: its name and the first bound, if any.
-type Variables<'t> = HashMap<String, Option<Node<'t>>>;
-
-fn array_dimensions(node: Option<Node>) -> usize {
-    node.map_or(0, |dims| {
-        if children(dims).iter().any(|part| matches!(part.kind(), "annotation" | "marker_annotation")) {
-            leave("an annotated array dimension");
-        }
-        children(dims).iter().filter(|part| part.kind() == "[").count()
-    })
-}
-
-fn named_parts<'t>(node: Node<'t>) -> Vec<Node<'t>> {
-    named_children(node).into_iter().filter(|child| !is_comment(*child)).collect()
-}
-
-/// javac's `toString` of a type tree.
-fn print_type(file: &SourceFile, node: Node) -> String {
-    match node.kind() {
-        "scoped_type_identifier" | "scoped_identifier" => {
-            let parts = named_parts(node);
-            if parts.iter().any(|part| matches!(part.kind(), "annotation" | "marker_annotation")) {
-                leave("an annotated qualified type");
-            }
-            parts.into_iter().map(|part| print_type(file, part)).collect::<Vec<_>>().join(".")
-        }
-        "generic_type" => {
-            let parts = named_parts(node);
-            let arguments = parts.iter().skip(1).flat_map(|list| named_parts(*list)).map(|argument| print_type(file, argument));
-            format!("{}<{}>", print_type(file, parts[0]), arguments.collect::<Vec<_>>().join(", "))
-        }
-        "array_type" => {
-            let element = node.child_by_field_name("element").expect("element");
-            format!("{}{}", print_type(file, element), "[]".repeat(array_dimensions(node.child_by_field_name("dimensions"))))
-        }
-        "annotated_type" => {
-            let parts = named_parts(node);
-            let (annotations, types) = parts.split_at(parts.len() - 1);
-            let mut text = String::new();
-            for annotation in annotations {
-                if annotation.kind() != "marker_annotation" {
-                    leave("an annotation with arguments inside a type");
-                }
-                text.push_str(&compact(file, *annotation));
-                text.push(' ');
-            }
-            text + &print_type(file, types[0])
-        }
-        "wildcard" => {
-            let parts = children(node);
-            if parts.iter().any(|part| matches!(part.kind(), "annotation" | "marker_annotation")) {
-                leave("an annotated wildcard");
-            }
-            let bound = parts.iter().find(|part| part.is_named() && !is_comment(**part));
-            let kind = parts.iter().find(|part| matches!(part.kind(), "extends" | "super")).map(|part| part.kind());
-            match (kind, bound) {
-                (Some(kind), Some(bound)) => format!("? {kind} {}", print_type(file, *bound)),
-                _ => "?".to_string(),
-            }
-        }
-        _ => compact(file, node),
-    }
-}
-
-/// `erasedName`: the type without arguments; a type variable becomes its first bound, or `Object`.
-fn erased_name(file: &SourceFile, node: Node, variables: &Variables) -> String {
-    match node.kind() {
-        "generic_type" => erased_name(file, named_parts(node)[0], variables),
-        "array_type" => {
-            let element = node.child_by_field_name("element").expect("element");
-            format!("{}{}", erased_name(file, element, variables), "[]".repeat(array_dimensions(node.child_by_field_name("dimensions"))))
-        }
-        "annotated_type" => erased_name(file, *named_parts(node).last().expect("type"), variables),
-        "scoped_type_identifier" => file.text_of(*named_parts(node).last().expect("name")).to_string(),
-        "type_identifier" => {
-            let name = file.text_of(node);
-            match variables.get(name) {
-                Some(bound) => {
-                    let mut outer = variables.clone();
-                    outer.remove(name);
-                    bound.map_or_else(|| "Object".to_string(), |bound| erased_name(file, bound, &outer))
-                }
-                None => name.to_string(),
-            }
-        }
-        _ => print_type(file, node),
-    }
-}
-
-/// The variables a `type_parameters` node declares.
-fn declared<'t>(file: &SourceFile, parameters: Option<Node<'t>>) -> Vec<(String, Option<Node<'t>>)> {
-    let Some(parameters) = parameters else { return Vec::new() };
-    named_parts(parameters)
-        .into_iter()
-        .filter(|parameter| parameter.kind() == "type_parameter")
-        .filter_map(|parameter| {
-            let parts = named_parts(parameter);
-            let name = parts.iter().find(|part| part.kind() == "type_identifier")?;
-            let bound = parts
-                .iter()
-                .find(|part| part.kind() == "type_bound")
-                .and_then(|bound| named_parts(*bound).into_iter().next());
-            Some((file.text_of(*name).to_string(), bound))
-        })
-        .collect()
 }
 
 // ---- the metrics of one body ----
@@ -650,17 +544,16 @@ impl<'a, 't> Collector<'a, 't> {
         .unwrap_or_default()
     }
 
-    /// The type of a parameter as javac holds it: arrays for `[]` after the name and for `...`.
-    fn type_of(&self, parameter: Node<'t>) -> (Node<'t>, usize) {
+    /// The written type of a parameter and the arrays around it: `[]` after the name and `...`.
+    fn type_of(&self, parameter: Node<'t>) -> (Node<'t>, Arrays<'t>) {
         if parameter.kind() == "spread_parameter" {
             let parts = named_parts(parameter);
             let kind = parts.iter().find(|part| !matches!(part.kind(), "modifiers" | "variable_declarator" | "annotation" | "marker_annotation"));
-            let declarator = parts.iter().find(|part| part.kind() == "variable_declarator");
-            let extra = array_dimensions(declarator.and_then(|d| d.child_by_field_name("dimensions")));
-            return (*kind.expect("type"), 1 + extra);
+            let kind = *kind.expect("type");
+            return (kind, Arrays::of_spread(self.file, parameter, kind));
         }
         let kind = parameter.child_by_field_name("type").expect("type");
-        (kind, array_dimensions(parameter.child_by_field_name("dimensions")))
+        (kind, Arrays::of(parameter))
     }
 
     fn report(&mut self, node: Node<'t>, body: Node<'t>, owner: &str, name: &str, own: &[(String, Option<Node<'t>>)]) {
@@ -673,10 +566,9 @@ impl<'a, 't> Collector<'a, 't> {
         let mut printed = Vec::new();
         let mut erased = Vec::new();
         for parameter in &parameters {
-            let (kind, extra) = self.type_of(*parameter);
-            let brackets = "[]".repeat(extra);
-            printed.push(format!("{}{brackets}", print_type(self.file, kind)));
-            erased.push(Value::String(format!("{}{brackets}", erased_name(self.file, kind, &variables))));
+            let (kind, arrays) = self.type_of(*parameter);
+            printed.push(arrays.printed(self.file, kind));
+            erased.push(Value::String(arrays.erased(self.file, kind, &variables)));
         }
         let mut extra = vec![("parameterTypes", Value::Array(erased))];
         if is_private_empty_constructor(node, parameters.len()) {
