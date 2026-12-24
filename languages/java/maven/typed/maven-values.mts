@@ -1,5 +1,12 @@
 import type { JavaEnvironment, JavaSpawn } from '../../adapters/typed/java-values.mts';
-import { fieldOf, fieldsOf, listOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
+import {
+  fieldOf,
+  fieldsOf,
+  listOf,
+  optionalText,
+  textOf,
+  textsOf,
+} from '../../../../shared/values/readers.mts';
 
 export const MAVEN_REPORT_DIRECTORY = 'target/nitpicker';
 
@@ -32,8 +39,10 @@ export type Dependency = {
   readonly type: string;
   readonly scope: string;
   readonly file: string;
+  readonly classifier: string | undefined;
 };
 export type Classpaths = {
+  readonly runtimeModules?: readonly string[];
   readonly mainCompile: string[];
   readonly mainRuntime: string[];
   readonly testCompile: string[];
@@ -57,6 +66,7 @@ export function dependencyOf(value: unknown): Dependency {
     type: textOf(fieldOf(value, 'type')),
     scope: textOf(fieldOf(value, 'scope')),
     file: textOf(fieldOf(value, 'file')),
+    classifier: optionalText(fieldOf(value, 'classifier')),
   };
 }
 

@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { callsWithin } from '../effects/held-scopes.mts';
 import { importedBindings } from '../security/imported-names.mts';
+import { outerCalls } from '../loops/builders/chain-execution.mts';
 import { enclosingLoop } from '../loops/loop-shapes.mts';
 import type { Context } from '../security/security-values.mts';
 import { chainOuterCall, describePath, ioEffect, ioKind } from '../support/io-effects.mts';
@@ -58,14 +59,20 @@ function isBatched(call: Call): boolean {
 
 type Effect = NonNullable<ReturnType<typeof ioEffect>>;
 
+function reportsInstead(outer: Call, call: Call, context: Context): boolean {
+  return (
+    ioKind(outer, context) === ioKind(call, context) &&
+    (outer === chainOuterCall(call) || !isBatched(outer))
+  );
+}
+
 function isPerParent(context: Context, call: Call, effect: Effect): boolean {
-  const outer = chainOuterCall(call);
   return (
     effect.kind !== 'message' &&
     !isBatched(call) &&
     !isPrismaBatched(call, context) &&
     enclosingLoop(call, context) === undefined &&
-    (outer === undefined || ioKind(outer, context) !== effect.kind)
+    !outerCalls(call).some((outer) => reportsInstead(outer, call, context))
   );
 }
 

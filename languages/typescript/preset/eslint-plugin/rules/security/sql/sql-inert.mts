@@ -35,7 +35,6 @@ const ESCAPE_FUNCTIONS = new Set<string | undefined>([
 ]);
 const NUMERIC_METHODS = new Set<string | undefined>(['getTime', 'now', 'toFixed']);
 const NUMERIC_PROPERTIES = new Set<string | undefined>(['length', 'size', 'byteLength']);
-const INERT_UNARY = new Set(['+', '-', '!', 'typeof']);
 const TEXT_BUILDERS = new Set<string | undefined>([
   'repeat',
   'slice',
@@ -197,7 +196,7 @@ function operatorObligations(
   target: TSESTree.UnaryExpression | TSESTree.BinaryExpression,
 ): Obligation[] | undefined {
   if (target.type === AST_NODE_TYPES.UnaryExpression) {
-    return INERT_UNARY.has(target.operator) ? [] : undefined;
+    return [];
   }
   return target.operator === '+' ? [textOf(target.left), textOf(target.right)] : [];
 }

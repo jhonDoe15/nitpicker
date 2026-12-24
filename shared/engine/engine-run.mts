@@ -1,4 +1,4 @@
-import { execFile, spawn, spawnSync } from 'node:child_process';
+import { execFile, spawn, spawnSync, type SpawnSyncReturns } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -56,21 +56,7 @@ function notStarted(error: Error): EngineRun {
   return { status: undefined, stdout: '', stderr: error.message };
 }
 
-export function runEngineSync(
-  argumentList: readonly string[],
-  { binary, cwd, timeoutMs, environment }: EngineOptions,
-): EngineRun {
-  if (binary === undefined) {
-    return NOT_FOUND;
-  }
-  const result = spawnSync(binary, argumentList, {
-    cwd,
-    ...(environment === undefined ? {} : { env: environment }),
-    timeout: timeoutMs,
-    encoding: 'utf8',
-    maxBuffer: MAX_OUTPUT_BYTES,
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
+function runOutcome(result: SpawnSyncReturns<string>): EngineRun {
   if (result.error !== undefined) {
     return notStarted(result.error);
   }
@@ -82,6 +68,25 @@ export function runEngineSync(
     stdout: result.stdout,
     stderr: killed === '' ? result.stderr : `${said}${killed}`,
   };
+}
+
+export function runEngineSync(
+  argumentList: readonly string[],
+  { binary, cwd, timeoutMs, environment }: EngineOptions,
+): EngineRun {
+  if (binary === undefined) {
+    return NOT_FOUND;
+  }
+  return runOutcome(
+    spawnSync(binary, argumentList, {
+      cwd,
+      ...(environment === undefined ? {} : { env: environment }),
+      timeout: timeoutMs,
+      encoding: 'utf8',
+      maxBuffer: MAX_OUTPUT_BYTES,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }),
+  );
 }
 
 export const NOT_FINISHED = 'the engine did not finish';

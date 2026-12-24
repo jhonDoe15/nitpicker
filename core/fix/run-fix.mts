@@ -10,7 +10,7 @@ import { directWriter as untypedDirectWriter } from './engine/writer.mts';
 import { lowerBaseline as untypedLowerBaseline } from './all-files/lower-baseline.mts';
 import { verifyFixes as untypedVerifyFixes } from './verify/verify-fixes.mts';
 import { languageFixer } from './language-fixers.mts';
-import { allRecipes } from './engine/all-recipes.mts';
+import { allRecipes } from './recipes/all-recipes.mts';
 import { emptyRuleNotes as untypedEmptyRuleNotes } from './status/rule-notes.mts';
 import { fieldOf, optionalText, textsOf } from '../../shared/values/readers.mts';
 import type { Journal, LeftOutFix } from './dry-run/journal-types.mts';

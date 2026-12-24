@@ -1,10 +1,10 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { calledMember } from '../../../collections/costly-forms/repeated-runs.mts';
+import { endsByLeaving } from '../../../support/flow/guard-forms.mts';
 import { variableNamed, type SourceCode } from '../../../typed/node-views.mts';
 import {
   filterOf,
   isFixedTable,
-  leaves,
   mayChange,
   statementsBefore,
   type Lists,
@@ -15,7 +15,7 @@ function rulesOutShorter(
   statement: TSESTree.Statement,
   [items, pool]: readonly [string, string],
 ): boolean {
-  if (statement.type !== AST_NODE_TYPES.IfStatement || !leaves(statement.consequent)) {
+  if (statement.type !== AST_NODE_TYPES.IfStatement || !endsByLeaving(statement.consequent)) {
     return false;
   }
   const { test } = statement;
@@ -61,9 +61,7 @@ export function isDealtFromPool(
   return (
     lists !== undefined &&
     statementsBefore(items).some(
-      (statement) =>
-        rulesOutShorter(sourceCode, statement as TSESTree.Statement, names) &&
-        !mayChange(lists, statement),
+      (statement) => rulesOutShorter(sourceCode, statement, names) && !mayChange(lists, statement),
     )
   );
 }

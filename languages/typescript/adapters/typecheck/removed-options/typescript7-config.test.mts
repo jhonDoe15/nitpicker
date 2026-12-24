@@ -81,6 +81,16 @@ describe('options TypeScript 7 removed', () => {
     });
   });
 
+  it('maps the removed options next to one only TypeScript 7 knows', () => {
+    const configPath = writeConfig('tsconfig.checkers.json', { ...LEGACY, checkers: 4 });
+
+    expect(typescript7Overrides(configPath)?.unset).toEqual([
+      'baseUrl',
+      'moduleResolution',
+      'esModuleInterop',
+    ]);
+  });
+
   it('leaves configs alone that TypeScript 7 accepts or that it cannot express', () => {
     const modern = writeConfig('tsconfig.modern.json', { strict: true, module: 'esnext' });
     const amd = writeConfig('tsconfig.amd.json', { ...LEGACY, module: 'amd' });

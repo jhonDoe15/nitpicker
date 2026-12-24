@@ -94,6 +94,9 @@ class Pieces(Iterables):
             return dotted_name(node.func, where.context.aliases) == "dict"
         return isinstance(node, ast.Dict)
 
+    def of_UnaryOp(self, node, where, depth):
+        return INERT
+
     def of_IfExp(self, node, where, depth):
         return combine([self.of(n, where, depth) for n in (node.body, node.orelse)])
 

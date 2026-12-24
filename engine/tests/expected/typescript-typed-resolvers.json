@@ -511,5 +511,32 @@
   "This field resolver runs `owners.findOneBy()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
   7,
   150
+ ],
+ [
+  "r01/src/case-builder-relation.ts",
+  "nitpicker/no-query-per-parent",
+  4,
+  51,
+  "This field resolver runs `ownerRepository.createQueryBuilder()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  4,
+  87
+ ],
+ [
+  "r01/src/case-builder-steps.ts",
+  "nitpicker/no-query-per-parent",
+  4,
+  51,
+  "This field resolver runs `ownerRepository.createQueryBuilder().where().andWhere().getMany()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  4,
+  122
+ ],
+ [
+  "r01/src/case-builder.ts",
+  "nitpicker/no-query-per-parent",
+  4,
+  51,
+  "This field resolver runs `ownerRepository.createQueryBuilder().where().getMany()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  4,
+  108
  ]
 ]

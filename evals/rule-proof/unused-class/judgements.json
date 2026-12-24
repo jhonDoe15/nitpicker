@@ -1,0 +1,90 @@
+{
+  "b4012dd38fb3": {
+    "verdict": "true",
+    "reason": "No file of the project names the servlet; the next commit removed it as unused."
+  },
+  "80b096e98956": {
+    "verdict": "unrelated",
+    "reason": "Asks for a serialVersionUID; does not say that the class is unused."
+  },
+  "a4a2becf7b66": {
+    "verdict": "unrelated",
+    "reason": "Asks for a null-marking annotation; does not say that the class is unused."
+  },
+  "76ac55eb7408": {
+    "verdict": "true",
+    "reason": "No other file of the repository holds the name. A request holder of the server's own authorization code."
+  },
+  "a7930c5d5efb": {
+    "verdict": "true",
+    "reason": "No other file of the repository holds the name. The long-polling code of the same package uses another request class."
+  },
+  "ddd6f9ec6a08": {
+    "verdict": "debatable",
+    "reason": "No other file of the repository holds the name. It is a public helper of the client library, so code outside the repository may call it; the rule is silent for a module that the build marks as published."
+  },
+  "347cf8676e77": {
+    "verdict": "debatable",
+    "reason": "No other file of the repository holds the name. It is a public type of the client library, so code outside the repository may use it; the rule is silent for a module that the build marks as published."
+  },
+  "1ae6663302c6": {
+    "verdict": "true",
+    "reason": "Every other mention is the interface of the same name in the store package, which the code imports."
+  },
+  "5fc82b8fb7ad": {
+    "verdict": "true",
+    "reason": "No other file of the repository holds the name. A static helper of the filter code without a caller."
+  },
+  "88884bef4c23": {
+    "verdict": "true",
+    "reason": "No other file of the repository holds the name. A hook interface that nothing implements or calls."
+  },
+  "23e4eaac4cf7": {
+    "verdict": "true",
+    "reason": "No other file of the repository holds the name. A copy of a tree map that nothing builds."
+  },
+  "694b50a5e5e9": {
+    "verdict": "true",
+    "reason": "No other file of the repository holds the name. Its static helper has no caller."
+  },
+  "b3b39666789d": {
+    "verdict": "true",
+    "reason": "Every other mention is the class of the same name in the broker module, which the broker imports."
+  },
+  "004fbb4f7252": {
+    "verdict": "true",
+    "reason": "No other file of the repository holds the name. A serializer that nothing calls."
+  },
+  "68009d222702": {
+    "verdict": "debatable",
+    "reason": "No other file of the repository holds the name. It is an example for readers, not code that something should call."
+  },
+  "71743457eeb7": {
+    "verdict": "true",
+    "reason": "No other file of the repository holds the name. A callback interface that nothing implements or takes."
+  },
+  "e358786eb924": {
+    "verdict": "true",
+    "reason": "No other file of the repository holds the name. A static helper that nothing calls."
+  },
+  "ce3f8a0f812d": {
+    "verdict": "true",
+    "reason": "One test names it, only inside a block comment that is switched off."
+  },
+  "015f70276848": {
+    "verdict": "true",
+    "reason": "No other file of the repository holds the name. A builder that nothing calls."
+  },
+  "b9c20e5069e1": {
+    "verdict": "true",
+    "reason": "No other file of the repository holds the name. A helper of the integration test module that no test uses."
+  },
+  "ff635314a585": {
+    "verdict": "true",
+    "reason": "No other file of the repository holds the name. An interface that nothing implements or takes."
+  },
+  "47d1b7245345": {
+    "verdict": "true",
+    "reason": "No other file of the repository holds the name. A helper of the integration test module that no test uses."
+  }
+}

@@ -17,6 +17,8 @@ ruleTester.run('no-io-in-loop set queries', ioInLoop, {
     'for (const part of batches) { await prisma.user.findMany({ where: { id: { in: part } } }); }',
     'for (let i = 0; i < ids.length; i += 100) { await repo.find({ where: { id: In(ids.slice(i, i + 100)) } }); }',
     'const rows = await repo.find({ where: { id: In(ids) } });',
+    'let part; for (part of chunk(ids, 100)) await repository.findByIds(part);',
+    'Array.from(chunk(ids, 100), (part) => repository.find(part));',
   ]),
   invalid: [
     ...[
@@ -50,6 +52,12 @@ ruleTester.run('no-io-in-loop set queries', ioInLoop, {
         'const id of ids',
       ),
       inLoop('await repo.find({ where: { channelId: workspace.id } });'),
+      'let part; for (part of chunk(ids, 100)) await repository.findById(other);',
+      'for (holder.part of chunk(ids, 100)) await repository.findById(holder.part);',
+      'for (missing of chunk(ids, 100)) await repository.findById(missing);',
+      'let id; for (id of ids) await repository.findById(id);',
+      'Array.from({ length: 3 }, (_, index) => repository.findById(index));',
+      'Array.from(chunk(ids, 100), (part) => repository.findById(other));',
     ].map(reported('query')),
   ],
 });

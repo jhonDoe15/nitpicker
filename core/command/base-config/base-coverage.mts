@@ -18,8 +18,10 @@ import type {
 
 const COMPILER_KEY = 'compiler';
 
+type PythonConfig = NonNullable<PolicyConfig['python']>;
 type MutableConfig = { -readonly [K in keyof PolicyConfig]: PolicyConfig[K] };
 
+const NAME_LIST_KEYS: readonly ('exclude' | 'disable')[] = ['exclude', 'disable'];
 const UNSET_ROOTS = { sourceRoots, testRoots: executedTestRoots };
 const DEFAULT_LAYOUT: Readonly<Record<string, readonly string[]>> = {
   sourceRoots,
@@ -90,25 +92,22 @@ function stricterThresholds(
   head: Readonly<Record<string, number>> = {},
 ): Record<string, number> {
   return Object.fromEntries(
-    union(Object.keys(base), Object.keys(head)).flatMap((key) => {
-      const inBase = base[key] ?? defaults[key];
-      const inHead = head[key] ?? defaults[key];
-      const limit =
-        inBase === undefined || inHead === undefined
-          ? (inBase ?? inHead)
-          : Math.min(inBase, inHead);
-      return limit === undefined ? [] : [[key, limit]];
+    union(Object.keys(base), Object.keys(head)).map((key) => {
+      const limits = [base[key] ?? defaults[key], head[key] ?? defaults[key]].filter(
+        (limit) => limit !== undefined,
+      );
+      return [key, limits.reduce((lowest, limit) => Math.min(lowest, limit))];
     }),
   );
 }
 
 function stricterLists(baseConfig: PolicyConfig, headConfig: PolicyConfig): MutableConfig {
   const covering: MutableConfig = {};
-  if (baseConfig.exclude !== undefined) {
-    covering.exclude = common(baseConfig.exclude, headConfig.exclude ?? []);
-  }
-  if (baseConfig.disable !== undefined) {
-    covering.disable = common(baseConfig.disable, headConfig.disable ?? []);
+  for (const key of NAME_LIST_KEYS) {
+    const inBase = baseConfig[key];
+    if (inBase !== undefined) {
+      covering[key] = common(inBase, headConfig[key] ?? []);
+    }
   }
   if (baseConfig.exceptions !== undefined) {
     covering.exceptions = commonExceptions(
@@ -123,22 +122,37 @@ function stricterLists(baseConfig: PolicyConfig, headConfig: PolicyConfig): Muta
       thresholdsOf(headConfig.thresholds),
     );
   }
-  if (baseConfig.python?.exceptions !== undefined) {
-    covering.python = {
-      ...baseConfig.python,
-      exceptions: commonExceptions(
-        exceptionEntries(baseConfig.python.exceptions),
-        exceptionEntries(headConfig.python?.exceptions),
-      ),
-    };
-  }
-  if (baseConfig.python?.entryPoints !== undefined) {
-    covering.python = {
-      ...(covering.python ?? baseConfig.python),
-      entryPoints: common(baseConfig.python.entryPoints, headConfig.python?.entryPoints ?? []),
-    };
+  const python = stricterPython(baseConfig.python, headConfig.python);
+  if (python !== undefined) {
+    covering.python = python;
   }
   return covering;
+}
+
+function stricterPython(
+  base: PolicyConfig['python'],
+  head: PolicyConfig['python'] = {},
+): MutableConfig['python'] {
+  const { exceptions, entryPoints } = base ?? {};
+  if (exceptions === undefined && entryPoints === undefined) {
+    return undefined;
+  }
+  const exceptionsPart =
+    exceptions === undefined ? {} : { exceptions: stillExcepted(exceptions, head) };
+  return {
+    ...base,
+    ...exceptionsPart,
+    ...(entryPoints === undefined
+      ? {}
+      : { entryPoints: common(entryPoints, head.entryPoints ?? []) }),
+  };
+}
+
+function stillExcepted(
+  base: NonNullable<PythonConfig['exceptions']>,
+  head: PythonConfig,
+): ExceptionEntry[] {
+  return commonExceptions(exceptionEntries(base), exceptionEntries(head.exceptions));
 }
 
 const HEAD_ANALYSIS_KEYS = ['duplicates', 'history'];

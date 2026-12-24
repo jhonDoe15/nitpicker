@@ -65,9 +65,8 @@ fn chain_parts(node: &At) -> Vec<At> {
         return [node.child("name"), node.child("expression")].into_iter().flatten().collect();
     }
     if node.is(k::CALL_EXPRESSION) {
-        let callee = node.child("expression");
-        let from = callee.as_ref().is_some_and(|callee| callee.is(k::PROPERTY_ACCESS_EXPRESSION) && callee.child("name").and_then(|name| name.text()).as_deref() == Some("from"));
-        return if from { node.listed("arguments") } else { callee.into_iter().collect() };
+        let passes = is_method_call(node, "from") || is_object_values(node);
+        return if passes { node.listed("arguments") } else { node.child("expression").into_iter().collect() };
     }
     if UNWRAPPED.contains(&node.kind()) { node.child("expression").into_iter().collect() } else { Vec::new() }
 }
@@ -93,9 +92,18 @@ fn is_method_call(node: &At, name: &str) -> bool {
     node.child("expression").is_some_and(|callee| callee.is(k::PROPERTY_ACCESS_EXPRESSION) && callee.child("name").and_then(|name| name.text()).as_deref() == Some(name))
 }
 
-fn inner_receiver(node: &At) -> Option<At> {
+fn is_object_values(node: &At) -> bool {
+    let object = node.child("expression").and_then(|callee| callee.child("expression"));
+    is_method_call(node, "values") && object.is_some_and(|object| object.is(k::IDENTIFIER) && object.text().as_deref() == Some("Object"))
+}
+
+/// `innerReceiver`: the collection that `x.values()`, `Object.values(x)` or `Array.from(x)` reads.
+pub fn inner_receiver(node: &At) -> Option<At> {
     if !node.is(k::CALL_EXPRESSION) {
         return None;
+    }
+    if is_object_values(node) {
+        return node.listed("arguments").first().map(without_parentheses);
     }
     if is_method_call(node, "values") {
         return node.child("expression").and_then(|callee| callee.child("expression")).map(|inner| without_parentheses(&inner));
@@ -104,7 +112,7 @@ fn inner_receiver(node: &At) -> Option<At> {
     if is_method_call(node, "from") && arguments.len() == 1 { Some(without_parentheses(&arguments[0])) } else { None }
 }
 
-/// `parameterSlot`: the parameter the receiver is, through `.values()` and `Array.from(...)`.
+/// `parameterSlot`: the parameter the receiver is, through `.values()`, `Object.values(...)` and `Array.from(...)`.
 pub fn parameter_slot(types: &mut Types, receiver: &At) -> Option<Slot> {
     let mut node = without_parentheses(receiver);
     while let Some(inner) = inner_receiver(&node) {

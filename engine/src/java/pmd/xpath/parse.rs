@@ -144,6 +144,7 @@ fn yes_or_no(predicate: &Expr) -> bool {
                 | "pmd-java:typeIs" | "pmd-java:typeIsExactly" | "pmd-java:matchesSig" | "pmd-java:hasAnnotation" | "pmd-java:nodeIs"
                 | "nitpicker:runsAt" | "nitpicker:writtenOnlyAt" | "nitpicker:changedOnlyAt" | "nitpicker:injected"
                 | "nitpicker:polling" | "nitpicker:inMemoryLock" | "nitpicker:supportClass" | "nitpicker:reflectedInTests"
+                | "nitpicker:comparesIdentity"
         ),
         _ => false,
     }

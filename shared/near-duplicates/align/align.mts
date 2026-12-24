@@ -144,6 +144,10 @@ function alignStructure(state: AlignState, entry: Entry): Decision {
   return sameHead(left, right) ? descend(state, entry) : leaf(addConflict(state));
 }
 
+function concernsType({ left, right, context }: Entry): boolean {
+  return context.type || categoryOf(left) === 'type' || categoryOf(right) === 'type';
+}
+
 function decide(state: AlignState, entry: Entry): Decision {
   const { left, right, context } = entry;
   if (left.kind === 'none' && right.kind === 'none') {
@@ -152,7 +156,7 @@ function decide(state: AlignState, entry: Entry): Decision {
   if (context.write) {
     return alignTarget(state, entry);
   }
-  if (context.type || categoryOf(left) === 'type' || categoryOf(right) === 'type') {
+  if (concernsType(entry)) {
     return alignType(state, entry);
   }
   if (categoryOf(left) === 'expression' && categoryOf(right) === 'expression') {

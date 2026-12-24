@@ -11,16 +11,19 @@ type Segments = readonly string[];
 const LAYOUT_GLOB_KEYS = new Set(['excludedGlobs', 'entryPoints', 'sharedRoots', 'featureRoots']);
 const FOLDER_KEYS = new Set(['sourceRoots', 'testRoots']);
 const PYTHON_GLOB_KEYS = new Set(['entryPoints']);
+const DEPTH_CHANGES = new Map<string | undefined, number>([
+  ['{', 1],
+  ['}', -1],
+]);
 
 function braceAt(pattern: string, start: number): BraceGroup | undefined {
   let depth = 0;
   const commas: number[] = [];
   for (const [offset, character] of pattern.slice(start).split('').entries()) {
     const index = start + offset;
-    const escaped = pattern[index - 1] === '\\';
-    depth += !escaped && character === '{' ? 1 : 0;
-    depth -= !escaped && character === '}' ? 1 : 0;
-    if (!escaped && character === ',' && depth === 1) {
+    const unescaped = pattern[index - 1] === '\\' ? undefined : character;
+    depth += DEPTH_CHANGES.get(unescaped) ?? 0;
+    if (unescaped === ',' && depth === 1) {
       commas.push(index);
     }
     if (depth === 0) {

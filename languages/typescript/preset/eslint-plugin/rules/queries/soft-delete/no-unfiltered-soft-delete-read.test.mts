@@ -31,6 +31,10 @@ typescriptRuleTester().run('no-unfiltered-soft-delete-read', rule, {
     valid(
       "class S { find() { return this.assetRepository.createQueryBuilder('a').where('a.deletedAt IS NULL').getMany(); } }",
     ),
+    valid(
+      "class S { find() { return this.assetRepository.createQueryBuilder(Asset, 'a').where('a.deletedAt IS NULL').getMany(); } }",
+    ),
+    valid('async function f() { return fetch(1); }'),
     valid('class S { find() { return this.assetRepository.find({ withDeleted: true }); } }'),
     valid(
       'class S { find() { return this.assetRepository.find({ where: { deletedAt: Not(IsNull()) } }); } }',
@@ -51,6 +55,11 @@ typescriptRuleTester().run('no-unfiltered-soft-delete-read', rule, {
     valid("async function f(db) { return db.selectFrom('asset').selectAll().execute(); }", [
       'album__deletedAt',
     ]),
+    ...['asset', 'asset__', 'asset__helper__'].map((entry) =>
+      valid("async function f(db) { return db.selectFrom('asset').selectAll().execute(); }", [
+        entry,
+      ]),
+    ),
   ],
   invalid: [
     invalid(

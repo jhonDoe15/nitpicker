@@ -15,7 +15,8 @@ concurrency:
 jobs:
   # The self-gate judges only what a change adds. This runs nitpicker on the whole checkout and fails
   # on a finding outside the folders scripts/keep-clean/clean-areas.json lists as not yet clean.
-  # Coverage and CRAP are off: the run has no test results.
+  # Coverage and CRAP are off: the run has no test results. keep-covered.yml checks
+  # them.
   keep-clean:
     runs-on: ubuntu-latest
     timeout-minutes: 90

@@ -105,7 +105,7 @@ impl<'s> Scan<'s, '_> {
             return false;
         }
         let query = self.condition_term(node);
-        let known = relevant_facts(facts, &self.fact_names(node));
+        let known = self.facts_at_end(node, relevant_facts(facts, &self.fact_names(node)));
         let Some(verdict) = verdict_of(&known, &query) else { return false };
         if !self.is_narrowed(node) {
             return false;
@@ -120,12 +120,12 @@ impl<'s> Scan<'s, '_> {
             return;
         }
         let operator = node.text("operator").unwrap_or_default().into_owned();
-        let mut left: Vec<Fact> = Vec::new();
+        let mut left: Vec<Fact> = facts.to_vec();
         let mut repeated: HashSet<String> = HashSet::new();
         for operand in chain_operands(node) {
             let key = self.condition_term(operand).key();
             if !repeated.contains(&key) {
-                self.check(operand, &joined(facts, &left));
+                self.check(operand, &left);
             }
             repeated.insert(key);
             let effects = self.effects_of(&[Some(operand)]);

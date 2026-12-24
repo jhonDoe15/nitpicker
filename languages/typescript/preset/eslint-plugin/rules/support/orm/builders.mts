@@ -91,14 +91,9 @@ function tableOfArgument(node: TSESTree.Node | undefined): string | undefined {
   if (node?.type === AST_NODE_TYPES.Identifier) {
     return tableKey(node.name);
   }
-  if (node?.type !== AST_NODE_TYPES.MemberExpression) {
-    return undefined;
-  }
-  const { property } = node;
-  const named =
-    property.type === AST_NODE_TYPES.Identifier ||
-    property.type === AST_NODE_TYPES.PrivateIdentifier;
-  return tableKey(named ? property.name : undefined);
+  return node?.type === AST_NODE_TYPES.MemberExpression && !node.computed
+    ? tableKey(node.property.name)
+    : undefined;
 }
 
 function kysely({ steps }: CallChain, kind: OrmKind): OrmSite | undefined {
@@ -160,8 +155,8 @@ function knex({ steps }: CallChain, kind: OrmKind): OrmSite | undefined {
   return table !== undefined && matches ? { orm: 'knex', table } : undefined;
 }
 
-function builderOwnerTable(steps: readonly ChainStep[], index: number): string | undefined {
-  const owner = steps[index - 1]?.name ?? '';
+function builderOwnerTable({ root, steps }: CallChain, index: number): string | undefined {
+  const owner = (index === 0 ? root : steps[index - 1]?.name) ?? '';
   const repository = wordsOf(owner).some((word) => REPOSITORY_WORDS.has(word));
   return repository ? tableKey(owner) : undefined;
 }
@@ -171,51 +166,65 @@ function entityArgument(node: TSESTree.Node | undefined): TSESTree.Node | undefi
   return isEntity ? node : undefined;
 }
 
+function namedTable(step: ChainStep): string | undefined {
+  return tableOfArgument(step.args?.[0]) ?? tableKey(firstString(step.args));
+}
+
+function namesOther(named: ChainStep | undefined): boolean {
+  return (
+    named !== undefined &&
+    (named.name !== UPDATE || named.args?.[0]?.type === AST_NODE_TYPES.MemberExpression)
+  );
+}
+
 function queryBuilderTable(
-  steps: readonly ChainStep[],
+  chain: CallChain,
   index: number,
   names: ReadonlySet<string>,
 ): string | undefined {
+  const { steps } = chain;
   const named = steps.find((step) => stepIn(names, step) && step.args?.[0] !== undefined);
   const table =
     named === undefined
       ? tableOfArgument(entityArgument(steps[index]?.args?.[0]))
-      : tableOfArgument(named.args?.[0]);
-  return table ?? builderOwnerTable(steps, index);
+      : namedTable(named);
+  return namesOther(named) ? table : (table ?? builderOwnerTable(chain, index));
 }
 
 function writesAt(steps: readonly ChainStep[]): number {
   return steps.findIndex((step) => stepIn(QUERY_BUILDER_WRITES, step) && step.args !== undefined);
 }
 
-function builderRead(steps: readonly ChainStep[], index: number): OrmSite | undefined {
+function builderRead(chain: CallChain, index: number): OrmSite | undefined {
+  const { steps } = chain;
   const last = steps.at(-1)?.name;
   const isRead = last !== undefined && QUERY_BUILDER_READS.has(last) && writesAt(steps) === -1;
-  const table = isRead ? queryBuilderTable(steps, index, QUERY_BUILDER_FROM) : undefined;
+  const table = isRead ? queryBuilderTable(chain, index, QUERY_BUILDER_FROM) : undefined;
   return table === undefined ? undefined : { orm: TYPEORM, table };
 }
 
-function builderWrite(steps: readonly ChainStep[], index: number): OrmSite | undefined {
+function builderWrite(chain: CallChain, index: number): OrmSite | undefined {
+  const { steps } = chain;
   const executes = steps.at(-1)?.name === 'execute';
   return writesAt(steps) > index && executes
-    ? { orm: TYPEORM, table: queryBuilderTable(steps, index, QUERY_BUILDER_TABLES) }
+    ? { orm: TYPEORM, table: queryBuilderTable(chain, index, QUERY_BUILDER_TABLES) }
     : undefined;
 }
 
-function queryBuilder({ steps }: CallChain, kind: OrmKind): OrmSite | undefined {
-  const index = steps.findIndex((step) => step.name === 'createQueryBuilder');
+function queryBuilder(chain: CallChain, kind: OrmKind): OrmSite | undefined {
+  const index = chain.steps.findIndex((step) => step.name === 'createQueryBuilder');
   if (index === -1) {
     return undefined;
   }
-  return kind === 'read' ? builderRead(steps, index) : builderWrite(steps, index);
+  return kind === 'read' ? builderRead(chain, index) : builderWrite(chain, index);
 }
 
 const BUILDERS: readonly (readonly [string, Recognizer])[] = [
   [KYSELY, kysely],
   [DRIZZLE, drizzle],
   [DRIZZLE, drizzleFind],
-  ['knex', knex],
   [TYPEORM, queryBuilder],
+  ['knex', knex],
 ];
 
 export function builderSite(

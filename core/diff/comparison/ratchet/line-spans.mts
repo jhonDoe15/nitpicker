@@ -25,6 +25,13 @@ function baseSpanFor(
   });
 }
 
+export function overlapsRanges(
+  ranges: TouchedEntry['ranges'],
+  [line, endLine]: readonly [number, number],
+): boolean {
+  return ranges.some(([start, end]) => start <= endLine && line <= end);
+}
+
 function isChangedLine(changed: Changed, line: number): boolean {
   return (
     changed !== undefined &&

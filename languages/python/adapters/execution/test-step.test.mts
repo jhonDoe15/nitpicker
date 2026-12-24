@@ -83,7 +83,13 @@ describe('a test run that measured no source file', () => {
   });
   it('leaves the report empty when there is no file to report or coverage omits all of them', () => {
     expect(reportedFiles({ [NO_DATA]: '' })).toEqual([]);
-    expect(reportedFiles({ [NO_DATA]: 'src/demo/a.py\n', 'src/demo/a.py': '' })).toEqual([]);
+    expect(
+      reportedFiles({
+        [NO_DATA]: '',
+        'coverage-omitted.txt': 'src/demo/a.py\n',
+        'src/demo/a.py': '',
+      }),
+    ).toEqual([]);
   });
   it('asks for the files of a large project in several calls', () => {
     const count = 201;

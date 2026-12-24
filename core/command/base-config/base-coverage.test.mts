@@ -191,4 +191,25 @@ describe('baseConfigCoveringHead', () => {
       entryPoints: [],
     });
   });
+
+  it('keeps no excluded or disabled name that the head does not declare', () => {
+    expect(baseConfigCoveringHead({ exclude: ['vendor/**'], disable: ['knip'] }, {})).toEqual({
+      exclude: [],
+      disable: [],
+    });
+  });
+
+  it('keeps the python settings both sides declare, one key at a time', () => {
+    const skipped = { rule: 'F401', paths: ['src/a.py'], reason: 'r' };
+
+    expect(
+      baseConfigCoveringHead({ python: { exceptions: [skipped] } }, { python: {} }).python,
+    ).toEqual({ exceptions: [] });
+    expect(
+      baseConfigCoveringHead(
+        { python: { exceptions: [skipped], entryPoints: ['src/a.py'] } },
+        { python: { exceptions: [skipped], entryPoints: ['src/a.py'] } },
+      ).python,
+    ).toEqual({ exceptions: [skipped], entryPoints: ['src/a.py'] });
+  });
 });

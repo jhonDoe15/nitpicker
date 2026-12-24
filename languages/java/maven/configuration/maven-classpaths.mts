@@ -6,6 +6,7 @@ export type MavenDependency = {
   readonly type: string;
   readonly scope: string;
   readonly file: string;
+  readonly classifier?: string;
 };
 type ModuleOutputs = { readonly testOutputDirectory: string; readonly outputDirectory: string };
 export type ModuleClasspaths = {
@@ -19,7 +20,8 @@ const SCOPES = new Set(['compile', 'provided', 'runtime', 'test', 'system']);
 const MAIN_COMPILE_SCOPES = new Set(['compile', 'provided', 'system']);
 const MAIN_RUNTIME_SCOPES = new Set([...MAIN_COMPILE_SCOPES, 'runtime']);
 const TEST_COMPILE_SCOPES = new Set([...MAIN_COMPILE_SCOPES, 'test']);
-const SCOPE_POSITIONS = [5, 4];
+const CLASSIFIED_SCOPE = 5;
+const SCOPE_POSITIONS = [CLASSIFIED_SCOPE, 4];
 
 export function parseDependencyList(text: string): MavenDependency[] {
   return text
@@ -44,6 +46,7 @@ export function parseDependencyList(text: string): MavenDependency[] {
               type: textOf(parts[2]),
               scope: textOf(parts[index]),
               file: parts.slice(index + 1).join(':'),
+              ...(index === CLASSIFIED_SCOPE ? { classifier: textOf(parts[3]) } : {}),
             },
           ];
     });

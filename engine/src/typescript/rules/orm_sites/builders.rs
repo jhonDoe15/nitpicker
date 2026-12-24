@@ -37,10 +37,7 @@ fn table_of_argument(node: Option<Node>) -> Option<String> {
     if node.is("Identifier") {
         return table_key(node.name().as_deref());
     }
-    if !node.is("MemberExpression") {
-        return None;
-    }
-    let property = node.node("property").filter(|property| property.is("Identifier") || property.is("PrivateIdentifier"))?;
+    let property = node.node("property").filter(|_| node.is("MemberExpression") && !node.flag("computed"))?;
     table_key(property.name().as_deref())
 }
 
@@ -94,21 +91,36 @@ fn knex(chain: &CallChain, kind: OrmKind) -> Option<OrmSite> {
     matches.then_some(OrmSite { orm: "knex", table: Some(table) })
 }
 
-fn builder_owner_table(steps: &[ChainStep], index: usize) -> Option<String> {
-    let owner = index.checked_sub(1).and_then(|before| steps.get(before)).and_then(|step| step.name.clone()).unwrap_or_default();
+fn builder_owner_table(chain: &CallChain, index: usize) -> Option<String> {
+    let owner = match index.checked_sub(1) {
+        Some(before) => chain.steps.get(before).and_then(|step| step.name.clone()),
+        None => chain.root.clone(),
+    }
+    .unwrap_or_default();
     let repository = words_of(&owner).iter().any(|word| REPOSITORY_WORDS.contains(&word.as_str()));
     if repository { table_key(Some(&owner)) } else { None }
 }
 
-fn query_builder_table(steps: &[ChainStep], index: usize, names: &[&str]) -> Option<String> {
+fn named_table(step: &ChainStep) -> Option<String> {
+    let argument = step.args.as_ref().and_then(|args| args.first().copied());
+    table_of_argument(argument).or_else(|| table_key(first_string(step.args.as_ref()).as_deref()))
+}
+
+/// `queryBuilderTable`: the table a step names, or the repository the builder is made on where no step names one.
+fn query_builder_table(chain: &CallChain, index: usize, names: &[&str]) -> Option<String> {
+    let steps = &chain.steps;
     let named = steps.iter().find(|step| step_in(names, Some(step)) && args_len(step) > 0);
     let first = steps.get(index).and_then(|step| step.args.as_ref()).and_then(|args| args.first().copied());
     let is_entity = first.is_some_and(|first| first.is("Identifier") && first.name().is_some_and(|name| name.starts_with(|character: char| character.is_ascii_uppercase())));
     let table = match named {
         None => table_of_argument(first.filter(|_| is_entity)),
-        Some(named) => table_of_argument(named.args.as_ref().and_then(|args| args.first().copied())),
+        Some(named) => named_table(named),
     };
-    table.or_else(|| builder_owner_table(steps, index))
+    let names_other = named.is_some_and(|named| {
+        let member = named.args.as_ref().and_then(|args| args.first()).is_some_and(|first| first.is("MemberExpression"));
+        named.name.as_deref() != Some("update") || member
+    });
+    if names_other { table } else { table.or_else(|| builder_owner_table(chain, index)) }
 }
 
 fn query_builder(chain: &CallChain, kind: OrmKind) -> Option<OrmSite> {
@@ -118,16 +130,16 @@ fn query_builder(chain: &CallChain, kind: OrmKind) -> Option<OrmSite> {
     let write = steps.iter().position(|step| step_in(&QUERY_BUILDER_WRITES, Some(step)) && step.args.is_some());
     if kind == OrmKind::Read {
         let is_read = last.is_some_and(|last| QUERY_BUILDER_READS.contains(&last)) && write.is_none();
-        let table = if is_read { query_builder_table(steps, index, &QUERY_BUILDER_FROM) } else { None }?;
+        let table = if is_read { query_builder_table(chain, index, &QUERY_BUILDER_FROM) } else { None }?;
         return Some(OrmSite { orm: "typeorm", table: Some(table) });
     }
     let executes = last == Some("execute");
-    (write.is_some_and(|write| write > index) && executes).then(|| OrmSite { orm: "typeorm", table: query_builder_table(steps, index, &QUERY_BUILDER_TABLES) })
+    (write.is_some_and(|write| write > index) && executes).then(|| OrmSite { orm: "typeorm", table: query_builder_table(chain, index, &QUERY_BUILDER_TABLES) })
 }
 
 type Recognizer = fn(&CallChain, OrmKind) -> Option<OrmSite>;
 
-const BUILDERS: [(&str, Recognizer); 5] = [("kysely", kysely), ("drizzle", drizzle), ("drizzle", drizzle_find), ("knex", knex), ("typeorm", query_builder)];
+const BUILDERS: [(&str, Recognizer); 5] = [("kysely", kysely), ("drizzle", drizzle), ("drizzle", drizzle_find), ("typeorm", query_builder), ("knex", knex)];
 
 /// `builderSite`.
 pub fn builder_site(chain: &CallChain, kind: OrmKind, orms: &[String]) -> Option<OrmSite> {

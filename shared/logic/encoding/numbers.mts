@@ -29,16 +29,20 @@ export function isArithmeticOperator(node: Term): boolean {
   );
 }
 
-export function isIntegral(
-  node: Term,
-  children: readonly { readonly integral: boolean }[],
-): boolean {
-  if (
+function isDeclaredInteger(node: Term): boolean {
+  return (
     isIntegerLiteral(node) ||
     node.integer === true ||
     node.bits !== undefined ||
     boundedModelOf(node)?.integer === true
-  ) {
+  );
+}
+
+export function isIntegral(
+  node: Term,
+  children: readonly { readonly integral: boolean }[],
+): boolean {
+  if (isDeclaredInteger(node)) {
     return true;
   }
   if (node.kind === 'conditional') {

@@ -6,7 +6,7 @@ import type {
   DesignIndex,
   DesignType,
 } from '../typed/design-types.mts';
-import { passesAllInOrder, sameContract } from './forwarding-chain.mts';
+import { plainForward, sameContract } from './forwarding-chain.mts';
 
 const RULE = DESIGN_RULE_IDS.passThroughModule;
 const MIN_MEMBERS = 3;
@@ -17,20 +17,26 @@ const WEB_EDGE = /(Controller|Resource|Resolver)(\.\w+)?$/i;
 type Hop = { readonly target: DesignCallable; readonly receiver: string | undefined };
 type Wrapper = { readonly type: DesignType; readonly members: readonly DesignCallable[] };
 
+function isUnmarked({ adorned, published, supertypes }: DesignType): boolean {
+  return adorned !== true && published !== true && (supertypes ?? []).length === 0;
+}
+
 function isWrapperShape(type: DesignType, index: DesignIndex): boolean {
   return (
     (type.kind === 'class' || type.kind === 'module') &&
-    type.adorned !== true &&
-    type.published !== true &&
-    (type.supertypes ?? []).length === 0 &&
+    isUnmarked(type) &&
     (type.fields ?? []).every((field) => field.private === true) &&
     index.isProduction(type)
   );
 }
 
+function receiverOf(member: DesignCallable, target: string): string | undefined {
+  return member.calls?.find((call) => call.target === target)?.receiver;
+}
+
 function hopOf(member: DesignCallable, index: DesignIndex): Hop | undefined {
-  const { forward } = member;
-  if (forward === undefined || member.entry === true || !passesAllInOrder(member, forward)) {
+  const forward = plainForward(member);
+  if (forward === undefined) {
     return undefined;
   }
   const target = index.callable(forward.target);
@@ -38,10 +44,7 @@ function hopOf(member: DesignCallable, index: DesignIndex): Hop | undefined {
   return target?.exported === true &&
     target.generics === member.generics &&
     sameContract(member, answered, target)
-    ? {
-        target,
-        receiver: member.calls?.find((call) => call.target === forward.target)?.receiver,
-      }
+    ? { target, receiver: receiverOf(member, forward.target) }
     : undefined;
 }
 

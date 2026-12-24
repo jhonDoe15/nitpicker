@@ -63,11 +63,18 @@ export function joinedWords(words: readonly string[]): string {
     : `${words.slice(0, -1).join(', ')} and ${words.slice(-1).join('')}`;
 }
 
+function hasPresetRoute(
+  route: ExceptionRoute,
+  preset: string,
+): route is ExceptionRoute & { readonly key: string } {
+  return route.key !== undefined && route.presetNotes?.[preset] === undefined;
+}
+
 export function exceptionFor(
   { exception }: { readonly exception: ExceptionRoute },
   preset: string,
 ): ExceptionRoute | undefined {
-  if (exception.key === undefined || exception.presetNotes?.[preset] !== undefined) {
+  if (!hasPresetRoute(exception, preset)) {
     return undefined;
   }
   const nativeRule = exception.presetRules?.[preset];

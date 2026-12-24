@@ -21,7 +21,10 @@ pub fn of(view: &View, call: u32) -> Option<u32> {
         return view.field(outer, "type");
     }
     let wrapped = view.kind(outer) == "arguments"
-        && view.parent(outer).is_some_and(|call| view.field(call, "function").is_some_and(|name| view.text(name) == "Ok"));
+        && view
+            .parent(outer)
+            .and_then(|call| view.field(call, "function"))
+            .is_some_and(|name| view.text(name) == "Ok");
     let end = if wrapped { view.parent(outer)? } else { climb.at };
     if !ends(view, end) {
         return None;
