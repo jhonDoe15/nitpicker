@@ -24,7 +24,7 @@
           "rule": "unread-setting",
           "file": "spring-boot-project/spring-boot-autoconfigure/src/main/java/org/springframework/boot/autoconfigure/couchbase/CouchbaseProperties.java",
           "line": 161,
-          "message": "The setting spring.couchbase.authentication.jks.private-key-password is bound to org.springframework.boot.autoconfigure.couchbase.CouchbaseProperties$Authentication$Jks#privateKeyPassword, and nothing in the build reads it, so changing it does nothing. Use it where it was meant to apply, or delete it.",
+          "message": "The setting spring.couchbase.authentication.jks.private-key-password is bound to org.springframework.boot.autoconfigure.couchbase.CouchbaseProperties$Authentication$Jks#privateKeyPassword, and nothing in the build reads it, so changing it does nothing. Use it where it was meant to apply, or delete it. If this is intended, add {\"rule\":\"structure/unread-setting\",\"paths\":[\"spring-boot-project/spring-boot-autoconfigure/src/main/java/org/springframework/boot/autoconfigure/couchbase/CouchbaseProperties.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
           "verdict": "true"
         }
       ],
@@ -54,7 +54,7 @@
           "rule": "unread-setting",
           "file": "redis-concurrency-limit/src/main/java/com/netflix/conductor/redis/limit/config/RedisConcurrentExecutionLimitProperties.java",
           "line": 31,
-          "message": "The setting conductor.redis-concurrent-execution-limit.password is bound to com.netflix.conductor.redis.limit.config.RedisConcurrentExecutionLimitProperties#password, and nothing in the build reads it, so changing it does nothing. Use it where it was meant to apply, or delete it.",
+          "message": "The setting conductor.redis-concurrent-execution-limit.password is bound to com.netflix.conductor.redis.limit.config.RedisConcurrentExecutionLimitProperties#password, and nothing in the build reads it, so changing it does nothing. Use it where it was meant to apply, or delete it. If this is intended, add {\"rule\":\"structure/unread-setting\",\"paths\":[\"redis-concurrency-limit/src/main/java/com/netflix/conductor/redis/limit/config/RedisConcurrentExecutionLimitProperties.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
           "verdict": "true"
         }
       ],

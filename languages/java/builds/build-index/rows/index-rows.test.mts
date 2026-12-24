@@ -23,6 +23,9 @@ const ROW = {
   values: { key: 'shop.retry-limit' },
 };
 
+const ADVICE =
+  /^The setting shop\.retry-limit is bound to app\.Shop#retryLimit, .* or delete it\. If this is intended, add .*structure\/unread-setting.*/u;
+
 describe('buildIndexFindings', () => {
   it('turns a row of the build index into a report-only finding', () => {
     expect(findingsFor([ROW])).toEqual([
@@ -34,8 +37,7 @@ describe('buildIndexFindings', () => {
         symbol: 'app.Shop#retryLimit',
         location: { line: 4 },
         classification: 'descriptive',
-        message:
-          'The setting shop.retry-limit is bound to app.Shop#retryLimit, and nothing in the build reads it, so changing it does nothing. Use it where it was meant to apply, or delete it.',
+        message: expect.stringMatching(ADVICE),
       }),
     ]);
   });
