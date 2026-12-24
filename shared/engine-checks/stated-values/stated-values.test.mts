@@ -71,6 +71,14 @@ describe('stated value findings', () => {
     expect(found.map((finding) => finding.path)).toEqual(['copy.typescript']);
   });
 
+  it('fails on a repeated condition only', () => {
+    const rows = Object.values(STATED_RULE_IDS).map((rule) => ({ ...ROW, rule }));
+    const failing = statedValueFindings(request, answering(rows)).filter(
+      ({ classification }) => classification === 'enforceable',
+    );
+    expect(failing.map(({ rule }) => rule)).toEqual([STATED_RULE_IDS.repeatedCondition]);
+  });
+
   it('leaves out an excepted file', () => {
     const exceptions = [{ rule: 'repeated-format', paths: ['src/a.ts'], reason: 'kept apart' }];
     expect(statedValueFindings({ ...request, exceptions }, answering([ROW]))).toEqual([]);

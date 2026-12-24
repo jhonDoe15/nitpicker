@@ -1,3 +1,4 @@
+mod callers;
 pub(in crate::typescript) mod link;
 mod scan;
 mod sites;
@@ -19,6 +20,19 @@ pub struct Request<'r> {
     pub packages: Vec<Package>,
     pub tests: Vec<String>,
     pub entries: Vec<String>,
+    /// Files outside the list that may import the functions.
+    pub callers: Vec<String>,
+}
+
+fn parsed(file: &super::ParsedFile) -> Result<(), String> {
+    if file.panicked || !file.errors.is_empty() {
+        return Err(file.errors.first().cloned().unwrap_or_else(|| "unparsed".to_string()));
+    }
+    Ok(())
+}
+
+fn text_of(path: &Path) -> Option<String> {
+    std::fs::read(path).ok().map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
 }
 
 type Read = Result<scan::Scanned, (Value, String, String)>;
@@ -26,7 +40,7 @@ type Read = Result<scan::Scanned, (Value, String, String)>;
 fn read(project: &Path, relative: &str, test: bool) -> Read {
     let path = project.join(relative);
     let inside = crate::context::command::inside(relative);
-    let text = if inside { std::fs::read_to_string(&path).unwrap_or_default() } else { String::new() };
+    let text = if inside { text_of(&path).unwrap_or_default() } else { String::new() };
     let lost = |detail: &str, text: String| {
         let hand_back = report::fact_hand_back(relative, Reason::Unparsed, Some(detail));
         Err((hand_back, relative.to_string(), text))
@@ -34,15 +48,12 @@ fn read(project: &Path, relative: &str, test: bool) -> Read {
     if !inside || !path.is_file() {
         return lost("cannot read", text);
     }
-    let parsed = crate::engine::guard::file(PASS, relative, || {
+    let scanned = crate::engine::guard::file(PASS, relative, || {
         super::with_parsed(&path.to_string_lossy(), &text, |file| {
-            if file.panicked || !file.errors.is_empty() {
-                return Err(file.errors.first().cloned().unwrap_or_else(|| "unparsed".to_string()));
-            }
-            Ok(scan::file(file, relative, test))
+            parsed(file).map(|()| scan::file(file, relative, test))
         })
     });
-    match parsed.and_then(|scanned| scanned) {
+    match scanned.and_then(|scanned| scanned) {
         Ok(scanned) => Ok(scanned),
         Err(reason) => lost(&reason, text),
     }
@@ -65,5 +76,12 @@ pub fn facts(request: &Request) -> (Facts, Vec<Value>) {
             }
         }
     }
-    (link::facts(request, scanned, &lost), hand_backs)
+    let outside: Vec<callers::Outside> =
+        request.callers.par_iter().map(|file| callers::read(request.project, file)).collect();
+    let mut scripts = Vec::new();
+    for file in outside {
+        scripts.extend(file.scripts);
+        lost.extend(file.lost);
+    }
+    (link::facts(request, scanned, &scripts, &lost), hand_backs)
 }

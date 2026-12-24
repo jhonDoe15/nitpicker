@@ -184,13 +184,25 @@ function parseMetric(input: unknown, context: string): Metric {
   };
 }
 
+function parseAnchorKeys(
+  value: Readonly<Record<string, unknown>>,
+  context: string,
+): Pick<Anchor, 'key' | 'otherKeys' | 'moveKey'> {
+  const { key, otherKeys, moveKey } = value;
+  return {
+    key: requiredString(key, `${context}.key`),
+    ...(otherKeys === undefined
+      ? {}
+      : { otherKeys: parseTokens(otherKeys, `${context}.otherKeys`) }),
+    ...(moveKey === undefined ? {} : { moveKey: requiredString(moveKey, `${context}.moveKey`) }),
+  };
+}
+
 function parseAnchor(value: unknown, context: string): Anchor {
   if (!isRecord(value)) {
     throw new TypeError(`${context} must be an object`);
   }
-  const anchor: { key: string; requireUnchangedLine?: true } = {
-    key: requiredString(value['key'], `${context}.key`),
-  };
+  const anchor: Anchor & { requireUnchangedLine?: true } = parseAnchorKeys(value, context);
   const { requireUnchangedLine } = value;
   if (requireUnchangedLine !== undefined) {
     if (typeof requireUnchangedLine !== 'boolean') {

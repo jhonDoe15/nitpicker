@@ -4,6 +4,7 @@ import { againstMissingReports } from './notices/missing-reports.mts';
 import { matchSimilarFindings } from './similar/match.mts';
 import { matchNearDuplicatePairs } from './similar/near-duplicates.mts';
 import { matchAnchoredFindings } from './anchored/match.mts';
+import { matchMovedFindings } from './anchored/moved.mts';
 import { matchMovedMessages } from './moved-names/moved-messages.mts';
 import { addGrowthAdvice, holdRatchetedFindings } from './ratchet/ratchet.mts';
 import { isHeldOnTouchedLine } from './ratchet/touched-code.mts';
@@ -115,14 +116,20 @@ function moveAnchoredFindings(
   present: Present,
   { baseFindings, snapshots, renames, touchedCode }: AnchorRequest,
 ) {
-  const pairs = matchAnchoredFindings({
-    headFindings: present.newFindings.filter((finding) => present.withoutBase.has(finding)),
+  const headFindings = present.newFindings.filter((finding) => present.withoutBase.has(finding));
+  const anchored = matchAnchoredFindings({
+    headFindings,
     baseFindings,
     snapshots,
     renames,
     touchedCode,
   });
-  return settled(present, { pairs, baseFindings, touchedCode });
+  const matched = new Set(anchored.flatMap(({ head, base }) => [head, base]));
+  const moved = matchMovedFindings(
+    headFindings.filter((finding) => !matched.has(finding)),
+    baseFindings.filter((finding) => !matched.has(finding)),
+  );
+  return settled(present, { pairs: [...anchored, ...moved], baseFindings, touchedCode });
 }
 
 function moveMessageFindings(

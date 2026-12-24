@@ -83,14 +83,34 @@ fn one_file(held: &[Site]) -> bool {
     held.windows(2).all(|pair| pair[0].file == pair[1].file)
 }
 
+fn last_parts(name: &str, count: usize) -> String {
+    let parts: Vec<&str> = name.split(['.', '$', ':']).filter(|part| !part.is_empty()).collect();
+    parts[parts.len().saturating_sub(count)..].join(".")
+}
+
+/// What a condition decides, however it is written: neither the receiver, the order, the layout nor the place of the
+/// type is part of it.
+fn decision(name: &str, atoms: &[Atom]) -> String {
+    let parts: Vec<String> = atoms
+        .iter()
+        .map(|atom| {
+            let sign = if atom.negated { "!" } else { "" };
+            let constant = atom.constant.as_ref().map(|held| format!("={}", last_parts(held, 2)));
+            format!("{sign}{}{}", atom.member, constant.unwrap_or_default())
+        })
+        .collect();
+    format!("{name} {}", parts.join("|"))
+}
+
 pub fn findings(sites: BTreeMap<Key, Vec<Site>>, named: impl Fn(&str) -> String) -> Vec<Finding> {
     let mut found = Vec::new();
-    for ((subject, _), mut held) in sites {
+    for ((subject, atoms), mut held) in sites {
         held.sort_by(|a, b| (&a.file, a.line, a.column).cmp(&(&b.file, b.line, b.column)));
         if one_file(&held) {
             continue;
         }
         let name = named(&subject);
+        let decision = decision(&name, &atoms);
         let homes: Vec<(&Site, &Home)> =
             held.iter().filter_map(|site| site.home.as_ref().map(|home| (site, home))).collect();
         for site in held.iter().filter(|site| site.home.is_none()) {
@@ -113,7 +133,7 @@ pub fn findings(sites: BTreeMap<Key, Vec<Site>>, named: impl Fn(&str) -> String)
                 column: site.column,
                 rule: RULE.to_string(),
                 message,
-                symbol: Some(format!("{subject} {}", site.written)),
+                symbol: Some(decision.clone()),
                 priority: None,
                 arguments: None,
                 end: None,
