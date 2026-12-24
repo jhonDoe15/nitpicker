@@ -165,8 +165,11 @@ describe('disjoint-consumer-groups', () => {
     expect(designRun(consumers(settings), 'disjoint-consumer-groups')).toEqual([]);
   });
 
-  it('passes a group with a single member that makes a call', () => {
-    const extra = [{}, {}, {}, { calls: [] }];
+  it.each([
+    ['lists no call', []],
+    ['has no list of calls', undefined],
+  ])('passes a group of two when one member %s', (_, calls) => {
+    const extra = [{}, {}, {}, { calls }];
     expect(designRun(consumers(extra), 'disjoint-consumer-groups')).toEqual([]);
   });
 
