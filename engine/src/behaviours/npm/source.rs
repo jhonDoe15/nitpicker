@@ -62,9 +62,20 @@ fn stated_versions(folder: &Path, library: &str, declared: Option<(&Path, &str)>
     locked_versions(root, &Asked { library, project: declared.map(|(_, range)| Declaring { importer: &importer, range }) })
 }
 
+fn folder_of(source_file: &Path) -> PathBuf {
+    let mut absolute = resolved(&std::path::absolute(source_file).unwrap_or_else(|_| source_file.to_path_buf()));
+    absolute.pop();
+    absolute
+}
+
+/// Whether a `package.json` between the source file and the repository's root lists one of these packages.
+pub fn declares_any_of(source_file: &Path, libraries: &[String]) -> bool {
+    let folder = folder_of(source_file);
+    repository_folders(&folder).into_iter().any(|current| libraries.iter().any(|library| declared_range(current, library).is_some()))
+}
+
 pub fn answer(source_file: &Path, wanted: &Wanted) -> Answer {
-    let absolute = resolved(&std::path::absolute(source_file).unwrap_or_else(|_| source_file.to_path_buf()));
-    let Some(folder) = absolute.parent() else { return Answer::Unknown };
+    let folder = &folder_of(source_file);
     let searched = if wanted.through.is_none() { repository_folders(folder) } else { Vec::new() };
     let declaring = searched.into_iter().find_map(|current| Some((current, declared_range(current, wanted.library)?)));
     let alias = format!("npm:{}@", wanted.library);
