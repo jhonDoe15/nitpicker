@@ -20,6 +20,7 @@ export type ParsedSource = {
   readonly annotated: boolean;
   readonly hasMain: boolean;
   readonly reflectable: boolean;
+  readonly serialVersioned: boolean;
 };
 
 type Block = 'top' | 'type' | 'interface' | 'body';
@@ -28,7 +29,9 @@ const lineAt: (text: string, index: number) => number = untypedLineAt;
 const blankLiterals: (text: string) => string = untypedBlankLiterals;
 const packageOf: (text: string) => string = untypedPackageOf;
 
-const SEGMENT = /[^{};]*[{};]/gu;
+const BOUNDARY = /[{};]/gu;
+const ARGUMENTS = /@[\w$.]+\s*\([^()]*\)/gu;
+const SPACES = /\s+/gu;
 const TYPE_HEADER = /(?<![\w$.])(class|@?interface|enum|record)\s+([A-Za-z_$][\w$]*)/u;
 const PRIVATE = /(?<![\w$])private(?![\w$])/u;
 const PUBLIC = /(?<![\w$])public(?![\w$])/u;
@@ -47,6 +50,15 @@ const WORD = /[A-Za-z_$][\w$]*/gu;
 
 export function wordsIn(text: string): string[] {
   return text.match(WORD) ?? [];
+}
+
+function segmentsOf(text: string): { readonly segment: string; readonly index: number }[] {
+  let start = 0;
+  return [...text.matchAll(BOUNDARY)].map((match) => {
+    const index = start;
+    start = match.index + 1;
+    return { segment: text.slice(index, start), index };
+  });
 }
 
 function blockOf(header: RegExpExecArray | null): Block {
@@ -68,20 +80,19 @@ export function parseSource(raw: string): ParsedSource {
   const stack: Block[] = ['top'];
   const types: DeclaredType[] = [];
   const signatures = new Set<string>();
-  for (const match of text.matchAll(SEGMENT)) {
-    const segment = match[0];
+  for (const { segment, index } of segmentsOf(text)) {
     const enclosing = stack.at(-1) ?? 'top';
     const header = segment.endsWith('{') ? TYPE_HEADER.exec(segment) : null;
     if (header !== null && enclosing === 'top') {
       types.push({
         name: header[2] ?? '',
-        line: lineAt(text, match.index + header.index),
+        line: lineAt(text, index + header.index),
         isPublic: PUBLIC.test(segment.slice(0, header.index)),
         supertypes: supertypesOf(segment.slice(header.index)),
       });
     }
     if (isSignature(segment, enclosing, header !== null)) {
-      for (const word of wordsIn(segment.split('=')[0] ?? '')) {
+      for (const word of wordsIn(segment.replace(ARGUMENTS, ' ').split('=')[0] ?? '')) {
         signatures.add(word);
       }
     }
@@ -91,6 +102,7 @@ export function parseSource(raw: string): ParsedSource {
       stack.pop();
     }
   }
+  const spaced = text.replace(SPACES, ' ');
   return {
     packageName: packageOf(text),
     types,
@@ -98,6 +110,7 @@ export function parseSource(raw: string): ParsedSource {
     imports: [...text.matchAll(IMPORT)].map((found) => found[1] ?? ''),
     annotated: ANNOTATION.test(text),
     hasMain: MAIN.test(text),
-    reflectable: BEAN.test(text) || PUBLIC_FIELD.test(text) || RECORD.test(text),
+    serialVersioned: text.includes('serialVersionUID'),
+    reflectable: BEAN.test(spaced) || PUBLIC_FIELD.test(spaced) || RECORD.test(spaced),
   };
 }

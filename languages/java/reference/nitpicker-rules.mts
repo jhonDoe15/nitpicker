@@ -35,7 +35,7 @@ import { valueCheckEntries } from './review-entries/mined/value-checks.mts';
 import { minedEntries } from './review-entries/mined/mined-rules.mts';
 import { commentEntries } from './review-entries/comments/comment-entries.mts';
 import { fixedDelayEntry } from './review-entries/fixed-delay.mts';
-import { needlessPublicEntry } from './review-entries/needless-public.mts';
+import { needlessPublicEntry } from './review-entries/visibility/needless-public.mts';
 import { mutatingMethodEntry } from './review-entries/mutating-method.mts';
 import { delegateSkipsDefaultEntry } from './review-entries/wrappers/delegate-skips-default.mts';
 import { hiddenInheritedFieldEntry } from './review-entries/fields/hidden-inherited-field.mts';

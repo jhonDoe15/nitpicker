@@ -20,6 +20,8 @@ type Shop = {
   readonly user?: string;
   readonly extra?: Readonly<Record<string, string>>;
   readonly edges?: readonly Pair[];
+  readonly testEdges?: readonly Pair[];
+  readonly app?: string;
   readonly published?: boolean;
   readonly unseen?: boolean;
 };
@@ -50,7 +52,7 @@ function reported(shop: Shop = {}): string[] {
   const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-needless-public-'));
   roots.push(root);
   writeFiles(root, {
-    [`${MAIN}/shop/App.java`]: APP,
+    [`${MAIN}/shop/App.java`]: shop.app ?? APP,
     [`${MAIN}/shop/price/Rounding.java`]: shop.helper ?? HELPER,
     [`${MAIN}/shop/price/Prices.java`]: shop.user ?? USER,
     ...shop.extra,
@@ -62,11 +64,12 @@ function reported(shop: Shop = {}): string[] {
       ['shop.App', 'shop.price.Prices'],
       ...(shop.edges ?? []),
     ],
+    tests: shop.testEdges ?? [],
     traits: shop.published === true ? ['published'] : [],
   });
   return summary(
     readNeedlessPublicTypeFindings(root, {
-      projects: [{ ...project, testSourceRoots: ['src/test/java'] }],
+      projects: [project],
       unseenModules: shop.unseen === true,
     }),
   );
@@ -89,9 +92,73 @@ describe('needless public types', () => {
     );
   });
 
+  it('reports a serialized type that pins its version', () => {
+    const versioned =
+      'package shop.price;\nimport java.io.Serializable;\npublic class Rounding implements Serializable {\n  private static final long serialVersionUID = 1L;\n}\n';
+    expect(reported({ helper: versioned }).length).toBe(1);
+  });
+
   it.each([
     ['another package uses its bytecode', { edges: [['shop.App', 'shop.price.Rounding']] }],
     ['the module is published', { published: true }],
+    [
+      'a test of another package uses its bytecode',
+      { testEdges: [['other.T', 'shop.price.Rounding']] },
+    ],
+    ['no source has a main method', { app: 'package shop;\nclass App {}\n' }],
+    [
+      'it has its own main method',
+      {
+        helper: helper('public class Rounding').replace(
+          '{\n}',
+          '{\n  static void main(String[] a) {}\n}',
+        ),
+      },
+    ],
+    [
+      'a scan finds it by supertype',
+      {
+        helper: helper('public class Rounding implements Runnable'),
+        extra: {
+          [`${MAIN}/shop/Till.java`]:
+            'package shop;\nclass Till { Object o = ServiceLoader.load(Runnable.class); }\n',
+        },
+      },
+    ],
+    [
+      'Kotlin code is in its package',
+      { extra: { 'src/main/kotlin/shop/price/Api.kt': 'package shop.price\nclass Api\n' } },
+    ],
+    [
+      'a source set outside main and test names it',
+      {
+        extra: {
+          'src/jmh/java/bench/B.java': 'package bench;\nimport shop.price.Rounding;\nclass B {}\n',
+        },
+      },
+    ],
+    [
+      'it is serialized without a version',
+      {
+        helper: helper(
+          'public class Rounding implements Serializable',
+          'import java.io.Serializable;',
+        ),
+      },
+    ],
+    [
+      'a string holds its package name',
+      {
+        extra: {
+          [`${MAIN}/shop/Jobs.java`]: 'package shop;\nclass Jobs { String p = "shop.price."; }\n',
+        },
+      },
+    ],
+    [
+      'a wildcard library import could supply the supertype',
+      { helper: helper('public class Rounding implements Callable', 'import org.lib.*;') },
+    ],
+
     ['part of the build is unseen', { unseen: true }],
     ['it is annotated', { helper: helper('public class Rounding', '@Audited') }],
     ['a framework supertype', { helper: helper('public class Rounding extends HttpServlet') }],

@@ -90,6 +90,10 @@ export function readProject(project: ReportProject): ReadProject {
   };
 }
 
+export function readCompleteProjects(projects: readonly ReportProject[]): ReadProject[] {
+  return completeProjects(projects, REPORTS).map(readProject);
+}
+
 export function ownersOf(projects: readonly UsageProject[]): Map<string, string[]> {
   const declared = projects.flatMap(({ classes, qualifier }) =>
     [...new Set(classes.map(outerClass))].map((name) => ({ name, qualifier })),
@@ -196,12 +200,11 @@ export function readTestOnlyClassFindings(
     projects,
     unseenModules,
   }: { readonly projects: readonly ReportProject[]; readonly unseenModules: boolean },
+  read: readonly ReadProject[] = readCompleteProjects(projects),
 ): TestOnlyFinding[] {
-  const complete = unseenModules ? [] : completeProjects(projects, REPORTS);
-  if (complete.length === 0) {
+  if (unseenModules || read.length === 0) {
     return [];
   }
-  const read = complete.map(readProject);
   const found = candidates(projectRoot, read);
   if (found.length === 0) {
     return [];

@@ -1,7 +1,7 @@
-import { NEEDLESS_PUBLIC_RULE, TEST_ONLY_TOOL } from '../../catalog/rules/review-rule-names.mts';
-import { ruleEntry } from '../typed/entry-views.mts';
-import type { RuleEntry } from '../typed/entry-views.mts';
-import { JVM_ANALYZERS, JVM_BUILDS } from '../catalog-rules.mts';
+import { NEEDLESS_PUBLIC_RULE, TEST_ONLY_TOOL } from '../../../catalog/rules/review-rule-names.mts';
+import { ruleEntry } from '../../typed/entry-views.mts';
+import type { RuleEntry } from '../../typed/entry-views.mts';
+import { JVM_ANALYZERS, JVM_BUILDS } from '../../catalog-rules.mts';
 
 export function needlessPublicEntry(): RuleEntry {
   return ruleEntry({

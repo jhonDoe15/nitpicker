@@ -834,17 +834,21 @@ classpath) and `published` (a library module that is deployed, see `test-only-ex
   numeric literal, so `x * MILLIS_PER_SECOND` leaves the unit unknown and is never reported.
 - `needless-public-type` (`adapters/review-rules/needless-public/`, Java sources, report-only)
   reads the same jdeps reports, and the sources and project files of the whole build. It reports a
-  public top-level type that another class of its package uses and nothing outside the package
-  does. It is silent when:
-  - the module is published, no source of the build has a `main` method or
+  public top-level type that another main class of its package uses and nothing outside the package
+  does. Generated sources under `build/` are not judged. It is silent when:
+  - the module is published, no Java source of the build has a `main` method or
     `@SpringBootApplication`, or a module was not analysed;
-  - another package names the type (also through a constant it inlines or a wildcard import), or a
-    resource, configuration file, string or class literal names it;
+  - Kotlin code is in the same package;
+  - another package names the type (also through a constant it inlines or a wildcard import) in any
+    Java or Kotlin file of the tree, or a resource, configuration file, string or class literal
+    names it, or a string holds its package name (a class name put together at run time);
   - a public or protected signature of a type used outside the package (or of an annotated type)
     names it, or `module-info.java` exports its package;
   - a framework may need it public: its file has an annotation, it extends or implements a type
     that is neither the project's nor a common JDK one, a scan finds it by supertype, or it has
-    public getters or fields or is a record, which templates and serializers read by reflection.
+    public getters or fields or is a record, which templates and serializers read by reflection;
+  - it is serialized (`Serializable` or a `Throwable`) without a `serialVersionUID`, whose default
+    depends on `public`, or its name ends in `MBean` or `MXBean`, which JMX needs public.
 - `test-only-export` (`adapters/review-rules/test-only/test-only-classes.mts`, run project-wide) reads
   `jdeps.txt`, `jdeps-classes.txt` and `jdeps-test.txt` of every module and resolves a class to its
   own module first. Nothing is reported when a module that could use a class was not analysed (a

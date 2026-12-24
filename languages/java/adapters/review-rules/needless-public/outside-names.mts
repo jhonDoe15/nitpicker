@@ -24,6 +24,11 @@ function captured(text: string, pattern: RegExp): string[] {
   return [...text.matchAll(pattern)].map((match) => match[1] ?? '');
 }
 
+function composes(literal: string, packageName: string): boolean {
+  const prefix = literal.endsWith('.') && literal.length > 1;
+  return literal === packageName || (prefix && `${packageName}.`.startsWith(literal));
+}
+
 function namedInCode(
   { named, code }: { readonly named: string; readonly code: string },
   types: ReadonlyMap<string, TypeName>,
@@ -45,7 +50,8 @@ function namedInCode(
       ({ className, packageName, simpleName }) =>
         handedOut.has(simpleName) ||
         spelledInText.has(className) ||
-        (packageName !== own && (imported.has(packageName) ? words.has(simpleName) : false)),
+        literals.some((literal) => composes(literal, packageName)) ||
+        (packageName !== own && imported.has(packageName) && words.has(simpleName)),
     )
     .map(({ className }) => className)
     .concat(spelled.filter((name) => types.has(name) && types.get(name)?.packageName !== own));
