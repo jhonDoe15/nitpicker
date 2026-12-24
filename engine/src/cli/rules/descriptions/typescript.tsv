@@ -12,7 +12,7 @@ exhaustive-union-predicate	eslint/nitpicker/exhaustive-union-predicate	Disallow 
 fake-timers-require-restore	eslint/nitpicker/fake-timers-require-restore	Require fake timers, stubs, and writes to process.env or to globals made in test files, to be restored.
 file-name-casing	eslint/nitpicker/file-name-casing	Name files in the one casing the project's files already use.
 handler-entity-type	eslint/nitpicker/handler-entity-type	Keep ORM entities out of route handler signatures and response bodies.
-hermetic-git-in-tests	eslint/nitpicker/hermetic-git-in-tests	Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command.
+hermetic-git-in-tests	eslint/nitpicker/hermetic-git-in-tests	Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.
 hover-test-needs-keyboard	eslint/nitpicker/hover-test-needs-keyboard	Require a keyboard test in every component test file that hovers.
 integration-test-uses-approved-harness	eslint/nitpicker/integration-test-uses-approved-harness	Require integration tests to execute an approved production harness.
 jsx-a11y/alt-text	eslint/jsx-a11y/alt-text	Enforce all elements that require alternative text have meaningful information to relay back to end user.
