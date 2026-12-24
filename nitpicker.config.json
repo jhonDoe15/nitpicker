@@ -120,7 +120,7 @@
     {
       "rule": "unused-result",
       "paths": ["languages/typescript/adapters/test-runners/mocha/mocha-files.config.mts"],
-      "reason": "keepFilesUnique returns the failure so that no error is swallowed. A mocha without the file-loader class is expected, and then only the removal of duplicate files is skipped."
+      "reason": "The failure is ignored on purpose: a mocha without the file-loader class is expected, and then only the removal of duplicate files is skipped. The value exists because a catch block must not be empty."
     },
     {
       "rule": "repeated-key-table",

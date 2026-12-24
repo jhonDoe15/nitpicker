@@ -21,7 +21,7 @@ import {
   uncoveredRun,
   workerCount,
 } from '../test-run.mts';
-import { IN_PROCESS_OPTION } from './node-patterns.cjs';
+import { IN_PROCESS_OPTION } from '../../patterns/node-patterns.cjs';
 
 const IMPORT_OPTION = '--import';
 const REQUIRE_OPTION = '--require';

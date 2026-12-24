@@ -4,7 +4,7 @@ const { afterEach, beforeEach, mock } = process.getBuiltinModule('node:test');
 const { pathToFileURL } = process.getBuiltinModule('node:url');
 
 const PRELOAD_OPTIONS = new Set(['--require', '-r', '--import']);
-const { IN_PROCESS_OPTION } = require('./node-patterns.cjs');
+const { IN_PROCESS_OPTION } = require('../../patterns/node-patterns.cjs');
 const DOUBLE_FACTORIES = ['fn', 'method', 'getter', 'setter', 'property'];
 const ownSpecifiers = new Set([__filename, pathToFileURL(__filename).href]);
 const execArguments = process.execArgv;

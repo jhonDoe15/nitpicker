@@ -1,4 +1,4 @@
-import { DEPENDENCY_SEGMENT } from '../../../adapters/test-runners/node-test/node-patterns.cjs';
+import { DEPENDENCY_SEGMENT } from '../../../adapters/patterns/node-patterns.cjs';
 
 type SourceFileFacts = { readonly fileName: string; readonly isDeclarationFile: boolean };
 
