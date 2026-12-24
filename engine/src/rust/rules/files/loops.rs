@@ -66,6 +66,18 @@ fn over(view: &View, around: u32) -> Option<u32> {
     }
 }
 
+fn jump_on_success(view: &View, matched: u32) -> Option<&'static str> {
+    let parent = view.parent(matched).filter(|parent| view.kind(*parent) == "match_expression")?;
+    view.field(parent, "value").filter(|value| *value == matched)?;
+    let mut arms = view.below(parent).filter(|node| view.kind(*node) == "match_arm");
+    let success = arms.find(|arm| view.field(*arm, "pattern").is_some_and(|at| view.text(at).starts_with("Ok(")))?;
+    let value = view.field(success, "value")?;
+    let last = view.children(value).last().copied().filter(|_| view.kind(value) == "block").unwrap_or(value);
+    let inner = view.children(last).first().copied().filter(|_| view.kind(last) == "expression_statement");
+    let kind = view.kind(inner.unwrap_or(last));
+    ["return_expression", "break_expression"].into_iter().find(|jump| kind == *jump)
+}
+
 pub fn around(view: &View, node: u32, born: Option<u32>) -> Vec<u32> {
     let mut found = Vec::new();
     let mut at = node;
@@ -74,7 +86,7 @@ pub fn around(view: &View, node: u32, born: Option<u32>) -> Vec<u32> {
         if view.kind(outer) == "function_item" || born.is_some_and(|born| view.below(outer).contains(&born)) {
             break;
         }
-        left = left.or_else(|| jump_after(view, at));
+        left = left.or_else(|| jump_after(view, at)).or_else(|| jump_on_success(view, at));
         let turns = match view.kind(outer) {
             "while_expression" | "loop_expression" => true,
             "for_expression" => {
@@ -137,11 +149,15 @@ fn waiting_call(context: &Context, call: u32) -> bool {
     let name = callee(view, call).unwrap_or_default();
     let request = REQUESTS.contains(&name) && context.arguments(call).is_empty();
     let terminal = || resolved(view, call).is_some_and(|path| path.contains("::event::read"));
+    let fetch = || {
+        let path = resolved(view, call);
+        path.is_some_and(|path| path.starts_with("reqwest::blocking::") && path.ends_with("::get"))
+    };
     let next_live = || {
         let on = receiver(view, call).filter(|_| name == "next");
         on.is_some_and(|on| live(context, on, &mut HashSet::new()))
     };
-    WAITS.contains(&name) || request || terminal() || next_live()
+    WAITS.contains(&name) || request || terminal() || fetch() || next_live()
 }
 
 pub fn waits(context: &Context, loops: &[u32]) -> bool {

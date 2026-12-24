@@ -1,3 +1,4 @@
+use super::idle::naps;
 use crate::rust::rules::crates::resolved;
 use crate::rust::rules::per_item::graph::{declared, in_file};
 use crate::rust::rules::per_item::shape::exits::jump_after;
@@ -64,7 +65,7 @@ fn turns(view: &View, around: u32, from: u32) -> bool {
         let over = view.field(around, "value");
         return view.nodes[from as usize].field == Some("body") && over.is_some_and(|over| !fixed(view, over));
     }
-    !awaits_an_answer(view, around)
+    !awaits_an_answer(view, around) && !naps(view, around)
 }
 
 fn awaits_an_answer(view: &View, around: u32) -> bool {

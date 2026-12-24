@@ -9,7 +9,7 @@ use crate::engine::FileRule;
 use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
 use crate::rust::rules::per_item::graph::{called, called_in_file, declared_twice};
-use crate::rust::rules::per_item::shape::deferred::skipped_file;
+use crate::rust::rules::per_item::shape::deferred::{skipped_file, test_tooling};
 use crate::rust::rules::support::{View, in_test};
 use helper::{Does, Takes};
 use ops::Op;
@@ -147,7 +147,7 @@ impl FileRule for UnbufferedFileIo {
 
     fn check(&self, file: &SourceFile, _out: &mut Vec<Finding>) {
         let mentions = ["File", "OpenOptions", "tempfile", "Write", "Read"];
-        if skipped_file(file) || !mentions.iter().any(|word| file.text.contains(word)) {
+        if skipped_file(file) || test_tooling(file) || !mentions.iter().any(|word| file.text.contains(word)) {
             return;
         }
         let view = View::of(file);

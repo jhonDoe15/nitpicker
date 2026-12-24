@@ -3,13 +3,13 @@ use crate::engine::source::SourceFile;
 use crate::rust::rules::per_item::batch::Statement;
 use crate::rust::rules::per_item::batch::around::branch::one_of_several_actions;
 use crate::rust::rules::per_item::batch::around::order::{
-    feeds_the_next_pass, read_table, read_tables, takes_locks, written_table, written_tables,
+    feeds_the_next_pass, inserted_tables, read_table, read_tables, takes_locks, written_table, written_tables,
 };
 use crate::rust::rules::per_item::batch::around::place::{embedded, other_work, passed_on};
 use crate::rust::rules::per_item::batch::around::worth_it;
 use crate::rust::rules::per_item::batch::callers::{Given, Parameter, given, walked_parameter};
 use crate::rust::rules::per_item::batch::helper::{Helper, batchable, helper, varying_arguments};
-use crate::rust::rules::per_item::batch::miss::keeps_new_id;
+use crate::rust::rules::per_item::batch::miss::{binds_new_id, keeps_new_id, new_id_given_to};
 use crate::rust::rules::per_item::graph::{Facts, Holders, Site, called};
 use crate::rust::rules::per_item::queries::{Library, library};
 use crate::rust::rules::per_item::shape::deferred::{Memo, deferred, skipped_file};
@@ -34,6 +34,9 @@ struct Repeated {
     keeps_new_id: bool,
     list: Option<Parameter>,
     calls: Vec<String>,
+    reads: Vec<String>,
+    inserts: Vec<String>,
+    id_given_to: Vec<String>,
 }
 
 struct Direct {
@@ -44,20 +47,30 @@ struct Direct {
     writes: Option<String>,
     list: Option<Parameter>,
     calls: Vec<String>,
+    inserted: Option<String>,
+    inserts: Vec<String>,
+    id_given_to: Vec<String>,
 }
 
 #[derive(Default)]
 struct Tables {
     writes: Vec<String>,
     reads: Vec<String>,
+    inserts: Vec<String>,
 }
 
 impl Repeated {
     fn runs_per_item(&self, helper: &Helper) -> bool {
         let kept = self.passed_on || helper.statement == Statement::Lookup;
         let rereads = helper.reads.as_ref().is_some_and(|table| self.writes.contains(table));
+        let looked_at = helper.writes.as_ref().is_some_and(|table| self.reads.contains(table));
+        let numbered = looked_at && helper.statement == Statement::Insert;
         let unordered = self.keeps_new_id && helper.statement == Statement::Insert;
-        kept && !rereads && !unordered && !self.ordered && helper.keys.iter().any(|key| self.varying.contains(key))
+        kept && !rereads
+            && !numbered
+            && !unordered
+            && !self.ordered
+            && helper.keys.iter().any(|key| self.varying.contains(key))
     }
 
     fn message(&self, helper: &Helper) -> String {
@@ -113,7 +126,8 @@ fn only_queries(view: &View, call: u32, names: &mut Names) -> Option<(String, Ta
     if takes_locks(view, function) || !other_work(view, function, call).is_empty() {
         return None;
     }
-    let tables = Tables { writes: written_tables(view, function), reads: read_tables(view, function) };
+    let (writes, reads) = (written_tables(view, function), read_tables(view, function));
+    let tables = Tables { writes, reads, inserts: inserted_tables(view, function) };
     Some((names.holders.of(view, call)?, tables))
 }
 
@@ -134,6 +148,12 @@ fn direct(view: &View, call: u32, library: Library) -> Option<Direct> {
         writes: written_table(view, call),
         list: walked_parameter(view, around, call),
         calls: functions_called(view, around),
+        inserted: written_table(view, call).filter(|_| statement == Statement::Insert),
+        inserts: inserted_tables(view, around),
+        id_given_to: match statement {
+            Statement::Insert => new_id_given_to(view, around, call),
+            _ => Vec::new(),
+        },
     })
 }
 
@@ -152,9 +172,12 @@ fn repeated(view: &View, call: u32) -> Option<Repeated> {
         ordered: one_of_several_actions(view, around, call, None),
         beside: other_work(view, around, call),
         writes: written_tables(view, around),
-        keeps_new_id: keeps_new_id(view, around, call),
+        reads: read_tables(view, around),
+        keeps_new_id: keeps_new_id(view, around, call) || binds_new_id(view, around, call),
         list: walked_parameter(view, around, call),
         calls: functions_called(view, around),
+        inserts: inserted_tables(view, around),
+        id_given_to: new_id_given_to(view, around, call),
     })
 }
 
@@ -206,6 +229,12 @@ impl crate::engine::FileRule for IoInLoop {
             let known = calls.iter().filter(|name| !twice.contains(name)).filter_map(|name| querying.get(name));
             known.into_iter().any(|other| touches(&other.reads, writes))
         };
+        let twice_inserted = |calls: &[String], inserts: &[String], table: &Option<String>| {
+            let known = calls.iter().filter(|name| !twice.contains(name)).filter_map(|name| querying.get(name));
+            let all = known.flat_map(|other| &other.inserts).chain(inserts);
+            table.as_ref().is_some_and(|table| all.filter(|one| *one == table).count() > 1)
+        };
+        let queries = |names: &[String]| names.iter().any(|name| !twice.contains(name) && querying.contains_key(name));
         let alone = |beside: &[Option<String>], reads: &Option<String>| {
             beside.iter().all(|other| {
                 let known = other.as_ref().filter(|name| !twice.contains(name));
@@ -226,6 +255,8 @@ impl crate::engine::FileRule for IoInLoop {
         for (file, found) in &files {
             let direct = found.direct.iter().filter(|query| !written(&query.list));
             let direct = direct.filter(|query| !read_back(&query.calls, &query.writes));
+            let direct = direct.filter(|query| !twice_inserted(&query.calls, &query.inserts, &query.inserted));
+            let direct = direct.filter(|query| !queries(&query.id_given_to));
             for query in direct.filter(|query| alone(&query.beside, &query.reads)) {
                 out.push(finding(file, &query.site, query.message.clone()));
             }
@@ -233,6 +264,11 @@ impl crate::engine::FileRule for IoInLoop {
             for call in repeated.filter(|call| !twice.contains(&call.target)) {
                 let helper = helpers.get(&call.target).filter(|helper| call.runs_per_item(helper));
                 let helper = helper.filter(|helper| !read_back(&call.calls, &helper.writes));
+                let helper = helper.filter(|helper| {
+                    let inserted = helper.writes.clone().filter(|_| helper.statement == Statement::Insert);
+                    let again = inserted.is_some() && queries(&call.id_given_to);
+                    !again && !twice_inserted(&call.calls, &call.inserts, &inserted)
+                });
                 if let Some(helper) = helper.filter(|helper| alone(&call.beside, &helper.reads)) {
                     out.push(finding(file, &call.site, call.message(helper)));
                 }

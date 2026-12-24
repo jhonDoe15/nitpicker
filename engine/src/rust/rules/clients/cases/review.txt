@@ -167,3 +167,82 @@ async fn proxy() -> String {
 pub fn router() -> Router {
     Router::new().fallback(proxy)
 }
+== a loop that sleeps for minutes
+use std::time::Duration;
+async fn refresh(url: &str) -> R {
+    reqwest::Client::new().get(url).send().await
+}
+pub async fn keep(url: String) {
+    loop {
+        refresh(&url).await;
+        tokio::time::sleep(Duration::from_secs(60 * 5)).await;
+    }
+}
+== a loop that sleeps for a day written as a constant
+use std::time::Duration;
+const EVERY: Duration = Duration::from_secs(86_400);
+pub async fn keep(url: String) {
+    loop {
+        reqwest::Client::new().get(&url).send().await;
+        tokio::time::sleep(EVERY).await;
+    }
+}
+== a loop that ticks at an interval passed in
+use std::time::Duration;
+pub async fn keep(url: String, period: Duration) {
+    let mut ticker = tokio::time::interval(period);
+    loop {
+        ticker.tick().await;
+        reqwest::Client::new().get(&url).send().await;
+    }
+}
+== a loop that sleeps a short while
+use std::time::Duration;
+pub async fn keep(url: String) {
+    loop {
+        reqwest::Client::new().get(&url).send().await; //~
+        tokio::time::sleep(Duration::from_secs(5)).await;
+    }
+}
+== a loop that sleeps long only after a failure
+use std::time::Duration;
+pub async fn keep(urls: Receiver<String>) {
+    loop {
+        let url = urls.recv().await;
+        if reqwest::Client::new().get(&url).send().await.is_err() { //~
+            tokio::time::sleep(Duration::from_secs(600)).await;
+        }
+    }
+}
+== a client built only when the cache misses
+use std::collections::HashMap;
+pub struct Keys { cache: HashMap<String, String> }
+impl Keys {
+    pub async fn fetch(&mut self, id: &str) -> reqwest::Result<String> {
+        if let Some(known) = self.cache.get(id) {
+            return Ok(known.clone());
+        }
+        let key = reqwest::Client::new().get(id).send().await?.text().await?;
+        self.cache.insert(id.to_string(), key.clone());
+        Ok(key)
+    }
+}
+== a method that returns early for another reason
+pub struct Keys { url: String }
+impl Keys {
+    pub async fn fetch(&self, id: Option<&str>) -> reqwest::Result<()> {
+        if let Some(id) = id.filter(|id| id.is_empty()) {
+            return Ok(());
+        }
+        reqwest::Client::new().get(&self.url).send().await?; //~
+        Ok(())
+    }
+}
+== a crate that only holds test tools
+
+@@ testing/src/b.rs
+pub async fn probe(urls: &[String]) {
+    for url in urls {
+        reqwest::Client::new().get(url).send().await;
+    }
+}

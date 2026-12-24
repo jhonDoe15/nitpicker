@@ -294,3 +294,15 @@ pub fn save(path: &str, rows: &[String]) -> std::io::Result<()> {
     }
     Ok(())
 }
+== a crate that only holds test tools
+
+@@ smoke-test/src/b.rs
+use std::fs::File;
+use std::io::Write;
+pub fn save(path: &str, rows: &[String]) -> std::io::Result<()> {
+    let mut file = File::create(path)?;
+    for row in rows {
+        writeln!(file, "{row}")?;
+    }
+    Ok(())
+}

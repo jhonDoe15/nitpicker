@@ -124,3 +124,72 @@ fn load(conn: &mut PgConnection, names: &[String]) -> anyhow::Result<Vec<Type>> 
         assert_eq!(io(name, &find(missing)).len(), 1, "{name}");
     }
 }
+
+#[test]
+fn an_insert_into_a_table_that_the_pass_reads_itself_is_left() {
+    let publish = |read: &str, helper: &str| {
+        format!(
+            "
+{helper}
+async fn renumber(pool: &PgPool, docs: &[Doc]) -> sqlx::Result<()> {{
+    for doc in docs {{
+        let last: i64 = sqlx::query_scalar(\"select coalesce(max(number), 0) from {read} where doc = $1\")
+            .bind(doc.id).fetch_one(pool).await?;
+        sqlx::query(\"insert into revisions (doc, number) values ($1, $2)\")
+            .bind(doc.id).bind(last + 1).execute(pool).await?;
+    }}
+    Ok(())
+}}
+"
+        )
+    };
+    assert_eq!(io("reads-what-it-adds", &publish("revisions", "")), Vec::<usize>::new());
+    assert_eq!(io("reads-another-table", &publish("drafts", "")).len(), 2);
+    let helper = "
+async fn add(pool: &PgPool, doc: i64) -> sqlx::Result<()> {
+    sqlx::query(\"insert into revisions (doc) values ($1)\").bind(doc).execute(pool).await?;
+    Ok(())
+}
+";
+    let through = format!(
+        "{helper}
+async fn renumber(pool: &PgPool, docs: &[i64]) -> sqlx::Result<()> {{
+    for doc in docs {{
+        let n: i64 = sqlx::query_scalar(\"select count(*) from revisions where doc = $1\")
+            .bind(doc).fetch_one(pool).await?;
+        add(pool, *doc).await?;
+    }}
+    Ok(())
+}}
+"
+    );
+    assert_eq!(io("adds-through-a-helper", &through), Vec::<usize>::new());
+}
+
+#[test]
+fn a_new_id_in_the_rows_of_the_same_pass_is_left_however_it_is_written() {
+    let place = |then: &str| {
+        format!(
+            "
+async fn place(pool: &PgPool, orders: &[Order]) -> sqlx::Result<()> {{
+    for order in orders {{
+        let id: i64 = sqlx::query_scalar(\"insert into orders (buyer) values ($1) returning id\")
+            .bind(order.buyer).fetch_one(pool).await?;
+        {then}
+    }}
+    Ok(())
+}}
+"
+        )
+    };
+    let checked = "sqlx::query!(\"insert into lines (order_id) values ($1)\", KEY).execute(pool).await?;";
+    let nested = concat!(
+        "for line in &order.lines {\n            sqlx::query(\"insert into lines (order_id, body) values ($1, $2)\")",
+        "\n                .bind(KEY).bind(line).execute(pool).await?;\n        }"
+    );
+    let values = "diesel::insert_into(lines::table).values(&Line { order_id: KEY }).execute(conn)?;";
+    for (name, then) in [("checked-query", checked), ("inner-loop", nested), ("struct-of-values", values)] {
+        assert!(!io(name, &place(&then.replace("KEY", "id"))).contains(&4), "{name}");
+        assert!(io(&format!("{name}-own"), &place(&then.replace("KEY", "order.buyer"))).contains(&4), "{name} control");
+    }
+}

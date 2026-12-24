@@ -21,6 +21,12 @@ pub fn locks_rows(view: &View, around: u32) -> bool {
     statements(view, around).iter().any(|sql| LOCKS.iter().any(|lock| sql.contains(lock)))
 }
 
+pub fn adds_to_what_it_reads(view: &View, around: u32, call: u32) -> bool {
+    let added = plain(view, call).filter(|sql| sql.starts_with("insert into "));
+    let added = added.and_then(|sql| sql::table(&sql).map(str::to_string));
+    added.is_some_and(|table| read_tables(view, around).contains(&table))
+}
+
 pub fn changes_twice(view: &View, around: u32, call: u32) -> bool {
     let Some(own) = plain(view, call).filter(|sql| !sql.starts_with("select ")) else { return false };
     let inserts = own.starts_with("insert into ");
@@ -53,6 +59,11 @@ pub fn feeds_the_next_pass(view: &View, around: u32, inputs: &[u32]) -> bool {
             let target = view.field(node, "left").is_some_and(|left| kept.contains(&view.text(left)));
             target && view.field(node, "right").is_some_and(|value| fetched(view, around, value))
         })
+}
+
+pub fn inserted_tables(view: &View, around: u32) -> Vec<String> {
+    let inserts = statements(view, around).into_iter().filter(|sql| sql.starts_with("insert into "));
+    inserts.filter_map(|sql| sql::table(&sql).map(str::to_string)).collect()
 }
 
 pub fn written_tables(view: &View, around: u32) -> Vec<String> {

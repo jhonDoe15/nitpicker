@@ -1,5 +1,6 @@
 mod callers;
 mod context;
+mod idle;
 mod site;
 #[cfg(test)]
 mod tests;
@@ -8,7 +9,7 @@ use crate::engine::FileRule;
 use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
 use crate::rust::rules::per_item::graph::{called, called_in_file, declared_twice};
-use crate::rust::rules::per_item::shape::deferred::{once, skipped_file};
+use crate::rust::rules::per_item::shape::deferred::{once, skipped_file, test_tooling};
 use crate::rust::rules::support::{View, in_test, outer_function};
 use callers::MethodCall;
 use context::Repeat;
@@ -117,7 +118,9 @@ fn read(view: &View, found: &mut PerFile) {
             let from = function(view, node);
             found.methods.push(MethodCall { name, repeats: context::repeated(view, node).is_some(), from });
         }
-        if let Some(creation) = site::creation(view, &bindings, node).filter(|_| !once(view, node)) {
+        if let Some(creation) =
+            site::creation(view, &bindings, node).filter(|_| !once(view, node) && !idle::made_on_a_miss(view, node))
+        {
             found.sites.push(site(view, &creation));
         }
         if let Some(target) = called_in_file(view, node).or_else(|| called(view, node)) {
@@ -226,7 +229,7 @@ impl FileRule for HttpClientPerCall {
     }
 
     fn check(&self, file: &SourceFile, _out: &mut Vec<Finding>) {
-        if skipped_file(file) {
+        if skipped_file(file) || test_tooling(file) {
             return;
         }
         let view = View::of(file);
