@@ -59,4 +59,6 @@ export type HandlerAuthFact = {
 };
 export type JobLoopFact = Method & CallPath & { readonly job: string; readonly kind: string };
 export type CheckThenWriteFact = Method & { readonly read: string; readonly write: string };
+export type StaticAccessFact = Method &
+  CallPath & { readonly holder: string; readonly kind: string };
 export type BaseStateFact = Method & { readonly field: string; readonly reader: string };

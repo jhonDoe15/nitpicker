@@ -1,3 +1,4 @@
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 import type { Finding } from '../source-facts/finding-view.mts';
 import { classAt, lastCode, lineText, type JavaSource } from '../source-facts/java-model.mts';
 import type { SourceIndex } from '../source-facts/source-index.mts';
@@ -8,10 +9,9 @@ const DISTINCT =
 const LOMBOK_WRITES =
   /@\s*(?:lombok\s*\.\s*)?(?:Data|Setter|Builder|SuperBuilder|AllArgsConstructor|RequiredArgsConstructor)\b/u;
 
-/** Whether a name is declared once in the file, so no local or parameter shadows the field. */
 function declaredOnce(clean: string, name: string): boolean {
   const declared = new RegExp(
-    String.raw`(?<![.\w$])(?!return\b)[\w$]*[\w$>\]]\s+${name}\s*(?=[=;,):])`,
+    String.raw`(?<![.\w$])(?!return\b)[\w$]*[\w$>\]]\s+${escapeRegExp(name)}\s*(?=[=;,):])`,
     'gu',
   );
   return [...clean.matchAll(declared)].length === 1;
@@ -23,7 +23,7 @@ function distinctField(source: JavaSource, offset: number, name: string): boolea
   if (field === undefined || !/\bprivate\b/u.test(field.header)) {
     return false;
   }
-  const assigned = new RegExp(String.raw`(?<![\w$])${name}\s*=(?!=)([^;]*)`, 'gu');
+  const assigned = new RegExp(String.raw`(?<![\w$])${escapeRegExp(name)}\s*=(?!=)([^;]*)`, 'gu');
   const values = [...source.clean.matchAll(assigned)].map((match) => match[1] ?? '');
   return (
     declaredOnce(source.clean, name) &&

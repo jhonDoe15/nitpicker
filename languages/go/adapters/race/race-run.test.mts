@@ -129,3 +129,20 @@ describe('a race run that could not be repeated', () => {
     expect(raceOnlyFailures(runWith([], []), RACED_RUN)).toEqual([]);
   });
 });
+
+describe('a race run whose events leave fields out', () => {
+  it('finds no broken race runtime in a build output event without a package', () => {
+    const stdout = [
+      JSON.stringify({ Action: 'build-output', Output: 'vendored.go:3: broken\n' }),
+      JSON.stringify({ Action: 'build-output', ImportPath: 'runtime/race' }),
+    ].join('\n');
+
+    expect(raceUnavailable({ status: 1, stdout, stderr: '' })).toBeUndefined();
+  });
+
+  it('keeps the failures when the run without the detector prints nothing', () => {
+    const silent = { ...runWith([], []), spawn: () => ({ status: 1 }) };
+
+    expect(raceOnlyFailures(silent, RACED_RUN)).toEqual([]);
+  });
+});

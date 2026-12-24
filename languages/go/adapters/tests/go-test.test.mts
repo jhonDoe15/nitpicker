@@ -58,3 +58,19 @@ describe('the Go test run', () => {
     );
   });
 });
+
+describe('a Go test run that fails before any test', () => {
+  it('is a tool failure when it printed no event', () => {
+    const root = temporaryRoot('go-test-');
+    const context = createGoContext({
+      projectRoot: root,
+      reportRoot: root,
+      environment: {},
+      spawn: () => ({ status: 1 }),
+    });
+
+    expect(() => {
+      goTest(context);
+    }).toThrow('go test exited 1');
+  });
+});
