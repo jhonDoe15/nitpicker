@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { withEngineNotices } from '../../../../../../shared/engine/notices/notice-scope.mts';
@@ -71,6 +71,17 @@ describe.skipIf(process.platform === 'win32')('the linter inside tsrs', () => {
       timeout: START_LIMIT_MS,
     });
     expect([started.status, started.stderr]).toEqual([0, '']);
+  });
+
+  it('starts the later passes of a stage with the launcher that may be running already', async () => {
+    const { linter: first } = await linterUsed(environment);
+    const launcher = first[VARIABLE] ?? '';
+    writeFileSync(launcher, 'left alone');
+
+    const { linter: second } = await linterUsed(environment);
+
+    expect(second[VARIABLE]).toBe(launcher);
+    expect(readFileSync(launcher, 'utf8')).toBe('left alone');
   });
 
   it('reports what a type-aware rule finds', async () => {
