@@ -30,14 +30,8 @@ const KOTLIN_PATTERN_FACTORIES: [string, string[]][] = [['java.util.regex.Patter
 
 const CONSTRUCTED = new Set([...REUSABLE_CONSTRUCTORS, ...KOTLIN_CONSTRUCTORS]);
 const PATTERN_CONSTRUCTED = new Set(KOTLIN_PATTERN_CONSTRUCTORS);
-function factoryEntries(
-  rows: readonly (readonly (string | readonly string[])[])[],
-): FactoryEntry[] {
-  return rows.flatMap(([type, names]): FactoryEntry[] =>
-    typeof type === 'string' && names !== undefined && typeof names !== 'string'
-      ? [[new Set([type]), names]]
-      : [],
-  );
+function factoryEntries(rows: readonly (readonly [string, readonly string[]])[]): FactoryEntry[] {
+  return rows.map(([type, names]) => [new Set([type]), names]);
 }
 
 const FACTORIES = factoryEntries(REUSABLE_FACTORIES);
@@ -67,8 +61,8 @@ function calledName(invocation: Invocation): string | undefined {
     : undefined;
 }
 
-function constant(text: string | undefined): boolean {
-  const trimmed = (text ?? '').trim();
+function constant(text: string): boolean {
+  const trimmed = text.trim();
   return stringValue(trimmed) !== undefined || CONSTANT_NAME.test(trimmed);
 }
 
@@ -176,9 +170,6 @@ function allowed(
 }
 
 function perCallObjects(view: SpringView): { line: number; symbol: string }[] {
-  if (view.file.test) {
-    return [];
-  }
   const setup = setupScopes(view, (fn) => isStart(view, fn));
   return view.file.invocations
     .filter((invocation) => builds(view, invocation))
