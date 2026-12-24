@@ -54,7 +54,7 @@ function startableLinter(environment: Environment, platform: string) {
   return { name: TSGOLINT, insteadOfTsrs } as const;
 }
 
-/** The part of a cache key that tells results of the linter inside tsrs, and of a stand-in for it, from those of tsgolint. */
+/** The part of a cache key that tells the linter inside tsrs, and a stand-in for it, from tsgolint. */
 export function typedLinterKey(policy: unknown, environment: Environment): string | undefined {
   const linter = typedLinterOf(policy, environment);
   if (linter.name === TSRS) {

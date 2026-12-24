@@ -239,8 +239,10 @@ async function engineLint(pass: EnginePass): Promise<EngineLint> {
   }
   const rows = run.status === 0 ? readEngineFindings(out) : [];
   const filtered = run.status === 0 && answersFor(narrowedFiles, rows);
-  const ran = { ...rules, unfilteredKeys: unfilteredKeys && !filtered };
-  return engineOutput(pass, ran, { files, rows });
+  return engineOutput(pass, filtered ? { ...rules, unfilteredKeys: false } : rules, {
+    files,
+    rows,
+  });
 }
 
 async function engineOutput(

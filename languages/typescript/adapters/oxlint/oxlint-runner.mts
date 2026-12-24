@@ -91,6 +91,7 @@ export async function lintWithOxlint(request: StagedLint): Promise<LintResult[]>
     if (projectConfigPath !== undefined) {
       hideNestedTypeScriptConfigs(stage, options.projectRoot, files);
     }
+    overlayMarkedFiles({ stage, projectRoot: options.projectRoot, files });
     return await withTreeFile((treeFile) =>
       lintStage({ ...request, plan, files, stage, treeFile }),
     );
@@ -118,7 +119,6 @@ async function lintStage({
   readonly stage: string;
   readonly treeFile: string;
 }): Promise<LintResult[]> {
-  overlayMarkedFiles({ stage, projectRoot: options.projectRoot, files });
   const inlineConfig = neutralizeInlineConfig(stage, options.projectRoot, plan.noInlineConfig);
   const directiveFiles = directiveFilesOf(options.projectRoot, files, plan.noInlineConfig);
   const { projectRoot, timeoutMs } = options;
