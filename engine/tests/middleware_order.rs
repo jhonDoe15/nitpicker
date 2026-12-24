@@ -10,11 +10,22 @@ fn only_middleware_that_cannot_take_effect_is_reported() {
         let name = entry.expect("entry").file_name().to_string_lossy().into_owned();
         name.starts_with("kept-").then_some(name)
     });
-    let files: Vec<String> = ["late.ts", "handlers.js", "fine.js"].iter().map(|file| (*file).to_string()).chain(kept).collect();
-    let lines: Vec<String> = files.iter().map(|file| format!("{}\t{file}", fixtures.join(file).display())).collect();
+    let named = ["late.ts", "handlers.js", "fine.js"].map(String::from);
+    let files: Vec<String> = named.into_iter().chain(kept).collect();
+    let lines: Vec<String> = files
+        .iter()
+        .map(|file| format!("{}\t{file}", fixtures.join(file).display()))
+        .collect();
     std::fs::write(&list, lines.join("\n")).expect("list");
     let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["typescript-lint", "--format", "legacy", "--rules", "no-misplaced-middleware", "--files"])
+        .args([
+            "typescript-lint",
+            "--format",
+            "legacy",
+            "--rules",
+            "no-misplaced-middleware",
+            "--files",
+        ])
         .arg(&list)
         .output()
         .expect("engine runs");
@@ -26,5 +37,13 @@ fn only_middleware_that_cannot_take_effect_is_reported() {
         .map(|row| (row[0].as_str().expect("file"), row[2].as_u64().expect("line")))
         .collect();
     found.sort_unstable();
-    assert_eq!(found, [("handlers.js", 4), ("handlers.js", 5), ("handlers.js", 7), ("late.ts", 8)]);
+    assert_eq!(
+        found,
+        [
+            ("handlers.js", 4),
+            ("handlers.js", 5),
+            ("handlers.js", 7),
+            ("late.ts", 8)
+        ]
+    );
 }

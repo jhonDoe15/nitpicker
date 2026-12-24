@@ -20,11 +20,14 @@ const PLAIN: ReadonlySet<string> = new Set([
 ]);
 const READS = /\breq(?:uest)?\s*\.\s*body\b|\{[^{}]*\bbody\b[^{}]*\}\s*=\s*req(?:uest)?\b/u;
 const PARSES =
-  /\b(?:express|bodyParser)\s*\.\s*(?:json|urlencoded|raw|text)\s*\(|(?:^|[^.\w])(?:json|urlencoded)\s*\(|body-?[pP]arser|multer|busboy|formidable|multiparty|raw-body|\.on\(\s*['"]data['"]|\.pipe\(/u;
+  /\b(?:express|bodyParser)\s*\.\s*(?:json|urlencoded|raw|text)\s*\(|(?:^|[^.\w])(?:json|urlencoded)\s*\(|body-?[pP]arser|[fF]ile-?[uU]pload|multipart|multer|busboy|formidable|multiparty|raw-body|\.on\(\s*['"]data['"]|\.pipe\(/u;
 const STREAMED =
   /raw-body|getRawBody|co-body|busboy|formidable|multiparty|for\s+await\s*\([^)]*\breq\b|\breq(?:uest)?\s*\.\s*on\(\s*['"]data|\breq(?:uest)?\s*\.\s*body\s*=[^=]/u;
 const QUOTED = /\/\/[^\n]*|\/\*[\s\S]*?\*\/|'[^'\n]*'|"[^"\n]*"/gu;
-const SELECTS = /SyntaxError|entity\.|\binstanceof\b|\.(?:type|name|code)\s*[!=]==|EBADCSRFTOKEN/u;
+const SERVER_ERROR = /\b500\b|INTERNAL_SERVER_ERROR/u;
+const SELECTS =
+  /SyntaxError|entity\.|\binstanceof\b|\.(?:type|name|code)\s*[!=]==|EBADCSRFTOKEN|\b40\d\b|JSON\b|[pP]ars(?:e|ing)\b/u;
+const MOUNTS = /\bRouter\s*\(|\.(?:get|post|put|patch|delete|route)\s*\(\s*['"/`]/u;
 const RAISES =
   /\bthrow\b|\bnext\s*\(\s*[^)\s]|\bcallback\s*\(\s*new\b|\bpassport\b|\bcors\s*\(\s*\{/u;
 const CATCHES = /\(\s*_?e(?:rr|rror)?\b[^()]*,[^(),]*,[^(),]*,[^(),]*\)|[eE]rror[hH]andler/u;
@@ -132,7 +135,18 @@ function packageText(
   return PLAIN.has(module) ? '' : moduleText(module, sources.filename, 2);
 }
 
+function joined(sources: Sources, elements: readonly (TSESTree.Node | null)[]): string | undefined {
+  const texts = elements.map((element) => (element === null ? '' : textOf(sources, element)));
+  return texts.some((text) => text === undefined) ? undefined : texts.join('');
+}
+
 function textOf(sources: Sources, argument: TSESTree.Node): string | undefined {
+  if (argument.type === AST.SpreadElement) {
+    return undefined;
+  }
+  if (argument.type === AST.ArrayExpression) {
+    return joined(sources, argument.elements);
+  }
   const root = rootOf(argument);
   if (
     root.type === AST.Identifier &&
@@ -185,9 +199,14 @@ export function readsTheStream(sources: Sources): boolean {
   return STREAMED.test(sources.source.text);
 }
 
-export function picksErrors(sources: Sources, handler: TSESTree.Node): boolean {
+export function catchesEverything(sources: Sources, handler: TSESTree.Node): boolean {
   const text = textOf(sources, handler);
-  return text === undefined || SELECTS.test(text);
+  return text !== undefined && SERVER_ERROR.test(text) && !SELECTS.test(text);
+}
+
+export function mountsRoutes(sources: Sources, argument: TSESTree.Node): boolean {
+  const text = textOf(sources, argument);
+  return text !== undefined && MOUNTS.test(text);
 }
 
 export function readsUnparsedBody(sources: Sources, handlers: readonly TSESTree.Node[]): boolean {

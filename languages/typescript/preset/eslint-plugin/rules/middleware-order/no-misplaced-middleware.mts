@@ -3,9 +3,10 @@ import {
   cannotCatch,
   cannotFail,
   cannotParse,
+  catchesEverything,
+  mountsRoutes,
   parameters,
   passesNoError,
-  picksErrors,
   readsTheStream,
   readsUnparsedBody,
   type Sources,
@@ -50,6 +51,9 @@ function mayCatch(sources: Sources, step: Step): boolean {
 }
 
 function isRouted(sources: Sources, step: Step): boolean {
+  if (step.kind === 'use') {
+    return step.handlers.some((handler) => mountsRoutes(sources, handler));
+  }
   return step.kind === 'passed' || (step.kind === 'route' && !cannotFail(sources, step.handlers));
 }
 
@@ -106,7 +110,7 @@ function checkHandlers(context: Context, sources: Sources, steps: readonly Step[
     if (
       handler !== undefined &&
       !steps.slice(0, at).some((earlier) => isRouted(sources, earlier)) &&
-      !picksErrors(sources, handler) &&
+      catchesEverything(sources, handler) &&
       !ownsTheFailure(sources, steps[at - 1]) &&
       later.some((next) => next.kind === 'route' || next.kind === 'passed') &&
       !later.some((next) => mayCatch(sources, next))

@@ -3,7 +3,9 @@
 use crate::typescript::rules::support::view::{Node, View};
 use crate::typescript::rules::writes::imports::imported_bindings;
 
-const METHODS: [&str; 7] = ["all", "delete", "get", "patch", "post", "put", "use"];
+const METHODS: [&str; 10] = [
+    "all", "delete", "get", "head", "options", "patch", "post", "put", "route", "use",
+];
 
 pub enum Step<'v> {
     /// `app.use(express.json())` with no path.
@@ -75,7 +77,12 @@ fn step_of<'v>(call: Node<'v>, method: &str, parsers: &[String]) -> Step<'v> {
     if pathed {
         arguments.remove(0);
     }
-    if method == "use" && pathed && arguments.iter().any(|argument| parses(*argument, parsers)) {
+    // `app.route()` has its handlers chained on it, so the call stands for them.
+    if method == "route" {
+        return Step::Route(call, vec![call]);
+    }
+    let parsing = arguments.iter().filter(|argument| parses(**argument, parsers)).count();
+    if method == "use" && parsing > 0 && (pathed || parsing < arguments.len()) {
         return Step::Scoped;
     }
     let router = arguments
@@ -114,8 +121,8 @@ fn registration<'v>(call: Node<'v>, app: &str, parsers: &[String]) -> Option<Ste
             .is_some_and(|name| name == app);
     if on_app {
         let method = callee.node("property")?.name()?;
-        let registers =
-            METHODS.contains(&method.as_ref()) && call.list("arguments").len() > usize::from(method != "use");
+        let registers = METHODS.contains(&method.as_ref())
+            && call.list("arguments").len() > usize::from(!matches!(method.as_ref(), "use" | "route"));
         return registers.then(|| step_of(call, &method, parsers));
     }
     let handed = call

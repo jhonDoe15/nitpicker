@@ -5,9 +5,12 @@ const METHODS: ReadonlySet<string> = new Set([
   'all',
   'delete',
   'get',
+  'head',
+  'options',
   'patch',
   'post',
   'put',
+  'route',
   'use',
 ]);
 
@@ -62,7 +65,11 @@ function stepOf(call: TSESTree.CallExpression, method: string, parsers: Readonly
   const first = call.arguments[0];
   const pathed = first !== undefined && isPath(first);
   const handlers: TSESTree.Node[] = call.arguments.slice(pathed ? 1 : 0);
-  if (method === 'use' && pathed && handlers.some((handler) => parses(handler, parsers))) {
+  if (method === 'route') {
+    return { kind: 'route', call, handlers: [call] };
+  }
+  const parsing = handlers.filter((handler) => parses(handler, parsers)).length;
+  if (method === 'use' && parsing > 0 && (pathed || parsing < handlers.length)) {
     return { kind: 'scoped' };
   }
   const router = handlers.some(
@@ -84,7 +91,9 @@ function registration(
   const { callee } = call;
   if (callee.type === AST.MemberExpression && !callee.computed && objectName(callee) === app) {
     const method = propertyName(callee) ?? '';
-    const registers = METHODS.has(method) && call.arguments.length > (method === 'use' ? 0 : 1);
+    const registers =
+      METHODS.has(method) &&
+      call.arguments.length > (method === 'use' || method === 'route' ? 0 : 1);
     return registers ? stepOf(call, method, parsers) : undefined;
   }
   const handed = call.arguments.some(

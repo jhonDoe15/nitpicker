@@ -28,7 +28,7 @@ static READS: LazyLock<Regex> = LazyLock::new(|| {
 static PARSES: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(concat!(
         r"\b(?:express|bodyParser)\s*\.\s*(?:json|urlencoded|raw|text)\s*\(|(?:^|[^.\w])(?:json|urlencoded)\s*\(",
-        r#"|body-?[pP]arser|multer|busboy|formidable|multiparty|raw-body|\.on\(\s*['"]data['"]|\.pipe\("#
+        r#"|body-?[pP]arser|[fF]ile-?[uU]pload|multipart|multer|busboy|formidable|multiparty|raw-body|\.on\(\s*['"]data['"]|\.pipe\("#
     ))
     .expect("pattern")
 });
@@ -42,8 +42,17 @@ static STREAMED: LazyLock<Regex> = LazyLock::new(|| {
 });
 static QUOTED: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r#"//[^\n]*|(?s:/\*.*?\*/)|'[^'\n]*'|"[^"\n]*""#).expect("pattern"));
+/// A handler for whatever goes wrong answers with a server error and picks out no kind of error.
+static SERVER_ERROR: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\b500\b|INTERNAL_SERVER_ERROR").expect("pattern"));
 static SELECTS: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"SyntaxError|entity\.|\binstanceof\b|\.(?:type|name|code)\s*[!=]==|EBADCSRFTOKEN").expect("pattern")
+    Regex::new(concat!(
+        r"SyntaxError|entity\.|\binstanceof\b|\.(?:type|name|code)\s*[!=]==|EBADCSRFTOKEN",
+        r"|\b40\d\b|JSON\b|[pP]ars(?:e|ing)\b"
+    ))
+    .expect("pattern")
+});
+static MOUNTS: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"\bRouter\s*\(|\.(?:get|post|put|patch|delete|route)\s*\(\s*['\x22/`]").expect("pattern")
 });
 static RAISES: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"\bthrow\b|\bnext\s*\(\s*[^)\s]|\bcallback\s*\(\s*new\b|\bpassport\b|\bcors\s*\(\s*\{")
@@ -65,6 +74,9 @@ pub struct Sources<'v, 'f> {
 
 /// The source text of a project module and of what it imports, two levels down; `None` when it cannot be read.
 fn module_text(specifier: &str, from: &Path, depth: usize) -> Option<String> {
+    if !specifier.starts_with('.') {
+        return None;
+    }
     let file: PathBuf = Modules::shared().project_file(specifier, from)?;
     let text = std::fs::read_to_string(&file).ok()?;
     let mut all = text
@@ -130,6 +142,17 @@ impl<'v, 'f> Sources<'v, 'f> {
     /// Everything the argument runs, or `None` when it cannot be seen.
     fn text_of(&self, argument: Node) -> Option<String> {
         let from = Path::new(self.file.path);
+        match argument.kind() {
+            "SpreadElement" => return None,
+            "ArrayExpression" => {
+                let elements = argument.list("elements").into_iter().flatten();
+                return elements
+                    .map(|element| self.text_of(element))
+                    .collect::<Option<Vec<_>>>()
+                    .map(|all| all.concat());
+            }
+            _ => {}
+        }
         let mut root = argument;
         while let Some(inner) = root.node("callee").or_else(|| root.node("object")) {
             root = inner;
@@ -204,7 +227,12 @@ impl<'v, 'f> Sources<'v, 'f> {
         STREAMED.is_match(self.file.text)
     }
 
-    pub fn picks_errors(&self, handler: Node) -> bool {
-        self.text_of(handler).is_none_or(|text| SELECTS.is_match(&text))
+    pub fn catches_everything(&self, handler: Node) -> bool {
+        self.text_of(handler)
+            .is_some_and(|text| SERVER_ERROR.is_match(&text) && !SELECTS.is_match(&text))
+    }
+
+    pub fn mounts_routes(&self, argument: Node) -> bool {
+        self.text_of(argument).is_some_and(|text| MOUNTS.is_match(&text))
     }
 }

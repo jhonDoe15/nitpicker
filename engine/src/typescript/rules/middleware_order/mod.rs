@@ -64,10 +64,11 @@ fn early_handlers<'v>(app: &App<'v>, sources: &Sources<'v, '_>) -> Vec<Node<'v>>
         let (before, after) = app.steps.split_at(at);
         let routed = before.iter().any(|earlier| match earlier {
             Step::Route(_, handlers) => !sources.cannot_fail(handlers),
+            Step::Use(arguments) => arguments.iter().any(|argument| sources.mounts_routes(*argument)),
             Step::Passed(_) => true,
             _ => false,
         });
-        let selective = sources.picks_errors(*handler);
+        let selective = !sources.catches_everything(*handler);
         let later = after[1..]
             .iter()
             .any(|next| matches!(next, Step::Route(..) | Step::Passed(_)));
