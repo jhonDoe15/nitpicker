@@ -207,14 +207,17 @@ function withIntegrationFloors(limits: Tiers, integration: unknown): Tiers {
     : limits;
 }
 
+function subjectLanguage(selectedLanguage: unknown, context: Context, config: unknown): unknown {
+  return selectedLanguage ?? context.language ?? fieldOf(config, 'preset') ?? 'typescript';
+}
+
 export function resolveTestTimeouts(config: unknown = {}, context: Context = {}): ResolvedTimeouts {
   const thresholds = { ...TEST_TIME_DEFAULTS, ...fieldsOf(fieldOf(config, 'thresholds')) };
   const tests = fieldOf(fieldOf(fieldOf(config, 'tools'), 'tests'), 'timeouts') ?? {};
   validateTestTimeouts(tests);
   const settings = fieldsOf(tests);
   const selected = matchingProject(projectsOf(settings['projects'] ?? {}), context);
-  const language =
-    selected?.[1].language ?? context.language ?? fieldOf(config, 'preset') ?? 'typescript';
+  const language = subjectLanguage(selected?.[1].language, context, config);
   validateLanguage(language, 'timeout subject language');
   const tiers = {
     testTimeoutMs:

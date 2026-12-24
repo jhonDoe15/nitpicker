@@ -20,15 +20,19 @@ type EscapeSite = {
 
 const RULE = DESIGN_RULE_IDS.mutableStateEscape;
 
+function privateMutableField(owner: DesignType | undefined, fieldName: string) {
+  return (owner?.fields ?? []).find(
+    ({ name, mutable, private: hidden }) =>
+      name === fieldName && mutable === true && hidden === true,
+  );
+}
+
 function escapedField(member: DesignCallable | undefined, index: DesignIndex): Escaped | undefined {
   if (member === undefined || !member.exported || member.returnsField === undefined) {
     return undefined;
   }
   const owner = member.owner === undefined ? undefined : index.type(member.owner);
-  const field = (owner?.fields ?? []).find(
-    ({ name, mutable, private: hidden }) =>
-      name === member.returnsField && mutable === true && hidden === true,
-  );
+  const field = privateMutableField(owner, member.returnsField);
   return field === undefined || owner === undefined ? undefined : { owner, field };
 }
 

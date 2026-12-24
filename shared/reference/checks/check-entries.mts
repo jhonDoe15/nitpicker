@@ -34,7 +34,6 @@ type CatalogRule = {
   readonly enforcedBy: LanguageColumns;
 };
 
-const messageTemplates: Readonly<Record<string, string>> = MESSAGES;
 const toolsOf: (rule: string) => readonly string[] | undefined = untypedToolsOf;
 const PYTHON = 'python';
 const NOTES: Readonly<Record<string, RuleNote>> = {
@@ -83,7 +82,9 @@ const NATIVE_RULES: Readonly<Record<string, Readonly<Record<string, string>>>> =
   },
 };
 
-const MESSAGE_KEYS: Readonly<Record<string, readonly string[]>> = {
+type MessageKey = keyof typeof MESSAGES;
+
+const MESSAGE_KEYS: Readonly<Record<string, readonly MessageKey[]>> = {
   [RULE_IDS.functionStatements]: ['functionStatements'],
   [RULE_IDS.functionControlNesting]: ['functionControlNesting'],
   [RULE_IDS.functionComplexity]: ['functionComplexity'],
@@ -114,11 +115,8 @@ const MESSAGE_KEYS: Readonly<Record<string, readonly string[]>> = {
   [RULE_IDS.javascriptInTypescriptProject]: ['javascriptInTypescriptProject'],
 };
 
-function templateAdvice(key: string): string {
-  const template = messageTemplates[key];
-  if (template === undefined) {
-    throw new Error(`The rule reference has no message template ${key}`);
-  }
+function templateAdvice(key: MessageKey): string {
+  const template: string = MESSAGES[key];
   const route = TEMPLATE_ROUTE.exec(template);
   const text = (route === null ? template : template.slice(0, route.index)).replaceAll(
     PLACEHOLDER,
@@ -161,6 +159,19 @@ function analyzersOf(check: string, enforcedBy: LanguageColumns): Record<string,
   return Object.fromEntries(enforcing.map((preset) => [preset, [analyzerOf(preset, check)]]));
 }
 
+const ROUTE_FLAGS = [
+  ['function', FUNCTION_EXCEPTION_RULES],
+  ['name', NAME_EXCEPTION_RULES],
+  ['packages', PACKAGE_EXCEPTION_RULES],
+  ['functionRequired', FUNCTION_REQUIRED_RULES],
+] as const;
+
+function routeFlags(id: string): ExceptionRoute {
+  return Object.fromEntries(
+    ROUTE_FLAGS.filter(([, rules]) => rules.includes(id)).map(([flag]) => [flag, true]),
+  );
+}
+
 function exceptionOf({ id, enforcedBy }: CatalogRule): ExceptionRoute {
   if (NO_EXCEPTION.includes(id)) {
     return { note: NO_EXCEPTION_NOTE };
@@ -168,10 +179,7 @@ function exceptionOf({ id, enforcedBy }: CatalogRule): ExceptionRoute {
   return {
     key: 'exceptions',
     rule: id,
-    ...(FUNCTION_EXCEPTION_RULES.includes(id) ? { function: true } : {}),
-    ...(NAME_EXCEPTION_RULES.includes(id) ? { name: true } : {}),
-    ...(PACKAGE_EXCEPTION_RULES.includes(id) ? { packages: true } : {}),
-    ...(FUNCTION_REQUIRED_RULES.includes(id) ? { functionRequired: true } : {}),
+    ...routeFlags(id),
     ...(enforcedBy[PYTHON] !== false && !PYTHON_TOP_LEVEL.includes(id)
       ? { presetKeys: { python: 'python.exceptions' } }
       : {}),

@@ -35,18 +35,28 @@ function isWithin(folder: string, packageFolder: string): boolean {
   );
 }
 
+function folderModule(
+  file: string,
+  moduleOf: ReturnType<typeof folderModuleResolver>,
+): string | undefined {
+  const folder = path.posix.dirname(file);
+  return folder === '.' ? undefined : moduleOf(folder);
+}
+
 function moduleLinks(imports: readonly ModuleImport[], policy: HistoryPolicy): Links {
   const moduleOf = folderModuleResolver(policy);
   const importers = new Map<string, Set<string>>();
   const unresolved: { importer: string; packageFolder: string }[] = [];
   for (const { from, to, package: packageFolder } of imports) {
-    const folder = path.posix.dirname(from);
-    const source = folder === '.' ? undefined : moduleOf(folder);
-    if (source !== undefined && packageFolder !== undefined) {
+    const source = folderModule(from, moduleOf);
+    if (source === undefined) {
+      continue;
+    }
+    if (packageFolder !== undefined) {
       unresolved.push({ importer: source, packageFolder });
     }
     const target = to === undefined ? undefined : moduleOf(to);
-    if (source !== undefined && target !== undefined && source !== target) {
+    if (target !== undefined && source !== target) {
       const key = JSON.stringify([source, target]);
       importers.set(key, (importers.get(key) ?? new Set()).add(from));
     }
