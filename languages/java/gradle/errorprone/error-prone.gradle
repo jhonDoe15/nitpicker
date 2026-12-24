@@ -1,8 +1,8 @@
 // Error Prone, with the NullAway plugin, over the main Java sources and those of every test source set. nitpicker.init.gradle applies
 // this script to each java project after setting nitpickerErrorProneVersions and nitpickerReportDir.
-// ErrorProneReport.java runs javac with Error Prone as its plugin, in a JDK 21 or newer, into a
+// The program in report/ runs javac with Error Prone as its plugin, in a JDK 21 or newer, into a
 // throwaway directory, and writes build/nitpicker/errorprone.json. checks.json turns checks on and off.
-// The Maven build runs the same ErrorProneReport.java (languages/java/maven/errorprone/).
+// The Maven build runs the same program (languages/java/maven/errorprone/).
 
 def scriptDir = buildscript.sourceFile.parentFile
 def checks = new File(scriptDir, 'checks.json')
@@ -40,7 +40,7 @@ def compilerVersion = { JavaCompile compile ->
     compile.javaCompiler.orNull?.metadata?.languageVersion?.asInt() ?: (JavaVersion.current().majorVersion as int)
 }
 
-// The build's own form of the language level (ErrorProneReport.java decides what javac gets), its
+// The build's own form of the language level (the program in report/ decides what javac gets), its
 // compiler arguments and the encoding.
 def projectOptions = { JavaCompile compile ->
     def release = compile.options.release.orNull
@@ -184,12 +184,17 @@ def compileTasks = {
         .collectEntries { [(it.name): tasks.named(it.compileJavaTaskName).get()] }
 }
 def hasSources = { !compileTasks().values().every { sourcesOf(it).isEmpty() } }
-def runner = new File(scriptDir, 'ErrorProneReport.java')
+def runnerSources = fileTree(new File(scriptDir, 'report')) { include '**/*.java' }.files
 
 // On a worker: runs Error Prone's JVM over the arguments files left; returns why it could not compile them, or null.
 def errorProneStep = { Map run, String tools, List<File> withSources ->
+    def classes = run.compiled('errorprone-report', runnerSources, [], run.java)
+    if (classes == null) {
+        return "Error Prone needs a JDK, and ${run.java} belongs to a Java runtime without javac"
+    }
     def command = [run.java] + jvmFlags + run.runnerFlags + [tools] +
-        [runner.absolutePath, run.report.absolutePath, checks.absolutePath] + withSources*.absolutePath
+        ['-cp', classes.absolutePath, 'nitpicker.errorprone.ErrorProneReport'] +
+        [run.report.absolutePath, checks.absolutePath] + withSources*.absolutePath
     def process = new ProcessBuilder(command).directory(run.projectDirectory).redirectErrorStream(true).start()
     // The JVM's own "Picked up JAVA_TOOL_OPTIONS" notices are not part of the cause.
     def log = process.inputStream.getText('UTF-8').readLines().findAll { !(it ==~ /^(?:NOTE: )?Picked up .*/) }
@@ -254,6 +259,7 @@ def prepareRun = { Task engineTask ->
             (deadline == null ? [] : ["-Dnitpicker.errorprone.deadline=${deadline}".toString()]),
         writeRules      : project.ext.nitpickerWriteRules,
         processFailure  : project.ext.nitpickerProcessFailure,
+        compiled        : project.ext.nitpickerToolHost.compiled,
         projectDirectory: projectDir,
         rootPrefix      : rootDir.absolutePath + File.separator,
     ])

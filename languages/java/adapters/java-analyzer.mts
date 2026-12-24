@@ -59,6 +59,7 @@ const ARCHUNIT_DIRECTORY = 'languages/java/gradle/archunit';
 const KOTLIN_PSI_DIRECTORY = 'languages/java/gradle/kotlin-psi';
 const DESIGN_DIRECTORY = 'languages/java/gradle/design';
 const HOST_DIRECTORY = 'languages/java/gradle/host';
+const ERROR_PRONE_DIRECTORY = 'languages/java/gradle/errorprone/report';
 const RESOURCE_FILES = [
   'languages/java/adapters/gradle-wrapper/gradle-supervisor.mjs',
   'languages/java/gradle/nitpicker.init.gradle',
@@ -116,7 +117,6 @@ const RESOURCE_FILES = [
   'languages/java/gradle/kotlin/kotlin-source-modules.gradle',
   'languages/java/gradle/errorprone/checks.json',
   'languages/java/adapters/overlaps/overlap-pairs.json',
-  'languages/java/gradle/errorprone/ErrorProneReport.java',
   'languages/java/gradle/generated/generated-roots.gradle',
   'languages/java/gradle/generated/generated-roots.json',
   'languages/java/gradle/generated/GeneratedClasses.java',
@@ -150,6 +150,10 @@ function configurationContents(): Map<string, string> {
     recursive: true,
     encoding: 'utf8',
   });
+  const errorProne = readdirSync(path.join(packageRoot, ERROR_PRONE_DIRECTORY), {
+    recursive: true,
+    encoding: 'utf8',
+  });
   return closureOf(
     [
       ...ENTRY_FILES,
@@ -158,6 +162,7 @@ function configurationContents(): Map<string, string> {
       ...javaSources(ARCHUNIT_DIRECTORY, archunit),
       ...javaSources(DESIGN_DIRECTORY, design),
       ...javaSources(HOST_DIRECTORY, host),
+      ...javaSources(ERROR_PRONE_DIRECTORY, errorProne),
     ],
     packageRoot,
   );
