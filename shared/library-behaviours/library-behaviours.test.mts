@@ -31,9 +31,14 @@ describe('the table of library behaviours', () => {
       lowest.map(() => 'holds'),
     );
     expect(['npm', 'cargo', 'maven', 'jdk', 'pypi', 'go']).toContain(behaviour.ecosystem);
-    const texts = [behaviour.library, behaviour.behaviour, behaviour.otherwise, behaviour.source];
+    const texts = [
+      behaviour.library,
+      behaviour.behaviour,
+      behaviour.otherwise,
+      behaviour.source,
+      behaviour.rules.join(''),
+    ];
     expect(texts.filter((text) => text.trim() === '')).toEqual([]);
-    expect(behaviour.rules).not.toEqual([]);
   });
 
   it('answers for the version of the library', () => {
