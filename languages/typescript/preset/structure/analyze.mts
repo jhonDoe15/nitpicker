@@ -170,9 +170,13 @@ function productionFiles(root: string, displayRoot: string, layout: StructureLay
     .sort();
 }
 
-function analyzeParsableSource(source: string, filename: string): SourceAnalysis | UnparsedSource {
+export function analyzeParsableSource(
+  source: string,
+  filename: string,
+  analyze: (source: string, filename: string) => SourceAnalysis,
+): SourceAnalysis | UnparsedSource {
   try {
-    return analyzeSource(source, filename);
+    return analyze(source, filename);
   } catch (error) {
     if (error instanceof SyntaxError) {
       return { file: filename, reason: error.message.replace(`Unable to parse ${filename}: `, '') };
@@ -204,7 +208,7 @@ function analyzedFiles(
   for (const { path: file, display: displayPath } of files) {
     const analysis =
       engine?.analysisOf(displayPath) ??
-      analyzeParsableSource(readFileSync(file, 'utf8'), displayPath);
+      analyzeParsableSource(readFileSync(file, 'utf8'), displayPath, analyzeSource);
     if ('reason' in analysis) {
       unparsed.push(analysis);
       continue;

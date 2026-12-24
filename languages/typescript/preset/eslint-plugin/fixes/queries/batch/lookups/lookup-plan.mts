@@ -1,3 +1,4 @@
+import type { ResultDeclarator } from '../../loops/loop-call.mts';
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { typeServices, type Context } from '../../../../rules/security/security-values.mts';
 import { ts } from '../../../../rules/typed/typescript-views.mts';
@@ -26,7 +27,7 @@ export type Site = {
   readonly loop: LoopCall;
   readonly orm: OrmCall;
   readonly repeated: Repeated;
-  readonly declarator: TSESTree.VariableDeclarator;
+  readonly declarator: ResultDeclarator;
 };
 
 export type PlainProperty = TSESTree.Property & {

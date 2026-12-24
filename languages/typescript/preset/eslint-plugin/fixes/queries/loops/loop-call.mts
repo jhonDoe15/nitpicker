@@ -82,10 +82,16 @@ export function loopCall(context: Context, call: TSESTree.CallExpression): LoopC
   return found?.callback === undefined ? undefined : callbackCall(context, call, found.callback);
 }
 
+export type ResultDeclarator = TSESTree.VariableDeclarator & { readonly id: TSESTree.Identifier };
+
+function isNamed(declarator: TSESTree.VariableDeclarator): declarator is ResultDeclarator {
+  return declarator.id.type === AST_NODE_TYPES.Identifier;
+}
+
 export function resultDeclarator(
   loop: LoopCall,
   call: TSESTree.CallExpression,
-): TSESTree.VariableDeclarator | undefined {
+): ResultDeclarator | undefined {
   const { statement } = loop;
   if (
     statement.type !== AST_NODE_TYPES.VariableDeclaration ||
@@ -96,5 +102,5 @@ export function resultDeclarator(
   const [declarator] = statement.declarations;
   const { init } = declarator;
   const awaited = init?.type === AST_NODE_TYPES.AwaitExpression && init.argument === call;
-  return declarator.id.type === AST_NODE_TYPES.Identifier && awaited ? declarator : undefined;
+  return isNamed(declarator) && awaited ? declarator : undefined;
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { typeServices } from '../../../../rules/security/security-values.mts';
 import { isHasMany } from '../sequelize-associations.mts';
 import { probed } from '../../../support/test-support/probe.mts';
-import { joinProject } from './join-project.mts';
+import { joinProject } from '../test-support/join-project.mts';
 
 const MODELS = [
   'declare const Order: any;',

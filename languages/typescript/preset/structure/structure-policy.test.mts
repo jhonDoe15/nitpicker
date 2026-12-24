@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { withJavascriptOracle } from '../../../../shared/engine/notices/javascript-oracle.mts';
-import { analyzeProductionFiles, analyzeSource } from './analyze.mts';
+import { analyzeParsableSource, analyzeProductionFiles, analyzeSource } from './analyze.mts';
 
 const fixtureRoot = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -211,15 +211,12 @@ describe('structural metrics report', () => {
   });
 
   it('does not swallow a failure of the parser that is not about the syntax', () => {
-    const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-structure-deep-'));
-    try {
-      writeFileSync(path.join(root, 'deep.ts'), `export const deep = ${'['.repeat(100_000)};\n`);
+    const failing = (): never => {
+      throw new RangeError('too deep');
+    };
 
-      expect(() =>
-        withJavascriptOracle(() => analyzeProductionFiles(root, 'src', { environment: {} })),
-      ).toThrow(RangeError);
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
+    expect(() => analyzeParsableSource('export const one = 1;\n', 'one.ts', failing)).toThrow(
+      new RangeError('too deep'),
+    );
   });
 });

@@ -78,10 +78,7 @@ function importPlan(site: Site): { readonly plan: FixPlan | undefined } | undefi
 export function lookupFix(site: Site, lookup: Lookup): FixPlans | undefined {
   const { sourceCode } = site.context;
   const awaited = site.declarator.init;
-  const base = sourceCode
-    .getFirstTokens(site.declarator.id, 1)
-    .map((token) => token.value)
-    .join('');
+  const base = site.declarator.id.name;
   const column = `${lookup.keyName.charAt(0).toUpperCase()}${lookup.keyName.slice(1)}`;
   const names = pickNames(sourceCode, site.loop.hoistBefore, `${pluralOf(base)}By${column}`);
   const imported = importPlan(site);

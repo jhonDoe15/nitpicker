@@ -5,7 +5,7 @@ import { mikroStrategyFix } from '../mikro-strategy.mts';
 import { optionAccepts } from '../option-types.mts';
 import { argumentOf, callOf, fixedBy, probed } from '../../../support/test-support/probe.mts';
 import type { ProbeSource } from '../../../support/test-support/probe.mts';
-import { joinProject } from './join-project.mts';
+import { joinProject } from '../test-support/join-project.mts';
 
 const source = joinProject();
 const TYPED = "export {};\ndeclare function find(o: { strategy?: 'select-in' }): void;\nfind({});";

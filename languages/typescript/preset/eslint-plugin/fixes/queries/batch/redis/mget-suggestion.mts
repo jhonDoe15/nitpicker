@@ -11,7 +11,7 @@ import { freeName } from '../../../edits/names.mts';
 import { hasCommentIn, inserting, replacing } from '../../../support/ranges.mts';
 import { isInvariant } from '../../loops/invariants.mts';
 import { isAlwaysReached } from '../../loops/loop-effects.mts';
-import { resultDeclarator } from '../../loops/loop-call.mts';
+import { resultDeclarator, type ResultDeclarator } from '../../loops/loop-call.mts';
 import type { LoopCall } from '../../loops/call/statements.mts';
 import type { OrmCall } from '../../orm/orm-call.mts';
 import { CHUNK, indentOf, isTypeScriptFile, printedType } from '../text.mts';
@@ -26,7 +26,7 @@ type Site = {
   readonly call: TSESTree.CallExpression;
   readonly loop: LoopCall;
   readonly orm: OrmCall;
-  readonly declarator: TSESTree.VariableDeclarator;
+  readonly declarator: ResultDeclarator;
   readonly key: TSESTree.Expression;
   readonly services: ParserServicesWithTypeInformation;
 };
@@ -120,7 +120,7 @@ function freeNames(site: Site, mapBase: string): Names | undefined {
 }
 
 type Candidate = {
-  readonly declarator: TSESTree.VariableDeclarator;
+  readonly declarator: ResultDeclarator;
   readonly key: TSESTree.Expression;
   readonly awaited: TSESTree.Expression;
 };
@@ -157,10 +157,7 @@ export function mgetSuggestion(
   }
   const { declarator, key, awaited } = found;
   const site: Site = { context, call, loop, orm, declarator, key, services };
-  const base = context.sourceCode
-    .getFirstTokens(declarator.id, 1)
-    .map((token) => token.value)
-    .join('');
+  const base = declarator.id.name;
   const names = freeNames(site, `${base}ByKey`);
   if (names === undefined) {
     return undefined;
