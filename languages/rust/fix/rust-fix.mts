@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { failure, run } from '../adapters/execution/cargo-process.mts';
 import { readWorkspace } from '../adapters/execution/cargo-metadata.mts';
+import { unformattedFiles } from '../adapters/format/rustfmt-check.mts';
 import { createRustContext } from '../adapters/rust-steps.mts';
 import {
   attemptFixStep,
@@ -24,6 +25,7 @@ type RustFixSettings = FixSettings & { readonly spawnEnvironment?: Environment |
 const RUST_FILE = /\.rs$/u;
 const FIX_TOOL = 'rust-format-fix';
 const FORMATTER = 'rustfmt';
+const FORMAT_FINDING = 'rustfmt/format';
 const FORMAT_RULE = 'rustfmt-failed';
 const SYNTAX_STATUS = 1;
 const SYNTAX_ERROR = /^error(?:\[\w+\])?: .*\r?\n\s*--> /mu;
@@ -80,6 +82,15 @@ function rustFormatter(context: RustContext, workspace: CargoWorkspace) {
   };
 }
 
+function reportedFiles(
+  context: RustContext,
+  workspace: CargoWorkspace,
+  files: readonly FixFile[],
+): readonly FixFile[] {
+  const reported = new Set(unformattedFiles(context, workspace));
+  return files.filter(({ path: name }) => reported.has(name));
+}
+
 function formatChanged(
   settings: RustFixSettings,
   files: readonly FixFile[],
@@ -90,14 +101,15 @@ function formatChanged(
     environment: settings.spawnEnvironment,
     spawn: rustSpawn(settings.executeFixCommand),
   });
+  const workspace = readWorkspace(context);
   const outcome = rewriteFormatted({
     projectRoot: settings.projectRoot,
     repositoryRoot: settings.repositoryRoot,
     mergeBaseSha,
-    files,
+    files: settings.allFiles ? reportedFiles(context, workspace, files) : files,
     keepLineEndings: false,
-    allFiles: false,
-    format: rustFormatter(context, readWorkspace(context)),
+    allFiles: settings.allFiles,
+    format: rustFormatter(context, workspace),
     writer: settings.writer,
     tool: FORMATTER,
   });
@@ -108,14 +120,16 @@ function changedRustFiles(settings: RustFixSettings) {
   const excluded = excludedBy(textsOf(fieldOf(settings.headPolicy, 'exclude')));
   return collectFixFiles({
     ...settings,
-    allFiles: false,
     accepts: (name: string) => RUST_FILE.test(name) && !excluded(name),
   });
 }
 
 /** Formats the changed Rust files with rustfmt, the project's rustfmt.toml and each package's edition. */
 export function fixRust(settings: RustFixSettings): FixOutcome {
-  const { projectRoot } = settings;
+  const { projectRoot, selectedRules } = settings;
+  if (selectedRules.length > 0 && !selectedRules.includes(FORMAT_FINDING)) {
+    return { fixedFiles: [], toolErrors: [], notes: [] };
+  }
   const { comparison, files, links } = changedRustFiles(settings);
   if (files.length === 0) {
     return { fixedFiles: [], toolErrors: [], notes: linkNote(links) };

@@ -11,4 +11,5 @@ export const FORMATTER_RULES = Object.freeze([
   { tool: 'gofmt', rule: FORMAT, presets: ['go'] },
   { tool: 'gofumpt', rule: FORMAT, presets: ['go'] },
   { tool: 'goimports', rule: FORMAT, presets: ['go'] },
+  { tool: 'rustfmt', rule: FORMAT, presets: ['rust'] },
 ]);

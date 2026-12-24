@@ -40,7 +40,8 @@ report it and lists only those findings. A focused run is never a pass either: t
    build with the preset's lint set, its own file limits, the tests under `cargo llvm-cov`,
    `cargo deny check` and `cargo machete` on the merge base and on head, and `cargo mutants` on the
    lines you changed, with the toolchain on the `PATH`. It takes minutes and prints a progress line
-   for each slow analyzer.
+   for each slow analyzer. To look at the fixes first, run `npx nitpicker --fix --dry-run`: it
+   changes no file and writes `fix.patch` and `fixes.json` to the output folder.
 3. Act on the exit code:
    - 0: done, unless you narrowed the run with `--analyzer` or `--label`: the summary then says
      `Ran only: ...`, `Only findings labeled ...` or names the skipped checks, and you run the gate

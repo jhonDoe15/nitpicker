@@ -34,9 +34,13 @@ const workspace = {
   ],
 };
 
-function fakeRustfmt(root: string) {
+function fakeRustfmt(root: string, reported: readonly string[] = []) {
   const calls: Invocation[] = [];
   function execute(invocation: Invocation) {
+    if (invocation.command === 'cargo' && invocation.args[0] === 'fmt') {
+      const listed = reported.map((name) => `${path.join(root, name)}\n`).join('');
+      return { status: 1, stdout: listed, stderr: '' };
+    }
     if (invocation.command === 'cargo') {
       return { status: 0, stdout: metadataJson(root), stderr: '' };
     }
@@ -52,9 +56,12 @@ function fakeRustfmt(root: string) {
   return { executeFixCommand: execute, calls };
 }
 
-function topic(changes: Readonly<Record<string, string>>): GitRepository {
+function topic(
+  changes: Readonly<Record<string, string>>,
+  base: Readonly<Record<string, string>> = {},
+): GitRepository {
   const repository = createGitRepository(
-    { 'Cargo.toml': CARGO_TOML, 'src/lib.rs': 'pub fn a() {}\n' },
+    { 'Cargo.toml': CARGO_TOML, 'src/lib.rs': 'pub fn a() {}\n', ...base },
     { baseRef: 'base' },
   );
   fixtureGit(repository.root, ['checkout', '-q', '-b', 'topic']);
@@ -65,9 +72,15 @@ function topic(changes: Readonly<Record<string, string>>): GitRepository {
 async function fix(
   repository: GitRepository,
   headPolicy: object = { exclude: [], conventions: {} },
-  dryRun = false,
+  options: {
+    dryRun?: boolean;
+    allFiles?: boolean;
+    selectedRules?: readonly string[];
+    reported?: readonly string[];
+  } = {},
 ) {
-  const tools = fakeRustfmt(repository.root);
+  const { reported, ...rest } = options;
+  const tools = fakeRustfmt(repository.root, reported);
   const result = await fixWorkingTree({
     repositoryRoot: repository.root,
     projectRoot: repository.root,
@@ -78,12 +91,13 @@ async function fix(
     config: { preset: 'rust' },
     scope: undefined,
     environment: {},
-    dryRun,
+    dryRun: false,
     selectedRules: undefined,
     allFiles: false,
     recipes: undefined,
     analyzeFixes: undefined,
     verifyMode: 'narrow',
+    ...rest,
   });
   return { result, calls: tools.calls };
 }
@@ -173,7 +187,7 @@ describe('--fix --dry-run for Rust', () => {
   it('plans the formatting in the patch and leaves every file as it was', async () => {
     const repository = topic({ 'src/lib.rs': 'pub  fn a() {}\n' });
 
-    const { result } = await fix(repository, undefined, true);
+    const { result } = await fix(repository, undefined, { dryRun: true });
 
     expect(read(repository, 'src/lib.rs')).toBe('pub  fn a() {}\n');
     expect(result.toolErrors).toEqual([]);
@@ -181,5 +195,36 @@ describe('--fix --dry-run for Rust', () => {
       { tool: 'rustfmt', safety: 'safe', files: ['src/lib.rs'] },
     ]);
     expect(result.dryRun?.patch.toString('utf8')).toContain('-pub  fn a() {}\n+pub fn a() {}\n');
+  });
+});
+
+describe('--fix --rule for Rust', () => {
+  it('formats nothing when no named rule is the formatter rule', async () => {
+    const repository = topic({ 'src/lib.rs': 'pub  fn a() {}\n' });
+
+    const { result, calls } = await fix(repository, undefined, {
+      selectedRules: ['clippy/needless_return'],
+    });
+
+    expect([result.fixedFiles, calls]).toEqual([[], []]);
+    expect(read(repository, 'src/lib.rs')).toBe('pub  fn a() {}\n');
+  });
+
+  it('formats the changed files when rustfmt/format is named, and with --all what cargo fmt reports', async () => {
+    const files = { 'src/lib.rs': 'pub  fn a() {}\n' };
+    const base = { 'src/old.rs': 'pub  fn old() {}\n', 'vendor/x/lib.rs': 'pub  fn x() {}\n' };
+    const reported = ['src/lib.rs', 'src/old.rs'];
+    const selectedRules = ['rustfmt/format'];
+    const changed = topic(files, base);
+    const everything = topic(files, base);
+
+    const named = await fix(changed, undefined, { selectedRules });
+    const all = await fix(everything, undefined, { selectedRules, reported, allFiles: true });
+
+    expect(named.result.fixedFiles).toEqual(['src/lib.rs']);
+    expect(all.result.fixedFiles).toEqual(['src/lib.rs', 'src/old.rs']);
+    expect(read(changed, 'src/old.rs')).toBe('pub  fn old() {}\n');
+    expect(read(everything, 'src/old.rs')).toBe('pub fn old() {}\n');
+    expect(read(everything, 'vendor/x/lib.rs')).toBe('pub  fn x() {}\n');
   });
 });
