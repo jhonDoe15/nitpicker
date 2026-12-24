@@ -21,30 +21,22 @@ import {
   type WriteOptions,
 } from './writes-in-units.mts';
 
-const OPTIONS_INDEX = new Map([
-  ['create', 1],
-  ['bulkCreate', 1],
-  ['update', 1],
-  ['upsert', 1],
-  ['increment', 1],
-  ['decrement', 1],
-  ['destroy', 0],
-  ['restore', 0],
-  ['findOrCreate', 0],
-]);
+const OPTIONS_FIRST = new Set<string | undefined>(['destroy', 'restore', 'findOrCreate']);
 const WHAT_TO_DO = [
   'Run the writes in one transaction and pass its manager down, or use one atomic statement',
   '(`upsert`, `insert ... on conflict`).',
 ].join(' ');
 
+function optionsArgument({ site, call }: OrmCall): TSESTree.Node | undefined {
+  const optionsFirst = site.chain.steps.slice(-1).some(({ name }) => OPTIONS_FIRST.has(name));
+  return call.arguments[optionsFirst ? 0 : 1];
+}
+
 function sequelizeEscapes(found: OrmCall, { context, fn }: ClientScope): boolean {
-  const { site, call } = found;
-  const method = site.chain.steps.at(-1)?.name;
-  const index = method === undefined ? undefined : OPTIONS_INDEX.get(method);
-  const options = index === undefined ? undefined : call.arguments[index];
-  if (mentionsTransaction(call.arguments, context, fn)) {
+  if (mentionsTransaction(found.call.arguments, context, fn)) {
     return false;
   }
+  const options = optionsArgument(found);
   if (options === undefined) {
     return true;
   }

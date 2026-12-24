@@ -6,7 +6,6 @@ import {
 } from '@typescript-eslint/utils';
 import type TypeScript from 'typescript';
 import { hasTypeInformation } from '../promises/cannot-reject.mts';
-import { depthFirst, isNode, objectChildren } from '../typed/node-views.mts';
 import { ts } from '../typed/typescript-views.mts';
 import {
   hasSameSignature,
@@ -16,6 +15,7 @@ import {
   targetDeclaration,
   visibilityOf,
 } from './forwarding-signatures.mts';
+import { isReassigned, propertyName, type WrittenNames } from './aliases/written-names.mts';
 
 type Method = TSESTree.MethodDefinition & { readonly value: TSESTree.FunctionExpression };
 type ThisMethodCall = TSESTree.CallExpression & {
@@ -28,7 +28,10 @@ type Match = {
   readonly classNode: TSESTree.ClassDeclaration;
   readonly call: ThisMethodCall;
 };
-type WrittenNames = WeakMap<TSESTree.ClassDeclaration, Set<string | undefined>>;
+type Declarations = {
+  readonly own: TypeScript.MethodDeclaration;
+  readonly target: TypeScript.MethodDeclaration;
+};
 type Program = {
   readonly services: ParserServicesWithTypeInformation;
   readonly checker: TypeScript.TypeChecker;
@@ -53,20 +56,29 @@ function soleStatement(fn: TSESTree.FunctionExpression): TSESTree.Statement | un
   return rest.length === 0 ? only : undefined;
 }
 
-function forwardedCall(fn: TSESTree.FunctionExpression): TSESTree.CallExpression | undefined {
-  const statement = soleStatement(fn);
-  let value: TSESTree.Node | undefined;
+function statementValue(statement: TSESTree.Statement | undefined): TSESTree.Node | undefined {
   if (statement?.type === AST_NODE_TYPES.ReturnStatement) {
-    value = statement.argument ?? undefined;
-  } else if (statement?.type === AST_NODE_TYPES.ExpressionStatement) {
-    value = statement.expression;
+    return statement.argument ?? undefined;
+  }
+  return statement?.type === AST_NODE_TYPES.ExpressionStatement ? statement.expression : undefined;
+}
+
+function forwardedValue(fn: TSESTree.FunctionExpression): TSESTree.Node | undefined {
+  const statement = soleStatement(fn);
+  const value = statementValue(statement);
+  if (!fn.async) {
+    return value;
   }
   const awaited = value?.type === AST_NODE_TYPES.AwaitExpression ? value.argument : undefined;
-  if (fn.async && statement?.type === AST_NODE_TYPES.ExpressionStatement && awaited === undefined) {
+  if (statement?.type === AST_NODE_TYPES.ExpressionStatement && awaited === undefined) {
     return undefined;
   }
-  const call = fn.async && awaited !== undefined ? awaited : value;
-  return call?.type === AST_NODE_TYPES.CallExpression ? call : undefined;
+  return awaited ?? value;
+}
+
+function forwardedCall(fn: TSESTree.FunctionExpression): TSESTree.CallExpression | undefined {
+  const value = forwardedValue(fn);
+  return value?.type === AST_NODE_TYPES.CallExpression ? value : undefined;
 }
 
 function isPassedUnchanged(
@@ -111,19 +123,28 @@ function isThisMethodCall(call: TSESTree.CallExpression): call is ThisMethodCall
   );
 }
 
+function hasCallableName(member: TSESTree.MethodDefinition): boolean {
+  const name = keyName(member);
+  return name !== undefined && !PUBLISHED_NAMES.has(name);
+}
+
+function hasPlainSignature(fn: TSESTree.MethodDefinition['value']): boolean {
+  return (
+    fn.type === AST_NODE_TYPES.FunctionExpression &&
+    !fn.generator &&
+    !fn.typeParameters &&
+    !fn.params.some((param) => param.decorators.length > 0)
+  );
+}
+
 function isCandidate(member: TSESTree.MethodDefinition): member is Method {
-  const fn = member.value;
   return (
     member.kind === 'method' &&
     !member.computed &&
     !member.override &&
     member.decorators.length === 0 &&
-    !fn.params.some((param) => param.decorators.length > 0) &&
-    keyName(member) !== undefined &&
-    !PUBLISHED_NAMES.has(keyName(member)) &&
-    fn.type === AST_NODE_TYPES.FunctionExpression &&
-    !fn.generator &&
-    !fn.typeParameters
+    hasCallableName(member) &&
+    hasPlainSignature(member.value)
   );
 }
 
@@ -132,10 +153,6 @@ function aliasCall(member: Method): ThisMethodCall | undefined {
   return call !== undefined && isThisMethodCall(call) && forwardsOwnParameters(member.value, call)
     ? call
     : undefined;
-}
-
-function propertyName(property: TSESTree.Identifier | TSESTree.PrivateIdentifier): string {
-  return property.type === AST_NODE_TYPES.PrivateIdentifier ? `#${property.name}` : property.name;
 }
 
 function calleeName(call: ThisMethodCall): string {
@@ -163,63 +180,48 @@ function isLaterOfMutual(
   );
 }
 
-function namesWrittenOnThis(
-  writtenNames: WrittenNames,
-  classNode: TSESTree.ClassDeclaration,
-): Set<string | undefined> {
-  const cached = writtenNames.get(classNode);
-  if (cached !== undefined) {
-    return cached;
-  }
-  const names = new Set<string | undefined>();
-  for (const node of depthFirst<object>(classNode.body, objectChildren)) {
-    const left =
-      isNode(node) && node.type === AST_NODE_TYPES.AssignmentExpression ? node.left : undefined;
-    if (
-      left?.type === AST_NODE_TYPES.MemberExpression &&
-      left.object.type === AST_NODE_TYPES.ThisExpression
-    ) {
-      names.add(left.computed ? '[]' : propertyName(left.property));
-    }
-  }
-  writtenNames.set(classNode, names);
-  return names;
-}
-
-function isReassigned(
-  writtenNames: WrittenNames,
-  classNode: TSESTree.ClassDeclaration,
-  names: readonly (string | undefined)[],
+function keepsResult(
+  checker: Program['checker'],
+  { member }: Match,
+  own: Declarations['own'],
 ): boolean {
-  const written = namesWrittenOnThis(writtenNames, classNode);
-  return written.has('[]') || names.some((name) => written.has(name));
+  return (
+    member.value.body.body[0]?.type === AST_NODE_TYPES.ReturnStatement || isVoidResult(checker, own)
+  );
 }
 
-function aliasVerdict(
-  { services, checker, writtenNames }: Program,
-  { member, classNode, call }: Match,
-): { readonly rename: boolean } | undefined {
+function isBehaviourPreserved(
+  { checker, writtenNames }: Program,
+  match: Match,
+  { own, target }: Declarations,
+): boolean {
+  const { member, classNode, call } = match;
+  return (
+    !(member.value.async && !isAsync(target)) &&
+    keepsResult(checker, match, own) &&
+    hasSameSignature(checker, own, target) &&
+    ts.getJSDocDeprecatedTag(own) === undefined &&
+    isLaterOfMutual(classNode, member, call) &&
+    !isReassigned(writtenNames, classNode, [keyName(member), calleeName(call)])
+  );
+}
+
+function aliasVerdict(program: Program, match: Match): { readonly rename: boolean } | undefined {
+  const { services, checker } = program;
+  const { member, classNode, call } = match;
   const name = keyName(member);
   const tsClass = services.esTreeNodeToTSNodeMap.get(classNode);
   const own = services.esTreeNodeToTSNodeMap.get(member);
-  if (!ts.isMethodDeclaration(own)) {
-    return undefined;
-  }
   const target = targetDeclaration(services, call.callee.property, tsClass);
   const overloaded = classNode.body.body
     .filter(isMethod)
     .filter((other) => keyName(other) === name);
   const isAlias =
+    ts.isMethodDeclaration(own) &&
     target !== undefined &&
     target !== own &&
     overloaded.length === 1 &&
-    !(member.value.async && !isAsync(target)) &&
-    (member.value.body.body[0]?.type === AST_NODE_TYPES.ReturnStatement ||
-      isVoidResult(checker, own)) &&
-    hasSameSignature(checker, own, target) &&
-    ts.getJSDocDeprecatedTag(own) === undefined &&
-    isLaterOfMutual(classNode, member, call) &&
-    !isReassigned(writtenNames, classNode, [name, calleeName(call)]) &&
+    isBehaviourPreserved(program, match, { own, target }) &&
     name !== undefined &&
     !inheritsMember(checker, tsClass, name);
   return isAlias ? { rename: visibilityOf(own) < visibilityOf(target) } : undefined;

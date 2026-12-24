@@ -17,6 +17,7 @@ const ROUTE = ' An exception fits only when a failed release should abort the re
 
 tester.run('no-cleanup-skipped-on-failure', rule, {
   valid: [
+    inClass('if (this.ready) { this.a.log(); this.b.log(); }'),
     inClass('await this.producer.disconnect();'),
     inClass('try { await this.producer.disconnect(); } finally { this.producer = undefined; }'),
     inClass(
@@ -47,6 +48,16 @@ tester.run('no-cleanup-skipped-on-failure', rule, {
     {
       filename,
       code: 'process.on("message", async () => { await a.close(); await b.close(); });',
+    },
+    inClass('const a = this.a; await a.close();'),
+    inClass('await this.a.close(); const done = true;'),
+    inClass('await Promise.all(tasks);'),
+    inClass('await Promise.all(run());'),
+    inClass('await Promise.all(this.items.filter(Boolean));'),
+    inClass('await Promise.all(this.items.map(release));'),
+    {
+      filename,
+      code: 'const tasks = { [async () => { await a.close(); await b.close(); }]: 1 };',
     },
   ],
   invalid: [
@@ -123,6 +134,16 @@ tester.run('no-cleanup-skipped-on-failure', rule, {
     {
       filename,
       code: 'const dispose = async () => { await a.close(); await b.close(); };',
+      errors: [{ messageId: 'sequential' }],
+    },
+    {
+      filename,
+      code: 'api.close = async () => { await a.close(); await b.close(); };',
+      errors: [{ messageId: 'sequential' }],
+    },
+    {
+      filename,
+      code: 'let stop; stop = async () => { await a.close(); await b.close(); };',
       errors: [{ messageId: 'sequential' }],
     },
   ],

@@ -13,6 +13,11 @@ declare const input: {
   onDidBlur(l: () => void): () => void;
   fire(): void;
 };
+declare const view: {
+  onDidZoom(l: () => void): { dispose(force?: boolean): void };
+  onDidPan(l: () => void): { dispose(reason: string): void };
+  onDidScroll(l: () => void): IDisposable | Subscription;
+};
 declare const maybeInput: typeof input | undefined;
 declare const stream: {
   subscribe(l: () => void): Subscription;
@@ -65,6 +70,12 @@ tester.run('no-dropped-subscription-handle', rule, {
         'constructor() { const store2 = { add(x: IDisposable) { return x; } }; store2.add(input.onDidFocus(() => {})); }',
       ),
     ),
+    ok(inClass('constructor() { view.onDidPan(() => {}); }')),
+    ok(
+      inClass(
+        'registerThing(l: () => void): IDisposable { return { dispose() {} }; } constructor() { this.registerThing(() => {}); }',
+      ),
+    ),
   ],
   invalid: [
     bad(inClass('start() { maybeInput?.onDidBlur(() => {}); }'), 'maybeInput?.onDidBlur'),
@@ -84,6 +95,8 @@ tester.run('no-dropped-subscription-handle', rule, {
       withPrelude('class Widget { ngOnDestroy() {} init() { stream.subscribe(() => {}); } }'),
       'stream.subscribe',
     ),
+    bad(inClass('constructor() { view.onDidZoom(() => {}); }'), 'view.onDidZoom'),
+    bad(inClass('constructor() { view.onDidScroll(() => {}); }'), 'view.onDidScroll'),
   ],
 });
 

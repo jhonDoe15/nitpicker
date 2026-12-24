@@ -17,7 +17,7 @@ function keyListCall(node: TSESTree.Node): TSESTree.CallExpression | undefined {
     !value.callee.computed &&
     value.callee.object.type === AST_NODE_TYPES.Identifier &&
     value.callee.object.name === 'Object' &&
-    KEY_LISTS.has(nameOf(value.callee.property) ?? '')
+    KEY_LISTS.has(value.callee.property.name)
     ? value
     : undefined;
 }
@@ -43,19 +43,19 @@ function forEachLoop(node: TSESTree.CallExpression): KeyLoop | undefined {
     nameOf(node.callee.property) === 'forEach'
       ? keyListCall(node.callee.object)
       : undefined;
-  const key =
-    callback !== undefined && isFunction(callback) ? keyNameOf(callback.params[0]) : undefined;
-  return callback !== undefined && isFunction(callback) && key !== undefined && list !== undefined
-    ? { key, body: callback.body, source: list.arguments[0] }
-    : undefined;
+  if (list === undefined || callback === undefined || !isFunction(callback)) {
+    return undefined;
+  }
+  const key = keyNameOf(callback.params[0]);
+  return key === undefined ? undefined : { key, body: callback.body, source: list.arguments[0] };
 }
 
-export function loopOf(node: TSESTree.Node): KeyLoop | undefined {
+export type LoopCandidate =
+  TSESTree.CallExpression | TSESTree.ForInStatement | TSESTree.ForOfStatement;
+
+export function loopOf(node: LoopCandidate): KeyLoop | undefined {
   if (node.type === AST_NODE_TYPES.CallExpression) {
     return forEachLoop(node);
-  }
-  if (node.type !== AST_NODE_TYPES.ForInStatement && node.type !== AST_NODE_TYPES.ForOfStatement) {
-    return undefined;
   }
   const key = declaredName(node.left);
   const list = keyListCall(node.right);

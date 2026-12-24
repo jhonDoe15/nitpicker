@@ -32,6 +32,7 @@ writeFileSync(
     'export declare function fetchUsers(...ids: string[]): User[];',
     'export async function loadRemote(id: string): Promise<User> { return { id }; }',
     'export declare function loadEager(id: string): Promise<User>;',
+    'export const loadArrow = async (id: string): Promise<User> => ({ id });',
     'export type Options = { deep: boolean };',
     'export declare function findUser(id: string, options: Options): User;',
     'export declare function fetchWith(id: string, retry?: number): User;',
@@ -67,7 +68,7 @@ function typed(code: string, errors?: CaseErrors) {
 }
 
 const imports =
-  "import { api, assertOk, fetchRetry, fetchUser, fetchUsers, fetchWith, findUser, isObject, loadEager, loadRemote, overloaded, pick, useQuery } from './api';\nimport type { Foo, Options, User, UserId } from './api';\n";
+  "import { api, assertOk, loadArrow, fetchRetry, fetchUser, fetchUsers, fetchWith, findUser, isObject, loadEager, loadRemote, overloaded, pick, useQuery } from './api';\nimport type { Foo, Options, User, UserId } from './api';\n";
 
 function wrapper(name: string, target: string, exported = name) {
   return [{ messageId: 'forwardingWrapper', data: { name, target, exported } }];
@@ -79,6 +80,7 @@ function local(name: string, target: string) {
 
 tester.run('no-forwarding-wrapper', rule, {
   valid: [
+    'function plain(id: string): Promise<string> { return Promise.resolve(id); }\nexport async function loadUser(id: string) { return plain(id); }',
     'export function loadUser(id: string) { return fetchUser(id, true); }',
     'export function loadUser(id: string) { return fetchUser(); }',
     'export function loadUser(id: string) { return fetchUser(id, id); }',
@@ -147,6 +149,22 @@ tester.run('no-forwarding-wrapper', rule, {
     'export interface early { readonly cached: boolean }\nexport function early(id: string): User { return fetchUser(id); }',
   ].map((code) => typed(`${imports}${code}`)),
   invalid: [
+    typed(
+      `function plain(id: string): Promise<string> { return Promise.resolve(id); }\nexport async function loadUser(id: string) { return missing(id); }\nexport function read(id: string) { return plain(id); }`,
+      wrapper('read', 'plain'),
+    ),
+    typed(
+      `${imports}export async function loadUser(id: string) { return loadArrow(id); }`,
+      wrapper('loadUser', 'loadArrow'),
+    ),
+    typed(
+      `${imports}export default api;\nfunction loadUser(id: string) { return fetchUser(id); }\nexport { loadUser as 'load user' };`,
+      wrapper('loadUser', 'fetchUser', 'load user'),
+    ),
+    typed(
+      `${imports}export default api;\nfunction loadUser(id: string) { return fetchUser(id); }\nloadUser('1');`,
+      local('loadUser', 'fetchUser'),
+    ),
     typed(
       `${imports}export function loadUser(id: string) { return fetchUser(id); }`,
       wrapper('loadUser', 'fetchUser'),
@@ -228,4 +246,9 @@ tester.run('no-forwarding-wrapper', rule, {
       wrapper('viaMerged', 'lookupLocal'),
     ),
   ],
+});
+
+typescriptRuleTester().run('no-forwarding-wrapper without type information', rule, {
+  valid: ['export function loadUser(id: string) { return fetchUser(id); }'],
+  invalid: [],
 });

@@ -1,6 +1,8 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
+import { lastOf } from '../../../../../../../shared/lists/lists.mts';
 import { never } from '../../../../../../../shared/values/no-ops/no-ops.mts';
 import { foldTree, isNode, type SourceCode } from '../../typed/node-views.mts';
+import { fieldsOf, type Composite, type StatementComposite } from './term-fields.mts';
 import { term, withRange, type Term } from './term-views.mts';
 
 export type { Term } from './term-views.mts';
@@ -16,19 +18,6 @@ type Transparent =
   | TSESTree.TSSatisfiesExpression
   | TSESTree.TSTypeAssertion
   | TSESTree.TSInstantiationExpression;
-
-type Composite =
-  | TSESTree.UnaryExpression
-  | TSESTree.BinaryExpression
-  | TSESTree.LogicalExpression
-  | TSESTree.ConditionalExpression
-  | TSESTree.MemberExpression
-  | TSESTree.CallExpression
-  | TSESTree.BlockStatement
-  | TSESTree.IfStatement
-  | TSESTree.ReturnStatement
-  | TSESTree.ThrowStatement
-  | TSESTree.ExpressionStatement;
 
 type Operator = TSESTree.UnaryExpression | TSESTree.BinaryExpression | TSESTree.LogicalExpression;
 type Made = { readonly sourceCode: Pick<SourceCode, 'getText'> } & Required<TermOptions>;
@@ -108,36 +97,6 @@ export function isTermPart(node: TSESTree.Node): boolean {
   return isTransparent(node) || compositeOf(node) !== undefined;
 }
 
-function fieldsOf(node: Composite): readonly unknown[] {
-  switch (node.type) {
-    case AST_NODE_TYPES.UnaryExpression:
-    case AST_NODE_TYPES.ReturnStatement:
-    case AST_NODE_TYPES.ThrowStatement: {
-      return [node.argument];
-    }
-    case AST_NODE_TYPES.BinaryExpression:
-    case AST_NODE_TYPES.LogicalExpression: {
-      return [node.left, node.right];
-    }
-    case AST_NODE_TYPES.ConditionalExpression:
-    case AST_NODE_TYPES.IfStatement: {
-      return [node.test, node.consequent, node.alternate];
-    }
-    case AST_NODE_TYPES.MemberExpression: {
-      return node.computed ? [node.object, node.property] : [node.object];
-    }
-    case AST_NODE_TYPES.CallExpression: {
-      return [node.callee, ...node.arguments];
-    }
-    case AST_NODE_TYPES.BlockStatement: {
-      return node.body;
-    }
-    case AST_NODE_TYPES.ExpressionStatement: {
-      return [node.expression];
-    }
-  }
-}
-
 function parts(node: TSESTree.Node): TSESTree.Node[] {
   if (isTransparent(node)) {
     return [node.expression];
@@ -166,6 +125,11 @@ function asBlock(statement: Term): Term {
     : withRange(term('block', undefined, [statement]), statement.range);
 }
 
+function jumpTerm(node: TSESTree.BreakStatement | TSESTree.ContinueStatement): Term {
+  const kind = node.type === AST_NODE_TYPES.BreakStatement ? 'break' : 'continue';
+  return term(kind, node.label?.name);
+}
+
 function leaf(node: TSESTree.Node, sourceCode: Pick<SourceCode, 'getText'>): Term {
   if (!isModeled(node)) {
     return opaque(node, sourceCode.getText(node));
@@ -182,11 +146,11 @@ function leaf(node: TSESTree.Node, sourceCode: Pick<SourceCode, 'getText'>): Ter
   if (node.type === AST_NODE_TYPES.ThisExpression) {
     return term('this');
   }
-  if (node.type === AST_NODE_TYPES.BreakStatement) {
-    return term('break', node.label?.name);
-  }
-  if (node.type === AST_NODE_TYPES.ContinueStatement) {
-    return term('continue', node.label?.name);
+  if (
+    node.type === AST_NODE_TYPES.BreakStatement ||
+    node.type === AST_NODE_TYPES.ContinueStatement
+  ) {
+    return jumpTerm(node);
   }
   return opaque(node, sourceCode.getText(node));
 }
@@ -212,10 +176,18 @@ function isOperator(node: Composite): node is Operator {
   );
 }
 
-function composite(node: Composite, children: Term[]): Term {
-  if (isOperator(node)) {
-    return term(OPERATORS[node.type], node.operator, children);
+function memberTerm(node: TSESTree.MemberExpression, children: Term[]): Term {
+  if (node.computed) {
+    return term('index', undefined, children);
   }
+  const name =
+    node.property.type === AST_NODE_TYPES.PrivateIdentifier
+      ? `#${node.property.name}`
+      : node.property.name;
+  return term('member', name, children);
+}
+
+function statementTerm(node: StatementComposite, children: Term[]): Term {
   switch (node.type) {
     case AST_NODE_TYPES.ReturnStatement: {
       return term('return', undefined, children);
@@ -225,22 +197,6 @@ function composite(node: Composite, children: Term[]): Term {
     }
     case AST_NODE_TYPES.ExpressionStatement: {
       return term('expression', undefined, children);
-    }
-    case AST_NODE_TYPES.ConditionalExpression: {
-      return term('conditional', undefined, children);
-    }
-    case AST_NODE_TYPES.MemberExpression: {
-      if (node.computed) {
-        return term('index', undefined, children);
-      }
-      const name =
-        node.property.type === AST_NODE_TYPES.PrivateIdentifier
-          ? `#${node.property.name}`
-          : node.property.name;
-      return term('member', name, children);
-    }
-    case AST_NODE_TYPES.CallExpression: {
-      return term('call', undefined, children);
     }
     case AST_NODE_TYPES.IfStatement: {
       return term(
@@ -255,10 +211,30 @@ function composite(node: Composite, children: Term[]): Term {
   }
 }
 
+function composite(node: Composite, children: Term[]): Term {
+  if (isOperator(node)) {
+    return term(OPERATORS[node.type], node.operator, children);
+  }
+  switch (node.type) {
+    case AST_NODE_TYPES.ConditionalExpression: {
+      return term('conditional', undefined, children);
+    }
+    case AST_NODE_TYPES.MemberExpression: {
+      return memberTerm(node, children);
+    }
+    case AST_NODE_TYPES.CallExpression: {
+      return term('call', undefined, children);
+    }
+    default: {
+      return statementTerm(node, children);
+    }
+  }
+}
+
 function made(node: TSESTree.Node, children: Term[], options: Made): Term {
   const { sourceCode, isBoolean, isInteger } = options;
   if (isTransparent(node)) {
-    return children[0] ?? opaque(node, sourceCode.getText(node));
+    return lastOf(children, term(OPAQUE));
   }
   const modeled = compositeOf(node);
   const shape = modeled === undefined ? leaf(node, sourceCode) : composite(modeled, children);

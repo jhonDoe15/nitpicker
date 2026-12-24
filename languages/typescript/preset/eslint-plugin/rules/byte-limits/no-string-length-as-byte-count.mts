@@ -17,15 +17,21 @@ function comparesLengthToBytes(context: Context, node: TSESTree.BinaryExpression
   );
 }
 
+function comparesTextLength(context: Context, test: TSESTree.Expression | null): boolean {
+  return (
+    test?.type === AST_NODE_TYPES.BinaryExpression &&
+    COMPARISONS.has(test.operator) &&
+    (hasTextLength(context, test.left) || hasTextLength(context, test.right))
+  );
+}
+
 function stepsByBytes(context: Context, node: TSESTree.ForStatement): boolean {
   const { test, update } = node;
   return (
     update?.type === AST_NODE_TYPES.AssignmentExpression &&
     update.operator === '+=' &&
     hasByteName(update.right) &&
-    test?.type === AST_NODE_TYPES.BinaryExpression &&
-    COMPARISONS.has(test.operator) &&
-    (hasTextLength(context, test.left) || hasTextLength(context, test.right))
+    comparesTextLength(context, test)
   );
 }
 

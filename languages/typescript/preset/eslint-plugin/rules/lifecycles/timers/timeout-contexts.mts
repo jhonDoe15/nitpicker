@@ -10,8 +10,12 @@ import {
   reactComponent,
 } from '../shared/scopes.mts';
 
-const EFFECT_HOOKS = new Set<string>(['useEffect', 'useLayoutEffect', 'useInsertionEffect']);
-const STATE_HOOKS = new Set<string>(['useState', 'useReducer']);
+const EFFECT_HOOKS = new Set<string | undefined>([
+  'useEffect',
+  'useLayoutEffect',
+  'useInsertionEffect',
+]);
+const STATE_HOOKS = new Set<string | undefined>(['useState', 'useReducer']);
 const UNMOUNT_NAMES = new Set<string>([
   'disconnectedCallback',
   'ngOnDestroy',
@@ -19,7 +23,7 @@ const UNMOUNT_NAMES = new Set<string>([
 ]);
 const GLOBAL_OWNERS = new Set<string>(['window', 'globalThis', 'global', 'self']);
 const LIVENESS = /^_?(is)?(mounted|unmounted|disposed|destroyed|closed|alive)$/iu;
-const ABORTERS = new Set<string>(['abort', 'destroy', 'close', 'kill']);
+const ABORTERS = new Set<string | undefined>(['abort', 'destroy', 'close', 'kill']);
 
 export function discardedTimeout(call: TSESTree.CallExpression): TSESTree.Node | undefined {
   const { callee, parent } = call;
@@ -66,8 +70,8 @@ function timerAborts(callback: TSESTree.Node, rejectName: string): boolean {
     callsIn(callback).some((call) => {
       const name = calleeProperty(call);
       return call.callee.type === AST_NODE_TYPES.Identifier
-        ? name === rejectName || ABORTERS.has(name ?? '')
-        : ABORTERS.has(name ?? '');
+        ? name === rejectName || ABORTERS.has(name)
+        : ABORTERS.has(name);
     })
   );
 }
@@ -87,7 +91,7 @@ export function inEffectCallback(call: TSESTree.Node, boundary: FunctionNode): b
     if (ancestor === boundary) {
       return false;
     }
-    if (isFunctionNode(ancestor) && EFFECT_HOOKS.has(hookCallbackOf(ancestor) ?? '')) {
+    if (isFunctionNode(ancestor) && EFFECT_HOOKS.has(hookCallbackOf(ancestor))) {
       return true;
     }
   }
@@ -99,7 +103,7 @@ function setterOf(node: TSESTree.Node): string | undefined {
     node.type !== AST_NODE_TYPES.VariableDeclarator ||
     node.id.type !== AST_NODE_TYPES.ArrayPattern ||
     node.init?.type !== AST_NODE_TYPES.CallExpression ||
-    !STATE_HOOKS.has(calleeProperty(node.init) ?? '')
+    !STATE_HOOKS.has(calleeProperty(node.init))
   ) {
     return undefined;
   }

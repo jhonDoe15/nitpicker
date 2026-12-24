@@ -82,6 +82,10 @@ tester.run('no-uncleared-timeout', rule, {
     ),
     ok(ts, 'class A { dispose() {} onTick() { setTimeout(() => { log(1); }, 1); } }'),
     ok(ts, 'class A { dispose() {} onTick() { this.t = setTimeout(() => this.tick(), 1); } }'),
+    ok(
+      ts,
+      'function run() { return new Promise((...settlers) => { setTimeout(() => abort(), 1); settlers[0](1); }); }',
+    ),
   ],
   invalid: [
     bad(
@@ -132,6 +136,19 @@ tester.run('no-uncleared-timeout', rule, {
     bad(
       ts,
       'class A { ngOnDestroy() {} run(xs: X[]) { for (const x of xs) { setTimeout(() => this.use(x), 1); } } }',
+      'owner',
+    ),
+    bad(ts, timer('setTimeout(reject, 5000);'), 'promise'),
+    bad(
+      tsx,
+      copy(
+        'const [only] = useState(1); const onCopy = () => { setTimeout(() => setCopied(false), 2000); };',
+      ),
+      'component',
+    ),
+    bad(
+      ts,
+      'class A { retries = 1; dispose() {} onTick() { setTimeout(() => this.tick(), 1); } }',
       'owner',
     ),
   ],

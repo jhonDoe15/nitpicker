@@ -13,17 +13,14 @@ function commonAncestor(left: TSESTree.Node, right: TSESTree.Node): TSESTree.Nod
   return ancestorsOf(right).find((ancestor) => outer.has(ancestor));
 }
 
-function branchesOf(node: TSESTree.Node): (TSESTree.Node | undefined)[] {
+function branchesOf(node: TSESTree.Node): (TSESTree.Node | null)[] {
   if (
     node.type === AST_NODE_TYPES.IfStatement ||
     node.type === AST_NODE_TYPES.ConditionalExpression
   ) {
-    return [node.consequent, node.alternate ?? undefined];
+    return [node.consequent, node.alternate];
   }
-  if (node.type === AST_NODE_TYPES.SwitchStatement) {
-    return node.cases;
-  }
-  return node.type === AST_NODE_TYPES.TryStatement ? [node.block, node.handler ?? undefined] : [];
+  return node.type === AST_NODE_TYPES.SwitchStatement ? node.cases : [];
 }
 
 function exitsBefore(earlier: TSESTree.Node, later: Ranged): boolean {
@@ -31,22 +28,22 @@ function exitsBefore(earlier: TSESTree.Node, later: Ranged): boolean {
     (node) =>
       node.type === AST_NODE_TYPES.IfStatement &&
       node.range[1] <= later.range[0] &&
-      [node.consequent, node.alternate ?? undefined].some(
-        (branch) => branch !== undefined && contains(branch, earlier) && endsInExit(branch),
+      [node.consequent, node.alternate].some(
+        (branch) => branch !== null && contains(branch, earlier) && endsInExit(branch),
       ),
   );
 }
 
 export function inExclusiveBranches(left: TSESTree.Node, right: TSESTree.Node): boolean {
-  const [earlier, later] = left.range[0] <= right.range[0] ? [left, right] : [right, left];
-  if (exitsBefore(earlier, later)) {
+  if (exitsBefore(left, right)) {
     return true;
   }
-  const ancestor = commonAncestor(left, right);
-  if (ancestor === undefined) {
-    return false;
-  }
-  const branches = branchesOf(ancestor).filter((branch) => branch !== undefined);
+  const outer = new Set(ancestorsOf(left));
+  const branches = ancestorsOf(right)
+    .filter((ancestor) => outer.has(ancestor))
+    .slice(0, 1)
+    .flatMap(branchesOf)
+    .filter((branch) => branch !== null);
   const leftBranch = branches.find((branch) => contains(branch, left));
   const rightBranch = branches.find((branch) => contains(branch, right));
   return leftBranch !== undefined && rightBranch !== undefined && leftBranch !== rightBranch;

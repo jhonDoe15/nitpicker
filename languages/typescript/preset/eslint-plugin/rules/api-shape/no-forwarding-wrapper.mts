@@ -78,16 +78,18 @@ function isModuleLevel(statement: Candidate['statement']): boolean {
   return owner.parent.type === AST_NODE_TYPES.Program;
 }
 
-function exportedNameOf(statement: Candidate['statement'], name: string): string | undefined {
+function exportedNameOf(
+  statement: Candidate['statement'],
+  name: string,
+  program: TSESTree.Program,
+): string | undefined {
   if (statement.parent.type === AST_NODE_TYPES.ExportNamedDeclaration) {
     return name;
   }
   if (statement.parent.type === AST_NODE_TYPES.ExportDefaultDeclaration) {
     return 'default';
   }
-  return statement.parent.type === AST_NODE_TYPES.Program
-    ? statement.parent.body.flatMap((node) => exportsOf(node, name)).at(0)
-    : undefined;
+  return program.body.flatMap((node) => exportsOf(node, name)).at(0);
 }
 
 function exportsOf(node: TSESTree.Node, name: string): string[] {
@@ -106,10 +108,11 @@ function exportsOf(node: TSESTree.Node, name: string): string[] {
     );
 }
 
-function isImportableCallee(
+function hasImportableCallee(
   sourceCode: SourceCode,
-  callee: TSESTree.Node,
-): callee is TSESTree.Identifier {
+  call: TSESTree.CallExpression,
+): call is TSESTree.CallExpression & { readonly callee: TSESTree.Identifier } {
+  const { callee } = call;
   if (callee.type !== AST_NODE_TYPES.Identifier) {
     return false;
   }
@@ -132,20 +135,32 @@ type WrapperScope = {
   readonly typed: Services;
 };
 
+function isWrapperShape({ name, fn, statement }: Candidate): boolean {
+  return !isComponentName(name) && isPlainFunction(fn) && isModuleLevel(statement);
+}
+
+function plainImportedCall(
+  sourceCode: SourceCode,
+  { fn, name }: Candidate,
+): (TSESTree.CallExpression & { readonly callee: TSESTree.Identifier }) | undefined {
+  const call = forwardedCall(fn);
+  return call?.type === AST_NODE_TYPES.CallExpression &&
+    !call.optional &&
+    isAbsent(call.typeArguments) &&
+    hasImportableCallee(sourceCode, call) &&
+    call.callee.name !== name
+    ? call
+    : undefined;
+}
+
 function forwardedTarget(
   { sourceCode, typed }: WrapperScope,
-  { fn, name, statement }: Candidate,
+  candidate: Candidate,
 ): TSESTree.Identifier | undefined {
-  const call = forwardedCall(fn);
+  const { fn } = candidate;
+  const call = isWrapperShape(candidate) ? plainImportedCall(sourceCode, candidate) : undefined;
   if (
-    isComponentName(name) ||
-    !isPlainFunction(fn) ||
-    !isModuleLevel(statement) ||
-    call?.type !== AST_NODE_TYPES.CallExpression ||
-    call.optional ||
-    !isAbsent(call.typeArguments) ||
-    !isImportableCallee(sourceCode, call.callee) ||
-    call.callee.name === name ||
+    call === undefined ||
     !forwardsOwnParameters(fn, call) ||
     hasOverloads(sourceCode, fn) ||
     (fn.async && !isAsyncCallee(typed, call.callee)) ||
@@ -162,7 +177,7 @@ function checkWrapper(scope: WrapperScope, candidate: Candidate): void {
   if (target === undefined) {
     return;
   }
-  const exported = exportedNameOf(statement, name);
+  const exported = exportedNameOf(statement, name, scope.sourceCode.ast);
   scope.context.report({
     node: reportNode,
     messageId: exported === undefined ? 'forwardingWrapperLocal' : 'forwardingWrapper',

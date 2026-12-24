@@ -10,7 +10,7 @@ const LOOPS = new Set<string>([
   AST_NODE_TYPES.WhileStatement,
   AST_NODE_TYPES.DoWhileStatement,
 ]);
-const ITERATORS = new Set<string>([
+const ITERATORS = new Set<string | undefined>([
   'forEach',
   'map',
   'flatMap',
@@ -61,7 +61,7 @@ export function insideLoop(node: TSESTree.Node, boundary: TSESTree.Node): boolea
       isFunctionNode(ancestor) &&
       ancestor.parent.type === AST_NODE_TYPES.CallExpression &&
       ancestor.parent.callee.type === AST_NODE_TYPES.MemberExpression &&
-      ITERATORS.has(nameOf(ancestor.parent.callee.property) ?? '')
+      ITERATORS.has(nameOf(ancestor.parent.callee.property))
     ) {
       return true;
     }
@@ -83,8 +83,8 @@ export function calleeProperty(call: TSESTree.CallExpression): string | undefine
   return callee.type === AST_NODE_TYPES.Identifier ? callee.name : undefined;
 }
 
-function isHookName(name: string | undefined): boolean {
-  return name !== undefined && HOOK_NAME.test(name);
+export function matches(pattern: RegExp, name: string | undefined): boolean {
+  return name !== undefined && pattern.test(name);
 }
 
 function isComponentOrHook(fn: FunctionNode): boolean {
@@ -92,7 +92,7 @@ function isComponentOrHook(fn: FunctionNode): boolean {
   if (name === undefined || isMethodFunction(fn)) {
     return false;
   }
-  if (isHookName(name)) {
+  if (matches(HOOK_NAME, name)) {
     return true;
   }
   return (
@@ -101,7 +101,7 @@ function isComponentOrHook(fn: FunctionNode): boolean {
       (node) =>
         node.type === AST_NODE_TYPES.JSXElement ||
         node.type === AST_NODE_TYPES.JSXFragment ||
-        (node.type === AST_NODE_TYPES.CallExpression && isHookName(calleeProperty(node))),
+        (node.type === AST_NODE_TYPES.CallExpression && matches(HOOK_NAME, calleeProperty(node))),
     )
   );
 }

@@ -31,6 +31,13 @@ tester.run('no-eager-relation', noEagerRelation, {
     `${sequelize}Order.init({}, { sequelize, defaultScope: { include: undefined } });`,
     `${scoped}@DefaultScope(() => { const nested = () => ({ include: [A] }); return { where: {} }; })\n@Table class Order {}`,
     'const config = { defaultScope: { include: [Customer] } };',
+    `${typeorm}class Order { @ManyToOne(() => Customer, { eager: unknownFlag }) customer: Customer; }`,
+    `${typeorm}new EntitySchema({ name: 'order', relations: { customer: { type: 5, eager: true } } });`,
+    `${typeorm}new EntitySchema({ name: 'order', relations: { customer: { type: kindOf(), eager: true } } });`,
+    `${typeorm}new EntitySchema({ name: 'order', relations: { customer: { eager: true } } });`,
+    `${mikro}const Order = defineEntity({ name: 'Order', properties: (p) => ({ total: p.integer().eager() }) });`,
+    `${mikro}const Order = defineEntity({ name: 'Order', properties: (p) => ({ total: p[pick()]().eager() }) });`,
+    `${scoped}@DefaultScope(() => { if (archived) { return; } return { where: {} }; })\n@Table class Order {}`,
     `${typeorm}new EntitySchema({ name: 'order', relations: { customer: { type: 'many-to-one', target: 'customer' } } });`,
   ],
   invalid: [
@@ -119,6 +126,18 @@ tester.run('no-eager-relation', noEagerRelation, {
       'mikroOrmEager',
     ),
     flagged(
+      "import EntitySchema from 'typeorm';\nnew EntitySchema({ name: 'order', relations: { customer: { type: 'many-to-one', eager: true } } });",
+      'typeormEager',
+    ),
+    flagged(
+      `${typeorm}class Order { @ManyToOne(() => Customer, { [dynamic]: 1, eager: true }) customer: Customer; }`,
+      'typeormEager',
+    ),
+    flagged(
+      `let cached;\n${sequelize}Order.init({}, { sequelize, defaultScope: { include: [Customer] } });`,
+      'sequelizeDefaultScope',
+    ),
+    flagged(
       `${sequelize}Order.init({}, { sequelize, defaultScope: { include: [Customer] } });`,
       'sequelizeDefaultScope',
     ),
@@ -157,8 +176,14 @@ tester.run('no-many-to-many-cascade-remove', noManyToManyCascadeRemove, {
     `${mikro}const Post = defineEntity({ name: 'Post', properties: (p) => ({ tags: p.manyToMany(() => Tag).cascade(Cascade.PERSIST) }) });`,
     `${typeorm}new EntitySchema({ name: 'post', relations: { tags: { type: 'many-to-many', target: 'tag', cascade: ['insert'] } } });`,
     'function ManyToMany(options) { return options; }\nclass Post { @ManyToMany({ cascade: true }) tags; }',
+    `${mikro}class Post { @ManyToMany({ entity: () => Tag, cascade: removing() }) tags; }`,
+    `${mikro}class Post { @ManyToMany({ entity: () => Tag, cascade: [Other.REMOVE] }) tags; }`,
   ],
   invalid: [
+    flagged(
+      `${typeorm}class Post { @ManyToMany(() => Tag, { cascade: [, 'remove'] }) tags: Tag[]; }`,
+      'typeormCascade',
+    ),
     flagged(
       `${typeorm}class Post { @ManyToMany(() => Tag, { cascade: ['remove'] as const }) tags: Tag[]; }`,
       'typeormCascade',

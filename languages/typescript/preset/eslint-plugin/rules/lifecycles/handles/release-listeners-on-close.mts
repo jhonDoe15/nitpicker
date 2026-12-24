@@ -19,43 +19,44 @@ import {
   timerHandle,
 } from './handle-releases.mts';
 
-const REGISTER_METHODS = new Set<string>(['on', 'addListener', 'addEventListener']);
+const REGISTER_METHODS = new Set<string | undefined>(['on', 'addListener', 'addEventListener']);
 const TIMERS = new Set<string>(['setTimeout', 'setInterval']);
 type Context = Readonly<TSESLint.RuleContext<'listener' | 'timer', CompositionRootOptions>>;
 
 function closerName(owner: { readonly closers: readonly FunctionNode[] }): string | undefined {
   const [first] = owner.closers;
-  return first === undefined ? undefined : functionName(first);
+  return first && functionName(first);
 }
 
 const EXCEPTION = ' An exception fits only when the emitter or timer dies with this scope.';
 
+function registeringCallee(call: TSESTree.CallExpression): TSESTree.MemberExpression | undefined {
+  const { callee } = call;
+  return callee.type === AST_NODE_TYPES.MemberExpression &&
+    !callee.computed &&
+    REGISTER_METHODS.has(nameOf(callee.property)) &&
+    call.arguments.length >= 2 &&
+    !isOneShot(call)
+    ? callee
+    : undefined;
+}
+
 function reportListener(context: Context, call: TSESTree.CallExpression): void {
   const { sourceCode } = context;
-  const { callee } = call;
-  const registers =
-    callee.type === AST_NODE_TYPES.MemberExpression &&
-    !callee.computed &&
-    REGISTER_METHODS.has(nameOf(callee.property) ?? '') &&
-    call.arguments.length >= 2 &&
-    !isOneShot(call);
-  const owner = registers ? closeScope(sourceCode, callee.object) : undefined;
-  const receiver = registers ? normalized(sourceCode, callee.object) : '';
-  if (
-    !registers ||
-    owner === undefined ||
-    runsOnce(call, owner) ||
-    releasesListener(sourceCode, owner.container, receiver)
-  ) {
+  const callee = registeringCallee(call);
+  const owner = callee && closeScope(sourceCode, callee.object);
+  if (callee === undefined || owner === undefined || runsOnce(call, owner)) {
     return;
   }
-  const [first] = call.arguments;
-  const event = first === undefined ? '' : sourceCode.getText(first);
+  const receiver = normalized(sourceCode, callee.object);
+  if (releasesListener(sourceCode, owner.container, receiver)) {
+    return;
+  }
   context.report({
     node: call,
     messageId: 'listener',
     data: {
-      target: `${receiver}.${String(nameOf(callee.property))}(${event})`,
+      target: `${receiver}.${String(nameOf(callee.property))}(${sourceCode.getText(call.arguments[0])})`,
       closer: closerName(owner),
     },
   });
@@ -75,19 +76,24 @@ function timerOwner(
   return timer === 'setInterval' ? containerWithClosers(call) : undefined;
 }
 
+function startedTimer(call: TSESTree.CallExpression): string | undefined {
+  const name = call.callee.type === AST_NODE_TYPES.Identifier ? call.callee.name : undefined;
+  return name !== undefined && TIMERS.has(name) && !insidePromiseExecutor(call) ? name : undefined;
+}
+
 function reportTimer(context: Context, call: TSESTree.CallExpression): void {
   const { sourceCode } = context;
-  const timer = call.callee.type === AST_NODE_TYPES.Identifier ? call.callee.name : undefined;
-  if (timer === undefined || !TIMERS.has(timer) || insidePromiseExecutor(call)) {
+  const timer = startedTimer(call);
+  if (timer === undefined) {
     return;
   }
   const handle = timerHandle(call);
   const owner = timerOwner({ sourceCode, call }, handle, timer);
-  if (owner === undefined) {
-    return;
-  }
-  const handleText = handle === undefined ? undefined : normalized(sourceCode, handle);
-  if (handleText !== undefined && clearsHandle(sourceCode, owner.container, handleText)) {
+  const cleared =
+    owner !== undefined &&
+    handle !== undefined &&
+    clearsHandle(sourceCode, owner.container, normalized(sourceCode, handle));
+  if (owner === undefined || cleared) {
     return;
   }
   context.report({
