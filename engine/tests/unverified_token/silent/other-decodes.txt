@@ -1,0 +1,97 @@
+=== the decode of jwt-simple checks the signature
+--- src/middlewares/auth.ts
+import jwt from 'jwt-simple';
+export const auth = (req, res, next) => {
+  try {
+    req.user = jwt.decode(req.headers.authorization.split(' ')[1], process.env.TOKEN_SECRET!).user;
+    return next();
+  } catch {
+    return res.status(401).json({ message: 'Sign in first' });
+  }
+};
+--- src/server.ts
+import express from 'express';
+import { auth } from './middlewares/auth';
+import { prisma } from './db';
+const app = express();
+app.get('/notes', auth, async (req, res) => res.json(await prisma.note.findMany({ where: { ownerId: req.user.id } })));
+=== the decode of next-auth decrypts with the secret
+--- app/api/notes/route.ts
+import { decode } from 'next-auth/jwt';
+import { cookies } from 'next/headers';
+import { prisma } from '@/lib/db';
+export async function GET() {
+  const token = (await cookies()).get('next-auth.session-token')?.value;
+  const session = await decode({ token, secret: process.env.NEXTAUTH_SECRET! });
+  if (!session) return new Response(null, { status: 401 });
+  return Response.json(await prisma.note.findMany({ where: { ownerId: session.sub } }));
+}
+=== a function called decodeToken that verifies
+--- src/lib/token.ts
+import jwt from 'jsonwebtoken';
+export const decodeToken = (token: string) => jwt.verify(token, process.env.JWT_SECRET!) as { sub: string };
+--- src/server.ts
+import express from 'express';
+import { decodeToken } from './lib/token';
+import { prisma } from './db';
+const app = express();
+app.get('/notes', async (req, res) => {
+  const { sub } = decodeToken(req.cookies.token);
+  res.json(await prisma.note.findMany({ where: { ownerId: sub } }));
+});
+=== a class of the project called JwtService whose decode verifies
+--- src/jwt.service.ts
+import { Injectable } from '@nestjs/common';
+import { jwtVerify } from 'jose';
+@Injectable()
+export class JwtService {
+  async decode(token: string) {
+    const { payload } = await jwtVerify(token, new TextEncoder().encode(process.env.JWT_SECRET));
+    return payload;
+  }
+}
+--- src/notes.controller.ts
+import { Controller, Get, Headers } from '@nestjs/common';
+import { prisma } from './db';
+import { JwtService } from './jwt.service';
+@Controller('notes')
+export class NotesController {
+  constructor(private readonly jwtService: JwtService) {}
+  @Get()
+  async list(@Headers('authorization') header: string) {
+    const { sub } = await this.jwtService.decode(header.slice(7));
+    return prisma.note.findMany({ where: { ownerId: sub } });
+  }
+}
+=== a page cursor is decoded, which is no token
+--- src/server.ts
+import express from 'express';
+import { decode } from 'js-base64';
+import { prisma } from './db';
+const app = express();
+app.get('/notes', async (req, res) => {
+  const { id } = JSON.parse(decode(req.query.cursor as string));
+  const { after } = JSON.parse(Buffer.from(req.query.page as string, 'base64').toString());
+  res.json(await prisma.note.findMany({ where: { id: { gt: id }, createdAt: { gt: after } } }));
+});
+=== bytes and messages of other formats
+--- src/worker.ts
+import express from 'express';
+import { Order } from './generated/order';
+import { prisma } from './db';
+const app = express();
+app.post('/orders', express.raw(), async (req, res) => {
+  const order = Order.decode(req.body);
+  const note = JSON.parse(new TextDecoder().decode(order.note));
+  await prisma.order.create({ data: { userId: order.userId, note: note.text } });
+  res.sendStatus(201);
+});
+=== the parts of a name with dots are no token
+--- src/server.ts
+import express from 'express';
+import { prisma } from './db';
+const app = express();
+app.get('/files/:name', async (req, res) => {
+  const kind = req.params.name.split('.')[1];
+  res.json(await prisma.file.findMany({ where: { kind, settings: JSON.parse(req.query.settings as string) } }));
+});

@@ -1,0 +1,173 @@
+=== the token itself is found in the database first
+--- src/token.service.ts
+import { Controller, Get, Headers, Injectable } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { prisma } from './db';
+@Injectable()
+export class TokenService {
+  constructor(private readonly jwtService: JwtService) {}
+  async userOf(token: string) {
+    const known = await prisma.token.findFirst({ where: { token } });
+    if (!known) return null;
+    const { userId } = this.jwtService.decode(known.token) as { userId: string };
+    return prisma.user.findUnique({ where: { id: userId } });
+  }
+}
+@Controller('me')
+export class MeController {
+  constructor(private readonly tokens: TokenService) {}
+  @Get()
+  me(@Headers('authorization') header: string) {
+    return this.tokens.userOf(header.slice(7));
+  }
+}
+=== a refresh token is compared with the one that is stored for its user
+--- src/auth.controller.ts
+import { Body, Controller, ForbiddenException, Post } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { prisma } from './db';
+@Controller('auth')
+export class AuthController {
+  constructor(private readonly jwtService: JwtService) {}
+  @Post('refresh-token')
+  async refresh(@Body() body: { refreshToken: string }) {
+    const decoded = this.jwtService.decode(body.refreshToken) as { email: string };
+    if (!decoded) throw new ForbiddenException('Incorrect token');
+    const user = await prisma.user.findUnique({ where: { email: decoded.email } });
+    if (!user || user.refreshToken !== body.refreshToken) throw new ForbiddenException('Incorrect token');
+    return { accessToken: this.jwtService.sign({ email: user.email }) };
+  }
+}
+=== the stored token is a hash
+--- src/server.ts
+import bcrypt from 'bcryptjs';
+import express from 'express';
+import jwt from 'jsonwebtoken';
+import { prisma } from './db';
+const app = express();
+app.post('/refresh', async (req, res) => {
+  const token = req.cookies.refresh;
+  const { sub } = jwt.decode(token) as { sub: string };
+  const user = await prisma.user.findUnique({ where: { id: sub } });
+  if (!user || !(await bcrypt.compare(token, user.refreshHash))) return res.sendStatus(401);
+  return res.json({ accessToken: jwt.sign({ sub }, process.env.JWT_SECRET!) });
+});
+=== the query asks for the user and the token together
+--- src/server.ts
+import express from 'express';
+import jwt from 'jsonwebtoken';
+import { prisma } from './db';
+const app = express();
+app.post('/refresh', async (req, res) => {
+  const { refreshToken } = req.body;
+  const { sub } = jwt.decode(refreshToken) as { sub: string };
+  const session = await prisma.session.findFirst({ where: { userId: sub, token: refreshToken } });
+  if (!session) return res.sendStatus(401);
+  return res.json({ accessToken: jwt.sign({ sub }, process.env.JWT_SECRET!) });
+});
+=== a token that the server has just signed
+--- src/server.ts
+import express from 'express';
+import jwt from 'jsonwebtoken';
+import { check } from './passwords';
+import { prisma } from './db';
+const app = express();
+app.post('/login', async (req, res) => {
+  const user = await check(req.body.email, req.body.password);
+  const token = jwt.sign({ sub: user.id }, process.env.JWT_SECRET!, { expiresIn: '1h' });
+  const { sub, exp } = jwt.decode(token) as { sub: string; exp: number };
+  await prisma.session.create({ data: { userId: sub, endsAt: new Date(exp * 1000) } });
+  res.cookie('token', token).sendStatus(204);
+});
+=== an ID token that came straight from the token endpoint of the provider
+--- app/api/auth/callback/route.ts
+import { decodeJwt } from 'jose';
+import { prisma } from '@/lib/db';
+export async function GET(request: Request) {
+  const code = new URL(request.url).searchParams.get('code')!;
+  const answer = await fetch(`${process.env.ISSUER}/oauth/token`, {
+    method: 'POST',
+    body: new URLSearchParams({ grant_type: 'authorization_code', code, client_id: process.env.CLIENT_ID! }),
+  });
+  const { id_token } = await answer.json();
+  const { sub, email } = decodeJwt(id_token);
+  const user = await prisma.user.upsert({ where: { sub }, update: {}, create: { sub, email: email as string } });
+  return Response.json({ id: user.id });
+}
+=== an ID token that the library of the provider fetched with the code
+--- src/server.ts
+import express from 'express';
+import { OAuth2Client } from 'google-auth-library';
+import jwt from 'jsonwebtoken';
+import { prisma } from './db';
+const app = express();
+const google = new OAuth2Client(process.env.GOOGLE_ID, process.env.GOOGLE_SECRET, 'https://example.com/callback');
+app.get('/callback', async (req, res) => {
+  const { tokens } = await google.getToken(req.query.code as string);
+  const { email } = jwt.decode(tokens.id_token!) as { email: string };
+  res.json(await prisma.user.findUnique({ where: { email } }));
+});
+=== Auth.js: the tokens in its callbacks come from the provider or from its own encrypted cookie
+--- auth.ts
+import { jwtDecode } from 'jwt-decode';
+import NextAuth from 'next-auth';
+import Keycloak from 'next-auth/providers/keycloak';
+export const { handlers, auth } = NextAuth({
+  providers: [Keycloak],
+  callbacks: {
+    jwt({ token, account }) {
+      if (account?.access_token) {
+        token.accessToken = account.access_token;
+        token.roles = jwtDecode<{ roles: string[] }>(account.access_token).roles;
+      }
+      return token;
+    },
+    session({ session, token }) {
+      session.user.id = jwtDecode<{ sub: string }>(token.accessToken as string).sub;
+      return session;
+    },
+  },
+});
+=== Auth.js: a credentials provider signs in at the API and decodes what it answers
+--- auth.ts
+import { jwtDecode } from 'jwt-decode';
+import NextAuth from 'next-auth';
+import Credentials from 'next-auth/providers/credentials';
+export const { handlers, auth } = NextAuth({
+  providers: [
+    Credentials({
+      credentials: { email: {}, password: {} },
+      async authorize(credentials) {
+        const body = JSON.stringify(credentials);
+        const answer = await fetch(`${process.env.API_URL}/login`, { method: 'POST', body });
+        if (!answer.ok) return null;
+        const { accessToken } = await answer.json();
+        const { sub, role } = jwtDecode<{ sub: string; role: string }>(accessToken);
+        return { id: sub, role, accessToken };
+      },
+    }),
+  ],
+});
+=== a token kept in the session of the server is not the caller's to write
+--- src/server.ts
+import express from 'express';
+import session from 'express-session';
+import jwt from 'jsonwebtoken';
+import { prisma } from './db';
+const app = express();
+app.use(session({ secret: process.env.SESSION_SECRET!, resave: false, saveUninitialized: false }));
+app.get('/me', async (req, res) => {
+  const { sub } = jwt.decode(req.session.accessToken) as { sub: string };
+  res.json(await prisma.user.findUnique({ where: { id: sub } }));
+});
+=== a token from an encrypted cookie
+--- app/api/me/route.ts
+import { getIronSession } from 'iron-session';
+import { decodeJwt } from 'jose';
+import { cookies } from 'next/headers';
+import { prisma } from '@/lib/db';
+export async function GET() {
+  const options = { password: process.env.SESSION_SECRET!, cookieName: 'app' };
+  const session = await getIronSession<{ accessToken: string }>(await cookies(), options);
+  return Response.json(await prisma.user.findUnique({ where: { id: decodeJwt(session.accessToken).sub } }));
+}

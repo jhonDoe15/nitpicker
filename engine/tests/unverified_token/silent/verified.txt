@@ -1,0 +1,208 @@
+=== the claims come from the check itself
+--- src/server.ts
+import express from 'express';
+import jwt from 'jsonwebtoken';
+import { prisma } from './db';
+const app = express();
+app.get('/notes', async (req, res) => {
+  const { sub } = jwt.verify(req.headers.authorization.slice(7), process.env.JWT_SECRET!) as { sub: string };
+  res.json(await prisma.note.findMany({ where: { ownerId: sub } }));
+});
+=== the token is verified first and decoded after it
+--- src/auth/auth.guard.ts
+import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+@Injectable()
+export class AuthGuard implements CanActivate {
+  constructor(private readonly jwtService: JwtService) {}
+  canActivate(context: ExecutionContext) {
+    const request = context.switchToHttp().getRequest();
+    const token = request.headers.authorization?.split(' ')[1];
+    try {
+      this.jwtService.verify(token);
+      request['user'] = this.jwtService.decode(token);
+    } catch {
+      throw new UnauthorizedException();
+    }
+    return true;
+  }
+}
+--- src/notes.controller.ts
+import { Controller, Get, UseGuards } from '@nestjs/common';
+import { AuthGuard } from './auth/auth.guard';
+import { prisma } from './db';
+@Controller('notes')
+export class NotesController {
+  @UseGuards(AuthGuard)
+  @Get()
+  list() {
+    return prisma.note.findMany();
+  }
+}
+=== the token is decoded first, and refused before anything is answered
+--- src/server.ts
+import express from 'express';
+import jwt from 'jsonwebtoken';
+import { prisma } from './db';
+const app = express();
+const authenticate = async (req, res, next) => {
+  const token = req.headers.authorization.slice(7);
+  const decoded = jwt.decode(token) as { userId: string };
+  const user = await prisma.user.findUnique({ where: { id: decoded.userId } });
+  if (!user) return res.sendStatus(401);
+  try {
+    jwt.verify(token, process.env.JWT_SECRET!);
+  } catch {
+    return res.sendStatus(401);
+  }
+  req.user = user;
+  return next();
+};
+app.get('/notes', authenticate, async (req, res) => {
+  res.json(await prisma.note.findMany({ where: { ownerId: req.user.id } }));
+});
+=== the issuer is read to find the key that then checks the token
+--- lib/auth.ts
+import { createRemoteJWKSet, decodeJwt, jwtVerify } from 'jose';
+const issuers = new Map([['https://a.example.com', createRemoteJWKSet(new URL('https://a.example.com/jwks'))]]);
+export async function personOf(token: string) {
+  const { iss } = decodeJwt(token);
+  const keys = issuers.get(iss ?? '');
+  if (!keys) return null;
+  const { payload } = await jwtVerify(token, keys, { issuer: iss });
+  return payload.sub ?? null;
+}
+--- app/api/notes/route.ts
+import { prisma } from '@/lib/db';
+import { personOf } from '../../../lib/auth';
+export async function GET(request: Request) {
+  const ownerId = await personOf(request.headers.get('authorization')!.slice(7));
+  if (!ownerId) return new Response(null, { status: 401 });
+  return Response.json(await prisma.note.findMany({ where: { ownerId } }));
+}
+=== a reset token is decoded to find the user whose password is part of the key
+--- app/api/reset/route.ts
+import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
+import { prisma } from '@/lib/db';
+export async function POST(request: Request) {
+  const { token, password } = await request.json();
+  const { id } = jwt.decode(token) as { id: string };
+  const user = await prisma.user.findUniqueOrThrow({ where: { id } });
+  jwt.verify(token, process.env.JWT_SECRET + user.password);
+  await prisma.user.update({ where: { id }, data: { password: await bcrypt.hash(password, 10) } });
+  return Response.json({ ok: true });
+}
+=== the header is read for the key id
+--- src/server.ts
+import express from 'express';
+import jwt from 'jsonwebtoken';
+import { keyOf } from './keys';
+import { prisma } from './db';
+const app = express();
+app.get('/notes', async (req, res) => {
+  const token = req.headers.authorization.slice(7);
+  const whole = jwt.decode(token, { complete: true });
+  const { sub } = jwt.verify(token, await keyOf(whole!.header.kid!), { algorithms: ['RS256'] }) as { sub: string };
+  res.json(await prisma.note.findMany({ where: { ownerId: sub } }));
+});
+=== an expired token was still signed, because the signature is checked before the expiry
+--- src/server.ts
+import express from 'express';
+import jwt from 'jsonwebtoken';
+import { prisma } from './db';
+const app = express();
+app.post('/refresh', async (req, res) => {
+  const { accessToken, refreshToken } = req.body;
+  let claims: { sub: string };
+  try {
+    claims = jwt.verify(accessToken, process.env.JWT_SECRET!) as { sub: string };
+  } catch (error) {
+    if (!(error instanceof jwt.TokenExpiredError)) return res.sendStatus(401);
+    claims = jwt.decode(accessToken) as { sub: string };
+  }
+  const session = await prisma.session.findFirst({ where: { userId: claims.sub, refreshToken } });
+  if (!session) return res.sendStatus(401);
+  return res.json({ accessToken: jwt.sign({ sub: claims.sub }, process.env.JWT_SECRET!) });
+});
+=== the provider is asked whether the token is good
+--- app/api/notes/route.ts
+import { createClient } from '@supabase/supabase-js';
+import { jwtDecode } from 'jwt-decode';
+import { prisma } from '@/lib/db';
+const supabase = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_KEY!);
+export async function GET(request: Request) {
+  const token = request.headers.get('authorization')!.slice(7);
+  const { error } = await supabase.auth.getUser(token);
+  if (error) return new Response(null, { status: 401 });
+  const { org } = jwtDecode<{ org: string }>(token);
+  return Response.json(await prisma.note.findMany({ where: { org } }));
+}
+=== a package made for one provider validates the token
+--- src/server/context.ts
+import { validateToken } from '@kinde/jwt-validator';
+import jwt from 'jsonwebtoken';
+export const createContext = async ({ req }: { req: Request }) => {
+  const token = req.headers.get('authorization')?.split(' ')[1] ?? '';
+  const { valid } = await validateToken({ token, domain: 'https://example.kinde.com' });
+  if (!valid) return { userId: null };
+  return { userId: (jwt.decode(token) as { sub: string }).sub };
+};
+--- src/server/router.ts
+import { initTRPC, TRPCError } from '@trpc/server';
+import type { createContext } from './context';
+import { prisma } from './db';
+const t = initTRPC.context<typeof createContext>().create();
+const signedIn = t.procedure.use(({ ctx, next }) => {
+  if (!ctx.userId) throw new TRPCError({ code: 'UNAUTHORIZED' });
+  return next({ ctx: { userId: ctx.userId } });
+});
+export const appRouter = t.router({
+  orders: signedIn.query(({ ctx }) => prisma.order.findMany({ where: { userId: ctx.userId } })),
+});
+--- src/app/api/trpc/[trpc]/route.ts
+import { fetchRequestHandler } from '@trpc/server/adapters/fetch';
+import { createContext } from '../../../../server/context';
+import { appRouter } from '../../../../server/router';
+const handler = (req: Request) =>
+  fetchRequestHandler({ endpoint: '/api/trpc', req, router: appRouter, createContext: () => createContext({ req }) });
+export { handler as GET, handler as POST };
+=== the user info endpoint of the provider refuses a token it did not issue
+--- src/server.ts
+import express from 'express';
+import { decodeJwt } from 'jose';
+import { prisma } from './db';
+const app = express();
+app.post('/sso', async (req, res) => {
+  const { token } = req.body;
+  const answer = await fetch(`${process.env.ISSUER}/userinfo`, { headers: { Authorization: `Bearer ${token}` } });
+  if (!answer.ok) return res.sendStatus(401);
+  const { email } = decodeJwt(token);
+  return res.json(await prisma.user.findUnique({ where: { email: email as string } }));
+});
+=== an access token is tied to a refresh token that was verified
+--- src/server.ts
+import express from 'express';
+import jwt from 'jsonwebtoken';
+import { prisma } from './db';
+const app = express();
+app.post('/refresh', async (req, res) => {
+  const refresh = jwt.verify(req.cookies.refresh, process.env.REFRESH_SECRET!) as { sub: string };
+  const access = jwt.decode(req.body.accessToken) as { sub: string };
+  if (access.sub !== refresh.sub) return res.sendStatus(401);
+  const user = await prisma.user.findUnique({ where: { id: access.sub } });
+  return res.json({ accessToken: jwt.sign({ sub: user!.id }, process.env.JWT_SECRET!) });
+});
+=== a class of the project checks the signature by hand
+--- src/server.ts
+import { createHmac, timingSafeEqual } from 'node:crypto';
+import express from 'express';
+import { prisma } from './db';
+const app = express();
+app.get('/notes', async (req, res) => {
+  const [head, body, signature] = req.cookies.token.split('.');
+  const expected = createHmac('sha256', process.env.JWT_SECRET!).update(`${head}.${body}`).digest();
+  if (!timingSafeEqual(expected, Buffer.from(signature, 'base64url'))) return res.sendStatus(401);
+  const { sub } = JSON.parse(Buffer.from(body, 'base64url').toString());
+  return res.json(await prisma.note.findMany({ where: { ownerId: sub } }));
+});
