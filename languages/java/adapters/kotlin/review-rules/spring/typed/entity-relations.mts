@@ -1,6 +1,6 @@
 import type { Relation, RelationOf } from '../../../../jpa/fetches/fetch-types.mts';
 import { fieldRelation } from '../../../../jpa/fetches/fetch-paths.mts';
-import { argumentOf, stringValue, typeName } from '../spring-names.mts';
+import { argumentOf, simpleTypeName, stringValue } from '../spring-names.mts';
 import { entriesOf } from '../spring-scopes.mts';
 import { appendAll } from '../../../../../../../shared/lists/items.mjs';
 import type { ClassFact, Member, SourceFile } from './spring-shapes.mts';
@@ -38,7 +38,7 @@ function entityIndex(projectFiles: SourceFile[]): Map<string, [string, EntityEnt
 function memberRelation({ declared, members }: EntityEntry, field: string): MemberRelation {
   const member = members.find(({ name }) => name === field);
   if (member === undefined) {
-    return { supers: declared.supers.map((name) => typeName(name).split('.').at(-1) ?? '') };
+    return { supers: declared.supers.map((name) => simpleTypeName(name)) };
   }
   const annotations = entriesOf(member).map(({ name }) => name);
   return { relation: fieldRelation(member.type ?? member.initializer ?? '', annotations) };

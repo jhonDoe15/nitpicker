@@ -17,6 +17,9 @@ import {
   NAMED_QUERIES,
 } from './data-types.mts';
 import { relations } from '../typed/entity-relations.mts';
+import { simpleName } from '../view/member-types.mts';
+import { lastSegment } from '../../../scan/typed/last-segment.mts';
+import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import type {
   Annotation,
   Argument,
@@ -134,7 +137,7 @@ function fetchStart(
 ): Alias | undefined {
   const chained = CHAINED_FETCH.exec(invocation.receiver ?? '');
   if (chained !== null) {
-    const owner = aliases.get(chained[1] ?? '');
+    const owner = aliases.get(present(chained[1]));
     return owner === undefined ? undefined : { ...owner, chainedField: chained[2] };
   }
   if (invocation.receiver !== undefined && aliases.has(invocation.receiver)) {
@@ -144,11 +147,7 @@ function fetchStart(
   if (type === undefined || !view.is(type, CRITERIA_FETCHES)) {
     return undefined;
   }
-  const entity =
-    typeName(typeArguments(type).at(-1) ?? '')
-      .split('.')
-      .at(-1) ?? '';
-  return { entity, key: invocation.receiver };
+  return { entity: simpleName(typeArguments(type).at(-1)), key: invocation.receiver };
 }
 
 function stepper(relationOf: RelationOf, joined: Joined): Stepper {
@@ -167,10 +166,7 @@ function fromRoot(invocation: InvocationFact): [string, Alias] | undefined {
   const entity = /^([\w$.]+)::class(?:\.java)?$/u.exec(invocation.arguments[0]?.text ?? '')?.[1];
   return entity === undefined || invocation.assignedTo === undefined
     ? undefined
-    : [
-        invocation.assignedTo,
-        { entity: entity.split('.').at(-1) ?? '', key: invocation.assignedTo },
-      ];
+    : [invocation.assignedTo, { entity: lastSegment(entity), key: invocation.assignedTo }];
 }
 
 function fetchEnd(

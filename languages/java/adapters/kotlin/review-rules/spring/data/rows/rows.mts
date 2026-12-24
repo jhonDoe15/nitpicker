@@ -68,9 +68,7 @@ function resultOf(view: SpringView, invocation: InvocationFact): string | undefi
 }
 
 function repositoryEntity(view: SpringView, invocation: InvocationFact): string | undefined {
-  const found = view.projectClass(
-    typeName(view.typeOf(invocation.scope, invocation.receiver) ?? ''),
-  );
+  const found = view.projectClass(typeName(view.typeOf(invocation.scope, invocation.receiver)));
   const written = (found?.declared.genericSupers ?? []).find((text) =>
     simpleName(text).endsWith('Repository'),
   );
