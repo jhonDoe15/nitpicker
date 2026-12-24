@@ -7,7 +7,7 @@ use oxc_ast::ast::{
     VariableDeclarator,
 };
 use oxc_semantic::{NodeId, Semantic, SemanticBuilder, SymbolId};
-use oxc_span::Span;
+use oxc_span::{GetSpan, Span};
 
 const SERVER_MODULES: [&str; 2] = ["server-only", "next/headers"];
 
@@ -15,6 +15,8 @@ pub struct Module<'b> {
     pub parsed: &'b ParsedFile<'b>,
     pub semantic: Semantic<'b>,
     bundler: Bundler,
+    /// Every node, by where it starts.
+    ordered: Vec<(u32, NodeId)>,
 }
 
 pub fn export_name<'b>(name: &'b ModuleExportName) -> Option<&'b str> {
@@ -35,7 +37,19 @@ pub fn literal(expression: &Expression) -> Option<String> {
 impl<'b> Module<'b> {
     pub fn of(parsed: &'b ParsedFile<'b>, bundler: Bundler) -> Module<'b> {
         let built = SemanticBuilder::new().with_build_nodes(true).build(parsed.program);
-        Module { parsed, semantic: built.semantic, bundler }
+        let mut ordered: Vec<(u32, NodeId)> =
+            built.semantic.nodes().iter().map(|node| (node.kind().span().start, node.id())).collect();
+        ordered.sort_by_key(|(start, _)| *start);
+        Module { parsed, semantic: built.semantic, bundler, ordered }
+    }
+
+    /// The nodes of a piece of code.
+    pub fn within(&self, region: Span) -> impl Iterator<Item = (NodeId, AstKind<'b>)> + '_ {
+        let from = self.ordered.partition_point(|(start, _)| *start < region.start);
+        let inside = self.ordered[from..].iter().take_while(move |(start, _)| *start <= region.end);
+        inside
+            .map(|(_, id)| (*id, self.semantic.nodes().kind(*id)))
+            .filter(move |(_, kind)| kind.span().end <= region.end)
     }
 
     pub fn has_directive(&self, wanted: &str) -> bool {
@@ -77,7 +91,8 @@ impl<'b> Module<'b> {
 
     /// What a plain variable is set to where it is declared.
     pub fn initializer(&self, identifier: &IdentifierReference) -> Option<&'b Expression<'b>> {
-        let declarator = self.declarator(self.symbol(identifier)?)?;
+        let symbol = self.symbol(identifier).filter(|symbol| !self.semantic.scoping().symbol_is_mutated(*symbol))?;
+        let declarator = self.declarator(symbol)?;
         let plain = matches!(declarator.id, BindingPattern::BindingIdentifier(_));
         declarator.init.as_ref().filter(|_| plain)
     }

@@ -1,7 +1,7 @@
 //! Code that only runs on the server: the branches of a test such as `typeof window === 'undefined'`.
-use super::module::Module;
+use super::module::{Module, literal};
 use oxc_ast::AstKind;
-use oxc_ast::ast::{Expression, Statement};
+use oxc_ast::ast::{BinaryExpression, ChainElement, Expression, Statement, StaticMemberExpression};
 use oxc_semantic::NodeId;
 use oxc_span::{GetSpan, Span};
 use oxc_syntax::operator::{BinaryOperator, LogicalOperator, UnaryOperator};
@@ -23,7 +23,8 @@ impl Side {
 
 fn named_side(name: &str) -> Option<Side> {
     let plain = name.to_ascii_lowercase().replace('_', "");
-    match plain.trim_start_matches("is").trim_start_matches("on").trim_start_matches("running") {
+    match plain.trim_start_matches("is").trim_start_matches("on").trim_start_matches("in").trim_start_matches("running")
+    {
         "server" | "serverside" | "ssr" | "node" => Some(Side::Server),
         "browser" | "client" | "clientside" | "canusedom" | "hasdom" | "dom" | "hydrated" => Some(Side::Browser),
         _ => None,
@@ -42,11 +43,42 @@ fn is_undefined(expression: &Expression) -> bool {
 fn is_browser_global(expression: &Expression) -> bool {
     match expression.get_inner_expression() {
         Expression::Identifier(identifier) => BROWSER_GLOBALS.contains(&identifier.name.as_str()),
-        Expression::StaticMemberExpression(member) => member.property.name == "window",
+        Expression::StaticMemberExpression(member) => {
+            member.property.name == "window" || is_browser_global(&member.object)
+        }
+        Expression::ChainExpression(chain) => match &chain.expression {
+            ChainElement::StaticMemberExpression(member) => {
+                member.property.name == "window" || is_browser_global(&member.object)
+            }
+            _ => false,
+        },
         Expression::UnaryExpression(unary) => {
             unary.operator == UnaryOperator::Typeof && is_browser_global(&unary.argument)
         }
         _ => false,
+    }
+}
+
+/// What a comparison with the other operand says: a missing global or `false` turns the test round, and a value that
+/// only the server has names it.
+fn compared_side(module: &Module, one: &Expression, other: &Expression, aliases: usize) -> Option<Side> {
+    let value = literal(other);
+    if let Some(value) = value.as_deref().filter(|_| !is_browser_global(one)) {
+        let Expression::StaticMemberExpression(member) = one.get_inner_expression() else { return None };
+        return match member.property.name.as_str() {
+            "NEXT_RUNTIME" => Some(Side::Server),
+            "NODE_ENV" if value == "test" => Some(Side::Server),
+            _ => None,
+        };
+    }
+    if is_browser_global(one) {
+        return if is_undefined(other) { Some(Side::Server) } else { Some(Side::Browser) };
+    }
+    match other.get_inner_expression() {
+        Expression::BooleanLiteral(truth) => {
+            side(module, one, aliases).map(|found| if truth.value { found } else { found.other() })
+        }
+        _ => None,
     }
 }
 
@@ -60,12 +92,15 @@ fn side(module: &Module, test: &Expression, aliases: usize) -> Option<Side> {
             side(module, &unary.argument, aliases).map(Side::other)
         }
         Expression::BinaryExpression(binary) => {
-            let compared = [(&binary.left, &binary.right), (&binary.right, &binary.left)]
-                .into_iter()
-                .find(|(one, other)| is_browser_global(one) && is_undefined(other));
+            let compared = || {
+                compared_side(module, &binary.left, &binary.right, aliases)
+                    .or_else(|| compared_side(module, &binary.right, &binary.left, aliases))
+            };
             match binary.operator {
-                BinaryOperator::Equality | BinaryOperator::StrictEquality => compared.map(|_| Side::Server),
-                BinaryOperator::Inequality | BinaryOperator::StrictInequality => compared.map(|_| Side::Browser),
+                BinaryOperator::Equality | BinaryOperator::StrictEquality => compared(),
+                BinaryOperator::Inequality | BinaryOperator::StrictInequality => {
+                    compared().filter(|_| !is_partial(binary)).map(Side::other)
+                }
                 BinaryOperator::In => match &binary.left {
                     Expression::StringLiteral(name) if name.value.as_str() == Some("window") => Some(Side::Browser),
                     _ => None,
@@ -82,21 +117,57 @@ fn side(module: &Module, test: &Expression, aliases: usize) -> Option<Side> {
         },
         Expression::Identifier(identifier) => {
             let init = (aliases < MAX_ALIASES).then(|| module.initializer(identifier)).flatten();
-            init.and_then(|init| side(module, init, aliases + 1)).or_else(|| named_side(identifier.name.as_str()))
+            let request = matches!(identifier.name.as_str(), "req" | "request").then_some(Side::Server);
+            init.and_then(|init| side(module, init, aliases + 1))
+                .or_else(|| named_side(identifier.name.as_str()))
+                .or(request)
         }
-        Expression::StaticMemberExpression(member) => named_side(member.property.name.as_str()),
+        Expression::StaticMemberExpression(member) => member_side(member),
+        Expression::ChainExpression(chain) => match &chain.expression {
+            ChainElement::StaticMemberExpression(member) => member_side(member),
+            _ => None,
+        },
+        Expression::ConditionalExpression(choice) if is_nothing(&choice.alternate) => {
+            side(module, &choice.test, aliases)
+        }
         _ => None,
     }
+}
+
+fn is_nothing(expression: &Expression) -> bool {
+    is_undefined(expression)
+        || matches!(expression.get_inner_expression(), Expression::NullLiteral(_))
+        || matches!(expression.get_inner_expression(), Expression::BooleanLiteral(truth) if !truth.value)
+}
+
+fn member_side(member: &StaticMemberExpression) -> Option<Side> {
+    match member.property.name.as_str() {
+        "NEXT_RUNTIME" => Some(Side::Server),
+        name => named_side(name),
+    }
+}
+
+/// `NODE_ENV !== 'test'` and `NEXT_RUNTIME !== 'edge'` say nothing about the browser.
+fn is_partial(binary: &BinaryExpression) -> bool {
+    [&binary.left, &binary.right].into_iter().any(|one| {
+        matches!(one.get_inner_expression(), Expression::StaticMemberExpression(member)
+            if matches!(member.property.name.as_str(), "NODE_ENV" | "NEXT_RUNTIME"))
+    })
 }
 
 fn within(outer: Span, inner: Span) -> bool {
     outer.start <= inner.start && inner.end <= outer.end
 }
 
-fn leaves(statement: &Statement) -> bool {
+pub fn leaves(statement: &Statement) -> bool {
     match statement {
         Statement::ReturnStatement(_) | Statement::ThrowStatement(_) => true,
         Statement::BlockStatement(block) => block.body.last().is_some_and(leaves),
+        Statement::IfStatement(branch) => leaves(&branch.consequent) && branch.alternate.as_ref().is_some_and(leaves),
+        Statement::TryStatement(attempt) => {
+            attempt.block.body.last().is_some_and(leaves)
+                && attempt.handler.as_ref().is_none_or(|handler| handler.body.body.last().is_some_and(leaves))
+        }
         _ => false,
     }
 }
@@ -106,7 +177,7 @@ fn left_before(module: &Module, statements: &[Statement], span: Span) -> bool {
     statements.iter().take_while(|statement| statement.span().end <= span.start).any(|statement| match statement {
         Statement::IfStatement(branch) => {
             let browser_leaves = side(module, &branch.test, 0) == Some(Side::Browser)
-                && !is_joined(&branch.test)
+                && !is_joined(module, &branch.test)
                 && leaves(&branch.consequent);
             let server_stays = side(module, &branch.test, 0) == Some(Side::Server)
                 && branch.alternate.as_ref().is_some_and(|other| leaves(other));
@@ -117,14 +188,20 @@ fn left_before(module: &Module, statements: &[Statement], span: Span) -> bool {
 }
 
 /// The test also asks something else, so its opposite says nothing about where the code runs.
-fn is_joined(test: &Expression) -> bool {
-    matches!(test.get_inner_expression(), Expression::LogicalExpression(_))
+fn is_joined(module: &Module, test: &Expression) -> bool {
+    match test.get_inner_expression() {
+        Expression::LogicalExpression(logical) => {
+            let browser = |each: &Expression| side(module, each, 0) == Some(Side::Browser) && !is_joined(module, each);
+            logical.operator != LogicalOperator::And || !browser(&logical.left) || !browser(&logical.right)
+        }
+        _ => false,
+    }
 }
 
 fn only_on_server(module: &Module, above: AstKind, span: Span) -> bool {
     let branches = |test: &Expression, then: Span, otherwise: Option<Span>| match side(module, test, 0) {
         Some(Side::Server) => within(then, span),
-        Some(Side::Browser) => !is_joined(test) && otherwise.is_some_and(|branch| within(branch, span)),
+        Some(Side::Browser) => !is_joined(module, test) && otherwise.is_some_and(|branch| within(branch, span)),
         None => false,
     };
     match above {
@@ -136,7 +213,9 @@ fn only_on_server(module: &Module, above: AstKind, span: Span) -> bool {
         }
         AstKind::LogicalExpression(logical) if within(logical.right.span(), span) => match logical.operator {
             LogicalOperator::And => side(module, &logical.left, 0) == Some(Side::Server),
-            LogicalOperator::Or => side(module, &logical.left, 0) == Some(Side::Browser) && !is_joined(&logical.left),
+            LogicalOperator::Or => {
+                side(module, &logical.left, 0) == Some(Side::Browser) && !is_joined(module, &logical.left)
+            }
             LogicalOperator::Coalesce => false,
         },
         AstKind::FunctionBody(body) => {

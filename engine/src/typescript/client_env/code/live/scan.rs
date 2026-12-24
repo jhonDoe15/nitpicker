@@ -4,6 +4,7 @@ use super::super::module::{Module, literal};
 use super::super::reads::{member_read, pattern_reads, template_read, whole_read};
 use super::{Live, Want};
 use oxc_ast::AstKind;
+use oxc_ast::ast::ArrowFunctionBody;
 use oxc_semantic::NodeId;
 use oxc_span::{GetSpan, Span};
 
@@ -12,18 +13,23 @@ impl<'m, 'b> Live<'m, 'b> {
     /// never asks for.
     pub(super) fn scan(&mut self, region: Span, evaluated: bool) {
         let module = self.module;
-        for node in module.semantic.nodes().iter() {
-            let (id, span) = (node.id(), node.kind().span());
-            if span.start < region.start || span.end > region.end {
+        for (id, kind) in module.within(region) {
+            let read = matches!(
+                kind,
+                AstKind::StaticMemberExpression(_)
+                    | AstKind::ComputedMemberExpression(_)
+                    | AstKind::VariableDeclarator(_)
+                    | AstKind::CallExpression(_)
+                    | AstKind::IdentifierReference(_)
+            );
+            if !read || !self.whole && is_default(module, id, region) {
                 continue;
             }
-            if !self.whole && is_default(module, id, region) {
-                continue;
-            }
-            match node.kind() {
+            match kind {
                 AstKind::StaticMemberExpression(_) | AstKind::ComputedMemberExpression(_) => {
-                    let private =
-                        member_read(module, self.app, id).filter(|_| !(evaluated && self.is_listed(id, region)));
+                    let private = member_read(module, self.app, id).filter(|_| {
+                        !(evaluated && self.is_listed(id, region) || !self.whole && is_returned_entry(module, id))
+                    });
                     let read = private
                         .or_else(|| template_read(module, self.app, id))
                         .or_else(|| whole_read(module, self.app, id));
@@ -59,6 +65,23 @@ impl<'m, 'b> Live<'m, 'b> {
             .take_while(|kind| kind.span().start >= region.start && kind.span().end <= region.end)
             .any(|kind| matches!(kind, AstKind::ObjectExpression(_)))
     }
+}
+
+/// An entry of the settings object that a function returns: the caller may ask for the other entries only.
+fn is_returned_entry(module: &Module, id: NodeId) -> bool {
+    let mut listed = false;
+    for above in module.semantic.nodes().ancestors(id).map(|above| above.kind()) {
+        match above {
+            AstKind::ObjectExpression(_) => listed = true,
+            AstKind::ReturnStatement(_) => return listed,
+            AstKind::ArrowFunctionExpression(arrow) => {
+                return listed && !matches!(arrow.body, ArrowFunctionBody::FunctionBody(_));
+            }
+            AstKind::Function(_) => return false,
+            _ => {}
+        }
+    }
+    false
 }
 
 /// The value a parameter has when the caller gives none. The caller of a shared function can hand in the browser's own.

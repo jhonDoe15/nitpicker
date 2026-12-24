@@ -85,7 +85,7 @@ fn visit(steps: &[&Step], app: &App) -> Option<Visit> {
 
 fn root(file: PathBuf, app: &App) -> Option<Step> {
     let text = crate::engine::source::read_text(&file)?;
-    let page = app.is_page(&file) && !text.contains("use client");
+    let page = app.is_page(&file, text.contains("use client"));
     let whole = match app.bundler {
         Bundler::Next => text.contains("use client"),
         Bundler::Vite => text.contains("import.meta.env"),
@@ -98,12 +98,18 @@ fn message(kind: &Kind, app: &App, through: &str) -> String {
     match (kind, app.bundler) {
         (Kind::Private(name), Bundler::Next) => format!(
             "`{name}` is undefined in the browser: Next.js puts only variables that start with `NEXT_PUBLIC_` into \
-             browser code, and this code runs there{through}. Read it in a Server Component or a route and pass on what \
-             the browser needs. Only if the value may be public, rename the variable to `NEXT_PUBLIC_{name}`."
+             browser code, and this code runs there{through}. Read it on the server, in a Server Component, \
+             `getServerSideProps` or a route, and pass on what the browser needs. Only if the value may be public, rename the variable to `NEXT_PUBLIC_{name}`."
         ),
         (Kind::Private(name), Bundler::Vite) => format!(
             "`{name}` is undefined here: Vite puts only variables that start with `VITE_` into `import.meta.env`. If the \
-             value may be public, rename the variable to `VITE_{name}`; otherwise keep it on the server."
+             value may be public, rename the variable to `VITE_{}`; otherwise keep it on the server.",
+            name.trim_start_matches(names::PUBLIC)
+        ),
+        (Kind::Template(name), _) => format!(
+            "A variable whose name starts with `{name}` is looked up by a computed name, which is undefined in the \
+             browser: Next.js replaces only the text `process.env.NEXT_PUBLIC_...`. This code runs in the browser\
+             {through}. List the variables, each written out."
         ),
         (Kind::Destructured(name), _) => format!(
             "`{name}` is undefined in the browser: Next.js replaces only the text `process.env.{name}`, and \
@@ -127,29 +133,42 @@ fn shown(file: &Path, project: &Path) -> String {
 }
 
 type Findings = BTreeMap<(String, (usize, usize)), String>;
+/// Files that could not be read, and why.
+type Unread = BTreeMap<PathBuf, String>;
+
+/// Reads one file, and names a file that the reading of it needed and could not have.
+fn read(app: &App, project: &Path, file: &Path, steps: &[&Step]) -> (Option<Visit>, Unread) {
+    take_unread();
+    let visited = crate::engine::guard::file(COMMAND, &shown(file, project), || visit(steps, app));
+    let mut unread: Unread =
+        take_unread().into_iter().map(|missing| (PathBuf::from(missing), "cannot read".to_string())).collect();
+    match visited {
+        Ok(Some(visited)) => (Some(visited), unread),
+        Ok(None) => (None, unread.into_iter().chain([(file.to_path_buf(), "cannot parse".to_string())]).collect()),
+        Err(why) => {
+            unread.insert(file.to_path_buf(), why);
+            (None, unread)
+        }
+    }
+}
 
 /// Reads the client modules of one app and, level by level, what they import.
-fn check(app: &App, mut level: Vec<Step>, project: &Path) -> (Findings, Vec<PathBuf>) {
+fn check(app: &App, mut level: Vec<Step>, project: &Path) -> (Findings, Unread) {
     let mut findings = Findings::new();
-    let mut unread = Vec::new();
+    let mut unread = Unread::new();
     let mut seen: HashSet<(PathBuf, Want)> = HashSet::new();
-    for depth in 0..MAX_DEPTH {
+    for _ in 0..MAX_DEPTH {
         level.retain(|step| seen.insert((step.file.clone(), step.want.clone())));
         let mut by_file: BTreeMap<&Path, Vec<&Step>> = BTreeMap::new();
         for step in &level {
             by_file.entry(&step.file).or_default().push(step);
         }
         let by_file: Vec<(&Path, Vec<&Step>)> = by_file.into_iter().collect();
-        let read = |(file, steps): &(&Path, Vec<&Step>)| {
-            crate::engine::guard::file(COMMAND, &shown(file, project), || visit(steps, app))
-        };
-        let visits: Vec<_> = by_file.par_iter().map(read).collect();
+        let visits: Vec<_> = by_file.par_iter().map(|(file, steps)| read(app, project, file, steps)).collect();
         let mut next = Vec::new();
-        for ((file, _), visited) in by_file.iter().zip(visits) {
-            let Ok(Some(visited)) = visited else {
-                unread.extend((depth == 0).then(|| file.to_path_buf()));
-                continue;
-            };
+        for (visited, lost) in visits {
+            unread.extend(lost);
+            let Some(visited) = visited else { continue };
             for (origin, Found { file, place, kind }) in visited.found {
                 let file = PathBuf::from(file);
                 let through = match file == origin {
@@ -201,16 +220,15 @@ pub fn run(args: &[String]) {
     for (app, files) in apps.into_values() {
         let roots = files.into_par_iter().filter_map(|file| root(file, &app)).collect();
         let (found, unread) = check(&app, roots, &project);
-        found.into_iter().for_each(|(at, message)| {
+        for (at, message) in found {
             findings.entry(at).or_insert(message);
-        });
+        }
         hand_backs.extend(
             unread
                 .iter()
-                .map(|file| report::fact_hand_back(&shown(file, &project), Reason::Unparsed, Some("cannot parse"))),
+                .map(|(file, why)| report::fact_hand_back(&shown(file, &project), Reason::Unparsed, Some(why))),
         );
     }
-    take_unread();
     let listed: HashSet<&String> = names.iter().collect();
     let findings: Vec<Value> = findings
         .into_iter()

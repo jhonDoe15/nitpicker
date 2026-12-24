@@ -20,6 +20,7 @@ impl<'m, 'b> Live<'m, 'b> {
                         ExportDefaultDeclarationKind::FunctionDeclaration(function) => {
                             self.function(function.span, &function.params, want);
                         }
+                        ExportDefaultDeclarationKind::ClassDeclaration(class) => self.regions.push((class.span, false)),
                         other => {
                             if let Some(expression) = other.as_expression() {
                                 self.value(expression, want);
@@ -60,6 +61,7 @@ impl<'m, 'b> Live<'m, 'b> {
 
 fn declares(declaration: &Declaration, name: &str) -> bool {
     match declaration {
+        Declaration::ClassDeclaration(class) => class.id.as_ref().is_some_and(|id| id.name == name),
         Declaration::FunctionDeclaration(function) => function.id.as_ref().is_some_and(|id| id.name == name),
         Declaration::VariableDeclaration(variables) => {
             variables.declarations.iter().any(|each| each.id.get_binding_identifiers().iter().any(|id| id.name == name))

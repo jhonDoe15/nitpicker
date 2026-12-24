@@ -1,14 +1,27 @@
 use std::path::PathBuf;
 use std::process::Command;
 
-const NEXT: (&str, &str) = ("package.json", r#"{"dependencies":{"next":"16.0.0"}}"#);
+const NEXT: (&str, &str) = ("package.json", r#"{"dependencies":{"next":"16.0.0"},"scripts":{"dev":"next dev"}}"#);
 const HELPER: &str = "function read(name: string) { return process.env[name]; }
-export const api = { url: () => read('NEXT_PUBLIC_API'), secret: () => read('SECRET') };
+export const api = { url: () => read('NEXT_PUBLIC_API'), other: () => read('NEXT_PUBLIC_OTHER') };
 export const key = read('NEXT_PUBLIC_KEY');
+export const size = 3;
 ";
 
 /// `file:line name` of each finding.
 fn reported(case: &str, files: &[(&str, &str)]) -> Vec<String> {
+    let output = answered(case, files);
+    assert_eq!(output["handBacks"], serde_json::json!([]));
+    let findings = output["findings"].as_array().expect("findings");
+    let text = |row: &serde_json::Value| {
+        let message = row["message"].as_str().expect("message");
+        let name = message.split('`').find(|part| part.chars().any(|letter| letter == '_') || *part == "PORT");
+        format!("{}:{} {}", row["file"].as_str().expect("file"), row["line"], name.expect("name"))
+    };
+    findings.iter().map(text).collect()
+}
+
+fn answered(case: &str, files: &[(&str, &str)]) -> serde_json::Value {
     let root: PathBuf = std::env::temp_dir().join(format!("np-client-env-{}-{case}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     for (file, text) in files {
@@ -29,16 +42,8 @@ fn reported(case: &str, files: &[(&str, &str)]) -> Vec<String> {
         .expect("engine runs");
     assert!(status.success());
     let output = std::fs::read_to_string(root.join("out.json")).expect("output");
-    let output: serde_json::Value = serde_json::from_str(&output).expect("json");
     let _ = std::fs::remove_dir_all(&root);
-    assert_eq!(output["handBacks"], serde_json::json!([]));
-    let findings = output["findings"].as_array().expect("findings");
-    let text = |row: &serde_json::Value| {
-        let message = row["message"].as_str().expect("message");
-        let name = message.split('`').find(|part| part.chars().any(|letter| letter == '_') || *part == "PORT");
-        format!("{}:{} {}", row["file"].as_str().expect("file"), row["line"], name.expect("name"))
-    };
-    findings.iter().map(text).collect()
+    serde_json::from_str(&output).expect("json")
 }
 
 fn client(case: &str, body: &str) -> Vec<String> {
@@ -70,7 +75,7 @@ export const flag = (name) => process.env[`NEXT_PUBLIC_${name}`];";
         "app/view.tsx:4 NEXT_PUBLIC_B",
         "app/view.tsx:9 NEXT_PUBLIC_F",
         "app/view.tsx:10 NEXT_PUBLIC_G",
-        "app/view.tsx:12 NEXT_PUBLIC_…",
+        "app/view.tsx:12 NEXT_PUBLIC_",
     ];
     assert_eq!(found, expected);
 }
@@ -98,8 +103,8 @@ fn a_helper_module_is_followed_only_into_what_the_client_uses() {
     assert_eq!(run("member", "{ api }", "api.url()"), ["lib/env.ts:2 NEXT_PUBLIC_API"]);
     assert_eq!(run("renamed", "{ renamed }", "renamed"), ["lib/env.ts:3 NEXT_PUBLIC_KEY"]);
     assert_eq!(run("namespace", "* as lib", "lib.key"), ["lib/env.ts:3 NEXT_PUBLIC_KEY"]);
-    assert_eq!(run("type", "type { api }", "null as unknown as typeof api"), Vec::<String>::new());
-    assert_eq!(run("unused", "{ other }", "other"), Vec::<String>::new());
+    assert_eq!(run("type", "{ api }", "null as unknown as typeof api"), Vec::<String>::new());
+    assert_eq!(run("unused", "{ size }", "size"), Vec::<String>::new());
 }
 
 #[test]
@@ -114,7 +119,7 @@ fn a_name_handed_to_an_imported_helper_is_reported_at_the_call() {
 }
 
 #[test]
-fn private_reads_in_shared_modules_need_no_stand_in() {
+fn a_private_read_with_another_value_for_the_browser_is_left_alone_in_a_shared_module() {
     let shared = "export const url = () => process.env.API_URL ?? 'http://localhost';
 export const base = () => { if (process.env.HOST_URL) return process.env.HOST_URL; return ''; };
 export const config = make({ secret: process.env.SECRET_KEY });
@@ -204,4 +209,169 @@ fn other_packages_tests_and_libraries_are_left_alone() {
     let library = ("package.json", r#"{"peerDependencies":{"next":"16.0.0"}}"#);
     assert!(reported("library", &[library, ("src/a.tsx", code)]).is_empty());
     assert!(reported("test", &[NEXT, ("app/a.test.tsx", code), ("app/a.stories.tsx", code)]).is_empty());
+}
+
+fn silent(cases: &[(&str, &str)]) {
+    for (case, body) in cases {
+        assert_eq!(client(case, body), Vec::<String>::new(), "{case}");
+    }
+}
+
+#[test]
+fn tests_that_only_the_server_passes_are_recognised() {
+    silent(&[
+        (
+            "location",
+            "export const f = () => { if (typeof window !== 'undefined' && window.location) return ''; return process.env.A_X; };",
+        ),
+        ("object", "export const f = () => { if (typeof window === 'object') return ''; return process.env.A_X; };"),
+        (
+            "held",
+            "export const f = () => { const w = typeof window !== 'undefined' ? window : undefined; if (w) return ''; return process.env.A_X; };",
+        ),
+        (
+            "branches",
+            "export const f = (a) => { if (typeof window !== 'undefined') { if (a) { return 1; } else { return 2; } } return process.env.A_X; };",
+        ),
+        (
+            "attempt",
+            "export const f = () => { if (typeof window !== 'undefined') { try { return g(); } catch { return 2; } } return process.env.A_X; };",
+        ),
+        ("runtime", "export const f = () => { if (process.env.NEXT_RUNTIME === 'nodejs') return process.env.A_X; };"),
+        ("node", "export const f = () => { if (process.versions?.node) return process.env.A_X; };"),
+        ("mock", "export const f = () => { if (process.env.NODE_ENV === 'test') return process.env.A_X; };"),
+        (
+            "false",
+            "import { isBrowser } from './b'; export const f = () => { if (isBrowser === false) return process.env.A_X; };",
+        ),
+        (
+            "imported",
+            "import { inBrowser } from './b'; export const f = () => { if (inBrowser) return ''; return process.env.A_X; };",
+        ),
+        (
+            "replaced",
+            "let url = process.env.A_X; if (typeof window !== 'undefined') url = '/api'; export const f = url;",
+        ),
+        (
+            "swapped",
+            "let env = process.env; if (typeof window !== 'undefined') env = window.__ENV; export const f = env.A_X;",
+        ),
+    ]);
+    let production = "export const f = () => { if (process.env.NODE_ENV !== 'test') return process.env.A_X; };";
+    assert_eq!(client("production", production), ["app/view.tsx:2 A_X"]);
+}
+
+#[test]
+fn a_lookup_helper_that_serves_the_browser_itself_is_left_alone() {
+    let call = "export const url = read('NEXT_PUBLIC_API');";
+    let helpers = [
+        ("window", "const read = (k) => window.__ENV?.[k] ?? process.env[k];"),
+        (
+            "branch",
+            "function read(k) { if (typeof window !== 'undefined' && window.__ENV) return window.__ENV[k]; return process.env[k]; }",
+        ),
+        (
+            "map",
+            "const known = { NEXT_PUBLIC_API: process.env.NEXT_PUBLIC_API };\nconst read = (k) => { const v = known[k]; return v ? v : process.env[k]; };",
+        ),
+        ("second", "const read = (k) => known(k) ?? process.env[k];"),
+        ("write", "const read = (k) => { process.env[k] = 'x'; };"),
+    ];
+    for (case, helper) in helpers {
+        silent(&[(case, &format!("{helper}\n{call}"))]);
+    }
+    let elsewhere = "export const other = process.env.NEXT_PUBLIC_API;\nconst read = (k) => process.env[k];";
+    assert_eq!(client("elsewhere", &format!("{elsewhere}\n{call}")), ["app/view.tsx:4 NEXT_PUBLIC_API"]);
+}
+
+#[test]
+fn a_public_variable_that_was_asked_first_serves_the_browser() {
+    let shared = "export const url = () => { if (process.env.NEXT_PUBLIC_URL) return process.env.NEXT_PUBLIC_URL; if (process.env.VERCEL_URL) return process.env.VERCEL_URL; return ''; };
+export const base = (own) => (own ? '/api' : process.env.API_BASE);
+export const settings = () => ({ url: process.env.NEXT_PUBLIC_URL, secret: process.env.SECRET_KEY });
+export const keys = () => make({ runtimeEnv: { TOKEN_X: process.env.TOKEN_X } });
+export const get = (req) => { if (req) return process.env.API_URL; return '/api'; };";
+    let view = "'use client';\nimport { url, base, settings, keys, get } from '../shared';\nexport const v = () => [url(), base(), settings().url, keys(), get()];";
+    assert_eq!(
+        reported("asked-first", &[NEXT, ("shared.ts", shared), ("app/view.tsx", view)]),
+        ["shared.ts:2 API_BASE"]
+    );
+    silent(&[
+        ("held-public", "const pub = process.env.NEXT_PUBLIC_A; export const url = pub ?? process.env.APP_A;"),
+        ("both-missing", "if (!process.env.NEXT_PUBLIC_A && !process.env.APP_A) throw new Error('x');"),
+    ]);
+}
+
+#[test]
+fn a_config_that_defines_or_inherits_variables_is_respected() {
+    let next = |case: &str, config: &str| {
+        reported(
+            case,
+            &[
+                NEXT,
+                ("next.config.js", config),
+                ("app/view.tsx", "'use client';\nexport const v = process.env.APP_VERSION;"),
+            ],
+        )
+    };
+    assert!(
+        next("compiler", "module.exports = { compiler: { define: { 'process.env.APP_VERSION': '1' } } };").is_empty()
+    );
+    assert!(next("base", "const base = require('./base');\nmodule.exports = { ...base };").is_empty());
+    assert!(next("assigned", "nextConfig.env = require('./env');").is_empty());
+    assert!(next("nested", "module.exports = { env: { A: `${x}`, ...rest } };").is_empty());
+    assert_eq!(next("read", "module.exports = { distDir: process.env.APP_VERSION };"), ["app/view.tsx:2 APP_VERSION"]);
+    let manifest = ("package.json", r#"{"devDependencies":{"vite":"7.0.0"}}"#);
+    for (case, config) in [
+        ("defined", "export default { define: { 'import.meta.env.APP_VERSION': JSON.stringify(v) } };"),
+        ("merged", "import base from './base';\nexport default mergeConfig(base, {});"),
+    ] {
+        let code = ("src/a.ts", "export const v = import.meta.env.APP_VERSION;");
+        assert!(reported(case, &[manifest, ("vite.config.ts", config), code]).is_empty(), "{case}");
+    }
+}
+
+#[test]
+fn only_files_that_the_pages_router_serves_are_pages() {
+    let private = "export default () => process.env.API_URL;";
+    let run = |case: &str, files: &[(&str, &str)]| reported(case, &[&[NEXT], files].concat());
+    let both = "'use client';\nexport const getServerSideProps = async () => ({ props: { x: process.env.API_A } });\nexport default () => process.env.API_B;";
+    assert_eq!(run("directive", &[("pages/a.tsx", both)]), ["pages/a.tsx:3 API_B"]);
+    let extensions = ("next.config.js", "module.exports = { pageExtensions: ['page.tsx'] };");
+    let found = run("extensions", &[extensions, ("pages/a.page.tsx", private), ("pages/load.tsx", private)]);
+    assert_eq!(found, ["pages/a.page.tsx:1 API_URL"]);
+    assert!(run("route", &[("pages/api.ts", private)]).is_empty());
+    assert!(run("layers", &[("src/pages/home.tsx", private), ("app/page.tsx", "export default 1;")]).is_empty());
+    let class = "// no use client\nclass Page extends React.Component { render() { return process.env.API_URL; } }\nexport default Page;";
+    assert_eq!(run("class", &[("src/pages/a.tsx", class)]), ["src/pages/a.tsx:2 API_URL"]);
+}
+
+#[test]
+fn values_that_name_each_other_end() {
+    let lib = "export var { a } = b;\nvar { b } = a;\nexport const x = process.env.API_URL;";
+    let view = "'use client';\nimport { a, x } from '../lib';\nexport const v = [a, x];";
+    assert_eq!(reported("circle", &[NEXT, ("lib.ts", lib), ("app/view.tsx", view)]), ["lib.ts:3 API_URL"]);
+}
+
+#[test]
+fn a_module_that_cannot_be_read_is_handed_back() {
+    let view = "'use client';\nimport { a } from '../lib';\nexport const v = [a, process.env.API_URL];";
+    let output = answered("broken", &[NEXT, ("lib.ts", "export const a = ;"), ("app/view.tsx", view)]);
+    assert_eq!(output["handBacks"][0]["file"], "lib.ts");
+    assert_eq!(output["findings"][0]["line"], 3);
+}
+
+#[test]
+fn the_message_names_the_client_module_and_the_way_out() {
+    let view = "'use client';\nimport { a } from '../lib';\nexport const v = a;";
+    let message = |case: &str, lib: &str| {
+        let output = answered(case, &[NEXT, ("lib.ts", lib), ("app/view.tsx", view)]);
+        output["findings"][0]["message"].as_str().expect("message").to_string()
+    };
+    let private = message("say-private", "export const a = process.env.API_URL;");
+    assert!(private.contains("through `app/view.tsx`") && private.contains("`NEXT_PUBLIC_API_URL`"), "{private}");
+    let taken = message("say-taken", "export const { NEXT_PUBLIC_A: a } = process.env;");
+    assert!(taken.contains("Write `process.env.NEXT_PUBLIC_A`"), "{taken}");
+    let joined = message("say-joined", "export const a = process.env[`NEXT_PUBLIC_${name}`];");
+    assert!(joined.contains("starts with `NEXT_PUBLIC_`"), "{joined}");
 }

@@ -26,5 +26,5 @@ pub fn is_left_out(app: &App, name: &str) -> bool {
         Bundler::Next => SET_ELSEWHERE.is_match(name),
         Bundler::Vite => SET_ELSEWHERE.is_match(name) && !is_public(name),
     };
-    upper && !own && !elsewhere && !app.names(name) && !app.is_unreadable()
+    upper && !own && !elsewhere && !app.names(name) && !app.is_unreadable
 }

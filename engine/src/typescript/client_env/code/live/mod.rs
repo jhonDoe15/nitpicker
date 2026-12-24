@@ -5,20 +5,19 @@ mod scan;
 mod values;
 
 use super::super::apps::App;
+use super::fallbacks::{has_stand_in, is_replaced};
 use super::guards::is_server_only;
-use super::lookups::{element, parameter, uses};
-use super::module::{Module, export_name, literal};
-use super::reads::{
-    Kind, has_stand_in, key_text, member_read, pattern_reads, property_read, template_read, whole_read,
-};
+use super::lookups::{bound, element, parameter, uses};
+use super::module::{Module, export_name};
+use super::reads::{Kind, key_text, property_read};
 use oxc_ast::AstKind;
-use oxc_ast::ast::{
-    Argument, BindingPattern, CallExpression, Declaration, ExportDefaultDeclarationKind, Expression, FormalParameters,
-    ObjectExpression, ObjectPropertyKind, Statement,
-};
+use oxc_ast::ast::{BindingPattern, FormalParameters};
 use oxc_semantic::{NodeId, SymbolId};
-use oxc_span::{GetSpan, Span};
+use oxc_span::Span;
 use std::collections::HashSet;
+
+/// A value read deeper than this inside itself is a circle.
+const MAX_MEMBERS: usize = 8;
 
 /// A call that hands a public variable's name to a function: `read('NEXT_PUBLIC_API')`.
 #[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
@@ -74,7 +73,8 @@ impl<'m, 'b> Live<'m, 'b> {
     }
 
     pub(super) fn report(&mut self, (kind, span): (Kind, Span)) {
-        if !self.whole && matches!(kind, Kind::Private(_)) && has_stand_in(self.module, span) {
+        let settled = is_replaced(self.module, span) || !self.whole && has_stand_in(self.module, span);
+        if settled && matches!(kind, Kind::Private(_)) {
             return;
         }
         let (file, place) = (self.module.parsed.path.to_string(), self.module.place(span));
@@ -85,22 +85,20 @@ impl<'m, 'b> Live<'m, 'b> {
     pub fn symbol(&mut self, symbol: SymbolId, want: &Want) {
         let declared = self.module.semantic.scoping().symbol_declaration(symbol);
         let want = Want { name: None, ..want.clone() };
+        if want.members.len() > MAX_MEMBERS {
+            return;
+        }
         if !self.seen.insert((self.module.semantic.scoping().symbol_span(symbol).start, want.clone())) {
             return;
         }
         match self.module.declaration(symbol) {
             AstKind::Function(function) => self.function(function.span, &function.params, &want),
+            AstKind::Class(class) => self.regions.push((class.span, false)),
             AstKind::VariableDeclarator(declarator) => {
                 let Some(init) = &declarator.init else { return };
                 match &declarator.id {
                     BindingPattern::BindingIdentifier(_) => self.value(init, &want),
                     BindingPattern::ObjectPattern(pattern) => {
-                        let bound = |value: &BindingPattern| match value {
-                            BindingPattern::AssignmentPattern(with_default) => {
-                                with_default.left.get_binding_identifier().and_then(|id| id.symbol_id.get())
-                            }
-                            other => other.get_binding_identifier().and_then(|id| id.symbol_id.get()),
-                        };
                         let Some(property) = pattern.properties.iter().find(|each| bound(&each.value) == Some(symbol))
                         else {
                             return;

@@ -4,15 +4,16 @@ use super::super::names::is_public;
 use super::guards::is_server_only;
 use super::live::{Asked, Found, Live, Want};
 use super::module::{Module, literal};
-use super::reads::Kind;
+use super::reads::{Kind, is_written};
 use oxc_ast::AstKind;
 use oxc_ast::ast::{BindingPattern, CallExpression, Expression, ForStatementLeft, FormalParameters};
 use oxc_semantic::{NodeId, SymbolId};
-use oxc_span::GetSpan;
+use oxc_span::{GetSpan, Span};
+use oxc_syntax::operator::LogicalOperator;
 
 const PER_ELEMENT: [&str; 8] = ["every", "filter", "find", "flatMap", "forEach", "map", "reduce", "some"];
 
-fn bound(pattern: &BindingPattern) -> Option<SymbolId> {
+pub fn bound(pattern: &BindingPattern) -> Option<SymbolId> {
     match pattern {
         BindingPattern::AssignmentPattern(with_default) => with_default.left.get_binding_identifier(),
         other => other.get_binding_identifier(),
@@ -61,8 +62,12 @@ pub fn element(module: &Module, mut id: NodeId) -> Option<SymbolId> {
 impl<'b> Live<'_, 'b> {
     /// One place where a variable's name is used: as a key of the environment, or handed to the next function.
     pub fn looked_up(&mut self, id: NodeId, asked: &Asked) {
-        match self.module.above(id).1 {
+        let (above, kind) = self.module.above(id);
+        match kind {
             AstKind::ComputedMemberExpression(member) if self.module.is_env(&member.object) => {
+                if self.has_another_way(above, &asked.name) {
+                    return;
+                }
                 self.found.push(Found {
                     file: asked.file.clone(),
                     place: asked.place,
@@ -78,6 +83,39 @@ impl<'b> Live<'_, 'b> {
             }
             _ => {}
         }
+    }
+
+    /// The helper gives the browser the value itself: it spells the variable out, looks at `window`, or reads the
+    /// environment only when something else came up empty.
+    fn has_another_way(&self, read: NodeId, name: &str) -> bool {
+        let nodes = self.module.semantic.nodes();
+        let span = nodes.kind(read).span();
+        let mut around = nodes.ancestors(read).map(|above| above.kind());
+        let second = around.clone().any(|above| {
+            matches!(above, AstKind::LogicalExpression(logical)
+                if logical.operator != LogicalOperator::And && logical.right.span().contains_inclusive(span))
+        });
+        let function = around.find_map(|above| match above {
+            AstKind::Function(function) => Some(function.span),
+            AstKind::ArrowFunctionExpression(arrow) => Some(arrow.span),
+            _ => None,
+        });
+        let itself = function.is_some_and(|function| {
+            let named = self.module.within(function).filter_map(|(_, kind)| match kind {
+                AstKind::IdentifierReference(identifier) => self.module.initializer(identifier).map(|init| init.span()),
+                _ => None,
+            });
+            std::iter::once(function).chain(named).any(|span| self.serves_browser(span, name))
+        });
+        second || itself || is_written(self.module, read)
+    }
+
+    fn serves_browser(&self, code: Span, name: &str) -> bool {
+        let text = &self.module.parsed.text[code.start as usize..code.end as usize];
+        let spelled = text.match_indices(&format!("env.{name}")).any(|(at, found)| {
+            !text[at + found.len()..].starts_with(|next: char| next.is_ascii_alphanumeric() || next == '_')
+        });
+        spelled || text.contains("window") || text.contains("globalThis")
     }
 
     /// Follows the called function, which gets the name of a variable.
@@ -96,7 +134,7 @@ impl<'b> Live<'_, 'b> {
 
     /// Follows a call that hands over the name of a public variable.
     pub fn call(&mut self, id: NodeId, call: &'b CallExpression<'b>) {
-        if self.app.bundler != Bundler::Next || self.app.is_unreadable() {
+        if self.app.bundler != Bundler::Next || self.app.is_unreadable {
             return;
         }
         for (argument, given) in call.arguments.iter().enumerate() {

@@ -29,7 +29,7 @@ export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>):
       id: ids.undefinedClientEnv,
       check: 'structure',
       limit:
-        "report-only: code that runs in the browser, in a client module or in a module that one imports, and reads an environment variable that is undefined there: in Next.js a name without the `NEXT_PUBLIC_` prefix, or a public name read any other way than spelled out as `process.env.NEXT_PUBLIC_NAME`; in a Vite app an `import.meta.env` name without the `VITE_` prefix; code that only the server runs, names the bundler's configuration sets, and shared code with another value for a missing one are left alone",
+        "report-only: code that runs in the browser (a client module, a page of the pages router or a module that one of them imports, or any module of a Vite app) and reads an environment variable that is undefined there: in Next.js a name without the `NEXT_PUBLIC_` prefix, or a public name read any other way than spelled out as `process.env.NEXT_PUBLIC_NAME`; in a Vite app an `import.meta.env` name without the `VITE_` prefix; code that only the server runs, names the bundler's configuration sets, and shared code with another value for a missing one are left alone",
       enforcedBy: SCRIPTS,
       reportOnly: true,
     },
