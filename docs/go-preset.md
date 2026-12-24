@@ -1047,7 +1047,7 @@ the last function directly, or let a hop own something.
 **`disjoint-consumer-groups`.** Report-only. A struct whose exported methods, used from other files,
 split into 2 or more groups of 2 or more that no caller file uses together, that share no field or
 helper and that each use a field. In every group two or more methods must call other project code, so
-plain settings and builders are not reported. The fields a method uses are the fields of its receiver it selects
+plain settings and builders are not reported, nor is a struct that works only through libraries. The fields a method uses are the fields of its receiver it selects
 (`r.rows`). Top-level functions of a file are not judged. A function used as a value counts as a use like a call: passed as an
 argument, stored, returned, a method value (`l.Add`), held in a package-level table the caller reads
 (`var routes = map[string]func(){"audit": ledger.Audit}`, one level deep), and what a file's

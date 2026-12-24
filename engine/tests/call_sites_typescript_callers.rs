@@ -21,6 +21,23 @@ export function same(all: string[]) { return all; }
 export function sized(all: string[], size: number) { return all.slice(0, size); }
 export function twice(all: string[]) { return all; }
 export function once(all: string[]) { return all; }
+export function guarded(all: string[]) { return all; }
+export function early(all: string[]) { return all; }
+export function attempted(all: string[]) { return all; }
+export function either(all: string[]) { return all; }
+export function looped(all: string[]) { return all; }
+export function tested(all: string[]) { return all; }
+export function empty(url: string) { return url ? url : undefined; }
+export function absent(url: string) { return url ? url : undefined; }
+export function sometimes(url: string) { return url ? url : undefined; }
+export function clean(all: string[]) { return all.filter(Boolean); }
+export function clean2(all: string[]) { return all.filter(Boolean); }
+export function clean3(all: string[]) { return all.filter(Boolean); }
+export function clean4(all: string[]) { return all.filter(Boolean); }
+export function clean5(all: string[]) { return all.filter(Boolean); }
+export function clean6(all: string[]) { return all.length > 0; }
+export function kept(all: string[]) { return all; }
+export default function tidy(all: string[]) { return all.filter(Boolean); }
 ";
 
 const CALLER: &str = "\
@@ -62,10 +79,16 @@ export function rest() { return { a: 1, b: 2, c: 3 }; }
 export function dropped() { return { a: 1, b: 2 }; }
 export function shownInTemplate() { return { a: 1, b: 2 }; }
 export function useful() { return { a: 1, b: 2 }; }
+export function reading() { return { a: 1, b: 2, go() { return this.b; } }; }
+export function getting() { return { a: 1, get b() { return this.a; } }; }
+export function counting() { return { a: 1, b: 2, go: function () { return () => this.b; } }; }
+export function plainMethod() { return { a: 1, b: 2, go() { return 3; } }; }
+export function foreign() { return { a: 1, b: 2 }; }
 ";
 
 const READER: &str = "\
 import { chained, dropped, either, later, perhaps, rest, shownInTemplate, spread, stated, tried } from './results';
+import { counting, foreign, getting, plainMethod, reading } from './results';
 import { union, useful, useOrders, whole } from './results';
 export async function read(send: (value: unknown) => void) {
   const { orders, load } = useOrders();
@@ -84,9 +107,32 @@ export async function read(send: (value: unknown) => void) {
   send(tried().a);
   const { a, ...others } = rest();
   dropped();
+  send([reading().go(), getting().b, counting().go(), plainMethod().go()]);
+  send([foreign().a, foreign().toString()]);
   send(shownInTemplate().a);
   const { a: first, b: second } = useful();
   return [orders, a, others, first, second];
+}
+";
+
+const BRANCHES: &str = "\
+import tidy, { absent, attempted, clean, clean2, clean3, clean4, clean5, clean6, early, either } from './library';
+import { empty, guarded, kept, looped, sometimes, tested } from './library';
+export function branch(rows: string[], on: boolean, text: string) {
+  const one = guarded(rows);
+  if (on) { console.log(clean(one)); }
+  const three = attempted(rows);
+  try { console.log(clean3(three)); } catch { console.log('failed'); }
+  const four = clean4(on ? either(rows) : []);
+  const five = looped(rows);
+  for (const row of rows) { console.log(row, clean5(five)); }
+  const six = tested(rows);
+  if (clean6(six)) { console.log('some'); }
+  const seven = (on && sometimes(text)) || '/';
+  const shown = [four, seven, empty(text) || 'none', absent(text) ?? null, tidy(kept(rows))];
+  const two = early(rows);
+  if (!on) { return shown; }
+  return [shown, clean2(two)];
 }
 ";
 
@@ -154,6 +200,28 @@ fn needs_three_production_callers() {
 }
 
 #[test]
+fn leaves_out_a_step_some_path_skips() {
+    let mut files = vec![("src/library.ts", LIBRARY.to_string())];
+    files.extend(["src/one.ts", "src/two.ts", "src/three.ts"].map(|name| (name, BRANCHES.to_string())));
+    let found = facts(&folder("branches"), &files, "");
+    assert_eq!(steps(&found), vec!["tested clean6", "empty 'none'", "kept tidy"]);
+}
+
+#[test]
+fn needs_callers_in_two_files_and_none_in_a_template() {
+    let one = "import { empty } from './library';\n\
+        export const all = [empty('a') || '', empty('b') || '', empty('c') || ''];\n";
+    let library = ("src/library.ts", LIBRARY.to_string());
+    let single = facts(&folder("one-file"), &[library.clone(), ("src/one.ts", one.to_string())], "");
+    assert!(steps(&single).is_empty());
+    let page = format!("<script setup lang=\"ts\">\n{one}</script>\n<template>{{{{ all }}}}</template>\n");
+    let files = [library, ("src/one.ts", one.to_string()), ("src/two.ts", one.to_string())];
+    assert_eq!(steps(&facts(&folder("two-files"), &files, "")), vec!["empty ''"]);
+    let templated = [files.as_slice(), &[("src/Page.vue", page)]].concat();
+    assert!(steps(&facts(&folder("templated"), &templated, "")).is_empty());
+}
+
+#[test]
 fn lists_the_fields_no_caller_reads() {
     let template = "<script setup lang=\"ts\">\nimport { shownInTemplate } from './results';\n\
         const shown = shownInTemplate();\n</script>\n<template>{{ shown.b }}</template>\n";
@@ -170,5 +238,5 @@ fn lists_the_fields_no_caller_reads() {
         .iter()
         .map(|row| format!("{} {}", row["name"].as_str().unwrap_or(""), row["fields"]))
         .collect();
-    assert_eq!(listed, vec!["useOrders [\"retry\"]", "perhaps [\"b\"]", "later [\"b\"]"]);
+    assert_eq!(listed, vec!["useOrders [\"retry\"]", "perhaps [\"b\"]", "later [\"b\"]", "plainMethod [\"a\",\"b\"]"]);
 }

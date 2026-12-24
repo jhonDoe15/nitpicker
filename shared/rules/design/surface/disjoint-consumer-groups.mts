@@ -188,7 +188,10 @@ function ownerGroups(
   joinByConsumers(used, consumers, sets);
   joinByResources(used, index, sets);
   const groups = sets.groups().filter((group) => group.length >= MIN_GROUP_MEMBERS);
-  return { groups: groups.filter((group) => holdsState(group, index) && isWork(group, index)), consumers };
+  return {
+    groups: groups.filter((group) => holdsState(group, index) && isWork(group, index)),
+    consumers,
+  };
 }
 
 export function disjointConsumerGroupFindings(

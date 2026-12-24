@@ -801,7 +801,7 @@ file that is not a module` or `only tests call it`.
     Every argument after a spread is `opaque`.
   - `uses`: what happens to the result. Empty means discarded. `returned`, `field` (`name`), `method` (`name`,
     `constants`), `default` (`operator`, `value`), `check` (`against`, `null` for a truth test), `passed` (`into`
-    which function, its `file` when it is a project function imported by name or by default or declared in the same
+    which function, by the name it is declared under, its `file` when it is a project function imported by name or by default or declared in the same
     file, `position`, `others`) or `opaque`. A result kept in a constant lists what each use of the constant does. A consumer that does not
     understand one entry must treat the result as unknown.
   - `catch`: the `.catch()` on the result, else the `try` around the call: `only` (the block holds just this
@@ -828,10 +828,12 @@ file that is not a module` or `only tests call it`.
   or more in two or more files, makes one use of the result and it is the same `step` (`repeated-caller-step`).
   `step` is `default` (`operator`, `value`, never `null` or `undefined`) or `passed` (`into`, `file`): the same project
   function with the same constants beside the result. That function has every caller known, its result is read
-  somewhere and at least half of its production calls take this function's result. A result kept in a constant that is
-  used in another function or loop does not count.
+  somewhere and at least half of its production calls take this function's result. A step that may run at another
+  time than the call or be skipped after it (another function, loop, branch or `try`, an earlier `return`) does not
+  count, and neither does one that also takes the value of another branch (`(on && find(id)) ?? '/'`).
 - `unreadFields`: `{ file, line, name, fields, calls, exported }` for TypeScript, over functions without a written
-  return type whose returned objects are all written out with the same fields (`null` and `undefined` aside). Every
+  return type whose returned objects are all written out with the same fields (`null` and `undefined` aside), without a
+  method or getter that uses `this`. Every
   call, tests included, only reads fields of the result, and `fields` are the ones none of them reads
   (`unread-result-field`). At least one field is read.
 

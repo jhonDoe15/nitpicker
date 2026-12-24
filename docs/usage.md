@@ -2169,7 +2169,8 @@ remove it. The same rules run on every preset whose column in the
   (same parameters in order, same types, result returned as is).
 - `disjoint-consumer-groups`: one class whose callers split into separate groups that each use
   fields of their own and share no field or helper. In every group two or more members must call
-  other project code, so settings, builders and data classes are left out.
+  other project code, so settings, builders and data classes are left out, and so is a class that
+  works only through libraries.
 - `data-clump`: the same three or more typed parameters in three or more exported functions of
   two or more modules (coordinates and other numeric kernels are left out).
 - `repeated-policy-decision`: two modules that group the constants of one enum or field the same

@@ -5,7 +5,7 @@
   },
   "698b915b2117": {
     "verdict": "debatable",
-    "reason": "Pausing and draining serve maintenance, grouping serves alerts, but the first controls the timer that runs the second."
+    "reason": "Pausing and draining serve maintenance, grouping serves alerts, but the first controls the timer that sends the groups the second fills."
   },
   "f138127ae066": {
     "verdict": "true",

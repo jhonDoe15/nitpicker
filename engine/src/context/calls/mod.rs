@@ -46,7 +46,8 @@ pub struct Call {
     pub uses: Vec<Use>,
     pub catch: Option<Catch>,
     pub awaited: bool,
-    /// Whether a use of the kept result runs in a loop or function that the call is outside of.
+    /// Whether a use of the result may run at another time than the call, not run after it, or also take another
+    /// value.
     #[serde(skip)]
     pub apart: bool,
 }

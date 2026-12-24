@@ -6,7 +6,7 @@ use oxc_ast::ast::TSTypeParameterDeclaration;
 use oxc_ast::ast::{Expression, ObjectPropertyKind, TSSignature, TSType, TSTypeAnnotation, TSTypeName};
 use oxc_semantic::Semantic;
 use oxc_span::GetSpan;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// The members that report a failure, in the order a message names them.
 const FAILURES: &[&str] = &["error", "errors", "failure", "failed", "ok", "success"];
@@ -81,7 +81,8 @@ impl Returned {
         (!self.unlisted && self.objects.iter().all(same)).then(|| first.clone())
     }
 
-    fn take(&mut self, value: &Expression) {
+    /// Takes one returned value; `own` holds the objects with a method that reads the object itself.
+    fn take(&mut self, value: &Expression, own: &HashSet<u32>) {
         let inner = value.get_inner_expression();
         let nothing = matches!(inner, Expression::Identifier(it) if it.name == "undefined")
             || matches!(inner, Expression::UnaryExpression(it) if it.operator.is_void())
@@ -93,7 +94,7 @@ impl Returned {
             _ => self.other |= !nothing,
         }
         self.members.extend(members(value));
-        match keys(value) {
+        match keys(value).filter(|_| !own.contains(&inner.span().start)) {
             Some(keys) => self.objects.push(keys),
             None => self.unlisted |= !nothing && !matches!(inner, Expression::NullLiteral(_)),
         }
@@ -187,8 +188,21 @@ fn declared_types(semantic: &Semantic) -> HashMap<String, Written> {
     known
 }
 
+/// The offsets of the objects with a method or getter that reads its own object through `this`.
+fn reading_themselves(semantic: &Semantic) -> HashSet<u32> {
+    let nodes = semantic.nodes();
+    let readers = nodes.iter().filter(|node| matches!(node.kind(), AstKind::ThisExpression(_)));
+    let objects = readers.filter_map(|node| {
+        let method = nodes.ancestor_ids(node.id()).find(|id| matches!(nodes.kind(*id), AstKind::Function(_)))?;
+        let object = nodes.ancestor_kinds(method).nth(1)?;
+        matches!(object, AstKind::ObjectExpression(_)).then(|| object.span().start)
+    });
+    objects.collect()
+}
+
 impl Returns {
     pub(super) fn of(semantic: &Semantic) -> Returns {
+        let own = reading_themselves(semantic);
         let mut found: HashMap<u32, Returned> = HashMap::new();
         for node in semantic.nodes().iter() {
             match node.kind() {
@@ -199,12 +213,12 @@ impl Returns {
                         .ancestor_kinds(node.id())
                         .find(|kind| matches!(kind, AstKind::Function(_) | AstKind::ArrowFunctionExpression(_)));
                     if let Some(owner) = owner {
-                        found.entry(owner.span().start).or_default().take(value);
+                        found.entry(owner.span().start).or_default().take(value, &own);
                     }
                 }
                 AstKind::ArrowFunctionExpression(arrow) => {
                     if let Some(value) = arrow.get_expression() {
-                        found.entry(arrow.span.start).or_default().take(value);
+                        found.entry(arrow.span.start).or_default().take(value, &own);
                     }
                 }
                 _ => {}

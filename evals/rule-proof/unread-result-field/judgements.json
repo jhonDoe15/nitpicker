@@ -53,7 +53,7 @@
   },
   "11fc1094af60": {
     "verdict": "true",
-    "reason": "The one caller takes `infer` and `isLoading`, so a failed request is never shown to the user."
+    "reason": "The one caller takes `infer` and `isLoading`, and handles failures through the `onError` it passes in, so `error` is a second, unread way."
   },
   "ad05a32fc2fe": {
     "verdict": "true",
