@@ -2519,6 +2519,7 @@ impl<'a> Resolver<'a> {
         self.depth.set(self.depth.get() + 1);
         let before = self.skipped.get();
         let mark = self.mark_refusals();
+        self.type_long_chain(expression);
         let kind = self.compute_type(expression);
         self.depth.set(self.depth.get() - 1);
         if self.work.get() > WORK_LIMIT {

@@ -184,6 +184,67 @@ fn an_overload_whose_type_arguments_differ_does_not_apply() {
     assert_eq!(first.len(), wanted.len());
 }
 
+const TARGETS: &str = "interface Params {}
+interface Builder { Builder start(String name); Builder field(String name, boolean on); }
+interface Content { Builder write(Builder builder, Params params); default boolean fragment() { return true; } }
+interface Reference { int length(); byte get(int at); }
+class Compressed {
+  Compressed(Content content) {}
+  Compressed(Content content, Params params) {}
+  Compressed(Reference bytes) {}
+  Compressed(byte[] bytes) {}
+  Compressed(String text) {}
+}
+interface Message { Message properties(); }
+interface Poster { Message post(Message message); }
+interface Correlation {}
+class Template {
+  void send(Object message) {}
+  void send(String key, Object message) {}
+  void send(String key, Object message, Poster poster) {}
+  void send(String exchange, String key, Object message) {}
+  void send(Object message, Poster poster, Correlation data) {}
+}
+interface Named { default boolean matches(Message text) { return false; } }
+interface Kind extends Named { default boolean matches(Address address) { return true; } boolean matches(String name); }
+interface Held<T> { void hold(T item); default void drop(T item) {} }
+interface Filled extends Held<String> { default void hold(String item) {} void fill(String item); }
+class Search { Search by(Kind kind) { return this; } Search fill(Filled filled) { return this; } void run() {} }
+interface Address { boolean local(); }
+interface Filter { boolean matches(Address address); }
+class Shop {
+  static final Compressed FIELD;
+  boolean plain(String name) { return true; }
+  static { FIELD = new Compressed((builder, params) -> builder.start(\"a\").field(\"b\", false).start(\"c\")); }
+  void targets(Template template, Filter ours) {
+    Filter result = null;
+    result = (address) -> ours.matches(address) && address.local();
+    template.send(\"foo\", \"text\", (message) -> { message.properties(); return message; });
+    template.send(\"foo\", null, (message) -> message.properties());
+    new Search().by(\"a\"::equals).by(this::plain).by((name) -> name.isEmpty()).fill((item) -> item.trim()).run();
+  }
+}
+";
+
+#[test]
+fn a_lambda_takes_its_parameter_types_from_the_place_it_stands_in() {
+    let found = picked(TARGETS, false);
+    let missing: Vec<&String> = found.iter().filter(|(_, to)| to.is_none()).map(|(call, _)| call).collect();
+    assert_eq!(missing, Vec::<&String>::new());
+}
+
+#[test]
+fn a_chain_of_any_length_is_typed() {
+    let chain = ".start(\"a\").field(\"b\", false)".repeat(200);
+    let source = TARGETS.replace(".start(\"a\").field(\"b\", false)", &chain);
+    for symbolic in [false, true] {
+        let found = picked(&source, symbolic);
+        assert!(found.len() > 400);
+        let missing = found.iter().filter(|(_, to)| to.is_none()).count();
+        assert_eq!(missing, 0, "symbolic: {symbolic}");
+    }
+}
+
 #[test]
 fn a_static_import_brings_in_a_member_type_the_named_class_inherits() {
     let holder = "package q; public class Holder implements Marked { public @interface Nullable {} private static class Hidden {} static class Near {} }";
