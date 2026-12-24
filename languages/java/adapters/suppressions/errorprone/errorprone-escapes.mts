@@ -33,7 +33,7 @@ function projectCanIgnoreReturnValue(code: string): Suppression[] {
   const imported = ERROR_PRONE_IMPORT.test(code);
   return [...code.matchAll(CAN_IGNORE_RETURN_VALUE)]
     .filter((match) => {
-      const qualifier = (match[1] ?? '').replaceAll(/\s/gu, '');
+      const qualifier = String(match[1]).replaceAll(/\s/gu, '');
       return qualifier === '' ? !imported : qualifier !== ERROR_PRONE_ANNOTATIONS;
     })
     .map((match) => ({
