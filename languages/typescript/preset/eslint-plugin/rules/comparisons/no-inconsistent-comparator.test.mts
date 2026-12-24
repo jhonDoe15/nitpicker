@@ -101,11 +101,76 @@ tester.run('no-inconsistent-comparator sources and branches', rule, {
   ],
 });
 
-tester.run('no-inconsistent-comparator: conditions the rule does not evaluate', rule, {
+function sameBothWays(comparator: string, sorted = 'rows') {
+  return {
+    code: `${sorted}.sort((a, b) => ${comparator});`,
+    errors: [{ messageId: 'sameBothWays' }],
+  };
+}
+
+tester.run('no-inconsistent-comparator: conditions that hold in both orders', rule, {
   valid: [
-    'rows.sort((a, b) => (!a.v && b.v ? 1 : a.v - b.v));',
-    'rows.sort((a, b) => (a.v !== b.v && a.w !== b.w ? 1 : a.v - b.v));',
-    'items.sort((a, b) => { if (a.x < b.x) { log(a); return -1; } return a.x - b.x; });',
+    '(a.v < b.v ? -1 : a.v !== b.v ? 1 : 0)',
+    '{ if (a.v < b.v) return -1; if (a.v !== b.v) return 1; return 0; }',
+    '{ const gap = a.v - b.v; if (gap !== 0) return gap; return 1; }',
+    '{ const gap = a.v - b.v; return a.v !== b.v ? gap : 0; }',
+    '{ if (a.x < b.x) { log(a); return -1; } return a.x - b.x; }',
+    '(a.v !== b.v ? (a.v ? -1 : 1) : a.w - b.w)',
+    '(a.id === b.id ? 1 : a.v - b.v)',
+    '(a.v !== b.v ? a.v - b.v : 1)',
+    '(a.v === b.v ? 0 : a.v - b.v)',
+    '(a.v !== b.w ? 1 : a.v - b.v)',
+    '(a.a !== b.b ? 1 : a.v - b.v)',
+    '(flags.a !== flags.b ? 1 : a.v - b.v)',
+    '(a.v.localeCompare(b.v) !== 0 ? a.v.localeCompare(b.v) : a.w - b.w)',
+    '(a.tags.some((tag) => b.tags.includes(tag)) ? 1 : 0)',
+    '{ if (a.v.isBefore(b.v)) return -1; if (b.v.isBefore(a.v)) return 1; return 0; }',
+    '(mode !== other ? 1 : a.v - b.v)',
+    '{}',
+    '{ log(a); }',
+    '{ if (a.v !== b.v) { return; } }',
+    '{ if (a.v !== b.v) { log(a); } else { return 0; } }',
+  ].map((comparator) => `rows.sort((a, b) => ${comparator});`),
+  invalid: [
+    sameBothWays('(a.v !== b.v && a.w !== b.w ? 1 : a.v - b.v)'),
+    sameBothWays('(a.v !== b.v || a.w !== b.w ? -1 : 0)'),
+    sameBothWays('(a.v === b.v ? 0 : 1)'),
+    sameBothWays('((a.v !== b.v ? 1 : 0) as number)'),
+    sameBothWays('(rank({ a: a.v }) !== rank({ a: b.v }) ? 1 : 0)'),
+    sameBothWays('(a.v.includes(b.v) || b.v.includes(a.v) ? 1 : 0)'),
+    sameBothWays('(ranks[a] !== ranks[b] ? 1 : 0)'),
+    sameBothWays('{ return a.v !== b.v ? 1 : 0; }'),
+    sameBothWays('{ const { v } = a; if (a.v !== b.v) return 1; return 0; }'),
+    sameBothWays('{ if (a.v === b.v) return 0; return 1; }'),
+    sameBothWays('{ if (a.v === b.v) { return 0; } else { return -1; } }'),
   ],
-  invalid: [],
+});
+
+tester.run('no-inconsistent-comparator: one missing side against a difference', rule, {
+  valid: [
+    '(!a.v && b.v ? -1 : a.v - b.v)',
+    '(!a.v && b.v ? 1 : b.v - a.v)',
+    '(a.v && !b.v ? 1 : a.v - b.v)',
+    '(!a.v && b.v ? 1 : a.v && !b.v ? -1 : a.v - b.v)',
+    '{ if (!a.v && b.v) return 1; if (a.v && !b.v) return -1; return a.v - b.v; }',
+    '(!a.v && b.w ? 1 : a.v - b.v)',
+    '(!a.v && b.v ? 1 : a.w - b.w)',
+    '(!a.v && b.v && ready ? 1 : a.v - b.v)',
+    '(!a.v && !b.v ? 0 : a.v - b.v)',
+    '(!a.v && b.v ? 0 : a.v - b.v)',
+    '(!a.v && b.v ? direction : a.v - b.v)',
+    '(!a.v && b.v ? 1 : compare(a.v, b.v))',
+  ].map((comparator) => `rows.sort((a, b) => ${comparator});`),
+  invalid: [
+    sameBothWays('(!a.v && b.v ? 1 : a.v - b.v)'),
+    sameBothWays('(a.v == null && b.v != null ? 1 : a.v - b.v)'),
+    sameBothWays('(a.v && !b.v ? -1 : a.v - b.v)'),
+    sameBothWays('(!a.v && b.v ? -1 : b.v - a.v)'),
+    sameBothWays('{ if (!a.v && b.v) { return 1; } return a.v - b.v; }'),
+  ],
+});
+
+tester.run('no-inconsistent-comparator: items that are never equal', rule, {
+  valid: ['[...new Set(rows)].sort((a, b) => (a !== b ? 1 : 0));'],
+  invalid: [sameBothWays('(a !== b ? 1 : 0)')],
 });

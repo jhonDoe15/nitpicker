@@ -1,0 +1,95 @@
+{
+  "issue": 5023,
+  "language": "java",
+  "rules": ["new-member-hits-default"],
+  "runner": "command",
+  "command": [
+    "new-members",
+    "--root",
+    "{dir}",
+    "--files",
+    "{list}",
+    "--base",
+    "{base}",
+    "--base-files",
+    "{baseList}",
+    "--out",
+    "{out}"
+  ],
+  "expect": "Reports a switch that a change forgot: it named every member of an enum or a union, and its silent default takes the new one. No other check sees it, because it needs both revisions and the compiler is content with a default. No wrong reports.",
+  "cases": [
+    {
+      "name": "thingsboard-api-limits",
+      "kind": "fix",
+      "repo": "https://github.com/thingsboard/thingsboard",
+      "base": "031f579bd6cd4986dcd9bddd42771b2368842dd7",
+      "commit": "eb8975d504be5d02d52d7693c6afaba01da7982d",
+      "fixed": "04bb1e5f4f396efb62985bb274d7577620d82d4c",
+      "files": [
+        "application/src/main/java/org/thingsboard/server/service/apiusage/TenantApiUsageState.java",
+        "common/data/src/main/java/org/thingsboard/server/common/data/ApiFeature.java"
+      ],
+      "at": [
+        {
+          "file": "application/src/main/java/org/thingsboard/server/service/apiusage/TenantApiUsageState.java",
+          "lines": [128, 128]
+        }
+      ]
+    },
+    {
+      "name": "notion-formula-results",
+      "kind": "sample",
+      "repo": "https://github.com/NotionX/react-notion-x",
+      "base": "949660d2f3b8e4cb539b9fccd851d921655248ba",
+      "commit": "be08396350409570399c30971e20d91c50a6190b",
+      "files": [
+        "packages/notion-types",
+        "packages/notion-utils/package.json",
+        "packages/notion-utils/src"
+      ]
+    },
+    {
+      "name": "pact-integrations",
+      "kind": "sample",
+      "repo": "https://github.com/TheVicky1/Pact_OS",
+      "base": "a24f54794e95f5d6490303ebb9ed01e2231b7d7e",
+      "commit": "b6cbf8abb46c40d98da8a1d5f8f3b7dbd66a392f",
+      "files": [
+        "tsconfig.json",
+        "package.json",
+        "src/types",
+        "src/features/settings",
+        "src/features/accountability"
+      ]
+    },
+    {
+      "name": "nestjs-notifications",
+      "kind": "sample",
+      "repo": "https://github.com/andrechristikan/ack-nestjs-boilerplate",
+      "base": "83de6145787fb5bd943b0f7d3c93fa66c1ff2b91",
+      "commit": "04c9a346a7144d21ea8452224fd566fde27dac45",
+      "files": ["src/modules/notification"]
+    },
+    {
+      "name": "laudspeaker-settings",
+      "kind": "sample",
+      "repo": "https://github.com/laudspeaker/laudspeaker",
+      "base": "d0ad38335cc79c83b3660f9d574505eb15ff7703",
+      "commit": "3f5ffe7310db01521a5be20e894ca8ebc5127a49",
+      "files": ["packages/client/src/reducers"]
+    },
+    {
+      "name": "lilishop-withdrawals",
+      "kind": "sample",
+      "repo": "https://github.com/lilishop/lilishop",
+      "base": "c7d0820eed117e515aad372a18f47687e736bcc3",
+      "commit": "48c84acb7ca9fb3171269fe4bc86ed636c816f91",
+      "files": [
+        "consumer/src/main/java/cn/lili/event",
+        "consumer/src/main/java/cn/lili/listener",
+        "framework/src/main/java/cn/lili/modules/wallet/entity",
+        "framework/src/main/java/cn/lili/rocketmq/tags"
+      ]
+    }
+  ]
+}

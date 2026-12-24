@@ -826,5 +826,158 @@
   "A text prefix check also accepts siblings that only share the text (`/foo` matches `/foobar`). Compare whole segments: `x === base || x.startsWith(`${base}/`)`, or use `path.relative`.",
   2,
   55
+ ],
+ [
+  "no-inconsistent-comparator/68.ts",
+  "nitpicker/no-inconsistent-comparator",
+  1,
+  22,
+  "This comparator can return the same sign for `(a, b)` and for `(b, a)`, so the order depends on which one the engine passes first. Return opposite signs for the two orders, and 0 when the items are equal.",
+  1,
+  64
+ ],
+ [
+  "no-inconsistent-comparator/69.ts",
+  "nitpicker/no-inconsistent-comparator",
+  1,
+  22,
+  "This comparator can return the same sign for `(a, b)` and for `(b, a)`, so the order depends on which one the engine passes first. Return opposite signs for the two orders, and 0 when the items are equal.",
+  1,
+  57
+ ],
+ [
+  "no-inconsistent-comparator/70.ts",
+  "nitpicker/no-inconsistent-comparator",
+  1,
+  22,
+  "This comparator can return the same sign for `(a, b)` and for `(b, a)`, so the order depends on which one the engine passes first. Return opposite signs for the two orders, and 0 when the items are equal.",
+  1,
+  41
+ ],
+ [
+  "no-inconsistent-comparator/71.ts",
+  "nitpicker/no-inconsistent-comparator",
+  1,
+  23,
+  "This comparator can return the same sign for `(a, b)` and for `(b, a)`, so the order depends on which one the engine passes first. Return opposite signs for the two orders, and 0 when the items are equal.",
+  1,
+  42
+ ],
+ [
+  "no-inconsistent-comparator/72.ts",
+  "nitpicker/no-inconsistent-comparator",
+  1,
+  22,
+  "This comparator can return the same sign for `(a, b)` and for `(b, a)`, so the order depends on which one the engine passes first. Return opposite signs for the two orders, and 0 when the items are equal.",
+  1,
+  67
+ ],
+ [
+  "no-inconsistent-comparator/73.ts",
+  "nitpicker/no-inconsistent-comparator",
+  1,
+  22,
+  "This comparator can return the same sign for `(a, b)` and for `(b, a)`, so the order depends on which one the engine passes first. Return opposite signs for the two orders, and 0 when the items are equal.",
+  1,
+  68
+ ],
+ [
+  "no-inconsistent-comparator/74.ts",
+  "nitpicker/no-inconsistent-comparator",
+  1,
+  22,
+  "This comparator can return the same sign for `(a, b)` and for `(b, a)`, so the order depends on which one the engine passes first. Return opposite signs for the two orders, and 0 when the items are equal.",
+  1,
+  51
+ ],
+ [
+  "no-inconsistent-comparator/75.ts",
+  "nitpicker/no-inconsistent-comparator",
+  1,
+  30,
+  "This comparator can return the same sign for `(a, b)` and for `(b, a)`, so the order depends on which one the engine passes first. Return opposite signs for the two orders, and 0 when the items are equal.",
+  1,
+  49
+ ],
+ [
+  "no-inconsistent-comparator/76.ts",
+  "nitpicker/no-inconsistent-comparator",
+  1,
+  40,
+  "This comparator can return the same sign for `(a, b)` and for `(b, a)`, so the order depends on which one the engine passes first. Return opposite signs for the two orders, and 0 when the items are equal.",
+  1,
+  66
+ ],
+ [
+  "no-inconsistent-comparator/77.ts",
+  "nitpicker/no-inconsistent-comparator",
+  1,
+  23,
+  "This comparator can return the same sign for `(a, b)` and for `(b, a)`, so the order depends on which one the engine passes first. Return opposite signs for the two orders, and 0 when the items are equal.",
+  1,
+  49
+ ],
+ [
+  "no-inconsistent-comparator/78.ts",
+  "nitpicker/no-inconsistent-comparator",
+  1,
+  23,
+  "This comparator can return the same sign for `(a, b)` and for `(b, a)`, so the order depends on which one the engine passes first. Return opposite signs for the two orders, and 0 when the items are equal.",
+  1,
+  73
+ ],
+ [
+  "no-inconsistent-comparator/91.ts",
+  "nitpicker/no-inconsistent-comparator",
+  1,
+  22,
+  "This comparator can return the same sign for `(a, b)` and for `(b, a)`, so the order depends on which one the engine passes first. Return opposite signs for the two orders, and 0 when the items are equal.",
+  1,
+  49
+ ],
+ [
+  "no-inconsistent-comparator/92.ts",
+  "nitpicker/no-inconsistent-comparator",
+  1,
+  22,
+  "This comparator can return the same sign for `(a, b)` and for `(b, a)`, so the order depends on which one the engine passes first. Return opposite signs for the two orders, and 0 when the items are equal.",
+  1,
+  64
+ ],
+ [
+  "no-inconsistent-comparator/93.ts",
+  "nitpicker/no-inconsistent-comparator",
+  1,
+  22,
+  "This comparator can return the same sign for `(a, b)` and for `(b, a)`, so the order depends on which one the engine passes first. Return opposite signs for the two orders, and 0 when the items are equal.",
+  1,
+  50
+ ],
+ [
+  "no-inconsistent-comparator/94.ts",
+  "nitpicker/no-inconsistent-comparator",
+  1,
+  22,
+  "This comparator can return the same sign for `(a, b)` and for `(b, a)`, so the order depends on which one the engine passes first. Return opposite signs for the two orders, and 0 when the items are equal.",
+  1,
+  50
+ ],
+ [
+  "no-inconsistent-comparator/95.ts",
+  "nitpicker/no-inconsistent-comparator",
+  1,
+  23,
+  "This comparator can return the same sign for `(a, b)` and for `(b, a)`, so the order depends on which one the engine passes first. Return opposite signs for the two orders, and 0 when the items are equal.",
+  1,
+  53
+ ],
+ [
+  "no-inconsistent-comparator/97.ts",
+  "nitpicker/no-inconsistent-comparator",
+  1,
+  22,
+  "This comparator can return the same sign for `(a, b)` and for `(b, a)`, so the order depends on which one the engine passes first. Return opposite signs for the two orders, and 0 when the items are equal.",
+  1,
+  37
  ]
 ]

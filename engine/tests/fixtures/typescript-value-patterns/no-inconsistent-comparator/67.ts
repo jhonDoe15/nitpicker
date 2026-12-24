@@ -1,0 +1,1 @@
+rows.sort((a, b) => { if (a.v !== b.v) { log(a); } else { return 0; } });

@@ -36,13 +36,14 @@ function judged(
   ) {
     return false;
   }
-  return chunk.variable.identifiers.slice(0, 1).some((identifier) => {
+  const typed = chunk.outer === undefined ? chunk.variable.identifiers.slice(0, 1) : [chunk.outer];
+  return typed.some((identifier) => {
     if (isBinaryChunk(services, identifier)) {
       return true;
     }
     return (
       isAny(services, identifier) &&
-      isStreamReceiver(services, chunk.receiver) &&
+      isStreamReceiver(services, chunk) &&
       !hasEncodingEvidence(sourceCode.text)
     );
   });

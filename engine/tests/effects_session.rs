@@ -319,6 +319,35 @@ fn an_entry_that_changes_between_requests_is_read_again() {
 }
 
 #[test]
+fn a_module_rebuilt_in_place_is_read_again() {
+    let folder = work("rebuilt");
+    let package = folder.join("classes/lib");
+    let (found, wanted, inbox) = (folder.join("found"), folder.join("command"), folder.join("inbox"));
+    std::fs::create_dir_all(&wanted).expect("folder");
+    std::fs::create_dir_all(&package).expect("folder");
+    let compile = |whole: bool| {
+        for entry in std::fs::read_dir(Path::new(&classes("library")).join("lib")).expect("classes").flatten() {
+            let bytes = if whole { std::fs::read(entry.path()).expect("class") } else { Vec::new() };
+            std::fs::write(package.join(entry.file_name()), bytes).expect("written");
+        }
+    };
+    let stubs = classes("stubs");
+    let main = folder.join("classes");
+    let rebuilt = module("rebuilt", main.to_str().expect("text"), &[&stubs], &[], &[]);
+    let child = session(&inbox, &[]);
+    compile(false);
+    send(&inbox, &rebuilt, &found);
+    assert_eq!(answer(&inbox, "rebuilt")["status"], "done");
+    std::fs::remove_file(inbox.join("rebuilt.answer.json")).expect("read");
+    compile(true);
+    send(&inbox, &rebuilt, &found);
+    assert_eq!(answer(&inbox, "rebuilt")["status"], "done");
+    finish(&inbox, child);
+    command(&wanted, std::slice::from_ref(&rebuilt), &[]);
+    assert_same(&wanted, &found, &["rebuilt"]);
+}
+
+#[test]
 fn a_unit_that_waits_for_another_outlasts_the_idle_time() {
     let folder = work("patience");
     let modules = homes();

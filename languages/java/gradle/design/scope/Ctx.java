@@ -1,7 +1,14 @@
 package nitpicker.designfacts.scope;
 
-import java.util.*;
-import nitpicker.designfacts.model.*;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Set;
+import nitpicker.designfacts.model.MethodInfo;
+import nitpicker.designfacts.model.Ty;
+import nitpicker.designfacts.model.TypeInfo;
+import nitpicker.designfacts.model.Unit;
 import nitpicker.designfacts.syntax.Nullable;
 
 public final class Ctx {

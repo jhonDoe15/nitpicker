@@ -21,9 +21,19 @@ fn compiler_node(types: &mut Types, kind: u32, node: Node) -> Option<At> {
     found
 }
 
-/// `lazyBinding`: the relation named `name` of the type of `source`, an identifier.
+fn item_kind(source: Node) -> u32 {
+    match source.kind() {
+        "TSAsExpression" => k::AS_EXPRESSION,
+        "TSSatisfiesExpression" => k::SATISFIES_EXPRESSION,
+        "TSNonNullExpression" => k::NON_NULL_EXPRESSION,
+        "TSTypeAssertion" => k::TYPE_ASSERTION_EXPRESSION,
+        _ => k::IDENTIFIER,
+    }
+}
+
+/// `lazyBinding`: the relation named `name` of the type of `source`, an identifier, maybe behind type assertions.
 pub fn lazy_binding(types: &mut Types, schemas: &mut Schemas, source: Node, name: &str) -> Option<Relation> {
-    let expression = compiler_node(types, k::IDENTIFIER, source)?;
+    let expression = compiler_node(types, item_kind(source), source)?;
     let handles = types.property_declarations(&expression.handle(), name);
     let declarations = nodes(types, &handles);
     decorated_relation(types, schemas, &Access { expression: &expression, name, declarations })
