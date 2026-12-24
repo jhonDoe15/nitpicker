@@ -51,6 +51,8 @@ pub struct CompiledMethod {
     pub entry_line: Option<usize>,
     pub accesses: Vec<Access>,
     pub calls: Vec<Call>,
+    /// The methods its lambdas and method references name; javac moves a lambda's body into a method of the class.
+    pub handles: Vec<Call>,
     /// Its code has an `invokedynamic`, `athrow` or `monitorenter`: SpotBugs takes it as having side effects.
     pub opaque: bool,
     /// Its code loads local 0, which is `this` in an instance method.
@@ -204,8 +206,10 @@ enum Constant<'a> {
     Long(i64),
     Double(f64),
     Text(u16),
-    /// A method handle: the field or method reference it holds.
-    Handle(u16),
+    /// A method handle: its reference kind (JVMS 4.4.8) and the field or method reference it holds.
+    Handle(u8, u16),
+    /// An `invokedynamic` call site: the entry of `BootstrapMethods` it starts with.
+    Dynamic(u16),
     Other,
 }
 
@@ -246,7 +250,7 @@ impl<'a> Pool<'a> {
     fn owner_index(&self, index: u16) -> Option<u16> {
         match *self.0.get(index as usize)? {
             Constant::Member(class, _) | Constant::Call(class, _) => Some(class),
-            Constant::Handle(target) => self.owner_index(target),
+            Constant::Handle(_, target) => self.owner_index(target),
             _ => None,
         }
     }
@@ -265,6 +269,12 @@ impl<'a> Pool<'a> {
         let Constant::Member(class, pair) = *self.0.get(index as usize)? else { return None };
         let Constant::Pair(name, _) = *self.0.get(pair as usize)? else { return None };
         Some((self.class(class)?, self.text(name)?))
+    }
+    /// The method a method handle names.
+    fn handled(&self, index: u16, line: usize) -> Option<Call> {
+        const INVOKE_STATIC: u8 = 6;
+        let Constant::Handle(kind, target) = *self.0.get(index as usize)? else { return None };
+        self.call(target, kind == INVOKE_STATIC).map(|call| Call { line, ..call })
     }
     /// A method reference of a class or an interface.
     fn call(&self, index: u16, is_static: bool) -> Option<Call> {
@@ -297,12 +307,17 @@ fn pool<'a>(reader: &mut Reader<'a>) -> Option<Pool<'a>> {
                 Constant::Other
             }
             15 => {
-                reader.skip(1)?;
-                Constant::Handle(reader.u2()?)
+                let kind = reader.u1()?;
+                Constant::Handle(kind, reader.u2()?)
             }
             3 => Constant::Int(reader.u4()? as i32),
             4 => Constant::Float(f32::from_bits(reader.u4()?)),
-            17 | 18 => {
+            18 => {
+                let entry = reader.u2()?;
+                reader.skip(2)?;
+                Constant::Dynamic(entry)
+            }
+            17 => {
                 reader.skip(4)?;
                 Constant::Other
             }
@@ -558,7 +573,8 @@ fn refs_of_owner(pool: &Pool, refs: &mut BTreeSet<String>, reference: u16) {
 }
 
 /// Reads a `Code` attribute: the field instructions with their lines, the lowest line and the first instruction's.
-fn code(reader: &mut Reader, pool: &Pool, method: &mut CompiledMethod, refs: &mut BTreeSet<String>) -> Option<()> {
+/// Returns the line and the `BootstrapMethods` entry of each `invokedynamic`.
+fn code(reader: &mut Reader, pool: &Pool, method: &mut CompiledMethod, refs: &mut BTreeSet<String>) -> Option<Vec<(usize, u16)>> {
     reader.skip(4)?;
     let length = reader.u4()? as usize;
     let start = reader.at;
@@ -584,6 +600,7 @@ fn code(reader: &mut Reader, pool: &Pool, method: &mut CompiledMethod, refs: &mu
     method.line = lines.iter().map(|(_, line)| *line).min();
     method.entry_line = (!lines.is_empty()).then(|| line_at(&lines, 0));
     let mut pc = 0;
+    let mut sites = Vec::new();
     while pc < bytes.len() {
         let opcode = bytes[pc];
         let operand = || Some(u16::from_be_bytes([*bytes.get(pc + 1)?, *bytes.get(pc + 2)?]));
@@ -604,13 +621,16 @@ fn code(reader: &mut Reader, pool: &Pool, method: &mut CompiledMethod, refs: &mu
             method.loads_this = true;
         } else if matches!(opcode, 0xba | 0xbf | 0xc2) {
             method.opaque = true;
+            if let Some(Constant::Dynamic(entry)) = operand().filter(|_| opcode == 0xba).and_then(|index| pool.0.get(index as usize)) {
+                sites.push((line_at(&lines, pc), *entry));
+            }
         } else if (0xb6..=0xb9).contains(&opcode) {
             let index = u16::from_be_bytes([*bytes.get(pc + 1)?, *bytes.get(pc + 2)?]);
             method.calls.extend(pool.call(index, opcode == 0xb8).map(|call| Call { line: line_at(&lines, pc), ..call }));
         }
         pc += width(bytes, pc)?;
     }
-    Some(())
+    Some(sites)
 }
 
 /// One class file: its binary name, with dots, and its members.
@@ -657,17 +677,19 @@ pub fn parse(data: &[u8]) -> Option<(String, CompiledClass)> {
         }
         class.fields.push(CompiledField { name, descriptor, access, constant, value, generated, annotations, annotation_values, type_annotations: types, signature });
     }
+    let mut sites: Vec<(usize, usize, u16)> = Vec::new();
     for _ in 0..reader.u2()? {
         let access = reader.u2()?;
         let (name, descriptor) = (pool.text(reader.u2()?)?, pool.text(reader.u2()?)?);
         signature_classes(&descriptor, &mut refs);
-        let mut method = CompiledMethod { name, descriptor, access, generated: false, line: None, entry_line: None, accesses: Vec::new(), calls: Vec::new(), opaque: false, loads_this: false, annotations: Vec::new(), annotation_values: Vec::new(), parameter_attributes: Vec::new(), type_annotations: Vec::new(), exceptions: Vec::new(), signature: None };
+        let mut method = CompiledMethod { name, descriptor, access, generated: false, line: None, entry_line: None, accesses: Vec::new(), calls: Vec::new(), handles: Vec::new(), opaque: false, loads_this: false, annotations: Vec::new(), annotation_values: Vec::new(), parameter_attributes: Vec::new(), type_annotations: Vec::new(), exceptions: Vec::new(), signature: None };
         for _ in 0..reader.u2()? {
             let attribute = pool.utf8(reader.u2()?).unwrap_or_default();
             let size = reader.u4()? as usize;
             let end = reader.at + size;
             if attribute == b"Code" {
-                code(&mut reader, &pool, &mut method, &mut refs)?;
+                let found = code(&mut reader, &pool, &mut method, &mut refs)?;
+                sites.extend(found.into_iter().map(|(line, entry)| (class.methods.len(), line, entry)));
             } else if ANNOTATIONS.contains(&attribute) {
                 method.generated |= marked(&mut reader, &pool, &mut method.annotations, &mut method.annotation_values, &mut refs, &mut scratch)?;
             } else if attribute == b"Signature" {
@@ -705,10 +727,14 @@ pub fn parse(data: &[u8]) -> Option<(String, CompiledClass)> {
         } else if attribute == b"EnclosingMethod" {
             enclosing = pool.class(reader.u2()?);
         } else if attribute == b"BootstrapMethods" {
-            for _ in 0..reader.u2()? {
+            for entry in 0..reader.u2()? {
                 reader.skip(2)?;
                 for _ in 0..reader.u2()? {
-                    refs_of_owner(&pool, &mut refs, reader.u2()?);
+                    let argument = reader.u2()?;
+                    refs_of_owner(&pool, &mut refs, argument);
+                    for (method, line, _) in sites.iter().filter(|(_, _, site)| *site == entry) {
+                        class.methods[*method].handles.extend(pool.handled(argument, *line));
+                    }
                 }
             }
         } else if attribute == b"InnerClasses" {

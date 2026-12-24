@@ -32,6 +32,10 @@ func pairSeparator(info *types.Info, call *ast.CallExpr) (string, bool) {
 	return separator, !constant && !clockName.MatchString(nameOf(call.Args[0]))
 }
 
+func readsCoordinate(separator string, split *ast.CallExpr) bool {
+	return separator == ":" && coordinateName.MatchString(nameOf(split.Args[0]))
+}
+
 func isIndexOne(info *types.Info, index *ast.IndexExpr) bool {
 	value, ok := intConst(info, index.Index)
 	return ok && value == 1
@@ -78,7 +82,8 @@ func runPair(pass *analysis.Pass) (any, error) {
 			if !ok || !isIndexOne(pass.TypesInfo, typed) {
 				continue
 			}
-			if separator, ok := pairSeparator(pass.TypesInfo, call); ok {
+			separator, ok := pairSeparator(pass.TypesInfo, call)
+			if ok && !readsCoordinate(separator, call) {
 				pass.Reportf(call.Pos(), pairMessage, separator, separator, separator, separator)
 			}
 		case *ast.AssignStmt:

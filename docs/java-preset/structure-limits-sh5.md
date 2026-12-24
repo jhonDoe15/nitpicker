@@ -25,7 +25,7 @@ Part of the [Java preset guide](../java-preset.md).
   its rules do not expose per-method statements). A small JavaParser step was the alternative; it would add a
   pinned artifact for nothing the JDK does not already provide.
 - **Definitions** (the TypeScript analyzer's, so both languages gate the same way). Unit: each
-  method and constructor with a body, each static and instance initializer block with a statement
+  method and constructor, each static and instance initializer block with a statement
   (`Class.<clinit>`, `Class.<init>`), each field initializer that is a lambda (`Class.field`) or
   branches (`?:`, `&&`, `||`, a `switch` expression) and each lambda (`Class.method.<lambda>`; one
   assigned to a variable or field is named after it, one inside another unit is named after that unit,
@@ -41,6 +41,13 @@ Part of the [Java preset guide](../java-preset.md).
   framework fixes its argument list. An annotation counts when it is written with its framework package
   or its simple name is imported from that package (by name or by a wildcard import); a same-named
   annotation of another package does not. A method with one unannotated parameter is still checked.
+  Annotations that bind a declared method's arguments count too: `@Param` of Spring Data, MyBatis and Feign, and
+  Retrofit's. A method without a body (abstract, or in an interface) is a unit with `declaration` set, checked for its
+  parameters only: it has no statements, and CRAP and coverage leave it out. Its implementations carry `@Override` and are not checked, so the signature is reported once, where it
+  is declared (#4712). Not checked: `native` methods, whose signature the library fixes, annotation elements, and a
+  query that a repository interface (one extending a type named `...Repository`, `...Repo` or `...Dao`) spells in the
+  method name (`findByNameAndAge`, `derivedQuery`), because Spring
+  Data takes one argument per property.
   Anonymous, local and member class bodies,
   lambdas and initializer blocks are separate units and do not count towards the method that
   contains them: the statements, control nesting and complexity of a lambda are its own, as in

@@ -72,21 +72,24 @@ function settledAround(node: TSESTree.Node, inner: TSESTree.Node): boolean {
   return false;
 }
 
-function handedOn(statement: TSESTree.Statement | undefined): TSESTree.Node | undefined {
+function handedOn(statement: TSESTree.Statement): TSESTree.Node | undefined {
   if (
-    statement?.type === AST_NODE_TYPES.ReturnStatement ||
-    statement?.type === AST_NODE_TYPES.ThrowStatement
+    statement.type === AST_NODE_TYPES.ReturnStatement ||
+    statement.type === AST_NODE_TYPES.ThrowStatement
   ) {
     return statement.argument ?? undefined;
   }
-  return statement?.type === AST_NODE_TYPES.VariableDeclaration
+  return statement.type === AST_NODE_TYPES.VariableDeclaration
     ? (statement.declarations[0].init ?? undefined)
     : undefined;
 }
 
 function firstUse(statement: TSESTree.Statement): TSESTree.Node | undefined {
   const value = statement.type === AST_NODE_TYPES.BlockStatement ? statement.body.at(0) : statement;
-  return value?.type === AST_NODE_TYPES.ExpressionStatement ? value.expression : handedOn(value);
+  if (value === undefined) {
+    return undefined;
+  }
+  return value.type === AST_NODE_TYPES.ExpressionStatement ? value.expression : handedOn(value);
 }
 
 function usesOf(node: TestingNode): [TSESTree.Node, (TSESTree.Node | undefined)[]] {

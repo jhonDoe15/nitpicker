@@ -85,7 +85,11 @@ export function ingestCrapFunctions(
 
 function structureFunctions(structure: unknown): FunctionUnit[] {
   return listOf(structure)
-    .filter((entry) => fieldOf(entry, 'privateEmptyConstructor') !== true)
+    .filter(
+      (entry) =>
+        fieldOf(entry, 'privateEmptyConstructor') !== true &&
+        fieldOf(entry, 'declaration') !== true,
+    )
     .map((entry): FunctionUnit => {
       const name = textOf(fieldOf(entry, 'name'));
       const complexity = fieldOf(entry, 'complexity');

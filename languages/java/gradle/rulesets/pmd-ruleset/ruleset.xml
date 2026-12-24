@@ -445,12 +445,14 @@ return .[empty(*[1][not(self::ArgumentList or self::ThisExpression)])]
   <rule ref="category/java/bestpractices.xml/LooseCoupling">
     <properties>
       <!-- Only the JDK collections have an interface that does the same job; a library or project class that is
-           a Map or Collection (RenderingHints, a JSON object, a generated list) is used for its own methods. -->
+           a Map or Collection (RenderingHints, a JSON object, a generated list) is used for its own methods.
+           IdentityHashMap compares keys with ==, which Map does not promise, so its name belongs in the declaration
+           and Error Prone's IdentityHashMapUsage asks for it. -->
       <property name="violationSuppressXPath">
         <value><![CDATA[
 let $jdk := ('java.util.ArrayList', 'java.util.LinkedList', 'java.util.Vector', 'java.util.Stack',
              'java.util.ArrayDeque', 'java.util.PriorityQueue', 'java.util.HashMap', 'java.util.LinkedHashMap',
-             'java.util.TreeMap', 'java.util.Hashtable', 'java.util.IdentityHashMap', 'java.util.WeakHashMap',
+             'java.util.TreeMap', 'java.util.Hashtable', 'java.util.WeakHashMap',
              'java.util.EnumMap', 'java.util.HashSet', 'java.util.LinkedHashSet', 'java.util.TreeSet',
              'java.util.EnumSet', 'java.util.AbstractCollection', 'java.util.AbstractList',
              'java.util.AbstractSequentialList', 'java.util.AbstractSet', 'java.util.AbstractMap',

@@ -1,11 +1,11 @@
 package nitpicker.kotlinpsi.facts.updates;
 
-import static nitpicker.kotlinpsi.common.Psi.m;
-import static nitpicker.kotlinpsi.common.Psi.nameOf;
+import static nitpicker.kotlinpsi.syntax.Psi.m;
+import static nitpicker.kotlinpsi.syntax.Psi.nameOf;
 
 import java.util.*;
 import java.util.function.IntUnaryOperator;
-import nitpicker.kotlinpsi.common.Frame;
+import nitpicker.kotlinpsi.syntax.Frame;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
 import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil;
 import org.jetbrains.kotlin.psi.*;

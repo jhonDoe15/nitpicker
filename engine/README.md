@@ -291,6 +291,8 @@ the class files and, for names only the source shows, from the source files. Gra
 build tool is done, in one `session` run of its own that ends after the build phase (`docs/internals.md`). The report's
 `boundedThreadLocals` lists the lines of final instance `ThreadLocal` fields of classes that are only created while
 static initializers run; Gradle and Maven runs drop `ThreadLocalUsage` there.
+`sharedTestBases` lists the classes named like a test that a class of another module extends (`test_bases.rs`); the same
+runs drop `TestClassWithoutTestCases` there.
 `openBodies` lists the class methods with a body that a class of the build other than a test overrides, and the types declared
 twice or extended by such a type; the loop rule asks it about a client of another module (`effects/rules/loop_io/plain.rs`).
 
@@ -960,6 +962,12 @@ method.
   `@Value`, `@Qualifier`, `@Autowired` or `@Named`, or belongs to a `@Bean`, `@Autowired` or `@Inject` method or
   constructor, or to the only constructor of a stereotype class (`@Component`, `@Service`, `@Repository`,
   `@Controller`, `@Configuration`, `@Named`, ... or an annotation that carries one).
+- `nitpicker:declaresBean()` on a class: the class, or a class or interface of the run's sources it extends or
+  implements, has a method with `@Bean` or with an annotation that carries it. An abstract or private method above the
+  class does not count, nor one that a class below declares again. A library's `@Bean` methods are not looked at.
+- `nitpicker:runsAsync()` on a method: Spring runs it on another thread. The method, its class, or a class or
+  interface above them carries `@Async` or an annotation that carries it. A method above counts when it has the same
+  name and no parameters, as a `@Scheduled` method has.
 - `nitpicker:supportClass()` on a class: it exists to be extended or to configure a container, so a test runner
   does not run it as a test class of its own. It is abstract, carries `@Configuration`, `@TestConfiguration`,
   `@SpringBootConfiguration` or `@AutoConfiguration` (or an annotation that carries one), or a class of the

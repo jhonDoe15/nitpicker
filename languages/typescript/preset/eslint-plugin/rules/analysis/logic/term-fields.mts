@@ -1,24 +1,32 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 
-export type StatementComposite =
-  | TSESTree.BlockStatement
-  | TSESTree.IfStatement
-  | TSESTree.ReturnStatement
-  | TSESTree.ThrowStatement
-  | TSESTree.ExpressionStatement;
+const STATEMENT_TYPES = [
+  AST_NODE_TYPES.BlockStatement,
+  AST_NODE_TYPES.IfStatement,
+  AST_NODE_TYPES.ReturnStatement,
+  AST_NODE_TYPES.ThrowStatement,
+  AST_NODE_TYPES.ExpressionStatement,
+] as const;
+const STATEMENTS = new Set<string>(STATEMENT_TYPES);
 
-export type Composite =
+export type StatementComposite = Extract<
+  TSESTree.Node,
+  { readonly type: (typeof STATEMENT_TYPES)[number] }
+>;
+
+type ExpressionComposite =
   | TSESTree.UnaryExpression
   | TSESTree.BinaryExpression
   | TSESTree.LogicalExpression
   | TSESTree.ConditionalExpression
   | TSESTree.MemberExpression
-  | TSESTree.CallExpression
-  | TSESTree.BlockStatement
-  | TSESTree.IfStatement
-  | TSESTree.ReturnStatement
-  | TSESTree.ThrowStatement
-  | TSESTree.ExpressionStatement;
+  | TSESTree.CallExpression;
+
+export type Composite = ExpressionComposite | StatementComposite;
+
+export function isStatementComposite(node: Composite): node is StatementComposite {
+  return STATEMENTS.has(node.type);
+}
 
 function statementFields(node: StatementComposite): readonly unknown[] {
   switch (node.type) {
@@ -38,7 +46,7 @@ function statementFields(node: StatementComposite): readonly unknown[] {
   }
 }
 
-export function fieldsOf(node: Composite): readonly unknown[] {
+function expressionFields(node: ExpressionComposite): readonly unknown[] {
   switch (node.type) {
     case AST_NODE_TYPES.UnaryExpression: {
       return [node.argument];
@@ -56,12 +64,9 @@ export function fieldsOf(node: Composite): readonly unknown[] {
     case AST_NODE_TYPES.CallExpression: {
       return [node.callee, ...node.arguments];
     }
-    case AST_NODE_TYPES.BlockStatement:
-    case AST_NODE_TYPES.IfStatement:
-    case AST_NODE_TYPES.ReturnStatement:
-    case AST_NODE_TYPES.ThrowStatement:
-    case AST_NODE_TYPES.ExpressionStatement: {
-      return statementFields(node);
-    }
   }
+}
+
+export function fieldsOf(node: Composite): readonly unknown[] {
+  return isStatementComposite(node) ? statementFields(node) : expressionFields(node);
 }
