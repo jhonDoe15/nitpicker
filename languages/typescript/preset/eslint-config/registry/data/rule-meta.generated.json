@@ -2277,6 +2277,18 @@
             }
           }
         },
+        "no-full-list-for-early-answer": {
+          "file": "rules/equal-forms/no-full-list-for-early-answer.mjs",
+          "meta": {
+            "type": "suggestion",
+            "docs": {
+              "description": "Report a list filtered, mapped or reversed to the end before a question that a few elements answer",
+              "requiresTypeChecking": true
+            },
+            "schema": [],
+            "messages": {}
+          }
+        },
         "no-generic-name": {
           "file": "rules/naming/no-generic-name.mjs",
           "meta": {

@@ -15,4 +15,6 @@ export const COLLECTION_POLICY_FILES = [
   'languages/typescript/preset/eslint-plugin/rules/collections/pipelines/no-wasted-collection-step.mjs',
   'languages/typescript/preset/eslint-plugin/rules/collections/pipelines/promise-methods.mjs',
   'languages/typescript/preset/eslint-plugin/rules/collections/pipelines/spreads.mjs',
+  'languages/typescript/preset/eslint-plugin/rules/equal-forms/engine-only-rule.mjs',
+  'languages/typescript/preset/eslint-plugin/rules/equal-forms/no-full-list-for-early-answer.mjs',
 ];

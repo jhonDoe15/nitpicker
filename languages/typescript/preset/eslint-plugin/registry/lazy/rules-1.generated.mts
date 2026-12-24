@@ -124,6 +124,8 @@ export const partLoaders: RuleLoaders = {
   'no-forwarding-method-alias': () =>
     import('../../rules/api-shape/no-forwarding-method-alias.mts'),
   'no-forwarding-wrapper': () => import('../../rules/api-shape/no-forwarding-wrapper.mts'),
+  'no-full-list-for-early-answer': () =>
+    import('../../rules/equal-forms/no-full-list-for-early-answer.mts'),
   'no-generic-name': () => import('../../rules/naming/no-generic-name.mts'),
   'no-git-repository-per-test': () =>
     import('../../rules/test-runtime/processes/no-git-repository-per-test.mts'),
@@ -156,5 +158,4 @@ export const partLoaders: RuleLoaders = {
   'no-io-in-loop': () => import('../../rules/loops/no-io-in-loop.mts'),
   'no-keyword-regex-over-source': () =>
     import('../../rules/source-text/no-keyword-regex-over-source.mts'),
-  'no-known-value-widening': () => import('../../rules/widening/no-known-value-widening.mts'),
 };

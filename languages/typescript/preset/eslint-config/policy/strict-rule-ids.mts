@@ -77,6 +77,7 @@ export const strictEslintRuleIds = [
   'nitpicker/no-loop-invariant-copy',
   'nitpicker/no-accumulating-group-spread',
   'nitpicker/no-wasted-collection-step',
+  'nitpicker/no-full-list-for-early-answer',
   'nitpicker/no-raw-http-value',
   'nitpicker/no-hardcoded-secret',
   'nitpicker/no-secret-in-log',

@@ -1,6 +1,7 @@
 type RuleLoaders = Readonly<Record<string, () => Promise<{ readonly rule: unknown }>>>;
 
 export const partLoaders: RuleLoaders = {
+  'no-known-value-widening': () => import('../../rules/widening/no-known-value-widening.mts'),
   'no-lazy-relation-in-loop': () => import('../../rules/effects/no-lazy-relation-in-loop.mts'),
   'no-listen-on-all-interfaces': () =>
     import('../../rules/listeners/no-listen-on-all-interfaces.mts'),
@@ -155,6 +156,4 @@ export const partLoaders: RuleLoaders = {
     import('../../rules/processes/results/no-status-only-spawn-check.mts'),
   'no-stderr-as-failure': () => import('../../rules/processes/results/no-stderr-as-failure.mts'),
   'no-string-as-regex': () => import('../../rules/regex/no-string-as-regex.mts'),
-  'no-string-length-as-byte-count': () =>
-    import('../../rules/byte-limits/no-string-length-as-byte-count.mts'),
 };

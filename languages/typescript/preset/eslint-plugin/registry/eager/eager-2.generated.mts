@@ -1,3 +1,4 @@
+import { rule as ruleNoKnownValueWidening } from '../../rules/widening/no-known-value-widening.mts';
 import { rule as ruleNoLazyRelationInLoop } from '../../rules/effects/no-lazy-relation-in-loop.mts';
 import { rule as ruleNoListenOnAllInterfaces } from '../../rules/listeners/no-listen-on-all-interfaces.mts';
 import { rule as ruleNoListingOrderInAssertions } from '../../rules/test-runtime/listing-order/no-listing-order-in-assertions.mts';
@@ -97,9 +98,9 @@ import { rule as ruleNoStatPerListedEntry } from '../../rules/repeated-work/list
 import { rule as ruleNoStatusOnlySpawnCheck } from '../../rules/processes/results/no-status-only-spawn-check.mts';
 import { rule as ruleNoStderrAsFailure } from '../../rules/processes/results/no-stderr-as-failure.mts';
 import { rule as ruleNoStringAsRegex } from '../../rules/regex/no-string-as-regex.mts';
-import { rule as ruleNoStringLengthAsByteCount } from '../../rules/byte-limits/no-string-length-as-byte-count.mts';
 
 export const partRules = {
+  'no-known-value-widening': ruleNoKnownValueWidening,
   'no-lazy-relation-in-loop': ruleNoLazyRelationInLoop,
   'no-listen-on-all-interfaces': ruleNoListenOnAllInterfaces,
   'no-listing-order-in-assertions': ruleNoListingOrderInAssertions,
@@ -200,5 +201,4 @@ export const partRules = {
   'no-status-only-spawn-check': ruleNoStatusOnlySpawnCheck,
   'no-stderr-as-failure': ruleNoStderrAsFailure,
   'no-string-as-regex': ruleNoStringAsRegex,
-  'no-string-length-as-byte-count': ruleNoStringLengthAsByteCount,
 };
