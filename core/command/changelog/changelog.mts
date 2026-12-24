@@ -41,7 +41,7 @@ export function changelogSection(text: string, version: string): Section | undef
   const following = lines.slice(start + 1);
   const length = following.findIndex((line) => HEADING.test(line) || LINK_DEFINITION.test(line));
   const body = (length === -1 ? following : following.slice(0, length)).join('\n').trim();
-  return { heading: lines[start] ?? '', body };
+  return { heading: lines.slice(start, start + 1).join(''), body };
 }
 
 function installedVersion(packageRoot: string): string {

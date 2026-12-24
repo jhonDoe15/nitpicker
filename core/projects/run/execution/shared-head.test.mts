@@ -2,6 +2,7 @@ import path from 'node:path';
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { useGitFixtures } from '../../../diff/git/test-support/git-repository.mts';
+import { addTemporaryWorktree } from '../../../diff/git/repository/worktree.mts';
 import { captureOutput } from '../../../diff/reporting/test-support/output-capture.mts';
 import type { PlanProject } from '../../project-types.mts';
 import { sharedCheckout, sharedCone } from './shared-head.mts';
@@ -20,6 +21,7 @@ type Build = Pick<PlanProject, 'preset' | 'javaBuildTool'>;
 function sharer(root: string, repoPath: string, build: Build): PlanProject {
   return {
     path: repoPath,
+    folder: repoPath,
     repoPath,
     absolute: path.join(root, repoPath),
     overlay: undefined,
@@ -102,6 +104,29 @@ describe('a shared checkout of a run', () => {
     const { result, roots, stderr } = checkoutRows(() => []);
 
     expect([result, roots.map((root) => existsSync(root)), stderr]).toEqual([[], [false], '']);
+  });
+
+  it('warns when the checkout could not be removed', () => {
+    const repository = createGitRepository(REPOSITORY);
+    const output = captureOutput();
+
+    sharedCheckout(
+      { repositoryRoot: repository.root, commitSha: repository.baseSha, directoryName: 'head' },
+      {
+        cli: { stderr: output.stderr },
+        add: (repositoryRoot, request) => {
+          const added = addTemporaryWorktree(repositoryRoot, request);
+          function remove(): string {
+            added.remove();
+            return 'left behind';
+          }
+          return { ...added, remove };
+        },
+      },
+      () => [],
+    );
+
+    expect(output.stderrText).toBe('nitpicker: left behind\n');
   });
 
   it('is removed once rows computed later are settled', async () => {

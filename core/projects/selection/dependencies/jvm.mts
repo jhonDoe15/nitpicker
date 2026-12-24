@@ -5,6 +5,7 @@ import { escapeRegExp as untypedEscapeRegExp } from '../../../../shared/paths/gl
 import { readTextInside } from '../../discovery/repository-files.mts';
 import type { DependencyUnit } from '../../project-types.mts';
 import { DESCRIPTORS } from '../../../languages/descriptors.mts';
+import { present } from '../../../../shared/near-duplicates/tree/nodes.mts';
 
 const { includedBuilds, projectFiles } = DESCRIPTORS.java.discovery;
 
@@ -35,7 +36,7 @@ const OWN_BLOCKS =
   /<(parent|dependencies|dependencyManagement|build|profiles|reporting)>[\s\S]*?<\/\1>/gu;
 
 function matches(text: string, pattern: RegExp): string[] {
-  return [...text.matchAll(pattern)].map((match) => match[1] ?? '');
+  return [...text.matchAll(pattern)].map((match) => present(match[1]));
 }
 
 function tagOf(text: string, tag: string): string | undefined {

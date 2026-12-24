@@ -160,6 +160,32 @@ describe('http store', () => {
     ).toHaveLength(2);
   });
 
+  it('sends the header from the environment and ignores a timeout that is not a number', async () => {
+    const remote = await server({ token: 'secret' });
+    const { remote: store, warnings } = resolveCacheStore({
+      projectRoot: temporaryDirectory(),
+      environment: {
+        NITPICKER_CACHE_URL: remote.url,
+        NITPICKER_CACHE_AUTH_HEADER: 'Authorization: Bearer secret',
+        NITPICKER_CACHE_TIMEOUT_MS: 'soon',
+      },
+    });
+
+    expect([store?.put('env-header', 'v'), store?.get('env-header'), warnings]).toEqual([
+      true,
+      'v',
+      [],
+    ]);
+  });
+
+  it('misses an entry too large to read', async () => {
+    const remote = await server();
+    const store = createHttpStore({ environment: process.env, baseUrl: remote.url });
+
+    expect(store.put('large', 'v'.repeat(33 * 1024 * 1024))).toBe(true);
+    expect(store.get('large')).toBeUndefined();
+  });
+
   it('degrades to a miss on server errors and stops calling a broken server', async () => {
     const remote = await server();
     await remote.failWith(500);

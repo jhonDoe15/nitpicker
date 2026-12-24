@@ -9,7 +9,7 @@ import { analyzerName } from '../reporting/report-model.mts';
 import { type AnalyzerRun, runAnalyzers } from '../execution/run-analyzers.mts';
 import { withTemporaryWorktreeAsync } from '../git/repository/worktree.mts';
 import type { Analyzer } from '../../../shared/values/analyzers.mts';
-import { textOf } from '../../../shared/values/readers.mts';
+import { messageOf, textOf } from '../../../shared/values/readers.mts';
 import { appendAll } from '../../../shared/lists/lists.mts';
 import { typescriptRuntime } from '../../languages/typescript-runtime.mts';
 
@@ -130,17 +130,9 @@ function isAnalyzer(entry: unknown): entry is Analyzer {
 }
 
 function keyedAnalyzers(candidates: readonly Analyzer[], headRoot: string): Analyzer[] {
-  const keyed: Analyzer[] = [];
-  for (const entry of withComparisonKeys(candidates, {
-    touchedPaths: [],
-    headRoot,
-    quick: false,
-  })) {
-    if (isAnalyzer(entry)) {
-      keyed.push(entry);
-    }
-  }
-  return keyed;
+  return [...withComparisonKeys(candidates, { touchedPaths: [], headRoot, quick: false })].filter(
+    isAnalyzer,
+  );
 }
 
 async function publishUnmutated(
@@ -174,7 +166,7 @@ async function publishUnmutated(
       publishAnalyzer(analyzer, index, { run, cache, ...labels });
     }
   } catch (error) {
-    labels.skipped.push(error instanceof Error ? error.message : String(error));
+    labels.skipped.push(messageOf(error));
   }
   appendAll(
     published,

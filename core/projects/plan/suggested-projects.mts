@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { present } from '../../../shared/near-duplicates/tree/nodes.mts';
 import type { WorkspaceMember } from '../project-types.mts';
 import {
   detectedPreset,
@@ -16,10 +17,10 @@ export function suggestedProjects(
   repositoryRoot: string,
 ): (WorkspaceMember & { readonly preset: string })[] {
   const files = listRepositoryFiles(repositoryRoot);
-  return undeclaredProjects({ root: repositoryRoot, files, projects: [] }).flatMap((candidate) => {
-    const preset = presetOf(path.join(repositoryRoot, candidate.path));
-    return preset === undefined ? [] : [{ ...candidate, preset }];
-  });
+  return undeclaredProjects({ root: repositoryRoot, files, projects: [] }).map((candidate) => ({
+    ...candidate,
+    preset: present(presetOf(path.join(repositoryRoot, candidate.path))),
+  }));
 }
 
 export function noProjectAdvice(repositoryRoot: string): string | undefined {

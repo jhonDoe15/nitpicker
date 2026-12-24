@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import path from 'node:path';
 import {
   checkedLanguages,
   LANGUAGES,
@@ -40,7 +41,7 @@ const TOOL_SCRIPTS = new Set(['setup.py', 'noxfile.py', 'conf.py']);
 
 function isQuiet(file: string): boolean {
   const parts = file.split('/');
-  const name = parts.at(-1) ?? '';
+  const name = path.posix.basename(file);
   return (
     parts.slice(0, -1).some((part) => part.startsWith('.') || QUIET_FOLDERS.has(part)) ||
     QUIET_NAME.test(name) ||

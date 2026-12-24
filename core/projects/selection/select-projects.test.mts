@@ -18,6 +18,7 @@ function project(
 ): PlanProject {
   return {
     path,
+    folder: path,
     absolute: path,
     overlay: undefined,
     repoPath: prefix === '.' ? path : `${prefix}/${path}`,

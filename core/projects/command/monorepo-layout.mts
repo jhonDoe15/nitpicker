@@ -9,7 +9,7 @@ import type { Member, MonorepoLayout, ProjectEntry } from '../../init/monorepo/m
 
 type PlanMember = {
   readonly path: string;
-  readonly folder?: string;
+  readonly folder: string;
   readonly absolute: string;
   readonly preset: string;
   readonly overlay?: { readonly declared?: true } | undefined;
@@ -30,10 +30,9 @@ function declaresPreset(absolute: string): boolean {
 }
 
 function planMember(project: PlanMember): Member {
-  const folder = project.folder ?? project.path;
   return {
     path: project.path,
-    folder,
+    folder: project.folder,
     absolute: project.absolute,
     preset: project.preset,
     declared: project.overlay?.declared === true || declaresPreset(project.absolute),
