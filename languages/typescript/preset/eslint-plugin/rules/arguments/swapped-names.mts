@@ -1,5 +1,6 @@
 const SUFFIX = /(?:_[a-z]|\d+)$/u;
 const SINGLE_LETTER = /^[a-z]$/u;
+const CONSTANT_NAME = /^[A-Z][A-Z0-9_]+$/u;
 const PAIRS: readonly (readonly [string, string])[] = [
   ['left', 'right'],
   ['lhs', 'rhs'],
@@ -32,8 +33,10 @@ function interchangeable(first: string, second: string): boolean {
 
 export type Swap = { readonly index: number; readonly other: number };
 
+export type Parameter = { readonly name: string; readonly type: string };
+
 type SwapCall = {
-  readonly parameters: readonly string[];
+  readonly parameters: readonly Parameter[];
   readonly names: readonly string[];
   readonly given: readonly (string | undefined)[];
   readonly count: number;
@@ -49,21 +52,27 @@ function swapAt(call: SwapCall, index: number): Swap | undefined {
     return undefined;
   }
   const exchange = plainName(slot) === names[index];
-  const moved = other < index && !names.includes(plainName(slot)) && !recursive;
+  const [first, second] = [parameters[index], parameters[other]];
+  const moved =
+    other < index &&
+    !names.includes(plainName(slot)) &&
+    !recursive &&
+    !CONSTANT_NAME.test(name ?? '') &&
+    first?.type !== second?.type;
   const swapped =
     plainName(slot) !== names[other] &&
     (exchange || moved) &&
-    !interchangeable(parameters[index] ?? '', parameters[other] ?? '');
+    !interchangeable(first?.name ?? '', second?.name ?? '');
   return swapped ? { index, other } : undefined;
 }
 
 export function findSwaps(
-  parameters: readonly string[],
+  parameters: readonly Parameter[],
   given: readonly (string | undefined)[],
   recursive: boolean,
 ): Swap[] {
   const count = Math.min(parameters.length, given.length);
-  const names = parameters.map(plainName);
+  const names = parameters.map(({ name }) => plainName(name));
   if (new Set(names.slice(0, count)).size !== count) {
     return [];
   }

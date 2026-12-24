@@ -130,6 +130,16 @@ describe('rule proof runners', () => {
     expect(rules).toEqual(['todo']);
   });
 
+  it('compares without the rules that need types', () => {
+    const commit = repo.commit({ 'code/a.ts': 'x\nBUG UNTYPED\n' });
+    const fix = repo.commit({ 'code/a.ts': 'x\n' });
+    const at = [{ file: 'code/a.ts', lines: [2, 2] }];
+    const folder = folderOf('untyped', { language: 'typescript' }, [
+      { kind: 'fix', commit, fixed: fix, files: ['code'], at },
+    ]);
+    expect(fieldOf(caseOf(evidence(folder)), 'unread')).toEqual([]);
+  });
+
   it('runs a script against a base commit', () => {
     const proof = {
       runner: 'script',

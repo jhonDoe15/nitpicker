@@ -130,7 +130,7 @@ function needsMissingProgram(
   if (!replayOf().typedRules.has(ruleId)) {
     return false;
   }
-  const docs: unknown = rule.meta?.docs;
+  const docs = rule.meta?.docs;
   const program = fieldOf(context.sourceCode.parserServices, 'program');
   return (
     fieldOf(docs, 'requiresTypeChecking') === true && (program === undefined || program === null)

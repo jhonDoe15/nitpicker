@@ -134,13 +134,17 @@ nitpicker-engine [settings] java-requests --requests <file|-> [--rules <a,b>] [-
     internal("rust-starts", "which calls leave a spawned task or thread running", "\
 nitpicker-engine rust-starts --files <list> [--out <file>]"),
     internal("call-sites", "what every caller does around each call, and which library members are called", "\
-nitpicker-engine call-sites --out <file> --project <folder> --files <list> [--language typescript|java]
+nitpicker-engine call-sites --out <file> --project <folder> --files <list> [--language typescript|java|rust]
   [--tests <list>] [--entries <list>]
   typescript: [--packages <file>]
   java: [--published <list>] [--other <list>] [--library <prefixes>] [--classpath <entries>] [--module-path <entries>]
-        [--release <n>] [--source <n>] [--lombok]"),
+        [--release <n>] [--source <n>] [--lombok]
+  rust: [--published <list>] [--other <list>]"),
     internal("context", "the code model: packages, types and members, with surface and body sizes, and module depth", "\
 nitpicker-engine context --language java|rust|typescript --out <file> --project <folder> --files <list> [--packages <file>]"),
+    internal("migrations", "database migrations a change adds, edits or removes, read against the base", "\
+nitpicker-engine migrations --root <folder> --files <list> --base <folder> --base-files <list> [--out <file>]
+  --files and --base-files name every file of the two trees, one per line, relative to their folder or absolute"),
     internal("helpers", "the helper index: functions with equal bodies and which file may call which", "\
 nitpicker-engine helpers --language java|rust|typescript --out <file> --project <folder> --files <list>
   [--modules <file>] [--ask <file>] [--findings]"),

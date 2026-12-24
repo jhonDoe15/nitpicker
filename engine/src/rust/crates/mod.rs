@@ -25,9 +25,22 @@ mod tests;
 pub use scope::plain as plain_name;
 pub use manifest::{Dependency, Package};
 pub use resolve::Model;
+pub use scope::plain;
+
+pub fn imports(
+    file: &crate::engine::source::SourceFile,
+    holder: tree_sitter::Node,
+) -> std::collections::HashMap<String, Vec<String>> {
+    scope::of(file, holder).imports
+}
 pub(in crate::rust) use resolve::Cache;
 
 use std::path::{Component, Path, PathBuf};
+
+pub fn located(file: &Path) -> bool {
+    let file = normal(file);
+    manifest::of(&file).is_some_and(|package| package.home_of(&file).is_some())
+}
 
 pub fn module_name(file: &Path) -> Option<String> {
     let file = normal(file);

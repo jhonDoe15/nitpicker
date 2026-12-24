@@ -22,6 +22,7 @@ export const PLUGIN_RULE_FILES = [
   `${PLUGIN}/rules/typed/typescript-views.mjs`,
   `${PLUGIN}/rules/typed/jsdoc-views.mjs`,
   `${PLUGIN}/rules/typed/syntax-views.mjs`,
+  `${PLUGIN}/rules/text-truncation/clipped-text.mjs`,
   `${PLUGIN}/rules/analysis/node/subprocess-bindings.mjs`,
   `${PLUGIN}/rules/analysis/node/wrapper-calls.mjs`,
   `${PLUGIN}/rules/api-shape/forwarding-signatures.mjs`,

@@ -126,6 +126,7 @@ function honestyRulesBlock(
       'nitpicker/no-comments': [ERROR, { suppressionsOnly: true }],
       'nitpicker/no-shared-test-state': ERROR,
       'nitpicker/no-uncleared-shared-mock': ERROR,
+      'nitpicker/no-undefined-orm-filter': ERROR,
       'nitpicker/no-copy-pasted-tests': [ERROR, runnerOption],
       'nitpicker/fake-timers-require-restore': ERROR,
       'nitpicker/no-real-time-random-or-network': [ERROR, runnerOption],

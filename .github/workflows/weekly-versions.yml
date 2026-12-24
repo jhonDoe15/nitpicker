@@ -96,7 +96,7 @@ jobs:
           against newest-vitest current typescript "$(command -v node)" "$current" $newest
           against newest-node current typescript "$NEWEST_NODE" "$current" $runner
           against newest-jest jest-current jest "$(command -v node)" "$current" jest@latest @jest/globals@latest
-          against newest-mocha-11 mocha-current mocha "$(command -v node)" "$current" mocha@11 $dom
+          against newest-mocha mocha-current mocha "$(command -v node)" "$current" mocha@latest $dom
           against oldest-typescript-newest-vitest current typescript "$(command -v node)" typescript@5.7.2 $newest
           against newest-typescript-older-node current typescript "$OLDER_NODE" typescript@latest $runner
           if [ "${#failed[@]}" -gt 0 ]; then echo "::error::Differs: ${failed[*]}"; exit 1; fi

@@ -29,9 +29,7 @@ beforeAll(() => {
 });
 
 function metric(name: string): FunctionMetric {
-  const result = metricsByName.get(name);
-  expect(result, `missing CRAP fixture function ${name}`).toBeDefined();
-  return result ?? failMissing(name);
+  return metricsByName.get(name) ?? failMissing(name);
 }
 
 function failMissing(name: string): never {
