@@ -4,7 +4,7 @@ plugins {
 
 def initScript = file('gradle/nitpicker.init.gradle').getText('UTF-8')
 def pinned = { String name ->
-    def found = initScript =~ /(?m)^\s*${name}\s*:\s*'([^']+)'/
+    def found = initScript =~ "(?m)^\\s*${name}\\s*:\\s*'([^']+)'"
     if (!found.find()) {
         throw new GradleException("nitpicker.init.gradle pins no ${name}")
     }
@@ -30,7 +30,7 @@ sourceSets {
     }
     test {
         java {
-            srcDirs = []
+            srcDirs = ['helper-tests']
         }
     }
 }
@@ -42,6 +42,12 @@ dependencies {
     implementation "org.jetbrains.kotlin:kotlin-compiler-embeddable:${pinned('kotlinCompiler')}"
     implementation "net.sourceforge.pmd:pmd-core:${pinned('pmd')}"
     implementation "net.sourceforge.pmd:pmd-java:${pinned('pmd')}"
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.11.4'
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
 }
 
 tasks.withType(JavaCompile).configureEach {

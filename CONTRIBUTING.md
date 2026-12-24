@@ -355,7 +355,8 @@ projects of their own, each with its preset in a `nitpicker.config.json`. The `s
 jobs run nitpicker inside each folder that the change touches, held to the changed code, with
 mutation testing off, and the required `self-gate` check needs them. A folder is checked once the
 base of the run has its config. A changed line in a Python rule needs a `unittest` test under
-`languages/python/tests`, and one in a Java helper a JUnit test in the Gradle build: the end-to-end
+`languages/python/tests`, and one in a Java helper a JUnit test under
+`languages/java/helper-tests`: the end-to-end
 tests do not count as coverage. To run one locally:
 `cd languages/python && node ../../core/cli.mts --base origin/integration`.
 `languages/java/build.gradle` compiles the helpers against the tool versions pinned in

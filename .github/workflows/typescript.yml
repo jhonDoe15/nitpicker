@@ -455,7 +455,7 @@ jobs:
           sources=("$PROJECT")
           # The Java helpers share languages/java with the TypeScript adapters.
           if [ "$PROJECT" = languages/java ]; then
-            sources=("$PROJECT/gradle" "$PROJECT/build.gradle" "$PROJECT/settings.gradle" "$PROJECT/nitpicker.config.json")
+            sources=("$PROJECT/gradle" "$PROJECT/helper-tests" "$PROJECT/build.gradle" "$PROJECT/settings.gradle" "$PROJECT/nitpicker.config.json")
           fi
           if ! git diff --quiet "$base" HEAD -- "${sources[@]}"; then echo "run=true" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/setup-node@v7.1.0
