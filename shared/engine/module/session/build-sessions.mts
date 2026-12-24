@@ -3,10 +3,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { serving, SESSIONS_VARIABLE, waitUntil } from './session-launch.mts';
 import { insideFolder } from '../../../paths/contained-path.mts';
+import { TOOL_RUN_CEILING_MS } from '../../../processes/deadlines.mts';
 
 const SESSIONS_OFF_VARIABLE = 'NITPICKER_NO_ENGINE_SESSIONS';
 const FINISH_FILE = 'finish';
-const FINISH_WAIT_MS = 30_000;
 const PRIVATE_MODE = 0o700;
 
 export type BuildSessions = {
@@ -23,7 +23,7 @@ export function stopSessions(directory: string): void {
   }
   waitUntil(
     () => !folders.some((folder) => serving(insideFolder(directory, folder.name, 'session'))),
-    FINISH_WAIT_MS,
+    TOOL_RUN_CEILING_MS,
   );
   rmSync(directory, { recursive: true, force: true });
 }

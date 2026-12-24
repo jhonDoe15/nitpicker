@@ -20,6 +20,37 @@ def engineJdk = { ->
     }
 }
 
+def gradleDirectory = buildscript.sourceFile.parentFile.parentFile.parentFile
+def submitScript = ['gradle-effects.mts', 'gradle-effects.mjs']
+    .collect { new File(gradleDirectory, "../builds/effects/${it}").canonicalFile }
+    .find { it.exists() }
+// Where each module of this build that runs nitpickerEffects puts its main classes, for the modules that compile
+// against them: the build's engine session analyses those first.
+if (!gradle.ext.has('nitpickerEffectsModules')) {
+    def modules = new java.util.concurrent.CopyOnWriteArrayList<Map>()
+    gradle.ext.nitpickerEffectsModules = modules
+    gradle.taskGraph.whenReady { graph ->
+        graph.allTasks.findAll { it.name == 'nitpickerEffects' }.each { task ->
+            def module = task.project
+            modules << [
+                path   : module.path,
+                report : module.ext.nitpickerReportDir,
+                classes: module.sourceSets.main.output.classesDirs,
+                jars   : new File(module.buildDir, 'libs').absolutePath,
+            ]
+        }
+    }
+}
+def neededReports = { Collection<File> entries ->
+    gradle.ext.nitpickerEffectsModules.findAll { other ->
+        def classes = other.classes.files
+        other.path != project.path && entries.any { File entry ->
+            classes.contains(entry) || (entry.parentFile?.absolutePath == other.jars &&
+                entry.name.endsWith('.jar') && !(entry.name ==~ /.*-(tests|test-fixtures)\.jar/))
+        }
+    }.collect { it.report.get().asFile.absolutePath }
+}
+
 tasks.register('nitpickerEffects') {
     group = 'nitpicker'
     dependsOn tasks.named('classes')
@@ -70,7 +101,8 @@ tasks.register('nitpickerEffects') {
             compileFiles.findAll(inBuild).collect { "dependency ${it.absolutePath}" } +
             effectsOptions().collect { "option ${it}" })
             .collect { it + '\n' }.join('')
-        // The engine runs once for the whole build after Gradle (builds/effects/gradle-effects.mts).
+        // The engine runs in the build's session as modules arrive, or once for the whole build after Gradle
+        // (builds/effects/gradle-effects.mts).
         def deferred = new File(directory, 'effects-engine-input.txt')
         deferred.text = inputText
         new File(directory, 'effects-engine.json').text = groovy.json.JsonOutput.toJson([
@@ -78,6 +110,10 @@ tasks.register('nitpickerEffects') {
             output  : output.absolutePath,
             javaHome: jdk.absolutePath,
         ]) + '\n'
+        if (submitScript != null && gradle.ext.has('nitpickerNodeCalls')) {
+            gradle.ext.nitpickerNodeCalls.run(submitScript, 'submitGradleEffects',
+                [directory.absolutePath, neededReports(compileFiles.findAll(inBuild))])
+        }
     }
 }
 tasks.named('nitpickerJava') { dependsOn 'nitpickerEffects' }
