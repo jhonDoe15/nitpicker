@@ -257,6 +257,11 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'A value added to one of the two is silently missing from the other.',
     'Derive one from the other: `type Role = (typeof ROLES)[number]`, or build the Java list from `values()`.',
   ],
+  'repeated-condition': [
+    'One condition on a type of the project, such as `loan.isClosed() || loan.isOverpaid()`, written in several Java files.',
+    'It is a decision about the type; when the decision changes, a copy is missed.',
+    'Give the type one method that answers it and call that.',
+  ],
   'restated-schema': [
     'A TypeScript interface or object type that writes out, field by field, what a zod schema of the same name and package already infers.',
     'A field added to one of the two is missing from the other, and an added optional field does not stop the build.',
