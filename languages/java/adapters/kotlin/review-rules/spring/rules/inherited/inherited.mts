@@ -11,7 +11,8 @@ import type {
   SpringView,
 } from '../../typed/spring-shapes.mts';
 
-const NOT_INHERITED = new Set(['abstract', 'private']);
+const PRIVATE = 'private';
+const NOT_INHERITED = new Set(['abstract', PRIVATE]);
 
 function withClassesAbove(view: SpringView, declared: ClassFact): ProjectClass[] {
   const found: ProjectClass[] = [{ file: view.file, declared }];
@@ -47,7 +48,7 @@ function carries(
 }
 
 function isInherited({ modifiers, visibility }: FunctionFact): boolean {
-  return visibility !== 'private' && !modifiers.some((modifier) => NOT_INHERITED.has(modifier));
+  return visibility !== PRIVATE && !modifiers.some((modifier) => NOT_INHERITED.has(modifier));
 }
 
 function slotOf({ name, parameters }: FunctionFact): string {
@@ -84,7 +85,7 @@ export function runsAsync(view: SpringView, fn: FunctionFact): boolean {
           (above) =>
             above.name === fn.name &&
             above.parameters.length === 0 &&
-            above.visibility !== 'private' &&
+            above.visibility !== PRIVATE &&
             carries(view, { file: found.file, holder: above }, ASYNC),
         ),
     )

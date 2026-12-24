@@ -58,7 +58,8 @@ describe('SpringLiteConfiguration with inherited bean methods', () => {
   }
 
   it.each(['Bean', 'Wired'])('reports a class whose superclass has a @%s method', (name) => {
-    const bean = fn('build', { owner: 'Base', annotationEntries: [annotation(name)] });
+    const entries = [{ name, arguments: [] }];
+    const bean = fn('build', { owner: 'Base', annotationEntries: entries });
 
     expect(reported(bean)).toEqual([3]);
   });
