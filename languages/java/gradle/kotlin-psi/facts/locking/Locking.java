@@ -1,13 +1,13 @@
 package nitpicker.kotlinpsi.facts.locking;
 
-import static nitpicker.kotlinpsi.common.Psi.annotationNames;
-import static nitpicker.kotlinpsi.common.Psi.clip;
-import static nitpicker.kotlinpsi.common.Psi.m;
-import static nitpicker.kotlinpsi.common.Psi.nameOf;
+import static nitpicker.kotlinpsi.syntax.Psi.annotationNames;
+import static nitpicker.kotlinpsi.syntax.Psi.clip;
+import static nitpicker.kotlinpsi.syntax.Psi.m;
+import static nitpicker.kotlinpsi.syntax.Psi.nameOf;
 
 import java.util.*;
 import java.util.function.IntUnaryOperator;
-import nitpicker.kotlinpsi.common.Frame;
+import nitpicker.kotlinpsi.syntax.Frame;
 import nitpicker.kotlinpsi.facts.updates.Updates;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
 import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil;
@@ -123,8 +123,8 @@ public final class Locking {
   }
 
   private boolean insideLock(Frame frame) {
-    for (Frame scope = frame; scope != null; scope = scope.parent) {
-      Object host = scope.data.get("host");
+    for (Frame scope = frame; scope != null; scope = scope.parent()) {
+      Object host = scope.data().get("host");
       if ("lambda".equals(scope.kind()) && host != null && hosts.containsKey(host)) {
         return true;
       }

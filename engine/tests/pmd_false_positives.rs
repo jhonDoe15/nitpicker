@@ -99,7 +99,7 @@ fn a_to_array_test_may_pass_a_sized_array() {
 
 #[test]
 fn loose_coupling_reports_jdk_collections_only() {
-    assert_eq!(lines("loose-coupling", "LooseCoupling"), ["Lc.java:14", "Lc.java:15", "Lc.java:16", "Lc.java:17"]);
+    assert_eq!(lines("loose-coupling", "LooseCoupling"), ["Lc.java:15", "Lc.java:16", "Lc.java:17", "Lc.java:18"]);
 }
 
 #[test]

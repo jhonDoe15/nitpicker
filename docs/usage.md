@@ -2180,7 +2180,8 @@ remove it. The same rules run on every preset whose column in the
   other project code, so settings, builders and data classes are left out, and so is a class that
   works only through libraries.
 - `data-clump`: the same three or more typed parameters in three or more exported functions of
-  two or more modules (coordinates and other numeric kernels are left out).
+  two or more modules (coordinates and other numeric kernels are left out, and so are a scanned
+  text with its positions and delimiters, such as `code`, `start` and `end`).
 - `repeated-policy-decision`: two modules that group the constants of one enum or field the same
   way (`card` and `paypal` as one case), a rule that belongs in one place. In Rust, the constants are
   the variants an or-pattern of a `match` or `matches!` lists; an arm that does nothing or only panics does not count.
@@ -3732,7 +3733,10 @@ own tools do:
   `declare module '...'` or `export as namespace` statement, and other files with a top-level
   `declare global` or `declare module` block, such as a test setup file that declares a global mock;
   a `.d.ts` that only imports and exports declares nothing global and is left out) are added as root files, as the
-  repository's own `tsc` sees them; diagnostics inside those files are not reported. The project keeps its
+  repository's own `tsc` sees them; diagnostics inside those files are not reported. A run that
+  checks several projects at once leaves out those that cannot change the package's errors, when nitpicker's engine
+  answers its type checks, such as a file that only augments a
+  module the package does not load. The project keeps its
   `jsx`, `paths`, module resolution and other settings, and nitpicker adds its policy flags on top
   (`strict`, `noImplicitReturns`, `noFallthroughCasesInSwitch`, `noUncheckedIndexedAccess`,
   `useUnknownInCatchVariables` and the

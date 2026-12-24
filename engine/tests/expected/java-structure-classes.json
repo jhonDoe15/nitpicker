@@ -1,5 +1,13 @@
 {
  "files": {
+  "src/main/java/demo/Declared.java": {
+   "package": "demo",
+   "imports": [
+    "org.springframework.data.jpa.repository.Query",
+    "org.springframework.data.repository.query.Param",
+    "retrofit2.http.Path"
+   ]
+  },
   "src/main/java/demo/Flow.java": {
    "package": "demo",
    "imports": [
@@ -29,6 +37,46 @@
   }
  },
  "classes": [
+  {
+   "file": "src/main/java/demo/Declared.java",
+   "name": "Declared",
+   "start": 7,
+   "kind": "class",
+   "methods": 4,
+   "fields": 0
+  },
+  {
+   "file": "src/main/java/demo/Declared.java",
+   "name": "Declared.Orders",
+   "start": 17,
+   "kind": "interface",
+   "methods": 7,
+   "fields": 0
+  },
+  {
+   "file": "src/main/java/demo/Declared.java",
+   "name": "Declared.Users",
+   "start": 37,
+   "kind": "interface",
+   "methods": 1,
+   "fields": 0
+  },
+  {
+   "file": "src/main/java/demo/Declared.java",
+   "name": "Declared.Finder",
+   "start": 41,
+   "kind": "interface",
+   "methods": 2,
+   "fields": 0
+  },
+  {
+   "file": "src/main/java/demo/Declared.java",
+   "name": "Declared.Options",
+   "start": 47,
+   "kind": "annotation",
+   "methods": 1,
+   "fields": 0
+  },
   {
    "file": "src/main/java/demo/Flow.java",
    "name": "Flow",

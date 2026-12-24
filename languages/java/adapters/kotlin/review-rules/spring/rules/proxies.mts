@@ -1,5 +1,6 @@
 import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { annotationIn, argumentOf, typeName } from '../spring-names.mts';
+import { runsAsync } from './inherited/inherited.mts';
 import { joinsTransaction, runningTransactions } from './joining-transactions.mts';
 import {
   entriesOf,
@@ -44,6 +45,7 @@ type AnnotatedDeclaration = {
   fn?: FunctionFact;
 };
 
+const FIXED_RATES = new Set(['fixedRate', 'fixedRateString']);
 const OPEN_MODIFIERS = new Set(['open', 'abstract', 'override']);
 const STATIC_OWNERS = new Set(['object', 'companion']);
 const CONSTRAINT_META = new Set([...CONSTRAINT, ...CONSTRAINTS]);
@@ -229,11 +231,9 @@ function scheduling(view: SpringView, { concurrentSchedules }: RuleOptions): Rep
   return annotatedDeclarations(view).flatMap(({ declared, entries, symbol, fn }) => {
     const async = annotationIn(view.resolve, entries, ASYNC);
     const scheduled = annotationIn(view.resolve, entries, SCHEDULED);
-    const owner = fn === undefined ? undefined : view.classes.get(fn.owner);
-    const overlapping =
-      concurrentSchedules ||
-      async !== undefined ||
-      annotationIn(view.resolve, owner?.annotations ?? [], ASYNC) !== undefined;
+    const atFixedRate = scheduled?.arguments.some(
+      ({ name }) => name !== undefined && FIXED_RATES.has(name),
+    );
     const future = fn !== undefined && view.is(returnTypeOf(view, fn), COMPLETABLE_FUTURE);
     return [
       ...(async !== undefined && async.arguments.length === 0
@@ -242,10 +242,7 @@ function scheduling(view: SpringView, { concurrentSchedules }: RuleOptions): Rep
       ...(async !== undefined && fn !== undefined && !future
         ? [{ ...report('SpringAsyncExecutor', declared, symbol), key: `${symbol}:future` }]
         : []),
-      ...(overlapping &&
-      scheduled?.arguments.some(
-        ({ name }) => name !== undefined && ['fixedRate', 'fixedRateString'].includes(name),
-      )
+      ...(atFixedRate === true && (concurrentSchedules || (fn !== undefined && runsAsync(view, fn)))
         ? [report('SpringScheduledFixedDelay', declared, symbol)]
         : []),
     ];

@@ -1,12 +1,22 @@
 package nitpicker.designfacts.facts;
 
-import com.sun.source.tree.*;
+import com.sun.source.tree.AssignmentTree;
+import com.sun.source.tree.BlockTree;
+import com.sun.source.tree.ExpressionStatementTree;
+import com.sun.source.tree.StatementTree;
+import com.sun.source.tree.Tree;
 import java.nio.file.Path;
-import java.util.*;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.StringJoiner;
 import javax.lang.model.element.Modifier;
-import nitpicker.designfacts.model.*;
-import nitpicker.designfacts.resolve.*;
-import nitpicker.designfacts.syntax.*;
+import nitpicker.designfacts.model.FieldInfo;
+import nitpicker.designfacts.model.MethodInfo;
+import nitpicker.designfacts.model.TypeInfo;
+import nitpicker.designfacts.resolve.Project;
+import nitpicker.designfacts.syntax.Names;
 
 public final class Prepare {
   private Prepare() {}

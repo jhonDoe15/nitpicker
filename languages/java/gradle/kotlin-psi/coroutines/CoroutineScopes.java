@@ -1,6 +1,6 @@
 package nitpicker.kotlinpsi.coroutines;
 
-import static nitpicker.kotlinpsi.common.Psi.nameOf;
+import static nitpicker.kotlinpsi.syntax.Psi.nameOf;
 
 import java.util.Set;
 import nitpicker.kotlinpsi.coroutines.Contexts.Kind;

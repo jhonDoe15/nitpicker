@@ -17,6 +17,22 @@ describe('Javadoc layout', () => {
     expect([finding(3), parse, attached].flatMap(review)).toEqual([parse, attached]);
   });
 
+  it.each([
+    'JavadocContentLocation',
+    'JavadocLeadingAsteriskAlign',
+    'JavadocMissingLeadingAsterisk',
+    'JavadocTagContinuationIndentation',
+    'RequireEmptyLineBeforeBlockTagGroup',
+    'SingleLineJavadoc',
+  ])('drops %s inside a license', (rule) => {
+    expect(reviewJavadoc(() => HEADER + 'package demo;')(finding(3, rule))).toEqual([]);
+  });
+
+  it.each(['JavadocMethod', 'CommentsIndentation'])('keeps %s inside a license', (rule) => {
+    const kept = finding(3, rule);
+    expect(reviewJavadoc(() => HEADER + 'package demo;')(kept)).toEqual([kept]);
+  });
+
   it('keeps package documentation and skips a comment at the end of a file', () => {
     const review = reviewJavadoc(() => HEADER + 'package demo;\n' + HEADER);
     const info = finding(3, PARAGRAPH, 'demo/package-info.java');
@@ -65,7 +81,7 @@ describe('Javadoc summaries', () => {
     'jOOQ',
     'order_id',
     'app.name',
-    'app-name',
+    'app.log4j-level',
     '{@code name}',
     '{@link example}',
     '{@summary orderId here.}',
@@ -74,15 +90,21 @@ describe('Javadoc summaries', () => {
     expect(review(forbidden)).toEqual([]);
   });
 
-  it.each(['returns the orderId.', 'gzip level.', 'lowercase.'])(
-    'names the lowercase start of %s',
-    (text) => {
-      const review = reviewJavadoc(() => `/** ${text} */ class Example {}`);
-      expect(review(forbidden)[0]?.message).toBe(
-        'The Javadoc summary starts with a lowercase letter.',
-      );
-    },
-  );
+  it.each([
+    'returns the orderId.',
+    'gzip level.',
+    'lowercase.',
+    'e.g. foo bar.',
+    'i.e. this.',
+    'etc.',
+    'non-null value.',
+    'read-only view.',
+  ])('names the lowercase start of %s', (text) => {
+    const review = reviewJavadoc(() => `/** ${text} */ class Example {}`);
+    expect(review(forbidden)[0]?.message).toBe(
+      'The Javadoc summary starts with a lowercase letter.',
+    );
+  });
 
   it('keeps other forbidden fragments and missing periods', () => {
     const review = reviewJavadoc(() => '/** This method returns a value. */\n/** orderId */');

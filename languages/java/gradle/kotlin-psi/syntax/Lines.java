@@ -1,4 +1,4 @@
-package nitpicker.kotlinpsi.common;
+package nitpicker.kotlinpsi.syntax;
 
 import java.util.ArrayList;
 import java.util.Arrays;

@@ -22,7 +22,7 @@ fn lib_matches(options: &Value, pattern: &Regex) -> Option<bool> {
 
 /// A file whose `using` the compiler would check. Declaration files are left out: `using` is an error in them, and
 /// parsing every installed one costs more than the check it saves. The compiler's bundled files are not on disk.
-fn holds_source(file: &str) -> bool {
+pub(super) fn holds_source(file: &str) -> bool {
     if file.starts_with("bundled:") || [".d.ts", ".d.mts", ".d.cts"].iter().any(|end| file.ends_with(end)) {
         return false;
     }
@@ -31,7 +31,7 @@ fn holds_source(file: &str) -> bool {
 }
 
 /// The text as the compiler reads it: UTF-16 by its byte order mark, else UTF-8.
-fn decoded(bytes: &[u8]) -> String {
+pub(super) fn decoded(bytes: &[u8]) -> String {
     let units = |order: fn([u8; 2]) -> u16| {
         let units: Vec<u16> = bytes[2..].chunks_exact(2).map(|pair| order([pair[0], pair[1]])).collect();
         String::from_utf16_lossy(&units)
@@ -54,7 +54,7 @@ impl<'a> Visit<'a> for Using {
 
 /// Whether the file declares a `using`; a file that cannot be read or parsed counts as one that does. The keyword
 /// cannot be written with escapes, so a text without the word is not parsed.
-fn declares_using(file: &str) -> bool {
+pub(super) fn declares_using(file: &str) -> bool {
     let Ok(bytes) = std::fs::read(file) else { return true };
     let text = decoded(&bytes);
     text.contains("using")

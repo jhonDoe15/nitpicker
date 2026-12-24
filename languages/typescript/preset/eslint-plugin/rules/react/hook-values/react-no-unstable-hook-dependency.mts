@@ -118,6 +118,21 @@ function atModuleLevel(sourceCode: SourceCode, name: TSESTree.Identifier): boole
   return scope === undefined || scope === ScopeType.module || scope === ScopeType.global;
 }
 
+function calledHook(
+  sourceCode: SourceCode,
+  { init, parent }: TSESTree.VariableDeclarator,
+): string | undefined {
+  if (
+    parent.kind !== 'const' ||
+    init?.type !== AST_NODE_TYPES.CallExpression ||
+    init.callee.type !== AST_NODE_TYPES.Identifier
+  ) {
+    return undefined;
+  }
+  const { callee } = init;
+  return HOOK_NAME.test(callee.name) && atModuleLevel(sourceCode, callee) ? callee.name : undefined;
+}
+
 type HookCall = { readonly hook: string; readonly want: Want };
 
 function hookBehind(sourceCode: SourceCode, dependency: TSESTree.Identifier): HookCall | undefined {
@@ -126,18 +141,9 @@ function hookBehind(sourceCode: SourceCode, dependency: TSESTree.Identifier): Ho
   if (definitions.length !== 1 || definition?.type !== TSESLint.Scope.DefinitionType.Variable) {
     return undefined;
   }
-  const { id, init, parent } = definition.node;
-  if (
-    parent.kind !== 'const' ||
-    init?.type !== AST_NODE_TYPES.CallExpression ||
-    init.callee.type !== AST_NODE_TYPES.Identifier ||
-    !HOOK_NAME.test(init.callee.name) ||
-    !atModuleLevel(sourceCode, init.callee)
-  ) {
-    return undefined;
-  }
-  const wanted = wantedOf(id, definition.name);
-  return wanted === undefined ? undefined : { hook: init.callee.name, ...wanted };
+  const hook = calledHook(sourceCode, definition.node);
+  const wanted = wantedOf(definition.node.id, definition.name);
+  return hook === undefined || wanted === undefined ? undefined : { hook, ...wanted };
 }
 
 type Effect = { readonly action: string; readonly listed: readonly TSESTree.Identifier[] };
