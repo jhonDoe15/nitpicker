@@ -32,6 +32,7 @@ export const strictEslintRuleIds = [
   'nitpicker/no-unfiltered-soft-delete-read',
   'nitpicker/no-unguarded-deleted-items',
   'nitpicker/no-unscoped-record-access',
+  'nitpicker/no-optional-orm-filter',
   'nitpicker/no-unguarded-cyclic-recursion',
   'nitpicker/no-operand-depth-recursion',
   'nitpicker/no-unguarded-recursion-entry',

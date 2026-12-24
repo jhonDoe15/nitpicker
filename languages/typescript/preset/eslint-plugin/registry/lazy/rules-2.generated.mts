@@ -53,6 +53,7 @@ export const partLoaders: RuleLoaders = {
   'no-operand-depth-recursion': () =>
     import('../../rules/recursion/operands/no-operand-depth-recursion.mts'),
   'no-operand-slip': () => import('../../rules/operands/no-operand-slip.mts'),
+  'no-optional-orm-filter': () => import('../../rules/orm-filters/no-optional-orm-filter.mts'),
   'no-orm-query-logging': () => import('../../rules/database/no-orm-query-logging.mts'),
   'no-orm-schema-sync': () => import('../../rules/database/no-orm-schema-sync.mts'),
   'no-overflowing-backoff': () => import('../../rules/backoff/no-overflowing-backoff.mts'),
@@ -157,6 +158,4 @@ export const partLoaders: RuleLoaders = {
     import('../../rules/byte-limits/no-string-length-as-byte-count.mts'),
   'no-subtree-search-per-ancestor': () =>
     import('../../rules/repeated-work/ancestors/no-subtree-search-per-ancestor.mts'),
-  'no-surrogate-splitting-cut': () =>
-    import('../../rules/text-truncation/no-surrogate-splitting-cut.mts'),
 };

@@ -1506,6 +1506,31 @@ row.status = next; return repo.save(row);`). A retry that does not name the conf
   `AND`/`OR`/`NOT` or computed keys, and admin, internal, worker and cron code are not reported. Allowed form: add
   the field from the authenticated caller to the filter (`{ _environmentId, _subscriberId, _id: command.notificationId }`),
   or check the caller's access first.
+- Optional filter values (`nitpicker/no-optional-orm-filter`, needing the type checker and `strictNullChecks`): a Prisma
+  or TypeORM query whose filter takes a value that can be `undefined` where it stands, such as
+  `prisma.order.findMany({ where: { userId: session?.user?.id } })`. Both clients leave such a condition out, so the
+  query answers from every row, returns a stranger's record or changes rows it should leave alone. Judged are
+  `findFirst`, `findFirstOrThrow`, `findMany`, `count`, `aggregate`, `groupBy`, `updateMany`, `updateManyAndReturn` and
+  `deleteMany` in Prisma, and `find`, `findBy`, `findAndCount`, `findAndCountBy`, `findOne`, `findOneBy`,
+  `findOneOrFail`, `findOneByOrFail`, `count` and `countBy` of a TypeORM repository. A write and a query for one record
+  are reported for a value the code reads itself (a session, a loaded record, an environment variable), and for a
+  parameter or a request value when it is the filter's only condition. A list or a count is reported only for an owner
+  field such as `userId`, or for the signed-in user's id or email, because an optional search filter is a normal
+  feature. Not reported:
+  - a value checked before the query: by a condition that leaves the function or holds the query, also on the object the
+    value was read from, on the finished `where` object, on the `error` beside it or outside the callback the query is
+    in; by a helper such as `requireUser(session)` or `if (!hasAccess(session.user)) return`; or by a `.filter()` on the
+    list it comes from;
+  - a value left out on purpose: a ternary with an `undefined` branch, `isAdmin && id`, a `let` without a first value or
+    later set to `undefined`, a helper whose name says scope or filter;
+  - a signed-in user read from a parameter (`req.user?.id`, set by middleware);
+  - conditions under `OR` and `NOT`, a filter with a spread or an array of filters, and options kept in a variable;
+  - clients that throw instead: Prisma with the `strictUndefinedChecks` preview feature, TypeORM 1.0 and later, and
+    TypeORM with `invalidWhereValuesBehavior` set.
+
+  A guard that only refuses a missing user (`if (!session?.user) return`) does not cover an id the session type declares
+  optional: check the id, or declare it required in the session type. Allowed form:
+  check the value first and stop when it is missing.
 - Deleted items in memory (`nitpicker/no-unguarded-deleted-items`, the in-memory counterpart of the query rule, needing
   the type checker): an iteration over an array whose item type declares `isDeleted`, `deleted`, `deletedAt`, `archived`,
   `hidden` or `isVisible` as a boolean (`deletedAt` as a nullable date or timestamp) in a project interface, class or type literal, also one wrapped in `Readonly<...>` or an intersection

@@ -80,6 +80,7 @@ mod presence;
 mod presence_truthiness;
 mod promises;
 mod queries;
+mod optional_filters;
 mod record_scope;
 mod query_rows;
 mod query_text;

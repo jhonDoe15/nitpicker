@@ -48,6 +48,7 @@ use super::lookup_keys;
 use super::lookups as lookup_rules;
 use super::held_scopes;
 use super::number_input;
+use super::optional_filters;
 use super::patterns;
 use super::presence as presence_rules;
 use super::promises;
@@ -99,6 +100,7 @@ pub const TYPED: &[(&str, Rule)] =
     ("no-lookup-as-presence", presence_rules::no_lookup_as_presence::check),
     ("no-multiple-collection-joins", collection_joins::check),
     ("no-mutating-method-in-domain", domain::no_mutating_method_in_domain::check), ("no-parameter-mutation", signatures::no_parameter_mutation::check),
+    ("no-optional-orm-filter", optional_filters::check),
     ("no-query-per-parent", resolvers::no_query_per_parent::check),
     ("no-service-locator", service_locator::check),
     ("no-presence-truthiness", presence_truthiness::check),

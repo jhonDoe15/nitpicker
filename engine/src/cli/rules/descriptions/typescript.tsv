@@ -292,6 +292,7 @@ no-unreleased-solver	eslint/nitpicker/no-unreleased-solver	Disallow a z3 Solver,
 no-unresolved-relative-url	eslint/nitpicker/no-unresolved-relative-url	Require a Location header or a path to be resolved against a base before use.
 no-unsafe-deserialization	eslint/nitpicker/no-unsafe-deserialization	Disallow rebuilding code or objects from untrusted data.
 no-unsafe-path-join	eslint/nitpicker/no-unsafe-path-join	Require a containment check when a file path is built from a parameter.
+no-optional-orm-filter	eslint/nitpicker/no-optional-orm-filter	Give an ORM filter a value that cannot be undefined, so its condition is never dropped.
 no-unscoped-record-access	eslint/nitpicker/no-unscoped-record-access	Scope a record read or change by a request id with the owner field the project's other queries use.
 no-unstripped-remote-text	eslint/nitpicker/no-unstripped-remote-text	Disallow printing socket or network text to the terminal without stripping control sequences.
 no-untrimmed-request-text	eslint/nitpicker/no-untrimmed-request-text	Disallow request text that reaches a search, filter or lookup without being trimmed, unless the application trims request text in one place.

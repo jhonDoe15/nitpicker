@@ -3128,6 +3128,20 @@
             }
           }
         },
+        "no-optional-orm-filter": {
+          "file": "rules/orm-filters/no-optional-orm-filter.mjs",
+          "meta": {
+            "type": "problem",
+            "docs": {
+              "description": "Give an ORM filter a value that cannot be undefined, so its condition is never dropped",
+              "requiresTypeChecking": true
+            },
+            "schema": [],
+            "messages": {
+              "optional": "`{{value}}` can be `undefined` here. {{client}} then leaves the `{{key}}` condition out, and `{{method}}` {{effect}}. Check the value first and stop when it is missing, so the query always has its condition."
+            }
+          }
+        },
         "no-orm-query-logging": {
           "file": "rules/database/no-orm-query-logging.mjs",
           "meta": {

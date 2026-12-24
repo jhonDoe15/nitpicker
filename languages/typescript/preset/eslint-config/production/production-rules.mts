@@ -73,6 +73,7 @@ export const productionGuardEntries: Record<string, Linter.RuleEntry> = {
   'nitpicker/no-unisolated-job-loop': 'error',
   'nitpicker/no-unguarded-deleted-items': 'error',
   'nitpicker/no-unscoped-record-access': 'error',
+  'nitpicker/no-optional-orm-filter': 'error',
   'nitpicker/no-unguarded-cyclic-recursion': 'error',
   'nitpicker/no-operand-depth-recursion': 'error',
   'nitpicker/no-unguarded-recursion-entry': 'error',
