@@ -29,7 +29,7 @@ describe('the key the engine binary is stored under', () => {
     const embedded = embeddedFiles();
     const patterns = hashedPatterns('SOURCES');
 
-    expect(embedded).toContain('languages/java/gradle/errorprone/checks.json');
+    expect(embedded.includes('languages/java/gradle/errorprone/checks.json')).toBe(true);
     expect(embedded.filter((file) => !matchesPaths(file, patterns))).toEqual([]);
   });
 

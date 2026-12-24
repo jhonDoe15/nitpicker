@@ -37,8 +37,12 @@ export async function leasedSessions({
   const spare = admitted - fileCount * LINT_MEGABYTES_PER_FILE;
   const covered = Math.max(1, Math.min(wanted, Math.floor(spare / MEGABYTES_PER_SESSION)));
   const leases: Release[] = [];
-  while (memory !== undefined && covered + leases.length < wanted) {
-    const lease = await memory.tryAcquireKept(MEGABYTES_PER_SESSION);
+  const missing = Array.from(
+    { length: Math.max(0, wanted - covered) },
+    () => MEGABYTES_PER_SESSION,
+  );
+  for (const megabytes of missing) {
+    const lease = await memory?.tryAcquireKept(megabytes);
     if (lease === undefined) {
       break;
     }
