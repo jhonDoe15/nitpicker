@@ -88,19 +88,28 @@ function hidesOptions(call: TSESTree.CallExpression): boolean {
   );
 }
 
+function requestsByName(sourceCode: SourceCode, callee: TSESTree.Identifier): boolean {
+  return (callee.name === 'fetch' && isUnbound(sourceCode, callee)) || callee.name === AXIOS;
+}
+
+function getsFrom(client: TSESTree.Node, address: TSESTree.Node | undefined): boolean {
+  const owner = nameOf(client) ?? '';
+  return owner === AXIOS || (owner !== '' && !STORES.test(owner) && isAddress(address));
+}
+
 function isRequest(sourceCode: SourceCode, call: TSESTree.CallExpression): boolean {
   const { callee } = call;
   if (hidesOptions(call)) {
     return false;
   }
   if (callee.type === AST_NODE_TYPES.Identifier) {
-    return (callee.name === 'fetch' && isUnbound(sourceCode, callee)) || callee.name === AXIOS;
+    return requestsByName(sourceCode, callee);
   }
-  if (callee.type !== AST_NODE_TYPES.MemberExpression || calleeNameOf(callee) !== 'get') {
-    return false;
-  }
-  const owner = nameOf(callee.object) ?? '';
-  return owner === AXIOS || (owner !== '' && !STORES.test(owner) && isAddress(call.arguments[0]));
+  return (
+    callee.type === AST_NODE_TYPES.MemberExpression &&
+    calleeNameOf(callee) === 'get' &&
+    getsFrom(callee.object, call.arguments[0])
+  );
 }
 
 function asks(sourceCode: SourceCode, fn: FunctionNode, isSearch: boolean): boolean {

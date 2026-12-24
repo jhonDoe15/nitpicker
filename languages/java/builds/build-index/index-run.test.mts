@@ -262,6 +262,42 @@ describe('settledByIndex', () => {
     expect(settledByIndex(found, { projectRoot: root, report })).toEqual(kept);
   });
 
+  it('drops a path finding only where every caller passes a fixed name', () => {
+    const root = projectWith({ 'A.java': '' });
+    const report = path.join(root, INDEX_REPORT);
+    writeFileSync(
+      report,
+      JSON.stringify({ fixedPaths: [{ source: path.join(root, 'A.java'), line: 4 }] }),
+    );
+    const onPath = (line: number) => ({
+      ...finding('PathFromParameter', 'A.java', line),
+      tool: 'pmd',
+    });
+    const kept = [
+      onPath(5),
+      finding('PathFromParameter', 'A.java', 4),
+      finding('ThreadLocalUsage', 'A.java', 4),
+    ];
+
+    expect(settledByIndex([onPath(4), ...kept], { projectRoot: root, report })).toEqual(kept);
+  });
+
+  it('drops an empty test class that another module extends', () => {
+    const root = projectWith({ 'BaseTest.java': '', 'OtherTest.java': '' });
+    const report = path.join(root, INDEX_REPORT);
+    const base = { source: path.join(root, 'BaseTest.java'), line: 3 };
+    writeFileSync(report, JSON.stringify({ sharedTestBases: [base] }));
+    const empty = (file: string, line: number) => ({
+      ...finding('TestClassWithoutTestCases', file, line),
+      tool: 'pmd',
+    });
+    const kept = [empty('OtherTest.java', 3), finding('OtherCheck', 'BaseTest.java', 3)];
+
+    expect(
+      settledByIndex([empty('BaseTest.java', 3), ...kept], { projectRoot: root, report }),
+    ).toEqual(kept);
+  });
+
   it('keeps every finding without a report', () => {
     const root = projectWith({ 'A.java': '' });
     const found = [finding('ThreadLocalUsage', 'A.java', 4)];

@@ -20,6 +20,13 @@ describe('the config of the contract check', () => {
     expect(parsed({ checkers: 4 }).fileNames).toHaveLength(1);
   });
 
+  it('may not be broken JSON', () => {
+    const root = temporaryDirectory('nitpicker-contract-config-');
+    writeFileTree(root, { 'tsconfig.json': '{ "compilerOptions": ' });
+
+    expect(() => parsedConfig(path.join(root, 'tsconfig.json'))).toThrow(/expected/u);
+  });
+
   it('may not set an unknown option', () => {
     expect(() => parsed({ nope: true })).toThrow(/^Unknown compiler option 'nope'\.$/u);
   });

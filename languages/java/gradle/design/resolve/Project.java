@@ -1,10 +1,25 @@
 package nitpicker.designfacts.resolve;
 
-import com.sun.source.tree.*;
-import java.util.*;
-import nitpicker.designfacts.model.*;
+import com.sun.source.tree.AnnotatedTypeTree;
+import com.sun.source.tree.ClassTree;
+import com.sun.source.tree.IdentifierTree;
+import com.sun.source.tree.MemberSelectTree;
+import com.sun.source.tree.ParameterizedTypeTree;
+import com.sun.source.tree.Tree;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import nitpicker.designfacts.model.TypeInfo;
+import nitpicker.designfacts.model.Unit;
 import nitpicker.designfacts.scope.Site;
-import nitpicker.designfacts.syntax.*;
+import nitpicker.designfacts.syntax.Names;
+import nitpicker.designfacts.syntax.Nullable;
 
 public final class Project {
   private static final Set<String> MARKER_SUPERS =

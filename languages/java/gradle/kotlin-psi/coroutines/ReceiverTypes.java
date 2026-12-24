@@ -1,10 +1,12 @@
 package nitpicker.kotlinpsi.coroutines;
 
-import static nitpicker.kotlinpsi.common.Psi.nameOf;
-import static nitpicker.kotlinpsi.common.Psi.withoutTypeArguments;
+import static nitpicker.kotlinpsi.syntax.Psi.nameOf;
+import static nitpicker.kotlinpsi.syntax.Psi.receiverOf;
+import static nitpicker.kotlinpsi.syntax.Psi.withoutTypeArguments;
 
 import java.util.List;
 import java.util.Map;
+import nitpicker.kotlinpsi.syntax.Nullable;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
 import org.jetbrains.kotlin.psi.*;
 
@@ -29,11 +31,11 @@ final class ReceiverTypes {
 
   private ReceiverTypes() {}
 
-  static String of(KtExpression expression) {
+  static @Nullable String of(@Nullable KtExpression expression) {
     return of(expression, 0);
   }
 
-  private static String of(KtExpression expression, int depth) {
+  private static @Nullable String of(@Nullable KtExpression expression, int depth) {
     if (expression == null || depth > DEPTH) {
       return null;
     }
@@ -79,7 +81,7 @@ final class ReceiverTypes {
     return RESULTS.get(name);
   }
 
-  private static String ofName(KtNameReferenceExpression reference, int depth) {
+  private static @Nullable String ofName(KtNameReferenceExpression reference, int depth) {
     String name = reference.getReferencedName();
     for (PsiElement scope = reference.getParent(); scope != null; scope = scope.getParent()) {
       if (scope instanceof KtFunctionLiteral literal && isElementParameter(literal, name)) {
@@ -138,7 +140,7 @@ final class ReceiverTypes {
   private static String elementOf(KtFunctionLiteral literal) {
     KtCallExpression host = literal.getParent() instanceof KtLambdaExpression lambda
         ? CoroutineScopes.hostOf(lambda) : null;
-    KtExpression receiver = host == null ? null : CoroutineScopes.receiverOf(host);
+    KtExpression receiver = host == null ? null : receiverOf(host);
     if (receiver == null || !(KtPsiUtil.safeDeparenthesize(receiver) instanceof KtNameReferenceExpression owner)
         || !InlineScopes.passesElement(nameOf(host.getCalleeExpression()))) {
       return null;
@@ -153,7 +155,7 @@ final class ReceiverTypes {
     return null;
   }
 
-  private static String declared(KtDeclaration declaration, int depth) {
+  private static @Nullable String declared(KtDeclaration declaration, int depth) {
     KtTypeReference type = declaration instanceof KtCallableDeclaration callable ? callable.getTypeReference() : null;
     if (type != null) {
       return withoutTypeArguments(type.getText()).replace("?", "").trim();

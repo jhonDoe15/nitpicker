@@ -75,10 +75,9 @@ export function ownFieldNames(scope: Scope): string[] {
 
 export function returnedField(scope: Scope): string | undefined {
   const { node } = scope.site;
-  const body = 'body' in node ? node.body : undefined;
   const returned: (Expression | undefined)[] =
-    body !== undefined && !ts.isBlock(body)
-      ? [body]
+    ts.isArrowFunction(node) && !ts.isBlock(node.body)
+      ? [node.body]
       : scope.nodes
           .filter(ts.isReturnStatement)
           .filter((statement) => enclosingClosure(statement) === node)

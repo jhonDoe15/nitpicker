@@ -149,6 +149,8 @@ pub struct Shared<'c, 'a> {
     overridden: RefCell<HashMap<(String, String, usize), bool>>,
     never_null: RefCell<HashMap<usize, bool>>,
     proving: RefCell<Vec<usize>>,
+    /// The calls of the file, for the parameters no caller hands null to.
+    pub calls: super::given::Calls<'a>,
 }
 
 /// How deep calls are followed, and after how many bodies worked out for one class summaries that may say too
@@ -217,6 +219,7 @@ impl<'c, 'a> Shared<'c, 'a> {
             overridden: RefCell::default(),
             never_null: RefCell::default(),
             proving: RefCell::default(),
+            calls: Default::default(),
         }
     }
 

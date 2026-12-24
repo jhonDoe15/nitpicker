@@ -88,6 +88,11 @@ tester.run('no-partial-output-assertion for toMatch', noPartialOutputAssertion, 
     },
     {
       filename,
+      code: 'expect(output).toMatch(/^[[]|a$/);',
+      errors: [{ messageId: 'partialOutput' }],
+    },
+    {
+      filename,
       code: 'expect(output).toMatch(/total$/);',
       errors: [{ messageId: 'partialOutput' }],
     },

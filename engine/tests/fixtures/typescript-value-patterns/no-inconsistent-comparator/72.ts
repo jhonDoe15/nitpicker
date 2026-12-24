@@ -1,0 +1,1 @@
+rows.sort((a, b) => (rank({ a: a.v }) !== rank({ a: b.v }) ? 1 : 0));

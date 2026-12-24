@@ -11,6 +11,7 @@ import { untilShutdown } from '../../../diff/execution/scheduler/stopping.mts';
 import { startRunHosts } from './run-hosts/run-hosts.mts';
 import { withProcessPackage } from '../../../../shared/processes/process-log/process-log.mts';
 import { importScansEnvironment } from '../../../../shared/engine/import-scans/import-scans-folder.mts';
+import { ambientFilesEnvironment } from '../../../../shared/engine/ambient-files/ambient-files-folder.mts';
 import { capacityOf, type Capacity } from './capacity.mts';
 import { projectHeading } from '../../report/console.mts';
 import { outcomeOf } from '../../report/outcome.mts';
@@ -190,6 +191,7 @@ async function runRowsInParallel(
         ...typedServer.environment,
         ...runHosts.environment,
         ...importScansEnvironment(resultsRoot),
+        ...ambientFilesEnvironment(resultsRoot),
       },
       progress: context.cli.progress,
     }),

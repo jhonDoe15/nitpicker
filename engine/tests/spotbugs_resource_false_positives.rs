@@ -1,5 +1,5 @@
 //! False positives of the resource, stream and data-flow detectors (#4281, #4280, #4605, #4255, #4190, #4171, #4106,
-//! #4166): each case pairs the shape that is not reported with a twin that still is.
+//! #4166, #4079, #4080): each case pairs the shape that is not reported with a twin that still is.
 use std::process::Command;
 
 fn findings(source: &str, flags: &[&str]) -> Vec<(String, u64, u64)> {
@@ -180,6 +180,157 @@ class T {
   void use(long value) {}
 }
 ";
+
+const GIVEN: &str = "package e;
+import javax.annotation.Nonnull;
+class T {
+  void render(Site site, Site other, boolean flag) {
+    String title = site.title();
+    label(site);
+    passes(site);
+    if (other.title().isEmpty()) return;
+    either(site);
+    either(new Site());
+    sometimes(site);
+    sometimes(other = null);
+    if (flag && site.title() != null) unsure(maybe());
+    skipped(flag ? site : null);
+  }
+  void loose(Site site, boolean flag) {
+    if (flag && site.title() != null) use(title);
+    guarded(site);
+  }
+  String title;
+  private String label(Site site) {
+    if (site != null && site.title() == null) return title;
+    return site.title();
+  }
+  private void passes(Site site) {
+    if (site == null) use(title);
+    read(site);
+  }
+  private String either(Site site) {
+    if (site != null && site.title() == null) return title;
+    return site.title();
+  }
+  private String sometimes(Site site) {
+    if (site != null && site.title() == null) return title;
+    return site.title();
+  }
+  private String unsure(Site site) {
+    if (site != null && site.title() == null) return title;
+    return site.title();
+  }
+  private String skipped(Site site) {
+    if (site != null && site.title() == null) return title;
+    return site.title();
+  }
+  private String guarded(Site site) {
+    if (site != null && site.title() == null) return title;
+    return site.title();
+  }
+  private String uncalled(Site site) {
+    if (site != null && site.title() == null) return title;
+    return site.title();
+  }
+  String open(Site site) {
+    if (site != null && site.title() == null) return title;
+    return site.title();
+  }
+  String afterSave(@Nonnull Site after) {
+    if (after != null && after.title() == null) return title;
+    return after.title();
+  }
+  Site maybe() { return null; }
+  private static void read(Site site) { site.title(); }
+  static void use(String text) {}
+}
+class Site { String title() { return \"\"; } }
+";
+
+const HANDED: &str = "package e;
+import java.util.function.Function;
+class T {
+  static final String TITLE = null;
+  void quiet(Site site) {
+    if (site.title() != null) condition(site);
+    literal(\"\");
+    itself(this);
+  }
+  void loud(Site site, Site other, Site third) {
+    site.count();
+    int number = other.COUNT;
+    byStaticCall(site);
+    byStaticField(other);
+    Runnable later = () -> third.title();
+    inLambda(third);
+    referenced(new Site());
+    Function<Site, String> reference = this::referenced;
+    called(new Site());
+    changed(new Site());
+  }
+  private String condition(Site site) {
+    if (site != null && site.title() == null) return TITLE;
+    return site.title();
+  }
+  private String literal(String text) {
+    if (text != null && text.isEmpty()) return TITLE;
+    return text.trim();
+  }
+  private String itself(T owner) {
+    if (owner != null && owner.hashCode() == 0) return TITLE;
+    return owner.toString();
+  }
+  private String byStaticCall(Site site) {
+    if (site != null && site.title() == null) return TITLE;
+    return site.title();
+  }
+  private String byStaticField(Site site) {
+    if (site != null && site.title() == null) return TITLE;
+    return site.title();
+  }
+  private String inLambda(Site site) {
+    if (site != null && site.title() == null) return TITLE;
+    return site.title();
+  }
+  private String referenced(Site site) {
+    if (site != null && site.title() == null) return TITLE;
+    return site.title();
+  }
+  @Hook private String called(Site site) {
+    if (site != null && site.title() == null) return TITLE;
+    return site.title();
+  }
+  private String changed(Site site) {
+    if (site.title() == null) site = Site.none();
+    if (site != null && site.title() == null) return TITLE;
+    return site.title();
+  }
+}
+@interface Hook {}
+class Site {
+  static int COUNT;
+  static void count() {}
+  static Site none() { return null; }
+  String title() { return \"\"; }
+}
+";
+
+#[test]
+fn a_parameter_a_caller_may_hand_null_to_is_still_reported() {
+    let all = lines("NP_NULL_ON_SOME_PATH", HANDED, &["--spotbugs-exact"]);
+    assert_eq!(all, [24, 28, 32, 36, 40, 44, 48, 52, 57]);
+    assert_eq!(lines("NP_NULL_ON_SOME_PATH", HANDED, &[]), [36, 40, 44, 48, 52, 57]);
+}
+
+#[test]
+fn a_null_test_of_a_parameter_no_caller_hands_null_to_is_not_reported() {
+    let some = lines("NP_NULL_ON_SOME_PATH", GIVEN, &[]);
+    let exact = lines("NP_NULL_ON_SOME_PATH", GIVEN, &["--spotbugs-exact"]);
+    assert_eq!((some, exact), (vec![35, 39, 43, 47, 51, 55], vec![23, 31, 35, 39, 43, 47, 51, 55, 59]));
+    assert_eq!(lines("NP_NULL_PARAM_DEREF", GIVEN, &[]), [0; 0]);
+    assert_eq!(lines("NP_NULL_PARAM_DEREF", GIVEN, &["--spotbugs-exact"]), [27]);
+}
 
 #[test]
 fn a_null_path_an_else_if_chain_rules_out_is_not_reported() {

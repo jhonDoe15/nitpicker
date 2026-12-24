@@ -296,6 +296,17 @@ the class files and, for names only the source shows, from the source files. Gra
 build tool is done, in one `session` run of its own that ends after the build phase (`docs/internals.md`). The report's
 `boundedThreadLocals` lists the lines of final instance `ThreadLocal` fields of classes that are only created while
 static initializers run; Gradle and Maven runs drop `ThreadLocalUsage` there.
+`fixedPaths` (`fixed_paths/`, #4273) lists the lines that build a path from parameters no caller passes input to; Gradle
+and Maven runs drop `PathFromParameter` there. Every call in the build outside tests must pass a literal, a constant, a
+system property or environment variable of a literal name, a `+` or `?:` of these, or a parameter that is itself so. A constant
+is a `static final` string literal of the calling class or a compile-time constant written `Name.FIELD`; a static import is
+not followed. A method keeps its finding when its module is published or not whole, when a string or resource names it,
+when a method reference takes it, when it or a method it overrides carries an annotation `unused_methods/framework.rs`
+does not list as harmless, when its class or a class below it carries such a one or extends a type outside the build,
+when its name starts with `set` or it takes `...`, when it assigns the parameter, when a caller is not Java, and when
+only tests call it. So does a line that also builds a path in a lambda, a constructor or a field.
+`sharedTestBases` lists the classes named like a test that a class of another module extends (`test_bases.rs`); the same
+runs drop `TestClassWithoutTestCases` there.
 `openBodies` lists the class methods with a body that a class of the build other than a test overrides, and the types declared
 twice or extended by such a type; the loop rule asks it about a client of another module (`effects/rules/loop_io/plain.rs`).
 
@@ -966,6 +977,12 @@ method.
   `@Value`, `@Qualifier`, `@Autowired` or `@Named`, or belongs to a `@Bean`, `@Autowired` or `@Inject` method or
   constructor, or to the only constructor of a stereotype class (`@Component`, `@Service`, `@Repository`,
   `@Controller`, `@Configuration`, `@Named`, ... or an annotation that carries one).
+- `nitpicker:declaresBean()` on a class: the class, or a class or interface of the run's sources it extends or
+  implements, has a method with `@Bean` or with an annotation that carries it. An abstract or private method above the
+  class does not count, nor one that a class below declares again. A library's `@Bean` methods are not looked at.
+- `nitpicker:runsAsync()` on a method: Spring runs it on another thread. The method, its class, or a class or
+  interface above them carries `@Async` or an annotation that carries it. A method above counts when it has the same
+  name and no parameters, as a `@Scheduled` method has.
 - `nitpicker:supportClass()` on a class: it exists to be extended or to configure a container, so a test runner
   does not run it as a test class of its own. It is abstract, carries `@Configuration`, `@TestConfiguration`,
   `@SpringBootConfiguration` or `@AutoConfiguration` (or an annotation that carries one), or a class of the
@@ -996,7 +1013,10 @@ method.
   (primitives, boxed values, strings, and `java.util` collections it creates itself in a final field), calls only
   its own private helpers (resolved by signature, their bodies held to the same rule), `Math`,
   `System.currentTimeMillis`/`nanoTime`, `Objects` and the collection methods that take no function, and creates
-  nothing; and every use of each field it touches outside the class's construction runs under the same monitor (a
+  nothing; a lookup, a string joined with `+` and an `Objects` call count only for values whose `equals`, `hashCode`
+  or `toString` is known to run no other code (`facts/lock_sections/quiet_values.rs`: primitives, JDK value classes, enums,
+  arrays, records of them, and types that leave the method to `Object`), so `items.contains(o)` on an `Object` keeps the
+  finding (#4437); and every use of each field it touches outside the class's construction runs under the same monitor (a
   `java.util.concurrent` collection may also be read without it). The monitor is `this`, the class's own class
   literal or a private final field no local hides; a static field needs a static one. Code in a lambda, a method
   reference or a nested class, a name a local may hide, and a field reached through another object keep the
@@ -1314,6 +1334,45 @@ type check sends the server a `{"command": "typescript-typecheck", "args": ["--c
 compiler's own diagnostics (`configErrors`, `program`, `diagnostics`, `rootFiles`, and the program's and the scoped
 tsconfig's `files`), and nitpicker turns them into findings as it does with a compiler of the check's own, which it
 opens when no answer comes.
+
+A package under a parent tsconfig is checked with that config's ambient files, and those can load thousands of files
+that change nothing in the package. With `--ambient <json>` (`files`, the ambient files; `folder`, the parent tsconfig's
+folder; `graph` and `narrowed`, where the engine may write a tsconfig, which the caller removes) the check leaves those
+out (`src/typescript/typed/ambient/`). The first call loads the graph of the ambient files and sorts it for the run:
+
+- Always kept: scripts, files with a `declare global` or an `export as namespace`, files that do not parse, sources
+  with a `using`, and files that augment a module which cannot be placed (not installed, built into Node.js, declared
+  by a script, or matched by `paths`).
+- Kept when needed: a file that augments an installed or linked package, once the package's program holds a file of that
+  package or of one whose exports it passes on (in any form of `export … from`, or an import that is exported again),
+  and a file with a `/// <reference lib>` the program lacks. A package that passes on a module which cannot be placed
+  makes the files that augment it always kept.
+- Left out: everything else. What the package imports itself is still loaded.
+
+Each call opens the package with the files that are always kept, those of the packages its manifest leads to (its
+dependencies, those among its `devDependencies` that are linked libraries, and all of theirs, and the other
+`devDependencies` alone), those that augment one of these, and all that these load. It adds the ones its program turns
+out to need, and repeats until none is missing. What a file loads is resolved nearly as the compiler does
+(`graph/order.rs`), so one round is mostly enough. A guess too many does no harm, since the whole config loads the same
+file.
+
+The order of a program's files decides how a union is written and which of several declarations counts. So the files
+that are left must come first and in the order of the graph. When they don't, each one that is loaded is named in
+the config, in the order in which the compiler finds them in the whole program.
+
+`--ambient` needs `--reported`. The config is opened as it is when that does not settle in six rounds and when the
+answer could differ:
+
+- the config lists other files than the ambient ones, or an ambient file lies in the package itself;
+- the first guess already holds nine tenths of the graph, so leaving out the rest saves too little;
+- the files cannot be brought into the order of the graph;
+- one of its `compilerOptions` other than `paths` names a path that starts with `.`, or its `extends` is not one path;
+- the compiler reads other options for the package than for the graph, as `${configDir}` in the parent does;
+- a type package in the package's own `node_modules/@types` replaces one the graph asks for;
+- an ambient file loads a source of the package that its own config leaves out;
+- the check finds an error in the declarations the package would emit: whether a type can be named depends on every
+  file that is loaded;
+- the narrowed config cannot be written, has a config error or has no root file, or a file it needs is gone.
 
 A `typescript-lint` call that runs alone starts one compiler, or up to `--typed-sessions <n>` of them
 (`src/typescript/rules/typed/sessions.rs`). A compiler answers one question at a time, so one of them leaves the other
@@ -1900,6 +1959,11 @@ fixture and a still-reported twin for each.
 - `NP_NULL_ON_SOME_PATH` (#4171): not reported where the `if` / `else if` chain around the dereference cannot be
   taken with the variable null, as long as each condition is made of null tests, boolean variables, record accessors
   and `has...()` methods of classes outside the run's sources and the JDK, on variables nothing in the chain assigns.
+- `NP_NULL_ON_SOME_PATH` (#4079), `NP_NULL_PARAM_DEREF` (#4080): not reported where the null comes only from a test of
+  a parameter that nothing assigns and no caller hands null to: one marked never null for SpotBugs (itself or by a
+  default), or one of a private method without annotations a framework calls it by, when every call in the file hands
+  over `this`, a new object, a string literal, or a local the caller already dereferenced on every way to the call.
+  A framework hook that never gets null needs the mark, such as `@Nonnull`.
 - `NP_BOOLEAN_RETURN_NULL` (#4166): priority 3 (a SARIF note, which does not fail a run) when the method's `@return`
   names null as a result or it is marked `@Nullable` or `@CheckForNull`, unless a call in the same file uses the
   result as anything but an object. Callers in other files are not looked at.
@@ -1983,7 +2047,10 @@ fixture and a still-reported twin for each.
   - the job class holds no lambda, method reference, anonymous class or local class, which may run elsewhere;
   - no class of the file extends the job class, which could call its `run()` through `super`;
   - the field is a private instance field (a static one is shared by every job instance, each on its own thread),
-    and the top-level class names it nowhere but bare or on `this` in the job class itself.
+    and the top-level class names it nowhere but bare or on `this` in the job class itself. A package-private field
+    counts too when no class of the run extends the job class and no other top-level class of its
+    file or package takes a field of that name from the job class or from an object of unknown type
+    (`entries/package_uses.rs`).
 
   The rest of the file is read once per top-level class, and only for a class that has a job entry.
 

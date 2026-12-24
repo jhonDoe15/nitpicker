@@ -1,7 +1,8 @@
 package nitpicker.designfacts.syntax;
 
-import java.util.*;
-import java.util.stream.*;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 public final class MutableTypes {
   public static final Set<String> CREATED =

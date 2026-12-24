@@ -1,11 +1,11 @@
 package nitpicker.kotlinpsi.facts;
 
-import static nitpicker.kotlinpsi.common.Psi.m;
+import static nitpicker.kotlinpsi.syntax.Psi.m;
 
 import java.util.*;
 import nitpicker.kotlinpsi.bodies.Initializers;
-import nitpicker.kotlinpsi.common.Json;
-import nitpicker.kotlinpsi.common.Lines;
+import nitpicker.kotlinpsi.json.Json;
+import nitpicker.kotlinpsi.syntax.Lines;
 import org.jetbrains.kotlin.psi.KtDeclaration;
 import org.jetbrains.kotlin.psi.KtFile;
 import org.jetbrains.kotlin.psi.KtImportDirective;

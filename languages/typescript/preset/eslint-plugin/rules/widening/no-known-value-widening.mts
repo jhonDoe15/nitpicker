@@ -48,20 +48,18 @@ function isAssignTarget(context: Context, identifier: TSESTree.Identifier): bool
   );
 }
 
+function opensKeys(member: TSESTree.MemberExpression): boolean {
+  return (
+    isWrittenMember(member) || (member.computed && member.property.type !== AST_NODE_TYPES.Literal)
+  );
+}
+
 function opensKeysAt(context: Context, identifier: TSESTree.Node): boolean {
   const { parent } = identifier;
-  const member =
-    parent?.type === AST_NODE_TYPES.MemberExpression && parent.object === identifier
-      ? parent
-      : undefined;
-  const opensKeys =
-    member !== undefined &&
-    (isWrittenMember(member) ||
-      (member.computed && member.property.type !== AST_NODE_TYPES.Literal));
-  return (
-    opensKeys ||
-    (identifier.type === AST_NODE_TYPES.Identifier && isAssignTarget(context, identifier))
-  );
+  if (parent?.type === AST_NODE_TYPES.MemberExpression && parent.object === identifier) {
+    return opensKeys(parent);
+  }
+  return identifier.type === AST_NODE_TYPES.Identifier && isAssignTarget(context, identifier);
 }
 
 function choiceAround(node: TSESTree.Node): TSESTree.Node | undefined {
@@ -113,13 +111,17 @@ function dictionaryHolds(
   return !exported && hasWrittenKeys(init) && !usesOpenKeys(context, declarator);
 }
 
+function annotatedKind({ id }: TSESTree.VariableDeclarator): WideningKind | undefined {
+  const annotation = id.type === AST_NODE_TYPES.Identifier ? id.typeAnnotation : undefined;
+  return annotation && wideningKind(annotation.typeAnnotation);
+}
+
 function widened(
   context: Context,
   declarator: TSESTree.VariableDeclarator,
 ): WideningKind | undefined {
-  const { id, init, parent } = declarator;
-  const annotation = id.type === AST_NODE_TYPES.Identifier ? id.typeAnnotation : undefined;
-  const kind = annotation && wideningKind(annotation.typeAnnotation);
+  const { init, parent } = declarator;
+  const kind = annotatedKind(declarator);
   if (parent.kind !== 'const' || init === null || kind === undefined) {
     return undefined;
   }

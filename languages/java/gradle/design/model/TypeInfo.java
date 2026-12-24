@@ -1,7 +1,13 @@
 package nitpicker.designfacts.model;
 
-import com.sun.source.tree.*;
-import java.util.*;
+import com.sun.source.tree.ClassTree;
+import com.sun.source.tree.MethodTree;
+import com.sun.source.tree.NewClassTree;
+import com.sun.source.tree.Tree;
+import com.sun.source.tree.VariableTree;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
 import javax.lang.model.element.Modifier;
 import nitpicker.designfacts.syntax.Names;
 import nitpicker.designfacts.syntax.Nullable;
