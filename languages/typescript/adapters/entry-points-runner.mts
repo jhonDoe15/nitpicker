@@ -2,13 +2,12 @@ import { existsSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { importEntryPointAnalyzer, toEntryPointDiffFindings } from './typed/entry-points.mts';
+import { type CruiseReport, existingRoots } from './typed/static-checks.mts';
 import {
   type AdapterOutput,
-  type CruiseReport,
-  existingRoots,
   isInvokedModule,
   writeAdapterFindings,
-} from './typed/static-checks.mts';
+} from './typed/output/adapter-output.mts';
 import { applyAreaExceptions } from './exceptions/area-exceptions.mts';
 import type { Finding } from './static-checks/shared.mts';
 import { PACKAGE_ROOT, SNAPSHOT_DIRECTORY_NAMES } from '../../../core/tooling/tool-resolution.mts';

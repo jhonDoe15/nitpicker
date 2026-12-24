@@ -16,6 +16,7 @@ import {
 } from './copied-constants-views.mts';
 import { hasModifier, localConstants, type ConstantEntry } from './constant-literals.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
+import { JAVASCRIPT_FILE } from '../../../../../../shared/patterns/file-patterns.mts';
 
 type ExportedName = { readonly exported: string; readonly local: string };
 type LocalExport = TypeScript.ExportDeclaration & {
@@ -40,7 +41,6 @@ const scriptKindOf: (file: string) => TypeScript.ScriptKind = untypedScriptKindO
 export const MAX_REEXPORT_DEPTH = 4;
 const DECLARATION_FILE = /\.d\.[cm]?ts$/u;
 const EMPTY: ParsedModule = { constants: new Map(), reexports: [], defined: new Set() };
-const JAVASCRIPT_FILE = /\.[cm]?jsx?$/u;
 
 function exportedNames(clause: TypeScript.NamedExports): ExportedName[] {
   return clause.elements

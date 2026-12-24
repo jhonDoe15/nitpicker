@@ -21,6 +21,7 @@ import {
   uncoveredRun,
   workerCount,
 } from '../test-run.mts';
+import { IN_PROCESS_OPTION } from './node-patterns.cjs';
 
 const IMPORT_OPTION = '--import';
 const REQUIRE_OPTION = '--require';
@@ -28,7 +29,6 @@ const REQUIRE_OPTION = '--require';
 const REPORTER = checkoutModuleUrl(new URL('node-test-reporter.mjs', import.meta.url)).href;
 const RESTORE_MOCKS = path.join(import.meta.dirname, 'restore-mocks.cjs');
 const REQUIRE_HOOK_OPTIONS = new Set([REQUIRE_OPTION, '-r']);
-const IN_PROCESS_OPTION = /(?:^|\s)--(?:experimental-)?test-isolation[=\s]+none(?:\s|$)/u;
 const TYPESCRIPT_FILE = /\.[cm]?ts$/u;
 const LOADER_OPTIONS = new Set([
   IMPORT_OPTION,
