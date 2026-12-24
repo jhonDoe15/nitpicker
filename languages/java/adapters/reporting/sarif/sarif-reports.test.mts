@@ -144,10 +144,7 @@ describe('sarifFindings', () => {
   });
 
   it('reports engine SpotBugs findings placed in missing files as one processing error', () => {
-    const context = moduleReports({
-      'pmd.sarif': '',
-      'spotbugs.sarif': SPOTBUGS(),
-    });
+    const context = moduleReports({ 'pmd.sarif': '', 'spotbugs.sarif': SPOTBUGS() });
     const { projectRoot, reportRoot } = context;
     mkdirSync(path.join(projectRoot, 'src/main/java/shop'), { recursive: true });
     writeFileSync(path.join(projectRoot, 'src/main/java/shop/Cart.java'), 'class Cart {}\n');
