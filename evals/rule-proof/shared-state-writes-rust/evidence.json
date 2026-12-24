@@ -17,7 +17,7 @@
     {
       "name": "ripgrep-globset",
       "kind": "sample",
-      "total": 81,
+      "total": 87,
       "findings": [
         {
           "key": "47d7b4aed52f",
@@ -52,14 +52,6 @@
           "verdict": "true"
         },
         {
-          "key": "6e894d236f2a",
-          "rule": "state/write",
-          "file": "crates/globset/src/glob.rs",
-          "line": 607,
-          "message": "Parser.cur is written in GlobBuilder.build",
-          "verdict": "true"
-        },
-        {
           "key": "355485a41d64",
           "rule": "state/write",
           "file": "crates/globset/src/glob.rs",
@@ -81,6 +73,14 @@
           "file": "crates/globset/src/glob.rs",
           "line": 669,
           "message": "GlobOptions.empty_alternates is written in GlobBuilder.empty_alternates",
+          "verdict": "true"
+        },
+        {
+          "key": "5bef570698ad",
+          "rule": "state/write",
+          "file": "crates/globset/src/glob.rs",
+          "line": 871,
+          "message": "Error.kind is written in Parser.error",
           "verdict": "true"
         },
         {
@@ -108,6 +108,14 @@
           "verdict": "true"
         },
         {
+          "key": "1e90fa0e6055",
+          "rule": "state/write",
+          "file": "crates/globset/src/glob.rs",
+          "line": 1035,
+          "message": "Error.kind is written in add_to_last_range",
+          "verdict": "true"
+        },
+        {
           "key": "0ddb1461a129",
           "rule": "state/write",
           "file": "crates/globset/src/glob.rs",
@@ -121,14 +129,6 @@
           "file": "crates/globset/src/glob.rs",
           "line": 1138,
           "message": "Parser.prev is written in try_parse_posix_class",
-          "verdict": "true"
-        },
-        {
-          "key": "70293549d590",
-          "rule": "state/write",
-          "file": "crates/globset/src/glob.rs",
-          "line": 1158,
-          "message": "Parser.cur is written in try_parse_posix_class",
           "verdict": "true"
         },
         {

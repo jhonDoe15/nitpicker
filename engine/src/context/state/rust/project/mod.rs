@@ -1,16 +1,19 @@
+mod across;
 mod index;
+mod modules;
+mod touched;
 
 use super::owners::{self, Found, Reach, Target};
 use super::structs;
 use crate::context::state::facts::Declared;
 use crate::engine::report::{self, Reason};
-use crate::engine::source::{ParentTable, SourceFile};
+use crate::engine::source::{ParentTable, SourceFile, parent};
 use index::Index;
+use modules::Modules;
 use rayon::prelude::*;
 use serde_json::Value;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::path::Path;
-use tree_sitter::Node;
 
 pub struct Request<'a> {
     pub project: &'a Path,
@@ -24,10 +27,21 @@ struct Listed {
     file: SourceFile,
 }
 
+struct Candidate {
+    at: usize,
+    owner: String,
+    fields: Vec<(String, bool)>,
+    below: HashSet<usize>,
+    matched: bool,
+}
+
 struct Whole {
     files: Vec<Listed>,
     index: Index,
+    candidates: Vec<Candidate>,
     unread: HashSet<String>,
+    modules: Modules,
+    lost: HashSet<usize>,
     published: HashSet<String>,
 }
 
@@ -35,80 +49,91 @@ fn words(text: &str) -> impl Iterator<Item = &str> {
     text.split(|letter: char| !(letter.is_alphanumeric() || letter == '_'))
 }
 
-fn module(name: &str) -> String {
-    let (folder, last) = name.rsplit_once('/').map_or(("", name), |(folder, last)| (folder, last));
-    let stem = last.strip_suffix(".rs").unwrap_or(last);
-    let own = if matches!(stem, "mod" | "lib" | "main") { "" } else { stem };
-    [folder, own].iter().filter(|it| !it.is_empty()).map(|it| format!("{it}/")).collect()
+fn candidates(files: &[Listed], index: &Index, modules: &Modules) -> Vec<Candidate> {
+    let mut found = Vec::new();
+    for (at, listed) in files.iter().enumerate() {
+        let root = listed.file.tree.root_node();
+        let _parents = ParentTable::of(root);
+        for item in structs(&listed.file, root) {
+            let owner = owners::name(&listed.file, item);
+            let fields = owners::names(&listed.file, item);
+            let matched = !index.ambiguous.contains(&owner);
+            found.push(Candidate { at, owner, fields, below: modules.below(at).0, matched });
+        }
+    }
+    found
 }
 
 impl Whole {
-    fn resolved(&self, listed: &Listed, root: Node) -> bool {
-        let folder = module(&listed.name);
-        let known = |path: String| self.files.iter().any(|it| it.name == path);
-        owners::outside_modules(&listed.file, root).into_iter().all(|item| {
-            let name = owners::name(&listed.file, item);
-            let moved = item.prev_named_sibling().is_some_and(|it| listed.file.text[it.byte_range()].contains("path"));
-            !moved && (known(format!("{folder}{name}.rs")) || known(format!("{folder}{name}/mod.rs")))
-        })
-    }
-
-    fn elsewhere(&self, at: usize, owner: &str, fields: &[(String, bool)], found: &mut Found) {
-        let folder = module(&self.files[at].name);
-        for (other, listed) in self.files.iter().enumerate().filter(|(other, _)| *other != at) {
-            let descendant = listed.name.starts_with(&folder);
-            let reached = fields.iter().filter(|(_, shown)| *shown || descendant).map(|(name, _)| name.clone());
-            let reached: Vec<String> = reached.collect();
-            let text = &listed.file.text;
-            if reached.is_empty() || !(text.contains(owner) || reached.iter().any(|it| text.contains(it))) {
-                continue;
-            }
+    fn closed_below(&self, at: usize, matched: bool) -> bool {
+        if !matched {
+            let listed = &self.files[at];
             let root = listed.file.tree.root_node();
             let _parents = ParentTable::of(root);
-            let target = Target { owner, fields: reached, types: &self.index.types };
-            let seen = owners::visit(&listed.file, target, &owners::functions(&listed.file, root));
-            for mut body in seen.bodies.into_iter().filter(|body| crate::context::state::facts::writes(&body.steps)) {
-                body.file = Some(listed.name.clone());
-                found.bodies.push(body);
-            }
-            found.written.extend(seen.written);
-            found.shared.extend(seen.shared);
-            for (field, reason) in seen.opened {
-                found.opened.entry(field).or_insert(reason);
-            }
+            return owners::outside_modules(&listed.file, root).is_empty();
         }
+        let (below, complete) = self.modules.below(at);
+        complete && !below.iter().any(|it| self.lost.contains(it))
     }
 
-    fn owners(&self, at: usize) -> Vec<Declared> {
+    fn owners(&self, at: usize, outside: Vec<Found>) -> Vec<Declared> {
         let listed = &self.files[at];
         let file = &listed.file;
         let root = file.tree.root_node();
         let _parents = ParentTable::of(root);
-        let functions = owners::functions(file, root);
-        let resolved = self.resolved(listed, root);
+        let code = owners::code(file, root);
         let published = self.published.contains(&listed.name);
+        let structs = structs(file, root);
+        let mut types = self.index.types.clone();
+        for item in &structs {
+            let owner = owners::name(file, *item);
+            if self.index.ambiguous.contains(&owner) {
+                types.insert(owner, owners::declared_types(file, *item));
+            }
+        }
         let mut declared = Vec::new();
-        for item in structs(file, root) {
+        for (item, extra) in structs.into_iter().zip(outside) {
             let owner = owners::name(file, item);
-            let fields = owners::names(file, item);
             let matched = !self.index.ambiguous.contains(&owner);
             let kept = |field: &str| !matched || published || self.unread.contains(field);
-            let reach = Reach { kept: &kept, children_outside: !resolved };
-            let names = fields.iter().map(|(name, _)| name.clone()).collect();
-            let mut types = HashMap::new();
-            if !matched {
-                types = self.index.types.clone();
-                types.insert(owner.clone(), owners::declared_types(file, item));
-            }
-            let types = if matched { &self.index.types } else { &types };
-            let target = Target { owner: &owner, fields: names, types };
-            let mut found = owners::visit(file, target, &functions);
-            if matched {
-                self.elsewhere(at, &owner, &fields, &mut found);
-            }
+            let reach = Reach { kept: &kept, children_outside: !self.closed_below(at, matched) };
+            let names = owners::names(file, item).into_iter().map(|(name, _)| name).collect();
+            let target = Target { owner: &owner, fields: names, types: &types, foreign: false };
+            let mut found = owners::visit(file, target, &code);
+            found.join(extra);
             declared.extend(owners::declared(file, item, &reach, found));
         }
         declared
+    }
+
+    fn outside(&mut self, pass: &'static str) -> (Vec<Vec<Found>>, Vec<Value>) {
+        let visited: Vec<Result<Vec<(usize, Found)>, String>> = self
+            .files
+            .par_iter()
+            .enumerate()
+            .map(|(at, listed)| {
+                crate::engine::guard::file(pass, &listed.name, || {
+                    across::visits(at, listed, &self.candidates, &self.index.types)
+                })
+            })
+            .collect();
+        let mut joined: Vec<Found> = self.candidates.iter().map(|_| Found::default()).collect();
+        let mut hand_backs = Vec::new();
+        for (at, (listed, result)) in self.files.iter().zip(visited).enumerate() {
+            match result {
+                Ok(found) => found.into_iter().for_each(|(id, found)| joined[id].join(found)),
+                Err(reason) => {
+                    hand_backs.push(report::fact_hand_back(&listed.name, Reason::Unparsed, Some(&reason)));
+                    self.lost.insert(at);
+                    self.unread.extend(words(&listed.file.text).map(str::to_string));
+                }
+            }
+        }
+        let mut grouped: Vec<Vec<Found>> = self.files.iter().map(|_| Vec::new()).collect();
+        for (candidate, found) in self.candidates.iter().zip(joined) {
+            grouped[candidate.at].push(found);
+        }
+        (grouped, hand_backs)
     }
 }
 
@@ -139,12 +164,17 @@ pub fn read(
     }
     let index = index::of(files.iter().map(|listed| &listed.file));
     let published = request.published.iter().cloned().collect();
-    let whole = Whole { files, index, unread, published };
-    let states: Vec<Result<(String, Vec<Declared>), Value>> = (0..whole.files.len())
+    let modules = Modules::of(&files);
+    let candidates = candidates(&files, &index, &modules);
+    let mut whole = Whole { files, index, candidates, unread, modules, lost: HashSet::new(), published };
+    let (outside, failed) = whole.outside(pass);
+    hand_backs.extend(failed);
+    let states: Vec<Result<(String, Vec<Declared>), Value>> = outside
         .into_par_iter()
-        .map(|at| {
+        .enumerate()
+        .map(|(at, outside)| {
             let name = &whole.files[at].name;
-            let owners = crate::engine::guard::file(pass, name, || whole.owners(at));
+            let owners = crate::engine::guard::file(pass, name, || whole.owners(at, outside));
             let lost = |reason: String| report::fact_hand_back(name, Reason::Unparsed, Some(&reason));
             owners.map(|owners| (name.clone(), owners)).map_err(lost)
         })

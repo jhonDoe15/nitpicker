@@ -77,7 +77,7 @@ pub fn of(file: &SourceFile) -> Vec<Declared> {
     let structs = structs(file, root);
     let types: Types =
         structs.iter().map(|item| (owners::name(file, *item), owners::declared_types(file, *item))).collect();
-    let functions = owners::functions(file, root);
+    let code = owners::code(file, root);
     let children_outside = !owners::outside_modules(file, root).is_empty();
     let reach = owners::Reach { kept: &|_| true, children_outside };
     structs
@@ -85,8 +85,8 @@ pub fn of(file: &SourceFile) -> Vec<Declared> {
         .filter_map(|item| {
             let owner = owners::name(file, item);
             let fields = owners::names(file, item).into_iter().map(|(name, _)| name).collect();
-            let target = owners::Target { owner: &owner, fields, types: &types };
-            owners::declared(file, item, &reach, owners::visit(file, target, &functions))
+            let target = owners::Target { owner: &owner, fields, types: &types, foreign: false };
+            owners::declared(file, item, &reach, owners::visit(file, target, &code))
         })
         .collect()
 }

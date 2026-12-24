@@ -7,7 +7,7 @@ use tree_sitter::Node;
 
 const INERT: &[&str] = &["derive", "cfg", "cfg_attr", "allow", "doc", "must_use", "non_exhaustive", "repr", "serde"];
 
-fn attributes<'f>(file: &'f SourceFile, item: Node) -> Vec<&'f str> {
+pub fn attributes<'f>(file: &'f SourceFile, item: Node) -> Vec<&'f str> {
     let mut found = Vec::new();
     let mut current = item.prev_named_sibling();
     while let Some(node) = current.filter(|it| it.kind() == "attribute_item" || it.kind().ends_with("comment")) {
@@ -84,7 +84,7 @@ fn open(file: &SourceFile, item: Node, field: Node, reach: &Reach) -> Option<Ope
     }
 }
 
-pub fn functions<'t>(file: &SourceFile, root: Node<'t>) -> Vec<(Node<'t>, Option<String>)> {
+fn functions<'t>(file: &SourceFile, root: Node<'t>) -> Vec<(Node<'t>, Option<String>)> {
     let mut found = Vec::new();
     walk(root, |node| {
         if node.kind() != "function_item" || tested(file, node) {
@@ -111,14 +111,44 @@ pub struct Found {
     pub shared: HashSet<String>,
 }
 
+impl Found {
+    pub fn join(&mut self, other: Found) {
+        self.bodies.extend(other.bodies);
+        self.written.extend(other.written);
+        self.shared.extend(other.shared);
+        for (field, reason) in other.opened {
+            self.opened.entry(field).or_insert(reason);
+        }
+    }
+}
+
 pub struct Target<'r> {
     pub owner: &'r str,
     pub fields: Vec<String>,
     pub types: &'r Types,
+    pub foreign: bool,
 }
 
-pub fn visit(file: &SourceFile, target: Target, functions: &[(Node, Option<String>)]) -> Found {
-    let Target { owner, fields, types } = target;
+pub struct Code<'t> {
+    pub functions: Vec<(Node<'t>, Option<String>)>,
+    pub places: Vec<Node<'t>>,
+}
+
+const PLACES: &[&str] =
+    &["field_expression", "struct_pattern", "struct_expression", "macro_invocation", "macro_definition"];
+
+pub fn code<'t>(file: &SourceFile, root: Node<'t>) -> Code<'t> {
+    let mut places = Vec::new();
+    walk(root, |node| {
+        if PLACES.contains(&node.kind()) {
+            places.push(node);
+        }
+    });
+    Code { functions: functions(file, root), places }
+}
+
+pub fn visit(file: &SourceFile, target: Target, code: &Code) -> Found {
+    let Target { owner, fields, types, foreign } = target;
     let mut lower = Lower {
         file,
         owner: owner.to_string(),
@@ -135,7 +165,7 @@ pub fn visit(file: &SourceFile, target: Target, functions: &[(Node, Option<Strin
         accounted: HashSet::new(),
     };
     let mut bodies = Vec::new();
-    for (function, implemented) in functions.iter().cloned() {
+    for (function, implemented) in code.functions.iter().cloned() {
         lower.holder = implemented.clone();
         let text = lower.text(function);
         if !lower.implementing() && !text.contains(owner) && !lower.fields.iter().any(|it| text.contains(it)) {
@@ -145,16 +175,17 @@ pub fn visit(file: &SourceFile, target: Target, functions: &[(Node, Option<Strin
         let outside = !lower.implementing();
         let prefix = implemented.filter(|_| outside);
         let kept = body.filter(|body| !outside || crate::context::state::facts::writes(&body.steps));
+        let kept = kept.map(|body| Body { deferred: foreign && outside, ..body });
         bodies.extend(kept.map(|body| match prefix {
             Some(prefix) => Body { name: format!("{prefix}.{}", body.name), ..body },
             None => body,
         }));
     }
     bodies.append(&mut lower.deferred);
-    for name in super::values::unaccounted(&lower) {
+    for name in super::values::unaccounted(&lower, &code.places) {
         lower.opened.entry(name).or_insert(Open::Unrecognised);
     }
-    super::macros::sweep(&mut lower);
+    super::macros::sweep(&mut lower, &code.places);
     Found { bodies, written: lower.written, opened: lower.opened, shared: lower.shared }
 }
 
@@ -170,6 +201,11 @@ fn defaulted(file: &SourceFile, item: Node, names: &[String]) -> Option<Body> {
         let steps = names.iter().map(write).collect();
         Body { name: "<default>".to_string(), line, construction: true, steps, ..Body::default() }
     })
+}
+
+fn interior(file: &SourceFile, field: Node) -> bool {
+    let kind = field.child_by_field_name("type").map_or("", |it| &file.text[it.byte_range()]);
+    ["Cell<", "Mutex", "RwLock", "Atomic", "OnceLock", "LazyLock"].iter().any(|it| kind.contains(it))
 }
 
 pub fn declared(file: &SourceFile, item: Node, reach: &Reach, mut found: Found) -> Option<Declared> {
@@ -194,7 +230,7 @@ pub fn declared(file: &SourceFile, item: Node, reach: &Reach, mut found: Found) 
                 declared: field.child_by_field_name("type").map_or("", |it| &file.text[it.byte_range()]).to_string(),
                 initial: None,
                 open: open(file, item, *field, reach).or(written),
-                shared: found.shared.contains(&name),
+                shared: found.shared.contains(&name) || interior(file, *field),
                 name,
             }
         })

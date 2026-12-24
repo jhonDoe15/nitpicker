@@ -1,5 +1,5 @@
-use crate::context::state::rust::{Types, base, owners, structs};
-use crate::engine::source::{SourceFile, walk};
+use crate::context::state::rust::{Types, base, children, owners, structs};
+use crate::engine::source::{SourceFile, ancestor, walk};
 use std::collections::{HashMap, HashSet};
 use tree_sitter::Node;
 
@@ -21,12 +21,23 @@ impl Seen {
     fn node(&mut self, file: &SourceFile, node: Node) {
         let text = |field: &str| node.child_by_field_name(field).map(|it| &file.text[it.byte_range()]);
         match node.kind() {
+            "type_item" if ancestor(node, &["impl_item", "trait_item"]).is_some() => {}
+            "type_parameters" => {
+                for child in children(node) {
+                    let named = child.child_by_field_name("left").or_else(|| child.child_by_field_name("name"));
+                    let named = named.unwrap_or(child);
+                    self.dereferenced.insert(file.text[named.byte_range()].to_string());
+                }
+            }
             "use_as_clause" | "type_item" => {
                 let (from, to) = if node.kind() == "type_item" { ("type", "name") } else { ("path", "alias") };
                 self.ambiguous.extend([text(from), text(to)].into_iter().flatten().map(|it| base(it).to_string()));
             }
             "enum_variant" => self.ambiguous.extend(text("name").map(str::to_string)),
-            "impl_item" if text("trait").is_some_and(|it| it.contains("Deref")) => {
+            "impl_item"
+                if file.text[node.byte_range()].contains("fn deref")
+                    || text("trait").is_some_and(|it| it.contains("Deref")) =>
+            {
                 self.dereferenced.extend(text("type").map(|it| base(it).to_string()));
             }
             _ => {}
@@ -37,7 +48,7 @@ impl Seen {
         let root = file.tree.root_node();
         for item in structs(file, root) {
             let name = owners::name(file, item);
-            let derefs = item.prev_named_sibling().is_some_and(|it| file.text[it.byte_range()].contains("Deref"));
+            let derefs = owners::attributes(file, item).iter().any(|it| it.contains("Deref"));
             if derefs {
                 self.dereferenced.insert(name.clone());
             }

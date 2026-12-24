@@ -941,6 +941,10 @@ enum, record, struct with named fields, or a function that calls `useState`.
   class `changed`. A change made by calling a method on the value only marks the field `shared`, unless the method is
   one of the known mutating names, which list it as `changed`.
 
+In Rust a struct literal that is not lowered (a `static`, a `const`, inside a macro) opens every field, a field a
+macro may write is `unrecognised`, a derived `Default` is a write of every field by the method `<default>`, and a field
+of a `Cell`, lock or atomic type is `shared`.
+
 Without `--whole-project` only the file that declares a type is read, so a field other files can write is `visible`
 and open. A Java superclass name is not resolved. TypeScript `private` is a compile-time promise, so writes through a
 cast are not seen. A Rust type with an out-of-line child module is open (`child-module`).
@@ -999,12 +1003,14 @@ with a visibility modifier is read in every file, a private one in the files und
 - A write is listed when the receiver is `self` in an `impl` of the struct, a local or field declared with its type, or
   a struct literal of its name. Any other receiver opens the field (`unknown-receiver`), except one of another matched
   struct that does not implement `Deref`.
-- A literal that is not lowered (a `static`, a `const`, inside a macro) opens every field, and a field a macro may
-  write is `unrecognised`. A derived `Default` is a write of every field by the method `<default>`.
+- Associated types do not count as aliases. A `::` path that starts with a type name or a generic parameter does not
+  resolve.
 - A field stays `visible` when a file that was not read names it, or its struct's file is in `--published`. An
-  out-of-line child module that is not listed keeps the fields `child-module`.
+  module below the file that is not listed keeps the private fields `child-module`, and so does any out-of-line module
+  of a struct that is not matched.
 
-Not seen: writes made by code that a macro generates.
+Not seen: writes made by code that a macro generates. A struct of another crate with the same name as a listed one is
+taken for it, which can add writes but not hide one.
 
 ## Collection sizes (`engine/src/java/effects/size/`)
 

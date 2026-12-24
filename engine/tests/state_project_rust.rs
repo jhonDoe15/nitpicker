@@ -105,3 +105,59 @@ fn published_unread_and_defaults() {
     let found = rust(&[("account.rs", derived)], &[]);
     assert_eq!(found.writes("Account", "balance")[0]["value"]["class"], json!("default"));
 }
+
+#[test]
+fn writes_hidden_in_patterns_and_macros_open_the_field() {
+    for other in [
+        "fn f(a: &mut Account) { assert!(change(&mut a.balance)); }",
+        "fn f(a: &mut Account) { assert!({ a.balance <<= 1; true }); }",
+        "fn f(a: &mut Account) { [a.balance, _] = [1, 2]; }",
+        "fn f(a: &mut Account, p: P) { P(a.balance, _) = p; }",
+        "fn f(a: &mut Account, p: Q) { Q { q: a.balance } = p; }",
+        "fn f(v: &mut Vec<Account>) { for Account { balance, .. } in v.iter_mut() { *balance = 9; } }",
+    ] {
+        assert_eq!(open_after(other, "balance"), json!("unrecognised"), "{other}");
+    }
+    assert_eq!(open_after("fn f(a: &mut Account) { assert!(a.notes.pop().is_some()); }", "notes"), "unrecognised");
+}
+
+#[test]
+fn a_change_inside_a_field_shares_it() {
+    let team = "pub struct Team { players: Vec<Player>, one: std::cell::Cell<u8> }
+impl Team { fn hit(&mut self) { self.players[0].hit(); } }";
+    let found = rust(&[("team.rs", team)], &[]);
+    assert_eq!(found.field("Team", "players")["shared"], json!(true));
+    assert_eq!(found.field("Team", "one")["shared"], json!(true));
+}
+
+#[test]
+fn derefs_generics_and_qualified_names_are_not_another_type() {
+    let ledger = "pub struct Ledger; pub struct T;";
+    for other in [
+        "#[derive(Deref, DerefMut)]\n#[repr(transparent)]\npub struct W(Account);\nfn f(w: &mut W) { w.balance = 1; }",
+        "fn f<H: Has>(a: &mut H::Ledger) { a.balance = 1; }",
+        "fn f<T: Target>(a: &mut T) { a.balance = 1; }",
+    ] {
+        let other = format!("{ledger}\n{other}");
+        assert_eq!(open_after(&other, "balance"), json!("unknown-receiver"), "{other}");
+    }
+}
+
+#[test]
+fn every_module_below_must_be_listed() {
+    let parent = "mod inner { mod deep; }\npub struct Account { balance: u8 }";
+    let found = rust(&[("account.rs", parent), ("account/deep.rs", "")], &[]);
+    assert_eq!(found.field("Account", "balance")["open"], json!("child-module"));
+    let parent = "mod child;\npub struct Account { balance: u8 }";
+    let found = rust(&[("account.rs", parent), ("account/child.rs", "mod grand;")], &[]);
+    assert_eq!(found.field("Account", "balance")["open"], json!("child-module"));
+}
+
+#[test]
+fn a_moved_module_is_followed() {
+    let parent = "#[path = \"account_moved.rs\"]\nmod child;\npub struct Account { balance: u8 }";
+    let child = "fn f(a: &mut super::Account) { a.balance = 1; }";
+    let found = rust(&[("account.rs", parent), ("account_moved.rs", child)], &[]);
+    assert_eq!(found.writes("Account", "balance").len(), 1);
+    assert_eq!(found.field("Account", "balance")["open"], json!(null));
+}

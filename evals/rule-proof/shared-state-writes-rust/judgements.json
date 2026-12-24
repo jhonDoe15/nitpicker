@@ -111,6 +111,10 @@
     "verdict": "true",
     "reason": "The line writes glob: `GlobBuilder { glob, opts: GlobOptions::default() }`."
   },
+  "1e90fa0e6055": {
+    "verdict": "true",
+    "reason": "The struct literal that starts here writes kind: `kind: ErrorKind::InvalidRange(r.0, r.1),`."
+  },
   "1ea8334f5988": {
     "verdict": "true",
     "reason": "The line writes heading: `heading,`."
@@ -198,6 +202,10 @@
   "58dcc98bcd10": {
     "verdict": "true",
     "reason": "The line writes path: `Candidate { path, basename, ext }`."
+  },
+  "5bef570698ad": {
+    "verdict": "true",
+    "reason": "The line writes kind: `Error { glob: Some(self.glob.to_string()), kind }`."
   },
   "5c943f14ed79": {
     "verdict": "true",
