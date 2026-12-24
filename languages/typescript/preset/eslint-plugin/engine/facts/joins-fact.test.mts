@@ -99,6 +99,11 @@ describe('what the MikroORM driver says about a find', () => {
       { 'package.json': manifestWith('devDependencies', '@mikro-orm/mongodb') },
       'never-joined',
     ],
+    [
+      'reads the driver from the workspace root past an unreadable manifest',
+      { 'package.json': MONGO, 'src/package.json': '{' },
+      'never-joined',
+    ],
     ['does not choose between two drivers', { 'package.json': BOTH }, 'not-joined'],
     ['takes the config with two drivers', { 'package.json': BOTH, ...JOINED_CONFIG }, 'joined'],
     ['leaves an SQL driver to the version', { 'package.json': SQL }, 'version-default'],

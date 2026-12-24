@@ -50,26 +50,26 @@ function driverOf({ runtime, development }: ReadManifest): Driver {
 }
 
 function nearestDriver(fileDirectory: string): Driver {
-  const pending = [fileDirectory];
+  const pending = new Set([fileDirectory]);
   for (const directory of pending) {
     const manifest = nearestManifest(directory);
     const driver = manifest?.kind === 'manifest' ? driverOf(manifest) : 'unknown';
     if (manifest === undefined || driver !== 'unknown') {
       return driver;
     }
-    pending.push(path.dirname(path.dirname(manifest.file)));
+    pending.add(path.dirname(path.dirname(manifest.file)));
   }
   return 'unknown';
 }
 
 export function configuredStrategy(fileDirectory: string): LoadStrategy {
-  const manifest = nearestManifest(fileDirectory);
-  if (manifest?.kind !== 'manifest') {
-    return 'version-default';
-  }
   const driver = nearestDriver(fileDirectory);
   if (driver === 'mongodb') {
     return 'never-joined';
+  }
+  const manifest = nearestManifest(fileDirectory);
+  if (manifest?.kind !== 'manifest') {
+    return 'version-default';
   }
   const directory = path.dirname(manifest.file);
   const settings = CONFIGS.flatMap((name) => [...configText(directory, name).matchAll(SETTING)]);
