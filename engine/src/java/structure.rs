@@ -128,6 +128,7 @@ impl Call {
 
 fn write(path: &str, value: &Value) {
     let text = format!("{}\n", serde_json::to_string(value).expect("json"));
+    crate::engine::cancel::before_write();
     std::fs::write(path, text).unwrap_or_else(|problem| leave(&format!("cannot write {path}: {problem}")));
 }
 

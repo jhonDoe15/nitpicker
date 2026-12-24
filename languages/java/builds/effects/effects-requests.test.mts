@@ -146,6 +146,22 @@ describe('awaitSessionEffects', () => {
   });
 });
 
+describe('awaitSessionEffects when a finished build gives up', () => {
+  it('removes the folder of a session that never answers, which ends it', () => {
+    const { root, session } = setup();
+    writeFileSync(path.join(session, 'session.json'), JSON.stringify({ pid: process.pid }));
+    writeFileSync(path.join(session, 'alive'), String(Date.now()));
+    const output = path.join(root, 'a', 'effects.json');
+    const modules = [{ id: output, lines: [], output }];
+
+    expect(awaitSessionEffects(session, modules, 50)).toBe(false);
+    expect(existsSync(session)).toBe(true);
+    writeFileSync(path.join(session, 'finish'), '');
+    expect(awaitSessionEffects(session, modules, 50)).toBe(false);
+    expect(existsSync(session)).toBe(false);
+  });
+});
+
 describe('startGradleEffects with an engine session', () => {
   it('starts no engine when the session wrote every report', () => {
     const { root, session, environment } = setup();
