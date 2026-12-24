@@ -159,14 +159,13 @@ pub mod unguarded_recursion_entry {
         declarator.node("id").filter(|id| id.is("Identifier") && top(declarator.parent().and_then(|declaration| declaration.parent())))
     }
 
-    /// `isCalledOnlyBy`: whether every use of the entry is a call in the guarded function or in itself.
+    /// `isCalledOnlyBy`: whether every use of the entry is a call in the guarded function.
     fn is_called_only_by<'v>(scopes: &Scopes<'_, 'v>, entry: &FileFunction<'v>, guarded: &FileFunction<'v>) -> bool {
         let Some(name) = declared_name(entry.node) else { return false };
         let Some(symbol) = variable_of(scopes, name) else { return false };
         let uses: Vec<Node> = scopes.references(symbol).into_iter().map(|reference| reference.identifier).filter(|used| *used != name).collect();
-        uses.iter().all(|used| used.parent().is_some_and(|call| call.is("CallExpression") && call.node("callee") == Some(*used)))
-            && uses.iter().any(|used| guarded.node.contains(*used))
-            && uses.iter().all(|used| guarded.node.contains(*used) || entry.node.contains(*used))
+        let called = |used: &Node<'v>| used.parent().is_some_and(|call| call.is("CallExpression") && call.node("callee") == Some(*used));
+        !uses.is_empty() && uses.iter().all(|used| called(used) && guarded.node.contains(*used))
     }
 
     pub fn check(context: &mut Context) {

@@ -27,13 +27,13 @@ export function isCalledOnlyBy(
   const uses = (findVariable(context, name, name.name)?.references ?? [])
     .filter((reference) => !reference.init)
     .map((reference) => reference.identifier as TSESTree.Node);
-  const calls = uses.every((use) => {
-    const { parent } = use;
-    return parent?.type === AST_NODE_TYPES.CallExpression && parent.callee === use;
-  });
   return (
-    calls &&
-    uses.some((use) => contains(guarded.node, use)) &&
-    uses.every((use) => contains(guarded.node, use) || contains(entry.node, use))
+    uses.length > 0 &&
+    uses.every(
+      (use) =>
+        use.parent?.type === AST_NODE_TYPES.CallExpression &&
+        use.parent.callee === use &&
+        contains(guarded.node, use),
+    )
   );
 }

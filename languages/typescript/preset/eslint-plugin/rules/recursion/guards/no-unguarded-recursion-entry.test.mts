@@ -20,6 +20,10 @@ tester.run('no-unguarded-recursion-entry', rule, {
   ],
   invalid: [
     {
+      code: `const seen = new Set<string>(); function relation(n) { if (seen.has(n.id)) return 0; seen.add(n.id); return helper(n) || walk(n); } function helper(n) { return helper(n.left) || walk(n); } function walk(n) { return relation(n.left) || relation(n.right); }`,
+      errors: [{ messageId: 'unguardedEntry' }],
+    },
+    {
       code: `const seen = new Set<string>(); function checked(n) { if (seen.has(n.id)) return 0; seen.add(n.id); return step(n); } function open(n) { return step(n.left); } function step(n) { return checked(n.left) || open(n.right); }`,
       errors: [{ messageId: 'unguardedEntry' }],
     },
