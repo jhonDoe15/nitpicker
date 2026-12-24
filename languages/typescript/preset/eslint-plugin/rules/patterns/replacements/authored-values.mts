@@ -7,6 +7,7 @@ import {
 } from '../../analysis/constant-resolution.mts';
 import { isChanged } from '../../analysis/mutations/changed-uses.mts';
 import { unwrapped } from '../../security/security-values.mts';
+import { isNode } from '../../typed/node-views.mts';
 
 type Node = TSESTree.Node;
 
@@ -22,11 +23,8 @@ function isRawLiteral(node: Node): boolean {
   );
 }
 
-function isWritten(context: SourceContext, node: Node | null | undefined): boolean {
-  if (node === null || node === undefined) {
-    return false;
-  }
-  const value = unwrapped(resolveConstant(context, unwrapped(node)));
+function isWritten(context: SourceContext, node: Node): boolean {
+  const value = tableOf(context, node);
   return stringValue(value) !== undefined || isRawLiteral(value);
 }
 
@@ -50,7 +48,7 @@ function iteratedBy(pattern: TSESTree.ArrayPattern): Node | undefined {
   const holder = pattern.parent;
   if (holder.type === AST_NODE_TYPES.VariableDeclarator) {
     const loop = holder.parent.parent;
-    return loop?.type === AST_NODE_TYPES.ForOfStatement ? loop.right : undefined;
+    return loop.type === AST_NODE_TYPES.ForOfStatement ? loop.right : undefined;
   }
   const call = holder.parent;
   if (
@@ -67,12 +65,12 @@ function iteratedBy(pattern: TSESTree.ArrayPattern): Node | undefined {
 }
 
 function isRowValue(context: SourceContext, node: TSESTree.Identifier): boolean {
-  const name = findVariable(context, node, node.name)?.defs[0]?.name as Node | undefined;
+  const name: Node | undefined = findVariable(context, node, node.name)?.defs[0]?.name;
   const pattern = name?.parent;
   if (pattern?.type !== AST_NODE_TYPES.ArrayPattern) {
     return false;
   }
-  const index = pattern.elements.indexOf(name as TSESTree.DestructuringPattern);
+  const index = pattern.elements.findIndex((element) => element === name);
   const iterated = iteratedBy(pattern);
   const table = iterated === undefined ? undefined : tableOf(context, iterated);
   return (
@@ -82,7 +80,10 @@ function isRowValue(context: SourceContext, node: TSESTree.Identifier): boolean 
     table.elements.length > 0 &&
     table.elements.every(
       (row) =>
-        row?.type === AST_NODE_TYPES.ArrayExpression && isWritten(context, row.elements[index]),
+        row?.type === AST_NODE_TYPES.ArrayExpression &&
+        row.elements
+          .slice(index, index + 1)
+          .some((entry) => isNode(entry) && isWritten(context, entry)),
     )
   );
 }

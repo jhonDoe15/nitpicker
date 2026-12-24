@@ -1,5 +1,4 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import type { SourceContext } from '../analysis/constant-resolution.mts';
 import { isEntryOfListedBase, isListedConstant } from '../analysis/node/listed-entries.mts';
 import { isPathBuilder } from '../analysis/node/listed-entry-sources.mts';
 import {
@@ -56,7 +55,8 @@ const FS_FUNCTIONS = new Set(
     .concat(['createWriteStream', 'watch', ...TWO_PATH_FUNCTIONS]),
 );
 const RESPONSE_SINKS = new Set(['sendFile']);
-const PATH_BUILDERS = new Set(['join', 'resolve', 'normalize']);
+const RESOLVE = 'resolve';
+const PATH_BUILDERS = new Set(['join', RESOLVE, 'normalize']);
 
 export function isConcatenation(node: Node): node is TSESTree.BinaryExpression {
   return node.type === AST_NODE_TYPES.BinaryExpression && node.operator === '+';
@@ -98,7 +98,7 @@ function isDirectoryJoin(scope: Scope, node: Node): boolean {
     return false;
   }
   const callee = importedCalleeName(node.callee, scope.pathModule);
-  return callee !== undefined && ['join', 'resolve'].includes(callee);
+  return callee !== undefined && ['join', RESOLVE].includes(callee);
 }
 
 function isSimpleTemplate(node: Node): boolean {
@@ -127,8 +127,8 @@ function isUnsafeBuild(scope: Scope, expression: Node): boolean {
     const parts = node.type === AST_NODE_TYPES.Identifier ? undefined : pathParts(scope, node);
     const resolves =
       node.type === AST_NODE_TYPES.CallExpression &&
-      importedCalleeName(node.callee, scope.pathModule) === 'resolve';
-    const dotFreeIsSafe = !resolves && !dotsSurround(node);
+      importedCalleeName(node.callee, scope.pathModule) === RESOLVE;
+    const dotFreeIsSafe = !(resolves || dotsSurround(node));
     const base = listedEntryBase(scope, node, parts);
     if (
       parts?.slice(1).some((segment) => isTaintedSegment(scope, { base, segment, dotFreeIsSafe }))

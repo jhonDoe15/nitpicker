@@ -62,11 +62,13 @@ const ARRAY_FACTORIES = new Map([
 const ARRAY_TYPE_NAMES = new Set(['Array', 'ReadonlyArray']);
 const EMPTY_TYPES = new Set<string>(['TSUndefinedKeyword', 'TSNullKeyword']);
 
-type ArrayShape = 'array' | 'other' | readonly TSESTree.TypeNode[];
+const OTHER = 'other';
+const ARRAY = 'array';
+type ArrayShape = typeof ARRAY | typeof OTHER | readonly TSESTree.TypeNode[];
 
 function arrayShape(type: TSESTree.TypeNode): ArrayShape {
   if (type.type === AST_NODE_TYPES.TSTypeOperator) {
-    return type.typeAnnotation === undefined ? 'other' : [type.typeAnnotation];
+    return type.typeAnnotation === undefined ? OTHER : [type.typeAnnotation];
   }
   if (type.type === AST_NODE_TYPES.TSUnionType) {
     return type.types.filter((member) => !EMPTY_TYPES.has(member.type));
@@ -77,11 +79,11 @@ function arrayShape(type: TSESTree.TypeNode): ArrayShape {
     if (name === 'Readonly' && argument !== undefined) {
       return [argument];
     }
-    return ARRAY_TYPE_NAMES.has(name) ? 'array' : 'other';
+    return ARRAY_TYPE_NAMES.has(name) ? ARRAY : OTHER;
   }
   const written =
     type.type === AST_NODE_TYPES.TSArrayType || type.type === AST_NODE_TYPES.TSTupleType;
-  return written ? 'array' : 'other';
+  return written ? ARRAY : OTHER;
 }
 
 function isArrayType(type: TSESTree.TypeNode): boolean {
@@ -89,10 +91,10 @@ function isArrayType(type: TSESTree.TypeNode): boolean {
   let found = false;
   for (const current of pending) {
     const shape = arrayShape(current);
-    if (shape === 'other') {
+    if (shape === OTHER) {
       return false;
     }
-    if (shape === 'array') {
+    if (shape === ARRAY) {
       found = true;
     } else {
       appendAll(pending, shape);

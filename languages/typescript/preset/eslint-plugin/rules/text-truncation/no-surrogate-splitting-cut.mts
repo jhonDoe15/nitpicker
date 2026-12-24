@@ -1,4 +1,9 @@
-import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
+import {
+  AST_NODE_TYPES,
+  type ParserServicesWithTypeInformation,
+  type TSESLint,
+  type TSESTree,
+} from '@typescript-eslint/utils';
 import { isFunctionNode } from '../analysis/constant-resolution.mts';
 import { typeServices } from '../security/security-values.mts';
 import { ancestorsOf } from '../typed/node-views.mts';
@@ -85,11 +90,7 @@ export const rule: TSESLint.RuleModule<'surrogateCut'> = {
   create(context) {
     const { sourceCode } = context;
 
-    function isString(node: TSESTree.Node): boolean {
-      const services = typeServices(context);
-      if (services === undefined) {
-        return false;
-      }
+    function isString(services: ParserServicesWithTypeInformation, node: TSESTree.Node): boolean {
       const type = services.program
         .getTypeChecker()
         .getNonNullableType(services.getTypeAtLocation(node));
@@ -116,8 +117,8 @@ export const rule: TSESLint.RuleModule<'surrogateCut'> = {
         if (ASCII_NAME.test(receiver) || isCodePointAware(node)) {
           return;
         }
-        const typed = typeServices(context) !== undefined;
-        if (typed ? !isString(cut.receiver) : !isEllipsisJoined(node)) {
+        const services = typeServices(context);
+        if (services === undefined ? !isEllipsisJoined(node) : !isString(services, cut.receiver)) {
           return;
         }
         context.report({ node, messageId: 'surrogateCut' });

@@ -12,6 +12,7 @@ typescriptRuleTester().run('no-dual-write', rule, {
     `${kafka}export function routes(app) { app.post('/o', async (req) => { await orderRepository.save(req.body); }); app.post('/p', async (req) => { await send(req.body); }); }`,
     `${kafka}export function listen(bus) { bus.on('o', async (o) => { await orderRepository.save(o); }); bus.on('p', (o) => send(o)); }`,
     `${kafka}export async function run(order) { await redis.set(order.id, 1); await send(order); }`,
+    `${kafka}export async function run(order) { while (order.open) { await send(order); } }`,
     `${kafka}export async function run(order) { const query = orderRepository.createQueryBuilder('o'); await send(query); }`,
   ]),
   invalid: [
@@ -77,6 +78,8 @@ tester.run('no-dual-write with types', rule, {
       `rows.forEach(async (row) => { ${relaySend} ${mark} });`,
       `for await (const row of rows) { ${relaySend} ${mark} }`,
       `for (const row of rows) { await publish(row.id); ${mark} }`,
+      `let row; for (row of rows) { await publish(id); }`,
+      `for (const row of rows) { await producer.send\`\${row.id}\`; ${mark} }`,
     ].map((body) => run(`const rows = await prisma.order.findMany({ where: { id } }); ${body}`)),
     run(
       `const row = await prisma.order.findUnique({ where: { id } }); if (!row) { return; } ${relaySend} ${mark}`,

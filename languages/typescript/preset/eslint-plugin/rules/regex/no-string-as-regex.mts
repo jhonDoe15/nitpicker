@@ -1,10 +1,15 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import type TypeScript from 'typescript';
-import { findVariable, resolveConstant, stringValue } from '../analysis/constant-resolution.mts';
+import {
+  findVariable,
+  resolveConstant,
+  soleDefinition,
+  stringValue,
+} from '../analysis/constant-resolution.mts';
 import { typeServices, unwrapped } from '../security/security-values.mts';
 import { callbackReceiverOf } from '../typed/callback-receivers.mts';
 import { nameOf } from '../typed/node-views.mts';
-import { calleeNameOf, operandsOf } from '../typed/syntax-views.mts';
+import { calleeNameOf, isFunction, operandsOf } from '../typed/syntax-views.mts';
 import { ts } from '../typed/typescript-views.mts';
 import { dependsOnInput } from './input-dependence.mts';
 
@@ -18,7 +23,7 @@ type State = {
 type Docs = { readonly requiresTypeChecking: boolean };
 
 const PATTERN_METHODS = new Set<string>(['match', 'matchAll', 'search']);
-const ELEMENT_CALLBACKS = new Set<string>([
+const ELEMENT_CALLBACKS = new Set<string | undefined>([
   'every',
   'filter',
   'find',
@@ -70,15 +75,16 @@ function callbackList(fn: Node, name: Node): Node | undefined {
   const call = fn.parent;
   const takesElement =
     call?.type === AST_NODE_TYPES.CallExpression &&
-    ELEMENT_CALLBACKS.has(calleeNameOf(call.callee) ?? '') &&
+    ELEMENT_CALLBACKS.has(calleeNameOf(call.callee)) &&
     call.arguments[0] === fn &&
-    Reflect.get(fn, 'params')?.[0] === name;
+    isFunction(fn) &&
+    fn.params[0] === name;
   return takesElement ? callbackReceiverOf(fn) : undefined;
 }
 
 function takenFrom(context: Context, identifier: TSESTree.Identifier): Node | undefined {
   const variable = findVariable(context, identifier, identifier.name);
-  const definition = variable?.defs.length === 1 ? variable.defs[0] : undefined;
+  const definition = soleDefinition(context, identifier);
   const reassigned = variable?.references.some(
     (reference) => reference.isWrite() && reference.identifier !== definition?.name,
   );

@@ -1,13 +1,15 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { nameOf, variableNamed, type SourceCode } from '../../typed/node-views.mts';
+import { ancestorsOf, nameOf, variableNamed, type SourceCode } from '../../typed/node-views.mts';
 import { calleeNameOf, descendantsOf, hookName, isFunctionNode } from '../react-effects.mts';
 import { usesReactCompiler } from '../support/package-facts.mts';
 import { isLatched } from './effect-latch.mts';
 import { freshHookValue, HOOK_NAME, type Kind, type Want } from './hook-freshness.mts';
-import { parsedSource } from './hook-resolution.mts';
+import { parsedSource } from '../support/typed-sources.mts';
 
-const EFFECT_HOOKS = new Set(['useEffect', 'useLayoutEffect']);
-const STATE_HOOKS = new Set(['useState', 'useReducer']);
+const { ScopeType } = TSESLint.Scope;
+
+const EFFECT_HOOKS: ReadonlySet<string | undefined> = new Set(['useEffect', 'useLayoutEffect']);
+const STATE_HOOKS: ReadonlySet<string | undefined> = new Set(['useState', 'useReducer']);
 const REQUESTS = new Set(['fetch', 'sendBeacon']);
 const MEMBERS = new Set([
   'pushState',
@@ -17,7 +19,7 @@ const MEMBERS = new Set([
   'then',
   'send',
 ]);
-const ROUTERS = new Set(['router', 'history', 'navigation']);
+const ROUTERS: ReadonlySet<string | undefined> = new Set(['router', 'history', 'navigation']);
 const MOVES = new Set(['push', 'replace']);
 const stabilisers: Readonly<Record<Kind, string>> = {
   object: 'useMemo',
@@ -37,7 +39,7 @@ function isStateSetter(sourceCode: SourceCode, callee: TSESTree.Identifier): boo
     return (
       id.type === AST_NODE_TYPES.ArrayPattern &&
       id.elements[1] === definition.name &&
-      STATE_HOOKS.has(hook ?? '')
+      STATE_HOOKS.has(hook)
     );
   });
 }
@@ -59,12 +61,12 @@ function isList(sourceCode: SourceCode, owner: TSESTree.Node): boolean {
 }
 
 function onlyStored(call: TSESTree.Node, callback: TSESTree.Node): boolean {
-  for (let each = call.parent; each !== undefined && each !== callback; each = each.parent) {
-    if (isFunctionNode(each) && each.parent?.type === AST_NODE_TYPES.AssignmentExpression) {
-      return true;
-    }
-  }
-  return false;
+  const around = ancestorsOf(call);
+  return around
+    .slice(0, around.indexOf(callback))
+    .some(
+      (each) => isFunctionNode(each) && each.parent.type === AST_NODE_TYPES.AssignmentExpression,
+    );
 }
 
 function actionOf(sourceCode: SourceCode, node: TSESTree.Node): string | undefined {
@@ -72,29 +74,29 @@ function actionOf(sourceCode: SourceCode, node: TSESTree.Node): string | undefin
     return undefined;
   }
   const { callee } = node;
-  const name = calleeNameOf(callee);
-  if (name === undefined) {
-    return undefined;
-  }
   if (callee.type === AST_NODE_TYPES.Identifier) {
+    const { name } = callee;
     return REQUESTS.has(name) || isStateSetter(sourceCode, callee) ? name : undefined;
   }
-  const object = callee.type === AST_NODE_TYPES.MemberExpression ? callee.object : undefined;
-  const owner = object === undefined || isList(sourceCode, object) ? undefined : nameOf(object);
-  const moves = MOVES.has(name) && ROUTERS.has(owner ?? '');
+  const name = calleeNameOf(callee);
+  if (name === undefined || callee.type !== AST_NODE_TYPES.MemberExpression) {
+    return undefined;
+  }
+  const owner = isList(sourceCode, callee.object) ? undefined : nameOf(callee.object);
+  const moves = MOVES.has(name) && ROUTERS.has(owner);
   return moves || MEMBERS.has(name) || REQUESTS.has(name) ? name : undefined;
 }
 
-function wantedOf(pattern: TSESTree.Node, identifier: TSESTree.Node): { want: Want } | undefined {
-  if (pattern === identifier) {
+function wantedOf(
+  pattern: TSESTree.BindingName,
+  identifier: TSESTree.Node,
+): { want: Want } | undefined {
+  if (pattern.type === AST_NODE_TYPES.Identifier) {
     return { want: undefined };
   }
   if (pattern.type === AST_NODE_TYPES.ArrayPattern) {
-    const index = pattern.elements.indexOf(identifier as TSESTree.DestructuringPattern);
+    const index = pattern.elements.findIndex((element) => element === identifier);
     return index === -1 ? undefined : { want: index };
-  }
-  if (pattern.type !== AST_NODE_TYPES.ObjectPattern) {
-    return undefined;
   }
   const property = pattern.properties.find(
     (each) => each.type === AST_NODE_TYPES.Property && !each.computed && each.value === identifier,
@@ -105,7 +107,7 @@ function wantedOf(pattern: TSESTree.Node, identifier: TSESTree.Node): { want: Wa
 
 function atModuleLevel(sourceCode: SourceCode, name: TSESTree.Identifier): boolean {
   const scope = variableNamed(sourceCode, name)?.scope.type;
-  return scope === undefined || scope === 'module' || scope === 'global';
+  return scope === undefined || scope === ScopeType.module || scope === ScopeType.global;
 }
 
 type HookCall = { readonly hook: string; readonly want: Want };
@@ -136,7 +138,7 @@ function actingEffect(sourceCode: SourceCode, node: TSESTree.CallExpression): Ef
   const hook = hookName(sourceCode, node.callee);
   const [callback, listed] = node.arguments;
   if (
-    !EFFECT_HOOKS.has(hook ?? '') ||
+    !EFFECT_HOOKS.has(hook) ||
     callback === undefined ||
     !isFunctionNode(callback) ||
     listed?.type !== AST_NODE_TYPES.ArrayExpression

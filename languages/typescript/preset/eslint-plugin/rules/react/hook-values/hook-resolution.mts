@@ -1,211 +1,205 @@
 import type TypeScript from 'typescript';
 import { resolveModuleSpecifier as untypedResolve } from '../../../../modules/module-resolution.mts';
-import { ts } from '../../typed/typescript-views.mts';
-import { readTextFile } from '../support/file-reads.mts';
-import { readStamped, scriptKindOf, type StampedCache } from '../support/typed-sources.mts';
+import { depthFirst } from '../../typed/node-views.mts';
+import { ts, untypedExpression } from '../../typed/typescript-views.mts';
+import { parsedFile, readStamped, type StampedCache } from '../support/typed-sources.mts';
 
 type Source = TypeScript.SourceFile;
-export type Found = {
-  readonly source: Source;
-  readonly callable: TypeScript.FunctionLikeDeclaration | null;
-};
+type Callable = TypeScript.FunctionLikeDeclaration;
+type Declared = { readonly callable: Callable | undefined };
+export type Found = Declared & { readonly source: Source };
 type Resolution = { readonly kind: string; readonly path?: string };
+type Place = { readonly source: Source; readonly name: string; readonly depth: number };
+type Lookup =
+  | (Place & { readonly scope: 'module' | 'exports' })
+  | (Place & { readonly scope: 'file'; readonly specifier: string });
+type FileLookup = Extract<Lookup, { readonly scope: 'file' }>;
+type Candidate = Found | Lookup;
 
 const resolveModuleSpecifier: (written: string, containingFile: string) => Resolution =
   untypedResolve;
 export const MAX_DEPTH = 8;
-const sourceCache: StampedCache<Source> = new Map();
+const DEFAULT_EXPORT = 'default';
+const MODULE = 'module';
+const sourceCache: StampedCache<Source | undefined> = new Map();
 
-export function parsedSource(file: string, text: string): Source {
-  return ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, scriptKindOf(file));
+function plainCallable(fn: Callable): Callable | undefined {
+  const isAsync = (ts.getCombinedModifierFlags(fn) & ts.ModifierFlags.Async) !== 0;
+  return isAsync || fn.asteriskToken !== undefined || fn.body === undefined ? undefined : fn;
 }
 
-function sourceOfFile(file: string): Source {
-  const read = readTextFile(file);
-  return parsedSource(file, read.kind === 'read' ? read.text : '');
+function callableValue(value: TypeScript.Expression): Callable | undefined {
+  const inner = untypedExpression(value);
+  return ts.isArrowFunction(inner) || ts.isFunctionExpression(inner)
+    ? plainCallable(inner)
+    : undefined;
 }
 
-export function plain(expression: TypeScript.Expression): TypeScript.Expression {
-  const chain = [expression];
-  for (const current of chain) {
-    if (
-      ts.isParenthesizedExpression(current) ||
-      ts.isAsExpression(current) ||
-      ts.isSatisfiesExpression(current) ||
-      ts.isNonNullExpression(current) ||
-      ts.isTypeAssertionExpression(current)
-    ) {
-      chain.push(current.expression);
-    }
-  }
-  return chain.at(-1) ?? expression;
-}
-
-type Callable = TypeScript.FunctionLikeDeclaration;
-type Seen = Set<string>;
-
-function callableOf(fn: Callable): Callable | null {
-  const isAsync = ts.getCombinedModifierFlags(fn) & ts.ModifierFlags.Async;
-  return isAsync || fn.asteriskToken !== undefined || fn.body === undefined ? null : fn;
-}
-
-function callableValue(value: TypeScript.Expression): Callable | null {
-  const inner = plain(value);
-  return ts.isArrowFunction(inner) || ts.isFunctionExpression(inner) ? callableOf(inner) : null;
-}
-
-function isExported(statement: TypeScript.Statement): boolean {
+function modifiersOf(statement: TypeScript.Statement): readonly TypeScript.SyntaxKind[] {
   const modifiers = ts.canHaveModifiers(statement) ? ts.getModifiers(statement) : undefined;
-  const has = (kind: TypeScript.SyntaxKind) => modifiers?.some((each) => each.kind === kind);
-  return has(ts.SyntaxKind.ExportKeyword) === true && has(ts.SyntaxKind.DefaultKeyword) !== true;
+  return (modifiers ?? []).map(({ kind }) => kind);
 }
 
-function declared(source: Source, name: string, exported: boolean): Callable | null | undefined {
-  for (const statement of source.statements) {
-    if (exported && !isExported(statement)) {
-      continue;
-    }
-    if (
-      ts.isFunctionDeclaration(statement) &&
-      statement.name?.text === name &&
-      statement.body !== undefined
-    ) {
-      return callableOf(statement);
-    }
-    if (ts.isVariableStatement(statement)) {
-      const isConst = (statement.declarationList.flags & ts.NodeFlags.Const) !== 0;
-      const found = statement.declarationList.declarations.find(
-        (each) => ts.isIdentifier(each.name) && each.name.text === name,
-      );
-      if (found !== undefined && isConst && found.initializer !== undefined) {
-        return callableValue(found.initializer);
-      }
+function isNamedExport(statement: TypeScript.Statement): boolean {
+  const modifiers = modifiersOf(statement);
+  return (
+    modifiers.includes(ts.SyntaxKind.ExportKeyword) &&
+    !modifiers.includes(ts.SyntaxKind.DefaultKeyword)
+  );
+}
+
+function declaredBy(statement: TypeScript.Statement, name: string): Declared | undefined {
+  if (ts.isFunctionDeclaration(statement)) {
+    return statement.name?.text === name && statement.body !== undefined
+      ? { callable: plainCallable(statement) }
+      : undefined;
+  }
+  if (
+    !ts.isVariableStatement(statement) ||
+    (statement.declarationList.flags & ts.NodeFlags.Const) === 0
+  ) {
+    return undefined;
+  }
+  const initializer = statement.declarationList.declarations.find(
+    (each) => ts.isIdentifier(each.name) && each.name.text === name,
+  )?.initializer;
+  return initializer === undefined ? undefined : { callable: callableValue(initializer) };
+}
+
+function declaredIn(
+  { source, name }: Place,
+  statements: readonly TypeScript.Statement[],
+): readonly Found[] {
+  for (const statement of statements) {
+    const declared = declaredBy(statement, name);
+    if (declared !== undefined) {
+      return [{ source, ...declared }];
     }
   }
-  return undefined;
+  return [];
 }
 
-function imported(source: Source, name: string): readonly [string, string] | undefined {
-  for (const statement of source.statements.filter(ts.isImportDeclaration)) {
-    const clause = statement.importClause;
-    const from = (statement.moduleSpecifier as TypeScript.StringLiteral).text;
-    if (clause?.name?.text === name) {
-      return [from, 'default'];
-    }
-    const bindings = clause?.namedBindings;
-    const found =
-      bindings !== undefined && ts.isNamedImports(bindings)
-        ? bindings.elements.find((each) => each.name.text === name)
-        : undefined;
-    if (found !== undefined) {
-      return [from, (found.propertyName ?? found.name).text];
-    }
-  }
-  return undefined;
+function fromModuleOf(
+  statement: TypeScript.ImportDeclaration | TypeScript.ExportDeclaration,
+  { source, name, depth }: Place,
+): readonly FileLookup[] {
+  return [statement.moduleSpecifier]
+    .filter((specifier) => specifier !== undefined)
+    .filter(ts.isStringLiteral)
+    .map(({ text }) => ({ scope: 'file', source, name, depth: depth + 1, specifier: text }));
 }
 
-function inModule(source: Source, name: string, exported: boolean): Found | undefined {
-  const callable = declared(source, name, exported);
-  return callable === undefined ? undefined : { source, callable };
-}
-
-export function functionNamed(
-  source: Source,
+function importedName(
+  clause: TypeScript.ImportClause | undefined,
   name: string,
-  depth: number,
-  seen: Seen = new Set(),
-): Found | undefined {
-  if (depth > MAX_DEPTH) {
-    return undefined;
+): string | undefined {
+  if (clause?.name?.text === name) {
+    return DEFAULT_EXPORT;
   }
-  const local = inModule(source, name, false);
-  if (local !== undefined) {
-    return local;
-  }
-  const from = imported(source, name);
-  return from === undefined ? undefined : fromFile(source, from, depth + 1, seen);
+  const bindings = clause?.namedBindings;
+  const elements = bindings !== undefined && ts.isNamedImports(bindings) ? bindings.elements : [];
+  const found = elements.find((each) => each.name.text === name);
+  return found === undefined ? undefined : (found.propertyName ?? found.name).text;
 }
 
-function fromFile(
-  source: Source,
-  [specifier, name]: readonly [string, string],
-  depth: number,
-  seen: Seen,
-): Found | undefined {
-  const target = resolveModuleSpecifier(specifier, source.fileName);
-  const asked = `${target.path ?? ''}\0${name}`;
-  if (target.kind !== 'file' || target.path === undefined || seen.has(asked)) {
-    return undefined;
-  }
-  seen.add(asked);
-  const module = readStamped(sourceCache, target.path, sourceOfFile);
-  return module === undefined ? undefined : exported(module, name, depth, seen);
+function moduleCandidates(place: Place): readonly Candidate[] {
+  const local = declaredIn(place, place.source.statements);
+  return local.length > 0
+    ? local
+    : place.source.statements.filter(ts.isImportDeclaration).flatMap((statement) => {
+        const name = importedName(statement.importClause, place.name);
+        return name === undefined ? [] : fromModuleOf(statement, { ...place, name });
+      });
 }
 
-function defaultExport(source: Source, depth: number, seen: Seen): Found | undefined {
-  for (const statement of source.statements) {
-    if (
-      ts.isFunctionDeclaration(statement) &&
-      ts.getCombinedModifierFlags(statement) & ts.ModifierFlags.Default
-    ) {
-      return { source, callable: callableOf(statement) };
+function assignedDefault({ expression }: TypeScript.ExportAssignment, place: Place): Candidate {
+  const value = untypedExpression(expression);
+  return ts.isIdentifier(value)
+    ? { ...place, scope: MODULE, name: value.text }
+    : { source: place.source, callable: callableValue(value) };
+}
+
+function defaultCandidates(place: Place): readonly Candidate[] {
+  return place.source.statements.flatMap((statement): readonly Candidate[] => {
+    if (ts.isFunctionDeclaration(statement)) {
+      return modifiersOf(statement).includes(ts.SyntaxKind.DefaultKeyword)
+        ? [{ source: place.source, callable: plainCallable(statement) }]
+        : [];
     }
-    if (ts.isExportAssignment(statement) && !statement.isExportEquals) {
-      const value = plain(statement.expression);
-      return ts.isIdentifier(value)
-        ? functionNamed(source, value.text, depth, seen)
-        : { source, callable: callableValue(value) };
-    }
-  }
-  return undefined;
+    return ts.isExportAssignment(statement) && statement.isExportEquals !== true
+      ? [assignedDefault(statement, place)]
+      : [];
+  });
 }
 
-function reExported(
-  source: Source,
-  name: string,
-  depth: number,
-  seen: Seen,
-): Found | undefined | null {
-  for (const statement of source.statements.filter(ts.isExportDeclaration)) {
-    const clause = statement.exportClause;
-    const found =
-      clause !== undefined && ts.isNamedExports(clause)
-        ? clause.elements.find((each) => each.name.text === name)
-        : undefined;
-    if (found !== undefined) {
-      const local = (found.propertyName ?? found.name).text;
-      const from = statement.moduleSpecifier as TypeScript.StringLiteral | undefined;
-      return from === undefined
-        ? functionNamed(source, local, depth + 1, seen)
-        : fromFile(source, [from.text, local], depth + 1, seen);
-    }
+function listedCandidates(
+  statement: TypeScript.ExportDeclaration,
+  place: Place,
+): readonly Candidate[] {
+  const clause = statement.exportClause;
+  const elements = clause !== undefined && ts.isNamedExports(clause) ? clause.elements : [];
+  const found = elements.find((each) => each.name.text === place.name);
+  if (found === undefined) {
+    return [];
   }
-  return null;
+  const local = { ...place, name: (found.propertyName ?? found.name).text };
+  return statement.moduleSpecifier === undefined
+    ? [{ ...local, scope: MODULE, depth: place.depth + 1 }]
+    : fromModuleOf(statement, local);
 }
 
-function exported(source: Source, name: string, depth: number, seen: Seen): Found | undefined {
-  if (depth > MAX_DEPTH) {
-    return undefined;
-  }
-  const byDefault = name === 'default' ? defaultExport(source, depth, seen) : undefined;
-  if (byDefault !== undefined) {
-    return byDefault;
-  }
-  const listed = reExported(source, name, depth, seen);
-  if (listed !== null) {
+function namedCandidates(place: Place): readonly Candidate[] {
+  const { statements } = place.source;
+  const exports = statements.filter(ts.isExportDeclaration);
+  const listed = exports.flatMap((statement) => listedCandidates(statement, place));
+  if (listed.length > 0) {
     return listed;
   }
-  const local = inModule(source, name, true);
-  if (local !== undefined) {
-    return local;
+  const local = declaredIn(place, statements.filter(isNamedExport));
+  return local.length > 0
+    ? local
+    : exports
+        .filter(({ exportClause }) => exportClause === undefined)
+        .flatMap((statement) => fromModuleOf(statement, place));
+}
+
+function candidatesIn(lookup: Exclude<Lookup, FileLookup>): readonly Candidate[] {
+  if (lookup.depth > MAX_DEPTH) {
+    return [];
   }
-  for (const statement of source.statements.filter(ts.isExportDeclaration)) {
-    const from = statement.moduleSpecifier as TypeScript.StringLiteral | undefined;
-    if (statement.exportClause === undefined && from !== undefined) {
-      const found = fromFile(source, [from.text, name], depth + 1, seen);
-      if (found !== undefined) {
-        return found;
-      }
+  if (lookup.scope === MODULE) {
+    return moduleCandidates(lookup);
+  }
+  const byDefault = lookup.name === DEFAULT_EXPORT ? defaultCandidates(lookup) : [];
+  return [...byDefault, ...namedCandidates(lookup)];
+}
+
+function isLookup(candidate: Candidate): candidate is Lookup {
+  return 'scope' in candidate;
+}
+
+export function functionNamed(source: Source, name: string, depth: number): Found | undefined {
+  const seen = new Set<string>();
+  function exportsOf(lookup: FileLookup): readonly Candidate[] {
+    const target = resolveModuleSpecifier(lookup.specifier, lookup.source.fileName);
+    const asked = `${target.path ?? ''}\0${lookup.name}`;
+    if (target.kind !== 'file' || target.path === undefined || seen.has(asked)) {
+      return [];
+    }
+    seen.add(asked);
+    const module = readStamped(sourceCache, target.path, parsedFile);
+    return [module]
+      .filter((source) => source !== undefined)
+      .map((source) => ({ ...lookup, scope: 'exports', source }));
+  }
+  function next(candidate: Candidate): readonly Candidate[] {
+    return [candidate]
+      .filter(isLookup)
+      .flatMap((lookup) => (lookup.scope === 'file' ? exportsOf(lookup) : candidatesIn(lookup)));
+  }
+  for (const candidate of depthFirst<Candidate>({ scope: MODULE, source, name, depth }, next)) {
+    if ('callable' in candidate) {
+      return candidate;
     }
   }
   return undefined;
