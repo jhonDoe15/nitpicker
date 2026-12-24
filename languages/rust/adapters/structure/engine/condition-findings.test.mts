@@ -93,6 +93,30 @@ const REPORTED: readonly (readonly [string, string, string])[] = [
 
 const SILENT: readonly (readonly [string, string])[] = [
   [
+    'a plain call named random after importing it',
+    rust(
+      'use rand::random;',
+      'pub fn f(items: &[u32]) -> Option<&u32> {',
+      '    if random() { return items.first(); }',
+      '    items.last()',
+      '}',
+    ),
+  ],
+  [
+    'a plain call named random from a glob import',
+    rust(
+      'use rand::prelude::*;',
+      'pub fn f() -> u32 {',
+      '    if random() { return 1; }',
+      '    2',
+      '}',
+    ),
+  ],
+  [
+    'a plain random call as an argument',
+    rust('pub fn f(query: Query) -> Query {', '    query.order(random())', '}'),
+  ],
+  [
     'a value that a closure writes',
     rust(
       'pub fn f(mut ready: bool) -> u32 {',
