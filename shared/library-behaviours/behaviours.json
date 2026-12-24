@@ -16,5 +16,14 @@
     "otherwise": "from 18 it is always UTF-8, unless the JVM is started with -Dfile.encoding=COMPAT",
     "source": "JEP 400; Charset.defaultCharset() on JDK 21 with LC_ALL=POSIX prints UTF-8",
     "rules": ["errorprone/DefaultCharset", "spotbugs/DM_DEFAULT_ENCODING"]
+  },
+  "torch/load-unpickles-by-default": {
+    "ecosystem": "pypi",
+    "library": "torch",
+    "versions": "<2.6.0",
+    "behaviour": "torch.load without weights_only, or with None, unpickles any object in the file",
+    "otherwise": "from 2.6 it loads weights only, unless a pickle_module is passed",
+    "source": "load in torch/serialization.py of 1.13.1, 2.5.1, 2.6.0 and 2.9.1",
+    "rules": ["python-rules/unsafe-deserialization"]
   }
 }

@@ -68,6 +68,12 @@ export function behavioursOfRule(ruleId: string): Behaviour[] {
   return Object.values<Behaviour>(BEHAVIOURS).filter(({ rules }) => rules.includes(ruleId));
 }
 
+export function behavioursIn(ecosystem: string): (Behaviour & { readonly id: string })[] {
+  return Object.entries<Behaviour & { readonly ecosystem: string }>(BEHAVIOURS)
+    .filter(([, behaviour]) => behaviour.ecosystem === ecosystem)
+    .map(([id, behaviour]) => ({ id, ...behaviour }));
+}
+
 export function ruledIds(): string[] {
   return Object.values<Behaviour>(BEHAVIOURS).flatMap(({ rules }) => [...rules]);
 }

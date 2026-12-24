@@ -252,23 +252,30 @@ Some rules report because of what a library does, and a library changes that bet
 lists such behaviours, each once, for both the engine, which compiles the file in (`engine/src/behaviours/`), and the
 TypeScript side (`library-behaviours.mts`). An entry is keyed by an id such as `mikro-orm/find-joins-collections`:
 
-| Field | Meaning |
-| --- | --- |
-| `ecosystem` | Where the version is looked up: `npm`, `cargo`, `maven`, `jdk`, `pypi` or `go`. |
-| `library` | The package whose version decides, not always the one the code imports. |
-| `versions` | The versions that behave this way: `>=1.2.3` and `<2.0.0` bounds separated by a space, with <code>&#124;&#124;</code> between ranges. |
-| `behaviour`, `otherwise` | What the library does in these versions, and what it does in the others. |
-| `source` | The proof: the versions that were run or read. |
-| `rules` | The ids of the rules that depend on it. The rule reference prints the range under each of them. |
+| Field                    | Meaning                                                                                                                               |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `ecosystem`              | Where the version is looked up: `npm`, `cargo`, `maven`, `jdk`, `pypi` or `go`.                                                       |
+| `library`                | The package whose version decides, not always the one the code imports.                                                               |
+| `versions`               | The versions that behave this way: `>=1.2.3` and `<2.0.0` bounds separated by a space, with <code>&#124;&#124;</code> between ranges. |
+| `behaviour`, `otherwise` | What the library does in these versions, and what it does in the others.                                                              |
+| `source`                 | The proof: the versions that were run or read.                                                                                        |
+| `rules`                  | The ids of the rules that depend on it. The rule reference prints the range under each of them.                                       |
 
 A rule asks for the version one file uses, because a monorepo can hold several, and gets one of three answers:
 `holds`, `differs` or `unknown`. A rule that reports because of the behaviour reports only on `holds`. A version is
 three numbers; a prerelease counts as the version it leads to, so `7.0.0-dev.3` behaves like 7.0.0. Anything else
 (no version, `6.1`, `^6.1.0`) is `unknown`. `fixtures/range-cases.json` holds the cases both sides are tested with.
 
-Only npm packages of typed rules have a lookup so far: `beside_declaration` and `behaviourBesideDeclaration` read
-the `package.json` beside the declaration file the compiler resolved, which also finds hoisted and pnpm installs.
-Every other ecosystem needs its lookup before a rule can use an entry.
+An ecosystem needs a lookup before a rule can use its entries. Three have one so far:
+
+- `npm`, for typed rules: `beside_declaration` and `behaviourBesideDeclaration` read the `package.json` beside the
+  declaration file the compiler resolved, which also finds hoisted and pnpm installs.
+- `jdk`: the Java release a module compiles for, from the report of its build (`javaRelease`). A module without
+  compiler settings in the report is unknown.
+- `pypi`: `behaviour_answer` in `languages/python/rules/library_versions/` asks the environment the rules run in for
+  the installed version. When the library is not installed there, the lock file answers, then the declared range:
+  `python-behaviours.mts` compares it with the table before the rules start. A range that is only partly inside
+  the table's range, or two entries that disagree, are unknown.
 
 A setting that changes the behaviour does not go in the table. The rule reads it itself, and it wins over the
 version; a setting that cannot be read is `unknown`. A behaviour that is the same in every version needs no entry.

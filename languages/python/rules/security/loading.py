@@ -1,7 +1,8 @@
 import ast
 
 from checks.common import dotted_name, finding
-from security.resolve.booleans import can_be_false, can_be_true, is_true
+from library_versions.behaviours import behaviour_answer
+from security.resolve.booleans import can_be_false, can_be_true, is_none, is_true
 from security.resolve.calls import argument, effective_calls, keyword_entries, text_of
 from security.resolve.scopes import MAX_HOPS, definition, values_of, where_of
 from security.support import exempt
@@ -35,6 +36,7 @@ LXML_PARSERS = {
     "lxml.objectify.makeparser",
 }
 RUAMEL = "ruamel.yaml.YAML"
+TORCH_DEFAULT = "torch/load-unpickles-by-default"
 
 
 def loader_is_safe(node, where, hops=0):
@@ -58,18 +60,34 @@ def ruamel_unsafe(kind):
     return any(text_of(value) in UNSAFE_TYPES for value in values)
 
 
-def keywords_of(call, where):
-    return {
-        key: (value, place)
-        for key, value, place in keyword_entries(call.keywords, where).items
-    }
+def options_of(entries):
+    return {key: (value, place) for key, value, place in entries.items}
+
+
+def is_imported(node, aliases):
+    while isinstance(node, ast.Attribute):
+        node = node.value
+    names, modules = aliases[:2]
+    return isinstance(node, ast.Name) and (node.id in names or node.id in modules)
+
+
+def torch_unpickles(call, where):
+    entries = keyword_entries(call.keywords, where)
+    options = options_of(entries)
+    weights = options.get("weights_only")
+    if weights is not None and not is_none(*weights):
+        return not is_true(*weights)
+    pickler, place = options.get("pickle_module") or (argument(call, 2, None), where)
+    if is_imported(pickler, place.context.aliases):
+        return True
+    answer = behaviour_answer(where.context.project, TORCH_DEFAULT)
+    return entries.complete and answer == "holds"
 
 
 def option_problem(call, name, where):
-    options = keywords_of(call, where)
+    options = options_of(keyword_entries(call.keywords, where))
     if name == "torch.load":
-        weights = options.get("weights_only")
-        return None if weights is not None and is_true(*weights) else name
+        return name if torch_unpickles(call, where) else None
     if name in NUMPY_LOADS:
         allow = options.get("allow_pickle")
         return name if allow is not None and can_be_true(*allow) else None
