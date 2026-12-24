@@ -104,6 +104,9 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
 - `text.split(separator, limit)` drops everything past `limit` parts: split once at `indexOf(separator)` and `slice`
   both sides, or take `[head, ...rest]` and `rest.join(separator)` when the last field may hold the separator
   (`nitpicker/no-truncating-split-limit`).
+- A value from `.json()` or `JSON.parse` never gets a type with a `Date`, `Map` or `Set` in it: declare the string or
+  list that JSON holds and convert it where it is read, `{ ...raw, at: new Date(raw.at) }`
+  (`structure/lossy-json-type`, report-only).
 - `JSON.parse` of text read from a file, `localStorage`, a response body or a message runs inside `try { ... } catch {
   ... }` that returns a failure result or a default, then the value is validated
   (`nitpicker/no-unguarded-json-parse`).

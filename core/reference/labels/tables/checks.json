@@ -95,6 +95,8 @@
   "structure/library-copy": ["maintainability", "simplification"],
   "structure/list-item-fetch": ["performance", "react"],
   "structure/undefined-client-env": ["bug"],
+  "structure/stale-prop-copy": ["bug", "react"],
+  "structure/lossy-json-type": ["bug"],
   "structure/skipped-request-validation": ["bug", "security"],
   "structure/protocol-contract": ["reliability"],
   "structure/redefined-library-component": ["maintainability"],

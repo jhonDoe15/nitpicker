@@ -1,0 +1,102 @@
+{
+  "issue": 5019,
+  "language": "typescript",
+  "gate": [
+    "eslint-lint",
+    "typescript-typecheck",
+    "structure",
+    "duplicates",
+    "dead-code",
+    "repository-hygiene"
+  ],
+  "rules": ["stale-prop-copy"],
+  "runner": "command",
+  "command": ["stale-prop-copy", "--project", "{dir}", "--files", "{list}", "--out", "{out}"],
+  "expect": "Reports components that copy a prop into state and go on showing the first value after the parent picks another one. No wrong reports.",
+  "cases": [
+    {
+      "name": "dashboard-edit-dialogs",
+      "kind": "fix",
+      "repo": "https://github.com/keerthan43d/personal-dashboard",
+      "commit": "5bef8ffb0aee8180ecd4f376e4cdda56dc0e7456",
+      "fixed": "2eec24e9053b7ba931744698bab34a733dc2996c",
+      "files": [
+        "package.json",
+        "tsconfig.json",
+        "app/(app)/books",
+        "app/(app)/movies",
+        "app/(app)/tv-shows",
+        "components",
+        "lib"
+      ],
+      "at": [
+        {
+          "file": "app/(app)/books/page.tsx",
+          "lines": [133, 133]
+        },
+        {
+          "file": "app/(app)/movies/page.tsx",
+          "lines": [125, 125]
+        },
+        {
+          "file": "app/(app)/tv-shows/page.tsx",
+          "lines": [124, 124]
+        }
+      ]
+    },
+    {
+      "name": "elevenlabs-starter",
+      "kind": "sample",
+      "repo": "https://github.com/elevenlabs/elevenlabs-nextjs-starter",
+      "commit": "86cf28f9654f857857007d538a434b3274f66b18",
+      "files": ["package.json", "tsconfig.json", "app", "components"]
+    },
+    {
+      "name": "hexclave-dashboard",
+      "kind": "sample",
+      "repo": "https://github.com/hexclave/hexclave",
+      "commit": "4074ca5d0eb63dbd0a912efb2bc164b06f9554e0",
+      "files": [
+        "apps/dashboard/package.json",
+        "apps/dashboard/tsconfig.json",
+        "apps/dashboard/src/app/(main)/(protected)/projects/[projectId]",
+        "apps/dashboard/src/components"
+      ]
+    },
+    {
+      "name": "tdavidson-portfolio",
+      "kind": "sample",
+      "repo": "https://github.com/tdavidson/portfolio",
+      "commit": "5ab78af3944287cc4f88fd002687185b0c221d5b",
+      "files": ["package.json", "tsconfig.json", "app", "components"]
+    },
+    {
+      "name": "note-gen",
+      "kind": "sample",
+      "repo": "https://github.com/codexu/note-gen",
+      "commit": "4a1cc080ea5105b121471a0baa50ed181baed1ca",
+      "files": ["package.json", "tsconfig.json", "src"]
+    },
+    {
+      "name": "nextcrm-app",
+      "kind": "sample",
+      "repo": "https://github.com/pdovhomilja/nextcrm-app",
+      "commit": "b14a90777dbd1bdba6edf2a55d7df3859a391203",
+      "files": ["package.json", "tsconfig.json", "app", "components"]
+    },
+    {
+      "name": "travel-planner-ai",
+      "kind": "sample",
+      "repo": "https://github.com/hardikverma22/travel-planner-ai",
+      "commit": "b98beb3e940781453b4e5d71c4d7fb3a470ef542",
+      "files": ["package.json", "tsconfig.json", "app", "components"]
+    },
+    {
+      "name": "wrong-notebook",
+      "kind": "sample",
+      "repo": "https://github.com/margrop/wrong-notebook",
+      "commit": "2952e74930d709de7bfe79cdcdb4dc52f26130ec",
+      "files": ["package.json", "tsconfig.json", "src"]
+    }
+  ]
+}

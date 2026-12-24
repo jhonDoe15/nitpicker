@@ -1,0 +1,42 @@
+{
+  "9104c72ba15c": {
+    "verdict": "true",
+    "reason": "All dialogs of the page share one place, so opening the editor for a second entry keeps the form of the first. The fix gives the dialog a key with the entry's id."
+  },
+  "b6f13b1a2e32": {
+    "verdict": "true",
+    "reason": "All dialogs of the page share one place, so opening the editor for a second entry keeps the form of the first. The fix gives the dialog a key with the entry's id."
+  },
+  "5c40bf4bd98e": {
+    "verdict": "true",
+    "reason": "All dialogs of the page share one place, so opening the editor for a second entry keeps the form of the first. The fix gives the dialog a key with the entry's id."
+  },
+  "818b010e8fa6": {
+    "verdict": "true",
+    "reason": "The dialog is always mounted and starts with no entry, and nothing fills its state again, so editing a product or item opens a form without its values."
+  },
+  "8a0816123cdb": {
+    "verdict": "true",
+    "reason": "The dialog is always mounted and starts with no entry, and nothing fills its state again, so editing a product or item opens a form without its values."
+  },
+  "9b64c5dfbe8b": {
+    "verdict": "true",
+    "reason": "The dialog is always mounted and starts with no entry, and nothing fills its state again, so editing a product or item opens a form without its values."
+  },
+  "beecb10d3b46": {
+    "verdict": "true",
+    "reason": "Clicking another item swaps the setting while the panel stays, so its completion note and link are those of the first item and can be saved over the second."
+  },
+  "606821b030a1": {
+    "verdict": "unrelated",
+    "reason": "The compiler was run without the JSX setting of the project."
+  },
+  "be4cd9798b91": {
+    "verdict": "unrelated",
+    "reason": "The compiler was run without the JSX setting of the project."
+  },
+  "5103b37d7c27": {
+    "verdict": "unrelated",
+    "reason": "The compiler was run without the JSX setting of the project."
+  }
+}

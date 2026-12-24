@@ -1,0 +1,494 @@
+{
+  "id": "lossy-json-type",
+  "comparedWith": "every other engine rule that needs no types, and what the gate reports with eslint-lint, typescript-typecheck, structure, duplicates, dead-code, repository-hygiene",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 31,
+    "false": 0,
+    "debatable": 0,
+    "same": 1,
+    "unrelated": 6,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "ratchet-history-dates",
+      "kind": "fix",
+      "total": 2,
+      "findings": [
+        {
+          "key": "3232f948c5f3",
+          "rule": "lossy-json-type",
+          "file": "src/core/history.ts",
+          "line": 46,
+          "message": "`HistoryEntry` is declared with a `Date` in `run.clicks.timestamp`, `run.startedAt`, `run.finishedAt`, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
+          "verdict": "true"
+        },
+        {
+          "key": "fe96c08b4680",
+          "rule": "lossy-json-type",
+          "file": "src/core/history.ts",
+          "line": 69,
+          "message": "`HistoryEntry` is declared with a `Date` in `run.clicks.timestamp`, `run.startedAt`, `run.finishedAt`, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "06135665727d",
+          "rule": "eslint-lint/no-restricted-syntax",
+          "file": "src/core/history.ts",
+          "line": 46,
+          "message": "Do not assert with `as`. Narrow the value (a discriminated union check or a zod parse) or give it the correct type at its source. `as const` is allowed. If this is intended, add {\"rule\":\"no-restricted-syntax\",\"paths\":[\"src/core/history.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "4ed177c72983",
+          "rule": "nitpicker/no-handwritten-boundary-guard",
+          "file": "src/core/history.ts",
+          "line": 46,
+          "message": "Pass `JSON.parse(text)` straight into `(...)` inside the same `try`. An exception fits only when the text is trusted and already typed.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "25eca80891f4",
+          "rule": "eslint-lint/no-restricted-syntax",
+          "file": "src/core/history.ts",
+          "line": 69,
+          "message": "Do not assert with `as`. Narrow the value (a discriminated union check or a zod parse) or give it the correct type at its source. `as const` is allowed. If this is intended, add {\"rule\":\"no-restricted-syntax\",\"paths\":[\"src/core/history.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "9949b2882e58",
+          "rule": "nitpicker/no-handwritten-boundary-guard",
+          "file": "src/core/history.ts",
+          "line": 69,
+          "message": "Pass `JSON.parse(text)` straight into `(...)` inside the same `try`. An exception fits only when the text is trusted and already typed.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "airwaylab-nights-dates",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "bf189f76b30f",
+          "rule": "lossy-json-type",
+          "file": "lib/storage/nights-sync.ts",
+          "line": 19,
+          "message": "`{ nights?: NightResult[] }` is declared with a `Date` in `nights.date`, `nights.sessionStartTime`, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "d88dd4db3fa2",
+          "rule": "eslint-lint/no-restricted-syntax",
+          "file": "lib/storage/nights-sync.ts",
+          "line": 19,
+          "message": "Do not assert with `as`. Narrow the value (a discriminated union check or a zod parse) or give it the correct type at its source. `as const` is allowed. If this is intended, add {\"rule\":\"no-restricted-syntax\",\"paths\":[\"lib/storage/nights-sync.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "retirement-profile-clone",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "b67bdbf677d6",
+          "rule": "lossy-json-type",
+          "file": "src/ferex/hooks/useScenario.ts",
+          "line": 17,
+          "message": "`UserProfile` is declared with a `Date` in `employment.servicePeriods.startDate`, `employment.servicePeriods.endDate`, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "47c04e70df6e",
+          "rule": "eslint-lint/@typescript-eslint/no-unsafe-member-access",
+          "file": "src/ferex/hooks/useScenario.ts",
+          "line": 17,
+          "message": "Unsafe use of the `any` value `JSON` in deepCloneUserProfile: it affects 1 place. If the value is a legacy `any`, read it through one reader function whose parameter is `unknown` and that returns a typed object, kept in adapters/; fix any TypeScript error on the line first. If this is intended, add {\"rule\":\"@typescript-eslint/no-unsafe-member-access\",\"paths\":[\"src/ferex/hooks/useScenario.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "766808c4e088",
+          "rule": "nitpicker/no-handwritten-boundary-guard",
+          "file": "src/ferex/hooks/useScenario.ts",
+          "line": 17,
+          "message": "Copy a value with `structuredClone(value)`, not `JSON.parse(JSON.stringify(value))`. An exception fits only when it is deliberate.",
+          "verdict": "same"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "no",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "touchgal",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "9f47d7d99a25",
+          "rule": "lossy-json-type",
+          "file": "components/game/resource/publish/fetchAlistSize.ts",
+          "line": 54,
+          "message": "`AlistLinkData` is declared with a `Date` in `data.create_date`, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "amirardalan-portfolio",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "86e75e2db079",
+          "rule": "lossy-json-type",
+          "file": "src/app/api/posts/route.ts",
+          "line": 75,
+          "message": "`Partial<BlogPost> & { id: number }` is declared with a `Date` in `category.created_at`, `category.updated_at`, `created_at` and 1 more, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
+          "verdict": "true"
+        },
+        {
+          "key": "8d0b09bbc5de",
+          "rule": "lossy-json-type",
+          "file": "src/services/category-service.ts",
+          "line": 16,
+          "message": "`Category[]` is declared with a `Date` in `created_at`, `updated_at`, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "evlog",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "c56c05fc42ea",
+          "rule": "lossy-json-type",
+          "file": "packages/evlog/src/shared/nitroConfigBridge.ts",
+          "line": 107,
+          "message": "`EvlogConfig` is declared with a `Set` in `redact._pathMatchers.exactPaths`, `redact._pathMatchers.caseInsensitiveLeaves`, but this value comes from JSON, where a `Set` arrives as a plain object, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "omnichat",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "82a0b041293a",
+          "rule": "lossy-json-type",
+          "file": "src/components/chat/file-upload.tsx",
+          "line": 46,
+          "message": "`UploadResponse` is declared with a `Date` in `attachment.uploadedAt`, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "lmring",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "25ef742c6a5c",
+          "rule": "lossy-json-type",
+          "file": "apps/web/src/libs/arena-api.ts",
+          "line": 18,
+          "message": "`{ keys: ApiKey[] }` is declared with a `Date` in `keys.createdAt`, `keys.updatedAt`, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "rakkasjs",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "ac974227c7f9",
+          "rule": "lossy-json-type",
+          "file": "packages/rakkasjs/src/features/client-side-navigation/implementation/history.ts",
+          "line": 222,
+          "message": "`NavigationEntry | undefined` is declared with a `Map` in `elements`, but this value comes from JSON, where a `Map` arrives as a plain object, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "shadcn-dashboard",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "79cf124dd7d8",
+          "rule": "lossy-json-type",
+          "file": "app/api/blog/route.ts",
+          "line": 270,
+          "message": "`{ postId: string | number comment: BlogType }` is declared with a `Date` in `comment.time`, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
+          "verdict": "true"
+        },
+        {
+          "key": "ee05149a2a3a",
+          "rule": "lossy-json-type",
+          "file": "app/api/ticket/route.ts",
+          "line": 156,
+          "message": "`TicketType` is declared with a `Date` in `Date`, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "trycompai",
+      "kind": "sample",
+      "total": 10,
+      "findings": [
+        {
+          "key": "dd40602642e9",
+          "rule": "lossy-json-type",
+          "file": "apps/app/src/utils/auth.ts",
+          "line": 155,
+          "message": "`Session` is declared with a `Date` in `session.expiresAt`, `session.createdAt`, `session.updatedAt` and 2 more, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
+          "verdict": "true"
+        },
+        {
+          "key": "56521fe72b11",
+          "rule": "lossy-json-type",
+          "file": "apps/app/src/utils/auth.ts",
+          "line": 188,
+          "message": "`FullSession` is declared with a `Date` in `session.expiresAt`, `session.createdAt`, `session.updatedAt` and 4 more, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
+          "verdict": "true"
+        },
+        {
+          "key": "ef59986fda20",
+          "rule": "lossy-json-type",
+          "file": "apps/app/src/utils/auth.ts",
+          "line": 221,
+          "message": "`Member` is declared with a `Date` in `createdAt`, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
+          "verdict": "true"
+        },
+        {
+          "key": "3be3fb756698",
+          "rule": "lossy-json-type",
+          "file": "apps/app/src/utils/auth.ts",
+          "line": 301,
+          "message": "`Organization[]` is declared with a `Date` in `createdAt`, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
+          "verdict": "true"
+        },
+        {
+          "key": "ee47f137ebc1",
+          "rule": "lossy-json-type",
+          "file": "apps/app/src/utils/auth.ts",
+          "line": 348,
+          "message": "`Session` is declared with a `Date` in `session.expiresAt`, `session.createdAt`, `session.updatedAt` and 2 more, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
+          "verdict": "true"
+        },
+        {
+          "key": "136f0a504736",
+          "rule": "lossy-json-type",
+          "file": "apps/app/src/utils/auth.ts",
+          "line": 394,
+          "message": "`FullOrganization` is declared with a `Date` in `createdAt`, `members.createdAt`, `invitations.expiresAt`, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
+          "verdict": "true"
+        },
+        {
+          "key": "9361769e997b",
+          "rule": "lossy-json-type",
+          "file": "apps/app/src/utils/auth.ts",
+          "line": 435,
+          "message": "`Invitation` is declared with a `Date` in `expiresAt`, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
+          "verdict": "true"
+        },
+        {
+          "key": "16bc894a9896",
+          "rule": "lossy-json-type",
+          "file": "apps/app/src/utils/auth.ts",
+          "line": 476,
+          "message": "`Member` is declared with a `Date` in `createdAt`, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
+          "verdict": "true"
+        },
+        {
+          "key": "546c1bc03026",
+          "rule": "lossy-json-type",
+          "file": "apps/app/src/utils/auth.ts",
+          "line": 523,
+          "message": "`Session` is declared with a `Date` in `session.expiresAt`, `session.createdAt`, `session.updatedAt` and 2 more, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
+          "verdict": "true"
+        },
+        {
+          "key": "35c4be963acc",
+          "rule": "lossy-json-type",
+          "file": "apps/app/src/utils/auth.ts",
+          "line": 573,
+          "message": "`Session` is declared with a `Date` in `session.expiresAt`, `session.createdAt`, `session.updatedAt` and 2 more, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "hash",
+      "kind": "sample",
+      "total": 4,
+      "findings": [
+        {
+          "key": "b887bf6f1011",
+          "rule": "lossy-json-type",
+          "file": "src/pages/dev/[username]/index.tsx",
+          "line": 290,
+          "message": "The type of this value is declared with a `Date` in `handle.customTabs.createdAt`, `handle.customTabs.updatedAt`, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
+          "verdict": "true"
+        },
+        {
+          "key": "2eaaad87157f",
+          "rule": "lossy-json-type",
+          "file": "src/pages/dev/[username]/series/[slug].tsx",
+          "line": 120,
+          "message": "The type of this value is declared with a `Date` in `handle.customTabs.createdAt`, `handle.customTabs.updatedAt`, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
+          "verdict": "true"
+        },
+        {
+          "key": "7f8fd067a30d",
+          "rule": "lossy-json-type",
+          "file": "src/pages/u/[username]/[slug]/index.tsx",
+          "line": 129,
+          "message": "`Article & { isFollowing: boolean; }` is declared with a `Date` in `comments.updatedAt`, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
+          "verdict": "true"
+        },
+        {
+          "key": "f342762d1768",
+          "rule": "lossy-json-type",
+          "file": "src/pages/u/[username]/index.tsx",
+          "line": 84,
+          "message": "`DetailedUser` is declared with a `Date` in `emailVerified`, `createdAt`, `updatedAt`, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "open-course",
+      "kind": "sample",
+      "total": 4,
+      "findings": [
+        {
+          "key": "f06969c2d8b0",
+          "rule": "lossy-json-type",
+          "file": "src/app/(course-completion)/course-completion/[slug]/page.tsx",
+          "line": 39,
+          "message": "`{ course: ICourse | null; enrollState: IEnrollState | null }` is declared with a `Date` in `course.createdAt`, `course.updatedAt`, `enrollState.createdAt` and 1 more, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
+          "verdict": "true"
+        },
+        {
+          "key": "a5c3c9bb4c66",
+          "rule": "lossy-json-type",
+          "file": "src/app/(course-landing)/course-landing/[slug]/page.tsx",
+          "line": 44,
+          "message": "`{ course: ICourse | null; enrollState: IEnrollState | null }` is declared with a `Date` in `course.createdAt`, `course.updatedAt`, `enrollState.createdAt` and 1 more, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
+          "verdict": "true"
+        },
+        {
+          "key": "327d8815d9cf",
+          "rule": "lossy-json-type",
+          "file": "src/app/api/enrollState/route.ts",
+          "line": 51,
+          "message": "`IEnrollState` is declared with a `Date` in `createdAt`, `updatedAt`, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
+          "verdict": "true"
+        },
+        {
+          "key": "fc58f87f9456",
+          "rule": "lossy-json-type",
+          "file": "src/app/api/enrollState/route.ts",
+          "line": 123,
+          "message": "`IEnrollState` is declared with a `Date` in `createdAt`, `updatedAt`, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

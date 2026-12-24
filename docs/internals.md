@@ -401,6 +401,63 @@ It does not see names that are not all upper case, private names handed to a loo
 `globalThis.process.env`, and `.vue` or `.svelte` files. Other Vite frameworks (Astro, SvelteKit, Nuxt and similar)
 have their own rules for names and are not read.
 
+## Props kept in state (`engine/src/typescript/stale_copy/`)
+
+`nitpicker-engine stale-prop-copy --out <file> --project <folder> --files <list>` reads the `.tsx` and `.jsx` files and
+reports, at the element, a child component that keeps the first value of a prop. Both sides must hold:
+
+- The child copies the prop, a member of it, or an object or choice built from it into `useState`, reads that state, and
+  never sets it from the prop again: not in an effect, while rendering, in a handler, or through a hook that gets the
+  setter.
+- The parent passes a value from its own state (also through a plain variable or an entry looked up by it), without a
+  `key` on the child or on an element around it or a `ref` on the child, and picks another entry for that state from an
+  event or an effect while the child stays where it is. Another entry is one that comes from a list (`users.map((user) =>
+... setPicked(user))`, `users[1]`, `users.find(...)`), a new key of a looked-up entry, or what a component hands to
+  `onSelect={setPicked}`. The setter of a state that starts empty also counts when it is handed on as a setter
+  (`setEditing={setEditing}`) and the child is always on screen.
+- When the child is shown only for some values, the control that picks must be on screen beside it: conditions that read
+  different things count as independent, unless what they read was taken from one value.
+
+It stays silent for:
+
+- props named as a starting value (`initialName`, `defaultTab`), state about how the component looks (`isOpen`, `tab`,
+  `step`), and inputs that take both a value and a starting value;
+- a dialog, drawer or other cover that is shown only while the value is there, because nothing beside it can be
+  clicked. Covers are known by the names of components, classes, styles and roles, and a component of a package counts
+  as one when it is the root of the child;
+- children inside tabs, menus, routes and other wrappers that may unmount them, children in a list, and JSX that is kept
+  in a variable, a table or a property;
+- controls that are disabled or hidden by the state, and handlers that return while it is set;
+- a state that is only emptied, or replaced by a new version of the same entry.
+
+It does not see a prop that is handed on through a component in between, state held in a store, a context or the URL,
+an entry that arrives from a request with no list in sight, a copy through a template text or a method such as
+`user.name.trim()`, and class components.
+
+## Types that JSON cannot hold (`engine/src/typescript/lossy_json/`)
+
+`nitpicker-engine lossy-json-type --out <file> --project <folder> --files <list>` reads the TypeScript files and reports a
+value from `<response>.json()` or `JSON.parse(text)` that is given a type with a `Date`, `Map`, `Set`, `ReadonlyMap` or
+`ReadonlySet` in it. The type is given by `as` or `<T>value`, by the declared type of the variable, or by the return type
+of the function (`Promise<T>` too), also when the value sits in a variable first or comes from
+`.then((response) => response.json())`. The type is followed through aliases, interfaces and what they extend, unions,
+intersections, arrays, the values of a `Record`, `Partial` and similar, and into the project's other modules.
+
+It stays silent for:
+
+- a member whose type also allows something JSON holds, such as `string | Date`, and a cast of which only other members
+  are read;
+- a member that the code around it writes again, or hands to `new Date`, `new Map`, `new Set` or a function named after
+  dates;
+- a value handed to a reviver, to a function or class of the project that makes dates, maps or sets, or to a function
+  named after reviving, converting or parsing;
+- `.json()` of an own client: a receiver whose declared type is no response or request, or that was made with `new`;
+- files that use `superjson`, `devalue`, `class-transformer` or `serialize-javascript`.
+
+It does not read generic types, classes, mapped types, namespaces and the types of installed packages, types declared
+inside a function, nor values that reach their type through a library's type argument, such as `useSWR<Event>`. A
+function that converts what another one returns does not silence the other one: its declared type is still wrong.
+
 ## Request rules that never run (`engine/src/typescript/request_rules/`)
 
 `nitpicker-engine skipped-request-validation --out <file> --project <folder> --files <list>` starts at the handlers of
