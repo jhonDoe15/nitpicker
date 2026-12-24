@@ -10,7 +10,10 @@ function valid(body: string) {
 }
 
 function invalid(body: string, count = 1) {
-  return { code: imports + body, errors: Array.from({ length: count }, () => ({ messageId: 'moving' as const })) };
+  return {
+    code: imports + body,
+    errors: Array.from({ length: count }, () => ({ messageId: 'moving' as const })),
+  };
 }
 
 typescriptRuleTester().run('no-moving-image-in-tests', rule, {
@@ -27,12 +30,21 @@ typescriptRuleTester().run('no-moving-image-in-tests', rule, {
     valid('new PostgreSqlContainer();'),
     { code: "import { GenericContainer } from './fakes';\nnew GenericContainer('redis');" },
     { code: "import { Network } from 'testcontainers';\nnew Network('redis');" },
+    valid(
+      "await GenericContainer.fromDockerfile('.').build('app:latest');\nnew GenericContainer('app:latest');",
+    ),
+    valid("vi.mock('testcontainers');\nnew GenericContainer('redis');"),
+    valid("new GenericContainer('cafe0123beef');"),
   ],
   invalid: [
+    invalid("new GenericContainer('redis' as const);"),
+    invalid("const BASE = 'redis' as string;\nconst IMAGE = BASE;\nnew GenericContainer(IMAGE!);"),
     invalid("new GenericContainer('redis');"),
     invalid("new PostgreSqlContainer('postgres:latest');"),
     invalid('new GenericContainer(`nginx`);'),
     invalid("const IMAGE = 'redis:latest';\nnew GenericContainer(IMAGE);"),
-    invalid("class Cache extends GenericContainer {\n  constructor() {\n    super('redis');\n  }\n}"),
+    invalid(
+      "class Cache extends GenericContainer {\n  constructor() {\n    super('redis');\n  }\n}",
+    ),
   ],
 });

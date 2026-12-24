@@ -4,71 +4,16 @@
   "status": "supported",
   "reasons": [],
   "counts": {
-    "true": 9,
+    "true": 6,
     "false": 0,
     "debatable": 0,
     "same": 0,
-    "unrelated": 1,
-    "other": 1,
+    "unrelated": 0,
+    "other": 0,
     "unjudged": 0
   },
   "missed": [],
   "cases": [
-    {
-      "name": "untagged-inngest",
-      "kind": "fix",
-      "total": 3,
-      "findings": [
-        {
-          "key": "0239aa366b24",
-          "rule": "no-moving-image-in-tests",
-          "file": "dev/containers.ts",
-          "line": 41,
-          "message": "This test starts a container image with no fixed version: the name has no tag or ends in :latest, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as postgres:17.2, or pin the digest.",
-          "verdict": "true"
-        },
-        {
-          "key": "e927558596b2",
-          "rule": "no-moving-image-in-tests",
-          "file": "dev/containers.ts",
-          "line": 52,
-          "message": "This test starts a container image with no fixed version: the name has no tag or ends in :latest, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as postgres:17.2, or pin the digest.",
-          "verdict": "true"
-        },
-        {
-          "key": "c62ea7963edb",
-          "rule": "no-moving-image-in-tests",
-          "file": "dev/containers.ts",
-          "line": 80,
-          "message": "This test starts a container image with no fixed version: the name has no tag or ends in :latest, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as postgres:17.2, or pin the digest.",
-          "verdict": "true"
-        }
-      ],
-      "after": [
-        {
-          "key": "201d44031aa8",
-          "rule": "no-moving-image-in-tests",
-          "file": "dev/containers.ts",
-          "line": 52,
-          "message": "This test starts a container image with no fixed version: the name has no tag or ends in :latest, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as postgres:17.2, or pin the digest.",
-          "verdict": "other"
-        }
-      ],
-      "today": [
-        {
-          "key": "d538699d29a7",
-          "rule": "nitpicker/require-readable-spacing",
-          "file": "dev/containers.ts",
-          "line": 41,
-          "message": "Add a blank line before this control-flow statement. A blank line at a structural boundary lets a reader see where one step ends; `--fix` inserts it and never removes a blank line.",
-          "verdict": "unrelated"
-        }
-      ],
-      "caught": "yes",
-      "newVsToday": "yes",
-      "silentAfterFix": "yes",
-      "unread": []
-    },
     {
       "name": "minio-latest",
       "kind": "fix",

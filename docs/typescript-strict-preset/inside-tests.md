@@ -413,7 +413,7 @@ counts code of another workspace package.
   started from an image name with no tag or ending in `:latest`: the registry decides which version runs.
   The name is a string given to `new ...Container(image)` or to `super(image)` in a subclass, directly or
   through a `const` of the file. Any other tag, a digest, a `localhost/` name, a name built at run time and
-  a constant of another file are fine. Name an image the build creates under `localhost/`.
+  a constant of another file are fine, and so are a name this file builds with `fromDockerfile(...).build(name)` and a file that mocks `testcontainers`. Name an image another step builds under `localhost/`. Containers started outside test and setup files are not checked.
 - `nitpicker/no-unhandled-request-passthrough`: a `setupServer()` server of `msw/node`, created in the
   file or imported from a project module, does not `listen()` in test or setup code without
   `onUnhandledRequest`, or with `'warn'` or `'bypass'`: a request no handler matches goes to the real

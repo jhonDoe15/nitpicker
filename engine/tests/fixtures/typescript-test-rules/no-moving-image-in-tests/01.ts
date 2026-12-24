@@ -14,3 +14,7 @@ export class QueueContainer extends GenericContainer {
     super('rabbitmq');
   }
 }
+
+const BASE = 'memcached' as const;
+const COPY = BASE;
+export const copied = new GenericContainer(COPY!);

@@ -5,20 +5,6 @@
   "expect": "Reports a container started in test code from an image with no tag or :latest. No wrong reports.",
   "cases": [
     {
-      "name": "untagged-inngest",
-      "kind": "fix",
-      "repo": "https://github.com/iskhakovt/cogmo",
-      "commit": "2bdc299822f187cca45a57d57dc3db8a99acddba",
-      "fixed": "ba688e4ea0ef8b096ea16766e92c1ea4f6189112",
-      "files": ["dev/containers.ts"],
-      "at": [
-        {
-          "file": "dev/containers.ts",
-          "lines": [41, 41]
-        }
-      ]
-    },
-    {
       "name": "minio-latest",
       "kind": "fix",
       "repo": "https://github.com/nelsontloz/PhotoX",

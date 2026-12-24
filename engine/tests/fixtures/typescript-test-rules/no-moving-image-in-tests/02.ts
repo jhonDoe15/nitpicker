@@ -16,3 +16,9 @@ export function reassigned() {
 export const configured = new GenericContainer(process.env.IMAGE ?? 'redis');
 export const fake = new FakeContainer('redis');
 export const network = new Network('redis');
+
+export const image_id = new GenericContainer('cafe0123beef');
+export async function own() {
+  await GenericContainer.fromDockerfile('.').build('app:latest');
+  return new GenericContainer('app:latest');
+}
