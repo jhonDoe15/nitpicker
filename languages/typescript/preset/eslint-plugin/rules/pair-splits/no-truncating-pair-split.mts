@@ -6,8 +6,23 @@ import { isFunctionNode } from '../analysis/constant-resolution.mts';
 const SEPARATORS = new Set([':', '=']);
 const CLOCK_NAME = /^(?:h|m|s|hh|mm|ss|hours?|minutes?|mins?|seconds?|secs?|hrs?)$/iu;
 const CLOCK_SOURCE = /time|clock|duration|hhmm|ratio|aspect/iu;
+const COORDINATE_NAME = /coordinates?$|^gav$/iu;
 const SECOND_PART = 1;
 const KEY_PREFIX = /([:=])["'`]$/u;
+
+function isCoordinateRead(split: SplitCall | undefined): boolean {
+  if (split?.separator !== ':') {
+    return false;
+  }
+  const { receiver } = split;
+  const name =
+    receiver.type === AST_NODE_TYPES.Identifier
+      ? receiver.name
+      : receiver.type === AST_NODE_TYPES.MemberExpression
+        ? nameOf(receiver.property)
+        : undefined;
+  return COORDINATE_NAME.test(name ?? '');
+}
 
 type PatternElement = TSESTree.ArrayPattern['elements'][number];
 
@@ -151,7 +166,8 @@ export const rule: TSESLint.RuleModule<'truncatedPair'> = {
           node.property.value === SECOND_PART &&
           !isComparedToText(node)
         ) {
-          queue(state, splitCallOf(context, node.object));
+          const split = splitCallOf(context, node.object);
+          queue(state, isCoordinateRead(split) ? undefined : split);
         }
       },
     };
