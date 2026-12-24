@@ -110,6 +110,44 @@
   "disable": ["mutation", "test-console"],
   "exceptions": [
     {
+      "rule": "nitpicker/no-dev-dependency-in-production",
+      "paths": ["scripts/test-coverage/e2e/process-coverage.mts"],
+      "reason": "A CI script that the published package leaves out, so the dependency stays a development one."
+    },
+    {
+      "rule": "@typescript-eslint/no-require-imports",
+      "paths": [
+        "languages/typescript/adapters/test-runners/node-test/restore-mocks.cjs",
+        "languages/typescript/adapters/test-runners/v8-coverage/loaded-sources.cjs"
+      ],
+      "reason": "CommonJS preloads that a test process loads with --require, so they cannot use import statements."
+    },
+    {
+      "rule": "unused-result",
+      "paths": ["languages/typescript/adapters/test-runners/mocha/mocha-files.config.mts"],
+      "reason": "The failure is ignored on purpose: a mocha without the file-loader class is expected, and then only the removal of duplicate files is skipped. The value exists because a catch block must not be empty."
+    },
+    {
+      "rule": "repeated-key-table",
+      "paths": ["languages/typescript/adapters/test-runners/test-console-run.mts"],
+      "reason": "node:test records console output through loaded-sources.cjs and needs no producer file. The compiler checks the table against every other runner name."
+    },
+    {
+      "rule": "nitpicker/no-whole-list-json-text",
+      "paths": ["languages/python/rules/design/test-support/design-harness.mts"],
+      "reason": "Test support: the script under test reads one JSON options object, and the lists in it name the handful of files of a fixture tree."
+    },
+    {
+      "rule": "nitpicker/no-unsafe-path-join",
+      "paths": ["languages/python/catalog/python-project.mts"],
+      "reason": "Every joined part is a name from the project's own directory listing, a constant file name, or a configured source root that configuration validation keeps relative to the project, with no '..'."
+    },
+    {
+      "rule": "nitpicker/report-module-load-effects",
+      "paths": ["languages/python/catalog/rules/python-rule-ids.mts"],
+      "reason": "Reads the ruff configuration shipped with the package once at import: the rule lists built from it are constants that other modules build their own constant tables from."
+    },
+    {
       "rule": "nitpicker/no-process-access-outside-composition-root",
       "paths": ["languages/typescript/typescript-api/api-redirect.mts"],
       "reason": "The resolve hook is installed by a preload in every process nitpicker starts, so it is the entry point of its own process and reads the variable a test run sets; no composition root passes it a config."
@@ -561,9 +599,15 @@
       "reason": "The parity test compares plans from one process that serves several packages with plans from a planner process of its own; a fresh module graph per package is the thing under test, and it is only observable in a separate process."
     },
     {
+      "rule": "slow-test",
+      "paths": ["languages/javascript/preset/clean-project/js-clean-fix.integration.test.mts"],
+      "reason": "One --fix run against a git base, with the type-aware ESLint pass running on the change before and after fixing, is the thing under test. It takes about 16 seconds alone on a four-CPU machine and went over the 30-second limit in CI."
+    },
+    {
       "rule": "nitpicker/no-raised-test-timeout",
       "paths": [
         "languages/javascript/preset/clean-project/js-clean.integration.test.mts",
+        "languages/javascript/preset/clean-project/js-clean-fix.integration.test.mts",
         "languages/javascript/preset/clean-project/js-clean-full-run.integration.test.mts",
         "languages/typescript/preset/clean-projects/react-project.test.mts",
         "languages/typescript/preset/clean-projects/full-runs/jest-dom-full-run.integration.test.mts",

@@ -25,18 +25,18 @@ function gateProperty(
   update: UpdateFact,
   { file, view, klass }: SuspensionSite,
 ): TopLevelProperty | undefined {
-  const name = qualifier?.replace(THIS_PREFIX, '');
-  if (name === undefined || isLocalProperty(qualifier, update)) {
+  if (qualifier === undefined || isLocalProperty(qualifier, update)) {
     return undefined;
   }
+  const name = qualifier.replace(THIS_PREFIX, '');
   const owners: string[] = klass === undefined ? [] : [klass.qualified];
-  if (klass !== undefined && !THIS_PREFIX.test(qualifier ?? '')) {
+  if (klass !== undefined && !THIS_PREFIX.test(qualifier)) {
     appendAll(owners, companionsOf(klass, view));
   }
   const member = file.properties.find(
     (declared) => owners.includes(declared.owner) && declared.name === name,
   );
-  if (member !== undefined || THIS_PREFIX.test(qualifier ?? '')) {
+  if (member !== undefined || THIS_PREFIX.test(qualifier)) {
     return member;
   }
   return (file.topLevelProperties ?? []).find((declared) => declared.name === name);

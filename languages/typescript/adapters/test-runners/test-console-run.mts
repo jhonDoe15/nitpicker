@@ -17,6 +17,8 @@ import {
   RUNNER_VARIABLE,
 } from '../../preset/test-console/console-report.mts';
 
+import type { RunnerName } from '../../preset/test-runner/typed/command-types.mts';
+
 type RecordedCall = { readonly content: string; readonly [field: string]: unknown };
 
 const sourcePath: (file: string) => string = checkoutModulePath;
@@ -27,7 +29,7 @@ const CONSOLE_PRODUCERS = {
   vitest: `${PRODUCER_FOLDER}/vitest-reporter.config.mjs`,
   jest: `${PRODUCER_FOLDER}/runners/jest-reporter.config.mjs`,
   mocha: `${PRODUCER_FOLDER}/runners/mocha-capture.config.mjs`,
-};
+} satisfies Record<Exclude<RunnerName, 'node'>, string>;
 
 const JEST_ASSERT = 'languages/typescript/adapters/test-runners/jest/jest-assert.mjs';
 

@@ -1,6 +1,6 @@
 {
   "id": "unstable-hook-dependency",
-  "comparedWith": "every other engine rule that needs no types",
+  "comparedWith": "every other engine rule that needs no types, and what the gate reports with eslint-lint, typescript-typecheck, structure, duplicates, dead-code, repository-hygiene",
   "status": "supported-seeded-only",
   "reasons": [],
   "counts": {

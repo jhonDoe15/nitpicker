@@ -131,6 +131,8 @@ nitpicker-engine [settings] java-requests --requests <file|-> [--rules <a,b>] [-
   each line of --requests: the JSON array of one java call's own arguments, --out included, with its own
   request settings and --rules
   stdout: one JSON line per request, {request, out, files, findings, ms, peakMb}"),
+    internal("rust-starts", "which calls leave a spawned task or thread running", "\
+nitpicker-engine rust-starts --files <list> [--out <file>]"),
     internal("call-sites", "what every caller does around each call, and which library members are called", "\
 nitpicker-engine call-sites --out <file> --project <folder> --files <list> [--language typescript|java|rust]
   [--tests <list>] [--entries <list>]
@@ -147,7 +149,8 @@ nitpicker-engine migrations --root <folder> --files <list> --base <folder> --bas
 nitpicker-engine helpers --language java|rust|typescript --out <file> --project <folder> --files <list>
   [--modules <file>] [--ask <file>] [--findings]"),
     internal("state", "where state is written: per type, its fields, every write and the writes that run together", "\
-nitpicker-engine state --language java|rust|typescript --out <file> --project <folder> --files <list> [--findings]"),
+nitpicker-engine state --language java|rust|typescript --out <file> --project <folder> --files <list> [--findings]
+    [--whole-project [--other <list>] [--published <list>] [java settings, as in call-sites]]"),
     internal("stated-values", "formats, value lists and second libraries across files", "\
 nitpicker-engine stated-values --out <file> --project <folder> --files <list> [--rules repeated-format,restated-list,second-library]"),
     internal("java-jar-annotations", "the annotation facts of class path jars", "\

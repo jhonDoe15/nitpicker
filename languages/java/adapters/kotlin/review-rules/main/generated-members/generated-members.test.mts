@@ -185,3 +185,25 @@ describe('Kotlin data classes that extend a class with state', () => {
     expect(findingsFor([data('Invoice', [], { superClass: 'java.util.Date' })])).toEqual([]);
   });
 });
+
+describe('generated members of classes in unusual places', () => {
+  const findingsIn = (classes: ClassFact[], overrides = {}) =>
+    findingsFor(classes, overrides).map(({ rule, symbol }) => `${rule} ${symbol}`);
+
+  it('follows classes of the root package and type arguments written with variance', () => {
+    const order = data('Order', [val('lines', 'Pair<List<out Line>, Int>', 2)]);
+    const line = data('Line', [val('order', 'Order?', 7)]);
+
+    expect(findingsIn([order, line], { package: '' })).toEqual([`${MEMBER_CYCLE_RULE} Line.order`]);
+  });
+
+  it('stops at a parent whose equals is final', () => {
+    const parent = klass('Base', { open: true });
+    const child = data('Child', [val('name', 'String')], { superClass: 'Base' });
+    const state = { properties: [property('id', 'Base', { type: 'Long' })] };
+    const equals = fn('equals', { owner: 'Base', modifiers: ['final'] });
+
+    expect(findingsIn([parent, child], state)).toEqual([`${SKIPPED_SUPER_RULE} Child`]);
+    expect(findingsIn([parent, child], { ...state, functions: [equals] })).toEqual([]);
+  });
+});

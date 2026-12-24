@@ -10,7 +10,7 @@ const CHAIN_START = /(?:([\w$]+)\s*=\s*)?(?<![\w$.)\]])([\w$]+)(?=\s*\.\s*fetch\
 const FETCH_STEP = /^\s*\.\s*fetch\s*\(\s*(?:"([\w$]+)"|[\w$.]+_\s*\.\s*([\w$]+))/u;
 
 function simple(name: string): string {
-  return name.split('.').at(-1) ?? '';
+  return String(name.split('.').at(-1));
 }
 
 function criteriaRoots(body: string): Map<string, string> {
@@ -25,8 +25,10 @@ function criteriaRoots(body: string): Map<string, string> {
     ]),
   ]);
   const specified = SPECIFICATION.exec(body)?.[1];
-  for (const [, root = ''] of specified === undefined ? [] : body.matchAll(LAMBDA_ROOT)) {
-    roots.set(root, simple(specified ?? ''));
+  if (specified !== undefined) {
+    for (const [, root = ''] of body.matchAll(LAMBDA_ROOT)) {
+      roots.set(root, simple(specified));
+    }
   }
   return roots;
 }
@@ -37,7 +39,7 @@ function chainSteps(body: string, from: number): string[] {
   for (const cursor of cursors) {
     const step = FETCH_STEP.exec(body.slice(cursor));
     if (step !== null) {
-      steps.push(step[1] ?? step[2] ?? '');
+      steps.push(String(step[1] ?? step[2]));
       cursors.push(closingParen(body, body.indexOf('(', cursor + step.index)) + 1);
     }
   }
@@ -62,6 +64,6 @@ export function criteriaFetches(body: string, relationOf: RelationOf): Joined[] 
       aliases.set(assigned, end);
     }
   }
-  const byRoot = Map.groupBy(joined, ([key]) => key.split('.')[0] ?? '');
+  const byRoot = Map.groupBy(joined, ([key]) => String(key.split('.')[0]));
   return [...byRoot.values()].map((entries) => new Map(entries));
 }

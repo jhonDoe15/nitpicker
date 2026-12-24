@@ -2,7 +2,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createScratch } from '../../test-support/scratch.mts';
 import { detectEnvironment, openEnvironment } from '../../typed/environment/environment-views.mts';
-import { installFakeManager } from './test-support/fake-managers.mts';
+import { installFakeManager } from './test-support/fake-installer.mts';
 
 const scratch = createScratch();
 

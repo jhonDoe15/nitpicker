@@ -148,7 +148,7 @@ function engineFindings(
     ...statedValueFindings({
       projectRoot: context.projectRoot,
       files: sources
-        .filter((source) => !source.test && !isExcluded(source.path))
+        .filter((source) => !(source.test || isExcluded(source.path)))
         .map((source) => source.path),
       environment: context.environment,
       analyzerName: 'structure',

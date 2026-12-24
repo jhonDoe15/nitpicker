@@ -41,6 +41,10 @@ export function compilerOf(value: unknown): LintCompiler {
   };
 }
 
+export function reportedCompiler(value: unknown): LintCompiler {
+  return compilerOf({ args: fieldOf(value, 'compilerArgs') ?? [], ...fieldsOf(value) });
+}
+
 export function lintPlanOf(value: unknown): LintPlan {
   return {
     ...fieldsOf(value),

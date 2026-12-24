@@ -46,7 +46,7 @@ export function callsLog(): () => RecordedCall[] {
   setEnvironment('FAKE_PYTHON_LOG', log);
   return () =>
     readFileSync(log, 'utf8')
-      .split('\n')
+      .split(/\r?\n/u)
       .filter(Boolean)
       .map((line) => parseCall(line));
 }

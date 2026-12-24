@@ -126,6 +126,24 @@
   86
  ],
  [
+  "no-uncoerced-request-input/v1/1.ts",
+  "nitpicker/no-uncoerced-request-input",
+  3,
+  38,
+  "DEBUG arrives from the environment as text, and z.coerce.boolean() turns \"false\" into true. Compare the text instead: z.stringbool() (zod 4) or z.enum(['true', 'false']).transform((value) => value === 'true').",
+  3,
+  56
+ ],
+ [
+  "no-uncoerced-request-input/v1/1.ts",
+  "nitpicker/no-uncoerced-request-input",
+  5,
+  64,
+  "all arrives from the query string as text, and z.coerce.boolean() turns \"false\" into true. Compare the text instead: z.stringbool() (zod 4) or z.enum(['true', 'false']).transform((value) => value === 'true').",
+  5,
+  82
+ ],
+ [
   "require-http-timeout/v1/02.ts",
   "nitpicker/require-http-timeout",
   1,

@@ -39,6 +39,8 @@ import type {
   ProjectSettingsOptions,
   LauncherOptions,
 } from './typed/context/tool-context-types.mts';
+import { writeLines } from '../../../shared/filesystem.mts';
+import { processEnvironment } from './execution/process-environment.config.mts';
 
 export const RUFF_REPORT = 'ruff.sarif';
 export const FORMAT_REPORT = 'format.txt';
@@ -116,7 +118,7 @@ export function createToolContext({
 }: ToolContextOptions): ToolContext {
   const launcher = launcherFor({ projectRoot, liveRoot, settings, spawn });
   const sourceRoots = detectSourceRoots(projectRoot, settings['sourceRoots']);
-  const pythonPath = [...importRoots(projectRoot, sourceRoots), process.env['PYTHONPATH']]
+  const pythonPath = [...importRoots(projectRoot, sourceRoots), processEnvironment()['PYTHONPATH']]
     .filter((entry) => entry !== undefined && entry !== '')
     .join(path.delimiter);
   return {
@@ -286,7 +288,7 @@ function format(context: ToolContext): void {
       { rule: 'format-failed' },
     );
   }
-  writeFileSync(path.join(context.reportRoot, FORMAT_REPORT), paths.join('\n'));
+  writeLines(path.join(context.reportRoot, FORMAT_REPORT), paths, (file) => file);
 }
 
 export { mutationVersions, toolVersions } from './versions/tool-versions.mts';

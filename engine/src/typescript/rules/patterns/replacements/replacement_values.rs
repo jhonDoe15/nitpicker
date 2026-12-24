@@ -1,4 +1,5 @@
 //! `replacement-values.mts`: whether a replacement string can hold a `$` that `replace` would expand.
+use super::authored_values::is_authored_text;
 use crate::typescript::rules::patterns::syntax::{callee_name_of, operands_of, resolve_constant, string_value, unwrapped};
 use crate::typescript::rules::signatures::Scope;
 use crate::typescript::rules::support::view::{Node, Value};
@@ -89,7 +90,7 @@ fn plan_for<'v>(scope: &Scope<'_, '_, 'v>, node: Node<'v>, depth: usize) -> Plan
     if depth > MAX_DEPTH {
         return Plan { settled: false, needs: None };
     }
-    if string_value(Some(target)).is_some() {
+    if string_value(Some(target)).is_some() || is_authored_text(scope.scopes, unwrapped(node)) {
         return Plan { settled: true, needs: None };
     }
     let plain = scope.types.borrow_mut().is_plain_at(target.start(), target.end());

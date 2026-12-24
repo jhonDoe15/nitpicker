@@ -44,7 +44,7 @@ function aliasOf(word: string | undefined): string | undefined {
 export function jpqlFetches(text: string): JpqlFetches {
   const roots: JpqlRoot[] = [...text.matchAll(ROOT)]
     .filter(([, , alias]) => aliasOf(alias) !== undefined)
-    .map(([, entity = '', alias]) => ({ alias, entity: entity.split('.').at(-1) ?? '' }));
+    .map(([, entity = '', alias]) => ({ alias, entity: String(entity.split('.').at(-1)) }));
   const joins: JpqlJoin[] = [...text.matchAll(JOIN)].map(([, fetch, target = '', alias]) => {
     const [owner = '', ...path] = target.split('.');
     return { owner, path, alias: aliasOf(alias), fetched: fetch !== undefined };
@@ -135,12 +135,12 @@ const TO_MANY = /^(?:OneToMany|ManyToMany|ElementCollection)$/u;
 const TO_ONE = /^(?:ManyToOne|OneToOne|Embedded|EmbeddedId)$/u;
 
 function simpleName(type: string): string {
-  return (
+  return String(
     type
       .replace(/<.*$/su, '')
       .replaceAll(/[?!\s]/gu, '')
       .split('.')
-      .at(-1) ?? ''
+      .at(-1),
   );
 }
 

@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { isPlainObject, textOf } from '../../../../shared/values/readers.mts';
 import type { DependencyUnit } from '../../project-types.mts';
+import { LOCAL_DEPENDENCY_SPECIFIER } from '../../../../shared/patterns/text-patterns.mts';
 
 const DEPENDENCY_FIELDS = [
   'dependencies',
@@ -9,7 +10,6 @@ const DEPENDENCY_FIELDS = [
   'peerDependencies',
   'optionalDependencies',
 ];
-const LOCAL_SPECIFIER = /^(?:file|link|portal):(?<target>.+)$/u;
 const ALIAS_SPECIFIER = /^npm:(?<name>@?[^@]+)/u;
 
 function neededNames([name, specifier]: readonly [string, unknown]): string[] {
@@ -48,7 +48,7 @@ export function javascriptUnit(directory: string): DependencyUnit | undefined {
     names: typeof name === 'string' ? [`npm:${name}`] : [],
     needs: dependencies.flatMap(neededNames),
     folders: dependencies.flatMap(([, specifier]) => {
-      const target = LOCAL_SPECIFIER.exec(textOf(specifier))?.groups?.['target'];
+      const target = LOCAL_DEPENDENCY_SPECIFIER.exec(textOf(specifier))?.groups?.['target'];
       return target === undefined ? [] : [target];
     }),
   };

@@ -1,3 +1,4 @@
+import { textOf } from '../../../../../../shared/values/readers.mts';
 import { FUTURE_WITHOUT_EXCEPTION } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { escapeRegExp } from '../typed/typed-scan.mts';
 import { closingIndex, enclosingOpen } from '../kotlin-source.mts';
@@ -126,7 +127,7 @@ function futures(code: string): number[] {
         end !== undefined &&
         open !== -1 &&
         inFunction(code, match.index) &&
-        settledOnlyWithValue({ code, block: blockOf(code, open) }, match[1] ?? '', end)
+        settledOnlyWithValue({ code, block: blockOf(code, open) }, textOf(match[1]), end)
       );
     })
     .map(({ index }) => index);

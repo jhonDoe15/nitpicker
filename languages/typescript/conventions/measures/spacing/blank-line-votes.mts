@@ -1,6 +1,7 @@
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 import { parsedSource } from '../typescript-syntax.mts';
 import { spacingVotes } from './syntax-votes.mts';
+import { DECLARATION_FILE } from '../../../../../shared/patterns/file-patterns.mts';
 
 const MIN_SITES = 3;
 const PADDED_SHARE = 0.9;
@@ -11,7 +12,7 @@ function hasSyntaxErrors(source: object): boolean {
 }
 
 export function blankLineVotes(text: string, file: string): string[] {
-  if (/\.d\.[cm]?ts$/u.test(file)) {
+  if (DECLARATION_FILE.test(file)) {
     return [];
   }
   const { ts, source } = parsedSource(text, file);

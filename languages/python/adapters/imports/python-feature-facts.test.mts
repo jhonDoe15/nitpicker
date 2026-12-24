@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { pythonUsable } from '../../metrics/python-helpers.mts';
+import { pythonUsable } from '../../metrics/test-support/metrics-project.mts';
 import type { IngestedFinding } from '../../ingest/typed/ingest-types.mts';
 import { fieldOf, fieldsOf, listOf } from '../../../../shared/values/readers.mts';
 import { collectImports } from '../analysis/python-coupling.mts';

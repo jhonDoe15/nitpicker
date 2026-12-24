@@ -1,3 +1,4 @@
+import { textOf } from '../../../../../../../shared/values/readers.mts';
 import { braceDepths, closingIndex } from '../../kotlin-source.mts';
 
 export type Body = { open: number; end: number };
@@ -57,7 +58,7 @@ export function classBodies(code: string): Member[] {
       const open = bodyOpen(code, match.index + match[0].length);
       return open === -1
         ? undefined
-        : { name: match[1] ?? '', open, end: closingIndex(code, open), offset: match.index };
+        : { name: textOf(match[1]), open, end: closingIndex(code, open), offset: match.index };
     })
     .filter((body) => body !== undefined);
 }
@@ -111,7 +112,7 @@ export function memberFunctions(code: string, body: Body, depths = braceDepths(c
     .map((match) =>
       functionBody(
         code,
-        { index: match.index + body.open + 1, text: match[0], name: match[1] ?? '' },
+        { index: match.index + body.open + 1, text: match[0], name: textOf(match[1]) },
         level,
       ),
     )
@@ -160,8 +161,8 @@ export function memberProperties(code: string, body: Body, depths = braceDepths(
       const offset = match.index + body.open + 1;
       const line = code.indexOf('\n', offset);
       return {
-        kind: match[1] ?? '',
-        name: match[2] ?? '',
+        kind: textOf(match[1]),
+        name: textOf(match[2]),
         offset,
         depth: depths[offset],
         text: code.slice(offset, line === -1 ? code.length : line),

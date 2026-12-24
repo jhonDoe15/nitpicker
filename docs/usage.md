@@ -4538,8 +4538,7 @@ The type check uses TypeScript 7 semantics, so it can report errors that the pro
 `tsc` does not. A tsconfig with an option TypeScript 5.5 removed (`importsNotUsedAsValues`,
 `preserveValueImports`, `suppressImplicitAnyIndexErrors` and the like) is type checked with the
 project's own TypeScript, where `noUncheckedSideEffectImports` is not checked. The type-aware lint
-rules cannot read such a tsconfig yet and fail with a tool error that names the option; deleting the
-option fixes that.
+rules read it without those options.
 
 Projects on TypeScript 7 (the native compiler) are supported. TypeScript 7's npm package has no
 JavaScript API, which nitpicker's analyzers and typescript-eslint read source files with, so on such

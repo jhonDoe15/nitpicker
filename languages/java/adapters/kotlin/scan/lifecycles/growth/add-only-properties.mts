@@ -1,3 +1,4 @@
+import { textOf } from '../../../../../../../shared/values/readers.mts';
 import { UNBOUNDED_COLLECTION_PROPERTY } from '../../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { statementBefore } from '../../collectors/null-map-values.mts';
 import { escapeRegExp } from '../../typed/typed-scan.mts';
@@ -80,7 +81,7 @@ function handedOver(line: string, name: string): boolean {
   const calls = line.matchAll(
     new RegExp(String.raw`([\w.]+)\s*\(([^)\n]*\b${target}\b[^)\n]*)\)`, 'g'),
   );
-  return [...calls].some((call) => !INSPECTING.test(call[1] ?? ''));
+  return [...calls].some((call) => !INSPECTING.test(textOf(call[1])));
 }
 
 function isAddCall(line: string, name: string): boolean {

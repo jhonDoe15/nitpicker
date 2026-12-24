@@ -47,7 +47,7 @@ function escapeValue([, unicode, octal, simple]: readonly unknown[]): string | u
   if (typeof octal === 'string') {
     return String.fromCodePoint(Number.parseInt(octal, OCTAL_RADIX));
   }
-  return typeof simple === 'string' ? ESCAPES[simple] : undefined;
+  return ESCAPES[String(simple)];
 }
 
 export function javaStringLiteral(text: string, start: number): Literal | undefined {
@@ -55,12 +55,12 @@ export function javaStringLiteral(text: string, start: number): Literal | undefi
   if (literal === null || text.startsWith('"""', start)) {
     return undefined;
   }
-  const body = literal[1] ?? '';
+  const body = literal[0].slice(1, -1);
   if ([...body.matchAll(ESCAPE)].some((escape) => escapeValue(escape) === undefined)) {
     return undefined;
   }
   return {
-    value: body.replaceAll(ESCAPE, (...escape: unknown[]) => escapeValue(escape) ?? ''),
+    value: body.replaceAll(ESCAPE, (...escape: unknown[]) => String(escapeValue(escape))),
     end: start + literal[0].length,
   };
 }

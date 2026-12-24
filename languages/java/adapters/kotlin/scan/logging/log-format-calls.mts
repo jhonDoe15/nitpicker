@@ -113,7 +113,7 @@ function apiOf(context: FileContext, call: RawCall): ApiEntry | undefined {
 
 function formatIndex(scanned: Scanned, entry: ApiEntry, call: RawCall): number {
   if (entry.api === 'jul') {
-    return JUL_FORMAT[call.method] ?? -1;
+    return Number(JUL_FORMAT[call.method]);
   }
   return entry.api === 'jboss'
     ? jbossFormat(scanned.code, call.method, call.texts)

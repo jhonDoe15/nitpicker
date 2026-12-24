@@ -1,3 +1,4 @@
+import { textOf } from '../../../../../../../shared/values/readers.mts';
 import { CACHED_DEFERRED_KEEPS_FAILURE } from '../../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { escapeRegExp } from '../../typed/typed-scan.mts';
 import { closingIndex } from '../../kotlin-source.mts';
@@ -28,7 +29,7 @@ function attemptLocals(text: string): string[] {
     String.raw`\b(?:val|var)\s+(\w+)\s*(?::[^=\n]+)?=[^\n]*${STARTS_ATTEMPT.source}`,
     'g',
   );
-  return [...text.matchAll(starts)].map((match) => match[1] ?? '');
+  return [...text.matchAll(starts)].map((match) => textOf(match[1]));
 }
 
 function cachesAttempt(text: string, name: string): boolean {
