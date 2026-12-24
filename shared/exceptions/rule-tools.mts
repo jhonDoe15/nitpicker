@@ -98,6 +98,7 @@ const RULE_TOOLS = new Map<string, string[]>([
   [RULE_IDS.restatedList, [STRUCTURE_TOOL]],
   [RULE_IDS.secondLibrary, [STRUCTURE_TOOL]],
   [RULE_IDS.helperCopy, [STRUCTURE_TOOL]],
+  [RULE_IDS.restatedSchema, [STRUCTURE_TOOL]],
   [RULE_IDS.redefinedLibraryComponent, [STRUCTURE_TOOL]],
   [RULE_IDS.newIconAsset, [STRUCTURE_TOOL]],
   [RULE_IDS.componentStoryMissing, [STRUCTURE_TOOL]],

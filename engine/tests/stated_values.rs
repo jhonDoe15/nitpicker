@@ -204,3 +204,99 @@ fn a_new_java_array_of_an_enum_is_reported_and_a_reassigned_list_is_no_source() 
     );
     assert_eq!(found, [at("restated-list", "src/Roles.java", 1)]);
 }
+
+const SCHEMA: &str = "import { z } from 'zod';\n\
+export const KINDS = ['a', 'b'] as const;\n\
+export const ZColor = z.string().min(1);\n\
+export type TColor = z.infer<typeof ZColor>;\n\
+export const userSchema = z.object({\n\
+  id: z.string().uuid(),\n\
+  age: z.number().int().optional(),\n\
+  kind: z.enum(KINDS).nullable(),\n\
+  color: ZColor,\n\
+  tags: z.array(z.string()),\n\
+  meta: z.object({ at: z.coerce.date(), on: z.literal(true) }),\n\
+});\n";
+
+const WRITTEN: &str = "import type { KINDS, TColor } from './schema';\n\
+export interface User {\n\
+  id: string;\n\
+  age?: number;\n\
+  kind: (typeof KINDS)[number] | null;\n\
+  color: TColor;\n\
+  tags: string[];\n\
+  meta: { at: Date; on: true };\n\
+}\n";
+
+#[test]
+fn a_type_that_writes_out_every_field_of_a_schema_is_reported() {
+    let found = reported("schema", &[("src/schema.ts", SCHEMA), ("src/user.ts", WRITTEN)]);
+    assert_eq!(found, [at("restated-schema", "src/user.ts", 2)]);
+}
+
+#[test]
+fn a_type_that_differs_from_the_schema_stays_silent() {
+    let changes = [
+        ("id: string;", "id: number;"),
+        ("age?: number;", "age: number;"),
+        ("kind: (typeof KINDS)[number] | null;", "kind: string | null;"),
+        ("color: TColor;", "color: string;"),
+        ("tags: string[];", "tags: readonly string[];"),
+        ("tags: string[];", "tags: string[];\n  extra?: string;"),
+        ("meta: { at: Date; on: true };", "meta: { at: string; on: true };"),
+        ("interface User {", "interface Account {"),
+        ("interface User {", "interface User extends Base {"),
+    ];
+    for (index, (from, to)) in changes.iter().enumerate() {
+        let written = WRITTEN.replace(from, to);
+        let name = format!("differs-{index}");
+        let found = reported(&name, &[("src/schema.ts", SCHEMA), ("src/user.ts", &written)]);
+        assert_eq!(found, [], "{to}");
+    }
+}
+
+#[test]
+fn a_schema_whose_type_cannot_be_read_or_is_already_checked_stays_silent() {
+    let changes = [
+        ("z.string().uuid()", "z.string().transform(Number)"),
+        ("z.string().uuid()", "z.string().default('x')"),
+        ("z.string().uuid()", "z.string().brand<'Id'>()"),
+        ("z.string().uuid()", "z.unknown()"),
+        ("z.string().uuid()", "z.string().refine((x): x is 'a' => x === 'a')"),
+        ("userSchema = z", "userSchema: z.ZodType<User> = z"),
+        ("});\n", "}).passthrough();\n"),
+        ("from 'zod'", "from './z'"),
+    ];
+    for (index, (from, to)) in changes.iter().enumerate() {
+        let schema = SCHEMA.replace(from, to);
+        let name = format!("unread-{index}");
+        let found = reported(&name, &[("src/schema.ts", &schema), ("src/user.ts", WRITTEN)]);
+        assert_eq!(found, [], "{to}");
+    }
+}
+
+#[test]
+fn a_schema_in_another_package_stays_silent() {
+    let files =
+        [("app/package.json", "{}"), ("app/schema.ts", SCHEMA), ("sdk/package.json", "{}"), ("sdk/user.ts", WRITTEN)];
+    assert_eq!(reported("layers", &files), []);
+}
+
+#[test]
+fn an_alias_from_another_package_names_the_type_of_a_schema() {
+    let files = [
+        ("lib/package.json", "{}"),
+        (
+            "lib/color.ts",
+            "import { z } from 'zod';\nexport const ZColor = z.string();\nexport type TColor = z.infer<typeof ZColor>;\n",
+        ),
+        ("app/package.json", "{}"),
+        (
+            "app/form.ts",
+            "import { z } from 'zod';\nimport { ZColor, type TColor } from '../lib/color';\n\
+             const ZForm = z.object({ light: ZColor, dark: ZColor.nullish() });\n\
+             export type TForm = { light: TColor; dark?: TColor | null };\n",
+        ),
+    ];
+    assert_eq!(reported("aliases", &files), [at("restated-schema", "app/form.ts", 4)]);
+}

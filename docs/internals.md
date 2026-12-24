@@ -343,7 +343,8 @@ a flag.
 ## Repeated formats, restated lists and second libraries (`engine/src/stated/`)
 
 `nitpicker-engine stated-values --out <file> --project <folder> --files <list> [--rules <ids>]` reads the listed
-TypeScript, JavaScript, Java and Rust files and writes `repeated-format`, `restated-list` and `second-library` findings; each carries
+TypeScript, JavaScript, Java and Rust files and writes `repeated-format`, `restated-list`, `second-library` and
+`restated-schema` findings; each carries
 `data.subject` (the `/pattern/flags` or the restating declaration's name), which the finding's identity hashes.
 Test folders and files, generated files and Rust `#[cfg(test)]` and test-attributed items are not read, and files compare only within one
 language family and one package (the nearest folder with a `package.json`, `pom.xml`, Gradle build file or
@@ -355,6 +356,10 @@ language family and one package (the nearest folder with a `package.json`, `pom.
 - A list is restated only when the value sets are equal (3 values or more) and the two declarations are in one file
   or one file imports the other (Java: also the same folder). A union built from the constant
   (`(typeof VALUES)[number]`) is not a literal union, so it is never reported.
+- A schema restates a type (`shapes/`) only when every field's zod call chain infers exactly the written type and
+  optionality, both are top-level declarations of one package and their names match once `Z`, `T`, `I`, `Schema` and
+  `Type` are left off. A field type that names another schema matches only an alias declared as its `z.infer`. A
+  name declared twice in the package matches nothing. Any call the engine does not know keeps the pair silent.
 - Libraries are grouped by job in `libraries/table.rs`, keyed by the module imported: a package name in TypeScript and
   JavaScript, a package prefix in Java (for `java.time`, its date types only), a `use` path in Rust (a `mod` of the
   same file wins; a path written without `use` is not read). The library imported by the most files of a package is

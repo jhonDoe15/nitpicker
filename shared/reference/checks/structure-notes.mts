@@ -252,6 +252,11 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'A value added to one of the two is silently missing from the other.',
     'Derive one from the other: `type Role = (typeof ROLES)[number]`, or build the Java list from `values()`.',
   ],
+  'restated-schema': [
+    'A TypeScript interface or object type that writes out, field by field, what a zod schema of the same name and package already infers.',
+    'A field added to one of the two is missing from the other, and an added optional field does not stop the build.',
+    'Declare the type from the schema: `type User = z.infer<typeof userSchema>`.',
+  ],
   'helper-copy': [
     'A small function written again under another name or in another package, with the same body, parameter types and free names as one it can call.',
     'A fix or a new case reaches one copy and not the others.',

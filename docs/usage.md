@@ -2177,6 +2177,8 @@ remove it. The same rules run on every preset whose column in the
   of a package. Each copy can change on its own.
 - `restated-list` (TypeScript and Java): a union or list that writes out the same strings as a list
   or enum it could be derived from.
+- `restated-schema` (TypeScript): a type that writes out, field by field, what a zod schema already
+  infers.
 - `helper-copy` (TypeScript and JavaScript): a small function written again under
   another name, when it can call the original. The finding names which copy to keep.
 - `second-library` (TypeScript, JavaScript, Java and Rust): a file that imports a second library for

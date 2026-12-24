@@ -166,7 +166,7 @@ nitpicker-engine helpers --language java|rust|typescript --out <file> --project 
 nitpicker-engine state --language java|rust|typescript --out <file> --project <folder> --files <list> [--findings]
     [--whole-project [--other <list>] [--published <list>] [java settings, as in call-sites]]"),
     internal("stated-values", "formats, value lists and second libraries across files", "\
-nitpicker-engine stated-values --out <file> --project <folder> --files <list> [--rules repeated-format,restated-list,second-library]"),
+nitpicker-engine stated-values --out <file> --project <folder> --files <list> [--rules repeated-format,restated-list,second-library,restated-schema]"),
     internal("java-jar-annotations", "the annotation facts of class path jars", "\
 nitpicker-engine java-jar-annotations --jars <list> --out <file>"),
     internal("java-design-facts", "the modules and types of the Java design rules' facts", "\
