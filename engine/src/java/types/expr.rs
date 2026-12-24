@@ -308,7 +308,7 @@ impl<'a> Resolver<'a> {
         if kind.open() && !self.symbolic { field.kind.clone() } else { kind }
     }
 
-    fn raw(&self, kind: &Type) -> bool {
+    pub fn raw(&self, kind: &Type) -> bool {
         matches!(kind, Type::Class(name, given) if given.is_empty() && self.index.generic(name))
     }
 
@@ -318,6 +318,11 @@ impl<'a> Resolver<'a> {
             return Some(field.kind.clone());
         }
         Some(self.field_type(owner, declaring, field))
+    }
+
+    /// The type a `var` that goes over the elements of a type gets.
+    pub fn loop_element(&self, iterated: Type) -> Option<Type> {
+        self.element_as_declared(&iterated).or_else(|| self.element(iterated))
     }
 
     fn element(&self, iterated: Type) -> Option<Type> {
@@ -401,7 +406,7 @@ impl<'a> Resolver<'a> {
                     if named(node) && node.field("value") != Some(inner) {
                         let inferred = node.field("type").is_none_or(|kind| self.inferred_local(self.file.text_of(kind)));
                         let kind = if inferred {
-                            node.field("value").and_then(|value| self.type_of(value)).and_then(|kind| self.element(kind))
+                            node.field("value").and_then(|value| self.type_of(value)).and_then(|kind| self.loop_element(kind))
                         } else {
                             self.declared_type(node, None)
                         };
@@ -531,7 +536,7 @@ impl<'a> Resolver<'a> {
         while let Some(node) = at {
             if node.kind() == "guard" {
                 let label = crate::engine::source::parent(node);
-                return !label.is_some_and(|label| label.start_byte() <= start && start < node.start_byte());
+                return self.in_guards || !label.is_some_and(|label| label.start_byte() <= start && start < node.start_byte());
             }
             if matches!(node.kind(), "switch_rule" | "switch_block_statement_group" | "lambda_expression" | "class_body") {
                 return true;
@@ -789,7 +794,7 @@ impl<'a> Resolver<'a> {
             if declared.peek().is_none() {
                 continue;
             }
-            if listed.iter().any(|(start, known, _)| known == name && *start < usage.start_byte() && !self.pattern_visible(*start, usage)) {
+            if !self.in_guards && listed.iter().any(|(start, known, _)| known == name && *start < usage.start_byte() && !self.pattern_visible(*start, usage)) {
                 return None;
             }
             return declared.last().and_then(|(_, _, kind)| kind.clone());
