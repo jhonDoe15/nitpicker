@@ -1,6 +1,6 @@
 {
   "id": "repeated-format",
-  "comparedWith": "every other engine rule that needs no types",
+  "comparedWith": "every other engine rule that needs no types, and what the gate reports with eslint-lint, typescript-typecheck, structure, duplicates, dead-code, repository-hygiene",
   "status": "supported",
   "reasons": [],
   "counts": {
@@ -8,7 +8,7 @@
     "false": 0,
     "debatable": 0,
     "same": 0,
-    "unrelated": 5,
+    "unrelated": 18,
     "other": 0,
     "unjudged": 0
   },
@@ -55,6 +55,54 @@
       "after": [],
       "today": [
         {
+          "key": "d91453eb2620",
+          "rule": "structure/function-statements-limit",
+          "file": "packages/vite/src/node/optimizer/rolldownDepPlugin.ts",
+          "line": 318,
+          "message": "rolldownDepPlugin.transform.handler has 22 statements; limit is 15. Split by responsibility and name each part for what it checks or does. If this is intended, add {\"rule\":\"function-statements-limit\",\"paths\":[\"packages/vite/src/node/optimizer/rolldownDepPlugin.ts\"],\"function\":\"rolldownDepPlugin.transform.handler\",\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "0fd82630ca16",
+          "rule": "structure/function-structure",
+          "file": "packages/vite/src/node/optimizer/rolldownDepPlugin.ts",
+          "line": 318,
+          "message": "parameters for rolldownDepPlugin.transform.handler",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "51832a7060ba",
+          "rule": "structure/function-structure",
+          "file": "packages/vite/src/node/optimizer/rolldownDepPlugin.ts",
+          "line": 318,
+          "message": "maxControlNesting for rolldownDepPlugin.transform.handler",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "845f84ea90df",
+          "rule": "structure/function-structure",
+          "file": "packages/vite/src/node/optimizer/rolldownDepPlugin.ts",
+          "line": 318,
+          "message": "lines for rolldownDepPlugin.transform.handler",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "eea59431b73f",
+          "rule": "structure/function-structure",
+          "file": "packages/vite/src/node/optimizer/rolldownDepPlugin.ts",
+          "line": 318,
+          "message": "statements for rolldownDepPlugin.transform.handler",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "4e5bea17336a",
+          "rule": "typescript-typecheck/TS7030",
+          "file": "packages/vite/src/node/optimizer/rolldownDepPlugin.ts",
+          "line": 318,
+          "message": "Not all code paths return a value.",
+          "verdict": "unrelated"
+        },
+        {
           "key": "ee68611df134",
           "rule": "functional/no-let",
           "file": "packages/vite/src/node/optimizer/rolldownDepPlugin.ts",
@@ -71,11 +119,67 @@
           "verdict": "unrelated"
         },
         {
+          "key": "074fac056916",
+          "rule": "eslint-lint/@typescript-eslint/no-unsafe-member-access",
+          "file": "packages/vite/src/node/plugins/assetImportMetaUrl.ts",
+          "line": 61,
+          "message": "Unsafe use of the `any` value `code` in assetImportMetaUrlPlugin.transform.handler: it affects 6 places. If the value is a legacy `any`, read it through one reader function whose parameter is `unknown` and that returns a typed object, kept in adapters/; fix any TypeScript error on the line first. If this is intended, add {\"rule\":\"@typescript-eslint/no-unsafe-member-access\",\"paths\":[\"packages/vite/src/node/plugins/assetImportMetaUrl.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
           "key": "98487d51e107",
           "rule": "nitpicker/cognitive-complexity",
           "file": "packages/vite/src/node/plugins/assetImportMetaUrl.ts",
           "line": 61,
           "message": "This function has a cognitive complexity of 46; the limit is 15. Move nested branches and conditions into smaller named functions.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "69474b7ddaee",
+          "rule": "structure/function-control-nesting-limit",
+          "file": "packages/vite/src/node/plugins/assetImportMetaUrl.ts",
+          "line": 61,
+          "message": "assetImportMetaUrlPlugin.transform.handler nests control flow 4 deep (limit 2). Return early instead of nesting. If this is intended, add {\"rule\":\"function-control-nesting-limit\",\"paths\":[\"packages/vite/src/node/plugins/assetImportMetaUrl.ts\"],\"function\":\"assetImportMetaUrlPlugin.transform.handler\",\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "7000e98fe2a9",
+          "rule": "structure/function-statements-limit",
+          "file": "packages/vite/src/node/plugins/assetImportMetaUrl.ts",
+          "line": 61,
+          "message": "assetImportMetaUrlPlugin.transform.handler has 51 statements; limit is 15. Split by responsibility and name each part for what it checks or does. If this is intended, add {\"rule\":\"function-statements-limit\",\"paths\":[\"packages/vite/src/node/plugins/assetImportMetaUrl.ts\"],\"function\":\"assetImportMetaUrlPlugin.transform.handler\",\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "85ed2efd07e4",
+          "rule": "structure/function-structure",
+          "file": "packages/vite/src/node/plugins/assetImportMetaUrl.ts",
+          "line": 61,
+          "message": "statements for assetImportMetaUrlPlugin.transform.handler",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "9c69657df939",
+          "rule": "structure/function-structure",
+          "file": "packages/vite/src/node/plugins/assetImportMetaUrl.ts",
+          "line": 61,
+          "message": "maxControlNesting for assetImportMetaUrlPlugin.transform.handler",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "e1bde1bb6ee6",
+          "rule": "structure/function-structure",
+          "file": "packages/vite/src/node/plugins/assetImportMetaUrl.ts",
+          "line": 61,
+          "message": "parameters for assetImportMetaUrlPlugin.transform.handler",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "f886415ec9cc",
+          "rule": "structure/function-structure",
+          "file": "packages/vite/src/node/plugins/assetImportMetaUrl.ts",
+          "line": 61,
+          "message": "lines for assetImportMetaUrlPlugin.transform.handler",
           "verdict": "unrelated"
         },
         {

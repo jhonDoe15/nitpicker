@@ -67,6 +67,13 @@ const ENGINE_OWN_RULES: OwnPmdRule[] = [
       'Test the class through a method callers use, or move the hidden logic into a class of its own with its own interface. A test that reaches a private member by reflection keeps the class from changing behind its interface.',
   },
   {
+    rule: 'HandBuiltBean',
+    scope: 'Main sources: `new` on a Spring component of the build.',
+    spring: true,
+    message:
+      'Inject the bean: a copy built with new has no injected fields, no lifecycle callbacks and no proxy, so annotations such as @Transactional do nothing.',
+  },
+  {
     rule: 'SelfBuiltClient',
     scope: 'Main sources: Spring stereotype classes.',
     spring: true,

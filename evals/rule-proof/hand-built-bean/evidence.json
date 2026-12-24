@@ -1,0 +1,63 @@
+{
+  "id": "hand-built-bean",
+  "comparedWith": "every other engine rule",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 1,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "orchestrator-in-main",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "53b234323823",
+          "rule": "HandBuiltBean",
+          "file": "ARCOS/src/main/java/org/arcos/ArcosApplication.java",
+          "line": 18,
+          "message": "`new Orchestrator` builds a copy that Spring does not manage, so its `@Autowired` field `llmService` is never set. Inject the bean instead.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "yaci-store-core",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "hertzbeat-observability",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}
