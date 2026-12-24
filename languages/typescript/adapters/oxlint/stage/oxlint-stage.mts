@@ -10,9 +10,9 @@ import {
   unlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { ancestorDirectories, pathInside } from '../../../../../shared/filesystem.mts';
+import { runTemporaryFolder } from '../../../../../shared/processes/run-folder/run-folder.mts';
 import { checkoutModuleUrl } from '../../../../../shared/paths/checkout-module.mts';
 import { typescriptApi } from '../../typed/typescript-program.mts';
 import { withoutRemovedOptions } from '../../typecheck/removed-options/inherited-config.mts';
@@ -75,7 +75,7 @@ export type Stage = {
 };
 
 export function createStage(projectRoot: string, projectConfigPath: string | undefined): Stage {
-  const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-oxlint-')));
+  const root = realpathSync(mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-oxlint-')));
   try {
     const stage =
       projectConfigPath === undefined ? root : mirroredAncestors(root, path.resolve(projectRoot));
