@@ -47,6 +47,7 @@ for (const file of fs.readFileSync(after('--files'), 'utf8').split('\\n').filter
   fs.readFileSync(read, 'utf8').split('\\n').forEach((text, index) => {
     if (text.includes('UNREADABLE')) handBacks.push({ file, reason: 'no-types', rules: ['*'] });
     if (text.includes('UNTYPED') && rules.includes('todo')) handBacks.push({ file, reason: 'no-types', rules: ['todo'] });
+    if (text.includes('UNANSWERED') && rules.includes('todo')) handBacks.push({ file, reason: 'not-answered', rules: ['todo'] });
     for (const rule of rules) {
       if (!provided && text.includes(rule.toUpperCase())) {
         findings.push({ file: read, rule, line: index + 1, column: 1, message: rule + ' here' });

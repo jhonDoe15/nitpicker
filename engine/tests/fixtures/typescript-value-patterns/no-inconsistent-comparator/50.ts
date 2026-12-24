@@ -1,0 +1,1 @@
+rows.sort((a, b) => { const gap = a.v - b.v; if (gap !== 0) return gap; return 1; });

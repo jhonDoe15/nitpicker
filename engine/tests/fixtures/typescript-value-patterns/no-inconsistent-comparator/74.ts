@@ -1,0 +1,1 @@
+rows.sort((a, b) => (ranks[a] !== ranks[b] ? 1 : 0));

@@ -2453,12 +2453,13 @@
           "meta": {
             "type": "problem",
             "docs": {
-              "description": "Report sort comparators that never return 0 or return one value for both orders of a missing value"
+              "description": "Report sort comparators that never return 0 or return one value for both orders of two items"
             },
             "schema": [],
             "messages": {
               "neverEqual": "This comparator never returns 0, so equal items swap places and the result depends on the engine. Return `a - b`, `a.localeCompare(b)` or `0` when the keys are equal.",
-              "asymmetric": "This branch returns the same value when `a` is missing and when `b` is missing, so the order depends on which one the engine passes first. Handle each side on its own: `a` missing sorts first, `b` missing sorts last."
+              "asymmetric": "This branch returns the same value when `a` is missing and when `b` is missing, so the order depends on which one the engine passes first. Handle each side on its own: `a` missing sorts first, `b` missing sorts last.",
+              "sameBothWays": "This comparator can return the same sign for `(a, b)` and for `(b, a)`, so the order depends on which one the engine passes first. Return opposite signs for the two orders, and 0 when the items are equal."
             }
           }
         },
