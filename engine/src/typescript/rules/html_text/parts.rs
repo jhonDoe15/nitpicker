@@ -3,6 +3,8 @@
 use crate::typescript::rules::patterns::syntax::{callee_name_of, operands_of};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::urls::values::{quasi_text, string_value};
+use regex::Regex;
+use std::sync::LazyLock;
 
 const TAGS: [&str; 67] = [
     "a", "abbr", "article", "aside", "b", "blockquote", "body", "br", "button", "caption", "code", "dd", "del", "div", "dl", "dt",
@@ -12,6 +14,8 @@ const TAGS: [&str; 67] = [
     "thead", "title", "tr", "u", "ul",
 ];
 const DIAGNOSTIC_CALLS: [&str; 8] = ["invariant", "warning", "warn", "assert", "error", "log", "info", "debug"];
+
+static OPTION_PLACEHOLDER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"--[0-9A-Za-z_-]+[ =]<[0-9A-Za-z_-]+>").expect("pattern"));
 
 #[derive(Clone)]
 pub enum Part<'s> {
@@ -69,7 +73,7 @@ fn has_component_tag(text: &str) -> bool {
 
 /// `isMarkup`.
 pub fn is_markup(texts: &[String]) -> bool {
-    texts.iter().any(|text| has_markup(text)) && !texts.iter().any(|text| has_component_tag(text))
+    texts.iter().any(|text| has_markup(&OPTION_PLACEHOLDER.replace_all(text, ""))) && !texts.iter().any(|text| has_component_tag(text))
 }
 
 /// `fragmentOf`.

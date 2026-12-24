@@ -942,9 +942,30 @@ enum, record, struct with named fields, or a function that calls `useState`.
   class `changed`. A change made by calling a method on the value only marks the field `shared`, unless the method is
   one of the known mutating names, which list it as `changed`.
 
-Limits: only the file that declares the type is read, so a field other files can write is `visible` and open. A Java
-superclass name is not resolved. TypeScript `private` is a compile-time promise, so writes through a cast are not seen.
-A Rust type with an out-of-line child module is open (`child-module`).
+Without `--whole-project` only the file that declares a type is read, so a field other files can write is `visible`
+and open. A Java superclass name is not resolved. TypeScript `private` is a compile-time promise, so writes through a
+cast are not seen. A Rust type with an out-of-line child module is open (`child-module`).
+
+### The whole project (`--whole-project`, Java)
+
+The caller states that `--files` lists every Java source that can write the fields. `--other` lists the files that are
+not read (Kotlin, XML and the like), `--published` the files of a public API, and `--classpath`, `--jdk` and the other
+Java settings resolve types as in `call-sites`.
+
+- Each access to a field name in any listed file is resolved to the declaring class. A method of another class that
+  writes it is listed with its `file`, `deferred`, and never as `construction`.
+- A receiver that does not resolve opens every field of that name (`unknown-receiver`), or marks it `shared` when the
+  access is not a write. A write in a place that is not lowered, such as a field initializer of another class or a
+  local class, opens the field (`unrecognised`).
+- A field stays `visible` when a file that was not read names it, or when it is public or protected in a published
+  file. A non-private field named in a string literal, or of a class named by a file that uses reflection, is
+  `reflective`. A private field is `reflective` when a file that uses reflection names its class, and only the accesses
+  of its own file can open it through a receiver that does not resolve.
+- The fields of a class that a framework or data binder can fill are `serialized`: parameters of annotated methods, of
+  annotated parameters and of types annotated `*Mapper` (with the return types of such methods), type tokens, mapper calls, and, in a project that names a binding
+  library, class literals that are passed on; with the classes their fields hold.
+
+Not seen: a library that writes a field by reflection from a name it builds at run time.
 
 ## Collection sizes (`engine/src/java/effects/size/`)
 

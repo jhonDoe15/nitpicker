@@ -15,7 +15,7 @@ const MAPPERS: [&str; 2] = ["com.google.gson.", "com.fasterxml.jackson."];
 
 const MENTIONS: [&str; 11] = ["valueOf", ".name()", "fromJson", "toJson", "toJsonTree", "readValue", "writeValue", "writeValueAsString", "writeValueAsBytes", "convertValue", "treeToValue"];
 
-fn add(kind: &Type, found: &mut HashSet<String>) {
+pub(crate) fn add(kind: &Type, found: &mut HashSet<String>) {
     match kind {
         Type::Class(name, arguments) => {
             found.insert(name.clone());
@@ -52,6 +52,13 @@ fn mapped(resolver: &Resolver, call: Node, found: &mut HashSet<String>) {
             }
             _ => {}
         });
+    }
+}
+
+pub(crate) fn mapper_call(resolver: &Resolver, call: Node, found: &mut HashSet<String>) {
+    let name = call.child_by_field_name("name").map(|name| resolver.file.text_of(name));
+    if name.is_some_and(|name| MAPPER_CALLS.contains(&name)) {
+        mapped(resolver, call, found);
     }
 }
 
@@ -94,7 +101,7 @@ fn in_file(file: &SourceFile, scope: &FileScope, index: &TypeIndex) -> Vec<Strin
 }
 
 /// The classes a source class holds in its fields, and its superclass, from the sources of the run.
-fn held(index: &TypeIndex, name: &str) -> HashSet<String> {
+pub(crate) fn held(index: &TypeIndex, name: &str) -> HashSet<String> {
     let mut found = HashSet::new();
     if let Some(info) = index.get(name).filter(|_| index.from_source(name)) {
         info.fields.iter().for_each(|field| add(&field.generic, &mut found));
