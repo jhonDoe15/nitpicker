@@ -3550,5 +3550,122 @@
   "`void` discards this promise, so nothing handles its rejection and Node.js exits on an unhandled rejection by default. Await it, or call an async function whose whole body is a `try` with a `catch` that logs and does not rethrow: `void sendReport(id);` with `async function sendReport(id) { try { await report(id); } catch (error) { logger.error({ error }, \"report failed\"); } }`. A detached-work runner the project already has can be named in nitpicker.config.json under `conventions` as `\"typescript.detachedWorkRunners\": [\"runDetached\"]`.",
   24,
   28
+ ],
+ [
+  "src/chunks/appended.ts",
+  "nitpicker/no-unknown-in-domain",
+  19,
+  39,
+  "domain/ code takes typed values, not unknown (also through a type alias). Write a readonly type for this value in domain/; adapters/ parses the input with a zod schema and passes the result in (the parsed value is assignable to a readonly type; do not import the schema type from adapters/). A caught error may be typed unknown as `cause` or `error`. An exception fits only when the value is genuinely opaque.",
+  19,
+  46
+ ],
+ [
+  "src/chunks/appended.ts",
+  "nitpicker/no-chunkwise-stream-text",
+  28,
+  5,
+  "`out` collects stream chunks as text one at a time, so a multibyte character split across two chunks is corrupted. Keep the chunks (`parts.push(chunk)`) and decode once at the end (`Buffer.concat(parts).toString(\"utf8\")`), or call `setEncoding(\"utf8\")` on the stream first.",
+  28,
+  17
+ ],
+ [
+  "src/chunks/appended.ts",
+  "nitpicker/no-chunkwise-stream-text",
+  34,
+  5,
+  "`maybe` collects stream chunks as text one at a time, so a multibyte character split across two chunks is corrupted. Keep the chunks (`parts.push(chunk)`) and decode once at the end (`Buffer.concat(parts).toString(\"utf8\")`), or call `setEncoding(\"utf8\")` on the stream first.",
+  34,
+  20
+ ],
+ [
+  "src/chunks/appended.ts",
+  "nitpicker/no-chunkwise-stream-text",
+  35,
+  5,
+  "`maybe` collects stream chunks as text one at a time, so a multibyte character split across two chunks is corrupted. Keep the chunks (`parts.push(chunk)`) and decode once at the end (`Buffer.concat(parts).toString(\"utf8\")`), or call `setEncoding(\"utf8\")` on the stream first.",
+  35,
+  27
+ ],
+ [
+  "src/chunks/appended.ts",
+  "nitpicker/no-chunkwise-stream-text",
+  36,
+  5,
+  "`loose` collects stream chunks as text one at a time, so a multibyte character split across two chunks is corrupted. Keep the chunks (`parts.push(chunk)`) and decode once at the end (`Buffer.concat(parts).toString(\"utf8\")`), or call `setEncoding(\"utf8\")` on the stream first.",
+  36,
+  31
+ ],
+ [
+  "src/chunks/appended.ts",
+  "nitpicker/no-chunkwise-stream-text",
+  37,
+  5,
+  "`out` collects stream chunks as text one at a time, so a multibyte character split across two chunks is corrupted. Keep the chunks (`parts.push(chunk)`) and decode once at the end (`Buffer.concat(parts).toString(\"utf8\")`), or call `setEncoding(\"utf8\")` on the stream first.",
+  37,
+  22
+ ],
+ [
+  "src/chunks/appended.ts",
+  "nitpicker/no-chunkwise-stream-text",
+  38,
+  5,
+  "`out` collects stream chunks as text one at a time, so a multibyte character split across two chunks is corrupted. Keep the chunks (`parts.push(chunk)`) and decode once at the end (`Buffer.concat(parts).toString(\"utf8\")`), or call `setEncoding(\"utf8\")` on the stream first.",
+  38,
+  33
+ ],
+ [
+  "src/chunks/appended.ts",
+  "nitpicker/no-chunkwise-stream-text",
+  39,
+  5,
+  "`state.out` collects stream chunks as text one at a time, so a multibyte character split across two chunks is corrupted. Keep the chunks (`parts.push(chunk)`) and decode once at the end (`Buffer.concat(parts).toString(\"utf8\")`), or call `setEncoding(\"utf8\")` on the stream first.",
+  39,
+  34
+ ],
+ [
+  "src/chunks/appended.ts",
+  "nitpicker/no-chunkwise-stream-text",
+  59,
+  37,
+  "`out` collects stream chunks as text one at a time, so a multibyte character split across two chunks is corrupted. Keep the chunks (`parts.push(chunk)`) and decode once at the end (`Buffer.concat(parts).toString(\"utf8\")`), or call `setEncoding(\"utf8\")` on the stream first.",
+  59,
+  49
+ ],
+ [
+  "src/chunks/appended.ts",
+  "nitpicker/no-chunkwise-stream-text",
+  61,
+  28,
+  "`out` collects stream chunks as text one at a time, so a multibyte character split across two chunks is corrupted. Keep the chunks (`parts.push(chunk)`) and decode once at the end (`Buffer.concat(parts).toString(\"utf8\")`), or call `setEncoding(\"utf8\")` on the stream first.",
+  61,
+  40
+ ],
+ [
+  "src/chunks/appended.ts",
+  "nitpicker/no-chunkwise-stream-text",
+  63,
+  31,
+  "`out` collects stream chunks as text one at a time, so a multibyte character split across two chunks is corrupted. Keep the chunks (`parts.push(chunk)`) and decode once at the end (`Buffer.concat(parts).toString(\"utf8\")`), or call `setEncoding(\"utf8\")` on the stream first.",
+  63,
+  43
+ ],
+ [
+  "src/chunks/streams.ts",
+  "nitpicker/no-chunkwise-stream-text",
+  29,
+  5,
+  "`out` collects stream chunks as text one at a time, so a multibyte character split across two chunks is corrupted. Keep the chunks (`parts.push(chunk)`) and decode once at the end (`Buffer.concat(parts).toString(\"utf8\")`), or call `setEncoding(\"utf8\")` on the stream first.",
+  29,
+  28
+ ],
+ [
+  "src/chunks/streams.ts",
+  "nitpicker/no-chunkwise-stream-text",
+  117,
+  5,
+  "`out` collects stream chunks as text one at a time, so a multibyte character split across two chunks is corrupted. Keep the chunks (`parts.push(chunk)`) and decode once at the end (`Buffer.concat(parts).toString(\"utf8\")`), or call `setEncoding(\"utf8\")` on the stream first.",
+  117,
+  22
  ]
 ]

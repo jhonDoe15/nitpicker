@@ -36,6 +36,19 @@
       "reason": "A lombok.config that cannot be read counts as one that renames the getters, so they are left out and not guessed."
     },
     {
+      "rule": "pmd/CatchOnlyLogsOrReturnsDefault",
+      "paths": [
+        "gradle/errorprone/report/sources/ImmutableReach.java",
+        "gradle/errorprone/report/sources/LombokConfig.java"
+      ],
+      "reason": "A jar that cannot be opened is javac's to report: it may hold the Immutable annotation, so that check stays on, and Lombok cannot run from it."
+    },
+    {
+      "rule": "pmd/PathFromParameter",
+      "paths": ["gradle/errorprone/report/jobs/SourceSet.java"],
+      "reason": "The folder is named after a slice of the compile, such as slice-2, and the build that starts this program chooses where it goes."
+    },
+    {
       "rule": "errorprone/DefaultPackage",
       "paths": [
         "gradle/CpdReport.java",
@@ -121,6 +134,11 @@
         "gradle/host/load/OpenJars.java"
       ],
       "reason": "These failures are expected answers: an unknown encoding or locale, a file that cannot be touched or removed while the host ends, a client that left, a missing main class, a jar that was only read, a jar location that the JDK's own loader handles, a package that another thread defined first, a class file that the JVM has to judge itself, and any failure of a tool, which is sent to the client."
+    },
+    {
+      "rule": "errorprone/InconsistentOverloads",
+      "paths": ["gradle/host/load/Exit.java"],
+      "reason": "These methods stand in for instance methods of Runtime in a tool's bytecode, where the receiver always comes before the arguments."
     },
     {
       "rule": "errorprone/BanClassLoader",

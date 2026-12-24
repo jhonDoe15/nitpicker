@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { fieldsOf } from '../../../../../shared/values/readers.mts';
+import { resolveLayout } from '../../layout.mts';
+import { tsconfigTransform } from '../../layout/test-support/layout-views.mts';
 import { useTemporaryProjects } from '../../test-support/temporary-projects.mts';
 import {
-  nearestAncestorAmbientFiles,
+  ancestorAmbientFiles,
   withAncestorSourceOptions,
   withRootFiles,
 } from './ancestor-options.mts';
@@ -105,7 +108,7 @@ describe('the ambient files a project takes from an ancestor tsconfig', () => {
       'shared/helper.ts': 'export const helper = 1;\n',
     });
 
-    expect(nearestAncestorAmbientFiles(`${root}/app`)).toEqual([
+    expect(ancestorAmbientFiles(`${root}/app`)).toEqual([
       '../shared/http.ts',
       '../shared/setup.ts',
       '../types/assets.d.ts',
@@ -113,5 +116,26 @@ describe('the ambient files a project takes from an ancestor tsconfig', () => {
       '../types/indented.d.ts',
       '../types/umd.d.ts',
     ]);
+  });
+
+  it.each([
+    [true, ['../types/assets.d.ts']],
+    [false, undefined],
+  ])('are listed in its own config when it asks for root files: %s', (projectRootFiles, files) => {
+    const root = projectWith({
+      ...repository,
+      'tsconfig.json': JSON.stringify({ include: ['app', 'types'] }),
+      'app/src/main.ts': 'export const main = 1;\n',
+      'types/assets.d.ts': 'declare const VERSION: string;\n',
+    });
+    const transform = tsconfigTransform('tsconfig.quality.json', resolveLayout(), {
+      projectRootFiles,
+    });
+
+    const config = fieldsOf(
+      JSON.parse(transform('{"include":[],"exclude":[]}', `${root}/app/config.json`)),
+    );
+
+    expect([config['extends'], config['files']]).toEqual(['../tsconfig.json', files]);
   });
 });

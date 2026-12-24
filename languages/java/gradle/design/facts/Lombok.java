@@ -1,13 +1,18 @@
 package nitpicker.designfacts.facts;
 
-import com.sun.source.tree.*;
+import com.sun.source.tree.AnnotationTree;
+import com.sun.source.tree.ModifiersTree;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.*;
-import java.util.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Set;
 import javax.lang.model.element.Modifier;
-import nitpicker.designfacts.model.*;
-import nitpicker.designfacts.syntax.*;
+import nitpicker.designfacts.model.FieldInfo;
+import nitpicker.designfacts.model.MethodInfo;
+import nitpicker.designfacts.model.TypeInfo;
+import nitpicker.designfacts.syntax.Names;
 
 public final class Lombok {
   private static final String GETTER = "Getter";

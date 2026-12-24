@@ -249,8 +249,11 @@ module also has still counts as the needed module's own. What each module found 
 for the session, for the modules that come later. A needed module whose request failed is analysed in the consumer's
 view, like a dependency no module compiled. So is one that never arrived, once the session is told to finish (or goes
 idle); modules that need each other are then answered too, after one of them stops waiting. Decoded classes are kept
-between requests and dropped, like class path entries, under memory pressure; when a file of an entry changes, the
-session reads every entry again. The answer file of a request is `<id>.answer.json` as above, so ids are unique
+between requests and dropped, like class path entries, under memory pressure. When a jar or a class folder on a class
+path changed, the session reads every entry again. A jar is checked at each request. A class folder is walked once
+(`effects/build/stamps.rs`), and again when a request names it as its `main` or when the folder's own size or time
+changed, so a folder that is no module's `main` and is rebuilt in place during the session is not noticed. The answer
+file of a request is `<id>.answer.json` as above, so ids are unique
 across both kinds of request in an inbox. Gradle sends a module's
 request as its `nitpickerEffects` task runs and names the modules of the build whose main classes or jars it compiles
 against; Maven sends all of them after its compile. Both take a missing or unreadable report as the sign to run the
@@ -295,7 +298,9 @@ The report's `findings` are the rows of rules that ask the whole build, each wit
 line, the symbol, and the values its message names. They are empty when any module is unknown. `structure/unread-setting`
 (`unread_settings/`, #5052) is the first: `shapes/` follows `@ConfigurationProperties` types to their fields and keys,
 `escapes/` finds the types whose objects are handed on whole, with the frames of the effects analysis over every class
-that handles one, and `names.rs` the keys that code or resources spell out. To add a rule, append its rows in
+that handles one, and `names.rs` the keys that code or resources spell out. `coupling/unused-method` (`unused_methods/`,
+#5004) lists the methods without a use: `framework.rs` holds what may call a method without naming it and `place.rs`
+finds its line; Node then drops the ones that other project files name. To add a rule, append its rows in
 `report.rs` and its message in `languages/java/builds/build-index/rows/`.
 
 One request per module, `<id>.index-module.json`:
@@ -1304,6 +1309,45 @@ compiler's own diagnostics (`configErrors`, `program`, `diagnostics`, `rootFiles
 tsconfig's `files`), and nitpicker turns them into findings as it does with a compiler of the check's own, which it
 opens when no answer comes.
 
+A package under a parent tsconfig is checked with that config's ambient files, and those can load thousands of files
+that change nothing in the package. With `--ambient <json>` (`files`, the ambient files; `folder`, the parent tsconfig's
+folder; `graph` and `narrowed`, where the engine may write a tsconfig, which the caller removes) the check leaves those
+out (`src/typescript/typed/ambient/`). The first call loads the graph of the ambient files and sorts it for the run:
+
+- Always kept: scripts, files with a `declare global` or an `export as namespace`, files that do not parse, sources
+  with a `using`, and files that augment a module which cannot be placed (not installed, built into Node.js, declared
+  by a script, or matched by `paths`).
+- Kept when needed: a file that augments an installed or linked package, once the package's program holds a file of that
+  package or of one whose exports it passes on (in any form of `export … from`, or an import that is exported again),
+  and a file with a `/// <reference lib>` the program lacks. A package that passes on a module which cannot be placed
+  makes the files that augment it always kept.
+- Left out: everything else. What the package imports itself is still loaded.
+
+Each call opens the package with the files that are always kept, those of the packages its manifest leads to (its
+dependencies, those among its `devDependencies` that are linked libraries, and all of theirs, and the other
+`devDependencies` alone), those that augment one of these, and all that these load. It adds the ones its program turns
+out to need, and repeats until none is missing. What a file loads is resolved nearly as the compiler does
+(`graph/order.rs`), so one round is mostly enough. A guess too many does no harm, since the whole config loads the same
+file.
+
+The order of a program's files decides how a union is written and which of several declarations counts. So the files
+that are left must come first and in the order of the graph. When they don't, each one that is loaded is named in
+the config, in the order in which the compiler finds them in the whole program.
+
+`--ambient` needs `--reported`. The config is opened as it is when that does not settle in six rounds and when the
+answer could differ:
+
+- the config lists other files than the ambient ones, or an ambient file lies in the package itself;
+- the first guess already holds nine tenths of the graph, so leaving out the rest saves too little;
+- the files cannot be brought into the order of the graph;
+- one of its `compilerOptions` other than `paths` names a path that starts with `.`, or its `extends` is not one path;
+- the compiler reads other options for the package than for the graph, as `${configDir}` in the parent does;
+- a type package in the package's own `node_modules/@types` replaces one the graph asks for;
+- an ambient file loads a source of the package that its own config leaves out;
+- the check finds an error in the declarations the package would emit: whether a type can be named depends on every
+  file that is loaded;
+- the narrowed config cannot be written, has a config error or has no root file, or a file it needs is gone.
+
 A `typescript-lint` call that runs alone starts one compiler, or up to `--typed-sessions <n>` of them
 (`src/typescript/rules/typed/sessions.rs`). A compiler answers one question at a time, so one of them leaves the other
 cores idle. Each loads the whole project, then takes the next 32 files of the list until none is left; the findings are
@@ -1641,7 +1685,7 @@ own position back afterwards: a finding on such a member is inside generated cod
 with a written field, and NullAway's findings on it stay at the member's own position (#2819). The member's start
 stays where it was and counts as generated (Error Prone reports a copied doc comment there), and trees inside a
 member marked `@SuppressWarnings("all")` do not count. Both runners share this code
-(`ErrorProneReport.recordGenerated`); a finding on a written Lombok annotation at a generated member's start (none in
+(`GeneratedCode.record`); a finding on a written Lombok annotation at a generated member's start (none in
 the corpus) still counts as generated. The kinds; the
 first three are in `tests/fixtures/errorprone-lombok` (`tests/errorprone_lombok.rs`), the others were seen only in
 the corpus below:

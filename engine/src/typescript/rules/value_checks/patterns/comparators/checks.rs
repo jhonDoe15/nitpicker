@@ -38,25 +38,25 @@ fn comparison_operand<'v>(node: Node<'v>, operators: &[&str]) -> Option<Node<'v>
     }
 }
 
-fn missing_operand(node: Node) -> Option<Node> {
+pub fn missing_operand(node: Node) -> Option<Node> {
     if node.is("UnaryExpression") && node.text("operator").as_deref() == Some("!") {
         return node.node("argument");
     }
     if node.is("BinaryExpression") { comparison_operand(node, &["==", "==="]) } else { None }
 }
 
-fn present_operand(node: Node) -> Option<Node> {
+pub fn present_operand(node: Node) -> Option<Node> {
     if !node.is("BinaryExpression") {
         return if node.is("UnaryExpression") { None } else { Some(node) };
     }
     comparison_operand(node, &["!=", "!=="])
 }
 
-fn or_arms(node: Node) -> Vec<Node> {
+pub fn or_arms(node: Node) -> Vec<Node> {
     logical_arms(node, "||")
 }
 
-fn and_arms(node: Node) -> Vec<Node> {
+pub fn and_arms(node: Node) -> Vec<Node> {
     logical_arms(node, "&&")
 }
 
