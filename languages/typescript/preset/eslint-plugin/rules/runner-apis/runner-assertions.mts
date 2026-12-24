@@ -43,7 +43,7 @@ function alternativesOf({ pattern, flags }: TSESTree.RegExpLiteral['regex']): st
   const alternatives = [current];
   let depth = 0;
   let classDepth = 0;
-  for (const token of pattern.match(PATTERN_TOKEN) ?? []) {
+  for (const token of Array.from(pattern.matchAll(PATTERN_TOKEN), ([text]) => text)) {
     if (token === '|' && depth === 0 && classDepth === 0) {
       current = [];
       alternatives.push(current);
@@ -177,8 +177,9 @@ function chaiVerdict(
     return undefined;
   }
   const links = chain.map((link) => memberName(link));
-  const subject = root?.type === AST_NODE_TYPES.CallExpression ? root.arguments[0] : undefined;
-  return links.includes('not') ? undefined : chaiMethodVerdict(node, links, isArray(subject));
+  return links.includes('not')
+    ? undefined
+    : chaiMethodVerdict(node, links, isArray(root.arguments[0]));
 }
 
 export function runnerAssertionVerdict(

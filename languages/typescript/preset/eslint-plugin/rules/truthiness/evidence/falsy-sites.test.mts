@@ -1,6 +1,8 @@
-import { afterAll } from 'vitest';
+import { afterAll, expect, it } from 'vitest';
 import { typedCases, type CaseError } from '../../../test-support/typed-cases.mts';
 import { rule } from '../no-presence-truthiness.mts';
+import { ts } from '../../typed/typescript-views.mts';
+import { isSetToFalsy } from './falsy-sites.mts';
 
 const { tester, cleanup, typed } = typedCases('nitpicker-falsy-sites-');
 afterAll(cleanup);
@@ -18,6 +20,7 @@ tester.run('no-presence-truthiness falsy write sites', rule, {
   valid: [
     'export function g(key: string) { return { [key]: "" }; } type O = { n?: string }; export function f(o: O) { return o.n ? o.n.trim() : "?"; }',
     `${used} export const r = f("a");`,
+    'export function f(count: number | undefined) { return count ? count : 1; } f(5);',
     `${used} export const r = missing("");`,
     'type O = { n?: string }; export const s: O = { n: "a" }; export function f(o: O) { return o.n ? o.n.trim() : "?"; }',
     'export const s = { n: "" }; type O = { n?: string }; export function f(o: O) { return o.n ? o.n.trim() : "?"; }',
@@ -54,4 +57,9 @@ tester.run('no-presence-truthiness falsy write sites', rule, {
     ),
     typed(`${used} export const r = f(\`\`);`, [assigned('presence', { value: 'title' })]),
   ],
+});
+
+it('finds no falsy value for a symbol that is not known', () => {
+  const program = ts.createProgram([], {});
+  expect(isSetToFalsy(program, undefined)).toBe(false);
 });

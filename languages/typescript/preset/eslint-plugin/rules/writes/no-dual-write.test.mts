@@ -47,6 +47,19 @@ const STORE = [
 ].join('\n');
 
 const { tester, typed } = typedIoProject('dual-write', STORE);
+const quiet = typedIoProject(
+  'dual-write-without-broker',
+  "import { Pool } from 'pg';\nexport const pool = new Pool();",
+);
+
+quiet.tester.run('no-dual-write in a project that imports no message broker', rule, {
+  valid: [
+    quiet.typed(
+      "import { pool } from './store';\nexport async function run(producer: any) { await pool.query('insert into a values (1)'); await producer.send({ topic: 'a', messages: [] }); }",
+    ),
+  ],
+  invalid: [],
+});
 const HEADER = [
   "import { Sequelize } from 'sequelize';",
   "import { prisma, producer, saveOrder, publish, saveAndPublish } from './store';",
@@ -332,4 +345,13 @@ jobs.tester.run('no-dual-write with jobs of a queue', rule, {
       ...reported(messageId, write),
     })),
   ],
+});
+
+typescriptRuleTester().run('no-dual-write: relay loops over other sources', rule, {
+  valid: cases([
+    `${kafka}import { sql } from 'kysely'; export async function run() { const rows = await orderRepository.find(); for (const row of rows) { await send(row); await sql\`update o set sent = \${row.id}\`.execute(db); } }`,
+  ]),
+  invalid: [
+    `${kafka}export async function run() { let rows; for (const row of rows) { await send(row); await orderRepository.save(row); } }`,
+  ].map((code) => ({ code, errors: [{ messageId: 'dualWrite' }] })),
 });

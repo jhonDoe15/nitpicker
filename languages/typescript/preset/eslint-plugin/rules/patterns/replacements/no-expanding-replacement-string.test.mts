@@ -145,3 +145,12 @@ tester.run('no-expanding-replacement-string with an authored replacement', rule,
     ),
   ],
 });
+
+tester.run('no-expanding-replacement-string: arithmetic', rule, {
+  valid: [
+    typed(
+      "export function fill(text: string, a: any, b: any) { return text.replace('{n}', a - b); }",
+    ),
+  ],
+  invalid: [],
+});

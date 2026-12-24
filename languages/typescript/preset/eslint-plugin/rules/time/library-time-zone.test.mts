@@ -191,3 +191,8 @@ typescriptRuleTester({ project: './tsconfig.json', tsconfigRootDir: root }).run(
     ],
   },
 );
+
+tester.run('no-local-time-zone on the functional build of date-fns', rule, {
+  valid: ["import fp from 'date-fns/fp'; export const day = (date: Date) => fp(date);"],
+  invalid: [],
+});

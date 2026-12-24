@@ -118,3 +118,8 @@ globals.run('no-costly-collection-form with declared globals', rule, {
   ],
   invalid: [],
 });
+
+tester.run('no-costly-collection-form: a method picked at run time', rule, {
+  valid: ['const ids = []; for (const row of rows) { if (!ids[check](row)) ids.push(row); }'],
+  invalid: [],
+});

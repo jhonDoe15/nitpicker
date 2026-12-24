@@ -20,7 +20,7 @@ function isDelimiter(node: TSESTree.Node): boolean {
 function templateParts(node: TSESTree.TemplateLiteral): readonly TSESTree.Node[] | undefined {
   const separated = node.quasis.some(
     (quasi, index) =>
-      index > 0 && index < node.quasis.length - 1 && isDelimiterText(quasi.value.cooked ?? ''),
+      index > 0 && index < node.quasis.length - 1 && isDelimiterText(String(quasi.value.cooked)),
   );
   return separated && node.expressions.length >= MIN_PARTS ? node.expressions : undefined;
 }

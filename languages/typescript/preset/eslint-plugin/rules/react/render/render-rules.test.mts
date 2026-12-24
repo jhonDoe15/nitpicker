@@ -424,3 +424,20 @@ tester.run('react-no-direct-dom with a local document', reactNoDirectDom, {
   valid: [valid('const document = makeDocument(); document.getElementById("a");')],
   invalid: [],
 });
+
+tester.run('react-no-direct-dom: names bound to other values', reactNoDirectDom, {
+  valid: [valid(inPanel('const document = [items]; document.querySelector("a");'))],
+  invalid: [],
+});
+
+tester.run('react-no-effect-event-handling: props copied by a call', reactNoEffectEventHandling, {
+  valid: [
+    valid(
+      'export function Panel(props) { const { open } = read(props); useEffect(() => { if (open) { toast("x"); } }, [open]); return <div />; }',
+    ),
+    valid(
+      'export default class { render({ open }) { useEffect(() => { if (open) { toast("x"); } }, [open]); } }',
+    ),
+  ],
+  invalid: [],
+});

@@ -404,3 +404,13 @@ it('refuses to write a fixture file outside the project', () => {
     new RangeError('../outside.ts is outside the project'),
   );
 });
+
+tester.run('no-unindexed-foreign-key: a relation named with several words', rule, {
+  valid: [
+    at(
+      postgres,
+      `${MIKRO}@Entity() class Book { @ManyToOne(() => Author) mainAuthor!: Author; @Property({ fieldName: 'main_author_id', index: true }) writer!: number; }`,
+    ),
+  ],
+  invalid: [],
+});

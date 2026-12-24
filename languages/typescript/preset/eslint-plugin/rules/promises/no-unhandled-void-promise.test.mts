@@ -266,6 +266,12 @@ tester.run('no-unhandled-void-promise', rule, {
 tester.run('no-unhandled-void-promise function shapes', rule, {
   valid: [
     typed(
+      'const send = (async <T,>(id: T) => { try { await report(String(id)); } catch (error) { logger.error(error); } })<string>;\nvoid send("a");\nexport {};',
+    ),
+    typed(
+      'void ((async <T,>(id: T) => { try { await report(String(id)); } catch (error) { logger.error(error); } })<string>)("a");\nexport {};',
+    ),
+    typed(
       `${catching('const later = () => { return report(id); }; await later();')}\nvoid send('a');\nexport {};`,
     ),
   ],

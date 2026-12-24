@@ -121,3 +121,13 @@ tester.run('no-blank-number-coercion blank tests and bounds', rule, {
     ),
   ],
 });
+
+tester.run('no-blank-number-coercion: a list pattern without a value', rule, {
+  valid: [],
+  invalid: [
+    typed(
+      'export function f(rows: string[][]) { for (const [text] of rows) { const n = Number(text); if (Number.isNaN(n)) { throw new Error("bad"); } } }',
+      found('text'),
+    ),
+  ],
+});

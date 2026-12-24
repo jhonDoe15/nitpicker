@@ -1,5 +1,5 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { noDroppedLogArgumentsRule } from './no-dropped-log-arguments.mts';
+import { noDroppedLogArgumentsRule, rule } from './no-dropped-log-arguments.mts';
 
 const tester = typescriptRuleTester();
 const filename = '/repo/src/service.ts';
@@ -256,5 +256,20 @@ tester.run('no-dropped-log-arguments through picked factories', withWinston, {
 
 tester.run('no-dropped-log-arguments for a pino call without arguments', withPino, {
   valid: [{ filename, code: `${PINO}log.info();` }],
+  invalid: [],
+});
+
+tester.run('no-dropped-log-arguments: loggers of other packages', withPino, {
+  valid: [
+    {
+      code: "import { createLogger } from 'vite'; const log = createLogger(); log.info('loaded', name);",
+      filename,
+    },
+  ],
+  invalid: [],
+});
+
+tester.run('no-dropped-log-arguments with the libraries of the run', rule, {
+  valid: ["console.log('loaded config', config);"],
   invalid: [],
 });

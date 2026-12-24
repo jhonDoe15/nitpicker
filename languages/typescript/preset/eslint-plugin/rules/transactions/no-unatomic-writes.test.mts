@@ -229,6 +229,10 @@ typescriptRuleTester().run('no-unatomic-writes branches', rule, {
   ],
   invalid: [
     invalid(service(`try { ${WRITES} } finally { this.done(); }`), 'separate'),
+    invalid(
+      service('if (await this.orderRepository.save(o)) { await this.itemRepository.save(o); }'),
+      'separate',
+    ),
     invalid(service(`await db.query\`select 1\`; ${WRITES}`), 'separate'),
     invalid(
       service(

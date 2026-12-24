@@ -11,7 +11,7 @@ import {
 function hasModifier(node: TypeScript.Node, modifier: TypeScript.SyntaxKind): boolean {
   return (
     ts.canHaveModifiers(node) &&
-    (ts.getModifiers(node)?.some(({ kind }) => kind === modifier) ?? false)
+    ts.getModifiers(node)?.some(({ kind }) => kind === modifier) === true
   );
 }
 
