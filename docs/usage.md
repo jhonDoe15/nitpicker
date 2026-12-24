@@ -2231,6 +2231,10 @@ remove it. The same rules run on every preset whose column in the
   showing, and saving, the first record.
 - `lossy-json-type` (TypeScript): a value read with `.json()` or `JSON.parse` whose declared type has a `Date`,
   `Map` or `Set` in it, which JSON cannot hold, so the first method called on it throws.
+- `failed-read-as-empty` (TypeScript and JavaScript): a read whose failure becomes `[]`, `null` or another empty
+  value, where later code takes that for "nothing found": it skips a removal and claims success, makes a second row,
+  or replaces what is stored. Throwing on, an answer that says it failed, stopping the work and a typed result are
+  all fine; a log line alone is not.
 - `skipped-request-validation` (TypeScript): class-validator rules on a NestJS request class that never
   run, because a nested field lacks `@ValidateNested` or `@Type`, a handler takes a list of the class, or the
   application registers no pipe. JavaScript has no written types to start from.

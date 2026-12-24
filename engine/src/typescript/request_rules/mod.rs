@@ -3,7 +3,7 @@
 //! a parameter, and does nothing where the application never registers it.
 mod check;
 mod decorators;
-mod facts;
+pub mod facts;
 mod lookup;
 mod signs;
 

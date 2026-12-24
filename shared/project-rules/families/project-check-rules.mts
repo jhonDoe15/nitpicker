@@ -6,6 +6,7 @@ export const PROJECT_CHECK_RULE_IDS = {
   serverActionWithoutAuth: 'server-action-without-auth',
   stalePropCopy: 'stale-prop-copy',
   lossyJsonType: 'lossy-json-type',
+  failedReadAsEmpty: 'failed-read-as-empty',
   skippedRequestValidation: 'skipped-request-validation',
 };
 
@@ -54,6 +55,12 @@ export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>):
       ...IN_TYPESCRIPT,
       limit:
         'report-only: a value read with `.json()` or `JSON.parse` is given a type in which a member is a `Date`, `Map` or `Set`, which JSON cannot hold; members the same function converts, a reviver, functions that say they revive, and libraries that bring the values back are left alone',
+    },
+    {
+      id: ids.failedReadAsEmpty,
+      ...IN_SCRIPTS,
+      limit:
+        'report-only: a read whose failure becomes an empty value (`[]`, `{}`, `null`, `undefined`, `false`), and code that acts on "nothing found" there or in a caller of the helper that hands it on: a removal that is skipped before a success is claimed, a second thing that is made, or a stored value that is replaced; a value that is only shown, a failure that is thrown on, answered as a failure or told apart by a typed result, caches, files, browser storage, clean-ups that run again and stores that refuse a second one are left alone, and a log line alone does not excuse it',
     },
     {
       id: ids.skippedRequestValidation,

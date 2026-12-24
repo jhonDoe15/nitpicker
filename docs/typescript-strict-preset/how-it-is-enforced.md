@@ -110,7 +110,8 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   `parallel-modules`, `repeated-key-table`, `repeated-format`, `restated-list`, `restated-schema`,
   `repeated-hook-logic`, `unread-setting`, `second-library`, `library-copy`, `helper-copy`,
   `redefined-library-component`, `new-icon-asset`), `list-item-fetch`, `undefined-client-env`,
-  `server-action-without-auth`, `stale-prop-copy`, `lossy-json-type`, `skipped-request-validation`, the unused-API rules and `component-story-missing`, which come from
+  `server-action-without-auth`, `stale-prop-copy`, `lossy-json-type`, `failed-read-as-empty`,
+  `skipped-request-validation`, the unused-API rules and `component-story-missing`, which come from
   the `coupling` and `structure` checks, not from ESLint; the JavaScript preset runs them too, except
   `restated-schema`, `lossy-json-type` and `skipped-request-validation`, which need written types. The structure, CRAP
   and coverage rules take an optional `function` (required for `changed-branch-coverage`) that limits the entry to one
@@ -135,8 +136,8 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   `duplicate-branch`, `result-slip`, `exported-name-collision`, `parallel-modules`, `repeated-key-table`,
   `repeated-format`, `restated-list`, `restated-schema`, `repeated-hook-logic`, `unread-setting`, `second-library`,
   `library-copy`, `helper-copy`, `redefined-library-component`, `new-icon-asset`), `list-item-fetch`,
-  `undefined-client-env`, `server-action-without-auth`, `stale-prop-copy`, `lossy-json-type` and
-  `skipped-request-validation` come from the `coupling` and `structure` checks, not from ESLint, and take exceptions the same way; the JavaScript preset runs
+  `undefined-client-env`, `server-action-without-auth`, `stale-prop-copy`, `lossy-json-type`,
+  `failed-read-as-empty` and `skipped-request-validation` come from the `coupling` and `structure` checks, not from ESLint, and take exceptions the same way; the JavaScript preset runs
   them too, except `restated-schema`, `lossy-json-type` and `skipped-request-validation`.
 - `layout.sharedRoots` and `layout.featureRoots` (folder globs, default `<sourceRoot>/main/shared` and
   `<sourceRoot>/main/features`) change which folders `shared-used-by-one-feature` and

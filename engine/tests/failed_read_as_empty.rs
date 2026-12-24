@@ -27,9 +27,13 @@ cases!(code_that_does_not_show_enough_is_silent, "silent/unclear");
 cases!(what_belongs_to_another_rule_or_to_no_rule_is_silent, "silent/elsewhere");
 
 cases!(right_and_wrong_routes_of_one_server_are_told_apart, "mixed/account_server");
+cases!(only_what_is_really_made_twice_is_reported, "real_code/made_again");
+cases!(stored_settings_and_lists_that_are_lost_are_reported, "real_code/lost");
+cases!(every_good_way_to_handle_the_failure_is_silent, "real_code/ways_out");
 cases!(right_and_wrong_callers_of_one_repository_are_told_apart, "mixed/workspace_module");
 
-const ADVICE: &str = "Let the failure through, or log it and return a result that tells \"none\" from \"could not load\".";
+const ADVICE: &str = "Let the failure through, stop with an answer that says it failed, or return a result that \
+                      tells \"none\" from \"could not load\".";
 
 #[test]
 fn the_message_for_skipped_work_names_the_read_the_skipped_call_and_the_line_that_relies_on_it() {

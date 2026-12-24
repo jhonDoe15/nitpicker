@@ -182,7 +182,7 @@ nitpicker-engine undefined-client-env --out <file> --project <folder> --files <l
 nitpicker-engine stale-prop-copy --out <file> --project <folder> --files <list>"),
     internal("lossy-json-type", "types with a Date, Map or Set on a value read from JSON", "\
 nitpicker-engine lossy-json-type --out <file> --project <folder> --files <list>"),
-    internal("failed-read-as-empty", "reads whose failure looks like nothing found, and a change relies on it (not built yet)", "\
+    internal("failed-read-as-empty", "reads whose failure looks like nothing found, and a change relies on it", "\
 nitpicker-engine failed-read-as-empty --out <file> --project <folder> --files <list>"),
     internal("skipped-request-validation", "validation rules on request classes that never run", "\
 nitpicker-engine skipped-request-validation --out <file> --project <folder> --files <list>"),

@@ -551,6 +551,39 @@ It does not read generic types, classes, mapped types, namespaces and the types 
 inside a function, nor values that reach their type through a library's type argument, such as `useSWR<Event>`. A
 function that converts what another one returns does not silence the other one: its declared type is still wrong.
 
+## Failed reads that look like nothing found (`engine/src/typescript/failures/`)
+
+`nitpicker-engine failed-read-as-empty --out <file> --project <folder> --files <list>` starts at each read whose failure
+becomes an empty value: `.catch(() => [])`, the second argument of `.then`, or a `catch` clause that returns, sets or
+leaves an empty value and does nothing else except log. For each one it goes through the function as it runs when that
+read has failed (`reads/follow/`): it keeps what each name is worth, takes the branch that the empty value decides,
+follows both ways where nothing decides, and stops where a member of `null` is read, because the failure shows there
+after all. What it meets on the way is an event: a change that ran, a change of each item that did not run, a claim of
+success, a second read, or the empty value going to the caller. `reads/harms/` judges the events:
+
+- a change of each item is skipped, and later code claims success after a removal, removes something else, marks
+  something as done, or makes the thing that was to be replaced;
+- something is made only because nothing was found, and the names say that it is what was looked for;
+- a stored value is replaced with one that was built on the empty value, or with a new random one.
+
+A function that hands the empty value on is a helper. The next round reads the files that name it and does the same at
+its calls, through imports, methods, `new X()` and typed fields (`reads/links/`), for up to two helpers in a row. There
+is one finding for each empty value, for the first use that goes wrong, with the function itself before its callers.
+
+`calls/` tells from the names what a call does and to which thing, and `signs/` knows log lines, empty values, claims
+of success and marks for done.
+
+It stays silent for:
+
+- a failure that is thrown on, answered as a failure, or told apart by a flag, a typed result or a `Map` that is asked
+  whether it is null;
+- caches, files, browser storage, bodies of requests, and what is `expired`, `stale` or left over from before;
+- a second one that the store refuses: made under the `id` or `path` it was looked up by, a revision (`_rev`), a caught
+  duplicate, `onConflict`, or a thing that exists once by its name, such as a bucket or a table;
+- a message that is sent again where the failure is logged.
+
+It does not follow helpers of installed packages, functions that are given as values, and `if (!response.ok)`.
+
 ## Request rules that never run (`engine/src/typescript/request_rules/`)
 
 `nitpicker-engine skipped-request-validation --out <file> --project <folder> --files <list>` starts at the handlers of

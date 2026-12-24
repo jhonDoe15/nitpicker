@@ -4,7 +4,7 @@ pub mod client_env;
 pub mod server_actions;
 pub mod context;
 mod depth;
-pub mod failed_reads;
+pub mod failures;
 pub mod import_scan;
 pub mod imports;
 pub mod js_regex;
