@@ -64,33 +64,6 @@ impl Graph {
     }
 }
 
-pub fn callers_of_marked(files: &BTreeMap<String, Facts>) -> HashMap<String, Site> {
-    let mut reached: HashMap<String, Site> = HashMap::new();
-    for facts in files.values() {
-        for (function, site) in &facts.marked {
-            reached.entry(function.clone()).or_insert_with(|| site.clone());
-        }
-    }
-    let mut callers: HashMap<&str, Vec<&str>> = HashMap::new();
-    for facts in files.values() {
-        for (caller, called) in &facts.calls {
-            callers.entry(called).or_default().push(caller);
-        }
-    }
-    let mut waiting: Vec<String> = reached.keys().cloned().collect();
-    waiting.sort();
-    while let Some(function) = waiting.pop() {
-        let site = reached[&function].clone();
-        for caller in callers.get(function.as_str()).into_iter().flatten() {
-            if !reached.contains_key(*caller) {
-                reached.insert((*caller).to_string(), site.clone());
-                waiting.push((*caller).to_string());
-            }
-        }
-    }
-    reached
-}
-
 pub fn called_from_loops(files: &BTreeMap<String, Facts>) -> HashMap<String, (String, Site)> {
     let mut calls: HashMap<&str, Vec<&str>> = HashMap::new();
     for facts in files.values() {

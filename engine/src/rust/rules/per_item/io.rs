@@ -1,31 +1,73 @@
 use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
-use crate::rust::rules::per_item::graph::{Facts, Graph, Holders, Site, called, callers_of_marked};
-use crate::rust::rules::per_item::queries::{Kind, kind};
-use crate::rust::rules::per_item::shape::deferred::{deferred, Memo, skipped_file};
+use crate::rust::rules::per_item::batch::Statement;
+use crate::rust::rules::per_item::batch::around::branch::one_of_several_actions;
+use crate::rust::rules::per_item::batch::around::order::{
+    feeds_the_next_pass, read_table, takes_locks, written_tables,
+};
+use crate::rust::rules::per_item::batch::around::place::{embedded, other_work, passed_on};
+use crate::rust::rules::per_item::batch::around::worth_it;
+use crate::rust::rules::per_item::batch::helper::{Helper, batchable, helper, varying_arguments};
+use crate::rust::rules::per_item::graph::{Facts, Holders, Site, called};
+use crate::rust::rules::per_item::queries::{Library, library};
+use crate::rust::rules::per_item::shape::deferred::{Memo, deferred, skipped_file};
 use crate::rust::rules::per_item::shape::exits::runs_once;
 use crate::rust::rules::per_item::shape::recorded::{own_transaction, records_a_send};
 use crate::rust::rules::per_item::shape::{chain, loop_bound, per_item};
-use crate::rust::rules::support::{View, in_test, arguments, callee, outer_function};
+use crate::rust::rules::support::{View, arguments, callee, in_test, outer_function};
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::sync::Mutex;
 
 pub const ID: &str = "no-io-in-loop";
-const CONCURRENT: &[&str] = &["buffer_unordered", "buffered", "join_all", "for_each_concurrent"];
-const COLLECTORS: &[&str] = &["FuturesUnordered", "FuturesOrdered", "JoinSet"];
 const TARGETS: &[&str] = &["pool", "conn", "db", "shard", "tenant"];
-const QUERY: &str = "one round trip per item: read or write all items with one statement (`= any($1)`, `IN (..)`, \
-                     a multi-row insert) and work in memory.";
-const REQUEST: &str = "one request per item: use a batch endpoint, or send them with bounded concurrency \
-                       (`buffer_unordered(n)`).";
-const ANY: &str = "one query or request per item: fetch or write them together before or after the loop.";
+
+struct Repeated {
+    target: String,
+    site: Site,
+    varying: Vec<usize>,
+    passed_on: bool,
+    ordered: bool,
+    beside: Vec<Option<String>>,
+    writes: Vec<String>,
+}
+
+struct Direct {
+    site: Site,
+    message: String,
+    beside: Vec<Option<String>>,
+    reads: Option<String>,
+}
+
+impl Repeated {
+    fn runs_per_item(&self, helper: &Helper) -> bool {
+        let kept = self.passed_on || helper.statement == Statement::Lookup;
+        let rereads = helper.reads.as_ref().is_some_and(|table| self.writes.contains(table));
+        kept && !rereads && !self.ordered && helper.keys.iter().any(|key| self.varying.contains(key))
+    }
+
+    fn message(&self, helper: &Helper) -> String {
+        let (name, inner) = (&self.site.text, &helper.site.text);
+        format!("`{name}` is called on every pass of the loop and runs `{inner}`, {}", helper.statement.advice())
+    }
+}
 
 #[derive(Default)]
-pub struct IoInLoop(Graph);
-
-fn sent_together(view: &View, call: u32) -> bool {
-    let Some(function) = outer_function(view, call) else { return false };
-    let text = view.text(function);
-    CONCURRENT.iter().chain(COLLECTORS).any(|name| text.contains(name))
+struct Found {
+    declared: Vec<String>,
+    helpers: Vec<(String, Helper)>,
+    querying: Vec<(String, Vec<String>)>,
+    direct: Vec<Direct>,
+    repeated: Vec<Repeated>,
 }
+
+#[derive(Default)]
+struct Names {
+    holders: Holders,
+    memo: Memo,
+}
+
+#[derive(Default)]
+pub struct IoInLoop(Mutex<BTreeMap<String, Found>>);
 
 fn per_target(view: &View, around: u32, call: u32) -> bool {
     arguments(view, call).iter().any(|argument| {
@@ -36,12 +78,57 @@ fn per_target(view: &View, around: u32, call: u32) -> bool {
     })
 }
 
-fn looped(view: &View, call: u32, found: Option<Kind>) -> Option<u32> {
+fn looped(view: &View, call: u32, direct: bool) -> Option<u32> {
     let around = per_item(view, call)?;
-    let together = found == Some(Kind::Request) && sent_together(view, call);
-    let apart = found == Some(Kind::Query) && per_target(view, around, call);
-    let recorded = found != Some(Kind::Request) && records_a_send(view, around, call, found.is_some());
-    (!together && !apart && !recorded && !runs_once(view, around, call)).then_some(around)
+    let left =
+        per_target(view, around, call) || records_a_send(view, around, call, direct) || runs_once(view, around, call);
+    (!left).then_some(around)
+}
+
+fn named_helper(view: &View, call: u32, library: Library, names: &mut Names) -> Option<(String, Helper)> {
+    if deferred(view, call) || names.memo.covers(view, call) || own_transaction(view, call) {
+        return None;
+    }
+    Some((names.holders.of(view, call)?, helper(view, call, library)?))
+}
+
+fn only_queries(view: &View, call: u32, names: &mut Names) -> Option<(String, Vec<String>)> {
+    let function = outer_function(view, call)?;
+    if takes_locks(view, function) || !other_work(view, function, call).is_empty() {
+        return None;
+    }
+    Some((names.holders.of(view, call)?, written_tables(view, function)))
+}
+
+fn direct(view: &View, call: u32, library: Library) -> Option<Direct> {
+    let around = looped(view, call, true)?;
+    let statement = batchable(view, around, call, library)?;
+    let last = callee(view, call).unwrap_or_default();
+    let message = format!("`{last}` runs on every pass of the loop, {}", statement.advice());
+    Some(Direct {
+        site: Site::of(view, call),
+        message,
+        beside: other_work(view, around, call),
+        reads: read_table(view, call),
+    })
+}
+
+fn repeated(view: &View, call: u32) -> Option<Repeated> {
+    let around = looped(view, call, false).filter(|around| worth_it(view, *around, call))?;
+    let given = arguments(view, call).into_iter().flat_map(|argument| view.below(argument));
+    let given: Vec<u32> = given.filter(|inner| view.kind(*inner) == "identifier").collect();
+    if feeds_the_next_pass(view, around, &given) {
+        return None;
+    }
+    Some(Repeated {
+        target: called(view, call)?,
+        site: Site::of(view, call),
+        varying: varying_arguments(view, around, call),
+        passed_on: passed_on(view, call),
+        ordered: one_of_several_actions(view, around, call, None),
+        beside: other_work(view, around, call),
+        writes: written_tables(view, around),
+    })
 }
 
 impl crate::engine::FileRule for IoInLoop {
@@ -49,53 +136,57 @@ impl crate::engine::FileRule for IoInLoop {
         ID
     }
 
-    fn check(&self, file: &SourceFile, out: &mut Vec<Finding>) {
+    fn check(&self, file: &SourceFile, _out: &mut Vec<Finding>) {
         let view = View::of(file);
-        let mut facts = Facts::default();
-        if skipped_file(file) {
+        if skipped_file(file) || embedded(&view) {
             return;
         }
+        let mut facts = Facts::default();
         facts.declare(&view);
-        let (mut holders, mut memo) = (Holders::default(), Memo::default());
-        for call in view.all().filter(|node| view.kind(*node) == "call_expression") {
-            if in_test(&view, call) {
+        let mut found = Found { declared: facts.declared, ..Found::default() };
+        let mut names = Names::default();
+        let calls = view.all().filter(|node| view.kind(*node) == "call_expression");
+        for call in calls.filter(|call| !in_test(&view, *call)) {
+            let Some(library) = library(&view, call) else {
+                found.repeated.extend(repeated(&view, call));
                 continue;
-            }
-            let kept = !deferred(&view, call) && !memo.covers(&view, call);
-            if let Some(found) = kind(&view, call) {
-                if let Some(function) = holders.of(&view, call).filter(|_| kept && !own_transaction(&view, call)) {
-                    facts.marked.push((function, Site::of(&view, call)));
-                }
-                if looped(&view, call, Some(found)).is_some() {
-                    let advice = if found == Kind::Query { QUERY } else { REQUEST };
-                    let site = Site::of(&view, call);
-                    let last = callee(&view, call).unwrap_or_default();
-                    out.push(finding(&file.path, &site, format!("`{last}` runs on every pass of the loop, {advice}")));
-                }
-                continue;
-            }
-            let Some(target) = called(&view, call) else { continue };
-            if let Some(function) = holders.of(&view, call).filter(|_| kept) {
-                facts.calls.push((function, target.clone()));
-            }
-            if looped(&view, call, None).is_some() {
-                facts.in_loops.push((target, Site::of(&view, call)));
-            }
+            };
+            found.querying.extend(only_queries(&view, call, &mut names));
+            found.helpers.extend(named_helper(&view, call, library, &mut names));
+            found.direct.extend(direct(&view, call, library));
         }
-        self.0.add(&file.path, facts);
+        if let Ok(mut files) = self.0.lock() {
+            files.insert(file.path.clone(), found);
+        }
     }
 
     fn finish(&self, _project: &crate::engine::Project, out: &mut Vec<Finding>) {
-        let files = self.0.take();
-        let querying = callers_of_marked(&files);
-        for (file, facts) in &files {
-            for (target, site) in &facts.in_loops {
-                if let Some(inner) = querying.get(target) {
-                    let message = format!(
-                        "`{}` is called on every pass of the loop and runs `{}`, {ANY}",
-                        site.text, inner.text
-                    );
-                    out.push(finding(file, site, message));
+        let files = self.0.lock().map(|mut files| std::mem::take(&mut *files)).unwrap_or_default();
+        let (mut seen, mut twice) = (HashSet::new(), HashSet::new());
+        for name in files.values().flat_map(|found| &found.declared) {
+            if !seen.insert(name) {
+                twice.insert(name);
+            }
+        }
+        let helpers: HashMap<&String, &Helper> =
+            files.values().flat_map(|found| &found.helpers).map(|(name, helper)| (name, helper)).collect();
+        let querying: HashMap<&String, &Vec<String>> =
+            files.values().flat_map(|found| &found.querying).map(|(name, writes)| (name, writes)).collect();
+        let alone = |beside: &[Option<String>], reads: &Option<String>| {
+            beside.iter().all(|other| {
+                let known = other.as_ref().filter(|name| !twice.contains(name));
+                let writes = known.and_then(|name| querying.get(name));
+                writes.is_some_and(|writes| !reads.as_ref().is_some_and(|table| writes.contains(table)))
+            })
+        };
+        for (file, found) in &files {
+            for query in found.direct.iter().filter(|query| alone(&query.beside, &query.reads)) {
+                out.push(finding(file, &query.site, query.message.clone()));
+            }
+            for call in found.repeated.iter().filter(|call| !twice.contains(&call.target)) {
+                let helper = helpers.get(&call.target).filter(|helper| call.runs_per_item(helper));
+                if let Some(helper) = helper.filter(|helper| alone(&call.beside, &helper.reads)) {
+                    out.push(finding(file, &call.site, call.message(helper)));
                 }
             }
         }
