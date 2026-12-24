@@ -16,6 +16,7 @@ import { lintFingerprint } from '../lint-baseline.mts';
 import type { EngineLintHooks } from '../engine/engine-lint.mts';
 import { runJavacLint } from '../javac-lint-runner.mts';
 import { type LintCompiler, type LintPlan } from '../../typed/lint-plan.mts';
+import { isFile } from '../../../../../shared/filesystem.mts';
 
 type PlanOptions = {
   readonly basedir?: string;
@@ -119,7 +120,7 @@ export function namesWarning(file: string, line = 3): string[] {
 }
 
 function reportLines(file: string): string[] | undefined {
-  return existsSync(file) ? readFileSync(file, 'utf8').split('\n') : undefined;
+  return isFile(file) ? readFileSync(file, 'utf8').split(/\r?\n/u) : undefined;
 }
 
 const ENGINE_OFF: EngineLintHooks = {

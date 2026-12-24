@@ -96,6 +96,7 @@ const RULE_TOOLS = new Map<string, string[]>([
   [RULE_IDS.repeatedKeyTable, [STRUCTURE_TOOL, FACTS_TOOL]],
   [RULE_IDS.repeatedFormat, [STRUCTURE_TOOL]],
   [RULE_IDS.restatedList, [STRUCTURE_TOOL]],
+  [RULE_IDS.secondLibrary, [STRUCTURE_TOOL]],
   [RULE_IDS.redefinedLibraryComponent, [STRUCTURE_TOOL]],
   [RULE_IDS.newIconAsset, [STRUCTURE_TOOL]],
   [RULE_IDS.componentStoryMissing, [STRUCTURE_TOOL]],

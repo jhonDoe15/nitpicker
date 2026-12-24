@@ -129,7 +129,7 @@ the table. The `floors` job of the `platforms` workflow also compares the findin
 [Oldest versions](#oldest-versions) with current ones: the Gradle sample on Gradle 7.5.1 against 8.14.3
 (both on JDK 17), the Maven sample on Maven 3.6.3 against the runner's Maven, and, with the packed
 package installed into the sample, TypeScript, Vitest, Jest, Mocha and Node.js, and a pinned Vitest 5
-release with Vitest 4. On Maven 3.6.3 the
+release with Vitest 4, and Mocha 12 with Mocha 11. On Maven 3.6.3 the
 sample pins its compiler, resources and Surefire plugins, because that Maven's own defaults are too old
 for Java 21 and JUnit 5. The `weekly-versions` workflow runs the newest releases and two mixed sets,
 one change at a time. Gradle 7.6, 8.0, 8.5 and

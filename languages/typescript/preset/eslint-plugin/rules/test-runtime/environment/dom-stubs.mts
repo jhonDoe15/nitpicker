@@ -149,7 +149,7 @@ function callVerdict(call: TypeScript.CallExpression, apis: ReadonlySet<string>)
   const method = memberName(call.expression);
   const owner = ownerName(call.expression);
   const [target, second] = call.arguments;
-  const fromTestApi = owner === undefined ? true : apis.has(owner);
+  const fromTestApi = owner === undefined || apis.has(owner);
   if (method === 'stubGlobal' && fromTestApi) {
     return keyVerdict(target);
   }

@@ -110,7 +110,7 @@ describe('the rule reference', () => {
         .map((rule) => ({ tool, rule })),
     );
 
-    expect(leftOut.length).toBeGreaterThan(0);
+    expect(leftOut.includes('ReplaceJavaUtilDate')).toBe(true);
     expect(findings.length).toBeGreaterThan(CATALOG_TOOLS.length);
     expect(missingFindings(findings)).toEqual([]);
     expect(missingFindings(leftOut.map((rule) => ({ tool: 'pmd', rule })))).toEqual(
@@ -150,7 +150,7 @@ describe('the rule reference', () => {
       (name) => !(disabled.includes(name) || defaultOff.includes(name)),
     );
 
-    expect(turnedOn.length).toBeGreaterThan(0);
+    expect(turnedOn.includes('AddressSelection')).toBe(true);
     expect(
       missingFindings([
         ...turnedOn.map((rule) => ({ tool: 'errorprone', rule })),
@@ -174,7 +174,7 @@ describe('the rule reference', () => {
         textsOf(names).map((name) => ({ tool: 'detekt', rule: `detekt.${ruleset}.${name}` })),
     );
 
-    expect(rules.length).toBeGreaterThan(0);
+    expect(rules.map(({ rule }) => rule).includes('detekt.complexity.LargeClass')).toBe(true);
     expect(missingFindings(rules)).toEqual([]);
   });
 
@@ -197,7 +197,7 @@ describe('the rule reference', () => {
     const exact = hinted.filter(({ prefix }) => !prefix).map(({ tool, rule }) => `${tool}/${rule}`);
     const families = hinted.filter(({ prefix }) => prefix);
 
-    expect(exact.length).toBeGreaterThan(0);
+    expect(exact.includes('ruff/UP031')).toBe(true);
     expect(missingNames(exact)).toEqual([]);
     expect(
       families.filter(
@@ -212,7 +212,7 @@ describe('the rule reference', () => {
       (selector) => !ruffCodes.some((code) => code.startsWith(selector)),
     );
 
-    expect(RUFF_SELECT.length).toBeGreaterThan(0);
+    expect(RUFF_SELECT.includes('F')).toBe(true);
     expect(unreported).toEqual([]);
     expect(ruffCodes.filter((code) => RUFF_IGNORE.includes(code))).toEqual([]);
   });
@@ -225,7 +225,7 @@ describe('the rule reference', () => {
     );
     const sent = checks.filter(({ presetKeys }) => presetKeys?.['python'] === 'python.exceptions');
 
-    expect(sent.length).toBeGreaterThan(0);
+    expect(sent.map(({ rule }) => rule).includes('domain-imports-io')).toBe(true);
     expect(sent.filter(({ rule }) => PYTHON_TOP_LEVEL_EXCEPTION_RULES.includes(rule))).toEqual([]);
     expect(
       checks.filter(
@@ -257,7 +257,9 @@ describe('the rule reference', () => {
       )
       .map(({ id }) => id);
 
-    expect(entries.length).toBeGreaterThan(0);
+    expect(entries.map(({ id }) => id).includes('archunit/contract-infrastructure-type')).toBe(
+      true,
+    );
     expect(malformed).toEqual([]);
   });
 });

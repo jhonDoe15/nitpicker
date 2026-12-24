@@ -25,7 +25,7 @@ const SUPERTYPES = /\b(?:extends|implements)\b([\s\S]*)$/u;
 const SUPERTYPE_SEPARATOR = /\s*(?:,|\bimplements\b)\s*/u;
 const TEST_ANNOTATION = /@(?:Test|ParameterizedTest|RepeatedTest|TestFactory|TestTemplate)\b/u;
 const SOURCE_EXTENSIONS = ['.java', '.kt'];
-const BRACKETS: Record<string, number> = { '{': 1, '(': 1, '}': -1, ')': -1 };
+const BRACKETS = { '{': 1, '(': 1, '}': -1, ')': -1 } satisfies Record<string, number>;
 
 function closingOf(text: string, open: number): number {
   const close = closingByDepth(text, open, BRACKETS);

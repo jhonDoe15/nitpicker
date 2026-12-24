@@ -1,0 +1,169 @@
+{
+  "id": "leftover-async-work",
+  "comparedWith": "the other effects rules",
+  "status": "not-supported",
+  "reasons": [
+    "no case shows a problem that today's rules miss"
+  ],
+  "counts": {
+    "true": 14,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "event-publishing",
+      "kind": "sample",
+      "total": 14,
+      "findings": [
+        {
+          "key": "c5db240d4e28",
+          "rule": "_LeftoverWork",
+          "file": "src/main/java/com/example/demoeventpublishing/DemoEventPublishingApplication.java",
+          "line": 35,
+          "message": "DemoEventPublishingApplication.run|listener|com/example/demoeventpublishing/listener/SendMailObservationListener.handleObservationEvent(Lcom/example/demoeventpublishing/event/ObservationEvent;)V|default|",
+          "verdict": "true"
+        },
+        {
+          "key": "e6161bfc7452",
+          "rule": "_LeftoverWork",
+          "file": "src/main/java/com/example/demoeventpublishing/DemoEventPublishingApplication.java",
+          "line": 35,
+          "message": "DemoEventPublishingApplication.run|listener|com/example/demoeventpublishing/listener/AsyncObservationEventLoggerListener.handleObservationEvent(Lcom/example/demoeventpublishing/event/ObservationEvent;)V|default|",
+          "verdict": "true"
+        },
+        {
+          "key": "8dc896e96d1f",
+          "rule": "_LeftoverWork",
+          "file": "src/main/java/com/example/demoeventpublishing/DemoEventPublishingApplication.java",
+          "line": 36,
+          "message": "DemoEventPublishingApplication.run|listener|com/example/demoeventpublishing/listener/SendMailObservationListener.handleObservationEvent(Lcom/example/demoeventpublishing/event/ObservationEvent;)V|default|",
+          "verdict": "true"
+        },
+        {
+          "key": "b1dee8e10399",
+          "rule": "_LeftoverWork",
+          "file": "src/main/java/com/example/demoeventpublishing/DemoEventPublishingApplication.java",
+          "line": 36,
+          "message": "DemoEventPublishingApplication.run|listener|com/example/demoeventpublishing/listener/AsyncObservationEventLoggerListener.handleObservationEvent(Lcom/example/demoeventpublishing/event/ObservationEvent;)V|default|",
+          "verdict": "true"
+        },
+        {
+          "key": "15af1e53cd7a",
+          "rule": "_LeftoverWork",
+          "file": "src/main/java/com/example/demoeventpublishing/DemoEventPublishingApplication.java",
+          "line": 37,
+          "message": "DemoEventPublishingApplication.run|listener|com/example/demoeventpublishing/listener/SendMailObservationListener.handleObservationEvent(Lcom/example/demoeventpublishing/event/ObservationEvent;)V|default|",
+          "verdict": "true"
+        },
+        {
+          "key": "759ac00df805",
+          "rule": "_LeftoverWork",
+          "file": "src/main/java/com/example/demoeventpublishing/DemoEventPublishingApplication.java",
+          "line": 37,
+          "message": "DemoEventPublishingApplication.run|listener|com/example/demoeventpublishing/listener/AsyncObservationEventLoggerListener.handleObservationEvent(Lcom/example/demoeventpublishing/event/ObservationEvent;)V|default|",
+          "verdict": "true"
+        },
+        {
+          "key": "47d7c3cbacb0",
+          "rule": "_LeftoverWork",
+          "file": "src/main/java/com/example/demoeventpublishing/service/MyService.java",
+          "line": 25,
+          "message": "MyService.addObservation|listener|com/example/demoeventpublishing/listener/AsyncObservationEventLoggerListener.handleObservationEvent(Lcom/example/demoeventpublishing/event/ObservationEvent;)V|default|",
+          "verdict": "true"
+        },
+        {
+          "key": "fdb8682f13c2",
+          "rule": "_LeftoverWork",
+          "file": "src/main/java/com/example/demoeventpublishing/service/MyService.java",
+          "line": 25,
+          "message": "MyService.addObservation|listener|com/example/demoeventpublishing/listener/SendMailObservationListener.handleObservationEvent(Lcom/example/demoeventpublishing/event/ObservationEvent;)V|default|",
+          "verdict": "true"
+        },
+        {
+          "key": "3df8cd4d5a6c",
+          "rule": "_LeftoverWork",
+          "file": "src/main/java/com/example/demoeventpublishing/service/MyService.java",
+          "line": 31,
+          "message": "MyService.modifyObservation|listener|com/example/demoeventpublishing/listener/SendMailObservationListener.handleObservationEvent(Lcom/example/demoeventpublishing/event/ObservationEvent;)V|default|",
+          "verdict": "true"
+        },
+        {
+          "key": "e5e85fde6f9e",
+          "rule": "_LeftoverWork",
+          "file": "src/main/java/com/example/demoeventpublishing/service/MyService.java",
+          "line": 31,
+          "message": "MyService.modifyObservation|listener|com/example/demoeventpublishing/listener/AsyncObservationEventLoggerListener.handleObservationEvent(Lcom/example/demoeventpublishing/event/ObservationEvent;)V|default|",
+          "verdict": "true"
+        },
+        {
+          "key": "0e73823d8bf3",
+          "rule": "_LeftoverWork",
+          "file": "src/main/java/com/example/demoeventpublishing/service/MyService.java",
+          "line": 37,
+          "message": "MyService.removeObservation|listener|com/example/demoeventpublishing/listener/SendMailObservationListener.handleObservationEvent(Lcom/example/demoeventpublishing/event/ObservationEvent;)V|default|",
+          "verdict": "true"
+        },
+        {
+          "key": "58b95305b702",
+          "rule": "_LeftoverWork",
+          "file": "src/main/java/com/example/demoeventpublishing/service/MyService.java",
+          "line": 37,
+          "message": "MyService.removeObservation|listener|com/example/demoeventpublishing/listener/AsyncObservationEventLoggerListener.handleObservationEvent(Lcom/example/demoeventpublishing/event/ObservationEvent;)V|default|",
+          "verdict": "true"
+        },
+        {
+          "key": "2ffbdeeb7659",
+          "rule": "_LeftoverWork",
+          "file": "src/main/java/com/example/demoeventpublishing/service/MyService.java",
+          "line": 44,
+          "message": "MyService.publishObservation|listener|com/example/demoeventpublishing/listener/AsyncObservationEventLoggerListener.handleObservationEvent(Lcom/example/demoeventpublishing/event/ObservationEvent;)V|default|",
+          "verdict": "true"
+        },
+        {
+          "key": "869c2169b153",
+          "rule": "_LeftoverWork",
+          "file": "src/main/java/com/example/demoeventpublishing/service/MyService.java",
+          "line": 44,
+          "message": "MyService.publishObservation|listener|com/example/demoeventpublishing/listener/SendMailObservationListener.handleObservationEvent(Lcom/example/demoeventpublishing/event/ObservationEvent;)V|default|",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "email-service",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "async-method",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

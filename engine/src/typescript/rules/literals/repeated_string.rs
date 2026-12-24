@@ -152,9 +152,14 @@ fn shown(text: &[u16]) -> String {
             flat.push(0x20);
         }
     }
-    let clipped = flat.len() > SHOWN_LENGTH;
-    flat.truncate(SHOWN_LENGTH);
-    if clipped {
+    let end: Option<usize> = char::decode_utf16(flat.iter().copied()).scan(0, |start, point| {
+        let at = *start;
+        *start += point.map_or(1, char::len_utf16);
+        Some(at)
+    })
+    .nth(SHOWN_LENGTH);
+    if let Some(end) = end {
+        flat.truncate(end);
         flat.extend("...".encode_utf16());
     }
     json_quoted(&flat)

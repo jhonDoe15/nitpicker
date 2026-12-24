@@ -76,7 +76,8 @@ function javascriptApiTypeScript(): string {
 
 export function vitestPeers(): VitestPeerTable {
   const own = installedManifest(PACKAGE_ROOT, VITEST);
-  const major = Number(/\d+/u.exec(textOf(fieldOf(own, 'version')))?.[0]);
+  const digits = /\d+/u.exec(textOf(fieldOf(own, 'version')))?.[0] ?? '';
+  const major = Number.parseInt(digits, 10);
   const vite = fieldOf(fieldOf(own, PEER_DEPENDENCIES), 'vite');
   return typeof vite === 'string' && Number.isFinite(major)
     ? { ...OTHER_VITEST_PEERS, [major]: { vite } }
@@ -230,8 +231,8 @@ function requirementOf(
 }
 
 function pinnedToVitest(projectRoot: string, name: string): string {
-  const version = fieldOf(installedManifest(projectRoot, 'vitest'), 'version');
-  const pinned = version !== undefined && isSupported('vitest', { installed: version });
+  const version = fieldOf(installedManifest(projectRoot, VITEST), 'version');
+  const pinned = version !== undefined && isSupported(VITEST, { installed: version });
   return name === COVERAGE_PACKAGE && pinned ? `${name}@${textOf(version)}` : name;
 }
 

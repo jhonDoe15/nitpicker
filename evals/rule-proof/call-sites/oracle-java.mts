@@ -102,7 +102,8 @@ for (let at = 0; at < compiled.length; at += 50) {
   }
 }
 
-const sourceOf = (found: Class): string => path.posix.join(path.posix.dirname(found.name), found.source);
+const sourceOf = (found: Class): string =>
+  path.posix.join(path.posix.dirname(found.name), found.source);
 const complete = facts.filter((fact) => fact.incomplete === null);
 const byName = Map.groupBy(facts, (fact) => fact.name.slice(fact.name.lastIndexOf('.') + 1));
 

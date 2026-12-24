@@ -12,6 +12,7 @@ import {
   variableOf,
   type Variable,
 } from './scope-names.mts';
+import { addToGroup } from '../../../../../../shared/lists/lists.mts';
 
 const { DefinitionType } = TSESLint.Scope;
 
@@ -136,7 +137,7 @@ export function missingQueryInputs(
     if (variable === undefined || inside || !scopeContains(within, variable.scope)) {
       continue;
     }
-    uses.set(variable, [...(uses.get(variable) ?? []), identifier]);
+    addToGroup(uses, variable, identifier);
   }
   return [...uses]
     .filter(([variable, found]) => !inKey.has(variable) && isInputVariable(variable, found))

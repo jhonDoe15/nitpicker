@@ -50,7 +50,7 @@ fn check_call(types: &mut Types, call: Node, file: &str) -> Vec<String> {
     let Some(parameters) = types.leading_parameters(&declaration) else { return Vec::new() };
     let recursive = is_recursive(types, call, &declaration, file);
     let text = |names: &[Option<String>], at: usize| names.get(at).cloned().flatten().unwrap_or_default();
-    let slot = |at: usize| parameters.get(at).cloned().unwrap_or_default();
+    let slot = |at: usize| parameters.get(at).map(|parameter| parameter.0.clone()).unwrap_or_default();
     find_swaps(&parameters, &given, recursive)
         .into_iter()
         .map(|swap| message(&text(&given, swap.index), &slot(swap.index), &text(&given, swap.other), &slot(swap.other)))

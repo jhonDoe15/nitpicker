@@ -15,7 +15,7 @@ type DepthOptions<File extends DepthFile = DepthFile> = {
   readonly depthOf: (file: File) => number | undefined;
   readonly exceptions?: readonly unknown[] | undefined;
 };
-type FolderGroup = { depth: number; files: number };
+type FolderGroup = { folder: string; kind: string; depth: number; files: number };
 
 export function folderDepthFindings<File extends DepthFile>(
   files: readonly File[],
@@ -27,13 +27,14 @@ export function folderDepthFindings<File extends DepthFile>(
     const folder = path.posix.dirname(file.path);
     const depth = depthOfChecked(file, { depthOf: options.depthOf, isExcepted });
     if (depth !== undefined) {
-      const key = `${folder}\0${String(file.kind)}`;
-      folders.set(key, { depth, files: (folders.get(key)?.files ?? 0) + 1 });
+      const kind = String(file.kind);
+      const key = JSON.stringify([folder, kind]);
+      folders.set(key, { folder, kind, depth, files: (folders.get(key)?.files ?? 0) + 1 });
     }
   }
-  return [...folders]
-    .filter(([, { depth }]) => depth > options.limit)
-    .map(([key, folder]) => depthFinding(options, key, folder));
+  return [...folders.values()]
+    .filter(({ depth }) => depth > options.limit)
+    .map((folder) => depthFinding(options, folder));
 }
 
 function depthOfChecked<File extends DepthFile>(
@@ -56,10 +57,8 @@ function depthOfChecked<File extends DepthFile>(
 
 function depthFinding(
   { analyzerName, limit, wording }: DepthOptions<never>,
-  key: string,
-  { depth: value, files }: FolderGroup,
+  { folder, kind, depth: value, files }: FolderGroup,
 ): Finding {
-  const [folder = '', kind = ''] = key.split('\0');
   const exception = exceptionEntryText({
     rule: RULE_IDS.folderDepth,
     glob: `${escapeGlob(folder)}/**`,

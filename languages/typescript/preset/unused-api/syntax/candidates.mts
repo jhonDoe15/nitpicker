@@ -4,6 +4,8 @@ import { chainOf, typescriptApi } from '../../../adapters/typed/typescript-progr
 import type { Candidate } from '../typed/context-types.mts';
 import { calleeName, unwrapExpression } from './passes.mts';
 
+const DEFAULT_EXPORT = 'default';
+
 type FunctionExpressionLike = TypeScript.ArrowFunction | TypeScript.FunctionExpression;
 
 const ts = typescriptApi();
@@ -33,12 +35,14 @@ function functionDeclarationCandidate(
   statement: TypeScript.FunctionDeclaration,
   checker: TypeScript.TypeChecker | undefined,
 ): Candidate[] {
-  if (statement.body === undefined) return [];
+  if (statement.body === undefined) {
+    return [];
+  }
   const symbol =
     statement.name === undefined ? undefined : checker?.getSymbolAtLocation(statement.name);
   return [
     {
-      name: statement.name?.text ?? 'default',
+      name: statement.name?.text ?? DEFAULT_EXPORT,
       fn: statement,
       keyNodes: symbol?.declarations ?? [statement],
     },
@@ -57,7 +61,7 @@ function variableCandidates(statement: TypeScript.VariableStatement): Candidate[
 function assignmentCandidates(statement: TypeScript.ExportAssignment): Candidate[] {
   const fn = unwrapComponent(statement.expression);
   return isFunctionExpression(fn) && !statement.isExportEquals
-    ? [{ name: 'default', fn, keyNodes: [statement] }]
+    ? [{ name: DEFAULT_EXPORT, fn, keyNodes: [statement] }]
     : [];
 }
 
@@ -66,22 +70,31 @@ export function candidatesOf(
   checker?: TypeScript.TypeChecker,
 ): Candidate[] {
   return sourceFile.statements.flatMap((statement) => {
-    if (ts.isFunctionDeclaration(statement))
+    if (ts.isFunctionDeclaration(statement)) {
       return functionDeclarationCandidate(statement, checker);
-    if (ts.isVariableStatement(statement)) return variableCandidates(statement);
+    }
+    if (ts.isVariableStatement(statement)) {
+      return variableCandidates(statement);
+    }
     return ts.isExportAssignment(statement) ? assignmentCandidates(statement) : [];
   });
 }
 
 function referenceName(typeNode: TypeScript.TypeNode | undefined): string | undefined {
-  if (typeNode === undefined || !ts.isTypeReferenceNode(typeNode)) return undefined;
+  if (typeNode === undefined || !ts.isTypeReferenceNode(typeNode)) {
+    return undefined;
+  }
   const name = typeNode.typeName;
   return ts.isIdentifier(name) ? name.text : name.right.text;
 }
 
 export function isOptionsParameter(parameter: TypeScript.ParameterDeclaration): boolean {
-  if (ts.isObjectBindingPattern(parameter.name)) return true;
-  if (ts.isIdentifier(parameter.name) && OPTIONS_NAME.test(parameter.name.text)) return true;
+  if (ts.isObjectBindingPattern(parameter.name)) {
+    return true;
+  }
+  if (ts.isIdentifier(parameter.name) && OPTIONS_NAME.test(parameter.name.text)) {
+    return true;
+  }
   return OPTIONS_TYPE.test(referenceName(parameter.type) ?? '');
 }
 
@@ -118,7 +131,7 @@ export function isComponentCandidate({
   return (
     react &&
     path.extname(fileName) === '.tsx' &&
-    (COMPONENT_NAME.test(candidate.name) || candidate.name === 'default')
+    (COMPONENT_NAME.test(candidate.name) || candidate.name === DEFAULT_EXPORT)
   );
 }
 

@@ -231,14 +231,22 @@ describe('the Stryker runner for each test runner', () => {
     });
   });
 
-  it('explains that the Stryker Mocha runner cannot run Mocha 12', () => {
-    const root = mochaProject({});
+  it('explains that the Stryker Mocha runner cannot run a Mocha newer than 12', () => {
+    const root = project({
+      'node_modules/mocha/package.json': '{"name":"mocha","version":"13.0.0"}',
+    });
 
     expect(unsupportedMutationRunner(testOptions({ projectRoot: root }), 'mocha')).toBe(
-      "mutation skipped: Stryker's Mocha runner (@stryker-mutator/mocha-runner 10) supports Mocha up to 11, " +
-        'and this project uses Mocha 12. Coverage and CRAP still run; use Mocha 11 to get mutation testing.',
+      "mutation skipped: Stryker's Mocha runner (@stryker-mutator/mocha-runner 10) supports Mocha up to 12, " +
+        'and this project uses Mocha 13. Coverage and CRAP still run; use Mocha 12 to get mutation testing.',
     );
     expect(unsupportedMutationRunner(testOptions({ projectRoot: root }), 'jest')).toBeUndefined();
+  });
+
+  it('runs mutation testing on Mocha 12, and leaves a project without Mocha to the runner', () => {
+    expect(
+      unsupportedMutationRunner(testOptions({ projectRoot: mochaProject({}) }), 'mocha'),
+    ).toBeUndefined();
     expect(
       unsupportedMutationRunner(testOptions({ projectRoot: project({}) }), 'mocha'),
     ).toBeUndefined();

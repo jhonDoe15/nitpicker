@@ -23,23 +23,18 @@ export function committedSchema(): Readonly<Record<string, unknown>> {
   return fieldsOf(parseJson(readFileSync(SCHEMA_PATH, 'utf8')));
 }
 
-export function createValidator(schema = committedSchema()): ValidateFunction {
-  const ajv = new Ajv({
-    strict: true,
-    strictTypes: false,
-    strictTuples: false,
-    strictRequired: false,
-    allErrors: true,
-  });
-  return ajv.compile(schema);
-}
-
-const compiled = createValidator();
+export const committedValidator: ValidateFunction = new Ajv({
+  strict: true,
+  strictTypes: false,
+  strictTuples: false,
+  strictRequired: false,
+  allErrors: true,
+}).compile(committedSchema());
 
 export function schemaErrors(config: unknown): string[] {
-  return compiled(config)
+  return committedValidator(config)
     ? []
-    : (compiled.errors ?? []).map(
+    : (committedValidator.errors ?? []).map(
         ({ instancePath, message }) => `${instancePath} ${String(message)}`,
       );
 }

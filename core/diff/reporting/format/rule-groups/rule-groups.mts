@@ -130,7 +130,7 @@ function locationLines(
   for (const [index, finding] of members.entries()) {
     const detail = details[index] ?? '';
     const tag = tags[index] ?? '';
-    const key = `${textOf(finding.path)}\0${detail}\0${tag}`;
+    const key = JSON.stringify([textOf(finding.path), detail, tag]);
     const row = rows.get(key) ?? {
       path: finding.path,
       detail,
@@ -255,7 +255,7 @@ function globSuffix(paths: unknown, path: unknown): string | undefined {
     return undefined;
   }
   const base = escapedGlob(textOf(path));
-  return only.startsWith(base) ? only.slice(base.length) : undefined;
+  return only === base || only.startsWith(`${base}/`) ? only.slice(base.length) : undefined;
 }
 
 function sentences(text: string): string[] {

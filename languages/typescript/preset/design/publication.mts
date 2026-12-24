@@ -9,9 +9,11 @@ import {
   EVERYTHING,
   NAMED_EXPORTS,
   isCovered,
+  nodeKey,
   reexportGraph,
 } from '../unused-api/test-only/reexport-graph.mts';
 import { publicFilesOf } from '../unused-api/test-only/reexported-exports.mts';
+import { addToGroup } from '../../../../shared/lists/lists.mts';
 
 export type PublicSurface = {
   isPublished(declaration: TypeScript.Node): boolean;
@@ -36,7 +38,7 @@ function exportNames(
     const target = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
     const local = (target.declarations ?? []).filter((node) => node.getSourceFile() === sourceFile);
     for (const declaration of local) {
-      names.set(declaration, [...(names.get(declaration) ?? []), symbol.name]);
+      addToGroup(names, declaration, symbol.name);
     }
   }
   return names;
@@ -63,7 +65,9 @@ export function publishedNames(options: SurfaceOptions): PublishedNames | undefi
   return {
     isCoveredName: (file, name) => isCovered(surface, { file: toPosix(file), name }),
     isWholeFile: (file) =>
-      [EVERYTHING, NAMED_EXPORTS].some((name) => surface.has(`${toPosix(file)}\0${name}`)),
+      [EVERYTHING, NAMED_EXPORTS].some((name) =>
+        surface.has(nodeKey({ file: toPosix(file), name })),
+      ),
   };
 }
 

@@ -63,7 +63,9 @@ describe('the exceptions the rule reference advises', () => {
   const advised = routes();
 
   it('covers every entry that has an exception in some preset', () => {
-    expect(advised.length).toBeGreaterThan(0);
+    expect(
+      advised.map(({ entry }) => entry.id).includes('archunit/contract-infrastructure-type'),
+    ).toBe(true);
     expect(
       advised
         .filter(({ entry, exception }) => concreteRule(entry, exception.rule) === undefined)

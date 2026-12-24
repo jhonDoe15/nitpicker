@@ -1,0 +1,12 @@
+diff --git a/static/packages/scraps/src/useOverlay.tsx b/static/packages/scraps/src/useOverlay.tsx
+--- a/static/packages/scraps/src/useOverlay.tsx
++++ b/static/packages/scraps/src/useOverlay.tsx
+@@ -210,7 +210,7 @@
+ 
+   // Ref objects for react-aria (useOverlayTrigger & useOverlay)
+   const triggerRef = useMemo(() => ({current: triggerElement}), [triggerElement]);
+-  const overlayRef = useMemo(() => ({current: overlayElement}), [overlayElement]);
++  const overlayRef = {current: overlayElement};
+ 
+   // There is nothing to position while the overlay is closed, so skip the lookup
+   const hasBoundary = !!preventOverflowOptions.boundary;

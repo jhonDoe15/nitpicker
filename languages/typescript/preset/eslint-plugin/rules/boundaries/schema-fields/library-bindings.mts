@@ -33,6 +33,6 @@ export const isUnresolved: (variable: Variable | undefined) => boolean = untyped
 export const VALIDATION_LIBRARIES: readonly ValidationLibrary[] = untypedValidationLibraries;
 
 export function initializerOf(variable: Variable | undefined): TSESTree.Node | undefined {
-  const init: unknown = untypedInitializer(variable);
+  const init = untypedInitializer(variable);
   return isNode(init) ? init : undefined;
 }
