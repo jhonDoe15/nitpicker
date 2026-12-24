@@ -26,27 +26,24 @@ function knipWriting(reports: readonly (string | undefined)[], stdout: string) {
   };
 }
 
-async function reported(report: string | undefined, stdout = '') {
+function knipOptions() {
   const project = tree({ 'package.json': '{"name":"app"}' });
-  const options = testOptions({
+  return testOptions({
     projectRoot: project,
     liveProjectRoot: project,
     environment: WITH_KNIP,
   });
-  const [outcome] = await knipReports(options, [{}], { run: knipWriting([report], stdout) });
+}
+
+async function reported(report: string | undefined, stdout = '') {
+  const [outcome] = await knipReports(knipOptions(), [{}], { run: knipWriting([report], stdout) });
   return knipReportOf(outcome);
 }
 
 type HostAnswer = Awaited<ReturnType<NonNullable<KnipProcesses['host']>>>;
 
 async function hostedReport(answer: Partial<HostAnswer> | undefined, report?: string) {
-  const project = tree({ 'package.json': '{"name":"app"}' });
-  const options = testOptions({
-    projectRoot: project,
-    liveProjectRoot: project,
-    environment: WITH_KNIP,
-  });
-  const [outcome] = await knipReports(options, [{}], {
+  const [outcome] = await knipReports(knipOptions(), [{}], {
     host: ({ args }) => {
       knipWriting([report], '')({ arguments_: args });
       return Promise.resolve(
