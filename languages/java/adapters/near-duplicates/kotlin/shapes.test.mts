@@ -75,3 +75,25 @@ class C {
     ]);
   });
 });
+
+describe('the shapes of Kotlin prefixes, spreads and parameters', () => {
+  it.each([
+    ['send(!flags.ready())', 'call(name=#send() unary=!(call(member=ready(name=flags))))'],
+    ['send(!b.c)', 'call(name=#send() unary=!(member=c(name=b)))'],
+    ['send(-a.b.c())', 'call(name=#send() unary=-(call(member=c(member=b(name=a)))))'],
+    ['send(!a[0])', 'call(name=#send() unary=!(index(name=a literal=0)))'],
+    ['send((!a).b)', 'call(name=#send() member=b(unary=!(name=a)))'],
+    ['send(*xs)', 'call(name=#send() expression=spread(name=xs))'],
+  ])('converts %s', (statement, shape) => {
+    expect(bodyOf(statement)).toBe(`block(evaluate(${shape}))`);
+  });
+
+  it('marks the parameter a modifier precedes, not the one before it', () => {
+    const [unit] = unitsOf('fun f(vararg a: Int, b: Int = 1, vararg c: Int) {}');
+
+    expect(unit).toContain(
+      'parameters(parameter=vararg(type=Int name=a) parameter(type=Int ' +
+        'expression=default(name=b literal=1)) parameter=vararg(type=Int name=c))',
+    );
+  });
+});

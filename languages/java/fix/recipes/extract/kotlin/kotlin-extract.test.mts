@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { javaExtractNearDuplicateRecipe as recipe } from '../near-duplicate-extract.mts';
+import type { PlanOutcome } from '../test-support/sources.mts';
 import { PATH, classOf, copy, planned, topLevel } from './test-support/kotlin-sources.mts';
 
 const PAIR = [copy('top'), copy('bottom', { prefix: 'bottom:' })];
@@ -282,5 +283,34 @@ describe('javaExtractNearDuplicateRecipe for Kotlin', () => {
       }
       "
     `);
+  });
+});
+
+describe('copies with a spread or a comment inside an argument', () => {
+  function sharing(first: string, second: string): PlanOutcome {
+    const copyOf = (name: string, argument: string, end: string): string =>
+      `    fun ${name}(items: List<Int>, xs: IntArray) {
+        val total = items.sum()
+        val doubled = total * 2
+        log("start", doubled)
+        send(${argument})
+        log("${end}", total)
+        audit(doubled, total)
+    }
+`;
+    return planned(
+      recipe,
+      classOf(copyOf('first', first, 'end'), copyOf('second', second, 'done')),
+    );
+  }
+
+  it.each([
+    ['a spread of a renamed value', '*xs', '*xs'],
+    ['a comment before the equals of a named argument', 'name /* key */ = "a"', 'name = "a"'],
+  ])('extracts them with %s', (_name, first, second) => {
+    const { fixes, after } = sharing(first, second);
+
+    expect(fixes).toHaveLength(1);
+    expect(after).toContain('private fun sharedFirst(');
   });
 });
