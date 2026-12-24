@@ -123,6 +123,14 @@
     "verdict": "true",
     "reason": "The line writes #retryer: `this.#retryer = undefined`."
   },
+  "3ca20b22345c": {
+    "verdict": "true",
+    "reason": "The line writes #client: `this.#client = client`."
+  },
+  "3f1338cc47ab": {
+    "verdict": "true",
+    "reason": "The line writes #abortSignalConsumed: `this.#abortSignalConsumed = true`."
+  },
   "4fc61f376058": {
     "verdict": "true",
     "reason": "The line writes state: `this.state = config.state || getDefaultState()`."

@@ -1,18 +1,16 @@
 {
   "id": "shared-state-writes-typescript",
   "comparedWith": "every other engine rule that needs no types",
-  "status": "not-supported",
-  "reasons": [
-    "2 findings are not judged"
-  ],
+  "status": "supported-seeded-only",
+  "reasons": [],
   "counts": {
-    "true": 38,
+    "true": 40,
     "false": 0,
     "debatable": 0,
     "same": 0,
     "unrelated": 0,
     "other": 0,
-    "unjudged": 2
+    "unjudged": 0
   },
   "missed": [],
   "cases": [
@@ -91,7 +89,7 @@
           "file": "packages/query-core/src/mutationObserver.ts",
           "line": 68,
           "message": "MutationObserver.#client is written in <init>",
-          "verdict": "unjudged"
+          "verdict": "true"
         },
         {
           "key": "28d8a462f223",
@@ -187,7 +185,7 @@
           "file": "packages/query-core/src/query.ts",
           "line": 764,
           "message": "Query.#abortSignalConsumed is written in addSignalProperty$fn@763",
-          "verdict": "unjudged"
+          "verdict": "true"
         },
         {
           "key": "305d8819f487",
