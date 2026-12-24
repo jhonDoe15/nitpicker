@@ -95,7 +95,8 @@ describe('tsconfigProblems', () => {
 
   it('accepts an option only TypeScript 7 knows', () => {
     expect(
-      problemsOf({ 'tsconfig.json': '{ "compilerOptions": { "checkers": 4 } }' }).problems,
+      problemsOf({ 'tsconfig.json': '{ "compilerOptions": { "checkers": 4, "lib": ["es2026"] } }' })
+        .problems,
     ).toEqual([]);
   });
 
