@@ -61,6 +61,16 @@ describe('self package paths', () => {
     });
   });
 
+  it.each([
+    ['typings', { typings: 'src/index.d.ts', main: 'dist/index.js' }, './src/index.d.ts'],
+    ['main', { main: 'src/index.ts' }, './src/index.ts'],
+  ])('maps the %s field of a package without the fields before it', (_field, fields, target) => {
+    expect(selfPackagePaths(workspace({ name: '@scope/node', ...fields }))).toEqual({
+      '@scope/node': [target],
+      '@scope/node/*': ['./*'],
+    });
+  });
+
   it('maps only the subpaths of a package whose entry fields are all empty', () => {
     const manifest = { name: '@scope/node', types: '', typings: '', main: '' };
 

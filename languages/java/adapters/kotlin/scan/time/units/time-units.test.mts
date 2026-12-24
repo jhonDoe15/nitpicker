@@ -234,3 +234,22 @@ describe('timeUnitMismatches through other expression forms', () => {
     expect(found([line])).toEqual([1]);
   });
 });
+
+describe('timeUnitMismatches on names every JavaScript object has', () => {
+  it.each([
+    ['toString() scaled by a constant', 'val d = 1000 * x.toString()'],
+    ['toString() compared with a duration', 'fun same(ttlMs: Long) = x.toString() == ttlMs'],
+    ['constructor() scaled by a constant', 'val e = constructor(x) * 1000'],
+    ['a duration passed to constructor()', 'val e = constructor(ttlMs)'],
+    ['a member valueOf() scaled by a constant', 'val e = 1000 * Money.valueOf(x)'],
+    ['a constructor property of a duration', 'val e = ttlMs.constructor'],
+  ])('passes %s', (_name, line) => {
+    expect(found([line], ['import kotlin.time.Duration.Companion.*'])).toEqual([]);
+  });
+
+  it('still reports a real mismatch beside them', () => {
+    expect(found(['val d = 1000 * x.toString()', 'val timeoutMs = config.timeoutSeconds'])).toEqual(
+      [2],
+    );
+  });
+});

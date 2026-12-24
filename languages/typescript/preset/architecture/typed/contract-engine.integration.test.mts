@@ -61,6 +61,7 @@ it.runIf(hasEngine)('reports through the engine what the compiler in this proces
 
   expect(viaEngine?.findings).toEqual(viaNode(PROJECT));
   expect(viaEngine?.findings.map(({ contract, method }) => `${contract}.${method}`)).toEqual([
+    'Reader.close',
     'Clock.sleep',
     'Deferred.cancel',
     'Store.__reset',
@@ -126,6 +127,7 @@ it.runIf(hasEngine)(
 
       expect(viaEngine?.findings).toEqual(viaNode(config));
       expect(viaEngine?.findings.map(({ contract, method }) => `${contract}.${method}`)).toEqual([
+        'Reader.close',
         'Clock.sleep',
         'Deferred.cancel',
         'Store.__reset',

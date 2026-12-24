@@ -22,6 +22,14 @@ export type ImmediateLease = {
   readonly tryAcquire: (weight: number, onRevoke: () => void) => Promise<Release | undefined>;
 };
 
+/**
+ * Grants `weight` only when it is free right now; `undefined` when it is not, or when no ledger answers. The
+ * holder keeps it until its work ends, as a running task does, so nothing asks for it back.
+ */
+export type KeptLease = {
+  readonly tryAcquireKept: (weight: number) => Promise<Release | undefined>;
+};
+
 /** A lease that lasts as long as the process that takes it, so a ledger never counts on getting it back. */
 export type LastingLease = {
   readonly acquireLasting: (weight: number, signal?: AbortSignal) => Promise<Release>;
@@ -180,7 +188,15 @@ function requestedNow(
   });
 }
 
-export type BrokerSemaphore = Semaphore & ImmediateLease;
+function requestedKept(connection: Connection, weight: number): Promise<Release | undefined> {
+  return new Promise((resolve) => {
+    ask(connection, { acquire: weight, now: true, kept: true }, (refused, id) => {
+      resolve(refused || connection.lost ? undefined : releaseOnce(connection, id));
+    });
+  });
+}
+
+export type BrokerSemaphore = Semaphore & ImmediateLease & KeptLease;
 
 export function brokerSemaphore(address: string, open: Connect = connect): BrokerSemaphore {
   const connection: Connection = {
@@ -191,6 +207,13 @@ export function brokerSemaphore(address: string, open: Connect = connect): Broke
     revocations: new Map(),
   };
   return {
+    tryAcquireKept(weight: number): Promise<Release | undefined> {
+      if (connection.lost) {
+        return Promise.resolve(undefined);
+      }
+      connection.socket ??= opened(connection, open(address));
+      return requestedKept(connection, weight);
+    },
     tryAcquire(weight: number, onRevoke: () => void): Promise<Release | undefined> {
       if (weight === 0 || connection.lost) {
         return Promise.resolve(unlimited);

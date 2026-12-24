@@ -64,6 +64,16 @@ describe('formatOne', () => {
     });
   });
 
+  it('reports a failure without the colors its message carries', async () => {
+    const failure = new Error('Invalid \u001B[31mprintWidth\u001B[39m value.');
+    const formatter = { ...prettier, getFileInfo: vi.fn().mockRejectedValue(failure) };
+
+    await expect(format('a.ts', UGLY, { formatter })).resolves.toEqual({
+      path: 'a.ts',
+      error: 'Invalid printWidth value.',
+    });
+  });
+
   it('reports a thrown value that is not an Error', async () => {
     const formatter = { ...prettier, getFileInfo: vi.fn().mockRejectedValue('stopped') };
 

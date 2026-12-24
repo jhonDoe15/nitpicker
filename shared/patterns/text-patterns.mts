@@ -1,4 +1,5 @@
 export const LOCAL_DEPENDENCY_SPECIFIER = /^(?:file|link|portal):(?<target>.+)$/u;
+export const BLOCK_COMMENT = /\/\*[\s\S]*?\*\//gu;
 export const COMMENT_LINE = /^\s*(?:\/\/|\/\*|\*)/u;
 export const CLASS_DECLARATION_NAME = /\bclass\s+(\w+)/gu;
 export const IDENTIFIER_WORDS = /[A-Za-z_$][\w$]*/gu;

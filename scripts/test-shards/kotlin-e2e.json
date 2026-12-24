@@ -32,6 +32,7 @@
   "languages/java/adapters/kotlin-e2e/lint/kotlin-preset-lint-detekt-config-default.e2e.test.mts": 54,
   "languages/java/adapters/kotlin-e2e/lint/kotlin-preset-lint-detekt-config-project.e2e.test.mts": 56,
   "languages/java/adapters/kotlin-e2e/lint/kotlin-preset-lint-violation.e2e.test.mts": 58,
+  "languages/java/adapters/kotlin-e2e/lint/older-kotlin/kotlin-older-lint.e2e.test.mts": 60,
   "languages/java/adapters/kotlin-e2e/maven/kotlin-maven-coverage.e2e.test.mts": 487,
   "languages/java/adapters/kotlin-e2e/maven/kotlin-maven-lint.e2e.test.mts": 511,
   "languages/java/adapters/kotlin-e2e/maven/kotlin-maven-review-rules.e2e.test.mts": 227,

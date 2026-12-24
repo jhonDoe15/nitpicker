@@ -72,6 +72,19 @@ describe('a sample repository', () => {
     ]);
   });
 
+  it('builds the Kotlin sample with the version asked for, and no other sample', () => {
+    const repository = createSampleRepository('kotlin', [], '1.9.25');
+
+    const build = readFileSync(path.join(repository.root, 'build.gradle.kts'), 'utf8');
+    expect(
+      [
+        ...build.matchAll(/kotlin\("jvm"\) version "[^"]+"|kotlinx-coroutines-core:[\d.]+/gu),
+      ].flat(),
+    ).toEqual(['kotlin("jvm") version "1.9.25"', 'kotlinx-coroutines-core:1.8.1']);
+    repository.remove();
+    expect(() => createSampleRepository('rust', [], '1.9.25')).toThrow('Only the kotlin sample');
+  });
+
   it('names the samples when asked for another', () => {
     expect(() => sampleNamed('cobol')).toThrow('Unknown sample cobol; choose one of typescript');
   });

@@ -4,6 +4,7 @@ import {
   schemaProjectFiles,
 } from '../../../../../shared/hygiene/schema/foreign-key-gate.mts';
 import { yamlDocuments } from '../../../../../core/tooling/yaml/yaml-documents.mts';
+import { BLOCK_COMMENT } from '../../../../../shared/patterns/text-patterns.mts';
 
 type GateEntry = { readonly tool: string; readonly rule: string; readonly file: string };
 
@@ -12,7 +13,6 @@ const RULE = 'unindexed-foreign-key';
 const GORM_OFF =
   /\b(?:DisableForeignKeyConstraintWhenMigrating|IgnoreRelationshipsWhenMigrating)\s*[:=]\s*true\b/u;
 const LINE_COMMENT = /\/\/[^\n]*/gu;
-const BLOCK_COMMENT = /\/\*[\s\S]*?\*\//gu;
 const ENT_OFF = /\bWithForeignKeys\s*\(\s*false\s*\)/u;
 
 function isForeignKey(entry: GateEntry) {

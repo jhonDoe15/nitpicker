@@ -25,6 +25,7 @@ export const MAIN_SOURCE_RULES = [
   'SpringSecurityShadowedMatcher',
   'ConfigurationPropertiesNotValidated',
   'NestedConstraintsNotCascaded',
+  'ServiceConstraintsNotValidated',
 ];
 
 const XPATH_RULE = 'net.sourceforge.pmd.lang.rule.xpath.XPathRule';

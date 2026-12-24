@@ -1,0 +1,66 @@
+{
+  "19dfd439e93f": {
+    "verdict": "true",
+    "reason": "The Vault tests start hashicorp/vault:latest; the fix commit pins 1.15.0 because latest silently shifts."
+  },
+  "6b3beff7138a": {
+    "verdict": "true",
+    "reason": "Test code starts clickhouse/clickhouse-server at latest, and waits a fixed time or for a log line and then queries the server, so a new release changes what the test runs against."
+  },
+  "e669460eed52": {
+    "verdict": "true",
+    "reason": "Test code starts clickhouse/clickhouse-server at latest, and waits a fixed time or for a log line and then queries the server, so a new release changes what the test runs against."
+  },
+  "6ad90bfc44ff": {
+    "verdict": "true",
+    "reason": "Test code starts clickhouse/clickhouse-server at latest, and waits a fixed time or for a log line and then queries the server, so a new release changes what the test runs against."
+  },
+  "c7b52a59945b": {
+    "verdict": "true",
+    "reason": "Test code starts clickhouse/clickhouse-server at latest, and waits a fixed time or for a log line and then queries the server, so a new release changes what the test runs against."
+  },
+  "4109515a4a13": {
+    "verdict": "true",
+    "reason": "The integration test helper that starts the database starts amazon/dynamodb-local at latest, so a new release changes what the test runs against."
+  },
+  "5104d0687ef6": {
+    "verdict": "true",
+    "reason": "Test code starts amazon/dynamodb-local at latest, so a new release changes what the test runs against."
+  },
+  "090e96d64798": {
+    "verdict": "true",
+    "reason": "Test code starts amazon/dynamodb-local at latest, so a new release changes what the test runs against."
+  },
+  "581d20119ab6": {
+    "verdict": "true",
+    "reason": "Test code starts nats at latest, and waits for one log line of the server, so a new release changes what the test runs against."
+  },
+  "2c4a7714cf2c": {
+    "verdict": "true",
+    "reason": "Test code starts nats at latest, and waits for one log line of the server, so a new release changes what the test runs against."
+  },
+  "51a91a64f3e9": {
+    "verdict": "true",
+    "reason": "The helper setup_nats of the #[cfg(test)] module starts nats at latest, and waits for one log line of the server, so a new release changes what the test runs against."
+  },
+  "7d96642720c6": {
+    "verdict": "true",
+    "reason": "The integration test helper start_internal starts nats at latest, so a new release changes what the test runs against."
+  },
+  "3def750efcb6": {
+    "verdict": "true",
+    "reason": "The #[tokio::test] nginx_l7_forwards_client_cert starts nginx at latest, so a new release changes what the test runs against."
+  },
+  "1d2114d45f53": {
+    "verdict": "true",
+    "reason": "The #[tokio::test] test_create_table starts amazon/dynamodb-local at latest, so a new release changes what the test runs against."
+  },
+  "97d1b564b0dd": {
+    "verdict": "true",
+    "reason": "The helper create_redis_container of the #[cfg(test)] module starts redis at latest, so a new release changes what the test runs against."
+  },
+  "913b5cb05f8e": {
+    "verdict": "true",
+    "reason": "The helper start_localstack_container of the test module starts localstack/localstack at latest, and names it through two constants of the test module and waits for one log line, so a new release changes what the test runs against."
+  }
+}

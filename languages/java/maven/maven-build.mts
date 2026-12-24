@@ -23,6 +23,7 @@ import { kotlinSetup } from './kotlin/kotlin-setup.mts';
 import { pitHistoryOf } from '../builds/pit-history/pit-history.mts';
 import { effectsOptions } from '../adapters/effects/effects-options.mts';
 import { withMavenEffects } from './effects/effects-session.mts';
+import { indexMavenBuild } from '../builds/build-index/maven-index.mts';
 import { dependencyFile } from './quick/maven-build-arguments.mts';
 import { analyzeModule, staleOutputs } from './module/maven-module.mts';
 import { startJavaToolHosts } from './programs/tool-host-program.mts';
@@ -106,7 +107,7 @@ function readModules(
   for (const module of modules) {
     mkdirSync(path.join(module.basedir, MAVEN_REPORT_DIRECTORY), { recursive: true });
   }
-  return { modules, built, scope, effectivePom };
+  return { modules, reactor, built, scope, effectivePom };
 }
 
 function analyzeAll({ analyzed, policy, kotlin, work, ...shared }: AnalyzeRequest): unknown[] {
@@ -189,7 +190,7 @@ function prepare(
   run: MavenRun,
   { policy, environment, configs, work, onModules }: PrepareRequest,
 ): Prepared {
-  const { modules, built, scope, effectivePom } = readModules(run, {
+  const { modules, reactor, built, scope, effectivePom } = readModules(run, {
     work,
     changedFiles: policy['changedFiles'],
   });
@@ -209,7 +210,8 @@ function prepare(
     { ...run, environment },
     { modules: checked, analyzed, policy, pinned: run.pinned, kotlin },
   );
-  return { modules: checked, built, scope, kotlin, since, analyzed, tools, timedOut, failed };
+  const read = { reactor, built, scope, kotlin };
+  return { modules: checked, ...read, since, analyzed, tools, timedOut, failed };
 }
 
 function mavenRunOf(
@@ -243,7 +245,7 @@ function presetInWork(
   } = options;
   const run = mavenRunOf(projectRoot, options);
   const request = { policy, environment, configs, work, onModules };
-  const { modules, built, scope, kotlin, timedOut, failed, ...prepared } = prepare(run, request);
+  const { modules, scope, kotlin, timedOut, failed, ...prepared } = prepare(run, request);
   const hosts = startJavaToolHosts({
     work,
     modules: modules.length,
@@ -263,18 +265,19 @@ function presetInWork(
         policy,
         kotlin,
         work,
-        project: guardProject(projectRoot, policy, built),
+        project: guardProject(projectRoot, policy, prepared.built),
       }),
     hosts,
   );
+  indexMavenBuild({ ...run, ...prepared, checked: modules }, environment);
   return {
     moduleDirs: modules.map((module) => module.basedir),
     testsFailures: [...testsFailures, ...timedOut],
     formatAdvice: fieldOf(fieldOf(kotlin, 'options'), 'advice'),
     notAffected: scope.notAffected,
     failedModules: failed,
-    complete: holdsWholeReactor({ reactor: built, checked: modules }),
-    unseenModules: missesUsers({ reactor: built, failed: failed.length, projectRoot }),
+    complete: holdsWholeReactor({ reactor: prepared.built, checked: modules }),
+    unseenModules: missesUsers({ reactor: prepared.built, failed: failed.length, projectRoot }),
   };
 }
 

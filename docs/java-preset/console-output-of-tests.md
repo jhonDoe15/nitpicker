@@ -7,7 +7,7 @@ Part of the [Java preset guide](../java-preset.md).
   compared as text after normalization, `testConsole.allow` in `nitpicker.config.json` skips a
   third-party message (`{ "contains": "...", "paths": [...], "reason": "..." }`, with the same
   matching), and an exception lifts a test file. The message quotes the normalized line, names the
-  test file and test that printed it, says to fix the cause (a warning the code under test now logs,
+  test file (found as for [slow tests](slow-tests.md)) and test that printed it, says to fix the cause (a warning the code under test now logs,
   a mock or thread that outlives the test) and gives both routes.
 - **What counts.** From the JUnit XML the test tasks already write (`TEST-*.xml`, copied as for
   [slow tests](slow-tests.md)): every `system-err` block, and the `system-out` blocks that carry a
