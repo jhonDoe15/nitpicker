@@ -7,11 +7,11 @@ Part of the [Java preset guide](../java-preset.md).
   ones Maven compiles as test sources with build-helper's `add-test-source`) a second time with javac and Error Prone 2.50.0 (Apache 2.0) as its
   plugin, plus NullAway 0.14.2 (Uber, MIT), an Error Prone plugin for null safety. The task lives
   in `languages/java/gradle/errorprone/` (`error-prone.gradle`, applied by the init script to
-  every `java` project, and `ErrorProneReport.java`). It uses the classpath, annotation processors,
+  every `java` project, and the program in `report/`, `nitpicker.errorprone.ErrorProneReport`). It uses the classpath, annotation processors,
   compiler arguments and encoding of `compileJava` and of each test source set's compile task, writes classes only to
   the throwaway `build/nitpicker/errorprone/`, and leaves the regular compile and the consumer
-  build alone. javac runs in its own JVM through `ErrorProneReport.java` in single-file source
-  mode, which writes every diagnostic to `build/nitpicker/errorprone.json`. Error Prone and
+  build alone. javac runs in its own JVM through `ErrorProneReport`, which Gradle and Maven compile once per JDK
+  and source text into a cache folder, and which writes every diagnostic to `build/nitpicker/errorprone.json`. Error Prone and
   NullAway resolve from a detached configuration with their versions pinned in the init script's
   map, so a dependency-management plugin of the project cannot move them. A compile error in this
   second compile fails the task with javac's errors (a `tool-error` on the CLI path); it never
@@ -90,7 +90,7 @@ Part of the [Java preset guide](../java-preset.md).
   takes (`--add-exports`, `--add-modules`, `--add-reads`); `--add-opens`, a runtime option, is
   dropped and so never changes the level. Argument files are
   written as UTF-8.
-- **Maven.** Maven builds run the same `ErrorProneReport.java` from `languages/java/maven/errorprone/`
+- **Maven.** Maven builds run the same `ErrorProneReport` from `languages/java/maven/errorprone/`
   after `mvn test`. The compiler settings come from the effective POM (`help:effective-pom`), so
   parents, `pluginManagement`, imported BOMs (Spring Boot's parent among them) and `${...}`
   properties are already resolved; the `default-compile` execution's configuration wins over the
@@ -229,7 +229,7 @@ Part of the [Java preset guide](../java-preset.md).
   `annotationProcessor` path, Maven's `annotationProcessorPaths` or classpath), so `@Data`,
   `@Builder`, `@RequiredArgsConstructor`, `@Slf4j` and the rest compile. Lombok gives generated
   members the position of the annotation or field that asked for them. With Lombok on the processor path,
-  `ErrorProneReport.java` parses each file once more without processors and leaves out every Error Prone
+  `ErrorProneReport` parses each file once more without processors and leaves out every Error Prone
   finding whose position only trees the plain parse does not give hold (the trees Lombok added); a
   position a written tree shares, such as a class annotation, keeps its findings. While Error Prone checks a
   file, each member Lombok added and marked (`@lombok.Generated` or `@SuppressWarnings("all")`) sits at a
@@ -338,7 +338,7 @@ Part of the [Java preset guide](../java-preset.md).
 
 ## Large projects
 
-- **Slices.** `ErrorProneReport.java` splits the sources of each compile into up to
+- **Slices.** `ErrorProneReport` splits the sources of each compile into up to
   `-Dnitpicker.errorprone.workers` slices of about equal size (at least 40 files each) and compiles
   them on that many threads of its one JVM. A slice sees the other slices through the project's
   own compiled classes on its class path, as the Lombok split already does, and keeps its own

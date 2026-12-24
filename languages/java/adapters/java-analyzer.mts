@@ -61,6 +61,7 @@ const PROGRAM_DIRECTORIES = [
   'languages/java/gradle/design',
   'languages/java/gradle/host',
   'languages/java/gradle/structure',
+  'languages/java/gradle/errorprone/report',
 ];
 const RESOURCE_FILES = [
   'languages/java/adapters/gradle-wrapper/gradle-supervisor.mjs',
@@ -119,7 +120,6 @@ const RESOURCE_FILES = [
   'languages/java/gradle/kotlin/kotlin-source-modules.gradle',
   'languages/java/gradle/errorprone/checks.json',
   'languages/java/adapters/overlaps/overlap-pairs.json',
-  'languages/java/gradle/errorprone/ErrorProneReport.java',
   'languages/java/gradle/generated/generated-roots.gradle',
   'languages/java/gradle/generated/generated-roots.json',
   'languages/java/gradle/generated/GeneratedClasses.java',

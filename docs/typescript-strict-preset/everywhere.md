@@ -1240,10 +1240,12 @@ find(...) }`, judged by the classes and object literals that implement it outsid
   `mget`/`mset`/`hmget` or a `pipeline()`. A request is reported in a sequential loop only: in
   `Promise.all` it is `nitpicker/unbounded-fan-out`'s, so no call is reported twice; use the API's
   batch endpoint, or bounded concurrency (`p-limit`, `p-map` with `{ concurrency }`, or
-  `Promise.all` over fixed-size chunks). A call that takes a whole chunk of the items is the batch
-  form and is not reported: its argument uses the element of a loop over chunks (an iterable named
-  like `chunk(rows, 500)`, `_.chunk`, `chunks` or `batches`, a typed array of arrays, or a `const`
-  holding `rows.slice(...)` in the loop body) or slices the items in the argument itself
+  `Promise.all` over fixed-size chunks). A call in a branch that always leaves the loop
+  (`if (order.id === id) { return db.load(id); }`) runs at most once and is not reported. A call
+  that takes a whole chunk of the items is the batch form and is not reported: its argument uses
+  the element of a loop over chunks (an iterable named like `chunk(rows, 500)`, `_.chunk`, `chunks`
+  or `batches`, a typed array of arrays, or a `const` holding `rows.slice(...)` in the loop body)
+  or slices the items in the argument itself
   (`repo.findByIds(ids.slice(i, i + 100))`). Broker publishes and job enqueues (`kafkajs`,
   `amqplib`, SQS `SendMessage`, SNS `Publish`, `@google-cloud/pubsub`, `nats`, BullMQ `queue.add`)
   are not reported: one publish per item is the protocol. Paging, cursor and polling loops are not
@@ -1305,7 +1307,8 @@ find(...) }`, judged by the classes and object literals that implement it outsid
   loop (`await toDto(order)`) or passed by reference to an iteration method (`rows.map(toDto)`),
   and awaits the lazy relation of that parameter in its body is reported at the call, with the
   message naming the helper and the access it awaits. Prisma has no lazy loading, and Sequelize
-  association getters are explicit calls that `nitpicker/no-io-in-loop` reports.
+  association getters are explicit calls that `nitpicker/no-io-in-loop` reports. An access in a
+  branch that always leaves the loop runs at most once and is not reported.
 - Cache writes inside a transaction (`nitpicker/no-cache-write-in-transaction`): a rollback undoes the
   database change but not a cache write made inside the transaction, so other requests and nodes
   keep reading a value or an eviction that never happened until it expires. Transactions are the

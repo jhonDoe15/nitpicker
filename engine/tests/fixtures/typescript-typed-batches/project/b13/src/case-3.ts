@@ -13,6 +13,8 @@ declare function use(value: unknown): void;
 export async function run() {
   for (const teamId of ids) {
     const members = await repo.findBy({ teamId });
-    return members.length;
+    if (members.length > 0) {
+      return members.length;
+    }
   }
 }
