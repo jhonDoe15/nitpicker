@@ -14,6 +14,11 @@ class Tree {
     static boolean point(Point left, Point right) { return left == right; }
     static boolean missing(Missing left, Missing right) { return left == right; }
     static <T> boolean any(T left, T right) { return left == right; }
+    static boolean tagged(Tagged left, Tagged right) { return left == right; }
+    static boolean unread(Unread left, Unread right) { return left == right; }
+
+    static <T extends Leaf> boolean bound(T left, T right) { return left == right; }
+    static boolean ordering(Order left, Order right) { return left == right; }
 }
 
 class Leaf extends Tree {}
@@ -28,3 +33,15 @@ class Amount implements Price {
 }
 
 record Point(int x, int y) {}
+
+interface Tagged {}
+
+class Label extends Amount implements Tagged {}
+
+class Unread extends com.lib.ValueObject {}
+
+interface Order {}
+
+class ByName implements Order, java.util.Comparator<String> {
+    @Override public int compare(String left, String right) { return left.compareTo(right); }
+}

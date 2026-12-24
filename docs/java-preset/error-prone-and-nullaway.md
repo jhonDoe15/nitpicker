@@ -978,7 +978,7 @@ no fixture.
   `AdditionalAnswers.answer`/`answerVoid` are also skipped as answer-time delegation, while direct calls outside the
   callback (including arguments evaluated while building the answer) stay reported.
 - `ReferenceEquality` (#3821): `==` on a type outside the JDK, or any type of the run's sources, that declares
-  no `equals` and has no known subtype declaring one is not reported: `Objects.equals` would compare identities
+  no `equals` and has no known subtype declaring or inheriting one is not reported: `Objects.equals` would compare identities
   too. JDK types (`Number`, `CharSequence`) stay reported, as a subtype the run does not read may compare values.
   A record, and with Lombok a `@Data`, `@Value` or `@EqualsAndHashCode` class, counts as declaring `equals`.
 - `EqualsIncompatibleType` (#4077): besides Error Prone's `assertFalse(a.equals(b))`, `assertThat(a.equals(b))`
@@ -1011,9 +1011,10 @@ no fixture.
   is the shortcut before a value test of the same two variables (`a == b || a.equals(b)`, `compareTo` or
   `Objects.equals`, behind null tests of the two at most, or `a != b && !a.equals(b)`). PMD already leaves enums and `Class` out. Nor is it reported when the
   type of either side has no `equals` of its own, decided as for `ReferenceEquality` (#3821): `==` and `equals` give
-  the same answer there. A `String`, boxed or other JDK type that can be extended, a record, a type variable and an
-  interface with an implementation in the sources that declares `equals` stay reported. PMD itself, when it runs the
-  rule for a module the engine hands back, cannot see that and still reports them.
+  the same answer there. A `String` or boxed value, another JDK type that can be extended, a record, an unbounded type
+  variable, a type with a superclass the run cannot read, and an interface with an implementation in the sources that
+  declares or inherits `equals` stay reported. Known limit: a subtype that only a library declares is not seen. PMD
+  itself, when it runs the rule for a module the engine hands back, cannot see any of this and still reports them.
 - `ThreadLocalUsage` (#4070): an instance `ThreadLocal` field is not reported when the file proves no value outlives
   a call: a private field created as a plain `new ThreadLocal<>()` (not an `InheritableThreadLocal`, whose value a
   thread started meanwhile copies, and no initial value for `get` to store), used only through `get`, `set` and
