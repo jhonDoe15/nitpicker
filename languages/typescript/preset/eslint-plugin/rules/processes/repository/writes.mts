@@ -24,6 +24,7 @@ const ALWAYS = new Set([
   'update-index',
   'update-ref',
 ]);
+const LIST = '--list';
 const DRY_RUN_SHORT = new Set(['add', 'clean', 'mv', 'push', 'rm']);
 const APPLY_CHECKS = ['--check', '--numstat', '--stat', '--summary'];
 
@@ -43,7 +44,7 @@ const CONFIG_READS = [
   '--get-colorbool',
   '--get-regexp',
   '--get-urlmatch',
-  '--list',
+  LIST,
   '-l',
   '--show-origin',
 ];
@@ -55,7 +56,7 @@ const BRANCH_LISTINGS = [
   '--all',
   '--contains',
   '--format',
-  '--list',
+  LIST,
   '--merged',
   '--no-contains',
   '--no-merged',
@@ -73,7 +74,7 @@ const TAG_EDITS = ['--annotate', '--delete', '--force', '--sign', '-a', '-d', '-
 const TAG_LISTINGS = [
   '--contains',
   '--format',
-  '--list',
+  LIST,
   '--merged',
   '--no-contains',
   '--no-merged',
@@ -98,7 +99,7 @@ function flagOf(argument: string): string {
 function operandsOf(rest: Words, valued: readonly string[]): Words {
   return rest.filter((argument, index) => {
     const before = rest[index - 1];
-    return !(before !== undefined && valued.includes(before)) && !argument?.startsWith('-');
+    return !((before !== undefined && valued.includes(before)) || argument?.startsWith('-'));
   });
 }
 

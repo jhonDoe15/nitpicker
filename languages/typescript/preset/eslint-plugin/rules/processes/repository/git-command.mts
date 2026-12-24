@@ -6,10 +6,27 @@ import { namesAFolder, writes } from './writes.mts';
 type Verdict = 'writes' | 'unknown' | 'reads';
 export type GitCommand = { readonly verdict: Verdict; readonly moved: boolean };
 
+const WRITES = 'writes';
 const VALUE_OPTIONS = new Set(['--git-dir', '--work-tree', '-C', '-c']);
 const SEPARATORS = new Set(['&', '&&', ';', '|', '||']);
 const SHELL_WORDS = /\d*[<>]+&?\s*\S+|&&|\|\||[;|&]|[^\s;|&<>]+/gu;
 const ASSIGNMENT = /^\w+=/u;
+
+function commandAt(
+  words: readonly (string | undefined)[],
+  index: number,
+  moved: boolean,
+): GitCommand {
+  const word = words[index];
+  if (word === undefined) {
+    return { verdict: 'unknown', moved };
+  }
+  const rest = words.slice(index + 1);
+  return {
+    verdict: writes(word, rest) ? WRITES : 'reads',
+    moved: moved || namesAFolder(word, rest),
+  };
+}
 
 function classify(words: readonly (string | undefined)[]): GitCommand {
   let moved = false;
@@ -17,15 +34,11 @@ function classify(words: readonly (string | undefined)[]): GitCommand {
   for (const [index, word] of words.entries()) {
     if (value) {
       value = false;
-    } else if (word === undefined) {
-      return { verdict: 'unknown', moved };
-    } else if (word.startsWith('-')) {
+    } else if (word?.startsWith('-')) {
       moved ||= word === '-C';
       value = VALUE_OPTIONS.has(word);
     } else {
-      const rest = words.slice(index + 1);
-      const verdict = writes(word, rest) ? 'writes' : 'reads';
-      return { verdict, moved: moved || namesAFolder(word, rest) };
+      return commandAt(words, index, moved);
     }
   }
   return { verdict: 'reads', moved };
@@ -44,7 +57,7 @@ function segments(words: readonly string[]): string[][] {
 }
 
 function merged(earlier: GitCommand | undefined, command: GitCommand): GitCommand {
-  if (earlier?.verdict === 'writes' && command.verdict !== 'writes') {
+  if (earlier?.verdict === WRITES && command.verdict !== WRITES) {
     return earlier;
   }
   return earlier?.verdict === command.verdict
