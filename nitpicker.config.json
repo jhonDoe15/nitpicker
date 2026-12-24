@@ -238,6 +238,12 @@
       "reason": "The lint policy loads these plugins by package name through its registry (registry/plugin-sources.mts), with import.meta.resolve and require when a rule is first created."
     },
     {
+      "rule": "unused-dependency",
+      "paths": ["package.json"],
+      "packages": ["smol-toml", "ts-node"],
+      "reason": "smol-toml is loaded by name through parseWithModule; ts-node is registered by the test runner fixtures that the adapter tests run."
+    },
+    {
       "rule": "nitpicker/no-silent-catch",
       "paths": [
         "languages/java/adapters/kotlin/detekt/detekt-lists.mts",
@@ -651,11 +657,14 @@
         "scripts/reference/pmd-rulesets.mjs",
         "scripts/reference/registry-files.mjs",
         "scripts/reference/rule-meta/run-mode.mjs",
+        "scripts/reference/refresh/snapshots.mjs",
+        "scripts/reference/refresh/write-generated.mjs",
+        "shared/entry/when-invoked.mjs",
         "shared/lists/items.mjs",
         "languages/typescript/adapters/test-runners/node-test/restore-mocks.cjs",
         "languages/typescript/adapters/test-runners/v8-coverage/loaded-sources.cjs"
       ],
-      "reason": "The npm pack and the Docker build run scripts/typescript/emit.mjs, scripts/typescript/ship-compilers.mjs and the scripts/reference modules, with shared/lists/items.mjs that they import, on Node.js 22.14, which cannot strip types, so they stay JavaScript. restore-mocks.cjs and loaded-sources.cjs are preloaded with --require into the project's own Node.js, so they stay CommonJS JavaScript."
+      "reason": "The npm pack and the Docker build run scripts/typescript/emit.mjs, scripts/typescript/ship-compilers.mjs and the scripts/reference modules, with shared/lists/items.mjs and shared/entry/when-invoked.mjs that they import, on Node.js 22.14, which cannot strip types, so they stay JavaScript. restore-mocks.cjs and loaded-sources.cjs are preloaded with --require into the project's own Node.js, so they stay CommonJS JavaScript."
     },
     {
       "rule": "nitpicker/no-default-export",

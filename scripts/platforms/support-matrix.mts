@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { parse } from 'yaml';
-import { type Fields, fieldAt, fieldsOf, listOf } from '../json/fields.mts';
+import { type Fields, fieldAt, listOf, requiredFields } from '../json/fields.mts';
 import { type ExpectedDifference, EXPECTED_DIFFERENCES } from './compare-runs.mts';
 import { containedPath } from '../../core/fix/tool-steps/paths/contained-path.mts';
 import { markdownTableLines } from '../../shared/markdown/table.mts';
@@ -46,22 +46,25 @@ type Sources = {
   readonly sampleGradle: string;
   readonly python: string;
   readonly samplePython: string;
+  readonly constraints: Readonly<Record<string, string>>;
   readonly poetry: string;
   readonly development: Fields;
   readonly junit: string;
   readonly kotlinPlugin: string;
 };
 
+type Reader = (file: string) => string;
+
 function text(file: string): string {
   return readFileSync(containedPath(ROOT, file), 'utf8');
 }
 
-function workflow(name: string): unknown {
-  return parse(text(`.github/workflows/${name}.yml`));
+function workflow(read: Reader, name: string): unknown {
+  return parse(read(`.github/workflows/${name}.yml`));
 }
 
 function stepsOf(job: unknown): Fields[] {
-  return listOf(fieldAt(job, 'steps')).map((candidate) => fieldsOf(candidate) ?? {});
+  return listOf(fieldAt(job, 'steps')).map((candidate) => requiredFields(candidate, 'step'));
 }
 
 function step(job: unknown, action: string): Fields {
@@ -71,7 +74,7 @@ function step(job: unknown, action: string): Fields {
   if (found === undefined) {
     throw new Error(`No ${action} step in a workflow job the matrix reads`);
   }
-  return fieldsOf(found['with']) ?? {};
+  return requiredFields(found['with'], `${action} with`);
 }
 
 function setting(job: unknown, action: string, key: string): string {
@@ -85,23 +88,23 @@ function runVersion(job: unknown, pattern: RegExp): string {
   return pattern.exec(command ?? '')?.[1] ?? NOT_PINNED;
 }
 
-function pinned(file: string, name: string): string {
-  const line = text(file)
+function pinned(read: Reader, file: string, name: string): string {
+  const line = read(file)
     .split('\n')
     .find((candidate) => candidate.startsWith(`${name}==`));
   return line?.split('==')[1]?.trim() ?? NOT_PINNED;
 }
 
-function buildPin(file: string, pattern: RegExp): string {
-  return pattern.exec(text(file))?.[1] ?? NOT_PINNED;
+function buildPin(read: Reader, file: string, pattern: RegExp): string {
+  return pattern.exec(read(file))?.[1] ?? NOT_PINNED;
 }
 
-function readJson(file: string): unknown {
-  return JSON.parse(text(file));
+function readJson(read: Reader, file: string): unknown {
+  return JSON.parse(read(file));
 }
 
-function packageManagerPin(fixture: string): string {
-  const manifest = readJson(`${PACKAGE_MANAGER_FIXTURES}/${fixture}/package.json`);
+function packageManagerPin(read: Reader, fixture: string): string {
+  const manifest = readJson(read, `${PACKAGE_MANAGER_FIXTURES}/${fixture}/package.json`);
   return String(fieldAt(manifest, 'packageManager')).split('@')[1] ?? NOT_PINNED;
 }
 
@@ -109,14 +112,14 @@ function versions(value: unknown): string {
   return String(value).trim().split(/\s+/u).join(', ');
 }
 
-function readSources(): Sources {
-  const typescript = workflow('typescript');
-  const java = fieldAt(workflow('java-e2e'), 'jobs', 'java-shard');
-  const kotlin = fieldAt(workflow('kotlin-e2e'), 'jobs', 'kotlin-shard');
-  const python = fieldAt(workflow('python-e2e'), 'jobs', 'python-shard');
-  const platforms = workflow('platforms');
+export function readSources(read: (file: string) => string): Sources {
+  const typescript = workflow(read, 'typescript');
+  const java = fieldAt(workflow(read, 'java-e2e'), 'jobs', 'java-shard');
+  const kotlin = fieldAt(workflow(read, 'kotlin-e2e'), 'jobs', 'kotlin-shard');
+  const python = fieldAt(workflow(read, 'python-e2e'), 'jobs', 'python-shard');
+  const platforms = workflow(read, 'platforms');
   const testShard = fieldAt(typescript, 'jobs', 'test-shard');
-  const manifest = readJson('package.json');
+  const manifest = readJson(read, 'package.json');
   const samples = fieldAt(platforms, 'jobs', 'samples');
   const runtimes = fieldAt(platforms, 'jobs', 'runtimes');
   return {
@@ -129,29 +132,35 @@ function readSources(): Sources {
     jdk: setting(java, 'actions/setup-java', 'java-version'),
     sampleJdk: setting(samples, 'actions/setup-java', 'java-version'),
     bun: setting(testShard, 'oven-sh/setup-bun', 'bun-version'),
-    pnpm: packageManagerPin('pnpm'),
-    yarn: packageManagerPin('yarn'),
-    berry: packageManagerPin('berry'),
+    pnpm: packageManagerPin(read, 'pnpm'),
+    yarn: packageManagerPin(read, 'yarn'),
+    berry: packageManagerPin(read, 'berry'),
     gradle: setting(java, SETUP_GRADLE, GRADLE_VERSION),
     kotlinGradle: setting(kotlin, SETUP_GRADLE, GRADLE_VERSION),
     sampleGradle: setting(samples, SETUP_GRADLE, GRADLE_VERSION),
     python: versions(step(python, 'actions/setup-python')['python-version']),
     samplePython: versions(step(samples, 'actions/setup-python')['python-version']),
+    constraints: constraints(read),
     poetry: runVersion(python, /poetry==(\S+)/u),
-    development: fieldsOf(fieldAt(manifest, 'devDependencies')) ?? {},
+    development: requiredFields(fieldAt(manifest, 'devDependencies'), 'devDependencies'),
     junit: buildPin(
+      read,
       'languages/java/adapters/fixtures/gradle-project/build.gradle',
       /junit-jupiter:([\d.]+)/u,
     ),
     kotlinPlugin: buildPin(
+      read,
       'languages/java/adapters/fixtures/kotlin-project/build.gradle.kts',
       /kotlin\("jvm"\) version "([^"]+)"/u,
     ),
   };
 }
 
-function constraint(name: string): string {
-  return pinned('.github/python-e2e-constraints.txt', name);
+function constraints(read: Reader): Record<string, string> {
+  const names = ['uv', 'pytest', 'nose2', 'coverage', 'mutmut'];
+  return Object.fromEntries(
+    names.map((name) => [name, pinned(read, '.github/python-e2e-constraints.txt', name)]),
+  );
 }
 
 function systemsCell(sources: Sources, sampled: boolean): string {
@@ -196,10 +205,10 @@ function presetRows(sources: Sources): string[][] {
       'Python',
       systemsCell(sources, true),
       `${node}; Python ${sources.python} (samples: ${sources.samplePython})`,
-      `uv ${constraint('uv')}, Poetry ${sources.poetry}`,
+      `uv ${String(sources.constraints['uv'])}, Poetry ${sources.poetry}`,
       [
-        `pytest ${constraint('pytest')}, nose2 ${constraint('nose2')}, \`unittest\``,
-        `coverage ${constraint('coverage')}, mutmut ${constraint('mutmut')}`,
+        `pytest ${String(sources.constraints['pytest'])}, nose2 ${String(sources.constraints['nose2'])}, \`unittest\``,
+        `coverage ${String(sources.constraints['coverage'])}, mutmut ${String(sources.constraints['mutmut'])}`,
       ].join('; '),
     ],
   ];
@@ -209,7 +218,7 @@ function table(header: readonly string[], rows: readonly (readonly string[])[]):
   return markdownTableLines(header, rows).join('\n');
 }
 
-function where({ runtime, platform }: ExpectedDifference): string {
+export function where({ runtime, platform }: ExpectedDifference): string {
   return [
     platform === undefined ? undefined : PLATFORM_NAMES[platform],
     runtime === undefined ? undefined : RUNTIME_NAMES[runtime],
@@ -222,7 +231,7 @@ function analyzerCell({ analyzer, findingTools = [] }: ExpectedDifference): stri
   return [analyzer, ...findingTools].map((tool) => `\`${tool}\``).join(', ');
 }
 
-export function renderSupportMatrix(sources: Sources = readSources()): string {
+export function renderSupportMatrix(sources: Sources = readSources(text)): string {
   const limits = EXPECTED_DIFFERENCES.map((expected) => [
     where(expected),
     expected.sample,
@@ -242,8 +251,7 @@ export function renderSupportMatrix(sources: Sources = readSources()): string {
   ].join('\n');
 }
 
-export function renderSupportFloors(): string {
-  const rows: readonly Support[] = Object.values(SUPPORT);
+export function renderSupportFloors(rows: readonly Support[] = Object.values(SUPPORT)): string {
   return table(
     ['What', 'Preset', 'Oldest', 'Older than that', 'Read from', 'CI runs the oldest'],
     rows.map(({ name, preset, floor, effect, detect, ci, untested }) => [
@@ -252,7 +260,7 @@ export function renderSupportFloors(): string {
       floor,
       effect,
       detect,
-      ci === undefined ? `no: ${untested ?? ''}` : `${ci.version} (\`${ci.workflow}\`)`,
+      ci === undefined ? `no: ${String(untested)}` : `${ci.version} (\`${ci.workflow}\`)`,
     ]),
   );
 }
