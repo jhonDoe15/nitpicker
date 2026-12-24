@@ -2,6 +2,7 @@ import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
 import { rule as noInternalMocks } from './no-internal-module-mocks.mts';
 import { rule as noMockedSubject } from './no-mocking-subject-under-test.mts';
 import { rule as noWaitFor } from './no-wait-for-with-fake-timers.mts';
+import { rule as noPartialOutput } from './no-partial-output-assertion.mts';
 
 const tester = typescriptRuleTester();
 const filename = '/repo/tests/unit/service.test.ts';
@@ -33,4 +34,25 @@ tester.run('no-wait-for-with-fake-timers hooks reached through members', noWaitF
       errors: [{ messageId: 'fakeWait' }],
     },
   ],
+});
+
+tester.run('no-partial-output-assertion membership in a list', noPartialOutput, {
+  valid: [
+    "expect(['a', 'b']).toContain('a');",
+    "expect(rules.map((rule) => rule.id)).toContain('some-id');",
+    "const ids = Object.keys(table); expect(ids).toContain('some-id');",
+    "function check(ids: readonly string[]) { expect(ids).toContain('some-id'); }",
+    "let ids: Array<string> = read(); expect(ids).toContain('some-id');",
+    "expect(Array.from(seen)).to.include('some-id');",
+    "assert.include([first, second], 'some-id');",
+    "const ids = items.filter(Boolean); assert.ok(ids.includes('some-id'));",
+  ].map((code) => ({ filename, code })),
+  invalid: [
+    "expect(output).toContain('some-id');",
+    "expect(text.split('\\n')).toContain('some-id');",
+    "const ids: string = read(); expect(ids).toContain('some-id');",
+    "let ids = items.map(String); ids = read(); expect(ids).toContain('some-id');",
+    "expect(render()).to.include('some-id');",
+    "assert.ok(output.includes('some-id'));",
+  ].map((code) => ({ filename, code, errors: [{ messageId: 'partialOutput' }] })),
 });
