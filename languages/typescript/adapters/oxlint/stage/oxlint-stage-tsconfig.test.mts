@@ -263,6 +263,14 @@ describe('the stage of a project', () => {
     ]);
   });
 
+  it('checks the program with one type checker', () => {
+    const { config } = stagedConfig({
+      'proj/tsconfig.json': JSON.stringify({ compilerOptions: { strict: true } }),
+    });
+
+    expect(fieldOf(config, 'compilerOptions')).toMatchObject({ checkers: 1, strict: true });
+  });
+
   it('refuses a lint config that is not valid JSON and leaves no stage behind', () => {
     const root = createProject('nitpicker-oxlint-stage-config-test-', {
       'proj/tsconfig.json': '{ "compilerOptions": ',
