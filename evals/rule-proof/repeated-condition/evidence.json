@@ -1,0 +1,195 @@
+{
+  "id": "repeated-condition",
+  "comparedWith": "every other engine rule",
+  "status": "supported-seeded-only",
+  "reasons": [],
+  "counts": {
+    "true": 14,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "conductor-task-execution",
+      "kind": "sample",
+      "total": 4,
+      "findings": [
+        {
+          "key": "ec20f89cc0e5",
+          "rule": "repeated-condition",
+          "file": "core/src/main/java/com/netflix/conductor/core/execution/DeciderService.java",
+          "line": 227,
+          "message": "`pendingTask.getStatus().isTerminal() && !pendingTask.getStatus().isSuccessful()` decides the same thing about `Status` as the condition at core/src/main/java/com/netflix/conductor/core/execution/WorkflowExecutorOps.java:98, core/src/main/java/org/conductoross/conductor/core/execution/StandardDriver.java:219. Give `Status` one method that answers it and call that, so a change reaches every copy.",
+          "verdict": "true"
+        },
+        {
+          "key": "b6e3d9259eda",
+          "rule": "repeated-condition",
+          "file": "core/src/main/java/com/netflix/conductor/core/execution/DeciderService.java",
+          "line": 307,
+          "message": "`t.getStatus().isTerminal() && !t.getStatus().isSuccessful()` decides the same thing about `Status` as the condition at core/src/main/java/com/netflix/conductor/core/execution/WorkflowExecutorOps.java:98, core/src/main/java/org/conductoross/conductor/core/execution/StandardDriver.java:219. Give `Status` one method that answers it and call that, so a change reaches every copy.",
+          "verdict": "true"
+        },
+        {
+          "key": "291a7ebf76d1",
+          "rule": "repeated-condition",
+          "file": "core/src/main/java/com/netflix/conductor/core/execution/WorkflowExecutorOps.java",
+          "line": 98,
+          "message": "`!task.getStatus().isSuccessful() && task.getStatus().isTerminal()` decides the same thing about `Status` as the condition at core/src/main/java/com/netflix/conductor/core/execution/DeciderService.java:227, core/src/main/java/com/netflix/conductor/core/execution/DeciderService.java:307, core/src/main/java/org/conductoross/conductor/core/execution/StandardDriver.java:219. Give `Status` one method that answers it and call that, so a change reaches every copy.",
+          "verdict": "true"
+        },
+        {
+          "key": "e43edc987d2f",
+          "rule": "repeated-condition",
+          "file": "core/src/main/java/org/conductoross/conductor/core/execution/StandardDriver.java",
+          "line": 219,
+          "message": "`!task.getStatus().isSuccessful() && task.getStatus().isTerminal()` decides the same thing about `Status` as the condition at core/src/main/java/com/netflix/conductor/core/execution/DeciderService.java:227, core/src/main/java/com/netflix/conductor/core/execution/DeciderService.java:307, core/src/main/java/com/netflix/conductor/core/execution/WorkflowExecutorOps.java:98. Give `Status` one method that answers it and call that, so a change reaches every copy.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "conductor-redis-configuration",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "cf5468771e01",
+          "rule": "repeated-condition",
+          "file": "redis-configuration/src/main/java/com/netflix/conductor/redis/config/RedisClusterConfiguration.java",
+          "line": 97,
+          "message": "`properties.isSsl() && properties.isIgnoreSsl()` decides the same thing about `RedisProperties` as the condition at redis-configuration/src/main/java/com/netflix/conductor/redis/config/RedisSentinelConfiguration.java:122. Give `RedisProperties` one method that answers it and call that, so a change reaches every copy.",
+          "verdict": "true"
+        },
+        {
+          "key": "b1ca382c5cd5",
+          "rule": "repeated-condition",
+          "file": "redis-configuration/src/main/java/com/netflix/conductor/redis/config/RedisSentinelConfiguration.java",
+          "line": 122,
+          "message": "`redisProperties.isSsl() && redisProperties.isIgnoreSsl()` decides the same thing about `RedisProperties` as the condition at redis-configuration/src/main/java/com/netflix/conductor/redis/config/RedisClusterConfiguration.java:97. Give `RedisProperties` one method that answers it and call that, so a change reaches every copy.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "shenyu-logging-body",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "4de448f99fce",
+          "rule": "repeated-condition",
+          "file": "shenyu-plugin/shenyu-plugin-logging/shenyu-plugin-logging-common/src/main/java/org/apache/shenyu/plugin/logging/common/body/LoggingServerHttpRequest.java",
+          "line": 73,
+          "message": "`writer.isEmpty() || writer.isLimitExceeded()` decides the same thing about `BodyWriter` as the condition at shenyu-plugin/shenyu-plugin-logging/shenyu-plugin-logging-common/src/main/java/org/apache/shenyu/plugin/logging/common/body/LoggingServerHttpResponse.java:257. Give `BodyWriter` one method that answers it and call that, so a change reaches every copy.",
+          "verdict": "true"
+        },
+        {
+          "key": "de3a95aac6a8",
+          "rule": "repeated-condition",
+          "file": "shenyu-plugin/shenyu-plugin-logging/shenyu-plugin-logging-common/src/main/java/org/apache/shenyu/plugin/logging/common/body/LoggingServerHttpResponse.java",
+          "line": 257,
+          "message": "`!writer.isEmpty() && !writer.isLimitExceeded()` decides the same thing about `BodyWriter` as the condition at shenyu-plugin/shenyu-plugin-logging/shenyu-plugin-logging-common/src/main/java/org/apache/shenyu/plugin/logging/common/body/LoggingServerHttpRequest.java:73. Give `BodyWriter` one method that answers it and call that, so a change reaches every copy.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "fineract-accounting-processors",
+      "kind": "sample",
+      "total": 4,
+      "findings": [
+        {
+          "key": "50234bf0fc84",
+          "rule": "repeated-condition",
+          "file": "fineract-provider/src/main/java/org/apache/fineract/accounting/journalentry/service/AccrualBasedAccountingProcessorForLoan.java",
+          "line": 89,
+          "message": "`transactionType.isRepaymentType() && !transactionType.isChargeAdjustment()` decides the same thing about `LoanTransactionTypeDTO` as the condition at fineract-provider/src/main/java/org/apache/fineract/accounting/journalentry/service/CashBasedAccountingProcessorForLoan.java:79. Give `LoanTransactionTypeDTO` one method that answers it and call that, so a change reaches every copy.",
+          "verdict": "true"
+        },
+        {
+          "key": "7da448cfa222",
+          "rule": "repeated-condition",
+          "file": "fineract-provider/src/main/java/org/apache/fineract/accounting/journalentry/service/AccrualBasedAccountingProcessorForLoan.java",
+          "line": 117,
+          "message": "`transactionType.isInitiateTransfer() || transactionType.isApproveTransfer() || transactionType.isWithdrawTransfer()` decides the same thing about `LoanTransactionTypeDTO` as the condition at fineract-provider/src/main/java/org/apache/fineract/accounting/journalentry/service/CashBasedAccountingProcessorForLoan.java:111. Give `LoanTransactionTypeDTO` one method that answers it and call that, so a change reaches every copy.",
+          "verdict": "true"
+        },
+        {
+          "key": "b89766707233",
+          "rule": "repeated-condition",
+          "file": "fineract-provider/src/main/java/org/apache/fineract/accounting/journalentry/service/CashBasedAccountingProcessorForLoan.java",
+          "line": 79,
+          "message": "`transactionType.isRepaymentType() && !transactionType.isChargeAdjustment()` decides the same thing about `LoanTransactionTypeDTO` as the condition at fineract-provider/src/main/java/org/apache/fineract/accounting/journalentry/service/AccrualBasedAccountingProcessorForLoan.java:89. Give `LoanTransactionTypeDTO` one method that answers it and call that, so a change reaches every copy.",
+          "verdict": "true"
+        },
+        {
+          "key": "a8eb57884d22",
+          "rule": "repeated-condition",
+          "file": "fineract-provider/src/main/java/org/apache/fineract/accounting/journalentry/service/CashBasedAccountingProcessorForLoan.java",
+          "line": 111,
+          "message": "`transactionType.isInitiateTransfer() || transactionType.isApproveTransfer() || transactionType.isWithdrawTransfer()` decides the same thing about `LoanTransactionTypeDTO` as the condition at fineract-provider/src/main/java/org/apache/fineract/accounting/journalentry/service/AccrualBasedAccountingProcessorForLoan.java:117. Give `LoanTransactionTypeDTO` one method that answers it and call that, so a change reaches every copy.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "conductor-redis-two-copies",
+      "kind": "seeded",
+      "total": 2,
+      "findings": [
+        {
+          "key": "76e001d12ff9",
+          "rule": "repeated-condition",
+          "file": "redis-configuration/src/main/java/com/netflix/conductor/redis/config/InMemoryRedisConfiguration.java",
+          "line": 33,
+          "message": "`redisProperties.isIgnoreSsl() && redisProperties.isSsl()` decides the same thing about `RedisProperties` as the condition at redis-configuration/src/main/java/com/netflix/conductor/redis/config/RedisConfiguration.java:78. Give `RedisProperties` one method that answers it and call that, so a change reaches every copy.",
+          "verdict": "true"
+        },
+        {
+          "key": "79d6a43abc22",
+          "rule": "repeated-condition",
+          "file": "redis-configuration/src/main/java/com/netflix/conductor/redis/config/RedisConfiguration.java",
+          "line": 78,
+          "message": "`properties.isSsl() && properties.isIgnoreSsl()` decides the same thing about `RedisProperties` as the condition at redis-configuration/src/main/java/com/netflix/conductor/redis/config/InMemoryRedisConfiguration.java:33. Give `RedisProperties` one method that answers it and call that, so a change reaches every copy.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    }
+  ]
+}

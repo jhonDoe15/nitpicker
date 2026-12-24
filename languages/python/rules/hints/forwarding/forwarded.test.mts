@@ -16,6 +16,10 @@ describe('forwarded parameter rule messages', () => {
       'region_name: MyTrigger.serialize',
       '`MyTrigger.serialize` leaves `region_name` out of the arguments it returns, so the object rebuilt from them runs without it',
     ],
+    [
+      'timeout',
+      '`` leaves `timeout` out of the arguments it returns, so the object rebuilt from them runs without it',
+    ],
   ])('describe %s', (subject, description) => {
     expect(describeRuleFinding('parameter-not-forwarded', subject)).toBe(description);
   });

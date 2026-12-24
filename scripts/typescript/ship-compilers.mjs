@@ -1,7 +1,8 @@
-import { cpSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { cpSync, readFileSync, rmSync } from 'node:fs';
 import { findPackageJSON } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { whenInvoked } from '../../shared/entry/when-invoked.mjs';
 
 const PACKAGE_ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const FOLDERS = 'core/tooling/compilers/compiler-folders.json';
@@ -29,10 +30,10 @@ export function cleanCompilers(root = PACKAGE_ROOT) {
   rmSync(path.join(root, SHIPPED_ROOT), { recursive: true, force: true });
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
-  if (process.argv.includes('--clean')) {
-    cleanCompilers();
-  } else {
-    shipCompilers();
-  }
+export function compilersCommand(args, root = PACKAGE_ROOT) {
+  (args.includes('--clean') ? cleanCompilers : shipCompilers)(root);
 }
+
+whenInvoked(import.meta.url, (args) => {
+  compilersCommand(args);
+});

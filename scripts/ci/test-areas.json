@@ -89,7 +89,7 @@
       "file": "languages/go/adapters/near-duplicates/units.test.mts",
       "kind": "not-a-call",
       "calls": ["import (_ \"embed\"; . \"math\"; \"example.com/shop/v2\" )"],
-      "reason": "Go source held in a string literal."
+      "reason": "Code under test held in a string literal; the test runs no import."
     },
     {
       "file": "core/diff/execution/processes/hosted-requests.mts",
@@ -637,7 +637,7 @@
       "file": "scripts/reference/gen-rules.mjs",
       "kind": "repo-files",
       "calls": [
-        "import(pathToFileURL(opened).href)",
+        "import(pathToFileURL(referenceModuleFile(repositoryRoot, STRIPS_TYPES)).href)",
         "import(pathToFileURL(RULE_META_SOURCE).href)"
       ],
       "loads": ["core/reference/generate.m?s", "scripts/reference/rule-meta/rule-meta.mts"],

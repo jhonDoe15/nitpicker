@@ -32,11 +32,13 @@ function logicalLines(file: string): string[] {
 }
 
 function classify(line: string): RequirementLine {
-  if (INCLUDE.test(line)) {
-    return { kind: 'include', value: INCLUDE.exec(line)?.[1] ?? '' };
+  const include = INCLUDE.exec(line);
+  if (include !== null) {
+    return { kind: 'include', value: String(include[1]) };
   }
-  if (CONSTRAINT.test(line)) {
-    return { kind: 'constraint', value: CONSTRAINT.exec(line)?.[1] ?? '' };
+  const constraint = CONSTRAINT.exec(line);
+  if (constraint !== null) {
+    return { kind: 'constraint', value: String(constraint[1]) };
   }
   if (line.startsWith('-')) {
     return { kind: KEPT_OPTION.test(line) ? 'keep' : 'drop', value: line };

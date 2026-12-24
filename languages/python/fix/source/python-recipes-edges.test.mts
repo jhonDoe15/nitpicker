@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { fieldOf, listOf } from '../../../../shared/values/readers.mts';
+import { extractionRecipe } from '../recipes/extract/extract-recipe.mts';
+import { localRunScript } from './script-edits.mts';
 import { applyRecipes } from './test-support/apply-recipes.mts';
 
 const BOM = String.fromCharCode(0xfeff);
@@ -154,5 +157,49 @@ describe('Python source recipes decline what they cannot prove', () => {
     expect(outcome.notes).toEqual([
       '--fix left 1 uncollected-tests file(s) as is: the new name exists',
     ]);
+  });
+});
+
+describe('the real fix script', () => {
+  it('reports that it rejects its input', () => {
+    expect(() => localRunScript('not json')).toThrow('python-fix-edits failed: ');
+  });
+});
+
+describe('a near duplicate that differs in nothing', () => {
+  it('asks for an extraction with no holes', () => {
+    const body = (name: string) =>
+      [
+        `def ${name}(order):`,
+        '    total = 0',
+        '    for line in order.lines:',
+        '        price = line.price * line.quantity',
+        '        total = total + price - line.discount',
+        '    tax = total * order.rate',
+        '    return total + tax',
+        '',
+      ].join('\n');
+    const requests: string[] = [];
+    const recipe = extractionRecipe(
+      { id: 'whole', strategy: 'whole' },
+      {
+        runScript: (input) => {
+          requests.push(input);
+          return localRunScript(input);
+        },
+        optionsFor: () => ({}),
+      },
+    );
+
+    recipe.plan({
+      files: [{ path: 'a.py', text: `${body('first')}\n\n${body('second')}` }],
+      read: () => undefined,
+      projectRoot: '/',
+      accepts: () => true,
+      inputs: {},
+    });
+
+    const asked: unknown = JSON.parse(String(requests[1]));
+    expect(listOf(fieldOf(asked, 'candidates')).map((one) => fieldOf(one, 'holes'))).toEqual([0]);
   });
 });

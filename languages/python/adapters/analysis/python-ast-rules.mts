@@ -29,6 +29,7 @@ export const ALLOWANCES_REPORT = 'rules-allowances.json';
 const REGEXES_REPORT = 'rules-regexes.json';
 const RULES_FAILED_RULE = 'rules-failed';
 const GENERATED_EXEMPT_RULES = ['forwarding-method-alias'];
+const PYTHON_MAJOR = 3;
 const FILE_LIST = 'python-files.txt';
 const OPTIONS_FILE = 'rule-options.json';
 const RULES_SCRIPT = path.resolve(
@@ -36,9 +37,8 @@ const RULES_SCRIPT = path.resolve(
   '../rules/nitpicker_rules.py',
 );
 
-function minimumPython(projectRoot: string): [number, number] | undefined {
-  const [, major, minor] = /^py(\d)(\d+)$/u.exec(detectTargetVersion(projectRoot)) ?? [];
-  return major === undefined ? undefined : [Number(major), Number(minor)];
+function minimumPython(projectRoot: string): [number, number] {
+  return [PYTHON_MAJOR, Number(detectTargetVersion(projectRoot).slice('py3'.length))];
 }
 
 export function readTestFiles(reportRoot: string): string[] {

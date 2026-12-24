@@ -70,7 +70,8 @@ plain JavaScript.
 - `npm pack` and the container build run on Node.js 22.14, which cannot strip types: they emit the
   `.mjs` files first (`node scripts/typescript/emit.mjs`, cleaned with `--clean`). Their own
   scripts, `scripts/typescript/emit.mjs` and `scripts/reference/gen-rules.mjs` with the
-  `scripts/reference/` modules it imports and `shared/lists/items.mjs`, stay JavaScript.
+  `scripts/reference/` modules it imports, `shared/entry/when-invoked.mjs` and
+  `shared/lists/items.mjs`, stay JavaScript.
 - `npm pack` also copies nitpicker's own TypeScript compilers into `compilers/`
   (`scripts/typescript/ship-compilers.mjs`). See "Shipped compilers" in
   [docs/internals.md](docs/internals.md).
@@ -380,6 +381,13 @@ end-to-end suites of the same commit and adds what they reached to the merged co
 or finish adds nothing, and a local `npm run check` has none of these counts, so it can report
 branches that CI knows are run. The required `self-gate` check also fails
 when `self-gate-tests` failed. Mutation testing stays off until it fits a CI budget (#2375, #2376).
+
+The gate above judges only what a change adds. The `keep-clean` job, on each push to `integration`,
+checks the whole checkout with `--all` and fails on a finding outside the folders that
+[`scripts/keep-clean/clean-areas.json`](scripts/keep-clean/clean-areas.json) lists as not yet clean.
+`notYetClean` and `pendingRules` only shrink: remove an entry in the change that clears it, and add a
+folder to `coverageClean` once its coverage and CRAP findings are gone (`dir/` is a folder with its
+subfolders, `dir/*` its own files). Its report is kept as the `keep-clean-report` artifact.
 
 ### Which tests a pull request runs
 

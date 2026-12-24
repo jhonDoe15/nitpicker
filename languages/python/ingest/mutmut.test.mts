@@ -446,3 +446,16 @@ describe('generated function blocks', () => {
     ]);
   });
 });
+
+describe('mutants that change nothing readable', () => {
+  it('names a mutant that differs only in spacing a mutation', () => {
+    const { findings } = ingestMutmut({
+      files: [fileOf({ mutants: ['def f(a, b):\n    return a +  b\n'], codes: ['odd'] })],
+    });
+
+    expect(
+      findings.filter(({ rule }) => rule !== 'mutation-summary').map(({ identity }) => identity),
+    ).toEqual(['f|?→?#1']);
+    expect(statusOfExitCode('odd')).toBe('RuntimeError');
+  });
+});
