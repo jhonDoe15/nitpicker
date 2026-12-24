@@ -60,6 +60,12 @@ describe('the values two near duplicates differ in', () => {
     );
   });
 
+  it('names two literals without a value and a line by their kind', () => {
+    expect(differing(make('literal'), make('literal'))).toBe(
+      `${COPY} apart from 1 value (the literal / the literal)`,
+    );
+  });
+
   it('names a node without source text by its kind and line', () => {
     const call = (start: number) => make('call', [], { start });
 

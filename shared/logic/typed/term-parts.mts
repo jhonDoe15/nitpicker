@@ -20,9 +20,4 @@ export function tripleOf(node: Term): [Term, Term, Term] | undefined {
     : [first, second, third];
 }
 
-export function required<Item>(item: Item | undefined, description: string): Item {
-  if (item === undefined) {
-    throw new TypeError(`Missing ${description}`);
-  }
-  return item;
-}
+export { required } from '../../values/required.mts';

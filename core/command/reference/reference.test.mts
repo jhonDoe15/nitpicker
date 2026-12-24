@@ -7,6 +7,7 @@ import { useCliFixtures } from '../test-support/cli-harness.mts';
 import { docsUrl } from '../../../shared/messages/docs-url.mts';
 import { readReferenceEntries } from '../../../shared/reference/store.mts';
 import { presetAnalyzers } from '../../configuration/preset-analyzers.mts';
+import { runExplainCommand } from './reference.mts';
 import { loadLanguages, DEFAULT_PRESET } from '../../languages/language-table.mts';
 
 await loadLanguages([DEFAULT_PRESET, 'java', 'python', 'go']);
@@ -70,6 +71,19 @@ function idsReportedBy(preset: string, disabled: readonly string[] = []) {
 }
 
 describe('nitpicker explain', () => {
+  it('leaves out the links to pages of a package that names no repository', () => {
+    const linkLinesWith = (...docsRoot: (() => undefined)[]) => {
+      const output = captureOutput();
+      const cli = { commandArguments: ['structure/function-lines-limit'], environment: {} };
+      const { stdout, stderr } = output;
+      runExplainCommand({ ...cli, stdout, stderr }, ...docsRoot);
+      return output.stdoutText.split('\n').filter((line) => line.includes('https://')).length;
+    };
+
+    expect(linkLinesWith(() => undefined)).toBe(0);
+    expect(linkLinesWith()).toBeGreaterThan(0);
+  });
+
   it('prints the whole entry of a rule', () => {
     expect(run(['explain', 'structure/function-lines-limit'])).toEqual({
       exitCode: 0,

@@ -330,6 +330,7 @@ describe('the hygiene configuration hash', () => {
       'values/findings.mts',
       'values/parse-module.mts',
       'values/readers.mts',
+      'values/required.mts',
     ]);
   });
 });
