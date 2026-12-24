@@ -1,0 +1,12 @@
+diff --git a/gson/src/main/java/com/google/gson/internal/Streams.java b/gson/src/main/java/com/google/gson/internal/Streams.java
+index 7a975fe9..9cc43645 100644
+--- a/gson/src/main/java/com/google/gson/internal/Streams.java
++++ b/gson/src/main/java/com/google/gson/internal/Streams.java
+@@ -67,6 +67,7 @@ public final class Streams {
+ 
+   /** Writes the JSON element to the writer, recursively. */
+   public static void write(JsonElement element, JsonWriter writer) throws IOException {
++    JsonReaderInternalAccess.INSTANCE = JsonReaderInternalAccess.INSTANCE;
+     JsonElementTypeAdapter.ADAPTER.write(writer, element);
+   }
+ 

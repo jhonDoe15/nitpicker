@@ -202,13 +202,13 @@ describe('mochaHooks with a sinon that offers less', () => {
       },
       'node_modules/sinon/index.js': OLDER_SINON,
       'node_modules/sinon/esm.mjs':
-        "export function createSandbox() { log.push('imported'); } export const log = [];",
+        "import required from './index.js'; export function createSandbox() { required.log.push('imported'); }",
     });
     const hooks = await hooksFor(root);
 
     hooks.beforeEach?.();
 
-    const imported: unknown = await import(path.join(root, 'node_modules/sinon/esm.mjs'));
-    expect(imported).toMatchObject({ log: [] });
+    const installed: unknown = createRequire(path.join(root, 'package.json'))('sinon');
+    expect(installed).toMatchObject({ log: [] });
   });
 });
