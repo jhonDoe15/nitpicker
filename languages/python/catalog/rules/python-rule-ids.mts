@@ -29,9 +29,7 @@ function codesOf(key: string): string[] {
   const list = new RegExp(`^${escapeRegExp(key)}\\s*=\\s*\\[([^\\]]*)\\]`, 'm').exec(
     RUFF_CONFIG_TEXT,
   );
-  return list === null
-    ? []
-    : [...(list[1] ?? '').matchAll(RUFF_CODE)].map((match) => match[1] ?? '');
+  return [...String(list?.[1]).matchAll(RUFF_CODE)].map((match) => String(match[1]));
 }
 
 function selects(code: string, rule: string): boolean {

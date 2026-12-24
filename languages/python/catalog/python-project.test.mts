@@ -2,10 +2,12 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   detectFormatter,
+  detectFormatterFromSource,
   detectSourceRoots,
   detectTargetVersion,
   detectTypeCheckers,
   importRoots,
+  requirementFiles,
 } from './python-project.mts';
 import { useGitFixtures } from '../../../core/diff/git/test-support/git-repository.mts';
 import { writeFiles } from '../../../core/diff/git/test-support/fixture-files.mts';
@@ -301,5 +303,44 @@ describe('target version detection', () => {
     ['no configuration file', {}, 'py38'],
   ])('reads %s', (_, files, expected) => {
     expect(detectTargetVersion(project(files))).toBe(expected);
+  });
+});
+
+describe('formatter detection from a source', () => {
+  const sourceOf = (files: Readonly<Record<string, string>>) => ({
+    paths: () => Object.keys(files),
+    readMany: (names: readonly string[]) => new Map(names.map((name) => [name, files[name] ?? ''])),
+  });
+
+  it.each([
+    'pyproject.toml',
+    'requirements-dev.txt',
+    'requirements/dev.txt',
+    'requirements/dev.in',
+  ])('reads the hints of %s', (file) => {
+    expect(detectFormatterFromSource(sourceOf({ [file]: 'black==24.1\n' }))).toBe('black');
+  });
+
+  it('ignores files that are no hint and prefers the setting', () => {
+    const source = sourceOf({ 'docs/requirements.txt': 'black\n', 'a/b.py': 'black\n' });
+
+    expect([detectFormatterFromSource(source), detectFormatterFromSource(source, 'black')]).toEqual(
+      ['ruff', 'black'],
+    );
+  });
+});
+
+describe('requirement files', () => {
+  it('reads .txt and .in files of the requirements folder only', () => {
+    const root = project({
+      'requirements/dev.in': '',
+      'requirements/base.txt': '',
+      'requirements/notes.md': '',
+    });
+
+    expect(requirementFiles(root).toSorted()).toEqual([
+      'requirements/base.txt',
+      'requirements/dev.in',
+    ]);
   });
 });

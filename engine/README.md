@@ -192,7 +192,8 @@ both ways write the same bytes as separate calls.
 ### A build session (`session`)
 
 `nitpicker-engine [settings] session --inbox <folder> [--memory-budget-mb <n>] [--idle-seconds <n>]` serves the
-`java-module` requests of a whole build from one process (`src/engine/session/`, #4443, design in #4434). The build
+`java-module` and `effects-module` requests of a whole build from one process (`src/engine/session/`, #4443 and
+#4557, design in #4434). The build
 starts it once, before the first compile ends, with the settings every request shares; callers then run
 `java-module --session <folder> <request.json>` instead of `java-module <request.json>`. That caller hands the request
 to the session and exits as `java-module` would once the session has written the hand-back file; when there is no
@@ -210,6 +211,7 @@ The inbox is plain files, the same on every platform and from Gradle workers, th
 | `alive` | session | the time in milliseconds since 1970, rewritten every half second. Where `/proc` exists, a `pid` with no process means the session is gone, and a `pid` still there waits up to 120 s for the next beat (a suspended machine or stopped process); elsewhere an `alive` older than 10 s does. A caller in another process namespace than the session's never sees its process and serves its requests itself |
 | `<id>.java-module.json` | caller | a `java-module` request file; written as `<id>.java-module.json.part` and renamed, so the session never reads half a file |
 | `<id>.java-module.json.taken` | session | the request, renamed when the session claims it; removed after the answer |
+| `<id>.effects-module.json` | caller | one module of an `effects` request (with `id` and `output`) and `needs`, the ids of the modules it reads from; written like the request above |
 | `<id>.answer.json` | session | `{"status": "done"}`, or `{"status": "failed", "exit", "reason"}` with the exit status `java-module` would have stopped with; renamed from `.part` once whole; the caller removes it |
 | `finish` | the build | the session serves every request already in the inbox, removes its files, answers a request that arrived meanwhile as failed (its caller serves it) and exits 0 |
 
@@ -236,19 +238,34 @@ architecture rules of a Maven run) keeps its own process, since a session cannot
 `NITPICKER_NO_ENGINE_SESSIONS=1` turns sessions off. Modules whose settings differ (`--synthetic-parameter-names`,
 #4478) get their own session until that setting is per request.
 
+**Effects.** An `effects-module` request is one module of an `effects` request and `needs`. It waits, without being
+counted against the budget, until every module it needs is answered, then writes the module's `effects.json` (and
+dump). For modules that each have their own classes, these are the files the `effects` command writes for the whole
+build. The session only compares a consumer with the modules it needs, so a class or `main` folder that another
+module also has still counts as the needed module's own. What each module found out about its own classes is kept
+for the session, for the modules that come later. A needed module whose request failed is analysed in the consumer's
+view, like a dependency no module compiled. So is one that never arrived, once the session is told to finish (or goes
+idle); modules that need each other are then answered too, after one of them stops waiting. Decoded classes are kept
+between requests and dropped, like class path entries, under memory pressure; when a file of an entry changes, the
+session reads every entry again. The answer file of a request is `<id>.answer.json` as above, so ids are unique
+across both kinds of request in an inbox. Gradle and Maven do not
+send these requests yet (#4559).
+
 **Budget.** `--memory-budget-mb` defaults to half the machine's memory (4 GB where it is unknown). A unit's footprint
 is estimated as 48 MB plus 40 times the bytes of its source files (each counted once: the files of its `--files`
 lists, and the files of a source folder only when no list names a file under it, so a folder that a list covers in
 part counts as that part) plus an eighth of the bytes of the jars on its class path (a class folder counts none),
-scaled by what earlier units that ran alone added to the resident memory. A waiting unit is admitted
+scaled by what earlier units of the same kind that ran alone added to the resident memory. An `effects-module` unit
+counts the class files of its `main` and `dependency` entries as sources and the rest of its class path as jars. A
+waiting unit is admitted
 while the resident memory, what the running units may still add to it and its footprint fit the budget, and at most
 one unit per core runs; one unit always runs, so a budget below two units runs them one at a time. Before admitting
 under pressure, the session drops the class path entries used longest ago that no waiting or running unit names (the
 JDK stays) and hands freed pages back to the system. Parsed source trees are not kept between units yet: nothing reads
 them after their unit until the build phase of #4434 does.
 
-**Counters.** `--debug build-stats=<file>` writes one JSON line per unit (`unit`, `status`, `line` with what
-`java-module` prints, `waitedMs`, `ms`, `files`, `parts`, `inFlight`, `estimateMb`, `rssStartMb`, `rssEndMb`,
+**Counters.** `--debug build-stats=<file>` writes one JSON line per unit (`unit`, `kind`, `status`, `line` with what
+`java-module` prints or `effects-module: <id>; <n> ms`, `waitedMs`, `ms`, `files`, `parts`, `inFlight`, `estimateMb`, `rssStartMb`, `rssEndMb`,
 `peakMb`, `budgetMb`, `classesRead`, `store`). `parts` times `<family> setup` for each `java` family (reading its
 arguments and listing its files), `shared visit` for each visit that the `java` families and the joined
 `java-structure` share (their checks and reports), and each other family by its name. Each eviction gets a line
@@ -256,6 +273,8 @@ arguments and listing its files), `shared visit` for each visit that the `java` 
 `store`). `store` holds `entriesListed`, `hits` (listings reused), `evictions`, `entriesKept`, `heldMb` (an estimate:
 listed classes plus four times the bytes of the class files decoded), `classesParsed` and `classBytesParsedMb`. Memory
 numbers are the process's (Linux), so with several units in flight a unit's peak and classes read include the others'.
+An `effects-module` line has no `files` or `parts`, and `store.effects` counts `classesDecoded`, `decodedAgain` and
+`summariesKept`.
 
 ## Custom rules
 

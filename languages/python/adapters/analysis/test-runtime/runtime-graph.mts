@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { importedModules, importEdges, longestKnownPrefix } from '../python-coupling.mts';
 import { EDGE_KINDS } from '../../../../../shared/rules/test-runtime/classify.mts';
+import { keptName } from '../../imports/import-names.mts';
 import { INIT } from './pytest/constants.mts';
 import { ancestorDirectories, createFixtureScope } from './pytest/fixture-reach.mts';
 import type {
@@ -128,8 +129,8 @@ export function buildRuntimeGraph({
     ...namedEdges(others, literals, known),
   ].map((edge): FileEdge => ({
     ...edge,
-    source: fileOf.get(edge.source) ?? edge.source,
-    target: fileOf.get(edge.target) ?? edge.target,
+    source: keptName(fileOf.get(edge.source), edge.source),
+    target: keptName(fileOf.get(edge.target), edge.target),
   }));
   const bySource = Map.groupBy(fileEdges, ({ source }) => source);
   const importedFiles = runtimeTargets(bySource);

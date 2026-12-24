@@ -6,8 +6,7 @@ import {
   TROUBLESHOOTING_ANCHORS,
   troubleshootingError,
 } from '../../../../shared/messages/troubleshooting.mts';
-import { textOf } from '../../../../shared/values/readers.mts';
-import { isTable } from '../configuration/project-files.mts';
+import { fieldsOf, textOf } from '../../../../shared/values/readers.mts';
 import type {
   Attempt,
   ProjectConfigRequest,
@@ -18,8 +17,7 @@ import type {
 import { parseTomlText, stringifyTomlValue } from './typed/toml-module.mts';
 
 export function parseToml(text: string): TomlTable {
-  const table: unknown = parseTomlText(text);
-  return isTable(table) ? table : {};
+  return fieldsOf(parseTomlText(text));
 }
 
 export function stringifyToml(value: unknown): string {
@@ -46,17 +44,23 @@ export function toolLayers(context: ToolContext, tool: string): ToolLayers {
   };
 }
 
+function isReadable<T extends { unreadable?: string | undefined }>(
+  found: T,
+): found is Exclude<T, { unreadable: string }> {
+  return found.unreadable === undefined;
+}
+
 export function requireProjectConfig<T extends { file: string; unreadable?: string | undefined }>(
   found: T | undefined,
   { tool, looked, configRoot }: ProjectConfigRequest,
-): T {
+): Exclude<T, { unreadable: string }> {
   if (found === undefined) {
     throw new Error(textOf(missingProjectConfig(tool, `${looked} (searched ${configRoot})`)));
   }
-  if (found.unreadable !== undefined) {
+  if (!isReadable(found)) {
     throw troubleshootingError(
       [
-        `The ${tool} config ${found.file} could not be parsed (${found.unreadable}):`,
+        `The ${tool} config ${found.file} could not be parsed (${String(found.unreadable)}):`,
         `fix it, or remove "project" from tools.${tool}.precedence`,
       ].join(' '),
       TROUBLESHOOTING_ANCHORS.projectToolConfigMissing,

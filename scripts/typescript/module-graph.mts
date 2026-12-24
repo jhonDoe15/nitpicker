@@ -33,7 +33,7 @@ async function nulSeparated(stream: Readable): Promise<string[]> {
   let rest = '';
   for await (const chunk of stream.setEncoding('utf8')) {
     const parts = `${rest}${String(chunk)}`.split('\0');
-    rest = parts.pop() ?? '';
+    rest = String(parts.pop());
     appendAll(entries, parts);
   }
   return entries;
@@ -41,10 +41,17 @@ async function nulSeparated(stream: Readable): Promise<string[]> {
 
 export async function trackedModules(root: string): Promise<string[]> {
   const listing = spawn('git', ['ls-files', '-z'], { cwd: root, timeout: GIT_TIMEOUT_MS });
-  const [files, [code]] = await Promise.all([nulSeparated(listing.stdout), once(listing, 'close')]);
-  if (code !== 0) {
+  const [files, closed]: [string[], unknown[]] = await Promise.all([
+    nulSeparated(listing.stdout),
+    once(listing, 'close'),
+  ]);
+  if (closed[0] !== 0) {
     throw new Error(`git ls-files failed in ${root}`);
   }
+  return presentModules(root, files);
+}
+
+function presentModules(root: string, files: readonly string[]): string[] {
   return files.filter(
     (file) => MODULE.test(file) && !FIXTURE.test(file) && existsSync(repositoryFile(root, file)),
   );
@@ -117,7 +124,7 @@ function unwrappedReferences(root: string, file: string): string[] {
   const lines = readFileSync(repositoryFile(root, file), 'utf8').split(/\r?\n/u);
   return lines.flatMap((line, index) =>
     [...line.matchAll(MODULE_URL)].flatMap((match) => {
-      const specifier = match.groups?.['specifier'] ?? '';
+      const specifier = String(match.groups?.['specifier']);
       const target = path.posix.normalize(path.posix.join(path.posix.dirname(file), specifier));
       const source = target.replace(/\.mjs$/u, '.mts');
       const breaks =

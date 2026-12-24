@@ -14,11 +14,8 @@ function startSection(name: string, sections: IniSections, state: IniState): voi
   sections.set(name.trim(), state.options);
 }
 
-function appendValue(content: string, state: IniState): void {
-  if (state.options === undefined || state.key === undefined) {
-    return;
-  }
-  state.options.set(state.key, `${state.options.get(state.key) ?? ''}\n${content}`);
+function appendValue(content: string, options: IniOptions, key: string): void {
+  options.set(key, `${String(options.get(key))}\n${content}`);
 }
 
 function startOption(line: string, state: IniState): void {
@@ -48,8 +45,8 @@ function readIniLine(line: string, sections: IniSections, state: IniState): void
     startSection(name, sections, state);
     return;
   }
-  if (isIndented(line) && state.key !== undefined) {
-    appendValue(content, state);
+  if (isIndented(line) && state.options !== undefined && state.key !== undefined) {
+    appendValue(content, state.options, state.key);
     return;
   }
   startOption(line, state);

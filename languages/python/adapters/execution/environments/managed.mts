@@ -84,7 +84,7 @@ function hatchLauncher(context: ManagerContext): Launcher | undefined {
   if (result === undefined) {
     return undefined;
   }
-  const directory = result.stdout.trim().split(/\r?\n/).at(-1) ?? '';
+  const directory = String(result.stdout.trim().split(/\r?\n/).at(-1));
   if (result.status !== 0 || directory === '') {
     throw environmentError(
       `hatch has no environment for ${context.projectRoot}: run \`hatch env create\` first, ${OVERRIDE_HINT} (${result.stderr.trim() || 'no environment reported'})`,

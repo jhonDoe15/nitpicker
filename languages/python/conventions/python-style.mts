@@ -46,7 +46,7 @@ function projectChoices(
       {
         choice:
           formatter === BLACK && key === 'quotes'
-            ? (BLACK_QUOTES[String(value)] ?? String(value))
+            ? String(BLACK_QUOTES[String(value)])
             : String(value),
         from: `your ${formatter} config`,
       },
@@ -141,7 +141,7 @@ export function pythonStyle({
   projectRoot,
   source,
   configRoot = () => ({ path: projectRoot }),
-}: StyleInput): StyleParts {
+}: StyleInput): StyleParts & Required<Pick<StyleParts, 'summary'>> {
   const configured = config.python?.['formatter'];
   const setting = typeof configured === 'string' ? configured : undefined;
   const formatter =

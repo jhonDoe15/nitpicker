@@ -21,7 +21,7 @@ function messageAndCode(text: string): { message: string; rule: string } {
   const code = ERROR_CODE.exec(text);
   return code === null
     ? { message: text, rule: FALLBACK_RULE }
-    : { message: text.slice(0, code.index).trimEnd(), rule: code[1] ?? FALLBACK_RULE };
+    : { message: text.slice(0, code.index).trimEnd(), rule: String(code[1]) };
 }
 
 function createFindingBuilder(tool: string): (parts: FindingParts) => IngestedFinding {

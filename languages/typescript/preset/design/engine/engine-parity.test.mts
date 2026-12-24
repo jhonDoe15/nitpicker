@@ -65,6 +65,20 @@ const FILES = {
   ].join('\n'),
   'src/uses-global.ts':
     'export function useLimit(): number { return SCRIPT_LIMIT + scriptHelper(1); }\n',
+  'src/wired.ts': [
+    'declare const register: ClassDecorator;',
+    'declare const lookup: () => unknown;',
+    '@register export class Decorated {}',
+    'export class Cast { held = lookup() as string; }',
+    'export class Bang { held = (lookup())!; }',
+    'export class Shared { static readonly limit = 1; }',
+    '/** @deprecated */ export class Retired {}',
+    'export class Plain { constructor(private readonly inner: Cast) {} }',
+    'export class Overloaded { at(x: string): void; at(x: unknown): void { void x; } }',
+    'export function narrowed(value: Map<string, number>): Promise<Array<{ id: string }>> {',
+    '  return Promise.resolve([{ id: String(value.size) }]);',
+    '}',
+  ].join('\n'),
 };
 
 function statusLoggingEngine(): string {

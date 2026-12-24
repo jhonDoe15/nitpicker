@@ -148,4 +148,64 @@ describe('pythonPersistence', () => {
       'app/engine.py': 'data-access',
     });
   });
+  it('follows a class hierarchy that loops only once', () => {
+    const files = {
+      'app/loop.py': {
+        classes: [
+          { name: 'A', bases: ['B'] },
+          { name: 'B', bases: ['A'] },
+        ],
+        imports: [],
+      },
+    };
+
+    expect(persistenceOf(files)).toEqual({});
+  });
+
+  it('reads no table flag when the class header is not in the source or the file is outside', () => {
+    const model = {
+      classes: [{ name: 'Team', bases: ['SQLModel'] }],
+      imports: from('sqlmodel', 'SQLModel'),
+    };
+
+    expect(
+      persistenceOf(
+        { 'app/a.py': model, '../outside.py': model },
+        { sources: { 'app/a.py': 'Team = make_model(table=True)\n' } },
+      ),
+    ).toEqual({});
+  });
+
+  it('takes a module without a class report as a base that imports no ORM', () => {
+    const projectRoot = projectWith({});
+    const modules = ['app/child.py', 'app/other.py'].map((file) => ({
+      module: moduleOf(file),
+      file,
+      isPackage: false,
+    }));
+    const classes = {
+      'app/child.py': {
+        classes: [{ name: 'Child', bases: ['Base'] }],
+        imports: from('app.other', 'Base'),
+      },
+      'app/unlisted.py': { classes: [{ name: 'Ghost', bases: [] }], imports: [] },
+    };
+
+    expect([...pythonPersistence({ modules, imports: {} }, { classes, projectRoot })]).toEqual([]);
+  });
+
+  it('reads a plain import in a base module as no ORM import', () => {
+    const files = {
+      'app/base.py': {
+        classes: [],
+        imports: [{ level: 0, module: JSON_NULL, name: 'os', asname: JSON_NULL }],
+      },
+      'app/child.py': {
+        classes: [{ name: 'Child', bases: ['Base'] }],
+        imports: from('app.base', 'Base'),
+      },
+    };
+
+    expect(persistenceOf(files)).toEqual({});
+  });
 });
