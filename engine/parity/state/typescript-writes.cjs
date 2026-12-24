@@ -1,7 +1,7 @@
 /*
 Compares the listed TypeScript writes with a second walk over the TypeScript compiler's tree.
+Writes of class fields that reach across files are found with the type checker.
 usage: typescript-writes.cjs <engine> <project> <source folder>, with NODE_PATH holding typescript
-Writes of class fields from other files are found with the type checker.
 */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -151,10 +151,10 @@ for (const file of names.filter((name) => read.has(name))) {
 }
 const across = { listed: 0, open: 0, missed: 0 };
 for (const write of names.filter((name) => read.has(name)).flatMap(crossWrites)) {
-  if (write.written === write.file) continue;
   const owners = (read.get(write.file) ?? []).filter((it) => it.name === write.owner);
   const at = (owner, it) => it.field === write.field && it.line === write.line;
-  if (owners.some((owner) => owner.writes.some((it) => at(owner, it) && owner.methods[it.method].file === write.written))) {
+  const from = (owner, it) => owner.methods[it.method].file ?? write.file;
+  if (owners.some((owner) => owner.writes.some((it) => at(owner, it) && from(owner, it) === write.written))) {
     across.listed += 1;
   } else if (owners.some((owner) => isOpen(owner, write.field))) {
     across.open += 1;

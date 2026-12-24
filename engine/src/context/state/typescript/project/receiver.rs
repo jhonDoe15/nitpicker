@@ -1,5 +1,6 @@
 use super::classes::{Chain, Classes};
-use super::summary::{binding, class_name, members, parameter_properties, text};
+use super::summary::{binding, class_name, parameter_properties, text};
+use crate::context::state::typescript::owners::members;
 use crate::typescript::rules::support::view::Node;
 use std::collections::HashMap;
 
@@ -68,9 +69,13 @@ fn hoists(kind: &str) -> bool {
     matches!(kind, "Program" | "StaticBlock") || kind.contains("Function")
 }
 
+fn this_parameter(function: Node) -> Option<Node> {
+    function.nodes("params").into_iter().find(|it| it.text("name").is_some_and(|name| name == "this"))
+}
+
 pub struct Bindings<'c> {
     classes: &'c Classes,
-    file: usize,
+    pub file: usize,
     found: HashMap<(Scope, String), Receiver>,
 }
 
@@ -79,7 +84,7 @@ impl<'c> Bindings<'c> {
         name.and_then(|name| self.classes.named(self.file, &name)).map_or(Receiver::Unknown, made)
     }
 
-    fn annotated(&self, node: Node) -> Option<Receiver> {
+    pub fn annotated(&self, node: Node) -> Option<Receiver> {
         let kind = node.node("typeAnnotation")?.node("typeAnnotation")?;
         Some(self.class(referenced(kind), Receiver::Typed))
     }
@@ -152,14 +157,28 @@ impl<'c> Bindings<'c> {
         let mut current = node.parent();
         while let Some(at) = current {
             match at.kind() {
-                "FunctionExpression" if at.parent().is_some_and(|it| it.is("MethodDefinition")) => {}
-                "FunctionExpression" | "FunctionDeclaration" => return Receiver::Unknown,
+                "FunctionExpression" if at.parent().is_some_and(|it| it.is("MethodDefinition")) => {
+                    if this_parameter(at).is_some() {
+                        return self.declared_this(at);
+                    }
+                }
+                "FunctionExpression" | "FunctionDeclaration" => return self.declared_this(at),
                 "ClassDeclaration" | "ClassExpression" => return self.class(class_name(at), Receiver::This),
                 _ => {}
             }
             current = at.parent();
         }
         Receiver::Unknown
+    }
+
+    fn declared_this(&self, function: Node) -> Receiver {
+        this_parameter(function).and_then(|it| self.annotated(it)).unwrap_or(Receiver::Unknown)
+    }
+
+    pub fn variable(&self, node: Node) -> bool {
+        let name = node.text("name").unwrap_or_default().into_owned();
+        let mut scopes = node.ancestors().filter(|it| encloses(it.kind()));
+        scopes.any(|it| self.found.contains_key(&(scope(it), name.clone())))
     }
 
     fn property(&self, node: Node, name: &str) -> Receiver {

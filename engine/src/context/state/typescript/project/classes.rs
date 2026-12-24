@@ -42,7 +42,9 @@ impl Classes {
         for (at, summary) in summaries.into_iter().enumerate() {
             for class in summary.classes {
                 let id = list.len();
-                local.entry((at, class.name.clone())).and_modify(|found| *found = None).or_insert(Some(id));
+                if !class.name.is_empty() {
+                    local.entry((at, class.name.clone())).and_modify(|found| *found = None).or_insert(Some(id));
+                }
                 list.push(class);
             }
             imports.push(summary.imports);
@@ -67,12 +69,43 @@ impl Classes {
 
     pub fn named(&self, file: usize, name: &str) -> Option<usize> {
         if let Some(local) = self.local.get(&(file, name.to_string())) {
-            return *local;
+            return local.filter(|_| !self.imports[file].contains_key(name));
         }
         let (specifier, imported) = self.imports[file].get(name)?;
         let target = self.module(file, specifier)?;
         let inner = self.exports[target].get(imported)?;
         self.local.get(&(target, inner.clone())).copied().flatten()
+    }
+
+    fn called(&self, name: &str) -> impl Iterator<Item = usize> {
+        (0..self.list.len()).filter(move |id| self.list[*id].name == name)
+    }
+
+    pub fn candidates(&self, file: usize, name: &str) -> Vec<usize> {
+        if let Some(id) = self.named(file, name) {
+            return vec![id];
+        }
+        let imported = self.imports[file].get(name).map(|(_, imported)| imported.as_str());
+        let wanted = imported.filter(|it| *it != "default").unwrap_or(name);
+        self.called(wanted).collect()
+    }
+
+    fn parents(&self, class: usize) -> Vec<usize> {
+        match self.list[class].extends.as_deref() {
+            None => Vec::new(),
+            Some("") => (0..self.list.len()).filter(|id| *id != class).collect(),
+            Some(parent) => self.candidates(self.list[class].file, parent),
+        }
+    }
+
+    pub fn ancestors(&self, class: usize) -> HashSet<usize> {
+        let (mut found, mut next) = (HashSet::new(), self.parents(class));
+        while let Some(id) = next.pop() {
+            if id != class && found.insert(id) {
+                next.extend(self.parents(id));
+            }
+        }
+        found
     }
 
     pub fn inherits(&self, class: usize, wanted: usize) -> Chain {

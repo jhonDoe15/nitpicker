@@ -20,7 +20,7 @@ struct Property<'v> {
     constructor: bool,
 }
 
-fn members(class: Node) -> Vec<Node> {
+pub(super) fn members(class: Node) -> Vec<Node> {
     class.node("body").map(|body| body.nodes("body")).unwrap_or_default()
 }
 
@@ -74,6 +74,9 @@ pub fn class_parts(mut lower: Lower, class: Node) -> Parts {
     lower.owner = name.clone();
     let properties = properties(class);
     lower.fields = properties.iter().map(|property| property.name.clone()).collect();
+    if lower.whole {
+        lower.outside = properties.iter().filter(|it| !it.private).map(|it| it.name.clone()).collect();
+    }
     let line = lower.line(class);
     let mut initial = Body { name: "<fields>".to_string(), line, construction: true, ..Body::default() };
     let mut starts = Vec::new();

@@ -1,23 +1,25 @@
 {
   "id": "shared-state-writes-typescript",
   "comparedWith": "every other engine rule that needs no types",
-  "status": "supported-seeded-only",
-  "reasons": [],
+  "status": "not-supported",
+  "reasons": [
+    "2 findings are not judged"
+  ],
   "counts": {
-    "true": 41,
+    "true": 38,
     "false": 0,
     "debatable": 0,
     "same": 0,
     "unrelated": 0,
     "other": 0,
-    "unjudged": 0
+    "unjudged": 2
   },
   "missed": [],
   "cases": [
     {
       "name": "query-core",
       "kind": "sample",
-      "total": 152,
+      "total": 148,
       "findings": [
         {
           "key": "2d7d88a069b7",
@@ -68,11 +70,11 @@
           "verdict": "true"
         },
         {
-          "key": "2eaf1dfd3773",
+          "key": "3b5b5a069ccb",
           "rule": "state/write",
-          "file": "packages/query-core/src/mutationCache.ts",
-          "line": 128,
-          "message": "MutationCache.config is written in <fields>",
+          "file": "packages/query-core/src/mutation.ts",
+          "line": 465,
+          "message": "Mutation.#retryer is written in execute",
           "verdict": "true"
         },
         {
@@ -82,6 +84,14 @@
           "line": 48,
           "message": "MutationObserver.#currentResult is written in <fields>",
           "verdict": "true"
+        },
+        {
+          "key": "3ca20b22345c",
+          "rule": "state/write",
+          "file": "packages/query-core/src/mutationObserver.ts",
+          "line": 68,
+          "message": "MutationObserver.#client is written in <init>",
+          "verdict": "unjudged"
         },
         {
           "key": "28d8a462f223",
@@ -172,6 +182,14 @@
           "verdict": "true"
         },
         {
+          "key": "3f1338cc47ab",
+          "rule": "state/write",
+          "file": "packages/query-core/src/query.ts",
+          "line": 764,
+          "message": "Query.#abortSignalConsumed is written in addSignalProperty$fn@763",
+          "verdict": "unjudged"
+        },
+        {
           "key": "305d8819f487",
           "rule": "state/write",
           "file": "packages/query-core/src/query.ts",
@@ -185,14 +203,6 @@
           "file": "packages/query-core/src/query.ts",
           "line": 946,
           "message": "Query.#fetchPromise is written in fetch",
-          "verdict": "true"
-        },
-        {
-          "key": "319416858d4b",
-          "rule": "state/write",
-          "file": "packages/query-core/src/queryCache.ts",
-          "line": 143,
-          "message": "QueryCache.config is written in <fields>",
           "verdict": "true"
         },
         {
@@ -249,14 +259,6 @@
           "file": "packages/query-core/src/queryObserver.ts",
           "line": 84,
           "message": "QueryObserver.#trackedProps is written in <fields>",
-          "verdict": "true"
-        },
-        {
-          "key": "2b2dafa60d4c",
-          "rule": "state/write",
-          "file": "packages/query-core/src/queryObserver.ts",
-          "line": 88,
-          "message": "QueryObserver.options is written in <fields>",
           "verdict": "true"
         }
       ],

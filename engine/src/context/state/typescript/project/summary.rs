@@ -1,3 +1,4 @@
+use crate::context::state::typescript::owners::members;
 use crate::typescript::rules::support::view::Node;
 use std::collections::{HashMap, HashSet};
 
@@ -31,10 +32,6 @@ pub fn class_name(class: Node) -> Option<String> {
     text(class, "id").or_else(|| bound.and_then(|holder| text(holder, "id")))
 }
 
-pub fn members(class: Node) -> Vec<Node> {
-    class.node("body").map(|body| body.nodes("body")).unwrap_or_default()
-}
-
 pub fn parameter_properties(class: Node) -> Vec<Node> {
     let constructor = members(class).into_iter().find(|it| it.text("kind").is_some_and(|it| it == "constructor"));
     let parameters = constructor.and_then(|it| it.node("value")).map(|it| it.nodes("params")).unwrap_or_default();
@@ -46,12 +43,14 @@ pub fn binding(property: Node) -> Option<Node> {
     parameter.node("left").or(Some(parameter))
 }
 
-fn class(file: usize, node: Node) -> Option<Class> {
-    let name = class_name(node)?;
+fn class(file: usize, node: Node) -> Class {
+    let name = class_name(node).unwrap_or_default();
     let mut found = Class { file, name, extends: None, fields: HashSet::new(), nominal: false };
     found.extends = node.node("superClass").map(|it| it.text("name").map_or_else(String::new, |it| it.into_owned()));
     for member in members(node) {
-        found.nominal |= hidden(member) || member.text("accessibility").is_some_and(|it| it == "protected");
+        let instance = !member.flag("static") && !member.text("kind").is_some_and(|it| it == "constructor");
+        let closed = hidden(member) || member.text("accessibility").is_some_and(|it| it == "protected");
+        found.nominal |= instance && closed;
         if member.is("PropertyDefinition") && !hidden(member) {
             found.fields.extend(text(member, "key"));
         }
@@ -62,7 +61,7 @@ fn class(file: usize, node: Node) -> Option<Class> {
         let name = binding(property).and_then(|it| it.text("name")).filter(|_| !hidden(property));
         found.fields.extend(name.map(|it| it.into_owned()));
     }
-    Some(found)
+    found
 }
 
 fn import(node: Node, into: &mut Summary) {
@@ -104,7 +103,7 @@ pub fn of(file: usize, program: Node) -> Summary {
     let mut found = Summary::default();
     for node in program.descendants() {
         match node.kind() {
-            "ClassDeclaration" | "ClassExpression" => found.classes.extend(class(file, node)),
+            "ClassDeclaration" | "ClassExpression" => found.classes.push(class(file, node)),
             "ImportDeclaration" => import(node, &mut found),
             "ExportNamedDeclaration" | "ExportDefaultDeclaration" => export(node, &mut found),
             _ => {}

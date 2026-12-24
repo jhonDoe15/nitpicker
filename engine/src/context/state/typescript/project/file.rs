@@ -1,4 +1,5 @@
 use super::classes::Classes;
+use super::handed::{destructured, handed};
 use super::receiver::{Bindings, Receiver, Verdict, judge};
 use super::summary::{class_name, text};
 use crate::context::state::facts::{Body, Declared, Open, writes};
@@ -46,8 +47,8 @@ struct Hit<'v> {
 
 type Hits<'v> = BTreeMap<usize, Vec<Hit<'v>>>;
 
-fn lower<'a>(file: &'a ParsedFile, owner: String) -> Lower<'a> {
-    Lower { text: file.text, lines: Some(&file.lines), owner, whole: true, ..Lower::default() }
+fn lower<'a>(file: &'a ParsedFile, whole: bool) -> Lower<'a> {
+    Lower { text: file.text, lines: Some(&file.lines), whole, ..Lower::default() }
 }
 
 fn scan<'v>(classes: &Classes, bindings: &Bindings, program: Node<'v>, read: &mut Read) -> Hits<'v> {
@@ -57,6 +58,7 @@ fn scan<'v>(classes: &Classes, bindings: &Bindings, program: Node<'v>, read: &mu
         if node.is("CallExpression") || node.is("NewExpression") {
             handed(classes, bindings, node, read);
         }
+        destructured(classes, bindings, node, read);
         let Some(object) = node.node("object").filter(|_| node.is("MemberExpression")) else { continue };
         let receiver = bindings.of_object(object);
         let Some(name) = member_name(node) else {
@@ -67,7 +69,9 @@ fn scan<'v>(classes: &Classes, bindings: &Bindings, program: Node<'v>, read: &mu
             }
             continue;
         };
-        for &owner in classes.holders.get(name.as_str()).into_iter().flatten() {
+        let Some(holders) = classes.holders.get(name.as_str()) else { continue };
+        let (wrote, leaves) = (written(node), probe.escapes(node));
+        for &owner in holders {
             match judge(classes, &receiver, owner) {
                 Verdict::Ours => {
                     let other = !matches!(object.kind(), "ThisExpression");
@@ -75,44 +79,14 @@ fn scan<'v>(classes: &Classes, bindings: &Bindings, program: Node<'v>, read: &mu
                 }
                 Verdict::Unsure => {
                     let loose = read.loose.entry((owner, name.clone())).or_default();
-                    loose.written |= written(node);
-                    loose.shared |= probe.escapes(node);
+                    loose.written |= wrote;
+                    loose.shared |= leaves;
                 }
                 Verdict::NotOurs => {}
             }
         }
     }
     hits
-}
-
-fn handed(classes: &Classes, bindings: &Bindings, call: Node, read: &mut Read) {
-    let arguments = call.nodes("arguments");
-    for argument in arguments.iter().filter(|it| it.is("Identifier")) {
-        if let Receiver::Exact(class) = bindings.of_object(*argument) {
-            let named = argument.text("name").is_some_and(|it| it == classes.list[class].name);
-            read.bound.extend(named.then_some(class));
-        }
-    }
-    let callee = call.node("callee");
-    let assigns = callee.is_some_and(|it| {
-        text(it, "object").is_some_and(|it| it == "Object") && text(it, "property").is_some_and(|it| it == "assign")
-    });
-    let Some((target, sources)) = arguments.split_first().filter(|_| assigns) else { return };
-    match bindings.of_object(*target) {
-        Receiver::This(class) | Receiver::Exact(class) | Receiver::Typed(class) => {
-            read.reflected.insert(class);
-        }
-        Receiver::Plain => {}
-        Receiver::Unknown if target.is("ObjectExpression") => {}
-        Receiver::Unknown => {
-            let keys = sources.iter().flat_map(|it| it.nodes("properties")).filter_map(|it| text(it, "key"));
-            for name in keys {
-                for &owner in classes.holders.get(name.as_str()).into_iter().flatten() {
-                    read.loose.entry((owner, name.clone())).or_default().written = true;
-                }
-            }
-        }
-    }
 }
 
 fn function_name(function: Node) -> String {
@@ -125,7 +99,7 @@ fn function_name(function: Node) -> String {
 }
 
 fn external(file: &ParsedFile, path: Option<&str>, classes: &Classes, owner: usize, hits: &[Hit]) -> Touched {
-    let mut lower = lower(file, String::new());
+    let mut lower = lower(file, true);
     lower.foreign = true;
     lower.fields = classes.list[owner].fields.clone();
     lower.known = hits.iter().map(|hit| (hit.node.index, hit.other)).collect();
@@ -173,7 +147,7 @@ pub fn of(file: &ParsedFile, at: usize, paths: &[String], classes: &Classes) -> 
                 if let Some(id) = class.filter(|_| !outside.is_empty()) {
                     hits.insert(id, outside);
                 }
-                let mut lower = lower(file, String::new());
+                let mut lower = lower(file, class.is_some());
                 lower.known = inside.iter().map(|hit| (hit.node.index, hit.other)).collect();
                 let (mut declared, assigned, mut shared, accounted) = owners::class_parts(lower, node);
                 for hit in &inside {
@@ -191,7 +165,7 @@ pub fn of(file: &ParsedFile, at: usize, paths: &[String], classes: &Classes) -> 
                 read.owners.push(Own { class, declared, written: assigned, shared });
             }
             "FunctionDeclaration" | "FunctionExpression" | "ArrowFunctionExpression" => {
-                let component = owners::component(lower(file, String::new()), node);
+                let component = owners::component(lower(file, true), node);
                 read.owners.extend(component.map(|declared| Own {
                     class: None,
                     declared,

@@ -974,12 +974,19 @@ handed to another file is already `passed-on`.
   declared type, an injected `this.member`, or the class name. Imports resolve through relative paths only.
 - Types are structural, so any other receiver may hold the class and opens the field of that name
   (`unknown-receiver`), or marks it `shared` when it is not a write and the value leaves. A receiver is excluded only
-  when it is an object or array literal, `this` of an unrelated class, `new` of an unrelated class, or a declared class
-  that has private members.
-- A computed write through a receiver of the class, or `Object.assign` onto it, is `reflective`. A class handed to a
-  call as a value is `serialized`. A file that was not read and names the field, or `--published`, keeps it `visible`.
+  when it is an object or array literal, `this` of an unrelated class, `new` of an unrelated class, a static field of
+  an unrelated class, or a declared class with a private or protected instance member.
+- A write the walk finds but does not list, such as one outside any function, is `unrecognised`, and so is a field a
+  subclass declares again.
+- A computed write through a receiver of the class, or `Object.assign` onto it, is `reflective`, also for the classes
+  it extends and those that extend it. `Object.assign`, `Reflect.set` and `Object.defineProperty` with literal names
+  onto any other receiver count as writes of those names.
+- A class handed to a call as a value is `serialized`, with the classes it extends. A file that was not read and
+  names the field, or `--published`, keeps it `visible`. So do anonymous classes and two classes of one name in a
+  file, which are not matched across files.
 
-Not seen: a computed write through a receiver that is not known to be the class.
+Not seen: a computed write, or `Object.assign` of names that are not literals, through a receiver that is not known to
+be the class.
 
 ## Collection sizes (`engine/src/java/effects/size/`)
 

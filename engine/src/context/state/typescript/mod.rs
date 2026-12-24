@@ -29,6 +29,7 @@ struct Lower<'a> {
     reflective: bool,
     accounted: HashSet<u32>,
     whole: bool,
+    outside: HashSet<String>,
     foreign: bool,
     known: HashMap<u32, bool>,
     lines: Option<&'a LineTable>,
@@ -79,7 +80,7 @@ fn written(node: Node) -> bool {
 impl Lower<'_> {
     fn unaccounted(&self, owner: Node) -> HashSet<String> {
         let mut found = HashSet::new();
-        for node in owner.descendants().into_iter().filter(|_| !self.whole) {
+        for node in owner.descendants() {
             let name = match node.kind() {
                 "Identifier" if self.component => node.text("name").map(|name| name.into_owned()),
                 "MemberExpression" if !self.component && !node.flag("computed") => {
@@ -91,7 +92,10 @@ impl Lower<'_> {
                 }
                 _ => None,
             };
-            let unlisted = |name: &String| self.fields.contains(name) && !self.accounted.contains(&node.index);
+            let unlisted = |name: &String| {
+                let checked = self.fields.contains(name) && !self.outside.contains(name);
+                checked && !self.accounted.contains(&node.index)
+            };
             if let Some(name) = name.filter(unlisted).filter(|_| written(node)) {
                 found.insert(name);
             }

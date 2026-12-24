@@ -106,3 +106,83 @@ export function loop(account: Account) {
     assert_eq!(found.writes("Account", "balance").len(), 3);
     assert_eq!(found.field("Account", "balance")["open"], json!(null));
 }
+
+fn open_after(base: &str, other: &str, field: &str) -> serde_json::Value {
+    let found = ts(&[("account.ts", base), ("bank.ts", other)], &[]);
+    found.field("Account", field)["open"].clone()
+}
+
+#[test]
+fn a_subclass_opens_what_it_can_write_unseen() {
+    let cases = [
+        ("class Saving extends Account { balance = 5; }", "unrecognised"),
+        ("class Saving extends Account { set(k: string) { this[k] = 1; } }", "reflective"),
+        ("class Saving extends Account { from(d: object) { Object.assign(this, d); } }", "reflective"),
+        ("export const f = () => plainToInstance(Saving, {}); class Saving extends Account {}", "serialized"),
+        ("export const f = () => register(Renamed);", "serialized"),
+    ];
+    for (other, reason) in cases {
+        let other = format!("import {{ Account, Account as Renamed }} from './account';\n{other}");
+        assert_eq!(open_after(ACCOUNT, &other, "balance"), json!(reason), "{other}");
+    }
+}
+
+#[test]
+fn literal_keys_on_an_unknown_target_open_those_fields() {
+    for other in [
+        "export const f = (x) => Object.assign(x, { 'balance': 1 });",
+        "export const f = (x) => Object.assign(x, { ...{ balance: 1 } });",
+        "export const f = (x) => Reflect.set(x, 'balance', 1);",
+        "export const f = (x) => Object.defineProperty(x, 'balance', { value: 1 });",
+    ] {
+        assert_eq!(open_after(ACCOUNT, other, "balance"), json!("unknown-receiver"), "{other}");
+    }
+}
+
+#[test]
+fn what_is_not_read_across_files_stays_open() {
+    let anonymous = "export default class { total = 0; }";
+    let found = ts(&[("account.ts", anonymous)], &[]);
+    assert_eq!(found.field("<anonymous>", "total")["open"], json!("visible"));
+    let twice = "namespace A { export class Account { balance = 0 } }
+namespace B { export class Account { balance = 0 } }";
+    let found = ts(&[("account.ts", twice)], &[]);
+    assert_eq!(found.field("Account", "balance")["open"], json!("visible"));
+    let shadowed = "import { Account } from './account';
+export function f() { class Account { private id = 0; } }
+export function g(a: Account) { a.balance = 1; }";
+    assert_eq!(open_after(ACCOUNT, shadowed, "balance"), json!("unknown-receiver"));
+}
+
+#[test]
+fn private_fields_and_components_keep_the_unread_write_check() {
+    let counter = "export class Account { private balance = 0; set(o: Account, p) { [o.balance] = p; } }";
+    assert_eq!(open_after(counter, "", "balance"), json!("unrecognised"));
+    let component = "import { useState } from 'react';
+export function Account() { let [balance, set] = useState(0); balance = 3; return balance; }";
+    assert_eq!(open_after(component, "", "balance"), json!("unrecognised"));
+}
+
+#[test]
+fn a_value_that_leaves_a_field_is_shared() {
+    for other in [
+        "export function f(a: Account) { const { notes } = a; notes.push('x'); }",
+        "export function f({ notes }: Account) { notes.push('x'); }",
+        "export function f(a: Account) { const b = a.notes || []; b.push('x'); }",
+        "export function f(a: Account) { const b = () => a.notes; b().push('x'); }",
+        "export function f(a: Account) { for (const n of a.notes) n.x = 1; }",
+        "export function f(a: Account) { a.notes.at(0)!.x = 1; }",
+        "export function f(a: Account) { a.notes.find(Boolean)!.x = 1; }",
+    ] {
+        let other = format!("import {{ Account }} from './account';\n{other}");
+        let found = ts(&[("account.ts", ACCOUNT), ("bank.ts", &other)], &[]);
+        assert_eq!(found.field("Account", "notes")["shared"], json!(true), "{other}");
+    }
+}
+
+#[test]
+fn static_and_constructor_modifiers_leave_a_class_structural() {
+    let other = "class Ledger { private static one: Ledger; private constructor() {} balance = 0; }
+export function f(l: Ledger) { l.balance = 3; }";
+    assert_eq!(open_after(ACCOUNT, other, "balance"), json!("unknown-receiver"));
+}
