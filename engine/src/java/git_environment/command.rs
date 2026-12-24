@@ -1,230 +1,272 @@
-//! The git processes a Java file builds: `new ProcessBuilder(..)` with what is called on it, in its chain or on the
-//! variable that holds it, and `Runtime.exec`.
-use super::super::fields::Fields;
-use super::super::helpers::{declarators, enclosing_method};
-use crate::engine::source::{SourceFile, named_children, walk};
+//! The words a `ProcessBuilder` is given: written out, collected in a list first, or passed to the helper that
+//! creates it.
+use super::builder::is_current_folder;
+use crate::engine::source::{SourceFile, ancestor, named_children, walk};
+use crate::git_commands::Word;
+use crate::java::helpers::{METHODS, call_name};
+use crate::java::types::expr::{literal_text, unwrap};
+use std::collections::HashMap;
 use tree_sitter::Node;
 
-pub struct Run<'t> {
-    pub node: Node<'t>,
-    /// The arguments after `git`, `None` for one the file does not spell out.
-    pub words: Vec<Option<String>>,
-    /// The whole command of a form that takes one string.
-    pub line: Option<String>,
-    pub moved: bool,
+/// Calls that hand on the words of what they are called on.
+const PASSING: &[&str] = &["collect", "stream", "toArray", "toList"];
+/// Calls that hold the words they are given.
+const HOLDING: &[&str] = &["asList", "copyOf", "of", "stream"];
+/// What `looped` stops at: loops, and lambdas, whose bodies are methods of their own.
+const LOOPS: &[&str] = &["enhanced_for_statement", "lambda_expression"];
+/// How many variables deep a value is followed.
+pub const DEPTH: usize = 6;
+
+/// The method calls and declarations of a file.
+pub struct Commands<'f, 't> {
+    pub file: &'f SourceFile,
+    pub calls: HashMap<&'f str, Vec<Node<'t>>>,
+    declarations: HashMap<&'f str, Vec<Node<'t>>>,
+    methods: HashMap<&'f str, Vec<Node<'t>>>,
 }
 
-/// Factories that hold the elements they are given.
-const LISTS: [&str; 3] = ["List.of", "Arrays.asList", "new ArrayList<>"];
-
-fn literal(file: &SourceFile, node: Node) -> Option<String> {
-    (node.kind() == "string_literal").then(|| file.text_of(node).trim_matches('"').to_string())
+/// The arguments of a call or creation, comments left out.
+pub fn arguments<'t>(call: Node<'t>) -> Vec<Node<'t>> {
+    let list = call.child_by_field_name("arguments");
+    let given = list.map(named_children).unwrap_or_default();
+    given.into_iter().filter(|argument| !argument.kind().ends_with("comment")).map(unwrap).collect()
 }
 
-fn arguments<'t>(call: Node<'t>) -> Vec<Node<'t>> {
-    call.field("arguments").map(named_children).unwrap_or_default()
+pub fn parameters<'t>(method: Node<'t>) -> Vec<Node<'t>> {
+    let list = method.child_by_field_name("parameters").map(named_children).unwrap_or_default();
+    list.into_iter().filter(|each| matches!(each.kind(), "formal_parameter" | "spread_parameter")).collect()
 }
 
-fn literals(file: &SourceFile, nodes: &[Node]) -> Vec<Option<String>> {
-    nodes.iter().map(|node| literal(file, *node)).collect()
+pub fn parameter_name<'f>(file: &'f SourceFile, parameter: Node) -> &'f str {
+    let declarator = named_children(parameter).into_iter().find(|part| part.kind() == "variable_declarator");
+    let holder = declarator.unwrap_or(parameter);
+    holder.child_by_field_name("name").map(|name| file.text_of(name)).unwrap_or_default()
 }
 
-/// The elements of a list or array written in place: `List.of(..)`, `new ArrayList<>(List.of(..))`, `{..}`.
-fn written(file: &SourceFile, node: Node) -> Option<Vec<Option<String>>> {
-    match node.kind() {
-        "array_initializer" => Some(literals(file, &named_children(node))),
-        "array_creation_expression" => written(file, node.field("value")?),
-        "method_invocation" | "object_creation_expression" => {
-            let text = file.text_of(node).trim_start_matches("java.util.");
-            if !LISTS.iter().any(|list| text.starts_with(list)) {
-                return None;
+impl<'f, 't> Commands<'f, 't> {
+    pub fn of(file: &'f SourceFile) -> Commands<'f, 'f> {
+        let mut commands =
+            Commands { file, calls: HashMap::new(), declarations: HashMap::new(), methods: HashMap::new() };
+        walk(file.tree.root_node(), |node| match node.kind() {
+            "method_invocation" => commands.calls.entry(call_name(file, node)).or_default().push(node),
+            "variable_declarator" => {
+                let name = node.child_by_field_name("name").map(|name| file.text_of(name)).unwrap_or_default();
+                commands.declarations.entry(name).or_default().push(node);
             }
-            let held = arguments(node);
-            match held.as_slice() {
-                [only] if only.kind() != "string_literal" => written(file, *only),
-                _ => Some(literals(file, &held)),
+            "method_declaration" => {
+                let name = node.child_by_field_name("name").map(|name| file.text_of(name)).unwrap_or_default();
+                commands.methods.entry(name).or_default().push(node);
             }
-        }
-        _ => None,
-    }
-}
-
-/// The declaration of a name that is in force at a node: the last one before it in a block around it.
-fn declared<'t>(file: &SourceFile, from: Node<'t>, name: &str) -> Option<Node<'t>> {
-    let mut at = from;
-    while let Some(outer) = at.parent() {
-        let found = named_children(outer)
-            .into_iter()
-            .filter(|child| child.kind() == "local_variable_declaration" && child.start_byte() <= from.start_byte())
-            .flat_map(declarators)
-            .filter(|declarator| declarator.field("name").is_some_and(|named| file.text_of(named) == name))
-            .last();
-        if found.is_some() {
-            return found;
-        }
-        at = outer;
-    }
-    None
-}
-
-/// The calls on a variable while it holds what it was declared with, in order, with those chained on them.
-fn calls_on<'t>(file: &'t SourceFile, from: Node<'t>, name: &str) -> Vec<Node<'t>> {
-    let declaration = declared(file, from, name);
-    let scope = declaration
-        .and_then(|declarator| declarator.parent()?.parent())
-        .or_else(|| enclosing_method(from))
-        .unwrap_or_else(|| file.tree.root_node());
-    let mut found = Vec::new();
-    walk(scope, |node| {
-        let on = node.kind() == "method_invocation"
-            && node.field("object").is_some_and(|object| file.text_of(object) == name)
-            && declared(file, node, name) == declaration;
-        if on {
-            found.push(node);
-            found.extend(chain(node).0);
-        }
-    });
-    found
-}
-
-/// The words a variable holds: what it is declared with, then what is added to it.
-fn held(file: &SourceFile, from: Node, name: &str) -> Vec<Option<String>> {
-    let declaration = declared(file, from, name);
-    let value = declaration.and_then(|declarator| declarator.field("value"));
-    let mut words = value.and_then(|value| written(file, value)).unwrap_or_default();
-    for call in calls_on(file, from, name) {
-        let method = call.field("name").map(|method| file.text_of(method));
-        match (method, arguments(call).first()) {
-            (Some("add"), Some(word)) => words.push(literal(file, *word)),
-            (Some("addAll"), Some(list)) => match written(file, *list) {
-                Some(more) => words.extend(more),
-                None => words.push(None),
-            },
             _ => {}
+        });
+        commands
+    }
+
+    /// The methods of a name the file declares.
+    pub fn declared(&self, name: &str) -> &[Node<'t>] {
+        self.methods.get(name).map_or(&[], Vec::as_slice)
+    }
+
+    /// The method, constructor or, in an initializer, the class body around a node.
+    pub fn around(&self, node: Node<'t>) -> Node<'t> {
+        ancestor(node, METHODS).or_else(|| ancestor(node, &["class_body"])).unwrap_or(node)
+    }
+
+    /// The last declarator of a variable before its use in the same method, or the field of that name.
+    pub fn declarator(&self, used: Node<'t>) -> Option<Node<'t>> {
+        let named = self.declarations.get(self.file.text_of(used))?;
+        let method = self.around(used);
+        let local = named
+            .iter()
+            .rev()
+            .find(|each| self.around(**each) == method && each.start_byte() < used.start_byte() && !is_field(**each));
+        local.or_else(|| named.iter().find(|each| is_field(**each))).copied()
+    }
+
+    /// The calls on a variable of a method, `list.add(..)`, in order.
+    pub fn calls_on(&self, name: &str, method: Node<'t>) -> Vec<Node<'t>> {
+        let mut found: Vec<Node> = self
+            .calls
+            .values()
+            .flatten()
+            .filter(|call| method.byte_range().contains(&call.start_byte()))
+            .filter(|call| {
+                let object = call.child_by_field_name("object").map(unwrap);
+                object.is_some_and(|object| object.kind() == "identifier" && self.file.text_of(object) == name)
+            })
+            .copied()
+            .collect();
+        found.sort_by_key(|call| call.end_byte());
+        found
+    }
+
+    /// The words of a call that is given a command.
+    pub fn words(&self, call: Node<'t>) -> Vec<Word> {
+        self.listed(&arguments(call))
+    }
+
+    pub fn listed(&self, given: &[Node<'t>]) -> Vec<Word> {
+        self.listed_at(given, DEPTH)
+    }
+
+    /// The words of an argument list: one argument may be the whole list, several are a word each.
+    fn listed_at(&self, given: &[Node<'t>], depth: usize) -> Vec<Word> {
+        match given {
+            [only] => self.list(*only, depth),
+            several => several.iter().map(|word| self.word(*word, depth)).collect(),
         }
     }
-    words
-}
 
-/// The words a command argument list spells: varargs, or one list or variable.
-fn command_words(file: &SourceFile, from: Node, given: &[Node]) -> Vec<Option<String>> {
-    match given {
-        [only] if only.kind() == "identifier" => held(file, from, file.text_of(*only)),
-        [only] if only.kind() != "string_literal" => written(file, *only).unwrap_or_default(),
-        _ => literals(file, given),
+    fn is_parameter(&self, used: Node<'t>) -> bool {
+        let name = self.file.text_of(used);
+        parameters(self.around(used)).into_iter().any(|parameter| parameter_name(self.file, parameter) == name)
     }
-}
 
-/// The method calls chained on a value, and the expression the chain ends in.
-fn chain<'t>(from: Node<'t>) -> (Vec<Node<'t>>, Node<'t>) {
-    let mut calls = Vec::new();
-    let mut at = from;
-    while let Some(outer) = at.parent().filter(|outer| {
-        outer.kind() == "method_invocation" && outer.field("object") == Some(at)
-    }) {
-        calls.push(outer);
-        at = outer;
-    }
-    (calls, at)
-}
-
-/// The name a declaration or assignment gives a value.
-fn holder<'a>(file: &'a SourceFile, value: Node) -> Option<&'a str> {
-    let parent = value.parent()?;
-    let named = match parent.kind() {
-        "variable_declarator" => parent.field("name")?,
-        "assignment_expression" => parent.field("left")?,
-        _ => return None,
-    };
-    Some(file.text_of(named))
-}
-
-/// Folders that are the current one.
-const OWN_FOLDERS: [&str; 6] = ["null", "\"user.dir\"", "File(\".\")", "File(\"\")", "of(\".\")", "get(\".\")"];
-
-fn is_elsewhere(file: &SourceFile, folder: Node) -> bool {
-    let text = file.text_of(folder);
-    !OWN_FOLDERS.iter().any(|own| text.contains(own))
-}
-
-fn builder<'t>(file: &'t SourceFile, node: Node<'t>) -> Vec<Run<'t>> {
-    let (mut calls, end) = chain(node);
-    if let Some(name) = holder(file, end) {
-        calls.extend(calls_on(file, node, name));
-    }
-    let mut given_words = command_words(file, node, &arguments(node));
-    let mut moved = false;
-    for call in calls {
-        let given = arguments(call);
-        match call.field("name").map(|method| file.text_of(method)) {
-            Some("command") if !given.is_empty() => given_words = command_words(file, call, &given),
-            Some("directory") => moved |= given.first().is_some_and(|folder| is_elsewhere(file, *folder)),
-            _ => {}
+    fn word(&self, node: Node<'t>, depth: usize) -> Word {
+        if let Some(text) = literal_text(self.file, node) {
+            return Word::Known(text);
         }
-    }
-    let commands = match arguments(node).as_slice() {
-        [only] if given_words.is_empty() && only.kind() == "identifier" => passed_in(file, node, file.text_of(*only)),
-        _ => vec![given_words],
-    };
-    commands.into_iter().filter_map(|words| git(node, words, moved)).collect()
-}
-
-fn git<'t>(node: Node<'t>, mut words: Vec<Option<String>>, moved: bool) -> Option<Run<'t>> {
-    let first = words.first().cloned().flatten();
-    (first.as_deref() == Some("git")).then(|| Run { node, words: words.split_off(1), line: None, moved })
-}
-
-/// The commands the callers in the file pass to the array or varargs parameter a process is built from.
-fn passed_in(file: &SourceFile, from: Node, name: &str) -> Vec<Vec<Option<String>>> {
-    let Some(method) = enclosing_method(from) else { return Vec::new() };
-    let parameters = method.field("parameters").map(named_children).unwrap_or_default();
-    let first = parameters.first().is_some_and(|parameter| file.text_of(*parameter).ends_with(name));
-    let Some(called) = method.field("name").filter(|_| first && parameters.len() == 1) else { return Vec::new() };
-    let mut found = Vec::new();
-    walk(file.tree.root_node(), |node| {
-        let calls = node.kind() == "method_invocation"
-            && node.field("name").is_some_and(|named| file.text_of(named) == file.text_of(called));
-        if calls {
-            found.push(literals(file, &arguments(node)));
+        if is_current_folder(self.file.text_of(node)) {
+            return Word::Known(".".to_string());
         }
-    });
-    found
-}
-
-/// `exec(command)`, with a null environment and a folder where given: each of these keeps the parent's environment.
-fn exec<'t>(file: &'t SourceFile, node: Node<'t>) -> Option<Run<'t>> {
-    let given = arguments(node);
-    let (command, moved) = match given.as_slice() {
-        [command] => (command, false),
-        [command, environment] if environment.kind() == "null_literal" => (command, false),
-        [command, environment, folder] if environment.kind() == "null_literal" => (command, is_elsewhere(file, *folder)),
-        _ => return None,
-    };
-    let runtime = node.field("object").is_some_and(|object| file.text_of(object).ends_with("getRuntime()"));
-    if !runtime {
-        return None;
+        if node.kind() != "identifier" || depth == 0 {
+            return Word::Unknown;
+        }
+        if self.is_parameter(node) {
+            return Word::Parameter(self.file.text_of(node).to_string());
+        }
+        if let Some(list) = self.looped(node) {
+            return self.elements(list, depth - 1);
+        }
+        let value = self.declarator(node).and_then(|declared| declared.child_by_field_name("value"));
+        value.map_or(Word::Unknown, |value| self.word(unwrap(value), depth - 1))
     }
-    if let Some(line) = literal(file, *command) {
-        return Some(Run { node, words: Vec::new(), line: Some(line), moved });
-    }
-    git(node, command_words(file, node, &[*command]), moved)
-}
 
-/// Every git process the file builds.
-pub fn commands(file: &SourceFile) -> Vec<Run<'_>> {
-    let mut found = Vec::new();
-    walk(file.tree.root_node(), |node| {
-        match node.kind() {
-            "object_creation_expression"
-                if node.field("type").is_some_and(|kind| file.text_of(kind).ends_with("ProcessBuilder")) =>
+    /// The list a loop goes over, when a name is the loop's variable.
+    fn looped(&self, used: Node<'t>) -> Option<Node<'t>> {
+        let mut at = ancestor(used, LOOPS);
+        while let Some(outer) = at.filter(|outer| outer.kind() != "lambda_expression") {
+            if outer.child_by_field_name("name").is_some_and(|name| self.file.text_of(name) == self.file.text_of(used))
             {
-                found.extend(builder(file, node));
+                return outer.child_by_field_name("value").map(unwrap);
             }
-            "method_invocation" if node.field("name").is_some_and(|name| file.text_of(name) == "exec") => {
-                found.extend(exec(file, node));
-            }
-            _ => {}
+            at = ancestor(outer, LOOPS);
         }
-    });
-    found
+        None
+    }
+
+    fn elements(&self, list: Node<'t>, depth: usize) -> Word {
+        let several = match list.kind() {
+            "identifier" if depth > 0 && !self.is_parameter(list) => {
+                let value = self.declarator(list).and_then(|declared| declared.child_by_field_name("value"));
+                return value.map_or(Word::Unknown, |value| self.elements(unwrap(value), depth - 1));
+            }
+            "array_creation_expression" => list.child_by_field_name("value").map(named_children),
+            "array_initializer" => Some(named_children(list)),
+            "method_invocation" if HOLDING.contains(&call_name(self.file, list)) => Some(arguments(list)),
+            _ => None,
+        };
+        let Some(several) = several.filter(|_| depth > 0) else { return Word::Unknown };
+        let elements = several.into_iter().filter(|each| !each.kind().ends_with("comment"));
+        Word::Any(elements.map(|each| self.list(unwrap(each), depth - 1)).collect())
+    }
+
+    pub fn list(&self, node: Node<'t>, depth: usize) -> Vec<Word> {
+        if depth == 0 {
+            return vec![Word::Unknown];
+        }
+        match node.kind() {
+            "array_creation_expression" => {
+                let value = node.child_by_field_name("value");
+                value.map_or(vec![Word::Unknown], |value| self.list(value, depth))
+            }
+            "array_initializer" => {
+                let parts = named_children(node).into_iter().filter(|part| !part.kind().ends_with("comment"));
+                parts.map(|part| self.word(unwrap(part), depth)).collect()
+            }
+            "object_creation_expression" => match arguments(node)[..] {
+                [] => Vec::new(),
+                [only] if only.kind() != "decimal_integer_literal" => self.list(only, depth - 1),
+                _ => Vec::new(),
+            },
+            "method_invocation" => self.called(node, depth),
+            "identifier" if !self.is_parameter(node) && self.looped(node).is_none() => self.collected(node, depth),
+            _ => vec![self.word(node, depth)],
+        }
+    }
+
+    fn called(&self, call: Node<'t>, depth: usize) -> Vec<Word> {
+        let given = arguments(call);
+        match (call_name(self.file, call), call.child_by_field_name("object")) {
+            ("concat", _) => given.iter().flat_map(|part| self.list(*part, depth - 1)).collect(),
+            (name, _) if HOLDING.contains(&name) && !given.is_empty() => self.listed_at(&given, depth - 1),
+            ("of", _) => Vec::new(),
+            (name, Some(object)) if PASSING.contains(&name) => self.list(unwrap(object), depth - 1),
+            _ => vec![Word::Unknown],
+        }
+    }
+
+    /// The words of a variable: those it starts with, then those the same method adds before the use.
+    fn collected(&self, used: Node<'t>, depth: usize) -> Vec<Word> {
+        let Some(declared) = self.declarator(used) else { return vec![Word::Unknown] };
+        let start = declared.child_by_field_name("value").map(unwrap);
+        if start.is_some_and(|value| {
+            value.kind() == "array_creation_expression" && value.child_by_field_name("value").is_none()
+        }) {
+            return self.filled_array(used, depth);
+        }
+        let mut words = start.map_or(vec![Word::Unknown], |value| self.list(value, depth - 1));
+        if is_field(declared) {
+            return words;
+        }
+        let name = self.file.text_of(used);
+        for call in self.calls_on(name, self.around(used)) {
+            if call.start_byte() < declared.start_byte() || call.start_byte() > used.start_byte() {
+                continue;
+            }
+            match (call_name(self.file, call), &arguments(call)[..]) {
+                ("add", [word]) => words.push(self.word(*word, depth - 1)),
+                ("addAll", [more]) => words.extend(self.list(*more, depth - 1)),
+                ("add" | "addAll" | "addFirst" | "remove" | "set" | "clear", _) => return vec![Word::Unknown],
+                _ => {}
+            }
+        }
+        for call in self.calls.get("addAll").into_iter().flatten() {
+            let given = arguments(*call);
+            let into = given.first().is_some_and(|first| self.file.text_of(*first) == name);
+            let between = (declared.end_byte()..used.start_byte()).contains(&call.start_byte());
+            if into && between && given.len() > 1 {
+                words.extend(self.listed_at(&given[1..], depth - 1));
+            }
+        }
+        words
+    }
+
+    /// The words of an array made empty: `command[0] = "git"`, then the rest copied into it.
+    fn filled_array(&self, used: Node<'t>, depth: usize) -> Vec<Word> {
+        let name = self.file.text_of(used);
+        let mut words = Vec::new();
+        walk(self.around(used), |node| {
+            if node.kind() != "assignment_expression" || node.start_byte() > used.start_byte() {
+                return;
+            }
+            let slot = node.child_by_field_name("left").map(|left| self.file.text_of(left)).unwrap_or_default();
+            if slot == format!("{name}[{}]", words.len()) {
+                let value = node.child_by_field_name("right").map(unwrap);
+                words.push(value.map_or(Word::Unknown, |value| self.word(value, depth - 1)));
+            }
+        });
+        let copied = self.calls.get("arraycopy").into_iter().flatten().find_map(|call| match arguments(*call)[..] {
+            [from, start, into, ..] if self.file.text_of(into) == name && self.file.text_of(start) == "0" => {
+                (self.around(*call) == self.around(used)).then_some(from)
+            }
+            _ => None,
+        });
+        words.extend(copied.map_or(vec![Word::Unknown], |from| self.list(from, depth - 1)));
+        words
+    }
+}
+
+fn is_field(declarator: Node) -> bool {
+    declarator.parent().is_some_and(|holder| holder.kind() == "field_declaration")
 }
