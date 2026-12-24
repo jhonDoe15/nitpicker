@@ -97,6 +97,9 @@ fn standalone(resolver: &Resolver, value: Node) -> bool {
 
 /// The bound of the type variable a call returns, when only the place of the call tells what it stands for.
 fn inferred_bound(resolver: &Resolver, value: Node) -> Option<Type> {
+    if value.kind() != "method_invocation" {
+        return None;
+    }
     let call = resolver.resolve_call(value)?;
     let Type::Variable(name) = &call.method.generic_returns else { return None };
     let at = call.method.type_parameters.iter().position(|own| own == name)?;
@@ -107,8 +110,16 @@ fn inferred_bound(resolver: &Resolver, value: Node) -> Option<Type> {
 /// Whether a value is a generic call that takes a call whose result only its place decides: javac infers both together,
 /// `requireNonNull(load())`.
 pub fn around_inferred(resolver: &Resolver, value: Node) -> bool {
-    let generic = value.kind() == "method_invocation" && resolver.resolve_call(value).is_some_and(|call| !call.method.type_parameters.is_empty());
-    generic && call_arguments(value).into_iter().map(unwrap).any(|given| given.kind() == "method_invocation" && (inferred_bound(resolver, given).is_some() || around_inferred(resolver, given)))
+    infers(resolver, value) && call_arguments(value).into_iter().map(unwrap).any(|given| (infers(resolver, given) && inferred_bound(resolver, given).is_some()) || around_inferred(resolver, given))
+}
+
+/// Whether javac infers type arguments for a value: a generic call without written ones, or a `new` with a diamond.
+fn infers(resolver: &Resolver, value: Node) -> bool {
+    match value.kind() {
+        "method_invocation" => value.child_by_field_name("type_arguments").is_none() && resolver.resolve_call(value).is_some_and(|call| !call.method.type_parameters.is_empty()),
+        "object_creation_expression" => diamond(resolver.file, value),
+        _ => false,
+    }
 }
 
 fn mentions(kind: &Type, variable: &str) -> bool {

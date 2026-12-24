@@ -308,7 +308,7 @@ impl<'a> Resolver<'a> {
         if kind.open() && !self.symbolic { field.kind.clone() } else { kind }
     }
 
-    fn raw(&self, kind: &Type) -> bool {
+    pub fn raw(&self, kind: &Type) -> bool {
         matches!(kind, Type::Class(name, given) if given.is_empty() && self.index.generic(name))
     }
 

@@ -138,7 +138,7 @@ impl Resolver<'_> {
     }
 
     /// The type of a `var` that takes the elements of a type with a wildcard: the bound of the wildcard, where members
-    /// are read as declared.
+    /// are read as declared. Left out for a class that bounds its type parameters, where the bounds count too.
     pub(super) fn element_as_declared(&self, iterated: &Type) -> Option<Type> {
         let Type::Class(name, _) = iterated else { return None };
         let elements = if self.as_declared { self.index.declared_arguments_as(iterated, "java.lang.Iterable")? } else { return None };

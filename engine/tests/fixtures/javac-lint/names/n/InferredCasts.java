@@ -1,5 +1,6 @@
 package n;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
@@ -13,6 +14,7 @@ class InferredCasts {
     }
 
     void silent() {
+        Object list = (ArrayList) new ArrayList<>(load());
         List<String> names = (List) Objects.requireNonNull(load());
         List rows = (List) id(id(load()));
     }

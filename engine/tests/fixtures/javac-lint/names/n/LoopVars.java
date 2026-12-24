@@ -42,6 +42,12 @@ class LoopVars<Q> {
         for (var row : List.of(1, 2)) { }
     }
 
+    void bounded(Numbers<?> any) {
+        for (var number : any) {
+            Number same = (Number) number;
+        }
+    }
+
     void bounds(List<? extends Number> upper, Collection<? super Integer> lower, List<?> any, Map<String, ? extends List<? extends Number>> lists) {
         for (var number : upper) {
             Number same = (Number) number;

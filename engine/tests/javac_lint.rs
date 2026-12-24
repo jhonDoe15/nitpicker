@@ -48,6 +48,7 @@ const HANDED_BACK: &[(&str, &str)] = &[
     ("names/n/Permits.java", "unchecked"),
     ("names/n/SilentCasts.java", "cast"),
     ("names/n/WildVars.java", "unchecked"),
+    ("names/n/WrittenCasts.java", "unchecked"),
     ("raw/p/Basics.java", "unchecked"),
     ("raw/p/ClassArguments.java", "unchecked"),
     ("raw/p/Inner.java", "unchecked"),

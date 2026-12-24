@@ -265,7 +265,7 @@ impl<'a> Resolver<'a> {
 
     /// A second resolver for the same file whose types keep the type variables in scope, as javac prints them.
     pub fn symbolic(&self) -> Resolver<'a> {
-        Resolver { symbolic: true, ..Resolver::new(self.index, self.file, self.scope) }
+        Resolver { symbolic: true, in_guards: self.in_guards, ..Resolver::new(self.index, self.file, self.scope) }
     }
 
     pub fn printing(&self) -> Resolver<'a> {
