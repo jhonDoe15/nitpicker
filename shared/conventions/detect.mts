@@ -189,13 +189,23 @@ function detectedEntry(
   counts: Counts = startingCounts(definition),
 ): DetectedEntry {
   const choice = definition.kind === 'names' ? chosenNames(definition, counts) : undefined;
-  const winner = definition.kind === 'names' ? undefined : pluralityOf(counts, definition);
+  const winner = definition.kind === 'names' ? undefined : winnerOf(counts, definition);
   if (choice !== undefined && choice.length > 0) {
     return { choice, source: 'majority', counts, files: sample.length };
   }
-  return winner === undefined
-    ? { choice: definition.fallback, source: 'default', counts, files: sample.length }
-    : { choice: winner, source: 'majority', counts, files: sample.length };
+  if (winner !== undefined) {
+    return { choice: winner, source: 'majority', counts, files: sample.length };
+  }
+  return definition.mixed !== undefined && Object.values(counts).some((count) => count > 0)
+    ? { choice: definition.mixed, source: 'mixed', counts, files: sample.length }
+    : { choice: definition.fallback, source: 'default', counts, files: sample.length };
+}
+
+function winnerOf(counts: Counts, definition: Convention): string | undefined {
+  const followed = definition.mixed === undefined ? undefined : pluralityOf(counts, {});
+  return followed !== undefined && followed === definition.mixed
+    ? followed
+    : pluralityOf(counts, definition);
 }
 
 function chosenNames(definition: Convention, counts: Counts): string[] {

@@ -31,6 +31,7 @@ public final class Decisions {
     private @Nullable Subject subject;
     private @Nullable String text;
     private boolean otherwise;
+    private boolean selects;
 
     private Tally(@Nullable Subject subject) {
       this.subject = subject;
@@ -105,7 +106,9 @@ public final class Decisions {
             "line",
             source.line(node),
             "otherwise",
-            tally.otherwise ? Boolean.TRUE : null));
+            tally.otherwise ? Boolean.TRUE : null,
+            "selects",
+            tally.selects ? Boolean.TRUE : null));
   }
 
   private void choice(KtWhenExpression choice) {
@@ -116,6 +119,7 @@ public final class Decisions {
     }
     Tally tally = new Tally(fixed);
     for (KtWhenEntry entry : choice.getEntries()) {
+      tally.selects |= fixed != null && YesNo.selects(entry.getExpression());
       if (entry.isElse()) {
         tally.otherwise = true;
       } else if (!arm(entry, fixed, tally)) {

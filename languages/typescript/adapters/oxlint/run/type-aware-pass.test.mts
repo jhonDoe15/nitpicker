@@ -70,6 +70,8 @@ beforeAll(async () => {
     }),
     'src/mixed.ts': MIXED,
     'src/react/mixed.ts': MIXED,
+    'src/marked.ts': `\uFEFF${MIXED}`,
+    'src/marked-crlf.ts': `\uFEFF${MIXED.replaceAll('\n', '\r\n')}`,
   });
   vi.mocked(spawn).mockClear();
   results = await lintProject({
@@ -95,6 +97,13 @@ describe('the type-aware rules of eslint-lint', () => {
     expect(messagesOf('src/mixed.ts')).toEqual(EXPECTED);
     expect(messagesOf('src/react/mixed.ts')).toEqual(EXPECTED);
   });
+
+  it.each(['src/marked.ts', 'src/marked-crlf.ts'])(
+    'are at their place in %s, which begins with a byte order mark',
+    (file) => {
+      expect(messagesOf(file)).toEqual(EXPECTED);
+    },
+  );
 });
 
 describe('the slices of the plugin pass', () => {

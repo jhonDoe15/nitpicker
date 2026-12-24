@@ -98,9 +98,9 @@ export function derivesStableKey(lineOf: Line, site: Site): boolean {
   if (end <= target || !(STABLE_NAME.test(name) || isFedToUuid(code, site))) {
     return false;
   }
-  const words = source.slice(at, end).join('\n').match(WORD) ?? [];
+  const words = source.slice(at, end).join('\n').matchAll(WORD);
   return !namesSecret([
-    ...words.filter((word) => word !== 'pass'),
+    ...Array.from(words, ([word]) => word).filter((word) => word !== 'pass'),
     ...outerNames(code, at, indent),
   ]);
 }

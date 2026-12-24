@@ -4,8 +4,8 @@ use super::super::eval::Machine;
 use crate::java::context::lifecycle::{signal_owner, worker_body, ATOMIC_FLAG, STOP_SIGNALS, WORKER_STARTS};
 use crate::java::pmd::tree::{Value, ROOT};
 
-const LOOPS: &[&str] = &["WhileStatement", "DoStatement", "ForStatement", "ForeachStatement"];
-const UNITS: &[&str] = &["MethodDeclaration", "ConstructorDeclaration", "Initializer", "LambdaExpression"];
+pub(super) const LOOPS: &[&str] = &["WhileStatement", "DoStatement", "ForStatement", "ForeachStatement"];
+pub(super) const UNITS: &[&str] = &["MethodDeclaration", "ConstructorDeclaration", "Initializer", "LambdaExpression"];
 const BRANCHES: &[&str] = &["IfStatement", "SwitchStatement", "SwitchExpression", "ConditionalExpression"];
 
 impl<'a, 't> Machine<'a, 't> {

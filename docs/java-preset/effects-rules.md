@@ -115,7 +115,8 @@ dropped, so a Kafka `send` per item or a `parallelStream()` of HTTP calls is not
 either tool. The last `parallel()` or `sequential()` on a stream decides for the whole pipeline, also when it
 comes after the call, as in the stream API (#3532). A line the engine records nothing for keeps its PMD finding.
 
-The same exemptions as PMD's rule apply: paging and polling loops (a loop exit whose condition
+The same exemptions as PMD's rule apply: a call on a path that always leaves the loop, so it runs at
+most once (`if (stale) { repo.save(x); return; }`; a `continue` or an outer loop still repeats it), paging and polling loops (a loop exit whose condition
 reads what an I/O call in the loop returned, as in
 `do { page = loader.page(n++); } while (page.hasNext())`; a loop that takes the next element of a
 collection or iterator each round is never a paging loop, so

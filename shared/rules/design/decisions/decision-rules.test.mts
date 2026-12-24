@@ -43,6 +43,21 @@ describe('repeated-policy-decision', () => {
     );
   });
 
+  it('needs two places that ask a yes or no question', () => {
+    const group = [['card', 'paypal']];
+    const asked = decider('src/a.ts', group);
+    const selected = ['src/pay/method.ts', 'src/c.ts'].map((file) =>
+      decider(file, group, { selects: true }),
+    );
+    expect(designRun(decisions([asked, ...selected]), 'repeated-policy-decision')).toEqual([]);
+
+    const again = decisions([asked, decider('src/b.ts', group), ...selected]);
+    const [finding] = designRun(again, 'repeated-policy-decision');
+    expect(finding?.message.split(' If this')[0]).toBe(
+      '4 decisions over PaymentMethod treat `card` and `paypal` as one case: src/a.ts:7, src/b.ts:7, src/c.ts:7, src/pay/method.ts:7. That grouping is a rule of its own: give PaymentMethod one function that answers it, and call it from each place.',
+    );
+  });
+
   it.each([
     ['one case per arm', [['card'], ['paypal'], ['invoice']], [['card'], ['paypal']]],
     ['different groupings', [['card', 'paypal']], [['card', 'invoice']]],

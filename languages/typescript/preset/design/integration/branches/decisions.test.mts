@@ -40,6 +40,9 @@ export function calls(p: Point, list: string[], other: string) {
 }
 export function unknownOwner(value: any) { if (value.kind === 'a') return 1; return 0; }
 export function methods(value: { kind(): string }) { if (value.kind === 'a') return 1; return 0; }
+export function refuses(color: Color) { switch (color) { case Color.Red: throw new Error(); case Color.Green: } }
+export function stops(color: Color) { switch (color) { case Color.Red: return; case Color.Green: } }
+export function works(color: Color) { switch (color) { case Color.Red: make(); return true; case Color.Green: } }
 `,
   'src/expando.js': `
 export class Expando {
@@ -74,7 +77,7 @@ describe('decisions on unusual subjects and constants', () => {
     ],
     [
       'src/decide.ts#colors',
-      [{ subject: 'src/decide.ts#Color', groups: [['Red'], ['Green']], line: 21 }],
+      [{ subject: 'src/decide.ts#Color', groups: [['Red'], ['Green']], line: 21, selects: true }],
     ],
     [
       'src/decide.ts#calls',
@@ -86,6 +89,18 @@ describe('decisions on unusual subjects and constants', () => {
     ],
     ['src/decide.ts#unknownOwner', undefined],
     ['src/decide.ts#methods', undefined],
+    [
+      'src/decide.ts#works',
+      [{ subject: 'src/decide.ts#Color', groups: [['Red'], ['Green']], line: 41, selects: true }],
+    ],
+    [
+      'src/decide.ts#refuses',
+      [{ subject: 'src/decide.ts#Color', groups: [['Red'], ['Green']], line: 39 }],
+    ],
+    [
+      'src/decide.ts#stops',
+      [{ subject: 'src/decide.ts#Color', groups: [['Red'], ['Green']], line: 40, selects: true }],
+    ],
     [
       'src/expando.js#Expando.decide',
       [{ subject: 'src/expando.js#Expando.set', groups: [['a']], line: 4 }],

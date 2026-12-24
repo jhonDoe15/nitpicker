@@ -132,7 +132,7 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'Give the class a method that answers the question, and call that.',
   ],
   'unused-result': [
-    'A function that builds a value none of its callers reads (TypeScript and JavaScript). Judged only when every caller is known: not published, not used as a value or a type, not a method. Left out: `void`, `any` and `unknown` results, `this`, a parameter handed back, a type parameter, a new promise, a forwarded call without a written type, and a value a test reads.',
+    'A function that builds a value none of its callers reads (TypeScript and JavaScript). Judged only when every caller is known: not published, not used as a value or a type, not a method. Left out: `void`, `any` and `unknown` results, `this`, a parameter handed back, a type parameter, a function (such as an unsubscribe callback), a new promise, a forwarded call without a written type, and a value a test reads.',
     "The value costs a type, the code that builds it and a reader's attention, and a result that carries an error hides a failure that every caller ignores.",
     'Stop building the value, or make the callers handle what it says.',
   ],

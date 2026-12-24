@@ -1,9 +1,9 @@
-import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   directiveComments,
   inlineConfigMessages,
   overlayFile,
+  textWithoutMark,
   withoutDirectives,
   withRenamedRules,
 } from './oxlint-inline-config.mts';
@@ -23,7 +23,7 @@ export function neutralizeInlineConfig(
 ): { readonly results: LintResult[]; readonly neutralized: Map<string, Set<string>> } {
   const neutralized = new Map<string, Set<string>>();
   const results = files.flatMap((file) => {
-    const text = readFileSync(path.join(projectRoot, file), 'utf8');
+    const text = textWithoutMark(path.join(projectRoot, file));
     const directives = directiveComments(text, file);
     if (directives.length === 0) {
       return [];
@@ -52,7 +52,7 @@ export function directiveFilesOf(
   const locked = new Set(noInlineConfig);
   return files
     .filter((file) => !locked.has(file))
-    .map((file) => ({ file, text: readFileSync(path.join(projectRoot, file), 'utf8') }))
+    .map((file) => ({ file, text: textWithoutMark(path.join(projectRoot, file)) }))
     .filter(({ text }) => text.includes('eslint-') || text.includes('oxlint-'))
     .map(({ file, text }) => ({ file, text, directives: directiveComments(text, file) }))
     .filter(({ directives }) => directives.length > 0);

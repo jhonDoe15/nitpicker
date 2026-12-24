@@ -1010,7 +1010,8 @@ self.items.append(item)`), also through a package `__init__` that re-exports it 
   and `session.execute(insert(User), rows)` (which SQLAlchemy batches) pass. The counterpart of
   `nitpicker/no-unbounded-query-array`; Django `__in` lookups are not read.
 - `io-in-loop` reports a call with the kind `database` or `remote` once per item of a `for`, `while` or
-  comprehension, or in the callable of `map(...)`, `filter(...)`, a `sorted`, `min` or `max` key and an
+  comprehension, except where the branch always leaves the loop after it (`return`, `raise` or `break`,
+  so it runs once), or in the callable of `map(...)`, `filter(...)`, a `sorted`, `min` or `max` key and an
   executor's `map` or `submit`. The kind comes from the imports and client factories of the file
   (`requests`, `httpx`, `aiohttp`, `sqlite3`, `psycopg`, `asyncpg`, `pymongo`, `redis`, `boto3` clients by
   service, `Session` of SQLAlchemy), from the project's own functions (a function has the kinds of the

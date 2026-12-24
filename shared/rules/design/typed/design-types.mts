@@ -40,6 +40,7 @@ export type DesignDecision = {
   readonly groups: readonly (readonly string[])[];
   readonly line: number;
   readonly otherwise?: true | false;
+  readonly selects?: true | false;
 };
 
 type DesignRead = {

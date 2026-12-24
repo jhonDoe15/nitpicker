@@ -108,6 +108,8 @@ To learn why a rule is on and what form it allows before you write or change cod
 - `structure/caller-protocol` (report-only) names three or more changing or consuming calls in a row on one value that three
   callers repeat. Give the type one method that runs them.
 - `structure/repeated-format` (report-only) names a regex written in two files. Define it once.
+- `rust-rules/no-unused-public-item` (report-only) names a `pub` item of an unpublished library that nothing else in the
+  repository writes. Delete it, unless another repository uses it.
 - `structure/second-library` (report-only) names a second crate for one job, such as `ureq` beside
   `reqwest`. Use the one the crate already uses.
 - A compile error is a finding (`build/compile-error`): the gate never passes a crate that does not
