@@ -209,14 +209,13 @@ await whenInvoked(import.meta.url, async (args) => {
   const gates = suiteGates();
   for (const language of languages) {
     const { cases, files, matrix, loads } = await verifyLanguage(language, gates, selection);
-    console.log(
-      JSON.stringify({
-        language,
-        cases: cases.length,
-        files: files.length,
-        shards: matrix.length,
-        estimatedSeconds: loads,
-      }),
-    );
+    const summary = {
+      language,
+      cases: cases.length,
+      files: files.length,
+      shards: matrix.length,
+      estimatedSeconds: loads,
+    };
+    process.stdout.write(`${JSON.stringify(summary)}\n`);
   }
 });

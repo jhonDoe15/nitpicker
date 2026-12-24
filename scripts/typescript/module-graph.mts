@@ -41,10 +41,17 @@ async function nulSeparated(stream: Readable): Promise<string[]> {
 
 export async function trackedModules(root: string): Promise<string[]> {
   const listing = spawn('git', ['ls-files', '-z'], { cwd: root, timeout: GIT_TIMEOUT_MS });
-  const [files, [code]] = await Promise.all([nulSeparated(listing.stdout), once(listing, 'close')]);
-  if (code !== 0) {
+  const [files, closed]: [string[], unknown[]] = await Promise.all([
+    nulSeparated(listing.stdout),
+    once(listing, 'close'),
+  ]);
+  if (closed[0] !== 0) {
     throw new Error(`git ls-files failed in ${root}`);
   }
+  return presentModules(root, files);
+}
+
+function presentModules(root: string, files: readonly string[]): string[] {
   return files.filter(
     (file) => MODULE.test(file) && !FIXTURE.test(file) && existsSync(repositoryFile(root, file)),
   );

@@ -1,0 +1,78 @@
+import path from 'node:path';
+import { describe, expect, it, vi } from 'vitest';
+import { temporaryProjectMaker } from '../../core/test-support/temporary-roots.mts';
+import { isUnder, keepCleanCommand, readAreas } from './keep-clean.mts';
+
+const project = temporaryProjectMaker('keep-clean-');
+
+const AREAS = { static: ['scripts/', '*'], coverage: ['shared/'] };
+
+function finding(tool: string, file: string, classification = 'enforceable') {
+  return { tool, rule: 'r', path: file, classification };
+}
+
+function checked(findings: readonly unknown[], toolErrors: readonly unknown[] = []) {
+  const root = project({
+    'findings.json': JSON.stringify(findings),
+    'tool-errors.json': JSON.stringify(toolErrors),
+    'areas.json': JSON.stringify(AREAS),
+  });
+  const write = vi.fn<(text: string) => void>();
+  const code = keepCleanCommand([root, path.join(root, 'areas.json')], { write });
+  return { code, write };
+}
+
+describe('keeping cleaned areas clean', () => {
+  it.each([
+    ['scripts/a.mts', 'scripts/', true],
+    ['core/a.mts', 'scripts/', false],
+    ['package.json', '*', true],
+    ['core/a.mts', '*', false],
+    ['core/a.mts', 'core/a.mts', true],
+  ])('places %s under %s: %s', (file, area, under) => {
+    expect(isUnder(file, area)).toBe(under);
+  });
+
+  it('passes findings outside the clean areas and ones that only describe', () => {
+    const { code, write } = checked([
+      finding('eslint-lint', 'core/a.mts'),
+      finding('coupling', 'scripts/a.mts', 'descriptive'),
+      finding('coverage', 'scripts/a.mts'),
+    ]);
+
+    expect(code).toBe(0);
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it('fails on a finding under an area that is clean for its kind', () => {
+    const { code, write } = checked([
+      finding('eslint-lint', 'scripts/a.mts'),
+      finding('crap', 'shared/b.mts'),
+    ]);
+
+    expect(code).toBe(1);
+    expect(write).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining('scripts/a.mts: eslint-lint/r\nshared/b.mts: crap/r\n'),
+    );
+  });
+
+  it('fails when an analyzer did not finish, whatever it found', () => {
+    const { code, write } = checked([], [{ tool: 'structure', message: 'timed out' }]);
+
+    expect(code).toBe(1);
+    expect(write).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining('structure did not finish: timed out'),
+    );
+  });
+
+  it('asks for the report folder and reads only lists of areas', () => {
+    expect(() => keepCleanCommand([], process.stderr)).toThrow('Name the report folder');
+    expect(() => readAreas({ static: [1], coverage: [] })).toThrow('static');
+  });
+
+  it('reads the committed list of clean areas', () => {
+    const empty = project({ 'findings.json': '[]', 'tool-errors.json': '[]' });
+
+    expect(keepCleanCommand([empty], process.stderr)).toBe(0);
+  });
+});

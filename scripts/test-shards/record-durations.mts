@@ -16,8 +16,8 @@ type DurationParts = Pick<
 
 export type MeasuredModule = { readonly moduleId: string; readonly diagnostic: DurationParts };
 
-const secondsOf = (diagnostic: DurationParts): number =>
-  Math.ceil(
+function secondsOf(diagnostic: DurationParts): number {
+  return Math.ceil(
     (diagnostic.environmentSetupDuration +
       diagnostic.prepareDuration +
       diagnostic.collectDuration +
@@ -25,6 +25,7 @@ const secondsOf = (diagnostic: DurationParts): number =>
       diagnostic.duration) /
       1000,
   );
+}
 
 export function mergeDurations(
   previous: Durations,

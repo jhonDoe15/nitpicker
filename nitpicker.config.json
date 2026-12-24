@@ -228,6 +228,12 @@
       "reason": "The lint policy loads these plugins by package name through its registry (registry/plugin-sources.mts), with import.meta.resolve and require when a rule is first created."
     },
     {
+      "rule": "unused-dependency",
+      "paths": ["package.json"],
+      "packages": ["smol-toml", "ts-node"],
+      "reason": "smol-toml is loaded by name through parseWithModule; ts-node is registered by the test runner fixtures that the adapter tests run."
+    },
+    {
       "rule": "nitpicker/no-silent-catch",
       "paths": [
         "languages/java/adapters/kotlin/detekt/detekt-lists.mts",
