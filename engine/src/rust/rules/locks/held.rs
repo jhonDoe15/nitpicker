@@ -1,4 +1,4 @@
-use super::facts::{Call, Held, called, switched_off};
+use super::methods::{Call, Held, called, switched_off};
 use super::takes::{Take, taken_by};
 use crate::rust::bindings::{Binding, Bindings};
 use crate::rust::rules::support::{View, callee, in_test};
@@ -6,6 +6,29 @@ use std::ops::Range;
 
 const BORROWS: &[&str] =
     &["field_expression", "reference_expression", "unary_expression", "index_expression", "binary_expression"];
+
+const READS: &[&str] = &[
+    "format",
+    "print",
+    "println",
+    "eprint",
+    "eprintln",
+    "write",
+    "writeln",
+    "panic",
+    "assert",
+    "assert_eq",
+    "assert_ne",
+    "debug_assert",
+    "debug_assert_eq",
+    "debug_assert_ne",
+    "trace",
+    "debug",
+    "info",
+    "warn",
+    "error",
+    "log",
+];
 
 const GIVES_UP: &[&str] = &["downgrade", "unlock"];
 
@@ -26,8 +49,7 @@ fn guard(view: &View, binding: &Binding) -> Option<Take> {
     if name.strip_prefix("mut ").unwrap_or(name).trim() != binding.name {
         return None;
     }
-    let take = taken_by(view, view.field(binding.holder, "value")?)?;
-    Some(Take { unwrapped: take.unwrapped || opened.is_some(), ..take })
+    taken_by(view, view.field(binding.holder, "value")?, opened.is_some())
 }
 
 fn held(view: &View, bindings: &Bindings, binding: &Binding, take: Take) -> Option<Held> {
@@ -36,7 +58,7 @@ fn held(view: &View, bindings: &Bindings, binding: &Binding, take: Take) -> Opti
     }
     let body = bindings.body(binding.holder)?.node;
     let live = live(view, bindings, binding, body);
-    let holder = super::facts::holder(view, binding.holder)?;
+    let holder = super::methods::holder(view, binding.holder)?;
     let (mut takes, mut calls) = (Vec::new(), Vec::new());
     for node in view.below(body).filter(|node| view.kind(*node) == "call_expression") {
         let span = &view.nodes[node as usize];
@@ -65,7 +87,9 @@ fn keeps(view: &View, read: u32, body: u32) -> bool {
 }
 
 fn in_macro(view: &View, parent: u32) -> bool {
-    view.kind(parent) == "token_tree"
+    let call = view.parent(parent).filter(|_| view.kind(parent) == "token_tree");
+    let name = call.and_then(|call| view.field(call, "macro")).map(|name| view.text(name)).unwrap_or_default();
+    READS.contains(&name.rsplit("::").next().unwrap_or_default())
 }
 
 fn gives_up(view: &View, field: u32) -> bool {

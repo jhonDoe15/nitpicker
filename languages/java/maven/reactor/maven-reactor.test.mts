@@ -257,4 +257,22 @@ describe('a reactor whose effective POM names no artifact of a module file', () 
 
     expect(readReactor(root, effective).map((module) => module.coordinates)).toEqual(['demo:app']);
   });
+
+  it.each([
+    ['before', [0, 1]],
+    ['after', [1, 0]],
+  ])('takes the project built nearest the module, listed %s a nested one', (_, order) => {
+    const root = path.resolve('/nitpicker-absent-reactor');
+    const projects = [
+      ['app', `${root}/target`],
+      ['nested', `${root}/nested/target`],
+    ].map(
+      ([name, build]) =>
+        `<project><groupId>demo</groupId><artifactId>${String(name)}</artifactId>` +
+        `<build><directory>${String(build)}</directory></build></project>`,
+    );
+    const effective = `<projects>${order.map((index) => projects[index]).join('')}</projects>`;
+
+    expect(readReactor(root, effective).map((module) => module.coordinates)).toEqual(['demo:app']);
+  });
 });

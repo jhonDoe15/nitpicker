@@ -208,6 +208,16 @@ const RULES: readonly RuleText[] = [
     allowed: 'Reject a size over a limit first, or take the `min` of it and a limit.',
   },
   {
+    rule: 'no-unused-public-item',
+    summary:
+      'A `pub` function, method, type, trait, constant or static in the library of a package that is not published (`publish = false`), named nowhere else in the repository.',
+    why: 'rustc reports dead code only when no other crate could use it, so an unused `pub` item of a workspace library stays unseen. It is read, compiled and kept working for nobody.',
+    allowed:
+      'Delete it. Any mention of the name in another place of the repository silences the rule, and so do an attribute that may use the item (`#[no_mangle]`, `#[tauri::command]`), `#[allow(dead_code)]` and three or more constants of one type in a module.',
+    heldBack:
+      'Not run by the preset yet: some files of the projects it was tried on do not parse in the engine, so its proof is not complete (#4513, #5889).',
+  },
+  {
     rule: 'no-dangling-raw-pointer',
     summary:
       'A raw pointer into a `Vec`, `String`, `VecDeque` or `BytesMut` read or written after the owner grew, was replaced or was dropped.',
@@ -219,7 +229,7 @@ const RULES: readonly RuleText[] = [
   {
     rule: 'no-lock-taken-twice',
     summary:
-      'A method that locks a `Mutex` or `RwLock` field of `self` (std, parking_lot, tokio) while it, or the method that calls it, still holds the guard.',
+      'A method that locks a `Mutex` or `RwLock` field of `self` (std, parking_lot, tokio) while it, or a method that reaches it through calls on `self`, still holds the guard.',
     why: 'These locks cannot be taken twice by one thread or task: the second call waits for the first guard, which is never dropped, so the method never returns.',
     allowed:
       'Drop the guard first (a block or `drop`), or pass the locked value to the method instead of locking again.',

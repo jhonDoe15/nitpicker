@@ -23,6 +23,7 @@ import type {
   GoConverters,
   GoNameNode,
   GoUnit,
+  PackageNames,
   UnitParts,
 } from './types/go-types.mts';
 import {
@@ -42,7 +43,7 @@ function qualifiedName(text: string, file: FileNames): string {
   if (imported !== undefined) {
     return imported;
   }
-  return file.packageNames.has(text) ? `${file.directory}#${text}` : text;
+  return file.names.all.has(text) ? `${file.directory}#${text}` : text;
 }
 
 function nameNode(source: Node, names: Resolution, file: FileNames): GoNameNode {
@@ -75,6 +76,8 @@ function convertedTree(root: Node, file: FileNames): GoContext {
     },
     isFresh: (source) => names.fresh.has(source.id),
     name: (source) => nameNode(source, names, file),
+    isPackageType: ({ binding, text = '' }) => binding === 'free' && file.names.types.has(text),
+    isImport: ({ binding, text = '' }) => binding === 'free' && file.imports.has(text),
   };
   for (const source of [...depthFirst(root, codeChildren)].toReversed()) {
     const convert = CONVERTERS[source.type];
@@ -154,9 +157,9 @@ function unitOf(source: Node, file: FileNames): UnitParts {
   };
 }
 
-export function goUnits(program: Node, file: string, packageNames: ReadonlySet<string>): GoUnit[] {
+export function goUnits(program: Node, file: string, names: PackageNames): GoUnit[] {
   const directory = path.posix.dirname(file);
-  const scope = { directory, packageNames, imports: importsOf(program) };
+  const scope = { directory, names, imports: importsOf(program) };
   const units = codeChildren(program)
     .filter((node) => UNIT_TYPES.has(node.type) && field(node, 'body') !== undefined)
     .filter((node) => !(hasGoto(node) || node.hasError))

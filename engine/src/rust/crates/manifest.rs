@@ -46,6 +46,8 @@ pub struct Package {
     /// The crates of the package, the library first when there is one.
     pub crates: Vec<Crate>,
     pub library: bool,
+    /// `publish = false` or `publish = []`, `publish.workspace = true` followed: no registry hands the package on.
+    pub private: bool,
 }
 
 impl Package {
@@ -128,11 +130,13 @@ fn read(directory: &Path, manifest: &Table) -> Option<Package> {
     let name = package.get("name")?.as_str()?.to_string();
     let shared = workspace(directory, package);
     let edition = inherited(package.get("edition"), shared.as_ref(), "edition").and_then(Value::as_str).unwrap_or(FIRST_EDITION).to_string();
+    let publish = inherited(package.get("publish"), shared.as_ref(), "publish");
+    let private = publish.is_some_and(|value| value.as_bool() == Some(false) || value.as_array().is_some_and(Vec::is_empty));
     let lock = Lock::of(shared.as_ref().map_or(directory, |found| found.root.as_path()));
     let dependencies = dependencies(directory, manifest, shared.as_ref(), &lock);
     let (roots, library) = roots(directory, manifest);
     let crates = roots.into_iter().map(Crate::new).collect();
-    Some(Package { directory: directory.to_path_buf(), name, edition, workspace: shared.map(|found| found.root), dependencies, crates, library })
+    Some(Package { directory: directory.to_path_buf(), name, edition, workspace: shared.map(|found| found.root), dependencies, crates, library, private })
 }
 
 /// A `[package]` field, or the `[workspace.package]` one when the field is `{ workspace = true }`.

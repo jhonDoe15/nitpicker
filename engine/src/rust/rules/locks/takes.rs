@@ -1,6 +1,8 @@
 use crate::rust::rules::support::{View, arguments, callee, receiver};
 
-const PASSES: &[&str] = &["unwrap", "expect", "unwrap_or_else", "map_err", "ok", "context", "with_context"];
+const OPENS: &[&str] = &["unwrap", "expect", "unwrap_or_else"];
+
+const KEEPS: &[&str] = &["map_err", "ok", "context", "with_context"];
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Library {
@@ -92,22 +94,25 @@ fn path_from_self(view: &View, node: u32) -> Option<Vec<String>> {
     (view.kind(at) == "self" && !path.is_empty()).then_some(path)
 }
 
-pub fn taken_by(view: &View, value: u32) -> Option<Take> {
+pub fn taken_by(view: &View, value: u32, opened_by_pattern: bool) -> Option<Take> {
     let mut at = value;
-    let mut unwrapped = false;
+    let mut opened = opened_by_pattern;
+    let mut kept = false;
     loop {
-        let inner = match view.kind(at) {
-            "try_expression" => {
-                unwrapped = true;
-                view.children(at).first().copied()
-            }
-            "await_expression" | "parenthesized_expression" => view.children(at).first().copied(),
-            "call_expression" if callee(view, at).is_some_and(|name| PASSES.contains(&name)) => {
-                unwrapped = true;
-                receiver(view, at)
-            }
-            _ => return Take::of(view, at).map(|take| Take { unwrapped, ..take }),
+        let method = callee(view, at).filter(|_| view.kind(at) == "call_expression");
+        let opens = view.kind(at) == "try_expression" || method.is_some_and(|name| OPENS.contains(&name));
+        let keeps = method.is_some_and(|name| KEEPS.contains(&name));
+        if opens && (opened || kept) {
+            return None;
+        }
+        opened |= opens;
+        kept |= keeps && !opened;
+        at = match view.kind(at) {
+            "try_expression" | "await_expression" | "parenthesized_expression" => view.children(at).first().copied()?,
+            _ if opens || keeps => receiver(view, at)?,
+            _ => break,
         };
-        at = inner?;
     }
+    let take = Take::of(view, at).filter(|_| !kept)?;
+    Some(Take { unwrapped: opened, ..take })
 }

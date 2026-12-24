@@ -1,14 +1,14 @@
 package nitpicker.kotlinpsi.facts;
 
-import static nitpicker.kotlinpsi.common.Psi.*;
-import static nitpicker.kotlinpsi.common.Signatures.*;
+import static nitpicker.kotlinpsi.syntax.Psi.*;
+import static nitpicker.kotlinpsi.syntax.Signatures.*;
 
 import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import nitpicker.kotlinpsi.bodies.Initializers;
 import nitpicker.kotlinpsi.bodies.Reads;
-import nitpicker.kotlinpsi.common.Frame;
+import nitpicker.kotlinpsi.syntax.Frame;
 import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil;
 import org.jetbrains.kotlin.lexer.KtTokens;
 import org.jetbrains.kotlin.psi.*;
@@ -56,9 +56,9 @@ final class Declarations {
 
   private String effective(String own, Frame frame) {
     String result = own;
-    for (Frame f = frame; f != null; f = f.parent) {
+    for (Frame f = frame; f != null; f = f.parent()) {
       if ("class".equals(f.kind())) {
-        String outer = (String) f.data.get("visibility");
+        String outer = (String) f.data().get("visibility");
         result = "private".equals(outer) || "private".equals(result) ? "private"
             : "internal".equals(outer) || "internal".equals(result) ? "internal" : "public";
       }
@@ -73,7 +73,7 @@ final class Declarations {
     if (companion && klass.getName() == null) {
       simple = "Companion";
     }
-    String qualified = owner == null ? simple : owner.data.get("qualified") + "." + simple;
+    String qualified = owner == null ? simple : owner.data().get("qualified") + "." + simple;
     String kind = klass instanceof KtObjectDeclaration
         ? (((KtObjectDeclaration) klass).isCompanion() ? "companion" : "object")
         : ((KtClass) klass).isInterface() ? "interface" : ((KtClass) klass).isEnum() ? "enum" : "class";
@@ -146,7 +146,7 @@ final class Declarations {
   Frame declareFunction(KtNamedFunction function, Frame frame, boolean shielded) {
     Frame holder = frame;
     while (holder != null && !"class".equals(holder.kind()) && !"object".equals(holder.kind())) {
-      holder = holder.parent;
+      holder = holder.parent();
     }
     boolean anonymous = holder != null && "object".equals(holder.kind());
     Frame owner = frame == null ? null : frame.nearest("class");
@@ -159,7 +159,7 @@ final class Declarations {
     state.functions.add(
         m(
             "name", function.getName(), "line", state.lineOf(function.getTextOffset()),
-            "owner", anonymous ? "<anonymous>" : owner == null ? "" : owner.data.get("qualified"),
+            "owner", anonymous ? "<anonymous>" : owner == null ? "" : owner.data().get("qualified"),
             "local", local, "visibility", local ? "private" : effective(visibility(function), frame),
             "modifiers", modifiers(function), "annotations", annotationNames(function),
             "annotationEntries", annotationEntries(function), "typeParameters", !function.getTypeParameters().isEmpty(),
@@ -189,7 +189,7 @@ final class Declarations {
     state.functions.add(
         m(
             "name", "<init>", "line", state.lineOf(constructor.getTextOffset()),
-            "owner", owner == null ? "" : owner.data.get("qualified"), "local", false,
+            "owner", owner == null ? "" : owner.data().get("qualified"), "local", false,
             "visibility", effective(visibility(constructor), frame), "modifiers", List.of(),
             "annotations", annotationNames(constructor), "annotationEntries", annotationEntries(constructor),
             "typeParameters", false, "receiver", null,
@@ -213,7 +213,7 @@ final class Declarations {
     state.properties.add(
         m(
             "name", property.getName(), "line", state.lineOf(property.getTextOffset()),
-            "owner", owner.data.get("qualified"), "type", clip(property.getTypeReference()),
+            "owner", owner.data().get("qualified"), "type", clip(property.getTypeReference()),
             "var", property.isVar(), "lateinit", property.hasModifier(KtTokens.LATEINIT_KEYWORD),
             "delegated", property.getDelegate() != null, "computed", computed(property),
             "annotations", annotationNames(property),
@@ -261,7 +261,7 @@ final class Declarations {
     if (text != null) {
       boolean member = frame != null && ("class".equals(frame.kind()) || "object".equals(frame.kind()));
       state.typed.add(
-          m("name", name, "type", clip(text, 120), "scope", frame == null ? null : frame.data.get("frameId"),
+          m("name", name, "type", clip(text, 120), "scope", frame == null ? null : frame.data().get("frameId"),
               "member", member));
     }
   }

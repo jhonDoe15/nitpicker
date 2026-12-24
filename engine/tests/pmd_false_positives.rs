@@ -99,7 +99,7 @@ fn a_to_array_test_may_pass_a_sized_array() {
 
 #[test]
 fn loose_coupling_reports_jdk_collections_only() {
-    assert_eq!(lines("loose-coupling", "LooseCoupling"), ["Lc.java:14", "Lc.java:15", "Lc.java:16", "Lc.java:17"]);
+    assert_eq!(lines("loose-coupling", "LooseCoupling"), ["Lc.java:15", "Lc.java:16", "Lc.java:17", "Lc.java:18"]);
 }
 
 #[test]
@@ -187,7 +187,8 @@ fn non_thread_safe_singleton_skips_lazy_immutable_values() {
 /// class, is not reported (#4060, `nitpicker:inMemoryLock`; the fixture marks them safe). Still reported: I/O,
 /// half-locked and escaping state, arrays, blocking queues, state a lambda started in the constructor changes,
 /// inherited and foreign fields, helpers called on another instance or resolved to an inherited overload, lambdas run
-/// later, nested types and look-alike class locks.
+/// later, nested types and look-alike class locks, and a lookup or a joined string that may run the `equals`, `hashCode`
+/// or `toString` of a value whose type does not say whose they are (#4437).
 #[test]
 fn a_synchronized_method_guarding_only_its_own_memory_is_not_reported() {
     let expected = [
@@ -234,6 +235,20 @@ fn a_synchronized_method_guarding_only_its_own_memory_is_not_reported() {
         "TallyReach.java:6",
         "TallyStarted.java:14",
         "TallyStarted.java:18",
+        "TallyValues.java:103",
+        "TallyValues.java:107",
+        "TallyValues.java:111",
+        "TallyValues.java:115",
+        "TallyValues.java:119",
+        "TallyValues.java:123",
+        "TallyValues.java:127",
+        "TallyValues.java:131",
+        "TallyValues.java:135",
+        "TallyValues.java:139",
+        "TallyValues.java:177",
+        "TallyValues.java:181",
+        "TallyValues.java:95",
+        "TallyValues.java:99",
     ];
     assert_eq!(lines("synchronized", "AvoidSynchronizedAtMethodLevel"), expected);
 }

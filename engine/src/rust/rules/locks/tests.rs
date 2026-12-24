@@ -4,7 +4,8 @@ use crate::rust::rules::per_item::tests::run;
 const HEAD: &str = "use std::sync::{Arc, Mutex, RwLock};
 pub struct Store {
 kind: u8, state: Mutex<Vec<u8>>, map: Arc<RwLock<u8>>, other: Mutex<u8>, inner: Inner, own: custom::Mutex,
-quick: parking_lot::Mutex<u8>, pub slow: tokio::sync::RwLock<u8>, again: parking_lot::ReentrantMutex<u8>
+quick: parking_lot::Mutex<u8>, pub slow: tokio::sync::RwLock<u8>, again: parking_lot::ReentrantMutex<u8>,
+id: Mutex<Option<u8>>
 }
 mod custom { pub struct Mutex; }
 pub struct Inner { state: Mutex<u8> }
@@ -32,6 +33,17 @@ fn over(&self, count: usize) { if count > 9 { self.save(); } }
 fn given(&self, state: Option<&mut Vec<u8>>) {
 match state { Some(state) => state.clear(), None => self.state.lock().unwrap().clear() }
 }
+fn opened(&self, state: Option<&mut Vec<u8>>) { let Some(state) = state else { return self.save() }; }
+fn needed(&self, state: Option<u8>) -> Option<()> { let state = state?; self.save(); None }
+fn by_ref(&self, locked: &bool) { if !*locked { self.save(); } }
+fn turns(&self, more: bool) { while more { self.save(); } }
+fn fixed<const LOCKED: bool>(&self) { if !LOCKED { self.save(); } }
+fn worded(&self, name: &str) { if name.is_empty() { return; } self.save(); }
+fn flagged(&self) { if self.kind == 1 { self.save(); } }
+fn setting(&self) { let id = self.id.lock().unwrap(); write(&id); }
+fn round(&self) { self.about() }
+fn about(&self) { self.round(); self.save() }
+fn spawned(&self) { tokio::spawn(async move { self.state.lock().unwrap().len() }); }
 ";
 
 fn found(name: &str, method: &str) -> Vec<usize> {
@@ -135,6 +147,8 @@ fn a_guard_given_up_before_is_left_alone() {
         ("struct", "let kept = Kept { state };"),
         ("closure", "let later = move || state.len();"),
         ("argument", "self.finish(state);"),
+        ("returned", "if full { return state; }"),
+        ("own-macro", "release!(state);"),
         ("branch", "if full { drop(state); }"),
         ("assigned", "state = other.lock().unwrap();"),
     ];
@@ -176,6 +190,45 @@ fn a_value_copied_out_of_the_lock_holds_nothing() {
 }
 
 #[test]
+fn a_value_opened_twice_is_no_guard() {
+    for (at, value) in ["lock().unwrap().expect(\"set\")", "lock().unwrap()?", "lock().ok()"].iter().enumerate() {
+        let method = format!("fn add(&self) {{\nlet id = self.id.{value};\nself.setting();\n}}");
+        assert_eq!(found(&format!("opened-{at}"), &method), NONE, "{value}");
+    }
+    let pattern = "fn add(&self) {\nif let Some(id) = self.id.lock().unwrap() {\nself.setting();\n}\n}";
+    assert_eq!(found("opened-pattern", pattern), NONE);
+}
+
+#[test]
+fn every_way_to_open_a_lock_holds_it() {
+    let ways = ["unwrap_or_else(|error| error.into_inner())", "map_err(|_| Failed)?", "context(\"locked\")?"];
+    for (at, way) in ways.iter().enumerate() {
+        let method = format!("fn add(&self) {{\nlet id = self.id.lock().{way};\nself.setting();\n}}");
+        assert_eq!(found(&format!("way-{at}"), &method), [3], "{way}");
+    }
+}
+
+#[test]
+fn a_choice_the_caller_does_not_settle_is_reported() {
+    let state = "let state = self.state.lock().unwrap();";
+    for (name, call) in [
+        ("flag", "self.flagged();"),
+        ("name", "self.worded(name);"),
+        ("cycle", "self.round();"),
+        ("same", "if self.kind == 1 { self.flagged(); }"),
+    ] {
+        assert_eq!(found(name, &format!("fn add(&self) {{\n{state}\n{call}\n}}")), [3], "{name}");
+    }
+}
+
+#[test]
+fn test_code_is_left_alone() {
+    let body = "impl Store {\nfn add(&self) {\nlet state = self.state.lock().unwrap();\nself.save();\n}\n}";
+    let inner = format!("}}\n#[cfg(test)]\nmod tests {{\nuse super::Store;\n{body}");
+    assert_eq!(found("test-module", &inner), NONE);
+}
+
+#[test]
 fn locks_that_do_not_wait_for_themselves_are_left_alone() {
     let state = "let state = self.state.lock().unwrap();";
     let left = [
@@ -192,6 +245,15 @@ fn locks_that_do_not_wait_for_themselves_are_left_alone() {
         ("compared", state, "self.equal(Auth::Jwt);"),
         ("passed", state, "self.given(Some(&mut state));"),
         ("switched", state, "#[cfg(feature = \"x\")]\nself.save();"),
+        ("let-else", state, "self.opened(Some(&mut state));"),
+        ("tried", state, "self.needed(None);"),
+        ("by-ref", state, "self.by_ref(&true);"),
+        ("while", state, "self.turns(false);"),
+        ("constant", state, "self.fixed::<true>();"),
+        ("literal", state, "self.worded(\"\");"),
+        ("same-flag", state, "if self.kind != 1 { self.flagged(); }"),
+        ("other-branch", state, "if self.kind == 1 {} else { self.flagged(); }"),
+        ("task", state, "self.spawned();"),
         ("reentrant", "let again = self.again.lock();", "self.repeat();"),
         ("own-type", "let own = self.own.lock().unwrap();", "self.mine();"),
     ];
@@ -228,6 +290,26 @@ fn a_struct_and_its_methods_are_read_across_files() {
     ];
     let found = run(&LockTakenTwice::default(), "locks-files", "", &sources);
     assert_eq!(found, [("add.rs".to_string(), 5)]);
+}
+
+#[test]
+fn a_file_that_names_no_lock_is_still_followed() {
+    let sources = [
+        ("src/lib.rs", "mod store;\nmod pass;\nmod show;\n"),
+        (
+            "src/store.rs",
+            "use std::sync::RwLock;\npub struct Store { pub map: RwLock<u8> }\nimpl Store {\n\
+        fn add(&self) {\nlet map = self.map.write().unwrap();\nself.pass();\n}\n}\n",
+        ),
+        ("src/pass.rs", "use crate::store::Store;\nimpl Store { pub fn pass(&self) { self.show(); } }\n"),
+        (
+            "src/show.rs",
+            "use crate::store::Store;\n\
+        impl Store { pub fn show(&self) -> u8 { *self.map.read().unwrap() } }\n",
+        ),
+    ];
+    let found = run(&LockTakenTwice::default(), "locks-passed", "", &sources);
+    assert_eq!(found, [("store.rs".to_string(), 6)]);
 }
 
 #[test]

@@ -52,6 +52,12 @@ const SOURCES = {
   'src/barrel/constants.ts': 'export const MAX_ZOOM = 30;\nexport const SCROLL_TIMEOUT = 100;',
   'src/barrel/colors.ts':
     "export const PALETTE_SIZE = 70;\nexport const rgbToHex = (r: number) => String(r);\nexport { MAX_ZOOM as ZOOM } from './constants';",
+  'src/chain/entry.ts': "export * from './second';",
+  'src/chain/second.ts': "export * from './third';",
+  'src/chain/third.ts': "export * from './fourth';",
+  'src/chain/fourth.ts': "export * from './fifth';",
+  'src/chain/fifth.ts': "export const NEAR_LIMIT = 61;\nexport * from './sixth';",
+  'src/chain/sixth.ts': 'export const FAR_LIMIT = 62;',
   'test/helpers/values.ts': 'export const HELPER_LIMIT = 123;',
 };
 
@@ -304,6 +310,14 @@ describe('no-copied-constant', () => {
 
     expect(named.map(({ line }) => line)).toEqual([2, 3]);
     expect(namespace).toHaveLength(1);
+  });
+
+  it('follows re-exports four modules deep', () => {
+    const messages = reported(
+      "import * as chain from '../src/chain/entry';\nexpect(near(chain)).toBe(61);\nexpect(far(chain)).toBe(62);",
+    );
+
+    expect(messages.map(({ line }) => line)).toEqual([2]);
   });
 
   it('reports nothing for a test that holds no literal', () => {

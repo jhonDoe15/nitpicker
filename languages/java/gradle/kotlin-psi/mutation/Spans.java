@@ -1,6 +1,6 @@
 package nitpicker.kotlinpsi.mutation;
 
-import nitpicker.kotlinpsi.common.Lines;
+import nitpicker.kotlinpsi.syntax.Lines;
 import org.jetbrains.kotlin.com.intellij.lang.ASTNode;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
 import org.jetbrains.kotlin.lexer.KtTokens;

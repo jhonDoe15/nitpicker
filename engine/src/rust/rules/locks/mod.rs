@@ -1,7 +1,5 @@
-mod chosen;
-mod facts;
 mod held;
-mod reach;
+mod methods;
 mod takes;
 #[cfg(test)]
 mod tests;
@@ -11,15 +9,15 @@ use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
 use crate::rust::rules::per_item::shape::deferred::skipped_file;
 use crate::rust::rules::support::View;
-use facts::Facts;
-use reach::Methods;
+use methods::Facts;
+use methods::reach::Methods;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Mutex;
 use takes::Library;
 
 const ID: &str = "no-lock-taken-twice";
 
-const NAMES: &[&str] = &["Mutex", "RwLock", ".lock()", ".write()"];
+const NAMES: &[&str] = &["Mutex", "RwLock", "self."];
 
 #[derive(Default)]
 pub struct LockTakenTwice(Mutex<BTreeMap<String, Facts>>);
@@ -33,7 +31,7 @@ impl FileRule for LockTakenTwice {
         if skipped_file(file) || !NAMES.iter().any(|name| file.text.contains(name)) {
             return;
         }
-        let facts = facts::of(&View::of(file));
+        let facts = methods::of(&View::of(file));
         if let Ok(mut files) = self.0.lock() {
             files.insert(file.path.clone(), facts);
         }
@@ -74,7 +72,7 @@ fn message(path: &[String], line: usize, through: Option<(&str, &str)>, library:
     let does = match through {
         None => format!("This locks `{lock}` again"),
         Some((called, last)) if called == last => format!("`{called}` locks `{lock}` again"),
-        Some((called, last)) => format!("`{called}` calls `{last}`, which locks `{lock}` again"),
+        Some((called, last)) => format!("`{called}` reaches `{last}`, which locks `{lock}` again"),
     };
     format!(
         "{does} while the guard taken on line {line} is still held: the {waits} waits for itself and never goes on. \

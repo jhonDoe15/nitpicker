@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { scratchTrees } from '../../../../shared/test-support/scratch-trees.mts';
 import { entry } from '../../entry.mts';
-import { memoryScaleOf, withSizeScales } from './memory-scales.mts';
+import { memoryScaleOf, withOtherCompilerSizes, withSizeScales } from './memory-scales.mts';
 import { memoryEstimate } from '../../../../core/diff/execution/preparation/project-size.mts';
 
 const tree = scratchTrees('nitpicker-memory-scales-');
@@ -33,6 +33,12 @@ describe('memory scales', () => {
     expect(otherCompiler({})).toBe(3150);
     expect(otherCompiler(SERVED)).toBe(1300);
     expect(otherCompiler({ NITPICKER_TYPED_SERVER: 'off' })).toBe(3150);
+  });
+
+  it('leaves an analyzer without a size as it is for another compiler', () => {
+    const analyzer = { name: 'unknown-analyzer' };
+
+    expect(withOtherCompilerSizes(analyzer, {})).toBe(analyzer);
   });
 
   it('counts no program for a type check the shared typed server answers', () => {

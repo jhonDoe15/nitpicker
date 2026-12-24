@@ -44,3 +44,14 @@ func Fields(line string) string {
 	}
 	return parts[1]
 }
+
+func Artifact(coordinates string) string { return strings.Split(coordinates, ":")[1] }
+
+func CoordinateSetting(coordinates string) string {
+	return strings.Split(coordinates, "=")[1] // want pair-split-drops-rest
+}
+
+func GroupAndArtifact(coordinates string) (group, artifact string) {
+	parts := strings.Split(coordinates, ":") // want pair-split-drops-rest
+	return parts[0], parts[1]
+}
