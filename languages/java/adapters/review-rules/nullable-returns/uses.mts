@@ -118,7 +118,6 @@ function scanUses(
 }
 
 function localResult(scope: Scope, site: Site, local: Assigned): SiteResult {
-  const { tokens, partner } = scope.model.source;
   const { target } = site;
   const boxed = BOXED.has(target.method.returnType) || BOXED.has(local.cast ?? '');
   const to = partnerAt(scope.model.source, local.open);
@@ -152,7 +151,7 @@ function resultOf(scope: FrameScope, site: Site): SiteResult {
 }
 
 function isDeclared(model: FileModel, frame: Frame): boolean {
-  const { tokens, opener, partner } = model.source;
+  const { tokens } = model.source;
   const open = openerAt(model.source, frame.open - 1);
   const anonymous =
     tokens[open - 1]?.text === ')' && newBefore(tokens, partnerAt(model.source, open - 1));

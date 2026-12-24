@@ -1,6 +1,7 @@
 import { openerAt } from './source/positions.mts';
 import { between, frameAt, startsNewLine } from './source/source-file.mts';
 import { spanBack, spanForward } from './spans.mts';
+import { walkWhile } from '../nullable-returns/model/walk.mts';
 import { accessorName, lookup, refAt, valueKind } from './values/values.mts';
 import { isComparison, joinsText, usedAsBound, usedLater } from './sinks.mts';
 import type {
@@ -60,11 +61,11 @@ function sentinelSide(state: CarrierState, context: Context, side: Span): boolea
 }
 
 function chainStart(tokens: readonly Token[], index: number): number {
-  let start = index;
-  while (tokens[start - 1]?.text === '.' && tokens[start - 2]?.kind === 'identifier') {
-    start -= 2;
-  }
-  return start;
+  return walkWhile(
+    index,
+    -2,
+    (start) => tokens[start - 1]?.text === '.' && tokens[start - 2]?.kind === 'identifier',
+  );
 }
 
 function boundCompared(

@@ -66,7 +66,7 @@ function operandsOf(source: BareSource, { from, to }: Span): Span[] {
   const operands: Span[] = [];
   let start = from;
   let resume = from;
-  const { tokens, partner } = source;
+  const { tokens } = source;
   for (const [offset, token] of tokens.slice(from, to).entries()) {
     const index = from + offset;
     if (index < resume) {
@@ -83,7 +83,7 @@ function operandsOf(source: BareSource, { from, to }: Span): Span[] {
 }
 
 function expressionAround(source: BareSource, index: number): Span {
-  const { tokens, opener, partner } = source;
+  const { tokens, opener } = source;
   const boundary = openerAt(source, index);
   const from = boundary + 1;
   const closing = boundary >= 0 ? partnerAt(source, boundary) : -1;

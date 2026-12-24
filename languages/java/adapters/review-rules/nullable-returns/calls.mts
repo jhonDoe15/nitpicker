@@ -1,5 +1,5 @@
 import { textAt } from '../../reuse/source/jvm-members.mts';
-import { openerAt, partnerAt } from '../hidden-fields/own-regions.mts';
+import { partnerAt } from '../hidden-fields/own-regions.mts';
 import { splitTopLevel } from '../max-value-sums/source/source-file.mts';
 import { enclosingOpeners } from './declarations.mts';
 import { eligible, newBefore } from './returns.mts';

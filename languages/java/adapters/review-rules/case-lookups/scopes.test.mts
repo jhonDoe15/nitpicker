@@ -32,11 +32,15 @@ describe('a raw key looked up after calls that do not fill the collection', () =
 describe('the advice for a lookup', () => {
   it('names the Kotlin form for stored values and both sides for a raw key', () => {
     const item = { line: 1, symbol: 'contains', key: 'k', collection: 'names', casing: 'lower' };
-    expect(caseLookupRule.message({ ...item, kind: 'original' }, true)).toContain(
-      '`value.lowercase()`',
+    expect(caseLookupRule.message({ ...item, kind: 'original' }, true)).toBe(
+      'The key is lower-cased but `names` holds values in their original case, so any value ' +
+        'that is not already lower-case never matches. Normalize both sides where the ' +
+        'collection is built (`value.lowercase()`), use a case-insensitive collection, or ' +
+        'compare with `equalsIgnoreCase`.',
     );
-    expect(caseLookupRule.message({ ...item, kind: 'raw', name: 'id' }, false)).toContain(
-      '`names` is filled with the lower-cased `id` but looked up with `id` as written',
+    expect(caseLookupRule.message({ ...item, kind: 'raw', name: 'id' }, false)).toBe(
+      '`names` is filled with the lower-cased `id` but looked up with `id` as written, so a ' +
+        'value with other capitals misses. Normalize the key on both sides.',
     );
   });
 });

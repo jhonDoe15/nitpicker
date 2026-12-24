@@ -57,6 +57,19 @@ function innermost(stack: readonly number[]): number {
   return stack.at(-1) ?? -1;
 }
 
+function closeBracket(
+  index: number,
+  stack: number[],
+  { partner, opener }: { partner: Int32Array; opener: Int32Array },
+): void {
+  const open = stack.pop();
+  if (open !== undefined) {
+    partner[open] = index;
+    partner[index] = open;
+    opener[index] = innermost(stack);
+  }
+}
+
 function structureOf(tokens: readonly Token[]): { partner: Int32Array; opener: Int32Array } {
   const partner = new Int32Array(tokens.length).fill(-1);
   const opener = new Int32Array(tokens.length).fill(-1);
@@ -66,12 +79,7 @@ function structureOf(tokens: readonly Token[]): { partner: Int32Array; opener: I
     if (kind === 'operator' && CLOSERS.has(text)) {
       stack.push(index);
     } else if (kind === 'operator' && CLOSERS_ONLY.has(text)) {
-      const open = stack.pop();
-      if (open !== undefined) {
-        partner[open] = index;
-        partner[index] = open;
-        opener[index] = innermost(stack);
-      }
+      closeBracket(index, stack, { partner, opener });
     }
   }
   return { partner, opener };

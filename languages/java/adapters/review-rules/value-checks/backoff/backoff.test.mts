@@ -56,11 +56,17 @@ describe('BackoffShiftOverflow outside a product and its message', () => {
   });
 
   it('writes the shift the way the language does', () => {
-    expect(BACKOFF_CHECK.message({ line: 1, name: 'attempt', method: 'delay' }, false)).toContain(
-      '`1 << attempt`',
+    expect(BACKOFF_CHECK.message({ line: 1, name: 'attempt', method: 'delay' }, false)).toBe(
+      'The delay is multiplied by `1 << attempt`, but nothing keeps `attempt` below about ' +
+        '30, so for a large attempt count the product overflows and the delay turns negative ' +
+        'or small; cap the exponent, or use `Math.multiplyExact` and fall back to the maximum ' +
+        'delay.',
     );
-    expect(BACKOFF_CHECK.message({ line: 1, name: 'attempt', method: 'delay' }, true)).toContain(
-      '`1 shl attempt`',
+    expect(BACKOFF_CHECK.message({ line: 1, name: 'attempt', method: 'delay' }, true)).toBe(
+      'The delay is multiplied by `1 shl attempt`, but nothing keeps `attempt` below about ' +
+        '30, so for a large attempt count the product overflows and the delay turns negative ' +
+        'or small; cap the exponent, or use `Math.multiplyExact` and fall back to the maximum ' +
+        'delay.',
     );
   });
 });

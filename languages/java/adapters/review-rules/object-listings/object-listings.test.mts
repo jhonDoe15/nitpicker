@@ -79,12 +79,19 @@ describe('UnpagedListing receivers and messages', () => {
         { line: 1, kind: 'listing', symbol: 'listObjects', key: 'listObjects' },
         false,
       ),
-    ).toContain('listObjectsV2Paginator');
+    ).toBe(
+      'An object-store listing call returns one page (1000 keys) and the rest is ignored. ' +
+        'Use the paginator (`listObjectsV2Paginator(request)`), or loop on `isTruncated()` and ' +
+        '`nextContinuationToken()`. An existence check sets `maxKeys(1)`.',
+    );
     expect(
       unpagedListingRule.message(
         { line: 1, kind: 'search', symbol: 'ftSearch', key: 'ftSearch' },
         false,
       ),
-    ).toContain('FT.SEARCH');
+    ).toBe(
+      'RediSearch `FT.SEARCH` returns 10 documents by default, so the rest is ignored. Set ' +
+        '`Query.limit(offset, count)` and loop on the offset until a page comes back short.',
+    );
   });
 });

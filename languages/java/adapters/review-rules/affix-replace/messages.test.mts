@@ -25,10 +25,15 @@ describe('a replace that is not an affix removal', () => {
 
 describe('the advice for a removal', () => {
   it('names the anchored form of the language and the end it removes from', () => {
-    expect(advice('suffix', false)).toContain('not only at the end');
-    expect(advice('suffix', false)).toContain('`endsWith` and `substring`');
-    expect(advice('prefix', true)).toContain('removes the prefix anywhere');
-    expect(advice('prefix', true)).toContain('not only at the start');
-    expect(advice('prefix', true)).toContain('`removeSuffix(".git")` or `removePrefix(root)`');
+    expect(advice('suffix', false)).toBe(
+      '`replace` removes the suffix anywhere in the text, not only at the end (`blog.git.io` ' +
+        'loses its `.git`). Remove it with an anchored check: `endsWith` and `substring`, or ' +
+        '`startsWith` and `substring` for a prefix.',
+    );
+    expect(advice('prefix', true)).toBe(
+      '`replace` removes the prefix anywhere in the text, not only at the start ' +
+        '(`blog.git.io` loses its `.git`). Remove it with an anchored check: ' +
+        '`removeSuffix(".git")` or `removePrefix(root)`.',
+    );
   });
 });

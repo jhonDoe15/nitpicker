@@ -222,9 +222,45 @@ describe('PIT values the build writes another way', () => {
         root: '',
       });
 
-    expect(choose({ 'build.gradle': 'pitest { threads = 4 }\n' }).arguments).toEqual(
-      expect.arrayContaining(['--threads', '4']),
-    );
+    expect(choose({ 'build.gradle': 'pitest { threads = 4 }\n' }).arguments).toEqual([
+      '--threads',
+      '4',
+      '--timeoutConst',
+      '4000',
+      '--timeoutFactor',
+      '1.25',
+      '--mutators',
+      [
+        'INVERT_NEGS',
+        'MATH',
+        'VOID_METHOD_CALLS',
+        'NEGATE_CONDITIONALS',
+        'CONDITIONALS_BOUNDARY',
+        'INCREMENTS',
+        'TRUE_RETURNS',
+        'FALSE_RETURNS',
+        'PRIMITIVE_RETURNS',
+        'EMPTY_RETURNS',
+        'NULL_RETURNS',
+        'REMOVE_CONDITIONALS',
+        'EXPERIMENTAL_SWITCH',
+        'REMOVE_SWITCH',
+        'REMOVE_INCREMENTS',
+        'EXPERIMENTAL_NAKED_RECEIVER',
+        'EXPERIMENTAL_MEMBER_VARIABLE',
+        'EXPERIMENTAL_BIG_DECIMAL',
+        'EXPERIMENTAL_BIG_INTEGER',
+      ].join(','),
+      '--avoidCallsTo',
+      [
+        'java.util.logging',
+        'org.apache.log4j',
+        'org.apache.logging.log4j',
+        'org.slf4j',
+        'org.apache.commons.logging',
+        'org.jboss.logging',
+      ].join(','),
+    ]);
     expect(() => choose({})).toThrow('"tools.pit.precedence" lists "project" but PIT settings');
   });
 });

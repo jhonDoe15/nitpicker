@@ -15,7 +15,7 @@ const MIN_ARGUMENTS_OFFSET = 3;
 type Exponent = { readonly text: string; readonly bound: number | undefined };
 
 function exponentOf(source: SourceFile, from: number): Exponent | undefined {
-  const { tokens, partner } = source;
+  const { tokens } = source;
   const first = tokens[from];
   if (
     first?.text === 'Math' &&
@@ -41,7 +41,7 @@ function exponentOf(source: SourceFile, from: number): Exponent | undefined {
 }
 
 function isMultiplied(source: SourceFile, shiftIndex: number): boolean {
-  const { tokens, opener, partner } = source;
+  const { tokens } = source;
   const open = openerAt(source, shiftIndex);
   if (open < 0 || textAt(tokens, open) !== '(') {
     return false;

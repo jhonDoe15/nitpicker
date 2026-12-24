@@ -98,7 +98,7 @@ function handlerAt(code: string, mapping: RegExpExecArray, kotlin: boolean): Han
   }
   const name = FUNCTION_NAME.exec(code.slice(afterMapping, open));
   const split = splitArguments(code, open);
-  if (name === null || split === undefined) {
+  if (name === null) {
     return undefined;
   }
   const body = bodyOf(code, split.close + 1, kotlin);

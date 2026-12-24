@@ -45,7 +45,7 @@ export function isOperator(token: Token | undefined, texts: readonly string[]): 
 }
 
 export function methodCalls(source: BareSource, names: readonly string[]): MethodCall[] {
-  const { tokens, partner } = source;
+  const { tokens } = source;
   const found: MethodCall[] = [];
   for (const [index, token] of tokens.entries()) {
     const dot = tokens[index - 1];
@@ -69,7 +69,7 @@ export function methodCalls(source: BareSource, names: readonly string[]): Metho
 }
 
 function receiverStep(source: BareSource, index: number): ReceiverStep | undefined {
-  const { tokens, partner } = source;
+  const { tokens } = source;
   const token = tokens[index];
   const pair = partnerAt(source, index);
   if (isOperator(token, [')', ']']) && pair >= 0 && pair < index) {

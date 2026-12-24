@@ -21,7 +21,6 @@ type Site = { readonly frameRange: Span; readonly sinkIndex: number };
 type NegativeFound = ValueFound & { readonly text: string };
 
 function argumentsOf(source: SourceFile, name: string, open: number): Span[] {
-  const { partner } = source;
   const close = partnerAt(source, open);
   const parts = splitTopLevel(source, { from: open + 1, to: close });
   if (name === 'copyOf') {

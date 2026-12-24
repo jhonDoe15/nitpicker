@@ -62,7 +62,7 @@ function genericOpen(tokens: readonly Token[], close: number): number {
   return lastOf(steps, { at: close, depth: 0 }).at;
 }
 
-export function typeBefore(tokens: readonly Token[], nameIndex: number): Declared | undefined {
+function typeBefore(tokens: readonly Token[], nameIndex: number): Declared | undefined {
   const last = nameIndex - 1;
   const at = tokens[last]?.text === '>' ? genericOpen(tokens, last) - 1 : last;
   const type = tokens[at];
@@ -94,7 +94,7 @@ function declarationAt(source: SourceFile, index: number, member = false): Decla
 }
 
 export function declaredIn(source: SourceFile, frame: Frame): Declared[] {
-  const { tokens, partner } = source;
+  const { tokens } = source;
   const close = partnerAt(source, frame.open);
   const params = splitTopLevel(source, { from: frame.open + 1, to: close }).flatMap((span) => {
     const declared = typeBefore(tokens, span.to - 1);
@@ -120,7 +120,7 @@ function classBody(source: SourceFile, keyword: number): number {
 }
 
 function fieldsOf(source: SourceFile, open: number): Map<string, string> {
-  const { tokens, partner, opener } = source;
+  const { tokens, opener } = source;
   const fields = new Map<string, string>();
   for (const index of between(open + 1, partnerAt(source, open))) {
     const declared = opener[index] === open ? declarationAt(source, index, true) : undefined;

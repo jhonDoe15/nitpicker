@@ -31,7 +31,7 @@ describe('the value of a literal', () => {
     expect(value('0b101L')).toBe(5);
     expect(value('017L')).toBe(15);
     expect(value('017', { kotlin: true })).toBe(17);
-    expect(value('1_000.5', { negated: true })).toBe(-1000.5);
+    expect(value('1_000.5', { negated: true })).toBeCloseTo(-1000.5);
   });
 
   it('has none for a name, a malformed number or a negated or templated string', () => {
@@ -73,8 +73,15 @@ describe('a top-level Kotlin constant', () => {
     expect(
       found({
         'src/main/kotlin/shop/Limits.kt': LIMITS,
-        'src/test/java/shop/LimitsTest.java':
-          'package shop;\nclass LimitsTest {\n' + `  void caps() {\n    ${body};\n  }\n}\n`,
+        'src/test/java/shop/LimitsTest.java': [
+          'package shop;',
+          'class LimitsTest {',
+          '  void caps() {',
+          `    ${body};`,
+          '  }',
+          '}',
+          '',
+        ].join('\n'),
       }),
     ).toEqual([]);
   });

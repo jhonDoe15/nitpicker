@@ -92,9 +92,15 @@ describe('NegativeCountArgument sinks, guards and message', () => {
 
   it('names the exceptions and the clamp of the language', () => {
     const found = { line: 1, name: 'repeat', text: 'a - b', method: 'pad' };
-    expect(NEGATIVE_COUNT_CHECK.message(found, false)).toContain('`NegativeArraySizeException`');
-    expect(NEGATIVE_COUNT_CHECK.message(found, false)).toContain('`Math.max(0, ...)`');
-    expect(NEGATIVE_COUNT_CHECK.message(found, true)).not.toContain('NegativeArraySizeException');
-    expect(NEGATIVE_COUNT_CHECK.message(found, true)).toContain('`coerceAtLeast(0)`');
+    expect(NEGATIVE_COUNT_CHECK.message(found, false)).toBe(
+      '`repeat(a - b)` throws `IllegalArgumentException` or `NegativeArraySizeException` ' +
+        'when the right side is larger, because the count is negative; `Math.max(0, ...)` the ' +
+        'count, or check the relation of the two sides first.',
+    );
+    expect(NEGATIVE_COUNT_CHECK.message(found, true)).toBe(
+      '`repeat(a - b)` throws `IllegalArgumentException` when the right side is larger, ' +
+        'because the count is negative; `coerceAtLeast(0)` the count, or check the relation of ' +
+        'the two sides first.',
+    );
   });
 });

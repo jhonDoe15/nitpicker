@@ -80,7 +80,10 @@ function listAfter(
   const stops = [marks.get(IMPLEMENTS), marks.get(PERMITS), open].filter(
     (stop): stop is number => stop !== undefined && stop > at,
   );
-  return namesIn(source, { from: at + 1, to: Math.min(...stops) });
+  return namesIn(source, {
+    from: at + 1,
+    to: stops.reduce((low, stop) => Math.min(low, stop), open),
+  });
 }
 
 function headerOf(

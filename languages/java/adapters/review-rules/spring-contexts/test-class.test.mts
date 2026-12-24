@@ -6,11 +6,16 @@ describe('reading a test class', () => {
     const found = testClassOf(
       '@SpringBootTest()\nclass OrderTest {\n  @Test\n  void works() {}\n}\n',
     );
-    expect(found).toMatchObject({
+    expect(found).toEqual({
       name: 'OrderTest',
+      parent: undefined,
       packageName: '',
-      annotations: ['@SpringBootTest'],
+      line: 2,
+      abstract: false,
       tests: true,
+      annotations: ['@SpringBootTest'],
+      mocks: [],
+      ownContext: false,
     });
   });
 
@@ -24,7 +29,17 @@ describe('reading a test class', () => {
 
   it('still reads the members of a class whose closing brace is missing', () => {
     const found = testClassOf('class OrderTest {\n  @MockBean Client client;\n  @Test void a() {}');
-    expect(found).toMatchObject({ tests: true, mocks: ['@MockBean Client'] });
+    expect(found).toEqual({
+      name: 'OrderTest',
+      parent: undefined,
+      packageName: '',
+      line: 1,
+      abstract: false,
+      tests: true,
+      annotations: [],
+      mocks: ['@MockBean Client'],
+      ownContext: false,
+    });
   });
 
   it('names a mock bean field whose declaration is cut off with an empty type', () => {

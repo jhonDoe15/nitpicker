@@ -31,7 +31,7 @@ export type Member =
   | { readonly kind: 'other'; readonly end: number };
 
 function annotationEnd(source: BareSource, at: number): number | undefined {
-  const { tokens, partner } = source;
+  const { tokens } = source;
   if (textAt(tokens, at) !== '@' || textAt(tokens, at + 1) === INTERFACE) {
     return undefined;
   }
@@ -61,7 +61,7 @@ function typeKindAt(tokens: readonly Token[], index: number): TypeKind | undefin
 }
 
 function unwrapped(source: BareSource, body: Span): Span {
-  const { tokens, partner } = source;
+  const { tokens } = source;
   const open = body.from + 1;
   const block = Number(source.partner[open]) + 1;
   const guarded =
@@ -147,13 +147,15 @@ function firstTop(source: BareSource, from: number, stops: readonly string[]): n
   return source.tokens.length;
 }
 
+const SECOND_TO_LAST = -2;
+
 function typeNameOf(tokens: readonly Token[], span: Span, names: readonly Token[]): string {
   const shaped = tokens.slice(span.from, span.to).some(({ text }) => text === '<' || text === '[');
-  return shaped || names.length < 2 ? '?' : String(names.at(-2)?.text);
+  return shaped || names.length < 2 ? '?' : String(names.at(SECOND_TO_LAST)?.text);
 }
 
 function methodOf(source: BareSource, { from, open }: { from: number; open: number }): MethodDecl {
-  const { tokens, partner } = source;
+  const { tokens } = source;
   const parts = splitTopLevel(source, { from: open + 1, to: Number(source.partner[open]) })
     .map((part) => ({
       part,
@@ -184,7 +186,7 @@ function typeMember(
   source: BareSource,
   { keyword, typeKind }: { keyword: number; typeKind: TypeKind },
 ): Member {
-  const { tokens, partner } = source;
+  const { partner } = source;
   const open = firstTop(source, keyword, ['{']);
   const close = partner[open] ?? open;
   return { kind: 'type', typeKind, keyword, body: { from: open + 1, to: close }, end: close + 1 };
@@ -217,7 +219,7 @@ function scanHeader(
 }
 
 export function memberAt(source: BareSource, from: number): Member {
-  const { tokens, partner } = source;
+  const { tokens } = source;
   const start = skipAnnotations(source, from);
   const { end: index, paren, type } = scanHeader(source, start);
   if (type !== undefined) {

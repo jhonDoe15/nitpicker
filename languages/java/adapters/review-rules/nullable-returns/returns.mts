@@ -28,7 +28,7 @@ export function newBefore(tokens: readonly Token[], paren: number): boolean {
 }
 
 function directlyIn(source: SourceFile, index: number, bodyOpen: number): boolean {
-  const { tokens, opener, partner } = source;
+  const { tokens, opener } = source;
   const chain = enclosingOpeners(opener, index);
   const stop = chain.indexOf(bodyOpen);
   return !chain.slice(0, stop).some((open) => {
@@ -94,7 +94,7 @@ function returnsNull(source: SourceFile, frame: Frame): number | undefined {
 }
 
 function statementBounds(source: SourceFile, assignment: number, bodyOpen: number): Span {
-  const { tokens, opener, partner } = source;
+  const { tokens, opener } = source;
   if (opener[assignment] === bodyOpen) {
     const end = tokens.findIndex((token, at) => at > assignment && token.text === ';');
     return { from: assignment, to: end };
@@ -105,7 +105,7 @@ function statementBounds(source: SourceFile, assignment: number, bodyOpen: numbe
 }
 
 function onlyOnSomePath(source: SourceFile, assignment: number, bodyOpen: number): boolean {
-  const { tokens, partner } = source;
+  const { tokens } = source;
   const { from, to } = statementBounds(source, assignment, bodyOpen);
   const keyword = partnerAt(source, from - 1) - 1;
   return (

@@ -17,7 +17,7 @@ const COPYING_TYPES = new Set([
 ]);
 const COPYING_CALLS = /^(?:unmodifiable\w+|synchronized\w+|copyOf|addAll|putAll)$/u;
 export function copyingCall(source: SourceFile, at: number): string | undefined {
-  const { tokens, opener } = source;
+  const { tokens } = source;
   const open = openerAt(source, at);
   const direct = textAt(tokens, at - 1) === '(' && textAt(tokens, at + 1) === ')';
   const name =

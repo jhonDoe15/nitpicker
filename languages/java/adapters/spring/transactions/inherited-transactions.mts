@@ -19,7 +19,7 @@ const INHERITING_RULES = new Set([
 ]);
 const MAX_ANCESTORS = 16;
 const HEADER = /(?<!\.)\b(?:class|interface)\s+(\w+)/gu;
-export const TRANSACTIONAL = /@(?:[\w.]*\.)?Transactional\b/u;
+const TRANSACTIONAL = /@(?:[\w.]*\.)?Transactional\b/u;
 const PERMITS = /\bpermits\b[\s\S]*/u;
 const SEPARATORS = /[\s,]+/u;
 const KEYWORDS = new Set(['', 'extends', 'implements']);

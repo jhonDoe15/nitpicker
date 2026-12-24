@@ -21,7 +21,9 @@ export function readClassLimitFindings(reportRoot: string, limits: unknown): unk
   const depths = callUntyped(inheritanceDepths, parsed);
   const ownMethods = forwarderCounts();
   const classes = listOf(fieldOf(parsed, 'classes')).map((entry) => {
-    const inheritanceDepth: unknown = Reflect.apply(Map.prototype.get, depths, [entry]);
+    const inheritanceDepth: unknown = Reflect.apply(Reflect.get(Map.prototype, 'get'), depths, [
+      entry,
+    ]);
     const methods = ownMethods(entry, fieldOf(limits, 'projectRoot'));
     return { ...fieldsOf(entry), inheritanceDepth, ...methods };
   });

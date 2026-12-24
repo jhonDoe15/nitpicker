@@ -67,7 +67,7 @@ function outermostClasses(text: string, scope: Scope): ClassRange[] {
 }
 
 function scopeOf(text: string, className: string | undefined): Scope | undefined {
-  const names = String(className?.split('.').at(-1) ?? '').split('$');
+  const names = (className?.split('.').at(-1) ?? '').split('$');
   let scope: Scope = { start: 0, end: text.length, classBody: false };
   for (const [index, name] of names.entries()) {
     const body = outermostClasses(text, scope).find((range) => range.name === name);

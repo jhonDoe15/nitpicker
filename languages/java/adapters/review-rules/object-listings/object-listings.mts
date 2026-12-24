@@ -64,7 +64,7 @@ function mentionsMarker(source: BareSource, body: Span, markers: ReadonlySet<str
 }
 
 function insideLoop(source: BareSource, index: number): boolean {
-  const { tokens, opener, partner } = source;
+  const { tokens, opener } = source;
   return enclosingOpeners(opener, index).some((open) => {
     const before = tokens[open - 1]?.text;
     const header = before === ')' ? tokens[partnerAt(source, open - 1) - 1]?.text : undefined;

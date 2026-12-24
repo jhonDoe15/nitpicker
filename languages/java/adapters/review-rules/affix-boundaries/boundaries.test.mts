@@ -75,8 +75,18 @@ describe('the advice for each kind of boundary', () => {
   it('names the whole-segment, host and origin forms', () => {
     const advice = (kind: string, kotlin: boolean) =>
       affixBoundaryRule.message({ line: 1, symbol: 'startsWith', key: 'k', kind }, kotlin);
-    expect(advice('prefix', false)).toContain('`x.equals(base) || x.startsWith(base + "/")`');
-    expect(advice('suffix', true)).toContain('`host == domain || host.endsWith(".$domain")`');
-    expect(advice('origin', false)).toContain('`http://localhost.attacker.example`');
+    expect(advice('prefix', false)).toBe(
+      'A text prefix check also accepts siblings that only share the text (`/foo` matches ' +
+        '`/foobar`). Compare whole segments: `x.equals(base) || x.startsWith(base + "/")`, or ' +
+        'use `Path.startsWith`.',
+    );
+    expect(advice('suffix', true)).toBe(
+      'A host suffix check also accepts `evilexample.com` for `example.com`. Compare `host ' +
+        '== domain || host.endsWith(".$domain")`.',
+    );
+    expect(advice('origin', false)).toBe(
+      'A URL prefix without a boundary also accepts `http://localhost.attacker.example`. ' +
+        'Parse the value and compare `URI.getHost()` or the origin for equality.',
+    );
   });
 });

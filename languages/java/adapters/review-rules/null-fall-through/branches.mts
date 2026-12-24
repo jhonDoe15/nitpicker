@@ -223,7 +223,7 @@ function startsStatement(source: BareSource, index: number): boolean {
 }
 
 export function findFallThroughs(source: SourceFile): FallThrough[] {
-  const { tokens, partner, opener } = source;
+  const { tokens } = source;
   return [...tokens.keys()].flatMap((index): FallThrough[] => {
     const open = index + 1;
     const close = partnerAt(source, open);

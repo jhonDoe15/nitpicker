@@ -114,7 +114,7 @@ function isHookShape(facts: FileFacts, type: OutlineType, member: Member): boole
     !hasSupertypes(header) &&
     onType.some((annotation) => isAny(annotation, STEREOTYPES)) &&
     onType.every((annotation) => isAny(annotation, STEREOTYPES) || INERT.has(annotation.simple)) &&
-    !ESCAPING_THIS.test(facts.clean.slice(Number(type.start), type.end)) &&
+    !ESCAPING_THIS.test(facts.clean.slice(type.start, type.end)) &&
     !handsOff(facts, { start: bodyStart(facts.clean, member), end: Number(member.end) })
   );
 }

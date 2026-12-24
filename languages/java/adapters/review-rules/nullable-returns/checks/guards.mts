@@ -67,7 +67,7 @@ function castBefore(
   source: SourceFile,
   start: number,
 ): { equals: number; cast?: string | undefined } {
-  const { tokens, partner } = source;
+  const { tokens } = source;
   if (tokens[start - 1]?.text !== ')') {
     return { equals: start - 1 };
   }

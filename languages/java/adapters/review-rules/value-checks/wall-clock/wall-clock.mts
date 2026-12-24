@@ -107,7 +107,6 @@ function reachesSink(source: SourceFile, range: Span, use: number): boolean {
 
 function findIn(source: SourceFile, range: Span, frame: Frame): ValueFound[] {
   const walls = wallNames(source, range);
-  const { tokens } = source;
   const found: ValueFound[] = [];
   for (const declaration of declarations(source, range)) {
     if (!walls.has(declaration.name)) {

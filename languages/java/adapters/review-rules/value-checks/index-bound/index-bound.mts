@@ -94,7 +94,7 @@ function leaves(source: SourceFile, { from, to }: Span): boolean {
 }
 
 function ifStatements(source: SourceFile, { from, to }: Span): IfStatement[] {
-  const { tokens, partner } = source;
+  const { tokens } = source;
   const found: IfStatement[] = [];
   for (const [offset, token] of tokens.slice(from, to).entries()) {
     const index = from + offset;
@@ -136,7 +136,6 @@ function rejectingFindings({ source, statement, branch, frameText }: Context): R
 }
 
 function acceptingFindings({ source, statement, branch, frameText }: Context): Reading[] {
-  const { tokens } = source;
   const condition = { from: statement.open + 1, to: statement.close };
   const found: Reading[] = [];
   for (const part of splitOn(source, condition, '&&')) {

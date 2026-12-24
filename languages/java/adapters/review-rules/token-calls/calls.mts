@@ -56,7 +56,7 @@ function receiverStart(source: BareSource, dot: number): number {
 }
 
 export function methodCalls(source: BareSource): TokenCall[] {
-  const { tokens, partner } = source;
+  const { tokens } = source;
   const calls: TokenCall[] = [];
   for (const [index, { text, kind, line }] of tokens.entries()) {
     const open = index + 1;
@@ -97,7 +97,7 @@ export function stringValue(source: BareSource, range: Span | undefined): string
 }
 
 export function lastName(source: BareSource, { from, to }: Span): string | undefined {
-  const { tokens, partner } = source;
+  const { tokens } = source;
   const pending = [to - 1];
   for (const index of pending) {
     if (index < from) {

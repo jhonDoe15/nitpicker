@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { escapeRegExp } from '../../../../shared/paths/glob.mts';
 import {
   qualifiedName as qualifiedNameUntyped,
   sourceOfType as sourceOfTypeUntyped,
@@ -25,7 +26,7 @@ const MAX_LEVELS = 10;
 export function superclassOf(text: string, className: string): string | undefined {
   const simple = String(className.split(/[.$]/u).at(-1));
   const declaration = new RegExp(
-    String.raw`\bclass\s+${simple}\b(?:<[^{]*?>)?[^{]*?(?:\bextends\s+([\w.]+)|:\s*([\w.]+)\s*\()`,
+    String.raw`\bclass\s+${escapeRegExp(simple)}\b(?:<[^{]*?>)?[^{]*?(?:\bextends\s+([\w.]+)|:\s*([\w.]+)\s*\()`,
     'u',
   ).exec(text);
   return declaration?.[1] ?? declaration?.[2];

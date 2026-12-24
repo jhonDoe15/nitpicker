@@ -3,9 +3,11 @@ import { openerAt } from '../../hidden-fields/own-regions.mts';
 import { copyingCall } from './copying.mts';
 import type { SourceFile } from '../../max-value-sums/sum-types.mts';
 
-export const BOXED = new Set('Integer Long Short Byte Character Boolean Double Float'.split(' '));
+export const BOXED: ReadonlySet<string> = new Set(
+  'Integer Long Short Byte Character Boolean Double Float'.split(' '),
+);
 const ARITHMETIC = new Set(['-', '*', '/', '%', '<', '>', '<=', '>=', '++', '--']);
-export const EQUALITY = new Set(['==', '!=']);
+export const EQUALITY: ReadonlySet<string> = new Set(['==', '!=']);
 
 function isNumber(source: SourceFile, index: number): boolean {
   return source.tokens[index]?.kind === 'number';

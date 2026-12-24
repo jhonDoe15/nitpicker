@@ -130,7 +130,7 @@ function receiverText(source: BareSource, call: MethodCall): string {
 }
 
 function isMatcherReceiver(source: BareSource, call: MethodCall): boolean {
-  const { tokens, partner } = source;
+  const { tokens } = source;
   const before = tokens[call.dot - 1];
   if (before?.kind === 'identifier') {
     return /matcher/iu.test(before.text);

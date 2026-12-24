@@ -20,7 +20,7 @@ function memberText(source: BareSource, index: number): string {
 }
 
 function argumentText(source: BareSource, index: number): string {
-  const { tokens, opener } = source;
+  const { tokens } = source;
   const name = textAt(tokens, index);
   const open = openerAt(source, index);
   const callee = tokens[open - 1];

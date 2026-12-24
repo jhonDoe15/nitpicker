@@ -14,10 +14,18 @@ export type MethodInfo = {
   readonly varargs: boolean;
 };
 
-export const MODIFIERS = new Set(
+export const MODIFIERS: ReadonlySet<string> = new Set(
   'public protected private static final abstract synchronized native default strictfp'.split(' '),
 );
-export const NOT_TYPES = new Set(['return', 'else', 'new', 'throw', 'case', 'var', 'instanceof']);
+export const NOT_TYPES: ReadonlySet<string> = new Set([
+  'return',
+  'else',
+  'new',
+  'throw',
+  'case',
+  'var',
+  'instanceof',
+]);
 const BOUNDARIES = new Set([';', '{', '}']);
 const STATEMENT_ENDS = new Set(['{', ';']);
 const PAREN_DEPTHS: ReadonlyMap<string, number> = new Map(Object.entries({ '(': 1, ')': -1 }));
@@ -102,7 +110,7 @@ function declaredWithoutBody(source: SourceFile, index: number): boolean {
 }
 
 function bodilessMethod(source: SourceFile, index: number): MethodInfo {
-  const { tokens, partner } = source;
+  const { tokens } = source;
   const close = partnerAt(source, index + 1);
   const params = splitTopLevel(source, { from: index + 2, to: close }).map((span) => ({
     name: textAt(tokens, span.to - 1),
@@ -125,7 +133,7 @@ function bodilessMethod(source: SourceFile, index: number): MethodInfo {
 }
 
 function bodilessMethods(source: SourceFile, open: number): MethodInfo[] {
-  const { partner, opener } = source;
+  const { opener } = source;
   return between(open + 1, partnerAt(source, open))
     .filter((index) => opener[index] === open && declaredWithoutBody(source, index))
     .map((index) => bodilessMethod(source, index))

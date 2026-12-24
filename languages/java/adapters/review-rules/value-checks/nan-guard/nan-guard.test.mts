@@ -80,7 +80,15 @@ describe('NanOnlyGuard odd forms and message', () => {
 
   it('suggests the finiteness check of the language', () => {
     const found = { line: 1, name: 'rate', method: 'read' };
-    expect(NAN_GUARD_CHECK.message(found, false)).toContain('`Double.isFinite(rate)`');
-    expect(NAN_GUARD_CHECK.message(found, true)).toContain('`rate.isFinite()`');
+    expect(NAN_GUARD_CHECK.message(found, false)).toBe(
+      '`rate.isNaN()` is the only check on a parsed number, but `Infinity` and `-Infinity` ' +
+        'pass it (`"Infinity"` and `"1e999"` parse to them), so the value goes on as a limit ' +
+        'or amount; check `Double.isFinite(rate)` instead.',
+    );
+    expect(NAN_GUARD_CHECK.message(found, true)).toBe(
+      '`rate.isNaN()` is the only check on a parsed number, but `Infinity` and `-Infinity` ' +
+        'pass it (`"Infinity"` and `"1e999"` parse to them), so the value goes on as a limit ' +
+        'or amount; check `rate.isFinite()` instead.',
+    );
   });
 });

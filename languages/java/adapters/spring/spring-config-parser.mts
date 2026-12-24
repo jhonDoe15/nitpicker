@@ -237,7 +237,7 @@ function flowItems(value: string): string[] {
     if (token === ',' && depth === 0) {
       parts.push('');
     } else {
-      parts.push(`${String(parts.pop())}${String(token)}`);
+      parts.push(`${String(parts.pop())}${token}`);
     }
   }
   return parts.map((part) => part.trim()).filter((part) => part !== '');
