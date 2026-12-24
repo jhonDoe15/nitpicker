@@ -10,9 +10,11 @@
 # The engine binary: the TypeScript lint pass, the typed fact checks, the structure analyzer, the near-duplicate
 # search and the Java engine steps run on it, and report an engine notice instead of running without it. The Rust
 # version is the one engine/rust-toolchain.toml names, on the Debian release of the Node image. Link-time optimisation
-# is off, as in the CI builds, so an image build stays within the workflow's time limit.
+# is off, as in the CI builds, so an image build stays within the workflow's time limit. The engine embeds the table of
+# library behaviours from shared/.
 FROM rust:1.100.0-bookworm AS engine
 COPY engine/ /src/engine/
+COPY shared/library-behaviours/ /src/shared/library-behaviours/
 RUN cd /src/engine \
     && CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 cargo build --release --locked \
     && cp target/release/nitpicker-engine /nitpicker-engine \

@@ -61,8 +61,6 @@ final class FutureWaits {
         unit(call.getValueArguments().get(1).getArgumentExpression()),
         "source",
         futureSource(receiver, call),
-        "visible",
-        origin != null,
         "executors",
         executors(origin, body, variable),
         "threads",

@@ -4,8 +4,10 @@ import { firstFileIn as untypedFirstFileIn } from '../../../../../../shared/file
 import { behaviourBesideDeclaration } from '../../../dependency-versions/library-behaviour.mts';
 import { nearestManifest, type Manifest } from '../dependencies/package-manifest.mts';
 
-export type LoadStrategy = 'joined' | 'never-joined' | 'not-joined' | 'version-default';
-type Driver = 'mongodb' | 'sql' | 'several' | 'unknown';
+const UNKNOWN = 'unknown';
+const VERSION_DEFAULT = 'version-default';
+export type LoadStrategy = 'joined' | 'never-joined' | 'not-joined' | typeof VERSION_DEFAULT;
+type Driver = 'mongodb' | 'sql' | 'several' | typeof UNKNOWN;
 
 type ReadManifest = Extract<Manifest, { kind: 'manifest' }>;
 
@@ -41,25 +43,27 @@ function configText(directory: string, name: string): string {
 }
 
 function driverOf({ runtime, development }: ReadManifest): Driver {
-  const lists = (name: string): boolean => runtime.has(name) || development.has(name);
+  function lists(name: string): boolean {
+    return runtime.has(name) || development.has(name);
+  }
   const sql = SQL_DRIVERS.some(lists);
   if (lists(MONGO_DRIVER)) {
     return sql ? 'several' : 'mongodb';
   }
-  return sql ? 'sql' : 'unknown';
+  return sql ? 'sql' : UNKNOWN;
 }
 
 function nearestDriver(fileDirectory: string): Driver {
   const pending = new Set([fileDirectory]);
   for (const directory of pending) {
     const manifest = nearestManifest(directory);
-    const driver = manifest?.kind === 'manifest' ? driverOf(manifest) : 'unknown';
-    if (manifest === undefined || driver !== 'unknown') {
+    const driver = manifest?.kind === 'manifest' ? driverOf(manifest) : UNKNOWN;
+    if (manifest === undefined || driver !== UNKNOWN) {
       return driver;
     }
     pending.add(path.dirname(path.dirname(manifest.file)));
   }
-  return 'unknown';
+  return UNKNOWN;
 }
 
 export function configuredStrategy(fileDirectory: string): LoadStrategy {
@@ -69,12 +73,12 @@ export function configuredStrategy(fileDirectory: string): LoadStrategy {
   }
   const manifest = nearestManifest(fileDirectory);
   if (manifest?.kind !== 'manifest') {
-    return 'version-default';
+    return VERSION_DEFAULT;
   }
   const directory = path.dirname(manifest.file);
   const settings = CONFIGS.flatMap((name) => [...configText(directory, name).matchAll(SETTING)]);
   if (settings.length === 0) {
-    return driver === 'several' ? 'not-joined' : 'version-default';
+    return driver === 'several' ? 'not-joined' : VERSION_DEFAULT;
   }
   return settings.every(({ groups }) => JOINED.test(groups?.['value'] ?? ''))
     ? 'joined'
@@ -83,7 +87,7 @@ export function configuredStrategy(fileDirectory: string): LoadStrategy {
 
 export function findJoinsByDefault(fileDirectory: string, declaringFile: string): boolean {
   const strategy = configuredStrategy(fileDirectory);
-  return strategy === 'version-default'
+  return strategy === VERSION_DEFAULT
     ? behaviourBesideDeclaration('mikro-orm/find-joins-collections', declaringFile) === 'holds'
     : strategy === 'joined';
 }

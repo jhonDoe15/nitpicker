@@ -1,0 +1,259 @@
+=== common
+--- src/main.ts
+import { NestFactory } from '@nestjs/core';
+import { AppModule } from './app.module';
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule);
+  await app.listen(3000);
+}
+bootstrap();
+--- src/app.module.ts
+import { Module } from '@nestjs/common';
+import { LinesController } from './lines.controller';
+import { OrdersController } from './orders.controller';
+@Module({ controllers: [OrdersController, LinesController] })
+export class AppModule {}
+--- src/line.ts
+import { IsInt } from 'class-validator';
+export class Line {
+  @IsInt() amount: number;
+}
+--- src/order.ts
+import { IsString } from 'class-validator';
+export class Order {
+  @IsString() name: string;
+}
+--- src/lines.controller.ts
+import { Controller } from '@nestjs/common';
+@Controller('lines')
+export class LinesController {}
+=== a_handler_without_a_pipe_is_reported_where_another_has_one
+--- src/orders.controller.ts
+import { Body, Controller, Patch, Post, UsePipes, ValidationPipe } from '@nestjs/common';
+import { Order } from './order';
+@Controller('orders')
+export class OrdersController {
+  @Post() @UsePipes(new ValidationPipe()) create(@Body() order: Order) {}
+  @Patch() update(@Body() changed: Order) {}
+}
+!!! src/orders.controller.ts @ changed: Order | handler Order
+=== a_controller_without_a_pipe_is_reported_where_another_has_one
+--- src/orders.controller.ts
+import { Body, Controller, Patch, Post, UsePipes, ValidationPipe } from '@nestjs/common';
+import { Order } from './order';
+@Controller('orders')
+@UsePipes(new ValidationPipe({ whitelist: true }))
+export class OrdersController {
+  @Post() create(@Body() order: Order) {}
+  @Patch() update(@Body() changed: Order) {}
+}
+--- src/lines.controller.ts
+import { Body, Controller, Post } from '@nestjs/common';
+import { Line } from './line';
+@Controller('lines')
+export class LinesController {
+  @Post() add(@Body() line: Line) {}
+}
+!!! src/lines.controller.ts @ line: Line | handler Line
+=== a_pipe_on_one_parameter_does_not_reach_the_next
+--- src/orders.controller.ts
+import { Body, Controller, Post, Query, ValidationPipe } from '@nestjs/common';
+import { Line } from './line';
+import { Order } from './order';
+@Controller('orders')
+export class OrdersController {
+  @Post() create(@Body(ValidationPipe) order: Order, @Query() line: Line) {}
+}
+!!! src/orders.controller.ts @ line: Line | handler Line
+=== a_decorator_that_brings_no_pipe_does_not_hide_a_missing_one
+--- src/public.ts
+import { SetMetadata } from '@nestjs/common';
+export const Public = () => SetMetadata('public', true);
+--- src/orders.controller.ts
+import { Body, Controller, Patch, Post, UsePipes, ValidationPipe } from '@nestjs/common';
+import { Order } from './order';
+import { Public } from './public';
+@Controller('orders')
+export class OrdersController {
+  @Post() @UsePipes(new ValidationPipe()) create(@Body() order: Order) {}
+  @Public() @Patch() update(@Body() changed: Order) {}
+}
+!!! src/orders.controller.ts @ changed: Order | handler Order
+=== a_list_without_a_pipe_needs_the_pipe_for_lists
+--- src/orders.controller.ts
+import { Body, Controller, Post, UsePipes, ValidationPipe } from '@nestjs/common';
+import { Line } from './line';
+import { Order } from './order';
+@Controller('orders')
+export class OrdersController {
+  @Post() @UsePipes(new ValidationPipe()) create(@Body() order: Order) {}
+  @Post('lines') add(@Body() lines: Line[]) {}
+}
+!!! src/orders.controller.ts @ lines: Line | list Line
+=== a_pipe_for_the_whole_application_reaches_every_handler
+--- src/main.ts
+import { NestFactory } from '@nestjs/core';
+import { ValidationPipe } from '@nestjs/common';
+import { AppModule } from './app.module';
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule);
+  app.useGlobalPipes(new ValidationPipe());
+  await app.listen(3000);
+}
+bootstrap();
+--- src/orders.controller.ts
+import { Body, Controller, Patch, Post, UsePipes, ValidationPipe } from '@nestjs/common';
+import { Order } from './order';
+@Controller('orders')
+export class OrdersController {
+  @Post() @UsePipes(new ValidationPipe({ transform: true })) create(@Body() order: Order) {}
+  @Patch() update(@Body() changed: Order) {}
+}
+=== a_pipe_on_a_controller_reaches_the_controllers_that_extend_it
+--- src/base.controller.ts
+import { UsePipes, ValidationPipe } from '@nestjs/common';
+@UsePipes(new ValidationPipe())
+export abstract class BaseController {}
+--- src/orders.controller.ts
+import { Body, Controller, Post } from '@nestjs/common';
+import { BaseController } from './base.controller';
+import { Order } from './order';
+@Controller('orders')
+export class OrdersController extends BaseController {
+  @Post() create(@Body() order: Order) {}
+}
+--- src/lines.controller.ts
+import { Body, Controller, Post, UsePipes, ValidationPipe } from '@nestjs/common';
+import { Line } from './line';
+@Controller('lines')
+export class LinesController {
+  @Post() @UsePipes(new ValidationPipe()) add(@Body() line: Line) {}
+}
+=== a_controller_that_extends_one_from_a_package_may_have_a_pipe
+--- src/orders.controller.ts
+import { Body, Controller, Post } from '@nestjs/common';
+import { SecuredController } from '@company/nest-controllers';
+import { Order } from './order';
+@Controller('orders')
+export class OrdersController extends SecuredController {
+  @Post() create(@Body() order: Order) {}
+}
+--- src/lines.controller.ts
+import { Body, Controller, Post, UsePipes, ValidationPipe } from '@nestjs/common';
+import { Line } from './line';
+@Controller('lines')
+export class LinesController {
+  @Post() @UsePipes(new ValidationPipe()) add(@Body() line: Line) {}
+}
+=== a_decorator_that_may_bring_a_pipe_is_unclear
+--- src/checked.ts
+import { applyDecorators, Post, UsePipes, ValidationPipe } from '@nestjs/common';
+export const CheckedPost = (path: string) => applyDecorators(Post(path), UsePipes(new ValidationPipe()));
+--- src/orders.controller.ts
+import { Body, Controller, Post, UsePipes, ValidationPipe } from '@nestjs/common';
+import { Endpoint } from '@company/nest-endpoint';
+import { CheckedPost } from './checked';
+import { Order } from './order';
+@Controller('orders')
+export class OrdersController {
+  @Post() @UsePipes(new ValidationPipe()) create(@Body() order: Order) {}
+  @CheckedPost('b') second(@Body() order: Order) {}
+  @Endpoint('c') third(@Body() order: Order) {}
+}
+=== a_handler_with_a_pipe_of_the_project_is_left_alone
+--- src/order.pipe.ts
+import { PipeTransform } from '@nestjs/common';
+export class OrderPipe implements PipeTransform {
+  transform(value: unknown) { return value; }
+}
+--- src/orders.controller.ts
+import { Body, Controller, Patch, Post, UsePipes, ValidationPipe } from '@nestjs/common';
+import { Order } from './order';
+import { OrderPipe } from './order.pipe';
+@Controller('orders')
+export class OrdersController {
+  @Post() @UsePipes(new ValidationPipe()) create(@Body() order: Order) {}
+  @Patch() @UsePipes(OrderPipe) update(@Body() changed: Order) {}
+  @Patch('b') change(@Body(OrderPipe) changed: Order) {}
+}
+=== a_pipe_of_the_project_for_all_handlers_is_unclear
+--- src/order.pipe.ts
+import { PipeTransform } from '@nestjs/common';
+export class OrderPipe implements PipeTransform {
+  transform(value: unknown) { return value; }
+}
+--- src/main.ts
+import { NestFactory } from '@nestjs/core';
+import { AppModule } from './app.module';
+import { OrderPipe } from './order.pipe';
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule);
+  app.useGlobalPipes(new OrderPipe());
+  await app.listen(3000);
+}
+bootstrap();
+--- src/orders.controller.ts
+import { Body, Controller, Patch, Post, UsePipes, ValidationPipe } from '@nestjs/common';
+import { Order } from './order';
+@Controller('orders')
+export class OrdersController {
+  @Post() @UsePipes(new ValidationPipe()) create(@Body() order: Order) {}
+  @Patch() update(@Body() changed: Order) {}
+}
+=== a_handler_that_checks_by_hand_needs_no_pipe
+--- src/orders.controller.ts
+import { Body, Controller, Patch, Post, UsePipes, ValidationPipe } from '@nestjs/common';
+import { plainToInstance } from 'class-transformer';
+import { validateOrReject } from 'class-validator';
+import { Order } from './order';
+@Controller('orders')
+export class OrdersController {
+  @Post() @UsePipes(new ValidationPipe()) create(@Body() order: Order) {}
+  @Patch()
+  async update(@Body() changed: Order) {
+    await validateOrReject(plainToInstance(Order, changed));
+  }
+}
+=== a_handler_that_takes_nothing_with_rules_needs_no_pipe
+--- src/filter.ts
+export class Filter { name?: string }
+--- src/orders.controller.ts
+import { Body, Controller, Get, Param, Post, Query, UsePipes, ValidationPipe } from '@nestjs/common';
+import { Filter } from './filter';
+import { Order } from './order';
+@Controller('orders')
+export class OrdersController {
+  @Post() @UsePipes(new ValidationPipe()) create(@Body() order: Order) {}
+  @Get(':id') one(@Param('id') id: string) {}
+  @Get() all(@Query() filter: Filter, @Query('page') page: number) {}
+}
+=== a_lost_type_without_a_pipe_needs_the_pipe_first
+--- src/orders.controller.ts
+import { Body, Controller, Patch, Post, UsePipes, ValidationPipe } from '@nestjs/common';
+import { Order } from './order';
+@Controller('orders')
+export class OrdersController {
+  @Post() @UsePipes(new ValidationPipe()) create(@Body() order: Order) {}
+  @Patch() update(@Body() changes: Partial<Order>) {}
+}
+!!! src/orders.controller.ts @ changes: Partial | handler Order
+=== a_pipe_on_a_controller_reaches_the_handlers_it_takes_over
+--- src/base.controller.ts
+import { Body, Post } from '@nestjs/common';
+import { Order } from './order';
+export abstract class BaseController {
+  @Post() create(@Body() order: Order) {}
+}
+--- src/orders.controller.ts
+import { Controller, UsePipes, ValidationPipe } from '@nestjs/common';
+import { BaseController } from './base.controller';
+@UsePipes(new ValidationPipe())
+@Controller('orders')
+export class OrdersController extends BaseController {}
+--- src/lines.controller.ts
+import { Body, Controller, Post, UsePipes, ValidationPipe } from '@nestjs/common';
+import { Line } from './line';
+@Controller('lines')
+export class LinesController {
+  @Post() @UsePipes(new ValidationPipe()) add(@Body() line: Line) {}
+}

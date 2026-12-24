@@ -24,6 +24,7 @@ const UNITS = new Set([
 const UNIT_QUALIFIERS = new Set(['TimeUnit', TIME_UNIT]);
 const LOGGING = new Set(['trace', 'debug', 'info', 'warn', 'error', 'log', 'print', 'println']);
 const ASYNC_FACTORIES = new Set(['supplyAsync', 'runAsync']);
+const TASK_STARTS = new Set(['submit', 'schedule', ...ASYNC_FACTORIES]);
 const STARTERS = new Set(['async', 'launch']);
 const BLOCKS = new Set(['withTimeout', 'withTimeoutOrNull']);
 const COROUTINE_CANCELS = new Set(['cancel', 'cancelAndJoin', 'cancelChildren']);
@@ -75,6 +76,10 @@ function isAsyncSource(source: TimeoutSource | undefined): source is TimeoutSour
   );
 }
 
+function startsTask(source: TimeoutSource | undefined): boolean {
+  return source !== undefined && TASK_STARTS.has(source.name);
+}
+
 function getMessage({ receiver }: TimeoutEntry): string {
   return `${String(receiver)}.get(timeout, unit) stops waiting for the future, not for its task: the TimeoutException handler neither cancels this future with cancel(true) nor rethrows, so the task keeps running and a retry overlaps it. Call cancel(true) on this future in the handler or a finally block (cancel(false) lets a running task finish), or rethrow the TimeoutException to the owner.`;
 }
@@ -111,17 +116,13 @@ function keyOf(entry: TimeoutEntry, kind: string, name: string): string {
 
 function stopsFuture(entry: TimeoutEntry, stop: TimeoutStop): boolean {
   const { variable } = entry;
-  const unknownOrigin = !entry.visible;
   switch (stop.name) {
     case 'cancel':
       return present(variable) && stop.receiver === variable && stop.argument !== 'false';
     case 'shutdownNow':
-      return present(stop.receiver) && (unknownOrigin || entry.executors.includes(stop.receiver));
+      return present(stop.receiver) && entry.executors.includes(stop.receiver);
     case 'interrupt':
-      return (
-        present(stop.receiver) &&
-        (entry.threads.includes(stop.receiver) || (unknownOrigin && present(variable)))
-      );
+      return present(stop.receiver) && entry.threads.includes(stop.receiver);
     default:
       return false;
   }
@@ -147,6 +148,7 @@ function getFinding(file: KotlinFile, entry: TimeoutEntry): TimeoutProblem[] {
   const asyncTask = isAsyncSource(source);
   if (
     !isTimeUnit(file, entry.unit) ||
+    !startsTask(source) ||
     isStopped(entry, asyncTask) ||
     entry.handlers.every(isOwned)
   ) {

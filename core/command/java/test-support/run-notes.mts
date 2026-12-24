@@ -2,22 +2,23 @@ export type RunNotes = 'error-prone' | 'none';
 
 const NO_NOTES: RunNotes = 'none';
 const ENGINE_OFF = 'the engine is off (NITPICKER_ENGINE=off) or has no binary for this platform';
+const STRUCTURE = 'structure';
 const ENGINE_STEPS: readonly (readonly [tool: string, unchecked: string, label: string])[] = [
   ['checkstyle', "nitpicker's Checkstyle checks that run on the engine", 'Checkstyle'],
   ['cpd', 'The copy-paste search', 'PMD CPD'],
   [
-    'structure',
+    STRUCTURE,
     'The structure metrics (method size, nesting, complexity and the CRAP check)',
     'StructureMetrics',
   ],
   [
-    'structure',
+    STRUCTURE,
     'One condition on a Java type, or one conversion between two types, written again',
     'the check for conditions and conversions written again',
   ],
-  ['structure', 'The shallow-module rule', 'another check'],
+  [STRUCTURE, 'The shallow-module rule', 'another check'],
   [
-    'structure',
+    STRUCTURE,
     'Regexes, lists and schema types written twice, second libraries, copies of library functions, ' +
       'repeated hook logic, conflicting defaults and unread settings',
     'the check for restated formats, lists and schemas, libraries, hook logic, defaults and unread settings',
