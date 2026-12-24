@@ -2,7 +2,7 @@ import { duplicateFindings as untypedDuplicateFindings } from '../../../../../co
 import {
   readStructureFindings as untypedStructureFindings,
   sourceLines as untypedSourceLines,
-} from '../../../../../shared/ingest/structure-report.mts';
+} from '../../../../../shared/function-reports/structure-report.mts';
 import { collectFileLimitFindings as untypedFileLimits } from '../../../../../shared/rules/file-limits.mts';
 import type { ExceptionEntry } from '../../configuration/python-exceptions.mts';
 import type { IngestedFinding } from '../../../ingest/typed/ingest-types.mts';

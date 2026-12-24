@@ -1,6 +1,6 @@
 import { StringDecoder } from 'node:string_decoder';
-import { byteChunks } from '../../file-chunks/byte-chunks.mts';
-import { fieldsOf, messageOf, objectOf, textOf } from '../../values/readers.mts';
+import { byteChunks } from '../../../file-chunks/byte-chunks.mts';
+import { fieldsOf, messageOf, objectOf, textOf } from '../../readers.mts';
 
 const EXCERPT_CHARACTERS = 80;
 

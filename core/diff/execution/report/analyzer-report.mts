@@ -6,7 +6,7 @@ import {
 } from '../../../../shared/messages/troubleshooting.mts';
 import { asError, textOf } from '../../../../shared/values/readers.mts';
 import type { AnalyzerTask } from '../tasks.mts';
-import { parseJsonDescriptor } from '../../../../shared/report-output/pieces/json-lines.mts';
+import { parseJsonDescriptor } from '../../../../shared/values/json/pieces/json-lines.mts';
 import { MEMORY_ADVICE, isOutOfMemory } from '../../../../shared/processes/memory/node-heap.mts';
 import { KILL_SENTENCE } from '../../../../shared/processes/memory/memory-kills.mts';
 

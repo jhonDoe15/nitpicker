@@ -5,7 +5,7 @@ import {
   methodText,
   readStructureFindings,
   STRUCTURE_TOOL,
-} from '../../../../shared/ingest/structure-report.mts';
+} from '../../../../shared/function-reports/structure-report.mts';
 import {
   collectFileLimitFindings,
   evaluateFileLimits,
@@ -24,7 +24,7 @@ import type {
   MethodEntry,
   ProjectManifest,
 } from './java-structure-types.mts';
-import type { SourceCache } from '../../../../shared/ingest/typed/report-types.mts';
+import type { SourceCache } from '../../../../shared/function-reports/typed/structure-types.mts';
 import { pathInside } from '../review-rules/java-sources.mts';
 import { ownFilesOf } from '../../builds/paths/module-path.mts';
 import { isGeneratedSourcePath } from '../generated/generated-sources.mts';

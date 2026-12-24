@@ -3,24 +3,23 @@ import path from 'node:path';
 import { declarationLine, hash, nameFreeHash, repeatsInSource } from '../rules/finding-parts.mts';
 import { evaluateStructure } from '../rules/structure.mts';
 import type { Finding } from '../values/findings.mts';
-import { isRecord } from '../rules/facts/shape/checks.mts';
-import { parseJson } from '../values/readers.mts';
+import { parseJson, isPlainObject } from '../values/readers.mts';
 import type {
   SourceCache,
   SourceRange,
   StructureEntry,
   StructureOptions,
-} from './typed/report-types.mts';
+} from './typed/structure-types.mts';
 
 const STRUCTURE_REPORT = 'structure.json';
 export const STRUCTURE_TOOL = 'structure';
 
 function isStructureEntries(value: unknown): value is StructureEntry[] {
-  return Array.isArray(value) && value.every(isRecord);
+  return Array.isArray(value) && value.every(isPlainObject);
 }
 
 export function structureEntriesOf(parsed: unknown): unknown {
-  return isRecord(parsed) && 'functions' in parsed ? parsed['functions'] : parsed;
+  return isPlainObject(parsed) && 'functions' in parsed ? parsed['functions'] : parsed;
 }
 
 export function readStructureFunctions(reportRoot: string): StructureEntry[] {

@@ -2,15 +2,15 @@ import { exceptionMatcher } from '../../rules/exceptions.mts';
 import { hash, ruleFindingFactory } from '../../rules/finding-parts.mts';
 import type { Finding } from '../../values/findings.mts';
 import { fieldOf, listOf, numberOr, textOf } from '../../values/readers.mts';
-import { findEngine } from '../engine-binary.mts';
-import type { EngineEnvironment, EngineHooks } from '../engine-run.mts';
-import { engineAnswer } from '../model/engine-facts.mts';
-import { NO_ENGINE_REASON } from '../notices/engine-notices.mts';
+import { findEngine } from '../../engine/engine-binary.mts';
+import type { EngineEnvironment, EngineHooks } from '../../engine/engine-run.mts';
+import { engineAnswer } from '../../engine/model/engine-facts.mts';
+import { NO_ENGINE_REASON } from '../../engine/notices/engine-notices.mts';
 import {
   noteEngineFailure,
   noteFailedEngine,
   noteMissingEngine,
-} from '../notices/notice-scope.mts';
+} from '../../engine/notices/notice-scope.mts';
 
 export type ProjectCheckRequest = {
   readonly projectRoot: string;

@@ -1,6 +1,6 @@
-import { appendAll } from '../../lists/lists.mts';
+import { appendAll } from '../../../lists/lists.mts';
 import { flattened } from './piece-frames.mts';
-import { fieldsOf } from '../../values/readers.mts';
+import { fieldsOf } from '../../readers.mts';
 const SPLIT_ITEMS = 256;
 const MAX_SPLIT_DEPTH = 8;
 const WRITE_BATCH_CHARACTERS = 1024 * 1024;

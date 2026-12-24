@@ -1,7 +1,7 @@
 import { STATED_RULE_IDS } from '../../project-rules/families/stated-rules.mts';
 import type { Finding } from '../../values/findings.mts';
 import { fieldOf, textOf } from '../../values/readers.mts';
-import type { EngineHooks } from '../engine-run.mts';
+import type { EngineHooks } from '../../engine/engine-run.mts';
 import {
   engineRuleFindings,
   type ProjectCheckRequest,

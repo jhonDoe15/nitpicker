@@ -1,5 +1,5 @@
 import { writeFileSync } from 'node:fs';
-import type { EngineHooks } from '../../engine-run.mts';
+import type { EngineHooks } from '../../../engine/engine-run.mts';
 import type { ProjectCheckRequest } from '../engine-rule-findings.mts';
 
 export function requestFor(files: readonly string[]): ProjectCheckRequest {

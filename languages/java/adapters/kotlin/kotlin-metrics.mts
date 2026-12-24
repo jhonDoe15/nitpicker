@@ -10,7 +10,7 @@ import { repeatsInSource as untypedRepeatsInSource } from '../../../../shared/ru
 import {
   methodText as untypedMethodText,
   structureFindings,
-} from '../../../../shared/ingest/structure-report.mts';
+} from '../../../../shared/function-reports/structure-report.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 import { jsonFile } from '../../../../shared/values/json/json-file.mts';
 import { existingInside } from './typed/kotlin-tool-views.mts';

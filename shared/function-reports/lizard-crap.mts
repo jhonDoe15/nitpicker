@@ -7,7 +7,7 @@ import {
   nameFreeHash,
   occurrenceCounter,
 } from '../rules/finding-parts.mts';
-import { createIdentityCounter, normalizeReportPath } from './report-records.mts';
+import { createIdentityCounter, normalizeReportPath } from '../ingest/report-records.mts';
 import { cachedValue } from '../values/caching/cached-value.mts';
 import type {
   CrapResolution,

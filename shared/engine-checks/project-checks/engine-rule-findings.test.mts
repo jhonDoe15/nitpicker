@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { EngineRun } from '../engine-run.mts';
-import { withEngineNotices } from '../notices/notice-scope.mts';
+import type { EngineRun } from '../../engine/engine-run.mts';
+import { withEngineNotices } from '../../engine/notices/notice-scope.mts';
 import { engineRuleFindings } from './engine-rule-findings.mts';
 
 const STEP = { step: 'helpers', tool: 'structure', label: 'the check', unchecked: 'nothing' };
