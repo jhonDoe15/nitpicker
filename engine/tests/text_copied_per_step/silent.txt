@@ -1,0 +1,89 @@
+## concat outside a loop
+    String name(User user) {
+        String text = "user ";
+        text = text.concat(user.name());
+        return text;
+    }
+## the text starts again for every element
+    void names(List<User> users) {
+        for (User user : users) {
+            String text = user.id();
+            text = text.concat(user.name());
+            use(text);
+        }
+    }
+## the variable gets a new text, not a longer one
+    void names(List<User> users) {
+        String last = "";
+        for (User user : users) {
+            use(last);
+            last = String.format("%s %s", user.id(), user.name());
+        }
+    }
+## the loop ends after the text is added
+    String first(List<User> users) {
+        String text = "first: ";
+        for (User user : users) {
+            if (user.active()) {
+                text = text.concat(user.name());
+                break;
+            }
+        }
+        return text;
+    }
+## numbers added up by reduce
+    int total(List<Integer> amounts) {
+        return amounts.stream().reduce(0, (left, right) -> left + right);
+    }
+## the longest text chosen by reduce
+    String longest(List<User> users) {
+        return users.stream().map(User::name).reduce("", (left, right) -> left.length() < right.length() ? right : left);
+    }
+## numbers in an array, added to in a lambda
+    int total(List<Integer> amounts) {
+        int[] total = {0};
+        amounts.forEach(amount -> total[0] += amount);
+        return total[0];
+    }
+## each element of an array gets one ending
+    void close(String[] lines) {
+        for (int at = 0; at < lines.length; at++) {
+            lines[at] += ";";
+        }
+    }
+## one text put at the front after the loop
+    String names(List<User> users) {
+        StringBuilder text = new StringBuilder();
+        for (User user : users) {
+            text.append(user.name());
+        }
+        return text.insert(0, "names: ").toString();
+    }
+## a list filled from the front
+    List<String> path(List<User> users) {
+        List<String> path = new ArrayList<>();
+        for (User user : users) {
+            path.add(0, user.name());
+        }
+        return path;
+    }
+## the builder starts again for every element
+    void names(List<User> users) {
+        for (User user : users) {
+            StringBuilder text = new StringBuilder(user.name());
+            text.insert(0, "- ");
+            use(text);
+        }
+    }
+## a few fixed texts reduced
+    String greeting() {
+        return Stream.of("Hello", ", ", "world").reduce("", String::concat);
+    }
+## concat of another class
+    List<User> all(List<List<User>> groups) {
+        Stream<User> all = Stream.empty();
+        for (List<User> group : groups) {
+            all = Stream.concat(all, group.stream());
+        }
+        return all.toList();
+    }
