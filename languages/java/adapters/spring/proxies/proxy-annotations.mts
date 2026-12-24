@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { blankComments, javaFilesUnder, packageOf } from '../../review-rules/java-sources.mts';
 import {
-  ADVICE as ADVICE_GROUP,
-  ASPECT as ASPECT_GROUP,
-  CONSTRAINT as CONSTRAINT_GROUP,
-  CONSTRAINTS as CONSTRAINTS_GROUP,
-  META_PROXIED as META_PROXIED_GROUP,
-  PROXIED as PROXIED_GROUP,
+  ADVICE,
+  ASPECT,
+  CONSTRAINT,
+  CONSTRAINTS,
+  META_PROXIED,
+  PROXIED,
 } from '../../kotlin/review-rules/spring/spring-types.mts';
 import {
   closingOf as untypedClosingOf,
@@ -60,17 +60,6 @@ const ANNOTATION_POINTCUT = /@annotation\(\s*([\w.$]+)\s*\)/gu;
 const LEADING_ANNOTATION = /^\s*@\s*[\w.]+\s*/u;
 const BINDING = /^[a-z_$][\w$]*$/u;
 const META_ROUNDS = 8;
-
-function namesOf(group: unknown): ReadonlySet<string> {
-  return new Set(group instanceof Set ? textsOf([...group]) : []);
-}
-
-const ADVICE = namesOf(ADVICE_GROUP);
-const ASPECT = namesOf(ASPECT_GROUP);
-const CONSTRAINT = namesOf(CONSTRAINT_GROUP);
-const CONSTRAINTS = namesOf(CONSTRAINTS_GROUP);
-const META_PROXIED = namesOf(META_PROXIED_GROUP);
-const PROXIED = namesOf(PROXIED_GROUP);
 
 function hits(candidates: readonly string[], fqns: ReadonlySet<string>): boolean {
   return candidates.some((candidate) => fqns.has(candidate));
