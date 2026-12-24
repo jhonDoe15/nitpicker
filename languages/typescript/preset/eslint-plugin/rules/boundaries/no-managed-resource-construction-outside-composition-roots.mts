@@ -36,7 +36,7 @@ const VALUE_OBJECT =
   /^(?:Error|URL|Map|Set|WeakMap|WeakSet|Date|RegExp|Request|Response)$|(?:Request|Response|Command)$/;
 const RESOURCE_FACTORY =
   /^create(?:Server|SecureServer|Client|Pool|Connection|Worker|Transport|Queue|Cache|Store|Scheduler)$/;
-const RESOURCE_FACTORY_MEMBERS = new Set(['axios.create']);
+const RESOURCE_FACTORY_MEMBERS = new Map([['axios', 'create']]);
 
 function isResourceFactoryCall(callee: TSESTree.Node): boolean {
   const name = calleeName(callee);
@@ -49,7 +49,7 @@ function isResourceFactoryCall(callee: TSESTree.Node): boolean {
   return (
     callee.type === AST_NODE_TYPES.MemberExpression &&
     callee.object.type === AST_NODE_TYPES.Identifier &&
-    RESOURCE_FACTORY_MEMBERS.has(`${callee.object.name}.${name}`)
+    RESOURCE_FACTORY_MEMBERS.get(callee.object.name) === name
   );
 }
 

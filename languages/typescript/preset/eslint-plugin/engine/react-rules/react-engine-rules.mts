@@ -61,6 +61,7 @@ export const REACT_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
       },
     },
   ],
+  ['react-no-unstable-hook-dependency', WITHOUT_REACT_COMPILER],
   ['react-no-unstable-memo-props', WITHOUT_REACT_COMPILER],
   ['react-no-unstable-selector-result', {}],
   ['react-no-unstable-store-subscribe', WITHOUT_REACT_COMPILER],

@@ -21,7 +21,7 @@ export const NAMED_EXPORTS = '<named exports>';
 const WILDCARDS = new Set([EVERYTHING, NAMED_EXPORTS]);
 const DEFAULT_EXPORT = 'default';
 
-function nodeKey({ file, name }: { readonly file: string; readonly name: string }): string {
+export function nodeKey({ file, name }: { readonly file: string; readonly name: string }): string {
   return `${file}\0${name}`;
 }
 

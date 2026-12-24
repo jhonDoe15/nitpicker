@@ -18,7 +18,11 @@ import { escapeRegExp as untypedEscapeRegExp } from '../../../../../shared/paths
 
 type DefaultExport =
   | { readonly kind: 'assignment'; readonly node: TypeScript.ExportAssignment }
-  | { readonly kind: 'declaration'; readonly node: NamedDefault }
+  | {
+      readonly kind: 'declaration';
+      readonly node: NamedDefault;
+      readonly modifier: TypeScript.ModifierLike;
+    }
   | {
       readonly kind: 'specifier';
       readonly node: TypeScript.ExportSpecifier;
@@ -84,11 +88,9 @@ function defaultExportOf(sourceFile: TypeScript.SourceFile): DefaultExport | und
     if (ts.isExportAssignment(statement) && statement.isExportEquals !== true) {
       return { kind: 'assignment', node: statement };
     }
-    if (
-      hasModifier(statement, ts.SyntaxKind.DefaultKeyword) !== undefined &&
-      isNamedDefault(statement)
-    ) {
-      return { kind: 'declaration', node: statement };
+    const modifier = hasModifier(statement, ts.SyntaxKind.DefaultKeyword);
+    if (modifier !== undefined && isNamedDefault(statement)) {
+      return { kind: 'declaration', node: statement, modifier };
     }
     const elements =
       ts.isExportDeclaration(statement) &&
@@ -124,12 +126,8 @@ function derivedName(
 function namedDeclaration(
   name: string,
   sourceFile: TypeScript.SourceFile,
-  node: NamedDefault,
+  { node, modifier }: Extract<DefaultExport, { kind: 'declaration' }>,
 ): Definition | undefined {
-  const modifier = hasModifier(node, ts.SyntaxKind.DefaultKeyword);
-  if (modifier === undefined) {
-    return undefined;
-  }
   const removal = replaceEdit(name, [modifier.getStart(), modifier.end + 1], '');
   if (node.name !== undefined) {
     return { exportName: node.name.text, edits: [removal] };
@@ -183,7 +181,7 @@ function definitionPlan(
   found: DefaultExport,
 ): Definition | undefined {
   if (found.kind === 'declaration') {
-    return namedDeclaration(name, sourceFile, found.node);
+    return namedDeclaration(name, sourceFile, found);
   }
   if (found.kind === 'assignment') {
     return assignment(name, sourceFile, found.node);

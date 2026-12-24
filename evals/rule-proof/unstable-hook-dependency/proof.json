@@ -1,0 +1,55 @@
+{
+  "issue": 4992,
+  "language": "typescript-lint",
+  "rules": ["react-no-unstable-hook-dependency"],
+  "expect": "Reports an effect that navigates, fetches or subscribes and depends on a value a project hook builds anew on every render, so the effect runs after every render.",
+  "cases": [
+    {
+      "name": "cal-com-router-query",
+      "kind": "sample",
+      "repo": "https://github.com/calcom/cal.com",
+      "commit": "ae027bb70e694e2d2c44569f398d6cbcee0389b1",
+      "files": [
+        "packages/lib/hooks",
+        "packages/lib/package.json",
+        "packages/lib/tsconfig.json",
+        "packages/tsconfig",
+        "package.json"
+      ]
+    },
+    {
+      "name": "backstage-log-viewer",
+      "kind": "sample",
+      "repo": "https://github.com/backstage/backstage",
+      "commit": "c0844327254fe8386e500a28a1ebd3f93fabbee9",
+      "files": [
+        "packages/core-components/src/components/LogViewer",
+        "packages/core-components/package.json"
+      ]
+    },
+    {
+      "name": "sentry-tour-overlay-ref",
+      "kind": "seeded",
+      "repo": "https://github.com/getsentry/sentry",
+      "commit": "edf1c35c758220903e900c84a5ffc1e0cad72fbf",
+      "files": [
+        "static/app/components/tours",
+        "static/packages/scraps/src/useOverlay.tsx",
+        "tsconfig.json",
+        "tsconfig.base.json",
+        "package.json"
+      ],
+      "patch": "overlay-ref-not-memoized.patch",
+      "at": [
+        {
+          "file": "static/app/components/tours/components.tsx",
+          "lines": [518, 518]
+        },
+        {
+          "file": "static/app/components/tours/components.tsx",
+          "lines": [580, 580]
+        }
+      ]
+    }
+  ]
+}

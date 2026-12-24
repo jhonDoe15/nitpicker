@@ -2,12 +2,14 @@
 //! code the language has a simpler form for.
 pub mod crates;
 pub mod loops;
+pub mod order;
 pub mod per_item;
-pub mod state;
-pub mod support;
-pub mod text;
 pub mod serde;
 pub mod shape;
+pub mod state;
+pub mod support;
+pub mod temp;
+pub mod text;
 pub mod wiring;
 
 use crate::engine::FileRule;
@@ -30,6 +32,8 @@ pub fn all() -> Vec<Box<dyn FileRule>> {
         Box::new(wiring::BypassedCollaborator),
         Box::new(per_item::io::IoInLoop::default()),
         Box::new(per_item::regex::RegexPerCall::default()),
+        Box::new(order::hash::HashOrderOutput),
+        Box::new(temp::shared_path::SharedTempPath),
     ]
 }
 
@@ -42,7 +46,13 @@ pub fn ids() -> Vec<&'static str> {
 #[cfg(test)]
 fn found(rule: &dyn FileRule, path: &str, text: &str) -> Vec<crate::engine::finding::Finding> {
     let tree = crate::engine::runner::parse_text(text, &crate::rust::Rust).expect("tree");
-    let file = crate::engine::source::SourceFile { path: path.into(), text: text.to_string(), tree, names: Default::default(), lone_returns: Vec::new() };
+    let file = crate::engine::source::SourceFile {
+        path: path.into(),
+        text: text.to_string(),
+        tree,
+        names: Default::default(),
+        lone_returns: Vec::new(),
+    };
     let mut out = Vec::new();
     rule.check(&file, &mut out);
     out.sort_by_key(|found| (found.line, found.column));
@@ -54,24 +64,34 @@ fn found(rule: &dyn FileRule, path: &str, text: &str) -> Vec<crate::engine::find
 #[cfg(test)]
 pub fn found_in(rule: &dyn FileRule, path: &str) -> Vec<crate::engine::finding::Finding> {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(path);
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+    let text = std::fs::read_to_string(&path)
+        .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
     found(rule, &path.to_string_lossy(), &text)
 }
 
 /// The lines a rule reports in a source, with the file named `path`, for tests.
 #[cfg(test)]
 pub fn lines(rule: &dyn FileRule, path: &str, text: &str) -> Vec<usize> {
-    found(rule, path, text).iter().map(|found| found.line).collect()
+    found(rule, path, text)
+        .iter()
+        .map(|found| found.line)
+        .collect()
 }
 
 /// The messages a rule reports in a source, for tests.
 #[cfg(test)]
 pub fn messages(rule: &dyn FileRule, text: &str) -> Vec<String> {
-    found(rule, "src/a.rs", text).into_iter().map(|found| found.message).collect()
+    found(rule, "src/a.rs", text)
+        .into_iter()
+        .map(|found| found.message)
+        .collect()
 }
 
 /// The line and column of each finding a rule reports in a source, for tests that pin where a finding points.
 #[cfg(test)]
 pub fn places(rule: &dyn FileRule, text: &str) -> Vec<(usize, usize)> {
-    found(rule, "src/a.rs", text).iter().map(|found| (found.line, found.column)).collect()
+    found(rule, "src/a.rs", text)
+        .iter()
+        .map(|found| (found.line, found.column))
+        .collect()
 }

@@ -138,7 +138,7 @@ function loadViteEnvironments({
   if (configFile === undefined) {
     return { ...UNKNOWN, environment: DEFAULT_ENVIRONMENT };
   }
-  const outcome: unknown = Reflect.apply(untypedReadViteConfig, undefined, [
+  const outcome = Reflect.apply(untypedReadViteConfig, undefined, [
     {
       configFile,
       projectRoot,

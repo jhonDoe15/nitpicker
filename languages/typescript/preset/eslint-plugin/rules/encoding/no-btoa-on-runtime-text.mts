@@ -85,6 +85,11 @@ function isLocalByteCall(context: Context, node: TSESTree.Node): boolean {
   return target !== undefined && BYTE_TEXT.test(context.sourceCode.getText(target));
 }
 
+type ByteSearch = {
+  readonly pending: { readonly node: TSESTree.Node; readonly depth: number }[];
+  readonly seen: Set<TSESTree.Node>;
+};
+
 function isDirectByteText(context: Context, node: TSESTree.Node): boolean {
   const kind = valueKind(context, node);
   return (
@@ -97,8 +102,22 @@ function isDirectByteText(context: Context, node: TSESTree.Node): boolean {
   );
 }
 
+function enqueueUnseen(
+  { pending, seen }: ByteSearch,
+  values: readonly TSESTree.Node[],
+  depth: number,
+): void {
+  for (const node of values) {
+    if (!seen.has(node)) {
+      seen.add(node);
+      pending.push({ node, depth });
+    }
+  }
+}
+
 function isByteText(context: Context, node: TSESTree.Node): boolean {
   const pending = [{ node, depth: 0 }];
+  const seen = new Set([node]);
   for (const current of pending) {
     if (isDirectByteText(context, current.node)) {
       return true;
@@ -108,8 +127,8 @@ function isByteText(context: Context, node: TSESTree.Node): boolean {
     if (expands && isByteName(identifier.name)) {
       return true;
     }
-    for (const value of expands ? writtenValues(context, identifier) : []) {
-      pending.push({ node: value, depth: current.depth + 1 });
+    if (expands) {
+      enqueueUnseen({ pending, seen }, writtenValues(context, identifier), current.depth + 1);
     }
   }
   return false;
