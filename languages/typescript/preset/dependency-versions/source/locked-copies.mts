@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
+import { depthFirst } from '../../../../../shared/traversal.mts';
+import { valueOr } from '../../../../../shared/values/attempt/attempt.mts';
 import { fieldOf, fieldsOf, listOf, optionalText } from '../../../../../shared/values/readers.mts';
 import { yarnSpecifiers } from '../lockfile-versions.mts';
 import { blockEnd, isContent, QUOTES, yamlValue } from '../yaml-lines.mts';
@@ -13,8 +15,9 @@ export type Asked = {
 type Reader = (text: string, asked: Asked) => string[];
 
 const NOT_A_RELEASE = '';
-const PLAIN_RELEASE = /^['"]?(?<release>\d+\.\d+\.\d+[^\s'":(_/]*)(?:['":(_/]|$)/u;
-const PNPM_SECTIONS = ['dependencies', 'devDependencies', 'optionalDependencies'];
+const PLAIN_RELEASE = /^['"]?(?<release>\d+\.\d+\.\d[^\s'":(_/]*)(?:['":(_/]|$)/u;
+const DEPENDENCIES = 'dependencies';
+const PNPM_SECTIONS = [DEPENDENCIES, 'devDependencies', 'optionalDependencies'];
 const TRAILING_COMMA = /(?<text>"(?:[^"\\]|\\.)*")|,(?<end>\s*[\]}])/gu;
 
 function plainRelease(version: string | undefined): string {
@@ -26,11 +29,12 @@ function npmEntry(entry: unknown, library: string): string {
   return isRenamed ? NOT_A_RELEASE : plainRelease(optionalText(fieldOf(entry, 'version')));
 }
 
-function nestedVersions(owner: unknown, library: string): string[] {
-  return Object.entries(fieldsOf(fieldOf(owner, 'dependencies'))).flatMap(([name, entry]) => [
-    ...(name === library ? [npmEntry(entry, library)] : []),
-    ...nestedVersions(entry, library),
-  ]);
+function nestedVersions(lock: unknown, library: string): string[] {
+  const owners = depthFirst(lock, (owner) => Object.values(fieldsOf(fieldOf(owner, DEPENDENCIES))));
+  return [...owners]
+    .map((owner) => fieldOf(fieldOf(owner, DEPENDENCIES), library))
+    .filter((entry) => entry !== undefined)
+    .map((entry) => npmEntry(entry, library));
 }
 
 function foldersUpTo(importer: string): string[] {
@@ -55,7 +59,7 @@ function packageLock(text: string, { library, project }: Asked): string[] {
   }
   const entries =
     packages === undefined
-      ? [fieldOf(fieldOf(lock, 'dependencies'), library)]
+      ? [fieldOf(fieldOf(lock, DEPENDENCIES), library)]
       : foldersUpTo(importer).map((folder) => fieldOf(packages, `${folder}${installed}`));
   return entries
     .filter((entry) => entry !== undefined)
@@ -81,19 +85,21 @@ function pnpmLock(text: string, { library, project }: Asked): string[] {
     .map(plainRelease);
 }
 
+function yarnField(entry: readonly string[], name: string): string | undefined {
+  return entry
+    .find((line) => [`  ${name} `, `  ${name}: `].some((start) => line.startsWith(start)))
+    ?.trim()
+    .replace(/^\w+:? /u, '')
+    .replaceAll(QUOTES, '');
+}
+
 function yarnRelease(entry: readonly string[], library: string): string {
-  const field = (name: string) =>
-    entry
-      .find((line) => new RegExp(`^  ${name}:? `, 'u').test(line))
-      ?.trim()
-      .replace(/^\w+:? /u, '')
-      .replaceAll(QUOTES, '');
-  const resolution = field('resolution');
+  const resolution = yarnField(entry, 'resolution');
   const isReplaced =
     resolution === undefined
-      ? field('resolved')?.includes(`/${library}/`) === false
+      ? yarnField(entry, 'resolved')?.includes(`/${library}/`) === false
       : !new RegExp(`^${escapeRegExp(library)}@(?:npm|patch):`, 'u').test(resolution);
-  return isReplaced ? NOT_A_RELEASE : plainRelease(field('version'));
+  return isReplaced ? NOT_A_RELEASE : plainRelease(yarnField(entry, 'version'));
 }
 
 function yarnLock(text: string, { library, project }: Asked): string[] {
@@ -116,19 +122,21 @@ function yarnLock(text: string, { library, project }: Asked): string[] {
   });
 }
 
+function bunRelease(entry: unknown, library: string): string {
+  const name = optionalText(listOf(entry)[0]) ?? '';
+  return name.startsWith(`${library}@`)
+    ? plainRelease(name.slice(library.length + 1))
+    : NOT_A_RELEASE;
+}
+
 function bunLock(text: string, { library, project }: Asked): string[] {
   const lock: unknown = JSON.parse(text.replaceAll(TRAILING_COMMA, '$<text>$<end>'));
   const packages = fieldsOf(fieldOf(lock, 'packages'));
-  const releaseOf = (key: string) => {
-    const name = optionalText(listOf(packages[key])[0]) ?? '';
-    return name.startsWith(`${library}@`)
-      ? plainRelease(name.slice(library.length + 1))
-      : NOT_A_RELEASE;
-  };
   if (project === undefined) {
-    return Object.keys(packages)
-      .filter((key) => key === library || releaseOf(key) !== NOT_A_RELEASE)
-      .map(releaseOf);
+    return Object.entries(packages)
+      .map(([key, entry]) => ({ key, release: bunRelease(entry, library) }))
+      .filter(({ key, release }) => key === library || release !== NOT_A_RELEASE)
+      .map(({ release }) => release);
   }
   const workspace = fieldOf(fieldOf(lock, 'workspaces'), project.importer);
   const own = `${optionalText(fieldOf(workspace, 'name')) ?? ''}/${library}`;
@@ -137,10 +145,18 @@ function bunLock(text: string, { library, project }: Asked): string[] {
     : [own, library]
         .filter((key) => key in packages)
         .slice(0, 1)
-        .map(releaseOf);
+        .map((key) => bunRelease(packages[key], library));
 }
 
-const READERS: Readonly<Record<string, Reader>> = {
+export const LOCKFILES = [
+  'package-lock.json',
+  'npm-shrinkwrap.json',
+  'pnpm-lock.yaml',
+  'yarn.lock',
+  'bun.lock',
+] as const;
+
+const READERS: Readonly<Record<(typeof LOCKFILES)[number], Reader>> = {
   'package-lock.json': packageLock,
   'npm-shrinkwrap.json': packageLock,
   'pnpm-lock.yaml': pnpmLock,
@@ -148,14 +164,8 @@ const READERS: Readonly<Record<string, Reader>> = {
   'bun.lock': bunLock,
 };
 
-export const LOCKFILES = Object.keys(READERS);
-
 export function lockedVersions(folder: string, asked: Asked): string[] {
-  return Object.entries(READERS).flatMap(([file, read]) => {
-    try {
-      return read(readFileSync(path.join(folder, file), 'utf8'), asked);
-    } catch {
-      return [];
-    }
-  });
+  return LOCKFILES.flatMap((file) =>
+    valueOr(() => READERS[file](readFileSync(path.join(folder, file), 'utf8'), asked), []),
+  );
 }
