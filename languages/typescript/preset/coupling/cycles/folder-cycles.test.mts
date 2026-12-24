@@ -169,6 +169,16 @@ describe('folder cycles', () => {
     ).toEqual([]);
   });
 
+  it('does not report features whose way back is only a story or a mock', () => {
+    expect(
+      cyclesOf([
+        ['features/orders/a.ts', 'features/billing/b.ts'],
+        ['features/billing/card.stories.tsx', 'features/orders/d.ts'],
+        ['features/billing/__mocks__/total.ts', 'features/orders/d.ts'],
+      ]),
+    ).toEqual([]);
+  });
+
   it.each([
     ['auth', 'index.ts', 'login/form.ts', 'types.ts'],
     ['pages', 'index.ts', 'home/home.ts', 'layout.ts'],
