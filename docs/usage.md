@@ -2236,8 +2236,8 @@ remove it. The same rules run on every preset whose column in the
   or replaces what is stored. Throwing on, an answer that says it failed, stopping the work and a typed result are
   all fine; a log line alone is not.
 - `skipped-request-validation` (TypeScript): class-validator rules on a NestJS request class that never
-  run, because a nested field lacks `@ValidateNested` or `@Type`, a handler takes a list of the class, or the
-  application registers no pipe. JavaScript has no written types to start from.
+  run, because a nested field lacks `@ValidateNested` or `@Type`, a handler takes a list of the class or a type that
+  is gone in the compiled code, or no pipe reaches the handler or the message in its application. JavaScript has no written types to start from.
 
 These five do fail, because they are not a guess:
 

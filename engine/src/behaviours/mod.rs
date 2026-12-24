@@ -6,6 +6,7 @@ mod range;
 mod range_cases;
 
 use npm::source::Wanted;
+pub use npm::source::declares_any_of;
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::path::Path;
@@ -37,14 +38,12 @@ fn npm_behaviour(id: &str) -> &'static Behaviour {
 }
 
 /// The answer for the version of the npm package that this source file uses, for a rule without types.
-#[allow(dead_code)]
 pub fn for_source(id: &str, source_file: &Path) -> Answer {
     let behaviour = npm_behaviour(id);
     npm::source::answer(source_file, &Wanted { library: &behaviour.library, versions: &behaviour.versions, through: None })
 }
 
 /// The same for a package that the source file only uses through its dependency `client`.
-#[allow(dead_code)]
 pub fn for_dependency_of(client: &str, id: &str, source_file: &Path) -> Answer {
     let behaviour = npm_behaviour(id);
     npm::source::answer(source_file, &Wanted { library: &behaviour.library, versions: &behaviour.versions, through: Some(client) })

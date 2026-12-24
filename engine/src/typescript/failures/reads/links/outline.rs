@@ -1,7 +1,7 @@
 //! What a file declares at its top level, by name, with where the bodies of its functions stand.
 use crate::typescript::ParsedFile;
 use crate::typescript::failures::calls::view::{View, view};
-use crate::typescript::request_rules::facts::Links;
+use crate::typescript::nest::names::Links;
 use oxc_ast::ast::{
     Class, ClassElement, Declaration, ExportDefaultDeclarationKind, Expression, Statement, VariableDeclaration,
 };
