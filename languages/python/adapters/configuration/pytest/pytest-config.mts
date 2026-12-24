@@ -2,8 +2,7 @@ import { isTable, parseToml, readProjectFile } from '../project-files.mts';
 import { fieldOf, textsOf } from '../../../../../shared/values/readers.mts';
 import type { IniSource, OptionValue, PytestConfig, RawOptions } from '../typed/config-types.mts';
 import { parseIni } from './ini-file.mts';
-import { SHELL_WORD } from '../../../../../shared/patterns/text-patterns.mts';
-import { SHELL_QUOTED } from '../../../../../shared/patterns/text-patterns.mts';
+import { SHELL_WORD, SHELL_QUOTED } from '../../../../../shared/patterns/text-patterns.mts';
 
 export const DEFAULT_PYTHON_FILES = ['test_*.py', '*_test.py'];
 const DEFAULT_PYTHON_CLASSES = ['Test'];

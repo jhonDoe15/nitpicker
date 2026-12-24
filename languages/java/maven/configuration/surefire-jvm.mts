@@ -1,6 +1,5 @@
 import { type XmlElement, childAt } from '../../../../shared/ingest/report-records.mts';
-import { SHELL_WORD } from '../../../../shared/patterns/text-patterns.mts';
-import { SHELL_QUOTED } from '../../../../shared/patterns/text-patterns.mts';
+import { SHELL_WORD, SHELL_QUOTED } from '../../../../shared/patterns/text-patterns.mts';
 
 type Entry = readonly [string, string];
 
