@@ -3,12 +3,12 @@ package nitpicker.kotlinpsi.design.judge;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import nitpicker.kotlinpsi.design.Ctx;
+import nitpicker.kotlinpsi.design.lookup.Binding;
 import nitpicker.kotlinpsi.design.model.Kinds;
 import nitpicker.kotlinpsi.design.model.Owner;
 import nitpicker.kotlinpsi.design.model.Prop;
 import nitpicker.kotlinpsi.design.model.Ty;
-import nitpicker.kotlinpsi.design.resolve.Binding;
+import nitpicker.kotlinpsi.design.resolve.Ctx;
 import nitpicker.kotlinpsi.design.syntax.Ps;
 import org.jetbrains.kotlin.KtNodeTypes;
 import org.jetbrains.kotlin.lexer.KtTokens;
@@ -123,20 +123,19 @@ public final class Comparisons {
   public Subject subject(KtExpression expression) {
     KtExpression e = Ps.strip(expression);
     Ty type = ctx.typer.typeOf(e);
-    if (type.project() && type.owner.listed && Kinds.of(type.owner).equals("enum")) {
-      return new Subject(type.owner.id, type.owner);
+    if (type.project() && Kinds.of(type.owner).equals("enum")) {
+      return new Subject(type.owner.id(), type.owner);
     }
     Prop prop = fieldOf(e);
-    if (prop != null && prop.owner.listed && prop.field) {
-      return new Subject(prop.owner.id + "." + prop.name, null);
+    if (prop != null && prop.field) {
+      return new Subject(prop.owner.id() + "." + prop.name, null);
     }
     return null;
   }
 
   private Prop fieldOf(KtExpression e) {
     if (e instanceof KtNameReferenceExpression) {
-      Binding binding = ctx.bindings.bind((KtNameReferenceExpression) e);
-      return binding.kind == Binding.Kind.FIELD && !binding.receiver ? binding.prop : null;
+      return ctx.bindings.bind((KtNameReferenceExpression) e).field();
     }
     if (e instanceof KtDotQualifiedExpression
         && ((KtDotQualifiedExpression) e).getSelectorExpression() instanceof KtNameReferenceExpression) {
@@ -197,12 +196,12 @@ public final class Comparisons {
         return name;
       }
       Binding binding = ctx.bindings.bind((KtNameReferenceExpression) e);
-      boolean object = binding.kind == Binding.Kind.TYPE && binding.owner.caseOf != null;
-      return object && (subject == null || subject.enumOwner == binding.owner.caseOf) ? name : null;
+      Owner sealed = binding instanceof Binding.Type type ? type.owner().caseOf() : null;
+      return sealed != null && (subject == null || subject.enumOwner == sealed) ? name : null;
     }
     if (e instanceof KtDotQualifiedExpression
         && ((KtDotQualifiedExpression) e).getSelectorExpression() instanceof KtNameReferenceExpression) {
-      Owner owner = ctx.typer.staticOwner(((KtDotQualifiedExpression) e).getReceiverExpression());
+      Owner owner = ctx.bindings.staticOwner(((KtDotQualifiedExpression) e).getReceiverExpression());
       KtExpression selector = ((KtDotQualifiedExpression) e).getSelectorExpression();
       String name = ((KtNameReferenceExpression) selector).getReferencedName();
       boolean fits = owner != null && owner.cases.contains(name)

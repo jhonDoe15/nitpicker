@@ -1,11 +1,11 @@
 package nitpicker.kotlinpsi.design.collect;
 
-import nitpicker.kotlinpsi.design.Ctx;
 import nitpicker.kotlinpsi.design.model.Fun;
 import nitpicker.kotlinpsi.design.model.Kinds;
 import nitpicker.kotlinpsi.design.model.Owner;
 import nitpicker.kotlinpsi.design.model.Prop;
 import nitpicker.kotlinpsi.design.model.Ty;
+import nitpicker.kotlinpsi.design.resolve.Ctx;
 import nitpicker.kotlinpsi.design.syntax.Conditions;
 import nitpicker.kotlinpsi.design.syntax.Ps;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
@@ -43,7 +43,7 @@ public final class Collaborators {
   }
 
   private boolean collaborator(Prop prop) {
-    boolean kept = !prop.isVar && !prop.delegated && prop.getter == null;
+    boolean kept = !prop.isVar && prop.delegate() == null && prop.getter() == null;
     Ty type = kept ? ctx.typer.propType(prop) : Ty.UNKNOWN;
     if (!type.project() || type.owner.module() || inlined(type.owner)) {
       return false;
