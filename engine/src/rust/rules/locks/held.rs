@@ -40,6 +40,10 @@ pub fn of(view: &View, bindings: &Bindings) -> Vec<Held> {
     guards.filter_map(|(binding, take)| held(view, bindings, binding, take)).collect()
 }
 
+pub fn is_guard(view: &View, binding: &Binding) -> bool {
+    guard(view, binding).is_some()
+}
+
 fn guard(view: &View, binding: &Binding) -> Option<Take> {
     if !matches!(view.kind(binding.holder), "let_declaration" | "let_condition") {
         return None;
@@ -75,7 +79,7 @@ fn held(view: &View, bindings: &Bindings, binding: &Binding, take: Take) -> Opti
     Some(Held { holder, method: id, live, take, takes, calls })
 }
 
-fn live(view: &View, bindings: &Bindings, binding: &Binding, body: u32) -> Range<usize> {
+pub fn live(view: &View, bindings: &Bindings, binding: &Binding, body: u32) -> Range<usize> {
     let reads = view.below(body).filter(|node| {
         view.kind(*node) == "identifier" && bindings.resolve(*node).is_some_and(|read| read.node == binding.node)
     });

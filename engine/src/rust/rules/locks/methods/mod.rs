@@ -1,14 +1,16 @@
 mod chosen;
 pub mod reach;
+pub mod sites;
 
 use super::held;
 use super::takes::{Take, awaited};
-use crate::rust::bindings::{BodyKind, Hint, Typer};
+use crate::rust::bindings::{Bindings, BodyKind, Hint, Typer};
 use crate::rust::rules::crates::{model_of, resolved_type_name};
 use crate::rust::rules::per_item::graph;
 use crate::rust::rules::per_item::shape::deferred::in_package;
 use crate::rust::rules::support::{View, attributes, callee, in_test, receiver};
 use chosen::Choice;
+use sites::{Guard, Site};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 
@@ -46,8 +48,35 @@ pub struct Method {
     pub asynchronous: bool,
     pub shared: bool,
     pub private: bool,
+    pub cfg: String,
+    pub starts: bool,
     pub takes: Vec<(Take, Choice)>,
     pub calls: Vec<Call>,
+}
+
+impl Method {
+    fn of(view: &View, bindings: &Bindings, node: u32, id: String) -> Method {
+        let block = view.parent(node).and_then(|list| view.parent(list));
+        let of_a_trait = block.and_then(|item| view.field(item, "trait")).map(|name| view.text(name));
+        let named = view.children(node).iter().any(|part| view.kind(*part) == "visibility_modifier");
+        let marks = [Some(node), block].into_iter().flatten().flat_map(|item| attributes(view, item));
+        Method {
+            asynchronous: bindings.body(node + 1).is_some_and(|body| body.kind == BodyKind::AsyncFn),
+            shared: shares_self(view, node),
+            private: of_a_trait.is_none() && !named,
+            cfg: marks.filter(|mark| mark.contains("cfg(")).collect(),
+            starts: runs_first(id.rsplit("::").next().unwrap_or_default(), of_a_trait.unwrap_or_default()),
+            takes: Vec::new(),
+            calls: Vec::new(),
+            id,
+        }
+    }
+}
+
+fn runs_first(name: &str, of_a_trait: &str) -> bool {
+    let media_base = of_a_trait.starts_with("Base") && of_a_trait.ends_with("Impl");
+    let first = name == "init" || name.starts_with("init_") || name.starts_with("initialize");
+    first || media_base && matches!(name, "start" | "stop")
 }
 
 pub struct Field {
@@ -63,6 +92,8 @@ pub struct Facts {
     pub fields: Vec<Field>,
     pub methods: Vec<Method>,
     pub held: Vec<Held>,
+    pub sites: Vec<Site>,
+    pub guards: Vec<Guard>,
 }
 
 pub fn of(view: &View) -> Facts {
@@ -70,15 +101,15 @@ pub fn of(view: &View) -> Facts {
     let typer = Typer::new(view);
     let package = in_package(view.file).0.unwrap_or(Path::new(&view.file.path));
     let one_thread = BROWSER.iter().any(|name| view.file.text.contains(name));
-    let mut facts = Facts { package: package.into(), one_thread, held: held::of(view, &bindings), ..Facts::default() };
+    let (held, guards) = (held::of(view, &bindings), sites::guards(view, &bindings));
+    let mut facts = Facts { package: package.into(), one_thread, held, guards, ..Facts::default() };
     for node in view.all() {
         match view.kind(node) {
             "struct_item" => facts.fields.extend(fields(view, &typer, node)),
             "function_item" if !in_test(view, node) => {
                 let Some(id) = graph::declared(view, node) else { continue };
-                let asynchronous = bindings.body(node + 1).is_some_and(|body| body.kind == BodyKind::AsyncFn);
-                let (shared, private) = (shares_self(view, node), private(view, node));
-                let mut method = Method { id, asynchronous, shared, private, takes: Vec::new(), calls: Vec::new() };
+                facts.sites.extend(sites::of(view, &bindings, node, &id));
+                let mut method = Method::of(view, &bindings, node, id);
                 let own = |inner: u32| bindings.body(inner).is_some_and(|body| body.node == node);
                 for call in view.below(node).filter(|inner| view.kind(*inner) == "call_expression" && own(*inner)) {
                     let (take, on_self) = (Take::of(view, call), called(view, call));
@@ -100,15 +131,10 @@ pub fn of(view: &View) -> Facts {
     facts
 }
 
-fn private(view: &View, method: u32) -> bool {
-    let of_a_trait = view.parent(method).and_then(|list| view.parent(list)).and_then(|item| view.field(item, "trait"));
-    let named = view.children(method).iter().any(|part| view.kind(*part) == "visibility_modifier");
-    of_a_trait.is_none() && !named
-}
-
 fn shares_self(view: &View, method: u32) -> bool {
     let first = view.field(method, "parameters").and_then(|list| view.children(list).first().copied());
     let text = first.map(|receiver| view.text(receiver)).unwrap_or_default();
+    let text = text.strip_prefix("mut ").unwrap_or(text);
     let shared = text.contains('&') || text.contains("Arc<");
     shared && !text.split(|letter: char| !letter.is_alphanumeric()).any(|word| word == "mut")
 }

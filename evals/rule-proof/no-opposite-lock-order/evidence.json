@@ -137,7 +137,7 @@
           "rule": "no-opposite-lock-order",
           "file": "src/storage/src/hummock/sstable/sstable_id_manager.rs",
           "line": 81,
-          "message": "This locks `self.available_sst_ids` while `self.notifier` is held, and `map_next_sst_id` (line 115) locks them the other way round: two threads that run both can wait for each other and never go on. Take the two locks in the same order everywhere, or drop the first guard before the second lock.",
+          "message": "This locks `self.available_sst_ids` while `self.notifier` is held, and the same method (line 115) locks them the other way round: two threads that run it can wait for each other and never go on. Take the two locks in the same order everywhere, or drop the first guard before the second lock.",
           "verdict": "true"
         }
       ],
@@ -267,7 +267,7 @@
           "rule": "no-opposite-lock-order",
           "file": "storage/oxirs-cluster/src/rolling_upgrade_orchestrator.rs",
           "line": 460,
-          "message": "`check_completion` locks `self.node_statuses` while `self.upgrade_queue` is held, and `complete_node` (line 455) locks them the other way round: two tasks that run both can wait for each other and never go on. Take the two locks in the same order everywhere, or drop the first guard before the second lock.",
+          "message": "`check_completion` locks `self.node_statuses` while `self.upgrade_queue` is held, and the same method (line 455) locks them the other way round: two tasks that run it can wait for each other and never go on. Take the two locks in the same order everywhere, or drop the first guard before the second lock.",
           "verdict": "true"
         },
         {

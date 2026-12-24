@@ -1,5 +1,5 @@
 use crate::rust::rules::locks::order::OppositeLockOrder;
-use crate::rust::rules::per_item::tests::run;
+use crate::rust::rules::per_item::tests::{findings, run};
 
 const HEAD: &str = "use std::sync::{Arc, Mutex, RwLock};
 pub struct Pool {
@@ -159,4 +159,101 @@ fn methods_in_two_files_are_compared() {
     ];
     let found = run(&OppositeLockOrder::default(), "order-files", "", &sources);
     assert_eq!(found, [("other.rs".to_string(), 5)]);
+}
+
+fn helpers() -> String {
+    format!("fn one(&self) {{\n{JOBS}\n{WORKERS}\n}}\nfn two(&self) {{\n{WORKERS}\n{JOBS}\n}}\n")
+}
+
+#[test]
+fn every_call_of_a_helper_counts_where_it_stands() {
+    let gate = "let gate = self.gate.lock().unwrap();";
+    let kept = [
+        ("under-test", "pub fn run(&mut self, x: bool) { if x { self.one(); self.two(); } }".to_string()),
+        ("in-closure", "pub fn run(&mut self) { list.iter().for_each(|_| { self.one(); self.two(); }); }".to_string()),
+        ("by-type", "pub fn run(&mut self) { Self::one(self); Self::two(self); }".to_string()),
+        ("gated-test", format!("pub fn run(&self, x: bool) {{ {gate} if x {{ self.one(); self.two(); }} }}")),
+        (
+            "two-deep",
+            format!("pub fn run(&self) {{ {gate} self.mid(); }}\nfn mid(&self) {{ self.one(); self.two(); }}"),
+        ),
+        (
+            "asked",
+            "pub fn run(&self) { match *self.gate.lock().unwrap() { () => { self.one(); self.two(); } } }".into(),
+        ),
+        ("named", "pub fn run(&self) { let _held = self.enter(); self.one(); self.two(); }".to_string()),
+        (
+            "matched",
+            "pub fn run(&self) { let held = match self.gate.lock() { Ok(g) => g, Err(e) => e.into_inner() };\n\
+        self.one(); self.two(); }"
+                .to_string(),
+        ),
+    ];
+    for (name, caller) in kept {
+        assert_eq!(found(name, &format!("{}{caller}", helpers())), NONE, "{name}");
+    }
+    let beside = [
+        ("open-test", "pub fn run(&self, x: bool) { if x { self.two(); } }"),
+        ("spawned", "pub fn run(&self) { scope.spawn(|| self.two()); }"),
+        ("copied", "pub fn run(&self) { let this = self.clone(); std::thread::spawn(move || this.two()); }"),
+    ];
+    let gated = format!("pub fn all(&self) {{ {gate} self.one(); self.two(); }}\n");
+    for (name, caller) in beside {
+        assert_eq!(found(name, &format!("{}{gated}{caller}", helpers())), [7], "{name}");
+    }
+}
+
+#[test]
+fn an_outer_read_keeps_nothing_apart() {
+    let run = |name: &str, how: &str, call: &str| {
+        format!("pub fn {name}(&self) {{\nlet names = self.names.{how}().unwrap();\nself.{call}();\n}}\n")
+    };
+    for (name, first, second) in [("write-read", "write", "read"), ("read-write", "read", "write")] {
+        let callers = run("x", first, "one") + &run("y", second, "one") + &run("z", "read", "two");
+        assert_eq!(found(name, &format!("{}{callers}", helpers())), [7], "{name}");
+    }
+}
+
+#[test]
+fn only_the_first_run_is_known_to_be_alone() {
+    let pair = |name: &str| helpers().replace("fn one", &format!("fn {name}"));
+    assert_eq!(found("init", &pair("init_pool")), NONE);
+    assert_eq!(found("initiate", &pair("initiate_transfer")), [7]);
+    let sink = format!("}}\nimpl BaseSinkImpl for Pool {{\nfn start(&self) {{\n{JOBS}\n{WORKERS}\n}}\n");
+    assert_eq!(found("sink", &format!("pub fn two(&self) {{\n{WORKERS}\n{JOBS}\n}}\n{sink}")), NONE);
+}
+
+#[test]
+fn methods_built_for_different_targets_are_not_compared() {
+    let pair = |one: &str, two: &str| {
+        helpers().replace("fn one", &format!("{one} fn one")).replace("fn two", &format!("{two} fn two"))
+    };
+    assert_eq!(found("targets", &pair("#[cfg(unix)]", "#[cfg(windows)]")), NONE);
+    assert_eq!(found("one-target", &pair("#[cfg(unix)]", "#[cfg(unix)]")), [7]);
+    let shared = helpers().replace("fn one(&self)", "fn one(mut self: Arc<Self>)");
+    assert_eq!(found("mutable-arc", &shared), [7]);
+}
+
+#[test]
+fn the_message_names_the_other_method_and_the_way_there() {
+    let text = |name: &str, methods: &str| {
+        let source = format!("{HEAD}{methods}\n}}\n");
+        let sources = [("src/lib.rs", source.as_str())];
+        let found = findings(&OppositeLockOrder::default(), &format!("order-message-{name}"), "", &sources);
+        found.into_iter().map(|one| one.message).collect::<Vec<_>>().join("\n")
+    };
+    let through = format!("fn one(&self) {{\n{JOBS}\nself.total();\n}}\nfn other(&self) {{\n{WORKERS}\n{JOBS}\n}}\n");
+    assert!(
+        text("through", &through).contains("`one` (line 13) locks them the other way round: two threads that run both")
+    );
+    let reached = format!("{through}fn third(&self) {{\n{WORKERS}\n{JOBS}\n}}");
+    assert!(
+        text("reached", &reached)
+            .contains("`total` reaches `count`, which locks `self.workers` while `self.jobs` is held")
+    );
+    let itself = format!("fn one(&self) {{\n{{\n{JOBS}\n{WORKERS}\n}}\n{WORKERS}\n{JOBS}\n}}");
+    assert!(
+        text("itself", &itself)
+            .contains("and the same method (line 14) locks them the other way round: two threads that run it")
+    );
 }

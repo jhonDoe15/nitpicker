@@ -62,6 +62,15 @@ impl Take {
         Some(Take { path, how, awaited: awaited(view, call), unwrapped: false, at, line, column })
     }
 
+    pub fn named(view: &View, value: u32) -> Option<Take> {
+        let text: String = view.text(value).split_whitespace().collect();
+        let at = view.nodes[value as usize].start;
+        let (line, column) = view.place(&view.file.text, at);
+        let path = vec![text];
+        let of_self = path[0].contains("self.");
+        of_self.then_some(Take { path, how: How::Lock, awaited: false, unwrapped: false, at, line, column })
+    }
+
     pub fn fits(&self, shared: bool) -> bool {
         shared == (self.how != How::Lock)
     }
