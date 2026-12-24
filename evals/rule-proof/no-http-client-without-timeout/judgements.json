@@ -1,0 +1,18 @@
+{
+  "62ad04974323": {
+    "verdict": "true",
+    "reason": "The server client has no time limit for calls to other instances; the fix commit adds one."
+  },
+  "cf861ca6a098": {
+    "verdict": "true",
+    "reason": "The team repository client fetches over the network with no limit set anywhere in the file."
+  },
+  "81a220ce34d4": {
+    "verdict": "true",
+    "reason": "The background worker shares this client across jobs, and a stuck request holds a worker."
+  },
+  "208e5da15363": {
+    "verdict": "true",
+    "reason": "A telemetry client with no limit can keep its caller waiting on an unresponsive host."
+  }
+}
