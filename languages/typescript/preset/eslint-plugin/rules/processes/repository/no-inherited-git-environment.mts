@@ -30,20 +30,22 @@ function lineOf(context: SourceContext, node: TSESTree.Node | undefined): string
   return staticText(context, node, ' ? ');
 }
 
-function runOf(
+function shellRun(
   context: SourceContext,
-  call: TSESTree.CallExpression,
-  method: string,
+  { arguments: [line, options] }: TSESTree.CallExpression,
+  execa: boolean,
 ): Run | undefined {
-  const [first, second, third] = call.arguments;
-  const execa = EXECA_FILE_FORMS.has(method) || EXECA_SHELL_FORMS.has(method);
-  if (NODE_SHELL_FORMS.has(method) || EXECA_SHELL_FORMS.has(method)) {
-    const line = lineOf(context, first);
-    const command = line === undefined ? undefined : ofLine(line);
-    return command && { command, options: second, execa };
-  }
-  const fileForm = NODE_FILE_FORMS.has(method) || EXECA_FILE_FORMS.has(method);
-  if (!fileForm || !isGit(staticText(context, first))) {
+  const text = lineOf(context, line);
+  const command = text === undefined ? undefined : ofLine(text);
+  return command && { command, options, execa };
+}
+
+function fileRun(
+  context: SourceContext,
+  { arguments: [program, second, third] }: TSESTree.CallExpression,
+  execa: boolean,
+): Run | undefined {
+  if (!isGit(staticText(context, program))) {
     return undefined;
   }
   const listless = resolveConstant(context, second)?.type === AST_NODE_TYPES.ObjectExpression;
@@ -52,6 +54,19 @@ function runOf(
     options: listless ? second : third,
     execa,
   };
+}
+
+function runOf(
+  context: SourceContext,
+  call: TSESTree.CallExpression,
+  method: string,
+): Run | undefined {
+  const execaShell = EXECA_SHELL_FORMS.has(method);
+  if (NODE_SHELL_FORMS.has(method) || execaShell) {
+    return shellRun(context, call, execaShell);
+  }
+  const execaFile = EXECA_FILE_FORMS.has(method);
+  return NODE_FILE_FORMS.has(method) || execaFile ? fileRun(context, call, execaFile) : undefined;
 }
 
 function leaksEnvironment(context: SourceContext, run: Run): boolean {
