@@ -3,6 +3,7 @@
 //! the deprecated one and reports it although the object is of another type (`{ type: 'member', computed: true }`
 //! where only the `computed` of `{ type: 'enum' }` is deprecated).
 mod discriminants;
+mod names;
 
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::Node;
@@ -10,6 +11,7 @@ use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::server::{Symbol, Type};
 use crate::typescript::types::tables::{kind, object_flags, symbol_flags, type_flags};
 use discriminants::{can_be, discriminants_of, givens};
+use names::Names;
 use serde::Deserialize;
 use serde_json::json;
 use std::borrow::Cow;
@@ -93,9 +95,21 @@ fn is_current_in(types: &mut Types, members: &[Type], name: &str) -> bool {
     !answers.is_empty() && !answers.contains(&true)
 }
 
+fn has_deprecated_name(names: &Names, literal: Node) -> bool {
+    literal.nodes("properties").into_iter().filter_map(key_of).any(|(_, name)| names.has(&name))
+}
+
 fn candidates<'v>(types: &mut Types, nodes: impl Iterator<Item = Node<'v>>) -> Vec<Candidate<'v>> {
-    let literals = nodes.filter(|node| node.is("ObjectExpression") && node.nodes("properties").len() > 1 && !discriminants_of(*node).is_empty());
+    let mut literals: Vec<Node> = nodes.filter(|node| node.is("ObjectExpression") && node.nodes("properties").len() > 1 && !discriminants_of(*node).is_empty()).collect();
+    if literals.is_empty() {
+        return Vec::new();
+    }
+    let mut names: Names = types.take_store();
+    names.read(types);
+    literals.retain(|literal| has_deprecated_name(&names, *literal));
+    types.put_store(names);
     literals
+        .into_iter()
         .filter_map(|literal| {
             let handle = types.handle_at(Some(kind::OBJECT_LITERAL_EXPRESSION), literal.start(), literal.end())?;
             Some(Candidate { literal, handle })
