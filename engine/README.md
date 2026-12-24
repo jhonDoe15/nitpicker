@@ -1643,7 +1643,7 @@ own position back afterwards: a finding on such a member is inside generated cod
 with a written field, and NullAway's findings on it stay at the member's own position (#2819). The member's start
 stays where it was and counts as generated (Error Prone reports a copied doc comment there), and trees inside a
 member marked `@SuppressWarnings("all")` do not count. Both runners share this code
-(`ErrorProneReport.recordGenerated`); a finding on a written Lombok annotation at a generated member's start (none in
+(`GeneratedCode.record`); a finding on a written Lombok annotation at a generated member's start (none in
 the corpus) still counts as generated. The kinds; the
 first three are in `tests/fixtures/errorprone-lombok` (`tests/errorprone_lombok.rs`), the others were seen only in
 the corpus below:
