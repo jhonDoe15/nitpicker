@@ -105,7 +105,7 @@ fn package_configs() -> &'static Resolver {
 }
 
 /// The file an `extends` entry names, as `getExtendsConfigPath` finds it.
-fn extended_file(written: &str, base: &str) -> Option<String> {
+pub(super) fn extended_file(written: &str, base: &str) -> Option<String> {
     let written = paths::slashes(written);
     if paths::is_rooted(&written) || written.starts_with("./") || written.starts_with("../") {
         let found = paths::absolute(&written, base);
@@ -122,7 +122,7 @@ fn extended_file(written: &str, base: &str) -> Option<String> {
     Some(paths::slashes(&found.into_path_buf().to_string_lossy()))
 }
 
-fn extended_list(config: &Json) -> Vec<String> {
+pub(super) fn extended_list(config: &Json) -> Vec<String> {
     match config.get("extends") {
         Some(Json::Text(one)) => vec![one.clone()],
         Some(Json::List(many)) => many.iter().filter_map(Json::text).map(String::from).collect(),

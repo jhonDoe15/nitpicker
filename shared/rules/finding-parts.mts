@@ -97,6 +97,7 @@ type RuleFindingInput = {
   readonly line?: number | undefined;
   readonly anchor?: FindingAnchor | undefined;
   readonly message: string;
+  readonly occurrence?: number | undefined;
 };
 
 export type RuleFinding = (input: RuleFindingInput) => Finding[];
@@ -106,11 +107,11 @@ export function ruleFindingFactory(
   isReportOnly: (rule: string) => boolean,
 ): RuleFinding {
   const nextOccurrence = occurrenceCounter();
-  return ({ rule, path, identity, symbol, line, anchor, message }) => {
+  return ({ rule, path, identity, symbol, line, anchor, message, occurrence: counted }) => {
     if (context.isExcepted(rule, path)) {
       return [];
     }
-    const occurrence = nextOccurrence(`${rule}\0${path}\0${identity}`);
+    const occurrence = counted ?? nextOccurrence(`${rule}\0${path}\0${identity}`);
     return [
       {
         tool: context.analyzerName,

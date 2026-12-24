@@ -4,7 +4,7 @@
   "status": "supported",
   "reasons": [],
   "counts": {
-    "true": 40,
+    "true": 42,
     "false": 0,
     "debatable": 0,
     "same": 0,
@@ -17,8 +17,16 @@
     {
       "name": "authoriza-user-data",
       "kind": "fix",
-      "total": 3,
+      "total": 4,
       "findings": [
+        {
+          "key": "817fb7cab519",
+          "rule": "skipped-request-validation",
+          "file": "src/natural-person-data/natural-person-data.controller.ts",
+          "line": 20,
+          "message": "The rules of `CreateNaturalPersonDataDto` never run here: the written type is no class, so nothing of it is left in the compiled code and validation does not know what to check. Take a class that extends `PartialType(CreateNaturalPersonDataDto)`.",
+          "verdict": "true"
+        },
         {
           "key": "b7244c2147a9",
           "rule": "skipped-request-validation",
@@ -444,8 +452,16 @@
     {
       "name": "keyshade-api",
       "kind": "sample",
-      "total": 2,
+      "total": 3,
       "findings": [
+        {
+          "key": "59ec89986d4d",
+          "rule": "skipped-request-validation",
+          "file": "apps/api/src/integration/integration.controller.ts",
+          "line": 37,
+          "message": "The rules of `CreateIntegration` and `UpdateIntegration` never run here: the written type is no class, so nothing of it is left in the compiled code and validation does not know what to check. Take one class, or a pipe on the parameter that picks the class.",
+          "verdict": "true"
+        },
         {
           "key": "5b10a41f45c0",
           "rule": "skipped-request-validation",

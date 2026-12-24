@@ -52,5 +52,14 @@
     "otherwise": "before 4.4.0 it ends the request with a TimeoutError",
     "source": "a server slower than the limit on 2.1.0, 3.3.3, 4.0.4, 4.3.0, 4.4.0 and 4.14.2; socketTimeout and NodeHttp2Handler end the request on all of them",
     "rules": ["eslint/nitpicker/require-client-timeout"]
+  },
+  "nestjs/global-pipes-skip-gateways": {
+    "ecosystem": "npm",
+    "library": "@nestjs/websockets",
+    "versions": "<12.0.0",
+    "behaviour": "the pipes of the application, APP_PIPE included, do not run for a websocket gateway",
+    "otherwise": "from 12 they run for gateways too",
+    "source": "gateways run on 8.4, 9.4, 10.4, 11.2, 12.0.0 and 12.7; socket-module.js of 11.2.0 and 12.0.0",
+    "rules": ["structure/skipped-request-validation"]
   }
 }
