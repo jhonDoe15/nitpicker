@@ -62,7 +62,8 @@ fixed selection of the others.
 Generated and committed; `check` fails when a run would write it differently. A problem counts as reported only by
 a finding judged `true`. `supported` needs a `fix` case whose problem the other rules miss, silence in every `fix`
 and `seeded` case without the problem, no `false` finding, nothing unjudged and no file the engine could not check.
-`supported-seeded-only` has only seeded cases that show a new problem. Everything else is `not-supported`, with the
+`supported-seeded-only` has only seeded cases that show a new problem. The comparison skips TypeScript rules that
+need types, so a file they alone could not check does not count against a proof. Everything else is `not-supported`, with the
 reasons. A problem that is not reported does not block support; `missed` names it.
 
 ## Limits
