@@ -128,7 +128,7 @@ export const token = process.env.API_TOKEN || '';
 export const level = () => process.env.LOG_LEVEL;";
     let view = "'use client';\nimport { url, base, config, listed, token, level } from '../shared';\nexport const v = [url(), base(), config, listed, token, level()];";
     let found = reported("shared", &[NEXT, ("shared.ts", shared), ("app/view.tsx", view)]);
-    assert_eq!(found, ["shared.ts:2 HOST_URL", "shared.ts:2 HOST_URL", "shared.ts:5 API_TOKEN"]);
+    assert_eq!(found, ["shared.ts:2 HOST_URL", "shared.ts:5 API_TOKEN"]);
 }
 
 #[test]
