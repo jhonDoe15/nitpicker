@@ -41,6 +41,7 @@
   "repository-hygiene/committed-build-output": ["maintainability"],
   "repository-hygiene/committed-env-file": ["security"],
   "repository-hygiene/only-end-to-end-covered": ["tests"],
+  "repository-hygiene/new-member-hits-default": ["bug"],
   "repository-hygiene/committed-private-key": ["security"],
   "repository-hygiene/committed-minified-bundle": ["performance", "maintainability"],
   "repository-hygiene/field-limit-mismatch": ["bug", "persistence"],

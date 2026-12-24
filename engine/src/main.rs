@@ -6,6 +6,7 @@ mod engine;
 mod git_commands;
 mod helpers;
 mod java;
+mod members;
 mod migrations;
 mod mirrored;
 mod mocked;
@@ -99,6 +100,7 @@ fn run(command: &str, rest: &[String]) {
         "call-sites" => context::calls::command::run(rest),
         "context" => context::command::run(rest),
         "migrations" => migrations::run(rest),
+        "new-members" => members::run(rest),
         "mirrored-expectations" => mirrored::run(rest),
         "mock-assertions" => mocked::run(rest),
         "helpers" => helpers::command::run(rest),

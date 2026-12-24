@@ -174,6 +174,8 @@ nitpicker-engine state --language java|rust|typescript --out <file> --project <f
 nitpicker-engine list-item-fetch --out <file> --project <folder> --files <list>"),
     internal("server-action-without-auth", "server actions that change a record without a sign-in check", "\
 nitpicker-engine server-action-without-auth --out <file> --project <folder> --files <list>"),
+    internal("new-members", "switches that send a member added by the change to their default", "\
+nitpicker-engine new-members --root <folder> --files <list> --base <folder> --base-files <list> [--out <file>]"),
     internal("undefined-client-env", "environment variables that are undefined in browser code", "\
 nitpicker-engine undefined-client-env --out <file> --project <folder> --files <list>"),
     internal("stale-prop-copy", "children that keep a prop their parent has replaced", "\

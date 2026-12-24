@@ -141,6 +141,11 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'End-to-end tests fail late and point at no particular line, so a mistake there costs more to find than in a unit or integration test.',
     'Cover the behaviour in a unit or integration test where one can check it; keep the end-to-end test for what only the whole system shows.',
   ],
+  'new-member-hits-default': [
+    'A `switch` that named every member of an enum or a union of texts, and whose `default` now takes the member that the change adds. The default is the same as before the change, and neither throws nor logs.',
+    'The compiler asks for a missing case only when there is no default, so nobody is told that the new member is handled like an unknown one.',
+    'Add a case for the new member, also when it does what the default does, and let the default throw or call an exhaustiveness helper.',
+  ],
   'pass-through-module': [
     'A class or module whose 3 or more public functions each pass their parameters unchanged to one and the same project collaborator and return the result, while other production code already calls those functions of the collaborator directly. Left alone: a type with a supertype or a subtype, an annotation or decorator, `@deprecated`, state, static members, wiring or private members of its own, a different generic signature, a module nothing imports, and a layer between a web controller and a repository.',
     'A layer that adds nothing has to be read, followed and changed with what it wraps.',
