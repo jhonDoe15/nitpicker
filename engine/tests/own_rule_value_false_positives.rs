@@ -110,3 +110,8 @@ fn a_key_lookup_or_an_ambiguity_check_needs_no_order() {
 fn a_self_call_that_runs_the_plain_overload_skips_no_proxy() {
     assert_reports_marked("SpringProxySelfCall", "Overloads.java", "// reported");
 }
+
+#[test]
+fn clearing_a_property_that_had_no_value_is_part_of_the_restore() {
+    assert_reports_marked("GlobalStateLeakInTest", "Restores.java", "// reported");
+}
