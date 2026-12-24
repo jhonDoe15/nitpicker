@@ -218,3 +218,24 @@ fn a_stop_inside_the_shared_visit_ends_that_family_alone() {
     assert!(out.join("own.json").is_file() && !out.join("s.json").exists());
     let _ = std::fs::remove_dir_all(out);
 }
+
+#[test]
+fn a_hand_back_names_every_problem_of_the_rule_files() {
+    let out = scratch("problems");
+    let rules = out.join("rules");
+    std::fs::create_dir_all(&rules).expect("folder");
+    std::fs::write(rules.join("first.yml"), "id: first\nlanguage: java\nmatch: [\n").expect("rule");
+    std::fs::write(rules.join("second.yml"), "id: second\nlanguage: java\nmatch: [\n").expect("rule");
+    std::fs::write(out.join("A.java"), "class A {}\n").expect("source");
+    let arguments = [text(&out.join("A.java")), "--custom-rules".into(), text(&rules), "--rules".into(), "custom/first".into(), "--out".into(), text(&out.join("report.json"))];
+    let family = json!({ "name": "own", "command": "java", "arguments": arguments });
+    std::fs::write(out.join("request.json"), json!({ "handBack": text(&out.join("h.json")), "families": [family] }).to_string()).expect("request");
+    let ran = engine(&["java-module".into(), text(&out.join("request.json"))]);
+    let hand_back: Value = serde_json::from_str(&std::fs::read_to_string(out.join("h.json")).expect("file")).expect("json");
+    let alone = engine(&[vec!["java".to_string()], arguments.to_vec()].concat());
+    let _ = std::fs::remove_dir_all(out);
+    assert!(ran.status.success(), "{}", String::from_utf8_lossy(&ran.stderr));
+    let reason = hand_back["families"][0]["reason"].as_str().expect("reason");
+    assert!(reason.contains("first.yml") && reason.contains("second.yml"), "{hand_back}");
+    assert_eq!(format!("{reason}\n"), String::from_utf8_lossy(&alone.stderr));
+}
