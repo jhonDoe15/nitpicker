@@ -10,7 +10,7 @@ const project = useTempProjects('nitpicker-faked-git-');
 function fakeGit(script: string): string {
   const folder = project({ 'a.txt': '' });
   const file = path.join(folder, 'git');
-  writeFileSync(file, `#!/bin/sh\n${script}\n`);
+  writeFileSync(file, `#!/bin/sh\n${script}\ncat > /dev/null\n`);
   chmodSync(file, 0o755);
   vi.stubEnv('PATH', `${folder}${path.delimiter}${String(process.env['PATH'])}`);
   return folder;
