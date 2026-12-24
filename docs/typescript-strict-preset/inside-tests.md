@@ -444,9 +444,13 @@ counts code of another workspace package.
   `GIT_INDEX_FILE` are set, and git then ignores the folder and writes to the real repository: a fixture's `git init`,
   `git config` and `git commit` land there. Reported for `spawn`, `exec`, `execFile` and execa calls whose subcommand
   writes, and for a subcommand held in a variable where the file makes a temporary folder. Passing: reading commands,
-  dry runs, `clone` and `git init --bare <path>` (it ignores an inherited `GIT_DIR`), a file that handles the `GIT_`
-  variables or names a function such as `scrubGitEnvironment()`, options the file does not spell out, and a Node `env`
-  that does not spread `process.env` (execa adds it unless `extendEnv: false`). Not seen: tagged templates
+  dry runs, `clone` and `git init --bare <path>` (it ignores an inherited `GIT_DIR`), options the file does not spell
+  out, and a Node `env` that does not spread `process.env` (execa adds it unless `extendEnv: false`). Each call is
+  judged by its own `env`: it passes when the object, a constant or function of the file behind it, or a later
+  `delete env.GIT_DIR` removes or sets git's variables, and when the command itself does (`env -u GIT_DIR git init`).
+  Another call of the file that passes a plain environment is still reported. The whole file passes only when it
+  cleans its own process: it removes or sets git's variables on `process.env`, stubs them with `stubEnv`, or calls a
+  function such as `scrubGitEnvironment()` as a statement. Not seen: tagged templates
   (``$`git init` ``), a command line built with `+`, and a scrub in a separate setup file (pass the cleaned `env` at
   the call, or switch the rule off for those tests).
 - `nitpicker/no-fixed-port-in-tests`: a test, hook or `describe` body does not start a server on a fixed

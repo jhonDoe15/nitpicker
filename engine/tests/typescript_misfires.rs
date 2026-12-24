@@ -112,6 +112,12 @@ fn types_and_functions_of_other_files_settle_what_a_name_holds() {
 }
 
 #[test]
+fn a_git_call_is_judged_by_its_own_environment() {
+    let files = ["calls.test.js", "process.test.js", "unrelated.test.js"];
+    assert_eq!(lint("gitenv", &files, "no-inherited-git-environment", None), expected("gitenv.expected.json"));
+}
+
+#[test]
 fn a_file_that_imports_a_broken_one_goes_back_to_the_javascript_rules() {
     let found = lint("declared/lists", &["broken.test.ts"], "no-partial-output-assertion", None);
     assert_eq!(found.iter().map(|row| row[1].as_str().expect("rule")).collect::<Vec<_>>(), ["!parse"]);
