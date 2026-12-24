@@ -90,3 +90,8 @@ fn a_rejected_input_answered_beside_a_logging_catch_needs_no_trace() {
 fn a_superclass_release_of_its_own_field_does_not_release_a_shadowing_one() {
     assert_reports_marked("TimerNotStoppedOnClose", "Timers.java", "// reported");
 }
+
+#[test]
+fn a_value_named_as_a_whole_pattern_is_not_quoted() {
+    assert_reports_marked("UnquotedRegexValue", "Patterns.java", "// reported");
+}

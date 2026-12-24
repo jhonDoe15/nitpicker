@@ -146,11 +146,11 @@ fn factories_setters_and_accessors_in_a_loop_are_not_io_calls() {
 }
 
 /// A value after a manual backslash escape (`"\\" + separator`) is escaped and is not reported; a separator from a
-/// parameter and a value after an escaped backslash pair still are, and so is a whole pattern held in a variable named
-/// `regex`, which the message sends to `Pattern.compile`.
+/// parameter and a value after an escaped backslash pair still are. A variable named as a regex or pattern holds one
+/// on purpose and is not reported.
 #[test]
 fn a_manually_escaped_value_is_not_reported() {
-    assert_eq!(lines_of("UnquotedRegexValue", "regex-values"), [13, 13, 21, 25]);
+    assert_eq!(lines_of("UnquotedRegexValue", "regex-values"), [21, 25]);
 }
 
 /// A class that only stores, compares or hands on a context or bean factory is not a service locator; a class that
