@@ -2,7 +2,7 @@
 mod reach;
 
 use super::find::Module;
-use reach::sent_by_project;
+pub use reach::sent_by_project;
 use super::value::{Env, Value, eval, key_name};
 use oxc_ast::ast::{Argument, CallExpression, Expression, ObjectExpression, ObjectPropertyKind};
 
@@ -49,7 +49,8 @@ fn held_back(env: &Env, options: &ObjectExpression, path: &str) -> bool {
         enabled.other || !enabled.tests.iter().chain(&enabled.item).all(asked_for)
     });
     let skipped = property(options, "queryFn").is_some_and(|query| {
-        matches!(query.get_inner_expression(), Expression::ConditionalExpression(choice) if eval(env, &choice.test).other)
+        let choice = query.get_inner_expression();
+        matches!(choice, Expression::ConditionalExpression(choice) if eval(env, &choice.test).other)
     });
     waits || skipped || FILLED.iter().any(|name| property(options, name).is_some())
 }
@@ -69,8 +70,9 @@ fn asked(env: &Env, options: &ObjectExpression) -> Value {
     Value { item, ..Value::default() }
 }
 
-/// The path of the item data the hook call asks with, when it asks once for each row.
-pub fn requested(module: Module, env: &Env, call: &CallExpression) -> Option<String> {
+/// The path of the item data the hook call asks with, when it asks once for each row, and whether the call itself
+/// shows that the request goes to the project's server; a wrapper takes that from its caller.
+pub fn requested(module: Module, env: &Env, call: &CallExpression) -> Option<(String, bool)> {
     let arguments: Vec<&Expression> = call.arguments.iter().filter_map(Argument::as_expression).collect();
     let objects = arguments.iter().filter_map(|each| match each.get_inner_expression() {
         Expression::ObjectExpression(object) => Some(object),
@@ -82,5 +84,5 @@ pub fn requested(module: Module, env: &Env, call: &CallExpression) -> Option<Str
     };
     let path = value.item.filter(|path| identifies(path))?;
     let held = objects.into_iter().any(|object| held_back(env, object, &path));
-    (!held && sent_by_project(module, &arguments)).then_some(path)
+    (!held).then(|| (path, sent_by_project(module, &arguments)))
 }

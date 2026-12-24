@@ -220,10 +220,10 @@ impl Search<'_, '_> {
         if depth > MAX_DEPTH || module.batches() {
             return;
         }
-        if name == "default" {
-            if let Some(found) = default_value(module) {
-                return self.found(module, found, depth);
-            }
+        if name == "default"
+            && let Some(found) = default_value(module)
+        {
+            return self.found(module, found, depth);
         }
         for statement in &module.program.body {
             match statement {

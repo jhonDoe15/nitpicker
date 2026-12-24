@@ -68,7 +68,7 @@ impl Reached {
         for name in read.callees {
             match module.import(name) {
                 Some((source, _)) if LIBRARIES.contains(&source) => {}
-                Some((source, _)) if source == "axios" => self.path = true,
+                Some(("axios", _)) => self.path = true,
                 None if SENDERS.contains(&name) => self.path = true,
                 _ => self.function(module, name, depth),
             }

@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 use std::process::Command;
 
+const ASKS: &str = "  useQuery({ queryKey: ['customer', id], queryFn: () => getCustomer(id) });";
 const LIST: &str = "import { useQuery } from '@tanstack/react-query';
 import { listOrders } from './api';
 import { OrderRow } from './row';
@@ -96,7 +97,7 @@ fn a_row_that_fetches_through_components_hooks_and_builders_is_reported_at_the_l
 
 #[test]
 fn a_direct_query_and_a_list_from_props_are_reported() {
-    let direct = customer("  useQuery({ queryKey: ['customer', id], queryFn: () => getCustomer(id) });\n  return null;");
+    let direct = customer(&format!("{ASKS}\n  return null;"));
     assert_eq!(reported("direct", &[("customer.tsx", &direct)]).len(), 1);
     let props = "import { OrderRow } from './row';
 export const OrderList = ({ orders }) => orders.map((order) => <OrderRow key={order.id} order={order} />);
@@ -106,12 +107,13 @@ export const OrderList = ({ orders }) => orders.map((order) => <OrderRow key={or
 
 #[test]
 fn rows_that_share_one_request_are_left_alone() {
-    let shared = customer("  useQuery({ queryKey: ['customers'], queryFn: () => getCustomer('all') });\n  return null;");
+    let shared = customer(&ASKS.replace("'customer', id", "'all'").replace("(id)", "('all')"));
     silent("shared-key", "customer.tsx", &shared);
     let kind = ROW.replace("order.customerId", "order.status");
     silent("few-values", "row.tsx", &kind);
     let selected = customer(
-        "  const { data } = useQuery({ queryKey: ['all'], select: (all) => all[id], queryFn: getCustomer });\n  return data;",
+        "  const { data } = useQuery({
+    queryKey: ['all'], select: (all) => all[id], queryFn: getCustomer });\n  return data;",
     );
     silent("selected", "customer.tsx", &selected);
 }
@@ -144,7 +146,8 @@ fn rows_that_wait_for_the_reader_are_left_alone() {
         "  const [open] = useState(false);\n  if (!open) return null;\n  return <li>",
     );
     silent("early-return", "row.tsx", &early);
-    let hover = ROW.replace("<li><Customer id={order.customerId} /></li>", "<Card body={<Customer id={order.customerId} />} />");
+    let element = "<Customer id={order.customerId} />";
+    let hover = ROW.replace(&format!("<li>{element}</li>"), &format!("<Card body={{{element}}} />"));
     silent("attribute", "row.tsx", &hover);
     let dialog = ROW.replace("<li>", "<Dialog>").replace("</li>", "</Dialog>");
     silent("dialog", "row.tsx", &dialog);
@@ -162,10 +165,11 @@ fn a_context_that_may_answer_instead_is_left_alone() {
 #[test]
 fn a_filled_cache_batching_and_services_of_others_are_left_alone() {
     let filled = customer(
-        "  useQuery({ queryKey: ['customer', id], queryFn: () => getCustomer(id), initialData: undefined });\n  return null;",
+        &ASKS.replace("(id) });", "(id),\n    initialData: undefined });"),
     );
     silent("initial-data", "customer.tsx", &filled);
-    let seeded = LIST.replace("  return <ul>", "  orders.forEach((o) => client.setQueryData(['customer', o.id], o));\n  return <ul>");
+    let seeding = "  orders.forEach((o) => client.setQueryData(['customer', o.id], o));\n  return <ul>";
+    let seeded = LIST.replace("  return <ul>", seeding);
     silent("seeded-cache", "list.tsx", &seeded);
     let remote = API.replace("`/api/customers/${id}`", "`https://api.example.com/customers/${id}`");
     silent("third-party", "api.ts", &remote);

@@ -1,8 +1,8 @@
 //! A component or hook read statement by statement: what its names hold, and what makes it fetch for a row.
-use super::fetch::{is_query_hook, requested};
+use super::fetch::{is_query_hook, requested, sent_by_project};
 use super::find::{Body, Callable, Module, resolve};
 use super::value::{Bound, Env, Value, bound, eval, is_hook_name, key_name};
-use oxc_ast::ast::{BindingPattern, CallExpression, Expression, Statement, VariableDeclarator};
+use oxc_ast::ast::{Argument, BindingPattern, CallExpression, Expression, Statement, VariableDeclarator};
 use std::collections::HashMap;
 
 const MAX_STACK: usize = 8;
@@ -14,6 +14,8 @@ pub struct Hit {
     pub component: String,
     pub row: String,
     pub at: u32,
+    /// Seen to send a request to the project's server.
+    pub sent: bool,
 }
 
 /// A list whose rows fetch, found in the file under check.
@@ -45,7 +47,7 @@ impl<'m, 'b, 'a> Frame<'m, 'b, 'a> {
     }
 
     pub fn found(&mut self, hit: Option<Hit>) {
-        if self.hit.is_none() {
+        if self.hit.as_ref().is_none_or(|known| !known.sent && hit.as_ref().is_some_and(|hit| hit.sent)) {
             self.hit = hit;
         }
     }
@@ -161,9 +163,9 @@ impl Walk {
             return None;
         }
         if is_query_hook(frame.module, name) {
-            if let Some(path) = requested(frame.module, &frame.env, call).filter(|_| frame.row) {
+            if let Some((path, sent)) = requested(frame.module, &frame.env, call).filter(|_| frame.row) {
                 let owner = frame.owner.to_string();
-                let hit = Hit { path, hook: name.to_string(), component: owner, row: String::new(), at: 0 };
+                let hit = Hit { path, sent, hook: name.to_string(), component: owner, row: String::new(), at: 0 };
                 frame.found(Some(hit));
             }
             return Some(true);
@@ -174,7 +176,11 @@ impl Walk {
             .map(|each| each.as_expression().map(|each| bound(&frame.env, each)))
             .map(|each| each.unwrap_or_else(|| Bound::One(Value::other())))
             .collect();
-        let (hit, data) = self.function(frame.module, name, &given, frame.row);
+        let (mut hit, data) = self.function(frame.module, name, &given, frame.row);
+        if let Some(hit) = hit.as_mut().filter(|hit| !hit.sent) {
+            let written: Vec<&Expression> = call.arguments.iter().filter_map(Argument::as_expression).collect();
+            hit.sent = sent_by_project(frame.module, &written);
+        }
         let fetches = data || hit.is_some();
         frame.found(hit.map(|hit| Hit { component: frame.owner.to_string(), hook: name.to_string(), ..hit }));
         Some(fetches)

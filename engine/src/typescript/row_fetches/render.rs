@@ -132,7 +132,7 @@ impl Walk {
         }
         let mut row = Frame::new(frame.module, frame.owner, env, true);
         self.body(&mut row, callback.body);
-        if let Some(hit) = row.hit.filter(|hit| !hit.row.is_empty()) {
+        if let Some(hit) = row.hit.filter(|hit| hit.sent && !hit.row.is_empty()) {
             self.sites.push(Site { list: name, hit });
         }
     }
@@ -167,10 +167,10 @@ impl Walk {
         let written = name.span().source_text(frame.module.text);
         if !frame.row {
             for attribute in &element.opening_element.attributes {
-                if let JSXAttributeItem::Attribute(attribute) = attribute {
-                    if let Some(JSXAttributeValue::ExpressionContainer(container)) = &attribute.value {
-                        self.container(frame, container);
-                    }
+                if let JSXAttributeItem::Attribute(attribute) = attribute
+                    && let Some(JSXAttributeValue::ExpressionContainer(container)) = &attribute.value
+                {
+                    self.container(frame, container);
                 }
             }
             return self.children(frame, &element.children);
