@@ -3206,7 +3206,9 @@ const v = m.get(k)!;`) and `key in record` or `Object.hasOwn(record, key)` for t
   pass a RegExp. It also reports a value built into the pattern of `new RegExp(...)` or `RegExp(...)`
   through a template literal, `String.raw` or `+` without escaping, when its type is a wide `string`
   (or a template literal type) and it comes from a parameter of the function: directly, through a
-  local `const`, a `for...of` variable or a callback parameter of a call on such a value. Module
+  local `const`, a `for...of` variable or a callback parameter of a call on such a value. A pattern taken
+  from an array literal by a `for...of` or a callback (`[typed, inferred].map((p) => new RegExp(p))`) is read
+  as each of its elements. Module
   constants, string literal unions, numbers, the condition of a `?:`, an escape (`RegExp.escape`, a
   function whose name contains `escape` and `reg` or `pattern` such as `escapeRegExp` or
   `_.escapeRegExp`, also passed as `names.map(escapeRegExp)`, and the inline
