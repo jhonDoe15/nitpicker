@@ -281,12 +281,31 @@ describe('the message of the lost update rule', () => {
   });
 
   it.each([
-    ['jdbc', 'set number = number - ?'],
-    ['mybatis', 'setSql("number = number - {0}", amount)'],
-    ['mongodb', 'new Update().inc("number", amount)'],
+    [
+      'jdbc',
+      [
+        'Let the database do the sum (`set number = number - ?`), or read the row with `for update` in the same',
+        'transaction.',
+      ],
+    ],
+    [
+      'mybatis',
+      [
+        'Let the database do the sum (`setSql("number = number - {0}", amount)`), or read the row with `for update` in the',
+        'same transaction, or add a `@Version` column with the `OptimisticLockerInnerInterceptor` and check that',
+        '`updateById` changed a row.',
+      ],
+    ],
+    [
+      'mongodb',
+      [
+        'Let the database do the sum (`new Update().inc("number", amount)`), or add a `@Version` field and try again when',
+        'the save fails.',
+      ],
+    ],
   ] as const)('gives the fix in the words of %s', (library, words) => {
     const message = EFFECTS_MESSAGES.LostUpdate({ ...found, library, reason: 'none' });
 
-    expect(message).toContain(`Let the database do the sum (\`${words}\`)`);
+    expect(message).toBe(`${start} ${words.join(' ')}`);
   });
 });
