@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { cycles, engine } from './test-support/cycle-report.mts';
+import { engine } from '../test-support/engine-report.mts';
+import { cycles } from './test-support/cycle-report.mts';
 
 const LIB = 'pub mod features;\npub mod shared;\n';
 const FEATURES = 'pub mod billing;\npub mod orders;\n';
