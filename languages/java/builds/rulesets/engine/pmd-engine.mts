@@ -31,7 +31,7 @@ import {
   textsOf,
 } from '../../../../../shared/values/readers.mts';
 import { covers, crashLog, isCrashed, onlyFiles, renderedRuleset, sarifOf } from './pmd-render.mts';
-import { engineRule, type EngineRule, ruleLevel } from './pmd-rule-parts.mts';
+import { MAIN_SOURCE_RULES, engineRule, type EngineRule, ruleLevel } from './pmd-rule-parts.mts';
 import {
   ENGINE_FALLBACK,
   fellBack,
@@ -73,15 +73,6 @@ export const ENGINE_LOG = 'pmd-engine-log.txt';
 const ENGINE_RULES = 'pmd-engine-rules.json';
 const ENGINE_REPORT = 'pmd-engine-report.json';
 const XPATH_RULE_KIND = '_XPath';
-/** Engine-only rules about main code; one reads every main file of a module before it reports. */
-export const MAIN_SOURCE_RULES = [
-  'ThreadLocalNeverRemoved',
-  'BypassedCollaborator',
-  'HttpClientWithoutBootBuilder',
-  'SelfBuiltClient',
-  'HandBuiltBean',
-  'SpringSecurityShadowedMatcher',
-];
 /** Reads the test sources against the classes of the run, which the engine call holds together. */
 export const PRIVATE_REFLECTION_RULE = 'ReflectionOnPrivateMemberInTest';
 

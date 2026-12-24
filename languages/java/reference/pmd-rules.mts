@@ -37,9 +37,10 @@ type Optional<Value> = Value | undefined;
 type OwnRuleset = { file: string; scope: string; spring?: Optional<boolean> };
 export type OwnPmdRule = { rule: string; scope: string; spring: boolean; message: string };
 
+const MAIN_SOURCES_ONLY = 'Main sources only.';
 const OWN_RULESETS: OwnRuleset[] = [
   { file: NITPICKER_RULESET, scope: 'Main and test sources.' },
-  { file: 'pmd-main-ruleset.xml', scope: 'Main sources only.' },
+  { file: 'pmd-main-ruleset.xml', scope: MAIN_SOURCES_ONLY },
   { file: 'pmd-test-ruleset.xml', scope: 'Test sources only.' },
   {
     file: 'spring-ruleset.xml',
@@ -55,7 +56,7 @@ const OWN_RULESETS: OwnRuleset[] = [
     file: 'reactor-ruleset.xml',
     scope: 'Main sources of a project with Reactor on the compile classpath.',
   },
-  { file: 'rules/guards-ruleset.xml', scope: 'Main sources only.' },
+  { file: 'rules/guards-ruleset.xml', scope: MAIN_SOURCES_ONLY },
   { file: 'rules/test-honesty-ruleset.xml', scope: 'Test sources only.' },
 ];
 const ENGINE_OWN_RULES: OwnPmdRule[] = [
@@ -89,14 +90,14 @@ const ENGINE_OWN_RULES: OwnPmdRule[] = [
   },
   {
     rule: 'SpringSecurityShadowedMatcher',
-    scope: 'Main sources only.',
+    scope: MAIN_SOURCES_ONLY,
     spring: true,
     message:
       'Spring Security applies the first matcher that matches a request, so for a path that an earlier rule of the same chain already matches, the later rule never applies and its access is not enforced. Put the narrower rule first. Only paths written as literals or constants of the same file are compared.',
   },
   {
     rule: 'BypassedCollaborator',
-    scope: 'Main sources only.',
+    scope: MAIN_SOURCES_ONLY,
     spring: false,
     message:
       "Use the collaborator the class is given instead of the ambient one, so that what the caller passes in, a test's fake included, applies to every call. It covers a clock, a random source, an executor, an HTTP client and a JSON mapper that arrive through a constructor, a record or field injection. It does not report clock reads in a class that compares or subtracts them, a new client or mapper that is kept or configured before use, or a collaborator that the class checks for null.",
