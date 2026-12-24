@@ -1,0 +1,633 @@
+{
+  "id": "server-action-without-auth",
+  "comparedWith": "every other engine rule that needs no types, and what the gate reports with eslint-lint, typescript-typecheck, structure",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 47,
+    "false": 0,
+    "debatable": 3,
+    "same": 0,
+    "unrelated": 17,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "eqpmgr-equipment-actions",
+      "kind": "fix",
+      "total": 3,
+      "findings": [
+        {
+          "key": "f40f9571427a",
+          "rule": "server-action-without-auth",
+          "file": "src/app/(app)/admin/find-duplicates/actions.ts",
+          "line": 29,
+          "message": "`mergeDuplicateComponents` deletes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getServerAuth`), and check that the user may change this record.",
+          "verdict": "true"
+        },
+        {
+          "key": "b559f9f61beb",
+          "rule": "server-action-without-auth",
+          "file": "src/app/(app)/equipment/[id]/actions.ts",
+          "line": 80,
+          "message": "`replaceUserComponentAction` changes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getServerAuth`), and check that the user may change this record.",
+          "verdict": "true"
+        },
+        {
+          "key": "5d44aa820d46",
+          "rule": "server-action-without-auth",
+          "file": "src/app/(app)/equipment/[id]/actions.ts",
+          "line": 411,
+          "message": "`deleteUserComponentAction` deletes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getServerAuth`), and check that the user may change this record.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "7df81530edbf",
+          "rule": "eslint-lint/@typescript-eslint/explicit-module-boundary-types",
+          "file": "src/app/(app)/equipment/[id]/actions.ts",
+          "line": 80,
+          "message": "Write the return type of an exported function: `export function total(rows: readonly Row[]): number`, `export async function load(): Promise<Report>`; a React component returns `ReactElement`. If this is intended, add {\"rule\":\"@typescript-eslint/explicit-module-boundary-types\",\"paths\":[\"src/app/(app)/equipment/\\\\[id\\\\]/actions.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "44b47d96dd72",
+          "rule": "nitpicker/cognitive-complexity",
+          "file": "src/app/(app)/equipment/[id]/actions.ts",
+          "line": 80,
+          "message": "This function has a cognitive complexity of 92; the limit is 15. Move nested branches and conditions into smaller named functions.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "8f1a4d446924",
+          "rule": "structure/function-control-nesting-limit",
+          "file": "src/app/(app)/equipment/[id]/actions.ts",
+          "line": 80,
+          "message": "replaceUserComponentAction nests control flow 3 deep (limit 2). Return early instead of nesting. If this is intended, add {\"rule\":\"function-control-nesting-limit\",\"paths\":[\"src/app/(app)/equipment/\\\\[id\\\\]/actions.ts\"],\"function\":\"replaceUserComponentAction\",\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "a0b8db2f52d6",
+          "rule": "structure/function-lines-limit",
+          "file": "src/app/(app)/equipment/[id]/actions.ts",
+          "line": 80,
+          "message": "replaceUserComponentAction has 330 lines; limit is 50. Nested functions count: move inner functions to module level, passing what they close over as one object. If this is intended, add {\"rule\":\"function-lines-limit\",\"paths\":[\"src/app/(app)/equipment/\\\\[id\\\\]/actions.ts\"],\"function\":\"replaceUserComponentAction\",\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "17a04b56197d",
+          "rule": "structure/function-statements-limit",
+          "file": "src/app/(app)/equipment/[id]/actions.ts",
+          "line": 80,
+          "message": "replaceUserComponentAction has 101 statements; limit is 15. Split by responsibility and name each part for what it checks or does. If this is intended, add {\"rule\":\"function-statements-limit\",\"paths\":[\"src/app/(app)/equipment/\\\\[id\\\\]/actions.ts\"],\"function\":\"replaceUserComponentAction\",\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "01fc6aedff50",
+          "rule": "structure/function-structure",
+          "file": "src/app/(app)/equipment/[id]/actions.ts",
+          "line": 80,
+          "message": "parameters for replaceUserComponentAction",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "12da5db66fd2",
+          "rule": "structure/function-structure",
+          "file": "src/app/(app)/equipment/[id]/actions.ts",
+          "line": 80,
+          "message": "statements for replaceUserComponentAction",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "16b3c58f5846",
+          "rule": "structure/function-structure",
+          "file": "src/app/(app)/equipment/[id]/actions.ts",
+          "line": 80,
+          "message": "maxControlNesting for replaceUserComponentAction",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "9b25c6ff8e94",
+          "rule": "structure/function-structure",
+          "file": "src/app/(app)/equipment/[id]/actions.ts",
+          "line": 80,
+          "message": "lines for replaceUserComponentAction",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "e26ca51a8577",
+          "rule": "structure/near-duplicate",
+          "file": "src/app/(app)/equipment/[id]/actions.ts",
+          "line": 80,
+          "message": "replaceUserComponentAction is a copy of updateMasterComponentAndSyncUsers (src/app/(app)/admin/add-bike-model/actions.ts:386) in lines 234-243 here and 401-410 there. Extract lines 234-243 into one function, and call it from both places. If this is intended, add {\"rule\":\"near-duplicate\",\"paths\":[\"src/app/(app)/equipment/\\\\[id\\\\]/actions.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "e3543033fd85",
+          "rule": "structure/near-duplicate",
+          "file": "src/app/(app)/equipment/[id]/actions.ts",
+          "line": 80,
+          "message": "replaceUserComponentAction is a copy of addUserComponentAction (src/app/(app)/equipment/[id]/actions.ts:448) in lines 234-243 here and 533-542 there. Extract lines 234-243 into one function, and call it from both places. If this is intended, add {\"rule\":\"near-duplicate\",\"paths\":[\"src/app/(app)/equipment/\\\\[id\\\\]/actions.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "7dd36bfd0f0a",
+          "rule": "eslint-lint/@typescript-eslint/explicit-module-boundary-types",
+          "file": "src/app/(app)/equipment/[id]/actions.ts",
+          "line": 411,
+          "message": "Write the return type of an exported function: `export function total(rows: readonly Row[]): number`, `export async function load(): Promise<Report>`; a React component returns `ReactElement`. If this is intended, add {\"rule\":\"@typescript-eslint/explicit-module-boundary-types\",\"paths\":[\"src/app/(app)/equipment/\\\\[id\\\\]/actions.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "5dd53287cfc7",
+          "rule": "structure/function-structure",
+          "file": "src/app/(app)/equipment/[id]/actions.ts",
+          "line": 411,
+          "message": "statements for deleteUserComponentAction",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "7ba0e01db96b",
+          "rule": "structure/function-structure",
+          "file": "src/app/(app)/equipment/[id]/actions.ts",
+          "line": 411,
+          "message": "parameters for deleteUserComponentAction",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "cd9259621f8b",
+          "rule": "structure/function-structure",
+          "file": "src/app/(app)/equipment/[id]/actions.ts",
+          "line": 411,
+          "message": "lines for deleteUserComponentAction",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "cde1e96f106b",
+          "rule": "structure/function-structure",
+          "file": "src/app/(app)/equipment/[id]/actions.ts",
+          "line": 411,
+          "message": "maxControlNesting for deleteUserComponentAction",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "ba0656868770",
+          "rule": "structure/unused-result",
+          "file": "src/app/(app)/equipment/[id]/actions.ts",
+          "line": 411,
+          "message": "`deleteUserComponentAction` returns a value and its only call drops it. The value has an `success` member, so a failure may be dropped unseen: handle it at the call, or stop returning it. If this is intended, add {\"rule\":\"unused-result\",\"paths\":[\"src/app/(app)/equipment/\\\\[id\\\\]/actions.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "scryme-crm",
+      "kind": "sample",
+      "total": 13,
+      "findings": [
+        {
+          "key": "ce499cb68bc8",
+          "rule": "server-action-without-auth",
+          "file": "apps/crm/app/actions/campaigns.ts",
+          "line": 138,
+          "message": "`deleteWorkflow` deletes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getServerAuth`), and check that the user may change this record.",
+          "verdict": "true"
+        },
+        {
+          "key": "2f33a7d69dc1",
+          "rule": "server-action-without-auth",
+          "file": "apps/crm/app/actions/campaigns.ts",
+          "line": 220,
+          "message": "`updateWorkflow` changes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getServerAuth`), and check that the user may change this record.",
+          "verdict": "true"
+        },
+        {
+          "key": "d90eee73ade7",
+          "rule": "server-action-without-auth",
+          "file": "apps/crm/app/actions/companies.ts",
+          "line": 274,
+          "message": "`deleteCompany` deletes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getServerAuth`), and check that the user may change this record.",
+          "verdict": "true"
+        },
+        {
+          "key": "fd0dbfeafe12",
+          "rule": "server-action-without-auth",
+          "file": "apps/crm/app/actions/companies.ts",
+          "line": 316,
+          "message": "`getCompany` changes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getServerAuth`), and check that the user may change this record.",
+          "verdict": "debatable"
+        },
+        {
+          "key": "2300e69bb148",
+          "rule": "server-action-without-auth",
+          "file": "apps/crm/app/actions/customers.ts",
+          "line": 227,
+          "message": "`updateCustomer` changes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getServerAuth`), and check that the user may change this record.",
+          "verdict": "true"
+        },
+        {
+          "key": "29457dd3c282",
+          "rule": "server-action-without-auth",
+          "file": "apps/crm/app/actions/customers.ts",
+          "line": 299,
+          "message": "`deleteCustomer` deletes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getServerAuth`), and check that the user may change this record.",
+          "verdict": "true"
+        },
+        {
+          "key": "1b59184e8d3e",
+          "rule": "server-action-without-auth",
+          "file": "apps/crm/app/actions/customers.ts",
+          "line": 386,
+          "message": "`getCustomer` changes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getServerAuth`), and check that the user may change this record.",
+          "verdict": "debatable"
+        },
+        {
+          "key": "4d4096ddeeb1",
+          "rule": "server-action-without-auth",
+          "file": "apps/crm/app/actions/deals.ts",
+          "line": 60,
+          "message": "`updateDealStage` changes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getServerAuth`), and check that the user may change this record.",
+          "verdict": "true"
+        },
+        {
+          "key": "084f875e338f",
+          "rule": "server-action-without-auth",
+          "file": "apps/crm/app/actions/follow-ups.ts",
+          "line": 59,
+          "message": "`updateFollowUp` changes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getServerAuth`), and check that the user may change this record.",
+          "verdict": "true"
+        },
+        {
+          "key": "112ad7636a1a",
+          "rule": "server-action-without-auth",
+          "file": "apps/crm/app/actions/notes.ts",
+          "line": 86,
+          "message": "`deleteNote` deletes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getServerAuth`), and check that the user may change this record.",
+          "verdict": "true"
+        },
+        {
+          "key": "3e9c4000e2de",
+          "rule": "server-action-without-auth",
+          "file": "apps/crm/app/actions/workflows.ts",
+          "line": 15,
+          "message": "`simulateWorkflow` changes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getServerAuth`), and check that the user may change this record.",
+          "verdict": "true"
+        },
+        {
+          "key": "df221b0f43a8",
+          "rule": "server-action-without-auth",
+          "file": "apps/crm/app/campaigns/actions.ts",
+          "line": 7,
+          "message": "`submitCampaignForApproval` changes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getServerAuth`), and check that the user may change this record.",
+          "verdict": "true"
+        },
+        {
+          "key": "eb41ec90883d",
+          "rule": "server-action-without-auth",
+          "file": "apps/crm/app/campaigns/actions.ts",
+          "line": 32,
+          "message": "`rejectCampaign` changes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getServerAuth`), and check that the user may change this record.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "vip-real-estate-os",
+      "kind": "sample",
+      "total": 34,
+      "findings": [
+        {
+          "key": "806e9a7e1b39",
+          "rule": "server-action-without-auth",
+          "file": "app/actions/admin/license-tracking.ts",
+          "line": 106,
+          "message": "`logCeCompletion` changes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getUser`), and check that the user may change this record.",
+          "verdict": "true"
+        },
+        {
+          "key": "bcc3c2d37521",
+          "rule": "server-action-without-auth",
+          "file": "app/actions/admin/license-tracking.ts",
+          "line": 250,
+          "message": "`deleteEducationModule` deletes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getUser`), and check that the user may change this record.",
+          "verdict": "true"
+        },
+        {
+          "key": "d82273a0c67a",
+          "rule": "server-action-without-auth",
+          "file": "app/actions/ai-isa.ts",
+          "line": 249,
+          "message": "`toggleCampaignStatus` changes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getUser`), and check that the user may change this record.",
+          "verdict": "true"
+        },
+        {
+          "key": "5384f31e54a0",
+          "rule": "server-action-without-auth",
+          "file": "app/actions/ai-isa/process-opt-out.ts",
+          "line": 17,
+          "message": "`processOptOut` changes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getUser`), and check that the user may change this record.",
+          "verdict": "debatable"
+        },
+        {
+          "key": "476c007d15fb",
+          "rule": "server-action-without-auth",
+          "file": "app/actions/campaign-sequences.ts",
+          "line": 234,
+          "message": "`updateSequenceStep` changes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getUser`), and check that the user may change this record.",
+          "verdict": "true"
+        },
+        {
+          "key": "680788e5bf24",
+          "rule": "server-action-without-auth",
+          "file": "app/actions/campaign-sequences.ts",
+          "line": 252,
+          "message": "`deleteSequenceStep` deletes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getUser`), and check that the user may change this record.",
+          "verdict": "true"
+        },
+        {
+          "key": "201a25b37d13",
+          "rule": "server-action-without-auth",
+          "file": "app/actions/campaign-sequences.ts",
+          "line": 266,
+          "message": "`reorderSequenceSteps` changes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getUser`), and check that the user may change this record.",
+          "verdict": "true"
+        },
+        {
+          "key": "24e74bc71edb",
+          "rule": "server-action-without-auth",
+          "file": "app/actions/campaign-sequences.ts",
+          "line": 284,
+          "message": "`launchCampaignSequence` changes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getUser`), and check that the user may change this record.",
+          "verdict": "true"
+        },
+        {
+          "key": "8a566856ebbf",
+          "rule": "server-action-without-auth",
+          "file": "app/actions/campaign-sequences.ts",
+          "line": 312,
+          "message": "`pauseCampaignSequence` changes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getUser`), and check that the user may change this record.",
+          "verdict": "true"
+        },
+        {
+          "key": "2ef34d527a29",
+          "rule": "server-action-without-auth",
+          "file": "app/actions/campaign-sequences.ts",
+          "line": 413,
+          "message": "`archiveCampaignSequence` changes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getUser`), and check that the user may change this record.",
+          "verdict": "true"
+        },
+        {
+          "key": "9bd76502d2d5",
+          "rule": "server-action-without-auth",
+          "file": "app/actions/campaign-sequences.ts",
+          "line": 488,
+          "message": "`batchPauseSequences` changes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getUser`), and check that the user may change this record.",
+          "verdict": "true"
+        },
+        {
+          "key": "5eab39f1eb10",
+          "rule": "server-action-without-auth",
+          "file": "app/actions/campaign-sequences.ts",
+          "line": 500,
+          "message": "`batchLaunchSequences` changes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getUser`), and check that the user may change this record.",
+          "verdict": "true"
+        },
+        {
+          "key": "7d8d24012ea0",
+          "rule": "server-action-without-auth",
+          "file": "app/actions/campaign-sequences.ts",
+          "line": 512,
+          "message": "`batchArchiveSequences` changes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getUser`), and check that the user may change this record.",
+          "verdict": "true"
+        },
+        {
+          "key": "7a7ca952c87b",
+          "rule": "server-action-without-auth",
+          "file": "app/actions/contacts/update-channel-controls.ts",
+          "line": 46,
+          "message": "`updateChannelControls` changes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getUser`), and check that the user may change this record.",
+          "verdict": "true"
+        },
+        {
+          "key": "7daa58293b98",
+          "rule": "server-action-without-auth",
+          "file": "app/actions/lead-governance/govern-lead.ts",
+          "line": 46,
+          "message": "`governLead` changes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getUser`), and check that the user may change this record.",
+          "verdict": "true"
+        },
+        {
+          "key": "c3a362931690",
+          "rule": "server-action-without-auth",
+          "file": "app/actions/link-to-video.ts",
+          "line": 170,
+          "message": "`startVideoGeneration` changes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getUser`), and check that the user may change this record.",
+          "verdict": "true"
+        },
+        {
+          "key": "17d11fe423dd",
+          "rule": "server-action-without-auth",
+          "file": "app/actions/link-to-video.ts",
+          "line": 274,
+          "message": "`deleteVideo` deletes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getUser`), and check that the user may change this record.",
+          "verdict": "true"
+        },
+        {
+          "key": "17e61c914163",
+          "rule": "server-action-without-auth",
+          "file": "app/actions/multi-persona.ts",
+          "line": 1501,
+          "message": "`submitVendorInvoice` changes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getUser`), and check that the user may change this record.",
+          "verdict": "true"
+        },
+        {
+          "key": "50ec6c53b243",
+          "rule": "server-action-without-auth",
+          "file": "app/actions/property-alerts/alert-actions.ts",
+          "line": 113,
+          "message": "`pausePropertyAlert` changes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getUser`), and check that the user may change this record.",
+          "verdict": "true"
+        },
+        {
+          "key": "c7f951d9c8ec",
+          "rule": "server-action-without-auth",
+          "file": "app/actions/property-alerts/alert-actions.ts",
+          "line": 135,
+          "message": "`deletePropertyAlert` deletes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getUser`), and check that the user may change this record.",
+          "verdict": "true"
+        },
+        {
+          "key": "ce4419e5550f",
+          "rule": "server-action-without-auth",
+          "file": "app/actions/settings/update-email-template.ts",
+          "line": 5,
+          "message": "`updateEmailTemplate` changes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getUser`), and check that the user may change this record.",
+          "verdict": "true"
+        },
+        {
+          "key": "1182c97d7e5e",
+          "rule": "server-action-without-auth",
+          "file": "app/actions/settings/update-global-settings.ts",
+          "line": 5,
+          "message": "`updateGlobalSettings` changes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getUser`), and check that the user may change this record.",
+          "verdict": "true"
+        },
+        {
+          "key": "41d078dd3911",
+          "rule": "server-action-without-auth",
+          "file": "app/actions/settings/update-integration-credentials.ts",
+          "line": 5,
+          "message": "`updateIntegrationCredentials` changes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getUser`), and check that the user may change this record.",
+          "verdict": "true"
+        },
+        {
+          "key": "11ad8933f7b0",
+          "rule": "server-action-without-auth",
+          "file": "app/actions/social-publishing.ts",
+          "line": 160,
+          "message": "`disconnectSocialAccount` changes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getUser`), and check that the user may change this record.",
+          "verdict": "true"
+        },
+        {
+          "key": "de685e6c0568",
+          "rule": "server-action-without-auth",
+          "file": "app/actions/social-publishing.ts",
+          "line": 344,
+          "message": "`deleteSocialPost` deletes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getUser`), and check that the user may change this record.",
+          "verdict": "true"
+        },
+        {
+          "key": "08ff426147e2",
+          "rule": "server-action-without-auth",
+          "file": "app/actions/tour-planner.ts",
+          "line": 469,
+          "message": "`finalizeTour` changes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getUser`), and check that the user may change this record.",
+          "verdict": "true"
+        },
+        {
+          "key": "4a9016349662",
+          "rule": "server-action-without-auth",
+          "file": "app/actions/tour-planner.ts",
+          "line": 763,
+          "message": "`rateTourStop` changes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getUser`), and check that the user may change this record.",
+          "verdict": "true"
+        },
+        {
+          "key": "7eebd6b40a8c",
+          "rule": "server-action-without-auth",
+          "file": "app/actions/tour-planner.ts",
+          "line": 802,
+          "message": "`completeTour` changes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getUser`), and check that the user may change this record.",
+          "verdict": "true"
+        },
+        {
+          "key": "2f601d6bec93",
+          "rule": "server-action-without-auth",
+          "file": "app/actions/tour-planner.ts",
+          "line": 916,
+          "message": "`updateTourStopOrder` changes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getUser`), and check that the user may change this record.",
+          "verdict": "true"
+        },
+        {
+          "key": "7e481e55f19b",
+          "rule": "server-action-without-auth",
+          "file": "lib/intelligence/multi-agent-router.ts",
+          "line": 434,
+          "message": "`clearHumanOverride` changes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getUser`), and check that the user may change this record.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "admissions-roles",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "8cc1802dba4d",
+          "rule": "server-action-without-auth",
+          "file": "src/lib/users/actions.ts",
+          "line": 45,
+          "message": "`updateUser` changes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getCurrentUser`), and check that the user may change this record.",
+          "verdict": "true"
+        },
+        {
+          "key": "ba0dcb5563e6",
+          "rule": "server-action-without-auth",
+          "file": "src/lib/users/actions.ts",
+          "line": 68,
+          "message": "`updateVaadPermissions` changes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getCurrentUser`), and check that the user may change this record.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "social-app-notifications",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "9b50636295e8",
+          "rule": "server-action-without-auth",
+          "file": "src/actions/notification.action.ts",
+          "line": 51,
+          "message": "`markNotificationsAsRead` changes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getDbUserId`), and check that the user may change this record.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "airbnb-clone-reservations",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "6dcc0792a666",
+          "rule": "server-action-without-auth",
+          "file": "services/reservation.ts",
+          "line": 73,
+          "message": "`createReservation` changes the record whose id it is given and never asks who is signed in. Every action that the browser can call is a public endpoint, even when only a protected page calls it, so anyone can send it any id. Check first, as most actions here do (`getCurrentUser`), and check that the user may change this record.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

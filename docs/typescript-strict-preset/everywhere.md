@@ -658,6 +658,9 @@ values] of part)` or `part.forEach((values, key) => ...)`) of a loop over severa
   input order and the engine decides the result. It also reports a branch that tests a missing value on both sides
   (`a.v == null || b.v == null`, `!a.v || !b.v`, or `a.v != null && b.v != null` with the other arm) and returns one
   value that does not depend on `a` or `b` (`direction`, `-1`), which treats a missing `a` and a missing `b` the same.
+  The first condition of the comparator is also checked in both orders: one that reads the same with `a` and `b`
+  swapped and returns a non-zero number (`a.v !== b.v && a.w !== b.w ? 1 : a.v - b.v`), and one that tests one side
+  missing and returns the sign the difference after it gives for the other order (`!a.v && b.v ? 1 : a.v - b.v`).
   Allowed forms: `a - b`, `a.localeCompare(b)`, a comparator with a `return 0` or a result of another comparison, and
   null handling that checks `a` and `b` separately (`a.v == null ? 1 : b.v == null ? -1 : a.v - b.v`). The rule reads
   no types. A sort over items that are unique by construction (`[...new Set(ids)]`, `Object.keys(table)`, `Map.keys()`,
@@ -857,7 +860,8 @@ Date.now()`). Not reported when anything else varies: a `randomUUID()`, `Math.ra
   so text or a message split across two chunks breaks. Inside a `'data'` listener (`on`, `once`, `addListener`,
   `prependListener`) or a `for await` loop over a stream, where the chunk is typed `Buffer`, `Uint8Array` or `ArrayBuffer`
   (or untyped on a stream-like receiver such as `child.stdout`, a socket or a request, in a file that never mentions
-  `encoding` or `setEncoding`), it reports `text += chunk` (also `chunk.toString()`, `String(chunk)` and
+  `encoding` or `setEncoding`), it reports `text += chunk` or `text = text + chunk` (also `chunk.toString()`,
+  `String(chunk)` and
   `chunk.toString('utf8')`) into a variable declared outside the callback, `decoder.decode(chunk)` on a `TextDecoder`
   without `{ stream: true }`, and `includes`, `indexOf`, `startsWith`, `endsWith`, `match`, `search` or a regex `test` on
   the chunk or on a local variable holding its text. A stream with `setEncoding(...)` on the same receiver, string
@@ -1236,10 +1240,12 @@ find(...) }`, judged by the classes and object literals that implement it outsid
   `mget`/`mset`/`hmget` or a `pipeline()`. A request is reported in a sequential loop only: in
   `Promise.all` it is `nitpicker/unbounded-fan-out`'s, so no call is reported twice; use the API's
   batch endpoint, or bounded concurrency (`p-limit`, `p-map` with `{ concurrency }`, or
-  `Promise.all` over fixed-size chunks). A call that takes a whole chunk of the items is the batch
-  form and is not reported: its argument uses the element of a loop over chunks (an iterable named
-  like `chunk(rows, 500)`, `_.chunk`, `chunks` or `batches`, a typed array of arrays, or a `const`
-  holding `rows.slice(...)` in the loop body) or slices the items in the argument itself
+  `Promise.all` over fixed-size chunks). A call in a branch that always leaves the loop
+  (`if (order.id === id) { return db.load(id); }`) runs at most once and is not reported. A call
+  that takes a whole chunk of the items is the batch form and is not reported: its argument uses
+  the element of a loop over chunks (an iterable named like `chunk(rows, 500)`, `_.chunk`, `chunks`
+  or `batches`, a typed array of arrays, or a `const` holding `rows.slice(...)` in the loop body)
+  or slices the items in the argument itself
   (`repo.findByIds(ids.slice(i, i + 100))`). Broker publishes and job enqueues (`kafkajs`,
   `amqplib`, SQS `SendMessage`, SNS `Publish`, `@google-cloud/pubsub`, `nats`, BullMQ `queue.add`)
   are not reported: one publish per item is the protocol. Paging, cursor and polling loops are not
@@ -1301,7 +1307,8 @@ find(...) }`, judged by the classes and object literals that implement it outsid
   loop (`await toDto(order)`) or passed by reference to an iteration method (`rows.map(toDto)`),
   and awaits the lazy relation of that parameter in its body is reported at the call, with the
   message naming the helper and the access it awaits. Prisma has no lazy loading, and Sequelize
-  association getters are explicit calls that `nitpicker/no-io-in-loop` reports.
+  association getters are explicit calls that `nitpicker/no-io-in-loop` reports. An access in a
+  branch that always leaves the loop runs at most once and is not reported.
 - Cache writes inside a transaction (`nitpicker/no-cache-write-in-transaction`): a rollback undoes the
   database change but not a cache write made inside the transaction, so other requests and nodes
   keep reading a value or an eviction that never happened until it expires. Transactions are the

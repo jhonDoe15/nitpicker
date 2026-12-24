@@ -6,6 +6,7 @@ import {
   javaHomeOf,
 } from '../../languages/java/builds/errorprone/errorprone-engine.mts';
 import { HAND_BACKS_SWITCH } from '../../languages/java/builds/errorprone/skip/hand-back-plan.mts';
+import { programSources } from '../../languages/java/maven/programs/helper-programs.mts';
 import { runEngineSync } from '../../shared/engine/engine-run.mts';
 import { TOOL_RUN_CEILING_MS } from '../../shared/processes/deadlines.mts';
 import {
@@ -96,7 +97,7 @@ function setSteps(
           `-Dnitpicker.errorprone.toolPath=${tools}`,
           '-cp',
           classes,
-          'ErrorProneReport',
+          'nitpicker.errorprone.ErrorProneReport',
           report,
           checks,
           ...files,
@@ -114,9 +115,9 @@ function main(argv: readonly string[], environment: Environment): void {
   const javaHome = javaHomeOf(options.java);
   const classes = path.join(options.work, 'report-classes');
   mkdirSync(classes, { recursive: true });
-  const report = path.join(GRADLE_ERRORPRONE, 'ErrorProneReport.java');
+  const sources = programSources(path.join(GRADLE_ERRORPRONE, 'report'), { recursive: true });
   succeeded(
-    runEngineSync(['-d', classes, report], {
+    runEngineSync(['-d', classes, ...sources], {
       binary: path.join(javaHome, 'bin', 'javac'),
       timeoutMs: TOOL_RUN_CEILING_MS,
     }),

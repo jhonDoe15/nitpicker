@@ -3,17 +3,31 @@ import path from 'node:path';
 import { realPath } from '../../../../../shared/paths/contained-path.mts';
 import { allowedForm, messageFields } from '../../../../../shared/policy.mts';
 import { exceptionHint } from '../../../../../shared/rules/exceptions.mts';
+import { lastOf } from '../../../../../shared/lists/lists.mts';
 import { fieldOf, listOf, parseJson, textOf } from '../../../../../shared/values/readers.mts';
 import type { JavaFinding } from '../../../adapters/typed/java-values.mts';
+import { TEST_ONLY_TOOL, UNUSED_METHOD_RULE } from '../../../catalog/rules/review-rule-names.mts';
+import { unnamedMethods } from '../../../adapters/review-rules/unused-method/named-methods.mts';
 import { STATED_RULE_IDS } from '../../../../../shared/project-rules/families/stated-rules.mts';
 
+const UNUSED_METHOD = `${TEST_ONLY_TOOL}/${UNUSED_METHOD_RULE}`;
 const MESSAGES: ReadonlyMap<string, string> = new Map([
   [
     `structure/${STATED_RULE_IDS.unreadSetting}`,
     'The setting {key} is bound to {symbol}, and nothing in the build reads it, so changing it does nothing. ' +
       allowedForm('Use it where it was meant to apply, or delete it.'),
   ],
+  [
+    UNUSED_METHOD,
+    'Method {symbol} is not used: {callers}. ' +
+      allowedForm('Delete it, with any test of it.') +
+      ' Code outside this build is not seen.',
+  ],
 ]);
+
+const ONLY_TESTS = 'only tests call it';
+const NESTED = /[.$]/u;
+const PARAMETERS = /\(.*$/u;
 
 type Place = { readonly projectRoot: string; readonly report: string };
 
@@ -22,6 +36,28 @@ function valuesOf(row: unknown): Record<string, string> | undefined {
   return typeof values === 'object' && values !== null
     ? Object.fromEntries(Object.entries(values).map(([name, value]) => [name, textOf(value)]))
     : undefined;
+}
+
+function fileOf(row: unknown, projectRoot: string): string {
+  const source = realPath(textOf(fieldOf(row, 'source')));
+  return path.relative(realPath(projectRoot), source).replaceAll('\\', '/');
+}
+
+function withoutNamedMethods(rows: readonly unknown[], projectRoot: string): unknown[] {
+  const { true: methods = [], false: others = [] } = Object.groupBy(rows, (row) =>
+    String(textOf(fieldOf(row, 'rule')) === UNUSED_METHOD),
+  );
+  const unused = methods.map((row) => {
+    const [owner = '', method = ''] = textOf(fieldOf(row, 'symbol')).split('#');
+    return {
+      row,
+      owner: lastOf(owner.split(NESTED), owner),
+      method: method.replace(PARAMETERS, ''),
+      file: fileOf(row, projectRoot),
+      isTested: valuesOf(row)?.['callers'] === ONLY_TESTS,
+    };
+  });
+  return [...others, ...unnamedMethods(projectRoot, unused).map(({ row }) => row)];
 }
 
 function findingOf(row: unknown, projectRoot: string): JavaFinding[] {
@@ -33,8 +69,7 @@ function findingOf(row: unknown, projectRoot: string): JavaFinding[] {
   }
   const [tool = '', rule = ''] = id.split('/');
   const symbol = textOf(fieldOf(row, 'symbol'));
-  const source = realPath(textOf(fieldOf(row, 'source')));
-  const file = path.relative(realPath(projectRoot), source).replaceAll('\\', '/');
+  const file = fileOf(row, projectRoot);
   return [
     {
       tool,
@@ -53,7 +88,6 @@ export function buildIndexFindings({ projectRoot, report }: Place): JavaFinding[
   if (!existsSync(report)) {
     return [];
   }
-  return listOf(fieldOf(parseJson(readFileSync(report, 'utf8')), 'findings')).flatMap((row) =>
-    findingOf(row, projectRoot),
-  );
+  const rows = listOf(fieldOf(parseJson(readFileSync(report, 'utf8')), 'findings'));
+  return withoutNamedMethods(rows, projectRoot).flatMap((row) => findingOf(row, projectRoot));
 }

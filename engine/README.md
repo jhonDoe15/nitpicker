@@ -249,8 +249,11 @@ module also has still counts as the needed module's own. What each module found 
 for the session, for the modules that come later. A needed module whose request failed is analysed in the consumer's
 view, like a dependency no module compiled. So is one that never arrived, once the session is told to finish (or goes
 idle); modules that need each other are then answered too, after one of them stops waiting. Decoded classes are kept
-between requests and dropped, like class path entries, under memory pressure; when a file of an entry changes, the
-session reads every entry again. The answer file of a request is `<id>.answer.json` as above, so ids are unique
+between requests and dropped, like class path entries, under memory pressure. When a jar or a class folder on a class
+path changed, the session reads every entry again. A jar is checked at each request. A class folder is walked once
+(`effects/build/stamps.rs`), and again when a request names it as its `main` or when the folder's own size or time
+changed, so a folder that is no module's `main` and is rebuilt in place during the session is not noticed. The answer
+file of a request is `<id>.answer.json` as above, so ids are unique
 across both kinds of request in an inbox. Gradle sends a module's
 request as its `nitpickerEffects` task runs and names the modules of the build whose main classes or jars it compiles
 against; Maven sends all of them after its compile. Both take a missing or unreadable report as the sign to run the
@@ -295,7 +298,9 @@ The report's `findings` are the rows of rules that ask the whole build, each wit
 line, the symbol, and the values its message names. They are empty when any module is unknown. `structure/unread-setting`
 (`unread_settings/`, #5052) is the first: `shapes/` follows `@ConfigurationProperties` types to their fields and keys,
 `escapes/` finds the types whose objects are handed on whole, with the frames of the effects analysis over every class
-that handles one, and `names.rs` the keys that code or resources spell out. To add a rule, append its rows in
+that handles one, and `names.rs` the keys that code or resources spell out. `coupling/unused-method` (`unused_methods/`,
+#5004) lists the methods without a use: `framework.rs` holds what may call a method without naming it and `place.rs`
+finds its line; Node then drops the ones that other project files name. To add a rule, append its rows in
 `report.rs` and its message in `languages/java/builds/build-index/rows/`.
 
 One request per module, `<id>.index-module.json`:
@@ -1680,7 +1685,7 @@ own position back afterwards: a finding on such a member is inside generated cod
 with a written field, and NullAway's findings on it stay at the member's own position (#2819). The member's start
 stays where it was and counts as generated (Error Prone reports a copied doc comment there), and trees inside a
 member marked `@SuppressWarnings("all")` do not count. Both runners share this code
-(`ErrorProneReport.recordGenerated`); a finding on a written Lombok annotation at a generated member's start (none in
+(`GeneratedCode.record`); a finding on a written Lombok annotation at a generated member's start (none in
 the corpus) still counts as generated. The kinds; the
 first three are in `tests/fixtures/errorprone-lombok` (`tests/errorprone_lombok.rs`), the others were seen only in
 the corpus below:

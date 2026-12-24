@@ -196,7 +196,10 @@ export const rule: TSESLint.RuleModule<'page' | typeof AGGREGATE, readonly []> =
             form: context.sourceCode.getText(page).slice(0, FORM_LENGTH),
           });
         }
-        if (node.callee.type === AST_NODE_TYPES.MemberExpression && isOutermostStep(node)) {
+        if (
+          unwrapped(node.callee).type === AST_NODE_TYPES.MemberExpression &&
+          isOutermostStep(node)
+        ) {
           checkChain(tracker, node);
         }
       },
