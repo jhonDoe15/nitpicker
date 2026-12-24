@@ -218,7 +218,7 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'Derive one from the other: `type Role = (typeof ROLES)[number]`, or build the Java list from `values()`.',
   ],
   'repeated-condition': [
-    'One condition on a type of the project, such as `loan.isClosed() || loan.isOverpaid()`, written in several Java files.',
+    'One condition on a type of the project, such as `loan.isClosed() || loan.isOverpaid()`, written in several Java or Rust files.',
     'It is a decision about the type; when the decision changes, a copy is missed.',
     'Give the type one method that answers it and call that.',
   ],

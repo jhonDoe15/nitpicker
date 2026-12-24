@@ -92,4 +92,26 @@ describe('rustDepthFindings', () => {
     expect(rustDepthFindings({ depth: [ROW] }, [SERVICE], { exceptions })).toEqual([]);
     expect(rustDepthFindings({}, [SERVICE], {})).toEqual([]);
   });
+
+  it('reports a condition written in two files, unless the project lists it as an exception', () => {
+    const row = {
+      file: SERVICE.path,
+      rule: 'repeated-condition',
+      line: 7,
+      column: 5,
+      message: '`a.on() || a.off()` decides the same thing.',
+      data: { subject: 'shop::Cache a.on() || a.off()' },
+    };
+    const [finding, ...rest] = rustDepthFindings({ repeats: [row] }, [SERVICE], {});
+    expect(rest).toEqual([]);
+    expect(finding).toMatchObject({
+      tool: 'structure',
+      rule: 'repeated-condition',
+      path: SERVICE.path,
+      classification: 'descriptive',
+      location: { line: 7 },
+    });
+    const exceptions = [{ rule: row.rule, paths: [SERVICE.path], reason: 'two owners' }];
+    expect(rustDepthFindings({ repeats: [row] }, [SERVICE], { exceptions })).toEqual([]);
+  });
 });

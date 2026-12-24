@@ -1206,7 +1206,8 @@ analyzer's web-tree-sitter converters one for one, and TypeScript builds its tre
 with clippy. A walk of folders leaves out `target`, `node_modules` and hidden folders.
 
 - `rust <folders> | --files <list>`: the findings report of the custom Rust rules (above; `--depth` adds the code
-  model's row of each module, `--imports` one row per import from a listed file to a listed file), each function's metrics
+  model's row of each module, the design facts and the repeated conditions, `--imports` one row per import from a
+  listed file to a listed file), each function's metrics
   (`functions`) and, with `--duplicates <tokens>`, the token-window duplicates of the Java run: imports, attributes
   and comments are left out, and names count by their text, so renamed copies are the near-duplicate rules' job.
   A file the grammar cannot read is handed back as `unparsed`.

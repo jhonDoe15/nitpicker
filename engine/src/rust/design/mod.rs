@@ -9,19 +9,17 @@ mod patterns;
 mod tests;
 
 use crate::engine::source::{SourceFile, ancestor, named_children, parent, walk};
-use crate::engine::{self, Language};
 use crate::rust::context::Listed;
 use crate::rust::crates::Model;
 use crate::rust::structure::inner_test;
 use crate::rust::test_modules::TestModules;
-use crate::rust::{Rust, attributes, is_test};
-use rayon::prelude::*;
+use crate::rust::typed::{self, Opened, Project};
+use crate::rust::{attributes, is_test, repeats};
 use serde::Serialize;
+use serde_json::Value;
 use std::collections::HashMap;
-use std::path::Path;
 use tree_sitter::Node;
 
-const PASS: &str = "design";
 const PANICS: &[&str] = &["panic", "unreachable", "unimplemented", "todo"];
 
 #[derive(Serialize)]
@@ -59,33 +57,30 @@ pub struct Design {
     callables: Vec<Callable>,
 }
 
-pub fn facts(files: &[Listed]) -> Design {
-    let paths: Vec<_> = files.iter().map(|listed| listed.path.clone()).collect();
-    let tests = TestModules::of(&paths);
-    let read: Vec<Design> = files.par_iter().filter(|listed| !tests.holds(Path::new(&listed.path))).filter_map(read).collect();
-    let mut design = Design::default();
-    for found in read {
+pub fn facts(files: &[Listed], tests: &TestModules) -> (Design, Vec<Value>) {
+    let first = typed::each(files, tests, |opened| {
+        let declared = opened.written.then(|| typed::declared::of(opened));
+        (decided(opened), declared)
+    });
+    let (mut design, mut declared) = (Design::default(), Vec::new());
+    for (found, of_file) in first {
         design.types.extend(found.types);
         design.callables.extend(found.callables);
+        declared.extend(of_file);
     }
     keep_known(&mut design);
-    design
+    let project = Project::of(declared);
+    let second = typed::each(files, tests, |opened| {
+        opened.written.then(|| repeats::sites(opened, &project))
+    });
+    (design, repeats::rows(second.into_iter().flatten().flatten().collect(), &project))
 }
 
-fn read(listed: &Listed) -> Option<Design> {
-    let file = engine::runner::parse(&listed.path, &Rust)?;
-    if !engine::guard::within_limit(&file.tree) || Rust.broken(&file) {
-        return None;
-    }
-    engine::guard::file(PASS, &listed.shown, || {
-        let mut reader = Reader { file: &file, shown: &listed.shown, model: Model::of(&file), found: Design::default() };
-        let root = file.tree.root_node();
-        if !inner_test(&file, root) {
-            reader.items(root, "");
-        }
-        reader.found
-    })
-    .ok()
+fn decided(opened: &Opened) -> Design {
+    let Opened { file, shown, model, .. } = opened;
+    let mut reader = Reader { file, shown, model, found: Design::default() };
+    reader.items(file.tree.root_node());
+    reader.found
 }
 
 /// Drops the decisions over what is not an enum of the run, and over names that are not its variants.
@@ -104,38 +99,31 @@ fn keep_known(design: &mut Design) {
     design.callables.retain(|callable| !callable.decisions.is_empty());
 }
 
-struct Reader<'f> {
+struct Reader<'r, 'f> {
     file: &'f SourceFile,
-    shown: &'f str,
-    model: Model<'f>,
+    shown: &'r str,
+    model: &'r Model<'f>,
     found: Design,
 }
 
-impl<'f> Reader<'f> {
-    fn items(&mut self, holder: Node<'f>, owner: &str) {
+impl<'f> Reader<'_, 'f> {
+    fn items(&mut self, holder: Node<'f>) {
         for item in named_children(holder) {
             if is_test(&attributes(self.file, item)) {
                 continue;
             }
-            let name = item.child_by_field_name("name").map_or("", |name| self.file.text_of(name));
             let body = item.child_by_field_name("body");
             match item.kind() {
                 "enum_item" => self.enumeration(item),
-                "function_item" => self.function(item, owner),
+                "function_item" => self.function(item),
                 "mod_item" => {
                     if let Some(body) = body.filter(|body| !inner_test(self.file, *body)) {
-                        self.items(body, "");
+                        self.items(body);
                     }
                 }
-                "trait_item" => {
+                "trait_item" | "impl_item" => {
                     if let Some(body) = body {
-                        self.items(body, name);
-                    }
-                }
-                "impl_item" => {
-                    if let (Some(body), Some(kind)) = (body, item.child_by_field_name("type")) {
-                        let written = self.file.text_of(kind);
-                        self.items(body, written.split('<').next().unwrap_or(written));
+                        self.items(body);
                     }
                 }
                 _ => {}
@@ -164,8 +152,8 @@ impl<'f> Reader<'f> {
         });
     }
 
-    fn function(&mut self, item: Node<'f>, owner: &str) {
-        let (Some(name), Some(body)) = (item.child_by_field_name("name"), item.child_by_field_name("body")) else { return };
+    fn function(&mut self, item: Node<'f>) {
+        let Some(body) = item.child_by_field_name("body") else { return };
         let mut decisions = Vec::new();
         walk(body, |node| match node.kind() {
             "match_expression" if !self.test_only(node) => self.matched(node, &mut decisions),
@@ -175,17 +163,9 @@ impl<'f> Reader<'f> {
         if decisions.is_empty() {
             return;
         }
-        let name = self.file.text_of(name);
-        let line = item.start_position().row + 1;
-        self.found.callables.push(Callable {
-            id: format!("{}#{line}:{}", self.shown, item.start_byte()),
-            file: self.shown.to_string(),
-            name: if owner.is_empty() { name.to_string() } else { format!("{owner}::{name}") },
-            line,
-            kind: "function",
-            exported: false,
-            decisions,
-        });
+        if let Some(callable) = callable(self.file, self.shown, item) {
+            self.found.callables.push(Callable { decisions, ..callable });
+        }
     }
 
     fn matched(&self, node: Node<'f>, decisions: &mut Vec<Decision>) {
@@ -265,6 +245,27 @@ impl<'f> Reader<'f> {
         variants.dedup();
         Some((subject?, variants)).filter(|(_, variants)| variants.len() > 1)
     }
+}
+
+fn callable(file: &SourceFile, shown: &str, item: Node) -> Option<Callable> {
+    let name = file.text_of(item.child_by_field_name("name")?);
+    let line = file.line(item);
+    let holder = parent(item).and_then(parent);
+    let kind = holder.and_then(|holder| match holder.kind() {
+        "impl_item" => holder.child_by_field_name("type"),
+        "trait_item" => holder.child_by_field_name("name"),
+        _ => None,
+    });
+    let owner = kind.and_then(|kind| file.text_of(kind).split('<').next());
+    Some(Callable {
+        id: format!("{shown}#{line}:{}", item.start_byte()),
+        file: shown.to_string(),
+        name: owner.map_or(name.to_string(), |owner| format!("{owner}::{name}")),
+        line,
+        kind: "function",
+        exported: false,
+        decisions: Vec::new(),
+    })
 }
 
 fn record(node: Node, groups: Vec<(String, Vec<String>)>, decisions: &mut Vec<Decision>) {

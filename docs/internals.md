@@ -415,6 +415,28 @@ to call it (with `!` when it answers the opposite), or to make it reachable when
 and types, types declared twice and tests are not reported. The run passes `--lombok`, so accessors that Lombok
 annotations in the sources add resolve.
 
+Rust has `repeated-condition` too: `rust --depth` writes the findings as `repeats` (`engine/src/rust/repeats/`), with
+the grouping, the messages and the homes of the Java rule (`engine/src/repeated/`). The differences:
+
+- An operand is a path of fields and calls without arguments that starts at a variable or `self`, or such a path
+  compared (`==`, `!=`) with a literal or with a constant or variant the crate model resolves. Every operand of `&&` is
+  a `bool` in Rust, so its type is not asked for.
+- The type asked about is the last part of the path that all operands share and whose type is a struct or enum
+  declared once in the listed sources. `engine/src/rust/typed/` reads types without a build: from parameters, fields,
+  `let` with a type or a value it can follow, `Some(..)` and `Ok(..)` patterns, struct literals and the return types of
+  functions and methods, through `&`, `Box`, `Arc` and `Rc`, and through `Option` and `Result` where the code opens
+  them. A closure or `for` variable without a type is unknown, and a condition on it is left alone.
+- A name declared inside a function (an item of a block, a type or `const` parameter) is unknown, and so are a constant
+  with two declarations and a value read with `*` through a type that implements `Deref`.
+- A condition is left alone when an operand calls a method that takes `&mut self` or consumes its value, one a trait of
+  the sources declares with `&mut self` when the type has none of that name, one the type declares twice (`impl W<u8>`
+  beside `impl W<u16>`), or, on a type outside the sources, an advancing one such as `next()` or `pop()`; when it stands
+  beside a `let` in an `if let` chain; and in `examples` folders. Conditions inside macro calls are not read.
+- A method of the type is offered for a call when it takes `&self`, or `self` on a `Copy` type, has no type parameters,
+  is not `async` or `unsafe`, stands behind no `cfg` and not in an `impl` for one type argument, and its visibility
+  reaches the caller: `pub`, `pub(crate)`, `pub(super)`, or private in the same module and the modules inside it. For a
+  method of a trait impl the visibility of the trait counts. Any other one is named as not callable from there.
+
 A converter is a method with one parameter of a listed, non-generic type whose body only returns another one, which
 is also its declared return type: a constructor, a builder chain from the type's own `builder()` or `newBuilder()`
 without arguments to `build()`, or `new` without arguments followed by `set…` calls on it. Every value it writes is a

@@ -1,0 +1,11 @@
+--- a/src/popups/taglist.rs
++++ b/src/popups/taglist.rs
+@@ -319,7 +319,7 @@
+ 				let credential =
+ 					extract_username_password(&self.repo.borrow())?;
+ 
+-				if credential.is_complete() {
++				if credential.username.is_some() && credential.password.is_some() {
+ 					Some(credential)
+ 				} else {
+ 					None
