@@ -163,6 +163,12 @@ fn an_http_wait_is_limited_on_the_request_or_on_the_answer() {
     assert_eq!(locations_of("HttpWithoutTimeout", "http-limits"), [clients, requests].concat());
 }
 
+/// A remote call counts when another class makes it or starts it, but not behind a semaphore or an interface.
+#[test]
+fn a_task_per_element_is_found_through_other_classes() {
+    assert_eq!(lines_of("UnboundedFanOut", "fan-out"), [36, 43, 53, 57, 63, 68, 75]);
+}
+
 /// `timeout` in the chain limits the wait of `block`, unless a later step starts more remote work.
 #[test]
 fn a_blocking_wait_is_limited_by_a_timeout_in_the_chain() {
