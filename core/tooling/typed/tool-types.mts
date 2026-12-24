@@ -10,6 +10,7 @@ export type Manifest = {
   readonly name?: unknown;
   readonly version?: unknown;
   readonly dependencies?: Dependencies | undefined;
+  readonly devDependencies?: Dependencies | undefined;
   readonly peerDependencies?: Dependencies | undefined;
 };
 

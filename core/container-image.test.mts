@@ -24,6 +24,7 @@ const expectedCopyInstructions = [
   'COPY package.json package-lock.json .npmrc LICENSE README.md /opt/nitpicker/',
   'COPY scripts/reference/ /opt/nitpicker/scripts/reference/',
   'COPY scripts/typescript/emit.mjs /opt/nitpicker/scripts/typescript/emit.mjs',
+  'COPY scripts/typescript/ship-compilers.mjs /opt/nitpicker/scripts/typescript/ship-compilers.mjs',
   'COPY shared/ /opt/nitpicker/shared/',
   'COPY spec/ /opt/nitpicker/spec/',
 ];
@@ -144,7 +145,11 @@ describe('container image Dockerfile', () => {
     expect(
       [...new Set(instruction('COPY'))].filter((line) => !line.includes('--from')).sort(),
     ).toEqual(expectedCopyInstructions);
-    expect(instruction('RUN').some((line) => line.includes('npm ci --omit=dev'))).toBe(true);
+    const install = instruction('RUN').find((line) => line.includes('npm ci')) ?? '';
+    const emitted = install.indexOf('node scripts/typescript/emit.mjs');
+    const pruned = install.indexOf('npm prune --omit=dev');
+    expect(install.indexOf('node scripts/typescript/ship-compilers.mjs')).toBeLessThan(pruned);
+    expect(emitted).toBeLessThan(pruned);
     expect(
       instruction('RUN').some((line) => line.includes('core/cli.mjs /usr/local/bin/nitpicker')),
     ).toBe(true);

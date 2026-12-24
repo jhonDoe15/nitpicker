@@ -7,6 +7,7 @@
 //! (see `flow`). Methods, constructors, lambdas and static initializers each count as a method.
 mod closing;
 mod flow;
+mod helpers;
 mod policy;
 
 use super::super::{Context, names, place};

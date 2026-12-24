@@ -216,6 +216,79 @@ describe('Go units for the shared engine', () => {
     expect([...marked].toSorted((left, right) => left.localeCompare(right))).toEqual(['c', 'n']);
   });
 
+  it('binds what a select case receives, whether it declares or assigns', () => {
+    const unit = unitNamed(
+      inPackage(
+        [
+          'func wait(ch chan int, v int) {',
+          'select {',
+          'case v = <-ch:',
+          'case w := <-ch:',
+          'case ch <- 1:',
+          '}',
+          '}',
+        ].join('\n'),
+      ),
+      'wait(chan int,int)',
+    );
+
+    expect(statements(unit)).toEqual([
+      'statement:select(none ' +
+        'statement:case(call(name:<-recv name:ch) block(evaluate(assign:=(name:v expression:received)))) ' +
+        'statement:case(call(name:<-recv name:ch) block(declare(none name:w none))) ' +
+        'statement:case(call(name:<-send name:ch literal:1) block))',
+    ]);
+  });
+
+  it('keeps a switch that breaks or falls through apart from a chain of cases', () => {
+    const unit = unitNamed(
+      inPackage(
+        [
+          'func pick(n int) {',
+          'switch {',
+          'case n > 0:',
+          'break',
+          '}',
+          'switch n {',
+          'case 1:',
+          'fallthrough',
+          'case 2:',
+          '}',
+          '}',
+        ].join('\n'),
+      ),
+      'pick(int)',
+    );
+
+    expect(statements(unit)).toEqual([
+      'statement:switch(literal:true statement:rule(statement:label(binary:>(name:n literal:0)) block(break)))',
+      'statement:switch(name:n statement:case(statement:label(literal:1) block(statement:fallthrough)) ' +
+        'statement:case(statement:label(literal:2) block))',
+    ]);
+  });
+
+  it('declares the alias of a type switch from its subject, with a default arm', () => {
+    const unit = unitNamed(
+      inPackage(
+        [
+          'func kind(a any) {',
+          'switch x := a.(type) {',
+          'case int, string:',
+          'use(x)',
+          'default:',
+          '}',
+          '}',
+        ].join('\n'),
+      ),
+      'kind(any)',
+    );
+
+    expect(statements(unit)).toEqual([
+      'block(declare(none name:x name:a) statement:type-switch(name:a ' +
+        'statement:case(type:int type:string block(evaluate(call(name:use name:x)))) statement:else(block)))',
+    ]);
+  });
+
   it('skips a function with a goto or a syntax error', () => {
     const text = inPackage(
       'func jump(n int) {',

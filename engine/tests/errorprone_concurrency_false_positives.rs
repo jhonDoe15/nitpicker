@@ -2,6 +2,9 @@
 //! FutureReturnValueIgnored (#4063). Each fixture pairs the shapes no longer reported with the nearest real defect,
 //! which still is. These depart from Error Prone on purpose (see the known differences in
 //! docs/java-preset/error-prone-and-nullaway.md).
+#[path = "support/errorprone_lines.rs"]
+mod errorprone_lines;
+
 use std::path::Path;
 use std::process::Command;
 
@@ -72,4 +75,57 @@ fn future_return_value_ignored_skips_tasks_and_callbacks_that_handle_the_failure
     let found = findings("FutureReturnValueIgnored", "DroppedFutures.java");
     let lines: Vec<u64> = found.iter().map(|(line, _)| *line).collect();
     assert_eq!(lines, vec![31, 51, 61, 71, 82, 103, 107, 124]);
+}
+
+const PLAY_JOB: &str = "package play.jobs;
+
+public class Job<V> {
+  public void doJob() {}
+  public java.util.concurrent.Future<V> now() { return null; }
+  public java.util.concurrent.Future<V> in(int seconds) { return null; }
+  public V call() { return null; }
+  public void onException(Throwable e) {}
+}
+";
+
+const LAUNCHES: &str = "package e;
+
+import java.util.concurrent.Future;
+
+class ReportJob extends play.jobs.Job<String> {}
+
+class OwnJob extends play.jobs.Job<String> {
+  @Override
+  public Future<String> now() { return null; }
+}
+
+class SilentJob extends play.jobs.Job<String> {
+  @Override
+  public void onException(Throwable e) {}
+}
+
+class Mailer {
+  Future<String> now() { return null; }
+}
+
+class T {
+  void launch(ReportJob job) {
+    new ReportJob().now();
+    job.in(5);
+    new OwnJob().now();
+    new Mailer().now();
+    new SilentJob().now();
+    new play.jobs.Job<String>() {
+      public void onException(Throwable e) {}
+    }.in(3);
+  }
+}
+";
+
+/// `now()` and `in(..)` of a Play `Job` are not reported (#4063), as its `call()` logs every failure. Still reported:
+/// a `now()` a job redeclares, one of a class that is no Play job, and jobs that handle their own exceptions.
+#[test]
+fn future_return_value_ignored_skips_play_job_launches() {
+    let files = [("play/jobs/Job.java", PLAY_JOB), ("e/T.java", LAUNCHES)];
+    assert_eq!(errorprone_lines::lines("FutureReturnValueIgnored", &files, &[]), vec![25, 26, 27, 30]);
 }

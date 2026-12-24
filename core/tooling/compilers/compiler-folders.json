@@ -1,0 +1,4 @@
+{
+  "@typescript/native": "compilers/typescript7",
+  "typescript-js-api": "compilers/typescript6"
+}
