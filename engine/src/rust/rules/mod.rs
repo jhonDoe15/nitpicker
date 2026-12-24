@@ -1,6 +1,7 @@
 //! The built-in Rust rules: forms of the shared design rules rules from bugs fixed in the engine, and rules on
 //! code the language has a simpler form for.
 pub mod crates;
+pub mod flags;
 pub mod loops;
 pub mod order;
 pub mod per_item;
@@ -34,6 +35,7 @@ pub fn all() -> Vec<Box<dyn FileRule>> {
         Box::new(per_item::regex::RegexPerCall::default()),
         Box::new(order::hash::HashOrderOutput),
         Box::new(temp::shared_path::SharedTempPath),
+        Box::new(flags::BooleanFlagParameter::default()),
     ]
 }
 

@@ -110,11 +110,6 @@
   "disable": ["mutation", "test-console"],
   "exceptions": [
     {
-      "rule": "nitpicker/no-dev-dependency-in-production",
-      "paths": ["scripts/test-coverage/e2e/process-coverage.mts"],
-      "reason": "A CI script that the published package leaves out, so the dependency stays a development one."
-    },
-    {
       "rule": "@typescript-eslint/no-require-imports",
       "paths": [
         "languages/typescript/adapters/test-runners/node-test/restore-mocks.cjs",
@@ -151,6 +146,16 @@
       "rule": "nitpicker/no-process-access-outside-composition-root",
       "paths": ["languages/typescript/typescript-api/api-redirect.mts"],
       "reason": "The resolve hook is installed by a preload in every process nitpicker starts, so it is the entry point of its own process and reads the variable a test run sets; no composition root passes it a config."
+    },
+    {
+      "rule": "nitpicker/no-whole-list-json-text",
+      "paths": ["core/diff/reporting/github/emit.mts"],
+      "reason": "The lines come from annotationLines, which cuts both lists to GitHub's annotation limit; the rule does not follow a list into another file."
+    },
+    {
+      "rule": "nitpicker/no-case-sensitive-path-compare",
+      "paths": ["core/projects/selection/select-projects.mts"],
+      "reason": "Both sides are repository paths taken from the same project list, under different property names, so their casing cannot differ."
     },
     {
       "rule": "nitpicker/no-filtered-positional-pairing",
@@ -649,6 +654,29 @@
     {
       "rule": "unused-dependency",
       "paths": ["package.json"],
+      "packages": [
+        "@stryker-mutator/jest-runner",
+        "@stryker-mutator/mocha-runner",
+        "@stryker-mutator/tap-runner",
+        "@stryker-mutator/vitest-runner"
+      ],
+      "reason": "The mutation run picks a runner from a name table (test-runners/mutation-runner-config.mts) and resolves it with import.meta.resolve, which knip cannot follow through the table."
+    },
+    {
+      "rule": "unused-dependency",
+      "paths": ["package.json"],
+      "packages": ["jscpd", "oxlint", "oxlint-tsgolint"],
+      "reason": "These are run as programs: their names go through resolveTool, two or more calls away from the lookup that finds their package.json."
+    },
+    {
+      "rule": "unused-dependency",
+      "paths": ["package.json"],
+      "packages": ["ts-jest", "tsx"],
+      "reason": "The Jest, Mocha and node:test tests write projects that name ts-jest as a preset or run under tsx, and those projects load them from this repository's node_modules."
+    },
+    {
+      "rule": "unused-dependency",
+      "paths": ["package.json"],
       "packages": ["@typescript/native"],
       "reason": "TypeScript 7 is loaded by path, not imported: the type check opens its unstable/sync API through resolveTool, and Stryker's TypeScript checker imports @typescript/native from inside node_modules, which knip does not scan."
     },
@@ -1014,11 +1042,8 @@
     },
     {
       "rule": "nitpicker/no-filtered-positional-pairing",
-      "paths": [
-        "languages/java/adapters/near-duplicates/extract/cross/group.mts",
-        "languages/java/adapters/reporting/sarif/processing/pmd-processing-errors.mts"
-      ],
-      "reason": "Each pairs a filtered list with the one-to-one map of that same list, so the positions match."
+      "paths": ["languages/java/adapters/near-duplicates/extract/cross/group.mts"],
+      "reason": "It pairs a filtered list with the one-to-one map of that same list, so the positions match."
     },
     {
       "rule": "nitpicker/require-tree-sitter-error-check",

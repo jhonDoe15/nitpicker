@@ -60,6 +60,12 @@
       "reason": "The old-glibc and musl jobs of the platforms workflow run this probe; no unit test imports it."
     },
     {
+      "id": "platforms-gradle-mirror",
+      "paths": [".github/maven-central-mirror.gradle"],
+      "workflow": "platforms",
+      "reason": "The oldest-versions job of the platforms workflow copies this Gradle init script; no test reads it."
+    },
+    {
       "id": "python-constraints",
       "paths": [".github/python-e2e-constraints.txt"],
       "suite": "python",
