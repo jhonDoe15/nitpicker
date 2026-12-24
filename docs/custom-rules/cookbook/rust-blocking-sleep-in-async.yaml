@@ -1,6 +1,6 @@
 id: rust-blocking-sleep-in-async
 language: rust
-message: "thread::sleep blocks the executor thread in an async fn; await the runtime's sleep instead."
+message: 'thread::sleep blocks the executor thread in an async fn; await the runtime''s sleep instead.'
 match:
   any:
     - pattern: std::thread::sleep($D)

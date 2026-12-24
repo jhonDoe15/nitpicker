@@ -62,7 +62,7 @@ difference from that tool. The report filters live in
   `@deprecated` (a function, method, class, interface, type, variable or property) is not reported,
   because it cannot change before the declaration is removed. typescript-eslint reports it. When the
   deprecation text names its replacements with `{@link ...}`, which the type-aware lint leaves out
-  of the message ("Use and instead"), the message is rebuilt from the `@deprecated` comment of a
+  of the message ("Use  and  instead"), the message is rebuilt from the `@deprecated` comment of a
   declaration in the same file or in a relatively imported one.
 - The `forEach` ban of `no-restricted-syntax` (#3858) skips a jscodeshift `Collection`, which has no
   iterator, so `for...of` cannot replace its `forEach`. A call is skipped when it follows
