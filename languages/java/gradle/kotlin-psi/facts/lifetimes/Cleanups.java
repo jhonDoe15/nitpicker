@@ -1,184 +1,172 @@
 package nitpicker.kotlinpsi.facts.lifetimes;
 
-import static nitpicker.kotlinpsi.syntax.Psi.*;
+import static nitpicker.kotlinpsi.syntax.Psi.clip;
+import static nitpicker.kotlinpsi.syntax.Psi.m;
 
-import java.util.*;
-import java.util.function.IntUnaryOperator;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import nitpicker.kotlinpsi.facts.names.EnclosingName;
+import nitpicker.kotlinpsi.facts.names.Symbols;
+import nitpicker.kotlinpsi.facts.source.FileContext;
+import nitpicker.kotlinpsi.facts.tree.Invocations;
+import nitpicker.kotlinpsi.facts.tree.Trees;
+import nitpicker.kotlinpsi.syntax.Frame;
+import nitpicker.kotlinpsi.syntax.Nullable;
+import nitpicker.kotlinpsi.syntax.Psi;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
-import org.jetbrains.kotlin.psi.*;
+import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil;
+import org.jetbrains.kotlin.psi.KtCallExpression;
+import org.jetbrains.kotlin.psi.KtCatchClause;
+import org.jetbrains.kotlin.psi.KtExpression;
+import org.jetbrains.kotlin.psi.KtFinallySection;
+import org.jetbrains.kotlin.psi.KtLambdaExpression;
+import org.jetbrains.kotlin.psi.KtNameReferenceExpression;
+import org.jetbrains.kotlin.psi.KtThisExpression;
+import org.jetbrains.kotlin.psi.KtTryExpression;
+import org.jetbrains.kotlin.psi.KtValueArgument;
+import org.jetbrains.kotlin.psi.psiUtil.KtPsiUtilKt;
 
-final class Cleanups {
-  private static final String CANCELLATION = "CancellationException";
-  private static final String SHIELD = "NonCancellable";
+public final class Cleanups {
+  private static final String RECEIVER = "receiver";
+  private static final String RECEIVER_TYPE = "receiverType";
+  private static final Set<String> TIMEOUT = Set.of("withTimeout");
   private static final Set<String> INLINE =
-      Hosts.names("let", "run", "also", "apply", "with", "use", "runCatching", "repeat", "forEach",
-          "forEachIndexed", "map", "mapNotNull", "filter", "takeIf", "takeUnless", "synchronized");
+      Set.of(
+          "let",
+          "run",
+          "also",
+          "apply",
+          "with",
+          "use",
+          "runCatching",
+          "repeat",
+          "forEach",
+          "forEachIndexed",
+          "map",
+          "mapNotNull",
+          "filter",
+          "takeIf",
+          "takeUnless",
+          "synchronized");
 
-  private final IntUnaryOperator lines;
+  private final FileContext context;
+  private final Shields shields;
   private final Set<String> cancellations;
-  private final Set<String> shieldNames;
   private final Set<Integer> seen = new HashSet<>();
-  final List<Object> calls = new ArrayList<>();
+  private final List<Object> calls = new ArrayList<>();
 
-  Cleanups(KtFile file, IntUnaryOperator lines) {
-    this.lines = lines;
-    this.cancellations = Hosts.aliases(file, CANCELLATION);
-    this.shieldNames = Hosts.aliases(file, SHIELD);
+  private record Section(String name, Map<String, Object> function) {}
+
+  public Cleanups(FileContext context) {
+    this.context = context;
+    this.shields = new Shields(context.file());
+    this.cancellations = Trees.withAliases(context.file(), Set.of("CancellationException"));
   }
 
-  boolean shieldsWholeBody(KtNamedFunction function) {
-    KtExpression body = function.getBodyExpression();
-    if (body instanceof KtBlockExpression) {
-      List<KtExpression> statements = ((KtBlockExpression) body).getStatements();
-      body = statements.size() == 1 ? statements.get(0) : null;
-    }
-    if (body instanceof KtReturnExpression) {
-      body = ((KtReturnExpression) body).getReturnedExpression();
-    }
-    body = Hosts.unwrap(body);
-    return body instanceof KtCallExpression
-        && "withContext".equals(nameOf(((KtCallExpression) body).getCalleeExpression()))
-        && shields((KtCallExpression) body);
+  public Map<String, Object> result() {
+    return m("cleanupCalls", calls.isEmpty() ? null : calls);
   }
 
-  private boolean shields(KtCallExpression call) {
-    if (Hosts.lambdas(call).isEmpty()) {
-      return false;
-    }
-    for (ValueArgument argument : call.getValueArguments()) {
-      KtExpression expression = argument.getArgumentExpression();
-      if (expression != null && !(expression instanceof KtLambdaExpression)
-          && Hosts.mentions(expression, shieldNames)) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  private boolean insideShield(PsiElement element) {
-    for (PsiElement parent = element.getParent(); parent != null; parent = parent.getParent()) {
-      if (Hosts.isBoundary(parent)) {
-        return false;
-      }
-      if (parent instanceof KtLambdaExpression) {
-        KtCallExpression host = Hosts.of((KtLambdaExpression) parent);
-        if (host != null && shields(host)) {
-          return true;
-        }
-      }
-    }
-    return false;
-  }
-
-  void tryExpression(KtTryExpression expression, Map<String, Object> function) {
-    if (insideShield(expression)) {
+  public void tryExpression(KtTryExpression expression, @Nullable Frame frame) {
+    if (shields.surrounds(expression)) {
       return;
     }
+    Map<String, Object> function = EnclosingName.partsOf(frame);
     KtFinallySection section = expression.getFinallyBlock();
     if (section != null) {
-      visit(section.getFinalExpression(), "finally", function);
+      visit(section.getFinalExpression(), new Section("finally", function));
     }
-    boolean timed = containsCall(expression.getTryBlock(), "withTimeout");
+    if (hasTimeout(expression)) {
+      return;
+    }
     for (KtCatchClause clause : expression.getCatchClauses()) {
-      if (!timed && catchesCancellation(clause)) {
-        visit(clause.getCatchBody(), "catch", function);
+      if (catchesCancellation(clause)) {
+        visit(clause.getCatchBody(), new Section("catch", function));
       }
     }
+  }
+
+  private static boolean hasTimeout(KtTryExpression expression) {
+    return PsiTreeUtil.findChildrenOfType(expression.getTryBlock(), KtCallExpression.class).stream()
+        .anyMatch(call -> Invocations.calls(call, TIMEOUT));
   }
 
   private boolean catchesCancellation(KtCatchClause clause) {
-    KtParameter parameter = clause.getCatchParameter();
-    if (parameter == null || parameter.getTypeReference() == null) {
-      return false;
-    }
-    String type = parameter.getTypeReference().getText().replace("?", "").trim();
+    String type = clause.getCatchParameter().getTypeReference().getText().replace("?", "").trim();
     return cancellations.contains(type.substring(type.lastIndexOf('.') + 1));
   }
 
-  private static boolean containsCall(PsiElement element, String name) {
-    if (element instanceof KtCallExpression
-        && name.equals(nameOf(((KtCallExpression) element).getCalleeExpression()))) {
-      return true;
-    }
-    for (PsiElement child : element.getChildren()) {
-      if (containsCall(child, name)) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  private void visit(PsiElement element, String section, Map<String, Object> function) {
-    if (element == null || element instanceof KtLambdaExpression || Hosts.isBoundary(element)) {
+  private void visit(PsiElement element, Section section) {
+    if (element instanceof KtLambdaExpression || Trees.isBoundary(element)) {
       return;
     }
-    if (element instanceof KtCallExpression) {
-      call((KtCallExpression) element, section, function);
+    if (element instanceof KtCallExpression call) {
+      call(call, section);
       return;
     }
     for (PsiElement child : element.getChildren()) {
-      visit(child, section, function);
+      visit(child, section);
     }
   }
 
-  private void call(KtCallExpression call, String section, Map<String, Object> function) {
-    if (shields(call)) {
+  private void call(KtCallExpression call, Section section) {
+    if (shields.isShield(call)) {
       return;
     }
-    String name = nameOf(call.getCalleeExpression());
+    String name = Invocations.calleeName(call);
     if (name != null && seen.add(call.getTextOffset())) {
-      calls.add(describe(call, name, section, function));
+      calls.add(describe(call, name, section));
     }
-    for (ValueArgument argument : call.getValueArguments()) {
-      KtExpression expression = Hosts.unwrap(argument.getArgumentExpression());
-      if (expression instanceof KtLambdaExpression) {
-        if (INLINE.contains(name)) {
-          visit(((KtLambdaExpression) expression).getBodyExpression(), section, function);
-        }
-      } else {
-        visit(expression, section, function);
+    boolean inline = Invocations.calls(call, INLINE);
+    for (KtValueArgument argument : call.getValueArguments()) {
+      KtExpression value = Invocations.valueOf(argument);
+      if (!(value instanceof KtLambdaExpression lambda)) {
+        visit(value, section);
+      } else if (inline) {
+        visit(lambda.getBodyExpression(), section);
       }
     }
   }
 
-  private Map<String, Object> describe(
-      KtCallExpression call, String name, String section, Map<String, Object> function) {
-    KtExpression receiver = Hosts.receiverOf(call);
-    Map<String, Object> fact = m("section", section, "line", lines.applyAsInt(call.getTextOffset()), "name", name);
-    fact.putAll(function);
-    if ("withContext".equals(name)) {
+  private Map<String, Object> describe(KtCallExpression call, String name, Section section) {
+    Map<String, Object> fact =
+        m("section", section.name(), "line", context.nameLine(call), "name", name);
+    fact.putAll(section.function());
+    if (Shields.WITH_CONTEXT.equals(name)) {
       fact.put("context", firstArgument(call));
     }
+    KtExpression receiver = Psi.receiverOf(call);
     if (receiver == null) {
-      if (call.getCalleeExpression() instanceof KtNameReferenceExpression) {
-        Symbols.Declaration declared = Symbols.resolve((KtNameReferenceExpression) call.getCalleeExpression());
-        fact.put("calleeType", declared == null ? null : declared.type());
-      }
-      return fact;
-    }
-    fact.put("qualifier", clip(receiver));
-    KtExpression subject = receiver instanceof KtQualifiedExpression
-        && ((KtQualifiedExpression) receiver).getReceiverExpression() instanceof KtThisExpression
-        ? ((KtQualifiedExpression) receiver).getSelectorExpression()
-        : receiver;
-    if (receiver instanceof KtThisExpression) {
-      fact.put("receiver", "this");
-    } else if (subject instanceof KtNameReferenceExpression) {
-      Symbols.Declaration declared = Symbols.resolve((KtNameReferenceExpression) subject);
-      fact.put("receiver", "name");
-      fact.put("receiverType", declared == null ? null : declared.type());
+      fact.put("calleeType", Symbols.typeOf(call, name));
     } else {
-      KtExpression selector = receiver instanceof KtQualifiedExpression
-          ? ((KtQualifiedExpression) receiver).getSelectorExpression()
-          : receiver;
-      fact.put("receiver", selector instanceof KtCallExpression ? "call" : "other");
-      fact.put("receiverType",
-          selector instanceof KtCallExpression ? Symbols.calleeType((KtCallExpression) selector) : null);
+      fact.put("qualifier", clip(receiver));
+      fact.putAll(describe(receiver));
     }
     return fact;
   }
 
-  static String firstArgument(KtCallExpression call) {
+  private static Map<String, Object> describe(KtExpression receiver) {
+    if (receiver instanceof KtThisExpression) {
+      return m(RECEIVER, "this");
+    }
+    KtExpression subject = Trees.withoutThis(receiver);
+    if (subject instanceof KtNameReferenceExpression reference) {
+      return m(
+          RECEIVER,
+          "name",
+          RECEIVER_TYPE,
+          Symbols.typeOf(reference, reference.getReferencedName()));
+    }
+    KtCallExpression source = KtPsiUtilKt.getPossiblyQualifiedCallExpression(receiver);
+    return source == null
+        ? m(RECEIVER, "other")
+        : m(RECEIVER, "call", RECEIVER_TYPE, Symbols.calleeType(source));
+  }
+
+  private static @Nullable String firstArgument(KtCallExpression call) {
     List<KtValueArgument> arguments = call.getValueArguments();
     return arguments.isEmpty() ? null : clip(arguments.get(0).getArgumentExpression());
   }
