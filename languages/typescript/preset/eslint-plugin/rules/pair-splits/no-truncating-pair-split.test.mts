@@ -9,6 +9,7 @@ function flagged(code: string, separator = ':') {
 
 tester.run('no-truncating-pair-split', rule, {
   valid: [
+    'export const artifact = (coordinates: string) => coordinates.split(":")[1];',
     'let parts: string[]; parts = text.split(":");',
     'export const [key, ...rest] = text.split(":");',
     'export const [a, b, c] = text.split(":");',
@@ -36,6 +37,7 @@ tester.run('no-truncating-pair-split', rule, {
     'export function scope(parts: string[]) { return parts[1].startsWith("--scope=") ? parts[1].split("=")[1] : ""; }',
   ],
   invalid: [
+    flagged('export const [group, name] = coordinates.split(":");'),
     flagged('export const on = (row: string) => row.split("=")[1] ?? "";', '='),
     flagged(
       'export function f(a: string, b: string) { return a.startsWith("x=") ? b.split("=")[1] : ""; }',

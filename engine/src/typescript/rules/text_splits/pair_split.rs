@@ -15,6 +15,7 @@ const EQUALITY: [&str; 4] = ["===", "!==", "==", "!="];
 static CLOCK_NAME: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)^(?:h|m|s|hh|mm|ss|hours?|minutes?|mins?|seconds?|secs?|hrs?)$").expect("pattern"));
 static CLOCK_SOURCE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)time|clock|duration|hhmm|ratio|aspect").expect("pattern"));
+static COORDINATE_SOURCE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i-u)coordinate|\bgav\b").expect("pattern"));
 static KEY_PREFIX: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"([:=])["'`]$"#).expect("pattern"));
 
 fn message(separator: &str) -> String {
@@ -95,7 +96,7 @@ pub fn check(context: &mut Context) {
                 }
             }
             "MemberExpression" if node.flag("computed") && is_number(node.node("property"), 1.0) && !is_compared_to_text(node) => {
-                if let Some(object) = node.node("object") {
+                if let Some(object) = node.node("object").filter(|object| !COORDINATE_SOURCE.is_match(source(context, *object))) {
                     queue(context, scopes, &mut pending, split_call_of(scopes, object));
                 }
             }

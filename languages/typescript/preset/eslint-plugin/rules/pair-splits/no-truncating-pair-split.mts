@@ -6,6 +6,7 @@ import { isFunctionNode } from '../analysis/constant-resolution.mts';
 const SEPARATORS = new Set([':', '=']);
 const CLOCK_NAME = /^(?:h|m|s|hh|mm|ss|hours?|minutes?|mins?|seconds?|secs?|hrs?)$/iu;
 const CLOCK_SOURCE = /time|clock|duration|hhmm|ratio|aspect/iu;
+const COORDINATE_SOURCE = /coordinate|\bgav\b/iu;
 const SECOND_PART = 1;
 const KEY_PREFIX = /([:=])["'`]$/u;
 
@@ -149,7 +150,8 @@ export const rule: TSESLint.RuleModule<'truncatedPair'> = {
           node.computed &&
           node.property.type === AST_NODE_TYPES.Literal &&
           node.property.value === SECOND_PART &&
-          !isComparedToText(node)
+          !isComparedToText(node) &&
+          !COORDINATE_SOURCE.test(context.sourceCode.getText(node.object))
         ) {
           queue(state, splitCallOf(context, node.object));
         }
