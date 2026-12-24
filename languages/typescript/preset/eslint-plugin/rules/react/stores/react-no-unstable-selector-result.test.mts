@@ -62,6 +62,7 @@ tester.run('react-no-unstable-selector-result', rule, {
     'const count = useSelector((state) => state.todos.length);',
     'const made = build((draft) => ({ a: draft.a }));',
     'const first = useSelector((state) => state.todos.slice(0, 3));',
+    'const list = useSelector((state) => state.todos ?? []);',
     'const first = useSelector((state) => state.todos.find((todo) => !todo.done));',
     'const name = useSelector((state) => state.user.name.slice(0, 8));',
     'const pair = useSelector((state) => ({ a: state.a, b: state.b }), shallowEqual);',

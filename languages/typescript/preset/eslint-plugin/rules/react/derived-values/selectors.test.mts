@@ -23,6 +23,12 @@ tester.run('react-no-unstable-selector-result: selectors with a name or a fallba
       `${REDUX}export const useOrders = (id) => useSelector((state) => state.orders[id] ?? NONE);`,
     ),
     silent(
+      'the fallback follows a plain stored path in a store of Zustand',
+      `import { create } from 'zustand';
+const useShop = create((set) => ({ filters: undefined }));
+export const useFilters = () => useShop((state) => state.filters || {});`,
+    ),
+    silent(
       'the named selector returns a stored list',
       `${REDUX}const selectUsers = (state) => state.users;
 export const useUsers = () => useSelector(selectUsers);`,
@@ -53,13 +59,6 @@ export const useOpen = () => useSelector(selectOpen);`,
       'an empty list as fallback',
       `${REDUX}export const useOrders = (id) => useSelector(«(state) => state.orders[id] ?? []);`,
       redux('a new array'),
-    ),
-    reported(
-      'an empty object as fallback in a store of Zustand',
-      `import { create } from 'zustand';
-const useShop = create((set) => ({ filters: undefined }));
-export const useFilters = () => useShop(«(state) => state.filters || {});`,
-      { messageId: 'zustandSelector', data: { what: 'a new object' } },
     ),
     reported(
       'a selector declared as a constant',
