@@ -164,8 +164,8 @@ func Fee(method pay.Method) int {
 }
 `;
 
-function audit(condition: string) {
-  return `package audit
+function online(name: string, condition: string) {
+  return `package ${name}
 
 import "shop/internal/pay"
 
@@ -178,14 +178,20 @@ func Online(method pay.Method) bool {
 `;
 }
 
-export const POLICY_FILES = {
+export const ONE_QUESTION_FILES = {
   'internal/pay/method.go': METHOD,
   'internal/fees/fee.go': FEE,
-  'internal/audit/online.go': audit('method == pay.Paypal || method == pay.Card'),
+  'internal/audit/online.go': online('audit', 'method == pay.Paypal || method == pay.Card'),
+};
+
+export const POLICY_FILES = {
+  ...ONE_QUESTION_FILES,
+  'internal/refunds/online.go': online('refunds', 'method == pay.Card || method == pay.Paypal'),
 };
 
 export const DIFFERENT_POLICY_FILES = {
   'internal/pay/method.go': METHOD,
   'internal/fees/fee.go': FEE,
-  'internal/audit/online.go': audit('method == pay.Invoice || method == pay.Cash'),
+  'internal/audit/online.go': online('audit', 'method == pay.Invoice || method == pay.Cash'),
+  'internal/refunds/online.go': online('refunds', 'method == pay.Card || method == pay.Paypal'),
 };
