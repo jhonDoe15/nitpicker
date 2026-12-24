@@ -1,20 +1,22 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
+import { chainOf, variableNamed, type SourceCode } from '../../../typed/node-views.mts';
 import {
-  ancestorsOf,
-  contains,
-  variableNamed,
-  type SourceCode,
-} from '../../../typed/node-views.mts';
-import { memberName, outerOf, unwrapped } from '../repeated-runs.mts';
-import { isShortList } from '../scans/fixed-repeats.mts';
+  calledMember,
+  memberChain,
+  memberName,
+  memberNames,
+  outerOf,
+  unwrapped,
+} from '../repeated-runs.mts';
 import { fieldSource, thisField } from './field.mts';
-import { isMutation, KEEPING_METHODS } from './uses.mts';
+import { isMutation, isShortList, KEEPING_METHODS } from './uses.mts';
 import { isAssignmentTarget, isHookDependency, isReadOnlyUse } from './read-only-uses.mts';
-import { readsAsLodashList } from '../matches/lodash.mts';
+import { readsAsLodashList } from './lodash-imports.mts';
 
 const { DefinitionType } = TSESLint.Scope;
 
-const OBJECT_READS = new Set(['entries', 'keys', 'values']);
+const VALUES = 'values';
+const OBJECT_READS = new Set(['entries', 'keys', VALUES]);
 
 export type Source = {
   readonly boundary: TSESTree.Node;
@@ -58,26 +60,31 @@ function isObjectRead(call: TSESTree.Node): boolean {
   );
 }
 
-function handsOver(node: TSESTree.Node): boolean {
+function containerOf(node: TSESTree.Node): TSESTree.Node | undefined {
   const outer = outerOf(node);
   const { parent } = outer;
-  switch (parent?.type) {
-    case AST_NODE_TYPES.CallExpression:
-    case AST_NODE_TYPES.NewExpression:
-      return parent.callee !== outer && !isObjectRead(parent);
-    case AST_NODE_TYPES.ArrayExpression:
-      return !isHookDependency(parent) && handsOver(parent);
-    case AST_NODE_TYPES.ObjectExpression:
-      return handsOver(parent);
-    case AST_NODE_TYPES.Property:
-      return parent.value === outer && handsOver(parent);
-    case AST_NODE_TYPES.VariableDeclarator:
-      return parent.init === outer && parent.id.type === AST_NODE_TYPES.Identifier;
-    case AST_NODE_TYPES.AssignmentExpression:
-      return parent.right === outer;
-    default:
-      return false;
+  if (parent?.type === AST_NODE_TYPES.ArrayExpression) {
+    return isHookDependency(parent) ? undefined : parent;
   }
+  if (parent?.type === AST_NODE_TYPES.ObjectExpression) {
+    return parent;
+  }
+  return parent?.type === AST_NODE_TYPES.Property && parent.value === outer ? parent : undefined;
+}
+
+function handsOver(node: TSESTree.Node): boolean {
+  const outer = outerOf(chainOf(node, containerOf).at(-1) ?? node);
+  const { parent } = outer;
+  if (
+    parent?.type === AST_NODE_TYPES.CallExpression ||
+    parent?.type === AST_NODE_TYPES.NewExpression
+  ) {
+    return parent.callee !== outer && !isObjectRead(parent);
+  }
+  if (parent?.type === AST_NODE_TYPES.VariableDeclarator) {
+    return parent.init === outer && parent.id.type === AST_NODE_TYPES.Identifier;
+  }
+  return parent?.type === AST_NODE_TYPES.AssignmentExpression && parent.right === outer;
 }
 
 type Step = { readonly member: TSESTree.MemberExpression; readonly name: string | undefined };
@@ -95,15 +102,26 @@ function isCallee(node: TSESTree.Node): boolean {
   return outer.parent?.type === AST_NODE_TYPES.CallExpression && outer.parent.callee === outer;
 }
 
-function writesBelow(node: TSESTree.Node): boolean {
+function memberReadFrom(node: TSESTree.Node): TSESTree.Node | undefined {
   const step = stepAbove(node);
+  return step && !isAssignmentTarget(step.member) && !isCallee(step.member)
+    ? step.member
+    : undefined;
+}
+
+function writesBelow(node: TSESTree.Node): boolean {
+  const step = stepAbove(chainOf(node, memberReadFrom).at(-1) ?? node);
   if (step === undefined) {
     return false;
   }
-  if (isAssignmentTarget(step.member)) {
-    return true;
-  }
-  return isCallee(step.member) ? !KEEPING_METHODS.has(step.name ?? '') : writesBelow(step.member);
+  return (
+    isAssignmentTarget(step.member) ||
+    (isCallee(step.member) && !KEEPING_METHODS.has(step.name ?? ''))
+  );
+}
+
+function changesElsewhere({ member, name }: Step): boolean {
+  return isAssignmentTarget(member) ? name === undefined : isCallee(member);
 }
 
 function changesPath(
@@ -118,10 +136,7 @@ function changesPath(
   for (const name of path) {
     const step = stepAbove(node);
     if (step?.name !== name) {
-      if (step === undefined) {
-        return handsOver(node);
-      }
-      return isAssignmentTarget(step.member) ? step.name === undefined : isCallee(step.member);
+      return step === undefined ? handsOver(node) : changesElsewhere(step);
     }
     if (isAssignmentTarget(step.member)) {
       return true;
@@ -132,18 +147,10 @@ function changesPath(
 }
 
 function pathOf(node: TSESTree.Node): { root: TSESTree.Identifier; path: string[] } | undefined {
-  const value = unwrapped(node);
-  if (value.type === AST_NODE_TYPES.Identifier) {
-    return { root: value, path: [] };
-  }
-  if (value.type !== AST_NODE_TYPES.MemberExpression) {
-    return undefined;
-  }
-  const inner = pathOf(value.object);
-  const name = memberName(value);
-  return inner && name !== undefined
-    ? { root: inner.root, path: [...inner.path, name] }
-    : undefined;
+  const chain = memberChain(node);
+  const root = chain.at(-1);
+  const path = memberNames(chain.slice(0, -1));
+  return root?.type === AST_NODE_TYPES.Identifier && path ? { root, path } : undefined;
 }
 
 export function unchangedBoundary(
@@ -166,10 +173,8 @@ export function unchangedBoundary(
 function valuesOf(node: TSESTree.Node): TSESTree.Node | undefined {
   if (node.type === AST_NODE_TYPES.CallExpression) {
     const [only] = node.arguments;
-    return isObjectRead(node) &&
-      memberName(unwrapped(node.callee) as TSESTree.MemberExpression) === 'values'
-      ? only
-      : undefined;
+    const callee = calledMember(node);
+    return isObjectRead(node) && callee && memberName(callee) === VALUES ? only : undefined;
   }
   const [only, more] = node.type === AST_NODE_TYPES.ArrayExpression ? node.elements : [];
   if (more !== undefined || only?.type !== AST_NODE_TYPES.SpreadElement) {
@@ -180,7 +185,7 @@ function valuesOf(node: TSESTree.Node): TSESTree.Node | undefined {
     call.type === AST_NODE_TYPES.CallExpression && call.arguments.length === 0
       ? unwrapped(call.callee)
       : undefined;
-  return callee?.type === AST_NODE_TYPES.MemberExpression && memberName(callee) === 'values'
+  return callee?.type === AST_NODE_TYPES.MemberExpression && memberName(callee) === VALUES
     ? callee.object
     : undefined;
 }

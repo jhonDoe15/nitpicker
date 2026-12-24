@@ -6,8 +6,15 @@ import {
   type SourceCode,
 } from '../../../typed/node-views.mts';
 import { isFunction } from '../../../typed/syntax-views.mts';
-import { memberName, outerOf, someNode, unwrapped } from '../repeated-runs.mts';
-import { repeatsAround } from '../scans/repetition.mts';
+import {
+  allNodes,
+  memberChain,
+  memberName,
+  outerOf,
+  repeatsAround,
+  someNode,
+  unwrapped,
+} from '../repeated-runs.mts';
 import {
   fieldNameOf,
   isAssignmentTarget,
@@ -38,17 +45,14 @@ function touchesField(node: TSESTree.Node, field: string): node is TSESTree.Memb
 }
 
 function isHandedIn(sourceCode: SourceCode, node: TSESTree.Node): boolean {
-  const value = unwrapped(node);
-  if (value.type === AST_NODE_TYPES.MemberExpression) {
-    return isHandedIn(sourceCode, value.object);
-  }
-  if (value.type !== AST_NODE_TYPES.Identifier) {
+  const value = memberChain(node).at(-1);
+  if (value?.type !== AST_NODE_TYPES.Identifier) {
     return false;
   }
   const definition = variableNamed(sourceCode, value)?.defs[0];
   return (
     definition?.type === DefinitionType.Parameter &&
-    definition.node.parent?.type === AST_NODE_TYPES.MethodDefinition
+    definition.node.parent.type === AST_NODE_TYPES.MethodDefinition
   );
 }
 
@@ -61,10 +65,10 @@ function callsHandedIn(sourceCode: SourceCode, callee: TSESTree.Node): boolean {
 }
 
 function mayRefill(sourceCode: SourceCode, node: TSESTree.Node): boolean {
-  if (node.type === AST_NODE_TYPES.AwaitExpression) {
-    return true;
-  }
-  if (node.type === AST_NODE_TYPES.YieldExpression) {
+  if (
+    node.type === AST_NODE_TYPES.AwaitExpression ||
+    node.type === AST_NODE_TYPES.YieldExpression
+  ) {
     return true;
   }
   if (node.type !== AST_NODE_TYPES.CallExpression) {
@@ -103,22 +107,15 @@ export function fieldSource(
   if (field === undefined || classBody === undefined || !isPrivateField(classBody, field)) {
     return undefined;
   }
-  let refilled = false;
-  const changed = someNode(classBody, (node) => {
-    if (!touchesField(node, field)) {
-      return false;
-    }
-    if (isAssignmentTarget(node)) {
-      if (isConstructorCode(node, classBody)) {
-        return false;
-      }
-      refilled = true;
-      return !isInMethod(node, classBody);
-    }
-    return isMutation(node) || !isReadOnlyUse(node);
-  });
+  const touches = allNodes(classBody).filter((node) => touchesField(node, field));
+  const refills = touches.filter(
+    (node) => isAssignmentTarget(node) && !isConstructorCode(node, classBody),
+  );
+  const changed =
+    refills.some((node) => !isInMethod(node, classBody)) ||
+    touches.some((node) => !isAssignmentTarget(node) && (isMutation(node) || !isReadOnlyUse(node)));
   const unsafe =
-    refilled &&
+    refills.length > 0 &&
     repeatedCode(member).some((code) =>
       someNode(
         code,
@@ -126,5 +123,5 @@ export function fieldSource(
           mayRefill(sourceCode, node) || (touchesField(node, field) && isAssignmentTarget(node)),
       ),
     );
-  return changed || unsafe ? undefined : { boundary: classBody, plain: !refilled };
+  return changed || unsafe ? undefined : { boundary: classBody, plain: refills.length === 0 };
 }

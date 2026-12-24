@@ -1,10 +1,16 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { contains, variableNamed, type SourceCode } from '../../../typed/node-views.mts';
 import { isFunction } from '../../../typed/syntax-views.mts';
-import { memberName, methodCallOn, outerOf, someNode, unwrapped } from '../repeated-runs.mts';
+import {
+  memberName,
+  methodCallOn,
+  outerOf,
+  repeats,
+  someNode,
+  unwrapped,
+} from '../repeated-runs.mts';
 import { isDedupe } from '../keyed-lookup.mts';
 import { isAssignmentTarget } from '../receivers/read-only-uses.mts';
-import { repeats } from '../scans/fixed-repeats.mts';
 import { isRepeated } from '../scans/repetition.mts';
 import { callbackComparison, type Comparison } from './comparison.mts';
 
@@ -20,7 +26,9 @@ type Collected = {
   readonly boundary: TSESTree.Node;
 };
 
-function isEmptyArray(node: TSESTree.Node | null | undefined): boolean {
+function isEmptyArray(
+  node: TSESTree.VariableDeclarator['init'] | TSESTree.CallExpressionArgument | undefined,
+): boolean {
   const value = node ? unwrapped(node) : undefined;
   return value?.type === AST_NODE_TYPES.ArrayExpression && value.elements.length === 0;
 }
@@ -92,7 +100,10 @@ function carries(sourceCode: SourceCode, added: TSESTree.Node, comparison: Compa
   });
 }
 
-type Use = 'adds' | 'keeps' | 'other';
+const KEEPS = 'keeps';
+const OTHER = 'other';
+
+type Use = 'adds' | typeof KEEPS | typeof OTHER;
 
 function assignedItem(member: TSESTree.MemberExpression): TSESTree.Node | undefined {
   const { parent } = member;
@@ -103,24 +114,24 @@ function assignedItem(member: TSESTree.MemberExpression): TSESTree.Node | undefi
 
 function useOf(sourceCode: SourceCode, node: TSESTree.Node, comparison: Comparison): Use {
   if (node.parent?.type === AST_NODE_TYPES.ReturnStatement) {
-    return 'keeps';
+    return KEEPS;
   }
   const method = methodCallOn(node);
   if (method === undefined) {
-    return 'other';
+    return OTHER;
   }
   if (method.call !== undefined) {
     const [added] = method.call.arguments;
     if (method.name === 'push' && added && carries(sourceCode, added, comparison)) {
       return 'adds';
     }
-    return SEARCHES.has(method.name ?? '') ? 'keeps' : 'other';
+    return SEARCHES.has(method.name ?? '') ? KEEPS : OTHER;
   }
   const item = assignedItem(method.member);
   if (item !== undefined) {
-    return carries(sourceCode, item, comparison) ? 'keeps' : 'other';
+    return carries(sourceCode, item, comparison) ? KEEPS : OTHER;
   }
-  return isAssignmentTarget(method.member) ? 'other' : 'keeps';
+  return isAssignmentTarget(method.member) ? OTHER : KEEPS;
 }
 
 function isCollectedByKey(
@@ -137,7 +148,7 @@ function isCollectedByKey(
   const uses = variable.references
     .filter((reference) => !reference.init && contains(repeating, reference.identifier))
     .map((reference) => useOf(sourceCode, reference.identifier, comparison));
-  return uses.includes('adds') && !uses.includes('other');
+  return uses.includes('adds') && !uses.includes(OTHER);
 }
 
 function keyChanges(sourceCode: SourceCode, call: TSESTree.Node, keys: readonly string[]): boolean {

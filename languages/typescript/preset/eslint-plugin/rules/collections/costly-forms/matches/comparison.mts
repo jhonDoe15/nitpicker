@@ -1,8 +1,12 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
+import { chainOf, depthFirst } from '../../../typed/node-views.mts';
 import { isFunction } from '../../../typed/syntax-views.mts';
 import {
+  calledMember,
   equalitySides,
+  memberChain,
   memberName,
+  memberNames,
   referencesName,
   returnedExpression,
   unwrapped,
@@ -32,31 +36,32 @@ function memberKeys(
   node: TSESTree.Node,
   isItem: (node: TSESTree.Node) => boolean,
 ): string[] | undefined {
-  const value = unwrapped(node);
-  if (isItem(value)) {
-    return [];
-  }
-  if (value.type !== AST_NODE_TYPES.MemberExpression) {
-    return undefined;
-  }
-  const inner = memberKeys(value.object, isItem);
-  const name = memberName(value);
-  return inner && name !== undefined ? [...inner, name] : undefined;
+  const chain = memberChain(node);
+  const end = chain.findIndex(isItem);
+  return end === -1 ? undefined : memberNames(chain.slice(0, end));
+}
+
+function isBareCall(node: TSESTree.Node): node is TSESTree.CallExpression {
+  return node.type === AST_NODE_TYPES.CallExpression && node.arguments.length === 0;
+}
+
+function keyStep(node: TSESTree.Node): { name: string; on: TSESTree.Node } | undefined {
+  const callee = isBareCall(node) ? calledMember(node) : undefined;
+  const name = callee && memberName(callee);
+  return callee && name !== undefined && KEY_STEPS.has(name)
+    ? { name, on: unwrapped(callee.object) }
+    : undefined;
 }
 
 function steppedKey(node: TSESTree.Node, plain: Item['keyOf']): string | undefined {
-  const value = unwrapped(node);
-  if (value.type !== AST_NODE_TYPES.CallExpression || value.arguments.length > 0) {
-    return plain(value);
-  }
-  const callee = unwrapped(value.callee);
-  if (callee.type !== AST_NODE_TYPES.MemberExpression) {
-    return undefined;
-  }
-  const step = memberName(callee);
-  const inner =
-    step !== undefined && KEY_STEPS.has(step) ? steppedKey(callee.object, plain) : undefined;
-  return inner === undefined ? undefined : `${inner}.${String(step)}()`;
+  const chain = chainOf<TSESTree.Node>(unwrapped(node), (current) => keyStep(current)?.on);
+  const base = chain.at(-1);
+  const key = base === undefined || isBareCall(base) ? undefined : plain(base);
+  const steps = chain
+    .slice(0, -1)
+    .toReversed()
+    .map((link) => `.${String(keyStep(link)?.name)}()`);
+  return key === undefined ? undefined : `${key}${steps.join('')}`;
 }
 
 export function itemNamed(isItem: (node: TSESTree.Node) => boolean, usedName: string): Item {
@@ -70,37 +75,42 @@ export function itemNamed(isItem: (node: TSESTree.Node) => boolean, usedName: st
   };
 }
 
-function patternBindings(pattern: TSESTree.ObjectPattern, prefix: string): [string, string][] {
-  return pattern.properties.flatMap((property): [string, string][] => {
-    if (property.type !== AST_NODE_TYPES.Property || property.computed) {
-      return [];
-    }
-    const { key, value } = property;
-    const name = key.type === AST_NODE_TYPES.Identifier ? key.name : undefined;
-    if (name === undefined) {
-      return [];
-    }
-    if (value.type === AST_NODE_TYPES.ObjectPattern) {
-      return patternBindings(value, `${prefix}${name}.`);
-    }
-    return value.type === AST_NODE_TYPES.Identifier ? [[value.name, `${prefix}${name}`]] : [];
-  });
+type Named = { readonly path: string; readonly value: TSESTree.Node };
+
+function namedValues(pattern: TSESTree.ObjectPattern, prefix: string): Named[] {
+  return pattern.properties.flatMap((property) =>
+    property.type === AST_NODE_TYPES.Property &&
+    !property.computed &&
+    property.key.type === AST_NODE_TYPES.Identifier
+      ? [{ path: `${prefix}${property.key.name}`, value: property.value }]
+      : [],
+  );
+}
+
+function namesBelow({ path, value }: Named): Named[] {
+  return value.type === AST_NODE_TYPES.ObjectPattern ? namedValues(value, `${path}.`) : [];
+}
+
+function patternBindings(pattern: TSESTree.ObjectPattern): Map<string, string> {
+  const named = namedValues(pattern, '').flatMap((top) => [...depthFirst(top, namesBelow)]);
+  return new Map(
+    named.flatMap(({ path, value }): [string, string][] =>
+      value.type === AST_NODE_TYPES.Identifier ? [[value.name, path]] : [],
+    ),
+  );
 }
 
 function destructured(pattern: TSESTree.ObjectPattern): Item {
-  const bindings = new Map(patternBindings(pattern, ''));
-  const bound = (node: TSESTree.Node) =>
-    node.type === AST_NODE_TYPES.Identifier && bindings.has(node.name);
-  const rootOf = (node: TSESTree.Node): TSESTree.Node => {
-    const value = unwrapped(node);
-    return value.type === AST_NODE_TYPES.MemberExpression ? rootOf(value.object) : value;
-  };
+  const bindings = patternBindings(pattern);
+  function bound(node: TSESTree.Node): boolean {
+    return node.type === AST_NODE_TYPES.Identifier && bindings.has(node.name);
+  }
   return {
     keyOf: (node) =>
       steppedKey(node, (value) => {
-        const root = rootOf(value);
+        const root = memberChain(value).at(-1);
         const keys = memberKeys(value, bound);
-        const key = root.type === AST_NODE_TYPES.Identifier ? bindings.get(root.name) : undefined;
+        const key = root?.type === AST_NODE_TYPES.Identifier ? bindings.get(root.name) : undefined;
         return keys && key !== undefined ? [key, ...keys].join('.') : undefined;
       }),
     isUsedBy: (node) => [...bindings.keys()].some((name) => referencesName(node, name)),
@@ -123,14 +133,19 @@ export function isConstantValue(node: TSESTree.Node): boolean {
   );
 }
 
-function conjuncts(node: TSESTree.Node): TSESTree.Node[] {
-  const value = unwrapped(node);
-  return value.type === AST_NODE_TYPES.LogicalExpression && value.operator === '&&'
-    ? [...conjuncts(value.left), ...conjuncts(value.right)]
-    : [value];
+function andSides(node: TSESTree.Node): TSESTree.Node[] {
+  return node.type === AST_NODE_TYPES.LogicalExpression && node.operator === '&&'
+    ? [unwrapped(node.left), unwrapped(node.right)]
+    : [];
 }
 
-export function matchSides(
+function conjuncts(node: TSESTree.Node): TSESTree.Node[] {
+  return [...depthFirst<TSESTree.Node>(unwrapped(node), andSides)].filter(
+    (part) => andSides(part).length === 0,
+  );
+}
+
+function matchSides(
   item: Item,
   left: TSESTree.Node,
   right: TSESTree.Node,
@@ -144,6 +159,15 @@ export function matchSides(
   return key === undefined || other === undefined || isConstantValue(other)
     ? undefined
     : [key, other];
+}
+
+export function sidesComparison(
+  item: Item,
+  left: TSESTree.Node,
+  right: TSESTree.Node,
+): Comparison | undefined {
+  const match = matchSides(item, left, right);
+  return match && { keys: [match[0]], compared: [match[1]] };
 }
 
 export function comparisonIn(item: Item, expression: TSESTree.Node): Comparison | undefined {

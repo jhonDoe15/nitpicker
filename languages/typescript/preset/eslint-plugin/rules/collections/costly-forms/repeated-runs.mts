@@ -1,4 +1,4 @@
-import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
+import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { memberName } from '../../analysis/test-code-analysis.mts';
 import {
   ancestorsOf,
@@ -7,12 +7,14 @@ import {
   contains,
   depthFirst,
   type Ranged,
+  type SourceCode,
+  variableNamed,
 } from '../../typed/node-views.mts';
 import { isFunction, type FunctionNode } from '../../typed/syntax-views.mts';
 import { unwrapped } from '../../security/security-values.mts';
 import { outermostWrapper } from '../../analysis/ancestry/ancestry.mts';
 
-export { contains, memberName, unwrapped };
+export { memberName, unwrapped };
 
 export type MethodUse =
   | {
@@ -58,6 +60,14 @@ const LISTENER_METHODS = new Set([
   'prependListener',
   'prependOnceListener',
   'subscribe',
+]);
+
+export const LOOPS: ReadonlySet<string> = new Set([
+  AST_NODE_TYPES.ForOfStatement,
+  AST_NODE_TYPES.ForInStatement,
+  AST_NODE_TYPES.ForStatement,
+  AST_NODE_TYPES.WhileStatement,
+  AST_NODE_TYPES.DoWhileStatement,
 ]);
 
 export function outerOf(node: TSESTree.Node): TSESTree.Node {
@@ -178,11 +188,30 @@ function codeChildren(node: TSESTree.Node): TSESTree.Node[] {
   return childrenExcept(node, isNameSlot);
 }
 
+export function allNodes(node: TSESTree.Node): TSESTree.Node[] {
+  return [...depthFirst<TSESTree.Node>(node, codeChildren)];
+}
+
 export function someNode(
   node: TSESTree.Node,
   predicate: (node: TSESTree.Node) => boolean,
 ): boolean {
-  return [...depthFirst<TSESTree.Node>(node, codeChildren)].some(predicate);
+  return allNodes(node).some(predicate);
+}
+
+export function memberNames(links: readonly TSESTree.Node[]): string[] | undefined {
+  const names = links
+    .map((link) => (link.type === AST_NODE_TYPES.MemberExpression ? memberName(link) : undefined))
+    .toReversed();
+  return names.every((name) => name !== undefined) ? names : undefined;
+}
+
+export function repeats(node: TSESTree.Node): boolean {
+  return LOOPS.has(node.type) || (isFunction(node) && callbackRole(node) === 'callback');
+}
+
+export function repeatsAround(node: TSESTree.Node): TSESTree.Node[] {
+  return ancestorsOf(node).filter((ancestor) => !isFunction(ancestor) && repeats(ancestor));
 }
 
 export function referencesName(node: TSESTree.Node, name: string): boolean {
@@ -217,6 +246,17 @@ export function singleParameter(fn: TSESTree.Node | undefined): string | undefin
   }
   const [parameter] = fn.params;
   return parameter?.type === AST_NODE_TYPES.Identifier ? parameter.name : undefined;
+}
+
+export function constDeclarator(
+  sourceCode: SourceCode,
+  identifier: TSESTree.Identifier,
+): TSESTree.VariableDeclarator | undefined {
+  const definition = variableNamed(sourceCode, identifier)?.defs[0];
+  return definition?.type === TSESLint.Scope.DefinitionType.Variable &&
+    definition.parent.kind === 'const'
+    ? definition.node
+    : undefined;
 }
 
 export function equalitySides(

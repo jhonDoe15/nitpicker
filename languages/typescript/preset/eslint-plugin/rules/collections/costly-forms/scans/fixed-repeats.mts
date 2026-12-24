@@ -7,87 +7,12 @@ import {
   type SourceCode,
 } from '../../../typed/node-views.mts';
 import { isFunction } from '../../../typed/syntax-views.mts';
-import {
-  callbackRole,
-  memberName,
-  methodCallOn,
-  numberValue,
-  outerOf,
-  someNode,
-  unwrapped,
-} from '../repeated-runs.mts';
-import { isAssignmentTarget } from '../receivers/read-only-uses.mts';
+import { LOOPS, repeats, outerOf, someNode, unwrapped } from '../repeated-runs.mts';
+import { isShortList } from '../receivers/uses.mts';
 
 const { DefinitionType } = TSESLint.Scope;
 
-export const LOOPS = new Set<string>([
-  AST_NODE_TYPES.ForOfStatement,
-  AST_NODE_TYPES.ForInStatement,
-  AST_NODE_TYPES.ForStatement,
-  AST_NODE_TYPES.WhileStatement,
-  AST_NODE_TYPES.DoWhileStatement,
-]);
 const BOUNDS = new Set(['<', '<=']);
-
-function isLiteralList(node: TSESTree.Node): boolean {
-  const value = unwrapped(node);
-  return (
-    value.type === AST_NODE_TYPES.ArrayExpression &&
-    value.elements.length > 0 &&
-    value.elements.every(
-      (element) => element !== null && element.type !== AST_NODE_TYPES.SpreadElement,
-    )
-  );
-}
-
-const GROWING = new Set(['push', 'splice', 'unshift']);
-
-function isGrown(sourceCode: SourceCode, identifier: TSESTree.Identifier): boolean {
-  const references = variableNamed(sourceCode, identifier)?.references ?? [];
-  return references.some((reference) => {
-    const method = methodCallOn(reference.identifier);
-    if (method?.call !== undefined) {
-      return method.name !== undefined && GROWING.has(method.name);
-    }
-    return method !== undefined && isAssignmentTarget(method.member);
-  });
-}
-
-function constantValue(sourceCode: SourceCode, node: TSESTree.Node): TSESTree.Node {
-  const value = unwrapped(node);
-  if (value.type !== AST_NODE_TYPES.Identifier) {
-    return value;
-  }
-  const definition = variableNamed(sourceCode, value)?.defs[0];
-  return definition?.type === DefinitionType.Variable &&
-    !isGrown(sourceCode, value) &&
-    definition.parent.kind === 'const' &&
-    definition.node.id.type === AST_NODE_TYPES.Identifier &&
-    definition.node.init
-    ? definition.node.init
-    : value;
-}
-
-function hasLiteralBounds(call: TSESTree.CallExpression): boolean {
-  const bounds = call.arguments.map((argument) => numberValue(argument));
-  const [first, second] = bounds;
-  if (first === undefined) {
-    return false;
-  }
-  return bounds.length === 1 ? first < 0 : second !== undefined;
-}
-
-export function isShortList(sourceCode: SourceCode, node: TSESTree.Node): boolean {
-  const value = constantValue(sourceCode, node);
-  if (value.type !== AST_NODE_TYPES.CallExpression) {
-    return isLiteralList(value);
-  }
-  const callee = unwrapped(value.callee);
-  if (callee.type !== AST_NODE_TYPES.MemberExpression) {
-    return false;
-  }
-  return memberName(callee) === 'slice' && hasLiteralBounds(value);
-}
 
 function hasLiteralBound(loop: TSESTree.ForStatement): boolean {
   const { test } = loop;
@@ -112,10 +37,6 @@ function iteratesFixedList(sourceCode: SourceCode, node: TSESTree.Node): boolean
   const call = outerOf(node).parent;
   const callee = call?.type === AST_NODE_TYPES.CallExpression ? unwrapped(call.callee) : undefined;
   return callee?.type === AST_NODE_TYPES.MemberExpression && isShortList(sourceCode, callee.object);
-}
-
-export function repeats(node: TSESTree.Node): boolean {
-  return LOOPS.has(node.type) || (isFunction(node) && callbackRole(node) === 'callback');
 }
 
 export function onlyFixedRepeats(

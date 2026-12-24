@@ -1,8 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { ancestorsOf, contains, type Ranged, type SourceCode } from '../../../typed/node-views.mts';
-import { isFunction } from '../../../typed/syntax-views.mts';
-import { repeatedRole, someNode } from '../repeated-runs.mts';
-import { LOOPS, onlyFixedRepeats, repeats } from './fixed-repeats.mts';
+import { LOOPS, repeatedRole, repeats, someNode } from '../repeated-runs.mts';
+import { onlyFixedRepeats } from './fixed-repeats.mts';
 
 const LEAVING = new Set<string>([
   AST_NODE_TYPES.BreakStatement,
@@ -78,8 +77,4 @@ export function isRepeated(
     !onlyFixedRepeats(sourceCode, node, boundary) &&
     !runsOnce(node, boundary)
   );
-}
-
-export function repeatsAround(node: TSESTree.Node): TSESTree.Node[] {
-  return ancestorsOf(node).filter((ancestor) => !isFunction(ancestor) && repeats(ancestor));
 }

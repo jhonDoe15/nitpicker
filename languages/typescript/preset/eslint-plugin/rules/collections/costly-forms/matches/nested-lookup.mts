@@ -4,7 +4,14 @@ import { isFunction } from '../../../typed/syntax-views.mts';
 import { memberName, unwrapped } from '../repeated-runs.mts';
 import { sourceOf } from '../receivers/sources.mts';
 import { isRepeated } from '../scans/repetition.mts';
-import { comparisonIn, itemNamed, itemOf, type Comparison, type Item } from './comparison.mts';
+import {
+  comparisonIn,
+  itemNamed,
+  itemOf,
+  sidesComparison,
+  type Comparison,
+  type Item,
+} from './comparison.mts';
 
 type Finding = TSESLint.ReportDescriptor<'nestedLookup'>;
 
@@ -12,7 +19,7 @@ type Inner = {
   readonly list: TSESTree.Node;
   readonly item: Item;
   readonly body: TSESTree.Node;
-  readonly skip: string;
+  readonly skip: AST_NODE_TYPES;
 };
 
 function forOfInner(loop: TSESTree.ForOfStatement): Inner | undefined {
@@ -20,7 +27,7 @@ function forOfInner(loop: TSESTree.ForOfStatement): Inner | undefined {
   if (left.type !== AST_NODE_TYPES.VariableDeclaration) {
     return undefined;
   }
-  const item = itemOf(left.declarations[0]?.id);
+  const item = itemOf(left.declarations[0].id);
   return item && { list: right, item, body, skip: AST_NODE_TYPES.ContinueStatement };
 }
 
@@ -35,7 +42,10 @@ function counterOf(loop: TSESTree.ForStatement): string | undefined {
     : undefined;
 }
 
-function boundedList(test: TSESTree.Node | null, counter: string): TSESTree.Node | undefined {
+function boundedList(
+  test: TSESTree.ForStatement['test'],
+  counter: string,
+): TSESTree.Node | undefined {
   if (test?.type !== AST_NODE_TYPES.BinaryExpression || test.operator !== '<') {
     return undefined;
   }
@@ -85,7 +95,7 @@ function statementsOf(body: TSESTree.Node): readonly TSESTree.Node[] {
   return body.type === AST_NODE_TYPES.BlockStatement ? body.body : [body];
 }
 
-function skips(node: TSESTree.Node, skip: string): boolean {
+function skips(node: TSESTree.Node, skip: AST_NODE_TYPES): boolean {
   const [only, more] = statementsOf(node);
   return (
     more === undefined &&
@@ -105,9 +115,7 @@ function matched({ item, body, skip }: Inner): Comparison | undefined {
     test.type === AST_NODE_TYPES.BinaryExpression &&
     (test.operator === '!==' || test.operator === '!=')
   ) {
-    return skips(first.consequent, skip)
-      ? comparisonIn(item, { ...test, operator: '===' } as TSESTree.Node)
-      : undefined;
+    return skips(first.consequent, skip) ? sidesComparison(item, test.left, test.right) : undefined;
   }
   return statements.length === 1 ? comparisonIn(item, test) : undefined;
 }

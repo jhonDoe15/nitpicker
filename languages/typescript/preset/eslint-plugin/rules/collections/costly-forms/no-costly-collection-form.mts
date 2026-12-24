@@ -30,6 +30,34 @@ const costlyCollectionMessages = {
   sortForExtreme: `\`{{method}}\` sorts the whole array only to take its first or last element. Take the smallest or largest in one pass: \`xs.reduce((best, x) => (compare(x, best) < 0 ? x : best))\`, or \`Math.min\`/\`Math.max\` for a few numbers. ${EXCEPTION}`,
 };
 
+type Context = Readonly<TSESLint.RuleContext<MessageId, []>>;
+type Finding = TSESLint.ReportDescriptor<MessageId>;
+
+function extremeFinding(context: Context, call: TSESTree.CallExpression): Finding | undefined {
+  const extreme = sortedExtreme(context.sourceCode, call);
+  const plan = extreme === undefined ? undefined : extremeFix(context, call);
+  return extreme && suggestible<MessageId>(extreme, { messageId: 'useReduce', plan });
+}
+
+function callFinding(context: Context, call: TSESTree.CallExpression): Finding | undefined {
+  const { sourceCode } = context;
+  const collected = listAsMap(sourceCode, call);
+  if (collected !== undefined) {
+    return collected;
+  }
+  const lookup = keyedLookup(sourceCode, call);
+  if (lookup === undefined) {
+    return membershipScan(sourceCode, call) ?? extremeFinding(context, call);
+  }
+  if (lookup.messageId === 'groupInLoop') {
+    const { fixable: _, ...group } = lookup;
+    return group;
+  }
+  const { fixable, ...finding } = lookup;
+  const plan = fixable ? mapFix(context, call) : undefined;
+  return suggestible<MessageId>(finding, { messageId: 'useMap', plan });
+}
+
 export const rule: TSESLint.RuleModule<MessageId> = {
   meta: {
     type: 'problem',
@@ -44,9 +72,9 @@ export const rule: TSESLint.RuleModule<MessageId> = {
   create(context) {
     const { sourceCode } = context;
     const report = optionalReporter(context);
-    const nested = (node: TSESTree.Node): void => {
+    function nested(node: TSESTree.Node): void {
       report(nestedLookup(sourceCode, node));
-    };
+    }
     return {
       ForOfStatement: nested,
       ForStatement: nested,
@@ -59,31 +87,7 @@ export const rule: TSESLint.RuleModule<MessageId> = {
       },
       CallExpression(call) {
         nested(call);
-        const collected = listAsMap(sourceCode, call);
-        if (collected !== undefined) {
-          report(collected);
-          return;
-        }
-        const lookup = keyedLookup(sourceCode, call);
-        if (lookup?.messageId === 'groupInLoop') {
-          const { fixable: _, ...group } = lookup;
-          report(group);
-          return;
-        }
-        const scan = lookup === undefined ? membershipScan(sourceCode, call) : undefined;
-        if (scan !== undefined) {
-          report(scan);
-          return;
-        }
-        if (lookup === undefined) {
-          const extreme = sortedExtreme(sourceCode, call);
-          const plan = extreme === undefined ? undefined : extremeFix(context, call);
-          report(extreme && suggestible<MessageId>(extreme, { messageId: 'useReduce', plan }));
-          return;
-        }
-        const { fixable, ...finding } = lookup;
-        const plan = fixable ? mapFix(context, call) : undefined;
-        report(suggestible<MessageId>(finding, { messageId: 'useMap', plan }));
+        report(callFinding(context, call));
       },
     };
   },
