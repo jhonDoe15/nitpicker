@@ -73,3 +73,35 @@ fn git_may_be_named_by_its_path() {
     assert!(changes_elsewhere(&[words("/usr/bin/git init")], true, false));
     assert!(!changes_elsewhere(&[words("/usr/bin/hgit init")], true, false));
 }
+
+#[test]
+fn the_rarer_writing_commands_are_told_from_their_listings() {
+    for line in [
+        "branch --unset-upstream",
+        "checkout-index -a",
+        "notes prune",
+        "remote set-branches origin x",
+        "remote set-head origin -a",
+        "remote update",
+        "replace a b",
+        "replace -d a",
+        "submodule deinit x",
+        "submodule init",
+        "submodule sync",
+        "symbolic-ref -d HEAD",
+        "worktree prune",
+    ] {
+        assert_eq!(classify(&words(line)).verdict, Verdict::Writes, "{line}");
+    }
+    for line in [
+        "notes prune -n",
+        "remote prune --dry-run origin",
+        "replace --format long",
+        "replace --list",
+        "submodule status",
+        "symbolic-ref HEAD",
+        "worktree prune --dry-run",
+    ] {
+        assert_eq!(classify(&words(line)).verdict, Verdict::Reads, "{line}");
+    }
+}

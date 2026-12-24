@@ -3,7 +3,7 @@ import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint
 import { resolveConstant, type SourceContext } from '../../analysis/constant-resolution.mts';
 import { staticText } from '../../child-heaps/child-calls.mts';
 import { calleeMethod, trackedBindings } from '../process-callees.mts';
-import { ofLine, ofList, type GitCommand } from './git-command.mts';
+import { isGit, ofLine, ofList, type GitCommand } from './git-command.mts';
 import { movesWithInheritedEnvironment } from './git-options.mts';
 
 const NODE_FILE_FORMS = new Set(['spawn', 'spawnSync', 'execFile', 'execFileSync']);
@@ -43,7 +43,7 @@ function runOf(
     return command && { command, options: second, execa };
   }
   const fileForm = NODE_FILE_FORMS.has(method) || EXECA_FILE_FORMS.has(method);
-  if (!fileForm || staticText(context, first) !== 'git') {
+  if (!fileForm || !isGit(staticText(context, first))) {
     return undefined;
   }
   const listless = resolveConstant(context, second)?.type === AST_NODE_TYPES.ObjectExpression;

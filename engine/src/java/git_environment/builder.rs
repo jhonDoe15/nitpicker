@@ -10,10 +10,19 @@ use std::sync::LazyLock;
 use tree_sitter::Node;
 
 /// Calls on an environment that leave the inherited variables in it.
-const KEEPING: &[&str] = &["containsKey", "get", "getOrDefault", "put", "putAll", "putIfAbsent"];
+const KEEPING: &[&str] = &["containsKey", "forEach", "get", "getOrDefault", "isEmpty", "put", "putAll", "putIfAbsent"];
 
-pub static CURRENT_FOLDER: LazyLock<Regex> =
+/// A folder below the current one, or next to it.
+static NAMED_FOLDER: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r#"(\+|,|\bresolve\()\s*"[^"]*\w[^"]*""#).expect("regex"));
+
+static CURRENT_FOLDER: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r#"\b(File|Files?|of|get)\s*\(\s*"\.?"\s*\)|"user\.dir"|^null$"#).expect("regex"));
+
+/// Whether the text of a `-C` operand is the current folder itself.
+pub fn is_current_folder(text: &str) -> bool {
+    CURRENT_FOLDER.is_match(text) && !NAMED_FOLDER.is_match(text)
+}
 
 /// Whether the file may take variables out of a builder's environment: any use of `environment()` other than reading
 /// and adding variables.

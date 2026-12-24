@@ -172,9 +172,25 @@ class Repo {
 fn removing_another_variable_does_not_handle_gits() {
     for removed in [
         r#"b.environment().remove("LANG");"#,
+        r#"b.environment().forEach((name, value) -> print(name));"#,
         r#"for (String key : List.of("GIT_AUTHOR_NAME", "GIT_EDITOR")) b.environment().remove(key);"#,
     ] {
         let text = format!("{HELPERS}class Other {{ void x(ProcessBuilder b) {{ {removed} }} }}\n");
         assert_eq!(lines(TEST, &text).len(), 4, "{removed}");
     }
+}
+
+#[test]
+fn a_runtime_held_in_a_variable_starts_processes_too() {
+    let text = r#"
+class Repo {
+    void run(File dir) throws Exception {
+        Runtime runtime = Runtime.getRuntime();
+        runtime.exec("git init", null, dir);
+        new ProcessBuilder("git", "-C", System.getProperty("user.dir") + "/target/x", "init").start();
+        new ProcessBuilder("git", "-C", System.getProperty("user.dir"), "add", ".").start();
+    }
+}
+"#;
+    assert_eq!(lines(TEST, text), vec![5, 6]);
 }

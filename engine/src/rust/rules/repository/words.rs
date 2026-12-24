@@ -1,7 +1,7 @@
 //! The words a `Command` is given: written out, or passed to the helper that builds it.
-use super::command::CURRENT_FOLDER;
+use super::command::is_current_folder;
 use crate::git_commands::{Helpers, Word};
-use crate::rust::rules::support::{Origin, View, arguments, bound, callee, origin, receiver};
+use crate::rust::rules::support::{Origin, View, arguments, bound, callee, origin, outer_function, receiver};
 use std::collections::HashMap;
 
 /// The bodies a command may be built in.
@@ -53,16 +53,23 @@ impl<'v, 'f> Commands<'v, 'f> {
         self.functions.get(name).map_or(&[], Vec::as_slice)
     }
 
-    /// The function or closure around a node.
+    /// The function or closure around a node whose calls say what its parameters hold; a closure without parameters
+    /// and without a name, as in `retry(|| ..)`, is part of the function it stands in.
     pub fn around(&self, node: u32) -> Option<u32> {
         let mut at = self.view.parent(node);
         while let Some(outer) = at {
-            if BODIES.contains(&self.view.kind(outer)) {
+            if BODIES.contains(&self.view.kind(outer)) && !self.is_inline(outer) {
                 return Some(outer);
             }
             at = self.view.parent(outer);
         }
         None
+    }
+
+    fn is_inline(&self, body: u32) -> bool {
+        let view = self.view;
+        let named = view.parent(body).is_some_and(|holder| view.kind(holder) == "let_declaration");
+        view.kind(body) == "closure_expression" && !named && parameters(view, body).is_empty()
     }
 
     fn is_parameter(&self, used: u32) -> bool {
@@ -114,7 +121,7 @@ impl<'v, 'f> Commands<'v, 'f> {
         let view = self.view;
         let node = self.plain(node);
         match view.kind(node) {
-            _ if CURRENT_FOLDER.is_match(view.text(node)) => Word::Known(".".to_string()),
+            _ if is_current_folder(view.text(node)) => Word::Known(".".to_string()),
             "string_literal" => {
                 let text = view.text(node);
                 let inner = text.strip_prefix('"').and_then(|text| text.strip_suffix('"'));
@@ -150,7 +157,7 @@ impl<'v, 'f> Commands<'v, 'f> {
     fn elements(&self, list: u32, depth: usize) -> Word {
         let view = self.view;
         let list = self.plain(list);
-        if view.kind(list) == "identifier" && depth > 0 && !self.is_parameter(list) && !self.changed(list) {
+        if view.kind(list) == "identifier" && depth > 0 && !self.is_parameter(list) && self.added(list, 0).is_empty() {
             return self.value(list).map_or(Word::Unknown, |value| self.elements(value, depth - 1));
         }
         if view.kind(list) == "macro_invocation" && view.text(list).starts_with("vec!") {
@@ -186,7 +193,7 @@ impl<'v, 'f> Commands<'v, 'f> {
             }
             "identifier" if depth > 0 && !self.is_parameter(node) && self.looped(node).is_none() => {
                 match self.value(node) {
-                    Some(value) if !self.changed(node) => self.list_at(value, depth - 1),
+                    Some(value) => [self.list_at(value, depth - 1), self.added(node, depth - 1)].concat(),
                     _ => vec![Word::Unknown],
                 }
             }
@@ -194,12 +201,23 @@ impl<'v, 'f> Commands<'v, 'f> {
         }
     }
 
-    /// Whether a list may have grown since its `let`: something calls a method on it that takes words.
-    fn changed(&self, used: u32) -> bool {
-        const GROWING: &[&str] = &["append", "extend", "extend_from_slice", "insert", "push"];
+    /// The words that calls such as `push` in the same function put at the end of a list.
+    fn added(&self, used: u32, depth: usize) -> Vec<Word> {
         let view = self.view;
-        let on = |call: &u32| receiver(view, *call).is_some_and(|on| view.text(on) == view.text(used));
-        GROWING.iter().filter_map(|name| self.calls.get(name)).flatten().any(|call| on(call))
+        let name = view.text(used);
+        let mut found = Vec::new();
+        for call in outer_function(view, used).into_iter().flat_map(|function| view.below(function)) {
+            if view.kind(call) != "call_expression" || !receiver(view, call).is_some_and(|on| view.text(on) == name) {
+                continue;
+            }
+            match (callee(view, call), &arguments(view, call)[..]) {
+                (Some("push"), [word]) => found.push(self.word_at(*word, depth)),
+                (Some("append" | "extend" | "extend_from_slice"), [list]) => found.extend(self.list_at(*list, depth)),
+                (Some("insert"), _) => found.push(Word::Unknown),
+                _ => {}
+            }
+        }
+        found
     }
 }
 

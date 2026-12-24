@@ -39,10 +39,15 @@ static HANDLES_GIT_VARIABLES: LazyLock<Regex> = LazyLock::new(|| {
     .expect("regex")
 });
 
-/// Whether the text names the variables that tell git which repository to use, or calls a function named after
+/// Whether the text names the variables that tell git which repository to use, or names a function after
 /// cleaning or checking them, such as `scrub_git_env()`, so it is taken to handle them.
 pub fn handles_git_variables(text: &str) -> bool {
     HANDLES_GIT_VARIABLES.is_match(text)
+}
+
+/// Whether a program is git, by its name or its path.
+pub fn is_git(program: &str) -> bool {
+    program == "git" || program.ends_with("/git")
 }
 
 /// The command of git's own arguments, `None` for one the file does not spell out. `--git-dir` takes the place of an
@@ -76,7 +81,7 @@ pub fn of_line(line: &str) -> Option<GitCommand> {
         let mut segment = segment.iter().skip_while(|word| ASSIGNMENT.is_match(word));
         match segment.next() {
             Some(&"cd") => changed_folder = true,
-            Some(&"git") => {
+            Some(program) if is_git(program) => {
                 let mut command = classify(&segment.map(|word| Some((*word).to_string())).collect::<Vec<_>>());
                 command.moved |= changed_folder;
                 found = Some(match found {
@@ -98,7 +103,7 @@ pub fn of_line(line: &str) -> Option<GitCommand> {
 /// The git command a program and its arguments run: git itself, or a shell given a line with `-c`.
 fn of_program(words: &[Option<String>]) -> Option<GitCommand> {
     match words.split_first()? {
-        (Some(program), rest) if program == "git" || program.ends_with("/git") => Some(classify(rest)),
+        (Some(program), rest) if is_git(program) => Some(classify(rest)),
         (Some(program), [Some(option), Some(line), ..]) if ["sh", "bash"].contains(&program.as_str()) => {
             (option == "-c").then(|| of_line(line)).flatten()
         }

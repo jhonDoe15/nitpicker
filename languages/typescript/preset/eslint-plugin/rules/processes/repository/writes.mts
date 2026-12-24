@@ -118,7 +118,18 @@ const TAG_LISTINGS = [
   '-n',
   '-v',
 ];
-const REMOTE_EDITS = new Set(['add', 'prune', 'remove', 'rename', 'rm', 'set-url']);
+const REMOTE_EDITS = new Set([
+  'add',
+  'prune',
+  'remove',
+  'rename',
+  'rm',
+  'set-branches',
+  'set-head',
+  'set-url',
+  'update',
+]);
+const PRUNING = new Set(['notes', 'remote', 'worktree']);
 const INIT_VALUED = ['--initial-branch', '--object-format', '--template', '-b'];
 
 type Words = readonly (string | undefined)[];
@@ -170,6 +181,9 @@ export function writes(command: string, rest: Words): boolean {
   }
   const operands = operandsOf(rest, []);
   const [first] = operands;
+  if (first === 'prune' && PRUNING.has(command) && has(['--dry-run', '-n'])) {
+    return false;
+  }
   switch (command) {
     case 'config': {
       return configWrites(rest, has);
@@ -196,7 +210,7 @@ export function writes(command: string, rest: Words): boolean {
       return operands.length > 1 || has(['--delete', '-d']);
     }
     case 'replace': {
-      return !has([LIST, '-l']) && operands.length > 0;
+      return !has([LIST, '-l']) && operandsOf(rest, ['--format']).length > 0;
     }
     case 'notes': {
       return oneOf(first, ['add', 'append', 'copy', 'prune', 'remove']);

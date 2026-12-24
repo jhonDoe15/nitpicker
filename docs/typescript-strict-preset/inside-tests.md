@@ -442,7 +442,7 @@ counts code of another workspace package.
   `git config` and `git commit` land there. Reported for `spawn`, `exec`, `execFile` and execa calls whose subcommand
   writes, and for a subcommand held in a variable where the file makes a temporary folder. Passing: reading commands,
   dry runs, `clone` and `git init --bare <path>` (it ignores an inherited `GIT_DIR`), a file that handles the `GIT_`
-  variables or calls a function such as `scrubGitEnvironment()`, options the file does not spell out, and a Node `env`
+  variables or names a function such as `scrubGitEnvironment()`, options the file does not spell out, and a Node `env`
   that does not spread `process.env` (execa adds it unless `extendEnv: false`). Not seen: tagged templates
   (``$`git init` ``), a command line built with `+`, and a scrub in a separate setup file (pass the cleaned `env` at
   the call, or switch the rule off for those tests).

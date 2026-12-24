@@ -4,7 +4,7 @@
   "status": "supported",
   "reasons": [],
   "counts": {
-    "true": 108,
+    "true": 109,
     "false": 0,
     "debatable": 0,
     "same": 0,
@@ -942,7 +942,7 @@
     {
       "name": "lintje",
       "kind": "sample",
-      "total": 5,
+      "total": 6,
       "findings": [
         {
           "key": "65be50dc9e15",
@@ -957,6 +957,14 @@
           "rule": "no-inherited-git-environment-in-tests",
           "file": "src/main.rs",
           "line": 327,
+          "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
+          "verdict": "true"
+        },
+        {
+          "key": "5fed4c6b6e4f",
+          "rule": "no-inherited-git-environment-in-tests",
+          "file": "src/main.rs",
+          "line": 358,
           "message": "This test runs git in another folder with the parent environment, so under a git hook GIT_DIR makes it write to the hook's repository. Call env_remove on every GIT_ variable of the command.",
           "verdict": "true"
         },

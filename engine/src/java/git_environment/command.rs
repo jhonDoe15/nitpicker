@@ -1,6 +1,6 @@
 //! The words a `ProcessBuilder` is given: written out, collected in a list first, or passed to the helper that
 //! creates it.
-use super::builder::CURRENT_FOLDER;
+use super::builder::is_current_folder;
 use crate::engine::source::{SourceFile, ancestor, named_children, walk};
 use crate::git_commands::Word;
 use crate::java::helpers::{METHODS, call_name};
@@ -126,7 +126,7 @@ impl<'f, 't> Commands<'f, 't> {
         if let Some(text) = literal_text(self.file, node) {
             return Word::Known(text);
         }
-        if CURRENT_FOLDER.is_match(self.file.text_of(node)) {
+        if is_current_folder(self.file.text_of(node)) {
             return Word::Known(".".to_string());
         }
         if node.kind() != "identifier" || depth == 0 {

@@ -67,6 +67,10 @@ function merged(earlier: GitCommand | undefined, command: GitCommand): GitComman
     : command;
 }
 
+export function isGit(program: string | undefined): boolean {
+  return program === 'git' || program?.endsWith('/git') === true;
+}
+
 export function ofLine(line: string): GitCommand | undefined {
   const words = (line.match(SHELL_WORDS) ?? []).filter((word) => !/[<>]/u.test(word));
   let changedFolder = false;
@@ -75,7 +79,7 @@ export function ofLine(line: string): GitCommand | undefined {
     const start = segment.findIndex((word) => !ASSIGNMENT.test(word));
     const [program, ...rest] = start === -1 ? [] : segment.slice(start);
     changedFolder ||= program === 'cd';
-    if (program === 'git') {
+    if (isGit(program)) {
       const command = classify(rest);
       found = merged(found, { verdict: command.verdict, moved: command.moved || changedFolder });
     }

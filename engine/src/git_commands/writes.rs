@@ -1,8 +1,8 @@
 //! Which git commands change a repository. A `None` operand is one the file does not spell out.
 
 const ALWAYS: [&str; 25] = [
-    "add", "am", "apply", "checkout", "checkout-index", "cherry-pick", "clean", "commit", "commit-tree", "fetch", "gc", "init",
-    "merge", "mv", "pull", "push", "read-tree", "rebase", "reset", "restore", "revert", "rm", "switch",
+    "add", "am", "apply", "checkout", "checkout-index", "cherry-pick", "clean", "commit", "commit-tree", "fetch", "gc",
+    "init", "merge", "mv", "pull", "push", "read-tree", "rebase", "reset", "restore", "revert", "rm", "switch",
     "update-index", "update-ref",
 ];
 /// Commands that write the index or the files it lists.
@@ -80,6 +80,7 @@ pub fn writes(command: &str, rest: &[Option<String>]) -> bool {
         || (DRY_RUN_SHORT.contains(&command) && rest.iter().flatten().any(|argument| short_dry_run(argument)))
         || (command == "apply" && has(&APPLY_CHECKS));
     match command {
+        "notes" | "remote" | "worktree" if first == Some("prune") && has(&["--dry-run", "-n"]) => false,
         "config" => config_writes(rest, has),
         "init" => !(has(&["--bare"]) && names_a_folder(command, rest)),
         "branch" => has(&BRANCH_EDITS) || (!has(&BRANCH_LISTINGS) && !found.is_empty()),
@@ -88,7 +89,7 @@ pub fn writes(command: &str, rest: &[Option<String>]) -> bool {
         "stash" => !matches!(first, Some("list" | "show")),
         "worktree" => !matches!(first, Some("list")),
         "symbolic-ref" => found.len() > 1 || has(&["--delete", "-d"]),
-        "replace" => !has(&["--list", "-l"]) && !found.is_empty(),
+        "replace" => !has(&["--list", "-l"]) && !operands(rest, &["--format"]).is_empty(),
         "notes" => matches!(first, Some("add" | "append" | "copy" | "prune" | "remove")),
         "reflog" => matches!(first, Some("delete" | "expire")),
         "submodule" => matches!(first, Some("add" | "deinit" | "init" | "sync" | "update")),

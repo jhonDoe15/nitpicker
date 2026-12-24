@@ -7,7 +7,7 @@ use regex::Regex;
 use std::sync::LazyLock;
 
 /// Calls that run the command or turn it into something else.
-const ENDING: &[&str] = &["assert", "exec", "output", "spawn", "status", "unwrap"];
+const ENDING: &[&str] = &["assert", "exec", "ok", "output", "spawn", "status", "unwrap"];
 /// Calls that take inherited variables out.
 const CLEARING: &[&str] = &["env_clear", "env_remove"];
 
@@ -35,9 +35,21 @@ const KEEPING: &[&str] = &[
     "write_stdin",
 ];
 
-pub static CURRENT_FOLDER: LazyLock<Regex> = LazyLock::new(|| {
+static CURRENT_FOLDER: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#"^&?((Path|PathBuf)::(new|from)\()?"\.?"\)?$|CARGO_MANIFEST_DIR|\bcurrent_dir\(\)"#).expect("regex")
 });
+
+/// Macros that only read what they are given.
+static PRINTING: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^(\w+::)*(e?println?|format|panic|debug|info|trace|warn|error)!").expect("regex"));
+
+/// A folder below the package's own, or next to it.
+static NAMED_FOLDER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"(,|\bjoin\()\s*"[^"]*\w[^"]*""#).expect("regex"));
+
+/// Whether the text of a `-C` operand is the package's folder or the current one itself.
+pub fn is_current_folder(text: &str) -> bool {
+    CURRENT_FOLDER.is_match(text) && !NAMED_FOLDER.is_match(text)
+}
 
 /// How many helpers that hand a command out are followed.
 const DEPTH: usize = 3;
@@ -195,6 +207,9 @@ fn way(commands: &Commands, command: u32) -> Way {
                 return if kept { Way::Stays } else { Way::Leaves };
             }
             "expression_statement" => return Way::Stays,
+            "token_tree" if view.parent(holder).is_some_and(|made| PRINTING.is_match(view.text(made))) => {
+                return Way::Stays;
+            }
             "block" | "return_expression" if is_private_result(commands, holder) => return Way::HandedOut,
             _ => return Way::Leaves,
         }

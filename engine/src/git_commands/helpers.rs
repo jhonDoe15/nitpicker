@@ -26,9 +26,9 @@ pub trait Helpers {
 }
 
 /// How many helpers deep a parameter is followed.
-const DEPTH: usize = 3;
+const DEPTH: usize = 6;
 /// How many command lines are put together for one call, so that a file of repeated calls stays cheap to read.
-const MOST: usize = 2_000;
+const MOST: usize = 1_000;
 
 fn spelled(words: &[Word]) -> Vec<Option<String>> {
     let text = |word: &Word| match word {
@@ -55,16 +55,16 @@ fn follow<H: Helpers>(
     lines: &mut Vec<Vec<Option<String>>>,
 ) {
     for words in passes(words) {
+        if *left == 0 {
+            return;
+        }
+        *left -= 1;
         let open = words.iter().any(|word| matches!(word, Word::Parameter(_)));
         let calls = if open { helpers.calls(place) } else { Vec::new() };
         if calls.is_empty() {
             lines.push(spelled(&words));
         } else if depth > 0 {
-            for call in calls {
-                if *left == 0 {
-                    return;
-                }
-                *left -= 1;
+            for call in calls.into_iter().take(*left) {
                 follow(helpers, &filled(helpers, &words, place, call), helpers.place(call), depth - 1, left, lines);
             }
         }

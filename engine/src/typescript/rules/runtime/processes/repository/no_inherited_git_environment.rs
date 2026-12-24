@@ -1,7 +1,7 @@
 //! `no-inherited-git-environment`: git run in another folder with the caller's `GIT_` variables, which make it act on
 //! the caller's repository instead.
 use super::git_command::of_list;
-use crate::git_commands::{GitCommand, Verdict, handles_git_variables, of_line};
+use crate::git_commands::{GitCommand, Verdict, handles_git_variables, is_git, of_line};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::runtime::child_heaps::child_calls::static_text;
@@ -39,7 +39,7 @@ fn run<'v>(env: Env<'_, '_, 'v>, call: Node<'v>, method: &str) -> Option<Run<'v>
         return Some(Run { command, options: argument(1), execa });
     }
     let file_form = NODE_FILE_FORMS.contains(&method) || EXECA_FILE_FORMS.contains(&method);
-    if !file_form || static_text(env, argument(0)).as_deref() != Some("git") {
+    if !file_form || !static_text(env, argument(0)).is_some_and(|program| is_git(&program)) {
         return None;
     }
     let second = env.resolve_constant(argument(1));

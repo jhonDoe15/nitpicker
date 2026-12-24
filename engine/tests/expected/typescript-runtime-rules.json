@@ -6696,6 +6696,24 @@
   66
  ],
  [
+  "no-inherited-git-environment/07.test.ts",
+  "nitpicker/no-inherited-git-environment",
+  12,
+  1,
+  "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+  12,
+  53
+ ],
+ [
+  "no-inherited-git-environment/07.test.ts",
+  "nitpicker/no-inherited-git-environment",
+  13,
+  1,
+  "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.",
+  13,
+  74
+ ],
+ [
   "no-inherited-git-environment/06.test.ts",
   "nitpicker/no-wrapper-only-timeout",
   18,

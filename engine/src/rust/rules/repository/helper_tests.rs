@@ -130,10 +130,15 @@ fn loops_are_read_from_the_list_they_go_over() {
 
 #[test]
 fn a_helper_called_through_many_others_is_not_guessed() {
-    let deep = "fn a(d: &TempDir, x: &str) { Command::new(\"git\").arg(x).current_dir(d).output(); }\n\
-        fn b(d: &TempDir, x: &str) { a(d, x) }\nfn c(d: &TempDir, x: &str) { b(d, x) }\nfn e(d: &Te\
-        mpDir, x: &str) { c(d, x) }\nfn f(d: &TempDir, x: &str) { e(d, x) }\nfn t(d: &TempDir) { f(d, \"status\"); }\n";
-    assert_eq!(reported(deep), [0usize; 0]);
+    let deep = |helpers: usize, command: &str| {
+        let git = "fn h0(d: &TempDir, x: &str) { Command::new(\"git\").arg(x).current_dir(d).output(); }\n";
+        let hand = |at: usize| format!("fn h{}(d: &TempDir, x: &str) {{ h{at}(d, x) }}\n", at + 1);
+        let hands: String = (0..helpers).map(hand).collect();
+        reported(&format!("{git}{hands}fn t(d: &TempDir) {{ h{helpers}(d, \"{command}\"); }}\n"))
+    };
+    assert_eq!(deep(4, "init"), [1]);
+    assert_eq!(deep(4, "status"), [0usize; 0]);
+    assert_eq!(deep(9, "status"), [0usize; 0]);
 }
 
 #[test]
@@ -166,4 +171,40 @@ fn only_what_may_take_git_variables_out_cleans_a_command() {
         in_function("Command::new(\"git\").args([\"-C\", env!(\"CARGO_MANIFEST_DIR\"), \"fetch\"]).output();"),
         [0usize; 0]
     );
+}
+
+#[test]
+fn a_list_that_grows_is_read_with_what_it_gains() {
+    let grown = |first: &str| {
+        format!(
+            "fn git(d: &Path, a: &[&str]) {{ Command::new(\"git\").args(a).current_dir(d).output(); }}\n\
+             fn t(d: &TempDir) {{ let mut a = vec![{first}]; a.push(\"-1\"); git(d, &a); }}\n"
+        )
+    };
+    assert_eq!(reported(&grown("\"log\"")), [0usize; 0]);
+    assert_eq!(reported(&grown("\"stash\"")), [1]);
+}
+
+#[test]
+fn printing_a_command_and_retrying_it_in_a_closure_keep_its_environment() {
+    let printed = "let mut c = Command::new(\"git\"); c.arg(\"init\").current_dir(dir); \
+                   println!(\"{:?}\", c); c.output();";
+    assert_eq!(in_function(printed), [1]);
+    assert_eq!(in_function("Command::new(\"git\").arg(\"init\").current_dir(dir).ok();"), [1]);
+    let retried = |command: &str| {
+        format!(
+            "fn git(d: &Path, a: &[&str]) {{ retry(|| Command::new(\"git\").args(a).current_dir(d).status()); }}\n\
+             fn t(d: &TempDir) {{ git(d, &[\"{command}\"]); }}\n"
+        )
+    };
+    assert_eq!(reported(&retried("log")), [0usize; 0]);
+    assert_eq!(reported(&retried("init")), [1]);
+}
+
+#[test]
+fn a_folder_named_from_the_package_folder_is_another_one() {
+    for folder in ["concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../scratch\")", "current_dir().unwrap().join(\"fix\")"] {
+        let statement = format!("Command::new(\"git\").arg(\"-C\").arg({folder}).arg(\"init\").output();");
+        assert_eq!(in_function(&statement), [1], "{folder}");
+    }
 }

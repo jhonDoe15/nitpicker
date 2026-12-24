@@ -8,10 +8,15 @@ use tree_sitter::Node;
 
 /// The words of a call that keeps the environment, and whether it runs in another folder.
 pub fn started<'t>(commands: &Commands<'_, 't>, call: Node<'t>) -> Option<(Vec<Word>, bool)> {
-    let runtime = call
-        .child_by_field_name("object")
-        .is_some_and(|object| object.kind() == "method_invocation" && call_name(commands.file, object) == "getRuntime");
-    if !runtime || call_name(commands.file, call) != "exec" {
+    if call_name(commands.file, call) != "exec" {
+        return None;
+    }
+    let runs = |object: Node| object.kind() == "method_invocation" && call_name(commands.file, object) == "getRuntime";
+    let runtime = call.child_by_field_name("object").is_some_and(|object| {
+        let held = (object.kind() == "identifier").then(|| commands.declarator(object)).flatten();
+        runs(held.and_then(|held| held.child_by_field_name("value")).unwrap_or(object))
+    });
+    if !runtime {
         return None;
     }
     let given = arguments(call);
