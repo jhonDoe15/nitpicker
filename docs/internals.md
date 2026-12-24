@@ -991,6 +991,21 @@ handed to another file is already `passed-on`.
 Not seen: a computed write, or `Object.assign` of names that are not literals, through a receiver that is not known to
 be the class.
 
+### Skipped construction checks (`engine/src/context/calls/skipped_check.rs`)
+
+A type has a condition on a field only when every constructor that stores the field does so on every path that
+completes, and holds each stored value to a condition. So a branch that merely picks a value, or a second constructor
+that stores anything unchecked, means there is no condition; a constructor that leaves the field alone does not count.
+Null checks, and conditions on a length or another derived value, are left out.
+
+A writer is reported when it stores one of its parameters as it is and uses that parameter for nothing else, calls no
+method of its own class and does not always throw, no method of the class tests the field (in a condition, an `assert`
+or a call named `check`, `require`, `validate`, `verify` or `ensure`), and something uses it: a caller outside
+`src/test`, or an annotation or framework call. Writers in `src/test` are not reported.
+
+Not seen: a writer that overrides or implements a method, a writer in a lambda, and a write to another instance. Java
+only.
+
 ## Collection sizes (`engine/src/java/effects/size/`)
 
 The effects analysis can answer, for a collection at a point in a compiled method, whether its size comes from data: `data` (with the call it came from, and whether that query had a filter), `fixed` or `unknown`. A rule asks through `Sizes::of` and treats `unknown` as `fixed`. The answer is `data` only when every value that can reach the point is data, and only what is proven is answered.
@@ -1024,10 +1039,12 @@ A private instance field is followed to everything written to it, and is only ev
 
 - A row is a function or method (the flags `instance`, `test`, `generated`, `async` and `generator` say which kind). Two functions that start on the same line get no row. Two rows are equal when the canonical near-duplicate tree of parameters and body is equal, with locals numbered, parameters in order and every other name replaced by the declaration it resolves to. A name that no import or declaration resolves is tied to its own module (Rust) or class (Java), so two files never share it by spelling alone.
 - `exact` says the written tokens are equal too. Canonicalisation makes forms such as `var` and `let` or `..` and `..=` equal, so only an exact group gets a `shared` helper. The token key is separate from the tree key because the tree has already dropped those differences.
-- Rows with different asserted guard types or different written result types never group. Forwards, constants, field reads, `equals`/`hashCode`/`toString`, instance methods and generated code never group.
+- Rows with different asserted guard types or different written result types never group. Type names in parameters, results and bounds, and `Self`, are resolved to the declaration they stand for. Forwards, constants, field reads, bodies that return a parameter, `equals`/`hashCode`/`toString`, instance methods and generated code never group.
 - `may` is `yes` (with the import), `no` (`not-exported`, `not-visible`, `not-exported-by-package`, `cycle`, `no-dependency`, `test-code`) or `unknown`. An unresolved or aliased import on the way of a possible cycle, a Java module dependency that was not supplied, a Rust module chain that is not open and code behind a `cfg` all give `unknown`.
 - Modules come from the `package.json` or `Cargo.toml` above each file, and from the folder before `src/` for Java. `--modules` replaces them with a JSON list of `{name, dir, dependencies, devDependencies, entries, aliases}`.
 - Only a helper whose body is one expression is matched inline, and not one with an assignment, a lambda, `await` or `yield`, or one that is `async` or a generator. A match needs every parameter bound. `pure` says the argument can be passed ahead of the body: a name or literal, or a read without calls that the body evaluates unconditionally and before any call. `ordered` says each parameter is read once in declaration order, `fits` that the argument's written type equals the parameter's (`null` when either is not written), and `callers` how many other files call the helper. A finding needs `yes`, every argument `pure`, no `fits` of `false` and two callers.
+- `helper-copy` is one finding per group of equal rows in different files that are neither tests or fixtures, generated, wired, platform variants nor `equals`, `hashCode` or `toString`, and that do two operations or reads and hold a literal or a free name. Wired covers decorated, overloaded and `use client` or `use server` code. A TypeScript parameter needs a written type, and a type guard needs a built-in type that its body really checks. JavaScript is never told to call TypeScript, and a file that runs code on import is never a target. It names the row the most others may call without pointing into a layer they do not use: a target in another folder of the same package needs an import that already runs into the target's folder from the caller's folder, not counting files inside the target folder, and, unless the target folder is named `shared`, `common`, `core`, `util`, `utils`, `lib` or `helpers`, none that runs back. Packages with a declared dependency need no such evidence. `--rules helper-copy` skips the inline lookup.
+- The presets run `helper-copy` for TypeScript and JavaScript only. The engine also answers it for Java and Rust, where a call can change behaviour in ways the index does not read yet: trait imports, build and example targets, file-level `cfg`, Java source sets and inherited nested types.
 - `evals/rule-proof/helper-index/oracle.mts <project> <list> <facts>` checks a TypeScript index against the TypeScript compiler: equal bodies it did not group, and suggested imports that do not compile.
 
 ## Engine leftover work (`engine/src/typescript/rules/starts/`)
