@@ -34,8 +34,8 @@ function rootOf({ currentProjectRoot, workingDirectory }: DoctorCli): string {
 }
 
 function linesOf(checks: readonly DoctorCheck[]): string {
-  const statusWidth = Math.max(...checks.map(({ status }) => status.length));
-  const nameWidth = Math.max(...checks.map(({ name }) => name.length));
+  const statusWidth = checks.reduce((widest, { status }) => Math.max(widest, status.length), 0);
+  const nameWidth = checks.reduce((widest, { name }) => Math.max(widest, name.length), 0);
   return checks
     .map(({ status, name, found, override }) => {
       const change = override === undefined ? '' : `  (change with ${override})`;

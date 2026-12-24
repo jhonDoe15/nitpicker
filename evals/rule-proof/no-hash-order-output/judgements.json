@@ -1,0 +1,38 @@
+{
+  "330a6e5dbc6f": {
+    "verdict": "true",
+    "reason": "Match texts of a HashMap are joined into the string shown to the user; upstream fixed it by walking sorted keys."
+  },
+  "850b2dbb0cc8": {
+    "verdict": "true",
+    "reason": "The per-implementation summary is printed in HashMap order, so two runs print the rows differently."
+  },
+  "88023f58d6e0": {
+    "verdict": "true",
+    "reason": "The counts by classification go into the report string in HashMap order."
+  },
+  "c6889e38e2c6": {
+    "verdict": "true",
+    "reason": "The counts by severity go into the report string in HashMap order."
+  },
+  "e36069700c38": {
+    "verdict": "true",
+    "reason": "The summary table rows of the report come out in HashMap order."
+  },
+  "25283be27a54": {
+    "verdict": "true",
+    "reason": "The classification counts go into the report string in HashMap order."
+  },
+  "fca5fc753926": {
+    "verdict": "true",
+    "reason": "The divergences by category are printed in HashMap order."
+  },
+  "5bd20ac2c690": {
+    "verdict": "true",
+    "reason": "The collapsed stack lines are returned and saved in HashMap order."
+  },
+  "eb31b5f6883f": {
+    "verdict": "true",
+    "reason": "The report sections per category come out in HashMap order."
+  }
+}

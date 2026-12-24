@@ -290,6 +290,8 @@ describe('the hygiene configuration hash', () => {
       'processes/environment.mts',
       'project-rules/hygiene-rules.mts',
       'project-rules/typed/rule-types.mts',
+      'report-output/pieces/json-pieces.mts',
+      'report-output/pieces/piece-frames.mts',
       'text-order/by-text.mts',
       'traversal.mts',
       'values/config-types.mts',

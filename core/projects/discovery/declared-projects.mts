@@ -116,8 +116,9 @@ function isRepeat(entry: ProjectEntry, kept: readonly ProjectEntry[]): boolean {
 }
 
 function withIdentities(entries: readonly ProjectEntry[]): ProjectEntry[] {
+  const byPath = Map.groupBy(entries, (entry) => entry.path);
   return entries.map((entry) => {
-    const sharers = entries.filter((other) => other.path === entry.path);
+    const sharers = byPath.get(entry.path) ?? [];
     if (sharers.length === 1) {
       return entry;
     }

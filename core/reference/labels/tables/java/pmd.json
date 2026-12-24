@@ -303,6 +303,7 @@
   "pmd/TaskOutlivesTryResource": ["bug", "async"],
   "pmd/TestClassWithoutTestCases": ["tests"],
   "pmd/ReflectionOnPrivateMemberInTest": ["maintainability", "tests"],
+  "pmd/HttpClientWithoutBootBuilder": ["bug", "reliability"],
   "pmd/BypassedCollaborator": ["bug", "maintainability"],
   "pmd/ThreadLocalNeverRemoved": ["bug", "reliability", "security"],
   "pmd/TimerNotStoppedOnClose": ["reliability", "async"],

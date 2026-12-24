@@ -126,7 +126,8 @@ function reasonOf({ owned, reasons }: Touch): string | undefined {
 
 function unknownRequests(projects: Projects, requested: readonly string[]): void {
   const known = projects.map(({ path: project }) => project);
-  const unknown = requested.filter((project) => !known.includes(project));
+  const listed = new Set(known);
+  const unknown = requested.filter((project) => !listed.has(project));
   if (unknown.length > 0) {
     throw new Error(
       `--project names ${unknown.join(', ')}, which is not a project of this repository. Projects: ${known.join(', ')}`,

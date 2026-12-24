@@ -1093,6 +1093,178 @@
       "additionalProperties": false,
       "description": "`state`: per class, enum, record, struct or React component, its private fields, every write of them and the writes visible when control leaves a method."
     },
+    "helperFinding": {
+      "type": "object",
+      "required": ["file", "rule", "line", "column", "message"],
+      "properties": {
+        "file": { "type": "string" },
+        "rule": { "enum": ["helper-copy", "helper-spelled"] },
+        "line": { "type": "integer" },
+        "column": { "type": "integer", "minimum": 0 },
+        "message": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "helpers": {
+      "description": "`helpers`: the helper index (functions, equal bodies and who may call which), or with `--findings` the findings it proves.",
+      "type": "object",
+      "required": ["schemaVersion", "engine", "command", "handBacks"],
+      "properties": {
+        "schemaVersion": { "const": 1 },
+        "engine": { "$ref": "#/definitions/engine" },
+        "command": { "const": "helpers" },
+        "handBacks": { "type": "array", "items": { "$ref": "#/definitions/handBack" } },
+        "language": { "enum": ["java", "rust", "typescript"] },
+        "helpers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "file",
+              "name",
+              "line",
+              "end",
+              "parameters",
+              "result",
+              "key",
+              "exactKey",
+              "origins",
+              "operations",
+              "distinct",
+              "shape",
+              "visibility",
+              "exportedAs",
+              "owner"
+            ],
+            "properties": {
+              "id": { "type": "string" },
+              "file": { "type": "string" },
+              "name": { "type": "string" },
+              "line": { "type": "integer", "minimum": 0 },
+              "end": { "type": "integer", "minimum": 0 },
+              "parameters": { "type": "array", "items": { "type": ["string", "null"] } },
+              "result": { "type": ["string", "null"] },
+              "key": { "type": "string" },
+              "exactKey": { "type": "string" },
+              "origins": { "type": "array", "items": { "type": "string" } },
+              "operations": { "type": "integer", "minimum": 0 },
+              "distinct": { "type": "boolean" },
+              "shape": { "enum": ["logic", "forward", "constant", "field-read"] },
+              "visibility": { "enum": ["public", "package", "restricted", "file"] },
+              "exportedAs": { "type": "array", "items": { "type": "string" } },
+              "owner": { "type": ["string", "null"] },
+              "test": { "type": "boolean" },
+              "generated": { "type": "boolean" },
+              "generic": { "type": "boolean" },
+              "async": { "type": "boolean" },
+              "generator": { "type": "boolean" },
+              "instance": { "type": "boolean" },
+              "identity": { "type": "boolean" },
+              "wired": { "type": "boolean" },
+              "variant": { "type": "boolean" },
+              "guard": { "type": "string" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["members", "exact", "shared", "calls"],
+            "properties": {
+              "members": { "type": "array", "items": { "type": "string" } },
+              "exact": { "type": "boolean" },
+              "shared": { "type": ["string", "null"] },
+              "calls": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["from", "helper", "may"],
+                  "properties": {
+                    "from": { "type": "string" },
+                    "helper": { "type": "string" },
+                    "may": { "enum": ["yes", "no", "unknown"] },
+                    "import": { "type": ["string", "null"] },
+                    "reason": { "type": "string" }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "matches": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["helper", "file", "line", "end", "arguments", "ordered", "callers", "may"],
+            "properties": {
+              "helper": { "type": "string" },
+              "file": { "type": "string" },
+              "line": { "type": "integer" },
+              "end": { "type": "integer" },
+              "arguments": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["parameter", "text", "type", "pure", "fits"],
+                  "properties": {
+                    "parameter": { "type": "string" },
+                    "text": { "type": ["string", "null"] },
+                    "type": { "type": ["string", "null"] },
+                    "pure": { "type": "boolean" },
+                    "fits": { "type": ["boolean", "null"] }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "ordered": { "type": "boolean" },
+              "callers": { "type": "integer", "minimum": 0 },
+              "may": { "enum": ["yes", "no", "unknown"] },
+              "import": { "type": ["string", "null"] },
+              "reason": { "type": "string" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "answers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["from", "helper", "answer"],
+            "properties": {
+              "from": { "type": "string" },
+              "helper": { "type": "string" },
+              "answer": {
+                "anyOf": [
+                  { "type": "null" },
+                  {
+                    "type": "object",
+                    "required": ["may"],
+                    "properties": {
+                      "may": { "enum": ["yes", "no", "unknown"] },
+                      "import": { "type": ["string", "null"] },
+                      "reason": { "type": "string" }
+                    },
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "findings": { "type": "array", "items": { "$ref": "#/definitions/helperFinding" } }
+      },
+      "additionalProperties": false,
+      "oneOf": [
+        { "required": ["language", "helpers", "groups", "matches", "answers"] },
+        { "required": ["findings"] }
+      ]
+    },
     "call-sites": {
       "description": "`call-sites`: what every caller does around a call, and the library members called.",
       "type": "object",

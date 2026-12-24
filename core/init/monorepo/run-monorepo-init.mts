@@ -25,12 +25,9 @@ export function runMonorepoInit(layout: MonorepoLayout, request: Request): Monor
   const { root, repository, nodeVersion, options } = request;
   const version = packageVersion();
   const folders = layout.members.map(({ folder }) => folder);
+  const shared = new Set(folders.filter((folder, index) => folders.indexOf(folder) !== index));
   const setups = layout.members.map((member) =>
-    setUpMember(
-      member,
-      nodeVersion,
-      folders.indexOf(member.folder) !== folders.lastIndexOf(member.folder),
-    ),
+    setUpMember(member, nodeVersion, shared.has(member.folder)),
   );
   const ci = options.ci.length > 0;
   const workflowFile = workflowPath(root, repository);

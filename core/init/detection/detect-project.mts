@@ -22,7 +22,7 @@ type DetectionConfig = {
 const presetMarker: (projectRoot: string) => Detected | undefined = detectedPreset;
 const scriptPresetOf: (config: DetectionConfig, projectRoot: string) => string | undefined =
   scriptProjectPreset;
-export const OWN_DESCRIBERS = new Set(['python', 'go']);
+export const OWN_DESCRIBERS: ReadonlySet<string> = new Set(['python', 'go']);
 
 function defaultRoots(): string[] {
   return [...typescriptRuntime.sourceRoots];

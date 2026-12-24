@@ -14,6 +14,8 @@ import { appendAll } from '../../shared/lists/lists.mts';
 import { type RunNote, runNoteEntries } from '../diff/comparison/run-notes/run-notes.mts';
 import { typescriptRuntime } from '../languages/typescript-runtime.mts';
 
+const TOOL_ERROR = 'tool-error';
+
 type Finding = ReportEntry;
 
 type Scope = ScopeValue | undefined;
@@ -196,7 +198,7 @@ function overallStatusFor({
   readonly enforceableFindings: number;
 }): string {
   if (toolErrors.length > 0) {
-    return 'tool-error';
+    return TOOL_ERROR;
   }
   return enforceableFindings > 0 ? 'violations' : 'clean';
 }
@@ -269,10 +271,10 @@ function collectSnapshotFindings({
     appendAll(
       toolErrors,
       reported
-        .filter((finding) => finding.classification === 'tool-error')
+        .filter((finding) => finding.classification === TOOL_ERROR)
         .map((finding) => toSnapshotToolError(finding)),
     );
-    const analyzed = reported.filter((finding) => finding.classification !== 'tool-error');
+    const analyzed = reported.filter((finding) => finding.classification !== TOOL_ERROR);
     const focused = inFocus(analyzed, scope, labels);
     outside += focused.outside;
     hidden += focused.hidden;

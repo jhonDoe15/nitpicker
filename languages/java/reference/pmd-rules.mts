@@ -67,6 +67,13 @@ const ENGINE_OWN_RULES: OwnPmdRule[] = [
       'Test the class through a method callers use, or move the hidden logic into a class of its own with its own interface. A test that reaches a private member by reflection keeps the class from changing behind its interface.',
   },
   {
+    rule: 'HttpClientWithoutBootBuilder',
+    scope: 'Main sources of a Spring Boot application with Actuator or a tracing bridge.',
+    spring: true,
+    message:
+      'Build the client from the injected RestClient.Builder, WebClient.Builder or RestTemplateBuilder: a client from a static factory gets no observation, customizer or configured timeout, so its calls are missing from metrics and traces. Only Spring-managed classes and @Bean methods are checked, and a file that sets observation or client customizers itself is left alone.',
+  },
+  {
     rule: 'BypassedCollaborator',
     scope: 'Main sources only.',
     spring: false,

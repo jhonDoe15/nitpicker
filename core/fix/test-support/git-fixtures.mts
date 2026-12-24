@@ -53,7 +53,7 @@ function useGitFixtures(): {
   createGitRepository: (files: Files, options?: RepositoryOptions) => GitRepository;
   temporaryRoot: (prefix: string) => string;
 } {
-  const fixtures: unknown = Reflect.apply(untypedUseGitFixtures, undefined, []);
+  const fixtures = Reflect.apply(untypedUseGitFixtures, undefined, []);
   const create = methodOf(fixtures, 'createGitRepository');
   const temporary = methodOf(fixtures, 'temporaryRoot');
   return {
@@ -66,7 +66,7 @@ function useGitFixtures(): {
 }
 
 function useFixProject(): { fix: (input: FixProjectInput) => Promise<FixProjectResult> } {
-  const project: unknown = Reflect.apply(untypedUseFixProject, undefined, []);
+  const project = Reflect.apply(untypedUseFixProject, undefined, []);
   const fix = methodOf(project, 'fix');
   return {
     fix: async (input) => {

@@ -55,7 +55,7 @@ describe.skipIf(!enabled)('the state Gradle keeps for the tasks nitpicker adds',
       '> Task :ownProbe UP-TO-DATE',
       '> Task :nitpickerCompile UP-TO-DATE',
     ]);
-  }, 400_000);
+  });
 
   it('is kept in any other checkout', () => {
     expect(secondRun('plain')).toEqual([
@@ -63,5 +63,5 @@ describe.skipIf(!enabled)('the state Gradle keeps for the tasks nitpicker adds',
       '> Task :ownProbe UP-TO-DATE',
       '> Task :nitpickerCompile UP-TO-DATE',
     ]);
-  }, 400_000);
+  });
 });

@@ -292,6 +292,21 @@ describe('nitpicker show without a report', () => {
     });
   });
 
+  it('exits 2 and names a report that was cut short', async () => {
+    const repository = failingRepository();
+    const outputRoot = makeOutputRoot();
+    await execute(repository, ['--base', repository.baseRef, '--output', outputRoot]);
+    writeFileSync(path.join(outputRoot, 'summary.json'), '{');
+
+    const shown = await execute(repository, ['show', '--output', outputRoot]);
+
+    expect(shown).toEqual({
+      exitCode: 2,
+      stdout: '',
+      stderr: `nitpicker failed: Cannot read the report ${path.join(outputRoot, 'summary.json')}. Run nitpicker again to write it.\n  caused by: Expected property name or '}' in JSON at position 1 (line 1 column 2)\n`,
+    });
+  });
+
   it('prints its usage with --help', async () => {
     const repository = createRepository({ 'quality-policy.json': policy() });
 

@@ -8,6 +8,7 @@ import type {
   YamlRow,
   YamlState,
 } from './typed/config-types.mts';
+import { depthFirst } from '../../../../shared/traversal.mts';
 
 const PROFILE_KEYS = new Set(
   ['spring.config.activate.on-profile', 'spring.profiles'].map(relaxKey),
@@ -179,7 +180,7 @@ function readYamlPair(state: YamlState, { content, indent, line }: YamlRow): voi
 
 function readScalar(state: YamlState, { key, value, indent, line }: ScalarRead): void {
   state.blockIndent = indent;
-  if (!/^[|>]/.test(value) && !isOpenFlow(value) && !isOpenQuote(value)) {
+  if (!(/^[|>]/.test(value) || isOpenFlow(value) || isOpenQuote(value))) {
     for (const entry of flowEntries(key, value, line)) {
       state.entries.push(entry);
     }
@@ -200,24 +201,31 @@ function isOpenQuote(value: string): boolean {
   return value.startsWith("'") && !/^'(?:[^']|'')*'$/.test(value);
 }
 
+type FlowNode = { readonly key: string; readonly value: string };
+
 function flowEntries(key: string, value: string, line: number): ConfigEntry[] {
+  return [...depthFirst<FlowNode>({ key, value }, mappedPairs)].flatMap((node) =>
+    leafEntries(node, line),
+  );
+}
+
+function leafEntries({ key, value }: FlowNode, line: number): ConfigEntry[] {
   if (value.startsWith('[')) {
     return flowItems(value)
       .filter((item) => !/^[[{]/.test(item))
       .map((item) => ({ key, value: scalarValue(item), line, list: true }));
   }
-  if (value.startsWith('{')) {
-    return flowItems(value).flatMap((item) => flowPairEntries(key, item, line));
-  }
-  return [{ key, value: scalarValue(value), line, list: false }];
+  return value.startsWith('{') ? [] : [{ key, value: scalarValue(value), line, list: false }];
 }
 
-function flowPairEntries(parent: string, item: string, line: number): ConfigEntry[] {
+function mappedPairs({ key, value }: FlowNode): FlowNode[] {
+  return value.startsWith('{') ? flowItems(value).flatMap((item) => flowPair(key, item)) : [];
+}
+
+function flowPair(parent: string, item: string): FlowNode[] {
   const pair = splitPair(item);
   const value = pair === undefined ? '' : withoutNodeProperties(pair.value);
-  return pair === undefined || value === ''
-    ? []
-    : flowEntries(`${parent}.${pair.key}`, value, line);
+  return pair === undefined || value === '' ? [] : [{ key: `${parent}.${pair.key}`, value }];
 }
 
 function flowItems(value: string): string[] {
