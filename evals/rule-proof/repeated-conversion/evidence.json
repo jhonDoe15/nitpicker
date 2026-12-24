@@ -1,0 +1,134 @@
+{
+  "id": "repeated-conversion",
+  "comparedWith": "every other engine rule",
+  "status": "supported-seeded-only",
+  "reasons": [],
+  "counts": {
+    "true": 8,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "apollo-consumer-converters",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "3e2807668b14",
+          "rule": "repeated-conversion",
+          "file": "apollo-portal/src/main/java/com/ctrip/framework/apollo/openapi/v1/controller/PortalManagementController.java",
+          "line": 724,
+          "message": "`Consumer` is built from `ConsumerCreateRequestVO` here as a converter already does it. `ConsumerController.convertToConsumer` in apollo-portal/src/main/java/com/ctrip/framework/apollo/portal/controller/ConsumerController.java is a second converter that does the same; keep one, so a new field reaches every copy.",
+          "verdict": "true"
+        },
+        {
+          "key": "2ca449622b27",
+          "rule": "repeated-conversion",
+          "file": "apollo-portal/src/main/java/com/ctrip/framework/apollo/portal/controller/ConsumerController.java",
+          "line": 64,
+          "message": "`Consumer` is built from `ConsumerCreateRequestVO` here as a converter already does it. `PortalManagementController.convertToConsumer` in apollo-portal/src/main/java/com/ctrip/framework/apollo/openapi/v1/controller/PortalManagementController.java is a second converter that does the same; keep one, so a new field reaches every copy.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "halo-converters",
+      "kind": "sample",
+      "total": 4,
+      "findings": [
+        {
+          "key": "efd5e69ed1cd",
+          "rule": "repeated-conversion",
+          "file": "application/src/main/java/run/halo/app/content/impl/PostServiceImpl.java",
+          "line": 252,
+          "message": "`Stats` is built from `Counter` here as a converter already does it. `SinglePageServiceImpl.toStats` in application/src/main/java/run/halo/app/content/impl/SinglePageServiceImpl.java is a second converter that does the same; keep one, so a new field reaches every copy.",
+          "verdict": "true"
+        },
+        {
+          "key": "8e687ad4d701",
+          "rule": "repeated-conversion",
+          "file": "application/src/main/java/run/halo/app/content/impl/PostServiceImpl.java",
+          "line": 261,
+          "message": "`Contributor` is built from `User` here as a converter already does it. `SinglePageServiceImpl.toContributor` in application/src/main/java/run/halo/app/content/impl/SinglePageServiceImpl.java is a second converter that does the same; keep one, so a new field reaches every copy.",
+          "verdict": "true"
+        },
+        {
+          "key": "89e9044b89cf",
+          "rule": "repeated-conversion",
+          "file": "application/src/main/java/run/halo/app/content/impl/SinglePageServiceImpl.java",
+          "line": 350,
+          "message": "`Stats` is built from `Counter` here as a converter already does it. `PostServiceImpl.toStats` in application/src/main/java/run/halo/app/content/impl/PostServiceImpl.java is a second converter that does the same; keep one, so a new field reaches every copy.",
+          "verdict": "true"
+        },
+        {
+          "key": "35e9fc144335",
+          "rule": "repeated-conversion",
+          "file": "application/src/main/java/run/halo/app/content/impl/SinglePageServiceImpl.java",
+          "line": 359,
+          "message": "`Contributor` is built from `User` here as a converter already does it. `PostServiceImpl.toContributor` in application/src/main/java/run/halo/app/content/impl/PostServiceImpl.java is a second converter that does the same; keep one, so a new field reaches every copy.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "fineract-currency",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "d98d48a5f9ba",
+          "rule": "repeated-conversion",
+          "file": "fineract-provider/src/main/java/org/apache/fineract/organisation/office/service/OfficeWritePlatformServiceJpaRepositoryImpl.java",
+          "line": 73,
+          "message": "`MonetaryCurrency` is built from `ApplicationCurrency` here as a converter already does it. `MonetaryCurrency.fromApplicationCurrency` in fineract-core/src/main/java/org/apache/fineract/organisation/monetary/domain/MonetaryCurrency.java already converts it this way; call it with `appCurrency`, so a new field reaches every copy.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "shenyu-detail-rewritten",
+      "kind": "seeded",
+      "total": 1,
+      "findings": [
+        {
+          "key": "e520610f15e9",
+          "rule": "repeated-conversion",
+          "file": "shenyu-admin/src/main/java/org/apache/shenyu/admin/model/vo/DetailVO.java",
+          "line": 244,
+          "message": "`DetailVO` is built from `DetailDO` here as a converter already does it. `DetailVO.buildDetailVO` in shenyu-admin/src/main/java/org/apache/shenyu/admin/model/vo/DetailVO.java already converts it this way; call it with `row`, so a new field reaches every copy.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    }
+  ]
+}

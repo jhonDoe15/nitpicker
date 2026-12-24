@@ -363,11 +363,11 @@ render yet (dialog, tooltip, menu, tabs, details and similar); for `enabled` tha
 value; for `initialData`, `placeholderData` or `fallbackData`; and in files that fill the query cache or batch
 lookups. It does not see requests made in effects, render props, class components or other query libraries.
 
-## Repeated conditions (`engine/src/java/conditions/`)
+## Repeated conditions and conversions (`engine/src/java/repeats/`)
 
-`nitpicker-engine java-conditions --out <file> --project <folder> --files <list>` (with the Java settings flags of
+`nitpicker-engine java-repeats --out <file> --project <folder> --files <list>` (with the Java settings flags of
 `call-sites`) reads the Java files of `--files`, resolves types as `call-sites` does and writes `repeated-condition`
-findings; `data.subject` is the type and the condition as written. A condition is an `&&` or `||` chain (a
+and `repeated-conversion` findings from one parse of the project; `data.subject` is the type and the condition as written. A condition is an `&&` or `||` chain (a
 parenthesised group under the other operator is read on its own) whose operands all ask one receiver expression: a
 boolean method without arguments, or a field or no-argument method compared with a constant of an enum in the listed
 sources. A receiver is a name, a field or a chain of `get…()` calls. Its static type is declared once in the listed
@@ -376,6 +376,18 @@ method of the type whose only statement returns that condition or its negation i
 to call it (with `!` when it answers the opposite), or to make it reachable when they cannot call it. Generated files
 and types, types declared twice and tests are not reported. The run passes `--lombok`, so accessors that Lombok
 annotations in the sources add resolve.
+
+A converter is a method with one parameter of a listed, non-generic type whose body only returns another one, which
+is also its declared return type: a constructor, a builder chain from the type's own `builder()` or `newBuilder()`
+without arguments to `build()`, or `new` without arguments followed by `set…` calls on it. Every value it writes is a
+literal, an enum constant, or a chain of fields and `get…`/`is…` calls on the parameter, at least three of them from
+the parameter, and no name is written twice. Generic methods, methods with annotations other than nullness, `@Override`
+and `@SuppressWarnings`, and methods of anonymous or local classes are not converters. A construction of the same type
+and shape, not an anonymous class, is reported when it writes exactly those values the same way from one variable of
+the source type. The converter is in the same module and source set (the path up to the folder after `src/`) or is a
+public method of the source or target type. The message says to call it only when it is static and visible from the
+site; two converters are told to keep one, unless either overrides a method. Its `data.subject` is the source and
+target type.
 
 ## Repeated formats, restated lists, second libraries and defaults (`engine/src/stated/`)
 

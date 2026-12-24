@@ -262,6 +262,11 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'It is a decision about the type; when the decision changes, a copy is missed.',
     'Give the type one method that answers it and call that.',
   ],
+  'repeated-conversion': [
+    'A Java type built from another field by field where a method already converts one to the other the same way.',
+    'A field added later reaches one of the two and is missing from the other.',
+    'Call the converter.',
+  ],
   'restated-schema': [
     'A TypeScript interface or object type that writes out, field by field, what a zod schema of the same name and package already infers.',
     'A field added to one of the two is missing from the other, and an added optional field does not stop the build.',
