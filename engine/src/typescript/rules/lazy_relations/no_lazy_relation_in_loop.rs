@@ -6,6 +6,7 @@ use super::queries::{QueryOrigin, is_fetched, origin_query};
 use super::relations::{helper_relation, lazy_binding, lazy_relation};
 use super::schema::{Relation, Schemas};
 use crate::typescript::rules::Context;
+use crate::typescript::rules::collections::leaving_calls::leaves_its_loops;
 use crate::typescript::rules::collections::loops::{Site, enclosing_loop};
 use crate::typescript::rules::contracts::infrastructure::interpolate;
 use crate::typescript::rules::support::scope::Scopes;
@@ -92,7 +93,8 @@ impl<'v> Check<'_, '_, 'v> {
         }
         let item = enclosing_loop(identifier, self.types).flatten().and_then(loop_item);
         let binding = self.binding(identifier);
-        item.filter(|item| binding == item.declared)
+        let item = item.filter(|item| binding == item.declared)?;
+        (!leaves_its_loops(identifier, self.types)?).then_some(item)
     }
 
     fn passed_item(&self, call: Node<'v>) -> Option<(LoopItem<'v>, Node<'v>, usize)> {
