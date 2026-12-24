@@ -1,0 +1,13 @@
+diff --git a/src/main/java/de/tum/cit/aet/artemis/admin/domain/DataExportState.java b/src/main/java/de/tum/cit/aet/artemis/admin/domain/DataExportState.java
+index 127f916c..1db7b30a 100644
+--- a/src/main/java/de/tum/cit/aet/artemis/admin/domain/DataExportState.java
++++ b/src/main/java/de/tum/cit/aet/artemis/admin/domain/DataExportState.java
+@@ -6,7 +6,7 @@ package de.tum.cit.aet.artemis.admin.domain;
+  */
+ public enum DataExportState {
+ 
+-    REQUESTED, IN_CREATION, EMAIL_SENT, DOWNLOADED, DOWNLOADED_DELETED, DELETED, FAILED, EMAIL_FAILED;
++    REQUESTED, QUEUED, IN_CREATION, EMAIL_SENT, DOWNLOADED, DOWNLOADED_DELETED, DELETED, FAILED, EMAIL_FAILED;
+ 
+     /**
+      * Checks if the data export can be downloaded.

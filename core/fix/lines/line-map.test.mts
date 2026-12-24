@@ -28,6 +28,17 @@ describe('changedBlocks', () => {
   });
 });
 
+describe('changedBlocks of texts too large to compare', () => {
+  it('gives one block over everything between the shared ends', () => {
+    const side = (name: string) =>
+      lines('first', ...Array.from({ length: 2001 }, (_, index) => `${name} ${String(index)}`));
+
+    expect(changedBlocks(side('old'), side('new'))).toEqual([
+      { before: [2, 2002], after: [2, 2002] },
+    ]);
+  });
+});
+
 describe('beforeLines', () => {
   const blocks = changedBlocks(lines('a', 'b', 'c', 'd', 'e'), lines('a', 'x', 'y', 'c', 'd', 'z'));
 

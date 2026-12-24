@@ -142,7 +142,7 @@ nitpicker-engine call-sites --out <file> --project <folder> --files <list> [--la
   rust: [--published <list>] [--other <list>]"),
     internal("context", "the code model: packages, types and members, with surface and body sizes, and module depth", "\
 nitpicker-engine context --language java|rust|typescript --out <file> --project <folder> --files <list> [--packages <file>]"),
-    internal("migrations", "database migrations a change adds, edits or removes, read against the base", "\
+    internal("migrations", "migrations and stored enums a change breaks, read against the base", "\
 nitpicker-engine migrations --root <folder> --files <list> --base <folder> --base-files <list> [--out <file>]
   --files and --base-files name every file of the two trees, one per line, relative to their folder or absolute"),
     internal("helpers", "the helper index: functions with equal bodies and which file may call which", "\
@@ -150,7 +150,7 @@ nitpicker-engine helpers --language java|rust|typescript --out <file> --project 
   [--modules <file>] [--ask <file>] [--findings]"),
     internal("state", "where state is written: per type, its fields, every write and the writes that run together", "\
 nitpicker-engine state --language java|rust|typescript --out <file> --project <folder> --files <list> [--findings]
-    [--whole-project [--other <list>] [--published <list>] [java settings, as in call-sites]]"),
+    [--whole-project, java|typescript [--other <list>] [--published <list>] [java settings, as in call-sites]]"),
     internal("stated-values", "formats, value lists and second libraries across files", "\
 nitpicker-engine stated-values --out <file> --project <folder> --files <list> [--rules repeated-format,restated-list,second-library]"),
     internal("java-jar-annotations", "the annotation facts of class path jars", "\

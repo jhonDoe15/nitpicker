@@ -7,6 +7,7 @@ import {
   fixStatusFor as typedFixStatusFor,
   withFixStatus,
 } from './fix-status.mts';
+import { emptyRuleNotes } from './rule-notes.mts';
 import { matcherOf, recipeListings } from './status-types.mts';
 import type { Fields } from './status-types.mts';
 import type { FixStatusSources } from '../typed/fix-types.mts';
@@ -146,5 +147,24 @@ describe('fixText', () => {
     expect(fixText(review, ['java'])).toBe(
       'With `nitpicker --fix --rule checkstyle/Demo`: `--fix` alone skips the rewrite, because it needs a review.',
     );
+  });
+});
+
+describe('emptyRuleNotes', () => {
+  const notes = (result: { notes?: string[]; fixedFiles?: string[] }, selectedRules = ['x/y']) =>
+    emptyRuleNotes({ selectedRules, recipes: undefined, result });
+
+  it('adds nothing once the run printed something, or with no selected rule', () => {
+    expect([
+      notes({ notes: ['n'] }),
+      notes({ fixedFiles: ['a.ts'] }),
+      notes({}, []),
+      notes({}),
+    ]).toEqual([
+      [],
+      [],
+      [],
+      ['--fix --rule x/y: nitpicker has no fixer named x/y in the typescript preset'],
+    ]);
   });
 });

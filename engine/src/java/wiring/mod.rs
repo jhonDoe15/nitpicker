@@ -30,7 +30,7 @@ fn is_test_source(path: &str) -> bool {
 }
 
 /// Whether a file is main code: under a `--main-roots` folder, or outside every test source folder without them.
-fn in_main(project: &JavaProject, path: &str) -> bool {
+pub(crate) fn in_main(project: &JavaProject, path: &str) -> bool {
     let roots = project.request.paths("--main-roots");
     if roots.is_empty() { !is_test_source(path) } else { under_any(path, &roots) }
 }

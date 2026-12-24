@@ -1,6 +1,7 @@
 mod checks;
 mod expressions;
 mod owners;
+pub mod project;
 mod statements;
 mod values;
 
@@ -27,6 +28,10 @@ struct Lower<'a> {
     passed: HashSet<String>,
     reflective: bool,
     accounted: HashSet<u32>,
+    whole: bool,
+    outside: HashSet<String>,
+    foreign: bool,
+    known: HashMap<u32, bool>,
     lines: Option<&'a LineTable>,
 }
 
@@ -87,7 +92,10 @@ impl Lower<'_> {
                 }
                 _ => None,
             };
-            let unlisted = |name: &String| self.fields.contains(name) && !self.accounted.contains(&node.index);
+            let unlisted = |name: &String| {
+                let checked = self.fields.contains(name) && !self.outside.contains(name);
+                checked && !self.accounted.contains(&node.index)
+            };
             if let Some(name) = name.filter(unlisted).filter(|_| written(node)) {
                 found.insert(name);
             }
