@@ -28,7 +28,7 @@ impl Lower<'_> {
             current = holder;
             if let Some((field, object)) = self.field_of(current) {
                 self.accounted.insert(current.id());
-                if let Some(other_instance) = self.receiver(&field, object) {
+                if let Some(other_instance) = self.receiver(&field, current, object) {
                     let value = Value::Changed { by: "=".to_string() };
                     self.written.insert(field.clone());
                     out.push(Step::Write { field, line: self.file.line(node), value, other_instance });
@@ -42,13 +42,17 @@ impl Lower<'_> {
         let Some(target) = object else { return };
         let Some((field, object)) = self.field_of(target) else { return };
         self.accounted.insert(target.id());
-        let Some(other_instance) = self.receiver(&field, object) else { return };
+        let Some(other_instance) = self.receiver(&field, target, object) else { return };
         let value = Value::Changed { by: name.to_string() };
         self.written.insert(field.clone());
         out.push(Step::Write { field, line: self.file.line(node), value, other_instance });
     }
 
-    pub(super) fn receiver(&mut self, field: &str, object: Option<Node>) -> Option<bool> {
+    pub(super) fn receiver(&mut self, field: &str, target: Node, object: Option<Node>) -> Option<bool> {
+        if let Some(mine) = self.known(target) {
+            let elsewhere = |object: Node| !matches!(object.kind(), "this" | "super") && !self.own_object(Some(object));
+            return mine.then(|| object.is_some_and(elsewhere));
+        }
         if self.own_object(object) {
             return Some(false);
         }
@@ -84,7 +88,7 @@ impl Lower<'_> {
             out.push(Step::Read(field.clone()));
         }
         value.into_iter().for_each(|value| self.expression(value, out));
-        let Some(other_instance) = self.receiver(&field, object) else {
+        let Some(other_instance) = self.receiver(&field, target, object) else {
             self.accounted.insert(target.id());
             return;
         };

@@ -1,0 +1,349 @@
+{
+  "id": "shared-state-writes",
+  "comparedWith": "every other engine rule",
+  "status": "supported-seeded-only",
+  "reasons": [],
+  "counts": {
+    "true": 36,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 2,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "jsoup-main",
+      "kind": "sample",
+      "total": 1041,
+      "findings": [
+        {
+          "key": "03624e26989d",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/helper/HttpConnection.java",
+          "line": 656,
+          "message": "Request.data is written in <init>",
+          "verdict": "true"
+        },
+        {
+          "key": "07626b488840",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/helper/RequestDispatch.java",
+          "line": 26,
+          "message": "RequestDispatch.clientConstructor is written in <static>",
+          "verdict": "true"
+        },
+        {
+          "key": "01d1ee9d1514",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/helper/UrlConnectionExecutor.java",
+          "line": 49,
+          "message": "Response.statusCode is written in UrlConnectionExecutor.execute",
+          "verdict": "true"
+        },
+        {
+          "key": "06795e9a0b1d",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/internal/ControllableInputStream.java",
+          "line": 111,
+          "message": "ControllableInputStream.contentLength is written in read",
+          "verdict": "true"
+        },
+        {
+          "key": "03e2fc376c5d",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/internal/LineMap.java",
+          "line": 11,
+          "message": "LineMap.Empty is written in <fields>",
+          "verdict": "true"
+        },
+        {
+          "key": "012527077eae",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/internal/LineMap.java",
+          "line": 77,
+          "message": "LineMap.lineStarts is written in ensureCapacity",
+          "verdict": "true"
+        },
+        {
+          "key": "010149c4cdf0",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/internal/SimpleBufferedInput.java",
+          "line": 73,
+          "message": "SimpleBufferedInput.byteBuf is written in fill",
+          "verdict": "true"
+        },
+        {
+          "key": "072ec8624256",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/internal/SimpleBufferedInput.java",
+          "line": 81,
+          "message": "SimpleBufferedInput.lookahead is written in fill",
+          "verdict": "true"
+        },
+        {
+          "key": "0315b47fff40",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/nodes/Attributes.java",
+          "line": 76,
+          "message": "Attributes.vals is written in checkCapacity",
+          "verdict": "true"
+        },
+        {
+          "key": "046c391b2699",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/nodes/Attributes.java",
+          "line": 726,
+          "message": "Dataset.attributes is written in put",
+          "verdict": "true"
+        },
+        {
+          "key": "03f36b53be01",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/nodes/Document.java",
+          "line": 344,
+          "message": "OutputSettings.indentAmount is written in <fields>",
+          "verdict": "true"
+        },
+        {
+          "key": "05d449a1016c",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/nodes/Entities.java",
+          "line": 393,
+          "message": "EscapeMode.nameKeys is written in Entities.load",
+          "verdict": "true"
+        },
+        {
+          "key": "00afcd0dd14f",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/nodes/FormElement.java",
+          "line": 25,
+          "message": "FormElement.submittable is written in <fields>",
+          "verdict": "true"
+        },
+        {
+          "key": "06c7e663f47f",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/nodes/Range.java",
+          "line": 40,
+          "message": "Range.lineMap is written in <init>",
+          "verdict": "true"
+        },
+        {
+          "key": "071ffcc5c4a0",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/nodes/Range.java",
+          "line": 484,
+          "message": "Spans.attrRanges is written in copy",
+          "verdict": "true"
+        },
+        {
+          "key": "03e6f6b2beb5",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/CharacterReader.java",
+          "line": 70,
+          "message": "CharacterReader.reader is written in close",
+          "verdict": "true"
+        },
+        {
+          "key": "003e31e538bc",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/HtmlTreeBuilder.java",
+          "line": 84,
+          "message": "HtmlTreeBuilder.framesetOk is written in initialiseParse",
+          "verdict": "true"
+        },
+        {
+          "key": "06d5c37b62e5",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/HtmlTreeBuilderState.java",
+          "line": 1794,
+          "message": "Constants.InCellNames is written in <fields>",
+          "verdict": "true"
+        },
+        {
+          "key": "048644710fb2",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/HtmlTreeBuilderState.java",
+          "line": 1801,
+          "message": "Constants.InTableBodyEndIgnore is written in <fields>",
+          "verdict": "true"
+        },
+        {
+          "key": "06015f9e9eb6",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/HtmlTreeBuilderState.java",
+          "line": 1804,
+          "message": "Constants.InTableEndIgnore is written in <fields>",
+          "verdict": "true"
+        },
+        {
+          "key": "00de6b6770fb",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/ParseError.java",
+          "line": 30,
+          "message": "ParseError.pos is written in <init>",
+          "verdict": "true"
+        },
+        {
+          "key": "0421e1b447fa",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/TagSet.java",
+          "line": 65,
+          "message": "TagSet.tags is written in <init>",
+          "verdict": "true"
+        },
+        {
+          "key": "01c580f92eaa",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/Token.java",
+          "line": 548,
+          "message": "PI.dataStartPos is written in reset",
+          "verdict": "true"
+        },
+        {
+          "key": "00de55b627f5",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/Tokeniser.java",
+          "line": 62,
+          "message": "Tokeniser.endPending is written in <init>",
+          "verdict": "true"
+        },
+        {
+          "key": "059aee831747",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/TokeniserState.java",
+          "line": 1232,
+          "message": "Tokeniser.doctypePending is written in TokeniserState.read",
+          "verdict": "true"
+        },
+        {
+          "key": "05d006dcca72",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/parser/TokeniserState.java",
+          "line": 1701,
+          "message": "Tokeniser.doctypePending is written in TokeniserState.read",
+          "verdict": "true"
+        },
+        {
+          "key": "0643e5f596cb",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/safety/Safelist.java",
+          "line": 279,
+          "message": "Safelist.tagNames is written in removeTags",
+          "verdict": "true"
+        },
+        {
+          "key": "05d5868a7a9a",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/select/CombiningEvaluator.java",
+          "line": 64,
+          "message": "CombiningEvaluator.sortedEvaluators is written in updateEvaluators",
+          "verdict": "true"
+        },
+        {
+          "key": "049ba7e6a3db",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/select/CombiningEvaluator.java",
+          "line": 66,
+          "message": "CombiningEvaluator.sortedEvaluators is written in updateEvaluators",
+          "verdict": "true"
+        },
+        {
+          "key": "001c534d835b",
+          "rule": "state/write",
+          "file": "src/main/java/org/jsoup/select/QueryParser.java",
+          "line": 35,
+          "message": "QueryParser.Combinators is written in <fields>",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "gson-write-from-another-file",
+      "kind": "seeded",
+      "total": 6,
+      "findings": [
+        {
+          "key": "78760500733c",
+          "rule": "state/write",
+          "file": "gson/src/main/java/com/google/gson/internal/Streams.java",
+          "line": 70,
+          "message": "JsonReaderInternalAccess.INSTANCE is written in Streams.write",
+          "verdict": "true"
+        },
+        {
+          "key": "27ad302d7f9e",
+          "rule": "state/write",
+          "file": "gson/src/main/java/com/google/gson/internal/Streams.java",
+          "line": 81,
+          "message": "AppendableWriter.currentWrite is written in <fields>",
+          "verdict": "true"
+        },
+        {
+          "key": "30f36f84343e",
+          "rule": "state/write",
+          "file": "gson/src/main/java/com/google/gson/internal/Streams.java",
+          "line": 84,
+          "message": "AppendableWriter.appendable is written in <init>",
+          "verdict": "true"
+        },
+        {
+          "key": "4d3903cf17e8",
+          "rule": "state/write",
+          "file": "gson/src/main/java/com/google/gson/internal/Streams.java",
+          "line": 141,
+          "message": "CurrentWrite.chars is written in setChars",
+          "verdict": "true"
+        },
+        {
+          "key": "18843d9b2efa",
+          "rule": "state/write",
+          "file": "gson/src/main/java/com/google/gson/internal/Streams.java",
+          "line": 142,
+          "message": "CurrentWrite.cachedString is written in setChars",
+          "verdict": "true"
+        },
+        {
+          "key": "79d2dcf59882",
+          "rule": "state/write",
+          "file": "gson/src/main/java/com/google/gson/internal/Streams.java",
+          "line": 164,
+          "message": "CurrentWrite.cachedString is written in toString",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "9869acfea094",
+          "rule": "GlobalStateLeakInTest",
+          "file": "gson/src/main/java/com/google/gson/internal/Streams.java",
+          "line": 70,
+          "message": "This test changes process-wide state and nothing in the class puts it back, so the tests after it pass or fail depending on the order they run in. Save the old value and restore it in finally or in an @AfterEach or @AfterAll method, or let an extension set and restore it: junit-pioneer @SetSystemProperty, @RestoreSystemProperties, @DefaultLocale or @DefaultTimeZone, a system-stubs @SystemStub field, or system-lambda restoreSystemProperties(...).",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "f37533bc4229",
+          "rule": "SelfAssignment",
+          "file": "gson/src/main/java/com/google/gson/internal/Streams.java",
+          "line": 70,
+          "message": "[SelfAssignment] Variable assigned to itself\n  Did you mean to remove this line?",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    }
+  ]
+}
