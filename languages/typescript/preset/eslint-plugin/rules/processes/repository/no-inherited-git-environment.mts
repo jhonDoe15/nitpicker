@@ -17,8 +17,11 @@ const TEMPORARY_FOLDER =
   /\b(?:mkdtemp(?:Sync)?|tmpdir|temporaryDirectory|tempy|getTempDir|tmp-promise)\b/u;
 const HANDLES_GIT_VARIABLES =
   /GIT_(?:DIR|INDEX_FILE|WORK_TREE|COMMON_DIR)\b|local-env-vars|["'`^/]GIT_["'`/)]/u;
-const CLEANS_GIT_VARIABLES =
-  /\b(?:assert|clean|clear|remove|sanitize|scrub|strip|unset|without)\w*git_?env(?:ironment)?(?:_?(?:isolated|unset|variables|vars))?\(/iu;
+const CLEANING_VERBS = 'assert|clean|clear|remove|sanitize|scrub|strip|unset|without';
+const CLEANS_GIT_VARIABLES = new RegExp(
+  `\\b(?:${CLEANING_VERBS})\\w*git_?env(?:ironment)?(?:_?(?:isolated|unset|variables|vars))?\\(`,
+  'iu',
+);
 
 type Run = {
   readonly command: GitCommand;

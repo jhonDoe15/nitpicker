@@ -1,4 +1,4 @@
-use super::{Listed, model};
+use super::{Listed, model, tests};
 use crate::context::depth::{Depth, depths};
 use crate::context::{FileUnits, Shape, Type, TypeKind, Visibility};
 use std::path::PathBuf;
@@ -72,7 +72,7 @@ fn read(label: &str, sources: &[(&str, &str)]) -> (Vec<FileUnits>, Vec<Depth>, u
             Listed { path, shown: (*shown).to_string() }
         })
         .collect();
-    let found = model(&listed);
+    let found = model(&listed, &tests(&listed));
     let depth = depths(&found.units, &found.incomplete);
     (found.units, depth, found.hand_backs.len())
 }

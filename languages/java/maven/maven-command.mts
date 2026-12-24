@@ -31,7 +31,7 @@ type MavenRunRequest = {
   readonly projectRoot: string;
   readonly maven?: string | undefined;
   readonly args: readonly string[];
-  readonly shortRun?: boolean;
+  readonly length?: 'short' | 'long';
   readonly timeoutMs?: number | undefined;
   readonly spawn?: JavaSpawn | undefined;
 };
@@ -167,7 +167,7 @@ export function runMaven({
   projectRoot,
   maven,
   args,
-  shortRun = false,
+  length = 'long',
   timeoutMs = commandTimeoutMs(),
   spawn = spawnWithOutputFile,
 }: MavenRunRequest): string {
@@ -177,7 +177,7 @@ export function runMaven({
     encoding: 'utf8',
     maxBuffer: MAX_OUTPUT_BYTES,
     shell: target.shell,
-    ...(shortRun ? { env: shortRunEnvironment(process.env) } : {}),
+    ...(length === 'short' ? { env: shortRunEnvironment(process.env) } : {}),
     timeout: timeoutMs,
   });
   if (result.error !== undefined) {

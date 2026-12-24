@@ -20,7 +20,7 @@ function onlyMembersHavePaths(metadata: unknown): boolean {
  * more copy of it for each checkout.
  */
 export function canReuseBuild(context: RustContext): boolean {
-  if (path.resolve(context.liveRoot) === context.projectRoot) {
+  if (path.relative(context.liveRoot, context.projectRoot) === '') {
     return true;
   }
   const { status, stdout } = execute(context, RESOLVED_PACKAGES);

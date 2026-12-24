@@ -74,7 +74,7 @@ fn rust_model(project: &std::path::Path, names: &[String]) -> Model {
         .iter()
         .map(|shown| crate::rust::context::Listed { path: project.join(shown), shown: shown.clone() })
         .collect();
-    crate::rust::context::model(&listed)
+    crate::rust::context::model(&listed, &crate::rust::context::tests(&listed))
 }
 
 pub fn model(project: &std::path::Path, language: &str, names: &[String], packages: &[Package]) -> Model {
