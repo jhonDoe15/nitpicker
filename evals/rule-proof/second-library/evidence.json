@@ -1,6 +1,6 @@
 {
   "id": "second-library",
-  "comparedWith": "every other engine rule that needs no types",
+  "comparedWith": "every other engine rule that needs no types, and what the gate reports with eslint-lint, typescript-typecheck, structure, duplicates, dead-code, repository-hygiene",
   "status": "supported",
   "reasons": [],
   "counts": {
@@ -8,7 +8,7 @@
     "false": 0,
     "debatable": 0,
     "same": 0,
-    "unrelated": 3,
+    "unrelated": 4,
     "other": 0,
     "unjudged": 0
   },
@@ -196,6 +196,14 @@
           "file": "src/Utils/dayjs.ts",
           "line": 1,
           "message": "This test imports no production code at runtime (only types, libraries, or helpers that import none). Import the code under test from the source root, directly or through a helper such as a render function that imports it. Shared helpers belong in a file the test runner does not run as a test.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "de22445d96c7",
+          "rule": "typescript-typecheck/TS2307",
+          "file": "src/Utils/dayjs.ts",
+          "line": 1,
+          "message": "Cannot find module 'dayjs' or its corresponding type declarations.",
           "verdict": "unrelated"
         }
       ],
