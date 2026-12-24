@@ -22,6 +22,7 @@ import type {
 } from './near-types.mts';
 
 const CLONE_ANALYZER_MINIMUM = { lines: 5, tokens: 100, exactTokens: 50 };
+const PARAMETERIZABLE = 'parameterizable';
 const SHOWN_TEXT = 40;
 const SHOWN_BEFORE = 12;
 const NORMALIZED_LITERALS = new Set<string | undefined>(['string', 'number', 'char']);
@@ -120,7 +121,7 @@ function countedParts(parts: readonly [string, number][]): string {
 
 function fixOf({ verdict, parameters = [] }: NearFinding): string {
   const key =
-    verdict === 'parameterizable'
+    verdict === PARAMETERIZABLE
       ? differingParts(parameters)
           .map(([noun]) => `${noun}s`)
           .join(',')
@@ -136,7 +137,7 @@ function differenceOf(finding: NearFinding, [here, other]: NearPair): string {
   if (finding.verdict === 'same') {
     return SAME_DIFFERENCES[finding.proof ?? 'names'] ?? '';
   }
-  if (finding.verdict === 'parameterizable') {
+  if (finding.verdict === PARAMETERIZABLE) {
     const parameters = finding.parameters ?? [];
     return `apart from ${countedParts(differingParts(parameters))} (${holeList(parameters, here.side)})`;
   }
@@ -162,7 +163,7 @@ function isNormalizedByCloneAnalyzer(node: TreeNode): boolean {
 function hasCloneTokens(finding: NearFinding): boolean {
   return (
     finding.verdict === 'same' ||
-    (finding.verdict === 'parameterizable' &&
+    (finding.verdict === PARAMETERIZABLE &&
       (finding.parameters ?? []).every(
         ({ a, b }) => isNormalizedByCloneAnalyzer(a) && isNormalizedByCloneAnalyzer(b),
       ))
