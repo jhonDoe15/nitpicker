@@ -1,13 +1,20 @@
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { childrenAt, parseXml } from '../../../../shared/ingest/report-records.mts';
 import type { EngineEnvironment } from '../../../../shared/engine/engine-run.mts';
 import { fieldOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import { MAVEN_REPORT_DIRECTORY, type MavenModule } from '../../maven/typed/maven-values.mts';
-import { INDEX_REPORT } from './gradle-index.mts';
-import { indexBuild, type IndexModule, type PlannedModule } from './index-run.mts';
+import {
+  INDEX_REPORT,
+  indexBuild,
+  warnOnFailure,
+  type IndexModule,
+  type PlannedModule,
+} from './index-run.mts';
 
 export type MavenBuild = {
   readonly mavenRoot: string;
+  readonly reactor: readonly MavenModule[];
   readonly built: readonly MavenModule[];
   readonly checked: readonly MavenModule[];
 };
@@ -33,6 +40,29 @@ function foldersIn(directory: string): string[] {
         .filter((entry) => entry.isDirectory())
         .map((entry) => path.join(directory, entry.name))
     : [];
+}
+
+function profileModules(basedir: string): string[] {
+  const pom = path.join(basedir, 'pom.xml');
+  if (!existsSync(pom)) {
+    return [];
+  }
+  return childrenAt(parseXml(readFileSync(pom, 'utf8')), 'profiles', 'profile')
+    .flatMap((profile) => childrenAt(profile, 'modules', 'module'))
+    .flatMap(({ text }) => (text === undefined ? [] : [path.resolve(basedir, text)]))
+    .map((target) =>
+      statSync(target, { throwIfNoEntry: false })?.isFile() === true
+        ? path.dirname(target)
+        : target,
+    );
+}
+
+function inactiveModules(mavenRoot: string, reactor: readonly MavenModule[]): string[] {
+  const active = new Set(reactor.map(({ basedir }) => path.resolve(basedir)));
+  const listed = reactor.flatMap(({ basedir }) => profileModules(basedir));
+  return [...new Set(listed)]
+    .filter((directory) => !active.has(directory))
+    .map((directory) => path.relative(mavenRoot, directory).replaceAll('\\', '/'));
 }
 
 function moduleOf(module: MavenModule, planned: PlannedModule): IndexModule {
@@ -67,14 +97,25 @@ function moduleOf(module: MavenModule, planned: PlannedModule): IndexModule {
   };
 }
 
-export function indexMavenBuild(build: MavenBuild, environment: EngineEnvironment): void {
+function sendMavenBuild(build: MavenBuild, environment: EngineEnvironment): void {
   const planned = plannedOf(build);
+  const everyId = build.built.map((module) => idOf(build.mavenRoot, module));
+  const inactive = inactiveModules(build.mavenRoot, build.reactor).map((id) => ({
+    id: `profile:${id}`,
+    needs: everyId,
+  }));
   indexBuild(
     {
-      planned: build.built.map(planned),
+      planned: [...build.built.map(planned), ...inactive],
       modules: build.checked.map((module) => moduleOf(module, planned(module))),
       report: path.join(build.mavenRoot, MAVEN_REPORT_DIRECTORY, INDEX_REPORT),
     },
     environment,
   );
+}
+
+export function indexMavenBuild(build: MavenBuild, environment: EngineEnvironment): void {
+  warnOnFailure(() => {
+    sendMavenBuild(build, environment);
+  });
 }

@@ -119,6 +119,16 @@ describe('indexBuild', () => {
 });
 
 describe('indexGradleBuild', () => {
+  it('warns instead of failing the run on a plan it cannot read', () => {
+    const root = projectWith({ engine: '', 'index-plan.json': 'no json' });
+    const warning = vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
+
+    indexGradleBuild(root, environmentIn(root));
+
+    expect(warning).toHaveBeenCalledOnce();
+    warning.mockRestore();
+  });
+
   it('sends the modules that compiled and plans every module', () => {
     const root = projectWith({ engine: '', 'lib/.keep': '', 'app/.keep': '' });
     const lib = path.join(root, 'lib');
@@ -178,6 +188,9 @@ describe('indexMavenBuild', () => {
       'app/target/generated-sources/annotations/.keep': '',
       'app/src/main/java/.keep': '',
       'app/src/main/kotlin/.keep': '',
+      'app/pom.xml':
+        '<project><profiles><profile><modules><module>../extra</module></modules></profile>' +
+        '</profiles></project>',
     });
     const lib = moduleIn(root, 'lib');
     const app = moduleIn(root, 'app', {
@@ -186,7 +199,10 @@ describe('indexMavenBuild', () => {
       kotlin: { sourceRoots: [path.join(root, 'app/src/main/kotlin')], testSourceRoots: [] },
     });
 
-    indexMavenBuild({ mavenRoot: root, built: [lib, app], checked: [app] }, environmentIn(root));
+    indexMavenBuild(
+      { mavenRoot: root, reactor: [lib, app], built: [lib, app], checked: [app] },
+      environmentIn(root),
+    );
 
     const annotations = path.join(root, 'app/target/generated-sources/annotations');
     expect(sentRequests()).toEqual([
@@ -214,6 +230,7 @@ describe('indexMavenBuild', () => {
         modules: [
           { id: 'lib', needs: [] },
           { id: 'app', needs: ['lib'] },
+          { id: 'profile:extra', needs: ['lib', 'app'] },
         ],
         report: path.join(root, 'target/nitpicker/build-index.json'),
       },

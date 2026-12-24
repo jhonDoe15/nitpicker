@@ -2,11 +2,16 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { EngineEnvironment } from '../../../../shared/engine/engine-run.mts';
 import { fieldOf, listOf, parseJson, textOf, textsOf } from '../../../../shared/values/readers.mts';
-import { indexBuild, type IndexModule, type IndexSet } from './index-run.mts';
+import {
+  INDEX_REPORT,
+  indexBuild,
+  warnOnFailure,
+  type IndexModule,
+  type IndexSet,
+} from './index-run.mts';
 
 const PLAN_FILE = 'index-plan.json';
 const MODULE_FILE = 'index-module.json';
-export const INDEX_REPORT = 'build-index.json';
 
 type Planned = {
   readonly id: string;
@@ -53,7 +58,7 @@ function compiled({ id, needs, report }: Planned): IndexModule[] {
   ];
 }
 
-export function indexGradleBuild(reportBase: string, environment: EngineEnvironment): void {
+function sendGradleBuild(reportBase: string, environment: EngineEnvironment): void {
   const plan = path.join(reportBase, PLAN_FILE);
   if (!existsSync(plan)) {
     return;
@@ -63,4 +68,10 @@ export function indexGradleBuild(reportBase: string, environment: EngineEnvironm
     { planned, modules: planned.flatMap(compiled), report: path.join(reportBase, INDEX_REPORT) },
     environment,
   );
+}
+
+export function indexGradleBuild(reportBase: string, environment: EngineEnvironment): void {
+  warnOnFailure(() => {
+    sendGradleBuild(reportBase, environment);
+  });
 }

@@ -1,21 +1,29 @@
 def reportDir = project.ext.nitpickerReportDir
 def testSourceSets = project.ext.nitpickerTestSourceSets
 def publishes = project.ext.nitpickerPublishes
-def handWritten = project.ext.nitpickerHandWrittenDirs
+def isGenerated = project.ext.nitpickerIsGeneratedDirectory
 
 tasks.register('nitpickerIndex') {
     group = 'nitpicker'
     dependsOn { [tasks.named('classes')] + testSourceSets().collect { tasks.named(it.classesTaskName) } }
+    mustRunAfter { sourceSets.collect { tasks.named(it.classesTaskName) } }
     doLast {
         def tests = testSourceSets() as Set
+        def compiled = { set ->
+            def task = tasks.named(set.classesTaskName).get()
+            gradle.taskGraph.hasTask(task) && task.state.executed && task.state.failure == null
+        }
         def sets = sourceSets.collect { set ->
-            def declared = (set.allSource.srcDirs - set.resources.srcDirs) as List
+            def languages = ['kotlin', 'groovy'].collect { set.extensions.findByName(it) }
+                .findAll { it instanceof SourceDirectorySet }.collectMany { it.srcDirs }
+            def resourcesAlone = set.resources.srcDirs - set.allJava.srcDirs - languages
+            def declared = (set.allSource.srcDirs - resourcesAlone) as List
             def processors = tasks.findByName(set.compileJavaTaskName)?.options?.generatedSourceOutputDirectory
                 ?.asFile?.getOrNull()
-            def generated = (declared - (handWritten(declared) as List)) + (processors == null ? [] : [processors])
+            def generated = declared.findAll { isGenerated(it) } + (processors == null ? [] : [processors])
             [
                 role     : tests.contains(set) ? 'test' : 'main',
-                classes  : set.output.classesDirs.files*.absolutePath,
+                classes  : compiled(set) ? set.output.classesDirs.files*.absolutePath : [],
                 sources  : (declared + generated).unique()*.absolutePath,
                 generated: generated*.absolutePath,
             ]

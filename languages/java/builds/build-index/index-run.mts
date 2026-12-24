@@ -5,6 +5,9 @@ import { findEngine } from '../../../../shared/engine/engine-binary.mts';
 import { runEngineSync, type EngineEnvironment } from '../../../../shared/engine/engine-run.mts';
 import { sessionsTurnedOff } from '../../../../shared/engine/module/session/build-sessions.mts';
 import { TOOL_RUN_CEILING_MS } from '../../../../shared/processes/deadlines.mts';
+import { messageOf } from '../../../../shared/values/readers.mts';
+
+export const INDEX_REPORT = 'build-index.json';
 
 export type PlannedModule = { readonly id: string; readonly needs: readonly string[] };
 
@@ -53,6 +56,14 @@ function writeInbox(folder: string, { planned, modules, report }: BuildIndex): v
   }
   const plan = { modules: planned.map(({ id, needs }) => ({ id, needs })), report };
   writeFileSync(path.join(folder, 'finish'), `${JSON.stringify(plan)}\n`);
+}
+
+export function warnOnFailure(index: () => void): void {
+  try {
+    index();
+  } catch (error) {
+    process.emitWarning(`the build index was not written: ${messageOf(error)}`);
+  }
 }
 
 export function indexBuild(build: BuildIndex, environment: EngineEnvironment): void {
