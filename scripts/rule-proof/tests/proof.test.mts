@@ -1,8 +1,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { fieldOf, listOf, parseJson, textOf } from '../../../shared/values/readers.mts';
-import { main, runProof } from '../proof.mts';
+import { main, runProof, setupOf } from '../proof.mts';
 import { repository } from './repository.mts';
 
 const repo = repository();
@@ -11,6 +11,10 @@ const fixed = repo.commit({ 'src/A.java': 'class A {\n  int a = 1;\n}\n' });
 
 afterAll(() => {
   repo.remove();
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 function proofFolder(name: string): string {
@@ -90,5 +94,25 @@ describe('rule proof', () => {
 
   it('refuses an unknown verb', () => {
     expect(main(['prove', 'x'], repo.root)).toBe(2);
+  });
+});
+
+describe('the tools a proof uses', () => {
+  it('takes the engine from the environment and falls back to the release build', () => {
+    vi.stubEnv('NITPICKER_ENGINE', '/built/engine');
+    expect(setupOf('/root', undefined, undefined).engine.binary).toBe(
+      path.resolve('/built/engine'),
+    );
+    vi.stubEnv('NITPICKER_ENGINE', '');
+    expect(setupOf('/root', undefined, undefined).engine.binary).toBe(
+      path.resolve('/root/engine/target/release/nitpicker-engine'),
+    );
+  });
+
+  it('takes javac from the chosen Java, or from the path', () => {
+    vi.stubEnv('JAVA_HOME', '/jdk');
+    expect(setupOf('/root', undefined, undefined).engine.javac).toBe(path.join('/jdk/bin/javac'));
+    vi.stubEnv('JAVA_HOME', '');
+    expect(setupOf('/root', undefined, undefined).engine.javac).toBe('javac');
   });
 });
