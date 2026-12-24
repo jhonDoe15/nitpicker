@@ -1973,7 +1973,12 @@
   "xpath": "\n//Annotation[pmd-java:typeIs('org.springframework.scheduling.annotation.Scheduled')]\n  [$projectConcurrentSchedules = 'true'\n    or ancestor::MethodDeclaration[1]/ModifierList/Annotation[pmd-java:typeIs('org.springframework.scheduling.annotation.Async')]\n    or ancestor::ClassDeclaration[1]/ModifierList/Annotation[pmd-java:typeIs('org.springframework.scheduling.annotation.Async')]\n    or ancestor::MethodDeclaration[1][nitpicker:runsAsync()]]\n  /AnnotationMemberList/MemberValuePair[@Name = ('fixedRate', 'fixedRateString')]\n",
   "message": "Use fixedDelay or cron instead of fixedRate, so a slow run never overlaps the next one.",
   "suppress": "",
-  "properties": {}
+  "properties": {
+   "projectConcurrentSchedules": {
+    "type": "String",
+    "value": "false"
+   }
+  }
  },
  {
   "name": "SpringTransactionalAnnotation",
