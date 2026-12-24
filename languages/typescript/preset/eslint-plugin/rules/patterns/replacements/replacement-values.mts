@@ -90,7 +90,7 @@ function binaryPlan(target: TSESTree.BinaryExpression): Plan {
   if (operands.some((operand) => stringValue(operand)?.includes('$') === true)) {
     return SETTLED;
   }
-  return target.operator === '+' ? { settled: false, needs: operands } : UNSAFE;
+  return { settled: false, needs: operands };
 }
 
 function callPlan(target: TSESTree.CallExpression): Plan {

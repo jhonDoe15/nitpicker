@@ -145,3 +145,15 @@ ruleTester.run('no-null-branch-fall-through later statements', rule, {
     ),
   ],
 });
+
+ruleTester.run('no-null-branch-fall-through: functions inside the branch', rule, {
+  valid: cases([
+    'function f(x) { if (x == null) { later(() => { return; }); return; } return x.name; }',
+  ]),
+  invalid: [
+    {
+      code: 'function f(x) { if (x == null) { later(() => { return x; }); } return x.name; }',
+      errors: [{ messageId: 'fallsThrough' }],
+    },
+  ],
+});

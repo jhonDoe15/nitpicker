@@ -113,11 +113,11 @@ export function libraryCall(node: TypeScript.CallExpression): LibraryCall | unde
   if (library === undefined) {
     return undefined;
   }
-  if (ts.isIdentifier(callee)) {
-    const imported = importOf(callee)?.imported;
-    return imported === '*' || imported === 'default' ? undefined : { library, name: imported };
+  if (ts.isPropertyAccessExpression(callee)) {
+    return namespaceCall(callee, library);
   }
-  return ts.isPropertyAccessExpression(callee) ? namespaceCall(callee, library) : undefined;
+  const imported = base === callee ? importOf(base)?.imported : '*';
+  return imported === '*' || imported === 'default' ? undefined : { library, name: imported };
 }
 
 export function isMethodCall(node: TypeScript.Node): node is MethodCall {

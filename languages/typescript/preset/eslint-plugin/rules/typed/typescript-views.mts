@@ -64,7 +64,9 @@ export function descendantsOf(root: TypeScript.Node): TypeScript.Node[] {
   return found.toSorted((first, second) => first.pos - second.pos);
 }
 
-export function untypedExpression(expression: TypeScript.Expression): TypeScript.Expression {
+export function untypedExpression(expression: TypeScript.Expression): TypeScript.Expression;
+export function untypedExpression(expression: TypeScript.Node): TypeScript.Node;
+export function untypedExpression(expression: TypeScript.Node): TypeScript.Node {
   const chain = [expression];
   for (const current of chain) {
     if (

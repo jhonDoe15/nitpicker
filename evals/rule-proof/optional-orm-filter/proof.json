@@ -1,0 +1,219 @@
+{
+  "issue": 5008,
+  "language": "typescript",
+  "types": true,
+  "gate": [
+    "eslint-lint",
+    "typescript-typecheck",
+    "structure",
+    "duplicates",
+    "dead-code",
+    "repository-hygiene"
+  ],
+  "rules": ["no-optional-orm-filter"],
+  "expect": "Reports Prisma and TypeORM queries whose filter value can be undefined, which drops the condition. No wrong reports.",
+  "cases": [
+    {
+      "name": "admin-reads-every-history",
+      "kind": "fix",
+      "repo": "https://github.com/Fuminglyon-sudo/Recall",
+      "commit": "811c76d3dcd8284ce3234fbae1adf868b254c7c1",
+      "fixed": "cee0ab3997e47d6b9cd3267020178dd9660a2e9d",
+      "files": [
+        "recall-app/app/api/debate-sessions/route.ts",
+        "recall-app/app/conversation-lab/history",
+        "recall-app/app/debate-lab/history",
+        "recall-app/app/speak-up/history",
+        "recall-app/lib/prisma.ts",
+        "recall-app/lib/session.ts",
+        "recall-app/prisma/schema.prisma"
+      ],
+      "at": [
+        { "file": "recall-app/app/api/debate-sessions/route.ts", "lines": [70, 70] },
+        { "file": "recall-app/app/conversation-lab/history/page.tsx", "lines": [24, 24] },
+        { "file": "recall-app/app/debate-lab/history/page.tsx", "lines": [30, 30] },
+        { "file": "recall-app/app/debate-lab/history/[id]/page.tsx", "lines": [43, 43] },
+        { "file": "recall-app/app/speak-up/history/page.tsx", "lines": [24, 24] }
+      ],
+      "paths": { "@/*": ["recall-app/*"] }
+    },
+    {
+      "name": "admin-dashboard-id-passed-in",
+      "kind": "fix",
+      "repo": "https://github.com/Fuminglyon-sudo/Recall",
+      "commit": "811c76d3dcd8284ce3234fbae1adf868b254c7c1",
+      "fixed": "cee0ab3997e47d6b9cd3267020178dd9660a2e9d",
+      "files": [
+        "recall-app/app/page.tsx",
+        "recall-app/lib/prisma.ts",
+        "recall-app/lib/session.ts",
+        "recall-app/prisma/schema.prisma"
+      ],
+      "at": [
+        { "file": "recall-app/app/page.tsx", "lines": [100, 100] },
+        { "file": "recall-app/app/page.tsx", "lines": [106, 106] },
+        { "file": "recall-app/app/page.tsx", "lines": [112, 112] }
+      ],
+      "paths": { "@/*": ["recall-app/*"] }
+    },
+    {
+      "name": "access-checks-without-a-user",
+      "kind": "fix",
+      "repo": "https://github.com/overkillkulture/builder-revolution",
+      "commit": "765f634a01e56d852e8102b2e4c6df1ec81015a9",
+      "fixed": "9e3142b490eecbe4a35979100ebc8804801e6d0a",
+      "files": [
+        "src/app/api/comments/[commentId]",
+        "src/app/api/posts/[postId]",
+        "src/app/api/users/[userId]/notifications",
+        "src/auth.ts",
+        "src/auth.config.ts",
+        "src/lib/getServerUser.ts",
+        "src/lib/prisma/prisma.ts",
+        "prisma/schema.prisma"
+      ],
+      "at": [
+        { "file": "src/app/api/comments/[commentId]/verifyAccessToComment.ts", "lines": [9, 9] },
+        { "file": "src/app/api/posts/[postId]/verifyAccessToPost.ts", "lines": [9, 9] },
+        {
+          "file": "src/app/api/users/[userId]/notifications/[notificationId]/PATCH.ts",
+          "lines": [15, 15]
+        }
+      ],
+      "packages": [
+        {
+          "name": "next-auth",
+          "url": "https://registry.npmjs.org/next-auth/-/next-auth-5.0.0-beta.3.tgz",
+          "sha256": "ff19059f52da7702fa5f7efbce20c8acaa52b7f3dd8928fafdd4c74242c04365"
+        },
+        {
+          "name": "@auth/core",
+          "url": "https://registry.npmjs.org/@auth/core/-/core-0.18.0.tgz",
+          "sha256": "2e968ee9d0a545386ccb073d4e5a46d12078906c5f1615c15896e7c93d2ea748"
+        }
+      ],
+      "paths": { "@/*": ["src/*"] }
+    },
+    {
+      "name": "orders-of-every-user",
+      "kind": "fix",
+      "repo": "https://github.com/imAYUSH621/omnistu-superstore",
+      "commit": "725cab2587554795db3cd24313c1b0a004349013",
+      "fixed": "715079d66f650f374f8e4a030ba921bc807a30f5",
+      "files": [
+        "auth.ts",
+        "auth.config.ts",
+        "db/prisma.ts",
+        "lib/actions",
+        "types",
+        "prisma/schema.prisma"
+      ],
+      "at": [
+        { "file": "lib/actions/order.actions.ts", "lines": [415, 415] },
+        { "file": "lib/actions/order.actions.ts", "lines": [422, 422] }
+      ],
+      "packages": [
+        {
+          "name": "next-auth",
+          "url": "https://registry.npmjs.org/next-auth/-/next-auth-5.0.0-beta.32.tgz",
+          "sha256": "0656a4b1975e26e8155dead41ebc1cbd7acabd1dd8d0d0ca98a2a3413acc2f83"
+        },
+        {
+          "name": "@auth/core",
+          "url": "https://registry.npmjs.org/@auth/core/-/core-0.37.4.tgz",
+          "sha256": "12d203218f7b334b8ff0d6e9487372cd8b30dda48dd048bc535a30099b27d2cd"
+        }
+      ],
+      "paths": { "@/*": ["*"] }
+    },
+    {
+      "name": "prostore",
+      "kind": "sample",
+      "repo": "https://github.com/bradtraversy/prostore",
+      "commit": "05cc53e46630840e72837870991cc6681e814a73",
+      "files": ["auth.ts", "auth.config.ts", "app", "db", "lib", "types", "prisma/schema.prisma"],
+      "packages": [
+        {
+          "name": "next-auth",
+          "url": "https://registry.npmjs.org/next-auth/-/next-auth-5.0.0-beta.32.tgz",
+          "sha256": "0656a4b1975e26e8155dead41ebc1cbd7acabd1dd8d0d0ca98a2a3413acc2f83"
+        },
+        {
+          "name": "@auth/core",
+          "url": "https://registry.npmjs.org/@auth/core/-/core-0.37.4.tgz",
+          "sha256": "12d203218f7b334b8ff0d6e9487372cd8b30dda48dd048bc535a30099b27d2cd"
+        }
+      ],
+      "paths": { "@/*": ["*"] }
+    },
+    {
+      "name": "event-planner",
+      "kind": "sample",
+      "repo": "https://github.com/machadop1407/event-planner-nextjs-course",
+      "commit": "0a5164657a7c85976e626ae087785b051f6bcb8d",
+      "files": ["auth.ts", "app", "lib", "prisma/schema.prisma"],
+      "packages": [
+        {
+          "name": "next-auth",
+          "url": "https://registry.npmjs.org/next-auth/-/next-auth-5.0.0-beta.29.tgz",
+          "sha256": "82a48b96f51998be6675328720602d64f394a020d777552578fd5398a333917b"
+        },
+        {
+          "name": "@auth/core",
+          "url": "https://registry.npmjs.org/@auth/core/-/core-0.40.0.tgz",
+          "sha256": "b9843d48532c414d7ecc005438f437f165ddbc85c872fc23b46bec505dcf2b56"
+        }
+      ],
+      "paths": { "@/*": ["*"] }
+    },
+    {
+      "name": "papermark",
+      "kind": "sample",
+      "repo": "https://github.com/mfts/papermark",
+      "commit": "ed19717ec02a1ac79aecf5569159aa9d2d869312",
+      "files": ["app/api", "ee", "lib", "pages/api", "prisma/schema"],
+      "paths": { "@/*": ["*"], "@/ee/*": ["ee/*"] }
+    },
+    {
+      "name": "slugy",
+      "kind": "sample",
+      "repo": "https://github.com/slugylink/slugy",
+      "commit": "e284973361d24730088d9f10df266945e1c1cfda",
+      "files": ["src", "prisma"],
+      "paths": { "@/*": ["src/*"] }
+    },
+    {
+      "name": "typeorm-shop",
+      "kind": "sample",
+      "repo": "https://github.com/MetaDandy/autorepuestos_backend",
+      "commit": "b11c7f0adc6d2ce8fde490ecc8a8f64ea614ccc7",
+      "files": ["src"],
+      "packages": [
+        {
+          "name": "typeorm",
+          "url": "https://registry.npmjs.org/typeorm/-/typeorm-0.3.20.tgz",
+          "sha256": "12d63383bfa712607fce9fcc3025a1087a18aa7b44b1c26d0ec62bde0ce47501"
+        },
+        {
+          "name": "@types/node",
+          "url": "https://registry.npmjs.org/@types/node/-/node-20.17.19.tgz",
+          "sha256": "1df19e25d9a213763e4024bec8f90519f0dfaebf996e5db3cc8537fbfef5bc02"
+        }
+      ]
+    },
+    {
+      "name": "typeorm-notes",
+      "kind": "sample",
+      "repo": "https://github.com/sunzehui/nestjs-flomo",
+      "commit": "84d781c8b46073c9332cdccbac771721181b3a27",
+      "files": ["src"],
+      "packages": [
+        {
+          "name": "typeorm",
+          "url": "https://registry.npmjs.org/typeorm/-/typeorm-0.3.17.tgz",
+          "sha256": "4860a3209135f4b295aee2774f0806019ace0304722d1d46c45d699a69bfba88"
+        }
+      ]
+    }
+  ]
+}

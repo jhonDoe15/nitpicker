@@ -29,6 +29,7 @@ Write it before building the rule.
 | `runner`     | Omit for the language's engine command. `effects`: compile, run `effects`, read its violations. `command`: your own engine command. `script`: a module of this repository, for rules outside the engine.                                          |
 | `command`    | For `command` and `script`: the engine arguments, or the module and its arguments, with `{list}` (every file of the case), `{classpath}` (the pinned jars), `{dir}`, `{base}`, `{baseList}` and `{out}`. They write the engine's findings report. |
 | `gate`       | Analyzer names of the gate, such as `eslint-lint`, `typescript-typecheck` or `rust` (clippy), to compare with as well.                                                                                                                            |
+| `types`      | `true` for TypeScript rules that need types: the engine gets a strict `tsconfig.json` of the case's files.                                                                                                                                        |
 | `engineArgs` | Extra engine flags, such as a debug switch for a fact's probe.                                                                                                                                                                                    |
 | `cases`      | See below.                                                                                                                                                                                                                                        |
 
@@ -37,6 +38,12 @@ A case has `name`, `kind`, `repo` (https), `commit` and `files` (files or folder
 `fixedRuntimeClasspath` (the one of the `fixed` commit, when the fix changes a dependency), `processors: true` (`effects` runs the annotation processors of the
 `classpath`, such as Lombok, which runs code from those pinned jars), and `base` (a commit, `command` and `script` runners only) for rules that compare two
 versions, and `gateFiles` (more files or folders the gate needs, such as `.` for a whole Rust workspace).
+
+With `types`, a case also takes `packages` (`[{"name", "url", "sha256"}]`, npm archives that are unpacked into its
+`node_modules` and never installed or run) and `paths` (the aliases of its own `tsconfig.json`, such as
+`{"@/*": ["src/*"]}`). A type the case's files and packages do not declare is `any`, and a rule is usually silent on
+`any`, so give a case what declares the types on its `at` lines. The gate does not get the packages.
+Both are refused without `types`.
 
 With `gate`, each `fix` and `seeded` case also runs nitpicker itself on a copy of the case's files (`--all --quick
 --analyzer ...`, so what needs a full test run, such as coverage or mutation, is left out and cannot be named in
@@ -86,7 +93,7 @@ reasons. A problem that is not reported does not block support; `missed` names i
 ## Limits
 
 Without `gate` it does not compare with tools that run outside the engine (clippy, the TypeScript lint preset, the
-Java tools). This runner cannot prove TypeScript rules that need types.
+Java tools).
 What the gate reports also depends on the installed toolchain (clippy, `tsc`, this repository's
 `node_modules`), so `check` can differ between machines.
 It cannot show that a design finding makes code better: only that the shape is there, that a reader judged it

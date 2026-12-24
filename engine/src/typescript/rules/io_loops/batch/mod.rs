@@ -3,7 +3,7 @@
 mod imports;
 mod loops;
 mod lookups;
-mod orm;
+pub mod orm;
 mod redis;
 mod text;
 mod typed;

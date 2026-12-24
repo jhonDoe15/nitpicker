@@ -148,8 +148,7 @@ function headerName(value: TSESTree.Node): string {
   if (parent?.type === AST_NODE_TYPES.Property) {
     return staticKey(parent) ?? '';
   }
-  const call = parent?.type === AST_NODE_TYPES.CallExpression ? parent : undefined;
-  return (call && stringValue(call.arguments[0])) || '';
+  return (parent?.type === AST_NODE_TYPES.CallExpression && stringValue(parent.arguments[0])) || '';
 }
 
 function isRequestOptions(node: TSESTree.Node): boolean {

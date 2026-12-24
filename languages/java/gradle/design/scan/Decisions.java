@@ -48,12 +48,18 @@ public final class Decisions {
     if (subject.enumType() != null) {
       return enumConstant(e, subject.enumType(), bareNames);
     }
-    if (e instanceof UnaryTree unary
-        && unary.getKind() == Tree.Kind.UNARY_MINUS
-        && unary.getExpression() instanceof LiteralTree literal
-        && literal.getValue() instanceof Number) {
-      return "-" + literal.getValue();
-    }
+    return e instanceof UnaryTree unary ? negative(unary) : literal(e);
+  }
+
+  private static @Nullable String negative(UnaryTree unary) {
+    return unary.getKind() == Tree.Kind.UNARY_MINUS
+            && unary.getExpression() instanceof LiteralTree literal
+            && literal.getValue() instanceof Number
+        ? "-" + literal.getValue()
+        : null;
+  }
+
+  private static @Nullable String literal(Tree e) {
     if (e instanceof LiteralTree literal
         && literal.getValue() != null
         && !(literal.getValue() instanceof Boolean)) {
@@ -97,15 +103,14 @@ public final class Decisions {
     if (e instanceof BinaryTree binary && binary.getKind() == Tree.Kind.EQUAL_TO) {
       return List.of(binary.getLeftOperand(), binary.getRightOperand());
     }
-    boolean equals =
-        e instanceof MethodInvocationTree call
+    return e instanceof MethodInvocationTree call
             && call.getMethodSelect() instanceof MemberSelectTree select
-            && select.getIdentifier().contentEquals("equals");
-    if (!equals) {
-      return List.of();
-    }
-    MethodInvocationTree call = (MethodInvocationTree) e;
-    Tree receiver = ((MemberSelectTree) call.getMethodSelect()).getExpression();
+            && select.getIdentifier().contentEquals("equals")
+        ? compared(call, select.getExpression())
+        : List.of();
+  }
+
+  private static List<Tree> compared(MethodInvocationTree call, Tree receiver) {
     List<? extends ExpressionTree> arguments = call.getArguments();
     if (arguments.size() == 1) {
       return List.of(receiver, arguments.get(0));
@@ -193,7 +198,7 @@ public final class Decisions {
 
   public @Nullable Map<String, Object> disjunction(BinaryTree tree, Set<Tree> consumed) {
     Test test = test(tree, consumed);
-    if (test == null || test.constants().size() < 2) {
+    if (test == null) {
       return null;
     }
     return decision(test.subject(), new Arms(List.of(test.constants()), false), unit.line(tree));

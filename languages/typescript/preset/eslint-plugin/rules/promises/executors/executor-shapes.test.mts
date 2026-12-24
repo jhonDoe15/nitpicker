@@ -14,6 +14,7 @@ tester.run('require-promise-reject source shapes', rule, {
   valid: [waits('io["o" + "n"]; resolve(1);'), waits('io.stream.pipe(io.target); resolve(1);')],
   invalid: [
     waits('io.on(io.event, resolve);'),
+    waits('io.child.on("close", resolve); io.child.on("error", log);'),
     waits('this.image.on("load", resolve);'),
     waits('setup(wrap(resolve));'),
     waits('handlers[0 + 1](resolve);'),

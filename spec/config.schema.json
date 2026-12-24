@@ -587,6 +587,10 @@
               "description": "\"oxlint\" runs the lint rules on oxlint (the default); \"eslint\" runs them on ESLint",
               "enum": ["oxlint", "eslint"]
             },
+            "typedLinter": {
+              "description": "\"tsgolint\" runs the type-aware lint rules of oxlint (the default); \"tsrs\" runs them in the linter inside tsrs, which is faster and still a release candidate",
+              "enum": ["tsgolint", "tsrs"]
+            },
             "precedence": {
               "description": "Which config eslint uses: \"project\" is your own config file, \"nitpicker\" is the preset's. List each at most once, highest first.",
               "type": "array",
@@ -1706,7 +1710,8 @@
                     "list-item-fetch",
                     "undefined-client-env",
                     "stale-prop-copy",
-                    "lossy-json-type"
+                    "lossy-json-type",
+                    "skipped-request-validation"
                   ]
                 }
               }
@@ -1988,7 +1993,8 @@
                     "list-item-fetch",
                     "undefined-client-env",
                     "stale-prop-copy",
-                    "lossy-json-type"
+                    "lossy-json-type",
+                    "skipped-request-validation"
                   ]
                 }
               }
@@ -2261,6 +2267,8 @@
                             "structure/stale-prop-copy",
                             "lossy-json-type",
                             "structure/lossy-json-type",
+                            "skipped-request-validation",
+                            "structure/skipped-request-validation",
                             "folder-depth-limit",
                             "structure/folder-depth-limit",
                             "class-methods-limit",
@@ -2600,6 +2608,8 @@
                             "structure/stale-prop-copy",
                             "lossy-json-type",
                             "structure/lossy-json-type",
+                            "skipped-request-validation",
+                            "structure/skipped-request-validation",
                             "folder-depth-limit",
                             "structure/folder-depth-limit",
                             "class-methods-limit",
@@ -3322,6 +3332,8 @@
                             "structure/stale-prop-copy",
                             "lossy-json-type",
                             "structure/lossy-json-type",
+                            "skipped-request-validation",
+                            "structure/skipped-request-validation",
                             "folder-depth-limit",
                             "structure/folder-depth-limit",
                             "class-methods-limit",
@@ -3603,6 +3615,8 @@
                             "structure/stale-prop-copy",
                             "lossy-json-type",
                             "structure/lossy-json-type",
+                            "skipped-request-validation",
+                            "structure/skipped-request-validation",
                             "unused-dependency",
                             "dead-code/unused-dependency"
                           ]
@@ -4005,7 +4019,9 @@
         "stale-prop-copy",
         "structure/stale-prop-copy",
         "lossy-json-type",
-        "structure/lossy-json-type"
+        "structure/lossy-json-type",
+        "skipped-request-validation",
+        "structure/skipped-request-validation"
       ]
     }
   }

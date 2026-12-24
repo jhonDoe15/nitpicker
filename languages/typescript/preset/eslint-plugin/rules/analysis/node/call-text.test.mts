@@ -16,4 +16,10 @@ describe('call text', () => {
       probed('use("a", `b`, `c${d}`, 1, e);', 'CallExpression > .arguments', literalText),
     ).toEqual(['a', 'b', undefined, undefined, undefined]);
   });
+
+  it('reads no text from a tagged template with an invalid escape', () => {
+    expect(probed('tag`\\u`;', 'TaggedTemplateExpression > .quasi', literalText)).toEqual([
+      undefined,
+    ]);
+  });
 });

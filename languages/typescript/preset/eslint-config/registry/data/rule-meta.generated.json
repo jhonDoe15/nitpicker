@@ -2050,7 +2050,8 @@
             "schema": [],
             "messages": {
               "dualWrite": "This publishes {{message}} in the same function that writes {{write}}: if the write rolls back after the publish, consumers act on a change that never happened, and if the write commits and the process stops before the publish, the message is lost. Write the message to an outbox table in the same transaction and let a relay publish it (or use change data capture or a database-backed queue); a relay loop that reads rows from the database, publishes each and then updates that row is fine. An exception fits only when a lost or phantom message is acceptable.",
-              "afterCommit": "This publishes {{message}} after the transaction that writes {{write}} commits: a rolled-back change is no longer published, but a crash between the commit and the publish loses the message. Write the message to an outbox table in the same transaction and let a relay publish it (or use change data capture or a database-backed queue); a relay loop that reads rows from the database, publishes each and then updates that row is fine. An exception fits only when a lost message is acceptable."
+              "afterCommit": "This publishes {{message}} after the transaction that writes {{write}} commits: a rolled-back change is no longer published, but a crash between the commit and the publish loses the message. Write the message to an outbox table in the same transaction and let a relay publish it (or use change data capture or a database-backed queue); a relay loop that reads rows from the database, publishes each and then updates that row is fine. An exception fits only when a lost message is acceptable.",
+              "insideTransaction": "This publishes {{message}} inside the open transaction that writes {{write}}: a consumer that starts before the commit does not find the change, and after a rollback it acts on one that never happened. Write the message to an outbox table in the same transaction and let a relay publish it (or use change data capture or a database-backed queue); a relay loop that reads rows from the database, publishes each and then updates that row is fine. Where a lost message is acceptable, publish after the transaction commits."
             }
           }
         },
@@ -3136,6 +3137,20 @@
               "covered": "`{{redundant}}` adds nothing: `{{deciding}}` holds whenever it does. Remove it, or fix its constant or operator.",
               "erasingOperation": "`{{operator}} 0` erases `{{operand}}`: the result is 0 whatever it holds (or -0 or NaN with `*`). Write the value meant, or fix the operand.",
               "misrefactoredAssignment": "`{{target}} {{operator}}=` already applies `{{target}}`, and the right side uses it again. Drop `{{target}}` from the right side, or write `{{target}} = ...` with the whole expression."
+            }
+          }
+        },
+        "no-optional-orm-filter": {
+          "file": "rules/orm-filters/no-optional-orm-filter.mjs",
+          "meta": {
+            "type": "problem",
+            "docs": {
+              "description": "Give an ORM filter a value that cannot be undefined, so its condition is never dropped",
+              "requiresTypeChecking": true
+            },
+            "schema": [],
+            "messages": {
+              "optional": "`{{value}}` can be `undefined` here. {{client}} then leaves the `{{key}}` condition out, and `{{method}}` {{effect}}. Check the value first and stop when it is missing, so the query always has its condition."
             }
           }
         },

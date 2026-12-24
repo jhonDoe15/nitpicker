@@ -83,3 +83,8 @@ tester.run('no-slash-only-redirect-guard', rule, {
     ),
   ],
 });
+
+tester.run('no-slash-only-redirect-guard: test() on something else than a pattern', rule, {
+  valid: ['function safe(url) { if ("/".test(url)) { return redirect(url); } return "/"; }'],
+  invalid: [],
+});

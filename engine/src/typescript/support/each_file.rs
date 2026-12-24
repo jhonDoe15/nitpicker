@@ -1,4 +1,5 @@
 //! Runs a check over the source files of a project, where a file may be judged by what it imports.
+use crate::cli::typescript::ListedProject;
 use crate::engine::report::{self, Reason};
 use crate::engine::source::read_text;
 use crate::stated::facts::{is_generated, is_test};
@@ -7,7 +8,7 @@ use crate::typescript::resolve::{take_unread, with_side_parsed};
 use rayon::prelude::*;
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 pub struct Check {
     /// The check looks at files with this path.
@@ -56,42 +57,11 @@ fn read(command: &'static str, project: &Path, relative: &str, check: &Check) ->
     }
 }
 
-/// `--out <file> --project <folder> --files <list>`.
-pub struct Request {
-    pub out: String,
-    pub project: PathBuf,
-    /// The listed files the check considers, in order.
-    pub names: Vec<String>,
-}
-
-impl Request {
-    pub fn read(command: &'static str, args: &[String], considered: impl Fn(&str) -> bool) -> Request {
-        let mut arguments = crate::cli::Args::new(command, args);
-        let (mut out, mut project, mut files) = (None, None, None);
-        while let Some(argument) = arguments.next() {
-            match argument.as_str() {
-                "--out" => out = Some(arguments.value("--out")),
-                "--project" => project = Some(arguments.value("--project")),
-                "--files" => files = Some(arguments.value("--files")),
-                _ => arguments.unknown(&argument),
-            }
-        }
-        let out = arguments.required(out, "--out");
-        let project = arguments.required(project, "--project");
-        let list = arguments.required(files, "--files");
-        let listed = crate::cli::args::read(&list);
-        let names = listed.lines().map(|line| line.trim().replace('\\', "/"));
-        let mut names: Vec<String> = names.filter(|name| considered(name)).collect();
-        names.sort();
-        names.dedup();
-        Request { out, project: std::path::absolute(&project).unwrap_or_else(|_| project.clone().into()), names }
-    }
-}
-
 /// Answers `<command>` for a check that reads one file at a time.
 pub fn each_file(command: &'static str, args: &[String], check: Check) {
-    let request = Request::read(command, args, |name| (check.considered)(name) && !is_test(name));
-    let read: Vec<_> = request.names.par_iter().map(|name| read(command, &request.project, name, &check)).collect();
+    let ListedProject { out, project, names } =
+        ListedProject::read(command, args, |name| (check.considered)(name) && !is_test(name));
+    let read: Vec<_> = names.par_iter().map(|name| read(command, &project, name, &check)).collect();
     let (mut findings, mut hand_backs) = (Vec::new(), Vec::new());
     for result in read {
         match result {
@@ -100,5 +70,5 @@ pub fn each_file(command: &'static str, args: &[String], check: Check) {
         }
     }
     let output = report::facts(command, hand_backs, json!({ "findings": findings }));
-    crate::cli::args::write(&request.out, &format!("{}\n", serde_json::to_string(&output).expect("json")));
+    crate::cli::args::write(&out, &format!("{}\n", serde_json::to_string(&output).expect("json")));
 }

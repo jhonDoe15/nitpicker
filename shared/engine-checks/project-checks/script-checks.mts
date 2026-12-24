@@ -2,11 +2,7 @@ import { PROJECT_CHECK_RULE_IDS } from '../../project-rules/families/project-che
 import { TYPESCRIPT_FILE } from '../../patterns/file-patterns.mts';
 import type { Finding } from '../../values/findings.mts';
 import type { EngineHooks } from '../../engine/engine-run.mts';
-import {
-  engineRuleFindings,
-  messageOf,
-  type ProjectCheckRequest,
-} from './engine-rule-findings.mts';
+import { singleRuleFindings, type ProjectCheckRequest } from './engine-rule-findings.mts';
 
 const SCRIPTS = /./u;
 const RENDERING = /\.[jt]sx$/u;
@@ -36,26 +32,20 @@ const CHECKS = [
     unchecked: 'Dates, maps and sets in the types of JSON values',
     reads: TYPESCRIPT_FILE,
   },
+  {
+    rule: PROJECT_CHECK_RULE_IDS.skippedRequestValidation,
+    label: 'the check for validation rules that never run',
+    unchecked: 'Validation rules on request classes that never run',
+    reads: SCRIPTS,
+  },
 ];
-
-function checkFindings(
-  request: ProjectCheckRequest,
-  { rule, label, unchecked, reads }: (typeof CHECKS)[number],
-  hooks: EngineHooks,
-): Finding[] {
-  const files = request.files.filter((file) => reads.test(file));
-  const step = { step: rule, tool: 'structure', label, unchecked };
-  const runs = [{ step, command: [rule], files }];
-  return engineRuleFindings(
-    { ...request, files },
-    { ids: [rule], subjectOf: messageOf, runs },
-    hooks,
-  );
-}
 
 export function scriptCheckFindings(
   request: ProjectCheckRequest,
   hooks: EngineHooks = {},
 ): Finding[] {
-  return CHECKS.flatMap((check) => checkFindings(request, check, hooks));
+  return CHECKS.flatMap(({ reads, ...check }) => {
+    const files = request.files.filter((file) => reads.test(file));
+    return singleRuleFindings({ ...request, files }, check, hooks);
+  });
 }

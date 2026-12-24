@@ -178,6 +178,8 @@ nitpicker-engine undefined-client-env --out <file> --project <folder> --files <l
 nitpicker-engine stale-prop-copy --out <file> --project <folder> --files <list>"),
     internal("lossy-json-type", "types with a Date, Map or Set on a value read from JSON", "\
 nitpicker-engine lossy-json-type --out <file> --project <folder> --files <list>"),
+    internal("skipped-request-validation", "validation rules on request classes that never run", "\
+nitpicker-engine skipped-request-validation --out <file> --project <folder> --files <list>"),
     internal("stated-values", "formats, value lists, second libraries and defaults across files", "\
 nitpicker-engine stated-values --out <file> --project <folder> --files <list> [--rules repeated-format,restated-list,second-library,restated-schema,repeated-hook-logic,conflicting-default,unread-setting,library-copy]"),
     internal("java-jar-annotations", "the annotation facts of class path jars", "\
@@ -197,6 +199,8 @@ nitpicker-engine typescript-knip-installed --dir <workspace> [--production]"),
 nitpicker-engine typescript-knip-unused-files --dir <workspace> [--config <file>] [--production]"),
     internal("typescript-knip-unused-exports", "knip's unused exports, types, enum members and duplicates of a workspace", "\
 nitpicker-engine typescript-knip-unused-exports --dir <workspace> [--config <file>] [--imports]"),
+    internal("typescript-knip-dependencies", "knip's dependency, binary and unresolved import issues of a workspace", "\
+nitpicker-engine typescript-knip-dependencies --dir <workspace> [--config <file>]"),
     internal("typescript-knip-script-inputs", "knip's inputs of manifest scripts, one request per stdin line", "\
 nitpicker-engine typescript-knip-script-inputs < requests"),
     internal("typescript-knip-load", "knip's load of config files, one path per stdin line", "\

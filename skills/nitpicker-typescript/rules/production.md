@@ -489,6 +489,9 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
 - A record read or changed by an id from the request keeps the owner field the project's other queries on that model
   carry (`{ _environmentId, _subscriberId, _id: command.notificationId }`), or checks the caller's access first
   (`nitpicker/no-unscoped-record-access`).
+- A Prisma or TypeORM filter takes a value that cannot be `undefined`, because both clients then drop the condition and
+  the query matches every row. Check the value first: `if (!session?.user?.id) return null;` before
+  `findMany({ where: { userId: session.user.id } })` (`nitpicker/no-optional-orm-filter`).
 - A local callback or companion server listens on the loopback host
   (`server.listen(port, '127.0.0.1', callback)`), and passes `'0.0.0.0'` only when it must accept remote
   connections (`nitpicker/no-listen-on-all-interfaces`).

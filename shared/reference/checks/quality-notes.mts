@@ -21,6 +21,11 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'JSON has no such values: the date arrives as a string and the map as a plain object, so the first `getTime()` or `has()` throws although the types are right.',
     'Convert the member where the value is read, such as `{ ...raw, at: new Date(raw.at) }`, or declare what JSON holds.',
   ],
+  'skipped-request-validation': [
+    'class-validator rules on a class that a NestJS handler takes, which never run: the field that holds the class has no `@ValidateNested` or no `@Type`, the handler takes a list of the class, or the application registers no `ValidationPipe`.',
+    'The decorators read as if the input were checked, while a request with wrong values in it reaches the service.',
+    'Write `@ValidateNested()` and `@Type(() => Item)` on the field, read a list with `new ParseArrayPipe({ items: Item })`, and register the pipe with `app.useGlobalPipes(new ValidationPipe())`.',
+  ],
   'library-copy': [
     'A small function written by hand, such as one that escapes text for a regular expression, splits a list into chunks or tests for blank text, that gives the same results as a function of a library the package already imports.',
     'The project tests and maintains code that it already has, and each file tends to get its own copy.',

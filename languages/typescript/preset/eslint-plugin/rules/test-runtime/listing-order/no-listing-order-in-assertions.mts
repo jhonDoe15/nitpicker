@@ -72,7 +72,6 @@ function matcherAssertion(call: TSESTree.CallExpression): Assertion | undefined 
     callee.type !== AST_NODE_TYPES.MemberExpression ||
     !ORDERED_MATCHERS.has(nameOf(callee.property) ?? '') ||
     !isExpectCall(callee.object) ||
-    callee.object.type !== AST_NODE_TYPES.CallExpression ||
     !isOrderedList(call.arguments[0])
   ) {
     return undefined;

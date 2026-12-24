@@ -5,10 +5,10 @@ mod apps;
 mod code;
 mod names;
 
+use crate::cli::typescript::{ListedProject, shown};
 use crate::engine::report::{self, Reason};
 use crate::stated::facts::{is_generated, is_test};
 use crate::typescript::resolve::{Modules, take_unread, with_side_parsed};
-use crate::typescript::support::each_file::Request;
 use apps::{App, Bundler};
 use code::live::{Found, Live, Want};
 use code::module::Module;
@@ -129,10 +129,6 @@ fn message(kind: &Kind, app: &App, through: &str) -> String {
     }
 }
 
-fn shown(file: &Path, project: &Path) -> String {
-    file.strip_prefix(project).unwrap_or(file).to_string_lossy().replace('\\', "/")
-}
-
 type Findings = BTreeMap<(String, (usize, usize)), String>;
 /// Files that could not be read, and why.
 type Unread = BTreeMap<PathBuf, String>;
@@ -186,8 +182,8 @@ fn check(app: &App, mut level: Vec<Step>, project: &Path) -> (Findings, Unread) 
 }
 
 pub fn run(args: &[String]) {
-    let wanted = |name: &str| considered(name) && crate::context::command::inside(name);
-    let Request { out, project, names } = Request::read(COMMAND, args, wanted);
+    let is_read = |name: &str| considered(name) && crate::context::command::inside(name);
+    let ListedProject { out, project, names } = ListedProject::read(COMMAND, args, is_read);
     let mut folders: HashMap<PathBuf, Option<Arc<App>>> = HashMap::new();
     let mut apps: BTreeMap<PathBuf, (Arc<App>, Vec<PathBuf>)> = BTreeMap::new();
     for file in names.iter().map(|name| project.join(name)) {

@@ -127,3 +127,10 @@ ruleTester.run('no-type-lookup-per-node', rule, {
     },
   ],
 });
+
+ruleTester.run('no-type-lookup-per-node: a lookup in a loop header', rule, {
+  valid: cases([
+    visitor('for (const symbol = checker.getSymbolAtLocation(node); wanted.has(symbol); ) break;'),
+  ]),
+  invalid: [],
+});

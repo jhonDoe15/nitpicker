@@ -1,4 +1,5 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
+import type TypeScript from 'typescript';
 import {
   findVariable,
   resolveFunction,
@@ -97,6 +98,14 @@ function withUnits(names: readonly string[]): ParameterUnit[] {
   });
 }
 
+function isRest({ valueDeclaration }: TypeScript.Symbol): boolean {
+  return (
+    valueDeclaration !== undefined &&
+    ts.isParameter(valueDeclaration) &&
+    valueDeclaration.dotDotDotToken !== undefined
+  );
+}
+
 function typedNames(context: SourceContext, call: CallLike): string[] {
   const services = context.sourceCode.parserServices;
   if (!hasTypeInformation(services)) {
@@ -104,15 +113,10 @@ function typedNames(context: SourceContext, call: CallLike): string[] {
   }
   const tsNode = services.esTreeNodeToTSNodeMap.get(call);
   const signature = services.program.getTypeChecker().getResolvedSignature(tsNode);
-  return (signature?.parameters ?? [])
-    .filter((symbol) => {
-      const declaration = symbol.valueDeclaration;
-      return !(
-        declaration !== undefined &&
-        ts.isParameter(declaration) &&
-        declaration.dotDotDotToken !== undefined
-      );
-    })
+  return [signature?.parameters]
+    .flat()
+    .filter((symbol) => symbol !== undefined)
+    .filter((symbol) => !isRest(symbol))
     .map((symbol) => symbol.name);
 }
 

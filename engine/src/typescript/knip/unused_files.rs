@@ -121,14 +121,17 @@ fn find(dir: &Path, config: &Value, production: bool) -> Result<Vec<String>, Han
 }
 
 /// What knip's `build` and `walkAndAnalyze` know about the workspace before the issues are collected, shared by the
-/// unused files and the unused exports: absolute paths, the entry files with those that skip the exports analysis
-/// (`skipExportsAnalysis`), the project files and the files the walk reached.
+/// unused files, the unused exports and the dependencies: absolute paths, the entry files with those that skip the
+/// exports analysis (`skipExportsAnalysis`), the project files, the files the walk reached and what
+/// `workspace_plugins` answered.
 pub(super) struct Analysed {
     pub cwd: String,
     pub entries: BTreeSet<String>,
     pub skip_exports: BTreeSet<String>,
     pub project: BTreeSet<String>,
     pub reached: HashSet<PathBuf>,
+    pub globber: Globber,
+    pub plugins: Value,
 }
 
 pub(super) fn analysed(dir: &Path, config: &Value, production: bool) -> Result<Analysed, Hand> {
@@ -156,7 +159,7 @@ pub(super) fn analysed(dir: &Path, config: &Value, production: bool) -> Result<A
     project.extend(tree.glob(&patterns, true)?.into_iter().filter(|file| accepted(file)));
     declarations(&tree, dir, &project)?;
     let reached = walk(&entries)?;
-    Ok(Analysed { cwd: tree.cwd, entries, skip_exports, project, reached })
+    Ok(Analysed { cwd: tree.cwd, entries, skip_exports, project, reached, globber: tree.globber, plugins })
 }
 
 /// The workspace folder as the globs see it, and its gitignore files.
@@ -227,7 +230,7 @@ fn unsupported(dir: &Path, config: &Value, manifest: &Value, plugins: &Value) ->
 }
 
 fn dependency_names(manifest: &Value) -> impl Iterator<Item = String> + '_ {
-    ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"]
+    handle::DEPENDENCY_LISTS
         .into_iter()
         .filter_map(|field| manifest.get(field).and_then(Value::as_object))
         .flat_map(|map| map.keys().cloned())
@@ -291,7 +294,7 @@ fn resolved_entry(tree: &Tree, manifest: &Value, input: &Value) -> Result<Option
     let Some(containing) = input["containingFile"].as_str() else { return Ok(None) };
     let kind = input["type"].as_str().unwrap_or_default();
     let specifier = input["specifier"].as_str().unwrap_or_default();
-    if matches!(specifier, "node" | "bun" | "deno") {
+    if handle::IGNORED_RUNTIME.contains(&specifier) {
         return Ok(None);
     }
     let containing = text_join(&tree.cwd, containing);
@@ -327,9 +330,7 @@ fn file_entry(tree: &Tree, input: &Value, specifier: &str, containing: &str) -> 
         Some(Value::String(dir)) if dir.starts_with('/') => Some(dir.as_str()),
         Some(_) => return hand("input with a relative dir"),
     };
-    let base_dir = dir.map_or_else(|| dirname(containing), str::to_string);
-    let file_path = if specifier.starts_with('/') { specifier.to_string() } else { text_join(&base_dir, specifier) };
-    let base_path = dir.map_or_else(|| containing.to_string(), |dir| text_join(dir, "file.ts"));
+    let (file_path, base_path) = handle::placed(specifier, containing, dir);
     let Some(found) = handle::resolve(&file_path, &base_path).filter(|found| !found.contains("node_modules")) else {
         return Ok(None);
     };
@@ -337,14 +338,6 @@ fn file_entry(tree: &Tree, input: &Value, specifier: &str, containing: &str) -> 
         Some(false) => Ok(Some(found)),
         Some(true) => Ok(None),
         None => hand("gitignore"),
-    }
-}
-
-fn dirname(path: &str) -> String {
-    match path.rfind('/') {
-        Some(0) => "/".to_string(),
-        Some(slash) => path[..slash].to_string(),
-        None => ".".to_string(),
     }
 }
 
@@ -370,7 +363,7 @@ fn plugin_patterns(config: &Value, enabled: &[String]) -> Result<(Vec<String>, V
 }
 
 /// `workspaceConfig[key] ? arrayify(...) : default` of `getConfigForWorkspace`.
-fn listed(config: &Value, key: &str, default: Vec<String>) -> Vec<String> {
+pub(super) fn listed(config: &Value, key: &str, default: Vec<String>) -> Vec<String> {
     match config.get(key) {
         Some(Value::String(text)) if !text.is_empty() => vec![text.clone()],
         Some(Value::Array(items)) => items.iter().filter_map(Value::as_str).map(str::to_string).collect(),
@@ -474,7 +467,7 @@ fn manifest_specifiers(manifest: &Value) -> BTreeSet<String> {
 }
 
 /// `getEntriesFromExports`: every string of an `exports` map, and `!key` for a key set to `null`.
-fn export_targets(value: &Value) -> Vec<String> {
+pub(super) fn export_targets(value: &Value) -> Vec<String> {
     let mut targets = Vec::new();
     match value {
         Value::String(text) => targets.push(text.clone()),
@@ -507,12 +500,12 @@ fn expand_wildcards(item: &str) -> String {
 }
 
 /// `hasAcceptedExtension` and `isInNodeModules` of `ProjectPrincipal`, with no compilers.
-fn accepted(path: &str) -> bool {
+pub(super) fn accepted(path: &str) -> bool {
     let extension = path.rsplit_once('.').map(|(_, extension)| extension);
     !path.contains("node_modules") && extension.is_some_and(|extension| EXTENSIONS.contains(&extension))
 }
 
-fn is_declaration(path: &str) -> bool {
+pub(super) fn is_declaration(path: &str) -> bool {
     [".d.ts", ".d.mts", ".d.cts"].iter().any(|ending| path.ends_with(ending))
 }
 

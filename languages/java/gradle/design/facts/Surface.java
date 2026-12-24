@@ -132,16 +132,15 @@ public final class Surface {
     return false;
   }
 
+  private boolean declared(Tree type, TypeInfo owner) {
+    return project.resolveTree(type, new Site(owner.outer, owner.unit, Set.of())) != null
+        || project.resolveTree(type, new Site(owner, owner.unit, Set.of())) != null;
+  }
+
   private boolean framework(AnnotationTree annotation, TypeInfo owner) {
     List<String> parts = Names.segments(annotation.getAnnotationType());
-    if (parts.isEmpty()) {
-      return false;
-    }
     String simple = parts.get(parts.size() - 1);
-    Tree type = annotation.getAnnotationType();
-    if (QUIET.contains(simple)
-        || project.resolveTree(type, new Site(owner.outer, owner.unit, Set.of())) != null
-        || project.resolveTree(type, new Site(owner, owner.unit, Set.of())) != null) {
+    if (QUIET.contains(simple) || declared(annotation.getAnnotationType(), owner)) {
       return false;
     }
     if (owner.unit.lombok && (LOMBOK.contains(parts.get(0)) || LOMBOK.contains(simple))) {

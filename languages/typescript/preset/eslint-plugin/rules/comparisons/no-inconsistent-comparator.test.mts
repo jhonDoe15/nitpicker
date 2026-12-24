@@ -100,3 +100,12 @@ tester.run('no-inconsistent-comparator sources and branches', rule, {
     asymmetric('items.sort((a, b) => { if (!a || !b) { return 1; } else { return a - b; } });'),
   ],
 });
+
+tester.run('no-inconsistent-comparator: conditions the rule does not evaluate', rule, {
+  valid: [
+    'rows.sort((a, b) => (!a.v && b.v ? 1 : a.v - b.v));',
+    'rows.sort((a, b) => (a.v !== b.v && a.w !== b.w ? 1 : a.v - b.v));',
+    'items.sort((a, b) => { if (a.x < b.x) { log(a); return -1; } return a.x - b.x; });',
+  ],
+  invalid: [],
+});

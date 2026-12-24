@@ -172,6 +172,12 @@ impl Modules {
         project.resolved(specifier, containing).filter(|(_, external)| !external).map(|(file, _)| file)
     }
 
+    /// Whether a `paths` pattern of the project of `containing` takes `specifier`, or the project cannot be read.
+    pub fn is_mapped(&self, specifier: &str, containing: &Path) -> bool {
+        let project = containing.parent().and_then(|directory| self.usable(directory));
+        project.is_none_or(|project| project.is_pattern(specifier))
+    }
+
     /// Every module the file names, anywhere in it and in source order: imports, re-exports, `require` and `import()`.
     pub fn sources(&self, file: &Path) -> Arc<Vec<String>> {
         let known = self.sources.lock().expect("lock").get(file).cloned();

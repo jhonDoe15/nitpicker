@@ -136,7 +136,7 @@ export function nodesInside(
     if (!nested && node !== root && isPromiseConstruction(node)) {
       continue;
     }
-    for (const key of keys[node.type] ?? []) {
+    for (const key of [keys[node.type]].flat().filter((name) => name !== undefined)) {
       const value: unknown = Reflect.get(node, key);
       const children: unknown[] = Array.isArray(value) ? value : [value];
       appendAll(pending, children.filter(isNode));

@@ -2,14 +2,14 @@ import { availableParallelism } from 'node:os';
 import { machineMemory } from '../../../../../shared/processes/machine-capacity.mts';
 import { type LintResult, type Naming, diagnosticsOf } from '../plan/oxlint-shapes.mts';
 import { eslintShapedResults } from '../oxlint-diagnostics.mts';
-import { oxlintBinary, spawnJsonAsync, tsgolintBinary } from '../oxlint-process.mts';
+import { oxlintBinary, spawnJsonAsync } from '../oxlint-process.mts';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
 import type { StageConfig } from '../stage/oxlint-stage.mts';
 import { appendAll } from '../../../../../shared/lists/lists.mts';
 import { type Pass, mergedPassResults } from './pass-directives.mts';
 import { nativeCompilerPath } from '../../typed-engine/compiler-binary.mts';
 import { lintInPrograms } from '../programs/type-aware-programs.mts';
-import { collectorSettings } from '../programs/collector-settings.mts';
+import { withTypedLinter } from '../programs/typed-linter/typed-linter.mts';
 import type { ReplayHook } from './replay/replay-pass.mts';
 import { type FanOut, stepFanOut } from '../../../../../shared/processes/memory/leased-fan-out.mts';
 
@@ -177,51 +177,49 @@ function fileSlices(files: readonly string[]): string[][] {
   );
 }
 
-async function lintStage(
-  {
-    stage,
-    configPath,
-    files,
-    typeAware,
-    naming,
-    environment,
-    timeoutMs,
-  }: StageRun & {
-    readonly configPath: string;
-    readonly files: readonly string[];
-    readonly typeAware: boolean;
-  },
+type StagePass = StageRun & {
+  readonly configPath: string;
+  readonly files: readonly string[];
+  readonly typeAware: boolean;
+};
+
+async function lintChunk(
+  { stage, configPath, typeAware, naming, environment, timeoutMs }: StagePass,
   spawnReport: ReportSpawner,
+  { chunk, linter }: { readonly chunk: readonly string[]; readonly linter: Environment },
 ): Promise<LintResult[]> {
-  const typeAwareEnvironment = typeAware
-    ? { OXLINT_TSGOLINT_PATH: tsgolintBinary(), ...collectorSettings(environment) }
-    : {};
+  const report = await spawnReport(
+    [
+      oxlintBinary(),
+      '--config',
+      configPath,
+      '--format',
+      'json',
+      '--no-ignore',
+      '--disable-nested-config',
+      '--report-unused-disable-directives',
+      ...(typeAware ? ['--type-aware'] : []),
+      ...chunk,
+    ],
+    {
+      cwd: stage,
+      env: { ...environment, ...linter },
+      context: 'oxlint',
+      timeoutMs,
+      acceptedStatuses: [0, 1],
+    },
+  );
+  return eslintShapedResults(stage, diagnosticsOf(report), { naming, listed: chunk });
+}
+
+async function lintStage(pass: StagePass, spawnReport: ReportSpawner): Promise<LintResult[]> {
   const results: LintResult[] = [];
-  for (const chunk of argumentChunks(files)) {
-    const report = await spawnReport(
-      [
-        oxlintBinary(),
-        '--config',
-        configPath,
-        '--format',
-        'json',
-        '--no-ignore',
-        '--disable-nested-config',
-        '--report-unused-disable-directives',
-        ...(typeAware ? ['--type-aware'] : []),
-        ...chunk,
-      ],
-      {
-        cwd: stage,
-        env: { ...environment, ...typeAwareEnvironment },
-        context: 'oxlint',
-        timeoutMs,
-        acceptedStatuses: [0, 1],
-      },
-    );
+  for (const chunk of argumentChunks(pass.files)) {
     appendAll(
       results,
-      eslintShapedResults(stage, diagnosticsOf(report), { naming, listed: chunk }),
+      pass.typeAware
+        ? await withTypedLinter(pass, (linter) => lintChunk(pass, spawnReport, { chunk, linter }))
+        : await lintChunk(pass, spawnReport, { chunk, linter: {} }),
     );
   }
   return results;

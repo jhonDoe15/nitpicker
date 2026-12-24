@@ -23,13 +23,16 @@ describe('scriptCheckFindings', () => {
     ]);
   });
 
-  it.each(['list-item-fetch', 'undefined-client-env', 'stale-prop-copy', 'lossy-json-type'])(
-    'reports %s',
-    (rule) => {
-      const found = scriptCheckFindings(REQUEST, answering({ findings: [{ ...ROW, rule }] }));
-      expect(found.map((finding) => finding.rule)).toEqual([rule]);
-    },
-  );
+  it.each([
+    'list-item-fetch',
+    'undefined-client-env',
+    'stale-prop-copy',
+    'lossy-json-type',
+    'skipped-request-validation',
+  ])('reports %s', (rule) => {
+    const found = scriptCheckFindings(REQUEST, answering({ findings: [{ ...ROW, rule }] }));
+    expect(found.map((finding) => finding.rule)).toEqual([rule]);
+  });
 
   it('keeps an excepted file quiet', () => {
     const exceptions = [{ paths: ['src/list.tsx'], rule: 'list-item-fetch', reason: 'one row' }];
@@ -38,12 +41,15 @@ describe('scriptCheckFindings', () => {
   });
 
   it.each([
-    [['src/env.js'], ['undefined-client-env']],
+    [['src/env.js'], ['undefined-client-env', 'skipped-request-validation']],
     [
       ['src/api.ts', 'src/api.mts'],
-      ['undefined-client-env', 'lossy-json-type'],
+      ['undefined-client-env', 'lossy-json-type', 'skipped-request-validation'],
     ],
-    [['src/list.jsx'], ['list-item-fetch', 'undefined-client-env', 'stale-prop-copy']],
+    [
+      ['src/list.jsx'],
+      ['list-item-fetch', 'undefined-client-env', 'stale-prop-copy', 'skipped-request-validation'],
+    ],
   ])('starts the engine for %j only with the checks that read them', (files, commands) => {
     const started: string[] = [];
     const run = ([command = '']: readonly string[]) => {

@@ -49,6 +49,9 @@ import * as React from 'react';
 import DefaultRow, { Row, ComparedRow, PlainRow, FakeRow, TableCell } from './rows';
 import { ListRow } from './index';
 import { Button } from 'ui-kit';
+import { registry } from './registry';
+const Registered = registry.memo(function Registered(props) { return <li />; });
+const Connected = connect(pick)(function Connected(props) { return <li />; });
 const Local = memo(function Local(props) { return <li />; });
 const LocalForward = React.memo(React.forwardRef((props, ref) => <li ref={ref} />));
 const rowStyle = { height: 32 };
@@ -90,6 +93,8 @@ tester.run('react-no-unstable-memo-props', rule, {
     'return <ComparedRow style={{ height: 32 }} />;',
     'return <PlainRow style={{ height: 32 }} />;',
     'return <FakeRow style={{ height: 32 }} />;',
+    'return <Registered style={{ height: 32 }} />;',
+    'return <Connected style={{ height: 32 }} />;',
     'return <Button style={{ height: 32 }} onClick={() => pick(1)} />;',
     'return <Unknown style={{ height: 32 }} />;',
     'return <Row style={{ height: 32 }}><span /></Row>;',

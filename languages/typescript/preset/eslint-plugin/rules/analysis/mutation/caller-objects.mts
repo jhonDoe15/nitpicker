@@ -1,6 +1,6 @@
 import type { ParserServicesWithTypeInformation, TSESTree } from '@typescript-eslint/utils';
 import type TypeScript from 'typescript';
-import { isType, ts } from '../../typed/typescript-views.mts';
+import { declarationsOf, isType, ts } from '../../typed/typescript-views.mts';
 import { appendAll } from '../../../../../../../shared/lists/lists.mts';
 
 type Scope = { readonly program: TypeScript.Program; readonly checker: TypeScript.TypeChecker };
@@ -22,7 +22,7 @@ function declaredInProject(
   program: TypeScript.Program,
   symbol: TypeScript.Symbol | undefined,
 ): boolean {
-  const declarations = symbol?.declarations ?? [];
+  const declarations = declarationsOf(symbol);
   return declarations.every((declaration) => isProjectFile(program, declaration.getSourceFile()));
 }
 
@@ -54,7 +54,7 @@ function hasOnlyProjectBases(scope: Scope, type: TypeScript.Type): boolean {
 
 function isLibraryInit(scope: Scope, type: TypeScript.Type): boolean {
   const symbol = type.getSymbol();
-  const declarations = symbol?.declarations ?? [];
+  const declarations = declarationsOf(symbol);
   return (
     symbol !== undefined &&
     LIBRARY_INIT.test(symbol.getName()) &&
@@ -133,16 +133,16 @@ export function isCallerObject(
   const checker = program.getTypeChecker();
   const scope = { program, checker };
   const type = resolved(checker, checker.getNonNullableType(services.getTypeAtLocation(node)));
-  if (type === undefined) {
-    return false;
-  }
-  return partsOf(type, type.isUnion()).every((alternative) => {
-    const choice = resolved(checker, alternative);
-    return (
-      choice !== undefined &&
-      partsOf(choice, choice.isIntersection()).every((part) =>
-        isCallerPart(scope, resolved(checker, part), property),
-      )
-    );
-  });
+  return (
+    type !== undefined &&
+    partsOf(type, type.isUnion()).every((alternative) => {
+      const choice = resolved(checker, alternative);
+      return (
+        choice !== undefined &&
+        partsOf(choice, choice.isIntersection()).every((part) =>
+          isCallerPart(scope, resolved(checker, part), property),
+        )
+      );
+    })
+  );
 }

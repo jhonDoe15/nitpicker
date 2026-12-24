@@ -259,3 +259,18 @@ tester.run('react-no-hardcoded-colors outside a style position', reactNoHardcode
   ].map((code) => ({ filename: component, code })),
   invalid: invalid([['const a = css`color: #bada55; content: "\\u";`;', '#bada55']]),
 });
+
+tester.run('react-no-hardcoded-colors: an object inside a key', reactNoHardcodedColors, {
+  valid: [
+    {
+      filename: component,
+      code: 'export const a = <div style={{ [describe({ color: "red" })]: 1, [{ color: "red" }]: 1 }} />;',
+    },
+  ],
+  invalid: [],
+});
+
+tester.run('react-no-hardcoded-colors: a style function of the class', reactNoHardcodedColors, {
+  valid: [{ filename: component, code: 'this.css({ color: "red" });' }],
+  invalid: [],
+});

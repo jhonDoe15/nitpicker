@@ -45,14 +45,11 @@ function exitValue(statement: TSESTree.Statement): TSESTree.Node | undefined {
 
 function followingStatements(declarator: TSESTree.VariableDeclarator): TSESTree.Statement[] {
   const declaration = declarator.parent;
-  const block = declaration.parent;
-  if (block.type !== AST_NODE_TYPES.BlockStatement) {
-    return [];
-  }
-  const statements: readonly TSESTree.Node[] = block.body;
-  const index = statements.indexOf(declaration);
-  return block.body
-    .slice(index + 1)
+  const statements = [declaration.parent]
+    .filter((parent) => parent.type === AST_NODE_TYPES.BlockStatement)
+    .flatMap((block) => block.body);
+  return statements
+    .slice(statements.findIndex((statement) => statement === declaration) + 1)
     .filter((statement) => statement.type !== AST_NODE_TYPES.ImportDeclaration);
 }
 

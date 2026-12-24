@@ -123,6 +123,7 @@ tester.run('report-module-load-effects for main guards', rule, {
       ],
     },
     ...[
+      'if (import.meta.url === node.url.pathToFileURL(process.argv[1]).href) { await connect(); }',
       'if (import.meta.url) { await connect(); }',
       'if (import.meta.url.endsWith(name)) { await connect(); }',
       'if (require.main) { await connect(); }',

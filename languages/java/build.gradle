@@ -36,7 +36,7 @@ sourceSets {
 }
 
 dependencies {
-    implementation "com.google.errorprone:error_prone_core:${pinned('errorProne')}"
+    implementation "com.google.errorprone:error_prone_check_api:${pinned('errorProne')}"
     implementation "com.tngtech.archunit:archunit:1.5.1"
     implementation "org.ow2.asm:asm-analysis:${pinned('asm')}"
     implementation "org.jetbrains.kotlin:kotlin-compiler-embeddable:${pinned('kotlinCompiler')}"
@@ -49,6 +49,10 @@ dependencies {
 tasks.named('test') {
     useJUnitPlatform()
     inputs.dir('adapters/design/fixtures').withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(fileTree('../../engine/tests') {
+        include 'fixtures/cpd/**', 'fixtures/cpd-errors/**', 'fixtures/java-structure/**'
+        include 'expected/cpd.txt', 'expected/java-structure*.json'
+    }).withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.dir('helper-tests/design/expected').withPathSensitivity(PathSensitivity.RELATIVE)
 }
 

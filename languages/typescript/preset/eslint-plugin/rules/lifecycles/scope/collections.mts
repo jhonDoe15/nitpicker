@@ -101,8 +101,7 @@ function fieldBindings(body: TSESTree.ClassBody): Binding[] {
 }
 
 function variableBindings(sourceCode: SourceCode, container: TSESTree.Node): Binding[] {
-  const scope = sourceCode.scopeManager?.acquire(container);
-  return (scope?.variables ?? []).flatMap((variable) => {
+  return sourceCode.getScope(container).variables.flatMap((variable) => {
     const definition = variable.defs.at(0);
     if (definition?.type !== DefinitionType.Variable) {
       return [];
