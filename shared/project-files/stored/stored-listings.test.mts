@@ -44,6 +44,7 @@ function stampedListing(top: string): StampedListing {
     tree: listing(),
     folders: ['.', 'a', 'b'],
     digests: ['', '', ''],
+    rootFolders: ['d1:a', 'd2:b'],
     paths: [top, path.join(top, 'a'), path.join(top, 'b')],
     times: [1, 2, 3],
     stampedAt: 4,
@@ -305,8 +306,10 @@ describe('a listing shared by the processes of a run', () => {
     expect(second.relist.mock.calls).toEqual([[top, ['a']]]);
   });
 
-  it('lists a folder again when two of its folders swapped names', () => {
+  it('lists a repository again when two of its root folders swapped names', () => {
     const top = agedTop();
+    mkdirSync(path.join(top, '.git'));
+    utimesSync(top, ORIGINAL_TIME, ORIGINAL_TIME);
     const store = listingStoreIn(temporaryRoot());
     currentListing(top, { previous: undefined, sources: sources(listing()), store });
     renameSync(path.join(top, 'a'), path.join(top, 'swap'));

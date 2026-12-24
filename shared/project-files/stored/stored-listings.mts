@@ -8,12 +8,13 @@ export const STORED_LISTINGS_VARIABLE = 'NITPICKER_PROJECT_LISTINGS';
 
 export const STORED_LISTINGS_OFF = 'off';
 
-const FORMAT = 2;
+const FORMAT = 3;
 
 export type StampedListing = {
   readonly tree: TreeListing;
   readonly folders: string[];
   readonly digests: string[];
+  readonly rootFolders: string[];
   readonly paths: string[];
   readonly times: number[];
   readonly stampedAt: number;
@@ -60,7 +61,15 @@ function itemsIn<Item>(
   return Array.isArray(value) && items.every(accepts) ? items.filter(accepts) : undefined;
 }
 
-const TEXT_LISTS = ['files', 'links', 'submodules', 'gitPaths', 'folders', 'digests'];
+const TEXT_LISTS = [
+  'files',
+  'links',
+  'submodules',
+  'gitPaths',
+  'folders',
+  'digests',
+  'rootFolders',
+];
 const IGNORE_FILE = '.gitignore';
 
 function isStoredFor(record: unknown, top: string): boolean {
@@ -80,18 +89,18 @@ function listingOf(record: unknown, top: string): StampedListing | undefined {
   if (lists === undefined || times === undefined || typeof stampedAt !== 'number') {
     return undefined;
   }
-  const [files = [], links = [], submodules = [], gitPaths = [], folders = [], digests = []] =
-    lists;
+  const [files = [], links = [], submodules = [], gitPaths = [], folders = []] = lists;
+  const [digests = [], rootFolders = []] = lists.slice(TEXT_LISTS.indexOf('digests'));
   const tree = { files, links: new Set(links), submodules: new Set(submodules), gitPaths };
   const paths = stampedPaths(top, tree, folders);
   return times.length === paths.length && digests.length === folders.length
-    ? { tree, folders, digests, paths, times, stampedAt }
+    ? { tree, folders, digests, rootFolders, paths, times, stampedAt }
     : undefined;
 }
 
 function recordOf(
   top: string,
-  { tree, folders, digests, times, stampedAt }: StampedListing,
+  { tree, folders, digests, rootFolders, times, stampedAt }: StampedListing,
 ): object {
   return {
     format: FORMAT,
@@ -102,6 +111,7 @@ function recordOf(
     gitPaths: tree.gitPaths,
     folders,
     digests,
+    rootFolders,
     times,
     stampedAt,
   };
