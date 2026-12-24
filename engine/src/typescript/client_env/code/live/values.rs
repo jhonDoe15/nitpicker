@@ -1,12 +1,17 @@
 //! What the value of a name depends on.
-use super::super::reads::key_text;
-use super::{Live, Want};
+use super::super::super::apps::names::Source;
+use super::super::module::Env;
+use super::super::reads::{key_text, missing, parser};
+use super::{Handed, Live, Want};
+use oxc_ast::AstKind;
 use oxc_ast::ast::{Argument, CallExpression, Expression, ObjectExpression, ObjectPropertyKind};
-use oxc_span::GetSpan;
+use oxc_span::{GetSpan, Span};
 
 impl<'m, 'b> Live<'m, 'b> {
     fn object(&mut self, object: &'b ObjectExpression<'b>, want: &Want) {
-        let Some(wanted) = want.members.first() else { return self.regions.push((object.span, true)) };
+        let Some(wanted) = want.members.first() else {
+            return self.regions.push((object.span, true));
+        };
         let rest = Want { members: want.members[1..].to_vec(), ..want.clone() };
         let mut spreads = Vec::new();
         for property in &object.properties {
@@ -25,6 +30,12 @@ impl<'m, 'b> Live<'m, 'b> {
 
     /// What an expression that a name is set to depends on.
     pub(super) fn value(&mut self, expression: &'b Expression<'b>, want: &Want) {
+        if matches!(want.asked.as_ref().map(|asked| &asked.handed), Some(Handed::Schema(_))) {
+            return self.schema(expression, want);
+        }
+        if self.module.written(expression) == Some(Source::Process) {
+            self.environment_member(want);
+        }
         match expression.get_inner_expression() {
             Expression::ObjectExpression(object) => self.object(object, want),
             Expression::FunctionExpression(function) => self.function(function.span, &function.params, want),
@@ -39,7 +50,85 @@ impl<'m, 'b> Live<'m, 'b> {
                     self.value(frozen, want);
                 }
             }
+            Expression::NewExpression(new) => {
+                for argument in new.arguments.iter().filter_map(Argument::as_expression) {
+                    self.regions.push((argument.span(), true));
+                }
+                if let Expression::Identifier(class) = new.callee.get_inner_expression()
+                    && let Some(symbol) = self.module.symbol(class)
+                {
+                    self.symbol(symbol, want);
+                }
+            }
             other => self.regions.push((other.span(), true)),
+        }
+    }
+
+    /// The name stands for `process.env`, exported: a member read from it elsewhere finds nothing.
+    fn environment_member(&mut self, want: &Want) {
+        let (Some(name), Some((file, place))) = (want.members.first(), &want.reader) else {
+            return;
+        };
+        let env = Env { source: Source::Process, is_emptied: true };
+        if let Some(kind) = missing(self.app, env, name) {
+            self.add(file.clone(), *place, name.clone(), kind, env.source);
+        }
+    }
+
+    /// The keys of `z.object({...})`, however it is extended.
+    fn schema(&mut self, expression: &'b Expression<'b>, want: &Want) {
+        let Some(asked) = &want.asked else { return };
+        let Handed::Schema(own) = &asked.handed else {
+            return;
+        };
+        match expression.get_inner_expression() {
+            Expression::ObjectExpression(object) => {
+                let keys = object.properties.iter().filter_map(|property| match property {
+                    ObjectPropertyKind::ObjectProperty(property) => key_text(&property.key),
+                    ObjectPropertyKind::SpreadProperty(_) => None,
+                });
+                self.report_environment(keys.collect(), own, &asked.file, asked.place);
+            }
+            Expression::Identifier(identifier) => {
+                if let Some(symbol) = self.module.symbol(identifier) {
+                    self.symbol(symbol, want);
+                }
+            }
+            Expression::CallExpression(call) => {
+                if let Some(object) = parser(&call.callee) {
+                    return self.schema(object, want);
+                }
+                if let Expression::StaticMemberExpression(member) = call.callee.get_inner_expression() {
+                    self.schema(&member.object, want);
+                }
+                for argument in call.arguments.iter().filter_map(Argument::as_expression) {
+                    self.schema(argument, want);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// The values that the function at `span` returns.
+    pub(super) fn returned(&mut self, span: Span, want: &Want) {
+        let module = self.module;
+        let Some(function) = module.within(span).find(|(_, kind)| kind.span() == span).map(|(id, _)| id) else {
+            return;
+        };
+        for (id, kind) in module.within(span) {
+            match kind {
+                AstKind::ReturnStatement(left) if module.function(id) == Some(function) => {
+                    if let Some(argument) = &left.argument {
+                        self.value(argument, want);
+                    }
+                }
+                AstKind::ArrowFunctionExpression(arrow) if id == function => {
+                    if let Some(expression) = arrow.body.as_expression() {
+                        self.value(expression, want);
+                    }
+                }
+                _ => {}
+            }
         }
     }
 }

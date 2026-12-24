@@ -1,8 +1,12 @@
 //! Code that only runs on the server: the branches of a test such as `typeof window === 'undefined'`.
 use super::module::{Module, literal};
+pub mod fallbacks;
+mod skipped;
+
+pub use skipped::is_server_only;
+
 use oxc_ast::AstKind;
-use oxc_ast::ast::{BinaryExpression, ChainElement, Expression, Statement, StaticMemberExpression};
-use oxc_semantic::NodeId;
+use oxc_ast::ast::{Argument, BinaryExpression, ChainElement, Expression, Statement, StaticMemberExpression};
 use oxc_span::{GetSpan, Span};
 use oxc_syntax::operator::{BinaryOperator, LogicalOperator, UnaryOperator};
 
@@ -59,12 +63,24 @@ fn is_browser_global(expression: &Expression) -> bool {
     }
 }
 
+/// `typeof process`, which only a server has.
+fn is_process_type(expression: &Expression) -> bool {
+    matches!(expression.get_inner_expression(), Expression::UnaryExpression(unary)
+        if unary.operator == UnaryOperator::Typeof
+            && matches!(unary.argument.get_inner_expression(), Expression::Identifier(name) if name.name == "process"))
+}
+
 /// What a comparison with the other operand says: a missing global or `false` turns the test round, and a value that
 /// only the server has names it.
 fn compared_side(module: &Module, one: &Expression, other: &Expression, aliases: usize) -> Option<Side> {
     let value = literal(other);
+    if is_process_type(one) {
+        return Some(if is_undefined(other) { Side::Browser } else { Side::Server });
+    }
     if let Some(value) = value.as_deref().filter(|_| !is_browser_global(one)) {
-        let Expression::StaticMemberExpression(member) = one.get_inner_expression() else { return None };
+        let Expression::StaticMemberExpression(member) = one.get_inner_expression() else {
+            return None;
+        };
         return match member.property.name.as_str() {
             "NEXT_RUNTIME" => Some(Side::Server),
             "NODE_ENV" if value == "test" => Some(Side::Server),
@@ -172,6 +188,17 @@ pub fn leaves(statement: &Statement) -> bool {
     }
 }
 
+/// `invariant(typeof window === 'undefined')`, after which only the server goes on.
+fn asserts_server(module: &Module, expression: &Expression) -> bool {
+    let Expression::CallExpression(call) = expression.get_inner_expression() else {
+        return false;
+    };
+    let asserts = matches!(call.callee.get_inner_expression(), Expression::Identifier(name)
+        if matches!(name.name.as_str(), "invariant" | "assert"));
+    let test = call.arguments.first().and_then(Argument::as_expression);
+    asserts && test.is_some_and(|test| side(module, test, 0) == Some(Side::Server))
+}
+
 /// An earlier `if (typeof window !== 'undefined') return` of the same block.
 fn left_before(module: &Module, statements: &[Statement], span: Span) -> bool {
     statements.iter().take_while(|statement| statement.span().end <= span.start).any(|statement| match statement {
@@ -183,6 +210,7 @@ fn left_before(module: &Module, statements: &[Statement], span: Span) -> bool {
                 && branch.alternate.as_ref().is_some_and(|other| leaves(other));
             browser_leaves || server_stays
         }
+        Statement::ExpressionStatement(plain) => asserts_server(module, &plain.expression),
         _ => false,
     })
 }
@@ -226,11 +254,4 @@ fn only_on_server(module: &Module, above: AstKind, span: Span) -> bool {
         AstKind::Program(program) => left_before(module, &program.body, span),
         _ => false,
     }
-}
-
-/// The node is in code that the browser never runs.
-pub fn is_server_only(module: &Module, id: NodeId) -> bool {
-    let nodes = module.semantic.nodes();
-    let span = nodes.kind(id).span();
-    nodes.ancestors(id).any(|above| only_on_server(module, above.kind(), span))
 }

@@ -1,10 +1,11 @@
 //! The reads and names in a piece of code.
+use super::super::guards::fallbacks::has_browser_choice;
 use super::super::guards::is_server_only;
 use super::super::module::{Module, literal};
-use super::super::reads::{member_read, pattern_reads, template_read, whole_read};
+use super::super::reads::{clients, dynamic, member_read, pattern_reads, template_read, usage};
 use super::{Live, Want};
 use oxc_ast::AstKind;
-use oxc_ast::ast::ArrowFunctionBody;
+use oxc_ast::ast::{ArrowFunctionBody, CallExpression, Expression};
 use oxc_semantic::NodeId;
 use oxc_span::{GetSpan, Span};
 
@@ -21,41 +22,79 @@ impl<'m, 'b> Live<'m, 'b> {
                     | AstKind::VariableDeclarator(_)
                     | AstKind::CallExpression(_)
                     | AstKind::IdentifierReference(_)
+                    | AstKind::ImportExpression(_)
             );
-            if !read || !self.whole && is_default(module, id, region) {
+            if !read || !self.whole && is_default(module, id, region) || is_server_only(module, id) {
                 continue;
             }
             match kind {
                 AstKind::StaticMemberExpression(_) | AstKind::ComputedMemberExpression(_) => {
-                    let private = member_read(module, self.app, id).filter(|_| {
-                        !(evaluated && self.is_listed(id, region) || !self.whole && is_returned_entry(module, id))
-                    });
-                    let read = private
-                        .or_else(|| template_read(module, self.app, id))
-                        .or_else(|| whole_read(module, self.app, id));
-                    if let Some(read) = read.filter(|_| !is_server_only(module, id)) {
+                    if let AstKind::StaticMemberExpression(member) = kind
+                        && module.env_member(&member.object, &member.property.name).is_some()
+                        && is_environment(module, id)
+                    {
+                        self.handed(id);
+                    }
+                    let kept = clients::is_address(module, id)
+                        || !(evaluated && self.is_listed(id, region) || !self.whole && is_returned(module, id, region));
+                    let read = member_read(module, self.app, id).filter(|_| kept);
+                    if let Some(read) = read.or_else(|| template_read(module, self.app, id)) {
                         self.report(read);
                     }
                 }
                 AstKind::VariableDeclarator(_) => {
-                    let reads = pattern_reads(module, self.app, id);
-                    if !reads.is_empty() && !is_server_only(module, id) {
-                        reads.into_iter().for_each(|read| self.report(read));
+                    for read in pattern_reads(module, self.app, id) {
+                        self.report(read);
                     }
                 }
-                AstKind::CallExpression(call) => self.call(id, call),
+                AstKind::CallExpression(call) => {
+                    self.call(id, call);
+                    self.local_defaults(call);
+                }
+                AstKind::ImportExpression(import) => {
+                    if let Some(source) = literal(&import.source) {
+                        for name in dynamic::wanted(module, id) {
+                            self.next.push((source.clone(), Want { name: Some(name), ..Want::default() }));
+                        }
+                    }
+                }
                 AstKind::IdentifierReference(identifier) => {
-                    let Some(symbol) = module.symbol(identifier).filter(|symbol| module.is_top_level(*symbol)) else {
+                    let Some(symbol) = module.symbol(identifier) else {
                         continue;
                     };
-                    let imported = module.semantic.scoping().symbol_flags(symbol).is_import();
+                    if is_environment(module, id) && module.holds_env(symbol) {
+                        self.handed(id);
+                    }
+                    if !module.is_top_level(symbol) || is_type_use(module, id) {
+                        continue;
+                    }
+                    if !module.is_import(symbol) && self.whole {
+                        continue;
+                    }
                     let listed = evaluated && self.is_listed(id, region);
-                    if (imported || !self.whole) && !listed && !is_type_use(module, id) && !is_server_only(module, id) {
-                        self.symbol(symbol, &Want { members: members_read(module, id), ..Want::default() });
+                    let taken = usage::of(module, id);
+                    let reader = (!has_browser_choice(module, id))
+                        .then(|| (module.parsed.path.to_string(), module.place(module.span(id))));
+                    for members in taken.paths.into_iter().filter(|members| !listed || !members.is_empty()) {
+                        let reader = reader.clone().filter(|_| !members.is_empty());
+                        let want = Want { members, arguments: taken.arguments, reader, ..Want::default() };
+                        self.symbol(symbol, &want);
                     }
                 }
                 _ => {}
             }
+        }
+    }
+
+    fn local_defaults(&mut self, call: &CallExpression) {
+        let Expression::Identifier(callee) = call.callee.get_inner_expression() else {
+            return;
+        };
+        let Some(symbol) = self.module.symbol(callee) else {
+            return;
+        };
+        if let AstKind::Function(function) = self.module.declaration(symbol) {
+            self.defaults(&function.params, call.arguments.len());
         }
     }
 
@@ -67,12 +106,25 @@ impl<'m, 'b> Live<'m, 'b> {
     }
 }
 
+/// The node is handed on as a value: nothing is read from it here.
+fn is_environment(module: &Module, id: NodeId) -> bool {
+    let start = module.span(id).start;
+    match module.above(id).1 {
+        AstKind::CallExpression(call) => call.arguments.iter().any(|each| each.span().start == start),
+        AstKind::ObjectProperty(property) => property.value.span().start == start,
+        AstKind::SpreadElement(_) => true,
+        _ => false,
+    }
+}
+
 /// An entry of the settings object that a function returns: the caller may ask for the other entries only.
-fn is_returned_entry(module: &Module, id: NodeId) -> bool {
+fn is_returned(module: &Module, id: NodeId, region: Span) -> bool {
     let mut listed = false;
-    for above in module.semantic.nodes().ancestors(id).map(|above| above.kind()) {
+    let above = module.semantic.nodes().ancestors(id).map(|above| above.kind());
+    for above in above.take_while(|kind| kind.span().start >= region.start && kind.span().end <= region.end) {
         match above {
             AstKind::ObjectExpression(_) => listed = true,
+            AstKind::AwaitExpression(_) | AstKind::JSXExpressionContainer(_) => return false,
             AstKind::ReturnStatement(_) => return listed,
             AstKind::ArrowFunctionExpression(arrow) => {
                 return listed && !matches!(arrow.body, ArrowFunctionBody::FunctionBody(_));
@@ -92,24 +144,4 @@ fn is_default(module: &Module, id: NodeId, region: Span) -> bool {
 
 fn is_type_use(module: &Module, id: NodeId) -> bool {
     matches!(module.above(id).1, AstKind::TSTypeQuery(_) | AstKind::TSQualifiedName(_) | AstKind::TSTypeReference(_))
-}
-
-/// `apiUrl` of `env.apiUrl.trim()` and what follows it.
-fn members_read(module: &Module, id: NodeId) -> Vec<String> {
-    let mut members = Vec::new();
-    let mut inner = id;
-    loop {
-        let start = module.semantic.nodes().kind(inner).span().start;
-        let (above, kind) = module.above(inner);
-        let name = match kind {
-            AstKind::StaticMemberExpression(member) => Some(member.property.name.to_string()),
-            AstKind::ComputedMemberExpression(member) if member.expression.span().start != start => {
-                literal(&member.expression)
-            }
-            _ => None,
-        };
-        let Some(name) = name else { return members };
-        members.push(name);
-        inner = above;
-    }
 }

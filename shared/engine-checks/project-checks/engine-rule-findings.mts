@@ -42,6 +42,7 @@ type SingleRuleCheck = {
   readonly rule: string;
   readonly label: string;
   readonly unchecked: string;
+  readonly subjectOf?: (row: unknown) => string;
 };
 
 function messageOf(row: unknown): string {
@@ -112,10 +113,10 @@ export function engineRuleFindings(
 
 export function singleRuleFindings(
   request: ProjectCheckRequest,
-  { rule, label, unchecked }: SingleRuleCheck,
+  { rule, label, unchecked, subjectOf = messageOf }: SingleRuleCheck,
   hooks: EngineHooks,
 ): Finding[] {
   const step = { step: rule, tool: 'structure', label, unchecked };
   const runs = [{ step, command: [rule], files: request.files }];
-  return engineRuleFindings(request, { ids: [rule], subjectOf: messageOf, runs }, hooks);
+  return engineRuleFindings(request, { ids: [rule], subjectOf, runs }, hooks);
 }

@@ -371,38 +371,46 @@ lookups. It does not see requests made in effects, render props, class component
 ## Environment variables in browser code (`engine/src/typescript/client_env/`)
 
 `nitpicker-engine undefined-client-env --out <file> --project <folder> --files <list>` reads the listed files of each
-app and reports, at the read, an environment variable that is undefined in the browser. The app of a file is the
-nearest folder above it with a `next.config.*`, a `vite.config.*` or a `package.json`; without a bundler config, it is
-a Next.js app when the `package.json` lists `next` in `dependencies`, and otherwise nothing is read.
+app and reports, at the read, an environment variable that browser code reaches and the bundler leaves undefined, when
+nothing gives the browser a value of its own. The app of a file is the nearest folder above it with a `next.config.*`,
+a `vite.config.*` or a `package.json`. Without a bundler config it is a Next.js app when `dependencies` lists `next`,
+and a Create React App when the `package.json` uses `react-scripts`; otherwise nothing is read. Each finding carries
+the variable in `data.subject`, which is what identifies it.
 
-In Next.js it starts at every `'use client'` module and at the default export of every page of the pages router. It
-follows, through up to 7 imports, only what the browser code uses: a named export, a member of an exported object, a
-function or class, and what those refer to in turn. It reports:
+Where the browser code starts:
 
-- a name without the `NEXT_PUBLIC_` prefix;
-- a public name that is destructured from `process.env`, put together in a template, looked up by a computed name (at
-  the call that hands over the name, also when the helper is in another module), or missing from a `process.env` that
-  is passed on whole while the module names the variable as a key.
+- Next.js: `'use client'` modules, `instrumentation-client.*`, and the default export and `getInitialProps` of pages.
+- Vite: `import.meta.env` in every module, except in files that a server run by Bun is made of. `process.env` counts
+  only in what the script of `index.html` reaches.
+- Create React App: `src/`, without `setupProxy`, `setupTests` and tests.
 
-In a Vite app it looks only at `import.meta.env`, in every module, and reports a name without the `VITE_` prefix.
+From there it follows, through up to 7 imports, only what is used: named exports, members of objects and of what
+functions return, called methods with what their class sets up, and `import()`. Loading a module also runs its top
+level, so a variable without which that certainly throws is reported there: an explicit throw, a required schema key, a
+lookup helper that throws, or a use such as `.split()` or `new URL()`. Of several reads in one statement, the first
+that throws is reported. Modules that never load in the browser are not read: type-only imports, imports that only
+`getServerSideProps` and `getStaticProps` use, unused modules of a package with `"sideEffects": false`, and modules
+that import `server-only`, `next/headers` or a Node built-in.
+
+A variable is left out when it lacks the public prefix (`NEXT_PUBLIC_`, Vite's `envPrefix` or `VITE_`, `REACT_APP_`),
+and in Next.js also when a public name is not spelled out as `process.env.NEXT_PUBLIC_NAME`: copied, exported, handed
+on, a default parameter or looked up by name. Names that `env`, `define`, `DefinePlugin` or `EnvironmentPlugin` spell
+out are there. An app whose configuration takes names from somewhere it does not show is not judged.
 
 It stays silent for:
 
-- modules with `'use server'`, or that import `server-only` or `next/headers`;
-- code behind a test that only the server passes, such as `typeof window === 'undefined'`, `NEXT_RUNTIME`, or a name
-  like `isServer` or `req`;
-- names the bundler configuration mentions other than by reading them, and the whole app when that configuration loads,
-  merges or inherits variables in a way it cannot read;
-- a read next to a public variable or a browser value, a read held in a variable that is set again later, and a
-  lookup helper that asks `window` first or spells the variable out;
-- tools' own names (`NODE_ENV`, `CI`, `LOG_LEVEL`, test runners' names) and other bundlers' prefixes.
+- modules with `'use server'`, and code behind a test that only the server passes, such as
+  `typeof window === 'undefined'`, `NEXT_RUNTIME`, or a name like `isServer` or `req`;
+- a read next to a public variable or a browser value, a path of the same site (`?? '/api'`), and in a shared module
+  any other real default; `''` and a `localhost` address are not real defaults;
+- an entry of a settings object, unless browser code takes it out or the object is handed to a request client from a
+  package as its address;
+- `process?.env`, `import process from 'process'` and `const { env } = process` with a public name, which differ
+  between bundlers;
+- tools' own names (`NODE_ENV`, `CI`, `LOG_LEVEL`, test runners' names).
 
-In code that a client module imports, and in pages, it also leaves alone a private read with another value for when it
-is missing, one after an `if` that already returned a public variable or browser value, an entry of a settings object
-or of the object a function returns, and the default of a parameter, because the caller can hand in the browser's value.
-
-It does not see names that are not all upper case, private names handed to a lookup helper, `import()` and `require()`,
-`globalThis.process.env`, and `.vue` or `.svelte` files. Other Vite frameworks (Astro, SvelteKit, Nuxt and similar)
+It does not see a module imported only for its side effects whose top level reads a variable without throwing,
+`globalThis.process.env`, and `.vue` or `.svelte` files. Other frameworks on Vite (Astro, SvelteKit, Nuxt and similar)
 have their own rules for names and are not read.
 
 ## Server actions without a sign-in check (`engine/src/typescript/server_actions/`)

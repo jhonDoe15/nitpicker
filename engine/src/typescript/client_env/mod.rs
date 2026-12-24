@@ -1,27 +1,27 @@
 //! `undefined-client-env`: an environment variable read in code that runs in the browser, where the bundler has left it
-//! undefined. Next.js and Vite put only variables with a public prefix into browser code, and Next.js only where the
-//! code spells out `process.env.NEXT_PUBLIC_NAME`. The read is often in a shared module that a client module imports.
+//! undefined. Next.js, Vite and Create React App put only variables with a public prefix into browser code, and Next.js
+//! only where the code spells out `process.env.NEXT_PUBLIC_NAME`. The read is often in a shared module.
 mod apps;
 mod code;
-mod names;
+mod message;
+mod walk;
 
 use crate::cli::typescript::{ListedProject, shown};
 use crate::engine::report::{self, Reason};
-use crate::stated::facts::{is_generated, is_test};
-use crate::typescript::resolve::{Modules, take_unread, with_side_parsed};
-use apps::{App, Bundler};
-use code::live::{Found, Live, Want};
-use code::module::Module;
-use code::reads::Kind;
+use crate::stated::facts::is_test;
+use crate::typescript::resolve::{Modules, with_side_parsed};
+use apps::{App, Bundler, entries};
+use code::live::Want;
 use rayon::prelude::*;
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use walk::{Findings, Step, Walk};
 
 const COMMAND: &str = "undefined-client-env";
 const EXTENSIONS: [&str; 8] = ["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"];
-const MAX_DEPTH: usize = 8;
+const MAX_SERVER_FILES: usize = 500;
 
 fn considered(relative: &str) -> bool {
     let extension = Path::new(relative).extension().and_then(|extension| extension.to_str());
@@ -30,155 +30,58 @@ fn considered(relative: &str) -> bool {
     extension.is_some_and(|extension| EXTENSIONS.contains(&extension)) && !is_test(relative) && !support
 }
 
-/// Code to read because the browser gets it, and the client module that leads there.
-#[derive(Clone)]
-struct Step {
-    file: PathBuf,
-    want: Want,
-    origin: PathBuf,
+fn whole(file: PathBuf, process: bool) -> Step {
+    Step { origin: file.clone(), file, want: Want::default(), process }
 }
 
-struct Visit {
-    found: Vec<(PathBuf, Found)>,
-    next: Vec<Step>,
-}
-
-fn is_client(module: &Module) -> bool {
-    module.has_directive("use client")
-}
-
-/// Whether the step's code is read here: a client module that another one imports is read on its own account.
-fn is_read(module: &Module, step: &Step, app: &App) -> bool {
-    match (step.file == step.origin, &step.want.name) {
-        (true, None) => app.bundler == Bundler::Vite || is_client(module),
-        (true, Some(_)) => true,
-        (false, _) => step.want.asked.is_some() || !is_client(module),
-    }
-}
-
-/// Reads one file for everything that is wanted from it.
-fn visit(steps: &[&Step], app: &App) -> Option<Visit> {
-    let file = &steps.first()?.file;
-    let text = crate::engine::source::read_text(file)?;
-    let mut visited = Visit { found: Vec::new(), next: Vec::new() };
-    if is_generated(&text) {
-        return Some(visited);
-    }
-    with_side_parsed(&file.to_string_lossy(), &text, |parsed| {
-        let module = Module::of(parsed, app.bundler);
-        if module.is_server_module() {
-            return visited;
-        }
-        for step in steps.iter().filter(|step| is_read(&module, step, app)) {
-            let live = Live::of(&module, app, &step.want);
-            visited.found.extend(live.found.into_iter().map(|found| (step.origin.clone(), found)));
-            if app.bundler == Bundler::Vite {
-                continue;
-            }
-            visited.next.extend(live.next.into_iter().filter_map(|(source, want)| {
-                let file = Modules::shared().followed(&source, file)?;
-                Some(Step { file, want, origin: step.origin.clone() })
-            }));
-        }
-        visited
-    })
-}
-
+/// The step that starts at this file, when the browser gets the file on its own account.
 fn root(file: PathBuf, app: &App) -> Option<Step> {
     let text = crate::engine::source::read_text(&file)?;
-    let page = app.is_page(&file, text.contains("use client"));
-    let whole = match app.bundler {
-        Bundler::Next => text.contains("use client"),
+    let has_directive = text.contains("use client");
+    let page = app.is_page(&file, has_directive);
+    let is_first = match app.bundler {
+        Bundler::Next => has_directive || app.is_client_start(&file),
         Bundler::Vite => text.contains("import.meta.env"),
+        Bundler::ReactScripts => app.is_built_source(&file),
     };
-    let name = page.then(|| "default".to_string());
-    (whole || page).then(|| Step { origin: file.clone(), file, want: Want { name, ..Want::default() } })
+    let mut step = (is_first || page).then(|| whole(file, app.bundler != Bundler::Vite))?;
+    step.want.name = page.then(|| "default".to_string());
+    Some(step)
 }
 
-fn message(kind: &Kind, app: &App, through: &str) -> String {
-    match (kind, app.bundler) {
-        (Kind::Private(name), Bundler::Next) => format!(
-            "`{name}` is undefined in the browser: Next.js puts only variables that start with `NEXT_PUBLIC_` into \
-             browser code, and this code runs there{through}. Read it on the server, in a Server Component, \
-             `getServerSideProps` or a route, and pass on what the browser needs. Only if the value may be public, rename the variable to `NEXT_PUBLIC_{name}`."
-        ),
-        (Kind::Private(name), Bundler::Vite) => format!(
-            "`{name}` is undefined here: Vite puts only variables that start with `VITE_` into `import.meta.env`. If the \
-             value may be public, rename the variable to `VITE_{}`; otherwise keep it on the server.",
-            name.trim_start_matches(names::PUBLIC)
-        ),
-        (Kind::Template(name), _) => format!(
-            "A variable whose name starts with `{name}` is looked up by a computed name, which is undefined in the \
-             browser: Next.js replaces only the text `process.env.NEXT_PUBLIC_...`. This code runs in the browser\
-             {through}. List the variables, each written out."
-        ),
-        (Kind::Destructured(name), _) => format!(
-            "`{name}` is undefined in the browser: Next.js replaces only the text `process.env.{name}`, and \
-             `process.env` itself is empty there. This code runs in the browser{through}. Write `process.env.{name}`."
-        ),
-        (Kind::Computed(name), _) => format!(
-            "`{name}` is looked up by a computed name, which is undefined in the browser: Next.js replaces only the text \
-             `process.env.NEXT_PUBLIC_...`. This code runs in the browser{through}. Pass the value, written out as \
-             `process.env.{name}`, instead of its name."
-        ),
-        (Kind::Whole(name), _) => format!(
-            "`process.env` is empty in the browser, so `{name}` is missing from it: Next.js replaces only the text \
-             `process.env.{name}`. This code runs in the browser{through}. List each public variable, as in \
-             `{{ {name}: process.env.{name} }}`."
-        ),
-    }
-}
-
-type Findings = BTreeMap<(String, (usize, usize)), String>;
-/// Files that could not be read, and why.
-type Unread = BTreeMap<PathBuf, String>;
-
-/// Reads one file, and names a file that the reading of it needed and could not have.
-fn read(app: &App, project: &Path, file: &Path, steps: &[&Step]) -> (Option<Visit>, Unread) {
-    take_unread();
-    let visited = crate::engine::guard::file(COMMAND, &shown(file, project), || visit(steps, app));
-    let mut unread: Unread =
-        take_unread().into_iter().map(|missing| (PathBuf::from(missing), "cannot read".to_string())).collect();
-    match visited {
-        Ok(Some(visited)) => (Some(visited), unread),
-        Ok(None) => (None, unread.into_iter().chain([(file.to_path_buf(), "cannot parse".to_string())]).collect()),
-        Err(why) => {
-            unread.insert(file.to_path_buf(), why);
-            (None, unread)
-        }
-    }
-}
-
-/// Reads the client modules of one app and, level by level, what they import.
-fn check(app: &App, mut level: Vec<Step>, project: &Path) -> (Findings, Unread) {
-    let mut findings = Findings::new();
-    let mut unread = Unread::new();
-    let mut seen: HashSet<(PathBuf, Want)> = HashSet::new();
-    for _ in 0..MAX_DEPTH {
-        level.retain(|step| seen.insert((step.file.clone(), step.want.clone())));
-        let mut by_file: BTreeMap<&Path, Vec<&Step>> = BTreeMap::new();
-        for step in &level {
-            by_file.entry(&step.file).or_default().push(step);
-        }
-        let by_file: Vec<(&Path, Vec<&Step>)> = by_file.into_iter().collect();
-        let visits: Vec<_> = by_file.par_iter().map(|(file, steps)| read(app, project, file, steps)).collect();
-        let mut next = Vec::new();
-        for (visited, lost) in visits {
-            unread.extend(lost);
-            let Some(visited) = visited else { continue };
-            for (origin, Found { file, place, kind }) in visited.found {
-                let file = PathBuf::from(file);
-                let through = match file == origin {
-                    true => String::new(),
-                    false => format!(" through `{}`", shown(&origin, project)),
-                };
-                findings.entry((shown(&file, project), place)).or_insert_with(|| message(&kind, app, &through));
+/// The files that the servers Bun runs are made of: what they read is there.
+fn server_files(app: &App) -> HashSet<PathBuf> {
+    let mut queue = entries::bun_servers(app);
+    let mut files: HashSet<PathBuf> = queue.iter().cloned().collect();
+    while let Some(file) = queue.pop() {
+        for source in Modules::shared().sources(&file).iter() {
+            let found = Modules::shared().followed(source, &file);
+            if let Some(found) = found.filter(|_| files.len() < MAX_SERVER_FILES)
+                && files.insert(found.clone())
+            {
+                queue.push(found);
             }
-            next.extend(visited.next);
         }
-        level = next;
     }
-    (findings, unread)
+    files
+}
+
+fn roots(app: &App, files: Vec<PathBuf>) -> Vec<Step> {
+    let mut steps: Vec<Step> = files.into_par_iter().filter_map(|file| root(file, app)).collect();
+    if app.bundler == Bundler::Vite {
+        let servers = server_files(app);
+        steps.retain(|step| !servers.contains(&step.file));
+        let (scripts, provides_process) = entries::page(app);
+        let scripts = scripts.into_iter().filter(|script| script.is_file());
+        steps.extend(scripts.map(|script| whole(script, !provides_process)));
+    }
+    steps
+}
+
+/// A file that parses cleanly, so that the walk can start from it.
+fn is_parsed(file: &Path) -> bool {
+    let text = crate::engine::source::read_text(file);
+    text.is_some_and(|text| with_side_parsed(&file.to_string_lossy(), &text, |_| ()).is_some())
 }
 
 pub fn run(args: &[String]) {
@@ -189,28 +92,32 @@ pub fn run(args: &[String]) {
     for file in names.iter().map(|name| project.join(name)) {
         let folder = file.parent().map(Path::to_path_buf).unwrap_or_default();
         let app = folders.entry(folder).or_insert_with(|| App::of(&file, &project).map(Arc::new)).clone();
-        if let Some(app) = app {
+        if let Some(app) = app.filter(|app| !app.settings.is_unreadable) {
             apps.entry(app.root.clone()).or_insert_with(|| (app, Vec::new())).1.push(file);
         }
     }
     let (mut findings, mut hand_backs) = (Findings::new(), Vec::new());
     for (app, files) in apps.into_values() {
-        let roots = files.into_par_iter().filter_map(|file| root(file, &app)).collect();
-        let (found, unread) = check(&app, roots, &project);
-        for (at, message) in found {
+        let mut walk = Walk::new(&app, &project);
+        walk.run(roots(&app, files));
+        for (at, message) in walk.findings {
             findings.entry(at).or_insert(message);
         }
         hand_backs.extend(
-            unread
+            walk.unread
                 .iter()
+                .filter(|(file, _)| !is_parsed(file))
                 .map(|(file, why)| report::fact_hand_back(&shown(file, &project), Reason::Unparsed, Some(why))),
         );
     }
     let listed: HashSet<&String> = names.iter().collect();
     let findings: Vec<Value> = findings
         .into_iter()
-        .filter(|((file, _), _)| listed.contains(file))
-        .map(|((file, place), message)| report::finding(&file, COMMAND, place, None, &message, Map::new()))
+        .filter(|((file, _, _), _)| listed.contains(file))
+        .map(|((file, place, name), message)| {
+            let data = Map::from_iter([("subject".to_string(), json!(name))]);
+            report::finding(&file, COMMAND, place, None, &message, data)
+        })
         .collect();
     let output = report::facts(COMMAND, hand_backs, json!({ "findings": findings }));
     crate::cli::args::write(&out, &format!("{}\n", serde_json::to_string(&output).expect("json")));
