@@ -154,6 +154,25 @@ describe('withoutCrossToolOverlaps', () => {
   });
 });
 
+describe('a write on the outer client inside a transaction', () => {
+  const write = finding('eslint-lint', 'nitpicker/no-unatomic-writes', 7, 'm', undefined, 11);
+  const outside = finding('structure', 'query-outside-transaction', 7, 'm', undefined, 11);
+
+  it('is reported once, by the rule that already fails the build', () => {
+    const result = withoutCrossToolOverlaps(run(write, outside));
+
+    expect(keptBy(result, 'eslint-lint')).toEqual([write]);
+    expect(keptBy(result, 'structure')).toEqual([]);
+  });
+
+  it('stays reported where only the wider rule finds it', () => {
+    const read = finding('structure', 'query-outside-transaction', 9, 'm', undefined, 11);
+
+    expect(keptBy(withoutCrossToolOverlaps(run(write, read)), 'structure')).toEqual([read]);
+    expect(keptBy(withoutCrossToolOverlaps(run(outside)), 'structure')).toEqual([outside]);
+  });
+});
+
 describe('analyzers whose findings overlap', () => {
   it.each([
     ['typescript', configuredAnalyzers],
