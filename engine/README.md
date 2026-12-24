@@ -1192,8 +1192,8 @@ nitpicker-engine typescript-type-replay --compiler <tsc> --project <tsconfig.jso
 `structure` asks for `unused-api` and `design` in one call when both build the same project, so the program is
 loaded once and types both checks ask about are computed once.
 
-A parallel run starts one `typescript-typed-serve` and keeps its compiler for the whole run, so a file that
-several packages' programs hold is parsed once. `typescript-typed --server <address>` and `typescript-lint
+A parallel run starts one `typescript-typed-serve` and keeps a compiler in it for the whole run, so a file that
+several packages' programs hold is parsed once when their calls run one after another. `typescript-typed --server <address>` and `typescript-lint
 --server <address>` hand their calls to it and wait for the answer; when nothing answers there, the call runs
 alone. `typescript-lint` runs its untyped rules itself and hands only the files its typed rules run on, and gets
 their findings back in the answer, so it starts no compiler of its own. It sends each distinct list of file settings
@@ -1205,25 +1205,20 @@ tsconfig's `files`), and nitpicker turns them into findings as it does with a co
 opens when no answer comes.
 
 The served calls run at once. `typescript-typed-serve` reads one job line after another, each with an `id` the
-run's server adds, runs each on a thread of its own and writes each answer with the same `id` when it is done. All
-of them ask one compiler, started in its JSON-RPC mode (`--api --async`), which takes a question while it still
-works on others; each call has its own channel to it and waits only for its own answers. The first call starts the
-compiler, and later calls wait only for the start; a call that leaves the compiler unfit (a type check that failed
-part way) retires it, and the next call starts another. A compiler that sends nothing for 10 minutes while a question waits is
-stopped, and the call's error says so. A call's first snapshot is built from the latest one any
-call made (`src/typescript/types/shared/`), so the files both programs hold are parsed once, and a snapshot is
-released once no call uses it and a newer one is the latest. When no call has run or waited for 2 s, the server
-asks the compiler to close the project the latest snapshot holds and replaces that snapshot with one that holds none,
-so the compiler frees the last package's program and types between packages and while the run goes on after its last
-call; the next call opens its project from nothing and parses its files again. A call that joins the snapshot while
-it is being closed keeps it. `--debug typed-idle-release=<ms>` changes the wait (a value that is no number leaves 2
-s), and 0 never closes the project. Each snapshot records how many entries of the run's log
-of changed files it holds, so a call that builds on an older snapshot still tells the compiler about every file that
-changed since, even when another call saw the change first. The run's server (`shared/engine/typed-server/`) sends a
-job whenever none runs, and each further one only while fewer than the machine's cores run and the run's memory
-ledger leases room for its program (half the compiler's memory limit); a call that gets no room runs once room is
+run's server adds, runs each on a thread of its own and writes each answer with the same `id` when it is done. A
+compiler answers one call at a time over the MessagePack pipe, the same one a call outside the server uses: a call
+takes the idle compiler, or starts another when none is idle, and one compiler stays idle for the next call. The
+others stop with their call, so a call that runs beside another parses its program from nothing. The compiler's
+JSON-RPC mode (`--api --async`) takes several callers, but tsrs starts a thread for every question there, which made
+a question cost about four times as much. A call that leaves its compiler unfit (a type check that failed part way)
+stops it. A compiler, in the server or in a call of its own, that sends nothing for 10 minutes while a question waits is stopped, and the call's error says When no call has run or waited for 2 s, the server asks the idle compiler to close the project it holds, so it
+frees the last package's program and types between packages and while the run goes on after its last call; the next
+call opens its project from nothing and parses its files again. `--debug typed-idle-release=<ms>` changes the wait (a
+value that is no number leaves 2 s), and 0 never closes the project. Each compiler records the files it read, so a
+later call on it tells it about every file that changed since. The run's server (`shared/engine/typed-server/`) sends
+a job whenever none runs, and each further one only while fewer than the machine's cores run and the run's memory
+ledger leases room for its compiler (half the compiler's memory limit); a call that gets no room runs once room is
 leased or no other call runs. The run's server and its job lines are in `docs/internals.md` (Shared typed server).
-A compiler of a call's own, outside the server, still uses the MessagePack pipe.
 
 Exit status 3 with `types unavailable: <reason>` on standard error means the compiler cannot answer here (no
 binary, a version the engine's tables were not generated from, a project that does not load, a compiler option
