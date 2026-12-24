@@ -1720,8 +1720,10 @@ row.status = next; return repo.save(row);`). A retry that does not name the conf
   `findAndCount`, and query builder `leftJoinAndSelect`/`innerJoinAndSelect` chains from
   `createQueryBuilder`; Sequelize `include` of `findAll`, `findOne`, `findByPk`, `findAndCountAll`
   and `findOrCreate` (by `as`, `association`, a string or the model); and MikroORM `populate`, which
-  joins by default since MikroORM 6 (unless the find sets `strategy: 'select-in'`, the project's
-  `mikro-orm.config` file sets `loadStrategy: 'select-in'`, or MikroORM 5 is installed). Relations come from the declared entity types:
+  joins by default in MikroORM 6 only. In every other version, or when the installed version cannot
+  be read, it reports a find only when the find sets `strategy: 'joined'` or the project's
+  `mikro-orm.config` file sets `loadStrategy: 'joined'`. Any other strategy set there, also one that
+  cannot be read, is left alone. Relations come from the declared entity types:
   an array, a MikroORM `Collection` or `LoadedCollection` is to-many, and `Ref`, `Reference` and
   `Promise` are unwrapped. A chain along one collection (`'lines'` and `'lines.parts'`), a
   collection next to to-one relations, TypeORM `relationLoadStrategy: 'query'`, a Sequelize

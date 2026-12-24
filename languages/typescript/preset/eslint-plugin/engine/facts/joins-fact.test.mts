@@ -23,26 +23,46 @@ function project(files: Readonly<Record<string, string>>): string {
 
 const MANIFEST = JSON.stringify({ dependencies: { '@mikro-orm/core': '^6.0.0' } });
 
-describe('whether a MikroORM find without a strategy joins', () => {
-  it('joins on MikroORM 6 without a select-in default', () => {
+describe('what the MikroORM config says about a find without a strategy', () => {
+  it.each([
+    ["export default { loadStrategy: 'joined' };", 'joined'],
+    ['export default { "loadStrategy": LoadStrategy.JOINED, };', 'joined'],
+    ["export default { loadStrategy: 'select-in' };", 'not-joined'],
+    ['export default { loadStrategy: LoadStrategy.BALANCED };', 'not-joined'],
+    ['export default { loadStrategy: process.env.STRATEGY };', 'not-joined'],
+    ["export default { loadStrategy: fast ? 'joined' : 'select-in' };", 'not-joined'],
+    ['export default { loadStrategy };', 'not-joined'],
+    [
+      "export default { entities: ['dist/*.js'], loadStrategy: 'select-in', src: ['a/**/*.ts'] };",
+      'not-joined',
+    ],
+    ["export default { loadStrategy: 'joined' as const };", 'joined'],
+    ['config.loadStrategy = LoadStrategy.JOINED;', 'joined'],
+    ["export default { debug: true,//loadStrategy: 'joined',\n};", 'version-default'],
+    ["export default { url: 'postgres://db' };", 'version-default'],
+    ["export default {\n  // loadStrategy: 'joined',\n};", 'version-default'],
+    ["/* loadStrategy: 'joined' */ export default {};", 'version-default'],
+    ["export default { url: 'postgres://db', loadStrategy: 'joined' };", 'joined'],
+  ])('reads %s as %s', (config, strategy) => {
+    const filename = project({ 'package.json': MANIFEST, 'src/mikro-orm.config.ts': config });
+
+    expect(joinsFact(filename)).toEqual({ 'load-strategy': strategy });
+  });
+
+  it('leaves the choice to the version without a config or a manifest', () => {
     expect(joinsFact(project({ 'package.json': MANIFEST }))).toEqual({
-      'joins-by-default': 'true',
+      'load-strategy': 'version-default',
     });
+    expect(joinsFact(project({}))).toEqual({ 'load-strategy': 'version-default' });
   });
 
-  it('selects in when the MikroORM config makes select-in the default', () => {
+  it('does not pick one of two configs that disagree', () => {
     const filename = project({
       'package.json': MANIFEST,
-      'mikro-orm.config.ts': "export default { loadStrategy: 'select-in' };",
+      'mikro-orm.config.ts': "export default { loadStrategy: 'joined' };",
+      'src/mikro-orm.config.ts': "export default { loadStrategy: 'select-in' };",
     });
-    expect(joinsFact(filename)).toEqual({ 'joins-by-default': 'false' });
-  });
 
-  it('selects in on MikroORM 5', () => {
-    const filename = project({
-      'package.json': MANIFEST,
-      'node_modules/@mikro-orm/core/package.json': JSON.stringify({ version: '5.9.8' }),
-    });
-    expect(joinsFact(filename)).toEqual({ 'joins-by-default': 'false' });
+    expect(joinsFact(filename)).toEqual({ 'load-strategy': 'not-joined' });
   });
 });

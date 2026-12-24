@@ -1,7 +1,7 @@
 //! Runs the rules that need the shared effects analysis on fixture projects with fake IO packages in each
 //! subproject's `node_modules` (copied for the run from the effects fixture's `libraries`, then the fixture's own,
-//! since `node_modules` is never committed), and compares with what the ESLint-plugin rules reported for the same
-//! files with the JavaScript compiler.
+//! then the subproject's `installed`, since `node_modules` is never committed), and compares with what the
+//! ESLint-plugin rules reported for the same files with the JavaScript compiler.
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -71,6 +71,10 @@ fn project(name: &str, tag: &str) -> (PathBuf, Vec<String>) {
         copy_tree(&fixtures.join("typescript-typed-effects/libraries"), &root.join(&subproject).join("node_modules"));
         if fixture.join("libraries").is_dir() {
             copy_tree(&fixture.join("libraries"), &root.join(&subproject).join("node_modules"));
+        }
+        let own = root.join(&subproject).join("installed");
+        if own.is_dir() {
+            copy_tree(&own, &root.join(&subproject).join("node_modules"));
         }
         for entry in std::fs::read_dir(root.join(&subproject).join("src")).expect("read folder").flatten() {
             files.push(format!("{subproject}/src/{}", entry.file_name().to_string_lossy()));
