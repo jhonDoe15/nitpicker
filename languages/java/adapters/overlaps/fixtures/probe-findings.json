@@ -204,12 +204,6 @@
       "tool": "checkstyle",
       "rule": "MagicNumber",
       "path": "src/main/java/probe/Numbers.java",
-      "line": 7
-    },
-    {
-      "tool": "checkstyle",
-      "rule": "MagicNumber",
-      "path": "src/main/java/probe/Numbers.java",
       "line": 9
     },
     {

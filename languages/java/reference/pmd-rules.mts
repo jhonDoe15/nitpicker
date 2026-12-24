@@ -60,6 +60,13 @@ const OWN_RULESETS: OwnRuleset[] = [
 ];
 const ENGINE_OWN_RULES: OwnPmdRule[] = [
   {
+    rule: 'SelfBuiltClient',
+    scope: 'Main sources: Spring stereotype classes.',
+    spring: true,
+    message:
+      'Take the client as a constructor parameter: one built inside the class cannot be replaced by a test or configured by the application.',
+  },
+  {
     rule: 'HttpClientWithoutBootBuilder',
     scope: 'Main sources of a Spring Boot application with Actuator or a tracing bridge.',
     spring: true,

@@ -1,12 +1,35 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import nodeModule from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fieldOf, parseJson } from '../../../shared/values/readers.mts';
 import { floorOf } from '../../../shared/support/versions.mts';
 
 const API_SPECIFIER = /^typescript(?:\/package\.json|\/lib\/.+)?$/u;
 const [floorMajor = 0, floorMinor = 0] = floorOf('nodeForTypeScript7').split('.').map(Number);
 export const MINIMUM_NODE: readonly [number, number] = [floorMajor, floorMinor];
+export const OLDEST_DRIVEN_TYPESCRIPT = '5.7';
+export const KEEP_PROJECT_TYPESCRIPT = 'NITPICKER_KEEP_PROJECT_TYPESCRIPT';
+export const NITPICKER_LOADER_PACKAGES: readonly string[] = [
+  'nitpicker',
+  '@typescript-eslint/[^/]+',
+  'typescript-eslint',
+  'ts-api-utils',
+  'tsutils',
+  'ts-declaration-location',
+  'is-immutable-type',
+  '@formatjs/ts-transformer',
+  'eslint-plugin-[^/]+',
+  '@eslint-react/[^/]+',
+  '@vitest/eslint-plugin',
+  '@stryker-mutator/[^/]+',
+  'dependency-cruiser',
+  'knip',
+];
+const NITPICKER_LOADERS = new RegExp(
+  `/node_modules/(?:${NITPICKER_LOADER_PACKAGES.join('|')})/`,
+  'u',
+);
 const UNRESOLVED_CODES = new Set([
   'ERR_MODULE_NOT_FOUND',
   'MODULE_NOT_FOUND',
@@ -19,6 +42,19 @@ export function hasJavaScriptApi(resolvedFile: string): boolean {
 
 export function packageHasJavaScriptApi(packageRoot: string): boolean {
   return existsSync(path.join(packageRoot, 'lib/typescript.js'));
+}
+
+function drivesVersion(version: string): boolean {
+  return version.localeCompare(OLDEST_DRIVEN_TYPESCRIPT, undefined, { numeric: true }) >= 0;
+}
+
+export function drivesApi(resolvedFile: string): boolean {
+  const manifest = path.join(path.dirname(resolvedFile), '..', 'package.json');
+  return (
+    hasJavaScriptApi(resolvedFile) &&
+    (!existsSync(manifest) ||
+      drivesVersion(String(fieldOf(parseJson(readFileSync(manifest, 'utf8')), 'version'))))
+  );
 }
 
 type ResolveContext = { readonly parentURL?: string | undefined };
@@ -61,22 +97,27 @@ function apiFile(apiRoot: string, specifier: string): string {
   return path.extname(file) === '' ? `${file}.js` : file;
 }
 
+function keptByProject(file: string, parent: string): boolean {
+  return (
+    hasJavaScriptApi(file) &&
+    (process.env[KEEP_PROJECT_TYPESCRIPT] === '1' || !NITPICKER_LOADERS.test(parent))
+  );
+}
+
 export function apiResolution(apiRoot: string): ResolveHook {
   return (specifier, context, nextResolve) => {
     if (!(API_SPECIFIER.test(specifier) && fromPackage(context))) {
       return nextResolve(specifier, context);
     }
     const installed = resolvedOrUndefined(nextResolve, 'typescript', context);
-    if (
-      installed?.url.startsWith('file:') === true &&
-      hasJavaScriptApi(fileURLToPath(installed.url))
-    ) {
+    const file = installed?.url.startsWith('file:') === true ? fileURLToPath(installed.url) : '';
+    if (file !== '' && (drivesApi(file) || keptByProject(file, context.parentURL ?? ''))) {
       return nextResolve(specifier, context);
     }
-    const file = apiFile(apiRoot, specifier);
+    const bundled = apiFile(apiRoot, specifier);
     return {
-      url: pathToFileURL(file).href,
-      format: path.extname(file) === '.json' ? 'json' : 'commonjs',
+      url: pathToFileURL(bundled).href,
+      format: path.extname(bundled) === '.json' ? 'json' : 'commonjs',
       shortCircuit: true,
     };
   };

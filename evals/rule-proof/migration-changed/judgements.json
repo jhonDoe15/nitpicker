@@ -1,0 +1,18 @@
+{
+  "64d1c885ffbd": {
+    "verdict": "true",
+    "reason": "A later commit restored the file: Flyway checksums comments, so a database that had applied it refuses to start."
+  },
+  "a0327d6c6bb1": {
+    "verdict": "true",
+    "reason": "Seed rows of an applied migration were edited, and a later commit restored them."
+  },
+  "8651e6527d4e": {
+    "verdict": "true",
+    "reason": "An applied retention migration was rewritten, and a later commit restored it."
+  },
+  "4f07eac4e5bc": {
+    "verdict": "true",
+    "reason": "A column of an applied migration was widened in place, and a later commit restored it and added the change separately."
+  }
+}

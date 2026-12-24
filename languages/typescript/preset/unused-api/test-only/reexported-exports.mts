@@ -254,7 +254,7 @@ function survivors(
     .filter((group) => isInsideOnePackage(group, { projectRoot, packagesInfo }))
     .filter((group) => !isCovered(surface, group[0]))
     .filter((group) => isCovered(testUsed, group[0]))
-    .filter((group) => !needsProductionCheck(group) || !isCovered(productionUsed(), group[0]));
+    .filter((group) => !(needsProductionCheck(group) && isCovered(productionUsed(), group[0])));
 }
 
 export type ReexportScan = {

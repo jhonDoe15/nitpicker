@@ -244,9 +244,7 @@ impl Types {
         self.answered(found)?.declaration
     }
 
-    /// The names of a signature declaration's leading plain parameters, `this` left out, up to the first rest
-    /// or destructured one; `None` for a documentation comment's signature or one outside the project's sources.
-    pub fn leading_parameters(&mut self, declaration: &str) -> Option<Vec<String>> {
+    pub fn leading_parameters(&mut self, declaration: &str) -> Option<Vec<(String, String)>> {
         let (index, _, path) = parse_handle(declaration)?;
         if is_declaration_file(path) || path.contains("/node_modules/") || self.file_kind(declaration).default_library {
             return None;
@@ -262,7 +260,8 @@ impl Types {
             let Some(name) = name.filter(|_| table.child(parameter, "dotDotDotToken").is_none()) else { break };
             let text = table.text(name).unwrap_or_default();
             if text != "this" {
-                names.push(text.into_owned());
+                let annotation = table.child(parameter, "type").map_or("", |annotation| table.node_text(annotation));
+                names.push((text.into_owned(), annotation.to_string()));
             }
         }
         Some(names)

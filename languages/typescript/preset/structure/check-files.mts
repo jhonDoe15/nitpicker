@@ -4,6 +4,7 @@ export const STRUCTURE_CHECK_FILES = [
   'languages/typescript/preset/dependency-graph/cruise.mjs',
   'languages/typescript/preset/structure/analyze.mjs',
   'languages/typescript/preset/structure/check-files.mjs',
+  'languages/typescript/preset/structure/units/production-summary.mjs',
   'languages/typescript/preset/structure/classes/class-limit-findings.mjs',
   'languages/typescript/preset/structure/classes/class-links.mjs',
   'languages/typescript/preset/structure/classes/class-measures.mjs',

@@ -1,3 +1,4 @@
+import { exceptionHint } from '../../../../../../shared/rules/exceptions.mts';
 import { describe, expect, it } from 'vitest';
 import {
   type ProjectFiles,
@@ -37,7 +38,10 @@ describe('new-icon-asset', () => {
       { 'react-icons': '5.0.0', 'lucide-react': '1.0.0' },
     );
 
-    expect(iconFindings(files)[0]?.message).toMatch(/^Use an icon from react-icons instead/u);
+    expect(iconFindings(files)[0]?.message).toBe(
+      `Use an icon from react-icons instead of adding src/a.svg. ` +
+        exceptionHint('new-icon-asset', 'src/a.svg'),
+    );
   });
 
   it.each([

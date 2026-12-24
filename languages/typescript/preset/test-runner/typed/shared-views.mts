@@ -9,7 +9,7 @@ export const firstProjectFile: (root: string, names: readonly string[]) => strin
   untypedFirstProjectFile;
 
 export function readInside(root: string, relative: string, encoding: 'utf8'): string | undefined {
-  const text: unknown = untypedReadInside(root, relative, encoding);
+  const text = untypedReadInside(root, relative, encoding);
   return typeof text === 'string' ? text : undefined;
 }
 

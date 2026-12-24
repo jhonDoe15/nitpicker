@@ -79,10 +79,10 @@ describe('the project peers a run needs', () => {
   });
 
   it('asks for a newer peer than the one installed', () => {
-    const root = project(withPeers({ typescript: '5.6.3', ...VITEST }));
+    const root = project(withPeers({ typescript: '4.7.4', ...VITEST }));
 
     expect(check(root)).toThrow(
-      `typescript 5.6.3 is installed and nitpicker needs >=5.7. Run npm install --save-dev ${quotedTypescriptPin()}.`,
+      `typescript 4.7.4 is installed and nitpicker needs >=5.0. Run npm install --save-dev ${quotedTypescriptPin()}.`,
     );
   });
 

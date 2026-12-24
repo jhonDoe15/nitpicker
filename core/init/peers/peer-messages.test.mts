@@ -28,7 +28,7 @@ const YARN: InitProject = {
 function olderApp(versions: Readonly<Record<string, string>>): string {
   return project({
     ...withPeers({
-      typescript: '5.4.5',
+      typescript: '4.7.4',
       vitest: '2.1.4',
       '@vitest/coverage-v8': '2.1.4',
       ...versions,
@@ -45,7 +45,7 @@ describe('peer plan for an older React app', () => {
     const plan = planPeers(olderApp({ vite: '6.0.1' }), YARN);
 
     expect(plan.outdated).toEqual([
-      'typescript too old (have 5.4.5, need >=5.7)',
+      'typescript too old (have 4.7.4, need >=5.0)',
       'vitest too old (have 2.1.4, need ^3.2.0 || ^4.1.11 || ^5.0.0)',
       '@vitest/coverage-v8 too old (have 2.1.4, need ^3.2.0 || ^4.1.11 || ^5.0.0)',
     ]);
@@ -82,7 +82,7 @@ describe('peer plan for an older React app', () => {
 
     expect(plan.command).toBe(`yarn add --dev ${NITPICKER} ${quotedTypescriptPin()}`);
     expect(plan.outdated).toEqual([
-      'typescript too old (have 5.4.5, need >=5.7)',
+      'typescript too old (have 4.7.4, need >=5.0)',
       'vitest too old (have 2.1.4, need ^3.2.0 || ^4.1.11 || ^5.0.0)',
       '@vitest/coverage-v8 too old (have 2.1.4, need ^3.2.0 || ^4.1.11 || ^5.0.0)',
     ]);
@@ -98,7 +98,7 @@ describe('peer plan for an older React app', () => {
   });
 
   it('reads a declared Vite when it is not installed', () => {
-    const files = withPeers({ typescript: '5.4.5', vitest: '2.1.4' });
+    const files = withPeers({ typescript: '4.7.4', vitest: '2.1.4' });
     const manifest: unknown = JSON.parse(textOf(files['package.json']));
     const edited = {
       ...fieldsOf(manifest),

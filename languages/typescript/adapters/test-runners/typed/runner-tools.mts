@@ -18,6 +18,7 @@ import {
   writeReportFile as untypedWriteReportFile,
 } from '../../../preset/test-console/console-report.mts';
 import { fieldOf, textsOf } from '../../../../../shared/values/readers.mts';
+import { KEEP_PROJECT_TYPESCRIPT } from '../../../typescript-api/api-redirect.mts';
 
 type OptionSets = {
   readonly flags?: readonly string[];
@@ -63,7 +64,8 @@ export function projectTestRunner(options: TestOptions): TestRunner {
   if (!(isRunnerName(runner) && isRunnerCommand(command))) {
     throw new TypeError('The project test runner was not detected');
   }
-  return { runner, command };
+  const environment = { ...command.environment, [KEEP_PROJECT_TYPESCRIPT]: '1' };
+  return { runner, command: { ...command, environment } };
 }
 
 export function projectTestRetry(

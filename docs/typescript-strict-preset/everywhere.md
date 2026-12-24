@@ -897,9 +897,12 @@ Date.now()`). Not reported when anything else varies: a `randomUUID()`, `Math.ra
   (`x1`/`x2`, `start_a`/`start_b`) and the pairs `left`/`right` and `lhs`/`rhs`
   stay quiet; `max` passed into `min` is reported, once per swapped pair. A pair is reported when the two
   arguments are exchanged (`clamp(value, max, min)`), or when a name moved to a later slot and the argument in
-  its own slot is not named like any parameter (`pipe_(pipe, docs, kwargs)`); a name that moved to an earlier
-  slot and a recursive call (`walk(child, node)`) are not reported, and neither is a JSDoc function type. The allowed form is the arguments in the order of the parameters. The same
-  form runs as `swapped-arguments` (Python) and Error Prone `ArgumentSelectionDefectChecker` (Java).
+  its own slot is not named like any parameter (`pipe_(pipe, docs, kwargs)`) and the two parameters have
+  different type annotations; a name that moved to an earlier slot, a recursive call (`walk(child, node)`), a
+  moved constant (`OPTIONS`) and a moved name between parameters with the same or no annotation are not
+  reported, and neither is a JSDoc function type. The allowed form is the arguments in the order of the parameters. The same
+  check runs as `swapped-arguments` (Python) and Error Prone `ArgumentSelectionDefectChecker` (Java), which
+  do not make these moved-name exceptions.
 - `nitpicker/no-interpolated-log-message` (needs pino, bunyan or winston in `package.json`): a log call
   (`trace` to `fatal`) whose message is a template literal with expressions or a `+` concatenation with a
   non-literal part. The message is the first argument, or the second when the first is an object (pino and
@@ -1836,7 +1839,8 @@ row.status = next; return repo.save(row);`). A retry that does not name the conf
   fine when it is joined onto the directory that was listed
   (`readdirSync(dir).map((name) => path.join(dir, name))`, also `for (const name of
 await readdir(dir))`, `opendir` and `Dirent.name`); joined onto another base, or with another
-  parameter after it, it is still reported.
+  parameter after it, it is still reported. An entry of a list of text literals, written in place or held
+  in a `const` that is not exported and only iterated, is also fine (`NAMES.map((name) => path.join(dir, name))`).
 - `nitpicker/no-prefix-without-boundary` (production code): a text prefix, suffix or substring check on a
   path, route, package or host, where a sibling that only shares the text passes. It reports
   `a.startsWith(b)` when `b` is named like a path (`base`, `rootDir`, `basePath`, `packageName`, `route`,

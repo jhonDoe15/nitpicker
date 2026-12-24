@@ -11,6 +11,10 @@ import {
   strykerRunConfig,
   writeTemporaryFile,
 } from './stryker/stryker-config.mts';
+import {
+  keepingProjectTypeScriptInTests,
+  redirectedForChecker,
+} from './stryker/project-typescript.mts';
 import { withProcessListing } from './stryker/ps-stand-in.mts';
 import { readHeadPolicy, readLayout } from '../../typed/head-policy.mts';
 import {
@@ -200,12 +204,14 @@ async function writeStrykerConfig({
   readonly command: RunnerCommand;
   readonly config: StrykerConfig;
 }> {
-  const config = strykerRunConfig(
-    layeredStrykerConfig(
-      await runnerConfig({ options, sourceConfig, targets, createdFiles, testRunner }),
-      options.environment,
+  const config = keepingProjectTypeScriptInTests(
+    strykerRunConfig(
+      layeredStrykerConfig(
+        await runnerConfig({ options, sourceConfig, targets, createdFiles, testRunner }),
+        options.environment,
+      ),
+      { snapshot: options.snapshot, targets },
     ),
-    { snapshot: options.snapshot, targets },
   );
   writeTemporaryFile(
     configPath,
@@ -248,7 +254,7 @@ function runStryker(options: QualityAreaOptions, configPath: string, command: Ru
     options,
     relativeToolPath: '@stryker-mutator/core/bin/stryker.js',
     arguments_: ['run', configPath],
-    environment: withProcessListing(command.environment, {
+    environment: withProcessListing(redirectedForChecker(command.environment), {
       inheritedPath: options.environment['PATH'],
     }),
     acceptedStatuses: [0],

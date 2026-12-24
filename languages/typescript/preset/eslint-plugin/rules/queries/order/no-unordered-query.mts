@@ -135,7 +135,7 @@ function report(
   node: TSESTree.Node,
   { messageId, form }: { readonly messageId: MessageId; readonly form: string },
 ): void {
-  const key = `${node.range.join()}:${messageId}:${form}`;
+  const key = JSON.stringify([node.range, messageId, form]);
   if (!reported.has(key)) {
     reported.add(key);
     context.report({ node, messageId, data: { form } });
