@@ -8,7 +8,7 @@ def toolHost = project.ext.nitpickerToolHost
 def writtenSourceSets = { sourceSets.findAll { !generatedSourceSet(it) } }
 def sourceDirectories = {
     def declared = writtenSourceSets().collectMany { it.allJava.sourceDirectories.files }.unique()
-    project.ext.nitpickerHandWrittenDirs(declared).findAll { it.exists() }
+    project.ext.nitpickerLintedDirs(declared).findAll { it.exists() }
 }
 def hasSources = { sourceDirectories().any { !project.fileTree(it) { include '**/*.java' }.isEmpty() } }
 def report = reportDir.map { it.file('cpd.xml') }

@@ -1,4 +1,4 @@
-import { readdirSync } from 'node:fs';
+import { type Dirent, readdirSync } from 'node:fs';
 import { textOf } from '../../values/readers.mts';
 import type { TreeListing, TreeSources } from '../project-files-types.mts';
 
@@ -9,9 +9,27 @@ function firstSegment(relative: string): string {
   return textOf(relative.split('/')[0]);
 }
 
-function listedNames(tree: TreeListing, folders: readonly string[]): Set<string> {
+type RootKind = 'file' | 'folder' | 'link';
+
+function listedKinds(tree: TreeListing, folders: readonly string[]): Map<string, RootKind> {
   const nested = folders.filter((folder) => folder !== ROOT_DIRECTORY);
-  return new Set([GIT_ENTRY, ...[...tree.files, ...nested].map(firstSegment)]);
+  const parents = tree.files.filter((file) => file.includes('/')).map(firstSegment);
+  const ownFiles = tree.files.filter((file) => !file.includes('/'));
+  return new Map<string, RootKind>([
+    ...ownFiles.map((file) => [file, tree.links.has(file) ? 'link' : 'file'] as const),
+    ...[...parents, ...nested.map(firstSegment)].map((name) => [name, 'folder'] as const),
+  ]);
+}
+
+function kindOf(entry: Dirent): RootKind {
+  if (entry.isDirectory()) {
+    return 'folder';
+  }
+  return entry.isSymbolicLink() ? 'link' : 'file';
+}
+
+function isSameKind(listed: RootKind, present: RootKind | undefined): boolean {
+  return present === listed || (listed === 'link' && present === 'file');
 }
 
 function isIgnoredFolder(top: string, name: string, ignored: TreeSources['ignored']): boolean {
@@ -23,11 +41,15 @@ export function rootAddsOnlyIgnored(
   { tree, folders }: { readonly tree: TreeListing; readonly folders: readonly string[] },
   ignored: TreeSources['ignored'],
 ): boolean {
-  const names = new Set(readdirSync(top));
-  const listed = listedNames(tree, folders);
-  if ([...listed].some((name) => !names.has(name))) {
+  const entries = readdirSync(top, { withFileTypes: true });
+  const present = new Map(entries.map((entry) => [entry.name, kindOf(entry)]));
+  const listed = listedKinds(tree, folders);
+  if (
+    !present.has(GIT_ENTRY) ||
+    [...listed].some(([name, kind]) => !isSameKind(kind, present.get(name)))
+  ) {
     return false;
   }
-  const added = [...names].filter((name) => !listed.has(name));
+  const added = [...present.keys()].filter((name) => name !== GIT_ENTRY && !listed.has(name));
   return added.every((name) => isIgnoredFolder(top, name, ignored));
 }

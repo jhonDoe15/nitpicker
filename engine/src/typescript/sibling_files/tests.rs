@@ -94,3 +94,22 @@ fn walks_code_files_in_utf16_order_and_hands_back_nested_repositories() {
     assert!(walk.code_files(std::slice::from_ref(&sibling)).is_err());
     std::fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn skips_the_report_folder_of_a_package_but_not_a_folder_that_only_shares_its_name() {
+    let root = std::env::temp_dir().join(format!("sibling-reports-{}", std::process::id()));
+    let package = root.join("pkg");
+    for directory in ["reports/quality/copies", "nested/reports/quality", "src/reports/quality", "own/reports/quality"] {
+        std::fs::create_dir_all(package.join(directory)).unwrap();
+        std::fs::write(package.join(directory).join("a.ts"), "").unwrap();
+    }
+    for manifest in ["package.json", "nested/package.json", "own/package.json", "own/reports/quality/package.json"] {
+        std::fs::write(package.join(manifest), "{}").unwrap();
+    }
+    let (project, sibling) = (root.join("app").to_string_lossy().to_string(), package.to_string_lossy().to_string());
+    let walk = Walk { project_root: &project, excluded_globs: &[] };
+    let found = walk.code_files(std::slice::from_ref(&sibling)).unwrap();
+    std::fs::remove_dir_all(root).unwrap();
+    let expected = ["own", "src"].map(|folder| format!("{sibling}/{folder}/reports/quality/a.ts"));
+    assert_eq!(found, expected);
+}

@@ -7,6 +7,7 @@ import {
   projectFilesUnderEach,
 } from '../../../../shared/project-files/project-files.mts';
 import { codeExtensionNames } from '../layout.mts';
+import { isPackageReportFolder } from '../layout/code-files/report-folders.mts';
 import { workspacePaths } from './workspace/entries.mts';
 import { sharedWithin } from './inputs/shared-inputs.mts';
 import { relevantSiblingFiles } from './workspace/sibling-imports.mts';
@@ -91,7 +92,8 @@ function isSkippedDirectory(
   const relative = path.relative(projectRoot, absolute).split(path.sep).join('/');
   return (
     entry.name.startsWith('.') ||
-    layout.excludedGlobs.some((glob) => path.posix.matchesGlob(`${relative}/x`, glob))
+    layout.excludedGlobs.some((glob) => path.posix.matchesGlob(`${relative}/x`, glob)) ||
+    isPackageReportFolder(absolute)
   );
 }
 

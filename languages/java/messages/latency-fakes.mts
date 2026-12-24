@@ -7,6 +7,7 @@ import {
   readJavaSource,
 } from '../adapters/review-rules/java-sources.mts';
 import { closingByDepth } from '../source/frames/bracket-depths.mts';
+import { underRoot } from '../builds/paths/module-path.mts';
 
 type Candidate = { open: number; supertypes: string[] };
 type Enclosing = Candidate & { close: number };
@@ -82,7 +83,7 @@ export function declaredIn(
         file !== '' &&
         roots.some((root) =>
           SOURCE_EXTENSIONS.some((extension) =>
-            existsSync(pathInside(projectRoot, `${root}/${file}${extension}`)),
+            existsSync(pathInside(projectRoot, underRoot(root, `${file}${extension}`))),
           ),
         )
       );
