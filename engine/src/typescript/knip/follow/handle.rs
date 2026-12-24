@@ -14,7 +14,7 @@ pub enum Handled {
     Pending(&'static str),
 }
 
-const IGNORED_RUNTIME: [&str; 3] = ["node", "bun", "deno"];
+pub const IGNORED_RUNTIME: [&str; 3] = ["node", "bun", "deno"];
 
 /// `input` is a config input whose `containingFile` is relative to `cwd` (the workspace, absolute).
 pub fn handle(input: &Value, cwd: &str, manifest: &Value) -> Handled {
@@ -142,7 +142,7 @@ const BUILTINS: [&str; 42] = [
     "string_decoder", "sys", "timers", "tls", "trace_events", "tty", "url", "util", "v8", "vm", "wasi",
     "worker_threads", "zlib",
 ];
-const OBJECT_KEYS: [&str; 12] = [
+pub const OBJECT_KEYS: [&str; 12] = [
     "constructor", "hasOwnProperty", "isPrototypeOf", "propertyIsEnumerable", "toLocaleString", "toString", "valueOf",
     "__proto__", "__defineGetter__", "__defineSetter__", "__lookupGetter__", "__lookupSetter__",
 ];

@@ -4,9 +4,9 @@
 //! what it imports from each project file in knip's import maps. A construct whose handling is not ported here, such as
 //! a TypeScript namespace, CommonJS exports or a namespace import used as a plain value, hands the workspace back
 //! to knip.
-use super::imports::{Package, Phase, Site, identifier_of};
+use super::imports::{Named, Names, Package, Phase, Site, identifier_of};
 use super::refs::{Finder, Pending, RefCollector};
-use crate::typescript::resolve::{Modules, Resolution, with_side_parsed};
+use crate::typescript::resolve::{Modules, Resolution, is_builtin, with_side_parsed};
 use oxc_ast::ast::{
     Argument, ArrayExpressionElement, BindingPattern, Class, ClassType, ComputedMemberExpression, Declaration,
     ExportAllDeclaration, ExportDeclaration, ExportDefaultDeclaration, ExportDefaultDeclarationKind,
@@ -15,8 +15,8 @@ use oxc_ast::ast::{
     JSXMemberExpressionObject, ModuleExportName, ObjectPropertyKind, Program, PropertyKey, Statement,
     StaticMemberExpression, TSEnumDeclaration, TSEnumMemberName, TSExportAssignment, TSExternalModuleDeclaration,
     TSGlobalDeclaration, TSImportEqualsDeclaration, TSImportType, TSNamespaceDeclaration, TSNamespaceExportDeclaration,
-    TSQualifiedName, TSTypeName, TSTypeQuery, TSTypeQueryExprName, TSTypeReference, VariableDeclaration,
-    VariableDeclarator,
+    TSQualifiedName, TSTypeName, TSTypeQuery, TSTypeQueryExprName, TSTypeReference, TaggedTemplateExpression,
+    VariableDeclaration, VariableDeclarator,
 };
 use oxc_ast_visit::{Visit, walk};
 use oxc_span::GetSpan;
@@ -31,6 +31,7 @@ pub(super) const SIDE_EFFECTS: &str = "__side-effects";
 pub(super) const LOADER: &str = "__loader-default";
 const DEFAULT: &str = "default";
 const ALIAS_TAG: &str = "@alias";
+const TEMPLATE_REQUIRE: &str = "a template literal in require()";
 
 pub(super) type Files = BTreeSet<PathBuf>;
 type ByName = BTreeMap<String, Files>;
@@ -141,6 +142,7 @@ pub(super) struct Facts {
     pub internal: BTreeMap<PathBuf, Maps>,
     pub packages: Vec<Package>,
     pub unclassified: Vec<String>,
+    pub names: Names,
 }
 
 impl Facts {
@@ -298,6 +300,7 @@ struct Collector<'s> {
     consumed: HashMap<String, usize>,
     bindings: HashMap<String, usize>,
     package_locals: HashSet<String>,
+    exportable: HashMap<String, (String, Site)>,
     member_refs: HashSet<(String, String)>,
     trouble: Option<String>,
 }
@@ -332,6 +335,7 @@ impl<'s> Collector<'s> {
             consumed: HashMap::new(),
             bindings: HashMap::new(),
             package_locals: HashSet::new(),
+            exportable: HashMap::new(),
             member_refs: HashSet::new(),
             trouble: None,
         }
@@ -346,6 +350,31 @@ impl<'s> Collector<'s> {
     fn hand_back(&mut self, reason: &str) {
         if !self.facts.unclassified.iter().any(|name| name == reason) {
             self.facts.unclassified.push(reason.to_string());
+        }
+    }
+
+    /// A construct that names a package or a script in a way the dependency checks do not read.
+    fn gap(&mut self, reason: &'static str) {
+        if !self.facts.names.gaps.contains(&reason) {
+            self.facts.names.gaps.push(reason);
+        }
+    }
+
+    fn name(&mut self, specifier: &str, site: Site) {
+        let spot = self.lines.spot(self.text, "", site.at);
+        let type_only = self.dts || site.type_only;
+        let (pos, line, col, phase) = (spot.pos, spot.line, spot.col, site.phase);
+        self.facts.names.named.push(Named { specifier: specifier.to_string(), pos, line, col, type_only, phase });
+    }
+
+    /// `export { a }` of an imported name: the parser lists it with the module of the import, so knip's
+    /// `staticExports` loop imports that module once more, where the import names it and as type-only as the import.
+    fn name_exported_imports(&mut self, export: &ExportNamedDeclaration) {
+        for specifier in &export.specifiers {
+            let found = identifier_name(&specifier.local).and_then(|local| self.exportable.get(&local).cloned());
+            if let Some((module, site)) = found {
+                self.name(&module, site);
+            }
         }
     }
 
@@ -368,7 +397,12 @@ impl<'s> Collector<'s> {
         if specifier.is_empty() {
             return;
         }
-        let target = match self.modules.classify(specifier, self.file) {
+        let resolution = self.modules.classify(specifier, self.file);
+        if resolution == Resolution::Builtin {
+            return;
+        }
+        self.name(specifier, site);
+        let target = match resolution {
             Resolution::Builtin => return,
             Resolution::Project(target) => target,
             Resolution::Package(found) => {
@@ -489,6 +523,10 @@ impl<'s> Collector<'s> {
                 || matches!(entry, ImportDeclarationSpecifier::ImportSpecifier(it) if it.import_kind.is_type());
             let site = Site::new(import.source.span.start, type_only, Phase::Import);
             self.add_import(specifier, Some(&imported), alias, None, How::Plain, site);
+            if imported != STAR && !is_builtin(specifier) {
+                let exported = Site::new(site.at, type_only, Phase::Export);
+                self.exportable.insert(local.clone(), (specifier.to_string(), exported));
+            }
             if of_package {
                 self.package_locals.insert(local.clone());
             }
@@ -819,6 +857,7 @@ impl<'s> Collector<'s> {
             item.refs_in_file = self.bare.contains(&item.spot.name);
         }
         self.facts.packages.sort_by_key(|item| item.phase);
+        self.facts.names.named.sort_by_key(|item| item.phase);
         self.facts.duplicates = self.aliased.into_iter().map(|(_, spots)| spots).collect();
         Ok(self.facts)
     }
@@ -894,7 +933,8 @@ impl<'s> Collector<'s> {
             && callee.name == "require"
             && let [Argument::TemplateLiteral(_)] = call.arguments.as_slice()
         {
-            self.hand_back("a template literal in require()");
+            self.hand_back(TEMPLATE_REQUIRE);
+            self.gap(TEMPLATE_REQUIRE);
             return;
         }
         if let Expression::Identifier(callee) = &call.callee
@@ -1032,7 +1072,8 @@ impl<'s> Collector<'s> {
                 (literal.value.as_str(), literal.span.start)
             }
             (Expression::Identifier(callee), [Argument::TemplateLiteral(_)]) if callee.name == "require" => {
-                self.hand_back("a template literal in require()");
+                self.hand_back(TEMPLATE_REQUIRE);
+                self.gap(TEMPLATE_REQUIRE);
                 return;
             }
             _ => return self.destructure(declarator, init),
@@ -1078,6 +1119,7 @@ impl<'a> Visit<'a> for Collector<'_> {
     }
 
     fn visit_export_named_declaration(&mut self, it: &ExportNamedDeclaration<'a>) {
+        self.name_exported_imports(it);
         if !self.skip_exports {
             self.export_specifiers(it);
         }
@@ -1196,6 +1238,13 @@ impl<'a> Visit<'a> for Collector<'_> {
     fn visit_call_expression(&mut self, it: &oxc_ast::ast::CallExpression<'a>) {
         self.call(it);
         walk::walk_call_expression(self, it);
+    }
+
+    fn visit_tagged_template_expression(&mut self, it: &TaggedTemplateExpression<'a>) {
+        if matches!(&it.tag, Expression::Identifier(tag) if tag.name == "$") {
+            self.gap("a shell script in a $ template");
+        }
+        walk::walk_tagged_template_expression(self, it);
     }
 
     fn visit_import_expression(&mut self, it: &ImportExpression<'a>) {

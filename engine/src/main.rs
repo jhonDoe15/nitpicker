@@ -109,6 +109,7 @@ fn run(command: &str, rest: &[String]) {
         "typescript-knip-installed" => typescript::knip::installed::run(rest),
         "typescript-knip-unused-files" => typescript::knip::unused_files::run(rest),
         "typescript-knip-unused-exports" => typescript::knip::unused_exports::run(rest),
+        "typescript-knip-dependencies" => typescript::knip::dependencies::run(rest),
         "typescript-knip-script-inputs" => typescript::knip::scripts::run_lines(),
         "typescript-knip-load" => typescript::knip::configs::load_lines(),
         "typescript-knip-picomatch" => typescript::knip::picomatch::run_lines(),
