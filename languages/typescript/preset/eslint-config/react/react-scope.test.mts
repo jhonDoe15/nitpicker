@@ -1,3 +1,4 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { ESLint, type Linter } from 'eslint';
 import accessibility from 'eslint-plugin-jsx-a11y-x';
 import path from 'node:path';
@@ -18,6 +19,7 @@ import {
   testingLibraryHintsFor,
 } from './react-rules.mts';
 import { reactScopeConfigFor, reactSyntaxConfigFor } from './react-scope.mts';
+import { bridged } from './react-plugins.mts';
 import { fileURLToPath } from 'node:url';
 import { runnerVocabulary } from '../../test-runner/vocabulary/typed-vocabulary.mts';
 
@@ -449,6 +451,31 @@ describe('the React scope config', () => {
     );
     expect(await calculatedRules(entries, 'test/panel.tsx')).not.toHaveProperty(
       'testing-library/no-test-id-queries',
+    );
+  });
+});
+
+describe('the React scope of a layout that cannot list its files', () => {
+  it('reads the styling approach with the default layout', async () => {
+    const projectRoot = projectWith(manifestWith({ dependencies: { react: '19.0.0' } }));
+    mkdirSync(path.join(projectRoot, 'src'));
+    writeFileSync(path.join(projectRoot, 'src/a.tsx'), 'export const a = <p style={{ x: 1 }} />;');
+    const unlisting = { ...resolveLayout({ sourceRoots: ['elsewhere'] }) };
+    Reflect.deleteProperty(unlisting, 'projectCodeFiles');
+
+    const [entry] = await reactScopeConfigFor(unlisting, {}, projectRoot);
+
+    expect(entry?.rules?.['nitpicker/react-single-styling-approach']).toEqual([
+      'error',
+      { approach: 'inline-style' },
+    ]);
+  });
+});
+
+describe('the bridge between the rule contexts of the two ESLint typings', () => {
+  it('refuses a value of another shape', () => {
+    expect(() => bridged(1, (value) => typeof value === 'string')).toThrow(
+      'The rule context or listener has an unexpected shape.',
     );
   });
 });
