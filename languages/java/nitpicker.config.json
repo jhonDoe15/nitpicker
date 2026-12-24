@@ -169,7 +169,8 @@
         "gradle/kotlin-psi/facts/FactsCollector.java",
         "gradle/kotlin-psi/facts/launches/UseLaunches.java",
         "gradle/kotlin-psi/facts/lifetimes/Cleanups.java",
-        "gradle/kotlin-psi/facts/updates/ValueScan.java"
+        "gradle/kotlin-psi/facts/updates/ValueScan.java",
+        "gradle/kotlin-psi/metrics/MetricsCollector.java"
       ],
       "reason": "The walk goes one level down the syntax tree per call, and the program runs with a 512 MB stack."
     },
