@@ -4,6 +4,7 @@ import type {
   AlignState,
   Hole,
   HoleKind,
+  HoleParameter,
   KeyCache,
   Side,
   Template,
@@ -87,10 +88,15 @@ function holeOf(state: AlignState, kind: HoleKind, [left, right]: readonly [Tree
     b: right,
     uses: 0,
     deferred: false,
+    passable: true,
   };
   state.holeKeys.set(key, hole);
   state.holes.push(hole);
   return hole;
+}
+
+function isPassable(node: TreeNode): boolean {
+  return node.kind !== 'type' || node.text !== undefined;
 }
 
 export function addHole(
@@ -100,7 +106,12 @@ export function addHole(
   const hole = holeOf(state, kind, pair);
   hole.uses += 1;
   hole.deferred = kind === 'value' && !pair.every((node) => node.kind === 'literal');
+  hole.passable &&= pair.every(isPassable);
   return { kind: 'hole', value: `${kind}:${String(hole.index)}`, children: [] };
+}
+
+export function parameterOf({ kind, deferred, passable, a, b }: Hole): HoleParameter {
+  return { kind, deferred, passable, a, b };
 }
 
 export function addGap(

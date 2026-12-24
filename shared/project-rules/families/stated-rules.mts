@@ -10,6 +10,7 @@ export const STATED_RULE_IDS = {
   restatedSchema: 'restated-schema',
   repeatedCondition: 'repeated-condition',
   conflictingDefault: 'conflicting-default',
+  repeatedConversion: 'repeated-conversion',
 };
 
 function helperCopy(id: string): RuleEntry {
@@ -122,6 +123,22 @@ export function statedRules(ids: RuleKeys<typeof STATED_RULE_IDS>): RuleEntry[] 
       check: CHECK,
       limit:
         'report-only: one `&&` or `||` condition written in two or more production Java files, when every operand asks the same receiver (a name, a field or `get` calls), whose type is declared once in the project, a boolean method without arguments or compares a field or getter of it with a constant of a project enum, and at least two different members are asked; order, parentheses and the negated form (`!a && !b` for `a || b`) count as the same; a parenthesised group under the other operator is read on its own; a longer chain of the same operator, calls on a type name, generated code and tests are left alone, and a method of the type that returns exactly that condition or its negation is named instead of reported',
+      enforcedBy: {
+        typescript: false,
+        javascript: false,
+        java: true,
+        kotlin: false,
+        python: false,
+        go: false,
+        rust: false,
+      },
+      reportOnly: true,
+    },
+    {
+      id: ids.repeatedConversion,
+      check: CHECK,
+      limit:
+        'report-only: production Java that builds a project type from another by constructor, builder or setters, writing exactly the values a converter writes, each the same way, where a converter is a method with one parameter whose body only builds and returns the result and reads at least three of its values from the parameter through fields and getters; the converter is in the same module and source set, or is a public method of one of the two types; extra or different values, generic types, converters that override a method, generated code and tests are left alone',
       enforcedBy: {
         typescript: false,
         javascript: false,

@@ -1,0 +1,73 @@
+{
+  "issue": 5040,
+  "language": "java",
+  "rules": ["repeated-conversion"],
+  "expect": "a type built from another field by field where a converter for the pair exists; no other engine rule reports it",
+  "runner": "command",
+  "command": [
+    "java-repeats",
+    "--project",
+    "{dir}",
+    "--files",
+    "{list}",
+    "--out",
+    "{out}",
+    "--lombok"
+  ],
+  "cases": [
+    {
+      "name": "apollo-consumer-converters",
+      "kind": "sample",
+      "repo": "https://github.com/apolloconfig/apollo",
+      "commit": "3e4d1524fc13e8edd4cb34ec2eb3d6294fa2907f",
+      "files": [
+        "apollo-portal/src/main/java/com/ctrip/framework/apollo/portal/controller/ConsumerController.java",
+        "apollo-portal/src/main/java/com/ctrip/framework/apollo/openapi/v1/controller/PortalManagementController.java",
+        "apollo-portal/src/main/java/com/ctrip/framework/apollo/portal/entity/vo/consumer/ConsumerCreateRequestVO.java",
+        "apollo-portal/src/main/java/com/ctrip/framework/apollo/openapi/entity/Consumer.java"
+      ]
+    },
+    {
+      "name": "halo-converters",
+      "kind": "sample",
+      "repo": "https://github.com/halo-dev/halo",
+      "commit": "3fd965b50396d1f1cef4fb344e100da579c5f18c",
+      "files": [
+        "application/src/main/java/run/halo/app/content/impl/PostServiceImpl.java",
+        "application/src/main/java/run/halo/app/content/impl/SinglePageServiceImpl.java",
+        "application/src/main/java/run/halo/app/content/Contributor.java",
+        "api/src/main/java/run/halo/app/core/extension/User.java",
+        "application/src/main/java/run/halo/app/content/Stats.java",
+        "api/src/main/java/run/halo/app/core/extension/Counter.java"
+      ]
+    },
+    {
+      "name": "fineract-currency",
+      "kind": "sample",
+      "repo": "https://github.com/apache/fineract",
+      "commit": "48aac3b66c4c50fcd547737cb9dd98e5f30d0cb5",
+      "files": [
+        "fineract-core/src/main/java/org/apache/fineract/organisation/monetary/domain/ApplicationCurrency.java",
+        "fineract-core/src/main/java/org/apache/fineract/organisation/monetary/domain/MonetaryCurrency.java",
+        "fineract-provider/src/main/java/org/apache/fineract/organisation/office/service/OfficeWritePlatformServiceJpaRepositoryImpl.java"
+      ]
+    },
+    {
+      "name": "shenyu-detail-rewritten",
+      "kind": "seeded",
+      "repo": "https://github.com/apache/shenyu",
+      "commit": "a018f8ed20135b3798f09aeb95414085e51c67fa",
+      "files": [
+        "shenyu-admin/src/main/java/org/apache/shenyu/admin/model/vo/DetailVO.java",
+        "shenyu-admin/src/main/java/org/apache/shenyu/admin/model/entity/DetailDO.java"
+      ],
+      "patch": "seed.patch",
+      "at": [
+        {
+          "file": "shenyu-admin/src/main/java/org/apache/shenyu/admin/model/vo/DetailVO.java",
+          "lines": [244, 244]
+        }
+      ]
+    }
+  ]
+}
