@@ -1,7 +1,7 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable } from '../../../rules/analysis/constant-resolution.mts';
 import type { Context } from '../../../rules/security/security-values.mts';
-import { chainOf, ancestorsOf, contains } from '../../../rules/typed/node-views.mts';
+import { ancestorsOf, contains, memberRoot } from '../../../rules/typed/node-views.mts';
 import { containsNode } from '../../support/nodes.mts';
 import { addToGroup } from '../../../../../../../shared/lists/lists.mts';
 
@@ -18,13 +18,6 @@ const SHARED_INITIALIZERS = new Set<string>([
 
 const STATE_READERS = new Set(['has', 'get', 'set', 'add', 'delete']);
 const STATE_WRITERS = new Set(['set', 'add']);
-
-function rootOf(node: TSESTree.Node): TSESTree.Node {
-  const chain = chainOf<TSESTree.Node>(node, (link) =>
-    link.type === AST_NODE_TYPES.MemberExpression ? link.object : undefined,
-  );
-  return chain.at(-1) ?? node;
-}
 
 function isSharedState(variable: TSESLint.Scope.Variable): boolean {
   const definition = variable.defs[0];
@@ -78,7 +71,7 @@ function usesOuterReceiver(
 }
 
 function sharesState(context: Context, node: TSESTree.Node, fn: FunctionNode): boolean {
-  const root = rootOf(node);
+  const root = memberRoot(node);
   if (root.type === AST_NODE_TYPES.ThisExpression) {
     return true;
   }

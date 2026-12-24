@@ -15,6 +15,10 @@ tester.run(
   noProcessAccess,
   {
     valid: [
+      {
+        filename: adapter,
+        code: 'export class Config { #env = 1; read() { return process.#env; } }',
+      },
       { filename: adapter, code: 'import { argv } from "node:process"; export const args = argv;' },
       {
         filename: adapter,

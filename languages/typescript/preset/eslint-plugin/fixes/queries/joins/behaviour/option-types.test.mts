@@ -2,7 +2,7 @@ import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 import { describe, expect, it } from 'vitest';
 import { typeServices } from '../../../../rules/security/security-values.mts';
 import { mikroStrategyFix } from '../mikro-strategy.mts';
-import { optionAccepts } from '../option-types.mts';
+import { isEagerType, optionAccepts } from '../option-types.mts';
 import { argumentOf, callOf, fixedBy, probed } from '../../../support/test-support/probe.mts';
 import type { ProbeSource } from '../../../support/test-support/probe.mts';
 import { joinProject } from '../test-support/join-project.mts';
@@ -56,5 +56,14 @@ describe('mikroStrategyFix without type information', () => {
         });
       }),
     ).toBeUndefined();
+  });
+});
+
+describe('isEagerType', () => {
+  it('knows nothing eager about a type without a declaration', () => {
+    const eager = probed(source('export const id = 1;'), 'Literal', (node, context) =>
+      isEagerType(typeServices(context)?.getTypeAtLocation(node)),
+    );
+    expect(eager).toStrictEqual([false]);
   });
 });

@@ -98,7 +98,7 @@ function boundConstant(
     return undefined;
   }
   const variable = variableNamed(scope.sourceCode, declarator.id);
-  return variable === undefined ? undefined : { variable, declaration: declarator.parent };
+  return variable && { variable, declaration: declarator.parent };
 }
 
 export function isCheckedOnceResolved(
