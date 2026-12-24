@@ -2,8 +2,8 @@
 //! `TSImportEqualsDeclaration` visitors of `typescript/visitors/walk.ts`, with `extractNamespaceMembers` and
 //! `collectAugmentationRefs` of `typescript/ast-nodes.ts`.
 use super::{Collector, DEFAULT, How, Local, Member};
+use crate::typescript::knip::resolve::Found;
 use crate::typescript::knip::unused_exports::imports::{Phase, Site};
-use crate::typescript::resolve::Resolution;
 use oxc_ast::ast::{
     BindingPattern, Declaration, Program, Statement, TSExternalModuleDeclaration, TSImportEqualsDeclaration,
     TSInterfaceHeritage, TSModuleBlock, TSModuleReference, TSNamespaceDeclaration, TSNamespaceDeclarationBody,
@@ -49,10 +49,8 @@ impl Collector<'_> {
             Some(false) => return,
             None => return self.unsure("a module declaration"),
         }
-        match self.modules.classify(specifier, self.file) {
-            Resolution::Project(_) => {}
-            Resolution::Unsure => return self.unsure("a module declaration"),
-            _ => return,
+        if !matches!(self.modules.resolve(specifier, self.file), Found::File(_) | Found::Unsure) {
+            return;
         }
         for name in names {
             let site = Site::new(declaration.id.span.start, true, Phase::Walk);

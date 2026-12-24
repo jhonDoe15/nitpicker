@@ -1,196 +1,88 @@
 package nitpicker.kotlinpsi.facts;
 
-import static nitpicker.kotlinpsi.syntax.Psi.m;
-import static nitpicker.kotlinpsi.syntax.Psi.nameOf;
-
-import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import nitpicker.kotlinpsi.bodies.Bodies;
 import nitpicker.kotlinpsi.bodies.Reads;
 import nitpicker.kotlinpsi.bodies.Throwing;
 import nitpicker.kotlinpsi.catches.Catches;
-import nitpicker.kotlinpsi.bodies.Initializers;
-import nitpicker.kotlinpsi.syntax.Frame;
-import nitpicker.kotlinpsi.facts.locking.Locking;
-import nitpicker.kotlinpsi.facts.updates.Updates;
-import nitpicker.kotlinpsi.facts.lifetimes.Lifetimes;
 import nitpicker.kotlinpsi.coroutines.CoroutineFacts;
-import nitpicker.kotlinpsi.load.LoadCalls;
-import nitpicker.kotlinpsi.timeouts.Timeouts;
+import nitpicker.kotlinpsi.facts.lifetimes.Cleanups;
+import nitpicker.kotlinpsi.facts.names.EnclosingName;
+import nitpicker.kotlinpsi.facts.source.Collected;
+import nitpicker.kotlinpsi.facts.source.Collected.Kind;
+import nitpicker.kotlinpsi.facts.source.FileContext;
+import nitpicker.kotlinpsi.facts.tree.Frames;
+import nitpicker.kotlinpsi.input.ParsedSource;
+import nitpicker.kotlinpsi.syntax.Frame;
+import nitpicker.kotlinpsi.syntax.Nullable;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
-import org.jetbrains.kotlin.psi.*;
+import org.jetbrains.kotlin.psi.KtTryExpression;
 
 public final class FactsCollector {
   private static final String HANDLER = "org.springframework.web.bind.annotation.ExceptionHandler";
 
-  private final KtFile file;
-  private final State state;
-  private final Declarations declarations;
-  private final Calls calls;
-  private final Timeouts timeouts;
-  private final Predicates predicates;
-  private final Updates updates;
-  private final Locking locking;
-  private final Lifetimes lifetimes;
-  private final CoroutineFacts coroutines;
-  private final Bodies bodies;
-  private int frames;
-  private final LoadCalls loads;
+  private final ParsedSource source;
+  private final FileContext context;
+  private final Collected collected = new Collected();
   private final Catches catches;
+  private final Bodies bodies;
+  private final Cleanups cleanups;
+  private final ElementFacts elements;
+  private final ScopeFrames scopes;
+  private int frames;
 
-  public FactsCollector(KtFile file, String text, String relative, boolean test, Set<String> nothing) {
-    this.file = file;
-    this.state = new State(file, text, relative, test);
-    Reads reads = new Reads(!test);
-    this.declarations = new Declarations(state, reads);
-    this.calls = new Calls(state);
-    this.timeouts = new Timeouts(file, text, state.timeouts);
-    this.predicates = new Predicates(state);
-    this.updates = new Updates(state::lineOf);
-    Throwing throwing = new Throwing(nothing, file);
-    this.catches = new Catches(state::lineOf, throwing);
-    this.locking = new Locking(file, state::lineOf);
-    this.lifetimes = new Lifetimes(file, state::lineOf);
-    this.coroutines = new CoroutineFacts(file, text);
-    this.bodies = new Bodies(new Bodies.Source(text, test, state.namesOf(HANDLER)), throwing, reads);
-    this.loads = test ? null : new LoadCalls(file, state::lineOf);
+  public FactsCollector(ParsedSource source, Set<String> nothing) {
+    this.source = source;
+    this.context = new FileContext(source);
+    Throwing throwing = new Throwing(nothing, source.file());
+    this.catches = new Catches(context::lineOf, throwing);
+    Reads reads = new Reads(!source.test());
+    this.bodies =
+        new Bodies(
+            new Bodies.Source(source.text(), source.test(), context.namesOf(HANDLER)),
+            throwing,
+            reads);
+    this.cleanups = new Cleanups(context);
+    this.elements = new ElementFacts(context, collected, reads);
+    this.scopes = new ScopeFrames(context, collected, bodies);
   }
 
   public void collect() {
-    walk(file, null);
+    walk(source.file(), null);
   }
 
   public Map<String, Object> result() {
-    Map<String, Object> result = new LinkedHashMap<>(state.result());
+    Map<String, Object> result = FileSummary.of(source, collected);
     result.putAll(bodies.result());
-    result.putAll(locking.result());
-    if (!lifetimes.cleanupCalls().isEmpty()) {
-      result.put("cleanupCalls", lifetimes.cleanupCalls());
-    }
-    if (!lifetimes.useLaunches().isEmpty()) {
-      result.put("useLaunches", lifetimes.useLaunches());
-    }
-    result.put("coroutines", coroutines.collect());
-    if (loads != null) {
-      result.putAll(loads.result());
-    }
+    result.putAll(elements.locks());
+    result.putAll(cleanups.result());
+    result.putAll(elements.launches());
+    result.put("coroutines", new CoroutineFacts(source.file(), source.text()).collect());
+    result.putAll(elements.loads());
     return result;
   }
 
-  private void walk(PsiElement element, Frame frame) {
-    if (element instanceof KtEnumEntry
-        || (element instanceof KtObjectDeclaration && ((KtObjectDeclaration) element).isObjectLiteral())) {
-      descend(element, frame, declarations.literal((KtClassOrObject) element, frame));
-    } else if (element instanceof KtClassOrObject) {
-      descend(element, frame, declarations.declareClass((KtClassOrObject) element, frame));
+  private void walk(PsiElement element, @Nullable Frame outer) {
+    Frame inner = scopes.open(element, outer);
+    if (inner == null) {
+      observe(element, outer);
     } else {
-      descend(element, frame, enter(element, frame));
-    }
-  }
-
-  private void descend(PsiElement element, Frame outer, Frame inner) {
-    if (inner != outer && inner != null) {
-      inner.data().put("frameId", ++frames);
+      inner.data().put(Frames.ID, ++frames);
     }
     for (PsiElement child : element.getChildren()) {
-      walk(child, inner);
+      walk(child, inner == null ? outer : inner);
     }
   }
 
-  private Frame enter(PsiElement element, Frame frame) {
-    if (element instanceof KtNamedFunction) {
-      Frame inner = declarations.declareFunction(
-          (KtNamedFunction) element, frame, lifetimes.shieldsWholeBody((KtNamedFunction) element));
-      bodies.function(inner, (KtNamedFunction) element);
-      return inner;
-    }
-    if (element instanceof KtSecondaryConstructor) {
-      return declarations.declareConstructor((KtSecondaryConstructor) element, frame);
-    }
-    if (element instanceof KtPropertyAccessor) {
-      Frame inner = new Frame(frame, m("k", "fun", "name", accessorName((KtPropertyAccessor) element)));
-      bodies.accessor((KtPropertyAccessor) element, inner);
-      return inner;
-    }
-    if (element instanceof KtClassInitializer) {
-      return new Frame(frame, m("k", "init"));
-    }
-    if (element instanceof KtLambdaExpression) {
-      Frame inner = new Frame(frame, Scopes.lambdaData((KtLambdaExpression) element, state));
-      bodies.lambda((KtLambdaExpression) element, inner);
-      bodies.iterable(inner, element);
-      return inner;
-    }
-    if (element instanceof KtLoopExpression) {
-      Frame inner = new Frame(frame, Scopes.loopData((KtLoopExpression) element, state));
-      if (element instanceof KtForExpression) {
-        bodies.loop((KtForExpression) element, inner);
-      }
-      bodies.iterable(inner, element);
-      return inner;
-    }
-    observe(element, frame);
-    return frame;
-  }
-
-  private String accessorName(KtPropertyAccessor accessor) {
-    String property = accessor.getProperty().getName();
-    if (accessor.isGetter()) {
-      return property == null ? "get" : property;
-    }
-    return property == null ? "set" : property + ".set";
-  }
-
-  private void observe(PsiElement element, Frame frame) {
+  private void observe(PsiElement element, @Nullable Frame frame) {
     bodies.observe(element, frame);
-    if (loads != null) {
-      loads.observe(element);
-    }
-    if (element instanceof KtProperty) {
-      KtProperty property = (KtProperty) element;
-      KtExpression initializer =
-          property.getInitializer() != null ? property.getInitializer() : Initializers.lazyValue(property);
-      declarations.typed(property.getName(), property.getTypeReference(), initializer, frame);
-      declarations.declareProperty(property, frame);
-    } else if (element instanceof KtParameter) {
-      KtParameter parameter = (KtParameter) element;
-      declarations.typed(parameter.getName(), parameter.getTypeReference(), null, frame);
-    } else if (element instanceof KtTypeAlias) {
-      declarations.declareTypeAlias((KtTypeAlias) element);
-    } else if (element instanceof KtTryExpression) {
-      lifetimes.tryExpression((KtTryExpression) element, frame);
-      state.handlers.addAll(
-          catches.completing((KtTryExpression) element, Predicates.symbolAt(frame, element)));
-    } else if (element instanceof KtCallExpression) {
-      lifetimes.call((KtCallExpression) element, frame);
-      calls.call((KtCallExpression) element, frame);
-      timeouts.call((KtCallExpression) element, frame);
-      locking.call((KtCallExpression) element, frame);
-    } else if (element instanceof KtCallableReferenceExpression) {
-      KtCallableReferenceExpression reference = (KtCallableReferenceExpression) element;
-      locking.reference(reference, frame);
-      state.references.add(reference.getCallableReference().getReferencedName());
-      calls.reference(reference, frame);
-    } else if (element instanceof KtSuperTypeCallEntry) {
-      KtSuperTypeCallEntry entry = (KtSuperTypeCallEntry) element;
-      calls.delegation(element, nameOf(entry.getCalleeExpression()), entry.getValueArguments(), List.of());
-    } else if (element instanceof KtConstructorDelegationCall) {
-      calls.constructorDelegation((KtConstructorDelegationCall) element, frame);
-    } else if (element instanceof KtBinaryExpression) {
-      locking.assignment((KtBinaryExpression) element, frame);
-      Map<String, Object> update = updates.assignment((KtBinaryExpression) element, frame);
-      if (update != null) {
-        state.updates.add(update);
-      }
-      predicates.binary((KtBinaryExpression) element, frame);
-    } else if (element instanceof KtUnaryExpression) {
-      locking.step((KtUnaryExpression) element, frame);
-    } else if (element instanceof KtDotQualifiedExpression) {
-      predicates.containsForm((KtDotQualifiedExpression) element, frame);
-    } else if (element instanceof KtWhenExpression) {
-      predicates.when((KtWhenExpression) element, frame);
+    elements.observe(element, frame);
+    if (element instanceof KtTryExpression attempt) {
+      cleanups.tryExpression(attempt, frame);
+      collected
+          .of(Kind.HANDLERS)
+          .addAll(catches.completing(attempt, EnclosingName.of(frame, attempt)));
     }
   }
 }
