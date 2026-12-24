@@ -100,3 +100,8 @@ fn a_value_named_as_a_whole_pattern_is_not_quoted() {
 fn a_wait_on_an_http_client_with_a_default_timeout_is_bounded() {
     assert_reports_marked("UnboundedWait", "Waited.java", "// reported");
 }
+
+#[test]
+fn a_key_lookup_or_an_ambiguity_check_needs_no_order() {
+    assert_reports_marked("UnorderedQuery", "Pages.java", "// reported");
+}

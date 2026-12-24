@@ -172,13 +172,13 @@ fn every_method_level_request_mapping_is_reported() {
 /// `findAny().isPresent()` or `findFirst().isPresent()` (also when `setMaxResults` is its own statement), and an SQL
 /// `limit` in literal query text with a single `select` whose rows are only counted are not reported. The first row
 /// of a filter that is not unique (also on the id together with another column), a query that is also read in another
-/// way, `anyMatch` or `findFirst().orElse` over the rows, any `size() > 1` check on two rows (the rule cannot prove it
-/// runs on every path), a `limit` inside a subquery and offset paging still are.
+/// way, `anyMatch` or `findFirst().orElse` over the rows, a `size() > 1` check on two rows that does not throw right
+/// after the query (it may not run on every path), a `limit` inside a subquery and offset paging still are.
 #[test]
 fn existence_checks_and_counts_need_no_order() {
     assert_eq!(
         lines_of("UnorderedQuery", "queries"),
-        [30, 36, 50, 56, 62, 70, 70, 75, 80, 86, 92, 102, 111, 115, 121, 130, 140, 156]
+        [30, 50, 56, 62, 70, 70, 75, 80, 86, 92, 102, 111, 115, 121, 130, 140, 156]
     );
 }
 
