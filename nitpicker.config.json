@@ -110,6 +110,11 @@
   "disable": ["mutation", "test-console"],
   "exceptions": [
     {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": ["languages/typescript/typescript-api/api-redirect.mts"],
+      "reason": "The resolve hook is installed by a preload in every process nitpicker starts, so it is the entry point of its own process and reads the variable a test run sets; no composition root passes it a config."
+    },
+    {
       "rule": "nitpicker/no-filtered-positional-pairing",
       "paths": ["languages/java/adapters/review-rules/string-calls/html/markup.mts"],
       "reason": "The filter drops only %% and %n, which take no argument. Format strings with argument indexes are the known gap of issue #5153."

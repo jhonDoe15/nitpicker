@@ -9,6 +9,10 @@ import { policyFile } from '../../typed/tooling.mts';
 import { layoutTransformFor } from '../../typed/mutation.mts';
 import type { StrykerConfig } from '../../../../preset/project-configs/project-config-types.mts';
 import { mutationTypecheck } from '../../../mutation-checker/native-checker.mts';
+import {
+  acceptOlderOptions,
+  checksWithNewerTypeScript,
+} from '../../../typecheck/removed-options/older-checker.mts';
 import { configuredTargets, MUTATION_REPORT_PATH } from '../mutation-scope.mts';
 
 export type CompanionTarget = readonly [string | undefined, string];
@@ -86,13 +90,31 @@ export async function installStrykerTsconfig(
 }> {
   const target: CompanionTarget = [sourceRelativePath, STRYKER_TSCONFIG_TARGET];
   const tsconfigPath = installMutationCompanion(options, target, createdFiles);
+  const checked = await checkedCompanion({ options, target, tsconfigPath, engine });
+  if (!checked.native && checksWithNewerTypeScript(options.projectRoot)) {
+    await acceptOlderOptions(tsconfigPath);
+  }
+  return { tsconfigPath, ...checked };
+}
+
+async function checkedCompanion({
+  options,
+  target,
+  tsconfigPath,
+  engine,
+}: {
+  readonly options: QualityAreaOptions;
+  readonly target: CompanionTarget;
+  readonly tsconfigPath: string;
+  readonly engine: string;
+}): Promise<{ readonly baselineErrors: boolean; readonly native: boolean }> {
   const strict = await mutationTypecheck({ options, tsconfigPath, engine });
   if (strict.clean) {
-    return { tsconfigPath, baselineErrors: false, native: strict.native };
+    return { baselineErrors: false, native: strict.native };
   }
   await writeFile(tsconfigPath, mutationCompanionText(options, target, { strictMutants: false }));
   const relaxed = await mutationTypecheck({ options, tsconfigPath, engine });
-  return { tsconfigPath, baselineErrors: !relaxed.clean, native: relaxed.native };
+  return { baselineErrors: !relaxed.clean, native: relaxed.native };
 }
 
 export function installMutationCompanion(

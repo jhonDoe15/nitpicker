@@ -1,0 +1,108 @@
+{
+  "issue": 5025,
+  "language": "java",
+  "rules": ["migration-changed"],
+  "expect": "Reports an edit to a migration the base already has, which no other check does. No wrong reports.",
+  "runner": "command",
+  "command": [
+    "migrations",
+    "--root",
+    "{dir}",
+    "--files",
+    "{list}",
+    "--base",
+    "{base}",
+    "--base-files",
+    "{baseList}",
+    "--out",
+    "{out}"
+  ],
+  "cases": [
+    {
+      "name": "comment-reworded",
+      "kind": "fix",
+      "repo": "https://github.com/visterion/HiveMem",
+      "base": "31082f4a8855a2146e9d0bc51397548ba7424ca2",
+      "commit": "94ebbd9be7ab9519275a07628a965377de1dec4d",
+      "files": ["java-server/src/main/resources/db/migration/V0011__blueprint_column_rename.sql"],
+      "fixed": "fc4f12c807a7d78e5554b8c51c8346e93dca5026",
+      "at": [
+        {
+          "file": "java-server/src/main/resources/db/migration/V0011__blueprint_column_rename.sql",
+          "lines": [9, 9]
+        }
+      ]
+    },
+    {
+      "name": "seed-edited",
+      "kind": "fix",
+      "repo": "https://github.com/zanxueyan/openwcs",
+      "base": "d35ba9d7c94c1baad548c8383dfa09265e38c72a",
+      "commit": "8af254adde2d171ca813fc91ab717109bac42cd9",
+      "files": [
+        "services/process-designer/src/main/resources/db/migration/V1__create_process_designer_schema.sql"
+      ],
+      "fixed": "1494feac9eebe7e3740d597fc22ae0c48f9a8159",
+      "at": [
+        {
+          "file": "services/process-designer/src/main/resources/db/migration/V1__create_process_designer_schema.sql",
+          "lines": [89, 89]
+        }
+      ]
+    },
+    {
+      "name": "retention-rewritten",
+      "kind": "fix",
+      "repo": "https://github.com/yjwhy/ironspot",
+      "base": "9ea9c33067ba67fc17ade41cfab9b77f950f6bb4",
+      "commit": "fb03f4a37bb5b1bee4987c953e6b80e5f2bccffe",
+      "files": ["iron-spot-api/src/main/resources/db/migration/V18__retention_pii_hardening.sql"],
+      "fixed": "e5d7558fbf651d5cb1d483d0e80c92dde7f0a084",
+      "at": [
+        {
+          "file": "iron-spot-api/src/main/resources/db/migration/V18__retention_pii_hardening.sql",
+          "lines": [22, 22]
+        }
+      ]
+    },
+    {
+      "name": "column-widened",
+      "kind": "fix",
+      "repo": "https://github.com/nutansingh12/ThinkFirst",
+      "base": "9e0605458a88d6cd04f37199a497e389f5c5f49f",
+      "commit": "4584a3eed52fc007c33d47e7d27bfb4d2bc9d02a",
+      "files": ["src/main/resources/db/migration/V5__Add_Learning_Paths.sql"],
+      "fixed": "bd0fb4b12f613e88d2abe975a24c078503e12899",
+      "at": [
+        {
+          "file": "src/main/resources/db/migration/V5__Add_Learning_Paths.sql",
+          "lines": [6, 6]
+        }
+      ]
+    },
+    {
+      "name": "documenso-since-2024",
+      "kind": "sample",
+      "repo": "https://github.com/documenso/documenso",
+      "base": "d02f6774b21bf0dcdc67722824962b0ff810ead5",
+      "commit": "1af80278910157ec04783552cfeafd2ce017fbad",
+      "files": ["packages/prisma/migrations"]
+    },
+    {
+      "name": "calcom-since-2024",
+      "kind": "sample",
+      "repo": "https://github.com/calcom/cal.com",
+      "base": "6f942cfcacfc2a086f059dcc295a86c0bc38351d",
+      "commit": "ae027bb70e694e2d2c44569f398d6cbcee0389b1",
+      "files": ["packages/prisma/migrations"]
+    },
+    {
+      "name": "monitorfish-since-2024",
+      "kind": "sample",
+      "repo": "https://github.com/MTES-MCT/monitorfish",
+      "base": "5e9dd30e74a56ccf0b8f57b8480ff00dc39691ab",
+      "commit": "500cbafa572c6d8a5874ac69f6c2771629a5b57d",
+      "files": ["backend/src/main/resources/db/migration"]
+    }
+  ]
+}

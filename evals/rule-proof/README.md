@@ -61,7 +61,8 @@ fixed selection of the others.
 
 Generated and committed; `check` fails when a run would write it differently. A problem counts as reported only by
 a finding judged `true`. `supported` needs a `fix` case whose problem the other rules miss, silence in every `fix`
-and `seeded` case without the problem, no `false` finding, nothing unjudged and no file the engine could not check.
+and `seeded` case without the problem, no `false` finding, nothing unjudged and no file the engine could not check. In the
+comparison with the other rules, a file handed back only because a rule needs types does not count.
 `supported-seeded-only` has only seeded cases that show a new problem. Everything else is `not-supported`, with the
 reasons. A problem that is not reported does not block support; `missed` names it.
 
