@@ -3950,6 +3950,22 @@ relative path (`../lib/src/date`) or by an alias from the `paths` of that packag
 ([#6207](https://github.com/jhonDoe15/nitpicker/issues/6207)). Its exports all count as used, where knip
 analysing the whole workspace at once would still report the ones nobody imports.
 
+Files that production code loads by their folder at run time are entries too, where knip reports them as
+unused ([#6208](https://github.com/jhonDoe15/nitpicker/issues/6208)):
+
+- `import()` or `require()` of a path with a fixed start: ``import(`./jobs/${name}.ts`)`` uses the files directly
+  in `jobs` and the `index` file of each folder in it, and a path that can go deeper
+  (``import(`./jobs/${group}/${name}`)``) uses the subfolders as well;
+- names from `readdir`, `readdirSync` or a glob call that are imported from the same folder, also when the folder is
+  joined with `path.join`, `path.resolve` or `new URL` to `__dirname`, `import.meta.dirname` or `import.meta.url`;
+- the folder that a call passes to a function of the project that loads the folder it gets;
+- `migrations-path`, `seeders-path`, `models-path` and `config` of `.sequelizerc`.
+
+A loader that is itself unused, or that is a test, uses nothing, and a folder that is only listed or read as text
+is not loaded. When the code does not say which folder it is (`import(name)` with a name from outside), the files are
+still reported: name them in `layout.entryPoints`. This part needs the engine; without it, a note says that
+the search did not run.
+
 A package a tool config file (`vitest.config.ts`, `oxlint.config.ts`, `.eslintrc.js` and the like) uses
 is not an `unlisted-dependency` when the workspace root (the nearest folder above the project with a
 `workspaces` field or `pnpm-workspace.yaml`), or a `package.json` between it and the project, lists it:

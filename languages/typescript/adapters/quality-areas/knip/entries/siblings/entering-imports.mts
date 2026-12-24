@@ -13,10 +13,10 @@ import {
   aliasEntries,
   baseUrlOf,
 } from '../../../../../preset/unused-api/workspace/sibling-imports.mts';
+import { globOfPath } from './glob-of-path.mts';
 
 const QUOTE = `["'\`]`;
 const NOT_QUOTE = `[^"'\`]`;
-const GLOB_CHARACTER = /[\\*?[\]{}()!+@|]/gu;
 
 function enteringPrefix(root: string, pattern: string, target: string): string | undefined {
   const inside = `${root}${path.sep}`;
@@ -70,7 +70,5 @@ export function enteredFiles(root: string, files: readonly string[]): string[] {
       )
       .map((specifier) => fileEntered(root, file, specifier));
   });
-  return [...new Set(entered)]
-    .filter((file) => file !== undefined)
-    .map((file) => file.replaceAll(GLOB_CHARACTER, String.raw`\$&`));
+  return [...new Set(entered)].filter((file) => file !== undefined).map((file) => globOfPath(file));
 }
