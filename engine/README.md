@@ -289,6 +289,13 @@ build tool is done, in one `session` run of its own that ends after the build ph
 `boundedThreadLocals` lists the lines of final instance `ThreadLocal` fields of classes that are only created while
 static initializers run; Gradle and Maven runs drop `ThreadLocalUsage` there.
 
+The report's `findings` are the rows of rules that ask the whole build, each with the full rule id, the source file and
+line, the symbol, and the values its message names. They are empty when any module is unknown. `structure/unread-setting`
+(`unread_settings/`, #5052) is the first: `shapes/` follows `@ConfigurationProperties` types to their fields and keys,
+`escapes/` finds the types whose objects are handed on whole, with the frames of the effects analysis over every class
+that handles one, and `names.rs` the keys that code or resources spell out. To add a rule, append its rows in
+`report.rs` and its message in `languages/java/builds/build-index/rows/`.
+
 One request per module, `<id>.index-module.json`:
 
 ```json

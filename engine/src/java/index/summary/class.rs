@@ -6,7 +6,8 @@ use crate::java::bytecode::code::{Operand, opcodes};
 use crate::java::bytecode::extras::{self, Extras};
 use crate::java::bytecode::pool::{Const, Handle};
 use std::collections::HashSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 const ACC_BRIDGE: u32 = 0x0040;
 const LAMBDA_FACTORY: &str = "java/lang/invoke/LambdaMetafactory";
@@ -17,6 +18,7 @@ impl Summary {
         let mut compiled = HashSet::new();
         let mut file_names = HashSet::new();
         for folder in &set.classes {
+            let kept: Arc<Path> = folder.as_path().into();
             for file in files(folder, &mut self.problems).into_iter().filter(|file| extension(file) == "class") {
                 let options = Options { skip_frames: true, ..Options::default() };
                 let read = std::fs::read(&file).ok().and_then(|bytes| {
@@ -29,7 +31,7 @@ impl Summary {
                 let source = source_of(&class, &roots);
                 compiled.extend(source.clone());
                 file_names.extend(class.source_file.clone());
-                self.class(&class, &extras, set, source);
+                self.class(&class, &extras, set, (&kept, source));
             }
         }
         for root in &roots {
@@ -92,7 +94,7 @@ impl Summary {
 
     fn element(&mut self, value: &Element, from: Symbol) {
         match value {
-            Element::Text(text) => self.string(text),
+            Element::Text(text) => self.code_string(text),
             Element::Class(desc) => self.types_in(desc, from, Kind::Literal),
             Element::Enum(desc, constant) => {
                 if let Some(owner) = class_names(desc).first() {
@@ -113,12 +115,13 @@ impl Summary {
         }
     }
 
-    fn class(&mut self, class: &ClassFile, extras: &Extras, set: &SourceSet, source: Option<PathBuf>) {
+    fn class(&mut self, class: &ClassFile, extras: &Extras, set: &SourceSet, (folder, source): (&Arc<Path>, Option<PathBuf>)) {
         let owner: &str = &class.name;
         if owner == "module-info" || owner.ends_with("package-info") {
             return;
         }
         let name = self.names.intern(owner);
+        self.bound_class(class, name);
         let generated = source.as_ref().is_some_and(|source| set.generated.iter().any(|root| source.starts_with(root)));
         let role = if generated { Role::Generated } else { set.role };
         let nested = class.inner_classes.iter().find(|inner| *inner.name == *owner);
@@ -152,7 +155,8 @@ impl Summary {
                 bridges.extend(self.bridge(owner, method));
             }
         }
-        self.types.push(Type { name, access, role, source, supertypes, annotations, members, bridges, enclosing });
+        let folder = folder.clone();
+        self.types.push(Type { name, access, role, source, folder, supertypes, annotations, members, bridges, enclosing });
     }
 
     fn field(&mut self, owner: &str, field: &Field) -> Member {
@@ -160,7 +164,7 @@ impl Summary {
         let name = self.names.intern(&format!("{owner}#{}:{}", field.name, field.desc));
         self.types_in(field.signature.as_deref().unwrap_or(&field.desc), from, Kind::Type);
         if let Some(Const::Text(text)) = &field.value {
-            self.string(text);
+            self.code_string(text);
         }
         let annotations = self.annotations([&field.visible_annotations, &field.invisible_annotations], from);
         Member { name, access: field.access, annotations, constant: field.value.is_some() }
@@ -182,6 +186,7 @@ impl Summary {
         let name = self.names.intern(&format!("{owner}#{}{}", method.name, method.desc));
         let lists = [&method.visible_annotations[..], &method.invisible_annotations[..]];
         let annotations = self.annotations(lists, from);
+        self.bound_bean(method);
         let parameters = method.visible_parameter_annotations.iter().chain(&method.invisible_parameter_annotations);
         for annotation in parameters.flatten() {
             self.annotation(annotation, from);
@@ -193,6 +198,7 @@ impl Summary {
         for thrown in &method.exceptions {
             self.refer(thrown, None, from, Kind::Type);
         }
+        self.describing(matches!(&*method.name, "equals" | "hashCode" | "toString"));
         if let Some(code) = &method.code {
             for node in &code.nodes {
                 let Some(insn) = node.insn() else { continue };
@@ -202,6 +208,7 @@ impl Summary {
                 self.refer(handler, None, from, Kind::Type);
             }
         }
+        self.describing(false);
         Member { name, access: method.access, annotations, constant: false }
     }
 
@@ -238,7 +245,7 @@ impl Summary {
 
     fn constant(&mut self, constant: &Const, from: Symbol) {
         match constant {
-            Const::Text(text) => self.string(text),
+            Const::Text(text) => self.code_string(text),
             Const::Class(name) => self.type_name(name, from, Kind::Literal),
             Const::MethodType(desc) => self.types_in(desc, from, Kind::Type),
             Const::Handle(handle) => self.handle(handle, from),

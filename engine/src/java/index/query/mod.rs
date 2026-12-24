@@ -3,6 +3,7 @@ use super::summary::{Kind, Member, Role, Symbol, Type};
 use serde::Deserialize;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
+mod getters;
 mod graph;
 
 const PUBLIC_OR_PROTECTED: u32 = 0x0001 | 0x0004;

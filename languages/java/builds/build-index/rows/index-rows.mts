@@ -1,0 +1,55 @@
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { realPath } from '../../../../../shared/paths/contained-path.mts';
+import { allowedForm, messageFields } from '../../../../../shared/policy.mts';
+import { fieldOf, listOf, parseJson, textOf } from '../../../../../shared/values/readers.mts';
+import type { JavaFinding } from '../../../adapters/typed/java-values.mts';
+import { STRUCTURE_TOOL, UNREAD_SETTING_RULE } from '../../../catalog/rules/index-rule-names.mts';
+
+const MESSAGES: ReadonlyMap<string, string> = new Map([
+  [
+    `${STRUCTURE_TOOL}/${UNREAD_SETTING_RULE}`,
+    `The setting {key} is bound to {symbol}, and nothing in the build reads it, so changing it does nothing. ${allowedForm('Use it where it was meant to apply, or delete it.')}`,
+  ],
+]);
+
+type Place = { readonly projectRoot: string; readonly report: string };
+
+function valuesOf(row: unknown): Record<string, string> {
+  const values = fieldOf(row, 'values');
+  return typeof values === 'object' && values !== null
+    ? Object.fromEntries(Object.entries(values).map(([name, value]) => [name, textOf(value)]))
+    : {};
+}
+
+function findingOf(row: unknown, projectRoot: string): JavaFinding[] {
+  const id = textOf(fieldOf(row, 'rule'));
+  const message = MESSAGES.get(id);
+  if (message === undefined) {
+    return [];
+  }
+  const [tool = '', rule = ''] = id.split('/');
+  const symbol = textOf(fieldOf(row, 'symbol'));
+  const source = realPath(textOf(fieldOf(row, 'source')));
+  return [
+    {
+      tool,
+      rule,
+      path: path.relative(realPath(projectRoot), source).replaceAll('\\', '/'),
+      identity: `symbol:${symbol}`,
+      symbol,
+      location: { line: Number(fieldOf(row, 'line')) },
+      ...messageFields(message, { ...valuesOf(row), symbol }),
+      classification: 'descriptive',
+    },
+  ];
+}
+
+export function buildIndexFindings({ projectRoot, report }: Place): JavaFinding[] {
+  if (!existsSync(report)) {
+    return [];
+  }
+  return listOf(fieldOf(parseJson(readFileSync(report, 'utf8')), 'findings')).flatMap((row) =>
+    findingOf(row, projectRoot),
+  );
+}
