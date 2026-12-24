@@ -1,0 +1,119 @@
+=== a_subquery_of_a_query_on_the_transaction @drizzle
+export const clean = () =>
+  db.transaction(async (tx) => {
+    const old = db.select({ id: users.id }).from(users);
+    await tx.delete(orders).where(inArray(orders.userId, old));
+    await tx.delete(orders).where(exists(db.select().from(users).where(eq(users.id, orders.userId))));
+    await tx.insert(orders).select(db.select().from(orders));
+    const recent = db.$with('recent').as(db.select().from(orders));
+    await tx.with(recent).select().from(recent);
+    return tx.select({ id: users.id, orders: db.$count(orders) }).from(users);
+  });
+=== a_statement_prepared_on_the_transaction @drizzle
+export const touch = (id: number) =>
+  db.transaction(async (tx) => {
+    const find = tx.select().from(users).prepare('find');
+    return find.execute();
+  });
+=== knex_expressions_inside_a_query_on_the_transaction @knex
+export const clean = (id: number) =>
+  knex.transaction(async (trx) => {
+    await trx('lines').whereIn('order_id', knex('orders').select('id').where({ id })).delete();
+    await trx('stock').update({ count: knex.raw('count - ?', [1]), updated_at: knex.fn.now(), ref: knex.ref('id') });
+    const open = knex('orders').where({ open: true });
+    await trx.with('open', open).select('*').from('open');
+  });
+=== kysely_expressions_inside_a_query_on_the_transaction @kysely
+export const copy = () =>
+  db.transaction().execute(async (trx) => {
+    await trx.insertInto('grant').columns(['code']).expression(db.selectFrom('code').select('code')).execute();
+    await trx.updateTable('stats').set({ used: db.fn.count('id') }).execute();
+  });
+=== text_of_a_query_and_parts_of_the_client @prisma
+import { Prisma } from '@prisma/client';
+export const place = (data: any) =>
+  prisma.$transaction(async (tx) => {
+    const part = Prisma.sql`WHERE id = ${data.id}`;
+    await tx.order.findMany({ where: { price: { gt: prisma.order.fields.cost } } });
+    return tx.$queryRaw`SELECT 1 ${part}`;
+  });
+=== a_query_that_nothing_waits_for @prisma
+export const place = (data: any) =>
+  prisma.$transaction(async (tx) => {
+    await tx.order.create({ data });
+    void prisma.view.update({ where: { id: 1 }, data: { count: { increment: 1 } } });
+    prisma.view.count();
+  });
+=== functions_that_run_later @prisma
+import { after } from 'next/server';
+export const place = (data: any, jobs: any, hooks: any[]) =>
+  prisma.$transaction(async (tx) => {
+    const order = await tx.order.create({ data });
+    setTimeout(async () => { await prisma.view.deleteMany(); }, 1000);
+    queueMicrotask(async () => { await prisma.view.deleteMany(); });
+    after(async () => { await prisma.view.create({ data: { id: order.id } }); });
+    jobs.on('done', async () => { await prisma.view.deleteMany(); });
+    hooks.push(async () => { await prisma.view.create({ data: { id: order.id } }); });
+    return { order, undo: async () => { await prisma.order.delete({ where: { id: order.id } }); } };
+  });
+=== a_hook_that_waits_for_the_commit @sequelize
+export const place = (data) =>
+  sequelize.transaction(async (t) => {
+    t.afterCommit(async () => { await Stock.create({ id: data.id }); });
+    await Order.create(data, { transaction: t });
+  });
+=== a_function_defined_in_the_callback_and_never_called_there @prisma
+export const place = (data: any) =>
+  prisma.$transaction(async (tx) => {
+    const later = async () => { await prisma.view.deleteMany(); };
+    await tx.order.create({ data });
+    return later;
+  });
+=== a_helper_that_sends_no_query @prisma
+const label = (order: any) => order.name.trim();
+const build = (id: string) => ({ where: { id } });
+export const place = (data: any) =>
+  prisma.$transaction(async (tx) => {
+    await tx.order.create({ data: label(data) });
+    await tx.order.findFirst(build(data.id));
+    await fetch('https://example.com');
+  });
+=== a_client_that_is_opened_or_closed @prisma
+export const run = () =>
+  prisma.$transaction(async (tx) => {
+    await prisma.$connect();
+    await tx.order.deleteMany();
+    prisma.$on('query' as never, () => {});
+  });
+=== changes_to_the_tables_themselves @knex
+export const up = () =>
+  knex.transaction(async (trx) => {
+    await trx.schema.createTable('orders', (table) => { table.increments(); });
+    await knex.schema.alterTable('orders', (table) => { table.index('id'); });
+    await knex.raw('CREATE INDEX lines_order ON lines (order_id)');
+  });
+=== before_a_transaction_is_opened_by_hand_and_after_it_ends @sequelize
+export const place = async (data) => {
+  await Stock.findAll();
+  const t = await sequelize.transaction();
+  try {
+    await Order.create(data, { transaction: t });
+    await t.commit();
+  } catch (error) {
+    await t.rollback();
+    await Stock.findAll();
+    throw error;
+  }
+  await Stock.create({ id: data.id });
+};
+=== an_early_rollback_ends_the_transaction_for_its_branch @sequelize
+export const close = async (id) => {
+  const t = await sequelize.transaction();
+  const order = await Order.findByPk(id, { transaction: t });
+  if (!order) {
+    await t.rollback();
+    return Stock.findAll();
+  }
+  await order.destroy({ transaction: t });
+  await t.commit();
+};

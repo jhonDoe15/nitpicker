@@ -1,0 +1,140 @@
+=== a_model_call_without_the_transaction @sequelize
+export const place = (data) =>
+  sequelize.transaction(async (t) => {
+    const order = await Order.create(data, { transaction: t });
+    await «Stock.decrement('count', { where: { id: data.stockId } });
+    await «Stock.create({ id: order.id });
+    return order;
+  });
+=== each_method_takes_its_options_in_its_own_place @sequelize
+export const all = (id, rows) =>
+  sequelize.transaction(async (transaction) => {
+    await Order.count({ transaction });
+    await «Order.findAll();
+    await «Order.findAll({ where: { id } });
+    await «Order.findByPk(id);
+    await «Order.update({ open: false }, { where: { id } });
+    await «Order.destroy({ where: { id } });
+    await «Order.bulkCreate(rows, { validate: true });
+    await «Order.findOrCreate({ where: { id }, defaults: {} });
+  });
+=== the_transaction_in_an_argument_that_sequelize_does_not_read_it_from @sequelize
+export const add = (id) =>
+  sequelize.transaction(async (t) => {
+    await Stock.destroy({ where: { id }, transaction: t });
+    await «Order.create({ id, transaction: t });
+    await «Order.update({ open: false, transaction: t }, { where: { id } });
+    await «Order.findOne({ where: { id } }, { transaction: t });
+    await «Stock.destroy({ where: { id } }, { transaction: t });
+  });
+=== a_row_does_not_remember_the_transaction_it_was_read_in @sequelize
+export const close = (id) =>
+  sequelize.transaction(async (t) => {
+    const order = await Order.findByPk(id, { transaction: t });
+    order.open = false;
+    await «order.save();
+    const stock = await Stock.findOne({ where: { id }, transaction: t });
+    await «stock.update({ count: 0 });
+    await stock.reload({ transaction: t });
+    await «stock.destroy();
+  });
+=== raw_sql_without_the_transaction @sequelize
+export const purge = (id) =>
+  sequelize.transaction(async (t) => {
+    await sequelize.query('DELETE FROM lines WHERE id = :id', { replacements: { id }, transaction: t });
+    await «sequelize.query('DELETE FROM orders WHERE id = :id', { replacements: { id } });
+    await «sequelize.query('SELECT 1');
+  });
+=== models_kept_on_one_object
+const db = require('./models');
+exports.move = async (id) => {
+  await db.sequelize.transaction(async (t) => {
+    await db.Order.update({ moved: true }, { where: { id }, transaction: t });
+    await «db.Stock.update({ moved: true }, { where: { id } });
+    await «db.sequelize.models.Order.findByPk(id);
+  });
+};
+--- src/models/index.js
+const { Sequelize, DataTypes } = require('sequelize');
+const fs = require('fs');
+const sequelize = new Sequelize(process.env.DATABASE_URL);
+const db = {};
+for (const file of fs.readdirSync(__dirname)) {
+  if (file === 'index.js') continue;
+  const model = require('./' + file)(sequelize, DataTypes);
+  db[model.name] = model;
+}
+db.sequelize = sequelize;
+module.exports = db;
+=== options_held_in_a_variable_without_the_transaction @sequelize
+export const close = (id) =>
+  sequelize.transaction(async (t) => {
+    const options = { where: { id } };
+    await Order.destroy({ ...options, transaction: t });
+    await «Stock.destroy(options);
+  });
+=== an_isolation_level_before_the_callback @sequelize
+export const close = (id) =>
+  sequelize.transaction({ isolationLevel: 'SERIALIZABLE' }, async (t) => {
+    await Order.destroy({ where: { id }, transaction: t });
+    await «Stock.destroy({ where: { id } });
+  });
+=== an_injected_model_class
+import { Injectable } from '@nestjs/common';
+import { InjectModel } from '@nestjs/sequelize';
+import { Sequelize } from 'sequelize-typescript';
+import { Order } from './order.model';
+@Injectable()
+export class OrderService {
+  constructor(
+    @InjectModel(Order) private readonly orders: typeof Order,
+    private readonly sequelize: Sequelize,
+  ) {}
+  replace(id: string, data: any) {
+    return this.sequelize.transaction(async (transaction) => {
+      await this.orders.destroy({ where: { id }, transaction });
+      await «this.orders.create(data);
+    });
+  }
+}
+--- src/order.model.ts
+import { Model, Table } from 'sequelize-typescript';
+@Table
+export class Order extends Model {}
+=== a_transaction_opened_and_committed_by_hand @sequelize
+export const place = async (data) => {
+  const t = await sequelize.transaction();
+  try {
+    const order = await Order.create(data, { transaction: t });
+    await «Stock.decrement('count', { where: { id: data.stockId } });
+    await t.commit();
+    return order;
+  } catch (error) {
+    await t.rollback();
+    throw error;
+  }
+};
+=== an_early_rollback_in_a_branch_does_not_end_the_transaction @sequelize
+export const close = async (id, res) => {
+  const t = await sequelize.transaction();
+  const order = await Order.findByPk(id, { transaction: t });
+  if (!order) {
+    await t.rollback();
+    return res.status(404).end();
+  }
+  await «Order.update({ open: false }, { where: { id } });
+  await t.commit();
+};
+=== an_early_commit_in_a_branch_ends_the_transaction_only_there @sequelize
+export const close = async (id) => {
+  const t = await sequelize.transaction();
+  const order = await Order.findByPk(id, { transaction: t });
+  if (!order.open) {
+    await t.commit();
+    await order.reload();
+    return order;
+  }
+  await «Order.update({ open: false }, { where: { id } });
+  await t.commit();
+  return Order.findByPk(id);
+};

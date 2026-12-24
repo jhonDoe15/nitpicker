@@ -11,6 +11,7 @@ pub mod knip;
 pub mod lines;
 pub mod lossy_json;
 pub mod request_rules;
+pub mod outside_transaction;
 pub mod resolve;
 pub mod row_fetches;
 pub mod rules;

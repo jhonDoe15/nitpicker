@@ -1,0 +1,111 @@
+=== a_failure_recorded_in_a_catch @prisma
+export const charge = (id: string) =>
+  prisma.$transaction(async (tx) => {
+    try {
+      await tx.charge.create({ data: { id } });
+    } catch (error) {
+      await prisma.charge.update({ where: { id }, data: { failed: true } });
+      throw error;
+    }
+    await tx.order.update({ where: { id }, data: { paid: true } }).catch(async (error) => {
+      await prisma.order.update({ where: { id }, data: { failed: true } });
+      throw error;
+    });
+  });
+=== a_write_that_has_to_survive_the_error_thrown_after_it @prisma
+export const redeem = (code: string, userId: string) =>
+  prisma.$transaction(async (tx) => {
+    const found = await tx.coupon.findUnique({ where: { code } });
+    if (!found) {
+      await prisma.user.update({ where: { id: userId }, data: { misses: { increment: 1 } } });
+      console.warn('unknown coupon');
+      throw new Error('Unknown coupon');
+    }
+    await tx.coupon.delete({ where: { code } });
+  });
+=== a_write_that_has_to_survive_an_asked_for_rollback @drizzle
+export const redeem = (id: number) =>
+  db.transaction(async (tx) => {
+    const [order] = await tx.select().from(orders).where(eq(orders.id, id));
+    if (!order) {
+      await db.update(users).set({ misses: 1 }).where(eq(users.id, id));
+      tx.rollback();
+    }
+    await tx.delete(orders).where(eq(orders.id, id));
+  });
+=== an_audit_row_that_stays_whatever_happens @prisma
+export const login = (id: string) =>
+  prisma.$transaction(async (tx) => {
+    await prisma.auditLog.create({ data: { id } });
+    await prisma.loginAttempt.create({ data: { id } });
+    await prisma.activity_logs.create({ data: { id } });
+    await prisma.$executeRaw`INSERT INTO audit_events (id) VALUES (${id})`;
+    await tx.session.create({ data: { id } });
+  });
+=== an_audit_row_of_drizzle @drizzle
+import { auditLogs } from './schema';
+export const remove = (id: number) =>
+  db.transaction(async (tx) => {
+    await db.insert(auditLogs).values({ id });
+    await tx.delete(orders).where(eq(orders.id, id));
+  });
+=== a_number_handed_out_or_a_lock_taken_outside_so_nobody_waits @prisma
+export const invoice = (id: string) =>
+  prisma.$transaction(async (tx) => {
+    const { next } = await prisma.invoiceCounter.update({ where: { id: 1 }, data: { next: { increment: 1 } } });
+    await prisma.sequence.update({ where: { id: 1 }, data: { value: next } });
+    await prisma.jobLock.create({ data: { id } });
+    await prisma.idempotencyKey.create({ data: { id } });
+    await tx.invoice.create({ data: { id, number: next } });
+  });
+=== a_helper_that_writes_an_audit_row @nest
+import { AuditService } from './audit.service';
+@Injectable()
+export class SaleService {
+  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService) {}
+  sell(data: any) {
+    return this.prisma.$transaction(async (tx) => {
+      const sale = await tx.sale.create({ data });
+      await this.audit.log('SALE_CREATE', sale.id);
+      return sale;
+    });
+  }
+}
+--- src/audit.service.ts
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from './prisma.service';
+@Injectable()
+export class AuditService {
+  constructor(private readonly prisma: PrismaService) {}
+  async log(action: string, entityId: string) {
+    await this.prisma.auditEvent.create({ data: { action, entityId } });
+  }
+}
+=== a_failure_recorded_by_a_helper_before_the_error @prisma
+const punish = async (id: string) => { await prisma.user.update({ where: { id }, data: { misses: 1 } }); };
+export const redeem = (code: string, id: string) =>
+  prisma.$transaction(async (tx) => {
+    const found = await tx.coupon.findUnique({ where: { code } });
+    if (!found) {
+      await punish(id);
+      throw new Error('Unknown coupon');
+    }
+    await tx.coupon.delete({ where: { code } });
+  });
+=== a_fork_of_the_entity_manager_is_a_way_out_by_design @mikro
+export class Orders {
+  constructor(private readonly em: EntityManager) {}
+  place(order: Order) {
+    return this.em.transactional(async (em) => {
+      em.persist(order);
+      await this.em.fork().persistAndFlush(new Attempt());
+    });
+  }
+}
+=== an_audit_row_of_sequelize @sequelize
+import { AuditLog } from './models';
+export const remove = (id) =>
+  sequelize.transaction(async (t) => {
+    await AuditLog.create({ id });
+    await Order.destroy({ where: { id }, transaction: t });
+  });

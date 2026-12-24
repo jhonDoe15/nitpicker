@@ -184,6 +184,8 @@ nitpicker-engine stale-prop-copy --out <file> --project <folder> --files <list>"
 nitpicker-engine lossy-json-type --out <file> --project <folder> --files <list>"),
     internal("skipped-request-validation", "validation rules on request classes that never run", "\
 nitpicker-engine skipped-request-validation --out <file> --project <folder> --files <list>"),
+    internal("query-outside-transaction", "queries inside a transaction that run on another connection", "\
+nitpicker-engine query-outside-transaction --out <file> --project <folder> --files <list>"),
     internal("stated-values", "formats, value lists, second libraries and defaults across files", "\
 nitpicker-engine stated-values --out <file> --project <folder> --files <list> [--rules repeated-format,restated-list,second-library,restated-schema,repeated-hook-logic,conflicting-default,unread-setting,library-copy]"),
     internal("java-jar-annotations", "the annotation facts of class path jars", "\

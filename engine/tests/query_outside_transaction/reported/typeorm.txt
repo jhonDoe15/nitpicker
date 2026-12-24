@@ -1,0 +1,135 @@
+=== injected_repositories_do_not_join_the_transaction @typeorm
+@Injectable()
+export class UserService {
+  constructor(
+    @InjectRepository(User) private readonly users: Repository<User>,
+    private readonly dataSource: DataSource,
+  ) {}
+  register(dto: any) {
+    return this.dataSource.transaction(async (manager) => {
+      const user = await manager.save(User, dto);
+      await «this.users.update(user.id, { active: true });
+      return «this.users.findOne({ where: { id: user.id } });
+    });
+  }
+}
+=== an_isolation_level_before_the_callback @typeorm
+@Injectable()
+export class UserService {
+  constructor(
+    @InjectRepository(User) private readonly users: Repository<User>,
+    @InjectDataSource() private readonly dataSource: DataSource,
+  ) {}
+  lock(id: string) {
+    return this.dataSource.transaction('SERIALIZABLE', async (manager) => {
+      await manager.getRepository(User).findOneBy({ id });
+      await «this.users.createQueryBuilder().update().set({ locked: true }).where({ id }).execute();
+    });
+  }
+}
+=== the_manager_of_a_repository_starts_the_transaction @typeorm
+@Injectable()
+export class OrderService {
+  constructor(
+    @InjectRepository(Order) private readonly orders: Repository<Order>,
+    @InjectRepository(User) private readonly users: Repository<User>,
+  ) {}
+  place(order: Order, userId: string) {
+    return this.orders.manager.transaction(async (manager) => {
+      await «this.orders.save(order);
+      await manager.increment(User, { id: userId }, 'orders', 1);
+      await «this.users.manager.save(order);
+    });
+  }
+}
+=== an_injected_entity_manager_starts_the_transaction @typeorm
+@Injectable()
+export class OrderService {
+  constructor(
+    @InjectRepository(Order) private readonly orders: Repository<Order>,
+    @InjectEntityManager() private readonly entityManager: EntityManager,
+  ) {}
+  place(order: Order) {
+    return this.entityManager.transaction(async (manager) => {
+      await manager.save(order);
+      await «this.entityManager.save(order);
+      await «this.orders.delete({ stale: true });
+    });
+  }
+}
+=== a_repository_taken_from_the_data_source @typeorm
+export const AppDataSource = new DataSource({ type: 'postgres', url: process.env.DATABASE_URL });
+const users = AppDataSource.getRepository(User);
+export const rename = (id: string, name: string) =>
+  AppDataSource.transaction(async (manager) => {
+    await manager.update(Order, { userId: id }, { name });
+    await «users.update(id, { name });
+    await «AppDataSource.getRepository(User).findOneBy({ id });
+    await «AppDataSource.manager.delete(User, { id });
+    await «AppDataSource.query('UPDATE stats SET renames = renames + 1');
+  });
+=== a_repository_class_of_the_project @typeorm
+@Injectable()
+export class UserRepository extends Repository<User> {
+  constructor(dataSource: DataSource) {
+    super(User, dataSource.createEntityManager());
+  }
+}
+@Injectable()
+export class UserService {
+  constructor(private readonly users: UserRepository, private readonly dataSource: DataSource) {}
+  register(dto: any) {
+    return this.dataSource.transaction(async (manager) => {
+      await manager.save(Order, dto.order);
+      await «this.users.save(dto);
+    });
+  }
+}
+=== static_methods_of_an_active_record @typeorm
+export class Account extends BaseEntity {
+  id: string;
+}
+export const open = (dataSource: DataSource, id: string) =>
+  dataSource.transaction(async (manager) => {
+    await manager.insert(Order, { id });
+    await «Account.update({ id }, { open: true });
+    return «Account.findOneBy({ id });
+  });
+=== the_global_functions_of_older_versions
+import { getConnection, getManager, getRepository } from 'typeorm';
+import { Order, User } from './entities';
+export const place = (order: Order) =>
+  getManager().transaction(async (manager) => {
+    await manager.save(order);
+    await «getRepository(User).update(order.userId, { active: true });
+    await «getConnection().query('DELETE FROM cart');
+  });
+=== two_repositories_of_the_same_named_connection @typeorm
+@Injectable()
+export class AuditService {
+  constructor(
+    @InjectRepository(User, 'archive') private readonly users: Repository<User>,
+    @InjectDataSource('archive') private readonly archive: DataSource,
+  ) {}
+  store(user: User) {
+    return this.archive.transaction(async (manager) => {
+      await manager.delete(User, user.id);
+      await «this.users.insert(user);
+    });
+  }
+}
+=== typeorm_transactional_follows_only_the_transactions_it_opened @typeorm
+@Injectable()
+export class UserService {
+  constructor(
+    @InjectRepository(User) private readonly users: Repository<User>,
+    private readonly dataSource: DataSource,
+  ) {}
+  register(dto: any) {
+    return this.dataSource.transaction(async () => {
+      await «this.users.save(dto);
+    });
+  }
+}
+--- package.json
+{ "name": "shop", "dependencies": { "typeorm": "0.3.20", "typeorm-transactional": "0.5.0" } }
