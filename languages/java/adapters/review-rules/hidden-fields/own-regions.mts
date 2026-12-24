@@ -1,7 +1,7 @@
 import { forward } from '../max-value-sums/source/source-file.mts';
 import { openerAt, partnerAt } from '../max-value-sums/source/positions.mts';
 import { statementStart } from '../type-declarations/member-fields.mts';
-import type { Frame, SourceFile, Span } from '../max-value-sums/sum-types.mts';
+import type { Frame, BareSource, SourceFile, Span } from '../max-value-sums/sum-types.mts';
 
 const TYPE_WORDS = new Set(['class', 'interface', 'enum', 'record']);
 const IN_CREATION = new Set(['.', '<', '>', ',', '?']);
@@ -26,7 +26,11 @@ export function kindAt(source: SourceFile, index: number): string {
   return source.tokens[index]?.kind ?? '';
 }
 
-export function lineAt(source: SourceFile, index: number, fallback: number): number {
+export function lineAt(
+  source: Pick<BareSource, 'tokens'>,
+  index: number,
+  fallback: number,
+): number {
   return source.tokens[index]?.line ?? fallback;
 }
 

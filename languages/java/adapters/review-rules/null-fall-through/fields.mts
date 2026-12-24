@@ -20,11 +20,7 @@ const WRITERS = new Set([
 ]);
 const NOT_TYPES = new Set(['return', 'else', 'new', 'throw', 'case', 'in', 'is', 'as']);
 
-function isDeclaration(tokens: readonly Token[], index: number): boolean {
-  const previous = tokens[index - 1];
-  if (previous === undefined) {
-    return false;
-  }
+function isDeclaration(previous: Token): boolean {
   const typed = previous.kind === 'identifier' && !NOT_TYPES.has(previous.text);
   return typed || previous.text === '>' || previous.text === ']';
 }
@@ -36,8 +32,11 @@ function declaredBefore(
 ): boolean {
   const { tokens } = source;
   return tokens
-    .slice(frame.body.from, at)
-    .some(({ text }, offset) => text === name && isDeclaration(tokens, frame.body.from + offset));
+    .slice(frame.body.from - 1, at - 1)
+    .some(
+      (previous, offset) =>
+        tokens[frame.body.from + offset]?.text === name && isDeclaration(previous),
+    );
 }
 
 export function isField(source: SourceFile, { name, at }: { name: string; at: number }): boolean {
