@@ -48,18 +48,24 @@ function leave(search: Search, node: string, parent: string | undefined): void {
   }
 }
 
+function step(search: Search, trail: Visit[], visit: Visit): void {
+  const next = visit.targets.next();
+  if (next.done === true) {
+    trail.pop();
+    leave(search, visit.node, trail.at(-1)?.node);
+  } else if (!search.order.has(next.value)) {
+    trail.push(enter(search, next.value));
+  } else if (search.open.has(next.value)) {
+    lower(search, visit.node, search.order.get(next.value));
+  }
+}
+
 function walk(search: Search, start: string): void {
-  const visits = [enter(search, start)];
-  for (let visit = visits.at(-1); visit !== undefined; visit = visits.at(-1)) {
-    const step = visit.targets.next();
-    if (step.done === true) {
-      visits.pop();
-      leave(search, visit.node, visits.at(-1)?.node);
-    } else if (!search.order.has(step.value)) {
-      visits.push(enter(search, step.value));
-    } else if (search.open.has(step.value)) {
-      lower(search, visit.node, search.order.get(step.value));
-    }
+  const trail = [enter(search, start)];
+  const agenda = [...trail];
+  for (const visit of agenda) {
+    step(search, trail, visit);
+    agenda.push(...trail.slice(-1));
   }
 }
 
