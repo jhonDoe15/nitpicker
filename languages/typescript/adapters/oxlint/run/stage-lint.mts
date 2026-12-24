@@ -1,4 +1,5 @@
-import { availableParallelism, totalmem } from 'node:os';
+import { availableParallelism } from 'node:os';
+import { machineMemory } from '../../../../../shared/processes/machine-capacity.mts';
 import { type LintResult, type Naming, diagnosticsOf } from '../plan/oxlint-shapes.mts';
 import { eslintShapedResults } from '../oxlint-diagnostics.mts';
 import { oxlintBinary, spawnJsonAsync, tsgolintBinary } from '../oxlint-process.mts';
@@ -32,12 +33,6 @@ const MEMORY_PER_SLICE = 1.5 * GIB;
 const LINT_MEMORY_PERCENT = 75;
 const PROGRAM_BYTES_PER_FILE = 0.75 * 1024 ** 2;
 const MEGABYTES_PER_SLICE = MEMORY_PER_SLICE / 1024 ** 2;
-
-function machineMemory(): number {
-  const constrained = process.constrainedMemory();
-  const total = totalmem();
-  return constrained > 0 && constrained < total ? constrained : total;
-}
 
 function runsBesideTypeChecks(fileCount: number, memory = machineMemory()): boolean {
   return 2 * fileCount * PROGRAM_BYTES_PER_FILE <= (memory * LINT_MEMORY_PERCENT) / 100;

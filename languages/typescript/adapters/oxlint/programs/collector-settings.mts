@@ -6,16 +6,15 @@ const MEMORY_LIMIT = 'GOMEMLIMIT';
 const LIMIT_SHARE = 0.75;
 const MIB = 1024 ** 2;
 
-/**
- * Turns Go's garbage collector off for one tsgolint process. It builds one program, checks it and exits, and nearly
- * all it allocates stays in use until then, so collecting costs CPU time and frees little. The collector only
- * starts again when the process nears most of the machine's memory. A setting of the user's own stays as it is.
- */
+function isSet(value: string | undefined): boolean {
+  return value !== undefined && value !== '';
+}
+
 export function collectorSettings(
   environment: Environment,
   memory = machineMemory(),
 ): Readonly<Record<string, string>> {
-  if (environment[COLLECTOR] !== undefined || environment[MEMORY_LIMIT] !== undefined) {
+  if (isSet(environment[COLLECTOR]) || isSet(environment[MEMORY_LIMIT])) {
     return {};
   }
   const megabytes = Math.floor((memory * LIMIT_SHARE) / MIB);

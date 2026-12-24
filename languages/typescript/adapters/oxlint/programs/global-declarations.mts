@@ -7,6 +7,7 @@ import { fieldsOf } from '../../../../../shared/values/readers.mts';
 import { isAmbientStatement } from '../../../typescript-api/ambient-statement.mts';
 import { typescriptApi } from '../../typed/typescript-program.mts';
 import { spawnCollected } from '../oxlint-process.mts';
+import { collectorSettings } from './collector-settings.mts';
 import { CODE_FILE } from '../../../../../shared/patterns/file-patterns.mts';
 
 const MAX_LISTING_BYTES = 256 * 1024 * 1024;
@@ -32,7 +33,7 @@ export async function listProgramFiles({
   }
   const run = await spawnCollected(compiler, ['--project', 'tsconfig.json', '--listFilesOnly'], {
     cwd: stage,
-    env: environment,
+    env: { ...environment, ...collectorSettings(environment) },
     maxBuffer: MAX_LISTING_BYTES,
     timeoutMs,
   });
