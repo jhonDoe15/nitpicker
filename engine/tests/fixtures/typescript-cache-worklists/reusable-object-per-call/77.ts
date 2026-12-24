@@ -1,2 +1,3 @@
-import { z } from 'zod';
-export function orderSchema() { return z.object({ id: z.string() }); }
+export function all(rows: number[]) {
+  for (let i = 0; i < rows.length; i++) show(rows[i].toLocaleString('en', { style: 'percent' }));
+}

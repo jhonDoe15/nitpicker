@@ -1,4 +1,1 @@
-import { z } from 'zod';
-export async function create(request: Request) {
-  return z.object({ id: z.string(), count: z.number().int() }).parse(await request.json());
-}
+export const sort = (names: string[]) => names.toSorted((a, b) => a.localeCompare(b, 'de'));

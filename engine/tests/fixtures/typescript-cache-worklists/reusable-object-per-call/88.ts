@@ -1,6 +1,6 @@
-import Handlebars from 'handlebars';
-let page: HandlebarsTemplateDelegate | undefined;
-export function render(data: object) {
-  page ??= Handlebars.compile('<p>{{name}}</p>');
-  return page(data);
+const SHORT = { dateStyle: 'short' } as const;
+export function show(orders: Order[]) {
+  const lines: string[] = [];
+  for (const order of orders) lines.push(order.paidAt.toLocaleDateString('en-GB', SHORT));
+  return lines;
 }

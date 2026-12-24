@@ -1,2 +1,2 @@
-import { z } from 'zod';
-export const email = (value: unknown) => z.string().email().safeParse(value).success;
+import MarkdownIt from 'markdown-it';
+export const show = (text: string) => MarkdownIt({ html: true }).render(text);

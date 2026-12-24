@@ -1,2 +1,2 @@
-import MarkdownIt from 'markdown-it';
-export const html = (text: string) => new MarkdownIt({ linkify: true }).render(text);
+export const rows = (orders: Order[]) =>
+  orders.flatMap((order) => [order.id, order.total.toLocaleString('de', { style: 'percent' })]);

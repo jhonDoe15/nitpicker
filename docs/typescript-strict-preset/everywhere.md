@@ -2025,7 +2025,8 @@ express()`, `express.Router()`, `new Router()`, also through a chain such as
   return, `RequestHandler`, `ErrorRequestHandler` or `NextApiHandler`. A function of the same file
   that makes the call is reported when a request handler reaches it, directly or through other
   functions of the file, async or not, unless a call on the way is the right side of `??=` or `||=`
-  or a function on the way writes state outside itself (it keeps what it read). A function that only
+  or a function on the way writes state outside itself (it keeps what it read). A call that a handler
+  itself makes on the right side of `??=` or `||=` is not reported either. A function that only
   an `async` function other than a handler calls is not reported. Not reported: module top level, an `async`
   function invoked in place at module top level (`(async () => { ... })()`), a file that has a
   shebang, a worker script (a file that reads `parentPort` or `workerData` from
@@ -3039,17 +3040,23 @@ WeakMap()`, `key` reads the loop variable, a `cache.get(...)` with the same key 
   `nitpicker/no-shared-stateful-regex` wants a `g` or `y` regex created where it is used. The Java,
   Kotlin and Python presets report the same mistake as `pmd/ReusableObjectPerCall` and
   `reusable-object-per-call`.
-  The same rule reports two more forms. A schema or template that is built from fixed parts and used
-  at once: `z.object`, `strictObject` and `looseObject` of `zod` that are only parsed with,
-  `Handlebars.compile`, `ejs.compile`, lodash `_.template` and `new MarkdownIt` with constant
-  arguments, inside a function that runs on every call. A schema is silent when it reads a parameter,
-  a local, a `let` of the file or a global that changes, or calls anything outside `zod` while it is
-  built (a translated message, `new Date()`); so is one that is returned, stored, or handed to
-  another function, and a parser that gets a plugin. And `toLocaleString`, `toLocaleDateString`,
-  `toLocaleTimeString` or `localeCompare` with constant options in a loop, an iteration callback or a
-  comparator, when the locale is the same for every element: build one `Intl` formatter or collator
-  and use it for every element. A list of up to 20 values written in the file, a call without
-  options and code that runs once when the file loads are not reported.
+  The same rule reports two more kinds of work. First, a schema or template built from fixed parts
+  and used at once. `z.object`, `strictObject` and `looseObject` of `zod` that are only parsed with
+  are reported where the file shows that they are built again: in a request handler or a function of
+  the file that one reaches, in a loop or list callback, or in a component or hook. In any other
+  function they are not reported, and neither is a schema that reads a parameter, a local, a `let`
+  of the file or a global that changes, that calls anything outside `zod` while it is built (a
+  translated message, `new Date()`), that is returned, stored or handed to another function, that
+  sits below `useMemo` or another once-only callback, or that is in a function that reads
+  `process.env`, `process.argv` or a file. `Handlebars.compile`, `ejs.compile`, lodash `_.template`
+  (also imported by name or from `lodash/template`) and `MarkdownIt`, with or without `new`, are
+  reported with constant arguments in any function that runs on every call; a parser that gets a
+  plugin is not. Second, `toLocaleString`, `toLocaleDateString`, `toLocaleTimeString` or
+  `localeCompare` with constant `Intl` options in a loop, a list callback or a comparator, when the
+  locale is the same for every element: build one `Intl` formatter or collator and use it for every
+  element. A list or counted loop of up to 20 elements written in the file, a call in a `return` or
+  `throw` that ends the loop, a call without options and code that runs once when the file loads are
+  not reported.
 - `nitpicker/no-undefined-only-env-check` (production code): an environment variable tested only
   for being missing counts an empty value as set. `API_URL=` gives `''`, which passes
   `process.env.API_URL !== undefined`, so the feature turns on with nothing to use. Reported: an

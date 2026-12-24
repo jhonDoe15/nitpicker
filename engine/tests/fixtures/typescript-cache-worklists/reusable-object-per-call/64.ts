@@ -1,2 +1,3 @@
-export const days = () =>
-  [1, 2, 3].map((day) => new Date(2024, 0, day).toLocaleDateString('en-US', { weekday: 'short' }));
+import { z } from 'zod';
+import type { Request, Response } from 'express';
+export function page(request: Request, response: Response) { response.send(z.object({ id: z.string() }).parse(process.env)); }

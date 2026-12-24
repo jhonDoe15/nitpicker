@@ -4,6 +4,7 @@ mod constants;
 mod fixed_values;
 mod kinds;
 mod per_call;
+mod repeats;
 
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::scope::Scopes;
@@ -12,6 +13,7 @@ use crate::typescript::rules::fan_out::resolve::Env;
 use constants::{constant_arguments, constant_list, uses_default_locale};
 use fixed_values::built_per_call::{built_per_call, libraries_of};
 use fixed_values::locale_per_item::locale_per_item;
+use repeats::schema_places::{built_repeatedly, handler_facts};
 use kinds::{INTL_PREFIX, shared_type};
 use per_call::{member_of, per_call, variable_of};
 
@@ -58,11 +60,16 @@ pub fn reusable_object_per_call(context: &mut Context) {
     let mut found = Vec::new();
     let env = Env { scopes, source: context.file.text };
     let libraries = libraries_of(view.program());
+    let mut calls = Vec::new();
+    let mut schemas = Vec::new();
     for node in view.nodes().filter(|node| node.is("NewExpression") || node.is("CallExpression")) {
-        if let Some(built) = built_per_call(env, &libraries, node) {
-            found.push((node, BUILT_PER_CALL.replace("{type}", built)));
+        match built_per_call(env, &libraries, node) {
+            Some("z.object") => schemas.push(node),
+            Some(built) => found.push((node, BUILT_PER_CALL.replace("{type}", built))),
+            None => {}
         }
         let call = Some(node).filter(|node| node.is("CallExpression"));
+        calls.extend(call);
         if let Some((method, formatter)) = call.and_then(|call| locale_per_item(env, call)) {
             found.push((node, LOCALE_PER_ITEM.replace("{method}", &method).replace("{formatter}", formatter)));
         }
@@ -73,6 +80,12 @@ pub fn reusable_object_per_call(context: &mut Context) {
         }
         let template = if intl || !varying_schema(scopes, node) { PER_CALL } else { CACHE_VALIDATOR };
         found.push((node, template.replace("{type}", &shared)));
+    }
+    if !schemas.is_empty() {
+        let facts = handler_facts(env, view.program(), &calls);
+        for node in schemas.into_iter().filter(|node| built_repeatedly(env, view.program(), *node, &facts)) {
+            found.push((node, BUILT_PER_CALL.replace("{type}", "z.object")));
+        }
     }
     for (node, message) in found {
         context.report_range(RULE, node.start(), Some(node.end()), message);

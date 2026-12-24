@@ -4,23 +4,43 @@ use super::super::constants::constant_arguments;
 use super::super::per_call::{enclosing_function, in_catch, runs_once};
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::module_values::{Bindings, bindings_of};
+use crate::typescript::rules::react::is_function;
 use crate::typescript::rules::runtime::sync_apis::contexts::is_startup_function;
 use crate::typescript::rules::security_values::member_name;
 use crate::typescript::rules::support::scope::{ScopeKind, Scopes};
 use crate::typescript::rules::support::view::Node;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 const SCHEMAS: [&str; 3] = ["object", "strictObject", "looseObject"];
 const PARSES: [&str; 5] = ["parse", "safeParse", "parseAsync", "safeParseAsync", "spa"];
 const RENDERS: [&str; 4] = ["render", "renderInline", "parse", "parseInline"];
 const SETUPS: [&str; 4] = ["use", "enable", "disable", "set"];
+const LIBRARY_FUNCTIONS: [(&str, &str, &str); 4] = [("handlebars", "compile", "Handlebars.compile"), ("ejs", "compile", "ejs.compile"), ("lodash", "template", "_.template"), ("lodash-es", "template", "_.template")];
+const DEFAULT_TEMPLATES: [&str; 3] = ["lodash/template", "lodash.template", "lodash-es/template"];
 
 pub struct Libraries {
     zod: HashSet<String>,
+    templates: HashMap<String, &'static str>,
     handlebars: Bindings,
     ejs: Bindings,
     lodash: Bindings,
     markdown: Bindings,
+}
+
+fn templates_of(program: Node) -> HashMap<String, &'static str> {
+    let mut found = HashMap::new();
+    for statement in program.nodes("body") {
+        let Some(module) = statement.node("source").filter(|_| statement.is("ImportDeclaration")).and_then(|source| source.text("value")) else { continue };
+        for specifier in statement.nodes("specifiers") {
+            let imported = specifier.node("imported").filter(|_| specifier.is("ImportSpecifier")).and_then(|imported| imported.name());
+            let named = imported.and_then(|imported| LIBRARY_FUNCTIONS.iter().find(|(from, name, _)| *from == module.as_ref() && *name == imported.as_ref()).map(|(_, _, kind)| *kind));
+            let whole = (specifier.is("ImportDefaultSpecifier") && DEFAULT_TEMPLATES.contains(&module.as_ref())).then_some("_.template");
+            if let (Some(kind), Some(local)) = (named.or(whole), specifier.node("local").and_then(|local| local.name())) {
+                found.insert(local.into_owned(), kind);
+            }
+        }
+    }
+    found
 }
 
 pub fn libraries_of(program: Node) -> Libraries {
@@ -29,6 +49,7 @@ pub fn libraries_of(program: Node) -> Libraries {
     names.extend(zod.named.iter().filter(|(_, imported)| *imported == "z").map(|(local, _)| local.clone()));
     Libraries {
         zod: names,
+        templates: templates_of(program),
         handlebars: bindings_of(program, &["handlebars"]),
         ejs: bindings_of(program, &["ejs"]),
         lodash: bindings_of(program, &["lodash", "lodash-es"]),
@@ -52,6 +73,13 @@ fn template_type(scopes: &Scopes, libraries: &Libraries, node: Node) -> Option<&
     let callee = node.node("callee")?;
     if node.is("NewExpression") {
         return namespaced(scopes, Some(callee), &libraries.markdown).then_some("MarkdownIt");
+    }
+    if callee.is("Identifier") {
+        if namespaced(scopes, Some(callee), &libraries.markdown) {
+            return Some("MarkdownIt");
+        }
+        let kind = libraries.templates.get(callee.name()?.as_ref()).copied();
+        return kind.filter(|_| owned_by(scopes, Some(callee), &libraries.templates.keys().cloned().collect()));
     }
     if !callee.is("MemberExpression") {
         return None;
@@ -96,7 +124,7 @@ fn every_use<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>, allowed: impl Fn(Node<
     let is_const = parent.parent().and_then(|declaration| declaration.text("kind")).as_deref() == Some("const");
     let Some(id) = parent.node("id").filter(|id| is_const && id.is("Identifier")) else { return false };
     let Some(symbol) = scopes.declared_named(id) else { return false };
-    let uses: Vec<Node> = scopes.references(symbol).into_iter().map(|reference| reference.identifier).filter(|identifier| *identifier != id).collect();
+    let uses: Vec<Node> = scopes.references(symbol).into_iter().map(|reference| reference.identifier).filter(|identifier| *identifier != id && !identifier.parent().is_some_and(|parent| parent.is("TSTypeQuery"))).collect();
     !uses.is_empty() && uses.into_iter().all(allowed)
 }
 
@@ -119,14 +147,36 @@ fn rendered_at_once(scopes: &Scopes, node: Node) -> bool {
 }
 
 fn per_call<'v>(env: Env<'_, '_, 'v>, node: Node<'v>) -> bool {
-    enclosing_function(node).is_some_and(|function| !runs_once(function) && !in_catch(node, function) && !is_startup_function(env, function))
+    let hosted = node.ancestors().filter(|ancestor| is_function(*ancestor)).any(|function| function.parent().is_some_and(|parent| parent.is("CallExpression")) && runs_once(function));
+    enclosing_function(node).is_some_and(|function| !hosted && !runs_once(function) && !in_catch(node, function) && !is_startup_function(env, function))
+}
+
+fn reads_process_input(node: Node) -> bool {
+    if node.is("MemberExpression") && node.node("object").is_some_and(|object| object.is("Identifier") && object.name().as_deref() == Some("process")) {
+        return member_name(node).is_some_and(|name| name == "env" || name == "argv");
+    }
+    if node.is("CallExpression") {
+        let name = node.node("callee").and_then(|callee| match callee.kind() {
+            "MemberExpression" => member_name(callee),
+            "Identifier" => callee.name().map(|name| name.into_owned()),
+            _ => None,
+        });
+        if name.is_some_and(|name| name == "readFile" || name == "readFileSync") {
+            return true;
+        }
+    }
+    node.children().into_iter().any(reads_process_input)
+}
+
+fn checks_process_input(node: Node) -> bool {
+    enclosing_function(node).and_then(|function| function.node("body")).is_some_and(reads_process_input)
 }
 
 pub fn built_per_call<'v>(env: Env<'_, '_, 'v>, libraries: &Libraries, node: Node<'v>) -> Option<&'static str> {
     let scopes = env.scopes;
     if node.is("CallExpression") && is_schema(scopes, &libraries.zod, node) {
         let top = chain_top(node);
-        let fixed = parsed_at_once(scopes, top) && per_call(env, node) && is_fixed_schema(scopes, top, &libraries.zod);
+        let fixed = parsed_at_once(scopes, top) && per_call(env, node) && !checks_process_input(node) && is_fixed_schema(scopes, top, &libraries.zod);
         return fixed.then_some("z.object");
     }
     let kind = template_type(scopes, libraries, node)?;

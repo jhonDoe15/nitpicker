@@ -1,4 +1,2 @@
-import { z } from 'zod';
-export function register(server: Server) {
-  server.registerTool('add', { inputSchema: z.object({ a: z.number() }) }, add);
-}
+import template from 'lodash/template';
+export const show = (data: object) => template('a')(data);

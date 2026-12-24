@@ -1,6 +1,1 @@
-import { useMemo } from 'react';
-import { z } from 'zod';
-export function useOrder(body: unknown) {
-  const order = useMemo(() => z.object({ id: z.string() }), []);
-  return order.parse(body);
-}
+export const show = (total: number) => total.toLocaleString('en-US', { style: 'percent' });

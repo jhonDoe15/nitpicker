@@ -13,6 +13,7 @@ import { builtPerCall, librariesOf } from './fixed-values/built-per-call.mts';
 import { localePerItem } from './fixed-values/locale-per-item.mts';
 import { INTL_PREFIX, sharedType, type Call } from './kinds/construction-kinds.mts';
 import { enclosingFunction, inCatch, runsOnce, type FunctionNode } from './kinds/per-call.mts';
+import { builtRepeatedly, handlerFacts } from './repeats/schema-places.mts';
 
 const KEEPING_OPERATORS = new Set(['??=', '||=']);
 const SCHEMA_USES = new Set(['compile', 'validate', 'compileAsync', 'validateSchema']);
@@ -189,9 +190,25 @@ export const rule: TSESLint.RuleModule<
   },
   create(context) {
     const libraries = librariesOf(context.sourceCode.ast);
+    const calls: TSESTree.CallExpression[] = [];
+    const schemas: Call[] = [];
+    function checkSchemas(): void {
+      if (schemas.length === 0) {
+        return;
+      }
+      const facts = handlerFacts(context, calls);
+      for (const node of schemas.filter((schema) => builtRepeatedly(context, schema, facts))) {
+        context.report({ node, messageId: 'builtPerCall', data: { type: 'z.object' } });
+      }
+    }
     function checkFixed(node: Call): void {
       const type = builtPerCall(context, libraries, node);
-      if (type !== undefined) {
+      if (node.type === AST_NODE_TYPES.CallExpression) {
+        calls.push(node);
+      }
+      if (type === 'z.object') {
+        schemas.push(node);
+      } else if (type !== undefined) {
         context.report({ node, messageId: 'builtPerCall', data: { type } });
       }
       const item =
@@ -225,6 +242,6 @@ export const rule: TSESLint.RuleModule<
         }),
       );
     }
-    return { NewExpression: check, CallExpression: check };
+    return { NewExpression: check, CallExpression: check, 'Program:exit': checkSchemas };
   },
 };

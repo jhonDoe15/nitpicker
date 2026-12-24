@@ -1,2 +1,2 @@
-import Handlebars from 'handlebars';
-export const render = (text: string, data: object) => Handlebars.compile(text)(data);
+export const show = (totals: number[]) =>
+  totals.map((total) => total.toLocaleString('en-US', { style: 'currency', currency: 'USD' }));

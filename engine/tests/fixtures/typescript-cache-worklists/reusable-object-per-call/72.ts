@@ -1,2 +1,3 @@
-export const rows = (orders: Order[]) =>
-  orders.flatMap((order) => [order.id, order.total.toLocaleString('de', { style: 'percent' })]);
+export function months(at: Date[]) {
+  for (let i = 11; i >= 0; i--) show(at[i].toLocaleString('en', { style: 'percent' }));
+}

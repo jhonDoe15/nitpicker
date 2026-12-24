@@ -1,4 +1,3 @@
-import { z } from 'zod';
-export function read(body: unknown, t: Translate) {
-  return z.object({ name: z.string().min(1, t('name.missing')) }).parse(body);
-}
+import { DateTime } from 'luxon';
+export const show = (all: DateTime[]) =>
+  all.map((at) => at.toLocaleString(DateTime.DATETIME_MED, { locale: 'en' }));

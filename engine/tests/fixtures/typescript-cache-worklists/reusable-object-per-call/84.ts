@@ -1,6 +1,2 @@
-import { z } from 'zod';
-export function read(body: unknown) {
-  const order = z.object({ id: z.string() }).strict();
-  const result = order.safeParse(body);
-  return result.success ? result.data : undefined;
-}
+export const show = (prices: Price[]) =>
+  prices.map((p) => p.amount.toLocaleString('en-US', { style: 'currency', currency: p.currency }));

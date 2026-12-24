@@ -1,3 +1,3 @@
-const byName = (a: User, b: User) =>
-  a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
-export const sort = (users: User[]) => [...users].sort(byName);
+export function days(at: Date[]) {
+  for (let i = 0; i < 7; i++) show(at[i].toLocaleString('en', { style: 'percent' }));
+}

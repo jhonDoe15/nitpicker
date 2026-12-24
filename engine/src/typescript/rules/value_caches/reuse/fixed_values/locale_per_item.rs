@@ -1,36 +1,31 @@
 //! `fixed-values/locale-per-item.mts`: a locale method with options, which builds a formatter for every element.
 use super::super::constants::constant_list;
 use super::super::per_call::enclosing_function;
+use super::super::repeats::loops::repeater_of;
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::patterns::syntax::resolve_constant;
-use crate::typescript::rules::react::is_function;
-use crate::typescript::rules::runtime::processes::resolve::symbol_references;
-use crate::typescript::rules::runtime::sync_apis::contexts::{bound_variable, is_startup_function};
+use crate::typescript::rules::runtime::sync_apis::contexts::is_startup_function;
 use crate::typescript::rules::security_values::member_name;
-use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::support::view::Node;
 
 const DATE_METHODS: [&str; 2] = ["toLocaleDateString", "toLocaleTimeString"];
 const DATE_OPTIONS: [&str; 16] = ["dateStyle", "timeStyle", "weekday", "era", "year", "month", "day", "dayPeriod", "hour", "minute", "second", "fractionalSecondDigits", "timeZone", "timeZoneName", "hour12", "hourCycle"];
-const ITERATIONS: [&str; 12] = ["map", "flatMap", "forEach", "filter", "reduce", "reduceRight", "some", "every", "find", "findIndex", "findLast", "findLastIndex"];
-const SORTS: [&str; 2] = ["sort", "toSorted"];
-const LOOPS: [&str; 5] = ["ForStatement", "ForOfStatement", "ForInStatement", "WhileStatement", "DoWhileStatement"];
-const SHORT_LIST: usize = 20;
-
-struct Repeater<'v> {
-    scope: Node<'v>,
-    entry: Node<'v>,
-}
+const NUMBER_OPTIONS: [&str; 29] = ["style", "currency", "currencyDisplay", "currencySign", "unit", "unitDisplay", "notation", "compactDisplay", "signDisplay", "useGrouping", "minimumIntegerDigits", "minimumFractionDigits", "maximumFractionDigits", "minimumSignificantDigits", "maximumSignificantDigits", "roundingMode", "roundingPriority", "roundingIncrement", "trailingZeroDisplay", "numberingSystem", "calendar", "localeMatcher", "formatMatcher", "sensitivity", "numeric", "ignorePunctuation", "usage", "caseFirst", "collation"];
 
 fn key_name(entry: Node) -> Option<String> {
     let key = entry.node("key").filter(|key| entry.is("Property") && key.is("Identifier"))?;
     key.name().map(|name| name.into_owned())
 }
 
+fn has_known_key(options: Node) -> bool {
+    options.nodes("properties").into_iter().any(|entry| key_name(entry).is_some_and(|name| DATE_OPTIONS.contains(&name.as_str()) || NUMBER_OPTIONS.contains(&name.as_str())))
+}
+
 fn options_of<'v>(env: Env<'_, '_, 'v>, call: Node<'v>, method: &str) -> Option<Node<'v>> {
     let at = if method == "localeCompare" { 2 } else { 1 };
     let options = call.list("arguments").into_iter().nth(at).flatten().filter(|options| !options.is("SpreadElement"))?;
     let value = resolve_constant(env.scopes, options);
-    (value.is("ObjectExpression") && !value.list("properties").is_empty() && constant_list(env.scopes, &[Some(value)])).then_some(value)
+    (value.is("ObjectExpression") && has_known_key(value) && constant_list(env.scopes, &[Some(value)])).then_some(value)
 }
 
 fn formatter_of(method: &str, options: Node) -> &'static str {
@@ -39,71 +34,6 @@ fn formatter_of(method: &str, options: Node) -> &'static str {
     }
     let date = options.nodes("properties").into_iter().any(|entry| key_name(entry).is_some_and(|name| DATE_OPTIONS.contains(&name.as_str())));
     if date || DATE_METHODS.contains(&method) { "Intl.DateTimeFormat" } else { "Intl.NumberFormat" }
-}
-
-fn is_short_list<'v>(env: Env<'_, '_, 'v>, list: Node<'v>) -> bool {
-    let value = resolve_constant(env.scopes, list);
-    let elements = value.list("elements");
-    value.is("ArrayExpression") && elements.len() <= SHORT_LIST && elements.iter().all(|element| element.is_none_or(|element| !element.is("SpreadElement")))
-}
-
-fn is_short_length(node: Option<Node>) -> bool {
-    node.filter(|node| node.is("ObjectExpression")).is_some_and(|node| {
-        node.nodes("properties").into_iter().any(|entry| {
-            key_name(entry).as_deref() == Some("length")
-                && entry.node("value").is_some_and(|value| value.is("Literal") && matches!(value.get("value"), Value::Number(length) if length <= SHORT_LIST as f64))
-        })
-    })
-}
-
-fn iterated_by<'v>(env: Env<'_, '_, 'v>, function: Node<'v>) -> bool {
-    let Some(call) = function.parent().filter(|call| call.is("CallExpression")) else { return false };
-    let Some(callee) = call.node("callee").filter(|callee| callee.is("MemberExpression")) else { return false };
-    let (Some(method), Some(object)) = (member_name(callee), callee.node("object")) else { return false };
-    let arguments = call.list("arguments");
-    let first = arguments.first().copied().flatten();
-    if method == "from" && object.is("Identifier") && object.name().as_deref() == Some("Array") {
-        return arguments.get(1).copied().flatten() == Some(function) && !is_short_length(first) && !first.is_some_and(|list| is_short_list(env, list));
-    }
-    first == Some(function) && (SORTS.contains(&method.as_str()) || ITERATIONS.contains(&method.as_str())) && !is_short_list(env, object)
-}
-
-fn sort_of<'v>(env: Env<'_, '_, 'v>, function: Node<'v>) -> Option<Node<'v>> {
-    let variable = bound_variable(env, function)?;
-    symbol_references(env, function, variable).into_iter().find_map(|reference| {
-        let identifier = reference.identifier;
-        identifier.parent().filter(|call| {
-            call.is("CallExpression")
-                && call.node("callee").is_some_and(|callee| callee.is("MemberExpression") && member_name(callee).is_some_and(|name| SORTS.contains(&name.as_str())))
-                && call.list("arguments").first().copied().flatten() == Some(identifier)
-        })
-    })
-}
-
-fn loops_over<'v>(env: Env<'_, '_, 'v>, looped: Node<'v>, child: Node<'v>) -> bool {
-    match looped.kind() {
-        "ForOfStatement" => looped.node("body") == Some(child) && !looped.node("right").is_some_and(|list| is_short_list(env, list)),
-        "ForInStatement" => looped.node("body") == Some(child),
-        "ForStatement" => looped.node("init") != Some(child),
-        _ => true,
-    }
-}
-
-fn repeater_of<'v>(env: Env<'_, '_, 'v>, node: Node<'v>) -> Option<Repeater<'v>> {
-    let mut child = node;
-    let mut repeater = None;
-    for current in node.ancestors() {
-        if LOOPS.contains(&current.kind()) && loops_over(env, current, child) {
-            repeater = Some(Repeater { scope: current, entry: current });
-        }
-        if is_function(current) {
-            let entry = if iterated_by(env, current) { current.parent() } else { sort_of(env, current) };
-            let Some(entry) = entry else { return repeater };
-            repeater = Some(Repeater { scope: current, entry });
-        }
-        child = current;
-    }
-    repeater
 }
 
 fn depends_on_item<'v>(env: Env<'_, '_, 'v>, locale: Node<'v>, repeater: Node<'v>) -> bool {

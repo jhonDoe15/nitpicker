@@ -1,1 +1,2 @@
-export const show = (total: number) => total.toLocaleString('en-US', { style: 'percent' });
+import { z } from 'zod';
+export function read(body: unknown) { return z.object({ id: z.string() }).parse(body); }

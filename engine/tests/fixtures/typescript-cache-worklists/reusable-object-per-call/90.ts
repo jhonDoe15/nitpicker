@@ -1,3 +1,2 @@
-import Handlebars from 'handlebars';
-const PAGE = '<p>{{name}}</p>';
-export const render = (data: object) => Handlebars.compile(PAGE)(data);
+export const show = (totals: number[], locale: string) =>
+  totals.map((total) => total.toLocaleString(locale, { maximumFractionDigits: 2 }));

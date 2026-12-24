@@ -1,5 +1,3 @@
-import ejs from 'ejs';
-export function greet(name: string) {
-  const render = ejs.compile('Hello <%= name %>');
-  return render({ name });
-}
+const byName = (a: User, b: User) =>
+  a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+export const sort = (users: User[]) => [...users].sort(byName);

@@ -1,6 +1,2 @@
-import MarkdownIt from 'markdown-it';
-export function parser(plugin: Plugin) {
-  const markdown = new MarkdownIt({ html: true });
-  markdown.use(plugin);
-  return markdown;
-}
+export const show = (orders: Order[]) =>
+  orders.map((order) => order.paidAt.toLocaleTimeString(undefined, { timeStyle: 'short' }));

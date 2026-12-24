@@ -1,4 +1,1 @@
-import { z } from 'zod';
-export function read(body: unknown, limit: number) {
-  return z.object({ count: z.number().max(limit) }).parse(body);
-}
+export const top = (all: number[]) => all.slice(0, 5).map((x) => x.toLocaleString('en', { style: 'percent' }));

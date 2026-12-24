@@ -1,2 +1,2 @@
-import { z } from 'zod';
-export const node = z.object({ children: z.lazy(() => z.array(z.object({ id: z.string() }))) });
+import { compile } from 'handlebars';
+export const show = (data: object) => compile('<p>{{a}}</p>')(data);

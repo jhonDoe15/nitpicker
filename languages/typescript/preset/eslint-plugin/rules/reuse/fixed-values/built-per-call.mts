@@ -1,15 +1,17 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { findVariable, referencesOf } from '../../analysis/constant-resolution.mts';
+import { findVariable, isFunctionNode, referencesOf } from '../../analysis/constant-resolution.mts';
 import { isStartupFunction } from '../../async/async-contexts.mts';
 import { bindingsOf, type ModuleBindings } from '../../security/imported-names.mts';
 import { memberName, type Context } from '../../security/security-values.mts';
+import { ancestorsOf, nodeChildren } from '../../typed/node-views.mts';
 import { constantArguments } from '../constant-arguments.mts';
 import type { Call } from '../kinds/construction-kinds.mts';
-import { enclosingFunction, inCatch, runsOnce } from '../kinds/per-call.mts';
+import { enclosingFunction, inCatch, runsOnce, type FunctionNode } from '../kinds/per-call.mts';
 import { isFixedSchema } from './fixed-expression.mts';
 
 export type Libraries = {
   readonly zod: ModuleBindings;
+  readonly templates: ReadonlyMap<string, string>;
   readonly handlebars: ModuleBindings;
   readonly ejs: ModuleBindings;
   readonly lodash: ModuleBindings;
@@ -21,9 +23,45 @@ const PARSES = new Set(['parse', 'safeParse', 'parseAsync', 'safeParseAsync', 's
 const RENDERS = new Set(['render', 'renderInline', 'parse', 'parseInline']);
 const SETUPS = new Set(['use', 'enable', 'disable', 'set']);
 
+const LIBRARY_FUNCTIONS: ReadonlyMap<string, string> = new Map([
+  ['handlebars.compile', 'Handlebars.compile'],
+  ['ejs.compile', 'ejs.compile'],
+  ['lodash.template', '_.template'],
+  ['lodash-es.template', '_.template'],
+]);
+const DEFAULT_TEMPLATES = new Set(['lodash/template', 'lodash.template', 'lodash-es/template']);
+const FILE_READS = new Set(['readFile', 'readFileSync']);
+
+function templatesOf(program: TSESTree.Program): Map<string, string> {
+  const found = new Map<string, string>();
+  for (const statement of program.body) {
+    if (statement.type !== AST_NODE_TYPES.ImportDeclaration) {
+      continue;
+    }
+    const module = statement.source.value;
+    for (const specifier of statement.specifiers) {
+      const named =
+        specifier.type === AST_NODE_TYPES.ImportSpecifier &&
+        specifier.imported.type === AST_NODE_TYPES.Identifier
+          ? LIBRARY_FUNCTIONS.get(`${module}.${specifier.imported.name}`)
+          : undefined;
+      const whole =
+        specifier.type === AST_NODE_TYPES.ImportDefaultSpecifier && DEFAULT_TEMPLATES.has(module)
+          ? '_.template'
+          : undefined;
+      const type = named ?? whole;
+      if (type !== undefined) {
+        found.set(specifier.local.name, type);
+      }
+    }
+  }
+  return found;
+}
+
 export function librariesOf(program: TSESTree.Program): Libraries {
   return {
     zod: bindingsOf(program, new Set(['zod', 'zod/v3', 'zod/v4'])),
+    templates: templatesOf(program),
     handlebars: bindingsOf(program, new Set(['handlebars'])),
     ejs: bindingsOf(program, new Set(['ejs'])),
     lodash: bindingsOf(program, new Set(['lodash', 'lodash-es'])),
@@ -48,6 +86,14 @@ function templateType(context: Context, libraries: Libraries, node: Call): strin
   const { callee } = node;
   if (node.type === AST_NODE_TYPES.NewExpression) {
     return ownerOf(context, callee, libraries.markdown.namespaces) ? 'MarkdownIt' : undefined;
+  }
+  if (callee.type === AST_NODE_TYPES.Identifier) {
+    if (ownerOf(context, callee, libraries.markdown.namespaces)) {
+      return 'MarkdownIt';
+    }
+    return ownerOf(context, callee, new Set(libraries.templates.keys()))
+      ? libraries.templates.get(callee.name)
+      : undefined;
   }
   if (callee.type !== AST_NODE_TYPES.MemberExpression) {
     return undefined;
@@ -111,7 +157,11 @@ function everyUse(
   }
   const uses = referencesOf(context, parent.id, parent.id.name)
     .map(({ identifier }) => identifier)
-    .filter((identifier) => identifier !== parent.id);
+    .filter(
+      (identifier) =>
+        identifier !== parent.id &&
+        (identifier as TSESTree.Node).parent?.type !== AST_NODE_TYPES.TSTypeQuery,
+    );
   return uses.length > 0 && uses.every((use) => allowed(use as TSESTree.Node));
 }
 
@@ -143,7 +193,45 @@ function renderedAtOnce(context: Context, node: TSESTree.Node): boolean {
 
 function perCall(context: Context, node: TSESTree.Node): boolean {
   const fn = enclosingFunction(node);
-  return fn !== undefined && !runsOnce(fn) && !inCatch(node, fn) && !isStartupFunction(context, fn);
+  return (
+    fn !== undefined &&
+    !ancestorsOf(node).filter(isFunctionNode).some(runsOnHostOnly) &&
+    !runsOnce(fn) &&
+    !inCatch(node, fn) &&
+    !isStartupFunction(context, fn)
+  );
+}
+
+function runsOnHostOnly(fn: FunctionNode): boolean {
+  return fn.parent.type === AST_NODE_TYPES.CallExpression && runsOnce(fn);
+}
+
+function readsProcessInput(node: TSESTree.Node): boolean {
+  if (
+    node.type === AST_NODE_TYPES.MemberExpression &&
+    node.object.type === AST_NODE_TYPES.Identifier &&
+    node.object.name === 'process'
+  ) {
+    return ['env', 'argv'].includes(memberName(node) ?? '');
+  }
+  if (node.type === AST_NODE_TYPES.CallExpression) {
+    const { callee } = node;
+    const name =
+      callee.type === AST_NODE_TYPES.MemberExpression
+        ? memberName(callee)
+        : callee.type === AST_NODE_TYPES.Identifier
+          ? callee.name
+          : undefined;
+    if (FILE_READS.has(name ?? '')) {
+      return true;
+    }
+  }
+  return nodeChildren(node).some(readsProcessInput);
+}
+
+function checksProcessInput(node: TSESTree.Node): boolean {
+  const fn = enclosingFunction(node);
+  return fn !== undefined && readsProcessInput(fn.body);
 }
 
 export function builtPerCall(
@@ -155,7 +243,10 @@ export function builtPerCall(
   if (isSchema(context, zod, node)) {
     const top = chainTop(node, PARSES);
     const fixed =
-      parsedAtOnce(context, top) && perCall(context, node) && isFixedSchema(context, top, zod);
+      parsedAtOnce(context, top) &&
+      perCall(context, node) &&
+      !checksProcessInput(node) &&
+      isFixedSchema(context, top, zod);
     return fixed ? 'z.object' : undefined;
   }
   const type = templateType(context, libraries, node);
