@@ -179,7 +179,7 @@ nitpicker-engine stale-prop-copy --out <file> --project <folder> --files <list>"
     internal("lossy-json-type", "types with a Date, Map or Set on a value read from JSON", "\
 nitpicker-engine lossy-json-type --out <file> --project <folder> --files <list>"),
     internal("stated-values", "formats, value lists, second libraries and defaults across files", "\
-nitpicker-engine stated-values --out <file> --project <folder> --files <list> [--rules repeated-format,restated-list,second-library,restated-schema,repeated-hook-logic,conflicting-default,library-copy]"),
+nitpicker-engine stated-values --out <file> --project <folder> --files <list> [--rules repeated-format,restated-list,second-library,restated-schema,repeated-hook-logic,conflicting-default,unread-setting,library-copy]"),
     internal("java-jar-annotations", "the annotation facts of class path jars", "\
 nitpicker-engine java-jar-annotations --jars <list> --out <file>"),
     internal("java-repeats", "business conditions and type conversions written again", "\

@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { PACKAGE_ROOT } from '../../tooling/tool-resolution.mts';
 import { readJson } from '../git/test-support/fixture-files.mts';
-import { useGitFixtures } from '../git/test-support/git-repository.mts';
+import { fixtureGit, useGitFixtures } from '../git/test-support/git-repository.mts';
 import { exactText } from '../reporting/test-support/output-expectations.mts';
 import { docsUrl } from '../../../shared/messages/docs-url.mts';
 import { aggregateShardReports } from './aggregate-shards.mts';
@@ -83,6 +83,24 @@ describe('quality shard aggregation', () => {
         liveProjectRoot: path.join(fixture.inputRoot, 'missing'),
       }),
     ).toThrow('ENOENT');
+  });
+  it('reports a live project that git keeps in another folder', () => {
+    const fixture = createFixture();
+    const { root } = createGitRepository({ 'a.txt': 'a\n' });
+    fixtureGit(root, ['config', 'core.worktree', path.dirname(fixture.inputRoot)]);
+    writeShard(fixture.inputRoot, 0, { tools: ['first'] });
+    const resolving = { ...analyzer('first'), resolveConfigurationHash: () => 'hash-first' };
+
+    const report = aggregate({
+      ...fixture,
+      analyzers: [resolving],
+      shardCount: 1,
+      liveProjectRoot: root,
+    });
+
+    expect(report.toolErrors.map(({ message }) => message)).toEqual([
+      'Live project root is outside its Git repository',
+    ]);
   });
   it('merges complete shards into one ordered report and final gate', () => {
     const fixture = createFixture();

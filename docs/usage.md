@@ -2209,7 +2209,7 @@ remove it. The same rules run on every preset whose column in the
   of a package. Each copy can change on its own.
 - `restated-list` (TypeScript and Java): a union or list that writes out the same strings as a list
   or enum it could be derived from.
-- `repeated-condition` (Java): one condition on a type of the project written in several files.
+- `repeated-condition` (Java and Rust): one condition on a type of the project written in several files.
 - `repeated-conversion` (Java): a type built from another by hand where a converter already does it.
 - `repeated-hook-logic` (TypeScript and JavaScript): state, handlers and effects of a React
   component written again in another. One custom hook can hold them.
@@ -2221,6 +2221,11 @@ remove it. The same rules run on every preset whose column in the
   already imports provides, such as a loop that splits a list into chunks beside `chunk` of lodash.
 - `conflicting-default` (Java): one property or environment variable that one module reads with two
   different literal defaults, such as `@Value("${upload.limit:10}")` and `${upload.limit:100}`.
+- `unread-setting` (Java, TypeScript and JavaScript): a setting that is declared and bound, and that
+  nothing reads, so setting it does nothing. Java looks at the fields of `@ConfigurationProperties`
+  types over the [whole build](java-preset/spring-configuration-files.md); TypeScript and JavaScript
+  look at the environment variables that a `createEnv` call or a zod object parsed from
+  `process.env` lists, over the whole repository.
 - `second-library` (TypeScript, JavaScript, Java and Rust): a file that imports a second library for
   a job that most of the package does with another one, such as Day.js beside date-fns.
 - `list-item-fetch` (TypeScript and JavaScript): a list whose rows each ask TanStack Query or SWR for

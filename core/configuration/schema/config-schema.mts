@@ -35,6 +35,7 @@ const TYPESCRIPT = 'typescript';
 import { THRESHOLD_PRESETS, type SchemaTable } from '../views/schema-views.mts';
 import { keysByTool, tools, toolsByPreset } from './tools-schema.mts';
 import { toolSettingKeysOf } from '../tool-settings.mts';
+import { required } from '../../../shared/values/required.mts';
 import { MAX_TIMER_MS, MINUTE_MS } from '../../../shared/analyzer-timeouts/analyzer-timeouts.mts';
 import { DESCRIPTORS } from '../../languages/descriptors.mts';
 
@@ -225,45 +226,23 @@ function presetProperties(preset: string): JsonSchema {
 
 const CO_CHANGE_ON = { coChange: true };
 
-function coChangeOnlyLayout(preset: string): JsonSchema[] {
-  const keys = without(layoutKeysFor(preset), layoutKeysFor(preset, CO_CHANGE_ON));
-  return keys.length === 0
-    ? []
-    : [
-        {
-          if: {
-            not: {
-              required: ['history'],
-              properties: {
-                history: { required: ['coChange'], properties: { coChange: { const: true } } },
-              },
-            },
-          },
-          then: { properties: { layout: { properties: forbid(keys) } } },
-        },
-      ];
-}
-
 function presetBlock(preset: string): JsonSchema {
-  const layoutRules = coChangeOnlyLayout(preset);
   return {
     if:
       preset === TYPESCRIPT
         ? { properties: { preset: { const: preset } } }
         : { properties: { preset: { const: preset } }, required: ['preset'] },
-    then: {
-      properties: presetProperties(preset),
-      ...(layoutRules.length === 0 ? {} : { allOf: layoutRules }),
-    },
+    then: { properties: presetProperties(preset) },
   };
 }
 
 function topLevelProperties(): JsonSchema {
-  const missing = KEYS.filter((key) => TOP_LEVEL[key] === undefined);
-  if (missing.length > 0) {
-    throw new Error(`The config schema has no entry for ${missing.join(', ')}`);
-  }
-  return Object.fromEntries([SCHEMA_KEY, ...KEYS].map((key) => [key, TOP_LEVEL[key]]));
+  return Object.fromEntries(
+    [SCHEMA_KEY, ...KEYS].map((key) => [
+      key,
+      required(TOP_LEVEL[key], `config schema entry ${key}`),
+    ]),
+  );
 }
 
 export function buildConfigSchema(): JsonSchema {

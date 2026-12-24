@@ -1,0 +1,14 @@
+{
+  "984566f19cce": {
+    "verdict": "true",
+    "reason": "The class binds the property and no code in the module calls its getter; the maintainers later removed it as an unused property."
+  },
+  "4f0964fdbc19": {
+    "verdict": "unrelated",
+    "reason": "It asks for a null annotation on the field and says nothing about whether the setting is read."
+  },
+  "d6586f5f4c55": {
+    "verdict": "true",
+    "reason": "The configuration class passes host, port, cluster and pool settings to the Redis client and never the password, so a protected Redis cannot be used."
+  }
+}

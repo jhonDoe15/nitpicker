@@ -3,6 +3,7 @@ use super::summary::{Kind, Member, Role, Symbol, Type};
 use serde::Deserialize;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
+mod getters;
 mod graph;
 mod open;
 

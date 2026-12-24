@@ -7,11 +7,13 @@ import nitpicker.designfacts.syntax.Names;
 import nitpicker.designfacts.syntax.Nullable;
 
 public final class TypeInfo {
-  public record Name(String simple, String qualified, String fqn) {
-    private static Name of(String simple, Unit unit, @Nullable TypeInfo outer) {
-      return outer == null
-          ? new Name(simple, simple, Names.qualify(unit.pkg, simple))
-          : new Name(simple, outer.name.qualified + "." + simple, outer.name.fqn + "." + simple);
+  public record Name(String simple, String qualified, String fqn, Set<String> typeVars) {
+    private static Name of(ClassTree tree, Unit unit, @Nullable TypeInfo outer) {
+      String simple = tree.getSimpleName().toString();
+      String qualified = outer == null ? simple : outer.name.qualified + "." + simple;
+      String fqn =
+          outer == null ? Names.qualify(unit.pkg, simple) : outer.name.fqn + "." + simple;
+      return new Name(simple, qualified, fqn, Names.typeVars(tree.getTypeParameters()));
     }
   }
 
@@ -28,7 +30,6 @@ public final class TypeInfo {
   public final List<FieldInfo> fields = new ArrayList<>();
   public final List<String> cases = new ArrayList<>();
   public final List<MethodInfo> methods = new ArrayList<>();
-  private final Set<String> typeVars;
   private Lombok lombok = Lombok.NONE;
   private @Nullable String designKind;
 
@@ -36,8 +37,7 @@ public final class TypeInfo {
     this.unit = unit;
     this.tree = tree;
     this.outer = outer;
-    this.name = Name.of(tree.getSimpleName().toString(), unit, outer);
-    this.typeVars = Names.typeVars(tree.getTypeParameters());
+    this.name = Name.of(tree, unit, outer);
     readMembers();
   }
 
@@ -46,7 +46,7 @@ public final class TypeInfo {
   }
 
   public Set<String> typeVars() {
-    return typeVars;
+    return name.typeVars;
   }
 
   public Lombok lombok() {

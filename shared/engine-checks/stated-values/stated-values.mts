@@ -1,0 +1,80 @@
+import { STATED_RULE_IDS } from '../../project-rules/families/stated-rules.mts';
+import type { Finding } from '../../values/findings.mts';
+import { fieldOf, textOf } from '../../values/readers.mts';
+import type { EngineHooks } from '../../engine/engine-run.mts';
+import {
+  engineRuleFindings,
+  rowFindings,
+  type ProjectCheckRequest,
+  type ProjectCheckRun,
+} from '../project-checks/engine-rule-findings.mts';
+
+const TOOL = 'structure';
+
+const STEP = {
+  step: 'stated-values',
+  tool: TOOL,
+  label:
+    'the check for restated formats, lists and schemas, libraries, hook logic, defaults and unread settings',
+  unchecked:
+    'Regexes, lists and schema types written twice, second libraries, copies of library functions, repeated hook logic, conflicting defaults and unread settings',
+};
+
+const COPY_STEP = {
+  step: 'helper-copies',
+  tool: TOOL,
+  label: 'the check for helpers written again',
+  unchecked: 'Small functions written again under another name',
+};
+
+const HELPER_LANGUAGES = [['typescript', /\.[cm]?[jt]sx?$/u]] as const;
+
+const REPEAT_STEP = {
+  step: 'java-repeats',
+  tool: TOOL,
+  label: 'the check for conditions and conversions written again',
+  unchecked: 'One condition on a Java type, or one conversion between two types, written again',
+};
+
+export type StatedValuesRequest = ProjectCheckRequest;
+
+function copyRuns(files: readonly string[]): ProjectCheckRun[] {
+  return HELPER_LANGUAGES.flatMap(([language, pattern]) => {
+    const written = files.filter((file) => pattern.test(file));
+    if (written.length === 0) {
+      return [];
+    }
+    const rule = STATED_RULE_IDS.helperCopy;
+    const command = ['helpers', '--language', language, '--findings', '--rules', rule];
+    return [{ step: COPY_STEP, command, files: written }];
+  });
+}
+
+function repeatRuns(files: readonly string[]): ProjectCheckRun[] {
+  const written = files.filter((file) => file.endsWith('.java'));
+  if (written.length === 0) {
+    return [];
+  }
+  return [{ step: REPEAT_STEP, command: ['java-repeats', '--lombok'], files: written }];
+}
+
+function subjectOf(row: unknown): string {
+  return textOf(fieldOf(fieldOf(row, 'data'), 'subject'));
+}
+
+export function repeatFindings(
+  request: Pick<StatedValuesRequest, 'analyzerName' | 'exceptions'>,
+  rows: readonly unknown[],
+): Finding[] {
+  return rowFindings(request, { ids: [STATED_RULE_IDS.repeatedCondition], subjectOf }, rows);
+}
+
+export function statedValueFindings(
+  request: StatedValuesRequest,
+  hooks: EngineHooks = {},
+): Finding[] {
+  const stated = { step: STEP, command: ['stated-values'], files: request.files };
+  const runs = [stated, ...copyRuns(request.files), ...repeatRuns(request.files)];
+  const ids = Object.values(STATED_RULE_IDS);
+  return engineRuleFindings(request, { ids, subjectOf, runs }, hooks);
+}

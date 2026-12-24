@@ -103,6 +103,10 @@ To learn why a rule is on and what form it allows before you write or change cod
   arguments on to another layer. Do not add such a forwarding module.
 - `structure/repeated-policy-decision` (report-only) names variants of one enum that two files treat as one case.
   Give the enum one function that answers it.
+- `structure/repeated-condition` (report-only) names one `&&` or `||` condition on a type of the project that two
+  files write. Give the type one method that answers it, or call the method the message names.
+- `structure/caller-protocol` (report-only) names three or more changing or consuming calls in a row on one value that three
+  callers repeat. Give the type one method that runs them.
 - `structure/repeated-format` (report-only) names a regex written in two files. Define it once.
 - `structure/second-library` (report-only) names a second crate for one job, such as `ureq` beside
   `reqwest`. Use the one the crate already uses.
@@ -112,6 +116,9 @@ To learn why a rule is on and what form it allows before you write or change cod
   (`rust-rules/no-moving-image-in-tests`).
 - Check the status of a `reqwest` answer before you decode it: `.send().await?.error_for_status()?.json().await?`
   (`rust-rules/no-unchecked-response-json`).
+- A test that runs git in a temporary repository removes git's variables first: `env_remove("GIT_DIR")`,
+  `GIT_INDEX_FILE`, `GIT_WORK_TREE` and the others of `git rev-parse --local-env-vars`. Under a git
+  hook they point git at your own repository (`rust-rules/no-inherited-git-environment-in-tests`).
 - Test what you change: a function no test runs, or a line of it no test reaches, is a
   `coverage/changed-branch-coverage` finding, and a mutant of a changed line that no test catches
   (a body replaced by a default value, an operator swapped) is `mutation/mutant-survived`. Assert on

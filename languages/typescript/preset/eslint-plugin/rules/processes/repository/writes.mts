@@ -1,8 +1,13 @@
+const APPLY = 'apply';
+const PRUNE = 'prune';
+const DELETE = '--delete';
+const FORMAT = '--format';
 const ALWAYS = new Set([
   'add',
   'am',
-  'apply',
+  APPLY,
   'checkout',
+  'checkout-index',
   'cherry-pick',
   'clean',
   'commit',
@@ -24,6 +29,27 @@ const ALWAYS = new Set([
   'update-index',
   'update-ref',
 ]);
+const INDEX = new Set([
+  'add',
+  'am',
+  APPLY,
+  'checkout',
+  'checkout-index',
+  'cherry-pick',
+  'commit',
+  'merge',
+  'mv',
+  'pull',
+  'read-tree',
+  'rebase',
+  'reset',
+  'restore',
+  'revert',
+  'rm',
+  'switch',
+  'update-index',
+]);
+const SHORT_OPTIONS = /^-\p{L}+$/u;
 const LIST = '--list';
 const DRY_RUN_SHORT = new Set(['add', 'clean', 'mv', 'push', 'rm']);
 const APPLY_CHECKS = ['--check', '--numstat', '--stat', '--summary'];
@@ -51,11 +77,22 @@ const CONFIG_READS = [
 const CONFIG_ELSEWHERE = ['--file', '--global', '--system', '-f'];
 const CONFIG_VALUED = ['--blob', '--default', '--type'];
 
-const BRANCH_EDITS = ['--copy', '--delete', '--move', '-C', '-D', '-M', '-c', '-d', '-m'];
+const BRANCH_EDITS = [
+  '--copy',
+  DELETE,
+  '--move',
+  '--unset-upstream',
+  '-C',
+  '-D',
+  '-M',
+  '-c',
+  '-d',
+  '-m',
+];
 const BRANCH_LISTINGS = [
   '--all',
   '--contains',
-  '--format',
+  FORMAT,
   LIST,
   '--merged',
   '--no-contains',
@@ -70,10 +107,10 @@ const BRANCH_LISTINGS = [
   '-v',
   '-vv',
 ];
-const TAG_EDITS = ['--annotate', '--delete', '--force', '--sign', '-a', '-d', '-f', '-m', '-s'];
+const TAG_EDITS = ['--annotate', DELETE, '--force', '--sign', '-a', '-d', '-f', '-m', '-s'];
 const TAG_LISTINGS = [
   '--contains',
-  '--format',
+  FORMAT,
   LIST,
   '--merged',
   '--no-contains',
@@ -85,7 +122,18 @@ const TAG_LISTINGS = [
   '-n',
   '-v',
 ];
-const REMOTE_EDITS = new Set(['add', 'prune', 'remove', 'rename', 'rm', 'set-url']);
+const REMOTE_EDITS = [
+  'add',
+  PRUNE,
+  'remove',
+  'rename',
+  'rm',
+  'set-branches',
+  'set-head',
+  'set-url',
+  'update',
+];
+const PRUNING = new Set(['notes', 'remote', 'worktree']);
 const INIT_VALUED = ['--initial-branch', '--object-format', '--template', '-b'];
 
 type Words = readonly (string | undefined)[];
@@ -99,7 +147,10 @@ function flagOf(argument: string): string {
 function operandsOf(rest: Words, valued: readonly string[]): Words {
   return rest.filter((argument, index) => {
     const before = rest[index - 1];
-    return !((before !== undefined && valued.includes(before)) || argument?.startsWith('-'));
+    return !(
+      (before !== undefined && valued.includes(before)) ||
+      (argument !== '-' && argument?.startsWith('-'))
+    );
   });
 }
 
@@ -115,59 +166,55 @@ function configWrites(rest: Words, has: Has): boolean {
   );
 }
 
-function isDry(command: string, has: Has): boolean {
+function isDry(command: string, rest: Words, has: Has): boolean {
   return (
     has(['--dry-run']) ||
-    (DRY_RUN_SHORT.has(command) && has(['-n'])) ||
-    (command === 'apply' && has(APPLY_CHECKS))
+    (DRY_RUN_SHORT.has(command) &&
+      rest.some(
+        (argument) =>
+          argument !== undefined && SHORT_OPTIONS.test(argument) && argument.includes('n'),
+      )) ||
+    (command === APPLY && has(APPLY_CHECKS))
   );
 }
 
-function oneOf(value: string | undefined, choices: readonly string[]): boolean {
-  return value !== undefined && choices.includes(value);
+const WRITES_BY_COMMAND = new Map<string, (rest: Words, has: Has) => boolean>([
+  ['branch', (rest, has) => has(BRANCH_EDITS) || (!has(BRANCH_LISTINGS) && namesAny(rest))],
+  ['config', configWrites],
+  ['init', (rest, has) => !(has(['--bare']) && namesAFolder('init', rest))],
+  ['notes', (rest) => startsWithOneOf(rest, ['add', 'append', 'copy', PRUNE, 'remove'])],
+  ['reflog', (rest) => startsWithOneOf(rest, ['delete', 'expire'])],
+  ['remote', (rest) => startsWithOneOf(rest, REMOTE_EDITS)],
+  ['replace', (rest, has) => !has([LIST, '-l']) && namesAny(rest, [FORMAT])],
+  ['stash', (rest) => !startsWithOneOf(rest, ['list', 'show'])],
+  ['submodule', (rest) => startsWithOneOf(rest, ['add', 'deinit', 'init', 'sync', 'update'])],
+  ['symbolic-ref', (rest, has) => operandsOf(rest, []).length > 1 || has([DELETE, '-d'])],
+  ['tag', (rest, has) => has(TAG_EDITS) || (!has(TAG_LISTINGS) && namesAny(rest))],
+  ['worktree', (rest) => !startsWithOneOf(rest, ['list'])],
+]);
+
+function namesAny(rest: Words, valued: readonly string[] = []): boolean {
+  return operandsOf(rest, valued).length > 0;
+}
+
+function startsWithOneOf(rest: Words, names: readonly string[]): boolean {
+  const [first] = operandsOf(rest, []);
+  return first !== undefined && names.includes(first);
 }
 
 export function writes(command: string, rest: Words): boolean {
   function has(flags: readonly string[]): boolean {
     return rest.some((argument) => argument !== undefined && flags.includes(flagOf(argument)));
   }
-  const operands = operandsOf(rest, []);
-  const [first] = operands;
-  switch (command) {
-    case 'config': {
-      return configWrites(rest, has);
-    }
-    case 'branch': {
-      return has(BRANCH_EDITS) || (!has(BRANCH_LISTINGS) && operands.length > 0);
-    }
-    case 'tag': {
-      return has(TAG_EDITS) || (!has(TAG_LISTINGS) && operands.length > 0);
-    }
-    case 'remote': {
-      return first !== undefined && REMOTE_EDITS.has(first);
-    }
-    case 'stash': {
-      return first !== 'list' && first !== 'show';
-    }
-    case 'worktree': {
-      return first !== 'list';
-    }
-    case 'symbolic-ref': {
-      return operands.length > 1;
-    }
-    case 'notes': {
-      return oneOf(first, ['add', 'append', 'copy', 'remove']);
-    }
-    case 'reflog': {
-      return oneOf(first, ['delete', 'expire']);
-    }
-    case 'submodule': {
-      return oneOf(first, ['add', 'update']);
-    }
-    default: {
-      return !isDry(command, has) && ALWAYS.has(command);
-    }
+  if (startsWithOneOf(rest, [PRUNE]) && PRUNING.has(command) && has(['--dry-run', '-n'])) {
+    return false;
   }
+  const judge = WRITES_BY_COMMAND.get(command);
+  return judge ? judge(rest, has) : ALWAYS.has(command) && !isDry(command, rest, has);
+}
+
+export function usesIndex(command: string): boolean {
+  return INDEX.has(command);
 }
 
 export function namesAFolder(command: string, rest: Words): boolean {

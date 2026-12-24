@@ -52,9 +52,9 @@ export type StyleFactory = (context: StyleContext) => StyleParts;
 
 type DetectedEntry = {
   readonly choice: unknown;
-  readonly source?: string;
-  readonly files?: number;
-  readonly from?: string;
+  readonly source?: string | undefined;
+  readonly files?: number | undefined;
+  readonly from?: string | undefined;
   readonly overrides?: unknown;
   readonly [field: string]: unknown;
 };

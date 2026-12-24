@@ -1,4 +1,5 @@
 //! Where targets are called, rendered or handed on, file by file.
+use super::imports::{ImportedNames, imported_names, symbols_ahead};
 use super::paths;
 use super::resolve::{name_of_declaration, referenced_symbol, target_of, target_of_symbol};
 use super::syntax::{Passes, callee_name, is_string_literal_like, is_wrapper_call, jsx_passes, object_passes, text, unwrap_expression};
@@ -9,7 +10,6 @@ use crate::typescript::types::server::Symbol;
 use crate::typescript::types::tables::kind as K;
 use crate::typescript::types::tables::{node_flags, symbol_flags};
 use std::collections::HashSet;
-use std::rc::Rc;
 
 struct State<'f> {
     path: &'f str,
@@ -306,30 +306,6 @@ fn visit(analysis: &mut Analysis, state: &mut State, node: u32) -> Result<(), St
     }
 }
 
-/// Names that may stand for a target in this file: every target name, and the local names of imports that
-/// resolve to one. And the names of namespace imports.
-fn imported_names(analysis: &mut Analysis, path: &str, table: &NodeTable) -> Result<(HashSet<String>, HashSet<String>), String> {
-    let mut names = analysis.registry.names.clone();
-    let mut namespaces = HashSet::new();
-    let mut locals = Vec::new();
-    for statement in table.listed(ROOT, "statements").into_iter().filter(|statement| table.kind(*statement) == K::IMPORT_DECLARATION) {
-        let Some(clause) = table.child(statement, "importClause") else { continue };
-        let bindings = table.child(clause, "namedBindings");
-        if let Some(namespace) = bindings.filter(|bindings| table.kind(*bindings) == K::NAMESPACE_IMPORT) {
-            namespaces.extend(table.child(namespace, "name").map(|name| text(table, name)));
-        }
-        let named = bindings.filter(|bindings| table.kind(*bindings) == K::NAMED_IMPORTS).map(|bindings| table.listed(bindings, "elements")).unwrap_or_default();
-        locals.extend(table.child(clause, "name").into_iter().chain(named.into_iter().filter_map(|element| table.child(element, "name"))));
-    }
-    symbols_ahead(analysis, path, table, &locals)?;
-    for local in locals {
-        if target_of(analysis, path, table, local)?.is_some() {
-            names.insert(text(table, local));
-        }
-    }
-    Ok((names, namespaces))
-}
-
 fn may_name_target(state: &State, identifier: u32) -> bool {
     let table = state.table;
     let parent = table.parent(identifier);
@@ -360,19 +336,9 @@ fn walked(table: &NodeTable) -> Vec<u32> {
     nodes
 }
 
-fn symbols_ahead(analysis: &mut Analysis, path: &str, table: &NodeTable, identifiers: &[u32]) -> Result<(), String> {
-    let handles: Vec<String> = identifiers.iter().map(|node| table.handle(*node, path)).collect();
-    if analysis.session.symbols_ahead(&handles).is_err() {
-        return Ok(());
-    }
-    let found: Vec<Rc<Symbol>> = handles.iter().filter_map(|handle| analysis.session.known_symbol_at(handle).flatten()).collect();
-    let _ = analysis.session.aliased_ahead(found.iter().map(|symbol| &**symbol));
-    Ok(())
-}
-
-fn ask_ahead(analysis: &mut Analysis, state: &State, nodes: &[u32]) -> Result<(), String> {
+fn ask_ahead(analysis: &mut Analysis, state: &State, nodes: &[u32]) {
     let identifiers: Vec<u32> = nodes.iter().copied().filter(|node| state.table.kind(*node) == K::IDENTIFIER && may_name_target(state, *node)).collect();
-    symbols_ahead(analysis, state.path, state.table, &identifiers)
+    symbols_ahead(analysis, state.path, state.table, &identifiers);
 }
 
 pub fn collect(analysis: &mut Analysis) -> Result<(), String> {
@@ -380,10 +346,11 @@ pub fn collect(analysis: &mut Analysis) -> Result<(), String> {
         let info = &analysis.input.files[&path];
         let (role, package_dir) = (info.role.clone(), info.package_dir.clone());
         let table = analysis.table(&path)?;
-        let (names, namespaces) = imported_names(analysis, &path, &table)?;
+        let ImportedNames { targets: mut names, namespaces } = imported_names(analysis, &path, &table)?;
+        names.extend(analysis.registry.names.iter().cloned());
         let mut state = State { path: &path, table: &table, role, package_dir, names, namespaces, consumed: HashSet::new() };
         let nodes = walked(&table);
-        ask_ahead(analysis, &state, &nodes)?;
+        ask_ahead(analysis, &state, &nodes);
         for node in nodes {
             visit(analysis, &mut state, node)?;
         }

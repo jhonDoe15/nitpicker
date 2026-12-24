@@ -1,0 +1,118 @@
+{
+  "id": "caller-protocol-rust",
+  "comparedWith": "every other engine rule",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 6,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "debug-spans",
+      "kind": "fix",
+      "total": 2,
+      "findings": [
+        {
+          "key": "275892dd8864",
+          "rule": "caller-protocol",
+          "file": "runtime/src/debug/basic.rs",
+          "line": 8,
+          "message": "3 callers repeat the same steps on Debug: view_started -> view_finished -> layout_started -> layout_finished (build_user_interface (runtime/src/multi_window/state.rs:262), build_user_interface (runtime/src/program/state.rs:213), build_user_interface (winit/src/program.rs:1116)). Give Debug one operation that does these steps, so callers cannot get the order or the cleanup wrong. If this is intended, add {\"rule\":\"caller-protocol\",\"paths\":[\"runtime/src/debug/basic.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "fe310bc623ae",
+          "rule": "caller-protocol",
+          "file": "runtime/src/debug/basic.rs",
+          "line": 8,
+          "message": "3 callers repeat the same steps on Debug: log_message -> update_started -> update_finished (State::update (runtime/src/multi_window/state.rs:90), State::update (runtime/src/program/state.rs:89), update (winit/src/program.rs:1138)). Give Debug one operation that does these steps, so callers cannot get the order or the cleanup wrong. If this is intended, add {\"rule\":\"caller-protocol\",\"paths\":[\"runtime/src/debug/basic.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "ripgrep",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "f73dad1d226f",
+          "rule": "caller-protocol",
+          "file": "crates/printer/src/stats.rs",
+          "line": 13,
+          "message": "3 callers repeat the same steps on Stats: add_elapsed -> add_searches -> add_bytes_searched -> add_bytes_printed (JSONSink::finish (crates/printer/src/json.rs:847), StandardSink::finish (crates/printer/src/standard.rs:858), SummarySink::finish (crates/printer/src/summary.rs:719)). Give Stats one operation that does these steps, so callers cannot get the order or the cleanup wrong. If this is intended, add {\"rule\":\"caller-protocol\",\"paths\":[\"crates/printer/src/stats.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "qdrant",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "92e9be34bc63",
+          "rule": "caller-protocol",
+          "file": "lib/gpu/src/context.rs",
+          "line": 18,
+          "message": "4 callers repeat the same steps on Context: copy_gpu_buffer -> run -> wait_finish (GpuInsertContext::download_responses (lib/segment/src/index/hnsw_index/gpu/gpu_insert_context.rs:272), GpuInsertContext::greedy_search (lib/segment/src/index/hnsw_index/gpu/gpu_insert_context.rs:289), GpuInsertContext::run_insert_vector (lib/segment/src/index/hnsw_index/gpu/gpu_insert_context.rs:358), GpuLinks::update_params (lib/segment/src/index/hnsw_index/gpu/gpu_links.rs:130)). Give Context one operation that does these steps, so callers cannot get the order or the cleanup wrong. If this is intended, add {\"rule\":\"caller-protocol\",\"paths\":[\"lib/gpu/src/context.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "c3c34b029ed4",
+          "rule": "caller-protocol",
+          "file": "lib/shard/src/search_result_aggregator.rs",
+          "line": 66,
+          "message": "4 callers repeat the same steps on BatchResultAggregator: update_point_versions -> update_batch_results -> into_topk (SegmentsSearcher::score_bm25 (lib/collection/src/collection_manager/segments_searcher/bm25.rs:34), SegmentsSearcher::rescore_with_formula (lib/collection/src/collection_manager/segments_searcher/rescore.rs:23), EdgeReadView::rescore_with_formula (lib/edge/src/read_view/ops/query.rs:372), EdgeReadView::text_search (lib/edge/src/read_view/ops/text.rs:25)). Give BatchResultAggregator one operation that does these steps, so callers cannot get the order or the cleanup wrong. If this is intended, add {\"rule\":\"caller-protocol\",\"paths\":[\"lib/shard/src/search_result_aggregator.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "zellij",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "4e816f868e12",
+          "rule": "caller-protocol",
+          "file": "zellij-tile/src/ui_components/text_input.rs",
+          "line": 41,
+          "message": "3 callers repeat the same steps on TextInput: set_focused -> set_show_cursor -> render (BindingsList::render (default-plugins/configuration/src/bindings_list.rs:1035), SectionedList::render_styled (default-plugins/configuration/src/list_editor.rs:2575), ThemesScreen::render_list (default-plugins/configuration/src/themes_screen.rs:1290)). Give TextInput one operation that does these steps, so callers cannot get the order or the cleanup wrong. If this is intended, add {\"rule\":\"caller-protocol\",\"paths\":[\"zellij-tile/src/ui_components/text_input.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

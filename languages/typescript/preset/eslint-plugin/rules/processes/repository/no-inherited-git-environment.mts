@@ -3,7 +3,7 @@ import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint
 import { resolveConstant, type SourceContext } from '../../analysis/constant-resolution.mts';
 import { staticText } from '../../child-heaps/child-calls.mts';
 import { calleeMethod, trackedBindings } from '../process-callees.mts';
-import { ofLine, ofList, type GitCommand } from './git-command.mts';
+import { isGit, ofLine, ofList, type GitCommand } from './git-command.mts';
 import { movesWithInheritedEnvironment } from './git-options.mts';
 
 const NODE_FILE_FORMS = new Set(['spawn', 'spawnSync', 'execFile', 'execFileSync']);
@@ -17,6 +17,11 @@ const TEMPORARY_FOLDER =
   /\b(?:mkdtemp(?:Sync)?|tmpdir|temporaryDirectory|tempy|getTempDir|tmp-promise)\b/u;
 const HANDLES_GIT_VARIABLES =
   /GIT_(?:DIR|INDEX_FILE|WORK_TREE|COMMON_DIR)\b|local-env-vars|["'`^/]GIT_["'`/)]/u;
+const CLEANING_VERBS = 'assert|clean|clear|remove|sanitize|scrub|strip|unset|without';
+const CLEANS_GIT_VARIABLES = new RegExp(
+  `\\b(?:${CLEANING_VERBS})\\w*git_?env(?:ironment)?(?:_?(?:isolated|unset|variables|vars))?\\(`,
+  'iu',
+);
 
 type Run = {
   readonly command: GitCommand;
@@ -28,20 +33,22 @@ function lineOf(context: SourceContext, node: TSESTree.Node | undefined): string
   return staticText(context, node, ' ? ');
 }
 
-function runOf(
+function shellRun(
   context: SourceContext,
-  call: TSESTree.CallExpression,
-  method: string,
+  { arguments: [line, options] }: TSESTree.CallExpression,
+  execa: boolean,
 ): Run | undefined {
-  const [first, second, third] = call.arguments;
-  const execa = EXECA_FILE_FORMS.has(method) || EXECA_SHELL_FORMS.has(method);
-  if (NODE_SHELL_FORMS.has(method) || EXECA_SHELL_FORMS.has(method)) {
-    const line = lineOf(context, first);
-    const command = line === undefined ? undefined : ofLine(line);
-    return command && { command, options: second, execa };
-  }
-  const fileForm = NODE_FILE_FORMS.has(method) || EXECA_FILE_FORMS.has(method);
-  if (!fileForm || staticText(context, first) !== 'git') {
+  const text = lineOf(context, line);
+  const command = text === undefined ? undefined : ofLine(text);
+  return command && { command, options, execa };
+}
+
+function fileRun(
+  context: SourceContext,
+  { arguments: [program, second, third] }: TSESTree.CallExpression,
+  execa: boolean,
+): Run | undefined {
+  if (!isGit(staticText(context, program))) {
     return undefined;
   }
   const listless = resolveConstant(context, second)?.type === AST_NODE_TYPES.ObjectExpression;
@@ -50,6 +57,19 @@ function runOf(
     options: listless ? second : third,
     execa,
   };
+}
+
+function runOf(
+  context: SourceContext,
+  call: TSESTree.CallExpression,
+  method: string,
+): Run | undefined {
+  const execaShell = EXECA_SHELL_FORMS.has(method);
+  if (NODE_SHELL_FORMS.has(method) || execaShell) {
+    return shellRun(context, call, execaShell);
+  }
+  const execaFile = EXECA_FILE_FORMS.has(method);
+  return NODE_FILE_FORMS.has(method) || execaFile ? fileRun(context, call, execaFile) : undefined;
 }
 
 function leaksEnvironment(context: SourceContext, run: Run): boolean {
@@ -87,7 +107,11 @@ export const rule: TSESLint.RuleModule<'inherited'> = {
   },
   create(context) {
     const { text } = context.sourceCode;
-    if (!text.includes('git') || HANDLES_GIT_VARIABLES.test(text)) {
+    if (
+      !text.includes('git') ||
+      HANDLES_GIT_VARIABLES.test(text) ||
+      CLEANS_GIT_VARIABLES.test(text)
+    ) {
       return {};
     }
     const relative = path.relative(context.cwd, context.filename).split(path.sep).join('/');

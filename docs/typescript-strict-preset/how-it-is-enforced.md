@@ -108,7 +108,7 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   `exports` and `types`, plus the reuse rules (`shared-used-by-one-feature`, `duplicate-definition`,
   `sibling-copy-edit`, `near-duplicate`, `duplicate-branch`, `result-slip`, `exported-name-collision`,
   `parallel-modules`, `repeated-key-table`, `repeated-format`, `restated-list`, `restated-schema`, `repeated-hook-logic`,
-  `second-library`, `library-copy`, `helper-copy`, `redefined-library-component`, `new-icon-asset`),
+  `unread-setting`, `second-library`, `library-copy`, `helper-copy`, `redefined-library-component`, `new-icon-asset`),
   `list-item-fetch`, `undefined-client-env`, `stale-prop-copy`, `lossy-json-type`, the unused-API rules and
   `component-story-missing`, which come from the `coupling` and `structure` checks, not from ESLint; the JavaScript
   preset runs them too, except `lossy-json-type`, which reads types. The structure, CRAP and coverage rules take an
@@ -132,7 +132,7 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
 - The reuse rules (`shared-used-by-one-feature`, `duplicate-definition`, `sibling-copy-edit`,
   `near-duplicate`, `duplicate-branch`, `result-slip`, `exported-name-collision`, `parallel-modules`, `repeated-key-table`,
   `repeated-format`, `restated-list`, `restated-schema`, `repeated-hook-logic`,
-  `second-library`, `library-copy`, `helper-copy`, `redefined-library-component`,
+  `unread-setting`, `second-library`, `library-copy`, `helper-copy`, `redefined-library-component`,
   `new-icon-asset`), `list-item-fetch`, `undefined-client-env`, `stale-prop-copy` and `lossy-json-type` come from the
   `coupling` and `structure` checks, not from ESLint, and take exceptions the same way; the JavaScript preset runs
   them too, except `lossy-json-type`.

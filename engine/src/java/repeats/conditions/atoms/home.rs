@@ -1,23 +1,11 @@
 use super::{Reader, operator};
 use crate::engine::source::parent;
+use crate::java::types::index::simple_name;
+use crate::repeated::{Home, Reach};
 use tree_sitter::Node;
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Reach {
-    Everywhere,
-    Package,
-    Nowhere,
-}
-
-#[derive(Clone)]
-pub struct Home {
-    pub method: String,
-    pub negated: bool,
-    pub reach: Reach,
-}
-
 impl Reader<'_> {
-    pub(super) fn answering(&self, condition: Node, negated: bool) -> Option<Home> {
+    pub(super) fn answering(&self, condition: Node, subject: &str, negated: bool) -> Option<Home> {
         let mut negated = negated;
         let mut held = parent(condition)?;
         while matches!(held.kind(), "parenthesized_expression" | "unary_expression") {
@@ -36,7 +24,7 @@ impl Reader<'_> {
         let name = method.child_by_field_name("name")?;
         let reach = self.reach(method);
         (parameters.named_child_count() == 0).then(|| Home {
-            method: self.file.text_of(name).to_string(),
+            method: format!("{}.{}", simple_name(subject), self.file.text_of(name)),
             negated,
             reach,
         })
@@ -53,7 +41,7 @@ impl Reader<'_> {
         } else if has("public") || in_interface {
             Reach::Everywhere
         } else {
-            Reach::Package
+            Reach::Area
         }
     }
 }

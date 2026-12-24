@@ -1,6 +1,5 @@
 import path from 'node:path';
 import type TypeScript from 'typescript';
-import { textOf } from '../../../../../shared/values/readers.mts';
 import { readStamped } from '../../modules/stamped-file-cache.mts';
 import type { StampedEntry } from '../../modules/typed/module-types.mts';
 import type {

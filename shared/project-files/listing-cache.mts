@@ -1,9 +1,9 @@
 import path from 'node:path';
-import { chainOf } from '../traversal.mts';
 import { numberOr } from '../values/readers.mts';
 import { byText } from '../text-order/by-text.mts';
 import type { TreeListing, TreeSources } from './project-files-types.mts';
 import { seededTree } from './seeded/seeded-trees.mts';
+import { foldersOf } from './folders/files-under.mts';
 import { foldersUnder } from './folders/walked-folders.mts';
 import { rootAddsOnlyIgnored } from './folders/root-entries.mts';
 import { withinRelistLimit } from './folders/relist-limit.mts';
@@ -36,16 +36,6 @@ type Listed = {
 };
 
 const trees = new Map<string, StampedListing>();
-
-function foldersOf(files: readonly string[]): string[] {
-  const parents = new Set(files.map((file) => path.posix.dirname(file)));
-  const chains = [...parents].flatMap((parent) =>
-    chainOf(parent, (current: string) =>
-      current === ROOT_DIRECTORY ? undefined : path.posix.dirname(current),
-    ),
-  );
-  return [...new Set([ROOT_DIRECTORY, ...chains])];
-}
 
 function absoluteOf(top: string, relative: string): string {
   return path.join(top, ...relative.split('/'));
@@ -100,8 +90,14 @@ function stamped(top: string, listed: Listed): StampedListing {
   return { tree, folders, digests, paths, times, stampedAt: startedAt };
 }
 
-function changedIndexes(entry: StampedListing, now: readonly number[]): number[] {
-  return now.flatMap((time, index) =>
+type Observed = readonly (readonly [string, number])[];
+
+function observedNow(entry: StampedListing): Observed {
+  return entry.paths.map((file) => [file, timeOf(file)] as const);
+}
+
+function changedIndexes(entry: StampedListing, observed: Observed): number[] {
+  return observed.flatMap(([, time], index) =>
     time === entry.times[index] && !isRacy(time, entry.stampedAt) ? [] : [index],
   );
 }
@@ -143,8 +139,6 @@ function patched(
   };
 }
 
-type Observed = readonly (readonly [string, number])[];
-
 type Relisting = {
   readonly top: string;
   readonly entry: StampedListing;
@@ -177,12 +171,11 @@ function relisted(
   return stamped(top, { tree, startedAt, walked, known, digests: new Map(kept) });
 }
 
-function refreshed({ top, entry, sources }: Relisting): StampedListing | undefined {
-  const observed = entry.paths.map((file) => [file, timeOf(file)] as const);
-  const changed = changedIndexes(
-    entry,
-    observed.map(([, time]) => time),
-  );
+function refreshed(
+  { top, entry, sources }: Relisting,
+  observed: Observed = observedNow(entry),
+): StampedListing | undefined {
+  const changed = changedIndexes(entry, observed);
   if (changed.length === 0) {
     return entry;
   }
@@ -216,26 +209,34 @@ function loaded(top: string, sources: TreeSources): StampedListing | undefined {
       });
 }
 
+function listedFrom(
+  entry: StampedListing | undefined,
+  { top, sources, observed }: Omit<Relisting, 'entry'> & { observed: Observed | undefined },
+): StampedListing | undefined {
+  const kept = entry === undefined ? undefined : refreshed({ top, entry, sources }, observed);
+  return kept ?? loaded(top, sources);
+}
+
 export type Listing = {
   readonly previous: StampedListing | undefined;
   readonly sources: TreeSources;
   readonly store: ListingStore;
 };
 
-function isUnchanged(entry: StampedListing): boolean {
-  return changedIndexes(entry, entry.paths.map(timeOf)).length === 0;
-}
-
 export function currentListing(
   top: string,
   { previous, sources, store }: Listing,
 ): StampedListing | undefined {
-  if (previous !== undefined && isUnchanged(previous)) {
+  const own = previous === undefined ? [] : observedNow(previous);
+  if (previous !== undefined && changedIndexes(previous, own).length === 0) {
     return previous;
   }
   const entry = latestOf(previous, store.read(top));
-  const kept = entry === undefined ? undefined : refreshed({ top, entry, sources });
-  const current = kept ?? loaded(top, sources);
+  const current = listedFrom(entry, {
+    top,
+    sources,
+    observed: entry === previous ? own : undefined,
+  });
   if (current !== undefined && current !== entry) {
     store.write(top, current);
   }

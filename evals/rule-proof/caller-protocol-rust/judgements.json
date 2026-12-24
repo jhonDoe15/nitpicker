@@ -1,0 +1,26 @@
+{
+  "275892dd8864": {
+    "verdict": "true",
+    "reason": "Three callers start and finish the same timers in pairs by hand. The fix commit replaced the pairs with spans that end themselves."
+  },
+  "fe310bc623ae": {
+    "verdict": "true",
+    "reason": "Three callers log a message and time its update by hand. The fix commit replaced this with spans that end themselves."
+  },
+  "f73dad1d226f": {
+    "verdict": "true",
+    "reason": "Three printers add the same totals at the end of a search. One method that records a finished search would own them."
+  },
+  "92e9be34bc63": {
+    "verdict": "true",
+    "reason": "Four callers copy a buffer, submit and wait. One method would keep a caller from reading the buffer before the wait."
+  },
+  "c3c34b029ed4": {
+    "verdict": "true",
+    "reason": "Four callers feed versions first, then results, then take the top. The order matters and no type enforces it."
+  },
+  "4e816f868e12": {
+    "verdict": "true",
+    "reason": "Three callers set the focus and the cursor to the same value and render. One method taking the focus would do it."
+  }
+}

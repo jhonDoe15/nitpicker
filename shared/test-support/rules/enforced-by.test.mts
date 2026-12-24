@@ -52,7 +52,7 @@ const SCHEMAS_READ_ONLY_IN_TYPESCRIPT = {
   evidence: /super::shapes::read/u,
 };
 const REPEATS_READ_ONLY_IN_JAVA = {
-  file: 'shared/engine/stated-values/stated-values.mts',
+  file: 'shared/engine-checks/stated-values/stated-values.mts',
   evidence: /file\.endsWith\('\.java'\)/u,
 };
 const HOOKS_READ_ONLY_IN_TYPESCRIPT = {
@@ -64,8 +64,12 @@ const KOTLIN_FILES_NOT_READ = {
   evidence: /kotlin \? \[\] : facts\.modules/u,
 };
 const HELPERS_READ_ONLY_TYPESCRIPT = {
-  file: 'shared/engine/stated-values/stated-values.mts',
+  file: 'shared/engine-checks/stated-values/stated-values.mts',
   evidence: /const HELPER_LANGUAGES = \[\['typescript',/u,
+};
+const SETTINGS_READ_ONLY_IN_SCRIPTS = {
+  file: 'engine/src/stated/settings/mod.rs',
+  evidence: /if !mentions::is_script\(file\)/u,
 };
 const DEFAULTS_READ_ONLY_JAVA = {
   file: 'engine/src/stated/mod.rs',
@@ -86,12 +90,12 @@ const NOT_ENFORCED_ALTHOUGH_EMITTED: Documented = {
   rust: {
     ...RUST_STRUCTURE_NOT_RUN,
     'restated-list': NO_UNION_OR_ENUM_READ,
-    'repeated-condition': REPEATS_READ_ONLY_IN_JAVA,
     'repeated-conversion': REPEATS_READ_ONLY_IN_JAVA,
     'restated-schema': SCHEMAS_READ_ONLY_IN_TYPESCRIPT,
     'repeated-hook-logic': HOOKS_READ_ONLY_IN_TYPESCRIPT,
     'helper-copy': HELPERS_READ_ONLY_TYPESCRIPT,
     'conflicting-default': DEFAULTS_READ_ONLY_JAVA,
+    'unread-setting': SETTINGS_READ_ONLY_IN_SCRIPTS,
     'library-copy': LIBRARY_COPIES_NOT_READ_IN_RUST,
   },
   typescript: {
@@ -116,6 +120,7 @@ const NOT_ENFORCED_ALTHOUGH_EMITTED: Documented = {
     'second-library': KOTLIN_FILES_NOT_READ,
     'helper-copy': KOTLIN_FILES_NOT_READ,
     'conflicting-default': KOTLIN_FILES_NOT_READ,
+    'unread-setting': KOTLIN_FILES_NOT_READ,
     'library-copy': KOTLIN_FILES_NOT_READ,
     'type-only-production-dependency': JVM_RUNTIME_EDGES_ONLY,
   },

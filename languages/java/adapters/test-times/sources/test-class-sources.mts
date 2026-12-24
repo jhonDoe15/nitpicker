@@ -1,8 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { resolveInside } from '../../../../../shared/conventions/read-inside.mts';
-import { sourceLocator } from '../../source-locator/source-locator.mts';
-import { declaredPackage } from '../../../../../core/diff/comparison/moved-names/declared/declared-package.mts';
+import { sourcePackage, sourceLocator } from '../../source-locator/source-locator.mts';
 import { sourceFilesUnder } from '../../review-rules/java-sources.mts';
 import { sourceOf } from '../integration-tests.mts';
 import { topLevelClasses } from './class-ranges.mts';
@@ -14,7 +13,7 @@ const LISTING = { skipped: new Set<string>(), includeIgnored: false };
 const NESTED_CLASSES = /\$.*$/su;
 
 function topLevelTypes(text: string): string[] {
-  const owner = declaredPackage(text);
+  const owner = sourcePackage(text);
   return topLevelClasses(text).map(({ name }) => [owner, name].filter(Boolean).join('.'));
 }
 

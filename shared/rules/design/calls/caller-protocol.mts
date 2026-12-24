@@ -33,18 +33,30 @@ function stepsOf({ owner, calls }: DesignCallEntry): string[] {
   if (calls.some(({ member }) => member.returns === owner.id)) {
     return [];
   }
-  return [...new Set(calls.map(({ member }) => member.name))].slice(0, MAX_STEPS);
+  return calls.map(({ member }) => member.name);
+}
+
+function slices(steps: readonly string[]): string[][] {
+  const kept = steps.filter((step, at) => step !== steps[at - 1]).slice(0, MAX_STEPS);
+  return kept.flatMap((_, from) =>
+    kept.map((__, to) => kept.slice(from, to + 1)).filter((found) => new Set(found).size >= MIN_STEPS),
+  );
 }
 
 function subsequences(steps: readonly string[]): string[][] {
   const found: string[][] = [[]];
-  for (const step of steps) {
+  for (const step of [...new Set(steps)].slice(0, MAX_STEPS)) {
     appendAll(
       found,
       found.map((sequence) => [...sequence, step]),
     );
   }
   return found.filter((sequence) => sequence.length >= MIN_STEPS);
+}
+
+function sequencesOf(entry: DesignCallEntry): string[][] {
+  const inOneRun = entry.calls.some(({ run }) => run !== undefined);
+  return inOneRun ? slices(stepsOf(entry)) : subsequences(stepsOf(entry));
 }
 
 function isProtocolOwner(
@@ -63,7 +75,7 @@ function callerSequences(callable: DesignCallable, index: DesignIndex): Sequence
   return receiverCalls(callable, index)
     .filter((entry) => isProtocolOwner(entry, callable, index))
     .flatMap((entry) =>
-      subsequences(stepsOf(entry)).map((sequence) => ({ owner: entry.owner, sequence, callable })),
+      sequencesOf(entry).map((sequence) => ({ owner: entry.owner, sequence, callable })),
     );
 }
 

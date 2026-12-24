@@ -24,6 +24,7 @@ import {
   type SelectedRun,
   selectedRunOf,
 } from './project-rows.mts';
+import { asError } from '../../../../shared/values/readers.mts';
 import type { MonorepoCli, ProjectOutcome, ProjectRow } from '../../project-types.mts';
 
 const WORKER_SCRIPT = fileURLToPath(
@@ -125,10 +126,6 @@ async function launchPooled(pool: Pool, row: ProjectRow, launch: Launch): Promis
   }
 }
 
-function rejection(reason: unknown): Error {
-  return reason instanceof Error ? reason : new Error(String(reason));
-}
-
 async function runInPool(row: ProjectRow, index: number, pool: Pool): Promise<ProjectRow> {
   const { context, ordered } = pool;
   const run = selectedRunOf(row, context);
@@ -156,7 +153,7 @@ async function allRowsRun(rows: readonly ProjectRow[], pool: Pool): Promise<read
   const finished: ProjectRow[] = [];
   for (const result of settled) {
     if (result.status === 'rejected') {
-      throw rejection(result.reason);
+      throw asError(result.reason);
     }
     finished.push(result.value);
   }
