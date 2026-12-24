@@ -1,6 +1,7 @@
 //! `Layers.java` and `Roles.java`: controllers, services and repositories keep to their layer. Rules `spring-controller-repository`,
 //! `spring-controller-controller`, `spring-controller-entity`, `spring-service-web` and `spring-repository-service`.
 use super::signature::{JType, Parameter};
+use super::web::outbound::{outbound, Sends};
 use super::world::{self, ACC_SYNTHETIC};
 use super::{add, Classes, Found};
 use crate::java::types::compiled::{CompiledClass, CompiledMethod};
@@ -13,11 +14,6 @@ const CONTROLLER_CONTROLLER: &str = "spring-controller-controller";
 const REPOSITORY_SERVICE: &str = "spring-repository-service";
 const CLASS_LITERAL: &str = "java.lang.Class";
 const REACTIVE_CLIENT: &str = "org.springframework.web.reactive.function.client.";
-const HTTP_CLIENTS: &[&str] = &[
-    "org.springframework.web.reactive.function.client.WebClient",
-    "org.springframework.web.client.RestClient",
-    "org.springframework.web.client.RestTemplate",
-];
 pub(super) const RESPONSE_ENTITY: &str = "org.springframework.http.ResponseEntity";
 const HANDLER_ANNOTATIONS: &[&str] = &["org.springframework.web.bind.annotation.RequestMapping", "org.springframework.web.bind.annotation.ModelAttribute"];
 
@@ -108,13 +104,6 @@ impl Roles {
     }
 }
 
-pub(super) fn uses_http_client(class: &CompiledClass) -> bool {
-    class.references.iter().any(|target| {
-        let outer = target.split_once('$').map_or(target.as_str(), |(outer, _)| outer);
-        HTTP_CLIENTS.contains(&outer)
-    })
-}
-
 pub fn check(classes: &Classes, roles: &Roles, sink: &mut Vec<Found>) {
     for (name, class) in &classes.main {
         let owner = classes.owner(name);
@@ -137,14 +126,14 @@ pub fn check(classes: &Classes, roles: &Roles, sink: &mut Vec<Found>) {
                     add(sink, classes, SERVICE_WEB, name, target);
                 }
             }
-            if !uses_http_client(class) && own_signature_types(classes, name, class).iter().any(|found| found == RESPONSE_ENTITY) {
+            if own_signature_types(classes, name, class).iter().any(|found| found == RESPONSE_ENTITY) {
                 add(sink, classes, SERVICE_WEB, name, RESPONSE_ENTITY);
             }
         }
         if roles.is_repository(classes, owner) {
             let held = held_types(classes, name, class);
             let receivers = world::code_units(class)
-                .flat_map(|method| &method.calls)
+                .flat_map(|method| method.calls.iter().chain(&method.handles))
                 .filter(|call| !call.is_static && call.name != "<init>")
                 .map(|call| &call.owner);
             for target in held.iter().chain(receivers) {
@@ -218,12 +207,15 @@ fn signature_types(classes: &Classes, owner: &str, method: &CompiledMethod) -> V
     types
 }
 
+/// The types in the class's own signatures, without those of the methods that take part in an outbound call. The
+/// fields of a class that makes such a call are left out too.
 fn own_signature_types(classes: &Classes, name: &str, class: &CompiledClass) -> Vec<String> {
     let mut types = Vec::new();
-    for field in &class.fields {
+    let sent = outbound(classes, name, class, Sends::Entity);
+    for field in class.fields.iter().filter(|_| sent.is_empty()) {
         world::involved(classes, name, &[], &world::field_type(field), &mut types, &mut HashSet::new());
     }
-    for method in world::code_units(class) {
+    for method in world::code_units(class).filter(|method| !sent.iter().any(|found| std::ptr::eq(*found, *method))) {
         types.extend(signature_types(classes, name, method));
     }
     types

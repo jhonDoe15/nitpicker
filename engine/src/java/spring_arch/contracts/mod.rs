@@ -5,7 +5,8 @@
 mod infrastructure;
 mod methods;
 
-use super::layers::{Roles, RESPONSE_ENTITY, uses_http_client};
+use super::layers::{Roles, RESPONSE_ENTITY};
+use super::web::outbound::{is_outbound, Sends};
 use super::signature::{self, JType};
 use super::world::{self, ACC_STATIC};
 use super::{add, is_generated, layout, package_of, Classes, Found, CONFIGURATION};
@@ -49,7 +50,7 @@ impl Contracts<'_> {
         let owner = self.classes.owner(name);
         let handler = self.takes_request_first(method) || simple_name(self.classes, owner).ends_with(CLIENT_SUFFIX);
         let client_entity = matches!(leaked, RESPONSE_ENTITY | "org.springframework.http.HttpEntity")
-            && self.classes.class(name).is_some_and(uses_http_client);
+            && self.classes.class(name).is_some_and(|class| is_outbound(self.classes, name, class, method, entity_kind(leaked)));
         if client_entity || (handler && kind == TRANSPORT) || self.covered_elsewhere(face, kind, owner, leaked) {
             return;
         }
@@ -126,6 +127,11 @@ impl Contracts<'_> {
             field.access & ACC_STATIC != 0 && matches!(signature::field(&field.descriptor), Some(JType::Class(held, _)) if held == name)
         })
     }
+}
+
+/// A `ResponseEntity` is what a client returns; an `HttpEntity` may be the body of any request.
+fn entity_kind(leaked: &str) -> Sends {
+    if leaked == RESPONSE_ENTITY { Sends::Entity } else { Sends::Request }
 }
 
 /// ArchUnit's modifiers of a class: a nested class has those of its `InnerClasses` entry.
