@@ -1,5 +1,4 @@
 import { existsSync } from 'node:fs';
-import path from 'node:path';
 import { configError } from '../../../../shared/config.mts';
 import { validateJvmSection } from './jvm-section.mts';
 import { GRADLE_BUILD_FILES, JAVA_BUILD_TOOLS } from '../java-build.mts';

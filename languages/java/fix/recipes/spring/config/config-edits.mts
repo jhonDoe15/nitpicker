@@ -120,11 +120,7 @@ function isListItem(file: ConfigFile, entry: SpringEntry, found: Located): boole
   return file.kind === 'properties' ? INDEXED.test(entry.key) : found.key === undefined;
 }
 
-function markRemoved(
-  removed: Map<number, ConfigItem>,
-  { first, last }: Located,
-  item: ConfigItem,
-): void {
+function markRemoved({ removed }: PlanState, { first, last }: Located, item: ConfigItem): void {
   for (const offset of Array.from({ length: last - first + 1 }).keys()) {
     removed.set(first + offset, item);
   }
@@ -205,7 +201,7 @@ function planListItem(
     state.edits.set(item, [replace(file, found.value, quoted(found.value, 'health'))]);
     return;
   }
-  markRemoved(state.removed, found, item);
+  markRemoved(state, found, item);
 }
 
 function planGroups(
@@ -239,7 +235,7 @@ function removeLines(
   if (found === undefined) {
     return undefined;
   }
-  markRemoved(state.removed, found, item);
+  markRemoved(state, found, item);
   return [];
 }
 

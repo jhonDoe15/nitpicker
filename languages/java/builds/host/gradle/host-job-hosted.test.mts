@@ -141,7 +141,7 @@ describe('answer in a run with hosts', () => {
     expect(reply).toEqual({ hosted: true, status: 0, stdout: '', stderr: '' });
     expect(parseJson(readFileSync(path.join(directory, HOST_CONFIG_FILE), 'utf8'))).toEqual({
       owner: 41,
-      classpath: expect.any(String),
+      classpath: expect.any(String) as unknown,
       maxHosts: 5,
     });
     expect(existsSync(path.join(directory, `${HOST_CONFIG_FILE}.${String(process.pid)}`))).toBe(

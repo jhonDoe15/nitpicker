@@ -139,7 +139,7 @@ describe('the reply of a hosted run', () => {
       stderr: '',
       status: null,
       signal: 'SIGTERM',
-      error: expect.any(Error),
+      error: expect.any(Error) as unknown,
     });
     expect(fieldOf(result?.error, 'code')).toBe('ETIMEDOUT');
   });
