@@ -531,7 +531,7 @@ impl<'a> Resolver<'a> {
         while let Some(node) = at {
             if node.kind() == "guard" {
                 let label = crate::engine::source::parent(node);
-                return !label.is_some_and(|label| label.start_byte() <= start && start < node.start_byte());
+                return self.in_guards || !label.is_some_and(|label| label.start_byte() <= start && start < node.start_byte());
             }
             if matches!(node.kind(), "switch_rule" | "switch_block_statement_group" | "lambda_expression" | "class_body") {
                 return true;
@@ -789,7 +789,7 @@ impl<'a> Resolver<'a> {
             if declared.peek().is_none() {
                 continue;
             }
-            if listed.iter().any(|(start, known, _)| known == name && *start < usage.start_byte() && !self.pattern_visible(*start, usage)) {
+            if !self.in_guards && listed.iter().any(|(start, known, _)| known == name && *start < usage.start_byte() && !self.pattern_visible(*start, usage)) {
                 return None;
             }
             return declared.last().and_then(|(_, _, kind)| kind.clone());
