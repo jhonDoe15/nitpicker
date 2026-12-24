@@ -30,6 +30,6 @@ fn lines(files: &[&str]) -> Vec<(String, u64)> {
 
 #[test]
 fn only_a_nested_constraint_validation_cannot_reach_is_reported() {
-    let expected: Vec<(String, u64)> = [9, 9, 16, 30].iter().map(|line| ("Reported.java".to_string(), *line)).collect();
+    let expected: Vec<(String, u64)> = [10, 10, 17, 32].iter().map(|line| ("Reported.java".to_string(), *line)).collect();
     assert_eq!(lines(&["Reported.java", "Kept.java"]), expected);
 }

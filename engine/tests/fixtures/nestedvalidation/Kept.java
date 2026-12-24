@@ -4,12 +4,15 @@ import jakarta.validation.constraints.*;
 import java.util.List;
 import org.springframework.validation.annotation.Validated;
 
+@RestController
 class Kept {
     void create(@Valid Cart cart) {}
 
     void unchecked(Unused unused) {}
 
     void look(@Valid Shipment order) {}
+
+    void look(@Valid Parcel parcel, @Valid Command command) {}
 
     void update(@Validated(Update.class) Grouped grouped) {}
 }
@@ -77,3 +80,44 @@ record Grouped(@NotNull(groups = Update.class) Scoped scoped) {}
 record Scoped(@NotBlank(groups = Create.class) String text) {}
 
 record Choice(@NotBlank String text) {}
+
+interface Tracked extends HasTag {}
+
+interface HasTag {
+    @Valid
+    Tag getTag();
+}
+
+class Parcel extends ParcelBase implements java.io.Serializable, Tracked {
+    private Tag tag;
+    private transient Tag cached;
+    private Tag set;
+
+    @Getter(onMethod_ = @Valid)
+    private Tag generated;
+
+    @JsonIgnore
+    void setSet(Tag tag) {}
+
+    @Override
+    @Valid
+    Tag getInherited() {
+        return super.getInherited();
+    }
+}
+
+class ParcelBase {
+    private Tag inherited;
+}
+
+record Tag(@NotBlank(message = "groups") @NotNull(groups = Create.class) String text) {}
+
+class Command implements Comparable<Compared> {}
+
+class Compared {
+    private Choice other;
+}
+
+class PlainService {
+    void save(@Valid Unused unused) {}
+}

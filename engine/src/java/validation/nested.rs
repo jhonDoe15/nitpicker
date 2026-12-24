@@ -1,7 +1,7 @@
 //! `NestedConstraintsNotCascaded` (#5012): validation goes into a field's own type only where `@Valid` is written, so
 //! in a type that is validated, the constraints of a nested object or list element without it are never checked.
 use super::shape::{CASCADE, Class, class_of, held, marked};
-use super::{names, simple};
+use super::{PROPERTIES, VALIDATED, names, simple};
 use crate::engine::finding::Finding;
 use crate::engine::source::{SourceFile, parent, walk};
 use crate::engine::{FileRule, Project};
@@ -15,13 +15,15 @@ use tree_sitter::Node;
 
 pub const ID: &str = "NestedConstraintsNotCascaded";
 
-const VALIDATED: &str = "org.springframework.validation.annotation.Validated";
-const PROPERTIES: &str = "org.springframework.boot.context.properties.ConfigurationProperties";
+/// A parameter Spring fills from the request, or a class whose `@Valid` parameters are checked.
+const BOUND: [&str; 3] = ["RequestBody", "RequestPart", "ModelAttribute"];
+const CHECKING: [&str; 4] = ["Controller", "RestController", "Validated", "Path"];
+
 #[derive(Default)]
 struct Seen {
     classes: HashMap<String, Class>,
     entries: Vec<String>,
-    /// Simple names mentioned in a file that calls `validate` or implements a validator.
+    /// Type and method names mentioned in a file that calls `validate` or implements a validator.
     by_hand: HashSet<String>,
 }
 
@@ -34,23 +36,55 @@ fn validated_without_group(file: &SourceFile, scope: &FileScope, parameter: Node
         && modifiers(parameter).is_some_and(|holder| !file.text_of(holder).contains(".class"))
 }
 
-/// Whether a supertype's getter for the field carries `@Valid`.
-fn inherits_cascade(classes: &HashMap<String, Class>, name: &str, field: &str) -> bool {
+/// Whether an annotation's simple name is one of `wanted`.
+fn carries(file: &SourceFile, node: Node, wanted: &[&str]) -> bool {
+    annotation_names(file, node)
+        .iter()
+        .any(|written| wanted.contains(&simple(written)))
+}
+
+/// Whether something checks the parameter: `@Validated` on it, or `@Valid` where Spring or a container looks.
+fn entry(file: &SourceFile, scope: &FileScope, parameter: Node) -> bool {
+    let method = parent(parameter)
+        .and_then(parent)
+        .filter(|owner| owner.kind() == "method_declaration");
+    let Some(owner) = method.and_then(parent).and_then(parent) else {
+        return false;
+    };
+    validated_without_group(file, scope, parameter)
+        || marked(file, scope, parameter, &CASCADE)
+            && (carries(file, parameter, &BOUND) || carries(file, owner, &CHECKING))
+}
+
+/// The types `name` extends or implements, however far up, those outside the run included.
+fn above<'c>(classes: &'c HashMap<String, Class>, name: &str) -> HashSet<&'c String> {
+    let mut found = HashSet::new();
     let mut open: Vec<&String> = classes
         .get(name)
         .map(|class| class.supers.iter().collect())
         .unwrap_or_default();
-    let mut seen = 0;
-    while let Some(above) = open.pop().and_then(|name| classes.get(name)) {
-        if above.cascading_getters.iter().any(|getter| getter == field) {
-            return true;
-        }
-        seen += 1;
-        if seen < 32 {
-            open.extend(&above.supers);
+    while let Some(next) = open.pop() {
+        if found.insert(next) {
+            open.extend(classes.get(next).into_iter().flat_map(|class| &class.supers));
         }
     }
-    false
+    found
+}
+
+/// The fields, by declaring class, that a getter with `@Valid` above or below the class cascades into.
+fn cascaded_elsewhere(classes: &HashMap<String, Class>) -> HashSet<(&String, &String)> {
+    let mut found = HashSet::new();
+    for (name, class) in classes {
+        for higher in above(classes, name) {
+            found.extend(class.cascading_getters.iter().map(|field| (higher, field)));
+            let inherited = classes
+                .get(higher)
+                .into_iter()
+                .flat_map(|higher| &higher.cascading_getters);
+            found.extend(inherited.map(|field| (name, field)));
+        }
+    }
+    found
 }
 
 impl FileRule for NestedConstraintsNotCascaded {
@@ -70,7 +104,14 @@ impl FileRule for NestedConstraintsNotCascaded {
         }
         let scope = FileScope::of(file);
         let resolver = Resolver::new(&project.index, file, &scope);
-        let by_hand = file.text.contains(".validate(") || file.text.contains("ConstraintValidator<");
+        let by_hand = [
+            ".validate(",
+            ".validateProperty(",
+            ".validateValue(",
+            "ConstraintValidator<",
+        ]
+        .iter()
+        .any(|call| file.text.contains(call));
         let mut classes = Vec::new();
         let mut entries = Vec::new();
         let mut mentioned = Vec::new();
@@ -87,19 +128,17 @@ impl FileRule for NestedConstraintsNotCascaded {
                 }
                 classes.push((name, class_of(file, &scope, &resolver, node)));
             }
-            "formal_parameter" => {
-                let of_method = parent(node)
-                    .and_then(parent)
-                    .is_some_and(|owner| owner.kind() == "method_declaration");
-                if of_method && (marked(file, &scope, node, &CASCADE) || validated_without_group(file, &scope, node)) {
-                    entries.extend(
-                        node.child_by_field_name("type")
-                            .map(|kind| held(file, &resolver, kind))
-                            .unwrap_or_default(),
-                    );
-                }
+            "formal_parameter" if entry(file, &scope, node) => {
+                let kind = node.child_by_field_name("type");
+                entries.extend(kind.map(|kind| held(file, &resolver, kind)).unwrap_or_default());
             }
             "type_identifier" if by_hand => mentioned.push(file.text_of(node).to_string()),
+            "method_invocation" if by_hand => {
+                mentioned.extend(
+                    node.child_by_field_name("name")
+                        .map(|name| file.text_of(name).to_string()),
+                );
+            }
             _ => {}
         });
         if let Ok(mut seen) = self.0.lock() {
@@ -116,8 +155,7 @@ impl FileRule for NestedConstraintsNotCascaded {
     fn finish(&self, _project: &Project, out: &mut Vec<Finding>) {
         let Ok(mut held_back) = self.0.lock() else { return };
         let mut seen = std::mem::take(&mut *held_back);
-        // A type that is validated on its own endpoint is often reused elsewhere as a reference by id, where its other
-        // constraints are not meant to apply, so only types written to be nested are reported.
+        // A type validated on its own endpoint is often reused as a reference by id, so it is not reported.
         let own_input: HashSet<String> = seen.entries.iter().cloned().collect();
         let mut open = std::mem::take(&mut seen.entries);
         let mut reached = HashSet::new();
@@ -128,7 +166,6 @@ impl FileRule for NestedConstraintsNotCascaded {
             if !reached.insert(name.clone()) {
                 continue;
             }
-            // Inherited fields are validated with the object, so a supertype is reached with it.
             open.extend(class.supers.iter().cloned());
             open.extend(
                 class
@@ -147,6 +184,7 @@ impl FileRule for NestedConstraintsNotCascaded {
                 && !seen.by_hand.contains(simple(name)))
             .then(|| name.clone())
         };
+        let cascaded = cascaded_elsewhere(&seen.classes);
         let mut ordered: Vec<&String> = reached.iter().collect();
         ordered.sort();
         for name in ordered {
@@ -154,11 +192,11 @@ impl FileRule for NestedConstraintsNotCascaded {
                 continue;
             }
             let members = &seen.classes[name].members;
-            for member in seen.classes[name]
-                .members
-                .iter()
-                .filter(|member| !inherits_cascade(&seen.classes, name, &member.name))
-            {
+            for member in members.iter().filter(|member| {
+                let getter = format!("get{}", member.name);
+                !cascaded.contains(&(name, &member.name))
+                    && !seen.by_hand.iter().any(|called| called.eq_ignore_ascii_case(&getter))
+            }) {
                 let (Some(finding), Some(nested)) = (&member.open, member.holds.iter().find_map(checked)) else {
                     continue;
                 };

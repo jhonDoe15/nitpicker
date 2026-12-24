@@ -55,7 +55,15 @@ pub fn marked(file: &SourceFile, scope: &FileScope, node: Node, wanted: &[&str])
 
 /// Whether `@Valid` is written on the declaration or anywhere in its type, as in `List<@Valid Line>`.
 fn cascades(file: &SourceFile, scope: &FileScope, member: Node) -> bool {
-    if marked(file, scope, member, &CASCADE) {
+    let on_getter = modifiers(member)
+        .map(children)
+        .unwrap_or_default()
+        .into_iter()
+        .any(|annotation| {
+            let text = file.text_of(annotation);
+            text.contains("onMethod") && text.contains("Valid")
+        });
+    if on_getter || marked(file, scope, member, &CASCADE) {
         return true;
     }
     let mut found = false;
@@ -91,6 +99,21 @@ pub fn held(file: &SourceFile, resolver: &Resolver, kind: Node) -> Vec<String> {
     found
 }
 
+/// The types an `extends` or `implements` clause names, not their type arguments.
+fn supertypes(file: &SourceFile, resolver: &Resolver, clause: Node) -> Vec<String> {
+    let listed = named_children(clause).into_iter().flat_map(|part| match part.kind() {
+        "type_list" => named_children(part),
+        _ => vec![part],
+    });
+    listed
+        .filter_map(|kind| match kind.kind() {
+            "generic_type" => named_children(kind).first().copied(),
+            _ => Some(kind),
+        })
+        .filter_map(|kind| resolver.class_name(kind, file.text_of(kind)))
+        .collect()
+}
+
 /// The field a getter reads, by its name.
 fn read_by(file: &SourceFile, method: Node) -> Option<String> {
     let name = method.child_by_field_name("name").map(|name| file.text_of(name))?;
@@ -103,6 +126,9 @@ fn read_by(file: &SourceFile, method: Node) -> Option<String> {
 /// Whether an annotation keeps the field out of what is validated.
 fn left_out(file: &SourceFile, member: Node) -> bool {
     let holder = modifiers(member);
+    if has_modifier(member, "transient") {
+        return true;
+    }
     holder.map(children).unwrap_or_default().into_iter().any(|annotation| {
         let Some(written) = annotation.child_by_field_name("name").map(|name| file.text_of(name)) else {
             return false;
@@ -127,7 +153,16 @@ fn constrains(file: &SourceFile, scope: &FileScope, member: Node) -> Option<bool
         && annotation_names(file, member)
             .into_iter()
             .any(|written| constraint(scope, written).is_some());
-    constrained.then(|| modifiers(member).is_some_and(|holder| file.text_of(holder).contains("groups")))
+    constrained.then(|| {
+        let mut grouped = false;
+        if let Some(holder) = modifiers(member) {
+            walk(holder, |at| {
+                let key = at.child_by_field_name("key").map(|key| file.text_of(key));
+                grouped |= at.kind() == "element_value_pair" && key == Some("groups");
+            });
+        }
+        grouped
+    })
 }
 
 fn name_node(member: Node<'_>) -> Option<Node<'_>> {
@@ -153,15 +188,10 @@ pub fn class_of(file: &SourceFile, scope: &FileScope, resolver: &Resolver, node:
             .any(|written| matches!(simple(written), "Entity" | "Document")),
         ..Class::default()
     };
-    for part in ["superclass", "interfaces"]
-        .iter()
-        .filter_map(|part| node.child_by_field_name(part))
-    {
-        walk(part, |at| {
-            if matches!(at.kind(), "type_identifier" | "scoped_type_identifier") {
-                class.supers.extend(resolver.class_name(at, file.text_of(at)));
-            }
-        });
+    for part in named_children(node) {
+        if matches!(part.kind(), "superclass" | "super_interfaces" | "extends_interfaces") {
+            class.supers.extend(supertypes(file, resolver, part));
+        }
     }
     let getters: Vec<(String, Node)> = body
         .iter()
@@ -190,8 +220,14 @@ pub fn class_of(file: &SourceFile, scope: &FileScope, resolver: &Resolver, node:
         let name = file.text_of(named).to_string();
         let getter = getters.iter().find(|(read, _)| *read == name).map(|(_, at)| *at);
         let around = std::iter::once(*member).chain(getter);
+        let setter = format!("set{name}");
+        let set_left_out = body.iter().any(|at| {
+            at.kind() == "method_declaration"
+                && member_name(file, *at).is_some_and(|found| found.eq_ignore_ascii_case(&setter))
+                && left_out(file, *at)
+        });
         let cascaded = around.clone().any(|at| cascades(file, scope, at));
-        let kept_out = around.clone().any(|at| left_out(file, at));
+        let kept_out = set_left_out || around.clone().any(|at| left_out(file, at));
         let holds = held(file, resolver, kind);
         let open = (!cascaded && !kept_out && !holds.is_empty()).then(|| {
             let mut one = Vec::new();
@@ -207,7 +243,7 @@ pub fn class_of(file: &SourceFile, scope: &FileScope, resolver: &Resolver, node:
             name,
         });
     }
-    // Constraints of a group are only checked when that group is asked for, which is not read.
+    // A group is only checked when asked for, which is not read.
     class.constrained &= !grouped;
     class.identified = has_id && constrained_beside_id;
     class
