@@ -483,7 +483,8 @@ findFirst/...` and the `Flux` forms `filter`, `filterWhen`, `count`, `any`, `all
   `synchronized` blocks or methods and in methods that take a `Lock`. Both rules leave a bean that
   is not shared alone: `@RequestScope`, `@SessionScope`, `@StepScope`, `@JobScope` or a `@Scope` that names
   anything but `singleton`, a project's own scope included. `@Scope` with only a `proxyMode`,
-  `SCOPE_SINGLETON` and `@ApplicationScope` still mean one shared bean, and `SpringImmutableBeans` still
+  `SCOPE_SINGLETON`, the `application` scope
+  and `@ApplicationScope` still mean one shared bean, and `SpringImmutableBeans` still
   reports the `static` fields of any bean. The engine knows a constant means
   singleton only by the name `SCOPE_SINGLETON`, and counts any other constant as another scope. A write through a local
   variable or parameter that shadows the field's name is not a write to the field. The allowed form is a

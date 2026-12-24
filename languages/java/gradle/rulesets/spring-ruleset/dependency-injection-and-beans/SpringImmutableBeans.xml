@@ -18,7 +18,7 @@
     or pmd-java:typeIs('org.springframework.batch.core.configuration.annotation.JobScope')
     or (pmd-java:typeIs('org.springframework.context.annotation.Scope')
         and AnnotationMemberList/MemberValuePair[@Name = ('value', 'scopeName')]
-          /*[not(@ConstValue = ('singleton', '') or @Name = 'SCOPE_SINGLETON')])])]
+          /*[not(@ConstValue = ('singleton', 'application', '') or @Name = ('SCOPE_SINGLETON', 'SCOPE_APPLICATION'))])])]
   [not(ModifierList/Annotation[(pmd-java:typeIs('jakarta.persistence.PersistenceContext') or pmd-java:typeIs('javax.persistence.PersistenceContext'))
     or (pmd-java:typeIs('jakarta.persistence.PersistenceUnit') or pmd-java:typeIs('javax.persistence.PersistenceUnit'))])]
   [not(nitpicker:writtenOnlyAt('setup') and (nitpicker:injected() or not(nitpicker:writtenOnlyAt('construction'))))]

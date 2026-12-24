@@ -17,7 +17,7 @@
     or pmd-java:typeIs('org.springframework.batch.core.configuration.annotation.JobScope')
     or (pmd-java:typeIs('org.springframework.context.annotation.Scope')
         and AnnotationMemberList/MemberValuePair[@Name = ('value', 'scopeName')]
-          /*[not(@ConstValue = ('singleton', '') or @Name = 'SCOPE_SINGLETON')])])]
+          /*[not(@ConstValue = ('singleton', 'application', '') or @Name = ('SCOPE_SINGLETON', 'SCOPE_APPLICATION'))])])]
   /ClassBody ! (
   let $body := .,
       $collections := $body/FieldDeclaration[pmd-java:modifiers() = 'final']

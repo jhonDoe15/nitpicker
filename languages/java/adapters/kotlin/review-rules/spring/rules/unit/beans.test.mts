@@ -52,6 +52,8 @@ describe('SpringImmutableBeans in Kotlin', () => {
     { scoped: [], expected: shared },
     { scoped: [annotation(SCOPE, '"singleton"')], expected: shared },
     { scoped: [annotation(SCOPE, 'ConfigurableBeanFactory.SCOPE_SINGLETON')], expected: shared },
+    { scoped: [annotation(SCOPE, '"application"')], expected: shared },
+    { scoped: [annotation(SCOPE, 'WebApplicationContext.SCOPE_APPLICATION')], expected: shared },
     { scoped: [annotation(SCOPE, '"prototype"')], expected: unshared },
     { scoped: [annotation(SCOPE, 'ConfigurableBeanFactory.SCOPE_PROTOTYPE')], expected: unshared },
     {

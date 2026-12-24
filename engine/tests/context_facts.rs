@@ -177,6 +177,13 @@ fn spring_immutable_beans_leaves_beans_that_are_not_shared_alone() {
     assert_eq!(lines("bean-scopes", "SpringImmutableBeans"), shared);
 }
 
+/// The application scope is one bean for the whole application, so it is shared like a singleton.
+#[test]
+fn spring_immutable_beans_reports_application_scoped_beans() {
+    let shared = [10, 18].map(|line| format!("Application.java:{line}"));
+    assert_eq!(lines("bean-scope-application", "SpringImmutableBeans"), shared);
+}
+
 /// Both rules about state in beans share one reading of the scope: naming only the proxy mode or the singleton
 /// constant still means one shared bean.
 #[test]
