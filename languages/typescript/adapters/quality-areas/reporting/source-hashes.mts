@@ -23,7 +23,7 @@ export function reportOf(value: unknown, name: string): object {
   return report;
 }
 import { readFileSync, lstatSync } from 'node:fs';
-import path from 'node:path';
+import { pathInside } from '../../../../../shared/filesystem.mts';
 
 const DEFAULT_CASE = 'the default case';
 const LINE_BREAK = /\r?\n/u;
@@ -210,25 +210,15 @@ export function withMutationSourceHashes(
 }
 
 export function readProjectSource(projectRoot: string, relativePath: string): string {
-  return readFileSync(
-    path.join(projectRoot, relativeProjectFile(projectRoot, relativePath)),
-    'utf8',
-  );
+  return readFileSync(projectFile(projectRoot, relativePath), 'utf8');
 }
 
-function relativeProjectFile(projectRoot: string, filePath: string): string {
-  const absolutePath = path.resolve(projectRoot, filePath);
-  const relativePath = path.relative(projectRoot, absolutePath);
-  if (
-    relativePath.length === 0 ||
-    relativePath === '..' ||
-    relativePath.startsWith(`..${path.sep}`) ||
-    path.isAbsolute(relativePath) ||
-    !lstatSync(absolutePath).isFile()
-  ) {
+function projectFile(projectRoot: string, filePath: string): string {
+  const absolutePath = pathInside(projectRoot, filePath);
+  if (absolutePath === undefined || !lstatSync(absolutePath).isFile()) {
     throw new Error(`Analyzer source path must stay within the project: ${filePath}`);
   }
-  return relativePath;
+  return absolutePath;
 }
 
 function sourceLocation(source: string, location: Span | undefined): string {

@@ -13,6 +13,7 @@ import {
   prettierOptionsOf,
 } from '../typed/prettier-layers.mts';
 import path from 'node:path';
+import { insideFolder } from '../../../../shared/paths/contained-path.mts';
 import { pathToFileURL } from 'node:url';
 import { listUnformattedInParallel } from '../prettier/parallel-cli.mts';
 import { matchingFiles } from '../prettier/matching-files.mts';
@@ -144,7 +145,8 @@ async function layeredFormattingFindings(
       if (await isIgnoredByLayers(prettier, { ...layers, relativePath })) {
         return [];
       }
-      const source = await readFile(path.join(options.projectRoot, relativePath), 'utf8');
+      const filepath = insideFolder(options.projectRoot, relativePath, 'Prettier source');
+      const source = await readFile(filepath, 'utf8');
       const layered = await layeredPrettierOptions(prettier, {
         ...layers,
         policyOptions,
@@ -153,7 +155,6 @@ async function layeredFormattingFindings(
           configErrors.push(error);
         },
       });
-      const filepath = path.join(options.projectRoot, relativePath);
       const result = await formattedOrUnparsed(() =>
         prettier.format(source, { ...layered, filepath }),
       );
@@ -187,7 +188,7 @@ async function formattingFindingsOf(
   const perFile = await Promise.all(
     unformattedFiles.map(async (filePath) => {
       const relativePath = projectFile(options.projectRoot, filePath);
-      const absolutePath = path.join(options.projectRoot, relativePath);
+      const absolutePath = insideFolder(options.projectRoot, relativePath, 'Prettier source');
       const source = await readFile(absolutePath, 'utf8');
       const result = await formattedOrUnparsed(() =>
         prettier.format(source, { ...prettierOptions, filepath: absolutePath }),
