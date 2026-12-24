@@ -35,7 +35,7 @@ function workspaceSource(
   const name = packageNameOf(specifier);
   const patterns = paths[`${name}/*`] ?? [];
   const subpath = specifier.slice(name.length + 1);
-  const candidates = patterns.map((pattern) => pattern.replace('*', subpath));
+  const candidates = patterns.map((pattern) => pattern.replace('*', () => subpath));
   return (
     exact ??
     candidates

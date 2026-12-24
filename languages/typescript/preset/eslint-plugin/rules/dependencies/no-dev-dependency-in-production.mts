@@ -3,7 +3,7 @@ import path from 'node:path';
 import { exceptionHint as untypedExceptionHint } from '../../../../../../shared/hygiene/rules.mts';
 import { stringValue } from '../analysis/constant-resolution.mts';
 import { nearestManifest, packageNameOf, type Manifest } from './package-manifest.mts';
-import { isTestSupportFile } from './test-support.mts';
+import { isTestSupportFile } from './support-files.mts';
 
 type MessageIds = 'devDependency' | 'unreadableManifest';
 type Context = Readonly<TSESLint.RuleContext<MessageIds, []>>;

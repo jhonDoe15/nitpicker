@@ -105,41 +105,41 @@ beforeAll(() => {
 });
 
 describe('unused function options', () => {
-  it('reports options of an exported function that no call sets', () => {
-    expect(findingsIn(findings, 'src/unset')).toEqual([
-      'unused-option src/unset/run.ts run.verbose',
-      'unused-option src/unset/run.ts start.host',
-    ]);
-  });
-
-  it('treats a non-literal argument or a spread as setting everything', () => {
-    expect(findingsIn(findings, 'src/arguments')).toEqual([
-      'unused-option src/arguments/api.ts literal.b',
-    ]);
-  });
-
-  it('follows barrels and namespaces and leaves a function used as a value alone', () => {
-    expect(findingsIn(findings, 'src/references')).toEqual([
-      'unused-option src/references/api.ts viaBarrel.b',
-      'unused-option src/references/api.ts viaNamespace.b',
-    ]);
-  });
-
-  it('checks only parameters that look like an options object', () => {
-    expect(findingsIn(findings, 'src/parameters')).toEqual([
-      'unused-option src/parameters/api.ts destructured.right',
-      'unused-option src/parameters/api.ts format.trim',
-    ]);
-  });
-
-  it('leaves out library members and functions nothing calls', () => {
-    expect(findingsIn(findings, 'src/library')).toEqual([
-      'unused-option src/library/api.ts request.delay',
-    ]);
-  });
-
-  it('does not judge a domain type that several functions share', () => {
-    expect(findingsIn(findings, 'src/shared')).toEqual([]);
+  it.each([
+    [
+      'reports options of an exported function that no call sets',
+      'src/unset',
+      ['unused-option src/unset/run.ts run.verbose', 'unused-option src/unset/run.ts start.host'],
+    ],
+    [
+      'treats a non-literal argument or a spread as setting everything',
+      'src/arguments',
+      ['unused-option src/arguments/api.ts literal.b'],
+    ],
+    [
+      'follows barrels and namespaces and leaves a function used as a value alone',
+      'src/references',
+      [
+        'unused-option src/references/api.ts viaBarrel.b',
+        'unused-option src/references/api.ts viaNamespace.b',
+      ],
+    ],
+    [
+      'checks only parameters that look like an options object',
+      'src/parameters',
+      [
+        'unused-option src/parameters/api.ts destructured.right',
+        'unused-option src/parameters/api.ts format.trim',
+      ],
+    ],
+    [
+      'leaves out library members and functions nothing calls',
+      'src/library',
+      ['unused-option src/library/api.ts request.delay'],
+    ],
+    ['does not judge a domain type that several functions share', 'src/shared', []],
+  ])('%s', (_name, arg, expected) => {
+    expect(findingsIn(findings, arg)).toEqual(expected);
   });
 });
 
