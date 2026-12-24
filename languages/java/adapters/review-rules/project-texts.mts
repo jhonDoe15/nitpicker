@@ -116,7 +116,7 @@ function routeAliases(file: string, text: string): string {
     return '';
   }
   return [...text.matchAll(ROUTE_ACTION)]
-    .map((match) => `\n${PLAY_CONTROLLERS}${match[1] ?? ''}`)
+    .map(([, action = '']) => `\n${PLAY_CONTROLLERS}${action}`)
     .join('');
 }
 
@@ -165,8 +165,9 @@ export function isNamedElsewhere(
   texts: readonly ProjectText[],
   { file, className }: { readonly file: string; readonly className: string },
 ): boolean {
-  const simpleName = className.split('.').at(-1) ?? '';
-  const packageName = className.split('.').slice(0, -1).join('.');
+  const dot = className.lastIndexOf('.');
+  const simpleName = className.slice(dot + 1);
+  const packageName = className.slice(0, Math.max(0, dot));
   const qualified = new RegExp(String.raw`(?<![\w$.])${escapeRegExp(className)}(?!\w)`, 'u');
   const simple = new RegExp(String.raw`(?<![\w$])${escapeRegExp(simpleName)}(?![\w$])`, 'u');
   const sees = new RegExp(
