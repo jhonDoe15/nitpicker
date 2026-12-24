@@ -206,7 +206,7 @@ pub fn check(context: &mut Context) {
     if types.borrow().refused.is_some() {
         return;
     }
-    let scan = Scan::new(view, scopes, context.semantic, context.file, types);
+    let scan = Scan::new(view, scopes, context.semantic, context.file, Some(types));
     for node in view.nodes() {
         if node.is("Program") {
             scan.analyze(node.nodes("body"), &[]);

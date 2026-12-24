@@ -86,7 +86,7 @@ describe('a call that nothing is grouped with, in a build with sessions', () => 
     expect(calls[0]?.argumentList.slice(2, 4)).toStrictEqual(['java-module', '--session']);
   });
 
-  it('takes a step run on its own to the session, but not a step with a deadline', () => {
+  it('takes a step run on its own to the session, with a deadline of its own or without', () => {
     const { binary, environment } = inBuild();
     const step = { argumentList: CALL, binary, environment };
     function* one(timeoutMs?: number): EngineSteps<EngineRun> {
@@ -101,7 +101,7 @@ describe('a call that nothing is grouped with, in a build with sessions', () => 
     expect(sent()).toBe(1);
     runSteps(one(60_000));
     runStepsTogether([one(60_000)], { launch: engine().launch });
-    expect(sent()).toBe(1);
+    expect(sent()).toBe(3);
   });
 
   it('runs as it came when it cannot be a family', () => {

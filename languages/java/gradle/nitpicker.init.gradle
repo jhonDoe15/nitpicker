@@ -774,6 +774,9 @@ allprojects {
         def projectCheckstyleConfig = nitpickerArgument('nitpicker.checkstyle.projectConfig')
         def mergedCheckstyleConfig = nitpickerArgument('nitpicker.checkstyle.mergedConfig')
         def exportedCheckstyleConfig = nitpickerArgument('nitpicker.checkstyle.exportConfig')
+        def hasProjectCheckstyle = projectCheckstyleConfig && mergedCheckstyleConfig
+        def checkstyleSuppressions = new File(initScriptDir, [none: 'checkstyle-suppressions-unformatted.xml',
+            spring: 'checkstyle-suppressions-spring.xml'][javaStyle] ?: 'checkstyle-suppressions.xml')
         def checkstyleJar = configurations.nitpickerCheckstyle
             .filter { it.name == "checkstyle-${pinned.checkstyle}.jar".toString() }
         def bundledCheckstyleConfig = resources.text.fromArchiveEntry(checkstyleJar, 'google_checks.xml')
@@ -786,7 +789,7 @@ allprojects {
             if (exportedCheckstyleConfig) {
                 outputs.upToDateWhen { false }
             }
-            onlyIf { exportedCheckstyleConfig != null || (!mergedCheckstyleConfig && !javaFiles().isEmpty()) }
+            onlyIf { exportedCheckstyleConfig != null || !javaFiles().isEmpty() }
             doLast {
                 def target = nitpickerCheckstyleConfig.get().asFile
                 target.parentFile.mkdirs()
@@ -857,6 +860,8 @@ allprojects {
                 left: left.absolutePath,
                 leftConfig: leftConfig.absolutePath,
                 version: pinned.checkstyle,
+                suppressions: checkstyleSuppressions.absolutePath,
+                configFolder: hasProjectCheckstyle ? new File(projectCheckstyleConfig.toString()).absoluteFile.parent : '',
             ])
             Collections.synchronizedMap([plan: plan, enginePlan: enginePlan, output: output, sources: sources,
                 left: left, leftConfig: leftConfig, engineReport: engineReport])
@@ -943,14 +948,12 @@ allprojects {
                 dependsOn writeCheckstyleConfig
                 checkstyleClasspath = configurations.nitpickerCheckstyle
                 configFile = (mergedCheckstyleConfig ? new File(mergedCheckstyleConfig.toString()) : nitpickerCheckstyleConfig.get().asFile)
-                if (projectCheckstyleConfig && mergedCheckstyleConfig) {
+                if (hasProjectCheckstyle) {
                     // ${config_loc} in the project's config (its suppressions file, for one) is read from the head
                     // checkout that holds the policy, as the Maven build does, also when this run is the base snapshot.
                     configDirectory = layout.dir(providers.provider { new File(projectCheckstyleConfig.toString()).parentFile })
                 }
-                configProperties = ['org.checkstyle.google.suppressionfilter.config':
-                    new File(initScriptDir, [none: 'checkstyle-suppressions-unformatted.xml',
-                        spring: 'checkstyle-suppressions-spring.xml'][javaStyle] ?: 'checkstyle-suppressions.xml').absolutePath]
+                configProperties = ['org.checkstyle.google.suppressionfilter.config': checkstyleSuppressions.absolutePath]
                 task.ext.nitpickerBaseConfig = configFile
                 def onEngine = [] as Set
                 exclude { element -> onEngine.contains(element.file) }
@@ -1243,12 +1246,21 @@ allprojects {
                 def projectJava = projectJavaHomeOf()
                 def enginePlan = null
                 def compileTask = tasks.named('compileJava').get()
-                def processorArguments = compileTask.options.compilerArgs.any {
+                def compilerArguments = compileTask.options.compilerArgs*.toString()
+                def processorArgument = '-proc:none' in compilerArguments ? null : compilerArguments.find {
                     it in ['-processor', '-processorpath', '--processor-path', '--processor-module-path']
                 }
-                if (!kotlinPreset && classDirs.toList() == [compileTask.destinationDirectory.get().asFile] &&
-                        !processorArguments &&
-                        nitpickerArgument('nitpicker.spotbugs.settings') == null) {
+                def modulePath = relativeToRoot(projectDir) ?: rootProject.name
+                def left = kotlinPreset ? [cause: 'kotlin']
+                    : nitpickerArgument('nitpicker.spotbugs.settings') != null ? [cause: 'settings']
+                    : classDirs.toList() != [compileTask.destinationDirectory.get().asFile]
+                        ? [cause: 'classes', module: modulePath]
+                    : processorArgument != null
+                        ? [cause: 'processors', detail: processorArgument, module: modulePath] : null
+                def leftPlan = new File(directory, 'spotbugs-left-plan.json')
+                if (left != null) {
+                    leftPlan.text = groovy.json.JsonOutput.toJson([reportDir: directory.absolutePath] + left)
+                } else {
                     enginePlan = new File(directory, 'spotbugs-engine-plan.json')
                     enginePlan.text = groovy.json.JsonOutput.toJson([
                         reportDir    : directory.absolutePath,
@@ -1358,6 +1370,9 @@ allprojects {
                                 ['-exclude', exclude, '-output', sarif.absolutePath, '-sourcepath', sourcePath] +
                                 (loaded.isEmpty() ? [] : ['-auxclasspathFromFile', auxiliaryFile.absolutePath]) +
                                 analyzed
+                        }
+                        if (left != null) {
+                            writeRules('spotbugs-left', leftPlan)
                         }
                         spotbugs(spotbugsArguments(engineArguments))
                         engineFinished()

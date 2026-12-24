@@ -22,7 +22,7 @@ function receivedCall(
     : undefined;
 }
 
-function groupedCalls(
+export function groupedCalls(
   callable: DesignCallable,
   index: DesignIndex,
   keyOf: (received: Received) => string,
@@ -39,12 +39,6 @@ function groupedCalls(
     }
   }
   return [...groups.values()];
-}
-
-export function receiverCalls(callable: DesignCallable, index: DesignIndex): DesignCallEntry[] {
-  return groupedCalls(callable, index, ({ receiver, owner, call }) =>
-    [receiver, owner.id, call.run].join('\0'),
-  );
 }
 
 export function receiverValueCalls(

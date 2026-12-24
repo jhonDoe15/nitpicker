@@ -27,7 +27,8 @@ const JAVA: Grammar = Grammar {
     parameter_type: "type",
     parameters: &[("formal_parameter", Part::Field("name"))],
     declares: &[("formal_parameter", "name")],
-    pattern_type: None,
+    pattern_reads: &[],
+    upper_case_constants: false,
     identifier: "identifier",
     fold: Fold::Runs,
     quotes: &['"'],
@@ -86,4 +87,17 @@ fn the_type_a_pattern_matches_is_not_a_name_it_declares() {
     let found = kinds(&units(&file, "a.rs", &crate::rust::units::GRAMMAR, &NoHooks)[0].tree);
     assert!(found.contains("expression=tuple_struct_pattern(name=Alpha@free name=item@bound)"), "{found}");
     assert!(found.contains("name=shapes@free name=width@bound"), "{found}");
+}
+
+#[test]
+fn a_match_arm_keeps_its_pattern_and_its_guard_apart() {
+    let text = "fn read(value: Input) {\n    match value {\n        Alpha(item) if check(item) => keep(item),\n        Some(LIMIT) => stop(),\n        _ => {}\n    }\n}\n";
+    let mut parser = tree_sitter::Parser::new();
+    parser.set_language(&tree_sitter_rust::LANGUAGE.into()).expect("grammar");
+    let tree = parser.parse(text, None).expect("tree");
+    let file = SourceFile { path: "a.rs".into(), text: text.to_string(), tree, names: Default::default(), lone_returns: Vec::new() };
+    let found = kinds(&crate::rust::units::units(&file, "a.rs")[0].tree);
+    let guarded = "expression=match_pattern(expression=tuple_struct_pattern(name=Alpha@free name=item@bound) call(name=check@free name=item@bound))";
+    assert!(found.contains(guarded), "{found}");
+    assert!(found.contains("expression=match_pattern(expression=tuple_struct_pattern(name=Some@free name=LIMIT@free) none)"), "{found}");
 }

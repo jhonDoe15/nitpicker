@@ -4,7 +4,13 @@ import { isFile } from '../../../../../shared/filesystem.mts';
 import { fieldOf, listOf, numberOr, textOf } from '../../../../../shared/values/readers.mts';
 import type { LintPlan } from '../../typed/lint-plan.mts';
 import { javacHome, javacMajor, lintedCategories } from '../engine/lint-categories.mts';
-import { capturedWarnings, hasUnreadWarnings, relocated } from '../lint-output.mts';
+import type { EngineLint } from '../engine/engine-lint.mts';
+import {
+  capturedWarnings,
+  hasUnreadWarnings,
+  relocated,
+  withoutWarnings,
+} from '../lint-output.mts';
 import { posix } from '../../javac/lint-staging.mts';
 import { captureReason } from './capture-reason.mts';
 import { suppressesLint } from './suppressions.mts';
@@ -32,17 +38,22 @@ function executed({ stamp, logs }: Capture): boolean {
 }
 
 export function answeredWith(
-  engine: CapturedLint | undefined,
+  engine: EngineLint | undefined,
   sources: readonly string[],
   captured: (files: readonly string[]) => CapturedLint | undefined,
-): CapturedLint | undefined {
+): EngineLint | undefined {
   if (engine === undefined) {
-    return captured(sources);
+    const whole = captured(sources);
+    return whole && { ...whole, needed: [] };
   }
   const rest = engine.handed.length === 0 ? undefined : captured(engine.handed);
   return rest === undefined
     ? engine
-    : { warnings: engine.warnings + rest.warnings, handed: rest.handed };
+    : {
+        warnings: engine.warnings + withoutWarnings(rest.warnings, engine.needed),
+        handed: rest.handed,
+        needed: engine.needed,
+      };
 }
 
 export function capturedLint(plan: LintPlan, sources: readonly string[]): CapturedLint | undefined {

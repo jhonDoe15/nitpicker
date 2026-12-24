@@ -48,28 +48,34 @@ function expectedSubject(callee: TSESTree.MemberExpression): TSESTree.Node | und
   return root?.type === AST_NODE_TYPES.CallExpression ? root.arguments[0] : undefined;
 }
 
-function isPartialAssertion(
-  node: TSESTree.CallExpression,
-  isArray: (subject: TSESTree.Node | undefined) => boolean,
-): node is MemberCall {
-  const callee = node.callee;
-  if (callee.type !== AST_NODE_TYPES.MemberExpression) {
+type IsArray = (subject: TSESTree.Node | undefined) => boolean;
+
+function checksFragment(
+  matcher: string,
+  { callee, arguments: [expected] }: MemberCall,
+  isArray: IsArray,
+): boolean {
+  if (matcher === 'toContain') {
+    return isTextArgument(expected) && !isArray(expectedSubject(callee));
+  }
+  return matcher !== 'toMatch' || isFragmentMatch(expected);
+}
+
+function isMemberCall(node: TSESTree.CallExpression): node is MemberCall {
+  return node.callee.type === AST_NODE_TYPES.MemberExpression;
+}
+
+function isPartialAssertion(node: TSESTree.CallExpression, isArray: IsArray): node is MemberCall {
+  if (!isMemberCall(node)) {
     return false;
   }
-  const matcher = memberName(callee);
-  if (matcher === undefined || !PARTIAL_MATCHERS.has(matcher)) {
-    return false;
-  }
-  if (
-    matcher === 'toContain' &&
-    (!isTextArgument(node.arguments[0]) || isArray(expectedSubject(callee)))
-  ) {
-    return false;
-  }
-  if (matcher === 'toMatch' && !isFragmentMatch(node.arguments[0])) {
-    return false;
-  }
-  return isPositiveExpectation(callee);
+  const matcher = memberName(node.callee);
+  return (
+    matcher !== undefined &&
+    PARTIAL_MATCHERS.has(matcher) &&
+    checksFragment(matcher, node, isArray) &&
+    isPositiveExpectation(node.callee)
+  );
 }
 
 function isPartialAsymmetricMatcher(node: TSESTree.Node): boolean {

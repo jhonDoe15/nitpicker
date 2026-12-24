@@ -75,7 +75,7 @@ fn is_line_break(character: char) -> bool {
 
 /// The single-line comments among the comments that come before the first token, after a `#!` line.
 fn leading_line_comments(text: &str) -> Vec<&str> {
-    let mut at = if text.starts_with("#!") { text.find(is_line_break).unwrap_or(text.len()) } else { 0 };
+    let mut at = crate::typescript::hashbang(text).map_or(0, |line| line.end);
     let mut comments = Vec::new();
     while at < text.len() {
         let rest = &text[at..];

@@ -1,4 +1,5 @@
 import { annotationIn, argumentOf } from '../spring-names.mts';
+import { declaresBean } from './inherited/inherited.mts';
 import { has, lockedScope, ownerOf, startupScopes } from '../spring-scopes.mts';
 import {
   AUTOWIRED,
@@ -215,7 +216,7 @@ function configurationAnnotations(view: SpringView): Reported[] {
     const lite =
       configuration !== undefined &&
       argumentOf(configuration, 'proxyBeanMethods') !== 'false' &&
-      view.functionsOf(declared.qualified).some((fn) => has(view, fn, BEAN));
+      declaresBean(view, declared);
     const scanned =
       scan !== undefined ||
       (boot !== undefined &&

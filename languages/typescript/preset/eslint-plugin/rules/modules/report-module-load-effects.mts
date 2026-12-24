@@ -190,6 +190,18 @@ function reportSideEffectImport(
   }
 }
 
+function onlyDefines(
+  context: LoadContext,
+  expression: TSESTree.Expression,
+  commonJsExports: boolean,
+): boolean {
+  return (
+    (commonJsExports && isCommonJsExport(expression)) ||
+    isMemberDefinition(context, expression) ||
+    isConstantExport(context, expression)
+  );
+}
+
 function reportTopLevelExpression(
   context: LoadContext,
   node: TSESTree.ExpressionStatement,
@@ -200,9 +212,7 @@ function reportTopLevelExpression(
     node.parent.type !== AST_NODE_TYPES.Program ||
     isDirective(node) ||
     node.expression.type === AST_NODE_TYPES.AwaitExpression ||
-    (mode.commonJsExports && isCommonJsExport(node.expression)) ||
-    isMemberDefinition(context, node.expression) ||
-    isConstantExport(context, node.expression)
+    onlyDefines(context, node.expression, mode.commonJsExports)
   ) {
     return;
   }

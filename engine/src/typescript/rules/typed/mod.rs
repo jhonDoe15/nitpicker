@@ -134,8 +134,11 @@ pub const TYPED: &[(&str, Rule)] =
     (super::functional::immutable::RULE, super::functional::immutable::check),
 ];
 
-/// Probes of engine facts: they run only when `--rules` names them.
-pub const PROBES: &[(&str, Rule)] = &[(super::starts::RULE, super::starts::check)];
+/// The typed rules that also answer without types, every type unknown, on a file outside the TypeScript project.
+pub const TYPES_IF_AVAILABLE: [&str; 2] = ["simpler-boolean-logic", "shorter-boolean-logic"];
+
+/// Probes of engine facts, and rows that only another tool's caller reads: they run only when `--rules` names them.
+pub const PROBES: &[(&str, Rule)] = &[(super::starts::RULE, super::starts::check), (super::deprecated_keys::RULE, super::deprecated_keys::check)];
 
 pub fn is_typed(name: &str) -> bool {
     TYPED.iter().chain(PROBES).any(|(typed, _)| *typed == name)

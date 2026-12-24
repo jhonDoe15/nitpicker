@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { engineReadsJdk, findEngine } from '../../../../../shared/engine/engine-binary.mts';
+import { filesEndingWith } from '../../../../../shared/filesystem.mts';
 import {
   startEngine,
   writtenFile,
@@ -19,12 +20,17 @@ import {
 } from '../../../../../shared/values/readers.mts';
 import type { LintPlan } from '../../typed/lint-plan.mts';
 import { lintCompatible, lintCompiler } from '../../javac/javac-options.mts';
+import { lombokVersionOf } from '../../spotbugs/spotbugs-lombok-version.mts';
 import { lombokPath } from '../lint-arguments.mts';
 import { posix } from '../../javac/lint-staging.mts';
 import { engineLevel, unsupportedArgument } from './engine-options.mts';
 import { javacHome, javacMajor, lintedCategories } from './lint-categories.mts';
 
-export type EngineLint = { readonly warnings: string; readonly handed: readonly string[] };
+export type EngineLint = {
+  readonly warnings: string;
+  readonly handed: readonly string[];
+  readonly needed: readonly string[];
+};
 export type EngineLintHooks = {
   readonly environment: EngineEnvironment;
   readonly run?: EngineStart;
@@ -32,6 +38,8 @@ export type EngineLintHooks = {
 };
 
 const RULE = '_JavacLint';
+const CAST = 'cast';
+const NEEDED_CAST = 'needed-cast';
 const NOT_ANSWERED = 'not-answered';
 const WORK = 'engine-lint';
 const REPORT = 'report.json';
@@ -54,6 +62,12 @@ function inBuildSession(log: EngineLintHooks['log']): EngineStart {
   };
 }
 
+function lacksLombokClasses(plan: LintPlan): boolean {
+  return (
+    lombokPath(plan).length > 0 && filesEndingWith([plan.classDirectory], '.class').length === 0
+  );
+}
+
 export function engineLintReason(plan: LintPlan): string | undefined {
   const home = javacHome(plan.javac);
   if (home === undefined || !engineReadsJdk(home)) {
@@ -64,8 +78,8 @@ export function engineLintReason(plan: LintPlan): string | undefined {
     const runs = major === undefined ? 'an unknown javac' : `javac ${String(major)}`;
     return `the lint compile runs ${runs}, and the engine matches javac ${matchedJavac()}`;
   }
-  if (lombokPath(plan).length > 0) {
-    return 'Lombok runs in the lint compile';
+  if (lacksLombokClasses(plan)) {
+    return 'Lombok runs in the lint compile, and there are no class files with what it writes';
   }
   const unsupported = unsupportedArgument(lintCompatible(lintCompiler(plan).args));
   return unsupported === undefined
@@ -73,10 +87,26 @@ export function engineLintReason(plan: LintPlan): string | undefined {
     : `the compiler option ${unsupported} can change what javac reports`;
 }
 
-function warningLine(plan: LintPlan, finding: unknown): string {
+function warningLine(
+  plan: LintPlan,
+  finding: unknown,
+  category = textOf(fieldOf(finding, 'rule')),
+): string {
   const file = textOf(posix(path.relative(plan.reportRoot, textOf(fieldOf(finding, 'file')))));
   const line = String(fieldOf(finding, 'line'));
-  return `${file}:${line}: warning: [${textOf(fieldOf(finding, 'rule'))}] ${textOf(fieldOf(finding, 'message'))}\n`;
+  return `${file}:${line}: warning: [${category}] ${textOf(fieldOf(finding, 'message'))}`;
+}
+
+function lombokArguments(plan: LintPlan): string[] {
+  const lombok = lombokPath(plan);
+  if (lombok.length === 0) {
+    return [];
+  }
+  const version = lombokVersionOf(lombok);
+  return [
+    ...['--lombok', '--classes', plan.classDirectory],
+    ...(version === undefined ? [] : ['--lombok-version', version]),
+  ];
 }
 
 function engineArguments(
@@ -94,6 +124,7 @@ function engineArguments(
     ...engineLevel(lintCompiler(plan)),
     ...['--encoding', plan.compiler.encoding ?? 'UTF-8'],
     ...['--jdk', home],
+    ...lombokArguments(plan),
     ...['--out', path.join(work, REPORT)],
   ];
 }
@@ -117,12 +148,16 @@ function answered(
       .flatMap((entry) => handedFile(categories, entry))
       .filter((file) => sources.has(file)),
   );
-  const warnings = listOf(fieldOf(report, 'findings'))
+  const findings = listOf(fieldOf(report, 'findings'));
+  const warnings = findings
     .filter((row) => categories.has(textOf(fieldOf(row, 'rule'))))
     .filter((row) => !handed.has(textOf(fieldOf(row, 'file'))))
-    .map((row) => warningLine(plan, row))
+    .map((row) => `${warningLine(plan, row)}\n`)
     .join('');
-  return { warnings, handed: [...handed].sort((left, right) => left.localeCompare(right)) };
+  const needed = findings
+    .filter((row) => fieldOf(row, 'rule') === NEEDED_CAST)
+    .map((row) => warningLine(plan, row, CAST));
+  return { warnings, handed: [...handed].sort((left, right) => left.localeCompare(right)), needed };
 }
 
 type EngineCall = {

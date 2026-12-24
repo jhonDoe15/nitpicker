@@ -136,6 +136,18 @@ describe('native mutation checker selection', () => {
     expect(strykerNativePreviewLoads('./missing-entry')).toBe(false);
   });
 
+  it('keeps the TypeScript 6 checker where the compiler ships inside the package', () => {
+    const packageRoot = projects.create(
+      'export {};\n',
+      {},
+      {
+        'compilers/typescript7/package.json': '{"name":"typescript"}',
+      },
+    );
+
+    expect(strykerNativePreviewLoads('./unstable/sync', packageRoot)).toBe(false);
+  });
+
   it.each([true, false])(
     'keeps the baseline-aware checker for projects with type errors (native probe: %s)',
     (native) => {

@@ -107,7 +107,14 @@ describe('the calls on a field of the owner in the recorded facts', () => {
     [`${RES}#Gateway.connect`, [{ target: `${RES}#Depot.open`, line: 20, receiver: 'this.depot' }]],
     [
       `${RES}#Gateway.release`,
-      [{ target: `${RES}#Depot.close`, line: 23, receiver: 'this.depot' }],
+      [
+        {
+          target: `${RES}#Depot.close`,
+          line: 23,
+          receiver: 'this.depot',
+          statement: '422:0',
+        },
+      ],
     ],
     [
       `${RES}#Gateway.borrow`,

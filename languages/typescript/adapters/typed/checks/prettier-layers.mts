@@ -18,7 +18,7 @@ export const isIgnoredByLayers: (
 ) => Promise<boolean> = isIgnoredByUntypedLayers;
 
 export const layeredPrettierOptions: (
-  prettier: Pick<typeof Prettier, 'resolveConfig'>,
+  prettier: Pick<typeof Prettier, 'resolveConfig' | 'getSupportInfo'>,
   layers: PrettierLayers & {
     readonly policyOptions: Prettier.Options;
     readonly onConfigError?: (error: unknown) => void;

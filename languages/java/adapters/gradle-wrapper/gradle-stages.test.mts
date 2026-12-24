@@ -96,6 +96,10 @@ describe('the PIT deadline of a Gradle run', () => {
   it('is not passed without a budget', () => {
     expect(deadlineProperties(undefined)).toEqual([]);
   });
+
+  it('is not passed for a budget without a limit', () => {
+    expect(deadlineProperties({})).toEqual([]);
+  });
 });
 
 describe('the deadline of a build command', () => {

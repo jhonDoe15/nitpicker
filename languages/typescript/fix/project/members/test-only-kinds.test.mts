@@ -125,3 +125,44 @@ describe('testOnlyExportRecipe on each kind of declaration', () => {
     expect(result.notes).toStrictEqual([]);
   });
 });
+
+describe('testOnlyExportRecipe on a statement with several declarators', () => {
+  const USE_BOTH = "import { a, b } from '../src/kit.js';\nexport const t = [a, b];\n";
+
+  it('moves the statement once when tests alone use all of it', () => {
+    const result = projects.fix(
+      {
+        'src/kit.ts': 'export const a = 1, b = 2;\nexport const kept = 3;\n',
+        'src/app.ts': "import { kept } from './kit.js';\nexport const x = kept;\n",
+        'test/kit.test.ts': USE_BOTH,
+      },
+      { recipe, rule: RULE, changed: CHANGED },
+    );
+
+    expect(result.notes).toEqual([]);
+    expect(result.tree['src/kit.ts']).toBe('export const kept = 3;\n');
+    expect(result.tree['test/test-support/kit.ts']).toBe('export const a = 1, b = 2;\n');
+    expect(result.tree['test/kit.test.ts']).toBe(
+      "import { a, b } from './test-support/kit.js';\nexport const t = [a, b];\n",
+    );
+  });
+
+  it.each([
+    ['export const a = 1, b = 2;\n', 'b'],
+    ['export const a = 1, { b } = { b: 2 };\n', '{ b }'],
+  ])('names what has to stay in %j', (source, kept) => {
+    const result = projects.fix(
+      {
+        'src/kit.ts': source,
+        'src/app.ts': "import { b } from './kit.js';\nexport const x = b;\n",
+        'test/kit.test.ts': USE_BOTH,
+      },
+      { recipe, rule: RULE, changed: CHANGED },
+    );
+
+    expect(result.tree['src/kit.ts']).toBe(source);
+    expect(result.notes).toEqual([
+      `--fix left src/kit.ts:1 test-only-export: a is declared in one statement with ${kept}, which has to stay`,
+    ]);
+  });
+});

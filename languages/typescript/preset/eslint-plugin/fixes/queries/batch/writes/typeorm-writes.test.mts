@@ -1,8 +1,8 @@
 import { rule as ioInLoop } from '../../../../rules/loops/no-io-in-loop.mts';
 import { ormProject } from '../../../../test-support/projects/orm-project.mts';
-import { writeCases } from '../../../../test-support/queries/write-cases.mts';
+import { WRITE_HEAD_WITH_IN, writeCases } from '../../../../test-support/queries/write-cases.mts';
 
-const { project, pair, clean } = writeCases(ormProject('typeorm-writes'));
+const { project, pair, fixes, clean } = writeCases(ormProject('typeorm-writes'));
 
 project.tester.run('typeorm deletes and updates per item', ioInLoop, {
   valid: [
@@ -21,6 +21,19 @@ project.tester.run('typeorm deletes and updates per item', ioInLoop, {
 `),
   ],
   invalid: [
+    fixes(
+      `${WRITE_HEAD_WITH_IN}export async function run() {
+  for (const id of ids) await repo.delete(id);
+}
+`,
+      `${WRITE_HEAD_WITH_IN}export async function run() {
+  for (let index = 0; index < ids.length; index += 500) {
+    const part = ids.slice(index, index + 500);
+    await repo.delete({ id: In(part) });
+  }
+}
+`,
+    ),
     pair(
       `import { Stamped } from './entities';
 declare const stamped: Repository<Stamped>;

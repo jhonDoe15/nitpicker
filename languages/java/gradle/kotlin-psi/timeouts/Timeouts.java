@@ -1,20 +1,45 @@
 package nitpicker.kotlinpsi.timeouts;
 
-import static nitpicker.kotlinpsi.common.Psi.*;
-import static nitpicker.kotlinpsi.timeouts.TimeoutTrees.*;
+import static nitpicker.kotlinpsi.syntax.Psi.clip;
+import static nitpicker.kotlinpsi.syntax.Psi.isNamed;
+import static nitpicker.kotlinpsi.syntax.Psi.m;
+import static nitpicker.kotlinpsi.syntax.Psi.nameOf;
+import static nitpicker.kotlinpsi.syntax.Psi.receiverOf;
+import static nitpicker.kotlinpsi.timeouts.TimeoutTrees.descendants;
+import static nitpicker.kotlinpsi.timeouts.TimeoutTrees.enclosingBody;
+import static nitpicker.kotlinpsi.timeouts.TimeoutTrees.localProperty;
+import static nitpicker.kotlinpsi.timeouts.TimeoutTrees.stops;
 
-import java.util.*;
-import nitpicker.kotlinpsi.common.Frame;
-import nitpicker.kotlinpsi.common.Lines;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import nitpicker.kotlinpsi.syntax.Frame;
+import nitpicker.kotlinpsi.syntax.Lines;
+import nitpicker.kotlinpsi.syntax.Nullable;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
-import org.jetbrains.kotlin.psi.*;
+import org.jetbrains.kotlin.name.Name;
+import org.jetbrains.kotlin.psi.KtCallExpression;
+import org.jetbrains.kotlin.psi.KtExpression;
+import org.jetbrains.kotlin.psi.KtFile;
+import org.jetbrains.kotlin.psi.KtImportDirective;
+import org.jetbrains.kotlin.psi.KtLambdaArgument;
+import org.jetbrains.kotlin.psi.KtLambdaExpression;
+import org.jetbrains.kotlin.psi.KtNameReferenceExpression;
+import org.jetbrains.kotlin.psi.KtProperty;
+import org.jetbrains.kotlin.psi.KtQualifiedExpression;
+import org.jetbrains.kotlin.psi.KtValueArgument;
+import org.jetbrains.kotlin.resolve.ImportPath;
 
 public final class Timeouts {
   private static final Set<String> BLOCKS = Set.of("withTimeout", "withTimeoutOrNull");
   private static final Set<String> FUTURE_TIMEOUTS = Set.of("orTimeout", "completeOnTimeout");
   private static final Set<String> WAITS = Set.of("await", "join");
   private static final Set<String> GROUP_WAITS = Set.of("awaitAll", "joinAll");
-  private static final Set<String> COLLECTIONS = Set.of("listOf", "setOf", "arrayOf", "mutableListOf");
+  private static final Set<String> COLLECTIONS =
+      Set.of("listOf", "setOf", "arrayOf", "mutableListOf");
 
   private final List<Object> sink;
   private final Lines lines;
@@ -23,55 +48,64 @@ public final class Timeouts {
   public Timeouts(KtFile file, String text, List<Object> sink) {
     this.sink = sink;
     this.lines = new Lines(text);
+    BLOCKS.forEach(name -> blocks.put(name, name));
     for (KtImportDirective directive : file.getImportDirectives()) {
-      var path = directive.getImportPath();
-      if (path != null && !path.isAllUnder() && path.getAlias() != null) {
-        String full = path.getFqName().asString();
-        String simple = full.substring(full.lastIndexOf('.') + 1);
-        if (BLOCKS.contains(simple)) {
-          blocks.put(path.getAlias().asString(), simple);
-        }
-      }
+      addAlias(directive.getImportPath());
     }
   }
 
-  public void call(KtCallExpression call, Frame frame) {
+  private void addAlias(ImportPath path) {
+    Name alias = path.getAlias();
+    String imported = path.getFqName().shortName().asString();
+    if (alias != null && BLOCKS.contains(imported)) {
+      blocks.put(alias.asString(), imported);
+    }
+  }
+
+  public void call(KtCallExpression call, @Nullable Frame frame) {
     String name = nameOf(call.getCalleeExpression());
     if (name == null) {
       return;
     }
-    String block = blocks.getOrDefault(name, BLOCKS.contains(name) ? name : null);
-    Map<String, Object> entry = null;
-    int offset = call.getTextRange().getStartOffset();
+    String block = blocks.get(name);
+    KtExpression receiver = receiverOf(call);
     if (block != null) {
-      entry = block(call, name, block);
-    } else if (receiverOf(call) != null) {
-      offset = call.getParent().getTextRange().getStartOffset();
-      if (FUTURE_TIMEOUTS.contains(name)) {
-        entry = FutureWaits.futureTimeout(call, name);
-      } else if ("get".equals(name) && call.getValueArguments().size() == 2) {
-        entry = FutureWaits.get(call);
-      }
+      add(call, frame, block(call, name, block));
+    } else if (receiver != null) {
+      add(call.getParent(), frame, future(call, receiver, name));
     }
+  }
+
+  private void add(PsiElement at, @Nullable Frame frame, @Nullable Map<String, Object> entry) {
     if (entry != null) {
+      int line = lines.index(at.getTextRange().getStartOffset()) + 1;
       Map<String, Object> located =
-          m("line", lines.index(offset) + 1, "owner", owner(frame), "function", function(frame));
+          m(
+              "line", line,
+              "owner", enclosing(frame, "class", "qualified"),
+              "function", enclosing(frame, "fun", "name"));
       located.putAll(entry);
       sink.add(located);
     }
   }
 
-  private static String owner(Frame frame) {
-    Frame owner = frame == null ? null : frame.nearest("class");
-    return owner == null ? "" : String.valueOf(owner.data.get("qualified"));
+  private static String enclosing(@Nullable Frame frame, String kind, String key) {
+    Frame nearest = frame == null ? null : frame.nearest(kind);
+    return nearest == null ? "" : String.valueOf(nearest.data().get(key));
   }
 
-  private static String function(Frame frame) {
-    Frame function = frame == null ? null : frame.nearest("fun");
-    return function == null ? "" : String.valueOf(function.data.get("name"));
+  private static @Nullable Map<String, Object> future(
+      KtCallExpression call, KtExpression receiver, String name) {
+    if (FUTURE_TIMEOUTS.contains(name)) {
+      return FutureWaits.futureTimeout(call, receiver, name);
+    }
+    return "get".equals(name) && call.getValueArguments().size() == 2
+        ? FutureWaits.get(call, receiver)
+        : null;
   }
 
-  private Map<String, Object> block(KtCallExpression call, String written, String canonical) {
+  private static @Nullable Map<String, Object> block(
+      KtCallExpression call, String written, String canonical) {
     KtLambdaExpression lambda = lambdaOf(call);
     if (lambda == null) {
       return null;
@@ -79,21 +113,30 @@ public final class Timeouts {
     List<Object> awaited = new ArrayList<>();
     Set<String> seen = new LinkedHashSet<>();
     for (String name : waitedNames(lambda)) {
-      KtProperty declared = localProperty(name, call, lambda);
+      KtProperty declared = localProperty(name, call);
       if (declared != null && seen.add(name)) {
         awaited.add(startedBy(name, declared));
       }
     }
     return awaited.isEmpty()
         ? null
-        : m("kind", canonical, "name", written, "awaited", awaited, "stops", stops(enclosingBody(call)));
+        : m(
+            "kind",
+            canonical,
+            "name",
+            written,
+            "awaited",
+            awaited,
+            "stops",
+            stops(enclosingBody(call)));
   }
 
-  private static KtLambdaExpression lambdaOf(KtCallExpression call) {
-    for (KtLambdaArgument argument : call.getLambdaArguments()) {
-      return argument.getLambdaExpression();
+  private static @Nullable KtLambdaExpression lambdaOf(KtCallExpression call) {
+    List<KtLambdaArgument> trailing = call.getLambdaArguments();
+    if (!trailing.isEmpty()) {
+      return trailing.get(0).getLambdaExpression();
     }
-    for (ValueArgument argument : call.getValueArguments()) {
+    for (KtValueArgument argument : call.getValueArguments()) {
       if (argument.getArgumentExpression() instanceof KtLambdaExpression lambda) {
         return lambda;
       }
@@ -107,26 +150,28 @@ public final class Timeouts {
       if (!(element instanceof KtCallExpression call)) {
         continue;
       }
-      String name = nameOf(call.getCalleeExpression());
+      KtExpression callee = call.getCalleeExpression();
       KtExpression receiver = receiverOf(call);
-      if (WAITS.contains(name) && receiver instanceof KtNameReferenceExpression reference) {
+      if (isNamed(callee, WAITS) && receiver instanceof KtNameReferenceExpression reference) {
         names.add(reference.getReferencedName());
-      } else if (GROUP_WAITS.contains(name)) {
+      } else if (isNamed(callee, GROUP_WAITS)) {
         names.addAll(argumentNames(receiver == null ? call : collectionOf(receiver)));
       }
     }
     return names;
   }
 
-  private static KtCallExpression collectionOf(KtExpression receiver) {
-    return receiver instanceof KtCallExpression call && COLLECTIONS.contains(nameOf(call.getCalleeExpression()))
+  private static @Nullable KtCallExpression collectionOf(KtExpression receiver) {
+    return receiver instanceof KtCallExpression call
+            && isNamed(call.getCalleeExpression(), COLLECTIONS)
         ? call
         : null;
   }
 
-  private static List<String> argumentNames(KtCallExpression call) {
+  private static List<String> argumentNames(@Nullable KtCallExpression call) {
     List<String> names = new ArrayList<>();
-    for (KtValueArgument argument : call == null ? List.<KtValueArgument>of() : call.getValueArguments()) {
+    for (KtValueArgument argument :
+        call == null ? List.<KtValueArgument>of() : call.getValueArguments()) {
       if (argument.getArgumentExpression() instanceof KtNameReferenceExpression reference) {
         names.add(reference.getReferencedName());
       }

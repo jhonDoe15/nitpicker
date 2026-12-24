@@ -48,6 +48,10 @@ tester.run('no-in-memory-query', rule, {
       'return (await repo.find()).reduce(async (sum, row) => sum + row.total, 0);',
     ),
     inService(TYPEORM, 'return (await repo.find()).filter((row) => row.tags[id] === 1);'),
+    inService(
+      TYPEORM,
+      'const rows = await repo.find(); return rows.filter((row) => rows.includes(row.parent));',
+    ),
     inService('', 'const rows = await repo.find(); return rows.length;'),
     inService('', 'const rows = await client.findAll(); return rows.length;'),
     inService(TYPEORM, 'const list = await Promise.all(ids); return list.length;'),

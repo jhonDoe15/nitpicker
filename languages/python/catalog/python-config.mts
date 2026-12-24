@@ -1,5 +1,3 @@
-import { PROJECT_CHECK_RULE_IDS } from '../../../shared/project-rules/families/project-check-rules.mts';
-import { STATED_RULE_IDS } from '../../../shared/project-rules/families/stated-rules.mts';
 import path from 'node:path';
 import { floorOf } from '../../../shared/support/versions.mts';
 import {
@@ -8,6 +6,7 @@ import {
   validateStringArray,
 } from '../../../shared/config.mts';
 import { canonicalRule as untypedCanonicalRule } from '../../../shared/exceptions/rule-names.mts';
+import { rulesReportedBy } from '../../../shared/exceptions/presets/preset-rules.mts';
 import { validateExceptions } from '../../../shared/exceptions/validation.mts';
 import { COMMON_EXCEPTION_RULES } from '../../../shared/policy.mts';
 import { PYTHON_SIZE_RULES } from '../../../shared/project-rules/size-rules.mts';
@@ -23,13 +22,8 @@ type RuleOptions = { readonly projectRuff: boolean };
 
 const canonicalRule: (rule: string) => string = untypedCanonicalRule;
 
-const UNREAD_BY_PYTHON = new Set([
-  ...Object.values(STATED_RULE_IDS),
-  ...Object.values(PROJECT_CHECK_RULE_IDS),
-]);
-
 export const PYTHON_TOP_LEVEL_EXCEPTION_RULES = [
-  ...COMMON_EXCEPTION_RULES.filter((rule) => !UNREAD_BY_PYTHON.has(rule)),
+  ...rulesReportedBy(PYTHON, COMMON_EXCEPTION_RULES),
   ...PYTHON_SIZE_RULES,
   UNUSED_API_RULE_IDS.unusedOption,
 ];

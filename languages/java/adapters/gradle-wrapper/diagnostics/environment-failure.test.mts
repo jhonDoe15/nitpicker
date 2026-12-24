@@ -102,6 +102,35 @@ describe('gradleEnvironmentError', () => {
       message: `the connection failed (refusednow). ${CHECK_NETWORK}`,
     },
     {
+      name: 'drops a whole colour sequence from the detail',
+      lines: [
+        `Downloading ${DISTRIBUTION}`,
+        'Exception in thread "main" java.net.ConnectException: \u001B[31mrefused\u001B[0m',
+      ],
+      message: `the connection failed (refused). ${CHECK_NETWORK}`,
+    },
+    {
+      name: 'names the status a server answered',
+      lines: [
+        'Exception in thread "main" java.io.IOException: Server returned HTTP response code: 503 ' +
+          `for URL: ${DISTRIBUTION}`,
+        '\tat org.gradle.wrapper.Download.downloadInternal(Download.java:86)',
+      ],
+      message:
+        'the server answered HTTP 503. Rerun later, or check the network and proxy settings.',
+    },
+    {
+      name: 'names a proxy that refuses the tunnel',
+      lines: [
+        `Downloading ${DISTRIBUTION}`,
+        'Exception in thread "main" java.io.IOException: Unable to tunnel through proxy. ' +
+          'Proxy returns "HTTP/1.1 502 Bad Gateway"',
+      ],
+      message:
+        'the connection failed (Unable to tunnel through proxy. Proxy returns "HTTP/1.1 502 Bad Gateway"). ' +
+        CHECK_NETWORK,
+    },
+    {
       name: 'caps a long detail',
       lines: [
         `Downloading ${DISTRIBUTION}`,
@@ -279,6 +308,27 @@ describe('gradleEnvironmentError', () => {
         'Exception in thread "main" java.net.BindException: Address already in use',
       ),
     ).toBeUndefined();
+  });
+
+  it('leaves a network exception of a launcher that downloads nothing alone', () => {
+    const output = [
+      'Exception in thread "main" java.net.ConnectException: Connection refused',
+      '\tat org.gradle.launcher.daemon.client.DaemonClient.execute(DaemonClient.java:12)',
+      '\tat org.gradle.wrapper.GradleWrapperMain.main(GradleWrapperMain.java:48)',
+    ].join('\n');
+
+    expect(gradleEnvironmentError(output)).toBeUndefined();
+  });
+
+  it('leaves an error after the download is done alone', () => {
+    const output = [
+      'Downloading https://services.gradle.org/distributions/gradle-8.14.3-bin.zip',
+      '',
+      'Welcome to Gradle 8.14.3!',
+      'Exception in thread "main" java.net.ConnectException: Connection refused',
+    ].join('\n');
+
+    expect(gradleEnvironmentError(output)).toBeUndefined();
   });
 
   it('leaves a bad distribution URL alone instead of blaming the network', () => {

@@ -967,6 +967,20 @@ A `gradlew` or `mvnw` with Windows line endings (CRLF) cannot start on Linux or 
 says so. Convert the file to LF, add `gradlew text eol=lf` or `mvnw text eol=lf` to `.gitattributes`
 and commit both.
 
+### The Gradle or Maven wrapper cannot download its distribution
+
+**Symptom.** `Could not download the Gradle wrapper distribution from <host>: <reason>` (or `the Maven
+wrapper distribution`), or `mvnw could not start: .mvn/wrapper/maven-wrapper.jar is missing or broken`.
+
+**Cause.** The wrapper starts by downloading the build tool, or its own jar, and that failed before the
+build began: the host does not resolve, the connection or TLS handshake failed, a proxy refused it, or
+the server answered with an HTTP error such as 503.
+
+**Fix.** Do what the reason says: rerun after a server error, and otherwise check the network, the proxy
+settings and, for a certificate that is not trusted, the trust store of the JDK. `./gradlew --version` or
+`./mvnw --version` shows the same failure without nitpicker. In CI, cache `~/.gradle/wrapper` or
+`~/.m2/wrapper`.
+
 ### Gradle or Maven times out
 
 **Symptom.** A `tests-timed-out` tool error, `Gradle did not finish the tests, coverage and mutation
@@ -1064,6 +1078,9 @@ original tool when the engine cannot answer. `NITPICKER_ENGINE=off` is set (or, 
 binary for this operating system and CPU, the JDK has neither `jmods` nor `lib/modules` (the note says
 so), or the engine failed. A failure is a tool error and the run exits with code 2; an engine that is
 off or missing is a run note only. Either way the step's findings are missing from the run.
+
+The unused code check is the exception: knip answers it whenever the engine cannot, so none of its findings are
+missing. A note that `The dead code checks ran in knip instead` means that the engine failed.
 
 **Fix.** Unset `NITPICKER_ENGINE=off` and the step switches set to `off`, or point `NITPICKER_ENGINE` at a working binary. Install
 nitpicker on the machine and platform that runs it, so `engine/bin/<platform>-<arch>/` holds the

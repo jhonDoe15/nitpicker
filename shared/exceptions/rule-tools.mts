@@ -7,6 +7,7 @@ import {
   PACKAGE_RULE_IDS,
 } from '../project-rules/hygiene-rules.mts';
 import { SIZE_RULE_IDS } from '../project-rules/size-rules.mts';
+import { DESIGN_RULE_IDS } from '../project-rules/design/design-rules.mts';
 import { DOMAIN_RULE_IDS } from '../project-rules/domain/domain-rules.mts';
 
 const STRUCTURE_TOOL = 'structure';
@@ -115,6 +116,10 @@ const RULE_TOOLS = new Map<string, string[]>([
   [RULE_IDS.newIconAsset, [STRUCTURE_TOOL]],
   [RULE_IDS.componentStoryMissing, [STRUCTURE_TOOL]],
   [RULE_IDS.javascriptInTypescriptProject, [STRUCTURE_TOOL]],
+  ...Object.values(DESIGN_RULE_IDS).map((rule): [string, string[]] => [
+    rule,
+    [STRUCTURE_TOOL, FACTS_TOOL],
+  ]),
   [RULE_IDS.docCommentContent, [FACTS_TOOL]],
   ...CODING_STANDARDS_RULES.map((rule): [string, string[]] => [rule, [CODING_STANDARDS_TOOL]]),
   ...DEPENDENCY_RULES.map((rule): [string, string[]] => [rule, ['dependency-architecture']]),

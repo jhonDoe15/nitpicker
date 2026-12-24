@@ -22,10 +22,12 @@ public final class Body {
 
   public static final class CallFact {
     public final Call call;
+    public final @Nullable String statement;
     private @Nullable String mutation;
 
-    public CallFact(Call call) {
+    public CallFact(Call call, @Nullable String statement) {
       this.call = call;
+      this.statement = statement;
     }
 
     public @Nullable String mutation() {

@@ -1,0 +1,50 @@
+{
+  "issue": 4513,
+  "language": "rust",
+  "rules": ["no-unused-public-item"],
+  "expect": "Reports pub items of libraries that are not published and that nothing in the repository names, which rustc's dead_code leaves out because another crate could use them. No wrong reports. Not compared with a clippy run.",
+  "cases": [
+    {
+      "name": "linkerd-proxy-metrics",
+      "kind": "fix",
+      "repo": "https://github.com/linkerd/linkerd2-proxy",
+      "commit": "17bff6144a89fbffb7f4a978461428b43b216bda",
+      "fixed": "973dfa6f4df399ebf847fb2b0b298fb7d2c21bf0",
+      "files": ["."],
+      "at": [
+        {
+          "file": "linkerd/app/inbound/src/lib.rs",
+          "lines": [116, 116]
+        }
+      ]
+    },
+    {
+      "name": "mas-is-add",
+      "kind": "fix",
+      "repo": "https://github.com/element-hq/matrix-authentication-service",
+      "commit": "776da31c5212e5fcb7d0b459414ce3b27914b7e8",
+      "fixed": "87ac7a198988e71494cbcd2981e337d18e84ee25",
+      "files": ["."],
+      "at": [
+        {
+          "file": "crates/data-model/src/upstream_oauth2/provider.rs",
+          "lines": [429, 429]
+        }
+      ]
+    },
+    {
+      "name": "meilisearch",
+      "kind": "sample",
+      "repo": "https://github.com/meilisearch/meilisearch",
+      "commit": "0c7f8f472f1ab978256a83c4825899bd53cba075",
+      "files": ["."]
+    },
+    {
+      "name": "vector",
+      "kind": "sample",
+      "repo": "https://github.com/vectordotdev/vector",
+      "commit": "a95afb8c281820c77e3fb974d17041442ac321dd",
+      "files": ["."]
+    }
+  ]
+}

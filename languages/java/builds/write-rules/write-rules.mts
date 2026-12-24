@@ -21,14 +21,22 @@ import {
   SPOTBUGS_ENGINE_ARGUMENTS,
   SPOTBUGS_HAND_BACK_ARGUMENTS,
   spotbugsPlanOf,
+  withoutSpotbugsEngineReport,
   type SpotbugsEngineStart,
   startSpotbugsOnEngine,
 } from '../spotbugs/spotbugs-engine.mts';
+import {
+  KOTLIN_REASON,
+  leftToSpotbugs,
+  OWN_SETTINGS_REASON,
+  processorArgumentReason,
+} from '../spotbugs/results/spotbugs-engine-notice.mts';
 import { writtenEmptySpotbugsReport } from '../spotbugs/detectors/spotbugs-plan.mts';
 import { checkstyleEnginePlanOf, checkstyleOnEngine } from '../checkstyle/checkstyle-engine.mts';
 import { springArchEnginePlanOf, springArchOnEngine } from '../spring-arch/spring-arch-engine.mts';
 import { classEdgesOnEngine, classEdgesPlanOf } from '../classes/class-edges-engine.mts';
 import { forbiddenApisOnEngine, forbiddenApisPlanOf } from '../forbidden/forbidden-engine.mts';
+import { optionalText } from '../../../../shared/values/readers.mts';
 import { runGradleFamilies } from '../engine-families/gradle-families.mts';
 
 function writePmdRulesets(plan: RulesPlan): void {
@@ -72,6 +80,32 @@ function writeSpotbugsEngine(plan: RulesPlan): void {
   writeSpotbugsBeside(engine.reportDir, started);
 }
 
+function leftReason(plan: RulesPlan): string {
+  const cause = planText(plan, 'cause');
+  switch (cause) {
+    case 'kotlin':
+      return KOTLIN_REASON;
+    case 'settings':
+      return OWN_SETTINGS_REASON;
+    case 'classes':
+      return 'SpotBugs reads class folders that compileJava does not write';
+    case 'processors':
+      return processorArgumentReason(planText(plan, 'detail'));
+    default:
+      throw new Error(`unknown cause to leave a module to SpotBugs: ${cause}`);
+  }
+}
+
+function writeSpotbugsLeft(plan: RulesPlan): void {
+  const reportDir = planText(plan, 'reportDir');
+  const reason = leftReason(plan);
+  withoutSpotbugsEngineReport(reportDir);
+  leftToSpotbugs(reportDir, reason, {
+    log: process.stderr,
+    module: optionalText(plan['module']),
+  });
+}
+
 function writeCheckstyleConfig(plan: RulesPlan): void {
   const config = nitpickerCheckstyleConfig(readFileSync(planText(plan, 'source'), 'utf8'));
   const formatting = formattingOf(plan['javaStyle']);
@@ -105,6 +139,7 @@ const WRITERS = new Map<string, (plan: RulesPlan) => void>([
     },
   ],
   ['spotbugs-engine', writeSpotbugsEngine],
+  ['spotbugs-left', writeSpotbugsLeft],
   [
     'spring-arch-engine',
     (plan) => {

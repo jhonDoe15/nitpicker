@@ -21,16 +21,6 @@
       "reason": "These walks go one level down a syntax tree, a type or a JSON value per call, or one supertype up while visiting each type once, and the program runs with a 32 MB stack."
     },
     {
-      "rule": "pmd/LooseCoupling",
-      "paths": [
-        "gradle/design/resolve/Calls.java",
-        "gradle/design/resolve/References.java",
-        "gradle/design/scan/Mutations.java",
-        "gradle/design/scope/Branches.java"
-      ],
-      "reason": "IdentityHashMapUsage asks for these maps to be declared as IdentityHashMap, so no declaration passes both rules (#5702)."
-    },
-    {
       "rule": "pmd/CatchOnlyLogsOrReturnsDefault",
       "paths": ["gradle/design/facts/Lombok.java"],
       "reason": "A lombok.config that cannot be read counts as one that renames the getters, so they are left out and not guessed."
@@ -154,6 +144,53 @@
       "rule": "pmd/AvoidCatchingGenericException",
       "paths": ["gradle/host/ToolHost.java", "gradle/host/load/ExitRewriter.java"],
       "reason": "A tool may fail in any way and a class file may be malformed in any way. The client still needs an answer, and an unreadable class goes to the JVM as it is."
+    },
+    {
+      "rule": "pmd/SelfRecursion",
+      "paths": ["gradle/kotlin-psi/json/Json.java"],
+      "reason": "The writer goes one level down a JSON value per call, and the program runs with a 512 MB stack."
+    },
+    {
+      "rule": "pmd/SelfRecursion",
+      "paths": [
+        "gradle/kotlin-psi/bodies/reads/ReadWalk.java",
+        "gradle/kotlin-psi/catches/Handler.java",
+        "gradle/kotlin-psi/facts/FactsCollector.java",
+        "gradle/kotlin-psi/facts/launches/UseLaunches.java",
+        "gradle/kotlin-psi/facts/lifetimes/Cleanups.java",
+        "gradle/kotlin-psi/facts/updates/ValueScan.java"
+      ],
+      "reason": "The walk goes one level down the syntax tree per call, and the program runs with a 512 MB stack."
+    },
+    {
+      "rule": "structure/near-duplicate",
+      "paths": ["gradle/kotlin-psi/json/Json.java", "gradle/kotlin-psi/syntax/Lines.java"],
+      "reason": "The build compiles each helper program from its own folder, so this one cannot share a class with the Java ones."
+    },
+    {
+      "rule": "structure/duplicate-definition",
+      "paths": ["gradle/kotlin-psi/syntax/Nullable.java"],
+      "reason": "The build compiles each helper program from its own folder, so each needs its own annotation."
+    },
+    {
+      "rule": "forbiddenapis/new-thread",
+      "paths": ["gradle/kotlin-psi/KotlinPsi.java"],
+      "reason": "The parser and the walks go as deep as the source is nested, and only a thread of its own gets a stack that is large enough."
+    },
+    {
+      "rule": "pmd/UnboundedWait",
+      "paths": ["gradle/kotlin-psi/KotlinPsi.java"],
+      "reason": "The program is done when its thread is. The build that starts it holds the time limit."
+    },
+    {
+      "rule": "pmd/AvoidCatchingGenericException",
+      "paths": ["gradle/kotlin-psi/Reports.java"],
+      "reason": "A failure of the design facts is written to the report, and a file whose mutation facts fail is reported and left out, so neither costs the other reports."
+    },
+    {
+      "rule": "pmd/CatchOnlyLogsOrReturnsDefault",
+      "paths": ["gradle/kotlin-psi/KotlinPsi.java", "gradle/kotlin-psi/Reports.java"],
+      "reason": "The program answers a failure with its exit code, and a source that cannot be measured is reported and left out."
     }
   ]
 }

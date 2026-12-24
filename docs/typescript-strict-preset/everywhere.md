@@ -1132,7 +1132,7 @@ return;`), and a symbol lookup of the node's name whose answer is only checked w
   `slice` or `splice` with an explicit size (`urls.slice(i, i + SIZE)`), and `for...of` over
   `chunk(xs, 20)`-style calls (`chunk`, `chunked`, `chunks`, `splitEvery`, `cluster`, `batch`). A
   worker pool is bounded by its count: `Array.from({ length: workers }, ...)` and `for (let i = 0;
-  i < workers; i++)` pass, while a count taken from a collection (`xs.length`, `xs.size`) stays a
+i < workers; i++)` pass, while a count taken from a collection (`xs.length`, `xs.size`) stays a
   fan-out over `xs`. A concurrency constant that no limiter uses, a limiter built inside the
   callback and `pLimit(Infinity)` bound nothing. The message names the collection, the call and the target, and
   the limiter, chunked and batch forms. Limits: a helper in another file is not followed, an array
@@ -1566,6 +1566,7 @@ row.status = next; return repo.save(row);`). A retry that does not name the conf
   A guard that only refuses a missing user (`if (!session?.user) return`) does not cover an id the session type declares
   optional: check the id, or declare it required in the session type. Allowed form:
   check the value first and stop when it is missing.
+
 - Deleted items in memory (`nitpicker/no-unguarded-deleted-items`, the in-memory counterpart of the query rule, needing
   the type checker): an iteration over an array whose item type declares `isDeleted`, `deleted`, `deletedAt`, `archived`,
   `hidden` or `isVisible` as a boolean (`deletedAt` as a nullable date or timestamp) in a project interface, class or type literal, also one wrapped in `Readonly<...>` or an intersection
@@ -2946,7 +2947,7 @@ WeakMap()`, `key` reads the loop variable, a `cache.get(...)` with the same key 
   `kotlin-source/PairSplitDropsRest` (Kotlin), `pair-split-drops-rest` (Python, with `partition` and `split(sep,
 1)` as the allowed forms) and `go-rules/pair-split-drops-rest` (Go, with `strings.Cut`), which skip the same
   clock-like names.
-  In TypeScript, reading one part of coordinates (`coordinates.split(':')[1]`, a `gav`) is not reported.
+  Reading one part of coordinates (`coordinates.split(':')[1]`, a `gav`) is not reported, in any preset.
 - `nitpicker/no-ambiguous-lookup-key` (type-aware): a key of `Map` or `WeakMap` `set`, `get`, `has` and
   `delete`, of `Set` `add`, `has` and `delete`, or a computed key written into a `Record<string, ...>`
   (`groups[key] ??= []`), built from runtime values with a delimiter: a template with two or more

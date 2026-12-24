@@ -99,6 +99,7 @@ pub fn wrapped(encoding: &mut Encoding, value: &Ranged, width: Width) -> Vector 
     if let Some(made) = own.and_then(|key| encoding.wraps.get(&key)) {
         return made.clone();
     }
+    let mark = encoding.facts.len();
     let laps = encoding.fresh_whole();
     let result = encoding.fresh_whole();
     let unknown = Rc::new(Arith::Unknown(result));
@@ -107,6 +108,7 @@ pub fn wrapped(encoding: &mut Encoding, value: &Ranged, width: Width) -> Vector 
     at_most(encoding, &low, &unknown, &high);
     let defined = difference(value, &product(&constant(&span), &turns));
     encoding.facts.push(compared(Compare::Equal, &unknown, &defined.value));
+    encoding.follows_from(mark);
     encoding.derived.push(Derived::Wrap { result, laps, value: value.value.clone(), least: low.clone(), span });
     let made = Vector { value: unknown, width, least: low, most: high };
     if let Some(key) = own {

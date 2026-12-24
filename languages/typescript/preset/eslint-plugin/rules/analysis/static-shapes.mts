@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { findVariable, resolveConstant, type SourceContext } from './constant-resolution.mts';
+import { resolveConstant, soleDefinition, type SourceContext } from './constant-resolution.mts';
 import { chainOf } from '../typed/node-views.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
 type KeyOwner = { readonly computed: boolean } & (
@@ -107,16 +107,16 @@ function isArrayType(type: TSESTree.TypeNode): boolean {
   return found;
 }
 
-function declaredAsArray(context: SourceContext, node: TSESTree.Identifier): boolean {
-  const definitions = findVariable(context, node, node.name)?.defs;
-  const name = definitions?.length === 1 ? definitions[0]?.name : undefined;
-  if (name?.type !== AST_NODE_TYPES.Identifier) {
-    return false;
-  }
+function declaresArray(name: TSESTree.Identifier): boolean {
   const type = name.typeAnnotation?.typeAnnotation;
   return (
     name.parent.type === AST_NODE_TYPES.RestElement || (type !== undefined && isArrayType(type))
   );
+}
+
+function declaredAsArray(context: SourceContext, node: TSESTree.Identifier): boolean {
+  const name = soleDefinition(context, node)?.name;
+  return name?.type === AST_NODE_TYPES.Identifier && declaresArray(name);
 }
 
 type MethodCall = { readonly object: TSESTree.Node; readonly method: string };

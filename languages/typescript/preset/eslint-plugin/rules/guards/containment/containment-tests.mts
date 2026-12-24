@@ -88,7 +88,9 @@ function isRelativeOf(check: Check, node: Node): boolean {
   );
 }
 
-function directContainment(check: Check, node: Node): Containment | undefined {
+type PrefixTest = { readonly receiver: Node; readonly prefix: Node };
+
+function prefixTest(node: Node): PrefixTest | undefined {
   const call = unwrapOf(node, CONTAINMENT_WRAPPERS);
   if (
     call.type !== AST_NODE_TYPES.CallExpression ||
@@ -99,10 +101,15 @@ function directContainment(check: Check, node: Node): Containment | undefined {
     return undefined;
   }
   const [prefix] = call.arguments;
-  if (prefix === undefined) {
+  return prefix && { receiver: call.callee.object, prefix };
+}
+
+function directContainment(check: Check, node: Node): Containment | undefined {
+  const test = prefixTest(node);
+  if (test === undefined) {
     return undefined;
   }
-  const receiver = call.callee.object;
+  const { receiver, prefix } = test;
   if (isPathOf(check, receiver) && endsWithSeparator(check, prefix)) {
     return INSIDE;
   }
@@ -132,25 +139,18 @@ function isParentPrefix(check: Check, node: Node): boolean {
   return false;
 }
 
+function negated(node: Node): Node | undefined {
+  const test = unwrapOf(node, CONTAINMENT_WRAPPERS);
+  return test.type === AST_NODE_TYPES.UnaryExpression && test.operator === '!'
+    ? test.argument
+    : undefined;
+}
+
 function isSeparatorEscape(check: Check, node: Node, wanted: Containment): boolean {
-  let test = unwrapOf(node, CONTAINMENT_WRAPPERS);
-  if (wanted === INSIDE) {
-    if (test.type !== AST_NODE_TYPES.UnaryExpression || test.operator !== '!') {
-      return false;
-    }
-    test = unwrapOf(test.argument, CONTAINMENT_WRAPPERS);
-  }
-  if (
-    test.type !== AST_NODE_TYPES.CallExpression ||
-    test.callee.type !== AST_NODE_TYPES.MemberExpression ||
-    test.callee.computed ||
-    nameOf(test.callee.property) !== 'startsWith'
-  ) {
-    return false;
-  }
-  const [prefix] = test.arguments;
+  const escape = wanted === INSIDE ? negated(node) : node;
+  const test = escape && prefixTest(escape);
   return (
-    prefix !== undefined && isRelativeOf(check, test.callee.object) && isParentPrefix(check, prefix)
+    test !== undefined && isRelativeOf(check, test.receiver) && isParentPrefix(check, test.prefix)
   );
 }
 
@@ -175,12 +175,12 @@ const NEGATED: Record<Containment, Containment> = { [INSIDE]: OUTSIDE, [OUTSIDE]
 const OPERATORS: Record<Containment, string> = { [INSIDE]: '&&', [OUTSIDE]: '||' };
 
 function containment(check: Check, node: Node): Containment | undefined {
-  const test = unwrapOf(node, CONTAINMENT_WRAPPERS);
-  if (test.type === AST_NODE_TYPES.UnaryExpression && test.operator === '!') {
-    const direct = directContainment(check, test.argument);
-    return direct === undefined ? undefined : NEGATED[direct];
+  const opposite = negated(node);
+  if (opposite === undefined) {
+    return directContainment(check, node);
   }
-  return directContainment(check, test);
+  const direct = directContainment(check, opposite);
+  return direct && NEGATED[direct];
 }
 
 function logicalOperands(test: Node, operator: string): Node[] {

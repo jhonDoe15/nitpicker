@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { receiverCalls } from './calls/receiver-calls.mts';
+import { receiverValueCalls } from './calls/receiver-calls.mts';
 import { repeatedPolicyDecisionFindings } from './decisions/repeated-policy-decision.mts';
 import { designIndex, listSites } from './design-index.mts';
 import { designReferenceProblem } from './schema/design-references.mts';
@@ -22,7 +22,7 @@ describe('the design index', () => {
     const caller = fn(orders, 'run', { calls: [{ target: free.id, line: 3, receiver: 'db' }] });
     const index = designIndex(designFacts({ types: [orders], callables: [free, caller] }));
 
-    expect(receiverCalls(caller, index)).toEqual([]);
+    expect(receiverValueCalls(caller, index)).toEqual([]);
   });
 
   it('passes over a decision on a type it does not know', () => {

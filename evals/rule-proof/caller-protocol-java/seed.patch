@@ -1,0 +1,84 @@
+diff --git a/src/main/java/se/citerus/dddsample/export/ExportSession.java b/src/main/java/se/citerus/dddsample/export/ExportSession.java
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/main/java/se/citerus/dddsample/export/ExportSession.java
+@@ -0,0 +1,21 @@
++package se.citerus.dddsample.export;
++
++public class ExportSession {
++
++  private final StringBuilder out = new StringBuilder();
++  private boolean open;
++
++  public void begin() {
++    open = true;
++  }
++
++  public void write(String row) {
++    if (open) {
++      out.append(row).append('\n');
++    }
++  }
++
++  public void finish() {
++    open = false;
++  }
++}
+diff --git a/src/main/java/se/citerus/dddsample/export/OwnerExport.java b/src/main/java/se/citerus/dddsample/export/OwnerExport.java
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/main/java/se/citerus/dddsample/export/OwnerExport.java
+@@ -0,0 +1,13 @@
++package se.citerus.dddsample.export;
++
++public class OwnerExport {
++
++  public void export(ExportSession session) {
++    session.begin();
++    try {
++      session.write("owner");
++    } finally {
++      session.finish();
++    }
++  }
++}
+diff --git a/src/main/java/se/citerus/dddsample/export/PetExport.java b/src/main/java/se/citerus/dddsample/export/PetExport.java
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/main/java/se/citerus/dddsample/export/PetExport.java
+@@ -0,0 +1,13 @@
++package se.citerus.dddsample.export;
++
++public class PetExport {
++
++  public void export(ExportSession session) {
++    session.begin();
++    try {
++      session.write("pet");
++    } finally {
++      session.finish();
++    }
++  }
++}
+diff --git a/src/main/java/se/citerus/dddsample/export/VisitExport.java b/src/main/java/se/citerus/dddsample/export/VisitExport.java
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/main/java/se/citerus/dddsample/export/VisitExport.java
+@@ -0,0 +1,13 @@
++package se.citerus.dddsample.export;
++
++public class VisitExport {
++
++  public void export(ExportSession session) {
++    session.begin();
++    try {
++      session.write("visit");
++    } finally {
++      session.finish();
++    }
++  }
++}

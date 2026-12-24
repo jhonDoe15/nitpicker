@@ -17,6 +17,7 @@ runCases('no-unowned-async-assertion timers drained by a later wait', {
     `it('x', async () => { ${TIMER} await act(async () => { await sleep(1000); }); });`,
     "it('x', async () => { setTimeout(() => expect(a).toBe(1), wait); await sleep(10); });",
     "it('x', async () => { setTimeout(() => expect(a).toBe(1)); await sleep(0); });",
+    "it('x', async () => { setImmediate(() => expect(a).toBe(1)); await sleep(0); });",
     "it('x', async () => { queueMicrotask(() => expect(a).toBe(1)); await Promise.resolve(); });",
     "it('x', async () => { process.nextTick(() => expect(a).toBe(1)); await load(); });",
   ],

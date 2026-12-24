@@ -1,7 +1,12 @@
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
-import { type CheckstyleRun, checkstyleRun, removeCheckstyleFolders } from './checkstyle-run.mts';
+import {
+  type CheckstyleRun,
+  checkstyleRun,
+  removeCheckstyleFolders,
+  withProjectConfig,
+} from './checkstyle-run.mts';
 
 const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
 const maven = process.env['NITPICKER_MAVEN'] || 'mvn';
@@ -66,4 +71,29 @@ describe.skipIf(!enabled)('Checkstyle in a default Maven run of the legacy parse
     expect(off.rows).toEqual([]);
     expect(off.notices).toHaveLength(2);
   }, 180_000);
+
+  it.skipIf(findEngine(process.env) === undefined).each([
+    ['never starts when the engine has every module', [], 'engine'],
+    [
+      'runs only the modules the engine lacks',
+      ['FinalClass', 'HideUtilityClassConstructor'],
+      'checkstyle',
+    ],
+  ])(
+    'with a project config %s, and reports what Checkstyle alone reports',
+    (_label, modules, ran) => {
+      const fixture = withProjectConfig(UNTIDY, 'MemberName', modules);
+      const split = checkstyleRun({ maven }, fixture, process.env);
+      runs.push(split);
+      const alone = checkstyleRun({ maven }, fixture, { ...process.env, NITPICKER_ENGINE: 'off' });
+      runs.push(alone);
+
+      expect(new Set(split.sets.map((set) => set.ran))).toEqual(new Set([ran]));
+      expect(split.rows.length).toBeGreaterThan(0);
+      expect(split.rows.filter((row) => row.includes('MemberName'))).toEqual([]);
+      expect(split.rows).toEqual(alone.rows);
+      expect(alone.notices).toEqual([]);
+    },
+    240_000,
+  );
 });

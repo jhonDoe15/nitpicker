@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable, type SourceContext } from '../../../analysis/constant-resolution.mts';
 import { memberName } from '../../../analysis/test-code-analysis.mts';
+import { constantInitializer } from '../../../typed/node-views.mts';
 
 const PROCESS_MODULES = new Set(['child_process', 'node:child_process']);
 const STARTERS = new Set(['execFile', 'fork', 'spawn']);
@@ -32,14 +33,9 @@ function isStarter(context: SourceContext, callee: TSESTree.Node): boolean {
 }
 
 export function isStartedProcess(context: SourceContext, node: TSESTree.Node): boolean {
-  if (node.type !== AST_NODE_TYPES.Identifier) {
-    return false;
-  }
-  const declarator = findVariable(context, node, node.name)?.defs[0]?.node;
-  return (
-    declarator?.type === AST_NODE_TYPES.VariableDeclarator &&
-    declarator.parent.kind === 'const' &&
-    declarator.init?.type === AST_NODE_TYPES.CallExpression &&
-    isStarter(context, declarator.init.callee)
-  );
+  const init =
+    node.type === AST_NODE_TYPES.Identifier
+      ? constantInitializer(context.sourceCode, node)
+      : undefined;
+  return init?.type === AST_NODE_TYPES.CallExpression && isStarter(context, init.callee);
 }

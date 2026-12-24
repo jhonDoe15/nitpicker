@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { gradleStatements, gradleTokens } from './gradle-script.mts';
+import { gradleStatements, gradleTokens, withoutGradleComments } from './gradle-script.mts';
 
 const DOLLAR = '$';
 
@@ -82,5 +82,24 @@ describe('gradleTokens on Groovy slashy strings', () => {
     const text = `= /${`${DOLLAR}{a}`.repeat(5000)}`;
 
     expect(gradleTokens(text).join('')).toBe(text);
+  });
+});
+
+describe('withoutGradleComments', () => {
+  it.each([
+    [
+      String.raw`x = /https:\/\// + googleJavaFormat()`,
+      String.raw`x = /https:\/\// + googleJavaFormat()`,
+    ],
+    ["a / 2 // half\nb = 'x // y' /* c */ + 1", "a / 2  \nb = 'x // y'   + 1"],
+    ['a/* b */c', 'a c'],
+    ["match /it's/ // note\nb", "match /it's/  \nb"],
+    [
+      `uri("${DOLLAR}{property("h")\n  .orElse('x').map { it }}//m2") // c`,
+      `uri("${DOLLAR}{property("h")\n  .orElse('x').map { it }}//m2")  `,
+    ],
+    [`a = "${DOLLAR}b ${DOLLAR}{c" // d`, `a = "${DOLLAR}b ${DOLLAR}{c"  `],
+  ])('reads %j', (script, code) => {
+    expect(withoutGradleComments(script)).toBe(code);
   });
 });

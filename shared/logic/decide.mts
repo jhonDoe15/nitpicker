@@ -2,9 +2,10 @@ import { vectorOf, vectorEquality, vectorRelation } from './bitvectors/encode.mt
 import { vectorBounds, vectorNumber } from './bitvectors/values.mts';
 import { counterexampleOf } from './encoding/explain.mts';
 import { boolAtom, literalValue, numberAtom, vectorAtom } from './encoding/atoms.mts';
+import { foldedConstant, isFiniteConstant } from './encoding/constants.mts';
 import { isArithmeticOperator, isExactNumber, isIntegral } from './encoding/numbers.mts';
-import { inTurn, solverContext } from './encoding/solver-context.mts';
-import { released, satisfiable, solverOf } from './encoding/solver-checks.mts';
+import { solverContext } from './encoding/solver-context.mts';
+import { answeredUnlessMixed, released, satisfiable, solverOf } from './encoding/solver-checks.mts';
 import { boundFacts, boundedModelOf } from './models/models.mts';
 import { foldTerm, isBooleanLiteral, isComparison, isLogical, isNot } from './terms.mts';
 import { required } from './typed/term-parts.mts';
@@ -83,11 +84,15 @@ function encodeValue(encoding: Encoding, { node, children, integral }: Parts): Z
   return value;
 }
 
-function encodeNotANumber(encoding: Encoding, { node, integral }: Parts): Z3Bool {
+function encodeNotANumber(encoding: Encoding, { node, children, integral }: Parts): Z3Bool {
   return node.kind === 'literal' ||
     integral ||
     encoding.integers ||
-    boundedModelOf(node)?.number === true
+    boundedModelOf(node)?.number === true ||
+    isFiniteConstant(
+      node,
+      children.map((child) => child.node),
+    )
     ? encoding.z3.Bool.val(false)
     : boolAtom(encoding, 'not-a-number', node);
 }
@@ -167,7 +172,9 @@ function encodeTruth(encoding: Encoding, { node, children }: Parts): Z3Bool {
 }
 
 function encode(encoding: Encoding, root: Term): Z3Bool {
-  return foldTerm<Encoded>(root, (node, children) => {
+  return foldTerm<Encoded>(root, (written, children) => {
+    const operands = children.map((child) => child.node);
+    const node = foldedConstant(written, operands);
     const encoded: Parts = { node, children, integral: isIntegral(node, children) };
     const vector = vectorOf(encoding, node, { children, atom: () => signedAtom(encoding, node) });
     const value =
@@ -251,7 +258,7 @@ export async function decide(
   options: DecideOptions = {},
 ): Promise<Verdict> {
   const { resourceLimit = DEFAULT_RESOURCE_LIMIT } = options;
-  return inTurn(async () => {
+  return answeredUnlessMixed<Verdict>('open', async () => {
     const { z3, facts, asked } = await encoded(conditions, query, options);
     const canHold = await satisfiable(z3, [...facts, asked], resourceLimit);
     const canFail = await satisfiable(z3, [...facts, z3.Not(asked)], resourceLimit);
@@ -271,7 +278,7 @@ export async function counterexample(
   options: DecideOptions = {},
 ): Promise<string | undefined> {
   const { resourceLimit = DEFAULT_RESOURCE_LIMIT } = options;
-  return inTurn(async () => {
+  return answeredUnlessMixed<string | undefined>(undefined, async () => {
     const { z3, encoding, facts, asked } = await encoded(conditions, query, options);
     const solver = solverOf(z3, [...facts, z3.Not(asked)], resourceLimit);
     return released(solver, (result) =>

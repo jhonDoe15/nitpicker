@@ -4,6 +4,7 @@
 use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
 use crate::rust::bindings::Bindings;
+use crate::rust::bindings::scopes::{binds, pattern_of};
 use crate::rust::tree::RustTree;
 use std::rc::Rc;
 
@@ -125,19 +126,12 @@ pub fn reads(view: &View, node: u32, name: &str) -> bool {
     view.below(node).any(|inner| view.kind(inner) == "identifier" && view.text(inner) == name)
 }
 
-/// The names a pattern binds.
+/// The names a pattern binds, without the constructors and paths it names or the guard of a `match` arm.
 pub fn bound(view: &View, pattern: u32) -> Vec<String> {
-    let mut names = Vec::new();
-    for inner in view.below(pattern) {
-        let field = view.parent(inner).filter(|outer| view.kind(*outer) == "field_pattern");
-        if view.kind(inner) == "identifier" && field.is_none_or(|outer| view.field(outer, "name") != Some(inner) || view.children(outer).len() == 1) {
-            names.push(view.text(inner).to_string());
-        }
-        if view.kind(inner) == "shorthand_field_identifier" {
-            names.push(view.text(inner).to_string());
-        }
-    }
-    names
+    let guard = view.field(pattern, "condition").filter(|_| view.kind(pattern) == "match_pattern");
+    let guarded = guard.map(|guard| view.below(guard));
+    let inner = view.below(pattern).filter(|inner| guarded.as_ref().is_none_or(|guard| !guard.contains(inner)));
+    inner.filter(|inner| binds(view, *inner)).map(|inner| view.text(inner).to_string()).collect()
 }
 
 /// The text of a node with a leading `&`, `&mut` or `*` and `.iter()`-like calls taken off: the collection a
@@ -203,28 +197,24 @@ pub fn holder_value(view: &View, holder: u32) -> Option<u32> {
     }
 }
 
-/// The node that last binds `name` in the function around `used` before it: the function's `parameter`, or the
-/// `let`, `if let`, `while let`, `for`, `match` arm or closure parameters whose pattern binds it. Rules read the
-/// declared type from it; `origin` reads the value.
+/// The node that last binds `name` where `used` can read it, in the function around `used`: the function's
+/// `parameter`, or the `let`, `if let`, `while let`, `for`, `match` arm or closure parameters whose pattern binds it.
+/// Rules read the declared type from it; `origin` reads the value.
 pub fn declaration(view: &View, used: u32, name: &str) -> Option<u32> {
     let function = outer_function(view, used)?;
-    let before = view.nodes[used as usize].start;
+    let at = view.nodes[used as usize].start;
     let mut found = None;
-    for node in view.below(function).filter(|node| view.nodes[*node as usize].start < before) {
-        let pattern = match view.kind(node) {
-            "parameter" if view.parent(node).and_then(|list| view.parent(list)) == Some(function) => view.field(node, "pattern"),
-            "let_declaration" | "let_condition" | "for_expression" | "match_arm" => view.field(node, "pattern"),
-            "closure_parameters" => Some(node),
-            _ => None,
-        };
-        if pattern.is_some_and(|pattern| bound(view, pattern).iter().any(|bound| bound == name)) {
-            found = Some(node);
+    for node in view.below(function).filter(|node| view.nodes[*node as usize].start < at) {
+        let Some((holder, pattern, scope)) = pattern_of(view, node) else { continue };
+        if scope.contains(&at) && view.below(pattern).any(|inner| view.text(inner) == name && binds(view, inner)) {
+            let closure = view.parent(holder).filter(|list| view.kind(*list) == "closure_parameters");
+            found = closure.or(Some(holder));
         }
     }
     found
 }
 
-/// The last binding of `name` in the function around `used` that starts before it.
+/// Where the binding of `name` that `used` reads gets its value.
 pub fn origin(view: &View, used: u32, name: &str) -> Origin {
     match declaration(view, used, name) {
         Some(holder) if view.kind(holder) == "parameter" => Origin::Parameter,

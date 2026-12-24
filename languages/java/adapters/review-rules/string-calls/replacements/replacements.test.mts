@@ -5,7 +5,9 @@ import {
   type ReadFindings,
   ruleLineRunners,
 } from '../../test-support/scratch-scanner.mts';
+import { parseSource } from '../../max-value-sums/source/source-file.mts';
 import { readStringCallFindings as untypedRead } from '../string-calls.mts';
+import { findExpandingReplacements } from './replacements.mts';
 
 const read: ReadFindings<LocatedFinding> = untypedRead;
 
@@ -143,5 +145,13 @@ describe('which calls expand their replacement', () => {
       kotlin('fun f(items: MutableList<String>, r: String) {\n  items.replaceAll { r }\n}'),
     ).toEqual([]);
     expect(kotlin('fun f(s: String, r: String) {\n  s.replaceAll("a", r)\n}')).toEqual([]);
+  });
+});
+
+describe('a source cut off inside a call', () => {
+  it('has no replacement to judge', () => {
+    const cut = parseSource('text.replaceAll(', { file: 'Fill.java', kotlin: false });
+
+    expect(findExpandingReplacements(cut)).toEqual([]);
   });
 });

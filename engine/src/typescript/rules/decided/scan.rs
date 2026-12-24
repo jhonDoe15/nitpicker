@@ -19,7 +19,8 @@ pub struct Scan<'s, 'a> {
     pub view: &'s View,
     pub scopes: &'s Scopes<'a, 's>,
     pub file: &'s ParsedFile<'a>,
-    pub types: &'s RefCell<Types>,
+    /// The compiler's answers; none for a file outside the TypeScript project, whose every type is unknown.
+    pub types: Option<&'s RefCell<Types>>,
     /// Names written after their declaration and imported names; unresolved names are asked about lazily.
     pub reassigned: HashSet<String>,
     pub unresolved: HashSet<String>,
@@ -64,7 +65,7 @@ pub fn pattern_names(pattern: Node) -> Vec<String> {
 }
 
 impl<'s, 'a> Scan<'s, 'a> {
-    pub fn new(view: &'s View, scopes: &'s Scopes<'a, 's>, semantic: &'s Semantic<'a>, file: &'s ParsedFile<'a>, types: &'s RefCell<Types>) -> Scan<'s, 'a> {
+    pub fn new(view: &'s View, scopes: &'s Scopes<'a, 's>, semantic: &'s Semantic<'a>, file: &'s ParsedFile<'a>, types: Option<&'s RefCell<Types>>) -> Scan<'s, 'a> {
         let scoping = semantic.scoping();
         let mut reassigned = HashSet::new();
         for symbol in scoping.symbol_ids() {
@@ -127,7 +128,7 @@ impl<'s, 'a> Scan<'s, 'a> {
             return true;
         }
         let Some(identifier) = through.into_iter().next() else { return false };
-        let mut types = self.types.borrow_mut();
+        let Some(mut types) = self.types.map(RefCell::borrow_mut) else { return false };
         let Some(handle) = types.handle_at(None, identifier.start(), identifier.end()) else { return false };
         let found = types.session.symbol_at(&handle);
         let Some(symbol) = types.answered(found.map(Some)).flatten() else { return false };
@@ -136,7 +137,7 @@ impl<'s, 'a> Scan<'s, 'a> {
 
     /// The parts of the type at a node when it is a union, or the type alone (`partsOf`).
     pub fn type_parts(&self, node: Node) -> Vec<Type> {
-        let mut types = self.types.borrow_mut();
+        let Some(mut types) = self.types.map(RefCell::borrow_mut) else { return Vec::new() };
         let Some(kind) = types.type_at(node.start(), node.end()) else { return Vec::new() };
         if kind.flags & type_flags::UNION == 0 {
             return vec![kind];
@@ -145,21 +146,21 @@ impl<'s, 'a> Scan<'s, 'a> {
     }
 
     pub fn is_union(&self, node: Node) -> bool {
-        let mut types = self.types.borrow_mut();
+        let Some(mut types) = self.types.map(RefCell::borrow_mut) else { return false };
         types.type_at(node.start(), node.end()).is_some_and(|kind| kind.flags & type_flags::UNION != 0)
     }
 
     /// Whether every part of the node's type has one of the flags.
     pub fn is_typed(&self, node: Node, flags: u32) -> bool {
-        self.type_parts(node).iter().all(|part| part.flags & flags != 0)
+        self.types.is_some() && self.type_parts(node).iter().all(|part| part.flags & flags != 0)
     }
 
     /// Asks once for the symbol of every property read in the file: a read of a property that is not plain data
     /// by the type checker may run code or change. A read through an index signature is not plain: TypeScript 7
     /// answers it with the signature's `__index` symbol where TypeScript 6 answers none.
     fn ask_plain_properties(&self) {
+        let Some(mut types) = self.types.map(RefCell::borrow_mut) else { return };
         let reads: Vec<Node> = self.view.nodes().filter(|node| super::is_read_of_property(*node)).collect();
-        let mut types = self.types.borrow_mut();
         let mut asked = Vec::new();
         let mut handles = Vec::new();
         for read in reads {
@@ -190,7 +191,11 @@ impl<'s, 'a> Scan<'s, 'a> {
         !self.unsteady_reads(root).is_empty()
     }
 
+    /// `unsteadyReads`; without types no read is known to be unsteady.
     pub fn unsteady_reads(&self, root: Node<'s>) -> Vec<Node<'s>> {
+        if self.types.is_none() {
+            return Vec::new();
+        }
         let plain = self.plain.borrow();
         inside(root).into_iter().filter(|node| super::is_read_of_property(*node) && !plain.get(&node.index).copied().unwrap_or(false)).collect()
     }
@@ -227,7 +232,7 @@ fn is_math(call: Node, name: &str) -> bool {
 
 impl<'s> Scan<'s, '_> {
     fn holder_of_part(&self, part: &Type) -> Option<Holder> {
-        let mut types = self.types.borrow_mut();
+        let mut types = self.types?.borrow_mut();
         if part.flags & type_flags::STRING_LIKE != 0 {
             return Some(Holder::Text);
         }
@@ -243,7 +248,7 @@ impl<'s> Scan<'s, '_> {
 
     /// `kindOf`: what every part of the object's non-nullable type holds, when they agree.
     fn holder_of(&self, object: Node) -> Option<Holder> {
-        let parts = self.types.borrow_mut().non_nullable_members(object.start(), object.end())?;
+        let parts = self.types?.borrow_mut().non_nullable_members(object.start(), object.end())?;
         let mut kinds: Vec<Option<Holder>> = Vec::new();
         for part in &parts {
             let kind = self.holder_of_part(part);
@@ -275,6 +280,7 @@ impl<'s> Scan<'s, '_> {
 
     /// `modelOf` of `value-models.mts`.
     pub fn model_of(&self, node: Node) -> Option<ValueModel> {
+        self.types?;
         if node.is("MemberExpression") {
             return self.member_model(node);
         }

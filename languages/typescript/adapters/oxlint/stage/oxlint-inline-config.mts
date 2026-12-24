@@ -48,14 +48,21 @@ export function commentRanges(sourceFile: TypeScript.SourceFile): TypeScript.Com
   const ranges = new Map<number, TypeScript.CommentRange>();
   const text = sourceFile.text;
   const nodes: TypeScript.Node[] = [sourceFile];
+  const jsxTexts: TypeScript.Node[] = [];
   for (const node of nodes) {
-    if (node.kind !== ts.SyntaxKind.JsxText) {
+    if (node.kind === ts.SyntaxKind.JsxText) {
+      jsxTexts.push(node);
+    } else {
       addRanges(ranges, ts.getLeadingCommentRanges(text, node.getFullStart()));
     }
     addRanges(ranges, ts.getTrailingCommentRanges(text, node.getEnd()));
     appendAll(nodes, node.getChildren(sourceFile));
   }
-  return [...ranges.values()].sort((left, right) => left.pos - right.pos);
+  return [...ranges.values()]
+    .filter(
+      ({ pos }) => !jsxTexts.some((node) => pos >= node.getFullStart() && pos < node.getEnd()),
+    )
+    .sort((left, right) => left.pos - right.pos);
 }
 
 function addRanges(

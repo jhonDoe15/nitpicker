@@ -26,6 +26,7 @@ const GOOGLE_CHECKS = [
   '  <module name="TreeWalker">',
   '    <module name="GoogleNonConstantFieldName"/>',
   '    <module name="MethodName"><property name="format" value="^[a-z]$"/></module>',
+  '    <module name="IllegalTokenText"><property name="format" value="x"/></module>',
   '    <module name="TodoComment"><property name="id" value="TodoFormat"/></module>',
   '    <module name="WhitespaceAround"/>',
   '    <module name="LeftCurly"/>',
@@ -140,17 +141,19 @@ const NOT_RUN =
 describe('checkstyleShare', () => {
   it('gives the engine the whole configuration a Java run writes for main and test sources', () => {
     const main = [...ALL, 'checkstyle-main.xml'];
-    expect(checkstyleShare(covered(ALL), GOOGLE_CHECKS, ALL)).toEqual({
+    expect(checkstyleShare({ config: covered(ALL), bundled: GOOGLE_CHECKS, guards: ALL })).toEqual({
       engine: covered(ALL),
       checkstyle: undefined,
     });
-    expect(checkstyleShare(covered(main), GOOGLE_CHECKS, main)?.checkstyle).toBeUndefined();
+    expect(
+      checkstyleShare({ config: covered(main), bundled: GOOGLE_CHECKS, guards: main })?.checkstyle,
+    ).toBeUndefined();
   });
 
   for (const [label, indentation, left] of SPLITS) {
     it(`splits a javaStyle none configuration indented with ${label}: the engine takes the formatted checks`, () => {
       const config = unformatted(ALL, indentation);
-      const share = checkstyleShare(config, GOOGLE_CHECKS, ALL);
+      const share = checkstyleShare({ config, bundled: GOOGLE_CHECKS, guards: ALL });
       expect(namesOf(share?.engine)).toEqual(namesOf(covered(ALL)));
       expect(namesOf(share?.checkstyle)).toEqual(left.toSorted());
       expect(namesOf(share?.engine).length + left.length).toBe(namesOf(config).length);
@@ -162,13 +165,18 @@ describe('checkstyleShare', () => {
 
   it('keeps the measured indentation in the configuration Checkstyle runs', () => {
     expect(
-      basicOffsetsOf(checkstyleShare(unformatted(ALL, '4'), GOOGLE_CHECKS, ALL)?.checkstyle),
+      basicOffsetsOf(
+        checkstyleShare({ config: unformatted(ALL, '4'), bundled: GOOGLE_CHECKS, guards: ALL })
+          ?.checkstyle,
+      ),
     ).toEqual(['4']);
   });
 
   it('does not split a javaStyle none configuration a project changed', () => {
     const changed = unformatted(ALL).replace('<module name="TreeWalker">', '$&<module name="X"/>');
-    expect(checkstyleShare(changed, GOOGLE_CHECKS, ALL)).toBeUndefined();
+    expect(
+      checkstyleShare({ config: changed, bundled: GOOGLE_CHECKS, guards: ALL }),
+    ).toBeUndefined();
   });
 
   it('covers the configuration of a Spring Java Format project, which drops two Javadoc layout checks', () => {
@@ -182,7 +190,7 @@ describe('checkstyleShare', () => {
       guards,
     );
     expect(spring).not.toContain('JavadocParagraph');
-    expect(checkstyleShare(spring, google, guards)).toEqual({
+    expect(checkstyleShare({ config: spring, bundled: google, guards })).toEqual({
       engine: spring,
       checkstyle: undefined,
     });
@@ -192,8 +200,10 @@ describe('checkstyleShare', () => {
     const guards = ['checkstyle-all.xml'];
     const changed = covered(guards).replace('<module name="TreeWalker">', '$&<module name="X"/>');
     const main = ['checkstyle-main.xml'];
-    expect(checkstyleShare(changed, GOOGLE_CHECKS, guards)).toBeUndefined();
-    expect(checkstyleShare(covered(guards), GOOGLE_CHECKS, main)).toBeUndefined();
+    expect(checkstyleShare({ config: changed, bundled: GOOGLE_CHECKS, guards })).toBeUndefined();
+    expect(
+      checkstyleShare({ config: covered(guards), bundled: GOOGLE_CHECKS, guards: main }),
+    ).toBeUndefined();
   });
 });
 
@@ -330,7 +340,7 @@ describe('checkstyleOnEngine', () => {
     const { plan, sources } = setup(ALL, config);
     expect(checkstyleOnEngine(plan, { NITPICKER_ENGINE: 'off' })).toEqual(sources);
     expect(readFileSync(plan.leftConfig, 'utf8')).toBe(
-      checkstyleShare(config, GOOGLE_CHECKS, ALL)?.checkstyle,
+      checkstyleShare({ config, bundled: GOOGLE_CHECKS, guards: ALL })?.checkstyle,
     );
   });
 
@@ -382,7 +392,7 @@ describe('checkstyleOnEngine', () => {
     expect(checkstyleOnEngine(plan, environment, { run })).toEqual(sources);
     expect(readFileSync(plan.left, 'utf8')).toBe(sources.join('\n'));
     expect(readFileSync(plan.leftConfig, 'utf8')).toBe(
-      checkstyleShare(config, GOOGLE_CHECKS, ALL)?.checkstyle,
+      checkstyleShare({ config, bundled: GOOGLE_CHECKS, guards: ALL })?.checkstyle,
     );
     const xml = readFileSync(plan.engineReport, 'utf8');
     const findings = ingestCheckstyle(xml, { root: path.dirname(a) }).findings;
@@ -397,5 +407,60 @@ describe('checkstyleOnEngine', () => {
     expect(existsSync(plan.leftConfig)).toBe(false);
     expect(existsSync(plan.engineReport)).toBe(false);
     expect(noticeIn(plan)).toBeUndefined();
+  });
+
+  describe('with a project configuration', () => {
+    const SUPPRESSED = '<suppressions><suppress files="B[.]java" checks="MethodName"/></suppressions>';
+    const FILTER_MODULE = `<module name="SuppressionFilter"><property name="file" value="\${config_loc}/suppressions.xml"/></module>`;
+    function projectSetup(module = '') {
+      const config = covered(ALL).replace(
+        '<module name="TreeWalker">',
+        `${FILTER_MODULE}$&${module}`,
+      );
+      const { plan, ...rest } = setup(ALL, config);
+      const configFolder = path.dirname(plan.config);
+      const suppressions = path.join(configFolder, 'layout-suppressions.xml');
+      writeFileSync(suppressions, '<suppressions/>');
+      writeFileSync(path.join(configFolder, 'suppressions.xml'), SUPPRESSED);
+      return { ...rest, plan: { ...plan, suppressions, configFolder } };
+    }
+
+    it('applies the suppression file to the engine findings and starts no Checkstyle', () => {
+      const { plan, environment, sources } = projectSetup();
+      const [a = '', b = ''] = sources;
+      const { run } = engineWriting(
+        [a, b].map((file) => ({ file, rule: METHOD_NAME, line: 4, column: 3, message: 'm' })),
+      );
+      expect(checkstyleOnEngine(plan, environment, { run })).toEqual([]);
+      const xml = readFileSync(plan.engineReport, 'utf8');
+      const { findings } = ingestCheckstyle(xml, { root: path.dirname(a) });
+      expect(findings.map((finding) => finding.path)).toEqual(['A.java']);
+    });
+
+    it('leaves every file to Checkstyle with only the modules the engine lacks', () => {
+      const { plan, environment, sources } = projectSetup('<module name="Mine"/>');
+      const { run } = engineWriting([]);
+      expect(checkstyleOnEngine(plan, environment, { run })).toEqual(sources);
+      expect(namesOf(readFileSync(plan.leftConfig, 'utf8'))).toEqual(['Mine']);
+    });
+
+    it('leaves the whole configuration to Checkstyle and says so when the engine fails', () => {
+      const { plan, environment } = projectSetup();
+      const written: string[] = [];
+      const run: EngineStart = () => ({ status: 2, stdout: '', stderr: 'broken\n' });
+      const log = { write: (text: string) => written.push(text) };
+      expect(checkstyleOnEngine(plan, environment, { run, log })).toBeUndefined();
+      expect(written).toEqual([
+        'nitpicker: the engine did not run the Checkstyle checks, and Checkstyle runs them all: broken\n',
+      ]);
+      expect(noticeIn(plan)).toBeUndefined();
+    });
+
+    it('leaves the whole configuration to Checkstyle without a notice when the engine is off', () => {
+      const { plan } = projectSetup();
+      expect(checkstyleOnEngine(plan, { NITPICKER_ENGINE: 'off' })).toBeUndefined();
+      expect(existsSync(plan.leftConfig)).toBe(false);
+      expect(noticeIn(plan)).toBeUndefined();
+    });
   });
 });

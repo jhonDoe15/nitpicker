@@ -81,6 +81,9 @@ fn type_name(lint: &Lint, node: Node) {
         return;
     }
     let scoped = holder.kind() == "scoped_type_identifier";
+    if !scoped && crate::java::types::scope::type_parameter(lint.file, node, text).is_some() {
+        return;
+    }
     let last = scoped && holder.named_children(&mut holder.walk()).last() == Some(node);
     let prefix = |of: Node| parent(of).is_some_and(|outer| outer.kind() == "scoped_type_identifier" && outer.named_child(0) == Some(of));
     let qualifier = if last { prefix(holder) } else { scoped };
@@ -99,7 +102,6 @@ fn type_name(lint: &Lint, node: Node) {
         Some(class) if super::raw::is_record_component(if last { holder } else { node }) => (0..2).for_each(|_| class_use(lint, line, node, &class)),
         Some(class) => class_use(lint, line, node, &class),
         None if qualifier => {}
-        None if crate::java::types::scope::type_parameter(lint.file, node, text).is_some() => {}
         None => lint.hand_back(BOTH, node, "type name not resolved"),
     }
 }
