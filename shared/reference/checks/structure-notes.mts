@@ -198,9 +198,9 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'Return a copy or a read-only view, or add an operation to the owner that makes the change.',
   ],
   'context-threading': [
-    'A parameter of a project type with 5 or more fields passed whole through 2 or more callables, one in another module, that together read at most a third of its fields.',
-    'Passing a whole context for a few of its fields makes every caller build all of it and hides what the code really needs.',
-    'Pass the values that are read, or a small type with just them.',
+    'A parameter of a project type with 5 or more fields passed whole through 2 or more callables, one in another module, that together read one field of it.',
+    'Passing a whole context for one of its fields makes every caller build all of it and hides what the code really needs.',
+    'Pass only that field, or a narrower type that has it.',
   ],
   'caller-protocol': [
     'The same 3 or more steps on one value of a project class, repeated by 3 or more callables in 2 or more modules.',
@@ -218,9 +218,9 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'Call the last function directly, or give the middle layers work of their own.',
   ],
   'disjoint-consumer-groups': [
-    'The exported members of one module or class, used from other modules, that split into 2 or more groups no caller module uses together and that share no field or helper.',
-    'A module that serves unrelated groups of callers is several modules in one, so a change for one group touches the others.',
-    'Split the module along the groups.',
+    'The exported members of one class, used from other modules, that split into 2 or more groups that no caller module uses together, that share no field or helper and that each use a field.',
+    'A class that serves unrelated groups of callers with separate state is several classes in one, so a change for one group touches the others.',
+    'Split the class along the groups.',
   ],
   'data-clump': [
     'The same 3 or more typed parameters (names and types) in 3 or more exported functions of 2 or more modules.',

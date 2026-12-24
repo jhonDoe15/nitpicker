@@ -183,8 +183,7 @@ function ownerGroups(
   joinByConsumers(used, consumers, sets);
   joinByResources(used, index, sets);
   const groups = sets.groups().filter((group) => group.length >= MIN_GROUP_MEMBERS);
-  const apart = groups.every((group) => holdsState(group, index));
-  return { groups: apart ? groups : [], consumers };
+  return { groups: groups.filter((group) => holdsState(group, index)), consumers };
 }
 
 export function disjointConsumerGroupFindings(
@@ -209,7 +208,7 @@ export function disjointConsumerGroupFindings(
       line: owner.line,
       message: [
         `${owner.name} serves ${String(groups.length)} separate groups of callers`,
-        `that each hold state of their own and share none of it: ${described.join('; ')}.`,
+        `that each use fields of their own: ${described.join('; ')}.`,
         `Each caller still depends on all of ${owner.name}; give each group its own smaller module or interface.`,
       ].join(' '),
     });

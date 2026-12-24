@@ -120,7 +120,7 @@ describe('disjoint-consumer-groups', () => {
       },
     ]);
     expect(findings[0]?.message.split('. ')[0]).toBe(
-      'Orders serves 2 separate groups of callers that each hold state of their own and share none of it: `cancel` and `create` (used by src/admin/undo.ts, src/checkout/buy.ts); `exportCsv` and `exportPdf` (used by src/reports/export.ts)',
+      'Orders serves 2 separate groups of callers that each use fields of their own: `cancel` and `create` (used by src/admin/undo.ts, src/checkout/buy.ts); `exportCsv` and `exportPdf` (used by src/reports/export.ts)',
     );
   });
 
@@ -130,6 +130,27 @@ describe('disjoint-consumer-groups', () => {
     ['a helper used as a value', [{ references: [exportPdf.id] }, {}, {}, {}]],
   ])('passes groups linked by %s', (_, extra) => {
     expect(designRun(consumers(extra), 'disjoint-consumer-groups')).toEqual([]);
+  });
+
+  it('keeps the groups that use fields when another group uses none', () => {
+    const drafts = { ownFields: ['drafts'] };
+    const format = { ownFields: ['format'] };
+    const extra = fn(orders, 'trim');
+    const other = fn(orders, 'pad');
+    const facts = consumers([drafts, drafts, format, format]);
+    const user = fn(owner('src/text/use.ts'), 'use', {
+      calls: [extra, other].map(({ id }) => ({ target: id, line: 3 })),
+    });
+    const [finding] = designRun(
+      {
+        ...facts,
+        types: [...facts.types, owner('src/text/use.ts')],
+        callables: [...facts.callables, extra, other, user],
+        modules: [...facts.modules, { file: 'src/text/use.ts', role: 'production' }],
+      },
+      'disjoint-consumer-groups',
+    );
+    expect(finding?.message).toContain('serves 2 separate groups');
   });
 
   it('passes groups of functions that hold no state', () => {

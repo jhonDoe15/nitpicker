@@ -126,7 +126,7 @@ const LIMITS: RuleKeys<typeof DESIGN_RULE_IDS> = {
   forwardingChain:
     'report-only: 2 or more forwarding hops in a row, each into another module, that pass the same parameters in order and return the result unchanged, with the same parameter and return types',
   disjointConsumerGroups:
-    'report-only: the exported members of one class, used from other modules, split into 2 or more groups of 2 or more members that no caller module uses together, that share no field or helper and that each hold a field of their own',
+    'report-only: the exported members of one class, used from other modules, split into 2 or more groups of 2 or more members that no caller module uses together, that share no field or helper and that each use a field',
   dataClump:
     'report-only: the same 3 or more typed parameters (names and types) in 3 or more exported functions of 2 or more modules',
   repeatedPolicyDecision:

@@ -105,7 +105,7 @@ describe('context-threading', () => {
       },
     ]);
     expect(findings[0]?.message).toBe(
-      'place takes the whole AppContext (6 fields) as `ctx` and passes it on through charge, taxOf, which together read only `clock`. Pass that value, so callers need not build a whole AppContext. If this is intended, add {"rule":"context-threading","paths":["src/orders/place.ts"],"reason":"..."} to "exceptions" in nitpicker.config.json.',
+      'place takes the whole AppContext (6 fields) as `ctx` and passes it on through charge, taxOf, which together read only `clock`. Pass only that, or a narrower type that has it, so callers need not build a whole AppContext. If this is intended, add {"rule":"context-threading","paths":["src/orders/place.ts"],"reason":"..."} to "exceptions" in nitpicker.config.json.',
     );
   });
 

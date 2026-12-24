@@ -132,7 +132,7 @@ function threadMessage({ start, position, type, thread }: ThreadSite, index: Des
   const passes = [...new Set(thread.passes.map((callable) => displayName(callable, index)))];
   const whole = `${displayName(start, index)} takes the whole ${type.name} (${String((type.fields ?? []).length)} fields)`;
   const passed = `as \`${parameter}\` and passes it on through ${listSites(passes)}`;
-  const fix = `Pass that value, so callers need not build a whole ${type.name}.`;
+  const fix = `Pass only that, or a narrower type that has it, so callers need not build a whole ${type.name}.`;
   return `${whole} ${passed}, which together read only ${quoted(thread.fields)}. ${fix}`;
 }
 

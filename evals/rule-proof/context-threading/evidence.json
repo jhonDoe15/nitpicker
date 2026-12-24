@@ -26,7 +26,7 @@
           "rule": "context-threading",
           "file": "core/projects/discovery/detect.mts",
           "line": 30,
-          "message": "rootJavascript takes the whole NitpickerConfig (23 fields) as `rootConfig` and passes it on through hasScriptSources, projectScripts, which together read only `layout`. Pass that value, so callers need not build a whole NitpickerConfig. If this is intended, add {\"rule\":\"context-threading\",\"paths\":[\"core/projects/discovery/detect.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "message": "rootJavascript takes the whole NitpickerConfig (23 fields) as `rootConfig` and passes it on through hasScriptSources, projectScripts, which together read only `layout`. Pass only that, or a narrower type that has it, so callers need not build a whole NitpickerConfig. If this is intended, add {\"rule\":\"context-threading\",\"paths\":[\"core/projects/discovery/detect.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
           "verdict": "true"
         },
         {
@@ -34,7 +34,7 @@
           "rule": "context-threading",
           "file": "languages/typescript/adapters/slow-tests/slow-tests.mts",
           "line": 107,
-          "message": "readSlowTestFindings takes the whole TestReport (9 fields) as `report` and passes it on through slowRuns, passedRuns, which together read only `testResults`. Pass that value, so callers need not build a whole TestReport. If this is intended, add {\"rule\":\"context-threading\",\"paths\":[\"languages/typescript/adapters/slow-tests/slow-tests.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "message": "readSlowTestFindings takes the whole TestReport (9 fields) as `report` and passes it on through slowRuns, passedRuns, which together read only `testResults`. Pass only that, or a narrower type that has it, so callers need not build a whole TestReport. If this is intended, add {\"rule\":\"context-threading\",\"paths\":[\"languages/typescript/adapters/slow-tests/slow-tests.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
           "verdict": "true"
         }
       ],
