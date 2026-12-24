@@ -1,6 +1,7 @@
 //! `authored-values.mts`: a replacement the author wrote, as a `String.raw` literal or an entry of a constant table.
 use crate::typescript::rules::patterns::syntax::{resolve_constant, string_value, unwrapped};
 use crate::typescript::rules::security_values::defs;
+use crate::typescript::rules::support::changed_uses::is_changed;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 
@@ -21,7 +22,9 @@ fn is_written<'v>(scopes: &Scopes<'_, 'v>, node: Option<Node<'v>>) -> bool {
 
 fn is_object_entry<'v>(scopes: &Scopes<'_, 'v>, member: Node<'v>) -> bool {
     let Some(table) = member.node("object").map(|object| table_of(scopes, object)) else { return false };
-    table.is("ObjectExpression")
+    !member.node("object").is_some_and(|object| is_changed(scopes, object))
+        && table.is("ObjectExpression")
+        && !table.nodes("properties").is_empty()
         && table.nodes("properties").into_iter().all(|property| property.is("Property") && is_written(scopes, property.node("value")))
 }
 
@@ -32,15 +35,20 @@ fn iterated_by(pattern: Node) -> Option<Node> {
         return statement.is("ForOfStatement").then(|| statement.node("right")).flatten();
     }
     let call = holder.parent().filter(|call| holder.is("ArrowFunctionExpression") && call.is("CallExpression"))?;
-    call.node("callee").filter(|callee| callee.is("MemberExpression"))?.node("object")
+    let callee = call.node("callee").filter(|callee| callee.is("MemberExpression"))?;
+    let reducing = callee.node("property").and_then(|property| property.name().map(|name| name.starts_with("reduce"))).unwrap_or(false);
+    let row = holder.nodes("params").get(usize::from(reducing)).copied();
+    (row == Some(pattern)).then(|| callee.node("object")).flatten()
 }
 
 fn is_row_value<'v>(scopes: &Scopes<'_, 'v>, identifier: Node<'v>) -> bool {
     let Some(name) = defs(scopes, identifier).into_iter().next().map(|definition| definition.name) else { return false };
     let Some(pattern) = name.parent().filter(|pattern| pattern.is("ArrayPattern")) else { return false };
     let Some(index) = pattern.list("elements").iter().position(|element| *element == Some(name)) else { return false };
-    let Some(table) = iterated_by(pattern).map(|iterated| table_of(scopes, iterated)) else { return false };
+    let Some(iterated) = iterated_by(pattern).filter(|iterated| !is_changed(scopes, *iterated)) else { return false };
+    let table = table_of(scopes, iterated);
     table.is("ArrayExpression")
+        && !table.list("elements").is_empty()
         && table.list("elements").into_iter().all(|row| {
             row.is_some_and(|row| row.is("ArrayExpression") && is_written(scopes, row.list("elements").get(index).copied().flatten()))
         })

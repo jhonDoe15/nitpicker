@@ -23,3 +23,10 @@ export function renamed() {
   const hosts = HOSTS;
   return hosts.a;
 }
+
+declare function consume(table: Record<string, Row>): void;
+
+export function neededTable() {
+  const rows: Record<string, Row> = { first: { severity: 'error' } };
+  consume(rows);
+}

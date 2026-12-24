@@ -1,6 +1,6 @@
 //! `keyed-loop.mts`: whether a loop over a `Map` reaches each group once, under the `Map`'s own key.
 use super::invariance::{Repeat, open_repeat};
-use crate::typescript::rules::security_values::defs;
+use crate::typescript::rules::security_values::{defs, variable_of};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 
@@ -87,6 +87,11 @@ pub fn is_once_per_map_key<'s>(scopes: &Scopes<'_, 's>, repeat: Repeat<'s>, targ
     let env = Env { scopes };
     let Some(loop_key) = env.loop_key(repeat.node).filter(|found| found.is("Identifier")) else { return false };
     if !key.is("Identifier") || !env.definition(key).is_some_and(|(_, name)| name == loop_key) || !target.is("Identifier") {
+        return false;
+    }
+    let reassigned = variable_of(scopes, key)
+        .is_some_and(|symbol| scopes.references(symbol).into_iter().any(|reference| reference.write && reference.identifier != loop_key));
+    if reassigned {
         return false;
     }
     let Some((_, declared)) = env.definition(target) else { return false };

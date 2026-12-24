@@ -34,3 +34,10 @@ export function renamed(out: Index, more: Index) {
     out.set(name, [...(out.get(name) ?? []), ...rows]);
   }
 }
+
+export function rekeyed(out: Index) {
+  for (let [name, rows] of new Map<string, Row[]>()) {
+    name = name.slice(1);
+    out.set(name, [...(out.get(name) ?? []), ...rows]);
+  }
+}

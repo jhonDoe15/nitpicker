@@ -1,7 +1,14 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { calledMember } from '../../../collections/costly-forms/repeated-runs.mts';
-import { ancestorsOf, type SourceCode } from '../../../typed/node-views.mts';
-import { filterOf, isFixedTable, leaves } from '../filtered-lists.mts';
+import { variableNamed, type SourceCode } from '../../../typed/node-views.mts';
+import {
+  filterOf,
+  isFixedTable,
+  leaves,
+  mayChange,
+  statementsBefore,
+  type Lists,
+} from '../filtered-lists.mts';
 
 function rulesOutShorter(
   sourceCode: SourceCode,
@@ -24,6 +31,18 @@ function rulesOutShorter(
   );
 }
 
+function variablesOf(
+  sourceCode: SourceCode,
+  [items, pool]: readonly [TSESTree.Node, TSESTree.Node],
+): Lists | undefined {
+  if (items.type !== AST_NODE_TYPES.Identifier || pool.type !== AST_NODE_TYPES.Identifier) {
+    return undefined;
+  }
+  const first = variableNamed(sourceCode, items);
+  const second = variableNamed(sourceCode, pool);
+  return first === undefined || second === undefined ? undefined : [first, second];
+}
+
 export function isDealtFromPool(
   sourceCode: SourceCode,
   items: TSESTree.Node,
@@ -38,11 +57,13 @@ export function isDealtFromPool(
     return false;
   }
   const names = [sourceCode.getText(items), sourceCode.getText(pool)] as const;
-  return ancestorsOf(items).some(
-    (ancestor) =>
-      ancestor.type === AST_NODE_TYPES.BlockStatement &&
-      ancestor.body
-        .filter((statement) => statement.range[1] <= items.range[0])
-        .some((statement) => rulesOutShorter(sourceCode, statement, names)),
+  const lists = variablesOf(sourceCode, [items, pool]);
+  return (
+    lists !== undefined &&
+    statementsBefore(items).some(
+      (statement) =>
+        rulesOutShorter(sourceCode, statement as TSESTree.Statement, names) &&
+        !mayChange(lists, statement),
+    )
   );
 }

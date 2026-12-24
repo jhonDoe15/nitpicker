@@ -59,3 +59,31 @@ export function callsExported(file: string) {
     return 1;
   }
 }
+
+export function shadowed(valueOr: (run: () => unknown) => unknown, file: string) {
+  return valueOr(() => JSON.parse(readFileSync(file, 'utf8')));
+}
+
+export default function safe<T>(run: () => T) {
+  try {
+    return run();
+  } catch {
+    return undefined;
+  }
+}
+
+export function defaulted(file: string) {
+  return safe(() => JSON.parse(readFileSync(file, 'utf8')));
+}
+
+function rethrown(file: string) {
+  return JSON.parse(readFileSync(file, 'utf8'));
+}
+
+export function passesOn(file: string) {
+  try {
+    return rethrown(file);
+  } catch (error) {
+    throw error;
+  }
+}

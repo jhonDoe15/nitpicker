@@ -97,7 +97,7 @@ export function leaves(statement: TSESTree.Statement): boolean {
   return last !== undefined && LEAVING.has(last.type);
 }
 
-type Lists = readonly [Variable, Variable];
+export type Lists = readonly [Variable, Variable];
 type Variable = NonNullable<ReturnType<typeof variableNamed>>;
 
 function measured(sourceCode: SourceCode, side: TSESTree.Node): Variable | undefined {
@@ -125,7 +125,7 @@ function lengthsDiffer(sourceCode: SourceCode, test: TSESTree.Node, lists: Lists
   return (left === first && right === second) || (left === second && right === first);
 }
 
-function statementsBefore(node: TSESTree.Node): readonly TSESTree.Node[] {
+export function statementsBefore(node: TSESTree.Node): readonly TSESTree.Node[] {
   const { parent } = node;
   if (!parent) {
     return [];
@@ -191,7 +191,7 @@ function functionAround(node: TSESTree.Node): TSESTree.Node | undefined {
   return isFunction(parent) ? parent : functionAround(parent);
 }
 
-function mayChange(lists: Lists, check: TSESTree.Node): boolean {
+export function mayChange(lists: Lists, check: TSESTree.Node): boolean {
   const home = functionAround(check);
   return lists
     .flatMap((list) => list.references)

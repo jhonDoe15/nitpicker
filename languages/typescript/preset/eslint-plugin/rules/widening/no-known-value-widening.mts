@@ -132,8 +132,8 @@ function widened(
   const holds =
     kind === 'dictionary'
       ? dictionaryHolds(context, declarator, init)
-      : hasKnownType(context, init) && !isNeededByUse(context, declarator);
-  return holds ? kind : undefined;
+      : hasKnownType(context, init);
+  return holds && !isNeededByUse(context, declarator) ? kind : undefined;
 }
 
 export const rule: TSESLint.RuleModule<MessageId, [], Docs> = {

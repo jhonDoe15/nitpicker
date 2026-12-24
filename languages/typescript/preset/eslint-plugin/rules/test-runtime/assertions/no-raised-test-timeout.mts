@@ -13,6 +13,7 @@ import { suggestible } from '../../../fixes/support/descriptors.mts';
 import { raisedTimeoutFix } from '../../../fixes/tests/raised-timeout-fix.mts';
 import {
   isFunctionNode,
+  findVariable,
   resolveFunction,
   type SourceContext,
 } from '../../analysis/constant-resolution.mts';
@@ -127,8 +128,30 @@ function isHookCall(root: string | undefined, callee: TSESTree.Node): boolean {
   return root !== undefined && TEST_HOOKS.has(root) && callee.type === AST_NODE_TYPES.Identifier;
 }
 
-function isLocalFunction(context: SourceContext, callee: TSESTree.Node): boolean {
-  return resolveFunction(context, callee) !== undefined;
+const RUNNERS = new Set(
+  '@jest/globals @playwright/test bun:test mocha node:test vitest'.split(' '),
+);
+
+function isOtherFunction(context: SourceContext, callee: TSESTree.Node): boolean {
+  if (callee.type !== AST_NODE_TYPES.Identifier) {
+    return false;
+  }
+  const definition = findVariable(context, callee, callee.name)?.defs[0];
+  const declaration = definition?.parent;
+  return (
+    definition !== undefined &&
+    !(
+      declaration?.type === AST_NODE_TYPES.ImportDeclaration &&
+      RUNNERS.has(declaration.source.value)
+    )
+  );
+}
+
+function registersCallback(context: SourceContext, node: TSESTree.CallExpression): boolean {
+  const [first] = node.arguments;
+  return (
+    first !== undefined && (isFunctionNode(first) || resolveFunction(context, first) !== undefined)
+  );
 }
 
 function timeoutNodes(context: SourceContext, node: TSESTree.CallExpression): TimeoutNode[] {
@@ -143,7 +166,10 @@ function timeoutNodes(context: SourceContext, node: TSESTree.CallExpression): Ti
   if (isFactoryCall(node.callee)) {
     return [];
   }
-  if (isHookCall(root, node.callee) && !isLocalFunction(context, node.callee)) {
+  if (
+    isHookCall(root, node.callee) &&
+    (!isOtherFunction(context, node.callee) || registersCallback(context, node))
+  ) {
     return node.arguments
       .slice(1, 2)
       .flatMap((argument) => argumentTimeouts(context, argument, true));

@@ -2,6 +2,7 @@
 use super::names::{cooked, name_text, words_of};
 use super::writes::write_expressions;
 use super::writes::resolve_constant;
+use crate::typescript::rules::support::changed_uses::is_changed;
 use crate::typescript::rules::patterns::syntax::string_value;
 use crate::typescript::rules::security_values::{defs, variable_of};
 use crate::typescript::rules::support::scope::Scopes;
@@ -71,7 +72,6 @@ fn operands_of(node: Node) -> Option<Vec<Node>> {
 }
 
 const ELEMENT_CALLBACKS: &[&str] = &["some", "every", "find", "findIndex", "filter"];
-const GROWING_METHODS: &[&str] = &["push", "unshift", "splice"];
 
 fn built_elements(node: Node) -> Option<Vec<Node>> {
     if node.is("CallExpression") {
@@ -91,14 +91,7 @@ fn iterated_elements<'v>(scopes: &Scopes<'_, 'v>, identifier: Node<'v>) -> Optio
     let callee = call.node("callee").filter(|callee| callee.is("MemberExpression"))?;
     name_text(callee).filter(|method| ELEMENT_CALLBACKS.contains(&method.as_str()))?;
     let object = callee.node("object")?;
-    let grown = object.is("Identifier")
-        && variable_of(scopes, object).is_some_and(|symbol| {
-            scopes.references(symbol).into_iter().any(|reference| {
-                let member = reference.identifier.parent().filter(|parent| parent.is("MemberExpression"));
-                member.and_then(name_text).is_some_and(|name| GROWING_METHODS.contains(&name.as_str()))
-            })
-        });
-    if grown { None } else { built_elements(resolve_constant(scopes, object)) }
+    if is_changed(scopes, object) { None } else { built_elements(resolve_constant(scopes, object)) }
 }
 
 fn boundary_step<'v>(scopes: &Scopes<'_, 'v>, resolved: Node<'v>) -> Step<'v> {

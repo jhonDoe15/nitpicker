@@ -29,3 +29,12 @@ export function unproven(holes: number[], taken: Set<string>) {
   const free = TYPE_NAMES.filter((name) => !taken.has(name));
   return holes.map((hole, index) => [hole, free[index]]);
 }
+
+export function grown(holes: number[], more: number[], taken: Set<string>) {
+  const free = TYPE_NAMES.filter((name) => !taken.has(name));
+  if (holes.length > free.length) {
+    return undefined;
+  }
+  holes.push(...more);
+  return holes.map((hole, index) => [hole, free[index]]);
+}

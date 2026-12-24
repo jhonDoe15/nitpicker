@@ -1,6 +1,6 @@
 //! `sources/child-close.mts`: whether an identifier is a child process started by `node:child_process`, which emits
 //! `close` also after it fails to start.
-use super::sources::member_name;
+use super::member_name;
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::Node;

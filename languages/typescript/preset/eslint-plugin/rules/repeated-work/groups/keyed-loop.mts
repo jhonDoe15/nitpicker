@@ -117,6 +117,16 @@ function runsOnce(context: SourceContext, repeat: Repeat, target: Node): boolean
   return declared !== undefined && (enclosing === undefined || contains(enclosing.node, declared));
 }
 
+function isReassigned(context: SourceContext, key: TSESTree.Identifier): boolean {
+  const variable = findVariable(context, key, key.name);
+  const declared = variable?.defs[0]?.name as Node | undefined;
+  return (
+    variable?.references.some(
+      (reference) => reference.isWrite() && (reference.identifier as Node) !== declared,
+    ) === true
+  );
+}
+
 export function isOncePerMapKey(
   context: SourceContext,
   repeat: Repeat,
@@ -127,6 +137,7 @@ export function isOncePerMapKey(
     key?.type === AST_NODE_TYPES.Identifier &&
     group.key.type === AST_NODE_TYPES.Identifier &&
     findVariable(context, group.key, group.key.name)?.defs[0]?.name === key &&
+    !isReassigned(context, group.key) &&
     runsOnce(context, repeat, group.target)
   );
 }

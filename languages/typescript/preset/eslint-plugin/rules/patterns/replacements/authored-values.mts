@@ -5,6 +5,7 @@ import {
   stringValue,
   type SourceContext,
 } from '../../analysis/constant-resolution.mts';
+import { isChanged } from '../../analysis/mutations/changed-uses.mts';
 import { unwrapped } from '../../security/security-values.mts';
 
 type Node = TSESTree.Node;
@@ -36,7 +37,9 @@ function tableOf(context: SourceContext, node: Node): Node {
 function isObjectEntry(context: SourceContext, node: TSESTree.MemberExpression): boolean {
   const table = tableOf(context, node.object);
   return (
+    !isChanged(context, node.object) &&
     table.type === AST_NODE_TYPES.ObjectExpression &&
+    table.properties.length > 0 &&
     table.properties.every(
       (property) => property.type === AST_NODE_TYPES.Property && isWritten(context, property.value),
     )
@@ -50,11 +53,17 @@ function iteratedBy(pattern: TSESTree.ArrayPattern): Node | undefined {
     return loop?.type === AST_NODE_TYPES.ForOfStatement ? loop.right : undefined;
   }
   const call = holder.parent;
-  return holder.type === AST_NODE_TYPES.ArrowFunctionExpression &&
-    call?.type === AST_NODE_TYPES.CallExpression &&
-    call.callee.type === AST_NODE_TYPES.MemberExpression
-    ? call.callee.object
-    : undefined;
+  if (
+    holder.type !== AST_NODE_TYPES.ArrowFunctionExpression ||
+    call?.type !== AST_NODE_TYPES.CallExpression ||
+    call.callee.type !== AST_NODE_TYPES.MemberExpression
+  ) {
+    return undefined;
+  }
+  const { object, property } = call.callee;
+  const reducing =
+    property.type === AST_NODE_TYPES.Identifier && property.name.startsWith('reduce');
+  return holder.params[reducing ? 1 : 0] === pattern ? object : undefined;
 }
 
 function isRowValue(context: SourceContext, node: TSESTree.Identifier): boolean {
@@ -67,7 +76,10 @@ function isRowValue(context: SourceContext, node: TSESTree.Identifier): boolean 
   const iterated = iteratedBy(pattern);
   const table = iterated === undefined ? undefined : tableOf(context, iterated);
   return (
+    iterated !== undefined &&
+    !isChanged(context, iterated) &&
     table?.type === AST_NODE_TYPES.ArrayExpression &&
+    table.elements.length > 0 &&
     table.elements.every(
       (row) =>
         row?.type === AST_NODE_TYPES.ArrayExpression && isWritten(context, row.elements[index]),

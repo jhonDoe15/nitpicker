@@ -1,7 +1,7 @@
 //! `require-promise-reject`: a `new Promise` executor that waits on events, streams or callbacks and never rejects.
 //! Ported from `require-promise-reject.mts`, without the type checker.
 use super::callbacks::{ignored_errors, reads_error, Finding};
-use super::child_close::is_started_process;
+use super::sources::child_close::is_started_process;
 use super::nodes::{is_function_expression, nodes_inside};
 use super::sources::{is_listener_call, promise_executor, Kind, PromiseExecutor, Source};
 use crate::typescript::rules::fan_out::resolve::Env;

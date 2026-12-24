@@ -98,17 +98,25 @@ fn is_factory_call(callee: Node) -> bool {
     member.is_some_and(|member| TEST_FACTORY_MEMBERS.contains(&member.as_ref()))
 }
 
-fn is_local_function<'v>(env: Env<'_, '_, 'v>, callee: Node<'v>) -> bool {
-    let definitions = defs(env.scopes, callee);
-    let [definition] = definitions.as_slice() else { return false };
-    match definition.kind {
-        DefKind::FunctionName => true,
-        DefKind::Variable => {
-            let constant = definition.node.parent().is_some_and(|declaration| declaration.text("kind").as_deref() == Some("const"));
-            constant && definition.node.node("init").is_some_and(is_function_node)
-        }
-        _ => false,
+const RUNNERS: [&str; 6] = ["@jest/globals", "@playwright/test", "bun:test", "mocha", "node:test", "vitest"];
+
+/// Whether the name is declared in the file, or imported from a module that is not a test runner.
+fn is_other_function<'v>(env: Env<'_, '_, 'v>, callee: Node<'v>) -> bool {
+    let Some(definition) = defs(env.scopes, callee).into_iter().next() else { return false };
+    let source = definition.node.parent().and_then(|declaration| declaration.node("source")).and_then(|source| source.text("value").map(|value| value.into_owned()));
+    !(definition.kind == DefKind::ImportBinding && source.is_some_and(|source| RUNNERS.contains(&source.as_str())))
+}
+
+fn registers_callback<'v>(env: Env<'_, '_, 'v>, call: Node<'v>) -> bool {
+    let Some(first) = call.nodes("arguments").first().copied() else { return false };
+    if is_function_node(first) {
+        return true;
     }
+    defs(env.scopes, first).into_iter().next().is_some_and(|definition| match definition.kind {
+        DefKind::FunctionName => true,
+        DefKind::Variable => definition.node.node("init").is_some_and(is_function_node),
+        _ => false,
+    })
 }
 
 fn timeout_nodes<'v>(env: Env<'_, '_, 'v>, call: Node<'v>) -> Vec<Timeout<'v>> {
@@ -124,7 +132,7 @@ fn timeout_nodes<'v>(env: Env<'_, '_, 'v>, call: Node<'v>) -> Vec<Timeout<'v>> {
         return Vec::new();
     }
     let arguments = call.nodes("arguments");
-    if callee.is("Identifier") && root.as_deref().is_some_and(|root| TEST_HOOKS.contains(&root)) && !is_local_function(env, callee) {
+    if callee.is("Identifier") && root.as_deref().is_some_and(|root| TEST_HOOKS.contains(&root)) && (!is_other_function(env, callee) || registers_callback(env, call)) {
         return arguments.get(1).into_iter().flat_map(|argument| argument_timeouts(env, *argument, true)).collect();
     }
     if !(is_test_function(root.as_deref()) && arguments.iter().any(|argument| is_function_node(*argument))) {

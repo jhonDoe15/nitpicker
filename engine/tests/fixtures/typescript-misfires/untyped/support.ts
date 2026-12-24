@@ -13,3 +13,7 @@ export function valueOr<T>(run: () => T) {
 export function run<T>(body: () => T) {
   return body();
 }
+
+export function after(source: string, text: string) {
+  return source + text;
+}

@@ -5,7 +5,7 @@ import {
   type SourceContext,
 } from '../../analysis/constant-resolution.mts';
 import { functionInScope, importedFunction } from '../../analysis/imported/declarations.mts';
-import { ancestorsOf, contains } from '../../typed/node-views.mts';
+import { ancestorsOf, contains, depthFirst, nodeChildren } from '../../typed/node-views.mts';
 import { ts } from '../../typed/typescript-views.mts';
 import { guardsCallback } from './guarding-wrappers.mts';
 
@@ -17,9 +17,18 @@ function enclosingFunction(node: TSESTree.Node): FunctionNode | undefined {
   return ancestorsOf(node).find(isFunctionNode);
 }
 
+function isModuleLevel(context: Context, callee: TSESTree.Identifier): boolean {
+  const scope = findVariable(context, callee, callee.name)?.scope.type;
+  return scope === 'module' || scope === 'global';
+}
+
 function wrapperOf(context: Context, callee: TSESTree.Node) {
   if (callee.type !== AST_NODE_TYPES.Identifier) {
     return undefined;
+  }
+  const imported = importedFunction(context, callee);
+  if (imported !== undefined || !isModuleLevel(context, callee)) {
+    return imported;
   }
   const source = ts.createSourceFile(
     context.filename,
@@ -27,9 +36,7 @@ function wrapperOf(context: Context, callee: TSESTree.Node) {
     ts.ScriptTarget.Latest,
     true,
   );
-  return (
-    importedFunction(context, callee) ?? functionInScope(source, context.filename, callee.name)
-  );
+  return functionInScope(source, context.filename, callee.name);
 }
 
 function passedToGuard(context: Context, run: FunctionNode): boolean {
@@ -40,6 +47,12 @@ function passedToGuard(context: Context, run: FunctionNode): boolean {
   const index = call.arguments.indexOf(run as TSESTree.CallExpressionArgument);
   const wrapper = index < 0 ? undefined : wrapperOf(context, call.callee);
   return wrapper !== undefined && guardsCallback(wrapper, index);
+}
+
+function rethrows(handler: TSESTree.CatchClause): boolean {
+  return [...depthFirst<TSESTree.Node>(handler, nodeChildren)].some(
+    (node) => node.type === AST_NODE_TYPES.ThrowStatement,
+  );
 }
 
 function isCaughtCall(call: TSESTree.CallExpression, async: boolean): boolean {
@@ -53,6 +66,7 @@ function isCaughtCall(call: TSESTree.CallExpression, async: boolean): boolean {
     if (
       ancestor.type === AST_NODE_TYPES.TryStatement &&
       ancestor.handler !== null &&
+      !rethrows(ancestor.handler) &&
       contains(ancestor.block, call)
     ) {
       return true;

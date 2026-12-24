@@ -109,9 +109,9 @@ impl<'s> Widened<'_, '_, 's> {
         let init = declarator.node("init").filter(|_| constant)?;
         let holds = match kind {
             Widening::Dictionary => self.dictionary_holds(declarator, id, init),
-            Widening::Opaque => self.has_known_type(init) && !self.is_needed_by_use(id, init),
+            Widening::Opaque => self.has_known_type(init),
         };
-        holds.then_some((kind, id, annotation))
+        (holds && !self.is_needed_by_use(id, init)).then_some((kind, id, annotation))
     }
 }
 

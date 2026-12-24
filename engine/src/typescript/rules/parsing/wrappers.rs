@@ -40,7 +40,7 @@ fn runs_in_try(call: Node, body: Node) -> bool {
 fn declared<'v>(program: Node<'v>, name: &str) -> Option<Node<'v>> {
     let named = |node: Option<Node>| node.is_some_and(|id| id.name().as_deref() == Some(name));
     program.nodes("body").into_iter().find_map(|statement| {
-        let statement = if statement.is("ExportNamedDeclaration") { statement.node("declaration")? } else { statement };
+        let statement = if statement.is("ExportNamedDeclaration") || statement.is("ExportDefaultDeclaration") { statement.node("declaration")? } else { statement };
         if statement.is("FunctionDeclaration") {
             return named(statement.node("id")).then_some(statement);
         }

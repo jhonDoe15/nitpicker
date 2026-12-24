@@ -19,3 +19,30 @@ export function tables(row: string, col: string, chosen: readonly string[]) {
     joined.has(`${col}/${row}`),
   ];
 }
+
+declare function keyOf(row: string, col: string): string;
+
+function local(row: string, col: string) {
+  return `${row}-${col}`;
+}
+
+export function opaque(row: string, col: string) {
+  const elsewhere = new Set<string>();
+  elsewhere.add(keyOf(row, col));
+  const helper = new Set<string>();
+  helper.add(local(row, col));
+  let written = '';
+  written = `${row}-${col}`;
+  const assigned = new Set<string>();
+  assigned.add(written);
+  const lent = new Set(['a-b']);
+  fill(lent);
+  return [
+    elsewhere.has(`${row}-${col}`),
+    helper.has(`${row}-${col}`),
+    assigned.has(`${row}-${col}`),
+    lent.has(`${row}-${col}`),
+  ];
+}
+
+declare function fill(set: Set<string>): void;

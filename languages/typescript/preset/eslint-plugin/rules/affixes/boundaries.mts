@@ -5,6 +5,7 @@ import {
   stringValue,
   type SourceContext,
 } from '../analysis/constant-resolution.mts';
+import { isChanged } from '../analysis/mutations/changed-uses.mts';
 import { nameText, wordsOf } from './names.mts';
 
 const BOUNDARY_CHARACTERS = '/\\.:-_@?#=&';
@@ -111,16 +112,7 @@ function iteratedElements(
     return undefined;
   }
   const { object } = call.callee;
-  const list = object.type === AST_NODE_TYPES.Identifier ? object : undefined;
-  const variable = list === undefined ? undefined : findVariable(context, list, list.name);
-  const changed = variable?.references.some((reference) => {
-    const { parent } = reference.identifier as TSESTree.Node;
-    return (
-      parent?.type === AST_NODE_TYPES.MemberExpression &&
-      ['push', 'unshift', 'splice'].includes(nameText(parent) ?? '')
-    );
-  });
-  return changed === true ? undefined : builtElements(resolveConstant(context, object));
+  return isChanged(context, object) ? undefined : builtElements(resolveConstant(context, object));
 }
 
 function boundaryStep(context: SourceContext, resolved: TSESTree.Node): Step {

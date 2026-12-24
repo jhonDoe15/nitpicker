@@ -218,12 +218,9 @@ pub fn is_dealt_from_pool<'s>(scopes: &Scopes<'_, 's>, text: &str, items: Node<'
     if is_fixed_table(scopes, items) || filter_of(scopes, items).is_some() {
         return false;
     }
+    let (Some(first), Some(second)) = (list_of(scopes, items), list_of(scopes, pool)) else { return false };
     let (items_text, pool_text) = (text_of(text, items), text_of(text, pool));
-    items.ancestors().filter(|ancestor| ancestor.is("BlockStatement")).any(|block| {
-        block
-            .nodes("body")
-            .into_iter()
-            .filter(|statement| statement.end() <= items.start())
-            .any(|statement| rules_out_shorter(text, statement, items_text, pool_text))
-    })
+    statements_before(items)
+        .into_iter()
+        .any(|statement| rules_out_shorter(text, statement, items_text, pool_text) && !may_change(scopes, [first, second], statement))
 }
