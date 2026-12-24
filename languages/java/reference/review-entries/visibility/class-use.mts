@@ -16,6 +16,10 @@ const SHARED = {
   docs: [{ label: 'Java preset guide', path: 'docs/java-preset/review-rules.md' }],
 };
 
+function exceptionFor(rule: string): { readonly key: string; readonly rule: string } {
+  return { key: 'exceptions', rule: `${TEST_ONLY_TOOL}/${rule}` };
+}
+
 export function classUseEntries(): RuleEntry[] {
   return [
     ruleEntry({
@@ -25,7 +29,7 @@ export function classUseEntries(): RuleEntry[] {
         'A top-level Java class of an application that no code, test or project file of the build names.',
       why: 'javac, Error Prone, PMD and SpotBugs read one module at a time and cannot know that nothing uses a class. Dead classes are still read, compiled, changed and tested by accident.',
       allowed: 'Delete the class.',
-      exception: { key: 'exceptions', rule: `${TEST_ONLY_TOOL}/${UNUSED_CLASS_RULE}` },
+      exception: exceptionFor(UNUSED_CLASS_RULE),
     }),
     ruleEntry({
       ...SHARED,
@@ -34,7 +38,7 @@ export function classUseEntries(): RuleEntry[] {
         'Report-only: a method of an application that no code of the whole build calls, or that only tests call.',
       why: 'javac, Error Prone, PMD and SpotBugs read one module at a time, so they only find unused private methods. A dead method is still read, changed and tested, and it keeps the code it calls alive.',
       allowed: 'Delete the method, with any test of it.',
-      exception: { key: 'exceptions', rule: `${TEST_ONLY_TOOL}/${UNUSED_METHOD_RULE}` },
+      exception: exceptionFor(UNUSED_METHOD_RULE),
     }),
     ruleEntry({
       ...SHARED,
@@ -42,7 +46,7 @@ export function classUseEntries(): RuleEntry[] {
       summary: 'A class that two modules on the same runtime class path both declare.',
       why: 'The JVM loads the first copy and ignores the other without a message. Which one runs depends on the class path order, and a fix in the other copy has no effect.',
       allowed: 'Keep one copy and let the other module depend on it.',
-      exception: { key: 'exceptions', rule: `${TEST_ONLY_TOOL}/${DUPLICATE_CLASS_RULE}` },
+      exception: exceptionFor(DUPLICATE_CLASS_RULE),
     }),
   ];
 }

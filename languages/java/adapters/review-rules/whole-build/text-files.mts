@@ -4,6 +4,7 @@ import { projectFilesUnder } from '../../../../../shared/project-files/project-f
 import { SKIPPED_DIRECTORIES } from '../java-sources.mts';
 import { BINARY_EXTENSIONS } from '../project-texts.mts';
 
+export const DOCUMENT = /\.(?:md|markdown|adoc|rst|html?)$/iu;
 const BUILD_FILES = ['pom.xml', 'build.gradle', 'build.gradle.kts'];
 const NEVER_READ = new Set(['.git', '.gradle', 'node_modules']);
 const OWN_FILE = /(?:^|\/)(?:\.nitpicker\/|\.?nitpicker[^/]*$)/u;

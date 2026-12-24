@@ -6,12 +6,11 @@ import { LITERAL } from '../needless-public/outside-names.mts';
 import { wordsIn } from '../whole-build/public-declarations.mts';
 import { blankLiterals } from '../java-sources.mts';
 import { isNamedElsewhere, type ProjectText } from '../project-texts.mts';
-import { isOwnFile, textFilesUnder } from '../whole-build/text-files.mts';
+import { DOCUMENT, isOwnFile, textFilesUnder } from '../whole-build/text-files.mts';
 import type { Declaration } from '../whole-build/whole-build.mts';
 
 const JAVA = '.java';
 const CODE = /\.(?:java|kt|groovy|scala)$/u;
-const DOCUMENT = /\.(?:md|markdown|adoc|rst|html?)$/iu;
 const PUT_TOGETHER = /"([\w$.]+\.)(?:"\s*\+|%|\{|\$)/gu;
 const BRACE = /[{}]/gu;
 const SEPARATOR = /[./$]/u;
