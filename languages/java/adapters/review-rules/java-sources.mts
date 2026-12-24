@@ -43,7 +43,7 @@ const OUTSIDE_SOURCES = /^\.\.(?:\/|$)|(?:^|\/)build(?:\/|$)/u;
 const NOTHING_SKIPPED = new Set<string>();
 
 function blank(literal: string): string {
-  return literal.replaceAll(/[^\n]/gu, ' ');
+  return literal.replaceAll(/[^\n]+/gu, (line) => ' '.repeat(line.length));
 }
 
 export function blankLiterals(text: string): string {
