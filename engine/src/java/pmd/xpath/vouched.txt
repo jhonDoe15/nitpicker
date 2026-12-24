@@ -113,7 +113,6 @@ node ImplementsList
 node ImportDeclaration
 node InfixExpression
 node Initializer
-node InterfaceBody
 node LabeledStatement
 node LambdaExpression
 node LambdaParameter

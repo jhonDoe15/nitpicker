@@ -11,7 +11,7 @@ describe.skipIf(!enabled)('banned fixtures fail with the allowed form named', ()
   const checkRuleCase = createRuleChecker();
 
   it.each(RULE_CASES.map((testCase) => [testCase.name, testCase]))('%s', (_name, testCase) => {
-    expect(hintFor(testCase)).toBeDefined();
+    expect(hintFor(testCase)?.tool).toBe(testCase.tool);
 
     const result = checkRuleCase(testCase);
 

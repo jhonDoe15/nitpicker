@@ -316,7 +316,7 @@ jobs:
           current="typescript@6.0.3"
           runner="vitest@4.1.11 @vitest/coverage-v8@4.1.11"
           sample typescript-now typescript "$(command -v node)" "$current" $runner
-          sample typescript-floor typescript "$(command -v node)" typescript@5.7.2 $runner
+          sample typescript-floor typescript "$(command -v node)" typescript@5.0.4 $runner
           compare typescript
           sample vitest-now typescript "$(command -v node)" "$current" $runner
           sample vitest-floor typescript "$(command -v node)" "$current" vitest@3.2.0 @vitest/coverage-v8@3.2.0

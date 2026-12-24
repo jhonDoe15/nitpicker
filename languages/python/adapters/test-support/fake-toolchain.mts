@@ -22,6 +22,8 @@ const TOOLS = [
   'lint-imports',
 ];
 
+const EXECUTABLE_MODE = 0o755;
+
 function fakeName(tool: string): string {
   return tool.replace(PYTHON3, PYTHON);
 }
@@ -30,7 +32,7 @@ function install(binDirectory: string, name: string, script: string): void {
   mkdirSync(binDirectory, { recursive: true });
   const target = path.join(binDirectory, name);
   writeFileSync(target, `#!/bin/sh\n${script}\n`);
-  chmodSync(target, 0o755);
+  chmodSync(target, EXECUTABLE_MODE);
 }
 
 export function installFakeToolchain(binDirectory: string, tools: readonly string[] = TOOLS): void {

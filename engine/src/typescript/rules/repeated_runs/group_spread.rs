@@ -1,6 +1,7 @@
 //! `no-accumulating-group-spread`: a group of a Map or object copied into a new array on every pass that adds to
 //! it. Ported from `no-accumulating-group-spread.mts`.
 use super::invariance::open_repeat;
+use super::keyed_loop::is_once_per_map_key;
 use super::{called_member, member_name, unwrapped};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::Node;
@@ -69,7 +70,7 @@ fn written_group(written: Node) -> Option<Group> {
 }
 
 pub fn check(context: &mut Context) {
-    let Some((view, _)) = context.estree else { return };
+    let Some((view, scopes)) = context.estree else { return };
     let text = context.file.text;
     let of = |node: Node| &text[node.start() as usize..node.end() as usize];
     let mut found = Vec::new();
@@ -77,7 +78,7 @@ pub fn check(context: &mut Context) {
         let Some(array) = spread.parent().filter(|array| array.is("ArrayExpression") && array.list("elements").first() == Some(&Some(spread))) else { continue };
         let (Some(read), Some(written)) = (read_group(spread), written_group(array)) else { continue };
         let same = of(unwrapped(read.target)) == of(unwrapped(written.target)) && of(unwrapped(read.key)) == of(unwrapped(written.key));
-        if same && open_repeat(array).is_some() {
+        if same && open_repeat(array).is_some_and(|repeat| !is_once_per_map_key(scopes, repeat, written.target, written.key)) {
             found.push((spread, message(of(unwrapped(written.target)), of(unwrapped(written.key)))));
         }
     }

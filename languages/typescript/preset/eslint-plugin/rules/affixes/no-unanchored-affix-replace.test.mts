@@ -52,3 +52,12 @@ ruleTester.run('no-unanchored-affix-replace', rule, {
     ]),
   ],
 });
+
+ruleTester.run('no-unanchored-affix-replace with a pattern held in a constant', rule, {
+  valid: cases([
+    "const TEST_ROOT = /src\\/test\\/java$/u; root.replace(TEST_ROOT, 'src/test/kotlin');",
+    "const FILE_PATH = /\\/.*$/u; const out = text.replace(FILE_PATH, 'this file');",
+    "const BASE_PATH = new RegExp('^/srv'); url.replace(BASE_PATH, '');",
+  ]),
+  invalid: [],
+});

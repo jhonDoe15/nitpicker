@@ -11,6 +11,7 @@ import { META_SUFFIX, MUTANTS_DIRECTORY, metaFiles } from './python-mutation-dat
 import { run } from '../execution/python-process.mts';
 import type { ImportsByFile, PythonModule } from '../analysis/typed/python-graph-types.mts';
 import type { ToolContext } from '../typed/context/tool-context-types.mts';
+import { addToGroup } from '../../../../shared/lists/lists.mts';
 
 type Change = { readonly status: string; readonly file: string; readonly prefix: string };
 type GitRoots = { readonly baselineRoot: string; readonly projectRoot: string };
@@ -77,7 +78,7 @@ function importersOf(changedFiles: readonly string[], { modules, imports }: Scan
   const fileOfModule = new Map(modules.map(({ file, module }) => [module, file]));
   const importers = new Map<string, string[]>();
   for (const { source, target } of importEdges(modules, imports)) {
-    importers.set(target, [...(importers.get(target) ?? []), source]);
+    addToGroup(importers, target, source);
   }
   const affected = new Set(changedFiles.flatMap((file) => moduleOfFile.get(file) ?? []));
   for (const module of affected) {

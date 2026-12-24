@@ -17,18 +17,18 @@ function keyed<Item extends Mutant>(
 ) {
   const counts = new Map<string, number>();
   return mutants.map((mutant) => {
-    const base = [
+    const base = JSON.stringify([
       mutant.file,
-      mutant.function ?? '',
+      mutant.function,
       mutant.operator,
       mutant.original,
       mutant.replacement,
       lineText(mutant.file, mutant.line),
-      String(mutant.column),
-    ].join('\0');
+      mutant.column,
+    ]);
     const occurrence = (counts.get(base) ?? 0) + 1;
     counts.set(base, occurrence);
-    return { mutant, key: `${base}#${String(occurrence)}` };
+    return { mutant, key: JSON.stringify([base, occurrence]) };
   });
 }
 
@@ -71,7 +71,8 @@ function baseTwins(
 
 function inlineCode(value: unknown): string {
   const text = String(value).replaceAll(/\s+/gu, ' ').trim();
-  const shown = text.length > CODE_LIMIT ? `${text.slice(0, CODE_LIMIT)}…` : text;
+  const points = Array.from(text);
+  const shown = points.length > CODE_LIMIT ? `${points.slice(0, CODE_LIMIT).join('')}…` : text;
   return shown === '' ? "`''` (nothing)" : `\`${shown}\``;
 }
 

@@ -1,11 +1,11 @@
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type {
   FileEntry,
   FileSource,
   TypeCheckerHints,
 } from '../adapters/execution/typed/project-types.mts';
-import { isDirectory } from '../../../shared/filesystem.mts';
+import { isDirectory, isFile } from '../../../shared/filesystem.mts';
 import { largest, smallest } from '../../../shared/lists/lists.mts';
 
 const HINT_FILES = [
@@ -77,7 +77,9 @@ export const NON_SOURCE_FILES: ReadonlySet<string> = new Set(['conftest.py']);
 
 export function readFileEntries(projectRoot: string, names: readonly string[]): FileEntry[] {
   return names
-    .filter((name) => isFile(path.join(projectRoot, name)))
+    .filter(
+      (name) => existsSync(path.join(projectRoot, name)) && isFile(path.join(projectRoot, name)),
+    )
     .map((name) => [name, readFileSync(path.join(projectRoot, name), 'utf8')]);
 }
 
@@ -212,9 +214,5 @@ export function importRoots(projectRoot: string, sourceRoots: readonly string[])
 }
 
 export function readOptional(file: string): string {
-  return existsSync(file) ? readFileSync(file, 'utf8') : '';
-}
-
-function isFile(file: string): boolean {
-  return existsSync(file) && statSync(file).isFile();
+  return existsSync(file) && isFile(file) ? readFileSync(file, 'utf8') : '';
 }

@@ -85,8 +85,7 @@ function entriesOf(value: unknown): Iterable<readonly [unknown, unknown]> {
 
 export function parseIni(text: string): Map<string, Map<string, string>> {
   const sections = new Map<string, Map<string, string>>();
-  const parsed: unknown = Reflect.apply(untypedIni, undefined, [text]);
-  for (const [name, options] of entriesOf(parsed)) {
+  for (const [name, options] of entriesOf(Reflect.apply(untypedIni, undefined, [text]))) {
     sections.set(
       textOf(name),
       new Map(Array.from(entriesOf(options), ([key, value]) => [textOf(key), textOf(value)])),
