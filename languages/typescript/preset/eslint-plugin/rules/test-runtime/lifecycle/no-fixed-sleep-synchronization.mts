@@ -105,7 +105,12 @@ function isRenderResult(context: SourceContext, identifier: TSESTree.Identifier)
       TESTING_LIBRARY_MODULE.test(definition.parent.source.value)
     );
   }
-  const init = definition?.type === DefinitionType.Variable ? definition.node.init : undefined;
+  return isRenderCall(
+    definition?.type === DefinitionType.Variable ? definition.node.init : undefined,
+  );
+}
+
+function isRenderCall(init: TSESTree.Expression | null | undefined): boolean {
   const call = init?.type === AST_NODE_TYPES.AwaitExpression ? init.argument : init;
   return (
     call?.type === AST_NODE_TYPES.CallExpression &&
@@ -125,28 +130,28 @@ function isQueryReceiver(context: SourceContext, object: TSESTree.Node): boolean
   );
 }
 
-function isVitestObject(callee: TSESTree.Node): boolean {
-  const object =
-    callee.type === AST_NODE_TYPES.MemberExpression ? nameOf(callee.object) : undefined;
-  return object !== undefined && VITEST_OBJECTS.has(object);
-}
-
 function isUiWait(context: SourceContext, call: TSESTree.Node | undefined): boolean {
   if (call?.type !== AST_NODE_TYPES.CallExpression) {
     return false;
   }
   const { callee } = call;
-  const name = callee.type === AST_NODE_TYPES.Identifier ? callee.name : memberName(callee);
-  if (name === 'waitFor') {
-    return callee.type === AST_NODE_TYPES.Identifier || isVitestObject(callee);
-  }
-  if (name === undefined || !FIND_QUERY.test(name)) {
-    return false;
-  }
   if (callee.type === AST_NODE_TYPES.Identifier) {
-    return isRenderResult(context, callee);
+    return isBareUiWait(context, callee);
   }
-  return callee.type === AST_NODE_TYPES.MemberExpression && isQueryReceiver(context, callee.object);
+  return callee.type === AST_NODE_TYPES.MemberExpression && isMemberUiWait(context, callee);
+}
+
+function isBareUiWait(context: SourceContext, callee: TSESTree.Identifier): boolean {
+  const { name } = callee;
+  return name === 'waitFor' || (FIND_QUERY.test(name) && isRenderResult(context, callee));
+}
+
+function isMemberUiWait(context: SourceContext, callee: TSESTree.MemberExpression): boolean {
+  const name = memberName(callee);
+  if (name === 'waitFor') {
+    return VITEST_OBJECTS.has(String(nameOf(callee.object)));
+  }
+  return name !== undefined && FIND_QUERY.test(name) && isQueryReceiver(context, callee.object);
 }
 
 function isCypressWait(context: SourceContext, node: TSESTree.CallExpression): boolean {

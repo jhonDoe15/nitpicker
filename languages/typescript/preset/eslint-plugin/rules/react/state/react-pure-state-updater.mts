@@ -1,3 +1,4 @@
+import { lastOf } from '../../../../../../../shared/lists/lists.mts';
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import {
   chainOf,
@@ -75,31 +76,44 @@ function memberRoot(identifier: TSESTree.Node): TSESTree.Node {
       ? current.parent
       : undefined,
   );
-  return chain.at(-1) ?? identifier;
+  return lastOf(chain, identifier);
 }
 
 function changesInPlace(
   identifier: TSESTree.Node,
   mutators: ReadonlySet<string>,
 ): TSESTree.Node | undefined {
-  const direct = identifier.parent;
   const top = memberRoot(identifier);
   const holder = top.parent;
   if (top === identifier || holder === undefined) {
     return undefined;
   }
-  const assigned =
-    (holder.type === AST_NODE_TYPES.AssignmentExpression && holder.left === top) ||
+  const changes =
+    isAssignedBy(holder, top) ||
+    (top === identifier.parent && isMutatorCall(holder, top, mutators));
+  return changes ? holder : undefined;
+}
+
+function isAssignedBy(holder: TSESTree.Node, target: TSESTree.Node): boolean {
+  return (
+    (holder.type === AST_NODE_TYPES.AssignmentExpression && holder.left === target) ||
     holder.type === AST_NODE_TYPES.UpdateExpression ||
-    (holder.type === AST_NODE_TYPES.UnaryExpression && holder.operator === 'delete');
-  const called =
+    (holder.type === AST_NODE_TYPES.UnaryExpression && holder.operator === 'delete')
+  );
+}
+
+function isMutatorCall(
+  holder: TSESTree.Node,
+  callee: TSESTree.Node,
+  mutators: ReadonlySet<string>,
+): boolean {
+  return (
     holder.type === AST_NODE_TYPES.CallExpression &&
-    holder.callee === top &&
-    top === direct &&
-    direct.type === AST_NODE_TYPES.MemberExpression &&
-    !direct.computed &&
-    mutators.has(nameOf(direct.property) ?? '');
-  return assigned || called ? holder : undefined;
+    holder.callee === callee &&
+    callee.type === AST_NODE_TYPES.MemberExpression &&
+    !callee.computed &&
+    mutators.has(callee.property.name)
+  );
 }
 
 function mutationsOf(sourceCode: SourceCode, { fn, mutators }: Pure): Report[] {
@@ -107,8 +121,10 @@ function mutationsOf(sourceCode: SourceCode, { fn, mutators }: Pure): Report[] {
   if (parameter?.type !== AST_NODE_TYPES.Identifier) {
     return [];
   }
-  const variable = sourceCode.getDeclaredVariables(fn).find((each) => each.name === parameter.name);
-  const references = variable?.references ?? [];
+  const references = sourceCode
+    .getDeclaredVariables(fn)
+    .filter((each) => each.name === parameter.name)
+    .flatMap((each) => each.references);
   if (references.some((reference) => reference.isWrite())) {
     return [];
   }

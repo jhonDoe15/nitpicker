@@ -182,31 +182,31 @@ function isTaintedSegment(
   );
 }
 
+function isDirectoryJoin(scope: Scope, node: Node): boolean {
+  if (node.type !== AST_NODE_TYPES.CallExpression || !isPathBuilder(scope, node)) {
+    return false;
+  }
+  const callee = importedCalleeName(node.callee, scope.pathModule);
+  return callee !== undefined && ['join', 'resolve'].includes(callee);
+}
+
+function isSimpleTemplate(node: Node): boolean {
+  return (
+    node.type === AST_NODE_TYPES.TemplateLiteral &&
+    node.quasis.length === JOINED_TEMPLATE_PARTS &&
+    node.quasis[0]?.value.cooked === '' &&
+    node.quasis[1]?.value.cooked === '/' &&
+    node.quasis[2]?.value.cooked === ''
+  );
+}
+
 function listedEntryBase(
   scope: Scope,
   node: Node,
   parts: readonly (Node | undefined)[] | undefined,
 ): Node | undefined {
-  const callee =
-    node.type === AST_NODE_TYPES.CallExpression
-      ? importedCalleeName(node.callee, scope.pathModule)
-      : undefined;
-  if (
-    node.type === AST_NODE_TYPES.CallExpression &&
-    parts?.length === 2 &&
-    isPathBuilder(scope, node) &&
-    callee !== undefined &&
-    ['join', 'resolve'].includes(callee)
-  ) {
-    return parts[0];
-  }
-  const simpleTemplate =
-    node.type === AST_NODE_TYPES.TemplateLiteral &&
-    node.quasis.length === JOINED_TEMPLATE_PARTS &&
-    node.quasis[0]?.value.cooked === '' &&
-    node.quasis[1]?.value.cooked === '/' &&
-    node.quasis[2]?.value.cooked === '';
-  return simpleTemplate ? parts?.[0] : undefined;
+  const joins = parts?.length === 2 && isDirectoryJoin(scope, node);
+  return joins || isSimpleTemplate(node) ? parts?.[0] : undefined;
 }
 
 function isUnsafeBuild(scope: Scope, expression: Node): boolean {
@@ -251,7 +251,7 @@ function sinkPaths(call: TSESTree.CallExpression, fs: ModuleBindings): Node[] {
   const isResponseSink =
     call.callee.type === AST_NODE_TYPES.MemberExpression &&
     !call.callee.computed &&
-    RESPONSE_SINKS.has(nameOf(call.callee.property) ?? '');
+    RESPONSE_SINKS.has(call.callee.property.name);
   return isResponseSink ? call.arguments.slice(0, 1) : [];
 }
 

@@ -47,8 +47,12 @@ function routerHook(sourceCode: SourceCode, init: TSESTree.Expression): string |
     callee?.type === AST_NODE_TYPES.Identifier
       ? variableNamed(sourceCode, callee)?.defs.at(0)
       : undefined;
+  return definition === undefined ? undefined : routerImportName(definition);
+}
+
+function routerImportName(definition: TSESLint.Scope.Definition): string | undefined {
   const isRouterImport =
-    definition?.type === DefinitionType.ImportBinding &&
+    definition.type === DefinitionType.ImportBinding &&
     definition.parent.type === AST_NODE_TYPES.ImportDeclaration &&
     ROUTER_PACKAGES.has(definition.parent.source.value);
   return isRouterImport && definition.node.type === AST_NODE_TYPES.ImportSpecifier
@@ -98,7 +102,7 @@ function hookResult(
 
 function isPageDocument(sourceCode: SourceCode, node: TSESTree.Node): boolean {
   if (node.type === AST_NODE_TYPES.Identifier) {
-    return node.name === 'document' && (variableNamed(sourceCode, node)?.defs.length ?? 0) === 0;
+    return node.name === 'document' && isUndeclared(sourceCode, node);
   }
   return (
     node.type === AST_NODE_TYPES.MemberExpression &&
@@ -106,8 +110,12 @@ function isPageDocument(sourceCode: SourceCode, node: TSESTree.Node): boolean {
     nameOf(node.property) === 'document' &&
     node.object.type === AST_NODE_TYPES.Identifier &&
     GLOBAL_OBJECTS.has(node.object.name) &&
-    (variableNamed(sourceCode, node.object)?.defs.length ?? 0) === 0
+    isUndeclared(sourceCode, node.object)
   );
+}
+
+function isUndeclared(sourceCode: SourceCode, node: TSESTree.Identifier): boolean {
+  return (variableNamed(sourceCode, node)?.defs.length ?? 0) === 0;
 }
 
 function onPageDocument(sourceCode: SourceCode, node: TSESTree.Node): boolean {
@@ -135,11 +143,19 @@ function callEffect(
   if (callee.type !== AST_NODE_TYPES.MemberExpression || callee.computed) {
     return undefined;
   }
-  const method = nameOf(callee.property);
+  return methodEffect(sourceCode, callee, fn);
+}
+
+function methodEffect(
+  sourceCode: SourceCode,
+  { object, property }: TSESTree.MemberExpressionNonComputedName,
+  fn: FunctionNode,
+): MessageId | undefined {
+  const method = nameOf(property);
   if (method === 'addEventListener') {
-    return onPageDocument(sourceCode, callee.object) ? 'listener' : undefined;
+    return onPageDocument(sourceCode, object) ? 'listener' : undefined;
   }
-  return ROUTER_METHODS.has(method) && ROUTER_HOOKS.has(hookResult(sourceCode, callee.object, fn))
+  return ROUTER_METHODS.has(method) && ROUTER_HOOKS.has(hookResult(sourceCode, object, fn))
     ? 'navigation'
     : undefined;
 }

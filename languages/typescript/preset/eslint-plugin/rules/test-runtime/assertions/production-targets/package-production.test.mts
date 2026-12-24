@@ -26,6 +26,8 @@ const PACKAGE = {
   'decl.d.ts': 'export declare const declared: number;',
   'types.ts': 'export type Row = { readonly id: number };',
   'test/helpers.ts': 'export const rows = [1, 1];',
+  'test/typed.ts': "import type { uniq } from '../uniq';\nexport const typed = 1;",
+  'test/run.ts': "import { uniq } from '../uniq';\nexport const run = () => uniq([1]);",
   'vitest.config.ts': 'export default {};',
   'mocks/handlers.ts': 'export const handlers = [];',
   'node_modules/lib/package.json': '{"name":"lib","main":"index.js"}',
@@ -101,5 +103,30 @@ describe('a test in a package analysed from its own folder', () => {
       'src/a.ts': 'export const a = 1;',
     };
     expect(findings('tools/uniq.test.ts', code, files)).toEqual([MISSING]);
+  });
+});
+
+describe('the ways a test can load production code', () => {
+  it.each(["import './uniq';", "import { run } from './test/run';\nit('a', () => run());"])(
+    'accepts %s',
+    (code) => {
+      expect(findings('uniq.test.ts', code)).toEqual([]);
+    },
+  );
+
+  it.each([
+    "import { typed } from './test/typed';\nit('a', () => typed);",
+    "it('a', () => import(name));",
+  ])('reports %s', (code) => {
+    expect(findings('uniq.test.ts', code)).toEqual([MISSING]);
+  });
+
+  it('counts no file as package production without a package manifest', () => {
+    const files = {
+      'policy.json': PACKAGE['policy.json'],
+      'uniq.ts': PACKAGE['uniq.ts'],
+    };
+    const code = "import { uniq } from './uniq';\nit('dedupes', () => uniq([1]));";
+    expect(findings('uniq.test.ts', code, files)).toEqual([MISSING]);
   });
 });

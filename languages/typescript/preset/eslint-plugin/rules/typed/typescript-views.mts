@@ -1,3 +1,4 @@
+import { lastOf } from '../../../../../../shared/lists/lists.mts';
 import type TypeScript from 'typescript';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
 import { parentOf } from '../../../../adapters/typed/typescript-program.mts';
@@ -45,7 +46,7 @@ export function withoutParentheses(node: TypeScript.Expression): TypeScript.Expr
       chain.push(current.expression);
     }
   }
-  return chain.at(-1) ?? node;
+  return lastOf(chain, node);
 }
 
 export function descendantsOf(root: TypeScript.Node): TypeScript.Node[] {
@@ -78,7 +79,7 @@ export function innermostExpression(
       chain.push(next);
     }
   }
-  return chain.at(-1) ?? expression;
+  return lastOf(chain, expression);
 }
 
 function isTypeParameter(type: TypeScript.Type): boolean {

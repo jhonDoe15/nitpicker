@@ -49,6 +49,10 @@ export function globalName(sourceCode: SourceCode, node: TSESTree.Node): string 
   if (plain.type === AST_NODE_TYPES.Identifier) {
     return isUnbound(sourceCode, plain) ? plain.name : undefined;
   }
+  return globalMemberName(sourceCode, plain);
+}
+
+function globalMemberName(sourceCode: SourceCode, plain: TSESTree.Node): string | undefined {
   const isGlobalMember =
     plain.type === AST_NODE_TYPES.MemberExpression &&
     !plain.computed &&
@@ -104,11 +108,14 @@ function isDroppedChain(node: TSESTree.Node): boolean {
   if (names === undefined || names.some((name) => closingMethods.has(name))) {
     return false;
   }
-  const member = names.reduce<TSESTree.Node | undefined>((current) => current?.parent, node);
-  const call = member?.parent;
+  return isDroppedCall(names.reduce<TSESTree.Node | undefined>((current) => current?.parent, node));
+}
+
+function isDroppedCall(callee: TSESTree.Node | undefined): boolean {
+  const call = callee?.parent;
   return (
     call?.type === AST_NODE_TYPES.CallExpression &&
-    call.callee === member &&
+    call.callee === callee &&
     call.parent.type === AST_NODE_TYPES.ExpressionStatement
   );
 }

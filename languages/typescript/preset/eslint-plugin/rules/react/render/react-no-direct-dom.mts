@@ -1,7 +1,7 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { followedChain } from '../../analysis/globals/value-chain.mts';
 import { chainOf, nameOf, variableNamed, type SourceCode } from '../../typed/node-views.mts';
 import { unwrapped } from '../../typed/syntax-views.mts';
+import { aliasChain, aliasTarget, constInitOf, propertyName } from './page-aliases.mts';
 
 type NameSet = ReadonlySet<string | undefined>;
 
@@ -47,47 +47,6 @@ const pageElements = new Set<string | undefined>(['documentElement', 'body', 'he
 const changeablePageElements = new Set<string | undefined>(['documentElement', 'body']);
 const rootMounts = new Set<string | undefined>(['createRoot', 'hydrateRoot', 'createPortal']);
 const uiFile = /(?:^|\/)(?:ui\/|adapters\/|shared\/|lib\/|use(?:[A-Z]|-)[^/]*$)/u;
-const MAX_ALIASES = 8;
-
-function propertyName(member: TSESTree.Node): string | undefined {
-  return member.type === AST_NODE_TYPES.MemberExpression && !member.computed
-    ? nameOf(member.property)
-    : undefined;
-}
-
-function isNeverReassigned(
-  variable: TSESLint.Scope.Variable,
-  definition: TSESLint.Scope.Definitions.VariableDefinition,
-): boolean {
-  return (
-    definition.parent.kind === 'const' ||
-    variable.references.every((reference) => !reference.isWrite() || reference.init)
-  );
-}
-
-function constInitOf(sourceCode: SourceCode, node: TSESTree.Node): TSESTree.Node | undefined {
-  const variable =
-    node.type === AST_NODE_TYPES.Identifier ? variableNamed(sourceCode, node) : undefined;
-  const [definition] = variable?.defs ?? [];
-  const isConstant =
-    variable?.defs.length === 1 &&
-    definition?.type === TSESLint.Scope.DefinitionType.Variable &&
-    definition.node.id.type === AST_NODE_TYPES.Identifier &&
-    isNeverReassigned(variable, definition);
-  return isConstant && definition.node.init ? unwrapped(definition.node.init) : undefined;
-}
-
-function aliasChain(sourceCode: SourceCode, node: TSESTree.Node): TSESTree.Node[] {
-  return followedChain(
-    unwrapped(node),
-    (current) => constInitOf(sourceCode, current),
-    MAX_ALIASES + 1,
-  );
-}
-
-function aliasTarget(sourceCode: SourceCode, node: TSESTree.Node): TSESTree.Node {
-  return aliasChain(sourceCode, node).at(-1) ?? node;
-}
 
 function isGlobal(
   sourceCode: SourceCode,
@@ -214,13 +173,21 @@ function isMethodChange(sourceCode: SourceCode, call: TSESTree.CallExpression): 
   if (callee.type !== AST_NODE_TYPES.MemberExpression || name === undefined) {
     return false;
   }
-  const owner = callee.object;
+  return isStyleAssign(sourceCode, call) || changesOwner(sourceCode, name, callee.object);
+}
+
+function changesOwner(sourceCode: SourceCode, name: string, owner: TSESTree.Node): boolean {
   return (
     contentMethods.has(name) ||
     (writeMethods.has(name) && isDocument(sourceCode, owner)) ||
-    isStyleAssign(sourceCode, call) ||
     isClassListChange(sourceCode, name, owner) ||
     (styleMethods.has(name) && isOutsideStyle(sourceCode, owner)) ||
+    isNodeChange(sourceCode, name, owner)
+  );
+}
+
+function isNodeChange(sourceCode: SourceCode, name: string, owner: TSESTree.Node): boolean {
+  return (
     (attributeMethods.has(name) &&
       isPageNode(sourceCode, owner) &&
       !isChangeable(sourceCode, owner)) ||

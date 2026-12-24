@@ -62,10 +62,6 @@ function parts(node: Node): readonly Node[] {
     : [];
 }
 
-function chained(node: Node): Node {
-  return node.type === AST_NODE_TYPES.ChainExpression ? node.expression : node;
-}
-
 type Step = { readonly node: Node; readonly depth: number; readonly path: readonly number[] };
 type Found = { readonly leaf: Node; readonly path: readonly number[] };
 type Expansion = { readonly leaf: Node | undefined; readonly next: readonly Step[] };
@@ -77,7 +73,7 @@ function child(step: Step, { node, index, depth = step.depth }: Child): Step {
 }
 
 function expand(context: SourceContext, step: Step): Expansion {
-  const target = chained(unwrapped(step.node));
+  const target = unwrapped(step.node);
   const inner = parts(target);
   if (inner.length > 0) {
     return {
@@ -92,6 +88,10 @@ function expand(context: SourceContext, step: Step): Expansion {
   if (receiver !== undefined) {
     return { leaf: undefined, next: [child(step, { node: receiver, index: 0 })] };
   }
+  return expandName(context, step, target);
+}
+
+function expandName(context: SourceContext, step: Step, target: Node): Expansion {
   const resolved =
     target.type === AST_NODE_TYPES.Identifier && step.depth < MAX_DEPTH
       ? resolveConstant(context, target)
@@ -107,14 +107,8 @@ function expand(context: SourceContext, step: Step): Expansion {
   return { leaf: isLeaf ? target : undefined, next: [] };
 }
 
-function comparePaths(left: readonly number[], right: readonly number[]): number {
-  for (const [index, value] of left.entries()) {
-    const other = right[index] ?? 0;
-    if (value !== other) {
-      return value - other;
-    }
-  }
-  return 0;
+function pathOrder(left: Found, right: Found): number {
+  return left.path.join('.').localeCompare(right.path.join('.'), 'en', { numeric: true });
 }
 
 export function unescapedLeaf(context: SourceContext, node: Node): Node | undefined {
@@ -129,9 +123,6 @@ export function unescapedLeaf(context: SourceContext, node: Node): Node | undefi
       pending.push(item);
     }
   }
-  const first = found.reduce<Found | undefined>(
-    (best, item) => (best === undefined || comparePaths(item.path, best.path) < 0 ? item : best),
-    undefined,
-  );
+  const [first] = found.toSorted(pathOrder);
   return first?.leaf;
 }

@@ -31,6 +31,10 @@ function callName(node: TSESTree.Node | undefined): string | undefined {
   if (root?.type === AST_NODE_TYPES.Identifier && TEST_BLOCKS.includes(root.name)) {
     return root.name;
   }
+  return ownName(callee);
+}
+
+function ownName(callee: TSESTree.Expression): string | undefined {
   if (callee.type === AST_NODE_TYPES.Identifier) {
     return callee.name;
   }

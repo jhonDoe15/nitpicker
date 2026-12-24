@@ -1,3 +1,4 @@
+import { lastOf } from '../../../../../../shared/lists/lists.mts';
 import { readdirSync, readFileSync, realpathSync, statSync, type Dirent } from 'node:fs';
 import path from 'node:path';
 import type TypeScript from 'typescript';
@@ -62,7 +63,7 @@ function rootName(expression: TypeScript.Node): string | undefined {
       chain.push(inner);
     }
   }
-  const root = chain.at(-1) ?? expression;
+  const root = lastOf(chain, expression);
   return ts.isIdentifier(root) ? root.text : undefined;
 }
 

@@ -91,16 +91,10 @@ function isContainer(initializer: Node): boolean {
 }
 
 function outermostMember(identifier: Node): Node {
-  const chain = [identifier];
-  for (const current of chain) {
-    if (
-      current.parent?.type === AST_NODE_TYPES.MemberExpression &&
-      current.parent.object === current
-    ) {
-      chain.push(current.parent);
-    }
-  }
-  return chain.at(-1) ?? identifier;
+  const { parent } = identifier;
+  return parent?.type === AST_NODE_TYPES.MemberExpression && parent.object === identifier
+    ? outermostMember(parent)
+    : identifier;
 }
 
 const MUTATING_STATICS = new Map<string, ReadonlySet<string>>([
@@ -118,24 +112,32 @@ function isMutatingStaticTarget(identifier: Node): boolean {
     parent.arguments[0] === identifier &&
     callee.type === AST_NODE_TYPES.MemberExpression &&
     !callee.computed &&
-    MUTATING_STATICS.get(nameOf(callee.object) ?? '')?.has(nameOf(callee.property) ?? '') === true
+    MUTATING_STATICS.get(nameOf(callee.object) ?? '')?.has(callee.property.name) === true
   );
 }
 
 function isMutatedBy(identifier: Node, ownMethodsMutate: boolean): boolean {
   const member = outermostMember(identifier);
-  const { parent } = member;
   if (member === identifier) {
     return isMutatingStaticTarget(identifier);
   }
-  const mutatingCall =
+  return isMutatingCall(member, identifier, ownMethodsMutate) || isWrittenTo(member);
+}
+
+function isMutatingCall(member: Node, identifier: Node, ownMethodsMutate: boolean): boolean {
+  const { parent } = member;
+  return (
     parent?.type === AST_NODE_TYPES.CallExpression &&
     parent.callee === member &&
     member.type === AST_NODE_TYPES.MemberExpression &&
-    MUTATING_METHODS.has(nameOf(member.property) ?? '') &&
-    (ownMethodsMutate || member.object !== identifier);
+    MUTATING_METHODS.has(String(nameOf(member.property))) &&
+    (ownMethodsMutate || member.object !== identifier)
+  );
+}
+
+function isWrittenTo(member: Node): boolean {
+  const { parent } = member;
   return (
-    mutatingCall ||
     (parent?.type === AST_NODE_TYPES.AssignmentExpression && parent.left === member) ||
     parent?.type === AST_NODE_TYPES.UpdateExpression ||
     (parent?.type === AST_NODE_TYPES.UnaryExpression && parent.operator === 'delete')

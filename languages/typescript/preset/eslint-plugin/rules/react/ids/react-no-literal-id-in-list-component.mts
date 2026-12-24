@@ -63,15 +63,28 @@ export const rule: TSESLint.RuleModule<'literalId'> = {
       }
     }
 
+    function addCandidate(
+      node: TSESTree.JSXAttribute,
+      key: string | undefined,
+      text: string,
+    ): boolean {
+      const owner = key === 'id' && text !== '' ? enclosingComponent(node) : undefined;
+      if (owner !== undefined) {
+        candidates.push({ attribute: node, value: text, fn: owner.fn, name: owner.name });
+      }
+      return owner !== undefined;
+    }
+    function addReference(node: TSESTree.JSXAttribute, key: string | undefined, text: string) {
+      if (key !== undefined && referenceAttributes.has(key)) {
+        reference(node, text);
+      }
+    }
     return {
       JSXAttribute(node: TSESTree.JSXAttribute) {
         const key = node.name.type === AST_NODE_TYPES.JSXIdentifier ? node.name.name : undefined;
         const text = literalText(node.value ?? undefined);
-        const owner = text === undefined ? undefined : enclosingComponent(node);
-        if (key === 'id' && text !== undefined && owner !== undefined && text !== '') {
-          candidates.push({ attribute: node, value: text, fn: owner.fn, name: owner.name });
-        } else if (key !== undefined && text !== undefined && referenceAttributes.has(key)) {
-          reference(node, text);
+        if (text !== undefined && !addCandidate(node, key, text)) {
+          addReference(node, key, text);
         }
       },
       CallExpression(node: TSESTree.CallExpression) {

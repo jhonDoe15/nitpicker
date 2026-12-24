@@ -18,7 +18,7 @@ function isGlobal(sourceCode: SourceCode, node: TSESTree.Node, name: string): bo
   return (
     node.type === AST_NODE_TYPES.Identifier &&
     node.name === name &&
-    (variableNamed(sourceCode, node)?.defs.length ?? 0) === 0
+    !variableNamed(sourceCode, node)?.defs.length
   );
 }
 
@@ -51,6 +51,10 @@ function isAsyncFunction(lookup: Lookup, callee: TSESTree.Identifier): boolean {
   if (definition === undefined || variable?.defs.length !== 1 || isReassigned === true) {
     return false;
   }
+  return definesAsync(lookup, definition);
+}
+
+function definesAsync(lookup: Lookup, definition: TSESLint.Scope.Definition): boolean {
   if (definition.type === DefinitionType.FunctionName) {
     return definition.node.async;
   }
@@ -76,11 +80,18 @@ function freshCall(lookup: Lookup, call: TSESTree.CallExpression): string | unde
   if (callee.type !== AST_NODE_TYPES.MemberExpression || callee.computed) {
     return undefined;
   }
-  const method = nameOf(callee.property);
-  if (isGlobal(lookup.sourceCode, callee.object, 'Promise')) {
-    return COMBINATORS.has(method) ? `\`Promise.${method ?? ''}(...)\` returns` : undefined;
+  return promiseMethodCall(lookup, callee);
+}
+
+function promiseMethodCall(
+  lookup: Lookup,
+  { object, property }: TSESTree.MemberExpressionNonComputedName,
+): string | undefined {
+  const method = nameOf(property);
+  if (isGlobal(lookup.sourceCode, object, 'Promise')) {
+    return COMBINATORS.has(method) ? `\`Promise.${String(method)}(...)\` returns` : undefined;
   }
-  return CHAIN_METHODS.has(method) ? `\`.${method ?? ''}(...)\` returns` : undefined;
+  return CHAIN_METHODS.has(method) ? `\`.${String(method)}(...)\` returns` : undefined;
 }
 
 export function freshPromise(lookup: Lookup, expression: TSESTree.Node): string | undefined {

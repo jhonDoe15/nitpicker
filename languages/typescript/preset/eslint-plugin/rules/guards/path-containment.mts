@@ -15,6 +15,7 @@ import {
   variableNamed,
   type SourceCode,
 } from '../typed/node-views.mts';
+import { lastOf } from '../../../../../../shared/lists/lists.mts';
 import { unwrapOf } from '../typed/syntax-views.mts';
 
 type Node = TSESTree.Node;
@@ -53,13 +54,8 @@ function lastPiece(scope: ContainmentScope, node: Node): Node | undefined {
 }
 
 function endsWithSeparator(scope: ContainmentScope, node: Node): boolean {
-  const last = resolveConstant(
-    scope.context,
-    chainOf<Node>(node, (piece) => lastPiece(scope, piece)).at(-1),
-  );
-  if (last === undefined) {
-    return false;
-  }
+  const pieces = chainOf<Node>(node, (piece) => lastPiece(scope, piece));
+  const last = resolveConstant(scope.context, lastOf(pieces, node));
   const text =
     last.type === AST_NODE_TYPES.TemplateLiteral
       ? last.quasis.at(-1)?.value.cooked
@@ -110,10 +106,10 @@ function directContainment(check: Check, node: Node): Containment | undefined {
     return undefined;
   }
   const [prefix] = call.arguments;
-  if (prefix === undefined) {
-    return undefined;
-  }
-  const receiver = call.callee.object;
+  return prefix === undefined ? undefined : prefixContainment(check, call.callee.object, prefix);
+}
+
+function prefixContainment(check: Check, receiver: Node, prefix: Node): Containment | undefined {
   if (isPathOf(check, receiver) && endsWithSeparator(check, prefix)) {
     return INSIDE;
   }

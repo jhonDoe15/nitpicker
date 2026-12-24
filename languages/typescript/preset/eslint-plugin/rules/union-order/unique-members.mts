@@ -1,3 +1,4 @@
+import { lastOf } from '../../../../../../shared/lists/lists.mts';
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { chainOf, nodeChildren, soleBodyValue } from '../typed/node-views.mts';
 import { preOrder } from '../../../../../../shared/traversal.mts';
@@ -27,7 +28,7 @@ function unwrapped(node: TSESTree.Node): TSESTree.Node | undefined {
 }
 
 function isParameter(node: TSESTree.Node, parameter: string): boolean {
-  const inner = chainOf(node, unwrapped).at(-1) ?? node;
+  const inner = lastOf(chainOf(node, unwrapped), node);
   return inner.type === AST_NODE_TYPES.Identifier && inner.name === parameter;
 }
 
