@@ -1,0 +1,85 @@
+=== a_late_connection_never_returns_to_the_pool
+--- src/app.ts
+import { Pool, type PoolClient } from 'pg';
+import { withTimeout } from './timeout';
+const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 10 });
+export async function count() {
+  let client: PoolClient | undefined;
+  try {
+    client = await withTimeout(pool.connect(), 1_000); //~ never-given-back pool.connect
+    return await client.query('select count(*) from users');
+  } finally {
+    client?.release();
+  }
+}
+=== a_mysql_pool_has_no_limit_for_waiting
+--- src/app.ts
+import mysql from 'mysql2/promise';
+import { withTimeout } from './timeout';
+const pool = mysql.createPool({ uri: process.env.MYSQL_URL, connectionLimit: 10 });
+export async function count() {
+  const connection = await withTimeout(pool.getConnection(), 1_000); //~ never-given-back pool.getConnection
+  try {
+    return await connection.query('select count(*) from users');
+  } finally {
+    connection.release();
+  }
+}
+=== a_late_lock_is_held_by_nobody
+--- src/app.ts
+import { Mutex, Semaphore } from 'async-mutex';
+import { withTimeout } from './timeout';
+const mutex = new Mutex();
+const slots = new Semaphore(4);
+export async function save(write: () => Promise<void>) {
+  const release = await withTimeout(mutex.acquire(), 500); //~ never-given-back mutex.acquire
+  try {
+    await write();
+  } finally {
+    release();
+  }
+}
+export async function render(page: () => Promise<void>) {
+  const [, release] = await withTimeout(slots.acquire(), 500); //~ never-given-back slots.acquire
+  await page().finally(release);
+}
+=== a_new_client_goes_on_connecting
+--- src/app.ts
+import { Client as Postgres } from 'pg';
+import { createClient } from 'redis';
+import { withTimeout } from './timeout';
+export async function cached(url: string, key: string) {
+  const client = createClient({ url });
+  await withTimeout(client.connect(), 2_000); //~ never-given-back client.connect
+  const value = await client.get(key);
+  await client.quit();
+  return value;
+}
+export async function open(url: string) {
+  const client = new Postgres({ connectionString: url });
+  await withTimeout(client.connect(), 2_000); //~ never-given-back client.connect
+  return client;
+}
+=== a_tool_server_that_is_started_and_forgotten
+--- src/app.ts
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { withTimeout } from './timeout';
+export async function toolsOf(command: string) {
+  const client = new Client({ name: 'editor', version: '1.0.0' });
+  try {
+    await withTimeout(client.connect(new StdioClientTransport({ command })), 5_000); //~ never-given-back client.connect
+  } catch (error) {
+    console.error(`${command} did not start`, error);
+    return [];
+  }
+  const { tools } = await client.listTools();
+  await client.close();
+  return tools;
+}
+=== the_pool_waits_longer_than_the_code_does
+--- src/app.ts
+import { Pool } from 'pg';
+import { withTimeout } from './timeout';
+const pool = new Pool({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 30_000 });
+export const open = () => withTimeout(pool.connect(), 1_000); //~ never-given-back pool.connect
