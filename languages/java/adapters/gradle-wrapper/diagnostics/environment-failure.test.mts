@@ -320,6 +320,17 @@ describe('gradleEnvironmentError', () => {
     expect(gradleEnvironmentError(output)).toBeUndefined();
   });
 
+  it('leaves an error after the download is done alone', () => {
+    const output = [
+      'Downloading https://services.gradle.org/distributions/gradle-8.14.3-bin.zip',
+      '',
+      'Welcome to Gradle 8.14.3!',
+      'Exception in thread "main" java.net.ConnectException: Connection refused',
+    ].join('\n');
+
+    expect(gradleEnvironmentError(output)).toBeUndefined();
+  });
+
   it('leaves a bad distribution URL alone instead of blaming the network', () => {
     const output = [
       `Downloading ${DISTRIBUTION}`,

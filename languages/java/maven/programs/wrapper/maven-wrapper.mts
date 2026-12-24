@@ -10,10 +10,10 @@ import {
 
 const PINNED_MAVEN = /^distributionUrl=.*apache-maven-([\d.]+(?:-[\w.]+)?)-bin\./mu;
 const DISTRIBUTION_URL = /^distributionUrl=(?<url>\S+)/mu;
-const BUILD_STARTED = /^\[(?:INFO|WARNING|ERROR)\]/u;
+const BUILD_STARTED = /(?:^|\s)\[(?:INFO|WARNING|ERROR)\]\s/u;
 const SCRIPT_FETCH = /^(?:wget|curl): Failed to fetch (?<url>\S+)$/mu;
 const DOWNLOAD_FRAME =
-  /^\s+at (?:org\.apache\.maven\.wrapper\.\w*Downloader|Downloader)\.[\w$]+\(/mu;
+  /^[ \t]+at (?:org\.apache\.maven\.wrapper\.\w*Downloader|Downloader)\.[\w$]+\(/mu;
 const NO_WRAPPER_JAR =
   /^Error: Could not find or load main class org\.apache\.maven\.wrapper\.MavenWrapperMain$/mu;
 const NO_WRAPPER_JAR_MESSAGE =

@@ -110,6 +110,12 @@ describe('mavenWrapperFailure', () => {
     ).toBeUndefined();
   });
 
+  it('leaves a build whose log lines start with the time alone', () => {
+    expect(
+      failure('12:00:01,123 [INFO] Scanning...', `curl: Failed to fetch ${URL_LINE}`),
+    ).toBeUndefined();
+  });
+
   it('leaves a distribution URL that does not exist alone', () => {
     expect(
       failure(`Exception in thread "main" java.io.FileNotFoundException: ${URL_LINE}`, ...FRAMES),

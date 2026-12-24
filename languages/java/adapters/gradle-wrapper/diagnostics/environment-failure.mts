@@ -10,8 +10,8 @@ type SpawnContext = {
 };
 
 const MINUTE_MS = 60_000;
-const BUILD_STARTED = /^(?:FAILURE: |> Task |BUILD (?:FAILED|SUCCESSFUL))/u;
-const DOWNLOAD_FRAME = /^\s+at org\.gradle\.wrapper\.Download\./mu;
+const BUILD_STARTED = /^(?:FAILURE: |Welcome to Gradle |> Task |BUILD (?:FAILED|SUCCESSFUL))/u;
+const DOWNLOAD_FRAME = /^[ \t]+at org\.gradle\.wrapper\.Download\./mu;
 const UNSUPPORTED_JAVA = new RegExp(
   String.raw`^[ \t]*(?:> )?Unsupported Java\.\s+Your build is currently configured to use ` +
     String.raw`(?:incompatible )?Java (?<java>\d+(?:\.\d+)*) and Gradle (?<gradle>\d+(?:\.\d+)*)`,
