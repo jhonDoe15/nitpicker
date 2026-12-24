@@ -5,6 +5,7 @@
 //! `tests/fixtures/javac-lint`, `tests/expected/javac-lint.json`.
 mod cast;
 mod default_on;
+mod lombok;
 mod overrides;
 mod raw;
 mod shown;
@@ -40,9 +41,11 @@ impl FileRule for JavacLint {
         let _parents = crate::engine::source::ParentTable::of(file.tree.root_node());
         let lint = Lint { index: &project.index, resolver, file, scope, found: RefCell::new(Vec::new()), handed: RefCell::new(Vec::new()) };
         raw::check(&lint);
+        let all = [raw::RAWTYPES, cast::CAST, DEPRECATION, REMOVAL, unchecked::UNCHECKED, default_on::DEP_ANN, default_on::STRICTFP, default_on::lock_category()];
         if file.tree.root_node().has_error() {
-            let all = [cast::CAST, DEPRECATION, REMOVAL, unchecked::UNCHECKED, default_on::DEP_ANN, default_on::STRICTFP, default_on::lock_category()];
-            lint.hand_back(&all, file.tree.root_node(), "the file does not parse");
+            lint.hand_back(&all[1..], file.tree.root_node(), "the file does not parse");
+        } else if let Some(annotation) = lombok::unmodelled(&lint).filter(|_| lint.index.lombok) {
+            lint.hand_back(&all, annotation, "a Lombok annotation whose effect on the warnings is not modelled");
         } else {
             cast::check(&lint);
             uses::check(&lint);
