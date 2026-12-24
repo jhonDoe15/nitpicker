@@ -2,6 +2,7 @@ import {
   TROUBLESHOOTING_ANCHORS,
   withTroubleshooting,
 } from '../../../../shared/messages/troubleshooting.mts';
+import { diagnosticTail, minutesOf } from '../../../../shared/processes/process-failure.mts';
 import { spawnSyncWithOutputFile } from '../../../../core/tooling/output-file/output-file.mts';
 
 import type {
@@ -31,8 +32,6 @@ const spawnWithOutputFile: SpawnFunction = spawnFunction(spawnSyncWithOutputFile
 
 const MAX_OUTPUT_BYTES = 50 * 1024 * 1024;
 const TOOL_TIMEOUT_MS = 25 * 60 * 1000;
-const MILLISECONDS_PER_MINUTE = 60000;
-const MESSAGE_TAIL_LENGTH = 3000;
 export const VERSION_PATTERN = /\d+\.\d\S*/;
 
 function toolTimeoutMs(context: Pick<ProcessContext, 'analyzerDeadlineMs'>): number {
@@ -127,16 +126,14 @@ function describeFailure({
   }
   if (result.error?.code === 'ETIMEDOUT') {
     return troubleshoot(
-      `${label} timed out after ${String(timeoutMs / MILLISECONDS_PER_MINUTE)} minutes in ${where}`,
+      `${label} timed out after ${minutesOf(timeoutMs)} minutes in ${where}`,
       TROUBLESHOOTING_ANCHORS.analyzerTimeout,
     );
   }
   if (result.error !== undefined) {
     return `${label} could not run in ${where}: ${String(result.error.message)}`;
   }
-  const output = `${result.stdout}\n${result.stderr}`.trim() || 'no diagnostic output';
-  const tail =
-    output.length > MESSAGE_TAIL_LENGTH ? `...${output.slice(-MESSAGE_TAIL_LENGTH)}` : output;
+  const tail = diagnosticTail(`${result.stdout}\n${result.stderr}`.trim());
   return `${label} exited ${String(result.status)} in ${where}:\n${tail}`;
 }
 

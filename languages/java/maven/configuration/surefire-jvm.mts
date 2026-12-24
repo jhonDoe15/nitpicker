@@ -1,15 +1,15 @@
 import { type XmlElement, childAt } from '../../../../shared/ingest/report-records.mts';
+import { SHELL_WORD } from '../../../../shared/patterns/text-patterns.mts';
+import { SHELL_QUOTED } from '../../../../shared/patterns/text-patterns.mts';
 
 type Entry = readonly [string, string];
 
-const ARGUMENT = /(?:[^\s"']|"[^"]*"?|'[^']*'?)+/gu;
-const QUOTED = /"([^"]*)"?|'([^']*)'?/gu;
 const LATE_REFERENCE = /@\{([^}]*)\}/gu;
 const UNRESOLVED_REFERENCE = /[@$]\{/u;
 
 export function argLineTokens(argLine: string): string[] {
-  return (argLine.match(ARGUMENT) ?? [])
-    .map((token) => token.replaceAll(QUOTED, '$1$2'))
+  return (argLine.match(SHELL_WORD) ?? [])
+    .map((token) => token.replaceAll(SHELL_QUOTED, '$1$2'))
     .filter((token) => token !== '');
 }
 
