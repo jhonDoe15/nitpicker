@@ -1,0 +1,94 @@
+=== the rows of files that may still be there are deleted
+--- src/documents.ts
+import { db } from './db';
+import { storage } from './storage';
+export async function deleteDocuments(ids: string[]) {
+  const documents = await db.document.findMany({ where: { id: { in: ids } } });
+  await «Promise.allSettled»(documents.map((document) => storage.delete(document.key)));
+  await db.document.deleteMany({ where: { id: { in: ids } } });
+}
+=== the ids come from the list itself
+--- src/customers.ts
+import { db } from './db';
+import { storage } from './storage';
+export async function deleteCustomers(teamId: string) {
+  const customers = await db.customer.findMany({ where: { teamId }, take: 100 });
+  await «Promise.allSettled»(
+    customers.map(async (customer) => {
+      if (customer.avatar) {
+        await storage.delete({ key: customer.avatar });
+      }
+    }),
+  );
+  await db.customer.deleteMany({ where: { id: { in: customers.map(({ id }) => id) } } });
+}
+=== all items are marked although some failed
+--- src/domains.ts
+import { db } from './db';
+import { registrar } from './registrar';
+export async function stopRenewals(domains: { slug: string }[]) {
+  await «Promise.allSettled»(domains.map((domain) => registrar.disableRenewal(domain.slug)));
+  await db.domain.updateMany({
+    where: { slug: { in: domains.map(({ slug }) => slug) } },
+    data: { renewalDisabledAt: new Date() },
+  });
+}
+=== the campaign is marked as sent
+--- src/campaign.ts
+import { db } from './db';
+import { sendMail } from './mail';
+export async function runCampaign(id: string) {
+  const readers = await db.reader.findMany({ where: { campaignId: id } });
+  await «Promise.allSettled»(readers.map((reader) => sendMail(reader.email)));
+  await db.campaign.update({ where: { id }, data: { status: 'sent' } });
+}
+=== the parent goes while its containers may still run
+--- src/projects.ts
+import { db } from './db';
+import { stopContainer } from './docker';
+export async function deleteProject(project: { id: string; services: { containerId: string }[] }) {
+  await «Promise.allSettled»(project.services.map((service) => stopContainer(service.containerId)));
+  await db.project.delete({ where: { id: project.id } });
+}
+=== the answer says that all devices are signed out
+--- src/sessions.ts
+import { listSessions, revokeSession } from './sessions-store';
+export async function signOut(userId: string) {
+  const sessions = await listSessions(userId);
+  await «Promise.allSettled»(sessions.map((session) => revokeSession(session.id)));
+  return { success: true };
+}
+=== the answer of a route
+--- src/route.ts
+import { listTokens, revokeToken } from './tokens';
+export async function DELETE(request: Request, { params }) {
+  const tokens = await listTokens(params.id);
+  await «Promise.allSettled»(tokens.map((token) => revokeToken(token.id)));
+  return Response.json({ ok: true });
+}
+=== the originals are deleted although a copy may have failed
+--- src/archive.ts
+import { files, archive } from './storage';
+export async function archiveAll(names: string[]) {
+  await «Promise.allSettled»(names.map((name) => archive.copyFrom(files, name)));
+  await files.deleteMany(names);
+}
+=== mail went to each item and all items are marked
+--- src/reminders.ts
+import { db } from './db';
+import { sendMail } from './mail';
+export async function remind(reminders: { id: string; email: string }[]) {
+  await «Promise.allSettled»(reminders.map((reminder) => sendMail(reminder.email)));
+  await db.reminder.updateMany({
+    where: { id: { in: reminders.map(({ id }) => id) } },
+    data: { sentAt: new Date() },
+  });
+}
+=== rows are made for files that were not uploaded
+--- src/files.ts
+import { db } from './db';
+import { storage } from './storage';
+export async function upload(files: { key: string; body: Blob }[]) {
+  await «Promise.allSettled»(files.map((file) => storage.upload(file.key, file.body)));
+  await db.file.createMany({ data: files.map((file) => ({ key: file.key })) });
+}

@@ -75,6 +75,7 @@ fn run(command: &str, rest: &[String]) {
         "server-action-without-auth" => typescript::server_actions::run(rest),
         "stale-prop-copy" => typescript::stale_copy::run(rest),
         "lossy-json-type" => typescript::lossy_json::run(rest),
+        "failed-items-ignored" => typescript::failed_items::run(rest),
         "failed-read-as-empty" => typescript::failed_reads::run(rest),
         "skipped-request-validation" => typescript::request_rules::run(rest),
         "typescript-lint" => cli::typescript::lint(rest),

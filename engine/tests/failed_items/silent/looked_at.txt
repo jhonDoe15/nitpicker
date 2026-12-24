@@ -1,0 +1,155 @@
+=== the failed items are logged
+--- src/documents.ts
+import { db } from './db';
+import { storage } from './storage';
+export async function deleteDocuments(documents: { id: string; key: string }[]) {
+  const results = await Promise.allSettled(documents.map((document) => storage.delete(document.key)));
+  results.forEach((result, index) => {
+    if (result.status === 'rejected') console.error('File is left', documents[index].key, result.reason);
+  });
+  await db.document.deleteMany({ where: { id: { in: documents.map(({ id }) => id) } } });
+}
+=== only the items that worked go on
+--- src/documents.ts
+import { db } from './db';
+import { storage } from './storage';
+export async function deleteDocuments(documents: { id: string; key: string }[]) {
+  const results = await Promise.allSettled(documents.map((document) => storage.delete(document.key)));
+  const gone = documents.filter((_, index) => results[index].status === 'fulfilled');
+  await db.document.deleteMany({ where: { id: { in: gone.map(({ id }) => id) } } });
+}
+=== the results are the answer
+--- src/sessions.ts
+import { revokeSession } from './sessions-store';
+export async function signOut(ids: string[]) {
+  return Promise.allSettled(ids.map((id) => revokeSession(id)));
+}
+=== the results are handed on
+--- src/sessions.ts
+import { listSessions, revokeSession } from './sessions-store';
+import { reportFailures } from './failures';
+export async function signOut(userId: string) {
+  const sessions = await listSessions(userId);
+  reportFailures(await Promise.allSettled(sessions.map((session) => revokeSession(session.id))));
+  return { success: true };
+}
+=== every item logs its own failure
+--- src/documents.ts
+import { db } from './db';
+import { storage } from './storage';
+export async function deleteDocuments(documents: { id: string; key: string }[]) {
+  await Promise.all(
+    documents.map((document) =>
+      storage.delete(document.key).catch((error) => console.error('File is left', document.key, error)),
+    ),
+  );
+  await db.document.deleteMany({ where: { id: { in: documents.map(({ id }) => id) } } });
+}
+=== the callback logs its own failure
+--- src/documents.ts
+import { db } from './db';
+import { storage } from './storage';
+export async function deleteDocuments(documents: { id: string; key: string }[]) {
+  await Promise.allSettled(
+    documents.map(async (document) => {
+      try {
+        await storage.delete(document.key);
+      } catch (error) {
+        console.error('File is left', document.key, error);
+      }
+    }),
+  );
+  await db.document.deleteMany({ where: { id: { in: documents.map(({ id }) => id) } } });
+}
+=== a helper logs the failure and does not throw
+--- src/storage.ts
+import { client } from './client';
+export async function deleteFile(key: string) {
+  try {
+    await client.delete(key);
+  } catch (error) {
+    console.error('File is left', key, error);
+  }
+}
+--- src/documents.ts
+import { db } from './db';
+import { deleteFile } from './storage';
+export async function deleteDocuments(documents: { id: string; key: string }[]) {
+  await Promise.allSettled(documents.map((document) => deleteFile(document.key)));
+  await db.document.deleteMany({ where: { id: { in: documents.map(({ id }) => id) } } });
+}
+=== failures are counted
+--- src/sessions.ts
+import { listSessions, revokeSession } from './sessions-store';
+export async function signOut(userId: string) {
+  let failed = 0;
+  for (const session of await listSessions(userId)) {
+    try {
+      await revokeSession(session.id);
+    } catch {
+      failed += 1;
+    }
+  }
+  return { success: failed === 0 };
+}
+=== the first failure stops everything
+--- src/documents.ts
+import { db } from './db';
+import { storage } from './storage';
+export async function deleteDocuments(documents: { id: string; key: string }[]) {
+  await Promise.all(documents.map((document) => storage.delete(document.key)));
+  await db.document.deleteMany({ where: { id: { in: documents.map(({ id }) => id) } } });
+}
+=== a comment says why the failure does not matter
+--- src/subscriptions.ts
+import { api } from './api';
+import { listSubscriptions, removeAccount } from './accounts';
+export async function disconnect(account: string) {
+  for (const subscription of await listSubscriptions(account)) {
+    try {
+      await api.deleteSubscription(subscription.id);
+    } catch {
+      // the user may have deleted the subscription already, then the service answers 404
+    }
+  }
+  await removeAccount(account);
+}
+=== a helper logs which item failed and throws again
+--- src/storage.ts
+import { client } from './client';
+export async function deleteFile(key: string) {
+  try {
+    await client.delete(key);
+  } catch (error) {
+    console.error('File is left', key);
+    throw error;
+  }
+}
+--- src/documents.ts
+import { db } from './db';
+import { deleteFile } from './storage';
+export async function deleteDocuments(documents: { id: string; key: string }[]) {
+  await Promise.allSettled(documents.map((document) => deleteFile(document.key)));
+  await db.document.deleteMany({ where: { id: { in: documents.map(({ id }) => id) } } });
+}
+=== a comment in the handler says why
+--- src/sessions.ts
+import { listSessions, revokeSession } from './sessions-store';
+export async function signOut(userId: string) {
+  for (const session of await listSessions(userId)) {
+    await revokeSession(session.id).catch(() => {
+      // the session may have ended in the meantime
+    });
+  }
+  return { success: true };
+}
+=== what is left is counted afterwards
+--- src/sessions.ts
+import { countSessions, listSessions, revokeSession } from './sessions-store';
+export async function signOut(userId: string) {
+  const sessions = await listSessions(userId);
+  await Promise.allSettled(sessions.map((session) => revokeSession(session.id)));
+  const left = await countSessions(userId);
+  if (left > 0) throw new Error('Some devices are still signed in');
+  return { success: true };
+}

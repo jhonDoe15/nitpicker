@@ -1,0 +1,48 @@
+=== right and wrong methods of one service
+--- src/media.service.ts
+import { Injectable, Logger } from '@nestjs/common';
+import { Database } from './database';
+import { Storage } from './storage';
+
+@Injectable()
+export class MediaService {
+  private readonly logger = new Logger(MediaService.name);
+
+  constructor(
+    private readonly database: Database,
+    private readonly storage: Storage,
+  ) {}
+
+  async warmPreviews(links: string[]) {
+    await Promise.allSettled(links.map((link) => this.storage.fetch(link)));
+    return { success: true };
+  }
+
+  async deleteAlbum(id: string) {
+    const photos = await this.database.photos.find({ albumId: id });
+    await «Promise.allSettled»(photos.map((photo) => this.storage.remove(photo.key)));
+    await this.database.photos.deleteMany({ albumId: id });
+    await this.database.albums.deleteOne({ id });
+  }
+
+  async deletePhotos(ids: string[]) {
+    const photos = await this.database.photos.find({ id: { $in: ids } });
+    const results = await Promise.allSettled(photos.map((photo) => this.storage.remove(photo.key)));
+    const gone = photos.filter((_, index) => results[index].status === 'fulfilled');
+    this.logger.log(`${gone.length} of ${photos.length} files deleted`);
+    await this.database.photos.deleteMany({ id: { $in: gone.map((photo) => photo.id) } });
+  }
+
+  async unshare(photo: { id: string; links: { id: string }[] }) {
+    for (const link of photo.links) {
+      await this.storage.revokeLink(link.id).catch(() => «{}»);
+    }
+    return { success: true };
+  }
+
+  async share(photo: { id: string }, people: { email: string }[]) {
+    await this.database.shares.insertMany(people.map((person) => ({ photoId: photo.id, email: person.email })));
+    await Promise.allSettled(people.map((person) => this.storage.notify(person.email)));
+    return { success: true };
+  }
+}

@@ -1,0 +1,77 @@
+=== the failed read of the list belongs to failed-read-as-empty
+--- src/sessions.ts
+import { listSessions, revokeSession } from './sessions-store';
+export async function signOut(userId: string) {
+  const sessions = await listSessions(userId).catch(() => []);
+  for (const session of sessions) await revokeSession(session.id);
+  return { success: true };
+}
+=== a read for every item with a default
+--- src/orders.ts
+import { loadLines, saveReport } from './orders-store';
+export async function report(orders: { id: string }[]) {
+  const lines = await Promise.all(orders.map((order) => loadLines(order.id).catch(() => null)));
+  await saveReport({ status: 'done', lines });
+}
+=== a single change whose failure is dropped
+--- src/projects.ts
+import { db } from './db';
+import { stopContainer } from './docker';
+export async function deleteProject(id: string, container: string) {
+  await stopContainer(container).catch(() => {});
+  await db.project.delete({ where: { id } });
+}
+=== different work side by side
+--- src/users.ts
+import { db } from './db';
+import { deleteContact, deleteProfile } from './partners';
+export async function deleteUser(id: string) {
+  await Promise.allSettled([deleteContact(id), deleteProfile(id)]);
+  await db.user.delete({ where: { id } });
+}
+=== a loop that tries the same change again
+--- src/publish.ts
+import { db } from './db';
+import { markUnconfirmed, publishPost } from './posts';
+export async function publish(id: string) {
+  for (const wait of [1, 5, 25]) {
+    if (await publishPost(id, wait)) break;
+    try {
+      await markUnconfirmed(id);
+    } catch {}
+  }
+  await db.draft.delete({ where: { id } });
+}
+=== one try around the whole loop
+--- src/sessions.ts
+import { listSessions, revokeSession } from './sessions-store';
+export async function signOut(userId: string) {
+  try {
+    const sessions = await listSessions(userId);
+    for (const session of sessions) await revokeSession(session.id);
+  } catch {}
+  return { success: true };
+}
+=== the second step of the same turn fails loudly
+--- src/services.ts
+import { db } from './db';
+import { removeContainer, stopContainer } from './docker';
+export async function deleteProject(id: string) {
+  for (const service of await db.service.findMany({ where: { projectId: id } })) {
+    try {
+      await stopContainer(service.container);
+    } catch {}
+    await removeContainer(service.container);
+  }
+  await db.project.delete({ where: { id } });
+}
+=== both steps of one item stand in one turn
+--- src/documents.ts
+import { db } from './db';
+import { storage } from './storage';
+export async function deleteDocuments(documents: { id: string; key: string }[]) {
+  for (const document of documents) {
+    await storage.delete(document.key).catch(() => {});
+    await db.document.delete({ where: { id: document.id } });
+  }
+}

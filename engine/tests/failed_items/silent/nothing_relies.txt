@@ -1,0 +1,198 @@
+=== the program ends
+--- src/stop.ts
+export async function stop(sockets: { close(): Promise<void> }[]) {
+  await Promise.allSettled(sockets.map((socket) => socket.close()));
+  process.exit(0);
+}
+=== the rows are gone first and the files are cleaned up after them
+--- src/documents.ts
+import { db } from './db';
+import { storage } from './storage';
+export async function deleteDocuments(documents: { id: string; key: string }[]) {
+  await db.document.deleteMany({ where: { id: { in: documents.map(({ id }) => id) } } });
+  await Promise.allSettled(documents.map((document) => storage.delete(document.key)));
+  return { success: true };
+}
+=== people are told after the work is saved
+--- src/comments.ts
+import { createComment, listWatchers, notifyWatcher } from './comments-store';
+export async function comment(id: string, text: string) {
+  await createComment(id, text);
+  const watchers = await listWatchers(id);
+  await Promise.allSettled(watchers.map((watcher) => notifyWatcher(watcher.id)));
+  return { success: true };
+}
+=== what was made is taken back before the failure goes on
+--- src/hooks.ts
+import { createHook, deleteHook } from './hooks-store';
+export async function createHooks(urls: string[]) {
+  const made: string[] = [];
+  try {
+    for (const url of urls) made.push(await createHook(url));
+  } catch (error) {
+    await Promise.allSettled(made.map((id) => deleteHook(id)));
+    throw error;
+  }
+  return { success: true };
+}
+=== caches expire on their own
+--- src/teams.ts
+import { cache } from './cache';
+import { db } from './db';
+export async function deleteTeam(id: string, members: string[]) {
+  await Promise.allSettled(members.map((member) => cache.delete(`member:${member}`)));
+  await db.team.delete({ where: { id } });
+}
+=== only reads, and a later change of something else
+--- src/pages.ts
+import { db } from './db';
+import { loadPreview } from './previews';
+export async function warm(links: string[], id: string) {
+  await Promise.allSettled(links.map((link) => loadPreview(link)));
+  await db.page.delete({ where: { id } });
+}
+=== every item marks itself
+--- src/reminders.ts
+import { sendMail } from './mail';
+import { markSent } from './reminders-store';
+export async function remind(orders: { id: string; email: string }[]) {
+  await Promise.allSettled(
+    orders.map(async (order) => {
+      await sendMail(order.email);
+      await markSent(order.id);
+    }),
+  );
+}
+=== an unrelated change afterwards
+--- src/login.ts
+import { db } from './db';
+import { sendMail } from './mail';
+export async function login(id: string, admins: { email: string }[]) {
+  await Promise.allSettled(admins.map((admin) => sendMail(admin.email)));
+  await db.user.update({ where: { id }, data: { lastLoginAt: new Date() } });
+}
+=== the answer names no success
+--- src/sessions.ts
+import { listSessions, revokeSession } from './sessions-store';
+export async function signOut(userId: string) {
+  const sessions = await listSessions(userId);
+  await Promise.allSettled(sessions.map((session) => revokeSession(session.id)));
+}
+=== the list is read again to see what is left
+--- src/sessions.ts
+import { listSessions, revokeSession } from './sessions-store';
+export async function signOut(userId: string) {
+  const sessions = await listSessions(userId);
+  await Promise.allSettled(sessions.map((session) => revokeSession(session.id)));
+  const left = await listSessions(userId);
+  if (left.length > 0) return { success: false };
+  return { success: true };
+}
+=== old rows are cleaned up again tomorrow
+--- src/route.ts
+import { listExpiredSessions, removeSession } from './sessions';
+export async function GET() {
+  const expired = await listExpiredSessions();
+  await Promise.allSettled(expired.map((session) => removeSession(session.id)));
+  return Response.json({ ok: true });
+}
+=== work that was started earlier is waited for
+--- src/worker.ts
+import { db } from './db';
+export async function drain(running: Set<Promise<void>>, id: string) {
+  await Promise.allSettled([...running]);
+  await db.worker.delete({ where: { id } });
+}
+=== test code
+--- src/sessions.test.ts
+import { listSessions, revokeSession } from './sessions-store';
+export async function signOut(userId: string) {
+  const sessions = await listSessions(userId);
+  await Promise.allSettled(sessions.map((session) => revokeSession(session.id)));
+  return { success: true };
+}
+=== what is removed afterwards has nothing to do with the items
+--- src/docs.ts
+import { pages, tags } from './docs-store';
+export async function clean(broken: string[], unusedTag: string) {
+  for (const page of broken) {
+    await pages.remove(page).catch(() => {});
+  }
+  await tags.remove(unusedTag);
+}
+=== the failure path ends before the later change
+--- src/import.ts
+import { createWidget, deleteWidget, saveDashboard } from './widgets';
+export async function importWidgets(id: string, names: string[]) {
+  const settled = await Promise.allSettled(names.map((name) => createWidget(id, name)));
+  const made = settled.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []));
+  if (made.length < names.length) {
+    await Promise.allSettled(made.map((widget) => deleteWidget(widget.id)));
+    return { success: false };
+  }
+  await saveDashboard(id, { widgets: made, status: 'done' });
+  return { success: true };
+}
+=== people are told before the team goes
+--- src/teams.ts
+import { db } from './db';
+import { notifyMember } from './mail';
+export async function deleteTeam(id: string) {
+  const members = await db.member.findMany({ where: { teamId: id } });
+  await Promise.allSettled(members.map((member) => notifyMember(member.email)));
+  await db.team.delete({ where: { id } });
+}
+=== the success is about the save before the clean-up
+--- src/posts.ts
+import { db } from './db';
+import { storage } from './storage';
+export async function setImages(id: string, images: string[], removed: string[]) {
+  await db.post.update({ where: { id }, data: { images } });
+  await Promise.allSettled(removed.map((key) => storage.delete(key)));
+  return { success: true };
+}
+=== two calls that share only the team
+--- src/comments.ts
+import { commentsOf, drafts, search } from './comments-store';
+export async function reindex(teamId: string, postId: string, draftId: string) {
+  const comments = await commentsOf(teamId, postId);
+  await Promise.allSettled(comments.map((comment) => search.deleteComment(comment.id)));
+  await drafts.remove(teamId, draftId);
+}
+=== something else of the same team is removed
+--- src/teams.ts
+import { db } from './db';
+import { gateway } from './gateway';
+export async function reset(teamId: string) {
+  const sessions = await db.session.findMany({ where: { teamId } });
+  await Promise.allSettled(sessions.map((session) => gateway.revoke(session.token)));
+  await db.invite.deleteMany({ where: { teamId } });
+}
+=== a status that does not say done
+--- src/runs.ts
+import { cancelStep, stepsOf } from './steps';
+import { db } from './db';
+export async function fail(id: string) {
+  const steps = await stepsOf(id);
+  await Promise.allSettled(steps.map((step) => cancelStep(step.id)));
+  await db.run.update({ where: { id }, data: { status: 'failed' } });
+}
+=== the later call removes from the same store what is left
+--- src/sessions.ts
+import { db } from './db';
+export async function signOut(userId: string) {
+  const sessions = await db.session.findMany({ where: { userId } });
+  await Promise.allSettled(sessions.map((session) => db.session.delete({ where: { id: session.id } })));
+  await db.session.deleteMany({ where: { userId } });
+}
+=== the store of the browser
+--- src/storage.ts
+const KEYS = ['token', 'user'];
+export function clear() {
+  for (const key of KEYS) {
+    try {
+      localStorage.removeItem(key);
+    } catch {}
+  }
+  return true;
+}

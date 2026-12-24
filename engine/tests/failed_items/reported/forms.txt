@@ -1,0 +1,147 @@
+=== the promises are kept in a variable first
+--- src/documents.ts
+import { db } from './db';
+import { storage } from './storage';
+export async function deleteDocuments(documents: { id: string; key: string }[]) {
+  const removals = documents.map((document) => storage.delete(document.key));
+  await «Promise.allSettled»(removals);
+  await db.document.deleteMany({ where: { id: { in: documents.map(({ id }) => id) } } });
+}
+=== the ids are kept in a variable first
+--- src/documents.ts
+import { db } from './db';
+import { storage } from './storage';
+export async function deleteDocuments(documents: { id: string; key: string }[]) {
+  const ids = documents.map(({ id }) => id);
+  await «Promise.allSettled»(documents.map((document) => storage.delete(document.key)));
+  await db.document.deleteMany({ where: { id: { in: ids } } });
+}
+=== the result has a name that nobody reads
+--- src/sessions.ts
+import { listSessions, revokeSession } from './sessions-store';
+export async function signOut(userId: string) {
+  const sessions = await listSessions(userId);
+  const results = await «Promise.allSettled»(sessions.map((session) => revokeSession(session.id)));
+  return { success: true };
+}
+=== every item drops its own failure
+--- src/sessions.ts
+import { listSessions, revokeSession } from './sessions-store';
+export async function signOut(userId: string) {
+  const sessions = await listSessions(userId);
+  await Promise.all(sessions.map((session) => revokeSession(session.id).catch(() => «{}»)));
+  return { success: true };
+}
+=== every item turns its failure into a value that nobody reads
+--- src/sessions.ts
+import { listSessions, revokeSession } from './sessions-store';
+export async function signOut(userId: string) {
+  const sessions = await listSessions(userId);
+  await Promise.all(sessions.map((session) => revokeSession(session.id).catch(() => «null»)));
+  return { success: true };
+}
+=== an empty catch inside the callback
+--- src/documents.ts
+import { db } from './db';
+import { storage } from './storage';
+export async function deleteDocuments(documents: { id: string; key: string }[]) {
+  await Promise.all(
+    documents.map(async (document) => {
+      try {
+        await storage.delete(document.key);
+      } «catch» {}
+    }),
+  );
+  await db.document.deleteMany({ where: { id: { in: documents.map(({ id }) => id) } } });
+}
+=== an empty catch inside a loop
+--- src/documents.ts
+import { db } from './db';
+import { storage } from './storage';
+export async function deleteDocuments(documents: { id: string; key: string }[]) {
+  for (const document of documents) {
+    try {
+      await storage.delete(document.key);
+    } «catch» {}
+  }
+  await db.document.deleteMany({ where: { id: { in: documents.map(({ id }) => id) } } });
+}
+=== a dropped failure on each turn of a loop
+--- src/projects.ts
+import { db } from './db';
+import { stopContainer } from './docker';
+export async function deleteProject(id: string) {
+  for (const container of await db.container.findMany({ where: { projectId: id } })) {
+    await stopContainer(container.name).catch(() => «undefined»);
+  }
+  await db.project.delete({ where: { id } });
+}
+=== the list is filtered on the way
+--- src/documents.ts
+import { db } from './db';
+import { storage } from './storage';
+export async function deleteDocuments(documents: { id: string; key?: string }[]) {
+  await «Promise.allSettled»(
+    documents.filter((document) => document.key).map((document) => storage.delete(document.key)),
+  );
+  await db.document.deleteMany({ where: { id: { in: documents.map(({ id }) => id) } } });
+}
+=== a helper that logs and throws again
+--- src/storage.ts
+import { client } from './client';
+export async function deleteFile(key: string) {
+  try {
+    await client.delete(key);
+  } catch (error) {
+    console.error('delete failed', error);
+    throw new Error('Could not delete the file', { cause: error });
+  }
+}
+--- src/documents.ts
+import { db } from './db';
+import { deleteFile } from './storage';
+export async function deleteDocuments(documents: { id: string; key: string }[]) {
+  await «Promise.allSettled»(documents.map((document) => deleteFile(document.key)));
+  await db.document.deleteMany({ where: { id: { in: documents.map(({ id }) => id) } } });
+}
+=== one batch with two later changes is one finding
+--- src/projects.ts
+import { db } from './db';
+import { stopContainer } from './docker';
+export async function deleteProject(id: string) {
+  const services = await db.service.findMany({ where: { projectId: id } });
+  await «Promise.allSettled»(services.map((service) => stopContainer(service.container)));
+  await db.service.deleteMany({ where: { projectId: id } });
+  await db.project.delete({ where: { id } });
+}
+=== nobody waits for the items either
+--- src/channels.ts
+import { deleteChannel, deletePost, postsOf } from './channels-store';
+export async function remove(teamId: string, id: string) {
+  const posts = await postsOf(teamId, id);
+  for (const post of posts) {
+    deletePost(teamId, post.group).catch(() => «{}»);
+  }
+  await deleteChannel(teamId, id);
+}
+=== the verb is in the name of a command object
+--- src/documents.ts
+import { DeleteObjectCommand } from '@aws-sdk/client-s3';
+import { db } from './db';
+import { s3 } from './s3';
+export async function deleteDocuments(ids: string[]) {
+  const documents = await db.document.findMany({ where: { id: { in: ids } } });
+  await «Promise.allSettled»(
+    documents.map((document) => s3.send(new DeleteObjectCommand({ Bucket: 'files', Key: document.key }))),
+  );
+  await db.document.deleteMany({ where: { id: { in: ids } } });
+}
+=== the batch runs over a list made from the items
+--- src/documents.ts
+import { db } from './db';
+import { storage } from './storage';
+export async function deleteDocuments(documents: { id: string; key: string }[]) {
+  const keys = documents.map((document) => document.key);
+  await «Promise.allSettled»(keys.map((key) => storage.delete(key)));
+  await db.document.deleteMany({ where: { id: { in: documents.map(({ id }) => id) } } });
+}
