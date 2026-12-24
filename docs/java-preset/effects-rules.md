@@ -171,8 +171,9 @@ project methods it calls three deep, calls only the JDK's in-memory packages (no
 reflection or threads) and that no project subclass overrides is recorded as doing no I/O, so PMD's `IoCallInLoop`
 finding on that line is dropped. A client that another module of the build compiled is read the same way (#4531),
 under stricter conditions, because more can hide there: the body has to return (a stub that only throws says
-nothing), neither it nor its class carries an annotation a framework may act on, and a JDK interface it calls or
-passes on (`Map`, `Function`, `List`) has to be an object the client made itself, not one it was given. Unless the
+nothing), neither it, its class nor a supertype carries an annotation a framework may act on, and a JDK interface or
+abstract class it calls or passes on (`Map`, `Function`, `AbstractList`) has to be an object the client made itself,
+not one it was given. Unless the
 method is `private`, `static`, `final` or in a `final` class, the build index must also show that no class of the
 build other than a test overrides it. A run that did not see every module, or has no build index, keeps the finding.
 A loop the rule misjudges (a

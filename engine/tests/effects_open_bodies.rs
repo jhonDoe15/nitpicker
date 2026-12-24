@@ -50,6 +50,10 @@ fn a_client_of_another_module_that_works_in_memory_asks_who_overrides_it() {
          public int findRate(int id) { return known.computeIfAbsent(id, key -> key * 2); }",
         "private static final List<Integer> KNOWN = List.of(1, 2);\n\
          public int findRate(int id) { return KNOWN.stream().filter(rate -> rate > id).findFirst().orElse(0); }",
+        "public int findRate(int id) { java.util.stream.Stream<Integer> rates = List.of(1).stream();\n\
+         for (int at = 0; at < id; at++) { rates = rates.filter(rate -> rate > 0); } return (int) rates.count(); }",
+        "public int findRate(int id) { return Optional.of(id).map(RateClient::half).orElse(0); }\n\
+         private static int half(int id) { return id / 2; }",
     ];
     for (at, body) in bodies.iter().enumerate() {
         let found = covered(&format!("memory{at}"), &client("public class RateClient", body));
@@ -97,6 +101,31 @@ fn a_body_that_may_do_io_stays_unknown() {
          private final Function<Integer, Integer> remote;\n\
          public RateClient(Function<Integer, Integer> remote) { this.remote = remote; }\n\
          public int findRate(int id) { return known.computeIfAbsent(id, remote); }",
+        "private final Map<Integer, Integer> known;\n\
+         public RateClient(Comparator<Integer> order) { known = new TreeMap<>(order); }\n\
+         public int findRate(int id) { return known.get(id); }",
+        "private final Map<Integer, Integer> known;\n\
+         public RateClient(Map<Integer, Integer> all) { if (all == null) { all = new HashMap<>(); } known = all; }\n\
+         public int findRate(int id) { return known.get(id); }",
+        "private final AbstractMap<Integer, Integer> known;\n\
+         public RateClient(AbstractMap<Integer, Integer> known) { this.known = known; }\n\
+         public int findRate(int id) { return known.get(id); }",
+        "private final Map<Integer, Integer> known = new HashMap<>();\n\
+         private final Function<Integer, Integer> load = key -> key;\n\
+         public int findRate(int id) { return known.computeIfAbsent(id, load); }",
+        "private final List<Supplier<Integer>> all = new ArrayList<>();\n\
+         public int findRate(int id) { return all.stream().map(Supplier::get).findFirst().orElse(0); }",
+        "private Map<Integer, Integer> known = new HashMap<>();\n\
+         class Setter { void use(Map<Integer, Integer> other) { known = other; } }\n\
+         public int findRate(int id) { return known.get(id); }",
+        "interface Remote { int fetch(int id); }\nprivate final Remote remote;\n\
+         public RateClient(Remote remote) { this.remote = remote; }\n\
+         public int findRate(int id) {\n\
+         return Optional.of(id).map(a -> Optional.of(a).map(remote::fetch).orElse(0)).orElse(0); }",
+        "interface Remote { int fetch(int id); }\nprivate final Remote remote;\n\
+         public RateClient(Remote remote) { this.remote = remote; }\n\
+         public int findRate(int id) {\n\
+         return Optional.of(id).map(a -> Optional.of(a).map(b -> remote.fetch(b)).orElse(0)).orElse(0); }",
         "@Retention(java.lang.annotation.RetentionPolicy.RUNTIME) @interface Advised {}\n\
          @Advised public int findRate(int id) { return id; }",
     ];
@@ -104,6 +133,25 @@ fn a_body_that_may_do_io_stays_unknown() {
         let lib = client("public class RateClient", body).replace("@Retention", "@java.lang.annotation.Retention");
         let found = covered(&format!("io{at}"), &lib);
         assert_eq!(found, Vec::<Value>::new(), "{body}");
+    }
+}
+
+#[test]
+fn an_annotation_on_any_supertype_keeps_the_call_unknown() {
+    let advised = "@java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME) @interface Advised {}";
+    let body = "public int findRate(int id) { return id; }";
+    let cases = [
+        ("@Advised class Base {}", "extends Base", 0),
+        ("@Advised class Top {} class Base extends Top {}", "extends Base", 0),
+        ("@Advised interface Rates {}", "implements Rates", 0),
+        ("interface Rates { @Advised int findRate(int id); }", "implements Rates", 0),
+        ("interface Rates { @Advised int other(); int findRate(int id); }", "implements Rates", 1),
+    ];
+    for (at, (above, clause, rows)) in cases.into_iter().enumerate() {
+        let other = if rows == 1 { "public int other() { return 1; }" } else { "" };
+        let rates = client(&format!("public class RateClient {clause}"), &format!("{body}{other}"));
+        let lib = format!("{rates}\n{above}\n{advised}\n");
+        assert_eq!(covered(&format!("advised{at}"), &lib).len(), rows, "{above}");
     }
 }
 

@@ -130,12 +130,16 @@ impl Report {
         ]);
     }
 
-    pub fn cover_if_closed(&mut self, rule: &'static str, flow: &MethodFlow, index: usize, form: &str, open: &[String]) {
+    pub fn cover_quiet(&mut self, rule: &'static str, flow: &MethodFlow, index: usize, form: &str, open: &[String]) {
         if open.is_empty() {
             return self.cover(rule, flow, index, "none", form, false);
         }
-        let kind = ("kind", "none".into());
-        self.fact(rule, flow, index, vec![kind, ("form", form.into()), ("verdict", "unsettled".into()), ("bodies", open.into())]);
+        self.fact(rule, flow, index, vec![
+            ("kind", "none".into()),
+            ("form", form.into()),
+            ("verdict", "unsettled".into()),
+            ("bodies", open.into()),
+        ]);
     }
 
     fn fact(&mut self, rule: &'static str, flow: &MethodFlow, index: usize, answer: Row) {

@@ -7,6 +7,7 @@ import { settledBodies } from './open-bodies.mts';
 const projectWith = useTempProjects('nitpicker-open-bodies-');
 const RATE = 'lib/RateClient#findRate(I)I';
 const asked = { verdict: 'unsettled', line: 3, bodies: [RATE, 'lib/RateClient#scaled(I)I'] };
+const kept = { ...asked, verdict: 'owned' };
 const exempt = { verdict: 'exempt', line: 4 };
 const known = [{ id: ':lib', unknown: null }];
 
@@ -31,20 +32,21 @@ describe('settledBodies', () => {
       'a module is unknown',
       { modules: [...known, { id: ':app', unknown: 'module :app is not whole' }], openBodies: [] },
     ],
+    ['the index lists no bodies', { modules: known }],
     ['the index holds no module', { modules: [], openBodies: [] }],
-  ])('leaves the call unanswered when %s', (_name, index) => {
-    expect(settled(index)).toEqual([exempt]);
+  ])('keeps the finding of the line when %s', (_name, index) => {
+    expect(settled(index)).toEqual([kept, exempt]);
   });
 
-  it('leaves the call unanswered without an index', () => {
-    expect(settledBodies([asked, exempt], undefined)).toEqual([exempt]);
-    expect(settledBodies([asked, exempt], 'absent.json')).toEqual([exempt]);
+  it('keeps the finding of the line without an index', () => {
+    expect(settledBodies([asked, exempt], undefined)).toEqual([kept, exempt]);
+    expect(settledBodies([asked, exempt], 'absent.json')).toEqual([kept, exempt]);
   });
 
   it('never exempts a question that names no body', () => {
     const report = path.join(projectWith({ 'A.java': '' }), 'build-index.json');
     writeFileSync(report, JSON.stringify({ modules: known, openBodies: [] }));
 
-    expect(settledBodies([{ verdict: 'unsettled' }], report)).toEqual([]);
+    expect(settledBodies([{ verdict: 'unsettled' }], report)).toEqual([{ verdict: 'owned' }]);
   });
 });

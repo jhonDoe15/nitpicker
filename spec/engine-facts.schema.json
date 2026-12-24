@@ -2260,7 +2260,7 @@
         "openBodies": {
           "type": "array",
           "items": { "type": "string" },
-          "description": "Methods with a body that a class of the build other than a test overrides, as `owner#name` and descriptor, and types declared twice or extended by such a type."
+          "description": "Class methods with a body that a class of the build other than a test overrides, as `owner#name` and descriptor, and types declared twice or extended by such a type."
         }
       },
       "additionalProperties": false,

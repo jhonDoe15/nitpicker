@@ -5,7 +5,8 @@ const PURE: &[&str] = &[
 const NOT_PURE: &[&str] = &[
     "java/lang/reflect/", "java/lang/invoke/", "java/lang/Process", "java/lang/Runtime", "java/lang/ClassLoader",
     "java/lang/Thread", "java/lang/System", "java/util/concurrent/", "java/util/ServiceLoader", "java/util/logging/",
-    "java/util/prefs/", "java/util/zip/", "java/util/jar/", "java/util/Scanner", "java/util/Properties",
+    "java/util/prefs/", "java/util/zip/", "java/util/jar/", "java/util/Scanner",
+    "java/util/Formatter", "java/util/Properties",
     "java/util/ResourceBundle", "kotlin/io/", "kotlin/concurrent/", "kotlin/coroutines/", "kotlin/reflect/",
 ];
 

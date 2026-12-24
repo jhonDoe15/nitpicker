@@ -1,21 +1,29 @@
 use super::made::Reading;
 use super::pure::pure_library;
 use super::runs;
+use crate::java::bytecode::class::Method;
 use crate::java::bytecode::code::opcodes::{IRETURN, RETURN};
+use crate::java::bytecode::descriptor;
 use crate::java::bytecode::pool::Member;
 use crate::java::effects::classes::index::ACC_INTERFACE;
 use crate::java::effects::classes::store::Loaded;
 use crate::java::effects::flow::method::MethodFlow;
 use crate::java::effects::flow::program::{Program, is_abstract};
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 
 const IO_NAMED: &[&str] = &[
     "Repository", "Repo", "Dao", "DAO", "Client", "Connection", "Statement", "EntityManager", "Gateway", "Api", "API",
     "Template",
 ];
 const DEEPEST: usize = 3;
-const NO_ADVICE: &[&str] = &[
-    "Ljava/lang/Deprecated;", "Lorg/springframework/stereotype/", "Ljakarta/inject/", "Ljavax/inject/",
+const UNADVISING: &[&str] = &[
+    "Ljava/lang/Deprecated;", "Ljava/lang/FunctionalInterface;", "Lorg/springframework/stereotype/",
+    "Ljakarta/inject/", "Ljavax/inject/",
+];
+
+const BOOTSTRAPS: &[&str] = &[
+    "java/lang/invoke/LambdaMetafactory", "java/lang/invoke/StringConcatFactory", "java/lang/runtime/ObjectMethods",
+    "java/lang/runtime/SwitchBootstraps",
 ];
 
 struct Plain<'a> {
@@ -49,21 +57,31 @@ impl Plain<'_> {
         }
         let flow = program.flow(&declaring, method);
         if flow.external {
-            if program.index.imported(&declaring.class.name).is_none() || !self.runs_as_written(owner, &declaring, &flow) {
+            let compiled = program.index.imported(&declaring.class.name).is_some();
+            if !compiled || !self.runs_as_written(owner, &declaring, &flow) {
                 return false;
             }
             if !program.sealed(owner, name, desc) {
                 self.open.insert(format!("{}#{name}{desc}", declaring.class.name));
             }
         }
-        let lambdas = program.lambdas(&flow);
-        let references = lambdas.iter().filter_map(|lambda| lambda.reference.as_ref());
-        self.calls(&flow, depth)
-            && references.into_iter().all(|target| {
-                let known = !flow.external || Reading::new(program).receiver_free(target);
-                known && self.quiet(target, depth)
-            })
-            && lambdas.iter().flat_map(|lambda| &lambda.bodies).all(|body| self.calls(body, depth))
+        let (mut pending, mut seen) = (vec![flow], HashSet::new());
+        while let Some(body) = pending.pop() {
+            if !seen.insert(body.id) {
+                continue;
+            }
+            let lambdas = program.lambdas(&body);
+            let mut references = lambdas.iter().filter_map(|lambda| lambda.reference.as_ref());
+            let known = |target: &Member| !body.external || Reading::new(program).receiver_free(target);
+            if !only_known_bootstraps(&body)
+                || !self.calls(&body, depth)
+                || !references.all(|target| known(target) && self.quiet(target, depth))
+            {
+                return false;
+            }
+            pending.extend(lambdas.iter().flat_map(|lambda| lambda.bodies.iter().cloned()));
+        }
+        true
     }
 
     fn calls(&mut self, body: &MethodFlow, depth: usize) -> bool {
@@ -82,10 +100,25 @@ impl Plain<'_> {
 
     fn runs_as_written(&self, owner: &str, declaring: &Loaded, flow: &MethodFlow) -> bool {
         let returns = (0..flow.len()).any(|at| (IRETURN..=RETURN).any(|opcode| flow.is(at, opcode)));
-        let receiver = self.program.index.node(owner).map(|node| &node.class.visible_annotations);
-        let mut annotations =
-            declaring.class.visible_annotations.iter().chain(&flow.def().visible_annotations).chain(receiver.into_iter().flatten());
-        let unadvised = annotations.all(|found| NO_ADVICE.iter().any(|known| found.desc.starts_with(known)));
-        flow.analyzed() && returns && unadvised
+        let index = &self.program.index;
+        let (above, higher) = (index.ancestors(owner), index.ancestors(&declaring.class.name));
+        let kinds = above.order.iter().chain(&higher.order).map(|kind| &**kind).chain([owner, &declaring.class.name]);
+        let mut written = kinds.filter(|kind| !pure_library(kind));
+        flow.analyzed() && returns && written.all(|kind| self.unadvised(kind, flow.def()))
     }
+
+    fn unadvised(&self, kind: &str, called: &Method) -> bool {
+        let Some(header) = self.program.index.library(kind) else { return false };
+        let Some(class) = header.class() else { return false };
+        let parameters = descriptor::parameters(&called.desc);
+        let same = |method: &&Method| method.name == called.name && descriptor::parameters(&method.desc) == parameters;
+        let methods = class.methods.iter().filter(same).flat_map(|method| &method.visible_annotations);
+        let mut annotations = class.visible_annotations.iter().chain(methods);
+        annotations.all(|found| UNADVISING.iter().any(|known| found.desc.starts_with(known)))
+    }
+}
+
+fn only_known_bootstraps(body: &MethodFlow) -> bool {
+    let mut dynamic = (0..body.len()).filter_map(|at| body.dynamic(at));
+    !body.external || dynamic.all(|call| BOOTSTRAPS.contains(&&*call.bootstrap.member.owner))
 }

@@ -1,12 +1,10 @@
-use super::View;
+use super::{ABSTRACT, INTERFACE, View};
 use crate::java::index::summary::{Role, Symbol};
-
-const INTERFACE: u32 = 0x0200;
-const ABSTRACT: u32 = 0x0400;
 
 impl View<'_> {
     pub fn open_bodies(&self) -> Vec<Symbol> {
-        let mut open: Vec<Symbol> = self.types.keys().copied().filter(|name| self.declared_twice_below(*name)).collect();
+        let types = self.types.keys().copied();
+        let mut open: Vec<Symbol> = types.filter(|name| self.declared_twice_below(*name)).collect();
         for (method, overriders) in &self.overriders {
             let bodied = self.members.get(method).is_some_and(|member| member.access & ABSTRACT == 0);
             let in_class = self.declaring(*method).is_some_and(|(access, _)| access & INTERFACE == 0);

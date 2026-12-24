@@ -10,7 +10,7 @@ use crate::java::effects::flow::lambdas::Use;
 use crate::java::effects::flow::loops::Loop;
 use crate::java::effects::flow::method::MethodFlow;
 use crate::java::effects::flow::origins::Origins;
-use crate::java::effects::flow::program::Program;
+use crate::java::effects::flow::program::{self, Program};
 use crate::java::effects::flow::reach::handled_only;
 use crate::java::effects::flow::spared::{deferred, handler_made};
 use crate::java::effects::flow::walk::{Ctx, Visitor, Walker};
@@ -52,14 +52,15 @@ struct LoopIo<'a> {
     declared: HashMap<usize, usize>,
     /// The nodes of each method that only a `catch` handler reaches, by flow id (`flow::spared`).
     handled: HashMap<usize, Rc<Vec<bool>>>,
+    quiet: HashMap<String, Option<Vec<String>>>,
 }
 
 pub fn run(program: &Program, summaries: &Summaries, report: &mut Report) {
     let walker = Walker::new(program, true).sparing_fixed().sparing_polls();
     let (batching, memo) = (Batching::new(program), Memo::new(program));
     let (entered, outer, declared) = (HashMap::new(), HashMap::new(), HashMap::new());
-    let handled = HashMap::new();
-    let mut rule = LoopIo { program, batching, memo, summaries, report, entered, outer, declared, handled };
+    let (handled, quiet) = (HashMap::new(), HashMap::new());
+    let mut rule = LoopIo { program, batching, memo, summaries, report, entered, outer, declared, handled, quiet };
     for entry in program.entries() {
         walker.walk(&entry, Ctx::NONE, &mut rule);
     }
@@ -136,8 +137,10 @@ impl LoopIo<'_> {
         let reached = [DATABASE, REMOTE].into_iter().find(|kind| helper.contains(kind));
         let form = if ctx.concurrent { "concurrent" } else { "loop" };
         let Some(kind) = direct.or(reached) else {
-            if let Some(open) = plain::plain_body(self.program, target) {
-                self.report.cover_if_closed(RULE, flow, index, form, &open);
+            let key = program::key(owner, name, desc);
+            let known = self.quiet.entry(key).or_insert_with(|| plain::plain_body(self.program, target));
+            if let Some(open) = known {
+                self.report.cover_quiet(RULE, flow, index, form, open);
             }
             return;
         };

@@ -19,7 +19,8 @@ function openBodies(report: string): ReadonlySet<string> | undefined {
   const index = parseJson(readFileSync(report, 'utf8'));
   const modules = listOf(fieldOf(index, 'modules'));
   const whole = modules.every((module) => optionalText(fieldOf(module, 'unknown')) === undefined);
-  return whole && modules.length > 0 ? new Set(textsOf(fieldOf(index, 'openBodies'))) : undefined;
+  const open = fieldOf(index, 'openBodies');
+  return whole && modules.length > 0 && Array.isArray(open) ? new Set(textsOf(open)) : undefined;
 }
 
 export function settledBodies<Covered extends Fact>(
@@ -30,14 +31,14 @@ export function settledBodies<Covered extends Fact>(
     return covered;
   }
   const open = report === undefined ? undefined : openBodies(textOf(report));
-  return covered.flatMap((fact) => {
+  return covered.map((fact) => {
     if (fact.verdict !== UNSETTLED) {
-      return [fact];
+      return fact;
     }
     const bodies = textsOf(fact['bodies']);
     const closed = bodies.every(
       (body) => open?.has(body) === false && !open.has(body.split('#', 1)[0] ?? body),
     );
-    return closed && bodies.length > 0 ? [{ ...fact, verdict: 'exempt' }] : [];
+    return { ...fact, verdict: closed && bodies.length > 0 ? 'exempt' : 'owned' };
   });
 }
