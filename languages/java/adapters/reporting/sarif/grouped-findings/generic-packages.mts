@@ -2,7 +2,7 @@ import type { SarifLog, SarifResult } from '../../../jpa/jpa-types.mts';
 import { byText } from '../../../../../../shared/text-order/by-text.mts';
 import type { SourceReader } from '../../../typed/java-values.mts';
 import { fingerprintsOf } from './init-cycles.mts';
-import { uriOf } from '../result-uri.mts';
+import { uriOf } from '../../../sarif-location/result-uri.mts';
 
 const RULE = 'GenericPackageName';
 const COMMENTS = /\/\*[\s\S]*?\*\/|\/\/[^\n]*/gu;

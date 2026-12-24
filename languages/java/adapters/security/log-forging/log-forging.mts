@@ -10,7 +10,7 @@ import {
 import { projectEnums } from '../types/project-enums.mts';
 import { loggedValues, type Logged } from './logged-values.mts';
 import { logsJson } from './json-logs.mts';
-import { uriOf } from '../../reporting/sarif/result-uri.mts';
+import { uriOf } from '../../sarif-location/result-uri.mts';
 
 const PATTERN = 'CRLF_INJECTION_LOGS';
 const WARNING = 'warning';
