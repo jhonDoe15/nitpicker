@@ -35,8 +35,14 @@ rows, printed = [], set()
 
 def at_lombok(file, source, caret):
     annotation = re.match(r'@\s*([\w.]+)', source[caret.index('^'):]) if '^' in caret else None
-    text = open(os.path.join(sys.argv[3], file)).read()
-    return annotation and re.search(r'^import lombok\.[\w.]*\b' + annotation.group(1) + ';', text, re.M)
+    if not annotation:
+        return False
+    imported = re.findall(r'^\s*import\s+([\w.]+?)\.(\w+|\*)\s*;', open(os.path.join(sys.argv[3], file)).read(), re.M)
+    simple = annotation.group(1).split('.')[0]
+    owners = [owner for owner, name in imported if name == simple]
+    of_lombok = lambda owner: (owner + '.').startswith('lombok.')
+    wildcard = any(name == '*' and of_lombok(owner) for owner, name in imported)
+    return annotation.group(1).startswith('lombok.') or any(map(of_lombok, owners)) or (wildcard and not owners)
 
 for at, m in heads:
     if not m:
