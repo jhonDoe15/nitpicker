@@ -1,5 +1,158 @@
 [
  [
+  "app/src/ui/derived.tsx",
+  "nitpicker/react-no-unstable-memo-props",
+  16,
+  7,
+  "`Row` is wrapped in `memo`, but it is given a new value on every render for `tags` (array: move it to module level or build it with `useMemo`), `names` (array: move it to module level or build it with `useMemo`), so the comparison never succeeds and `memo` only adds cost. Pass values that stay the same between renders. When the component should render every time its parent does, remove `memo` from it.",
+  16,
+  63
+ ],
+ [
+  "app/src/ui/derived.tsx",
+  "nitpicker/react-no-unstable-memo-props",
+  17,
+  7,
+  "`Row` is wrapped in `memo`, but it is given a new value on every render for `tags` (array: move it to module level or build it with `useMemo`), `keys` (array: move it to module level or build it with `useMemo`), `map` (object: move it to module level or build it with `useMemo`), so the comparison never succeeds and `memo` only adds cost. Pass values that stay the same between renders. When the component should render every time its parent does, remove `memo` from it.",
+  17,
+  100
+ ],
+ [
+  "app/src/ui/derived.tsx",
+  "nitpicker/react-no-unstable-memo-props",
+  18,
+  7,
+  "`Row` is wrapped in `memo`, but it is given a new value on every render for `tags` (array: keep the empty one at module level), `other` (array: move it to module level or build it with `useMemo`), so the comparison never succeeds and `memo` only adds cost. Pass values that stay the same between renders. When the component should render every time its parent does, remove `memo` from it.",
+  18,
+  59
+ ],
+ [
+  "app/src/ui/derived.tsx",
+  "nitpicker/react-no-unstable-memo-props",
+  19,
+  7,
+  "`Row` is wrapped in `memo`, but it is given a new value on every render for `tags` (array: move it to module level or build it with `useMemo`), so the comparison never succeeds and `memo` only adds cost. Pass values that stay the same between renders. When the component should render every time its parent does, remove `memo` from it.",
+  19,
+  50
+ ],
+ [
+  "app/src/ui/derived.tsx",
+  "nitpicker/react-no-unstable-memo-props",
+  20,
+  7,
+  "`Row` is wrapped in `memo`, but it is given a new value on every render for `onPick` (function: wrap it in `useCallback`), `icon` (element: build it with `useMemo`), so the comparison never succeeds and `memo` only adds cost. Pass values that stay the same between renders. When the component should render every time its parent does, remove `memo` from it.",
+  20,
+  82
+ ],
+ [
+  "app/src/ui/derived.tsx",
+  "nitpicker/react-no-unstable-selector-result",
+  32,
+  15,
+  "This `useSelector` selector returns a new array on every call, so the component renders again after every dispatched action, whatever it changed. Select each stored value with its own `useSelector` call, move the work into a `createSelector` selector, or pass `shallowEqual` as the second argument. An exception fits only when the component must render on every action.",
+  32,
+  48
+ ],
+ [
+  "app/src/ui/derived.tsx",
+  "nitpicker/react-no-unstable-selector-result",
+  33,
+  15,
+  "This `useSelector` selector returns a new array on every call, so the component renders again after every dispatched action, whatever it changed. Select each stored value with its own `useSelector` call, move the work into a `createSelector` selector, or pass `shallowEqual` as the second argument. An exception fits only when the component must render on every action.",
+  33,
+  57
+ ],
+ [
+  "app/src/ui/derived.tsx",
+  "nitpicker/react-no-unstable-selector-result",
+  35,
+  15,
+  "This `useSelector` selector returns the new array from `.filter(...)` on every call, so the component renders again after every dispatched action, whatever it changed. Select each stored value with its own `useSelector` call, move the work into a `createSelector` selector, or pass `shallowEqual` as the second argument. An exception fits only when the component must render on every action.",
+  35,
+  25
+ ],
+ [
+  "app/src/ui/derived.tsx",
+  "nitpicker/react-no-unstable-selector-result",
+  36,
+  15,
+  "This `useSelector` selector returns the new array from `.map(...)` on every call, so the component renders again after every dispatched action, whatever it changed. Select each stored value with its own `useSelector` call, move the work into a `createSelector` selector, or pass `shallowEqual` as the second argument. An exception fits only when the component must render on every action.",
+  36,
+  26
+ ],
+ [
+  "app/src/ui/derived.tsx",
+  "nitpicker/react-no-unstable-selector-result",
+  39,
+  11,
+  "This store selector returns a new object on every call: Zustand 5 throws \"Maximum update depth exceeded\" and Zustand 4 renders the component on every store change. Select each stored value with its own call or wrap the selector in `useShallow(...)`. An exception fits only when the component must render on every store change.",
+  39,
+  41
+ ],
+ [
+  "app/src/ui/derived.tsx",
+  "nitpicker/react-no-unstable-selector-result",
+  40,
+  11,
+  "This store selector returns the new array from `.filter(...)` on every call: Zustand 5 throws \"Maximum update depth exceeded\" and Zustand 4 renders the component on every store change. Select each stored value with its own call or wrap the selector in `useShallow(...)`. An exception fits only when the component must render on every store change.",
+  40,
+  21
+ ],
+ [
+  "app/src/ui/derived.tsx",
+  "nitpicker/react-no-unstable-selector-result",
+  41,
+  15,
+  "This `useSelector` selector returns the new array from `.reverse(...)` on every call, so the component renders again after every dispatched action, whatever it changed. Select each stored value with its own `useSelector` call, move the work into a `createSelector` selector, or pass `shallowEqual` as the second argument. An exception fits only when the component must render on every action.",
+  41,
+  52
+ ],
+ [
+  "app/src/ui/derived.tsx",
+  "nitpicker/react-no-unstable-selector-result",
+  44,
+  44,
+  "`users` is the new array from `.filter(...)` on every call of this function for `connect`, so the component renders again after every dispatched action, whatever it changed. Pick the stored value and work the rest out in the component with `useMemo`, or move the work into a `createSelector` selector made once for each component.",
+  44,
+  70
+ ],
+ [
+  "app/src/ui/derived.tsx",
+  "nitpicker/react-no-unstable-selector-result",
+  44,
+  97,
+  "`all` is a new object on every call of this function for `connect`, so the component renders again after every dispatched action, whatever it changed. Pick the stored value and work the rest out in the component with `useMemo`, or move the work into a `createSelector` selector made once for each component.",
+  44,
+  110
+ ],
+ [
+  "app/src/ui/derived.tsx",
+  "nitpicker/react-no-unstable-selector-result",
+  46,
+  17,
+  "`names` is a new array on every call of this function for `connect`, so the component renders again after every dispatched action, whatever it changed. Pick the stored value and work the rest out in the component with `useMemo`, or move the work into a `createSelector` selector made once for each component.",
+  46,
+  62
+ ],
+ [
+  "app/src/ui/derived.tsx",
+  "nitpicker/react-no-unstable-selector-result",
+  52,
+  36,
+  "`names` is the new array from `.map(...)` on every call of this function for `connect`, so the component renders again after every dispatched action, whatever it changed. Pick the stored value and work the rest out in the component with `useMemo`, or move the work into a `createSelector` selector made once for each component.",
+  52,
+  96
+ ],
+ [
+  "app/src/ui/derived.tsx",
+  "nitpicker/react-no-unstable-selector-result",
+  58,
+  52,
+  "`list` is the new array from `.map(...)` on every call of this function for `connect`, so the component renders again after every dispatched action, whatever it changed. Pick the stored value and work the rest out in the component with `useMemo`, or move the work into a `createSelector` selector made once for each component.",
+  58,
+  71
+ ],
+ [
   "app/src/ui/list.tsx",
   "nitpicker/react-no-unstable-memo-props",
   18,

@@ -22,6 +22,7 @@ fn stable_form(kind: UnstableKind) -> &'static str {
     match kind {
         UnstableKind::Object => "object: move it to module level or build it with `useMemo`",
         UnstableKind::Array => "array: move it to module level or build it with `useMemo`",
+        UnstableKind::EmptyArray => "array: keep the empty one at module level",
         UnstableKind::Function => "function: wrap it in `useCallback`",
         UnstableKind::Element => "element: build it with `useMemo`",
     }

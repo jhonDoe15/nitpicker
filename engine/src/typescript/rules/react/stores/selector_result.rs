@@ -1,5 +1,6 @@
 //! `react-no-unstable-selector-result`: a store selector that returns a new object or array on every call.
-use super::fresh_values::{fresh_return, fresh_value};
+use super::connect_props::connected_props;
+use super::fresh_values::{fresh_branch, fresh_return, function_of};
 use super::hooks::{StoreHook, store_hook_of};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::react::module_values::facts_of;
@@ -23,6 +24,14 @@ fn message(hook: StoreHook, what: &str) -> String {
     }
 }
 
+fn connect_message(prop: &str, what: &str) -> String {
+    format!(
+        "`{prop}` is {what} on every call of this function for `connect`, so the component renders again after every \
+         dispatched action, whatever it changed. Pick the stored value and work the rest out in the component with \
+         `useMemo`, or move the work into a `createSelector` selector made once for each component."
+    )
+}
+
 fn selector_position(hook: StoreHook) -> usize {
     if hook == StoreHook::ZustandStore { 1 } else { 0 }
 }
@@ -32,14 +41,18 @@ pub fn check(context: &mut Context) {
     let (path, program) = (context.file.path, context.file.program);
     let facts = std::cell::OnceCell::new();
     let mut found = Vec::new();
+    let mut reported = Vec::new();
     for call in view.nodes().filter(|node| node.is("CallExpression")) {
+        for connected in connected_props(scopes, call) {
+            if !reported.contains(&connected.value) {
+                reported.push(connected.value);
+                found.push((connected.value.start(), connected.value.end(), connect_message(&connected.prop, &connected.what)));
+            }
+        }
         let arguments = call.list("arguments");
         let Some(selector) = arguments.last().copied().flatten() else { continue };
         let Some(callee) = call.node("callee").filter(|callee| callee.is("Identifier")) else { continue };
-        if !(selector.is("ArrowFunctionExpression") || selector.is("FunctionExpression")) {
-            continue;
-        }
-        let Some(what) = fresh_return(selector, fresh_value) else { continue };
+        let Some(what) = function_of(scopes, selector).and_then(|written| fresh_return(written, fresh_branch)) else { continue };
         let own = || facts.get_or_init(|| std::sync::Arc::new(facts_of(path, program))).clone();
         let Some(hook) = store_hook_of(scopes, own, callee) else { continue };
         if arguments.len() == selector_position(hook) + 1 {

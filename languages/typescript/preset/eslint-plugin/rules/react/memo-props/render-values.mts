@@ -7,9 +7,10 @@ import {
   unwrapOf,
   type FunctionNode,
 } from '../../typed/syntax-views.mts';
+import { branchesOf, freshValue } from '../stores/fresh-values.mts';
 import { functionLabel } from '../support/component-names.mts';
 
-export type UnstableKind = 'object' | 'array' | 'function' | 'element';
+export type UnstableKind = 'object' | 'array' | 'emptyArray' | 'function' | 'element';
 
 const { DefinitionType } = TSESLint.Scope;
 const FUNCTION = 'function';
@@ -77,34 +78,80 @@ function isBindCall(node: TSESTree.Node): boolean {
   );
 }
 
-function writtenKind(node: TSESTree.Node): UnstableKind | undefined {
-  const plain = unwrapOf(node, TYPE_WRAPPERS);
-  return isBindCall(plain) ? FUNCTION : kindsByType[plain.type];
+function writtenKind(plain: TSESTree.Node): UnstableKind | undefined {
+  if (isBindCall(plain)) {
+    return FUNCTION;
+  }
+  if (plain.type === AST_NODE_TYPES.CallExpression) {
+    return callKind(plain);
+  }
+  return kindsByType[plain.type];
 }
 
-function definedKind(
-  variable: TSESLint.Scope.Variable,
-  renderFunctions: readonly FunctionNode[],
-): UnstableKind | undefined {
+function callKind(call: TSESTree.CallExpression): UnstableKind | undefined {
+  const what = freshValue(call);
+  if (what === undefined) {
+    return undefined;
+  }
+  return what.startsWith('the new object') ? 'object' : 'array';
+}
+
+function isEmptyList(node: TSESTree.Node): boolean {
+  return node.type === AST_NODE_TYPES.ArrayExpression && node.elements.length === 0;
+}
+
+type Search = {
+  readonly sourceCode: SourceCode;
+  readonly renderFunctions: readonly FunctionNode[];
+  readonly seen: Set<TSESLint.Scope.Variable>;
+};
+
+function branchKind(search: Search, branch: TSESTree.Node): UnstableKind | undefined {
+  return branch.type === AST_NODE_TYPES.Identifier
+    ? definedKind(search, branch)
+    : writtenKind(branch);
+}
+
+function valueKind(search: Search, value: TSESTree.Node): UnstableKind | undefined {
+  const branches = branchesOf(value);
+  const kinds = branches.flatMap((branch) => {
+    const kind = branchKind(search, branch);
+    if (kind === undefined) {
+      return [];
+    }
+    return [branches.length > 1 && isEmptyList(branch) ? 'emptyArray' : kind];
+  });
+  return kinds.find((kind) => kind !== 'emptyArray') ?? kinds.at(0);
+}
+
+function definedKind(search: Search, name: TSESTree.Identifier): UnstableKind | undefined {
+  const variable = variableNamed(search.sourceCode, name);
+  if (variable === undefined || search.seen.has(variable)) {
+    return undefined;
+  }
+  search.seen.add(variable);
   const [definition, ...others] = variable.defs;
   const owner = variable.scope.variableScope.block;
   if (
     definition === undefined ||
     others.length > 0 ||
-    !renderFunctions.some((fn) => fn === owner)
+    !search.renderFunctions.some((fn) => fn === owner)
   ) {
     return undefined;
   }
-  return definition.type === DefinitionType.FunctionName ? FUNCTION : constKind(definition);
+  return definition.type === DefinitionType.FunctionName ? FUNCTION : constKind(search, definition);
 }
 
-function constKind(definition: TSESLint.Scope.Definition): UnstableKind | undefined {
+function constKind(
+  search: Search,
+  definition: TSESLint.Scope.Definition,
+): UnstableKind | undefined {
   const isPlainConst =
     definition.type === DefinitionType.Variable &&
     definition.parent.kind === 'const' &&
     definition.node.id.type === AST_NODE_TYPES.Identifier;
   const init = isPlainConst ? definition.node.init : undefined;
-  return init === undefined || init === null ? undefined : writtenKind(init);
+  return init === undefined || init === null ? undefined : valueKind(search, init);
 }
 
 export function unstableKindOf(
@@ -112,10 +159,5 @@ export function unstableKindOf(
   value: TSESTree.Node,
   renderFunctions: readonly FunctionNode[],
 ): UnstableKind | undefined {
-  const plain = unwrapOf(value, TYPE_WRAPPERS);
-  if (plain.type !== AST_NODE_TYPES.Identifier) {
-    return writtenKind(plain);
-  }
-  const variable = variableNamed(sourceCode, plain);
-  return variable === undefined ? undefined : definedKind(variable, renderFunctions);
+  return valueKind({ sourceCode, renderFunctions, seen: new Set() }, value);
 }

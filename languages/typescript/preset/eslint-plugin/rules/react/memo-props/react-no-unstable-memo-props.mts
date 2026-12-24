@@ -16,6 +16,7 @@ const LIST_ADVICE =
 const stableForms: Readonly<Record<UnstableKind, string>> = {
   object: 'object: move it to module level or build it with `useMemo`',
   array: 'array: move it to module level or build it with `useMemo`',
+  emptyArray: 'array: keep the empty one at module level',
   function: 'function: wrap it in `useCallback`',
   element: 'element: build it with `useMemo`',
 };

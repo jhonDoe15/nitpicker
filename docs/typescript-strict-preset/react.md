@@ -226,9 +226,13 @@ getSnapshot, () => serverValue)` or state set in an effect. Not reported: a bran
   `React.memo(...)` and no comparison function (declared in the same file, or exported by a project
   file the file imports, also through `export { Row } from './row'`) that is rendered, in a
   component body or in a `.map`, `.flatMap` or `Array.from` callback there, with a prop written as
-  an object or array literal, a function, a `.bind(...)` call or a JSX element, or with a `const`
-  or function declared in that body to one of those, never skips. One finding per element names
-  each such prop and its stable form: a constant at module level or `useMemo` for objects, arrays
+  an object or array literal, a function, a `.bind(...)` call, a JSX element, a list worked out
+  there (`Object.keys`/`values`/`entries`/`fromEntries(...)`, `.filter`, `.map`, `.flatMap`,
+  `.toSorted`, `.toReversed`, `[...list].sort()` or `.reverse()`) or a branch of `??`, `||` or
+  `? :` that is one of those, or with a `const` or function declared in that body to one of them,
+  never skips. `slice` and `concat` are not read, because text has them too. For an empty list in a
+  branch, such as `tags ?? []`, the advice is to keep the empty one at module level. One finding
+  per element names each such prop and its stable form: a constant at module level or `useMemo` for objects, arrays
   and elements, `useCallback` for functions. Inside a list callback, where hooks cannot be called,
   the message says to pass the item and a stable handler or to move the row into its own
   component. `key`, `ref` and `children`, an element with JSX or `{expression}` children, a prop
@@ -249,9 +253,11 @@ getSnapshot, () => serverValue)` or state set in an effect. Not reported: a bran
   the effect writes itself, hooks from packages, `async` hooks, values the hook memoizes and projects with the React
   Compiler are not reported.
 - **No store selector that returns a new value** (`nitpicker/react-no-unstable-selector-result`).
-  An inline selector whose returned expression is an object or array literal,
-  `Object.keys`/`values`/`entries`/`fromEntries(...)`, or ends in `.filter`, `.map`, `.flatMap`,
-  `.toSorted` or `.toReversed`, passed alone to react-redux `useSelector` (also a typed hook made
+  A selector written inline, or declared in the same file as a `const` or function, that returns an
+  object or array literal, `Object.keys`/`values`/`entries`/`fromEntries(...)`, the result of
+  `.filter`, `.map`, `.flatMap`, `.toSorted`, `.toReversed`, `[...list].sort()` or `.reverse()`, or
+  a branch of `??`, `||` or `? :` that is one of those (`state.items ?? []` is new on every call
+  while the value is missing), passed alone to react-redux `useSelector` (also a typed hook made
   with `useSelector.withTypes()` or `TypedUseSelectorHook`), to a hook made with Zustand `create`,
   or as the second argument of Zustand `useStore(store, selector)`. With react-redux the component
   renders again after every dispatched action; Zustand 5 throws "Maximum update depth exceeded" and
@@ -259,10 +265,14 @@ getSnapshot, () => serverValue)` or state set in an effect. Not reported: a bran
   use `createSelector` or pass `shallowEqual`, with Zustand wrap the selector in `useShallow(...)`.
   The hook must be named `use*` and is resolved through its import to the project file that
   creates it (re-exports are followed), so a `createWithEqualityFn` store, a hook wrapped by a
-  helper, a hook from a package, a call with an equality argument, a selector defined elsewhere
+  helper, a hook from a package, a call with an equality argument, a selector from another file
   and one that returns a stored value or a primitive (`find`, `length`) are not reported. `slice`
-  and `concat` (a string result is a primitive), `sort` (the same array) and a fallback such as
-  `state.items ?? []` (new only while the value is missing) are not treated as new values.
+  and `concat` (a string result is a primitive) and `sort` on the stored list (the same array) are
+  not treated as new values.
+  The rule also reads the function given to react-redux `connect` as `mapStateToProps`, also
+  through a factory: a property of the returned object that is new on every call is reported,
+  because `connect` compares the properties one by one. A `connect` with a `mergeProps` argument
+  or its own `areStatePropsEqual` is not reported.
 - **A stable `subscribe` and a cached snapshot for `useSyncExternalStore`**
   (`nitpicker/react-no-unstable-store-subscribe`). A `subscribe` argument written inline, or bound
   to a function declared in the same component or hook body outside `useCallback`, is a new

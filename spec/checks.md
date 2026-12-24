@@ -201,8 +201,10 @@ the result. A `mutateAsync` call with `try`/`catch` or `.catch`, and a project w
 React memo props: `nitpicker/react-no-unstable-memo-props` (production source in a React project, in `eslint-lint`)
 reports a JSX element of a component made with `memo(...)` and no comparison function (same file, or a project file it
 is imported from) that is rendered in a component body with a prop that is new on every render: an object or array
-literal, a function, a `.bind(...)` call, a JSX element, or a `const` or function declared in that body to one of
-those. `key`, `ref`, `children`, elements with JSX or expression children, elements built outside render, `async`
+literal, a function, a `.bind(...)` call, a JSX element, a list worked out there (`filter`, `map`, `flatMap`,
+`toSorted`, `toReversed`, a sorted or reversed spread copy, `Object.keys`, `values`, `entries`, `fromEntries`), a
+branch of `??`, `||` or `? :` that is one of those, or a `const` or function declared in that body to one of them.
+`key`, `ref`, `children`, elements with JSX or expression children, elements built outside render, `async`
 components, components with no parameters and no hook call, components from packages and projects with the React
 Compiler are left alone.
 
@@ -213,11 +215,14 @@ has no condition that reads a value it writes. Package hooks, memoized values an
 left alone.
 
 React store selectors: `nitpicker/react-no-unstable-selector-result` (production source in a React project, in
-`eslint-lint`) reports an inline selector that returns an object or array literal, `Object.keys`, `values`, `entries`
-or `fromEntries`, or the result of `filter`, `map`, `flatMap`, `toSorted` or `toReversed`, passed without an equality
-argument to react-redux `useSelector` (also typed hooks made from it), to a hook made with Zustand `create`, or to
-Zustand `useStore(store, selector)`. Hooks are resolved to the project file that creates them; `createWithEqualityFn`
-stores, wrapped hooks and hooks from packages are left alone.
+`eslint-lint`) reports a selector, inline or declared in the same file, that returns an object or array literal,
+`Object.keys`, `values`, `entries` or `fromEntries`, the result of `filter`, `map`, `flatMap`, `toSorted` or
+`toReversed`, a sorted or reversed spread copy, or a branch of `??`, `||` or `? :` that is one of those, passed
+without an equality argument to react-redux `useSelector` (also typed hooks made from it), to a hook made with Zustand
+`create`, or to Zustand `useStore(store, selector)`. It also reports such a property of the object returned by the
+`mapStateToProps` of react-redux `connect` without `mergeProps` or `areStatePropsEqual`. Hooks are resolved to the
+project file that creates them; `createWithEqualityFn` stores, wrapped hooks, hooks from packages and selectors from
+other files are left alone.
 
 React external stores: `nitpicker/react-no-unstable-store-subscribe` (production source in a React project, in
 `eslint-lint`) reports a `useSyncExternalStore` call whose `subscribe` argument is written inline or declared in the
