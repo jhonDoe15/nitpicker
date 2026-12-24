@@ -153,3 +153,24 @@ fn many_choices_in_one_comparison_are_named_instead_of_read_every_way() {
     assert_eq!(asked(&all_below, &binary("===", compared.clone(), number("10"))), Verdict::True);
     assert_eq!(asked(&[], &binary("<=", compared, number("10"))), Verdict::True);
 }
+
+#[test]
+fn arithmetic_on_literals_is_the_number_it_makes() {
+    let sum = |left: &str, right: &str| binary("+", number(left), number(right));
+    let above = [binary(">", name("a"), sum("1.5", "2"))];
+    assert_eq!(asked(&above, &binary(">", name("a"), number("3.5"))), Verdict::True);
+    let not_above = [not(binary(">", name("a"), sum("0.1", "0.2"))), binary("===", name("a"), name("a"))];
+    assert_eq!(asked(&not_above, &binary("<=", name("a"), sum("0.1", "0.2"))), Verdict::True);
+    let rounded = [binary("===", name("a"), sum("0.1", "0.2"))];
+    assert_eq!(asked(&rounded, &binary("===", name("a"), number("0.3"))), Verdict::Open);
+    let negative = [binary("<", name("a"), Term::new("unary", Some("-"), vec![number("1.5")]))];
+    assert_eq!(asked(&negative, &binary("<", name("a"), number("0"))), Verdict::True);
+    let nothing = [not(binary(">", name("a"), binary("/", number("0"), number("0")))), binary("===", name("a"), name("a"))];
+    assert_eq!(asked(&nothing, &binary("<=", name("a"), binary("/", number("0"), number("0")))), Verdict::Open);
+}
+
+#[test]
+fn two_spellings_of_one_number_are_the_same_value() {
+    let known = [binary("===", name("a"), number("1.5"))];
+    assert_eq!(asked(&known, &binary("===", name("a"), number("1.50"))), Verdict::True);
+}

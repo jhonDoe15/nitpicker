@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { javascriptUnits } from '../test-support/javascript.mts';
 import { make, present } from '../tree/nodes.mts';
 import type { TreeNode } from '../tree/tree-types.mts';
-import { proveSameLogic, proveSameLogicWith } from './prove.mts';
+import { proveSameLogic, proveSameLogicWith, readable } from './prove.mts';
 import type { Proof, ProofSide } from './prove.mts';
 
 function sidesOf(source: string): [ProofSide, ProofSide] {
@@ -156,8 +156,27 @@ describe('the arithmetic and the counterexamples of a proof', () => {
     });
   });
 
-  it('does not read arithmetic on a fraction as whole numbers', () => {
-    expect(proofOf(guarded('a > 1.5 + 2'), guarded('!(a <= 1.5 + 2)'))?.proved).toBe(false);
+  it.each(['1.5 + 2', '-1.5', '0.1 + 0.2'])('shows NaN beside the constant %s', (constant) => {
+    const right = guarded(`!(a <= ${constant})`);
+
+    expect(proofOf(guarded(`a > ${constant}`), right)).toEqual({
+      proved: false,
+      subject: 'outcome 1',
+      counterexample: 'a = NaN',
+    });
+  });
+
+  it('reads arithmetic on literals as the number it makes', () => {
+    expect(proofOf(guarded('a > 1.5 + 2'), guarded('a > 3.5'))).toEqual(PROVED);
+  });
+
+  it.each([
+    ['"s"', '(a + "s") = 2.0, b = 2.0'],
+    [String.raw`'s"\\'`, String.raw`(a + 's"\\') = 2.0, b = 2.0`],
+  ])('shows the text %s as it is written', (text, counterexample) => {
+    const [left, right] = [guarded(`a + ${text} === b`), guarded(`a + ${text} !== b`)];
+
+    expect(proofOf(left, right)).toEqual({ proved: false, subject: 'outcome 1', counterexample });
   });
 
   it('gives no counterexample when the solver has none for a failed check', () => {
@@ -192,4 +211,18 @@ describe('a local that a condition may change', () => {
 
     expect(proofOf(body('a > 1'), body('1 < a'))).toEqual(PROVED);
   });
+});
+
+describe('the text of a counterexample', () => {
+  it.each([String.raw`"it\'s"`, String.raw`"it: \'s"`, String.raw`"\x41"`])(
+    'keeps the literal %s of an identity test as it is written',
+    (written) => {
+      const [side] = sidesOf('function f(a, b) { return a; }\nfunction g(a, b) { return a; }');
+      const atom = JSON.stringify(`#value #opaque is $p0 string:${written} + $p1`);
+
+      expect(readable(`name:${atom} = NaN`, side)).toBe(
+        `(#opaque is a string:${written} + b) = NaN`,
+      );
+    },
+  );
 });

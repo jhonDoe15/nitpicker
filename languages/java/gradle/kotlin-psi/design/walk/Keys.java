@@ -6,11 +6,11 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import nitpicker.kotlinpsi.design.Ctx;
+import nitpicker.kotlinpsi.design.lookup.Binding;
 import nitpicker.kotlinpsi.design.model.Fun;
 import nitpicker.kotlinpsi.design.model.Owner;
 import nitpicker.kotlinpsi.design.model.Ty;
-import nitpicker.kotlinpsi.design.resolve.Binding;
+import nitpicker.kotlinpsi.design.resolve.Ctx;
 import nitpicker.kotlinpsi.design.syntax.Ps;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
 import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil;
@@ -83,13 +83,10 @@ public final class Keys {
 
   private String nameKey(KtNameReferenceExpression ref, int depth) {
     Binding binding = ctx.bindings.bind(ref);
-    if (binding.kind == Binding.Kind.FIELD) {
+    PsiElement declaration = binding.local();
+    if (declaration == null) {
       return fieldKey(binding);
     }
-    if (binding.kind != Binding.Kind.LOCAL) {
-      return null;
-    }
-    PsiElement declaration = binding.declaration;
     KtExpression receiver = valueLambdaReceiver(declaration);
     if (receiver != null) {
       return of(receiver, depth + 1);
@@ -113,11 +110,11 @@ public final class Keys {
 
   private KtExpression valueLambdaReceiver(PsiElement declaration) {
     if (declaration instanceof KtFunctionLiteral) {
-      return ctx.lambdas.valueReceiver(declaration, null);
+      return ctx.lambdas.valueReceiver(declaration);
     }
     PsiElement list = declaration instanceof KtParameter ? declaration.getParent() : null;
     PsiElement literal = list == null ? null : list.getParent();
-    return literal == null ? null : ctx.lambdas.valueReceiver(literal, (KtParameter) declaration);
+    return literal == null ? null : ctx.lambdas.valueReceiver(literal);
   }
 
   private String aliasKey(KtExpression initializer, int depth) {
@@ -127,14 +124,14 @@ public final class Keys {
   }
 
   private String fieldKey(Binding binding) {
-    if (binding.kind != Binding.Kind.FIELD || binding.receiver) {
+    if (!(binding instanceof Binding.Field field) || field.ofReceiver()) {
       return null;
     }
-    Owner owner = binding.prop.owner;
+    Owner owner = field.prop().owner;
     if (owner.module()) {
-      return binding.prop.name;
+      return field.prop().name;
     }
-    return owner == function.owner && binding.thisField ? "this." + binding.prop.name : null;
+    return owner == function.owner ? "this." + field.prop().name : null;
   }
 
   private String unique(String name, PsiElement declaration) {

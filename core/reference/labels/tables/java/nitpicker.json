@@ -21,6 +21,7 @@
   "dependencies/unused-declared-dependency": ["simplification"],
   "effects/AccumulatorCopyInLoop": ["performance"],
   "effects/AsyncMethodDoesBlockingWork": ["performance", "async"],
+  "effects/AsyncReadBeforeCommit": ["bug", "persistence", "spring"],
   "effects/CheckThenWriteWithoutLock": ["bug", "persistence"],
   "effects/DeletedItemInMemory": ["bug"],
   "effects/DualWriteWithoutOutbox": ["reliability", "persistence"],

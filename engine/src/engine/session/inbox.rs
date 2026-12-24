@@ -4,11 +4,14 @@
 //! renaming it to `<id>.<suffix>.taken` and answers with `<id>.answer.json` (renamed from `.part` once whole). A file
 //! named `finish` ends the session once every request is answered. `engine/README.md` describes the files.
 use crate::engine::stop::Stop;
+use callers::Caller;
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+pub mod callers;
 
 const SESSION: &str = "session.json";
 const ALIVE: &str = "alive";
@@ -139,12 +142,14 @@ pub fn submit(folder: &Path, suffix: &str, request: &str) -> Result<(), String> 
     let session = std::fs::read_to_string(folder.join(SESSION)).ok().and_then(|text| serde_json::from_str::<Value>(&text).ok());
     let pid = session.and_then(|session| session["pid"].as_u64());
     let id = format!("{}-{}", std::process::id(), SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_nanos()));
+    let caller = Caller::announce(folder, &id);
     let path = folder.join(format!("{id}.{suffix}"));
     write_whole(&path, request).map_err(|problem| format!("cannot write in {}: {problem}", folder.display()))?;
     let answer = folder.join(format!("{id}{ANSWER}"));
     let mut pause = Duration::from_millis(2);
     loop {
         if let Some(found) = read_answer(&answer) {
+            caller.served();
             return found;
         }
         if let Err(problem) = alive(folder, pid) {

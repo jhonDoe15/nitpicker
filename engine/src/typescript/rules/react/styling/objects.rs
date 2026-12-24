@@ -7,6 +7,9 @@ use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::writes::syntax::js_number;
 use std::collections::HashSet;
 
+/// How many lookups one `style` value gets, so that an initializer that reads itself ends (`const w = { a: w.a.a }`).
+const MAX_LOOKUPS: usize = 1000;
+
 struct Lookup<'v> {
     expression: Node<'v>,
     keys: Vec<String>,
@@ -107,7 +110,7 @@ fn object_literals_in<'s>(scopes: &Scopes<'_, 's>, start: Node<'s>) -> Vec<Node<
     let mut seen: HashSet<(u32, String)> = HashSet::new();
     let mut objects = Vec::new();
     let mut at = 0;
-    while at < pending.len() {
+    while at < pending.len().min(MAX_LOOKUPS) {
         let lookup = std::mem::replace(&mut pending[at], Lookup { expression: start, keys: Vec::new() });
         at += 1;
         if !seen.insert((lookup.expression.index, lookup.keys.join("."))) {

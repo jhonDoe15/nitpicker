@@ -5,17 +5,17 @@ import static nitpicker.kotlinpsi.syntax.Psi.m;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import nitpicker.kotlinpsi.design.Ctx;
 import nitpicker.kotlinpsi.design.model.Fun;
-import nitpicker.kotlinpsi.design.resolve.Binding;
+import nitpicker.kotlinpsi.design.resolve.Ctx;
 import nitpicker.kotlinpsi.design.syntax.Ps;
+import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
 import org.jetbrains.kotlin.psi.*;
 
 public final class Forwarding {
   private Forwarding() {}
 
   public static Map<String, Object> of(Ctx ctx, Fun function) {
-    if (!(function.psi instanceof KtNamedFunction) || function.property != null) {
+    if (!(function.psi instanceof KtNamedFunction)) {
       return null;
     }
     KtNamedFunction declaration = (KtNamedFunction) function.psi;
@@ -42,8 +42,7 @@ public final class Forwarding {
   }
 
   private static boolean returnsUnit(KtNamedFunction declaration) {
-    String declared = Ps.typeText(declaration.getTypeReference());
-    return declared == null || declared.equals("Unit");
+    return "Unit".equals(Ps.typeText(declaration.getTypeReference(), "Unit"));
   }
 
   private record Body(KtExpression expression, boolean returned) {}
@@ -55,7 +54,7 @@ public final class Forwarding {
       return null;
     }
     List<Object> arguments = arguments(ctx, function, call);
-    return arguments == null ? null : m("target", target.id, "arguments", arguments, "returned", body.returned());
+    return arguments == null ? null : m("target", target.id(), "arguments", arguments, "returned", body.returned());
   }
 
   private static KtCallExpression callOf(KtExpression expression) {
@@ -90,12 +89,9 @@ public final class Forwarding {
     if (!(e instanceof KtNameReferenceExpression)) {
       return -1;
     }
-    Binding binding = ctx.bindings.bind((KtNameReferenceExpression) e);
-    if (binding.kind != Binding.Kind.LOCAL) {
-      return -1;
-    }
+    PsiElement declaration = ctx.bindings.bind((KtNameReferenceExpression) e).local();
     for (int i = 0; i < function.params.size(); i++) {
-      if (function.params.get(i) == binding.declaration) {
+      if (function.params.get(i) == declaration) {
         return i;
       }
     }

@@ -184,7 +184,7 @@ function preparedFor(
   const reason =
     plan.sources.length === 0 ? 'the module has no Java source' : spotbugsWholeReason(plan);
   if (reason !== undefined) {
-    leftToSpotbugs(plan.reportDir, reason, log);
+    leftToSpotbugs(plan.reportDir, reason, { log });
   }
   if (reason !== undefined || reportedSources(plan).length === 0) {
     return undefined;

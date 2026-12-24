@@ -33,21 +33,22 @@ const HANDED_BACK: &[(&str, &str)] = &[
     ("members/m/Patterns.java", "deprecation"),
     ("members/m/Patterns.java", "removal"),
     ("members/m/Patterns.java", "unchecked"),
-    ("members/m/Use.java", "unchecked"),
-    ("members/m/WhenGuards.java", "deprecation"),
-    ("members/m/WhenGuards.java", "removal"),
-    ("members/m/WhenGuards.java", "unchecked"),
     ("names/n/Branches.java", "cast"),
     ("names/n/Branches.java", "unchecked"),
+    ("names/n/InferredCasts.java", "cast"),
+    ("names/n/InferredCasts.java", "unchecked"),
+    ("names/n/InferredLoops.java", "unchecked"),
     ("names/n/InferredVars.java", "unchecked"),
     ("names/n/KeptBranches.java", "cast"),
     ("names/n/KeptBranches.java", "unchecked"),
     ("names/n/KeptCasts.java", "unchecked"),
+    ("names/n/LoopVars.java", "unchecked"),
     ("names/n/NeededCasts.java", "cast"),
     ("names/n/NeededCasts.java", "unchecked"),
     ("names/n/Permits.java", "unchecked"),
     ("names/n/SilentCasts.java", "cast"),
     ("names/n/WildVars.java", "unchecked"),
+    ("names/n/WrittenCasts.java", "unchecked"),
     ("raw/p/Basics.java", "unchecked"),
     ("raw/p/ClassArguments.java", "unchecked"),
     ("raw/p/Inner.java", "unchecked"),
@@ -76,6 +77,10 @@ const NEEDED_CASTS: &[(&str, u64, &str)] = &[
 /// What a javac before 21 adds to `HANDED_BACK`: casts to arrays of `? extends Object` types, whose verdict depends on
 /// the operand's array type.
 const HANDED_BACK_BEFORE_21: &[(&str, &str)] = &[("unchecked/r/ObjectBoundArrays.java", "unchecked")];
+
+/// What a javac from 25 adds to `HANDED_BACK`: it checks the type of the `var` of a `for` over elements for raw types,
+/// which the engine cannot answer where javac infers what the loop goes over.
+const HANDED_BACK_FROM_25: &[(&str, &str)] = &[("names/n/InferredLoops.java", "rawtypes")];
 
 /// The javac majors the engine matches, with the file of the rows that javac gives.
 const MAJORS: &[(u32, &str)] = &[(17, "javac-lint-17.json"), (21, "javac-lint.json"), (25, "javac-lint-25.json")];
@@ -193,10 +198,14 @@ fn compared(jdk: &Path, major: u32, expected: &str) {
         names.insert(name);
     }
     let folder = |file: &str| file.split('/').next().unwrap_or_default().to_string();
-    let before_21 = if major < 21 { HANDED_BACK_BEFORE_21 } else { &[] };
+    let of_major = match major {
+        ..21 => HANDED_BACK_BEFORE_21,
+        25.. => HANDED_BACK_FROM_25,
+        _ => &[],
+    };
     let listed: BTreeSet<(String, String)> = HANDED_BACK
         .iter()
-        .chain(before_21)
+        .chain(of_major)
         .filter(|(file, _)| names.contains(&folder(file)))
         .map(|(file, rule)| (file.to_string(), rule.to_string()))
         .collect();

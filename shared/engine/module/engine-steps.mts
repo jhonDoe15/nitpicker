@@ -9,6 +9,7 @@ import {
   type EngineStart,
 } from '../engine-run.mts';
 import { buildCallLaunch } from './module-launch.mts';
+import { hasSessions } from './session/session-launch.mts';
 import { drawnItems } from '../../traversal.mts';
 
 export type EngineStep = {
@@ -31,8 +32,12 @@ export type StepsOutcome =
   { readonly ok: true; readonly value: unknown } | { readonly ok: false; readonly error: unknown };
 
 function blocking(argumentList: readonly string[], options: Parameters<EngineStart>[1]): EngineRun {
-  return options.timeoutMs === undefined
-    ? buildCallLaunch(engineLaunch({}, 'blocking'))(argumentList, options)()
+  const { timeoutMs } = options;
+  if (timeoutMs === undefined) {
+    return buildCallLaunch(engineLaunch({}, 'blocking'))(argumentList, options)();
+  }
+  return hasSessions()
+    ? startAlone({ argumentList, ...options, timeoutMs })()
     : runEngineSync(argumentList, options);
 }
 
@@ -74,8 +79,9 @@ export type TogetherOptions = {
   readonly start?: ((step: TimedStep) => EngineHandle) | undefined;
 };
 
-function startAlone({ argumentList, ...options }: TimedStep): EngineHandle {
-  return startEngine(argumentList, options);
+function startAlone({ argumentList, timeoutMs, ...options }: TimedStep): EngineHandle {
+  const launch = buildCallLaunch((args, how) => startEngine(args, { ...how, timeoutMs }));
+  return launch(argumentList, options);
 }
 
 /**

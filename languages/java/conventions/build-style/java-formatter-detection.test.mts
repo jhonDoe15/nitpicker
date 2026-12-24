@@ -179,6 +179,12 @@ describe('declaredJavaFormatter', () => {
     expect(declared({ 'pom.xml': pom })).toEqual({ formatter: 'google', aosp: false });
   });
 
+  it('keeps the rest of a line after a slashy string that holds //', () => {
+    const script = String.raw`def url = /https:\/\//; spotless { java { googleJavaFormat() } }`;
+
+    expect(declared({ 'build.gradle': script })).toEqual({ formatter: 'google', aosp: false });
+  });
+
   it('keeps comment markers inside strings and strips real comments after them', () => {
     const text =
       "def a = '/* not a comment'\n// palantirJavaFormat()\nspotless { java { googleJavaFormat() } }\ndef b = '*/'";

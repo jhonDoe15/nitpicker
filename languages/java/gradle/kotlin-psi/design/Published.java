@@ -2,12 +2,13 @@ package nitpicker.kotlinpsi.design;
 
 import nitpicker.kotlinpsi.design.model.Fun;
 import nitpicker.kotlinpsi.design.model.Owner;
+import nitpicker.kotlinpsi.design.index.Index;
 
 public final class Published {
   private Published() {}
 
-  public static boolean library(Ctx ctx) {
-    for (Owner owner : ctx.index.owners) {
+  public static boolean library(Index index) {
+    for (Owner owner : index.owners) {
       if (hasMain(owner)) {
         return false;
       }

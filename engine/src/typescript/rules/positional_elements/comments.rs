@@ -25,9 +25,8 @@ impl<'a> Comments<'a> {
     pub fn of(file: &ParsedFile<'a>) -> Comments<'a> {
         let text = file.text;
         let mut spans = Vec::new();
-        if text.starts_with("#!") {
-            let end = text.find(['\n', '\r', '\u{2028}', '\u{2029}']).unwrap_or(text.len());
-            spans.push((0, end as u32, &text[2..end]));
+        if let Some(line) = crate::typescript::hashbang(text) {
+            spans.push((line.start as u32, line.end as u32, &text[line.start + 2..line.end]));
         }
         for comment in file.program.comments.iter() {
             let value = comment.content_span();

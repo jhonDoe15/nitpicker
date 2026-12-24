@@ -1,6 +1,6 @@
 import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { runTemporaryFolder } from '../../../../shared/processes/run-folder/run-folder.mts';
 import { readInside } from '../../../../shared/conventions/read-inside.mts';
 import { projectFilePaths as projectFilePathsUntyped } from '../../../../shared/project-files/project-files.mts';
 import { messageOf, optionalText } from '../../../../shared/values/readers.mts';
@@ -81,7 +81,7 @@ function effectivePomOf(
   projectRoot: string,
   { maven, spawn }: HeadHost,
 ): { text?: string; failure?: string } {
-  const work = mkdtempSync(path.join(tmpdir(), 'nitpicker-head-pom-'));
+  const work = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-head-pom-'));
   try {
     return { text: readEffectivePom({ projectRoot, maven, work, spawn, timeoutMs: undefined }) };
   } catch (error) {

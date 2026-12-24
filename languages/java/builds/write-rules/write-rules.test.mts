@@ -31,11 +31,14 @@ import {
 } from '../spotbugs/detectors/spotbugs-detectors.mts';
 import { STRUCTURE_ENGINE_LOG } from '../structure/structure-engine.mts';
 import { PMD_RULESETS_LIST, PMD_RUN_RULESETS_LIST } from '../rulesets/pmd-guards.mts';
+import { SPOTBUGS_NOTICE } from '../test-support/engine-writing.mts';
+import { parseJson } from '../../../../shared/values/readers.mts';
 import { main, writeRules } from './write-rules.mts';
 
 const roots: string[] = [];
 const BUNDLED_CHECKS = [
   '<module name="Checker"><module name="TreeWalker">',
+  '<module name="IllegalTokenText"><property name="format" value="x"/></module>',
   '<module name="GoogleNonConstantFieldName"/><module name="MethodName">',
   '<property name="format" value="^[a-z]$"/></module><module name="TodoComment">',
   '<property name="id" value="TodoFormat"/></module></module></module>',
@@ -169,6 +172,45 @@ describe('write-rules', () => {
     expect(readFileSync(path.join(directory, STRUCTURE_ENGINE_LOG), 'utf8')).toBe(
       'the engine wrote these reports\n',
     );
+  });
+
+  it.each([
+    [
+      { cause: 'kotlin' },
+      'with the Kotlin preset SpotBugs reads the Java classes next to the Kotlin ones',
+    ],
+    [{ cause: 'settings' }, 'the run uses SpotBugs settings of the project'],
+    [
+      { cause: 'classes', module: 'app' },
+      'in module app, SpotBugs reads class folders that compileJava does not write',
+    ],
+    [
+      { cause: 'processors', detail: '-processor', module: 'app' },
+      'in module app, the compiler arguments name annotation processors (-processor)',
+    ],
+    [
+      { cause: 'processors', detail: '-processor' },
+      'in module lib, the compiler arguments name annotation processors (-processor)',
+    ],
+  ])('notes why a module is left to SpotBugs for %j', (left, reason) => {
+    const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-write-rules-'));
+    roots.push(root);
+    const reportDir = path.join(root, 'lib', 'build', 'nitpicker');
+    mkdirSync(reportDir, { recursive: true });
+    writeFileSync(path.join(reportDir, SPOTBUGS_ENGINE_SARIF), 'stale');
+
+    writeRules('spotbugs-left', { reportDir, ...left });
+
+    expect(existsSync(path.join(reportDir, SPOTBUGS_ENGINE_SARIF))).toBe(false);
+    expect(
+      parseJson(readFileSync(path.join(reportDir, 'engine-notice-spotbugs.json'), 'utf8')),
+    ).toEqual({ ...SPOTBUGS_NOTICE, reason, failed: false, ranInstead: true });
+  });
+
+  it('rejects an unknown cause to leave a module to SpotBugs', () => {
+    expect(() => {
+      writeRules('spotbugs-left', { reportDir: '/nowhere', cause: 'weather' });
+    }).toThrow(new Error('unknown cause to leave a module to SpotBugs: weather'));
   });
 
   it('rejects an unknown kind', () => {

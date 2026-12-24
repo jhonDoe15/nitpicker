@@ -112,8 +112,8 @@ public final class CallableFacts {
     return joined.contains("<") ? joined : null;
   }
 
-  private static String written(@Nullable Object type) {
-    return type == null ? "" : type.toString().replaceAll("\\s", "");
+  private static String written(@Nullable Tree type) {
+    return type == null ? "" : Names.writtenText(type);
   }
 
   private @Nullable String returns(MethodInfo method, Ctx ctx) {

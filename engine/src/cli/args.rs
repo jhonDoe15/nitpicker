@@ -88,11 +88,13 @@ pub fn lines(path: &str) -> Vec<String> {
 }
 
 pub fn write(path: &str, text: &str) {
+    crate::engine::cancel::before_write();
     std::fs::write(path, text).unwrap_or_else(|problem| fail(&format!("cannot write {path}: {problem}")));
 }
 
 /// Where a command writes: the file `--out` names, or stdout.
 pub fn sink(out: Option<&str>) -> Box<dyn Write> {
+    crate::engine::cancel::before_write();
     match out {
         Some(path) => Box::new(std::io::BufWriter::new(std::fs::File::create(path).unwrap_or_else(|problem| fail(&format!("cannot write {path}: {problem}"))))),
         None => Box::new(std::io::BufWriter::new(std::io::stdout().lock())),

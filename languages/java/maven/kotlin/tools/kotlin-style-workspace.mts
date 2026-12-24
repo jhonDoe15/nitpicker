@@ -1,6 +1,6 @@
 import { copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { runTemporaryFolder } from '../../../../../shared/processes/run-folder/run-folder.mts';
 import {
   trackTemporaryPath,
   untrackTemporaryPath,
@@ -81,7 +81,7 @@ export function withStyleWorkspace<Result>(
   request: WorkspaceRequest,
   use: (workspace: Workspace) => Result,
 ): Result {
-  const root = track(mkdtempSync(path.join(tmpdir(), 'nitpicker-kotlin-style-')));
+  const root = track(mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-kotlin-style-')));
   try {
     return use(buildWorkspace(root, request));
   } finally {

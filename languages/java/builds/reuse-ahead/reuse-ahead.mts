@@ -1,8 +1,8 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runTemporaryFolder } from '../../../../shared/processes/run-folder/run-folder.mts';
 import { readReusePart, withSharedUsage } from '../../adapters/reuse/jvm-reuse-facts.mts';
 import type { ReusePart } from '../../adapters/reuse/jvm-reuse-types.mts';
 import {
@@ -102,7 +102,7 @@ export function startReuseAhead(request: string, launch: Launch = launchReusePro
     return;
   }
   stopReuseAhead(partOf(request));
-  const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-reuse-'));
+  const folder = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-reuse-'));
   writeFileSync(path.join(folder, REQUEST_FILE), request);
   const child = launchIn(folder, launch);
   started.add(request, { folder, child, since: Date.now(), part: partOf(request) });
@@ -134,7 +134,7 @@ export function startPlannedReview(
   planned: unknown,
   launch: Launch = launchReuseProcess,
 ): PlannedReview {
-  const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-review-'));
+  const folder = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-review-'));
   writeFileSync(path.join(folder, PLANNED_FILE), JSON.stringify(planned));
   const key = `planned:${folder}`;
   started.add(key, {

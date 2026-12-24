@@ -1,6 +1,7 @@
 package names;
 
 import java.io.Serializable;
+import java.util.List;
 import java.util.function.IntFunction;
 import other.*;
 ;
@@ -15,6 +16,11 @@ public class Shelf extends @Kept Rack implements Left, Right {
   public int annotated(names.@Kept Rack rack, java.util.Map.@Kept Entry<String, String> entry) {
     return rack.height();
   }
+
+  public void marked(
+      List<@Kept ? extends @Kept Rack> above,
+      List<? super Rack @Kept []> below,
+      List<?> any) {}
 
   public int nested(Shelf.@Kept Row.Cell cell) {
     return cell.width();

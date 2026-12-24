@@ -1,8 +1,8 @@
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runTemporaryFolder } from '../../../../../shared/processes/run-folder/run-folder.mts';
 import { checkoutModuleUrl } from '../../../../../shared/paths/checkout-module.mts';
 import { messageOf, parseJson } from '../../../../../shared/values/readers.mts';
 import { toolBinaryPath, trackTemporaryPath, untrackTemporaryPath } from '../../typed/tooling.mts';
@@ -179,7 +179,7 @@ export async function knipReports(
   configs: readonly KnipConfig[],
   processes: KnipProcesses = {},
 ): Promise<readonly KnipOutcome[]> {
-  const root = await mkdtemp(path.join(tmpdir(), 'nitpicker-knip-report-'));
+  const root = await mkdtemp(path.join(runTemporaryFolder(), 'nitpicker-knip-report-'));
   trackTemporaryPath(root);
   try {
     const runs = writtenRuns(root, configs);
