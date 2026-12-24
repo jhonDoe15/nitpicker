@@ -282,7 +282,11 @@ The tests and the self-gate need the engine binary in `engine/target/release/` (
 path), built with the Rust toolchain that `engine/rust-toolchain.toml` names (turning off link-time optimisation, as
 above, builds it several times faster than the release profile does): without it, the steps that run on the engine report
 an engine notice instead of their findings, and the tests that expect those findings fail or skip. The `typescript`
-workflow builds it once per run in its `engine` job. The shipped binaries are built with the `dist` profile of
+workflow builds it once per run in its `engine` job. Every workflow that needs the binary
+gets it from the `.github/actions/engine` action, which reuses the stored binary when nothing it is built from changed
+and otherwise builds and stores it. Its key hashes those files, so a file that the engine embeds from another folder
+must be in that list; `scripts/ci/engine-key/engine-key.test.mts` fails when one is missing. The `engine` workflow always
+compiles. The shipped binaries are built with the `dist` profile of
 `engine/Cargo.toml` (thin LTO), which `engine-binaries.yml` uses because fat LTO takes about three times as long.
 
 `npm run check` runs the full test suite with coverage, recording its results in

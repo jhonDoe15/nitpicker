@@ -23,6 +23,7 @@ on:
       - 'evals/**/*.test.mjs'
       - 'evals/**/*.test.mts'
       - 'scripts/ci/**'
+      - '.github/actions/engine/**'
       - '.github/workflows/kotlin-e2e.yml'
   pull_request:
     types: [labeled]
@@ -71,29 +72,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7.0.1
-      - id: cargo-cache
-        uses: actions/cache/restore@v5.1.0
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            engine/target
-          key: kotlin-e2e-engine-v1-${{ runner.os }}-${{ hashFiles('engine/Cargo.lock', 'engine/rust-toolchain.toml') }}
-          restore-keys: |
-            kotlin-e2e-engine-v1-${{ runner.os }}-
-      - run: cargo build --release --locked
-        working-directory: engine
-        env:
-          CARGO_PROFILE_RELEASE_LTO: 'false'
-          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
-      - uses: actions/cache/save@v5.1.0
-        if: ${{ success() && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/integration') && steps.cargo-cache.outputs.cache-hit != 'true' }}
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            engine/target
-          key: kotlin-e2e-engine-v1-${{ runner.os }}-${{ hashFiles('engine/Cargo.lock', 'engine/rust-toolchain.toml') }}
+      - uses: ./.github/actions/engine
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: kotlin-e2e-engine

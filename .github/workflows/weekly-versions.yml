@@ -47,21 +47,7 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
       - run: npm ci
-      - id: engine-cache
-        uses: actions/cache/restore@v5.1.0
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            engine/target
-          key: platforms-engine-v1-${{ runner.os }}-${{ hashFiles('engine/Cargo.lock', 'engine/rust-toolchain.toml') }}
-          restore-keys: |
-            platforms-engine-v1-${{ runner.os }}-
-      - run: cargo build --release --locked
-        working-directory: engine
-        env:
-          CARGO_PROFILE_RELEASE_LTO: 'false'
-          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
+      - uses: ./.github/actions/engine
       - run: echo "NITPICKER_ENGINE=$PWD/engine/target/release/nitpicker-engine" >> "$GITHUB_ENV"
       - run: npm pack --pack-destination "$RUNNER_TEMP"
       # Every comparison runs even after one differs; the last line fails the step when any did.

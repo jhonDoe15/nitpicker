@@ -24,6 +24,7 @@ on:
       - '.github/maven-retries.txt'
       - '.github/maven-central-mirror.gradle'
       - 'scripts/ci/**'
+      - '.github/actions/engine/**'
       - '.github/workflows/platforms.yml'
   pull_request:
     types: [labeled]
@@ -127,31 +128,7 @@ jobs:
       - run: pip install -c .github/python-e2e-constraints.txt uv
       - run: npm ci
       # Without the engine, its rules are skipped with a notice and the run still passes, so each system builds it.
-      - id: engine-cache
-        uses: actions/cache/restore@v5.1.0
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            engine/target
-          key: platforms-engine-v1-${{ runner.os }}-${{ hashFiles('engine/Cargo.lock', 'engine/rust-toolchain.toml') }}
-          restore-keys: |
-            platforms-engine-v1-${{ runner.os }}-
-      - run: cargo build --release --locked
-        working-directory: engine
-        env:
-          CARGO_PROFILE_RELEASE_LTO: 'false'
-          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
-      # Saved right after the build, so a failing sample does not cost the next run a full build; pull requests
-      # never add entries.
-      - uses: actions/cache/save@v5.1.0
-        if: ${{ github.event_name != 'pull_request' && steps.engine-cache.outputs.cache-hit != 'true' }}
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            engine/target
-          key: platforms-engine-v1-${{ runner.os }}-${{ hashFiles('engine/Cargo.lock', 'engine/rust-toolchain.toml') }}
+      - uses: ./.github/actions/engine
       - name: Native tools start
         run: node scripts/platforms/native-tools.mts
       # The PMD ruleset load check starts `<JAVA_HOME>/bin/java` without an extension; on Windows the system must
@@ -252,31 +229,7 @@ jobs:
           cache-dependency-path: package-lock.json
       - run: npm ci
       # Without the engine, its rules are skipped with a notice and the run still passes, so each system builds it.
-      - id: engine-cache
-        uses: actions/cache/restore@v5.1.0
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            engine/target
-          key: platforms-engine-v1-${{ runner.os }}-${{ hashFiles('engine/Cargo.lock', 'engine/rust-toolchain.toml') }}
-          restore-keys: |
-            platforms-engine-v1-${{ runner.os }}-
-      - run: cargo build --release --locked
-        working-directory: engine
-        env:
-          CARGO_PROFILE_RELEASE_LTO: 'false'
-          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
-      # Saved right after the build, so a failing sample does not cost the next run a full build; pull requests
-      # never add entries.
-      - uses: actions/cache/save@v5.1.0
-        if: ${{ github.event_name != 'pull_request' && steps.engine-cache.outputs.cache-hit != 'true' }}
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            engine/target
-          key: platforms-engine-v1-${{ runner.os }}-${{ hashFiles('engine/Cargo.lock', 'engine/rust-toolchain.toml') }}
+      - uses: ./.github/actions/engine
       - run: echo "NITPICKER_ENGINE=$PWD/engine/target/release/nitpicker-engine" >> "$GITHUB_ENV"
       - name: Install the packed package
         run: |
