@@ -31,7 +31,7 @@ const NODE_TEST_HINT =
   ' nitpicker runs this project\'s tests with Vitest, which does not collect node:test files. Import from `vitest`, or, if the project runs its tests with node:test, set "tools.tests.runner" to "node" in nitpicker.config.json. An exception fits only a file that must stay on node:test while the rest of the project runs on Vitest.';
 
 export function runnerWord(key: string): string {
-  const vocabulary: unknown = projectRunnerVocabulary();
+  const vocabulary = projectRunnerVocabulary();
   return textOf(fieldOf(vocabulary, key));
 }
 

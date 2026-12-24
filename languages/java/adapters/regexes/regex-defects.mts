@@ -87,6 +87,8 @@ function flagsAfter(
   return COMPILE_BEFORE.test(text.slice(0, start)) ? jvmPatternFlags([rest.slice(1)]) : '';
 }
 
+const LINE_END_CHARACTER = /\n|\r(?!\n)/u;
+
 function patternAt(projectRoot: string, finding: JavaFinding): PatternSite | undefined {
   const file = pathInside(projectRoot, finding.path);
   const line = finding.location?.line;
@@ -94,9 +96,10 @@ function patternAt(projectRoot: string, finding: JavaFinding): PatternSite | und
     return undefined;
   }
   const text = readFileSync(file, 'utf8');
-  const offset = offsetOf(text, { line, column: finding.location?.column ?? 1 });
-  const lineEnd = text.indexOf('\n', offset);
-  const quote = text.slice(offset, lineEnd === -1 ? undefined : lineEnd).indexOf('"');
+  const column = finding.location?.column ?? 1;
+  const offset = offsetOf(text, { line, column }, LINE_END_CHARACTER);
+  const [restOfLine = ''] = text.slice(offset).split(/\r\n|\r|\n/u, 1);
+  const quote = restOfLine.indexOf('"');
   const start = offset + quote;
   const literal = quote === -1 ? undefined : javaStringLiteral(text, start);
   if (literal === undefined) {
@@ -130,10 +133,10 @@ function defectFindings(
     .filter((defect) => fieldOf(defect, 'kind') === KINDS.get(finding.rule))
     .flatMap((defect) => {
       const key = `${textOf(fieldOf(defect, 'rule'))}\0${site.pattern}`;
-      const occurrence: unknown = nextOccurrence(`${finding.path}\0${key}`);
+      const occurrence = nextOccurrence(`${finding.path}\0${key}`);
       const suffix = occurrence === 1 ? '' : `#${String(occurrence)}`;
       const route = routeSentence.exec(textOf(finding.message))?.[0];
-      const message: unknown = appendSentence(textOf(fieldOf(defect, 'message')), route);
+      const message = appendSentence(textOf(fieldOf(defect, 'message')), route);
       return findingsOf([
         callUntyped(
           withMessage,

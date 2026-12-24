@@ -88,7 +88,7 @@ export function spawnNodeTool({
   options,
   relativeToolPath,
   absoluteToolPath,
-  arguments_,
+  arguments_: argumentList,
   nodeArguments = [],
   nodeOptions = [],
   cwd = options.projectRoot,
@@ -97,7 +97,7 @@ export function spawnNodeTool({
   const toolPaths = nodeToolPaths(options, { relativeToolPath, absoluteToolPath });
   const result = spawnSyncWithOutputFile(
     process.execPath,
-    [...nodeArguments, ...toolPaths, ...arguments_],
+    [...nodeArguments, ...toolPaths, ...argumentList],
     {
       cwd,
       env: withNodeOptions({ ...process.env, ...environment }, nodeOptions),

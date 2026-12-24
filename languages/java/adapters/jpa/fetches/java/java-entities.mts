@@ -7,6 +7,7 @@ import {
 import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import type { Declaration, Relation, RelationOf, Steps } from '../fetch-types.mts';
 import { fieldRelation } from '../fetch-paths.mts';
+import { addToGroup } from '../../../../../../shared/lists/lists.mts';
 
 const CLASS = /\bclass\s+([\w$]+)/gu;
 const EXTENDS = /\bextends\s+([\w$.]+)/u;
@@ -55,7 +56,7 @@ function headerOf(text: string, from: number): { header: string; open: number } 
   return { header, open: -1 };
 }
 
-function declarationsIn(file: string): Declaration[] {
+export function declarationsIn(file: string): Declaration[] {
   const raw = readFileSync(file, 'utf8');
   const text = blankLiterals(raw);
   const depths = depthsOf(text, STEP);
@@ -118,7 +119,7 @@ function indexOf(projectRoot: string, sourceRoots: readonly string[]): Map<strin
         (found): found is string => found !== undefined && found !== '',
       ),
     )) {
-      index.set(name, [...(index.get(name) ?? []), declaration]);
+      addToGroup(index, name, declaration);
     }
   }
   return index;

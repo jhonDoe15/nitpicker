@@ -130,7 +130,7 @@ export function markedProbeLines(
     .filter((name) => name.endsWith('.java'))
     .flatMap((name) =>
       readFileSync(path.join(fixtures, name), 'utf8')
-        .split('\n')
+        .split(/\r?\n/u)
         .flatMap((line, index) => {
           const match = marker.exec(line);
           const location = `${name.split(path.sep).join('/')}:${String(index + 1)}`;

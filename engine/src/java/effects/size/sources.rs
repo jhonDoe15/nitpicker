@@ -26,8 +26,11 @@ const STEPS: &[&str] = &[
 static FIRST: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^(find|read|get|query|search|stream)(Distinct)?(First|Top)\d*(\p{Lu}.*)?$").expect("pattern")
 });
-static NARROWED: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)\b(limit|top|rownum|distinct|fetch\s+(first|next)|group\s+by|(count|sum|min|max|avg)\s*\()")
+pub(super) static NARROWED: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(concat!(
+        r"(?i)\b(limit|top|rownum|distinct|fetch\s+(first|next)|group\s+by|",
+        r"(count|sum|min|max|avg|row_number|rank|dense_rank)\s*\()",
+    ))
         .expect("pattern")
 });
 
@@ -38,6 +41,9 @@ impl Sizes<'_> {
         let (owner, name) = (&*call.owner, &*call.name);
         let index = &self.program.index;
         let label = || summaries::label(&call.owner, &call.name, &call.desc);
+        if let Some(found) = self.mapper(flow, at) {
+            return Some(found);
+        }
         if self.program.kinds.is_repository(owner) {
             if matches!(name, "findAllById" | "saveAll" | "saveAllAndFlush") {
                 return Some(self.value(frame, flow.argument(at, 0), depth + 1));
@@ -159,7 +165,7 @@ impl Sizes<'_> {
         }
     }
 
-    fn text(&self, flow: &MethodFlow, value: Option<Sources<'_>>) -> Option<String> {
+    pub(super) fn text(&self, flow: &MethodFlow, value: Option<Sources<'_>>) -> Option<String> {
         match self.constant_of(flow, value)? {
             Const::Text(text) => Some(text.to_string()),
             _ => None,

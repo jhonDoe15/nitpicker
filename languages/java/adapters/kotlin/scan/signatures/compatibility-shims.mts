@@ -28,8 +28,10 @@ function deprecations(code: string) {
   return [...code.matchAll(DEPRECATED)]
     .filter(
       (match) =>
-        !hasModifier(code, match.index, 'override') &&
-        !/\boverride\b/.test(annotatedDeclaration(code, match)),
+        !(
+          hasModifier(code, match.index, 'override') ||
+          /\boverride\b/.test(annotatedDeclaration(code, match))
+        ),
     )
     .map((match) => ({ rule: COMPATIBILITY_SHIM, offset: match.index, subject: '@Deprecated' }));
 }

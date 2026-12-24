@@ -7,10 +7,17 @@ const STREAM: &str = "java.util.stream.Stream";
 const FILTERS: &[&str] = &["filter", "takeWhile"];
 const TAKERS: &[&str] = &["map", "mapToInt", "mapToLong", "mapToDouble", "forEach", "forEachOrdered", "flatMap"];
 const PASSES: &[&str] = &["distinct", "sorted"];
+const OPTIONAL: &str = "java.util.Optional";
+const OPTIONAL_TAKERS: &[&str] = &["map", "flatMap", "ifPresent"];
 
 fn on_stream(context: &Context, call: Node, names: &[&str]) -> bool {
     let named = call.child_by_field_name("name").is_some_and(|name| names.contains(&context.text(name)));
     named && context.resolver.resolve_call(call).is_some_and(|found| found.declaring == STREAM || context.resolver.index.is_subtype(&found.declaring, STREAM))
+}
+
+fn on_optional(context: &Context, call: Node, names: &[&str]) -> bool {
+    let named = call.child_by_field_name("name").is_some_and(|name| names.contains(&context.text(name)));
+    named && context.resolver.resolve_call(call).is_some_and(|found| found.declaring == OPTIONAL)
 }
 
 fn only_argument(call: Node) -> Option<Node> {
@@ -33,10 +40,18 @@ pub(super) fn parameter_names<'c>(context: &'c Context, lambda: Node) -> Vec<&'c
     named_children(list).into_iter().filter_map(name).collect()
 }
 
-/// For the lambda given to a stream's `filter`: the lambda later in the same chain that takes what passes.
+/// For the lambda given to a stream's or an `Optional`'s `filter`: the lambda later in the same chain that takes what
+/// passes. NullAway follows streams only; nitpicker treats the value an `Optional` keeps the same way.
 pub(super) fn taker<'t>(context: &Context, lambda: Node<'t>) -> Option<Node<'t>> {
     let mut call = parent(lambda).filter(|list| list.kind() == "argument_list").and_then(parent)?;
-    if call.kind() != "method_invocation" || only_argument(call) != Some(lambda) || !on_stream(context, call, FILTERS) {
+    if call.kind() != "method_invocation" || only_argument(call) != Some(lambda) {
+        return None;
+    }
+    if on_optional(context, call, &["filter"]) {
+        let outer = parent(call).filter(|outer| outer.kind() == "method_invocation" && outer.child_by_field_name("object") == Some(call))?;
+        return only_argument(outer).filter(|argument| argument.kind() == "lambda_expression" && on_optional(context, outer, OPTIONAL_TAKERS));
+    }
+    if !on_stream(context, call, FILTERS) {
         return None;
     }
     loop {

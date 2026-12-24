@@ -35,13 +35,10 @@ function entriesOf(entry: PackagesInfo['packages'][number], listed: Listed, layo
   return { entries: index, unmapped: index.length === 0 && library };
 }
 
-function workspacePackages(
+export function modelPackages(
   files: readonly string[],
-  { projectRoot, packagesInfo, layout }: Request,
+  { projectRoot, packagesInfo, layout }: Omit<Request, 'environment'>,
 ) {
-  if (packagesInfo.packages.length < 2) {
-    return [];
-  }
   return packagesInfo.packages.flatMap((entry) => {
     const dir = toPosix(path.relative(projectRoot, entry.dir));
     if (dir === '..' || dir.startsWith('../')) {
@@ -57,7 +54,7 @@ export function withModelDepth(facts: DesignFacts, request: Request): DesignFact
     language: 'typescript',
     projectRoot: request.projectRoot,
     files,
-    packages: workspacePackages(files, request),
+    packages: request.packagesInfo.packages.length < 2 ? [] : modelPackages(files, request),
     environment: request.environment,
   });
   return { ...facts, depth };

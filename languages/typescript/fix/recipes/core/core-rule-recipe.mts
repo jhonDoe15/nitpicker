@@ -72,7 +72,7 @@ function coveringNode(
   start: number,
   end: number,
 ): TSESTree.Node | undefined {
-  const first: unknown = sourceCode.getNodeByRangeIndex(start);
+  const first = sourceCode.getNodeByRangeIndex(start);
   const chain = isNode(first) ? [first] : [];
   for (const node of chain) {
     if (node.range[0] <= start && node.range[1] >= end) {

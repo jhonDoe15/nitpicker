@@ -38,7 +38,7 @@ export const SUPPORT = {
     below: 'refused',
     effect: 'the run stops; TypeScript 7 is read through the TypeScript 6 API nitpicker brings',
     detect: 'the Node.js that started nitpicker',
-    untested: 'no TypeScript 7 sample yet',
+    ci: floorJob('22.19.0'),
   },
   typescript: {
     name: 'TypeScript',
@@ -47,7 +47,7 @@ export const SUPPORT = {
     below: 'refused',
     effect: 'the run stops before any check; below 5.7 it also needs Node.js 22.19',
     detect: "the project's installed typescript package",
-    ci: { workflow: 'typescript', job: 'installed', version: '5.0.4' },
+    ci: floorJob('5.0.4'),
   },
   vitest: {
     name: 'Vitest',
@@ -56,7 +56,7 @@ export const SUPPORT = {
     below: 'refused',
     effect: 'the run stops before any check',
     detect: "the project's installed vitest package",
-    untested: 'no floor sample yet',
+    ci: floorJob('3.2.0'),
   },
   jest: {
     name: 'Jest',
@@ -65,7 +65,7 @@ export const SUPPORT = {
     below: 'refused',
     effect: 'the run stops before any check',
     detect: "the project's installed jest package",
-    untested: 'no floor sample yet',
+    ci: floorJob('29.0.0'),
   },
   mocha: {
     name: 'Mocha',
@@ -74,7 +74,7 @@ export const SUPPORT = {
     below: 'refused',
     effect: 'the run stops before any check',
     detect: "the project's installed mocha package",
-    untested: 'no floor sample yet',
+    ci: floorJob('10.0.0'),
   },
   jdk: {
     name: 'JDK running the build',
@@ -110,7 +110,25 @@ export const SUPPORT = {
     below: 'refused',
     effect: 'the build stops and says which Maven it needs',
     detect: 'the wrapper properties, or `mvn --version`',
-    untested: 'no floor sample yet',
+    ci: floorJob('3.6.3'),
+  },
+  kotlin: {
+    name: 'Kotlin',
+    preset: 'Kotlin',
+    floor: '1.9',
+    below: 'skipped',
+    effect: 'not tried; on 2.2 and older the compiler lint does not run (#5192)',
+    detect: "the build's Kotlin Gradle plugin; `doctor` does not read it",
+    untested: 'tried by hand on 1.9.25 to 2.2.21; a CI run waits for #5192',
+  },
+  rust: {
+    name: 'Rust',
+    preset: 'Rust',
+    floor: '1.74',
+    below: 'refused',
+    effect: 'clippy ends with a tool error, because Cargo has no `--keep-going` there',
+    detect: '`cargo --version` in the project folder, so `rust-toolchain.toml` picks it',
+    ci: floorJob('1.74.0'),
   },
   python: {
     name: 'Python',

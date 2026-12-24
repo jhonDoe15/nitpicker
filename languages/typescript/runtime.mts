@@ -1,7 +1,7 @@
 export {
   DEPENDENCY_MANIFESTS,
   detectPackageManager,
-} from './adapters/dependency-graph/package-managers/detect.mts';
+} from './adapters/dependency-graph/dependency-install/detect.mts';
 export { withSharedUnusedDirectives } from './adapters/eslint/merge/unused-directives.mts';
 export { testCallsOf } from './adapters/slow-tests/test-calls.mts';
 export {

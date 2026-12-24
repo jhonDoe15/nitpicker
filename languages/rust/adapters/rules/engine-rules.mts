@@ -7,7 +7,7 @@ import { hash, occurrenceCounter } from '../../../../shared/rules/finding-parts.
 import { formatAgnosticText } from '../../../../shared/source-text/format-tokens.mts';
 import { fieldOf, listOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
 import { RUST_RULES_TOOL } from '../../catalog/rust-config.mts';
-import { RUST_RULE_IDS } from '../../reference/rule-entries.mts';
+import { RUST_PRESET_RULE_IDS } from '../../reference/rule-entries.mts';
 import { isTestLine } from '../structure/rust-sources.mts';
 import { rustDepthFindings } from './depth-rules.mts';
 import type { FindingRow, RustContext, RustPolicy, RustSource } from '../rust-types.mts';
@@ -124,7 +124,7 @@ function ruleReport(
   const list = writtenFileList(context, checked, folder);
   const out = path.join(folder, 'findings.json');
   rmSync(out, { force: true });
-  const rules = ['--rules', RUST_RULE_IDS.join(',')];
+  const rules = ['--rules', RUST_PRESET_RULE_IDS.join(',')];
   const { status, stderr } = run(['rust', '--files', list, ...rules, '--depth', '--out', out], {
     binary,
     cwd: context.projectRoot,

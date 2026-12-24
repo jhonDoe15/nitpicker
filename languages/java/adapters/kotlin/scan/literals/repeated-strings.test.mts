@@ -29,6 +29,16 @@ describe('repeatedStringLiterals', () => {
     );
   });
 
+  it('cuts a long string in the message between characters', () => {
+    const text = `${'a'.repeat(29)}\u{1F600}tail`;
+    const [reported] = repeatedStringLiterals(scanKotlinSource(repeat(`val a = "${text}"`)));
+
+    expect(reported?.message).toBe(
+      `The string "${'a'.repeat(29)}\u{1F600}..." is repeated three times or more in the file. ` +
+        'Name it once as a constant (`private const val NAME = "..."`) and use the constant.',
+    );
+  });
+
   it('counts raw strings and plain strings of the same text together', () => {
     expect(lines('val a = "pending"\nval b = """pending"""\nval c = "pending"\n')).toEqual([3]);
   });

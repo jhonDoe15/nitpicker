@@ -370,5 +370,5 @@ class T {
 
 #[test]
 fn default_charset_skips_ascii_constant_bytes_and_the_strings_built_from_them() {
-    assert_eq!(lines("DefaultCharset", &[("e/T.java", CHARSET)], &[]), vec![21, 22, 23, 24, 25, 26, 29, 30, 30, 36, 37, 38, 40]);
+    assert_eq!(lines("DefaultCharset", &[("e/T.java", CHARSET)], &[]), vec![21, 22, 23, 24, 25, 26, 29, 30, 30, 36, 37, 40]);
 }
