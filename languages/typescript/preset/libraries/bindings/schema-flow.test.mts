@@ -19,13 +19,17 @@ const library: ValidationLibrary = {
   callable: false,
 };
 
-function parsed(code: string, selector = 'Identifier[name="input"]'): boolean[] {
+function parsed(
+  code: string,
+  selector = 'Identifier[name="input"]',
+  libraries: readonly ValidationLibrary[] = [library],
+): boolean[] {
   const results: boolean[] = [];
   const probe: TSESLint.RuleModule<'unused'> = {
     meta: { type: 'problem', schema: [], messages: { unused: 'unused' }, defaultOptions: [] },
     create: (context) => ({
       [selector]: (node: TSESTree.Node) => {
-        results.push(isParsedBySchema(schemaContext(context), node, [library]));
+        results.push(isParsedBySchema(schemaContext(context), node, libraries));
       },
     }),
   };
@@ -58,6 +62,13 @@ describe('whether a value reaches a schema parse', () => {
 
   it('stops at a value that is declared from itself', () => {
     expect(parsed('const a = a;', 'VariableDeclarator > Identifier.init')).toEqual([false]);
+  });
+
+  it('follows a callable schema through await', () => {
+    const code = "import { load } from 'pkg'; const check = await load(); check(input);";
+    const callable = [{ ...library, callable: true }];
+
+    expect([parsed(code), parsed(code, undefined, callable)]).toEqual([[false], [true]]);
   });
 
   it('finds no parse above the whole program', () => {

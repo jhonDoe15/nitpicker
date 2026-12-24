@@ -1,15 +1,14 @@
-import { DESIGN_RULE_IDS } from '../../../project-rules/design/design-rules.mts';
-import { listSites, siteText } from '../design-index.mts';
-import { receiverCalls } from './receiver-calls.mts';
-import { appendAll } from '../../../lists/lists.mts';
-import type { Finding } from '../../../values/findings.mts';
+import { DESIGN_RULE_IDS } from '../../../../project-rules/design/design-rules.mts';
+import { listSites, siteText } from '../../design-index.mts';
+import { stepRuns } from './step-runs.mts';
+import type { Finding } from '../../../../values/findings.mts';
 import type {
   DesignCallable,
   DesignCallEntry,
   DesignFinding,
   DesignIndex,
   DesignType,
-} from '../typed/design-types.mts';
+} from '../../typed/design-types.mts';
 
 type Sequence = {
   readonly owner: DesignType;
@@ -45,22 +44,6 @@ function slices(steps: readonly string[]): string[][] {
   );
 }
 
-function subsequences(steps: readonly string[]): string[][] {
-  const found: string[][] = [[]];
-  for (const step of [...new Set(steps)].slice(0, MAX_STEPS)) {
-    appendAll(
-      found,
-      found.map((sequence) => [...sequence, step]),
-    );
-  }
-  return found.filter((sequence) => sequence.length >= MIN_STEPS);
-}
-
-function sequencesOf(entry: DesignCallEntry): string[][] {
-  const inOneRun = entry.calls.some(({ run }) => run !== undefined);
-  return inOneRun ? slices(stepsOf(entry)) : subsequences(stepsOf(entry));
-}
-
 function isProtocolOwner(
   entry: DesignCallEntry,
   callable: DesignCallable,
@@ -74,10 +57,10 @@ function isProtocolOwner(
 }
 
 function callerSequences(callable: DesignCallable, index: DesignIndex): Sequence[] {
-  return receiverCalls(callable, index)
+  return stepRuns(callable, index)
     .filter((entry) => isProtocolOwner(entry, callable, index))
     .flatMap((entry) =>
-      sequencesOf(entry).map((sequence) => ({ owner: entry.owner, sequence, callable })),
+      slices(stepsOf(entry)).map((sequence) => ({ owner: entry.owner, sequence, callable })),
     );
 }
 

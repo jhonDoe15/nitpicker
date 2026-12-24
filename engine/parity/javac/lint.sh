@@ -9,7 +9,8 @@
 # lint.sh --lombok lombok.jar : compiles only the `lombok` folder, which the other mode leaves out, with that Lombok on
 # the processor path, and writes its rows to tests/expected/javac-lint-lombok.json. As nitpicker's own lint compile
 # does (languages/java/builds/lint/lint-output.mts), it drops a warning whose caret is at a Lombok annotation and
-# keeps a warning printed twice once.
+# keeps a warning printed twice once. The classes of that compile go to tests/fixtures/javac-lint-lombok-classes, where
+# the engine reads what Lombok wrote, as it does from the class directory of a build.
 set -e
 lombok=""; [ "$1" = --lombok ] && lombok="$(realpath "$2")"
 here="$(cd "$(dirname "$0")" && pwd)"; tests="$here/../../tests"; work="$(mktemp -d)"
@@ -55,4 +56,7 @@ for at, m in heads:
     rows.append([m.group(1), int(m.group(2)), m.group(3), m.group(4)])
 print('[\n' + ',\n'.join(json.dumps(r) for r in rows) + '\n]')
 PY
+if [ -n "$lombok" ]; then
+  classes="$tests/fixtures/javac-lint-lombok-classes"; rm -rf "$classes"; cp -r "$work/lombok" "$classes"
+fi
 rm -rf "$work"

@@ -2,6 +2,7 @@ import type { Node } from 'web-tree-sitter';
 import { codeChildren, field, fields, required } from './tree/nodes.mts';
 
 const NAME = 'name';
+const TYPES = 'type_declaration';
 const VERSION_SUFFIX = /^v\d+$/u;
 
 function packageNameOf(importPath: string): string {
@@ -36,15 +37,19 @@ function specNames(declaration: Node): string[] {
     .map(({ text }) => text);
 }
 
-export function topLevelNames(program: Node): Set<string> {
-  return new Set(
-    codeChildren(program).flatMap((node) => {
-      if (node.type === 'function_declaration') {
-        return [required(node, NAME).text];
-      }
-      return ['var_declaration', 'const_declaration', 'type_declaration'].includes(node.type)
-        ? specNames(node)
-        : [];
-    }),
-  );
+export function topLevelTypes(program: Node): string[] {
+  return codeChildren(program)
+    .filter(({ type }) => type === TYPES)
+    .flatMap(specNames);
+}
+
+export function topLevelNames(program: Node): string[] {
+  return codeChildren(program).flatMap((node) => {
+    if (node.type === 'function_declaration') {
+      return [required(node, NAME).text];
+    }
+    return ['var_declaration', 'const_declaration', TYPES].includes(node.type)
+      ? specNames(node)
+      : [];
+  });
 }

@@ -285,6 +285,25 @@ describe('NullBranchFallThrough with lazily initialised fields', () => {
     ).toEqual([5, 11, 18]);
   });
 
+  it.each(['object', 'object : Base()', 'object : Listener'])(
+    'reads a property of a Kotlin `%s` expression as a field',
+    (head) => {
+      const lazy = `var conn: Conn? = null\n    init {\n      ${LAZY}\n    }`;
+
+      expect(kotlin(`  val holder = ${head} {\n    ${lazy}\n  }`)).toEqual([]);
+    },
+  );
+
+  it('reports a local of a top-level Kotlin initializer, which no type declares', () => {
+    const top = `val rows = run {\n  val conn = find()\n  ${LAZY}\n}\n`;
+
+    expect(
+      scan('src/main/kotlin/shop/Top.kt', `package shop\n${top}`, true).map(
+        ({ location }) => location.line,
+      ),
+    ).toEqual([4]);
+  });
+
   it('stays quiet for a Kotlin property set by a call', () => {
     expect(
       kotlin(`  var conn: Conn? = null

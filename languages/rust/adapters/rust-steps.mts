@@ -18,6 +18,7 @@ import {
   rustUnitFindings,
 } from './structure/engine/engine-findings.mts';
 import { rustRuleFindings } from './rules/engine-rules.mts';
+import { withoutDeadCode } from './rules/unused-items/reported-once.mts';
 import { buildSkipped } from './source-only/build-skipped.mts';
 import { textOf, fieldOf } from '../../../shared/values/readers.mts';
 import type { Environment } from '../../../shared/processes/environment.mts';
@@ -146,10 +147,8 @@ function snapshotFindings(
   workspace: CargoWorkspace | undefined,
   steps: Steps,
 ): FindingRow[] {
-  return [
-    ...(workspace === undefined ? [] : cargoFindings(context, workspace, steps)),
-    ...sourceFindings(context, steps),
-  ];
+  const built = workspace === undefined ? [] : cargoFindings(context, workspace, steps);
+  return [...built, ...withoutDeadCode(sourceFindings(context, steps), built)];
 }
 
 function sourceOnly(context: RustContext, policy: RustPolicy, part: string): Outcome {

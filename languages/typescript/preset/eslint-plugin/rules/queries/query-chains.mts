@@ -152,10 +152,13 @@ function variableChains(variable: TSESLint.Scope.Variable): ChainShape[] | undef
   return found.length === chains.length ? found : undefined;
 }
 
+function continuedRoot(own: ChainShape): MaybeNode {
+  return own.steps.some((step) => START_STEPS.has(step.name)) ? undefined : own.root;
+}
+
 function expandedChain(context: Context, node: TSESTree.Node): Expanded | undefined {
   const own = chainSteps(node);
-  const startsQuery = own.steps.some((step) => START_STEPS.has(step.name));
-  const root = startsQuery ? undefined : own.root;
+  const root = continuedRoot(own);
   const builders = [root, assignedTarget(outermostOf(node, TYPE_WRAPPERS))]
     .map((identifier) => builderVariable(context, identifier))
     .filter((builder): builder is Builder => builder !== undefined);

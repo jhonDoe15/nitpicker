@@ -4,6 +4,7 @@ import { isClosure, isWrapper, isWrite, lineOf, unwrap } from '../../syntax/node
 import { isOwnerThis, localKey } from '../scope.mts';
 import { branchesOf } from './branches.mts';
 import { mutationOfCall } from './mutation.mts';
+import { placeOf } from '../statements.mts';
 import { targetSite, valueSite } from './targets.mts';
 import type { Fact, Scope, Site } from '../../design-types.mts';
 
@@ -79,6 +80,7 @@ function callFact(scope: Scope, node: CallNode | TypeScript.PropertyAccessExpres
   const isValue = ts.isCallExpression(node) || ts.isPropertyAccessExpression(node);
   const mutation = isValue ? mutationOfCall(scope, node) : undefined;
   const branch = branchesOf(scope, node);
+  const statement = receiver === undefined ? undefined : placeOf(node);
   return {
     target: site.id,
     line: callLine(node),
@@ -86,6 +88,7 @@ function callFact(scope: Scope, node: CallNode | TypeScript.PropertyAccessExpres
     ...(isInFinally(node, scope.site.node) ? { cleanup: true } : {}),
     ...(branch.length === 0 ? {} : { branch }),
     ...(mutation === undefined ? {} : { mutation }),
+    ...(statement === undefined ? {} : { statement }),
   };
 }
 

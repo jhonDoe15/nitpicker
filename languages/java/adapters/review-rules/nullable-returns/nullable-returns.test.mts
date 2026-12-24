@@ -130,6 +130,11 @@ ${peers('find')}`;
     Integer n = count(key);
     return n + 1; ${MARK}
   }
+  int after(String key) {
+    Integer n = count(key);
+    boolean none = n == 0; ${MARK}
+    return none ? 1 : 0;
+  }
   int b(String key) {
     int n = count(key); ${MARK}
     return n;

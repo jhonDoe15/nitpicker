@@ -42,7 +42,7 @@ final class InlineScopes {
 
   private InlineScopes() {}
 
-  static boolean isInlineOperator(String name, KtExpression receiver) {
+  static boolean isInlineOperator(String name, @Nullable KtExpression receiver) {
     return INLINE_OPERATORS.contains(name) && receiver != null && isCollection(receiver, 0);
   }
 

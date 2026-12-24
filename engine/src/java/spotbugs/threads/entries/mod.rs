@@ -7,13 +7,16 @@
 //! that is a job's: `run()` of a `Runnable` (a `Thread` is one), `call()` of a `Callable`, or `doJob()` or
 //! `doJobWithResult()` of a Play `Job`, found by type, that no
 //! code of the top-level class calls or names directly, since a direct call runs it on the caller's thread too, in a
-//! class that no class of the file extends, and only for a private instance field nothing outside the class's own
-//! code names: a static field is shared by every job instance, each on its own thread. Any other public method of a
+//! class that no class of the file extends, and only for an instance field nothing outside the class's own code
+//! names: a private one, or a package-private one of a class no class of the run extends (`package_uses.rs`): a static field is shared by every job instance, each on its own thread. Any other public method of a
 //! shared object may run on several threads at once. What remains: one job instance handed to several threads at
 //! once runs its `run()` concurrently, and is no longer reported. What the checks need from the rest of the file is
 //! read once per top-level class (`Scan`), and only for a class that has a job entry at all.
 use super::super::Context;
 use super::{Method, PrivateCall};
+
+mod package_uses;
+
 use crate::engine::source::{children, named_children, walk};
 use crate::java::helpers::{declarators, has_modifier};
 use std::cell::RefCell;
@@ -27,7 +30,7 @@ pub struct Entries {
     under: Vec<BTreeSet<usize>>,
     /// The positions of the job entries.
     jobs: HashSet<usize>,
-    /// The class's private instance fields that no code outside its own methods can touch: class and field name.
+    /// The class's instance fields that no code outside its own methods touches: class and field name.
     confined: HashSet<(String, String)>,
 }
 
@@ -130,13 +133,19 @@ fn subclassed(context: &Context, own: &str) -> bool {
     context.resolver.scope.names.values().any(|name| name != own && index.is_subtype(name, own))
 }
 
-/// The class's private instance fields that the top-level class names only bare or on `this` inside the class body
-/// itself: no other object's field and no code of another class can reach them.
+/// The class's private or package-private instance fields that the top-level class names only bare or on `this` inside
+/// the class body itself, and no other file of the package names: no other object's field and no code of another class
+/// can reach them.
 fn confined(context: &Context, own: &str, body: Node, scan: &Scan) -> HashSet<(String, String)> {
-    let fields = named_children(body).into_iter().filter(|member| member.kind() == "field_declaration" && has_modifier(*member, "private") && !has_modifier(*member, "static"));
-    let declared: Vec<String> = fields.flat_map(declarators).filter_map(|declarator| declarator.child_by_field_name("name").map(|name| context.text(name).to_string())).collect();
+    let open = |member: Node| ["public", "protected", "static"].iter().any(|modifier| has_modifier(member, modifier));
+    let fields = named_children(body).into_iter().filter(|member| member.kind() == "field_declaration" && !open(*member));
+    let declared = fields.flat_map(|member| declarators(member).into_iter().map(move |declarator| (has_modifier(member, "private"), declarator)));
+    let named = declared.filter_map(|(private, declarator)| declarator.child_by_field_name("name").map(|name| (private, context.text(name).to_string())));
     let reached = |field: &String| scan.named.get(field).is_some_and(|uses| uses.iter().any(|(within, plain)| *within != body.id() || !plain));
-    declared.into_iter().filter(|field| !reached(field)).map(|field| (own.to_string(), field)).collect()
+    let kept: Vec<(bool, String)> = named.filter(|(_, field)| !reached(field)).collect();
+    let shared: Vec<&str> = kept.iter().filter(|(private, _)| !private).map(|(_, field)| field.as_str()).collect();
+    let touched = package_uses::touched(context, own, below_root(body, "program"), &shared);
+    kept.iter().filter(|(_, field)| !touched.contains(field)).map(|(_, field)| (own.to_string(), field.clone())).collect()
 }
 
 /// What the entry checks need from a whole top-level class, read in one walk.
