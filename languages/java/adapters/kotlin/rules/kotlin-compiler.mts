@@ -19,7 +19,7 @@ const TOOL = 'kotlinc';
 const REPORTS = { main: 'kotlinc.json', test: 'kotlinc-test.json' };
 const LINT_NOT_RUN = 'lint-not-run';
 const WARNING = /^(.+\.kt):(\d+):\d+: warning: \[([A-Z_]+)\] (.+)$/;
-const ERROR = /^(?:.+\.kt:\d+:\d+: )?error: (.+)$/;
+const ERROR = /^(?:(?:.+\.kt:\d+:\d+: )?error|exception): (.+)$/;
 export const KOTLINC_ADVICE = {
   unchecked:
     'Use a typed API, a checked conversion (`as? List<*>` and a check of each element) or a reified generic function instead of the unchecked cast.',
@@ -66,16 +66,28 @@ export function lintNotRun(output: string, kind: string | undefined): Finding {
   };
 }
 
+const OLDER_WORDINGS: readonly (readonly [wording: RegExp, current: string])[] = [
+  [/^No cast needed\.?$/, 'Cast is redundant.'],
+  [/^Unchecked cast: (.+) to (.+?)\.?$/, "Unchecked cast of '$1' to '$2'."],
+  [/(?<=^Unchecked cast .*)\bkotlin\.(?:collections\.)?(?=[A-Z])/g, ''],
+];
+
+function comparableText(text: string): string {
+  return OLDER_WORDINGS.reduce(
+    (current, [wording, replacement]) => current.replace(wording, replacement),
+    text,
+  ).replaceAll(/\b\d+\b/g, '#');
+}
+
 function warningFinding(
   { file, line, rule, text }: Warning,
   next: (identity: string) => string,
 ): Finding {
-  const subject = text.replaceAll(/\b\d+\b/g, '#');
   return {
     tool: TOOL,
     rule,
     path: file,
-    identity: next(`${rule}:${hash(subject)}`),
+    identity: next(`${rule}:${hash(comparableText(text))}`),
     message: `${present(advice[rule])} The compiler warns: ${text.replace(/\.$/, '')}.`,
     classification: 'enforceable',
     location: { line },

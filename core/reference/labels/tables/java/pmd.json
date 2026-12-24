@@ -304,6 +304,7 @@
   "pmd/TaskOutlivesTryResource": ["bug", "async"],
   "pmd/TestClassWithoutTestCases": ["tests"],
   "pmd/ReflectionOnPrivateMemberInTest": ["maintainability", "tests"],
+  "pmd/UnawaitedAsyncVerificationInTest": ["bug", "async", "tests"],
   "pmd/HttpClientWithoutBootBuilder": ["bug", "reliability"],
   "pmd/SelfBuiltClient": ["maintainability"],
   "pmd/HandBuiltBean": ["bug"],

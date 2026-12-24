@@ -68,6 +68,14 @@ const ENGINE_OWN_RULES: OwnPmdRule[] = [
       'Test the class through a method callers use, or move the hidden logic into a class of its own with its own interface. A test that reaches a private member by reflection keeps the class from changing behind its interface.',
   },
   {
+    rule: 'UnawaitedAsyncVerificationInTest',
+    scope:
+      'Test sources only: `@SpringBootTest` classes, read against the main sources of the module.',
+    spring: true,
+    message:
+      'Wait for the work: verify(mock, timeout(..)), or after(..) for never(). The code under test calls the verified method only from work it hands to another thread, so a verify that does not wait can run before that work does: the test fails by timing, and never() passes without checking anything.',
+  },
+  {
     rule: 'HandBuiltBean',
     scope: 'Main sources: `new` on a Spring component of the build.',
     spring: true,

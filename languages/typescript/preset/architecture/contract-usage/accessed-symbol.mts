@@ -29,17 +29,12 @@ function destructuredSymbol(
   node: TypeScript.BindingElement,
   { checker, names }: SymbolLookup,
 ): TypeScript.Symbol | undefined {
-  const declaration = node.parent.parent;
-  if (
-    !ts.isObjectBindingPattern(node.parent) ||
-    !ts.isVariableDeclaration(declaration) ||
-    declaration.initializer === undefined
-  ) {
+  if (!ts.isObjectBindingPattern(node.parent)) {
     return undefined;
   }
   const name = node.propertyName ?? node.name;
   return ts.isIdentifier(name) && names.has(name.text)
-    ? checker.getTypeAtLocation(declaration.initializer).getProperty(name.text)
+    ? checker.getTypeAtLocation(node.parent).getProperty(name.text)
     : undefined;
 }
 

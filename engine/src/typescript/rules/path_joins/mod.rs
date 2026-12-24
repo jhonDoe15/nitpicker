@@ -4,6 +4,7 @@ mod containment;
 mod guard_calls;
 mod listed;
 mod references;
+mod resolved;
 mod sources;
 
 use crate::typescript::rules::Context;
@@ -214,13 +215,19 @@ impl<'s> Scope<'_, '_, 's> {
     }
 }
 
+impl<'s> Scope<'_, '_, 's> {
+    fn is_unsafe_argument(&self, sink: Node<'s>, argument: Node<'s>) -> bool {
+        self.is_unsafe_build(argument) && !is_contained(self, sink, argument) && !self.is_checked_once_resolved(sink, argument)
+    }
+}
+
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let program = view.program();
     let scope = Scope { scopes, fs: fs_bindings(program), path_module: module_bindings(program, PATH_MODULES) };
     let mut found = Vec::new();
     for call in view.nodes().filter(|node| node.is("CallExpression")) {
-        if sink_paths(call, &scope.fs).into_iter().any(|argument| scope.is_unsafe_build(argument) && !is_contained(&scope, call, argument)) {
+        if sink_paths(call, &scope.fs).into_iter().any(|argument| scope.is_unsafe_argument(call, argument)) {
             found.push((call.start(), call.end()));
         }
     }

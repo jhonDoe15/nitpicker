@@ -1,5 +1,6 @@
 pub mod deferred;
 pub mod exits;
+pub mod recorded;
 #[cfg(test)]
 mod tests;
 

@@ -101,7 +101,8 @@ function indexOf(source: TypeScript.ElementAccessExpression, context: TreeContex
 }
 
 function newOf(source: TypeScript.NewExpression, context: TreeContext): TreeNode {
-  const type = at({ kind: 'type', value: textOf(source.expression, context) }, source.expression);
+  const text = textOf(source.expression, context);
+  const type = at({ kind: 'type', value: text, text }, source.expression);
   return at('new', source, [type, ...(source.arguments ?? []).map(context.get)]);
 }
 

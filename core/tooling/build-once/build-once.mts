@@ -3,6 +3,7 @@ import { linkSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } f
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fieldOf } from '../../../shared/values/readers.mts';
+import { SHARED_BUILD_DIRECTORY_ENVIRONMENT } from '../../../shared/processes/run-folder/run-folder.mts';
 import { trackTemporaryPath, untrackTemporaryPath } from '../temporary-files.mts';
 
 export type BuildFiles = { result: string; failure: string; lock: string };
@@ -11,11 +12,12 @@ type Build = () => string;
 type Pause = (milliseconds: number) => void;
 type BuildOnceOptions = { directory?: string | undefined; pause?: Pause };
 
+export { SHARED_BUILD_DIRECTORY_ENVIRONMENT };
+
 const trackPath: (filePath: string) => string = trackTemporaryPath;
 const untrackPath: (filePath: string) => void = untrackTemporaryPath;
 
-export const SHARED_BUILD_DIRECTORY_ENVIRONMENT = 'NITPICKER_SHARED_BUILD_DIRECTORY';
-
+const REMOVAL_RETRIES = 5;
 const EMPTY_LOCK_GRACE_MS = 5000;
 const MISSING_FILE = 'ENOENT';
 const SEMAPHORE_BYTES = 4;
@@ -51,7 +53,7 @@ export async function withSharedBuildDirectory<T>(
   try {
     return await operation({ [SHARED_BUILD_DIRECTORY_ENVIRONMENT]: directory });
   } finally {
-    await rm(directory, { recursive: true, force: true });
+    await rm(directory, { recursive: true, force: true, maxRetries: REMOVAL_RETRIES });
     untrackPath(directory);
   }
 }
