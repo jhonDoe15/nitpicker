@@ -34,7 +34,7 @@ function callsIn(code: string, extension: string): string[] {
   const declaredAfter = DECLARED_AFTER.get(extension);
   return [...code.matchAll(CALLED)]
     .filter(({ index }) => !declaredAfter?.test(code.slice(Math.max(0, index - NEAR), index)))
-    .map((match) => match[1] ?? '');
+    .flatMap((match) => match.slice(1));
 }
 
 function namedInCode(
