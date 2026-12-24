@@ -225,7 +225,7 @@ function flagTarget(
 ): TSESTree.Identifier | undefined {
   const flag = asParameter(parameter);
   if (flag !== undefined) {
-    return flag.optional === true ? undefined : flag.target;
+    return flag.optional ? undefined : flag.target;
   }
   return parameter.type === AST_NODE_TYPES.Identifier && tagged.has(parameter.name)
     ? parameter

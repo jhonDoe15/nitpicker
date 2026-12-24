@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import type { Context } from '../../security/security-values.mts';
-import { nameOf } from '../../typed/node-views.mts';
+import { nameOf, identifierName } from '../../typed/node-views.mts';
 import { isFunction } from '../../typed/syntax-views.mts';
 import { cachedValue } from '../../../../../../../shared/values/caching/cached-value.mts';
 import { chainArguments, chainFrom, outerCalls, type Call } from '../builders/chain-execution.mts';
@@ -44,10 +44,6 @@ function takesPage(call: Call, visitorKeys: VisitorKeys): boolean {
       descendants(argument, visitorKeys, isFunction).some(isPageKey),
     )
   );
-}
-
-function identifierName(node: TSESTree.Node | undefined): string | undefined {
-  return node?.type === AST_NODE_TYPES.Identifier ? node.name : undefined;
 }
 
 function resultName(call: Call): string | undefined {

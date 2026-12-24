@@ -127,7 +127,7 @@ export const rule: TSESLint.RuleModule<'noDependencies'> = {
         return;
       }
       effects.delete(enclosing);
-      if (!isGuarded(node, enclosing) && !measuresRef(sourceCode, effect)) {
+      if (!(isGuarded(node, enclosing) || measuresRef(sourceCode, effect))) {
         context.report({ node: effect, messageId: 'noDependencies', data: { name } });
       }
     }

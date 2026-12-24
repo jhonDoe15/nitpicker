@@ -5,6 +5,7 @@ import {
   nodeChildren,
   variableNamed,
   type SourceCode,
+  isUndeclared,
 } from '../typed/node-views.mts';
 import {
   calleeNameOf,
@@ -176,10 +177,6 @@ function isStorage(sourceCode: SourceCode, node: TSESTree.Node): boolean {
     node.object.type === AST_NODE_TYPES.Identifier &&
     globalObjects.has(node.object.name)
   );
-}
-
-function isUndeclared(sourceCode: SourceCode, node: TSESTree.Identifier): boolean {
-  return (variableNamed(sourceCode, node)?.defs.length ?? 0) === 0;
 }
 
 function readsStorage(sourceCode: SourceCode, root: TSESTree.Node | undefined): boolean {

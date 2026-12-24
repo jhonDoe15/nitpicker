@@ -1,8 +1,9 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { findVariable, resolveConstant, stringValue } from '../analysis/constant-resolution.mts';
+import { resolveConstant, stringValue } from '../analysis/constant-resolution.mts';
 import { unwrapped, type Context } from '../security/security-values.mts';
 import { plainName } from '../encoding/plain-names.mts';
 import { decodedSource, type DecodedSource } from './decoded-sources.mts';
+import { ancestorsOf, outermostWrapper } from '../typed/node-views.mts';
 
 type MessageId = 'decoder' | 'file';
 
@@ -19,10 +20,7 @@ const PASS_THROUGH = new Set<string>([
 ]);
 
 function uses(context: Context, call: TSESTree.CallExpression): TSESTree.Node[] {
-  let top: TSESTree.Node = call;
-  while (top.parent !== undefined && PASS_THROUGH.has(top.parent.type)) {
-    top = top.parent;
-  }
+  const top = outermostWrapper(call, PASS_THROUGH);
   const declarator = top.parent;
   if (declarator?.type !== AST_NODE_TYPES.VariableDeclarator || declarator.init !== top) {
     return [call];
@@ -118,8 +116,10 @@ function sinkOutcome(
 
 function reachesSink(flow: Flow, start: TSESTree.Node): boolean {
   let current = start;
-  while (current.parent !== undefined) {
-    const { parent } = current;
+  for (const parent of ancestorsOf(start)) {
+    if (parent === current) {
+      continue;
+    }
     const carried = carryThrough(parent, current);
     const outcome = carried === undefined ? sinkOutcome(flow, parent, current) : CONTINUE;
     if (outcome !== CONTINUE) {

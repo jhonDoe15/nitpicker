@@ -108,7 +108,7 @@ export function constFunctionOf(definition: TSESLint.Scope.Definition): Function
   return isConst ? functionValue(definition.node.init) : undefined;
 }
 
-function functionValue(init: TSESTree.Expression | null): FunctionNode | undefined {
+function functionValue(init: TSESTree.VariableDeclarator['init']): FunctionNode | undefined {
   return init !== null && isFunctionNode(init) ? init : undefined;
 }
 

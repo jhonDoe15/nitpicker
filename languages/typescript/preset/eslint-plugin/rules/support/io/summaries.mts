@@ -135,13 +135,16 @@ export function typedCallEffects(call: CallNode, program: TypeScript.Program): E
 
 export { stateOf as programState };
 
-function mentionsBroker(file: TypeScript.SourceFile, specifiers: readonly string[]): boolean {
+type ImportingFile = TypeScript.SourceFile & {
+  readonly imports?: readonly TypeScript.StringLiteralLike[];
+};
+
+function mentionsBroker(file: ImportingFile, specifiers: readonly string[]): boolean {
   if (file.isDeclarationFile) {
     const pkg = packageFromPath(file.fileName);
     return pkg !== undefined && specifiers.includes(pkg);
   }
-  const imports: readonly TypeScript.StringLiteralLike[] = Reflect.get(file, 'imports');
-  return imports.some((specifier) => specifiers.includes(specifier.text));
+  return file.imports?.some((specifier) => specifiers.includes(specifier.text)) === true;
 }
 
 export function programMayPublish(program: TypeScript.Program): boolean {

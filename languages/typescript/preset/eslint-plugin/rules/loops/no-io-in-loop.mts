@@ -51,7 +51,9 @@ function isLoopCall(node: Call, found: EnclosingLoop, context: Context): boolean
   );
 }
 
-function isExempt(node: Call, found: EnclosingLoop, effect: Effect, context: Context): boolean {
+type Repeated = { readonly found: EnclosingLoop; readonly effect: Effect };
+
+function isExempt(node: Call, { found, effect }: Repeated, context: Context): boolean {
   return (
     effect.kind === 'message' ||
     passesChunk(node, found, context) ||
@@ -61,25 +63,23 @@ function isExempt(node: Call, found: EnclosingLoop, effect: Effect, context: Con
   );
 }
 
-type Repeated = { readonly found: EnclosingLoop; readonly effect: Effect };
-
 function repeatedEffect(node: Call, context: Context): Repeated | undefined {
   const found = enclosingLoop(node, context);
   if (found === undefined || !isLoopCall(node, found, context)) {
     return undefined;
   }
   const effect = ioEffect(node, context);
-  return effect === undefined || isExempt(node, found, effect, context)
+  return effect === undefined || isExempt(node, { found, effect }, context)
     ? undefined
     : { found, effect };
 }
 
-function report(
-  context: Context,
-  node: Call,
-  descriptor: TSESLint.ReportDescriptor<MessageIds>,
-  advice: Advice,
-): void {
+type Finding = {
+  readonly node: Call;
+  readonly descriptor: TSESLint.ReportDescriptor<MessageIds>;
+};
+
+function report(context: Context, { node, descriptor }: Finding, advice: Advice): void {
   const batchable = node.type === AST_NODE_TYPES.CallExpression && isBatchable(advice);
   const suggestion = batchable ? batchSuggestion(context, node) : undefined;
   context.report(suggestion === undefined ? descriptor : suggestible(descriptor, suggestion));
@@ -100,7 +100,7 @@ function reportRepeated(context: Context, node: Call, { found, effect }: Repeate
       form: batchForm(String(effect.path[0]), calleeOrigin(node, context)?.pkg),
     },
   };
-  report(context, node, descriptor, advice);
+  report(context, { node, descriptor }, advice);
 }
 
 export const rule: TSESLint.RuleModule<MessageIds, [], Docs> = {

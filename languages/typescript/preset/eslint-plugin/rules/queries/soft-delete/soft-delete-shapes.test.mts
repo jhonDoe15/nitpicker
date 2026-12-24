@@ -1,18 +1,13 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
 import { filterEntry } from './columns.mts';
 import { rule } from './no-unfiltered-soft-delete-read.mts';
+import { softDeleteCases } from './test-support/soft-delete-cases.mts';
 
 const ORMS = ['typeorm', 'prisma', 'drizzle', 'kysely', 'knex'];
 const COLUMN = [filterEntry('asset', { column: 'deletedAt' })];
 const HELPER = [filterEntry('asset', { helper: 'notDeleted' })];
 
-function valid(code: string, filters = COLUMN) {
-  return { code, options: [{ orms: ORMS, filters }] };
-}
-
-function invalid(code: string, filters = COLUMN) {
-  return { code, options: [{ orms: ORMS, filters }], errors: [{ messageId: 'unfiltered' }] };
-}
+const { valid, invalid } = softDeleteCases(ORMS, COLUMN);
 
 const kysely = (chain: string) =>
   `async function f(db, join, posts) { return db.${chain}.execute(); }`;

@@ -123,6 +123,8 @@ export function unescapedLeaf(context: SourceContext, node: Node): Node | undefi
       pending.push(item);
     }
   }
-  const [first] = found.toSorted(pathOrder);
-  return first?.leaf;
+  return found.reduce<Found | undefined>(
+    (first, each) => (first === undefined || pathOrder(each, first) < 0 ? each : first),
+    undefined,
+  )?.leaf;
 }

@@ -75,7 +75,7 @@ function relationAt(
   node: TypeScript.Node,
   parameter: TypeScript.Symbol | undefined,
 ): (Relation & { readonly access: string }) | undefined {
-  if (!ts.isAwaitExpression(node) || !ts.isPropertyAccessExpression(node.expression)) {
+  if (!(ts.isAwaitExpression(node) && ts.isPropertyAccessExpression(node.expression))) {
     return undefined;
   }
   const member = node.expression;

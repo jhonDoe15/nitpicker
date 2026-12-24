@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { isFunctionNode } from '../../analysis/constant-resolution.mts';
-import { memberName, unwrapped } from '../../security/security-values.mts';
+import { unwrapped, namespaceMember } from '../../security/security-values.mts';
 import { expandsFully } from '../../../../../../../shared/traversal.mts';
 import { methodCallOn } from '../columns/sole-field.mts';
 import { lastOf } from '../../../../../../../shared/lists/lists.mts';
@@ -11,19 +11,6 @@ type Loop = {
   readonly element: string;
   readonly body: TSESTree.Node;
 };
-
-function isDateNow(node: TSESTree.CallExpression): boolean {
-  const callee = unwrapped(node.callee);
-  if (callee.type !== AST_NODE_TYPES.MemberExpression) {
-    return false;
-  }
-  const object = unwrapped(callee.object);
-  return (
-    object.type === AST_NODE_TYPES.Identifier &&
-    object.name === 'Date' &&
-    memberName(callee) === 'now'
-  );
-}
 
 function rootOf(node: TSESTree.Node): TSESTree.Node {
   const pending = [unwrapped(node)];
@@ -76,7 +63,9 @@ function timeChildren(target: TSESTree.Node): Children {
   if (target.type === AST_NODE_TYPES.NewExpression) {
     return isDateConstruction(target) ? target.arguments : undefined;
   }
-  return target.type === AST_NODE_TYPES.CallExpression && isDateNow(target) ? [] : undefined;
+  return target.type === AST_NODE_TYPES.CallExpression && namespaceMember(target, 'Date') === 'now'
+    ? []
+    : undefined;
 }
 
 function childrenOf(target: TSESTree.Node, element: string): Children {

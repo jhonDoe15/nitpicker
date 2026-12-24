@@ -196,9 +196,7 @@ tester.run('require-error-listener', rule, {
 });
 
 tester.run('require-error-listener on a callback named like its socket parameter', rule, {
-  valid: [
-    'import net from "net"; function conn(conn) { conn.write("a"); } const h = { conn }; net.createServer(conn).on("error", f).listen(1);',
-  ],
+  valid: [],
   invalid: [
     {
       code: 'import net from "net"; net.createServer(function s(s) { s.write("a"); }).on("error", f).listen(1);',

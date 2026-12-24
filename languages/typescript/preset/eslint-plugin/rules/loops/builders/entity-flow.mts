@@ -137,23 +137,26 @@ function discardedFlow({ operator }: TSESTree.UnaryExpression): Flow {
   return operator === 'void' ? [] : undefined;
 }
 
+function consumerFlow(parent: TSESTree.Node | undefined, node: TSESTree.Node, walk: Walk): Flow {
+  if (parent?.type === AST_NODE_TYPES.ArrowFunctionExpression) {
+    return callbackFlow(parent);
+  }
+  return parent?.type === AST_NODE_TYPES.UnaryExpression
+    ? discardedFlow(parent)
+    : operandFlow(parent, node, walk);
+}
+
 function stepOf(node: TSESTree.Node, first: boolean, walk: Walk): Flow {
   const { parent } = node;
   if (parent !== undefined && WRAPPERS.has(parent.type)) {
     return [parent];
   }
-  switch (parent?.type) {
-    case AST_NODE_TYPES.MemberExpression:
-      return memberFlow(parent, node);
-    case AST_NODE_TYPES.ReturnStatement:
-      return returnFlow(node, first);
-    case AST_NODE_TYPES.ArrowFunctionExpression:
-      return callbackFlow(parent);
-    case AST_NODE_TYPES.UnaryExpression:
-      return discardedFlow(parent);
-    default:
-      return operandFlow(parent, node, walk);
+  if (parent?.type === AST_NODE_TYPES.MemberExpression) {
+    return memberFlow(parent, node);
   }
+  return parent?.type === AST_NODE_TYPES.ReturnStatement
+    ? returnFlow(node, first)
+    : consumerFlow(parent, node, walk);
 }
 
 export function staysEntity(call: TSESTree.CallExpression, context: Context): boolean {

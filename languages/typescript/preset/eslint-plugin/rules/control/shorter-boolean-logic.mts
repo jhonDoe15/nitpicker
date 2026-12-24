@@ -52,6 +52,13 @@ function topOf(node: TSESTree.Node): TSESTree.Node {
   return lastOf(chain, node);
 }
 
+function written(
+  sourceCode: Readonly<TSESLint.SourceCode>,
+  { range = [0, 0] }: { range?: readonly [number, number] | undefined },
+): string {
+  return sourceCode.text.slice(...range);
+}
+
 export const rule: TSESLint.RuleModule<
   'shorter',
   readonly [],
@@ -73,12 +80,10 @@ export const rule: TSESLint.RuleModule<
   create(context) {
     const { sourceCode } = context;
     const seen = new WeakSet<TSESTree.Node>();
-    const written = ({ range = [0, 0] }: { range?: readonly [number, number] | undefined }) =>
-      sourceCode.text.slice(...range);
     const source: Source = {
       rootContext: undefined,
       children: () => undefined,
-      text: (leaf) => singleLine(written(leaf)),
+      text: (leaf) => singleLine(written(sourceCode, leaf)),
     };
 
     function check(node: TSESTree.Node): void {
@@ -95,7 +100,9 @@ export const rule: TSESLint.RuleModule<
       });
       if (found !== undefined) {
         const keepsText = !holdsTypeSyntax(top) && sourceCode.getCommentsInside(top).length === 0;
-        const text = renderSkeleton(found.skeleton, undefined, ({ term: leaf }) => written(leaf));
+        const text = renderSkeleton(found.skeleton, undefined, ({ term: leaf }) =>
+          written(sourceCode, leaf),
+        );
         context.report({
           node: top,
           messageId: 'shorter',

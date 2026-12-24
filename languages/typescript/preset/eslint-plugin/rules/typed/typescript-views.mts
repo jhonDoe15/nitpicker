@@ -1,6 +1,5 @@
-import { lastOf } from '../../../../../../shared/lists/lists.mts';
+import { appendAll, lastOf } from '../../../../../../shared/lists/lists.mts';
 import type TypeScript from 'typescript';
-import { appendAll } from '../../../../../../shared/lists/lists.mts';
 import { parentOf } from '../../../../adapters/typed/typescript-program.mts';
 import { lazyTypeScriptApi as untypedLazyTypeScriptApi } from '../../../../typescript-api/lazy-typescript-api.mts';
 

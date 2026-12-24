@@ -1,4 +1,4 @@
-import { effects, effectsProbe } from '../../../test-support/projects/effects-probe.mts';
+import { effects, effectsProbe } from './test-support/effects-probe.mts';
 import { rule as noUnsafeRetry } from '../../writes/no-retry-without-idempotency.mts';
 import { IO_PACKAGES } from '../../../test-support/projects/io-packages.mts';
 import { typedIoProject } from '../../../test-support/projects/typed-io-project.mts';

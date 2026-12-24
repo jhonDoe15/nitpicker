@@ -101,7 +101,8 @@ function decoratorRole(decorator: TypeScript.Decorator): Role {
 function propertyProblem(property: TypeScript.PropertyDeclaration): Problem | undefined {
   const roles = decoratorsOf(property).map((decorator) => decoratorRole(decorator));
   const checks = roles.map((role) => role.check).filter((check) => check !== undefined);
-  const [first] = KIND_ORDER.flatMap((name) => checks.filter((check) => check.kind === name));
+  const byKind = Map.groupBy(checks, (check) => check.kind);
+  const [first] = KIND_ORDER.flatMap((name) => byKind.get(name) ?? []);
   if (first === undefined || roles.some((role) => role.coerces)) {
     return undefined;
   }

@@ -25,7 +25,7 @@ function isAssignmentProperty(
 }
 
 function assignedPattern(element: TypeScript.Node): PatternSource | undefined {
-  if (!isAssignmentProperty(element) || !ts.isObjectLiteralExpression(element.parent)) {
+  if (!(isAssignmentProperty(element) && ts.isObjectLiteralExpression(element.parent))) {
     return undefined;
   }
   const assignment = element.parent.parent;

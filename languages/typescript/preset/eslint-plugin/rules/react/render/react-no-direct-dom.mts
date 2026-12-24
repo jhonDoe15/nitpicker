@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { chainOf, nameOf, variableNamed, type SourceCode } from '../../typed/node-views.mts';
+import { chainOf, variableNamed, type SourceCode } from '../../typed/node-views.mts';
 import { unwrapped } from '../../typed/syntax-views.mts';
 import { aliasChain, aliasTarget, constInitOf, propertyName } from './page-aliases.mts';
 

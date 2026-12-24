@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { scopeChain } from '../typed/node-views.mts';
+import { scopeChain, isFirstArgumentOfMethod } from '../typed/node-views.mts';
 import type { Chunk } from './chunk-sources.mts';
 
 export type Use =
@@ -121,19 +121,8 @@ function matcherName(text: TSESTree.Node): string | undefined {
   return undefined;
 }
 
-function isPatternTest(text: TSESTree.Node): boolean {
-  const parent = text.parent;
-  return (
-    parent?.type === AST_NODE_TYPES.CallExpression &&
-    parent.arguments[0] === text &&
-    parent.callee.type === AST_NODE_TYPES.MemberExpression &&
-    parent.callee.property.type === AST_NODE_TYPES.Identifier &&
-    parent.callee.property.name === 'test'
-  );
-}
-
 function matchedUse(text: TSESTree.Node): Use | undefined {
-  const method = matcherName(text) ?? (isPatternTest(text) ? 'test' : undefined);
+  const method = matcherName(text) ?? (isFirstArgumentOfMethod(text, 'test') ? 'test' : undefined);
   const node = text.parent;
   return node === undefined || method === undefined ? undefined : { kind: 'matched', node, method };
 }

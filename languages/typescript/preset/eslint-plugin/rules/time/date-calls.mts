@@ -46,7 +46,10 @@ function keyText(key: TSESTree.Node): string {
 }
 
 function isGlobal(sourceCode: SourceCode, identifier: TSESTree.Node, name: string): boolean {
-  return isIdentifierNamed(identifier, name) && !variableOf(sourceCode, identifier)?.defs.length;
+  return (
+    isIdentifierNamed(identifier, name) &&
+    (variableOf(sourceCode, identifier)?.defs.length ?? 0) === 0
+  );
 }
 
 function isDateConstruction(sourceCode: SourceCode, node: TSESTree.Node | undefined): boolean {

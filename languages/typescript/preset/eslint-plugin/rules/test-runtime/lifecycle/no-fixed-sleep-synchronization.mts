@@ -110,7 +110,7 @@ function isRenderResult(context: SourceContext, identifier: TSESTree.Identifier)
   );
 }
 
-function isRenderCall(init: TSESTree.Expression | null | undefined): boolean {
+function isRenderCall(init: TSESTree.VariableDeclarator['init'] | undefined): boolean {
   const call = init?.type === AST_NODE_TYPES.AwaitExpression ? init.argument : init;
   return (
     call?.type === AST_NODE_TYPES.CallExpression &&

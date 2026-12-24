@@ -1,6 +1,11 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { isFunctionNode, stringValue } from '../analysis/constant-resolution.mts';
-import { memberName, unwrapped, type Context } from '../security/security-values.mts';
+import {
+  memberName,
+  unwrapped,
+  type Context,
+  namespaceMember,
+} from '../security/security-values.mts';
 import { ancestorsOf } from '../typed/node-views.mts';
 import { outermostOf, TYPE_WRAPPERS } from '../typed/syntax-views.mts';
 import { readsOnlyFields } from './row-callbacks.mts';
@@ -122,23 +127,11 @@ function isLengthRead(member: TSESTree.MemberExpression): boolean {
   );
 }
 
-function isMathExtreme(node: TSESTree.CallExpression): boolean {
-  const callee = unwrapped(node.callee);
-  if (callee.type !== AST_NODE_TYPES.MemberExpression) {
-    return false;
-  }
-  const object = unwrapped(callee.object);
-  return (
-    object.type === AST_NODE_TYPES.Identifier &&
-    object.name === 'Math' &&
-    EXTREMES.has(memberName(callee))
-  );
-}
-
 function extremeOfMap(context: Context, call: TSESTree.CallExpression): MaybeNode {
   const spread = outerOf(call).parent;
   const outer = spread?.type === AST_NODE_TYPES.SpreadElement ? spread.parent : undefined;
-  const isExtreme = outer?.type === AST_NODE_TYPES.CallExpression && isMathExtreme(outer);
+  const isExtreme =
+    outer?.type === AST_NODE_TYPES.CallExpression && EXTREMES.has(namespaceMember(outer, 'Math'));
   return isExtreme && readsOnlyFields(context, call.arguments[0], { rows: 1 }) ? outer : undefined;
 }
 

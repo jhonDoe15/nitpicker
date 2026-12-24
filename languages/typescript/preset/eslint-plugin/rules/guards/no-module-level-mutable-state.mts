@@ -5,7 +5,7 @@ import {
   isCompositionRootFile,
   type CompositionRootOptions,
 } from '../boundaries/composition-root-files.mts';
-import { nameOf } from '../typed/node-views.mts';
+import { nameOf, ancestorsOf, isWrittenTo } from '../typed/node-views.mts';
 import { ASSERTION_FORMS, unwrapOf } from '../typed/syntax-views.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
 
@@ -91,10 +91,14 @@ function isContainer(initializer: Node): boolean {
 }
 
 function outermostMember(identifier: Node): Node {
-  const { parent } = identifier;
-  return parent?.type === AST_NODE_TYPES.MemberExpression && parent.object === identifier
-    ? outermostMember(parent)
-    : identifier;
+  let current = identifier;
+  for (const parent of ancestorsOf(identifier)) {
+    if (parent.type !== AST_NODE_TYPES.MemberExpression || parent.object !== current) {
+      break;
+    }
+    current = parent;
+  }
+  return current;
 }
 
 const MUTATING_STATICS = new Map<string, ReadonlySet<string>>([
@@ -132,15 +136,6 @@ function isMutatingCall(member: Node, identifier: Node, ownMethodsMutate: boolea
     member.type === AST_NODE_TYPES.MemberExpression &&
     MUTATING_METHODS.has(String(nameOf(member.property))) &&
     (ownMethodsMutate || member.object !== identifier)
-  );
-}
-
-function isWrittenTo(member: Node): boolean {
-  const { parent } = member;
-  return (
-    (parent?.type === AST_NODE_TYPES.AssignmentExpression && parent.left === member) ||
-    parent?.type === AST_NODE_TYPES.UpdateExpression ||
-    (parent?.type === AST_NODE_TYPES.UnaryExpression && parent.operator === 'delete')
   );
 }
 

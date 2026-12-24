@@ -1,11 +1,5 @@
 import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
-import {
-  callEffects,
-  chainOuterCall,
-  describePath,
-  ioKind,
-  ioEffect,
-} from '../../rules/support/io-effects.mts';
+import { callEffects, chainOuterCall, describePath, ioKind, ioEffect } from '../../io-effects.mts';
 
 export const effectsProbe: TSESLint.RuleModule<'effect'> = {
   meta: { type: 'problem', schema: [], messages: { effect: '{{tags}}: {{path}}' } },
@@ -27,7 +21,15 @@ export const effectsProbe: TSESLint.RuleModule<'effect'> = {
   },
 };
 
-export function effects(code: string, ...found: readonly (readonly [string, string])[]) {
+type Expected = {
+  readonly code: string;
+  readonly errors: {
+    readonly messageId: 'effect';
+    readonly data: { readonly tags: string; readonly path: string };
+  }[];
+};
+
+export function effects(code: string, ...found: readonly (readonly [string, string])[]): Expected {
   const errors = found.map(([tags, path]) => ({
     messageId: 'effect' as const,
     data: { tags, path },

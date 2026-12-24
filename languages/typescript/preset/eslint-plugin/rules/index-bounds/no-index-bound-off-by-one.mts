@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { depthFirst, nodeChildren } from '../typed/node-views.mts';
+import { depthFirst, nodeChildren, isWrittenTo } from '../typed/node-views.mts';
 import { enclosingUnit } from '../support/flow/enclosing-unit.mts';
 import { escapeText as escapeRegExp, leaves } from '../support/flow/guard-forms.mts';
 
@@ -80,15 +80,6 @@ function chain(node: TSESTree.Node, operator: '||' | '&&'): TSESTree.Node[] {
   return [...parts].filter((each) => !isOperation(each, operator));
 }
 
-function isWrite(node: TSESTree.MemberExpression): boolean {
-  const { parent } = node;
-  return (
-    (parent.type === AST_NODE_TYPES.AssignmentExpression && parent.left === node) ||
-    parent.type === AST_NODE_TYPES.UpdateExpression ||
-    (parent.type === AST_NODE_TYPES.UnaryExpression && parent.operator === 'delete')
-  );
-}
-
 function isRead(context: Context, node: TSESTree.Node, { index, owner }: Bound): boolean {
   const { sourceCode } = context;
   return (
@@ -96,7 +87,7 @@ function isRead(context: Context, node: TSESTree.Node, { index, owner }: Bound):
     node.computed &&
     sourceCode.getText(node.object) === owner &&
     sourceCode.getText(node.property) === index &&
-    !isWrite(node)
+    !isWrittenTo(node)
   );
 }
 

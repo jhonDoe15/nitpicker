@@ -25,7 +25,7 @@ function boundNames(params: readonly TSESTree.Parameter[]): Set<string> {
   return new Set(params.flatMap(boundName));
 }
 
-function mentions(root: TSESTree.Node | null | undefined, source: string): boolean {
+function mentions(root: TSESTree.VariableDeclarator['init'] | undefined, source: string): boolean {
   return [root]
     .flat()
     .filter((each) => !!each)

@@ -7,7 +7,7 @@ import {
   moduleBindings,
   type ModuleBindings,
 } from '../analysis/subprocess-calls.mts';
-import { depthFirst, nameOf, variableNamed, type SourceCode } from '../typed/node-views.mts';
+import { depthFirst, variableNamed, type SourceCode } from '../typed/node-views.mts';
 import { CONTAINMENT_WRAPPERS, isContained } from './path-containment.mts';
 import { unwrapOf } from '../typed/syntax-views.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';

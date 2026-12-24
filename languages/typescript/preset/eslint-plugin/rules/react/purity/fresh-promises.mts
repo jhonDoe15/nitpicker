@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { resolveModuleSpecifier as untypedResolveModuleSpecifier } from '../../../../modules/module-resolution.mts';
-import { nameOf, variableNamed, type SourceCode } from '../../typed/node-views.mts';
+import { nameOf, variableNamed, type SourceCode, isUndeclared } from '../../typed/node-views.mts';
 import { isFunction, TYPE_ASSERTIONS, unwrapOf } from '../../typed/syntax-views.mts';
 import { exportIsAsyncFunction } from './async-exports.mts';
 
@@ -16,9 +16,7 @@ const CHAIN_METHODS = new Set<string | undefined>(['then', 'catch', 'finally']);
 
 function isGlobal(sourceCode: SourceCode, node: TSESTree.Node, name: string): boolean {
   return (
-    node.type === AST_NODE_TYPES.Identifier &&
-    node.name === name &&
-    !variableNamed(sourceCode, node)?.defs.length
+    node.type === AST_NODE_TYPES.Identifier && node.name === name && isUndeclared(sourceCode, node)
   );
 }
 

@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { enclosingFunction, isFunctionNode, variableOf } from '../caches/scope-names.mts';
+import { enclosingFunction, isFunctionNode } from '../caches/scope-names.mts';
 import type { SourceCode } from '../typed/node-views.mts';
 import { nextOfVariable } from './server-origins.mts';
 
@@ -21,16 +21,19 @@ export type Listen = {
   readonly filename: string;
 };
 
-function identifierName(node: TSESTree.Node | null | undefined): string[] {
+function identifierNames(
+  node: TSESTree.Node | TSESTree.FunctionExpression['id'] | undefined,
+): string[] {
   return node?.type === AST_NODE_TYPES.Identifier ? [node.name] : [];
 }
 
 function ownerNames(owner: TSESTree.Node): string[] {
   const parent = owner.parent;
-  const own = 'id' in owner ? identifierName(owner.id) : [];
+  const own = 'id' in owner ? identifierNames(owner.id) : [];
   const declared =
-    parent?.type === AST_NODE_TYPES.VariableDeclarator ? identifierName(parent.id) : [];
-  const method = parent?.type === AST_NODE_TYPES.MethodDefinition ? identifierName(parent.key) : [];
+    parent?.type === AST_NODE_TYPES.VariableDeclarator ? identifierNames(parent.id) : [];
+  const method =
+    parent?.type === AST_NODE_TYPES.MethodDefinition ? identifierNames(parent.key) : [];
   return [...own, ...declared, ...method];
 }
 

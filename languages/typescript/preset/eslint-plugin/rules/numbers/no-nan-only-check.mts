@@ -6,6 +6,7 @@ import {
   unwrap,
 } from '../support/flow/guard-forms.mts';
 import { lastOf } from '../../../../../../shared/lists/lists.mts';
+import { isFirstArgumentOfMethod } from '../typed/node-views.mts';
 
 type MessageId = 'nanOnly';
 
@@ -64,17 +65,6 @@ function probedName(node: TSESTree.Node): string | undefined {
   return inner?.type === AST_NODE_TYPES.Identifier ? inner.name : undefined;
 }
 
-function isFirstFilterArgument(callback: TSESTree.Node): boolean {
-  const call = callback.parent;
-  return (
-    call?.type === AST_NODE_TYPES.CallExpression &&
-    call.arguments[0] === callback &&
-    call.callee.type === AST_NODE_TYPES.MemberExpression &&
-    call.callee.property.type === AST_NODE_TYPES.Identifier &&
-    call.callee.property.name === 'filter'
-  );
-}
-
 function isFilterProbe(node: TSESTree.Node): boolean {
   const name = probedName(node);
   const callback = enclosingFunction(node);
@@ -83,7 +73,7 @@ function isFilterProbe(node: TSESTree.Node): boolean {
     callback.type === AST_NODE_TYPES.ArrowFunctionExpression &&
     callback.params[0]?.type === AST_NODE_TYPES.Identifier &&
     callback.params[0].name === name &&
-    isFirstFilterArgument(callback)
+    isFirstArgumentOfMethod(callback, 'filter')
   );
 }
 

@@ -1,4 +1,4 @@
-import { effects, effectsProbe } from '../../../test-support/projects/effects-probe.mts';
+import { effects, effectsProbe } from './test-support/effects-probe.mts';
 import { typedIoProject } from '../../../test-support/projects/typed-io-project.mts';
 
 const QUERY = 'return pool.query("select 1");';

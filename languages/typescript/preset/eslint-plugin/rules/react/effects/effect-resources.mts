@@ -4,8 +4,8 @@ import {
   nodeChildren,
   nodesWithoutNested,
   plainText,
-  variableNamed,
   type SourceCode,
+  isUndeclared,
 } from '../../typed/node-views.mts';
 import { TYPE_WRAPPERS, unwrapOf } from '../../typed/syntax-views.mts';
 
@@ -40,14 +40,10 @@ export function ownNodes(body: TSESTree.Node): TSESTree.Node[] {
   return nodesWithoutNested(body, functionTypes, nodeChildren);
 }
 
-function isUnbound(sourceCode: SourceCode, identifier: TSESTree.Identifier): boolean {
-  return (variableNamed(sourceCode, identifier)?.defs.length ?? 0) === 0;
-}
-
 export function globalName(sourceCode: SourceCode, node: TSESTree.Node): string | undefined {
   const plain = unwrapOf(node, TYPE_WRAPPERS);
   if (plain.type === AST_NODE_TYPES.Identifier) {
-    return isUnbound(sourceCode, plain) ? plain.name : undefined;
+    return isUndeclared(sourceCode, plain) ? plain.name : undefined;
   }
   return globalMemberName(sourceCode, plain);
 }
@@ -58,7 +54,7 @@ function globalMemberName(sourceCode: SourceCode, plain: TSESTree.Node): string 
     !plain.computed &&
     plain.object.type === AST_NODE_TYPES.Identifier &&
     globalObjects.has(plain.object.name) &&
-    isUnbound(sourceCode, plain.object) &&
+    isUndeclared(sourceCode, plain.object) &&
     plain.property.type === AST_NODE_TYPES.Identifier;
   return isGlobalMember ? plain.property.name : undefined;
 }
@@ -140,7 +136,7 @@ function isShadowed(sourceCode: SourceCode, callee: TSESTree.Node): boolean {
   const root = chainOf(callee, (link) =>
     link.type === AST_NODE_TYPES.MemberExpression ? link.object : undefined,
   ).at(-1);
-  return root?.type !== AST_NODE_TYPES.Identifier || !isUnbound(sourceCode, root);
+  return root?.type !== AST_NODE_TYPES.Identifier || !isUndeclared(sourceCode, root);
 }
 
 function watchedPosition(sourceCode: SourceCode, node: TSESTree.Node): Leak | undefined {

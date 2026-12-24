@@ -163,14 +163,15 @@ function alternatives(construct: Exclude<Construct, TSESTree.CatchClause>): Part
   return [...chain.map((each) => each.consequent), chain.at(-1)?.alternate ?? undefined];
 }
 
+function statementsOf(part: TSESTree.Node): readonly TSESTree.Node[] {
+  if (part.type === AST_NODE_TYPES.BlockStatement) {
+    return part.body;
+  }
+  return part.type === AST_NODE_TYPES.SwitchCase ? part.consequent : [];
+}
+
 function exits(part: TSESTree.Node): boolean {
-  const statements: readonly TSESTree.Node[] =
-    part.type === AST_NODE_TYPES.BlockStatement
-      ? part.body
-      : part.type === AST_NODE_TYPES.SwitchCase
-        ? part.consequent
-        : [];
-  return EXITS.has(lastOf(statements, part).type);
+  return EXITS.has(lastOf(statementsOf(part), part).type);
 }
 
 function endsAlternative(index: BodyIndex, part: Part): boolean {

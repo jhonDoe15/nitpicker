@@ -1,4 +1,4 @@
-import { effects, effectsProbe } from '../../../test-support/projects/effects-probe.mts';
+import { effects, effectsProbe } from './test-support/effects-probe.mts';
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
 
 typescriptRuleTester().run('io effects without types', effectsProbe, {

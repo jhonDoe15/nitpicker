@@ -90,10 +90,9 @@ function flushAfter(
   query: TSESTree.CallExpression,
   { loop, home }: { readonly loop: TSESTree.Node; readonly home: TSESTree.Node | undefined },
 ): TSESTree.CallExpression | undefined {
-  const owners = [receiverOf(query)]
-    .flat()
-    .filter((receiver) => receiver !== undefined)
-    .map((receiver) => context.sourceCode.getText(receiver));
+  const owners = new Set(
+    [receiverOf(query)].flat().map((owner) => owner && context.sourceCode.getText(owner)),
+  );
   return [home]
     .flat()
     .filter((scope) => scope !== undefined)
@@ -105,7 +104,7 @@ function flushAfter(
         call.range[0] >= loop.range[1] &&
         callee.type === AST_NODE_TYPES.MemberExpression &&
         memberName(callee) === 'flush' &&
-        owners.includes(context.sourceCode.getText(callee.object))
+        owners.has(context.sourceCode.getText(callee.object))
       );
     });
 }

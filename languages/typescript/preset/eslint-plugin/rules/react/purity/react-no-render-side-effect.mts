@@ -1,5 +1,11 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf, nameOf, variableNamed, type SourceCode } from '../../typed/node-views.mts';
+import {
+  ancestorsOf,
+  nameOf,
+  variableNamed,
+  type SourceCode,
+  isUndeclared,
+} from '../../typed/node-views.mts';
 import { unwrapped } from '../../typed/syntax-views.mts';
 import {
   enclosingFunction,
@@ -112,10 +118,6 @@ function isPageDocument(sourceCode: SourceCode, node: TSESTree.Node): boolean {
     GLOBAL_OBJECTS.has(node.object.name) &&
     isUndeclared(sourceCode, node.object)
   );
-}
-
-function isUndeclared(sourceCode: SourceCode, node: TSESTree.Identifier): boolean {
-  return (variableNamed(sourceCode, node)?.defs.length ?? 0) === 0;
 }
 
 function onPageDocument(sourceCode: SourceCode, node: TSESTree.Node): boolean {

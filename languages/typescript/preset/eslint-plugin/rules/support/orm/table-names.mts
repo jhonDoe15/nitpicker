@@ -7,7 +7,7 @@ export function tableKey(name: unknown): string | undefined {
   }
   const bare = name
     .replace(/^.*\./su, '')
-    .replace(/\s+as\s+.*/isu, '')
+    .replace(/\s+as\s.*/isu, '')
     .trim();
   const lowered = bare.replaceAll(/[^A-Za-z0-9]/gu, '').toLowerCase();
   const stripped = lowered.replace(SUFFIXES, '');

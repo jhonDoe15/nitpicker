@@ -63,7 +63,7 @@ function peeled(expression: TypeScript.Expression): TypeScript.Expression {
 
 function isBag(node: TypeScript.Expression): boolean {
   const base = unwrapped(node);
-  if (base !== undefined && ts.isPropertyAccessExpression(base) && base.name.text === 'body') {
+  if (ts.isPropertyAccessExpression(base) && base.name.text === 'body') {
     return isRequest(base.expression);
   }
   return transportSource(node) === 'query string';

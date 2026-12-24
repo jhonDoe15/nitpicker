@@ -224,7 +224,7 @@ tester.run('no-dropped-log-arguments with unusual winston options', withWinston,
     },
     {
       code: `${PLAIN}logger.info('loaded', \`x \${y}\`);`,
-      errors: [extraDropped('`\`x ${y}\``')],
+      errors: [extraDropped('``x ${y}``')],
     },
   ].map((test) => ({ filename, ...test })),
 });

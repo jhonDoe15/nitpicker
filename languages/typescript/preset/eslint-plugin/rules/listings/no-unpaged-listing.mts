@@ -90,8 +90,11 @@ function passesResult(parent: Node, current: Node): boolean {
 
 function climbResult(node: Node): Node {
   let current = node;
-  while (current.parent !== undefined && passesResult(current.parent, current)) {
-    current = current.parent;
+  for (const parent of ancestorsOf(node)) {
+    if (!passesResult(parent, current)) {
+      break;
+    }
+    current = parent;
   }
   return current;
 }

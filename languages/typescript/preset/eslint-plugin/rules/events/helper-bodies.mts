@@ -2,7 +2,7 @@ import type { ParserServicesWithTypeInformation, TSESTree } from '@typescript-es
 import type TypeScript from 'typescript';
 import { chainOf } from '../typed/node-views.mts';
 import { ts } from '../typed/typescript-views.mts';
-import { lastOf } from '../../../../../../shared/lists/lists.mts';
+import { appendAll, lastOf } from '../../../../../../shared/lists/lists.mts';
 import { moduleOfFile } from './emitter-creations.mts';
 import {
   isChainableMethod,
@@ -11,7 +11,6 @@ import {
   isListenMethod,
   isStreamWaiter,
 } from './emitter-modules.mts';
-import { appendAll } from '../../../../../../shared/lists/lists.mts';
 
 const MAX_DEPTH = 3;
 
