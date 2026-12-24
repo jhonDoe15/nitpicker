@@ -40,6 +40,19 @@ fn copies() -> Vec<Case> {
             plain,
             "public static int f(int a) { return Cfg.K + a; } static class Cfg { static final int K = 1; }",
         ),
+        pair(
+            "nested parameter type",
+            plain,
+            plain,
+            "public static int f(Node n) { return n.v * 3; } static class Node { int v; }",
+        ),
+        pair(
+            "bound of another type",
+            plain,
+            plain,
+            "public static <T extends Node> int f(T n) { return n.v * 3; } static class Node { int v; }",
+        ),
+        pair("returns its parameter", plain, plain, "public static int f(int a) { return a; }"),
     ]
 }
 

@@ -3,7 +3,7 @@ use super::expressions::negation_of;
 use super::library::loop_match;
 use crate::near::keys::{OWN, key_of};
 use crate::near::tree::{Node, Tree, contains, is_jump, make, none, spanning, with_children};
-use std::rc::Rc;
+use std::sync::Arc;
 
 fn own(node: &Node) -> String {
     key_of(node, &OWN)
@@ -13,14 +13,14 @@ fn true_literal() -> Tree {
     let mut node = make("literal", Vec::new());
     node.literal = Some("boolean".into());
     node.value = Some("true".into());
-    Rc::new(node)
+    Arc::new(node)
 }
 
 fn binary(value: &str, left: Tree, right: Tree) -> Tree {
     let mut node = make("binary", vec![left, right]);
     node.value = Some(value.into());
     node.commutes = Some(true);
-    Rc::new(node)
+    Arc::new(node)
 }
 
 fn guard_of(statement: Option<&Tree>) -> Option<&Tree> {
@@ -46,7 +46,7 @@ fn loop_as_while(statement: &Tree) -> Vec<Tree> {
     let test = if condition.is("none") { true_literal() } else { condition.clone() };
     let loop_body = make("block", body.children.iter().chain(&update.children).cloned().collect());
     let mut result = init.children.clone();
-    result.push(spanning(make("while", vec![test, Rc::new(loop_body)]), statement, statement));
+    result.push(spanning(make("while", vec![test, Arc::new(loop_body)]), statement, statement));
     result
 }
 
@@ -58,7 +58,7 @@ fn joined_assignment(statement: &Tree) -> Option<Tree> {
     if own(target) != own(right.child(0)) || !is_pure(target) {
         return None;
     }
-    let value = Rc::new(make("conditional", vec![condition.clone(), left.child(1).clone(), right.child(1).clone()]));
+    let value = Arc::new(make("conditional", vec![condition.clone(), left.child(1).clone(), right.child(1).clone()]));
     let assigned = with_children(left, vec![target.clone(), value]);
     Some(spanning(make("evaluate", vec![assigned]), statement, statement))
 }
@@ -113,7 +113,7 @@ fn return_value(statement: &Tree) -> Option<&Tree> {
 fn merged_guard(previous: &Tree, statement: &Tree, jump: &Tree) -> Option<Tree> {
     let condition = previous.child(0);
     if let (Some(early), Some(late)) = (return_value(jump), return_value(statement)) {
-        let value = Rc::new(make("conditional", vec![condition.clone(), early.clone(), late.clone()]));
+        let value = Arc::new(make("conditional", vec![condition.clone(), early.clone(), late.clone()]));
         return Some(spanning(make("return", vec![value]), previous, statement));
     }
     let second = guard_of(Some(statement))?;

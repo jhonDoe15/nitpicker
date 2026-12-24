@@ -252,6 +252,11 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'A value added to one of the two is silently missing from the other.',
     'Derive one from the other: `type Role = (typeof ROLES)[number]`, or build the Java list from `values()`.',
   ],
+  'helper-copy': [
+    'A small function written again under another name or in another package, with the same body, parameter types and free names as one it can call.',
+    'A fix or a new case reaches one copy and not the others.',
+    'Delete the copy and call the named function.',
+  ],
   'second-library': [
     'A file that imports a second library for a job that another library of the package does in more files, such as Day.js beside date-fns.',
     'Every reader has to know both, and the same helper gets written once for each.',
