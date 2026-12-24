@@ -385,6 +385,15 @@ or finish adds nothing, and a local `npm run check` has none of these counts, so
 branches that CI knows are run. The required `self-gate` check also fails
 when `self-gate-tests` failed. Mutation testing stays off until it fits a CI budget (#2375, #2376).
 
+Before a pull request merges into `integration`, `npm run check:coverage` checks its branch coverage
+and CRAP locally. It runs the tests in the folders of the changed source files, plus the changed
+tests, then judges what the change adds or edits, which takes a minute or two on four cores. As in
+CI, an unrun line that adds no branch is not a finding. A branch that only other tests reach reads as
+uncovered: test it beside the code, in the cheapest layer that works, or name those test files after
+the base: `npm run check:coverage -- origin/integration <test files>`. It covers TypeScript and
+JavaScript only, and does not see what deleting tests leaves uncovered. Build the engine first, as
+for `npm run check`.
+
 The gate above judges only what a change adds. The `keep-clean` workflow, on pushes to `integration`,
 checks the whole checkout with `--all` and fails on a finding outside the folders that
 [`scripts/keep-clean/clean-areas.json`](scripts/keep-clean/clean-areas.json) lists as not yet clean.
