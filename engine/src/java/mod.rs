@@ -22,6 +22,7 @@ mod annotations_run;
 mod bound_parameters;
 pub(crate) mod grammar;
 pub(crate) mod fields;
+mod async_verify;
 mod flow;
 pub(crate) mod helpers;
 pub mod javac;
@@ -64,6 +65,7 @@ impl Java {
         rules.extend(typed_rules::rules());
         rules.push(Box::new(thread_locals::ThreadLocalNeverRemoved::default()));
         rules.push(Box::new(private_reflection::ReflectionOnPrivateMemberInTest));
+        rules.push(Box::new(async_verify::UnawaitedAsyncVerificationInTest::default()));
         rules.push(Box::new(wiring::BypassedCollaborator));
         rules.push(Box::new(wiring::HttpClientWithoutBootBuilder));
         rules.push(Box::new(wiring::SelfBuiltClient));
@@ -72,6 +74,7 @@ impl Java {
         rules.push(Box::new(validation::ConfigurationPropertiesNotValidated::default()));
         rules.push(Box::new(validation::NestedConstraintsNotCascaded::default()));
         rules.push(Box::new(validation::ValidationProviderMissing::default()));
+        rules.push(Box::new(validation::ServiceConstraintsNotValidated::default()));
         rules.push(Box::new(errorprone::ErrorProne));
         rules.push(Box::new(errorprone::call_audit::CallAudit));
         rules.push(Box::new(spotbugs::SpotBugs::default()));

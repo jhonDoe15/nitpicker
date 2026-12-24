@@ -1,6 +1,5 @@
 import { writeFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import {
@@ -13,6 +12,7 @@ import {
   traceLines,
   typedFiles,
 } from '../../../../../shared/engine/engine-rows.mts';
+import { runTemporaryFolder } from '../../../../../shared/processes/run-folder/run-folder.mts';
 import { runEngineSync } from '../../../../../shared/engine/engine-run.mts';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
@@ -28,6 +28,7 @@ import { configuredCompiler, nativeCompilerPath } from '../../typed-engine/compi
 import type { OxlintPlan, PlanGroup } from '../plan/oxlint-shapes.mts';
 import { residualRules, type TypedCoverage, typedGroups } from '../plan/typed-groups.mts';
 import { reactSettings } from '../plan/react-version.mts';
+import { withTypedSessions } from './typed-sessions/typed-sessions.mts';
 import { answeredOutside } from './outside-project/outside-project.mts';
 import { refusedByEveryParser, refusedLine } from './refused/refused-files.mts';
 import { type NodeReplay, writtenReplay } from './replay/node-replay.mts';
@@ -153,6 +154,7 @@ function engineRulesOf(pass: EnginePass): EngineRules {
 function engineArguments(
   pass: EnginePass,
   rules: EngineRules,
+  compilers: readonly string[],
 ): { readonly argumentList: string[]; readonly files: string[]; readonly out: string } {
   const { plan, directory } = pass;
   const chosen = new Set(rules.ids);
@@ -174,13 +176,7 @@ function engineArguments(
   const types =
     rules.types === undefined
       ? []
-      : [
-          '--compiler',
-          rules.types.compiler,
-          '--project',
-          rules.types.project,
-          ...serverArguments(pass),
-        ];
+      : ['--compiler', rules.types.compiler, '--project', rules.types.project, ...compilers];
   return {
     argumentList: [
       LINT_COMMAND,
@@ -200,11 +196,6 @@ function engineArguments(
   };
 }
 
-function serverArguments({ environment }: EnginePass): string[] {
-  const server = sharedTypedServer(environment);
-  return server === undefined ? [] : ['--server', server];
-}
-
 function callLimitMs(
   { environment, timeoutMs }: EnginePass,
   rules: EngineRules,
@@ -213,10 +204,14 @@ function callLimitMs(
   return queued && timeoutMs !== undefined ? Math.max(timeoutMs, QUEUED_CALL_LIMIT_MS) : timeoutMs;
 }
 
-function runEngine(pass: EnginePass, rules: EngineRules, binary: string) {
+function runEngine(
+  pass: EnginePass,
+  rules: EngineRules,
+  { binary, compilers }: { readonly binary: string; readonly compilers: readonly string[] },
+) {
   const timeoutMs = callLimitMs(pass, rules);
   function launch(given: EngineRules) {
-    const { argumentList, files, out } = engineArguments(pass, given);
+    const { argumentList, files, out } = engineArguments(pass, given, compilers);
     return { files, out, run: runEngineSync(argumentList, { binary, timeoutMs }) };
   }
   const { types } = rules;
@@ -237,7 +232,10 @@ async function engineLint(pass: EnginePass): Promise<EngineLint> {
     noteMissingEngine(LINT_STEP);
     return engineOutput(pass, rules, { files: filesOfRules(pass.plan, rules.ids), findings: [] });
   }
-  const { files, out, run } = runEngine(pass, rules, binary);
+  const { files, out, run } = await withTypedSessions(
+    { environment: pass.environment, fileCount: rules.typedFiles.size },
+    (compilers) => runEngine(pass, rules, { binary, compilers }),
+  );
   if (run.status !== 0) {
     noteFailedEngine(LINT_STEP, LINT_COMMAND, run);
   }
@@ -283,7 +281,7 @@ export async function withEngineLint<Result>(
   lint: (engine: EngineLint) => Promise<Result>,
 ): Promise<Result> {
   const directory = trackTemporaryPath(
-    await mkdtemp(path.join(tmpdir(), 'nitpicker-engine-lint-')),
+    await mkdtemp(path.join(runTemporaryFolder(), 'nitpicker-engine-lint-')),
   );
   try {
     return await lint(await engineReplay({ ...pass, directory }));

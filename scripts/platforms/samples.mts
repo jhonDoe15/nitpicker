@@ -16,6 +16,7 @@ import {
   CRATE_FILES,
   PANICKING_LOOKUP,
 } from '../../languages/rust/adapters/e2e/test-support/rust-fixtures.mts';
+import { KOTLIN_BUILD, SWALLOWED_KOTLIN, useKotlin } from './kotlin/kotlin-sample.mts';
 import { containedPath } from '../../core/fix/tool-steps/paths/contained-path.mts';
 
 export const REPOSITORY_ROOT = path.resolve(import.meta.dirname, '../..');
@@ -43,18 +44,6 @@ const PINNED_MAVEN_PLUGINS = `<build><plugins>${MAVEN_PLUGINS.map(
     `<plugin><artifactId>${artifact}</artifactId><version>${version}</version></plugin>`,
 ).join('')}</plugins></build>
 </project>`;
-const SWALLOWED_KOTLIN = `package demo
-
-class Parser {
-    fun parse(text: String): Int {
-        try {
-            return text.toInt()
-        } catch (e: NumberFormatException) {
-        }
-        return 0
-    }
-}
-`;
 const NODE_GITIGNORE = '/node_modules\nreports/\n';
 const RUST_CRATE = {
   ...CRATE_FILES,
@@ -136,6 +125,7 @@ const SAMPLES: Readonly<Record<string, Sample>> = {
     allExitCode: 1,
     linkNodeModules: false,
     sources: ['languages/java/adapters/fixtures/kotlin-project'],
+    replaced: { [KOTLIN_BUILD]: ['coroutines-core:1.10.2', 'coroutines-core:1.8.1'] },
     files: {
       '.gitignore': 'build/\n.gradle/\n.kotlin/\nreports/\n',
       'nitpicker.config.json': '{"preset":"kotlin"}\n',
@@ -265,6 +255,7 @@ export function sampleNamed(name: string): Sample {
 export function createSampleRepository(
   name: string,
   packages: readonly string[] = [],
+  kotlin?: string,
 ): SampleRepository {
   const found = sampleNamed(name);
   const sample = packages.length > 0 ? { ...found, linkNodeModules: false } : found;
@@ -272,6 +263,9 @@ export function createSampleRepository(
     mkdtempSync(path.join(tmpdir(), `nitpicker platform é ${name}-`)),
   );
   copySample(root, sample);
+  if (kotlin !== undefined) {
+    useKotlin(root, kotlin);
+  }
   if (packages.length > 0) {
     installPackages(root, packages);
   }

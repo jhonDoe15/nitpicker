@@ -1,9 +1,9 @@
 import { closeSync, mkdtempSync, openSync, rmSync, writeSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { ancestorDirectories } from '../../../../../../shared/filesystem.mts';
 import { hasRepositoryMarker } from '../../../../../../shared/project-files/tree-walk.mts';
 import { projectFilesUnder } from '../../../../../../shared/project-files/project-files.mts';
+import { runTemporaryFolder } from '../../../../../../shared/processes/run-folder/run-folder.mts';
 import { memoized } from '../../../../../../shared/values/caching/memoized.mts';
 import { isTestSourceIn } from '../../rules/support/io/implementations.mts';
 import type { EngineRule } from '../typed/rule-facts.mts';
@@ -29,8 +29,10 @@ const listingFolders = memoized((_process: NodeJS.Process): string[] => {
   return folders;
 });
 
-function writeListing(directory: string, top: string): string {
-  const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-test-sources-'));
+type Listing = { readonly directory: string; readonly top: string; readonly parent: string };
+
+function writeListing({ directory, top, parent }: Listing): string {
+  const folder = mkdtempSync(path.join(parent, 'nitpicker-test-sources-'));
   listingFolders(process).push(folder);
   const target = path.join(folder, 'test-sources.tsv');
   const descriptor = openSync(target, 'wx');
@@ -46,12 +48,13 @@ function writeListing(directory: string, top: string): string {
 }
 
 const listingFor = memoized((key: string): string => {
-  const separator = key.indexOf('\0');
-  return writeListing(key.slice(0, separator), key.slice(separator + 1));
+  const [directory = '', top = '', parent = ''] = key.split('\0');
+  return writeListing({ directory, top, parent });
 });
 
 export function testSourcesFact(root: string): Record<string, string> {
-  return { 'test-sources': listingFor(`${process.cwd()}\0${listingTop(root)}`) };
+  const key = [process.cwd(), listingTop(root), runTemporaryFolder()].join('\0');
+  return { 'test-sources': listingFor(key) };
 }
 
 export const TEST_SOURCES: EngineRule = {

@@ -108,6 +108,8 @@ To learn why a rule is on and what form it allows before you write or change cod
   `reqwest`. Use the one the crate already uses.
 - A compile error is a finding (`build/compile-error`): the gate never passes a crate that does not
   build.
+- Name the version of a test container, `GenericImage::new("redis", "7.4")`, never `latest`
+  (`rust-rules/no-moving-image-in-tests`).
 - Test what you change: a function no test runs, or a line of it no test reaches, is a
   `coverage/changed-branch-coverage` finding, and a mutant of a changed line that no test catches
   (a body replaced by a default value, an operator swapped) is `mutation/mutant-survived`. Assert on

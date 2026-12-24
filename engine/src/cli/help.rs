@@ -52,6 +52,7 @@ nitpicker-engine typescript-lint --files <list> [flags]
   --custom-rules <path>       custom rule file or folder (repeatable)
   --compiler <tsc> --project <tsconfig.json>   run the rules that need types
   --server <address>          run them on the run's shared compiler server when one listens there
+  --typed-sessions <n>        without that server, share the files out between up to n compilers (default 1)
   --testing-library-utils-module <suffix>  --testing-library-scope  --end-to-end-root <folder>
   --testing-library-upstream
   --format json|sarif|legacy  the findings report (default), SARIF 2.1.0, or the rows before schemaVersion 1
@@ -74,7 +75,8 @@ nitpicker-engine structure --language java|rust|typescript <the flags of that la
 nitpicker-engine reuse --language java|rust|typescript <the flags of that language's reuse command>
   the same run as java-reuse, rust-reuse or typescript-reuse"),
     public("rust-structure", "the structure facts of each Rust fn", "\
-nitpicker-engine rust-structure <folder>... | --files <list> [--out <file>]
+nitpicker-engine rust-structure <folder>... | --files <list> [--test-files] [--out <file>]
+  --test-files    only {testFiles}: the files that another of the files declares as a test module
   {summary, functions: [{source, function, start, end, lines, parameters, statements, maxControlNesting,
   cyclomatic, cognitive, test}], unparsed: [{file, reason}]}"),
     public("rust-reuse", "near-duplicate units of each Rust file, as JSON lines", "\

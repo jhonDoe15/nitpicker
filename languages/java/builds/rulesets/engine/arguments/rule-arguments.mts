@@ -10,6 +10,8 @@ type RulePlan = {
 
 /** Reads the test sources against the classes of the run, which the engine call holds together. */
 export const PRIVATE_REFLECTION_RULE = 'ReflectionOnPrivateMemberInTest';
+/** Reads how the main sources call what a context test verifies. */
+export const UNAWAITED_ASYNC_RULE = 'UnawaitedAsyncVerificationInTest';
 export const ENGINE_RUN = 'pmd-engine-run.json';
 const XPATH_RULE_KIND = '_XPath';
 
@@ -31,7 +33,7 @@ export function engineRuleArguments({
   mainSources = [],
   mainClasspath = [],
 }: RulePlan): string[] {
-  const always = [XPATH_RULE_KIND, PRIVATE_REFLECTION_RULE];
+  const always = [XPATH_RULE_KIND, PRIVATE_REFLECTION_RULE, UNAWAITED_ASYNC_RULE];
   return mainSources.length === 0
     ? ['--rules', always.join(',')]
     : [

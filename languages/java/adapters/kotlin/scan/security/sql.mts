@@ -238,19 +238,12 @@ function formatCalls(scanned: Scanned): Candidate[] {
   return [...direct, ...extension];
 }
 
-function isNested(scanned: Scanned, literal: Literal): boolean {
-  return scanned.literals.some(
-    (outer) => outer !== literal && outer.bodyStart <= literal.start && literal.end <= outer.end,
-  );
-}
-
 export function sqlStringBuilding(
   scanned: Scanned,
   context: InertContext,
 ): { rule: string; offset: number }[] {
   const composed: Candidate[] = [
     ...scanned.literals
-      .filter((literal) => !isNested(scanned, literal))
       .map((literal) => concatenation(scanned, literal))
       .filter((candidate): candidate is Candidate => candidate !== undefined),
     ...formatCalls(scanned),

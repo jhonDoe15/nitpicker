@@ -14,8 +14,10 @@ function withoutGenerics(text: string): string {
   return text.split('<').reduce((flat) => flat.replaceAll(/<[^<>]*>/gu, ''), text);
 }
 
+const ANNOTATION = /@[\w.:]+(?:\s*\([^()]*\))?/gu;
+
 function supertypeNames(header: string): string[] {
-  const flat = withoutGenerics(withoutGroups(header));
+  const flat = withoutGenerics(withoutGroups(header.replaceAll(ANNOTATION, ' ')));
   const colon = flat.indexOf(':');
   if (colon === -1) {
     return [];

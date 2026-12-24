@@ -29,6 +29,7 @@ export const MAIN_SOURCE_RULES = [
   'ConfigurationPropertiesNotValidated',
   'NestedConstraintsNotCascaded',
   'ValidationProviderMissing',
+  'ServiceConstraintsNotValidated',
 ];
 
 const XPATH_RULE = 'net.sourceforge.pmd.lang.rule.xpath.XPathRule';

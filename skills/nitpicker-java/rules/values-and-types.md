@@ -6,6 +6,8 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
   `List<@Valid Line>`, or they are never checked (`pmd/NestedConstraintsNotCascaded`).
 - `@Valid` and constraints need a provider at run time: depend on `spring-boot-starter-validation`, not only on
   `jakarta.validation-api`, or Spring ignores them all (`pmd/ValidationProviderMissing`).
+- Constraints on a method parameter of a `@Service`, `@Component` or `@Repository` are checked only when the class or an
+  interface it implements is `@Validated` (`pmd/ServiceConstraintsNotValidated`).
 - A `@ConfigurationProperties` class with constraints such as `@NotBlank` also needs `@Validated`, or Spring Boot
   starts with any value (`pmd/ConfigurationPropertiesNotValidated`).
 - Text: `"a".equals(x)` or `a.equals(b)`, never `==` on strings or other objects. Pass a charset and

@@ -457,7 +457,7 @@ fn lists_whose_sizes_were_compared_first_may_be_paired() {
 
 #[test]
 fn a_container_image_with_no_fixed_version_is_reported() {
-    let mut expected = [5, 6, 8, 9, 12, 13, 14, 15, 20].map(|line| format!("Moving.java:{line}")).to_vec();
+    let mut expected = [5, 6, 8, 9, 12, 13, 14, 15, 17, 22].map(|line| format!("Moving.java:{line}")).to_vec();
     expected.sort_unstable();
     assert_eq!(locations_of("MovingImageInTest", "moving-image"), expected);
 }

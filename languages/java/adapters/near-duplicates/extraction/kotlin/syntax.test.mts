@@ -158,6 +158,24 @@ describe('the Kotlin syntax queries of near-duplicate extraction', () => {
     ]);
   });
 
+  it.each([
+    ['class A(x: Int = D)', ['x:declaration', 'D:reference']],
+    ['class A(private val x: Int)', ['x:declaration']],
+    ['class A(@Id /* key */ var x: Int = D)', ['x:declaration', 'D:reference']],
+    ['class A(vararg x: Int)', ['x:declaration']],
+    ['fun f(x: Int = D) {}', ['x:declaration', 'D:reference']],
+  ])('tells a parameter from its default in %s', (text, expected) => {
+    const roles = identifiersIn(parsed(text)).map((node) => `${node.text}:${roleOf(node)}`);
+    expect(roles.filter((role) => /^[xD]:/u.test(role))).toEqual(expected);
+  });
+
+  it('collects constructor parameters that have modifiers', () => {
+    expect([...declaredNames(parsed('class A(private val x: Int = D, y: Int)'))]).toEqual([
+      'x',
+      'y',
+    ]);
+  });
+
   it('counts an assignment target and an increment or decrement as writes', () => {
     const written = identifiersIn(parsed(WRITES)).filter(isWritten);
     expect(written.map(({ text }) => text)).toEqual(['a', 'b', 'c', 'h']);

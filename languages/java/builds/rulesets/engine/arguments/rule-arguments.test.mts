@@ -4,7 +4,12 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { parseJson } from '../../../../../../shared/values/readers.mts';
 import { MAIN_SOURCE_RULES } from '../pmd-rule-parts.mts';
-import { ENGINE_RUN, engineRuleArguments, PRIVATE_REFLECTION_RULE } from './rule-arguments.mts';
+import {
+  ENGINE_RUN,
+  engineRuleArguments,
+  PRIVATE_REFLECTION_RULE,
+  UNAWAITED_ASYNC_RULE,
+} from './rule-arguments.mts';
 
 const folders: string[] = [];
 
@@ -21,7 +26,7 @@ afterEach(() => {
 });
 
 describe('the rules of an engine PMD call', () => {
-  const always = ['_XPath', PRIVATE_REFLECTION_RULE];
+  const always = ['_XPath', PRIVATE_REFLECTION_RULE, UNAWAITED_ASYNC_RULE];
 
   it('hands the class path of the main sources over in a run file', () => {
     const reportDir = reportFolder();

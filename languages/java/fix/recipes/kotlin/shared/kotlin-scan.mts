@@ -7,6 +7,7 @@ import {
   closingIndex as untypedClosingIndex,
   enclosingOpen as untypedEnclosingOpen,
   literalAt as untypedLiteralAt,
+  openBrackets as untypedOpenBrackets,
   scanKotlinSource as untypedScanKotlinSource,
   splitArguments as untypedSplitArguments,
 } from '../../../../adapters/kotlin/scan/kotlin-source.mts';
@@ -46,6 +47,9 @@ export const afterGroup: (code: string, at: number, opening: RegExp) => number =
 
 export const enclosingOpen: (code: string, offset: number, opener?: string) => number =
   untypedEnclosingOpen;
+
+export const openBrackets: (code: string, offset: number, opener?: string) => number[] =
+  untypedOpenBrackets;
 
 export const literalAt: (scanned: ScannedKotlin, offset: number) => KotlinLiteral | undefined =
   untypedLiteralAt;

@@ -24,6 +24,12 @@ class Pinned {
     Object retaggedBase = new GenericContainer<>(BASE.withTag("7.4"));
     String parsed = DockerImageName.parse("redis:latest").toString();
     Object own = new AppContainer("orders");
+    Object builtByProject = new GenericContainer<>("orders-service:latest");
+    Object privateRegistry = new GenericContainer<>("registry.example.com:5000/acme/queue");
+    Object ownRetagged = new GenericContainer<>(DockerImageName.parse("orders-service").withTag("latest"));
+
+    Object ownSubstitute = new GenericContainer<>(
+            DockerImageName.parse("acme/pg").asCompatibleSubstituteFor("postgres").withTag("latest"));
 
     Object shadowed(String image) {
         return new GenericContainer<>(image);

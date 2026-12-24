@@ -82,3 +82,24 @@ fn a_walk_leaves_out_build_output_and_hidden_folders() {
     assert_eq!(hand_backs.len(), 1, "{hand_backs:?}");
     assert!(hand_backs[0]["file"].as_str().unwrap_or_default().ends_with("broken.rs"));
 }
+
+#[test]
+fn a_module_declared_for_tests_in_another_file_is_test_code() {
+    let root = std::env::temp_dir().join(format!("nitpicker-declared-tests-{}", std::process::id()));
+    std::fs::create_dir_all(root.join("src")).expect("folder");
+    let work = "pub fn front(mut queue: Vec<u8>) {\n    while !queue.is_empty() {\n        queue.remove(0);\n    }\n}\n";
+    std::fs::write(root.join("src/lib.rs"), "#[cfg(test)]\nmod fixtures;\nmod used;\n").expect("lib");
+    std::fs::write(root.join("src/fixtures.rs"), work).expect("fixtures");
+    std::fs::write(root.join("src/used.rs"), work).expect("used");
+    let shown = root.display().to_string();
+    let listed = json(&engine(&["rust-structure", &shown, "--test-files"]));
+    let report = json(&engine(&["rust", &shown, "--rules", "no-vec-front-shift-in-loop"]));
+    std::fs::remove_dir_all(&root).expect("cleanup");
+    let ends = |value: &serde_json::Value, name: &str| value.as_str().is_some_and(|file| file.ends_with(name));
+    let declared = listed["testFiles"].as_array().expect("testFiles");
+    assert_eq!(declared.len(), 1);
+    assert!(ends(&declared[0], "fixtures.rs"));
+    let findings = report["findings"].as_array().expect("findings");
+    assert_eq!(findings.len(), 1);
+    assert!(findings[0].to_string().contains("used.rs"));
+}

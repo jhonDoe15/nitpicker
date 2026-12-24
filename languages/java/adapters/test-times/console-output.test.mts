@@ -132,6 +132,15 @@ describe('readConsoleEntries', () => {
     ]);
   });
 
+  it('names the file that declares the class when no file is named after it', () => {
+    const specs = 'src/test/java/shop/Specs.java';
+    const projectRoot = directoryWith({ [specs]: 'package shop;\nclass OrderTest {}\n' });
+    const reportRoot = directoryWith({ 'test-results/test/TEST-shop.OrderTest.xml': SUITE });
+    const entries = readConsoleEntries({ reportRoot, projectRoot, testRoots: ['src/test/java'] });
+
+    expect(entries.map(({ file }) => file)).toEqual([specs, specs]);
+  });
+
   it('reads nothing when the build wrote no test results', () => {
     const root = directoryWith({});
 

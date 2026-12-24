@@ -43,8 +43,8 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
   (`nitpicker/no-fixed-port-in-tests`).
 - Listen with `server.listen({ onUnhandledRequest: 'error' })` on an MSW server, so a request no handler
   matches fails the test instead of reaching the network (`nitpicker/no-unhandled-request-passthrough`).
-- Start a test container from a fixed version, `new PostgreSqlContainer('postgres:17.2')`, never an
-  untagged or `:latest` image (`nitpicker/no-moving-image-in-tests`).
+- Start a test container from a fixed version, `new PostgreSqlContainer('postgres:17.2')`, never a
+  published image with no tag or `:latest` (`nitpicker/no-moving-image-in-tests`).
 - Give a `git` command that runs in another folder an environment without the `GIT_` variables: under a git hook they
   point git at your own repository (`nitpicker/no-inherited-git-environment`).
 - Sort directory listings and glob results before an ordered comparison
