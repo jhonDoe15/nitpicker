@@ -65,9 +65,6 @@ function compiledFrom({ root, file }: SourceFile, { classes, named }: ClassLooku
   }
   const base = path.resolve(classes);
   const classFile = path.resolve(base, relative.replace(/\.java$/u, '.class'));
-  if (!classFile.startsWith(`${base}${path.sep}`)) {
-    return false;
-  }
   return (
     existsSync(classFile) || sourceNamesIn(path.dirname(classFile), named).has(path.basename(file))
   );

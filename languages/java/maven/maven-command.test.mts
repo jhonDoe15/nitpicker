@@ -155,6 +155,34 @@ describe.skipIf(process.platform === 'win32')('Maven failures', () => {
     expect(() => run(137)).toThrow('PIT failed with exit code 137: no diagnostic output');
   });
 
+  it('passes on a spawn error that is neither a missing program nor a timeout', () => {
+    const denied = Object.assign(new Error('spawn denied'), { code: 'EACCES' });
+    const spawn = () => ({ pid: 0, output: [], stdout: '', stderr: '', status: null, signal: null, error: denied });
+    const cwd = project();
+
+    expect(() => runMaven({ projectRoot: cwd, maven: 'mvn', args: ['verify'], spawn })).toThrow(denied);
+    expect(() => runJava({ tool: 'PIT', java: 'java', args: [], cwd, spawn })).toThrow(denied);
+  });
+
+  it('names the signal when Maven or a Java tool is killed after printing output', () => {
+    const killed = (stdout: string) => () => ({
+      pid: 0,
+      output: [],
+      stdout,
+      stderr: '',
+      status: null,
+      signal: 'SIGKILL',
+    });
+    const cwd = project();
+
+    expect(() =>
+      runMaven({ projectRoot: cwd, maven: 'mvn', args: ['verify'], spawn: killed('[ERROR] heap') }),
+    ).toThrow(/killed by SIGKILL[\s\S]*\[ERROR\] heap/u);
+    expect(() =>
+      runJava({ tool: 'PIT', java: 'java', args: [], cwd, spawn: killed(''), accept: () => false }),
+    ).toThrow('PIT was killed by SIGKILL');
+  });
+
   it('reports a failed Maven build of the analyzed project as java/maven-failure', () => {
     const root = project({ 'pom.xml': {} });
     const maven = project({

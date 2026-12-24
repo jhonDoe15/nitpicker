@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
+import path from 'node:path';
 import { configError } from '../../../../shared/config.mts';
-import { pathInside } from '../../../../shared/filesystem.mts';
 import { validateJvmSection } from './jvm-section.mts';
 import { GRADLE_BUILD_FILES, JAVA_BUILD_TOOLS } from '../java-build.mts';
 import { BINARY_NAME } from './spring-roles.mts';
@@ -43,7 +43,7 @@ function isBinaryNameList(value: unknown): boolean {
 export function rejectMissingConfiguredBuild(config: unknown, projectRoot: string): void {
   const tool = optionalText(fieldOf(fieldOf(config, 'java'), BUILD_TOOL));
   const files = BUILD_FILES[tool ?? ''] ?? [];
-  if (tool === undefined || files.some((name) => existsSync(pathInside(projectRoot, name) ?? ''))) {
+  if (tool === undefined || files.some((name) => existsSync(path.join(projectRoot, name)))) {
     return;
   }
   const other = JAVA_BUILD_TOOLS.find((name) => name !== tool);

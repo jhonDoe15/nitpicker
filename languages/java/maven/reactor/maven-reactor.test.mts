@@ -196,3 +196,30 @@ describe('a run that holds the whole reactor', () => {
     expect(holdsWholeReactor({ reactor, checked: reactor })).toBe(true);
   });
 });
+
+describe('the modules a change reaches', () => {
+  const moduleOf = (name: string, packaging: string, requires: readonly string[] = []) => ({
+    coordinates: `demo:${name}`,
+    packaging,
+    basedir: path.resolve('/nitpicker-absent-reactor', name),
+    requires,
+  });
+  const scope = (changedFiles: string[]) =>
+    mavenScope({
+      modules: [moduleOf('.', 'pom'), moduleOf('app', 'jar', ['org.slf4j:slf4j-api'])],
+      projectRoot: path.resolve('/nitpicker-absent-reactor'),
+      mavenRoot: path.resolve('/nitpicker-absent-reactor'),
+      changedFiles,
+    });
+
+  it('ignore a dependency from outside the reactor', () => {
+    expect(scope(['app/src/main/java/A.java']).reported.map((module) => module.coordinates)).toEqual([
+      'demo:app',
+    ]);
+  });
+
+  it('are all of them when the change reaches no module with code', () => {
+    expect(scope([]).reported.map((module) => module.coordinates)).toEqual(['demo:.', 'demo:app']);
+    expect(scope([]).notAffected).toEqual([]);
+  });
+});

@@ -59,6 +59,28 @@ describe('a Kotlin plugin in a Gradle build', () => {
   });
 
   it.each([
+    ['declared without a `create` call', 'deps { from(files("gradle/deps.versions.toml")) }'],
+    ['declared with a `create` call', 'create("deps") { from(files("gradle/deps.versions.toml")) }'],
+  ])('is applied through an alias of a catalog %s', (_name, declaration) => {
+    const files = {
+      'settings.gradle': `dependencyResolutionManagement {\n  versionCatalogs {\n    ${declaration}\n  }\n}\n`,
+      'gradle/deps.versions.toml': '[plugins]\nkotlin = { id = "org.jetbrains.kotlin.jvm" }\n',
+      'build.gradle': 'plugins { alias(deps.plugins.kotlin) }\n',
+    };
+
+    expect(applies(files)).toBe(true);
+  });
+
+  it('is not applied through a catalog entry that names no plugin id', () => {
+    const files = {
+      [CATALOG]: '[plugins]\nkotlin = { version = "2.1.0" }\n',
+      'build.gradle.kts': 'plugins { alias(libs.plugins.kotlin) }\n',
+    };
+
+    expect(applies(files)).toBe(false);
+  });
+
+  it.each([
     [
       'a precompiled script plugin in buildSrc',
       { 'buildSrc/src/main/kotlin/kotlin-conventions.gradle.kts': 'plugins { kotlin("jvm") }\n' },
