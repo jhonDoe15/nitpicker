@@ -127,8 +127,9 @@ function oneOf(value: string | undefined, choices: readonly string[]): boolean {
 }
 
 export function writes(command: string, rest: Words): boolean {
-  const has: Has = (flags) =>
-    rest.some((argument) => argument !== undefined && flags.includes(flagOf(argument)));
+  function has(flags: readonly string[]): boolean {
+    return rest.some((argument) => argument !== undefined && flags.includes(flagOf(argument)));
+  }
   const operands = operandsOf(rest, []);
   const [first] = operands;
   switch (command) {

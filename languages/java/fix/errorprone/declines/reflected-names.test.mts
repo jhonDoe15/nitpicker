@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { projectNames } from './reflected-names.mts';
-import { environmentWithoutGit } from '../../../../../shared/test-support/git-free-environment.mts';
+import { environmentWithoutGit } from '../../../../../shared/test-support/environment/git-free-environment.mts';
 
 const HERMETIC = {
   ...environmentWithoutGit(),

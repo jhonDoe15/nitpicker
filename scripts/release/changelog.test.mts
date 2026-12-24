@@ -5,7 +5,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { writeReleaseChangelog } from './changelog.mts';
 import { temporaryRepositories } from '../test-support/temporary-repositories.mts';
-import { environmentWithoutGit } from '../../shared/test-support/git-free-environment.mts';
+import { environmentWithoutGit } from '../../shared/test-support/environment/git-free-environment.mts';
 
 const repository = temporaryRepositories('release-changelog-');
 const GIT_TIMEOUT_MS = 10_000;

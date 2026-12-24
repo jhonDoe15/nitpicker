@@ -8,7 +8,7 @@ import { seedMutantsFromBase } from './python-mutation-reuse.mts';
 import { createToolContext } from '../test-support/typed/tool-context.mts';
 import type { Launcher } from '../typed/environment/launcher-types.mts';
 import { writeFiles } from '../../../../core/diff/git/test-support/fixture-files.mts';
-import { environmentWithoutGit } from '../../../../shared/test-support/git-free-environment.mts';
+import { environmentWithoutGit } from '../../../../shared/test-support/environment/git-free-environment.mts';
 
 const roots: string[] = [];
 

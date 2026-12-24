@@ -10,7 +10,7 @@ import { type GraphRequest, cliSettings, fields, property } from './cli-steps.mt
 import { cruiseGraph } from './cruise-steps.mts';
 import { call, cruiserAt } from './cruiser-source.mts';
 import { withGraphRequest } from '../shared-graph/cruiser-process.mts';
-import { environmentWithoutGit } from '../../../../../shared/test-support/git-free-environment.mts';
+import { environmentWithoutGit } from '../../../../../shared/test-support/environment/git-free-environment.mts';
 
 const CRUISER_ROOT = path.join(PACKAGE_ROOT, 'node_modules', 'dependency-cruiser');
 const cruiser = cruiserAt(CRUISER_ROOT);

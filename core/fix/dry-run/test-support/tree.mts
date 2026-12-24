@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { lstatSync, readFileSync, readdirSync } from 'node:fs';
 import { containedPath } from '../../tool-steps/paths/contained-path.mts';
-import { environmentWithoutGit } from '../../../../shared/test-support/git-free-environment.mts';
+import { environmentWithoutGit } from '../../../../shared/test-support/environment/git-free-environment.mts';
 
 const GIT_TIMEOUT_MS = 10_000;
 const MODE_MASK = 0o777;

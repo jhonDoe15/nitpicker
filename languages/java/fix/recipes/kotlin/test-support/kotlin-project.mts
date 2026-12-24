@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { FixRecipe } from '../../../../../../core/fix/typed/fix-types.mts';
 import { applyRecipe } from './apply-recipe.mts';
-import { environmentWithoutGit } from '../../../../../../shared/test-support/git-free-environment.mts';
+import { environmentWithoutGit } from '../../../../../../shared/test-support/environment/git-free-environment.mts';
 
 const GIT_TIMEOUT = 10_000;
 

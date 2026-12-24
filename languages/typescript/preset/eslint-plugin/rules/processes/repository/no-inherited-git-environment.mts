@@ -25,7 +25,7 @@ type Run = {
 };
 
 function lineOf(context: SourceContext, node: TSESTree.Node | undefined): string | undefined {
-  return staticText(context, node, ' ${} ');
+  return staticText(context, node, ' ? ');
 }
 
 function runOf(

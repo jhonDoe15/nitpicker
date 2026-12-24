@@ -19,7 +19,7 @@ import {
   parseChangedLines,
   readChangedLines,
 } from './test-support/projects/changed-lines-views.mts';
-import { environmentWithoutGit } from '../../../shared/test-support/git-free-environment.mts';
+import { environmentWithoutGit } from '../../../shared/test-support/environment/git-free-environment.mts';
 
 const temporaryRoots: string[] = [];
 

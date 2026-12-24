@@ -12,7 +12,7 @@ import {
   importClosure,
   transpiled,
 } from '../test-support/analyzer-views.mts';
-import { environmentWithoutGit } from '../../../../../shared/test-support/git-free-environment.mts';
+import { environmentWithoutGit } from '../../../../../shared/test-support/environment/git-free-environment.mts';
 
 const PACKAGE_ROOT = realpathSync(path.resolve(import.meta.dirname, '../../../../..'));
 const LISTING_MODULE = 'languages/typescript/adapters/oxlint/plan/rule-listing.mjs';

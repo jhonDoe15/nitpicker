@@ -7,7 +7,7 @@ import { compareText } from '../../../../../shared/paths/path-order.mts';
 import { writeFileTree } from '../../test-support/file-tree.mts';
 import { runDeadCode } from '../runners/repository.mts';
 import { nestedPackageFolders, publishedSourceEntries } from './package-entries.mts';
-import { environmentWithoutGit } from '../../../../../shared/test-support/git-free-environment.mts';
+import { environmentWithoutGit } from '../../../../../shared/test-support/environment/git-free-environment.mts';
 
 const packageRoot = path.resolve(import.meta.dirname, '../../../../..');
 let directories: string[];

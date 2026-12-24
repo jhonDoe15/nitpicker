@@ -8,7 +8,7 @@ import {
   spawnSyncWithOutputFile as untypedSpawnSyncWithOutputFile,
 } from './output-file.mts';
 import { removeTrackedTemporaryPaths } from '../temporary-files.mts';
-import { environmentWithoutGit } from '../../../shared/test-support/git-free-environment.mts';
+import { environmentWithoutGit } from '../../../shared/test-support/environment/git-free-environment.mts';
 
 type Collected = {
   error?: Error & {

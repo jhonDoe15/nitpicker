@@ -3,7 +3,7 @@ import { resolveConstant, type SourceContext } from '../../analysis/constant-res
 import { staticText } from '../../child-heaps/child-calls.mts';
 import { namesAFolder, writes } from './writes.mts';
 
-export type Verdict = 'writes' | 'unknown' | 'reads';
+type Verdict = 'writes' | 'unknown' | 'reads';
 export type GitCommand = { readonly verdict: Verdict; readonly moved: boolean };
 
 const VALUE_OPTIONS = new Set(['--git-dir', '--work-tree', '-C', '-c']);
@@ -12,20 +12,23 @@ const SHELL_WORDS = /\d*[<>]+&?\s*\S+|&&|\|\||[;|&]|[^\s;|&<>]+/gu;
 const ASSIGNMENT = /^\w+=/u;
 
 function classify(words: readonly (string | undefined)[]): GitCommand {
-  let index = 0;
   let moved = false;
-  for (let word = words[index]; word !== undefined; word = words[index]) {
-    if (!word.startsWith('-')) {
+  let value = false;
+  for (const [index, word] of words.entries()) {
+    if (value) {
+      value = false;
+    } else if (word === undefined) {
+      return { verdict: 'unknown', moved };
+    } else if (word.startsWith('-')) {
+      moved ||= word === '-C';
+      value = VALUE_OPTIONS.has(word);
+    } else {
       const rest = words.slice(index + 1);
-      return {
-        verdict: writes(word, rest) ? 'writes' : 'reads',
-        moved: moved || namesAFolder(word, rest),
-      };
+      const verdict = writes(word, rest) ? 'writes' : 'reads';
+      return { verdict, moved: moved || namesAFolder(word, rest) };
     }
-    moved ||= word === '-C';
-    index += VALUE_OPTIONS.has(word) ? 2 : 1;
   }
-  return { verdict: index < words.length ? 'unknown' : 'reads', moved };
+  return { verdict: 'reads', moved };
 }
 
 function segments(words: readonly string[]): string[][] {

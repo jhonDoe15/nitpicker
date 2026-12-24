@@ -5,7 +5,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createReuseProjects } from '../../adapters/reuse/test-support/reuse-projects.mts';
 import { parseJson } from '../../../../shared/values/readers.mts';
 import { REQUEST_FILE, RESULT_FILE } from './reuse-files.mts';
-import { environmentWithoutGit } from '../../../../shared/test-support/git-free-environment.mts';
+import { environmentWithoutGit } from '../../../../shared/test-support/environment/git-free-environment.mts';
 
 const { project } = createReuseProjects();
 

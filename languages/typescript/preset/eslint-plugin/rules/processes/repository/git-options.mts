@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { nameOf } from '../../typed/node-views.mts';
+import { isProcessMember } from '../process-members.mts';
 
 function property(object: TSESTree.ObjectExpression, name: string): TSESTree.Node | undefined {
   for (const entry of object.properties) {
@@ -14,14 +15,6 @@ function property(object: TSESTree.ObjectExpression, name: string): TSESTree.Nod
     }
   }
   return undefined;
-}
-
-function isProcessMember(node: TSESTree.Node, member: string): boolean {
-  return (
-    node.type === AST_NODE_TYPES.MemberExpression &&
-    nameOf(node.object) === 'process' &&
-    nameOf(node.property) === member
-  );
 }
 
 function isUndefined(node: TSESTree.Node): boolean {
@@ -40,7 +33,8 @@ type Resolve = (node: TSESTree.Node | undefined) => TSESTree.Node | undefined;
 
 function inherits(options: TSESTree.ObjectExpression, execa: boolean, resolve: Resolve): boolean {
   const extend = property(options, 'extendEnv');
-  const extends_ = execa && !(extend?.type === AST_NODE_TYPES.Literal && extend.value === false);
+  const extendsEnvironment =
+    execa && !(extend?.type === AST_NODE_TYPES.Literal && extend.value === false);
   const environment = resolve(property(options, 'env'));
   if (
     environment === undefined ||
@@ -51,7 +45,7 @@ function inherits(options: TSESTree.ObjectExpression, execa: boolean, resolve: R
   }
   return (
     environment.type === AST_NODE_TYPES.ObjectExpression &&
-    (extends_ ||
+    (extendsEnvironment ||
       environment.properties.some(
         (entry) =>
           entry.type === AST_NODE_TYPES.SpreadElement && isProcessMember(entry.argument, 'env'),

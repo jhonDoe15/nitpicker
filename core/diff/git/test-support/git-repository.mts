@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach } from 'vitest';
 import { type FileMap, writeFiles } from './fixture-files.mts';
-import { environmentWithoutGit } from '../../../../shared/test-support/git-free-environment.mts';
+import { environmentWithoutGit } from '../../../../shared/test-support/environment/git-free-environment.mts';
 
 const GIT_TIMEOUT_MS = 30_000;
 const GIT_OUTPUT_BYTES = 10 * 1024 * 1024;

@@ -64,7 +64,7 @@ fn line_of<'v>(env: Env<'_, '_, 'v>, command: Option<Node<'v>>) -> Option<String
         }
         _ => String::new(),
     });
-    Some(cooked.collect::<Vec<_>>().join(" ${} "))
+    Some(cooked.collect::<Vec<_>>().join(" ? "))
 }
 
 fn property<'v>(object: Node<'v>, name: &str) -> Option<Node<'v>> {

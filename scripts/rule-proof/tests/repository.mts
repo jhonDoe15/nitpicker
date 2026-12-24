@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { insideFolder } from '../../../shared/paths/contained-path.mts';
 import { GIT_TIMEOUT_MS } from '../../../shared/processes/deadlines.mts';
-import { environmentWithoutGit } from '../../../shared/test-support/git-free-environment.mts';
+import { environmentWithoutGit } from '../../../shared/test-support/environment/git-free-environment.mts';
 
 import { setupOf, type Setup } from '../proof.mts';
 

@@ -18,7 +18,7 @@ import {
   withHeadPolicyFile as untypedWithHeadPolicyFile,
 } from './head-policy.mts';
 import { useTemporaryProjects } from './test-support/temporary-projects.mts';
-import { environmentWithoutGit } from '../../../shared/test-support/git-free-environment.mts';
+import { environmentWithoutGit } from '../../../shared/test-support/environment/git-free-environment.mts';
 
 type Section = Readonly<Record<string, unknown>>;
 type PolicySections = {

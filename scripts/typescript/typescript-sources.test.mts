@@ -16,7 +16,7 @@ import {
   unresolvedTypeScriptImports,
   unwrappedModuleUrls,
 } from './module-graph.mts';
-import { environmentWithoutGit } from '../../shared/test-support/git-free-environment.mts';
+import { environmentWithoutGit } from '../../shared/test-support/environment/git-free-environment.mts';
 
 const REPOSITORY_ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const roots: string[] = [];
