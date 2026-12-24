@@ -1,4 +1,3 @@
-use super::context::Repeat;
 use super::site::Fate;
 use super::{Call, Function, Site, looping};
 use crate::rust::rules::support::{View, callee};

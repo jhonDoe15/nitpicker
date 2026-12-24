@@ -134,7 +134,7 @@ fn given_to(view: &View, around: u32, used: u32) -> Option<u32> {
     while let Some(outer) = view.parent(at).filter(|outer| *outer != around) {
         match view.kind(outer) {
             "arguments" | "macro_invocation" => {
-                return Some(outer).filter(|_| view.kind(outer) == "macro_invocation").or_else(|| view.parent(outer));
+                return (view.kind(outer) == "macro_invocation").then_some(outer).or_else(|| view.parent(outer));
             }
             "block" => return None,
             _ => at = outer,
