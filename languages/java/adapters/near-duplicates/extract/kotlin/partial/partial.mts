@@ -209,6 +209,7 @@ export function partialExtraction(request: KotlinRequest): Attempt<{ edits: Edit
   if (planned.declined !== undefined) {
     return planned;
   }
-  request.claimed.add(planned.helper.name);
-  return { edits: editsIn(request.text, sides, planned) };
+  const { claimed, text } = request;
+  claimed.add(planned.helper.name);
+  return { edits: editsIn(text, sides, planned) };
 }

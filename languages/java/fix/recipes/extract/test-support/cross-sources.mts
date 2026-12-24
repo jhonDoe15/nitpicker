@@ -237,7 +237,10 @@ export function twoClasses(): RecipeSource[] {
 
 type Recipe = Awaited<ReturnType<typeof javaExtractRecipe>>;
 
-export function plannedOutcome(recipe: Recipe, files: Parameters<Recipe['plan']>[0]['files']) {
+export function plannedOutcome(
+  recipe: Recipe,
+  files: Parameters<Recipe['plan']>[0]['files'],
+): [number, (string | undefined)[]] {
   const { fixes, notes = [] } = recipe.plan({ files, projectRoot: '/nonexistent' });
   return [fixes.length, notes.map((note) => note.split('near-duplicate: ').at(-1))];
 }

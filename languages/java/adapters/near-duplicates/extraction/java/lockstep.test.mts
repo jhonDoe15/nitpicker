@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { alignUnits, writtenNames } from '../../extract/lockstep.mts';
 import { pairOf, required } from '../../extract/syntax.mts';
 import { boundNames } from '../../tree/names.mts';
-import { present } from '../../tree/nodes.mts';
 import { javaTree, methodsIn } from './test-support/java-tree.mts';
 
 const parse = await javaTree();

@@ -24,7 +24,6 @@ import {
   startMavenReview,
 } from '../../builds/reuse-ahead/reuse-start.mts';
 import {
-  type FailedToolRecord,
   type FailedToolTasks,
   failedToolRecord,
   keptModuleFindings,

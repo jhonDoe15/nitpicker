@@ -5,7 +5,7 @@ import {
   grammarsFor,
 } from '../../../../../adapters/near-duplicates/batches/tree-request.mts';
 import { present } from '../../../../../adapters/near-duplicates/tree/nodes.mts';
-import type { RecipePlan } from '../../../../../../../core/fix/typed/fix-types.mts';
+import type { FixRecipe, RecipePlan } from '../../../../../../../core/fix/typed/fix-types.mts';
 
 type Grammars = Awaited<ReturnType<typeof grammarsFor>>;
 
@@ -31,10 +31,10 @@ async function loadedRecipe(id: string, mode: 'whole' | 'partial') {
   return recipeOf(await grammarsFor([]), id, mode);
 }
 
-export function javaExtractRecipe() {
+export function javaExtractRecipe(): Promise<FixRecipe> {
   return loadedRecipe('java-extract-near-duplicate', 'whole');
 }
 
-export function javaPartialRecipe() {
+export function javaPartialRecipe(): Promise<FixRecipe> {
   return loadedRecipe('java-extract-partial-run', 'partial');
 }

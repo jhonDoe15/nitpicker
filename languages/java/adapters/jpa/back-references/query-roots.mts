@@ -11,7 +11,7 @@ const SPRING_REPOSITORIES = new Set([
   'ListPagingAndSortingRepository',
   'JpaRepository',
 ]);
-const SUPERTYPES = /\binterface\s+(\w+)(?!\w)[^{;]+?\bextends\s+([^\s{][^{]*)\{/gu;
+const SUPERTYPES = /\binterface\s+(\w+)\b[^{;]+?\bextends\s+([^\s{][^{]*)\{/gu;
 const SUPERTYPE = /([\w.]+)\s*(?:<((?:[^<>]|<[^<>]*>)*)>)?/gu;
 const ANNOTATIONS =
   /(?:^|[;{}])((?:\s*@[\w.]+(?![\w.])(?:\s*\((?:[^()"]|"(?:[^"\\]|\\.)*"|\([^()]*\))*\))?)*)/u
