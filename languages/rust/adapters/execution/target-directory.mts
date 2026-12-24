@@ -48,7 +48,7 @@ export function inWorkspaceBuild(context: RustContext, workspace: CargoWorkspace
     return context;
   }
   const targetDirectory = targetDirectoryOf(environment, {
-    projectRoot,
+    projectRoot: workspace.workspaceRoot,
     liveRoot: path.resolve(liveRoot, offset),
     snapshot,
   });

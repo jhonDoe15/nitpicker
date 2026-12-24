@@ -127,7 +127,7 @@ function slowFindings(run: Run, tests: readonly TestResult[], sources: readonly 
 
 /**
  * Findings of the test run: the failing tests (one finding that lists them), a run in which no
- * test ran, and, when cargo-nextest timed each test, the tests over the unit or integration limit.
+ * test ran though the crate has functions, and, when cargo-nextest timed each test, the tests over the unit or integration limit.
  */
 export function testFindings(
   run: Run,
@@ -148,7 +148,7 @@ export function testFindings(
             classification: 'tool-error',
           },
         ]),
-    ...(ran || !testRun.built
+    ...(ran || !testRun.built || testRun.coverage === undefined
       ? []
       : [
           {

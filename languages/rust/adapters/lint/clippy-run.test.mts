@@ -77,10 +77,19 @@ describe('clippy', () => {
     expect(flags[1]).toEqual(['--cap-lints', 'warn']);
   });
 
-  it('fails when another member does not compile', () => {
+  it('says which file of another package does not compile, on the manifest', () => {
     const stdout = COMPILE_ERROR.replace('crates/app', 'crates/core');
 
-    expect(() => built('/work/crates/app', { status: 101, stdout, stderr: 'broken' })).toThrow(
+    const { diagnostics } = built('/work/crates/app', { status: 101, stdout, stderr: 'broken' });
+
+    expect(diagnostics.map(({ tool, file, line }) => [tool, file, line])).toEqual([
+      ['build', 'Cargo.toml', 1],
+    ]);
+    expect(diagnostics[0]?.message).toContain('crates/core/src/lib.rs:2: ');
+  });
+
+  it('fails when the build stops without an error that names a line', () => {
+    expect(() => built('/work', { status: 101, stdout: '', stderr: 'broken' })).toThrow(
       'cargo clippy exited 101',
     );
   });

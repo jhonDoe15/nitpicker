@@ -17,23 +17,30 @@ choices instead of writing rules of its own.
 
 ## Selection
 
-`"preset": "rust"` in `nitpicker.config.json`. Like `go`, `java` and `python` it is never picked
-silently: a project without a `preset` whose source roots hold no TypeScript or JavaScript but that
-has a `Cargo.toml` stops with a config error naming the preset to set.
+`"preset": "rust"` in `nitpicker.config.json`. Like `go`, `java` and `python` it is not picked
+silently for one project: a project without a `preset` whose source roots hold no TypeScript or
+JavaScript but that has a `Cargo.toml` stops with a config error naming the preset to set. The
+members of a Cargo workspace at the top of a repository get it without being named, also beside a
+top project of another language; `"projects": []` in the top config turns that off.
 
 The project root is a folder with a `Cargo.toml`: one package, or a workspace.
 
 ### Cargo workspaces
 
-A `[workspace]` in the top `Cargo.toml` makes the run a [monorepo run](usage.md#monorepos): each
-member is a project with its own report, thresholds and exceptions, and only the members the change
+A `[workspace]` in the top `Cargo.toml` makes the run a [monorepo run](usage.md#monorepos) once the
+top has a `nitpicker.config.json` (`{ "preset": "rust" }` is enough): each member is a project with its own report, thresholds and exceptions, and only the members the change
 touches, and those that depend on them by path, run. Members are found the way cargo finds them:
 `members` with its globs, less `exclude`, plus the path dependencies inside the workspace folder. The
 root is a project too when its `Cargo.toml` has a `[package]`. A change to the root `Cargo.toml`,
 `Cargo.lock`, toolchain, rustfmt, clippy or cargo-deny file runs every member.
 
 - In a member's folder cargo checks that package only. At the root, the members that are projects of
-  their own are left out (`--workspace --exclude <member>`).
+  their own are left out (`--workspace --exclude <member>`, or `--package <name>` for each package
+  that is left).
+- When a package the member builds on does not compile, the member gets a `build/compile-error` on
+  its `Cargo.toml` that names the broken file.
+- The [feature boundary rules](#feature-boundaries) see one member at a time, so a use of another
+  member is not checked. With `"projects": []` they see the whole workspace (#5550).
 - The tests of a member count for that member's coverage and mutation testing only.
 - `"projects": []` in `nitpicker.config.json` keeps the workspace one project, checked with
   `--workspace`, so tests in one member count for the code of another.
@@ -103,7 +110,7 @@ For each snapshot (the merge base and head) the `rust` analyzer runs:
 3. One build: `cargo clippy --all-targets --keep-going --message-format=json` with the preset's
    lint flags after `--`. Its compile errors, rustc warnings and clippy lints all come from this one
    run, so the code is checked once, not once for `cargo check` and again for clippy. When a lint
-   that the project denies stops the build, clippy runs a second time with `--cap-lints warn`, so
+   error stops the build, clippy runs a second time with `--cap-lints warn`, so
    the packages and targets behind it are checked too.
 4. The file limits over every `.rs` file under the project root, except `target/`.
 5. The function limits, near-duplicate functions and the condition rules, from the engine's
@@ -111,8 +118,8 @@ For each snapshot (the merge base and head) the `rust` analyzer runs:
 6. nitpicker's own rules, `shallow-module` and `repeated-policy-decision`, from the engine's `rust` command.
 
 Builds go to a `nitpicker` folder inside the one that `CARGO_TARGET_DIR` names when the project sets
-it, and otherwise under `~/.cache/nitpicker/cargo-target/`, with one folder per project, so nothing
-is written into the project. The members of a workspace share one folder for the clippy build, so
+it, and otherwise under `~/.cache/nitpicker/cargo-target/`, so nothing is written into the project.
+Each project has its own folder there. The members of a workspace share one folder for the clippy build, so
 what they have in common builds once. The merge base and head each get their own subfolder, reused
 from run to run: Cargo decides freshness by file times, and a shared folder could replay the other
 snapshot's diagnostics for workspace members.
@@ -159,8 +166,8 @@ both. Top-level modules of a crate are not features by default.
 - A feature is used through its root module (`src/lib.rs` when the feature is a crate) or a module
   directly under it. Anything deeper is internal.
 - The graph has one edge per `use`, `pub use` and written path (`crate::`, `self::`, `super::`, a
-  child module, an imported name or a workspace crate reached by a path dependency). Re-exports are
-  not followed.
+  child module, an imported name or a workspace crate reached by a path dependency, when both crates
+  are in the same project). Re-exports are not followed.
 - Test code adds no edge. A path the module tree cannot place adds none, and neither does a path
   inside a macro call, a module a macro declares, or a path reached only through a glob import.
 - A source-only run has them too. Without the engine they do not run.
@@ -224,8 +231,10 @@ fine. The preset turns on the ones that pick one way of doing a thing:
 | `allow_attributes_without_reason` | An `#[allow]` must carry `reason = "..."` so the next reader knows why the lint is wrong here       | everywhere           |
 
 A lint that the project itself denies (`#![deny(clippy::unwrap_used)]`) is reported in tests and
-entry points too, because it fails the build. A blanket `deny(warnings)` or `-D warnings` changes
-nothing here: the preset, not the project, turned the lint on.
+entry points too, because it fails the build. An error that only a blanket `deny(warnings)` or
+`-D warnings` raised keeps the scope in the table, because the preset turned the lint on. rustc does
+not say when the project turned the same lint on as a warning (`#![warn(clippy::unwrap_used)]`), so
+such a lint in a test is not reported either; deny the lint by name to have it reported.
 
 "Tests" are files under `tests/` and `benches/`, files named `test.rs` or `tests.rs` or ending in
 `_test.rs` or `_tests.rs`, modules under `#[cfg(test)]` or `#[cfg(all(test, ...))]`, and functions
@@ -301,7 +310,8 @@ build folder, so the clippy build is not invalidated.
 
 - **Failing tests.** One `tests/tests-failed` tool error lists each failing test with the file,
   line and message of its panic. The other findings still come from the tests that ran.
-- **No tests.** A run in which no test ran is `tests/no-tests-ran`.
+- **No tests.** A run in which no test ran is `tests/no-tests-ran`, unless the crate has no function
+  to test.
 - **Test time.** With cargo-nextest, each passing test has a time, and a test over
   `thresholds.unitTestSeconds` (5 s), or `thresholds.integrationTestSeconds` (30 s) for a test
   under `tests/`, is `test-runtime/slow-test` at its function. `cargo test` gives no time per test
@@ -346,7 +356,8 @@ and then every check of it runs, licenses included. Without one, the preset's de
 It does not check licenses: the preset does not pick a license policy for other people's projects.
 A finding is `cargo-deny/<code>` (`cargo-deny/vulnerability`, `cargo-deny/duplicate`,
 `cargo-deny/source-not-allowed`...), on the `Cargo.toml` line that declares the crate, or on its
-`Cargo.lock` entry when it comes in through another crate. Advisory data comes from the RustSec
+`Cargo.lock` entry when it comes in through another crate (on the project as a whole for a workspace
+member, whose `Cargo.lock` is above it). Advisory data comes from the RustSec
 database (CC0), which cargo-deny fetches.
 
 An advisory published after the base was checked would otherwise look new on head. So in a head
@@ -440,6 +451,10 @@ Each is a ticket of the Rust plan (#3384):
 - The shared guard and design rules for Rust: #3383.
 
 ## Known limits
+
+- A workspace member outside the workspace folder (`members = ["../shared"]`) is not a project, and a
+  folder that is both a member and a package with TypeScript or JavaScript sources runs as the
+  latter. List such a folder in `projects` with `"preset": "rust"`.
 
 - cargo-nextest makes an empty `target/nextest/` folder in the project, even though the build goes
   to nitpicker's own folder.

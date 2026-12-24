@@ -2340,6 +2340,10 @@ A run fans out to several projects only when the repository says it holds severa
   repositories use npm, pnpm or Yarn workspaces underneath, so they are found the same way. An Nx
   or Angular project needs no `package.json` of its own; its dependencies come from the top.
 
+When the top config names a `preset` and the top holds a project of that language (a `pom.xml`, a
+`go.mod`, a `pyproject.toml`), the top stays a project beside the members of a workspace of another
+language.
+
 Folders that only look like projects do not make a monorepo. A `package.json` with an
 `android/build.gradle`, or a Python package with `examples/*/pyproject.toml`, stays one project and
 runs exactly as it would without this feature. Nitpicker prints one line on stderr that names those
@@ -2385,8 +2389,8 @@ Where you start the run matters:
   config (it cannot set `preset`, `projects` or `extends`); they are part of the top config, so
   they are policy of the project like the rest of it.
 - An entry whose folder declares a workspace of its own (`workspaces` in its `package.json`,
-  `pnpm-workspace.yaml`, a uv or a Cargo workspace) stands for the members of that workspace, the same way a
-  workspace at the top does: `frontend` with `frontend/pnpm-workspace.yaml` gates
+  `pnpm-workspace.yaml`, a uv or a Cargo workspace) stands for the members of that workspace, the
+  same way a workspace at the top does: `frontend` with `frontend/pnpm-workspace.yaml` gates
   `frontend/packages/a` and `frontend/packages/b`, and the folder itself joins only when it has
   sources of its own. The plan line counts them (`3 from frontend/pnpm-workspace.yaml`), a change to
   the workspace's lockfile or `package.json` runs every member, and an entry's `preset` applies to
@@ -2452,8 +2456,8 @@ Where you start the run matters:
 - `"projects": []` keeps the repository one project, whatever it holds.
 - Without a list, nitpicker gates the members of the declared workspace and says so
   (`Monorepo: 3 projects detected`). The root joins them when it has a `package.json` and
-  TypeScript or JavaScript sources of its own, or a `pyproject.toml` with a `[project]` or
-  `[tool.poetry]` table. A uv member is found by any Python project file, `setup.py` included.
+  TypeScript or JavaScript sources of its own, a `pyproject.toml` with a `[project]` or
+  `[tool.poetry]` table, or a `Cargo.toml` with a `[package]`. A uv member is found by any Python project file, `setup.py` included.
 
 A Gradle multi-project build and a Maven reactor are always one project, however many modules they
 hold. A build that mixes Java and Kotlin is one project too; declare `"preset": "kotlin"` for it
@@ -2475,7 +2479,8 @@ Nitpicker compares the files changed against the merge base (plus untracked file
 - every project that contains a changed file (the deepest project wins when projects nest);
 - every project that depends on a touched one, where its build tool says so: `package.json`
   dependencies by name, by npm alias (`"ui": "npm:@acme/ui@^1"`) or by `file:`, `link:` and
-  `portal:` path, uv `workspace = true` and `path` sources, Poetry path dependencies, Nx
+  `portal:` path, uv `workspace = true` and `path` sources, Poetry path dependencies,
+  Cargo `path` dependencies (also through `workspace = true`), Nx
   `implicitDependencies` in `project.json`, a `compilerOptions.paths` alias of the project's
   `tsconfig.json` (its `extends` followed) that the project's sources import and that points into
   another project, a tsconfig project `references` entry, Gradle `includeBuild`, a Maven
@@ -2492,7 +2497,8 @@ Nitpicker compares the files changed against the merge base (plus untracked file
 - every project of a toolchain whose root file changed at the top of the monorepo: a lockfile or
   `package.json`, `nx.json` or `angular.json` for JavaScript (and a `tsconfig` anywhere outside the
   projects), `pyproject.toml`
-  or `uv.lock` for Python, a settings or build file for Java and Kotlin. Such a file in a folder
+  or `uv.lock` for Python, a settings or build file for Java and Kotlin, and `Cargo.toml`,
+  `Cargo.lock` or a toolchain, rustfmt, clippy, cargo-deny or `.cargo` config file for Rust. Such a file in a folder
   that is not a project, such as `tools/package.json`, runs nothing. A lockfile
   (`package-lock.json`, `npm-shrinkwrap.json`, `pnpm-lock.yaml`, `yarn.lock` or `uv.lock`) runs
   only the projects whose resolved dependencies changed: nitpicker compares the resolved versions

@@ -1,5 +1,6 @@
 import path from 'node:path';
 import type { WorkspaceDeclaration, WorkspaceMember } from '../../project-types.mts';
+import { posixRelative } from '../../../../shared/project-files/tree-walk.mts';
 import { workspaceMembers } from '../javascript-workspaces.mts';
 import { isInside } from '../repository-files.mts';
 import {
@@ -25,10 +26,6 @@ function excluder({ members, exclude }: CargoWorkspaceTable): (folder: string) =
     !members.some((member) => isInside(folder, folderOf(member)));
 }
 
-function relativeTo(root: string, folder: string): string {
-  return path.relative(root, folder).split(path.sep).join('/') || '.';
-}
-
 function withPathDependencies(
   root: string,
   listed: readonly string[],
@@ -38,7 +35,7 @@ function withPathDependencies(
   for (const folder of found) {
     const directory = path.join(root, folder);
     for (const dependency of pathDependencies(directory, readCargoManifest(directory))) {
-      const inside = relativeTo(root, dependency);
+      const inside = posixRelative(root, dependency) || '.';
       if (accepts(inside)) {
         found.add(inside);
       }
@@ -70,5 +67,5 @@ export function cargoWorkspace(
     (folder) => packages.includes(folder) && !isExcluded(folder),
   );
   const own = cargoPackageName(manifest) === undefined ? [] : ['.'];
-  return { declared: true, members: [...own, ...folders].map(member) };
+  return { declared: true, presets: [RUST_PRESET], members: [...own, ...folders].map(member) };
 }

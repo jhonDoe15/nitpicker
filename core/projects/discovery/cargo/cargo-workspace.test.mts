@@ -26,6 +26,36 @@ function detected(files: Record<string, string>, submodules: string[] = []): str
 const VIRTUAL = '[workspace]\nmembers = ["crates/*"]\nresolver = "2"\n';
 
 describe('a Cargo workspace', () => {
+  it('finds the members a glob names with a character class', () => {
+    const files = {
+      'Cargo.toml': '[workspace]\nmembers = ["lib-[ab]"]\n',
+      'lib-a/Cargo.toml': crate('a'),
+      'lib-b/Cargo.toml': crate('b'),
+      'lib-c/Cargo.toml': crate('c'),
+    };
+
+    expect(detected(files)).toEqual(['lib-a', 'lib-b']);
+  });
+
+  it.each([
+    ['python', 'pyproject.toml'],
+    ['java', 'pom.xml'],
+    ['go', 'go.mod'],
+    ['rust', 'readme.md'],
+  ])('leaves a %s project at the top in place', (preset, marker) => {
+    const root = repository({
+      'Cargo.toml': VIRTUAL,
+      [marker]: '',
+      'crates/core/Cargo.toml': crate('core'),
+    });
+
+    const { entries } = detectProjects({ root, rootConfig: { preset } });
+
+    expect(entries.map(({ path: folder }) => folder)).toEqual(
+      preset === 'rust' ? ['crates/core'] : ['.', 'crates/core'],
+    );
+  });
+
   it('stands for its members, without the root of a virtual manifest', () => {
     const root = repository({
       'Cargo.toml': VIRTUAL,

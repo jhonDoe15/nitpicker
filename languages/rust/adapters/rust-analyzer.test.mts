@@ -2,7 +2,14 @@ import { chmodSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { temporaryRootMaker, writeFiles } from '../../../core/test-support/temporary-roots.mts';
+import { fieldOf } from '../../../shared/values/readers.mts';
+import type { ProfiledAnalyzer } from '../../../shared/values/analyzers.mts';
+import { entry } from '../entry.mts';
 import { createRustAnalyzers } from './rust-analyzer.mts';
+
+function isProfiled(value: unknown): value is ProfiledAnalyzer {
+  return typeof fieldOf(value, 'createInvocation') === 'function';
+}
 
 const temporaryRoot = temporaryRootMaker('rust-analyzer-');
 
@@ -54,6 +61,24 @@ describe('createRustAnalyzers', () => {
       'rust-tests',
       ['rust-analysis', '--project-root', '/work', '--part', 'rust-tests'],
     ]);
+  });
+
+  it('is told which projects inside this one have a run of their own', () => {
+    const [analyzer] = createRustAnalyzers();
+    if (analyzer === undefined) {
+      throw new Error('expected the rust analyzer');
+    }
+
+    const configured = entry.configureAnalyzer(analyzer, {
+      preset: 'rust',
+      nestedProjects: ['crates/a'],
+    });
+
+    if (!isProfiled(configured)) {
+      throw new Error('expected a configured analyzer');
+    }
+    const { args } = configured.createInvocation({ projectRoot: '/work', toolRoot: '/tool' });
+    expect(args[args.indexOf('--nested-projects') + 1]).toBe('["crates/a"]');
   });
 
   it('also probes the tools its own part needs', () => {

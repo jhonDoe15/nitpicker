@@ -110,6 +110,7 @@ export function gradleComposite(root: string): WorkspaceDeclaration {
   const own = includesSubprojects(root) || hasJvmSources(path.join(root, 'src'));
   return {
     declared: true,
+    presets: ['java', 'kotlin'],
     members: [
       ...(own ? [{ path: '.', origin: COMPOSITE_ORIGIN }] : []),
       ...builds.map((build) => ({ path: build, origin: COMPOSITE_ORIGIN })),

@@ -24,6 +24,7 @@ describe('the build folder of a project', () => {
   it.each([
     ['the cache', (root: string) => ({ XDG_CACHE_HOME: path.join(root, '.cache') })],
     ['CARGO_TARGET_DIR', (root: string) => ({ CARGO_TARGET_DIR: path.join(root, 'out') })],
+    ['a relative CARGO_TARGET_DIR', () => ({ CARGO_TARGET_DIR: 'out' })],
   ])('is its own in %s, and the one of the workspace for the lint build', (_name, environment) => {
     const { a, b, top, workspace } = contexts(environment);
 

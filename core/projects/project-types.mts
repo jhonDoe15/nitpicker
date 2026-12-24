@@ -23,6 +23,7 @@ export type WorkspaceMember = {
 export type WorkspaceDeclaration = {
   readonly declared: boolean;
   readonly members: readonly WorkspaceMember[];
+  readonly presets?: readonly string[];
 };
 
 export type DetectedProjects = {

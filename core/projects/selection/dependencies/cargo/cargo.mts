@@ -1,5 +1,6 @@
 import path from 'node:path';
 import type { DependencyUnit } from '../../../project-types.mts';
+import { posixRelative } from '../../../../../shared/project-files/tree-walk.mts';
 import {
   cargoPackageName,
   pathDependencies,
@@ -15,7 +16,7 @@ export function cargoUnit(directory: string): DependencyUnit | undefined {
     names: [],
     needs: [],
     folders: pathDependencies(directory, manifest).map((folder) =>
-      path.relative(directory, folder).split(path.sep).join('/'),
+      posixRelative(directory, folder),
     ),
   };
 }
