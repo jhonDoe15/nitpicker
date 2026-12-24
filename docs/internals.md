@@ -505,6 +505,32 @@ It does not see a prop that is handed on through a component in between, state h
 an entry that arrives from a request with no list in sight, a copy through a template text or a method such as
 `user.name.trim()`, and class components.
 
+## Spreads that replace each other (`engine/src/typescript/overwritten/halves/`)
+
+`nitpicker-engine overwritten-optional-spread --out <file> --project <folder> --files <list>` reads the TypeScript and
+JavaScript files and reports, at the key that is lost, two optional spreads of one object literal that set the same key.
+An optional spread is `...(c && {..})`, `...(c ? {..} : {})` and its mirror, or a constant with such a value. All of
+these hold:
+
+- The two values are halves of one condition: objects with one operator each, on different sides (lower `gt gte min`,
+  `from after start since`, upper `lt lte max to before end until`, `in`, and `not notIn ne nin`, also with `$` or as
+  `[Op.gte]`), or two lists under `AND`, `OR`, `$and`, `$or` or `$nor`.
+- Each condition asks for an input of its own, such as `from`, `from != null`, `typeof from === 'number'` or
+  `ids?.length`, and its value reads that input. A term that both conditions share is ignored.
+- Nothing shows that both cannot be given or that the case is handled.
+
+It stays silent when:
+
+- one condition asks for what the other rules out, or the two compare one input with values or ranges;
+- one input is computed from the other, or a condition of one reads the other;
+- an `if` that asks for both and nothing else returns or throws before, or a branch around the object rules one out;
+- a later spread asks for both, the key is set again after the two, or it is assigned later on the variable that holds
+  the object;
+- the file is a test.
+
+It does not see function values such as `MoreThan(from)`, spreads on a JSX element or assignments in two `if`
+statements.
+
 ## Types that JSON cannot hold (`engine/src/typescript/lossy_json/`)
 
 `nitpicker-engine lossy-json-type --out <file> --project <folder> --files <list>` reads the TypeScript files and reports a

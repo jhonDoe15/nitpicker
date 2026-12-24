@@ -33,6 +33,12 @@ const CHECKS = [
     reads: TYPESCRIPT_FILE,
   },
   {
+    rule: PROJECT_CHECK_RULE_IDS.overwrittenOptionalSpread,
+    label: 'the check for optional values that replace each other',
+    unchecked: 'Optional values that replace each other',
+    reads: SCRIPTS,
+  },
+  {
     rule: PROJECT_CHECK_RULE_IDS.skippedRequestValidation,
     label: 'the check for validation rules that never run',
     unchecked: 'Validation rules on request classes that never run',

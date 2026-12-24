@@ -514,6 +514,9 @@ Part of the [nitpicker-javascript](../SKILL.md) skill. Write these forms from th
 - An explicit key and a spread of an object that can carry the same key are ordered on purpose: the explicit
   value goes last when it must win (`{ ...data, id: idOrSelector }`, `<Button {...props} disabled={loading} />`),
   and a caller default goes first or is read as `options.mode ?? 'detailed'` (`nitpicker/no-shadowed-spread-key`).
+- Two optional spreads never set the two halves of one condition under the same key, because only the last is left:
+  write `...((from || to) && { at: { ...(from && { gte: from }), ...(to && { lte: to }) } })`
+  (`structure/overwritten-optional-spread`, report-only).
 - An option read from an options or config object is defaulted with `??`, not `||`: `options.ipv6Subnet ?? 64`,
   `options.forceObject ?? config.forceObject`, so an explicit `false`, `0` or `''` from the caller stays
   (`nitpicker/no-falsy-default`).

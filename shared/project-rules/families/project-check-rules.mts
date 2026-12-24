@@ -7,6 +7,7 @@ export const PROJECT_CHECK_RULE_IDS = {
   stalePropCopy: 'stale-prop-copy',
   lossyJsonType: 'lossy-json-type',
   skippedRequestValidation: 'skipped-request-validation',
+  overwrittenOptionalSpread: 'overwritten-optional-spread',
 };
 
 const SCRIPTS = {
@@ -54,6 +55,12 @@ export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>):
       ...IN_TYPESCRIPT,
       limit:
         'report-only: a value read with `.json()` or `JSON.parse` is given a type in which a member is a `Date`, `Map` or `Set`, which JSON cannot hold; members the same function converts, a reviver, functions that say they revive, and libraries that bring the values back are left alone',
+    },
+    {
+      id: ids.overwrittenOptionalSpread,
+      ...IN_SCRIPTS,
+      limit:
+        'report-only: two optional spreads in one object set the same key to two parts of one condition, such as `gte` and `lte` or two `OR` lists, each under its own input, so that only the last one is left when both are given; inputs that the code shows cannot both be given, or whose case it handles, choices between values of one variable, plain values and test files are left alone',
     },
     {
       id: ids.skippedRequestValidation,

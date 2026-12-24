@@ -563,6 +563,8 @@
                         "structure/stale-prop-copy",
                         "lossy-json-type",
                         "structure/lossy-json-type",
+                        "overwritten-optional-spread",
+                        "structure/overwritten-optional-spread",
                         "skipped-request-validation",
                         "structure/skipped-request-validation"
                       ]
@@ -1826,6 +1828,7 @@
                     "server-action-without-auth",
                     "stale-prop-copy",
                     "lossy-json-type",
+                    "overwritten-optional-spread",
                     "skipped-request-validation"
                   ]
                 }
@@ -2134,6 +2137,7 @@
                     "server-action-without-auth",
                     "stale-prop-copy",
                     "lossy-json-type",
+                    "overwritten-optional-spread",
                     "skipped-request-validation"
                   ]
                 }
@@ -2292,6 +2296,8 @@
                           "structure/stale-prop-copy",
                           "lossy-json-type",
                           "structure/lossy-json-type",
+                          "overwritten-optional-spread",
+                          "structure/overwritten-optional-spread",
                           "skipped-request-validation",
                           "structure/skipped-request-validation"
                         ]
@@ -2706,6 +2712,8 @@
                           "structure/stale-prop-copy",
                           "lossy-json-type",
                           "structure/lossy-json-type",
+                          "overwritten-optional-spread",
+                          "structure/overwritten-optional-spread",
                           "skipped-request-validation",
                           "structure/skipped-request-validation"
                         ]
@@ -4267,6 +4275,8 @@
         "structure/stale-prop-copy",
         "lossy-json-type",
         "structure/lossy-json-type",
+        "overwritten-optional-spread",
+        "structure/overwritten-optional-spread",
         "skipped-request-validation",
         "structure/skipped-request-validation"
       ]
