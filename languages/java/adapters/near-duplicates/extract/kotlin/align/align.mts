@@ -10,7 +10,7 @@ import {
   SHAPE,
   squashed,
 } from '../../syntax.mts';
-import { isTypeNode, literalTypeOf, modifierWords, roleOf, type Role } from '../syntax.mts';
+import { isTypeNode, literalTypeOf, roleOf, type Role } from '../syntax.mts';
 
 type Names = readonly [ReadonlySet<string>, ReadonlySet<string>];
 export type KotlinAlignContext = {
@@ -39,15 +39,13 @@ function constantProblem(node: Node, unit: Node): boolean {
   return ancestorsWithin(node, unit).some(
     (ancestor) =>
       ancestor.type === 'annotation' ||
-      ancestor.type === 'function_value_parameters' ||
       (ancestor.type === 'when_entry' &&
         ancestor
           .childrenForFieldName('condition')
           .some(
             (condition) =>
               node.startIndex >= condition.startIndex && node.endIndex <= condition.endIndex,
-          )) ||
-      (ancestor.type === 'property_declaration' && modifierWords(ancestor).includes('const')),
+          )),
   );
 }
 
@@ -62,8 +60,8 @@ function declaredType(node: Node, literal: string): string | undefined {
 }
 
 function holeType(node: Node, unit: Node): string | undefined {
-  const literal = literalTypeOf(node);
-  if (literal === undefined || constantProblem(node, unit)) {
+  const literal = present(literalTypeOf(node));
+  if (constantProblem(node, unit)) {
     return undefined;
   }
   const declared = declaredType(node, literal);
@@ -78,7 +76,7 @@ function addHole(state: State, context: KotlinAlignContext, pair: Pair): string 
   if (first === undefined || second === undefined) {
     return NOT_PLAIN;
   }
-  if (first !== second || literalTypeOf(pair[0]) !== literalTypeOf(pair[1])) {
+  if (first !== second) {
     return 'the differing values have different types';
   }
   const texts = pair.map((node) => node.text);
@@ -98,7 +96,20 @@ function addHole(state: State, context: KotlinAlignContext, pair: Pair): string 
   return undefined;
 }
 
-function nameStep([x, y]: Pair, context: KotlinAlignContext, state: State): string | undefined {
+function sameText([x, y]: Pair, problem: string): string | undefined {
+  return x.text === y.text ? undefined : problem;
+}
+
+function boundStep([x, y]: Pair, context: KotlinAlignContext, state: State): string | undefined {
+  const { inside } = context;
+  if (inside !== undefined && inside[0].has(x.text) !== inside[1].has(y.text)) {
+    return 'a name is defined inside the run in only one copy';
+  }
+  return bindPair(state, x.text, y.text) ? undefined : 'the copies rename a local inconsistently';
+}
+
+function nameStep(pair: Pair, context: KotlinAlignContext, state: State): string | undefined {
+  const [x, y] = pair;
   const [roleX, roleY] = [roleOf(x), roleOf(y)];
   const bound = [context.locals[0].has(x.text), context.locals[1].has(y.text)];
   const bindsAsLocal = roleX === 'callee' && bound[0];
@@ -106,19 +117,14 @@ function nameStep([x, y]: Pair, context: KotlinAlignContext, state: State): stri
     return SHAPE;
   }
   if (!(bindsAsLocal || BINDING_ROLES[roleX])) {
-    return x.text === y.text ? undefined : 'the copies call or read differently named members';
+    return sameText(pair, 'the copies call or read differently named members');
   }
   if (bound[0] !== bound[1]) {
     return 'one copy names a local where the other names an outer value';
   }
-  if (!bound[0]) {
-    return x.text === y.text ? undefined : 'the copies read differently named outer values';
-  }
-  const { inside } = context;
-  if (inside !== undefined && inside[0].has(x.text) !== inside[1].has(y.text)) {
-    return 'a name is defined inside the run in only one copy';
-  }
-  return bindPair(state, x.text, y.text) ? undefined : 'the copies rename a local inconsistently';
+  return bound[0]
+    ? boundStep(pair, context, state)
+    : sameText(pair, 'the copies read differently named outer values');
 }
 
 function isLiteralNode(node: Node): boolean {
@@ -136,12 +142,13 @@ function step(pair: Pair, context: KotlinAlignContext, state: State): string | u
   if (literals[0] && literals[1]) {
     return sameLiteral(pair, context, state);
   }
-  if (literals[0] || literals[1]) {
-    return NOT_PLAIN;
-  }
-  if (x.type !== y.type) {
-    return NOT_PLAIN;
-  }
+  return literals[0] || literals[1] || x.type !== y.type
+    ? NOT_PLAIN
+    : codeStep(pair, context, state);
+}
+
+function codeStep(pair: Pair, context: KotlinAlignContext, state: State): string | undefined {
+  const [x, y] = pair;
   if (x.type === 'identifier') {
     return nameStep(pair, context, state);
   }
@@ -163,9 +170,7 @@ export function alignKotlin(
     pending: [...pairs],
   };
   for (const [left, right] of context.prebound) {
-    if (!bindPair(state, left, right)) {
-      return { declined: 'the copies rename a parameter inconsistently' };
-    }
+    bindPair(state, left, right);
   }
   for (const pair of state.pending) {
     const problem = step(pair, context, state);

@@ -13,6 +13,7 @@ import {
 import { simpleName } from '../view/member-types.mts';
 import { annotatedWith, membersOf } from './entities.mts';
 import { appendAll } from '../../../../../../../shared/lists/items.mjs';
+import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import type {
   ClassFact,
   Declaration,
@@ -53,12 +54,12 @@ function autoApply(declared: ClassFact): boolean {
   );
 }
 
-function directConverter(declared: ClassFact | undefined): string | undefined {
-  return (declared?.genericSupers ?? []).find((text) => simpleName(text) === 'AttributeConverter');
+function directConverter(declared: ClassFact): string | undefined {
+  return (declared.genericSupers ?? []).find((text) => simpleName(text) === 'AttributeConverter');
 }
 
-function basesOf(classes: Map<string, ClassFact>, declared: ClassFact | undefined): ClassFact[] {
-  return (declared?.supers ?? [])
+function basesOf(classes: Map<string, ClassFact>, declared: ClassFact): ClassFact[] {
+  return declared.supers
     .map((text) => classes.get(simpleName(text)))
     .filter((base): base is ClassFact => base !== undefined && base !== declared);
 }
@@ -68,10 +69,7 @@ function passedDown(
   base: ClassFact | undefined,
   child: ClassFact,
 ): string | undefined {
-  const index =
-    type === undefined
-      ? -1
-      : (base?.typeBounds ?? []).findIndex(({ name }) => name === typeName(type));
+  const index = (base?.typeBounds ?? []).findIndex(({ name }) => name === typeName(type));
   if (index < 0) {
     return type;
   }
@@ -86,14 +84,14 @@ function typeAlong(path: ClassFact[]): string | undefined {
     .slice(0, -1)
     .reduceRight<string | undefined>(
       (type, child, index) => passedDown(type, path[index + 1], child),
-      typeArguments(directConverter(path.at(-1)))[0],
+      typeArguments(directConverter(present(path.at(-1))))[0],
     );
 }
 
 function convertedType(classes: Map<string, ClassFact>, declared: ClassFact): string | undefined {
   const paths: ClassFact[][] = [[declared]];
   for (const path of paths) {
-    const last = path.at(-1);
+    const last = present(path.at(-1));
     const type = directConverter(last) === undefined ? undefined : typeAlong(path);
     if (type !== undefined) {
       return type;
@@ -134,11 +132,10 @@ function inferredType(member: Member): string | undefined {
 }
 
 function stored(view: SpringView, member: Declaration, fqns: Fqns): boolean {
-  return entriesOf(member).some(
-    (entry) =>
-      view.is(entry.type ?? entry.name, fqns) &&
-      entry.arguments.some(({ text }) => STRING.test(text)),
+  const strings = entriesOf(member).filter((entry) =>
+    entry.arguments.some(({ text }) => STRING.test(text)),
   );
+  return annotationIn(view.resolve, strings, fqns) !== undefined;
 }
 
 function enclosingCandidates(view: SpringView, owner: string, name: string): string[] {

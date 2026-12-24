@@ -1,0 +1,63 @@
+{
+  "issue": 5039,
+  "language": "java",
+  "rules": ["repeated-condition"],
+  "expect": "Reports one condition on a type of the project written in several files. No wrong reports.",
+  "runner": "command",
+  "command": ["java-conditions", "--project", "{dir}", "--files", "{list}", "--out", "{out}"],
+  "cases": [
+    {
+      "name": "conductor-task-execution",
+      "kind": "sample",
+      "repo": "https://github.com/conductor-oss/conductor",
+      "commit": "7619a7da4b06494c849e9c512269bbd34bd2fe38",
+      "files": [
+        "core/src/main/java/com/netflix/conductor/core/execution",
+        "core/src/main/java/com/netflix/conductor/model",
+        "core/src/main/java/org/conductoross/conductor/core/execution"
+      ]
+    },
+    {
+      "name": "conductor-redis-configuration",
+      "kind": "sample",
+      "repo": "https://github.com/conductor-oss/conductor",
+      "commit": "7619a7da4b06494c849e9c512269bbd34bd2fe38",
+      "files": ["redis-configuration/src/main/java"]
+    },
+    {
+      "name": "shenyu-logging-body",
+      "kind": "sample",
+      "repo": "https://github.com/apache/shenyu",
+      "commit": "a018f8ed20135b3798f09aeb95414085e51c67fa",
+      "files": ["shenyu-plugin/shenyu-plugin-logging/shenyu-plugin-logging-common/src/main/java"]
+    },
+    {
+      "name": "fineract-accounting-processors",
+      "kind": "sample",
+      "repo": "https://github.com/apache/fineract",
+      "commit": "48aac3b66c4c50fcd547737cb9dd98e5f30d0cb5",
+      "files": [
+        "fineract-provider/src/main/java/org/apache/fineract/accounting/journalentry/service",
+        "fineract-accounting/src/main/java/org/apache/fineract/accounting/journalentry/data/LoanTransactionTypeDTO.java"
+      ]
+    },
+    {
+      "name": "conductor-redis-two-copies",
+      "kind": "seeded",
+      "repo": "https://github.com/conductor-oss/conductor",
+      "commit": "7619a7da4b06494c849e9c512269bbd34bd2fe38",
+      "files": [
+        "redis-configuration/src/main/java/com/netflix/conductor/redis/config/RedisConfiguration.java",
+        "redis-configuration/src/main/java/com/netflix/conductor/redis/config/InMemoryRedisConfiguration.java",
+        "redis-configuration/src/main/java/com/netflix/conductor/redis/config/RedisProperties.java"
+      ],
+      "patch": "seed.patch",
+      "at": [
+        {
+          "file": "redis-configuration/src/main/java/com/netflix/conductor/redis/config/InMemoryRedisConfiguration.java",
+          "lines": [33, 33]
+        }
+      ]
+    }
+  ]
+}

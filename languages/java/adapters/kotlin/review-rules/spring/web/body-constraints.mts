@@ -1,3 +1,4 @@
+import { lastSegment } from '../../../scan/typed/last-segment.mts';
 import { BODY_STATUS } from '../../validation/constraint-names.mts';
 import { annotationIn, resolvesTo, typeName } from '../spring-names.mts';
 import { CONSTRAINT, CONSTRAINTS, VALID } from '../spring-types.mts';
@@ -58,19 +59,18 @@ function cascades(scope: ScopedView, entries: readonly Annotation[] | undefined)
   return annotationIn(scope.resolve, entries, VALID) !== undefined;
 }
 
-function namesIn(text: string | undefined): string[] | undefined {
-  return (text ?? '')
-    .replaceAll(/[?!]/gu, '')
-    .match(TYPE_NAMES)
-    ?.filter((name) => /^\p{Lu}/u.test(name.split('.').at(-1) ?? '') && !KNOWN.has(name));
+function namesIn(text: string | undefined): string[] {
+  return [...(text ?? '').replaceAll(/[?!]/gu, '').matchAll(TYPE_NAMES)]
+    .map(([name]) => name)
+    .filter((name) => /^\p{Lu}/u.test(lastSegment(name)) && !KNOWN.has(name));
 }
 
 function relatedNames(scope: ScopedView, found: ProjectClass, members: Member[]): string[] {
   return [
-    ...found.declared.supers.flatMap((type) => namesIn(type) ?? []),
+    ...found.declared.supers.flatMap((type) => namesIn(type)),
     ...members
       .filter((member) => cascades(scope, member.annotationEntries))
-      .flatMap((member) => namesIn(member.type) ?? []),
+      .flatMap((member) => namesIn(member.type)),
   ];
 }
 
@@ -103,7 +103,7 @@ function step(view: SpringView, item: BodyItem, seen: Set<string>): BodyStep {
 
 export function bodyConstraints(view: SpringView, type: string | undefined): string {
   const root = view.scopedTo(view.file);
-  const queue: BodyItem[] = (namesIn(type) ?? []).map((name) => ({
+  const queue: BodyItem[] = namesIn(type).map((name) => ({
     scope: root,
     name,
     root: true,

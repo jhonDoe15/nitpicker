@@ -203,3 +203,19 @@ describe('testOperandSlips', () => {
     ]);
   });
 });
+
+describe('operands that are no constant or no stable value', () => {
+  it.each([
+    'a == 2 && a == b + 1',
+    'a == 2 && a == f()',
+    'a == 1 && a == "1"',
+    's == "x" && s == -"y"',
+    'f().count += f().count + 1',
+  ])('reports nothing in %s', (body) => {
+    expect(found(inFunction(body))).toEqual([]);
+  });
+
+  it('compares a value named by the first token of a file', () => {
+    expect(found('a == a').map(([line]) => line)).toEqual([1]);
+  });
+});

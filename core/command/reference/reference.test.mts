@@ -382,7 +382,8 @@ describe('nitpicker rules', () => {
         ),
       ),
     ).toEqual(['checkstyle/UpperEll', 'google-java-format/format']);
-    expect(stdout).toMatch(/^checkstyle\/UpperEll {2}.* \[automatic\]$/mu);
+    const upperEll = stdout.split('\n').find((line) => line.startsWith('checkstyle/UpperEll  '));
+    expect(upperEll).toMatch(/^checkstyle\/UpperEll {2}.* \[automatic\]$/u);
   });
 
   it('lists the fixable rules of the project preset and narrows them by tool', () => {

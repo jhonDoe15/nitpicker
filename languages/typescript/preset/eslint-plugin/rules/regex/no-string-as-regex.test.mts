@@ -20,6 +20,11 @@ tester.run('no-string-as-regex', rule, {
     'export function find(text: string, pattern: string) { return [...text.matchAll(new RegExp(pattern, "g"))]; }',
     'export function has(text: string, pattern: string | RegExp) { return text.match(pattern); }',
     'export function has(items: { match(value: string): boolean }, value: string) { return items.match(value); }',
+    'export function all(name: string) { return [`^${name}`].map((p) => { p = "^a"; return new RegExp(p); }); }',
+    'export function all(text: string) { return ["a+", "b"].map((pattern) => new RegExp(pattern).test(text)); }',
+    'const PREFIX = "api";\nexport function all() { return [`^${PREFIX}`].map((pattern) => new RegExp(pattern)); }',
+    'export function all(patterns: string[]) { return patterns.map((pattern) => new RegExp(pattern)); }',
+    'export function all(name: string) { return [`^${name}`].reduce((pattern) => new RegExp(pattern).source); }',
     'const PREFIX = "api";\nexport function route() { return new RegExp(`^/${PREFIX}/`); }',
     'export function route(name: string) { return new RegExp(`^/${escapeRegExp(name)}/`); }\ndeclare function escapeRegExp(value: string): string;',
     'export function route(name: string) { return new RegExp("^/" + lodash.escapeRegExp(name) + "/"); }\ndeclare const lodash: { escapeRegExp(value: string): string };',
@@ -98,6 +103,14 @@ tester.run('no-string-as-regex', rule, {
     typed(
       'export function route(names: string[]) { const pattern = names.join("|"); return new RegExp(`^(?:${pattern})$`); }',
       unescaped('pattern'),
+    ),
+    typed(
+      'export function has(text: string, name: string) { const typed = `\\b${name}`; return [typed, `${name}=`].some((pattern) => new RegExp(pattern, "u").test(text)); }',
+      unescaped('name'),
+    ),
+    typed(
+      'export function has(text: string, name: string) { const patterns = [String.raw`\\b${name}`]; for (const pattern of patterns) { if (new RegExp(pattern).test(text)) { return true; } } return false; }',
+      unescaped('name'),
     ),
     typed(
       'export function routes(names: string[]) { return names.map((name) => new RegExp(`^/${name}/`)); }',

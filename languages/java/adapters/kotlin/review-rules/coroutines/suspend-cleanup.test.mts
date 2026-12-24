@@ -277,3 +277,14 @@ describe('cleanup the rule leaves alone', () => {
     expect(run(suspendCleanupFindings, [file()])).toEqual([]);
   });
 });
+
+describe('receiver types built by a call', () => {
+  it('ignores a builder call that resolves to no coroutine builder', () => {
+    const calls = [
+      cleanupCall('lock', { receiver: 'name', qualifier: 'gate', receiverType: 'call:Mutex' }),
+    ];
+
+    expect(findingsFor(calls)).toEqual([]);
+    expect(findingsFor(calls, { imports: [SYNC] })).toHaveLength(1);
+  });
+});

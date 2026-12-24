@@ -10,6 +10,7 @@ import { isRetry } from '../loops.mts';
 import type { Scanned } from '../typed/scan-shapes.mts';
 import type { ReportedCall } from '../log-calls.mts';
 import type { Block } from '../typed/rule-shapes.mts';
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 type Handler = { index: number; open: number; close: number; name: string; type: string };
 type Flagged = { rule: string; offset: number; subject: string };
@@ -111,8 +112,8 @@ function swallowingHandlers(code: string): Handler[] {
         index: match.index,
         open,
         close: closingIndex(code, open),
-        name: match[1] ?? '',
-        type: match[2] ?? '',
+        name: present(match[1]),
+        type: present(match[2]),
       };
     })
     .filter((handler) => onlyLogs(code, handler, calls));

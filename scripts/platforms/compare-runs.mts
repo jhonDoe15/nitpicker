@@ -1,19 +1,12 @@
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { requiredFields, requiredText } from '../json/fields.mts';
 import { sampleNamed } from './samples.mts';
 import { containedPath } from '../../core/fix/tool-steps/paths/contained-path.mts';
 import { coverageEvidenceNotes } from './coverage-evidence.mts';
 import type { NormalizedRun, PlatformRun } from './smoke.mts';
+import { whenInvoked } from '../../shared/entry/when-invoked.mjs';
 
 export type ExpectedDifference = {
   readonly platform?: string;
@@ -58,7 +51,7 @@ function changedPaths(sample: string): string[] {
   return [...Object.keys(files), ...Object.keys(append)];
 }
 
-function applies(expected: ExpectedDifference, run: PlatformRun): boolean {
+export function applies(expected: ExpectedDifference, run: PlatformRun): boolean {
   return (
     expected.sample === run.sample &&
     (expected.runtime === undefined || expected.runtime === run.runtime) &&
@@ -276,7 +269,7 @@ function compareDirectories(
   };
 }
 
-function main(args: string[]): void {
+export function compareCommand(args: string[]): void {
   const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,
@@ -295,6 +288,4 @@ function main(args: string[]): void {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
-  main(process.argv.slice(2));
-}
+whenInvoked(import.meta.url, compareCommand);

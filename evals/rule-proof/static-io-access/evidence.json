@@ -1,0 +1,84 @@
+{
+  "id": "static-io-access",
+  "comparedWith": "the other effects rules",
+  "status": "supported-seeded-only",
+  "reasons": [],
+  "counts": {
+    "true": 5,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "xxl-job-admin",
+      "kind": "sample",
+      "total": 4,
+      "findings": [
+        {
+          "key": "46b72a5c484e",
+          "rule": "StaticIoAccess",
+          "file": "xxl-job-admin/src/main/java/com/xxl/job/admin/business/controller/JobLogController.java",
+          "line": 197,
+          "message": "JobLogController.logKill|XxlJobGroupMapper.load()",
+          "verdict": "true"
+        },
+        {
+          "key": "73b770069e2a",
+          "rule": "StaticIoAccess",
+          "file": "xxl-job-admin/src/main/java/com/xxl/job/admin/business/controller/JobLogController.java",
+          "line": 213,
+          "message": "JobLogController.logKill|JobCompleter.complete()>XxlJobLogMapper.updateHandleInfo()",
+          "verdict": "true"
+        },
+        {
+          "key": "c90b4433615b",
+          "rule": "StaticIoAccess",
+          "file": "xxl-job-admin/src/main/java/com/xxl/job/admin/business/controller/JobLogController.java",
+          "line": 304,
+          "message": "JobLogController.logDetailCat|XxlJobGroupMapper.load()",
+          "verdict": "true"
+        },
+        {
+          "key": "522a98110498",
+          "rule": "StaticIoAccess",
+          "file": "xxl-job-admin/src/main/java/com/xxl/job/admin/business/scheduler/alarm/impl/EmailJobAlarm.java",
+          "line": 52,
+          "message": "EmailJobAlarm.doAlarm|XxlJobGroupMapper.load()",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "static-client",
+      "kind": "seeded",
+      "total": 1,
+      "findings": [
+        {
+          "key": "4294883d3aca",
+          "rule": "StaticIoAccess",
+          "file": "src/main/java/tech/dobler/werstreamt/services/ImdbTitleClient.java",
+          "line": 67,
+          "message": "ImdbTitleClient.fetch|OutboundHttpClients.send()>HttpClient.send()",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    }
+  ]
+}

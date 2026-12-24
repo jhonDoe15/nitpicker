@@ -1,3 +1,4 @@
+import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { lastSegment } from '../../../scan/typed/last-segment.mts';
 
 type MockAnnotation = { name: string; realMethods: boolean; relaxed: boolean };
@@ -6,7 +7,7 @@ type AnnotatedProperty = {
   offset: number;
   annotations: MockAnnotation[];
   name: string;
-  type: string | undefined;
+  type: string;
 };
 
 export type MockSite = {
@@ -19,7 +20,12 @@ export type MockSite = {
 };
 
 import { groupOf } from '../typed/indexing.mts';
-import { braceDepths, closingIndex, splitArguments } from '../../../scan/kotlin-brackets.mts';
+import {
+  braceDepths,
+  closingIndex,
+  openBrackets,
+  splitArguments,
+} from '../../../scan/kotlin-brackets.mts';
 
 const NAMED_SUBJECT = /^(.+?)(?:Tests|Test|IT|Spec)$/u;
 const CLASS_HEADER = /\bclass\s+([A-Za-z_]\w*)/gu;
@@ -72,7 +78,7 @@ function splitText(text: string | undefined): string[] {
 
 function annotationsOf(text: string): MockAnnotation[] {
   return [...text.matchAll(ANNOTATION)].map((match) => {
-    const name = simpleName(match[1]) ?? '';
+    const name = lastSegment(groupOf(match, 1));
     return {
       name,
       realMethods: REAL_METHODS.test(match[2] ?? ''),
@@ -87,7 +93,7 @@ function annotatedProperties(code: string): AnnotatedProperty[] {
     offset: match.index,
     annotations: annotationsOf(groupOf(match, 1)),
     name: groupOf(match, 2),
-    type: simpleName(match[3] ?? match[4]),
+    type: lastSegment(present(match[3] ?? match[4])),
   }));
 }
 
@@ -124,6 +130,14 @@ function argumentType(text: string, types: Map<string, string | undefined>): str
   return IDENTIFIER.test(trimmed) ? types.get(trimmed) : undefined;
 }
 
+function boundType(
+  binding: RegExpExecArray | undefined,
+  name: string | undefined,
+  types: Map<string, string | undefined>,
+): string | undefined {
+  return simpleName(binding?.[2]) ?? (name === undefined ? undefined : types.get(name));
+}
+
 function creationSite(
   code: string,
   match: RegExpExecArray,
@@ -134,13 +148,13 @@ function creationSite(
     code[open] === '('
       ? splitArguments(code, open).parts.map(({ start, end }) => code.slice(start, end))
       : [];
-  const binding = BINDING.exec(code.slice(Math.max(0, match.index - BINDING_WINDOW), match.index));
+  const before = code.slice(Math.max(0, match.index - BINDING_WINDOW), match.index);
+  const binding = BINDING.exec(before) ?? undefined;
   const name = binding?.[1] ?? binding?.[3];
   const type =
     simpleName(match[2]) ??
     texts.map((text) => argumentType(text, types)).find(Boolean) ??
-    simpleName(binding?.[2]) ??
-    (name === undefined ? undefined : types.get(name));
+    boundType(binding, name, types);
   if (texts.some((text) => REAL_METHODS.test(text)) || type === undefined) {
     return undefined;
   }
@@ -162,10 +176,7 @@ export function mockSites(code: string): MockSite[] {
     if ((mock === undefined && !spy) || mock?.realMethods === true) {
       return [];
     }
-    const { type } = property;
-    return type === undefined
-      ? []
-      : [{ ...property, type, spy, relaxed: mock?.relaxed === true, local: false }];
+    return [{ ...property, spy, relaxed: mock?.relaxed === true, local: false }];
   });
   const created = [...code.matchAll(CREATION)].flatMap((match) => {
     const site = creationSite(code, match, types);
@@ -179,15 +190,9 @@ function escapeRegExp(name: string): string {
 }
 
 export function scopeOf(code: string, offset: number): string {
-  const depths = braceDepths(code);
-  const depth = depths[offset] ?? 0;
-  if (depth <= 1) {
-    return code;
-  }
-  const open = Array.from(code.slice(0, offset)).findLastIndex(
-    (character, index) => character === '{' && depths[index] === depth - 1,
-  );
-  return open < 0 ? code : code.slice(open, closingIndex(code, open) + 1);
+  const [, ...nested] = openBrackets(code, offset);
+  const open = nested.at(-1);
+  return open === undefined ? code : code.slice(open, closingIndex(code, open) + 1);
 }
 
 export function isStubbed(code: string, name: string): boolean {

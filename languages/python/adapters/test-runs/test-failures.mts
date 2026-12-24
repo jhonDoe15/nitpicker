@@ -56,9 +56,10 @@ function tracebackFailure(
   block: string,
   { owner, projectRoot }: { readonly owner: string; readonly projectRoot: string | undefined },
 ): TracebackFailure {
-  const frames = [...block.matchAll(TRACEBACK_FILE)].flatMap(({ groups }) =>
-    groups === undefined ? [] : [{ file: groups['file'] ?? '', line: groups['line'] ?? '' }],
-  );
+  const frames = [...block.matchAll(TRACEBACK_FILE)].map((match) => ({
+    file: String(match[1]),
+    line: String(match[2]),
+  }));
   const message = exceptionLine(block)?.trim();
   const frame =
     frames.findLast(({ file }) => inTestModule(file, owner, projectRoot)) ??

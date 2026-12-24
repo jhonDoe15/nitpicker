@@ -2,6 +2,7 @@ import { UNUSED_OPTION_RULE } from '../../../../../catalog/kotlin/rules/review-r
 import { describe, expect, it } from 'vitest';
 import type { CallFact, ClassFact, FileFacts, FunctionFact } from '../../test-support/facts.mts';
 import { run, summary } from '../../test-support/facts.mts';
+import { factsView } from '../../build-view.mts';
 import type { Loose } from '../../test-support/loose-facts.mts';
 import {
   call,
@@ -28,6 +29,7 @@ function dataSettings() {
   });
 }
 const never: (name: string) => boolean = () => false;
+const ONE = { positional: 1 };
 
 function findingsFor(files: FileFacts[], mentionedInJava = never) {
   return run(unusedOptionFindings, files, { mentionedInJava });
@@ -35,9 +37,7 @@ function findingsFor(files: FileFacts[], mentionedInJava = never) {
 
 describe('unused option in Kotlin', () => {
   it('reports a private default parameter that no call fills, with the shared rule id and hint', () => {
-    const findings = findingsFor([
-      file({ functions: [helper()], calls: [call('format', { positional: 1 })] }),
-    ]);
+    const findings = findingsFor([file({ functions: [helper()], calls: [call('format', ONE)] })]);
 
     expect(summary(findings)).toEqual([`${UNUSED_OPTION_RULE} format.pad 8`]);
     expect(findings[0]).toEqual({
@@ -60,9 +60,7 @@ describe('unused option in Kotlin', () => {
     ['a named argument', call('format', { positional: 1, named: ['pad'] })],
     ['a spread argument', call('format', { positional: 0, spread: true })],
   ])('allows a parameter set by %s', (_name, filling) => {
-    const files = [
-      file({ functions: [helper()], calls: [call('format', { positional: 1 }), filling] }),
-    ];
+    const files = [file({ functions: [helper()], calls: [call('format', ONE), filling] })];
 
     expect(findingsFor(files)).toEqual([]);
   });
@@ -76,16 +74,10 @@ describe('unused option in Kotlin', () => {
     });
 
     expect(
-      findingsFor([
-        file({ functions: [helper()], calls: [call('format', { positional: 1 })] }),
-        inTest,
-      ]),
+      findingsFor([file({ functions: [helper()], calls: [call('format', ONE)] }), inTest]),
     ).toEqual([]);
     expect(
-      findingsFor([
-        file({ functions: [helper()], calls: [call('format', { positional: 1 })] }),
-        aliased,
-      ]),
+      findingsFor([file({ functions: [helper()], calls: [call('format', ONE)] }), aliased]),
     ).toEqual([]);
   });
 
@@ -117,9 +109,7 @@ describe('unused option in Kotlin', () => {
     ['an annotated function', { annotations: ['JvmOverloads'] }],
     ['an open function', { modifiers: ['open'] }],
   ])('leaves %s alone', (_name, overrides) => {
-    const files = [
-      file({ functions: [helper(overrides)], calls: [call('format', { positional: 1 })] }),
-    ];
+    const files = [file({ functions: [helper(overrides)], calls: [call('format', ONE)] })];
 
     expect(findingsFor(files)).toEqual([]);
   });
@@ -130,14 +120,14 @@ describe('unused option in Kotlin', () => {
       findingsFor([
         file({
           functions: [helper()],
-          calls: [call('format', { positional: 1 })],
+          calls: [call('format', ONE)],
           references: ['format'],
         }),
       ]),
     ).toEqual([]);
     expect(
       findingsFor(
-        [file({ functions: [helper()], calls: [call('format', { positional: 1 })] })],
+        [file({ functions: [helper()], calls: [call('format', ONE)] })],
         (name) => name === 'format',
       ),
     ).toEqual([]);
@@ -218,7 +208,7 @@ describe('unused option in Kotlin', () => {
   });
 
   it('ignores declarations in test sources', () => {
-    const files = [testFile({ functions: [helper()], calls: [call('format', { positional: 1 })] })];
+    const files = [testFile({ functions: [helper()], calls: [call('format', ONE)] })];
 
     expect(findingsFor(files)).toEqual([]);
   });
@@ -376,5 +366,108 @@ describe('the calls that can reach a Kotlin function', () => {
     const files = [declared, caller([setsWidth({ qualifier: 'formatter' })])];
 
     expect(findingsFor(files)).toEqual([]);
+  });
+});
+
+describe('unused option on declarations recorded with less detail', () => {
+  const initializer = (owner: string, overrides: Loose = {}) =>
+    fn('<init>', { owner, visibility: 'internal', parameters: options, line: 8, ...overrides });
+
+  it('reads a function without recorded annotations as unannotated', () => {
+    const files = [
+      file({ functions: [helper({ annotations: undefined })], calls: [call('format', ONE)] }),
+    ];
+
+    expect(summary(findingsFor(files))).toEqual([`${UNUSED_OPTION_RULE} format.pad 8`]);
+  });
+
+  it('skips declarations without a recorded visibility', () => {
+    const unseen = { visibility: undefined, constructorVisibility: undefined };
+    const files = [
+      file({
+        functions: [
+          helper({ visibility: undefined }),
+          initializer('Settings', { visibility: undefined }),
+        ],
+        classes: [klass('Settings', { ...unseen, primaryParameters: options })],
+        calls: [call('format', ONE), call('Settings', ONE)],
+      }),
+    ];
+
+    expect(findingsFor(files)).toEqual([]);
+  });
+
+  it('judges a secondary constructor only when its class can be read and is not open', () => {
+    const files = [
+      file({
+        functions: [initializer('Missing'), initializer('Base'), initializer('Settings')],
+        classes: [klass('Base', { open: true }), klass('Settings')],
+        calls: [call('Missing', ONE), call('Base', ONE), call('Settings', ONE)],
+      }),
+    ];
+
+    expect(summary(findingsFor(files))).toEqual([`${UNUSED_OPTION_RULE} Settings.pad 8`]);
+  });
+
+  it('matches a call in the default package without a package prefix', () => {
+    const files = [
+      file({
+        package: '',
+        functions: [helper({ owner: 'Tools' })],
+        classes: [klass('Tools', { kind: 'object' })],
+        calls: [call('format', { ...ONE, qualifier: 'Tools' })],
+      }),
+    ];
+
+    expect(summary(findingsFor(files))).toEqual([`${UNUSED_OPTION_RULE} Tools.format.pad 8`]);
+  });
+});
+
+describe('unused option behind callers that cannot be read', () => {
+  const published = [
+    fn('format', { parameters: options, line: 8 }),
+    fn('parse', { visibility: 'internal', parameters: options, line: 12 }),
+  ];
+
+  function noted(gaps: Loose[]) {
+    const files = [
+      file({ functions: published, calls: [call('format', ONE), call('parse', ONE)] }),
+    ];
+    const modules = [
+      {
+        reportRoot: 'module-0',
+        path: ':app',
+        manifest: { kotlinCallerGaps: gaps },
+        facts: { files, skipped: [] },
+      },
+    ];
+    const build: unknown = Reflect.apply(factsView, undefined, [
+      { modules, mentionedInJava: never },
+    ]);
+    return run(unusedOptionFindings, files, {
+      mentionedInJava: never,
+      build,
+      reportRoot: 'module-0',
+    });
+  }
+
+  it('names five gaps, counts the rest and both kinds of function it leaves unchecked', () => {
+    const gaps = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((label) => ({
+      label,
+      owner: ':app',
+      reaches: [':app'],
+    }));
+
+    expect(noted(gaps).map(({ message }) => message)).toEqual([
+      'Public and internal functions are not checked for unused options where these can call ' +
+        'them: the facts do not cover a, b, c, d, e and 2 more.',
+    ]);
+  });
+
+  it('keeps checking when a gap records no module that it reaches', () => {
+    expect(summary(noted([{ label: 'tools', owner: ':tools' }]))).toEqual([
+      `${UNUSED_OPTION_RULE} parse.pad 8`,
+      `${UNUSED_OPTION_RULE} format.pad 8`,
+    ]);
   });
 });

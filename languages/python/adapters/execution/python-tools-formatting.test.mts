@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  lintOptions,
   FORMAT_REPORT,
   onlyUnparsableFiles,
   RUFF_REPORT,
@@ -114,6 +115,25 @@ describe('lint and format arguments', () => {
       'legacy/**',
       '.',
     ]);
+  });
+  it('leaves the target version to a project ruff config that sets one', () => {
+    const root = project({ 'pyproject.toml': '[tool.ruff]\ntarget-version = "py311"\n' });
+    const { context } = contextFor(root);
+    const optedIn = {
+      ...context,
+      toolPrecedence: { ruff: ['project'] },
+      spawn: () => ({
+        status: 0,
+        signal: undefined,
+        stdout: '\nlinter.rules.enabled = []\nlinter.per_file_ignores = {}\n',
+        stderr: '',
+        error: undefined,
+      }),
+    };
+
+    expect(
+      [context, optedIn].map((each) => lintOptions(each).includes('--target-version')),
+    ).toEqual([true, false]);
   });
   it('gives black the excluded globs as one regular expression', () => {
     const calls = callsLog();

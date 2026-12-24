@@ -59,7 +59,7 @@ export function declineNote({ rule, path: name, line, reason }: Decline): string
 }
 
 function occupied(edit: PlanEdit, read: (name: string) => string | undefined): boolean {
-  return edit.type === 'move' && read(edit.to ?? '') !== undefined;
+  return edit.type === 'move' && read(String(edit.to)) !== undefined;
 }
 
 const PROJECT_READS = new Set(['frozen-dataclass']);

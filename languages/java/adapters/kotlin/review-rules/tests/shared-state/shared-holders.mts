@@ -88,6 +88,10 @@ function directlyIn(scanned: TestScanned, range: Span, offset: number): boolean 
   );
 }
 
+function classShares(scanned: TestScanned, klass: ClassInfo, project: ProjectFlags): boolean {
+  return isPerClass(scanned, klass) || (isSpec(klass) && specShares(scanned, klass, project));
+}
+
 function holderOf(
   scanned: TestScanned,
   offset: number,
@@ -98,16 +102,15 @@ function holderOf(
   if (owner === undefined) {
     return enclosingHosts(scanned, 0, offset).length === 0 ? { scope: 'file' } : undefined;
   }
-  const inBody = directlyIn(scanned, { start: owner.bodyOpen + 1, end: owner.bodyClose }, offset);
-  if (inBody && owner.kind === 'object' && owner.modifiers.has('companion')) {
+  if (!directlyIn(scanned, { start: owner.bodyOpen + 1, end: owner.bodyClose }, offset)) {
+    return undefined;
+  }
+  if (owner.kind === 'object' && owner.modifiers.has('companion')) {
     return { scope: CLASS_SCOPE, klass: enclosingClasses(classes, owner.offset).at(-1) };
   }
-  if (inBody && owner.kind === CLASS_SCOPE && (isPerClass(scanned, owner) || isSpec(owner))) {
-    return isPerClass(scanned, owner) || specShares(scanned, owner, project)
-      ? { scope: CLASS_SCOPE, klass: owner }
-      : undefined;
-  }
-  return undefined;
+  return owner.kind === CLASS_SCOPE && classShares(scanned, owner, project)
+    ? { scope: CLASS_SCOPE, klass: owner }
+    : undefined;
 }
 
 function specHolder(

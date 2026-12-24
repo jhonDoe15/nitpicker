@@ -177,3 +177,26 @@ describe('readClassGraph', () => {
     ).toEqual([]);
   });
 });
+
+describe('a class graph with gaps in its reports', () => {
+  it('reads a Java-only module and drops edges of classes no module lists', () => {
+    const { root, projects } = featureProject({
+      files: javaSources([`${BILLING}.Invoice`]),
+      modules: [
+        {
+          classes: [`${BILLING}.Invoice`],
+          edges: [[`${SHIPPING}.Unlisted`, `${BILLING}.Invoice`]],
+        },
+      ],
+    });
+    const javaOnly = projects.map(({ kotlinSourceRoots: _kotlin, ...project }) => project);
+
+    const graph = readClassGraph(root, javaOnly);
+
+    expect([graph.classes.map(({ name }) => name), graph.edges, graph.libraryEdges]).toEqual([
+      [`${BILLING}.Invoice`],
+      [],
+      [],
+    ]);
+  });
+});

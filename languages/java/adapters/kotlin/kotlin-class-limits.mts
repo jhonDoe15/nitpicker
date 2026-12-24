@@ -2,6 +2,7 @@ import { classLimitFindings } from '../../../../shared/rules/size/class-limits.m
 import { inheritanceDepths } from '../size/inheritance.mts';
 import { inModule } from '../../builds/paths/module-path.mts';
 import type { KotlinFinding, Metrics } from './kotlin-metrics.mts';
+import { present } from '../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 type FileInfo = { package: string; imports: readonly string[] };
 type Limits = {
@@ -23,7 +24,7 @@ export function readKotlinClassLimitFindings(
   );
   const depths = inheritanceDepths({ classes: types, files });
   return classLimitFindings(
-    types.map((type) => ({ ...type, inheritanceDepth: depths.get(type) ?? 0 })),
+    types.map((type) => ({ ...type, inheritanceDepth: present(depths.get(type)) })),
     {
       analyzerName: 'structure',
       thresholds,

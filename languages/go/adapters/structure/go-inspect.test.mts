@@ -58,3 +58,9 @@ describe('generated Go files', () => {
     expect(isGeneratedGo(folder, name)).toBe(generated);
   });
 });
+
+describe('a generated file check of a file that is gone', () => {
+  it('finds no generated header', () => {
+    expect(isGeneratedGo('/nowhere', 'cart.go')).toBe(false);
+  });
+});

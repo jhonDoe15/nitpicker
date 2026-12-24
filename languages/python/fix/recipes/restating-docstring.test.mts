@@ -130,3 +130,11 @@ describe('pythonRestatingDocstringRecipe', () => {
     ).toEqual([]);
   });
 });
+
+describe('a docstring on the last line without a newline', () => {
+  it('replaces it with pass and adds no line ending', () => {
+    const text = 'def empty():\n    """Empty."""';
+
+    expect(apply(text, [comment('empty', 2, { only: true })]).text).toBe('def empty():\n    pass');
+  });
+});

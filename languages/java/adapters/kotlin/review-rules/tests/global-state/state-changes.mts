@@ -1,11 +1,14 @@
 import type { TestScanned } from '../typed/discovery-types.mts';
 import type { Access } from '../typed/rule-types.mts';
+import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
+import { groupOf } from '../typed/indexing.mts';
 import { compactType } from '../../kotlin-facts.mts';
 import { classesOf } from '../discovery/declarations.mts';
 import { importsOf, packageOf } from '../discovery/imports.mts';
 import { resetsBeforeEachTest } from './state-resets.mts';
 
 const SET_DEFAULT = 'setDefault';
+const MEMBER_GROUP = 3;
 const JAVA_NET = 'java.net';
 const JAVA_LANG = 'java.lang';
 const PROPERTY_FAMILY = 'property';
@@ -77,17 +80,16 @@ export function memberFamily(type: string, member: string): string {
 }
 
 function accessAt(match: RegExpExecArray, kind: 'call' | 'write'): Access {
-  const [, qualifier = '', typeText = '', member = ''] = match;
-  const types = compactType(typeText)
+  const types = compactType(groupOf(match, 2))
     .split('.')
     .filter((name, index) => index === 0 || name !== 'Companion');
   return {
     offset: match.index,
     kind,
-    qualifier: compactType(qualifier).replace(/\.$/u, ''),
-    outer: types[0] ?? '',
-    type: types.at(-1) ?? '',
-    member,
+    qualifier: compactType(groupOf(match, 1)).replace(/\.$/u, ''),
+    outer: present(types[0]),
+    type: present(types.at(-1)),
+    member: groupOf(match, MEMBER_GROUP),
   };
 }
 

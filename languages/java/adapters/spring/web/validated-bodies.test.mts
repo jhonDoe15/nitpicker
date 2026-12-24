@@ -53,6 +53,31 @@ describe('tri-state findings on a constrained request body', () => {
     expect(kept(files, line)).toBe(1);
   });
 
+  it.each([
+    ['@NotNull\n  Boolean enabled;', 0],
+    ['@NotNull Boolean enabled = true ;  ', 0],
+    ['@NotNull Boolean enabled = Boolean.TRUE\n\n  ;', 0],
+    ['@NotNull private final Boolean enabled ; ', 0],
+    [`@NotNull Boolean enabled${' '.repeat(20_000)};`, 0],
+    [`@NotNull Boolean enabled =${' '.repeat(20_000)}true;`, 0],
+    ['@NotNull Boolean enabled = of(true);', 1],
+    ['@NotNull Boolean enabled, other;', 1],
+    [`@NotNull Boolean enabled${' '.repeat(20_000)}x;`, 1],
+  ])('reads the whole field declaration %#', (field, left) => {
+    const source = `package shop;\nimport jakarta.validation.constraints.NotNull;\nclass Toggle {\n  ${field}\n}\n`;
+    const files = { [CONTROLLER]: controller('@Valid @RequestBody Toggle body'), [BODY]: source };
+
+    expect(kept(files, 4)).toBe(left);
+  });
+
+  it.each([
+    '@Valid @jakarta.annotation.Nonnull@RequestBody Toggle body',
+    '@Valid@RequestBody(required = true)Toggle body',
+    `@Valid @RequestBody${' '.repeat(20_000)}Toggle body`,
+  ])('reads annotations written without the usual spacing %#', (parameter) => {
+    expect(kept({ [CONTROLLER]: controller(parameter) })).toBe(0);
+  });
+
   it('drops the finding for a validated record', () => {
     const source =
       'import jakarta.validation.constraints.NotNull;\nrecord Toggle(@NotNull Boolean a) {}\n';

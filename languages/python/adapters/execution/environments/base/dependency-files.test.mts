@@ -52,6 +52,18 @@ describe('comparing the dependency files of base and head', () => {
       false,
     ],
     [
+      'a changed pyproject.toml that does not parse',
+      { 'pyproject.toml': '[project' },
+      { 'pyproject.toml': '[tool' },
+      true,
+    ],
+    [
+      'the same pyproject.toml that does not parse',
+      { 'pyproject.toml': '[project' },
+      { 'pyproject.toml': '[project' },
+      false,
+    ],
+    [
       'equal files',
       { 'uv.lock': 'a', 'requirements.txt': 'a' },
       { 'uv.lock': 'a', 'requirements.txt': 'a' },

@@ -60,6 +60,17 @@ function strictBase(root: string, reportRoot: string) {
   };
 }
 
+describe('pyright execution environments with the project listed', () => {
+  it('keeps an environment that names no extra paths as it is', () => {
+    const { root, config } = configOf(
+      { 'pyrightconfig.json': '{"executionEnvironments":[{"root":"src"}]}' },
+      { precedence: LISTED },
+    );
+
+    expect(config['executionEnvironments']).toEqual([{ root: path.join(root, 'src') }]);
+  });
+});
+
 describe('pyright configuration without the opt-in', () => {
   it('keeps only the environment keys of the project file, with paths made absolute', () => {
     const { root, reportRoot, config } = configOf({ 'pyrightconfig.json': PROJECT_CONFIG });

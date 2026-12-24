@@ -9,6 +9,7 @@ import {
   failingTestsUnlessStopped,
   runOrNoteFailingTests,
   testsFailedFinding,
+  timedOutTests,
   withRootSourceRoots,
   withTestsFailures,
 } from './tests-failed.mts';
@@ -432,5 +433,16 @@ describe('the scope of a failing root project', () => {
     );
 
     expect(failures.map((failure) => testsFailedFinding('java', failure)['symbol'])).toEqual(['.']);
+  });
+});
+
+describe('the failures a build recorded', () => {
+  it('keep the roots they name, and count no minutes for a timeout that names none', () => {
+    const [named] = withRootSourceRoots([{ module: 'core', tests: [], roots: ['src'] }], []);
+
+    expect([named?.roots, timedOutTests({ build: 'Gradle' }).timedOut]).toEqual([
+      ['src'],
+      { build: 'Gradle', minutes: 0 },
+    ]);
   });
 });

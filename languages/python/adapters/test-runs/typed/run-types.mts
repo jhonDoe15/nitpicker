@@ -18,6 +18,8 @@ export type JunitTestCase = {
   readonly failure?: JunitFailure;
 };
 
+export type NamedTestCase = JunitTestCase & { readonly functionName: string };
+
 export type Logical = {
   readonly first: number;
   last: number;
@@ -60,7 +62,7 @@ export type FailureManifest = {
 export type Collected = { readonly file: string; readonly className: string };
 
 export type Measured = {
-  readonly testCase: JunitTestCase;
+  readonly testCase: NamedTestCase;
   readonly collected: Collected;
   readonly block: FunctionBlock | undefined;
   readonly integration: boolean;

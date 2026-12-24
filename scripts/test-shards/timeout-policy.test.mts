@@ -56,7 +56,7 @@ describe('repository JVM suite deadlines', () => {
       const files = [
         ...readDurations(fileURLToPath(new URL(`./${language}-e2e.json`, import.meta.url))).keys(),
       ];
-      expect(files[0]).toMatch(/\.test\.mts$/u);
+      expect(files[0]?.endsWith('.test.mts')).toBe(true);
       const policy = fieldsOf(config) ?? {};
       expect(
         files.map((file): unknown => {

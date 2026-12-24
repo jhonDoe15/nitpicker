@@ -1,13 +1,14 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  file,
   findingFactory,
   fixtureFacts,
   fn,
   klass,
   parameter,
   property,
+  scope,
+  sourceFile,
   springFindings,
   type Loose,
 } from '../spring-test-facts.mts';
@@ -44,24 +45,6 @@ function lines(
 
 function inFixture(name: string): string[] {
   return lines(files).filter((line) => line.startsWith(`${name}:`));
-}
-
-function sourceFile(overrides: Loose): Loose {
-  return file({
-    scopes: [],
-    invocations: [],
-    locals: [],
-    catches: [],
-    literals: [],
-    nullReturns: [],
-    exceptionUses: [],
-    throws: [],
-    ...overrides,
-  });
-}
-
-function scope(id: number, k: string, overrides: Loose = {}): Loose {
-  return { id, k, ...overrides };
 }
 
 describe('Spring Data rules on the forms the review of the Kotlin port found', () => {

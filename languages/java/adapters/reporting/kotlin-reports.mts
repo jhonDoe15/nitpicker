@@ -103,8 +103,8 @@ export function sourceFileOf(
   fileName: string | undefined,
 ): string | undefined {
   const parts = className.split('.');
-  const simple = (parts.pop() ?? '').split('$')[0] ?? '';
-  const directory = parts.join('/');
+  const directory = parts.slice(0, -1).join('/');
+  const simple = className.slice(className.lastIndexOf('.') + 1).replace(/\$[\s\S]*$/u, '');
   return fileName === undefined
     ? (locate(directory, `${simple}.java`) ?? locate(directory, `${simple}.kt`))
     : locate(directory, fileName);
@@ -120,8 +120,7 @@ function declaredKotlinFiles(projectRoot: string, sourceRoots: readonly string[]
       .filter((entry) => entry.endsWith('.kt'))
       .map((entry) => {
         const relative = `${sourceRoot}/${entry.replaceAll('\\', '/')}`;
-        const full = resolveInside(projectRoot, relative);
-        return { path: relative, packageName: full === undefined ? '' : declaredPackage(full) };
+        return { path: relative, packageName: declaredPackage(path.join(directory, entry)) };
       });
   });
 }

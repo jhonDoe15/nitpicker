@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { writeFiles } from '../../core/diff/git/test-support/fixture-files.mts';
-import { clean, emit, isShippedPath, transpiled } from './emit.mjs';
+import { clean, emit, emitCommand, folderIn, isShippedPath, transpiled } from './emit.mjs';
 import {
   convertedNodeBuildModules,
   doubledModules,
@@ -178,5 +178,32 @@ describe('the package emit', () => {
         'scripts/a.mts',
       ].filter((file) => isShippedPath(file)),
     ).toEqual(['core/cli.mts']);
+  });
+});
+
+describe('a module graph outside its repository', () => {
+  it('refuses a module outside the repository and a folder git cannot list', async () => {
+    const outside = mkdtempSync(path.join(tmpdir(), 'module-graph-'));
+
+    expect(() => moduleImports(REPOSITORY_ROOT, ['../escape.mts'])).toThrow(
+      'is outside the repository',
+    );
+    await expect(trackedModules(outside)).rejects.toThrow('git ls-files failed');
+    rmSync(outside, { recursive: true, force: true });
+  });
+});
+
+describe('the emit command', () => {
+  it('emits the shipped sources and takes them away again with --clean', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'emit-command-'));
+    writeFiles(root, { 'core/a.mts': 'export const a: number = 1;\n' });
+
+    emitCommand([], root);
+    const emitted = existsSync(path.join(root, 'core/a.mjs'));
+    emitCommand(['--clean'], root);
+
+    expect([emitted, existsSync(path.join(root, 'core/a.mjs'))]).toEqual([true, false]);
+    expect(() => folderIn(root, '..')).toThrow('is outside');
+    rmSync(root, { recursive: true, force: true });
   });
 });

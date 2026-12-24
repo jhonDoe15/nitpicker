@@ -47,7 +47,7 @@ function extendFlags(project: BlackConfig | undefined, patterns: readonly string
   }
   return [
     '--extend-exclude',
-    pieces.length === 1 ? (pieces[0] ?? '') : pieces.map((piece) => `(?:${piece})`).join('|'),
+    pieces.length === 1 ? pieces.join('') : pieces.map((piece) => `(?:${piece})`).join('|'),
   ];
 }
 
