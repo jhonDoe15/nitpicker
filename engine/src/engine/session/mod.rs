@@ -5,10 +5,12 @@
 //! reaches another unit; what units share (`Units::keep`, the class path entries for Java) is kept for the whole session
 //! and what was used longest ago is dropped under pressure. `--debug build-stats=<file>` writes one line per unit (`stats`).
 use crate::cli::args::{self, Args};
+use crate::engine::cancel::{self, Wanted};
 use crate::engine::stop;
+use inbox::callers;
 use std::collections::HashSet;
 use std::path::PathBuf;
-use std::sync::mpsc;
+use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant};
 
 mod budget;
@@ -40,6 +42,7 @@ pub(super) struct Running {
     in_flight: usize,
     alone: bool,
     classes: u64,
+    wanted: Arc<Wanted>,
 }
 
 type Finished = (PathBuf, Result<Served, stop::Stop>);
@@ -69,6 +72,7 @@ pub fn run(rest: &[String], kinds: Kinds) {
     let (mut waiting, mut running): (Vec<Waiting>, Vec<Running>) = (Vec::new(), Vec::new());
     let (started, mut quiet_since, mut served) = (Instant::now(), Instant::now(), 0usize);
     let mut settled: HashSet<String> = HashSet::new();
+    let mut checks = callers::Checks::new();
     let suffixes: Vec<&str> = kinds.iter().map(|units| units.suffix()).collect();
     loop {
         let finishing = open.finishing();
@@ -80,6 +84,15 @@ pub fn run(rest: &[String], kinds: Kinds) {
             waiting.push(Waiting { kind, id, request, estimate, arrived: Instant::now() });
             quiet_since = Instant::now();
         }
+        if checks.due() {
+            for unit in &running {
+                unit.wanted.ask();
+            }
+            for unit in waiting.extract_if(.., |unit| callers::gone(&folder, &unit.id)) {
+                let _ = std::fs::remove_file(unit.request);
+                settled.extend(unit.estimate.provides);
+            }
+        }
         if !running.is_empty() {
             let rss = budget::resident();
             for unit in &mut running {
@@ -90,15 +103,19 @@ pub fn run(rest: &[String], kinds: Kinds) {
         while let Ok((request, result)) = finished.try_recv() {
             let at = running.iter().position(|unit| unit.request == request).expect("a running unit");
             let unit = running.remove(at);
-            budget.learn(&unit);
             settled.extend(unit.estimate.provides.clone());
-            open.answer(&unit.id, &unit.request, &result);
+            if unit.wanted.ended() {
+                let _ = std::fs::remove_file(&unit.request);
+            } else {
+                budget.learn(&unit);
+                open.answer(&unit.id, &unit.request, &result);
+            }
             stats.unit(&unit, &result, budget.limit());
             served += 1;
             ended = true;
         }
         let head = waiting.iter().find(|unit| order::ready(unit, &settled));
-        if ended || (running.is_empty() && head.is_some()) {
+        if ended || (!busy(&running) && head.is_some()) {
             let head = head.map(|unit| (unit.kind, &unit.estimate));
             stats.evicted(budget.relieve(kinds, head, &running, || named(&waiting, &running)));
         }
@@ -114,7 +131,9 @@ pub fn run(rest: &[String], kinds: Kinds) {
             let classes = units::classes_read(kinds);
             let id = unit.id.clone();
             let request = unit.request.clone();
-            if let Err(problem) = start(kinds[unit.kind], request.clone(), done.clone()) {
+            let caller = (folder.clone(), id.clone());
+            let wanted = Wanted::until(move || callers::gone(&caller.0, &caller.1));
+            if let Err(problem) = start(kinds[unit.kind], request.clone(), (wanted.clone(), done.clone())) {
                 open.answer(&id, &request, &Err::<(), _>(stop::Stop { status: args::USAGE, line: problem }));
                 settled.extend(unit.estimate.provides);
                 continue;
@@ -132,14 +151,18 @@ pub fn run(rest: &[String], kinds: Kinds) {
                 in_flight,
                 alone: in_flight == 1,
                 classes,
+                wanted,
             });
         }
-        if !running.is_empty() {
+        if !folder.is_dir() {
+            break;
+        }
+        if busy(&running) {
             quiet_since = Instant::now();
         } else {
             let patience = if waiting.is_empty() { idle } else { idle.saturating_mul(WAITING_PATIENCE) };
-            let over = finishing || quiet_since.elapsed() > Duration::from_secs(patience) || !folder.is_dir();
-            if !folder.is_dir() || (over && waiting.is_empty()) {
+            let over = finishing || quiet_since.elapsed() > Duration::from_secs(patience);
+            if over && waiting.is_empty() {
                 break;
             }
             if over && !waiting.iter().any(|unit| order::ready(unit, &settled)) {
@@ -157,9 +180,16 @@ pub fn run(rest: &[String], kinds: Kinds) {
     let peak = budget::peak().map_or_else(|| "unknown".into(), |peak| (peak >> 20).to_string());
     let kept: Vec<String> = kinds.iter().map(|units| units.store_line()).filter(|line| !line.is_empty()).collect();
     eprintln!("session: {served} units in {:.0} ms; {}; peak {peak} MB", started.elapsed().as_secs_f64() * 1e3, kept.join("; "));
+    if !running.is_empty() {
+        eprintln!("session: ended with {} units still running", running.len());
+    }
     if failed {
         std::process::exit(args::USAGE);
     }
+}
+
+fn busy(running: &[Running]) -> bool {
+    running.iter().any(|unit| !unit.wanted.ended())
 }
 
 /// Runs the build phase of every kind; false when one of them failed.
@@ -184,10 +214,12 @@ fn named(waiting: &[Waiting], running: &[Running]) -> HashSet<PathBuf> {
 }
 
 /// Serves one unit on a thread and a worker pool of its own and sends its result back.
-fn start(units: &'static dyn Units, request: PathBuf, done: mpsc::Sender<Finished>) -> Result<(), String> {
+fn start(units: &'static dyn Units, request: PathBuf, (wanted, done): (Arc<Wanted>, mpsc::Sender<Finished>)) -> Result<(), String> {
     let work = move || {
         let result = stop::family(|| {
-            let pool = rayon::ThreadPoolBuilder::new().stack_size(crate::engine::guard::STACK).build();
+            cancel::enter(wanted.clone());
+            let pool = rayon::ThreadPoolBuilder::new().stack_size(crate::engine::guard::STACK);
+            let pool = pool.start_handler(move |_| cancel::enter(wanted.clone())).build();
             let pool = pool.unwrap_or_else(|problem| args::fail(&format!("session: no worker threads: {problem}")));
             let served = pool.install(|| units.serve(&request));
             drop(pool);
