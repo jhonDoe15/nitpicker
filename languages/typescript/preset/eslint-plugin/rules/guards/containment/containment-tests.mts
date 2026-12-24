@@ -25,6 +25,7 @@ export type ContainmentScope = {
   readonly context: SourceContext;
   readonly sourceCode: SourceCode;
   readonly pathModule: ModuleBindings;
+  readonly fs: ModuleBindings;
 };
 export type Check = ContainmentScope & { readonly variable: TSESLint.Scope.Variable };
 

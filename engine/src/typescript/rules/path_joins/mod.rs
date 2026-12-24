@@ -12,7 +12,8 @@ use crate::typescript::rules::security_values::{defs, variable_of};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::test_assertions::unowned_async::nodes::{ModuleBindings, imported_callee_name, module_bindings};
-use containment::{CONTAINMENT_WRAPPERS, dots_surround, is_contained, removes_every_dot};
+use containment::{CONTAINMENT_WRAPPERS, Check, EXITS, dots_surround, is_contained, removes_every_dot};
+use guard_calls::calls_throwing_guard;
 use listed::{is_entry_of_listed_base, is_listed_constant, unwrap_of};
 use sources::{FS_MODULES, PATH_MODULES, is_module_call};
 
@@ -214,13 +215,57 @@ impl<'s> Scope<'_, '_, 's> {
     }
 }
 
+impl<'s> Scope<'_, '_, 's> {
+    fn is_realpath(&self, call: Node) -> bool {
+        let name = call.node("callee").and_then(|callee| imported_callee_name(callee, &self.fs));
+        matches!(name.as_deref(), Some("realpath" | "realpathSync"))
+    }
+
+    fn is_pure_value(&self, node: Option<Node<'s>>) -> bool {
+        let value = node.and_then(|node| if node.is("AwaitExpression") { node.node("argument") } else { Some(node) });
+        let Some(value) = value else { return false };
+        if !value.is("CallExpression") {
+            return value.is("Identifier") || value.is("Literal");
+        }
+        let derives = self.is_realpath(value) || self.path_callee(value).is_some();
+        derives && value.list("arguments").into_iter().all(|argument| self.is_pure_value(argument))
+    }
+
+    fn only_derives_paths(&self, statement: Node<'s>) -> bool {
+        statement.is("VariableDeclaration") && statement.nodes("declarations").into_iter().all(|declarator| self.is_pure_value(declarator.node("init")))
+    }
+
+    /// `isCheckedOnceResolved`: `const real = realpathSync(joined)` followed, after nothing but path values,
+    /// by a check that leaves when `real` is outside.
+    fn is_checked_once_resolved(&self, sink: Node<'s>, argument: Node<'s>) -> bool {
+        if !self.is_realpath(sink) || sink.list("arguments").first().copied().flatten() != Some(argument) {
+            return false;
+        }
+        let value = sink.parent().filter(|parent| parent.is("AwaitExpression")).unwrap_or(sink);
+        let Some(declarator) = value.parent().filter(|parent| parent.is("VariableDeclarator")) else { return false };
+        let Some(id) = declarator.node("id").filter(|id| id.is("Identifier")) else { return false };
+        let constant = |declaration: &Node| text_of(*declaration, "kind").as_deref() == Some("const") && declaration.nodes("declarations").len() == 1;
+        let Some(declaration) = declarator.parent().filter(constant) else { return false };
+        let (Some(variable), Some(block)) = (variable_of(self.scopes, id), declaration.parent()) else { return false };
+        let statements = block.nodes(if block.is("SwitchCase") { "consequent" } else { "body" });
+        let Some(at) = statements.iter().position(|statement| *statement == declaration) else { return false };
+        let check = Check { scope: self, variable };
+        let guard = statements[at + 1..].iter().find(|statement| !self.only_derives_paths(**statement));
+        guard.is_some_and(|guard| check.leaves_when_outside(*guard, &EXITS) || calls_throwing_guard(&check, *guard))
+    }
+
+    fn is_unsafe_argument(&self, sink: Node<'s>, argument: Node<'s>) -> bool {
+        self.is_unsafe_build(argument) && !is_contained(self, sink, argument) && !self.is_checked_once_resolved(sink, argument)
+    }
+}
+
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let program = view.program();
     let scope = Scope { scopes, fs: fs_bindings(program), path_module: module_bindings(program, PATH_MODULES) };
     let mut found = Vec::new();
     for call in view.nodes().filter(|node| node.is("CallExpression")) {
-        if sink_paths(call, &scope.fs).into_iter().any(|argument| scope.is_unsafe_build(argument) && !is_contained(&scope, call, argument)) {
+        if sink_paths(call, &scope.fs).into_iter().any(|argument| scope.is_unsafe_argument(call, argument)) {
             found.push((call.start(), call.end()));
         }
     }

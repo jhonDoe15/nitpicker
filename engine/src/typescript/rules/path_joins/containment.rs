@@ -11,7 +11,7 @@ use crate::typescript::rules::test_assertions::unowned_async::nodes::imported_ca
 use oxc_semantic::SymbolId;
 
 pub const CONTAINMENT_WRAPPERS: [&str; 4] = ["TSAsExpression", "TSNonNullExpression", "TSSatisfiesExpression", "ChainExpression"];
-const EXITS: [&str; 4] = ["ReturnStatement", "ThrowStatement", "ContinueStatement", "BreakStatement"];
+pub const EXITS: [&str; 4] = ["ReturnStatement", "ThrowStatement", "ContinueStatement", "BreakStatement"];
 const FUNCTIONS: [&str; 3] = ["ArrowFunctionExpression", "FunctionExpression", "FunctionDeclaration"];
 const MAX_PIECES: usize = 10_000;
 
