@@ -147,6 +147,8 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
   code sets is also removed somewhere in main code: `remove()` in a `finally` around the work, or in
   `afterCompletion` of the interceptor that set it. A per-thread cache is `ThreadLocal.withInitial` with no `set`
   (`pmd/ThreadLocalNeverRemoved`).
+- A service, repository, controller or component takes its outbound client as a constructor parameter and does not
+  build one (`pmd/SelfBuiltClient`).
 - In a Spring Boot application with Actuator or tracing, build an HTTP client with its own timeouts from the injected
   `RestClient.Builder`, `WebClient.Builder` or `RestTemplateBuilder`, so its calls are still measured and traced
   (`pmd/HttpClientWithoutBootBuilder`).
