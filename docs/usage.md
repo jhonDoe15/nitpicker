@@ -2149,11 +2149,11 @@ remove it. The same rules run on every preset whose column in the
 [checks table](../spec/checks.md#custom-rules) says so; a language only extracts the facts.
 
 - `context-threading`: a broad project type (5 or more fields) passed whole through two or more
-  functions, one in another module, that together read a third of its fields or fewer.
+  functions, one in another module, that together read one field of it.
 - `forwarding-chain`: two or more forwarding hops in a row across modules that change nothing
   (same parameters in order, same types, result returned as is).
-- `disjoint-consumer-groups`: one module or class whose callers split into separate groups that
-  share no state or helper inside it.
+- `disjoint-consumer-groups`: one class whose callers split into separate groups that each use
+  fields of their own and share no field or helper.
 - `data-clump`: the same three or more typed parameters in three or more exported functions of
   two or more modules (coordinates and other numeric kernels are left out).
 - `repeated-policy-decision`: two modules that group the constants of one enum or field the same
@@ -4529,7 +4529,9 @@ config uses an option TypeScript 7 removed, the check runs with the closest sett
 has, as the type-aware lint rules do: `baseUrl` becomes `paths` entries relative to it plus a `"*"`
 entry for bare imports, `target: "ES5"` becomes `ES2015`, and `moduleResolution: "node"` or
 `"classic"`, `esModuleInterop: false`, `allowSyntheticDefaultImports: false`, `alwaysStrict: false`
-and `downlevelIteration` are unset, so TypeScript 7's defaults apply. A run uses the project's own
+and `downlevelIteration` are unset, so TypeScript 7's defaults apply. In a project below
+TypeScript 6 whose config sets no `types`, every installed `@types` package is loaded, as that
+project's `tsc` does (TypeScript 6 changed the default to an empty list). A run uses the project's own
 `typescript` package instead, as before, when the config sets an option TypeScript 7 cannot express
 (`module` `AMD`, `UMD` or `System`, `outFile`) or no longer knows, or when TypeScript 7's compiler is
 not installed for the platform. The report does not say which engine a run used; set the engine to

@@ -1005,7 +1005,7 @@ the operation to the owner.
 
 **`context-threading`.** Report-only. A function whose parameter is a struct or interface of the
 project with 5 or more fields (or methods) and that passes it whole through 2 or more functions, one
-in another file, which together read at most a third of those fields. A use is `ctx.Field` or
+in another file, which together read one of those fields. A use is `ctx.Field` or
 `ctx.Method()` (it reads `Field` or `Method`), or the value (`ctx`, `&ctx` or `*ctx`) as an argument
 of a function or method the program resolved. Any other use makes the evidence incomplete and the
 chain is not reported: returning or storing the value, a composite literal, a closure that captures
@@ -1041,11 +1041,10 @@ argument, a call with another argument (a constant, an expression, a field), a r
 converted or wrapped, and an unexported hop into an unexported function are not forwarding. Call
 the last function directly, or let a hop own something.
 
-**`disjoint-consumer-groups`.** Report-only. A struct (or a file with top-level functions, its module)
-whose exported methods, used from other files, split into 2 or more groups of 2 or more that no
-caller file uses together and that share no field or helper. The fields a method uses are the
-fields of its receiver it selects (`r.rows`); for a top-level function they are the package-level
-variables of its own file. A function used as a value counts as a use like a call: passed as an
+**`disjoint-consumer-groups`.** Report-only. A struct whose exported methods, used from other files,
+split into 2 or more groups of 2 or more that no caller file uses together, that share no field or
+helper and that each use a field. The fields a method uses are the fields of its receiver it selects
+(`r.rows`). Top-level functions of a file are not judged. A function used as a value counts as a use like a call: passed as an
 argument, stored, returned, a method value (`l.Add`), held in a package-level table the caller reads
 (`var routes = map[string]func(){"audit": ledger.Audit}`, one level deep), and what a file's
 package-level variable initializers and `init` functions call or use count for that file.

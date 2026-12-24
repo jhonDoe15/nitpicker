@@ -1,0 +1,38 @@
+{
+  "issue": 5197,
+  "language": "typescript",
+  "rules": ["state/write"],
+  "expect": "Reports every write of a field it does not mark open, also from other files, and nothing else.",
+  "cases": [
+    {
+      "name": "query-core",
+      "kind": "sample",
+      "repo": "https://github.com/TanStack/query",
+      "commit": "40991b1632e48d50b43c0016fdf4253bd78bc62e",
+      "files": ["packages/query-core/src"]
+    },
+    {
+      "name": "query-write-from-another-file",
+      "kind": "seeded",
+      "repo": "https://github.com/TanStack/query",
+      "commit": "40991b1632e48d50b43c0016fdf4253bd78bc62e",
+      "files": ["packages/query-core/src/mutation.ts", "packages/query-core/src/hydration.ts"],
+      "patch": "seed.patch",
+      "at": [{ "file": "packages/query-core/src/hydration.ts", "lines": [121, 121] }]
+    }
+  ],
+  "runner": "command",
+  "command": [
+    "state",
+    "--language",
+    "typescript",
+    "--findings",
+    "--whole-project",
+    "--project",
+    ".",
+    "--files",
+    "{list}",
+    "--out",
+    "{out}"
+  ]
+}
