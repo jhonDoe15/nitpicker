@@ -6,7 +6,7 @@ import { lineTable, removalRange } from '../locate/lines.mts';
 import { propertyAt } from '../locate/properties-locate.mts';
 import { bareKeyAt, flowTokens, parentLine, yamlAt } from '../locate/yaml-locate.mts';
 import { withEmptiedParents } from '../locate/yaml-prune.mts';
-import { exposureItems, isOffending } from './config-fixes.mts';
+import { narrowedFlow, narrowedValue } from './config-fixes.mts';
 import type { ConfigFile, ConfigItem, SpringEntry } from './config-types.mts';
 
 type PlanState = {
@@ -64,26 +64,20 @@ function valueEdits(
     : [replace(file, found.value, quoted(found.value, to(entry.value)))];
 }
 
-function narrowedItems(items: readonly string[]): string[] {
-  const kept = items.filter((item) => !isOffending(item));
-  return kept.length === 0 ? ['health'] : kept;
-}
-
 function narrowEdits(file: ConfigFile, entry: SpringEntry): RecipeEdit[] | undefined {
   const found = locate(file, entry);
   if (found === undefined) {
     return undefined;
   }
   if (!found.value.flow) {
-    const text = narrowedItems(exposureItems(entry.value)).join(',');
-    return [replace(file, found.value, quoted(found.value, text))];
+    const to = narrowedValue(entry.value);
+    return to === undefined
+      ? undefined
+      : [replace(file, found.value, quoted(found.value, to || 'health'))];
   }
   const tokens = flowTokens(file.text.slice(found.value.start, found.value.end));
-  const kept = tokens.filter((token) => !isOffending(token.replaceAll(/^["']|["']$/g, '')));
-  const first = tokens.slice(0, 1).join('');
-  const quote = /^["']/.test(first) ? first.charAt(0) : '';
-  const list = kept.length === 0 ? [`${quote}health${quote}`] : kept;
-  return [replace(file, found.value, `[${list.join(', ')}]`)];
+  const list = narrowedFlow(tokens);
+  return list === undefined ? undefined : [replace(file, found.value, list)];
 }
 
 function keyRange(file: ConfigFile, found: Located) {
@@ -194,14 +188,20 @@ function listGroups(file: ConfigFile, items: readonly ConfigItem[]): [string, Li
 
 function planListItem(
   file: ConfigFile,
-  { item, found, swap }: Listed & { readonly swap: boolean },
+  { item, entry, found, swap }: Listed & { readonly swap: boolean },
   state: PlanState,
 ): void {
-  if (swap) {
-    state.edits.set(item, [replace(file, found.value, quoted(found.value, 'health'))]);
+  const narrowed = narrowedValue(entry.value);
+  if (narrowed === undefined) {
+    state.left.push({ item, why: UNSUPPORTED });
     return;
   }
-  markRemoved(state, found, item);
+  const replacement = narrowed || (swap ? 'health' : '');
+  if (replacement === '') {
+    markRemoved(state, found, item);
+  } else {
+    state.edits.set(item, [replace(file, found.value, quoted(found.value, replacement))]);
+  }
 }
 
 function planGroups(
@@ -215,7 +215,7 @@ function planGroups(
       .slice(0, 1)
       .some(({ item }) =>
         item.target.document.entries.some(
-          (entry) => relaxKey(entry.key) === key && !isOffending(entry.value),
+          (entry) => relaxKey(entry.key) === key && narrowedValue(entry.value) !== '',
         ),
       );
     for (const [position, listed] of group.entries()) {

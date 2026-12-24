@@ -1,3 +1,4 @@
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 import type { SourceView } from '../log-forging/evidence/method-headers.mts';
 
 export type Declared = { readonly type: string; readonly initializer: string | undefined };
@@ -9,13 +10,9 @@ const ARRAY = String.raw`((?:\s*\[\s*\]|\s*\.\.\.)*)`;
 const C_ARRAY = /^\s*\[/u;
 const NOT_TYPES = new Set(['return', 'new', 'throw', 'case', 'else', 'yield']);
 
-function escaped(name: string): string {
-  return name.replaceAll('$', String.raw`\$`);
-}
-
 function bindingsOf(text: string, name: string): Binding[] {
   const pattern = new RegExp(
-    String.raw`${TYPE}${GENERICS}${ARRAY}\s+${escaped(name)}(?![\w$])(?!\s*\()`,
+    String.raw`${TYPE}${GENERICS}${ARRAY}\s+${escapeRegExp(name)}(?![\w$])(?!\s*\()`,
     'gu',
   );
   return [...text.matchAll(pattern)]
@@ -32,13 +29,13 @@ function bindingsOf(text: string, name: string): Binding[] {
 }
 
 function boundUntyped(text: string, name: string): boolean {
-  const word = escaped(name);
-  const lambda = String.raw`(?<![\w$.])${word}\s*->|\([^()]*(?<![\w$.])${word}\s*(?:,[^()]*)?\)\s*->`;
-  const further = String.raw`\b[A-Z]\w*\s+[\w$]+\s*(?:=[^;()]*)?,\s*${word}\s*[=;,]`;
-  return new RegExp(`${lambda}|${further}`, 'u').test(text);
+  const word = escapeRegExp(name);
+  return new RegExp(
+    String.raw`(?<![\w$.])${word}\s*->|\([^()]*(?<![\w$.])${word}\s*(?:,[^()]*)?\)\s*->|\b[A-Z]\w*\s+[\w$]+\s*(?:=[^;()]*)?,\s*${word}\s*[=;,]`,
+    'u',
+  ).test(text);
 }
 
-/** The braces and the parentheses that are open at an offset. */
 function openAt(text: string, offset: number): { braces: number[]; parentheses: number } {
   const braces: number[] = [];
   let parentheses = 0;
@@ -60,7 +57,6 @@ function inMethod(view: SourceView, at: number): boolean {
   return view.declarations.some(({ bodyStart, bodyEnd }) => bodyStart <= at && at <= bodyEnd);
 }
 
-/** Whether the braces around a declaration are still open where the name is read. */
 function inScope(view: SourceView, at: number, offset: number): boolean {
   const declared = openAt(view.clean, at);
   const read = openAt(view.clean, offset).braces;
@@ -71,7 +67,6 @@ function inScope(view: SourceView, at: number, offset: number): boolean {
   );
 }
 
-/** A pattern, loop, resource or catch variable of the method, whose scope the braces do not show. */
 function boundInMethod(view: SourceView, at: number, offset: number): boolean {
   const inside = view.declarations.some(
     ({ bodyStart, bodyEnd }) => bodyStart <= at && at < offset && offset <= bodyEnd,

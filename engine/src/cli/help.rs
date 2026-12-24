@@ -168,7 +168,7 @@ nitpicker-engine state --language java|rust|typescript --out <file> --project <f
     internal("list-item-fetch", "list rows that each fetch their own data", "\
 nitpicker-engine list-item-fetch --out <file> --project <folder> --files <list>"),
     internal("stated-values", "formats, value lists and second libraries across files", "\
-nitpicker-engine stated-values --out <file> --project <folder> --files <list> [--rules repeated-format,restated-list,second-library]"),
+nitpicker-engine stated-values --out <file> --project <folder> --files <list> [--rules repeated-format,restated-list,second-library,restated-schema]"),
     internal("java-jar-annotations", "the annotation facts of class path jars", "\
 nitpicker-engine java-jar-annotations --jars <list> --out <file>"),
     internal("java-design-facts", "the modules and types of the Java design rules' facts", "\

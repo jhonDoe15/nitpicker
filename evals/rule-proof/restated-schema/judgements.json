@@ -1,0 +1,34 @@
+{
+  "9a887718551e": {
+    "verdict": "true",
+    "reason": "The type and the schema beside it list the same two fields; the schema also caps the string length, which does not change the type."
+  },
+  "5500e0010c55": {
+    "verdict": "true",
+    "reason": "The six fields of the cursor type are written again in the strict schema a few lines below."
+  },
+  "4e6ad61eb0fa": {
+    "verdict": "true",
+    "reason": "The draft interface and its form schema in the same file list the same six columns."
+  },
+  "3a8659058c23": {
+    "verdict": "true",
+    "reason": "The form values type repeats the two fields of the schema declared above it."
+  },
+  "de042d18ae6f": {
+    "verdict": "true",
+    "reason": "The seeded type writes out the schema declared above it."
+  },
+  "8d2eb55509ef": {
+    "verdict": "unrelated",
+    "reason": "Asks for a blank line, not for one source of the shape."
+  },
+  "f7438d8aa49b": {
+    "verdict": "unrelated",
+    "reason": "Asks to avoid null, not for one source of the shape."
+  },
+  "7d43fb310fb1": {
+    "verdict": "unrelated",
+    "reason": "Asks to avoid null, not for one source of the shape."
+  }
+}
