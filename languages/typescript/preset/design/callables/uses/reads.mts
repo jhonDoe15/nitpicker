@@ -1,8 +1,9 @@
 import type TypeScript from 'typescript';
-import { ts, chainOf } from '../../syntax/typed.mts';
+import { ts, chainEnd } from '../../syntax/typed.mts';
 import {
   accessedName,
   declaredTypeOf,
+  isAccess,
   isClosure,
   isPlainAssignment,
   lineOf,
@@ -28,22 +29,29 @@ type Read = {
 const VALUE_KINDS = new Set(['class', 'data']);
 const LOGICAL = new Set([ts.SyntaxKind.AmpersandAmpersandToken, ts.SyntaxKind.BarBarToken]);
 
+function logicalLeft(node: Node): Node | undefined {
+  return ts.isBinaryExpression(node) && LOGICAL.has(node.operatorToken.kind)
+    ? node.left
+    : undefined;
+}
+
+function testedBy(node: Node): Node | undefined {
+  if (
+    ts.isIfStatement(node) ||
+    ts.isWhileStatement(node) ||
+    ts.isDoStatement(node) ||
+    ts.isSwitchStatement(node)
+  ) {
+    return node.expression;
+  }
+  if (ts.isForStatement(node) || ts.isConditionalExpression(node)) {
+    return node.condition;
+  }
+  return logicalLeft(node);
+}
+
 function isConditionOf(parent: Node, child: Node): boolean {
-  if (ts.isIfStatement(parent) || ts.isWhileStatement(parent) || ts.isDoStatement(parent)) {
-    return parent.expression === child;
-  }
-  if (ts.isForStatement(parent)) {
-    return parent.condition === child;
-  }
-  if (ts.isConditionalExpression(parent)) {
-    return parent.condition === child;
-  }
-  if (ts.isSwitchStatement(parent)) {
-    return parent.expression === child;
-  }
-  return (
-    ts.isBinaryExpression(parent) && LOGICAL.has(parent.operatorToken.kind) && parent.left === child
-  );
+  return testedBy(parent) === child;
 }
 
 function isStatementNode(node: Node): boolean {
@@ -69,33 +77,38 @@ function climbs(step: Step): step is { child: Node; parent: Node } {
 
 function isDecided(access: Node): boolean {
   const start: Step = { child: access, parent: access.parent };
-  const last =
-    chainOf(start, (step) =>
-      climbs(step) ? { child: step.parent, parent: step.parent.parent } : undefined,
-    ).at(-1) ?? start;
+  const last = chainEnd(start, (step) =>
+    climbs(step) ? { child: step.parent, parent: step.parent.parent } : undefined,
+  );
   return isActive(last);
 }
 
-function valueOf(
-  scope: Scope,
-  base: TypeScript.Identifier | TypeScript.PropertyAccessExpression,
-): Value | undefined {
+function localValue(scope: Scope, base: TypeScript.Identifier): Value | undefined {
+  const symbol = symbolOf(scope, base);
+  const declaration = symbol?.valueDeclaration;
+  const inside = declaration !== undefined && declaration.getSourceFile() === scope.sourceFile;
+  const local =
+    symbol !== undefined &&
+    inside &&
+    isValueDeclaration(declaration) &&
+    isInside(scope, declaration);
+  return local ? { key: symbol, declaration } : undefined;
+}
+
+function valueOf(scope: Scope, base: Node): Value | undefined {
   if (ts.isIdentifier(base)) {
-    const symbol = symbolOf(scope, base);
-    const declaration = symbol?.valueDeclaration;
-    const inside = declaration !== undefined && declaration.getSourceFile() === scope.sourceFile;
-    const local =
-      symbol !== undefined &&
-      inside &&
-      isValueDeclaration(declaration) &&
-      isInside(scope, declaration);
-    return local ? { key: symbol, declaration } : undefined;
+    return localValue(scope, base);
+  }
+  if (!ts.isPropertyAccessExpression(base)) {
+    return undefined;
   }
   const field = ownFieldOf(scope, base);
-  const symbol = field === undefined ? undefined : scope.checker.getSymbolAtLocation(base.name);
   return field === undefined
     ? undefined
-    : { key: `this.${field}`, declaration: symbol?.valueDeclaration };
+    : {
+        key: `this.${field}`,
+        declaration: scope.checker.getSymbolAtLocation(base.name)?.valueDeclaration,
+      };
 }
 
 function isInside(scope: Scope, declaration: Node): boolean {
@@ -107,6 +120,20 @@ function isMethod(scope: Scope, node: TypeScript.Node): boolean {
   const named = ts.isPropertyAccessExpression(node) ? node.name : node;
   const flags = scope.checker.getSymbolAtLocation(named)?.flags ?? 0;
   return (flags & ts.SymbolFlags.Method) !== 0;
+}
+
+function typedValue(scope: Scope, base: Node) {
+  const value = valueOf(scope, base);
+  if (value === undefined) {
+    return undefined;
+  }
+  const entry = entryOfNodeOrType(scope, {
+    typeNode: declaredTypeOf(value.declaration),
+    type: scope.checker.getTypeAtLocation(base),
+  });
+  return entry !== undefined && VALUE_KINDS.has(entry.kind)
+    ? { key: value.key, type: entry.id }
+    : undefined;
 }
 
 function readOf(
@@ -121,41 +148,21 @@ function readOf(
   if (base.kind === ts.SyntaxKind.ThisKeyword || isPlainAssignment(node)) {
     return undefined;
   }
-  if (!(
-    ts.isIdentifier(base) ||
-    (ts.isPropertyAccessExpression(base) && ownFieldOf(scope, base))
-  )) {
-    return undefined;
-  }
-  const value = valueOf(scope, base);
-  const entry =
-    value === undefined
-      ? undefined
-      : entryOfNodeOrType(scope, {
-          typeNode: declaredTypeOf(value.declaration),
-          type: scope.checker.getTypeAtLocation(base),
-        });
-  return value !== undefined && entry !== undefined && VALUE_KINDS.has(entry.kind)
-    ? {
-        key: value.key,
-        type: entry.id,
-        field: name,
-        decided: isDecided(node) && !isMethod(scope, node),
-        line: lineOf(node),
-      }
-    : undefined;
+  const value = typedValue(scope, base);
+  return (
+    value && {
+      ...value,
+      field: name,
+      decided: isDecided(node) && !isMethod(scope, node),
+      line: lineOf(node),
+    }
+  );
 }
 
 export function readFacts(scope: Scope): Fact[] {
   const values = new Map<TypeScript.Symbol | string, ReadValue>();
-  for (const node of scope.nodes) {
-    const read =
-      ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)
-        ? readOf(scope, node)
-        : undefined;
-    if (read === undefined) {
-      continue;
-    }
+  const reads = scope.nodes.filter(isAccess).map((node) => readOf(scope, node));
+  for (const read of reads.filter((found) => found !== undefined)) {
     const known = values.get(read.key) ?? {
       type: read.type,
       fields: [],

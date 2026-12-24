@@ -35,28 +35,33 @@ function isUniqueKeys(context: Context, node: TSESTree.Node): boolean {
   );
 }
 
-function isUniqueList(context: Context, node: TSESTree.Node | undefined): boolean {
-  if (node?.type === AST_NODE_TYPES.ArrayExpression) {
-    const [only] = node.elements;
-    return (
-      node.elements.length === 1 &&
-      only?.type === AST_NODE_TYPES.SpreadElement &&
-      isUniqueKeys(context, only.argument)
-    );
-  }
-  if (node?.type !== AST_NODE_TYPES.CallExpression) {
-    return false;
-  }
+function isUniqueSpread(context: Context, node: TSESTree.ArrayExpression): boolean {
+  const [only] = node.elements;
+  return (
+    node.elements.length === 1 &&
+    only?.type === AST_NODE_TYPES.SpreadElement &&
+    isUniqueKeys(context, only.argument)
+  );
+}
+
+function isCopyOfUnique(context: Context, node: TSESTree.CallExpression): boolean {
   const [argument] = node.arguments;
-  if (isNamed(node.callee, 'Object', 'keys')) {
-    return true;
-  }
   return (
     isNamed(node.callee, 'Array', 'from') &&
     node.arguments.length === 1 &&
     argument !== undefined &&
     isUniqueKeys(context, argument)
   );
+}
+
+function isUniqueList(context: Context, node: TSESTree.Node | undefined): boolean {
+  if (node?.type === AST_NODE_TYPES.ArrayExpression) {
+    return isUniqueSpread(context, node);
+  }
+  if (node?.type !== AST_NODE_TYPES.CallExpression) {
+    return false;
+  }
+  return isNamed(node.callee, 'Object', 'keys') || isCopyOfUnique(context, node);
 }
 
 export function hasUniqueKeys(context: Context, iterable: TSESTree.Node): boolean {

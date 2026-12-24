@@ -1,4 +1,4 @@
-import { AST_NODE_TYPES } from '@typescript-eslint/utils';
+import type { TSESTree } from '@typescript-eslint/utils';
 import { typeServices } from '../../../../rules/security/security-values.mts';
 import { isModernTypeorm } from '../../orm/project-files.mts';
 import { isTypeScriptFile, printedType } from '../text.mts';
@@ -7,6 +7,7 @@ import {
   optionsAllowed,
   resolvedLookup,
   selectIncludes,
+  soleObjectArgument,
   valueOf,
   type Lookup,
   type Site,
@@ -45,32 +46,45 @@ function valueTypeOf(site: Site, kind: Lookup['kind']): string | undefined {
   return text === undefined || kind === 'row' ? text : `${text}[]`;
 }
 
+function findOptionsFit(
+  site: Site,
+  argument: TSESTree.ObjectExpression,
+  keyName: string | undefined,
+): boolean {
+  if (BY_FORMS.has(site.orm.method)) {
+    return true;
+  }
+  return (
+    optionsAllowed(site, argument, OPTIONS) &&
+    selectIncludes(valueOf(argument, 'select'), String(keyName))
+  );
+}
+
+function kindOf(method: string): Lookup['kind'] {
+  return ROW_METHODS.has(method) ? 'row' : 'list';
+}
+
 export function typeormLookup(site: Site): Lookup | undefined {
   const { call, orm } = site;
   const rename = BY_FORMS.get(orm.method) ?? OPTION_FORMS.get(orm.method);
-  const [argument] = call.arguments;
-  const { callee } = call;
+  const found = soleObjectArgument(call);
   if (
     rename === undefined ||
     orm.entity === undefined ||
     !isModernTypeorm(orm.version) ||
-    call.arguments.length !== 1 ||
-    argument?.type !== AST_NODE_TYPES.ObjectExpression ||
-    callee.type !== AST_NODE_TYPES.MemberExpression
+    found === undefined
   ) {
     return undefined;
   }
-  const byForm = BY_FORMS.has(orm.method);
-  const keyed = keyedWhere(site, byForm ? argument : valueOf(argument, 'where'));
+  const { argument, callee } = found;
+  const where = BY_FORMS.has(orm.method) ? argument : valueOf(argument, 'where');
+  const keyed = keyedWhere(site, where);
   return resolvedLookup(site, {
     callee,
     keyed,
     rename,
-    kind: ROW_METHODS.has(orm.method) ? 'row' : 'list',
-    optionsFit:
-      byForm ||
-      (optionsAllowed(site, argument, OPTIONS) &&
-        selectIncludes(valueOf(argument, 'select'), keyed?.keyName ?? '')),
+    kind: kindOf(orm.method),
+    optionsFit: findOptionsFit(site, argument, keyed?.keyName),
     keyText: (name, part) => `${name}: In(${part})`,
     valueTypeOf,
   });

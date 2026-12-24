@@ -25,7 +25,7 @@ function innerScope(statement: ModuleDeclaration, body: ModuleBody, scope: Scope
     };
   }
   return {
-    statements: ts.isModuleBlock(body) ? body.statements : [],
+    statements: [body].filter(ts.isModuleBlock).flatMap((block) => [...block.statements]),
     scope: { prefix, anchor, isExported: exportedWithin(statement, scope) },
   };
 }

@@ -17,16 +17,19 @@ export function rustDepthFindings(
   policy: RustPolicy,
 ): FindingRow[] {
   const depth = listOf(fieldOf(report, 'depth'));
-  if (depth.length === 0) {
+  const design = fieldOf(report, 'design');
+  const types = listOf(fieldOf(design, 'types'));
+  const callables = listOf(fieldOf(design, 'callables'));
+  if (depth.length === 0 && callables.length === 0) {
     return [];
   }
   const modules = checked.map((source) => ({ file: source.path, role: 'production' }));
   return sharedFactFindings(
-    { modules, types: [], callables: [], depth },
+    { modules, types, callables, depth },
     {
       language: LANGUAGE,
       analyzerName: STRUCTURE_TOOL,
-      rules: [DESIGN_RULE_IDS.shallowModule],
+      rules: [DESIGN_RULE_IDS.shallowModule, DESIGN_RULE_IDS.repeatedPolicyDecision],
       policy: { exceptions: policy.exceptions ?? [] },
     },
   );

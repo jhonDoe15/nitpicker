@@ -97,12 +97,14 @@ export function placeholderDefault(value: string): string {
 }
 
 export function resolveDefaults(value: string): string {
-  let text = value;
-  for (let next = text.replaceAll(DEFAULTED, '$1'); next !== text;) {
-    text = next;
-    next = text.replaceAll(DEFAULTED, '$1');
+  const pending = [value];
+  for (const text of pending) {
+    const next = text.replaceAll(DEFAULTED, '$1');
+    if (next !== text) {
+      pending.push(next);
+    }
   }
-  return text;
+  return String(pending.at(-1));
 }
 
 function isLiteralValue(value: string, isLabel: boolean): boolean {

@@ -7,9 +7,9 @@ import {
   validationMethod,
   validationPair,
 } from '../test-support/partial-sources.mts';
-import { javaPartialInProcess } from '../test-support/in-process/java-recipe.mts';
+import { javaRecipes } from '../test-support/in-process/java-recipe.mts';
 
-const recipe = javaPartialInProcess;
+const { javaPartialInProcess: recipe } = await javaRecipes();
 
 type Span = { readonly start: number; readonly end: number };
 

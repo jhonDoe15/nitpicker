@@ -52,9 +52,7 @@ function combine(
   branchCoverage: CoverageMetric,
 ): CoverageMetric {
   const metrics = [statementCoverage, branchCoverage];
-  const percents = metrics
-    .filter(({ status }) => status === 'measured')
-    .flatMap(({ percent }) => (percent === undefined ? [] : [percent]));
+  const percents = metrics.map(({ percent }) => percent).filter((percent) => percent !== undefined);
   if (percents.length > 0) {
     return measured(smallest(percents));
   }

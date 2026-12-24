@@ -154,3 +154,20 @@ describe('package-bundled analyzer versions', () => {
     },
   );
 });
+
+describe('analyzer versions of tools that have no fixed mapping', () => {
+  it('names the package after a configured runner that has no package of its own', () => {
+    expect(
+      runnerVersion('coverage', '/project', {
+        resolve: fakeResolver({ tap: '3.1.0' }),
+        configuredRunner: 'tap',
+      }),
+    ).toBe('tap@3.1.0');
+  });
+
+  it('refuses an analyzer that no tool is configured for', () => {
+    expect(() =>
+      resolveAnalyzerVersion('spelling', '/project', { resolve: fakeResolver() }),
+    ).toThrow(new Error('No tool is configured for analyzer spelling'));
+  });
+});

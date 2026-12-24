@@ -145,8 +145,10 @@ function isDeclarationName(
   symbol: TypeScript.Symbol | undefined,
   identifier: TypeScript.Identifier,
 ): boolean {
-  return (symbol?.declarations ?? []).some(
-    (declaration) => ts.getNameOfDeclaration(declaration) === identifier,
+  return (
+    symbol?.declarations?.some(
+      (declaration) => ts.getNameOfDeclaration(declaration) === identifier,
+    ) === true
   );
 }
 
@@ -174,9 +176,12 @@ function handleIdentifier(identifier: TypeScript.Identifier, state: ReferenceSta
   if (state.namespaces.has(identifier.text)) {
     handleNamespace(identifier, state);
   }
-  if (!(state.names.has(identifier.text) || viaNamespace(identifier, state))) {
-    return;
+  if (state.names.has(identifier.text) || viaNamespace(identifier, state)) {
+    recordEscape(identifier, state);
   }
+}
+
+function recordEscape(identifier: TypeScript.Identifier, state: ReferenceState): void {
   const symbol = referencedSymbol(state.checker, identifier);
   const target = targetOfSymbol(state.registry, symbol);
   if (target === undefined || isDeclarationName(symbol, identifier) || isBenignAccess(identifier)) {
@@ -205,11 +210,12 @@ function childrenOf(node: TypeScript.Node): TypeScript.Node[] {
 }
 
 export function collectReferences(context: TargetContext, registry: Registry): void {
-  for (const sourceFile of context.files) {
-    const file = context.fileInfo.get(sourceFile.fileName);
-    if (file === undefined) {
-      continue;
-    }
+  const described = context.files.flatMap((sourceFile) =>
+    [context.fileInfo.get(sourceFile.fileName)]
+      .filter((file) => file !== undefined)
+      .map((file) => ({ sourceFile, file })),
+  );
+  for (const { sourceFile, file } of described) {
     const base = { ...context, registry, sourceFile, file };
     const consumed = new WeakSet<TypeScript.Node>();
     function consume(node: TypeScript.Node): void {

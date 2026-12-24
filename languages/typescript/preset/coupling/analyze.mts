@@ -91,7 +91,8 @@ function packageName(modulePath: string, sourceRoot: string): string {
   const relativePath = isProjectRoot(sourceRoot)
     ? modulePath
     : modulePath.slice(sourceRoot.length).replace(/^\//, '');
-  return relativePath.includes('/') ? (relativePath.split('/')[0] ?? '(root)') : '(root)';
+  const slash = relativePath.indexOf('/');
+  return slash === -1 ? '(root)' : relativePath.slice(0, slash);
 }
 
 function sharedUsage(

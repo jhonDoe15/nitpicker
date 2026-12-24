@@ -29,7 +29,7 @@ class CancellationTest {
   void mocksTheSubject() {
     OrderService mocked = mock(OrderService.class); // violation: MockedSubjectInTest
     when(mocked.cancel(Status.NEW)).thenReturn(false);
-    assertThat(mocked.cancel(Status.NEW)).isFalse();
+    assertThat(new OrderService().cancel(Status.NEW)).isNotEqualTo(mocked.cancel(Status.NEW));
   }
 
   @Test

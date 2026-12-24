@@ -3,25 +3,31 @@ import { ts } from '../../syntax/typed.mts';
 import { entryOfNodeOrType, isUntyped, normalizedTypeText } from '../../types/type-lookup.mts';
 import type { Fact, Scope, Site, SiteNode, TypeEntry } from '../../design-types.mts';
 
+function parameterType(
+  scope: Scope,
+  parameter: TypeScript.ParameterDeclaration,
+  typeNode: TypeScript.TypeNode | undefined,
+): TypeScript.Type | undefined {
+  const { checker } = scope;
+  if (typeNode !== undefined) {
+    return checker.getTypeFromTypeNode(typeNode);
+  }
+  const infers = parameter.initializer !== undefined || scope.site.callback === true;
+  const type = infers ? checker.getTypeAtLocation(parameter) : undefined;
+  return type === undefined || isUntyped(checker, type) ? undefined : type;
+}
+
 export function parameterInfo(
   scope: Scope,
   parameter: TypeScript.ParameterDeclaration,
 ): { entry?: TypeEntry | undefined; text?: string | undefined } {
-  const { checker } = scope;
   const typeNode = ts.getEffectiveTypeAnnotationNode(parameter);
-  const infers = parameter.initializer !== undefined || scope.site.callback === true;
-  if (typeNode === undefined && !infers) {
-    return {};
-  }
-  const type =
-    typeNode === undefined
-      ? checker.getTypeAtLocation(parameter)
-      : checker.getTypeFromTypeNode(typeNode);
-  if (typeNode === undefined && isUntyped(checker, type)) {
+  const type = parameterType(scope, parameter, typeNode);
+  if (type === undefined) {
     return {};
   }
   const entry = entryOfNodeOrType(scope, { typeNode, type });
-  return { entry, text: entry?.id ?? normalizedTypeText(checker, type) };
+  return { entry, text: entry?.id ?? normalizedTypeText(scope.checker, type) };
 }
 
 function parameterName(parameter: TypeScript.ParameterDeclaration, index: number): string {
@@ -80,15 +86,16 @@ export function declaredReturnType(scope: Scope, node: SiteNode): string | undef
   return entry?.id ?? normalizedTypeText(checker, type);
 }
 
-export function genericSignature(node: TypeScript.Node): string | undefined {
-  const written = (type: TypeScript.TypeNode | undefined): string =>
-    type?.getText().replaceAll(/\s/g, '') ?? '';
-  const { parameters = [], type } = node as Partial<TypeScript.SignatureDeclaration>;
+function writtenType(type: TypeScript.TypeNode | undefined): string {
+  return type?.getText().replaceAll(/\s/g, '') ?? '';
+}
+
+export function genericSignature(node: SiteNode): string | undefined {
   const joined = [
-    ...parameters
-      .filter((parameter) => parameter.name.getText() !== 'this')
-      .map((parameter) => written(parameter.type ?? ts.getJSDocType(parameter))),
-    written(type ?? ts.getJSDocReturnType(node)),
+    ...declaredParameters(node).map((parameter) =>
+      writtenType(parameter.type ?? ts.getJSDocType(parameter)),
+    ),
+    writtenType(node.type ?? ts.getJSDocReturnType(node)),
   ].join(';');
   return joined.includes('<') ? joined : undefined;
 }

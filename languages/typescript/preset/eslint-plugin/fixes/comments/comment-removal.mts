@@ -27,7 +27,8 @@ function inlineRemoval(text: string, comment: TSESTree.Comment): FixPlan {
     return replacing([start, end], ' ');
   }
   if (before === undefined || OPENING.test(before)) {
-    const spaces = (/^[ \t]*/u.exec(text.slice(end))?.[0] ?? '').length;
+    const rest = text.slice(end);
+    const spaces = rest.length - rest.replace(/^[ \t]*/u, '').length;
     return replacing([start, end + spaces], '');
   }
   return replacing([start, end], '');
@@ -50,7 +51,8 @@ export function commentRemoval(
     text.slice(comment.range[1], lineEnd === -1 ? text.length : lineEnd),
   );
   if (trailing) {
-    const padding = (/[ \t]*$/u.exec(text.slice(0, comment.range[0]))?.[0] ?? '').length;
+    const lead = text.slice(0, comment.range[0]);
+    const padding = lead.length - lead.replace(/[ \t]*$/u, '').length;
     return replacing([comment.range[0] - padding, comment.range[1]], '');
   }
   return NEWLINE.test(comment.value) ? undefined : inlineRemoval(text, comment);

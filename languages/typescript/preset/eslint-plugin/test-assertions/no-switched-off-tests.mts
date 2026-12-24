@@ -61,7 +61,7 @@ function switchedOffOption(call: TSESTree.CallExpression): TSESTree.Property | u
     .find(
       (property) =>
         !property.computed &&
-        SWITCH_OFF_OPTIONS.has(propertyKey(property) ?? '') &&
+        SWITCH_OFF_OPTIONS.has(String(propertyKey(property))) &&
         isFixedSwitchOff(property.value),
     );
 }
@@ -80,24 +80,38 @@ function contextNames(callback: Callback): ContextNames {
   return { context: undefined, destructured: new Set(destructured) };
 }
 
-function isSwitchOffCall(statement: TSESTree.Statement, names: ContextNames): boolean {
+function reasonedCall(statement: TSESTree.Statement): TSESTree.CallExpression | undefined {
   const expression =
     statement.type === AST_NODE_TYPES.ExpressionStatement ? statement.expression : undefined;
   const call = expression?.type === AST_NODE_TYPES.CallExpression ? expression : undefined;
-  if (call === undefined || !isReason(call.arguments[0])) {
-    return false;
-  }
-  const { callee } = call;
-  if (callee.type === AST_NODE_TYPES.Identifier) {
-    return names.destructured.has(callee.name);
-  }
+  return call !== undefined && isReason(call.arguments[0]) ? call : undefined;
+}
+
+function isTestContextObject(object: TSESTree.Expression, names: ContextNames): boolean {
+  return (
+    object.type === AST_NODE_TYPES.ThisExpression ||
+    (object.type === AST_NODE_TYPES.Identifier && object.name === names.context)
+  );
+}
+
+function isContextSkip(callee: TSESTree.Expression, names: ContextNames): boolean {
   return (
     callee.type === AST_NODE_TYPES.MemberExpression &&
     !callee.computed &&
-    SWITCH_OFF_CALLS.has(nameOf(callee.property) ?? '') &&
-    (callee.object.type === AST_NODE_TYPES.ThisExpression ||
-      (callee.object.type === AST_NODE_TYPES.Identifier && callee.object.name === names.context))
+    SWITCH_OFF_CALLS.has(String(nameOf(callee.property))) &&
+    isTestContextObject(callee.object, names)
   );
+}
+
+function isSwitchOffCall(statement: TSESTree.Statement, names: ContextNames): boolean {
+  const call = reasonedCall(statement);
+  if (call === undefined) {
+    return false;
+  }
+  const { callee } = call;
+  return callee.type === AST_NODE_TYPES.Identifier
+    ? names.destructured.has(callee.name)
+    : isContextSkip(callee, names);
 }
 
 function bodySwitchOff(call: TSESTree.CallExpression): TSESTree.Statement | undefined {
@@ -107,6 +121,21 @@ function bodySwitchOff(call: TSESTree.CallExpression): TSESTree.Statement | unde
   }
   const names = contextNames(callback);
   return callback.body.body.find((statement) => isSwitchOffCall(statement, names));
+}
+
+function literallySkipped(node: TSESTree.CallExpression): TSESTree.Node | undefined {
+  const { callee } = node;
+  return callee.type === AST_NODE_TYPES.MemberExpression &&
+    !callee.computed &&
+    CONDITIONAL_SKIPS.has(String(nameOf(callee.property))) &&
+    isTestFunctionChain(callee.object) &&
+    isLiteralCondition(node.arguments[0])
+    ? callee.property
+    : undefined;
+}
+
+function declaresTests(node: TSESTree.CallExpression): boolean {
+  return isCaseCall(node) || isSuiteCall(node) || isSubtestCall(node);
 }
 
 export const rule: TSESLint.RuleModule<
@@ -132,23 +161,17 @@ export const rule: TSESLint.RuleModule<
         if (node.computed || !isTestFunctionChain(node.object)) {
           return;
         }
-        const messageId = TOKEN_MESSAGES.get(nameOf(node.property) ?? '');
+        const messageId = TOKEN_MESSAGES.get(String(nameOf(node.property)));
         if (messageId !== undefined) {
           context.report({ node: node.property, messageId });
         }
       },
       CallExpression(node) {
-        const callee = node.callee;
-        if (
-          callee.type === AST_NODE_TYPES.MemberExpression &&
-          !callee.computed &&
-          CONDITIONAL_SKIPS.has(nameOf(callee.property) ?? '') &&
-          isTestFunctionChain(callee.object) &&
-          isLiteralCondition(node.arguments[0])
-        ) {
-          context.report({ node: callee.property, messageId: 'literalCondition' });
+        const skipped = literallySkipped(node);
+        if (skipped !== undefined) {
+          context.report({ node: skipped, messageId: 'literalCondition' });
         }
-        if (!(isCaseCall(node) || isSuiteCall(node) || isSubtestCall(node))) {
+        if (!declaresTests(node)) {
           return;
         }
         const option = switchedOffOption(node);

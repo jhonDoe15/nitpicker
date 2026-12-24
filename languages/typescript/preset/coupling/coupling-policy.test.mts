@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cruiseInProcess as cruise } from '../dependency-graph/test-support/in-process-cruise.mts';
+import { resolveLayout } from '../layout.mts';
+import { productionFilter } from './analyze.mts';
 import { analyzeCoupling, type CouplingModule } from './test-support/analyze-view.mts';
 
 const fixtureRoot = 'languages/typescript/preset/coupling/fixtures';
@@ -125,6 +127,44 @@ describe('coupling report', () => {
         directory: `${sourceRoot}/main/features/billing/`,
       },
     ]);
+  });
+
+  it('counts a module without dependencies and one with an unresolved dependency', () => {
+    const report = analyzeCoupling(
+      {
+        modules: [
+          { source: 'src/main/alone.ts' },
+          { source: 'src/main/odd.ts', dependencies: [{ dependencyTypes: ['local'] }] },
+        ],
+      },
+      'src/main',
+      { projectRoot: import.meta.dirname },
+    );
+
+    expect(report.summary).toEqual({
+      modules: 2,
+      dependencies: 0,
+      runtimeDependencies: 0,
+      typeOnlyDependencies: 0,
+      packages: 1,
+    });
+    expect(report.sharedUsedByOneFeature).toEqual([]);
+  });
+
+  it('names packages by first folder when the project root is the source root', () => {
+    const report = analyzeCoupling(
+      { modules: [{ source: 'main.ts' }, { source: 'billing/a.ts' }] },
+      '.',
+      { layout: resolveLayout({ sourceRoots: ['.'] }) },
+    );
+
+    expect(report.packages.map(({ name }) => name).sort()).toEqual(['(root)', 'billing']);
+  });
+
+  it('takes a production file outside the measured root as it is', () => {
+    const isProduction = productionFilter(resolveLayout({ sourceRoots: ['app', 'lib'] }), 'app');
+
+    expect(['lib/price.ts', 'lib/price.test.ts'].map(isProduction)).toEqual([true, false]);
   });
 
   it('fails visibly for a malformed analyzer graph', () => {

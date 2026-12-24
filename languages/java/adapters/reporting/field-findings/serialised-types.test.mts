@@ -17,7 +17,7 @@ describe('serialisedTypes', () => {
   });
 
   it('reads the type a var named with a dollar is created from', () => {
-    expect(written('var ev$nt = new Event();', 'ev$nt')).toContain('Event');
+    expect(written('var ev$nt = new Event();', 'ev$nt')).toEqual(['Event']);
   });
 
   it('does not take the type of a longer name that starts the same', () => {

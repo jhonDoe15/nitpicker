@@ -1,8 +1,14 @@
-import type { TSESTree } from '@typescript-eslint/utils';
+import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import type { SourceCode } from '../../rules/typed/node-views.mts';
 import { hasCommentIn, inserting, replacing, type FixPlan } from './ranges.mts';
 
 type CallLike = TSESTree.CallExpression | TSESTree.NewExpression;
+
+export function memberCallee({
+  callee,
+}: TSESTree.CallExpression): TSESTree.MemberExpression | undefined {
+  return callee.type === AST_NODE_TYPES.MemberExpression && !callee.computed ? callee : undefined;
+}
 
 export function appendingArgument(
   sourceCode: SourceCode,
@@ -13,8 +19,7 @@ export function appendingArgument(
   if (last !== undefined) {
     return inserting(last.range[1], `, ${text}`);
   }
-  const closing = sourceCode.getLastToken(call);
-  return closing === null ? undefined : inserting(closing.range[0], text);
+  return sourceCode.getLastTokens(call, 1).map((closing) => inserting(closing.range[0], text))[0];
 }
 
 export function removingLastArgument(
