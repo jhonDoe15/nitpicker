@@ -2,6 +2,8 @@ use crate::rust::rules::support::{View, arguments, callee, declaration, holder_v
 
 const UNITS: &[(&str, u64)] = &[("from_secs", 1), ("from_mins", 60), ("from_hours", 3600), ("from_days", 86400)];
 const LONG: u64 = 300;
+const ASKS: &[&str] = &["read_line", "readline", "interact", "interact_text", "prompt", "read_key"];
+const EXPIRY: &[&str] = &["expir", "valid_until", "still_valid", "is_valid", "is_fresh"];
 const STORES: &[&str] = &["cache", "map", "clients", "by_"];
 
 fn constant(view: &View, name: &str) -> Option<u32> {
@@ -66,16 +68,24 @@ fn paused_for(view: &View, call: u32) -> Option<u32> {
     }
 }
 
-pub fn naps(view: &View, around: u32) -> bool {
+fn asks_the_user(view: &View, node: u32) -> bool {
+    view.below(node).any(|inner| {
+        view.kind(inner) == "call_expression" && callee(view, inner).is_some_and(|name| ASKS.contains(&name))
+    })
+}
+
+pub fn waits_between(view: &View, around: u32) -> bool {
     let Some(body) = view.field(around, "body") else { return false };
-    view.children(body).iter().any(|statement| {
+    let condition = view.field(around, "condition");
+    let naps = view.children(body).iter().any(|statement| {
         let mut at = *statement;
         while matches!(view.kind(at), "expression_statement" | "await_expression") {
             let Some(inner) = view.children(at).first() else { return false };
             at = *inner;
         }
         view.kind(at) == "call_expression" && paused_for(view, at).is_some_and(|pause| long(view, pause))
-    })
+    });
+    naps || condition.into_iter().chain(view.children(body).iter().copied()).any(|part| asks_the_user(view, part))
 }
 
 fn a_store(view: &View, looked_up: u32) -> bool {
@@ -103,6 +113,23 @@ fn answers_from_a_store(view: &View, branch: u32) -> bool {
             .is_some_and(|body| view.below(body).any(|node| view.kind(node) == "return_expression"))
 }
 
+fn answers_while_fresh(view: &View, branch: u32) -> bool {
+    if view.kind(branch) != "if_expression" {
+        return false;
+    }
+    let condition = view.field(branch, "condition").map_or("", |condition| view.text(condition));
+    let Some(body) = view.field(branch, "consequence") else { return false };
+    let fresh = view.below(body).filter(|node| view.kind(*node) == "if_expression").chain([branch]).any(|one| {
+        let asked = view.field(one, "condition").map_or("", |condition| view.text(condition));
+        EXPIRY.iter().any(|word| asked.to_ascii_lowercase().contains(word))
+    });
+    let answers = view.below(body).filter(|node| view.kind(*node) == "return_expression").any(|node| {
+        let value = view.text(node).trim_start_matches("return").trim_start();
+        !value.is_empty() && !value.starts_with("Err") && !value.starts_with("None")
+    });
+    fresh && answers && !condition.is_empty()
+}
+
 pub fn made_on_a_miss(view: &View, made: u32) -> bool {
     let body = outer_function(view, made).and_then(|function| view.field(function, "body"));
     let Some(body) = body else { return false };
@@ -110,5 +137,5 @@ pub fn made_on_a_miss(view: &View, made: u32) -> bool {
     let before = view.children(body).iter().filter(|statement| view.nodes[**statement as usize].end <= start);
     before
         .map(|statement| view.children(*statement).first().copied().unwrap_or(*statement))
-        .any(|branch| answers_from_a_store(view, branch))
+        .any(|branch| answers_from_a_store(view, branch) || answers_while_fresh(view, branch))
 }
