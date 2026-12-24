@@ -147,6 +147,7 @@ pub fn run(rest: &[String], kinds: Kinds) {
         }
         std::thread::sleep(Duration::from_millis(if running.is_empty() { 5 } else { 10 }));
     }
+    let failed = open.finishing() && !finished_well(kinds, &open.plan());
     open.close();
     for (id, request) in kinds.iter().flat_map(|units| open.take(units.suffix())) {
         open.answer(&id, &request, &Err::<(), _>(stop::Stop { status: args::USAGE, line: "the session ended".into() }));
@@ -155,6 +156,24 @@ pub fn run(rest: &[String], kinds: Kinds) {
     let peak = budget::peak().map_or_else(|| "unknown".into(), |peak| (peak >> 20).to_string());
     let kept: Vec<String> = kinds.iter().map(|units| units.store_line()).filter(|line| !line.is_empty()).collect();
     eprintln!("session: {served} units in {:.0} ms; {}; peak {peak} MB", started.elapsed().as_secs_f64() * 1e3, kept.join("; "));
+    if failed {
+        std::process::exit(args::USAGE);
+    }
+}
+
+/// Runs the build phase of every kind; false when one of them failed.
+fn finished_well(kinds: Kinds, plan: &str) -> bool {
+    let mut well = true;
+    for units in kinds {
+        let problem = match stop::family(|| units.finish(plan)) {
+            Ok(Ok(())) => continue,
+            Ok(Err(problem)) => problem,
+            Err(stopped) => stopped.line,
+        };
+        eprintln!("session: the build phase of {} failed: {problem}", units.suffix());
+        well = false;
+    }
+    well
 }
 
 /// The class path entries of every unit waiting or running.
