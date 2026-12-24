@@ -30,7 +30,11 @@ function designFindings(
     {
       language: LANGUAGE,
       analyzerName: STRUCTURE_TOOL,
-      rules: [DESIGN_RULE_IDS.shallowModule, DESIGN_RULE_IDS.repeatedPolicyDecision],
+      rules: [
+        DESIGN_RULE_IDS.shallowModule,
+        DESIGN_RULE_IDS.repeatedPolicyDecision,
+        DESIGN_RULE_IDS.callerProtocol,
+      ],
       policy: { exceptions: policy.exceptions ?? [] },
     },
   );

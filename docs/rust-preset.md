@@ -129,8 +129,8 @@ For each snapshot (the merge base and head) the `rust` analyzer runs:
 4. The file limits over every `.rs` file under the project root, except `target/`.
 5. The function limits, near-duplicate functions and the condition rules, from the engine's
    `rust-structure` and `rust-reuse` commands on the production sources.
-6. nitpicker's own rules, `shallow-module`, `repeated-policy-decision` and
-   `repeated-condition`, from the engine's `rust` command.
+6. nitpicker's own rules, `shallow-module`, `repeated-policy-decision`, `repeated-condition` and
+   `caller-protocol`, from the engine's `rust` command.
 
 Builds go to a `nitpicker` folder inside the one that `CARGO_TARGET_DIR` names when the project sets
 it, and otherwise under `~/.cache/nitpicker/cargo-target/`. Nothing is written into the project,
@@ -168,6 +168,7 @@ they have in common builds once. The merge base and head each get their own subf
 | Shallow modules (report-only)       | nitpicker engine (`rust`)                           | `structure/shallow-module`                                              |
 | Repeated decisions (report-only)    | nitpicker engine (`rust`)                           | `structure/repeated-policy-decision`                                    |
 | Repeated conditions (report-only)   | nitpicker engine (`rust`)                           | `structure/repeated-condition`                                          |
+| Repeated steps (report-only)        | nitpicker engine (`rust`)                           | `structure/caller-protocol`                                             |
 | Feature boundaries                  | nitpicker engine (`rust`)                           | `coupling/feature-internal-import`, `shared-imports-feature`, `-cycle`  |
 | Repository hygiene                  | nitpicker (every preset)                            | `repository-hygiene/<rule>`                                             |
 | Tests                               | cargo-nextest or `cargo test`, under cargo-llvm-cov | `tests/tests-failed`, `tests/no-tests-ran`                              |
@@ -326,6 +327,9 @@ earlier in a function already decide.
 
 `structure/duplicate-branch` does not run on Rust: clippy's `if_same_then_else` and
 `match_same_arms` cover equal arms.
+
+`structure/mutable-state-escape` does not apply to Rust: a caller can change the private state of an
+owner only through a `&mut` or an interior-mutability type that the signature shows.
 
 ## Tests and coverage
 

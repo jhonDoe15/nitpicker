@@ -800,7 +800,7 @@ resolved: an unresolved call is not listed in `calls`, it makes the uses it touc
     argument of the call, the index of the parameter passed (`-1` for anything else: a literal, an
     expression, a field, `this`); `returned` says whether the call's result is the return value.
   - `calls` (default `[]`): every call of a resolved project callable, in source order, as
-    `{ target, line, receiver?, cleanup?, branch?, mutation? }`. `receiver` is a key for the value the call
+    `{ target, line, receiver?, cleanup?, branch?, mutation?, run? }`. `receiver` is a key for the value the call
     is made on, the same key for every call on the same value within this callable: the
     parameter or local name, `this.<field>` (Python `self.<field>`) for a field of the owner, or
     `this` (Python `self`) for the owner itself; leave it out for a static or top-level call.
@@ -819,7 +819,8 @@ resolved: an unresolved call is not listed in `calls`, it makes the uses it touc
     `extend`, `update`, `pop`, Java's `addAll`, `putAll`, `removeIf`...), or `assign` for an element
     or property assignment (`lines[0] = x`, `config.timeout = 3`). The list is open: the rules only
     check that `mutation` is present, so each producer names the mutators of its own language and
-    the message quotes them.
+    the message quotes them. `run` (written for Rust) names the run of statements the call belongs to; `caller-protocol`
+    then takes the steps of each run as a sequence of its own and compares only steps that directly follow each other.
   - `paramUses` (default `[]`): how each parameter whose type is a project `class`, `data` or
     `interface` type is used: `{ param, fields, forwards, opaque }`. `param` is the parameter's
     index; `fields` the names of its members read or called (`ctx.clock`, `ctx.clock.now()` reads
@@ -1141,6 +1142,22 @@ functions with an or-pattern, in a `match` arm or a `matches!`, whose alternativ
 those enums, found through the [crate model](#engine-code-model-enginesrccontext). Left out: an arm with a guard, a literal or
 constant inside a variant, an arm that does nothing or only panics, code behind `cfg(test)`, a name that does not
 resolve or that two declarations share, and matches inside other macros.
+
+For `caller-protocol` (`design/steps.rs`) the same lists also hold the functions that run steps, with their `calls`, the
+methods they call (`kind: "method"`, with their `owner`) and the types of the receivers (`kind: "class"`). A step is a call of a method that takes
+`&mut self`, or that takes `self` by value on a type that is not `Copy`, and that does not return the type itself (a
+builder). The steps of one run are statements of one block on one variable or field: a call as a statement of its own,
+with any `?`, `.await`, `.unwrap()` or `.expect(..)` after it. The last step may give a result: the value of a `let`, a
+`return` or the end of the block, and that result may be read further (`x.close().total()`). An `if` without an `else`
+that holds only steps on the same receiver is an optional step: it neither counts nor ends the run. Between two steps, a
+statement ends the run when it uses the receiver or a value it is part of (another field of the same value does not
+count), also as `{name}` in a format text; when it holds a `return`, `break`, `continue` or `?`, or a macro other than
+the usual printing, formatting, logging and assert ones, which may hide one; or when it carries an attribute. A run of
+fewer than three calls is left out, and so are calls on `self`. Steps on an enum of the sources are not reported.
+
+Each call carries its run as `run`. For calls with a run, the rule compares only steps of one run that directly follow
+each other; without one it compares every subsequence of a caller's steps. `published` stays unset, because a method can
+be added to a published type without breaking its users.
 
 The Java design facts bundle (`produceDesignFacts`) carries the rows as `depth`, from one `context` call over the
 same main files as the design program (paths normalized as the program writes them), for Gradle and Maven alike.

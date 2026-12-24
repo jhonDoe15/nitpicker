@@ -5,6 +5,7 @@
 //! arm that does nothing or only panics, which decides nothing about them. A name two declarations share (two
 //! crate roots of one package, two `cfg` twins) names neither of them, and so does a name a block declares anew.
 mod patterns;
+mod steps;
 #[cfg(test)]
 mod tests;
 
@@ -41,6 +42,10 @@ pub struct Callable {
     line: usize,
     kind: &'static str,
     exported: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    owner: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    calls: Vec<steps::Call>,
     decisions: Vec<Decision>,
 }
 
@@ -71,9 +76,12 @@ pub fn facts(files: &[Listed], tests: &TestModules) -> (Design, Vec<Value>) {
     keep_known(&mut design);
     let project = Project::of(declared);
     let second = typed::each(files, tests, |opened| {
-        opened.written.then(|| repeats::sites(opened, &project))
+        let read = || (steps::read(opened, &project), repeats::sites(opened, &project));
+        opened.written.then(read)
     });
-    (design, repeats::rows(second.into_iter().flatten().flatten().collect(), &project))
+    let (stepped, sites): (Vec<Design>, Vec<_>) = second.into_iter().flatten().unzip();
+    steps::add(&mut design, stepped);
+    (design, repeats::rows(sites.into_iter().flatten().collect(), &project))
 }
 
 fn decided(opened: &Opened) -> Design {
@@ -264,6 +272,8 @@ fn callable(file: &SourceFile, shown: &str, item: Node) -> Option<Callable> {
         line,
         kind: "function",
         exported: false,
+        owner: None,
+        calls: Vec::new(),
         decisions: Vec::new(),
     })
 }

@@ -105,6 +105,8 @@ To learn why a rule is on and what form it allows before you write or change cod
   Give the enum one function that answers it.
 - `structure/repeated-condition` (report-only) names one `&&` or `||` condition on a type of the project that two
   files write. Give the type one method that answers it, or call the method the message names.
+- `structure/caller-protocol` (report-only) names three or more changing or consuming calls in a row on one value that three
+  callers repeat. Give the type one method that runs them.
 - `structure/repeated-format` (report-only) names a regex written in two files. Define it once.
 - `structure/second-library` (report-only) names a second crate for one job, such as `ureq` beside
   `reqwest`. Use the one the crate already uses.
