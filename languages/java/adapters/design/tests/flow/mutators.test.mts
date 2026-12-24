@@ -12,6 +12,7 @@ const TYPES_0 = [
   type({
     file: 'store/Basket.java',
     symbol: 'Basket',
+    adorned: true,
     line: 6,
     kind: 'class',
     fields: [
@@ -25,6 +26,7 @@ const TYPES_1 = [
   type({
     file: 'store/Shelf.java',
     symbol: 'Shelf',
+    adorned: true,
     line: 6,
     kind: 'class',
     fields: [
@@ -38,6 +40,7 @@ const CALLABLES_0 = [
     file: 'store/Basket.java',
     owner: 'Basket',
     member: 'lines',
+    generics: 'List<String>',
     line: 10,
     kind: 'accessor',
     returns: 'List',
@@ -48,6 +51,7 @@ const CALLABLES_0 = [
     file: 'store/Basket.java',
     owner: 'Basket',
     member: 'copy',
+    generics: 'List<String>',
     line: 14,
     returns: 'List',
     ownFields: ['lines'],
@@ -66,6 +70,7 @@ const CALLABLES_0 = [
     file: 'store/Shelf.java',
     owner: 'Shelf',
     member: 'items',
+    generics: 'List<String>',
     line: 10,
     kind: 'accessor',
     returns: 'List',
@@ -76,6 +81,7 @@ const CALLABLES_0 = [
     file: 'store/Shelf.java',
     owner: 'Shelf',
     member: 'spare',
+    generics: 'List<String>',
     line: 14,
     kind: 'accessor',
     returns: 'List',
@@ -86,6 +92,7 @@ const CALLABLES_0 = [
     file: 'store/Shelf.java',
     owner: 'Shelf',
     member: 'count',
+    generics: 'List<String>;int',
     line: 18,
     params: [{ name: 'items', type: 'List' }],
     returns: 'int',

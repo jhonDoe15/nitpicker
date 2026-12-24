@@ -81,4 +81,19 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'A comment that repeats the name adds noise; a long one belongs in names and types.',
     'Delete the comment, or say what the name cannot: a unit, a limit, an edge case or why. TypeScript and JavaScript report this as `nitpicker/no-comments`.',
   ],
+  'refused-member': [
+    'A member of a project interface that two or more production implementations answer only by throwing `UnsupportedOperationException` or `NotImplementedException` (TypeScript and JavaScript: `NotImplementedError`, or an `Error` whose literal message says not implemented or not supported).',
+    'A caller of the interface can call something that only fails at run time, so the interface promises more than its implementations can do.',
+    'Split the interface, so that an implementation declares only what it can do.',
+  ],
+  'foreign-state-decision': [
+    'Two or more functions outside a class with behaviour that branch on the same 2 or more of its fields.',
+    'Decisions over the state of a class made outside it spread its rules across the code base.',
+    'Give the class a method that answers the question, and call that.',
+  ],
+  'unused-result': [
+    'A function that builds a value none of its callers reads (TypeScript and JavaScript). Judged only when every caller is known: not published, not used as a value or a type, not a method. Left out: `void`, `any` and `unknown` results, `this`, a parameter handed back, a type parameter, a new promise, a forwarded call without a written type, and a value a test reads.',
+    "The value costs a type, the code that builds it and a reader's attention, and a result that carries an error hides a failure that every caller ignores.",
+    'Stop building the value, or make the callers handle what it says.',
+  ],
 };
