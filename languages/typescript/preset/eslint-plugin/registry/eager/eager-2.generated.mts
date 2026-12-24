@@ -32,6 +32,7 @@ import { rule as ruleNoNull } from '../../rules/syntax/no-null.mts';
 import { rule as ruleNoNullBranchFallThrough } from '../../rules/null-branches/no-null-branch-fall-through.mts';
 import { rule as ruleNoOperandDepthRecursion } from '../../rules/recursion/operands/no-operand-depth-recursion.mts';
 import { rule as ruleNoOperandSlip } from '../../rules/operands/no-operand-slip.mts';
+import { rule as ruleNoOptionalOrmFilter } from '../../rules/orm-filters/no-optional-orm-filter.mts';
 import { rule as ruleNoOrmQueryLogging } from '../../rules/database/no-orm-query-logging.mts';
 import { rule as ruleNoOrmSchemaSync } from '../../rules/database/no-orm-schema-sync.mts';
 import { rule as ruleNoOverflowingBackoff } from '../../rules/backoff/no-overflowing-backoff.mts';
@@ -97,7 +98,6 @@ import { rule as ruleNoStatusOnlySpawnCheck } from '../../rules/processes/result
 import { rule as ruleNoStderrAsFailure } from '../../rules/processes/results/no-stderr-as-failure.mts';
 import { rule as ruleNoStringAsRegex } from '../../rules/regex/no-string-as-regex.mts';
 import { rule as ruleNoStringLengthAsByteCount } from '../../rules/byte-limits/no-string-length-as-byte-count.mts';
-import { rule as ruleNoSubtreeSearchPerAncestor } from '../../rules/repeated-work/ancestors/no-subtree-search-per-ancestor.mts';
 
 export const partRules = {
   'no-lazy-relation-in-loop': ruleNoLazyRelationInLoop,
@@ -135,6 +135,7 @@ export const partRules = {
   'no-null-branch-fall-through': ruleNoNullBranchFallThrough,
   'no-operand-depth-recursion': ruleNoOperandDepthRecursion,
   'no-operand-slip': ruleNoOperandSlip,
+  'no-optional-orm-filter': ruleNoOptionalOrmFilter,
   'no-orm-query-logging': ruleNoOrmQueryLogging,
   'no-orm-schema-sync': ruleNoOrmSchemaSync,
   'no-overflowing-backoff': ruleNoOverflowingBackoff,
@@ -200,5 +201,4 @@ export const partRules = {
   'no-stderr-as-failure': ruleNoStderrAsFailure,
   'no-string-as-regex': ruleNoStringAsRegex,
   'no-string-length-as-byte-count': ruleNoStringLengthAsByteCount,
-  'no-subtree-search-per-ancestor': ruleNoSubtreeSearchPerAncestor,
 };

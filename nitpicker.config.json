@@ -367,6 +367,18 @@
     },
     {
       "rule": "nitpicker/no-self-recursion",
+      "paths": [
+        "languages/typescript/preset/eslint-plugin/rules/orm-filters/values/value-origins.mts"
+      ],
+      "reason": "Where a filter's value comes from is followed through constants, members, calls and ternaries, mirroring the engine; MAX_DEPTH bounds the depth."
+    },
+    {
+      "rule": "nitpicker/no-whole-list-json-text",
+      "paths": ["scripts/rule-proof/types/typed-project.mts"],
+      "reason": "The compiler reads a tsconfig.json as one JSON object, and the list names the files of one proof case."
+    },
+    {
+      "rule": "nitpicker/no-self-recursion",
       "paths": ["languages/java/builds/jar-annotations/class-annotations.mts"],
       "reason": "A class file's element values nest annotations and arrays; the reader follows the file's own structure, so the depth is bounded by the file."
     },

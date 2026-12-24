@@ -13,6 +13,7 @@ import {
 import path from 'node:path';
 import { insideFolder } from '../../shared/paths/contained-path.mts';
 import { GIT_OUTPUT_LIMIT_BYTES, GIT_TIMEOUT_MS } from '../../shared/processes/deadlines.mts';
+import { packageFolder, writeTypedProject } from './types/typed-project.mts';
 import { type Case, type Jar, type Language, type Proof } from './manifest.mts';
 
 export type Store = { readonly cache: string; readonly environment: Readonly<NodeJS.ProcessEnv> };
@@ -23,6 +24,7 @@ export type Checkout = {
   readonly every: readonly string[];
   readonly jars: readonly string[];
   readonly runtimeJars: readonly string[];
+  readonly project?: string | undefined;
   readonly base?: Checkout | undefined;
 };
 
@@ -77,9 +79,9 @@ function fetched(store: Store, repo: string, commit: string): Pinned {
   return { gitDir, commit };
 }
 
-function jarPath(store: Store, jar: Jar): string {
+function jarPath(store: Store, jar: Jar, extension = 'jar'): string {
   const folder = path.resolve(store.cache, 'jars');
-  const file = insideFolder(folder, `${jar.sha256}.jar`, CACHED_FILE);
+  const file = insideFolder(folder, `${jar.sha256}.${extension}`, CACHED_FILE);
   if (!existsSync(file)) {
     mkdirSync(folder, { recursive: true });
     const partial = insideFolder(folder, `${jar.sha256}.partial`, CACHED_FILE);
@@ -147,6 +149,22 @@ function runtimeOf(one: Case, version: Version): readonly Jar[] {
     : one.runtimeClasspath;
 }
 
+function typedProject(
+  store: Store,
+  { proof, one }: Wanted,
+  { dir, files }: { readonly dir: string; readonly files: readonly string[] },
+) {
+  if (!proof.types) {
+    return undefined;
+  }
+  for (const entry of one.packages) {
+    const archive = jarPath(store, entry, 'tgz');
+    const target = packageFolder(dir, entry.name);
+    run('tar', ['-xzf', archive, '--strip-components=1', '-C', target], store.environment);
+  }
+  return writeTypedProject(dir, one, files);
+}
+
 function single(store: Store, wanted: Wanted): Checkout {
   const { proof, one, version } = wanted;
   const pinned = fetched(store, one.repo, commitOf(one, version));
@@ -161,10 +179,12 @@ function single(store: Store, wanted: Wanted): Checkout {
     });
   }
   const every = filesIn(dir);
+  const files = every.filter((file) => EXTENSIONS[proof.language].test(file));
   return {
     dir,
-    files: every.filter((file) => EXTENSIONS[proof.language].test(file)),
+    files,
     every,
+    project: typedProject(store, wanted, { dir, files }),
     jars: one.classpath.map((jar) => jarPath(store, jar)),
     runtimeJars: runtimeOf(one, version).map((jar) => jarPath(store, jar)),
   };

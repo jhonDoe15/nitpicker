@@ -201,7 +201,8 @@ function skipped(proof: Proof, one: Case): string[] {
 export function gateOthers(run: GateRun, known: readonly Finding[]): Seen {
   const { store, proof, one, version } = run;
   const files = [...new Set([...one.files, ...one.gateFiles])];
-  const found = checkout(store, { proof, one: { ...one, files }, version });
+  const plain = { ...proof, types: false };
+  const found = checkout(store, { proof: plain, one: { ...one, files }, version });
   const scratch = mkdtempSync(`${tmpdir()}${path.sep}rule-proof-gate-`);
   try {
     const project = path.join(scratch, 'project');

@@ -1,3 +1,4 @@
+import { rule as ruleNoSubtreeSearchPerAncestor } from '../../rules/repeated-work/ancestors/no-subtree-search-per-ancestor.mts';
 import { rule as ruleNoSurrogateSplittingCut } from '../../rules/text-truncation/no-surrogate-splitting-cut.mts';
 import { rule as ruleNoSwappedArguments } from '../../rules/arguments/no-swapped-arguments.mts';
 import { rule as ruleNoSwitchedOffTests } from '../../test-assertions/no-switched-off-tests.mts';
@@ -97,9 +98,9 @@ import { rule as ruleReactNoOutOfOrderResponse } from '../../rules/react/respons
 import { rule as ruleReactNoRandomKey } from '../../rules/react/render/react-no-random-key.mts';
 import { rule as ruleReactNoRenderSideEffect } from '../../rules/react/purity/react-no-render-side-effect.mts';
 import { rule as ruleReactNoStaleStateUpdate } from '../../rules/react/state/react-no-stale-state-update.mts';
-import { rule as ruleReactNoUncachedUsePromise } from '../../rules/react/purity/react-no-uncached-use-promise.mts';
 
 export const partRules = {
+  'no-subtree-search-per-ancestor': ruleNoSubtreeSearchPerAncestor,
   'no-surrogate-splitting-cut': ruleNoSurrogateSplittingCut,
   'no-swapped-arguments': ruleNoSwappedArguments,
   'no-switched-off-tests': ruleNoSwitchedOffTests,
@@ -199,5 +200,4 @@ export const partRules = {
   'react-no-random-key': ruleReactNoRandomKey,
   'react-no-render-side-effect': ruleReactNoRenderSideEffect,
   'react-no-stale-state-update': ruleReactNoStaleStateUpdate,
-  'react-no-uncached-use-promise': ruleReactNoUncachedUsePromise,
 };
