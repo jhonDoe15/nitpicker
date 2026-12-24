@@ -1191,6 +1191,15 @@ definitions and imports (`packageName`, `imports`, `tokens`, `headerEnd`, `decla
 Nitpicker reads Kotlin files, files the engine hands back and every file when the engine is off or fails with
 web-tree-sitter and the TypeScript scanner as before.
 
+### Unused code reports (`src/typescript/knip/`)
+
+The dead-code check asks `typescript-knip-report --dir <package> --config <knip config JSON file>...` for knip's reports
+of a package, one per config, from a port of the parts of knip it uses. The answer is
+`{"reports": [{"issues": [...]}], "handBack": null}`, or `{"handBack": [reasons]}` when one config needs something the
+port does not read exactly as knip does; knip then answers all of them, as it does when the engine is off
+(`NITPICKER_ENGINE=off` or `NITPICKER_DEAD_CODE_ENGINE=off`), missing or fails. `NITPICKER_DEAD_CODE_ENGINE=required` fails
+instead when the engine is missing or fails.
+
 ## Near-duplicate units (`src/near/units/`)
 
 Every language hands `near-duplicate-search` the same `Unit` (id, file, name, lines, token count, `final`) with a

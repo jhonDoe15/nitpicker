@@ -8,6 +8,7 @@ import { testOptions } from '../../../test-runners/typed/test-options.mts';
 import { runNodeTool } from '../../typed/tooling.mts';
 import { knipConfigFile, knipReports } from '../knip-run.mts';
 import { KNIP_JSON_REPORTER_VARIABLE, KNIP_REPORT_FILE_VARIABLE } from '../knip-reporter.mts';
+import { WITH_KNIP } from './test-support/hosted-packages.mts';
 
 const tree = scratchTrees('knip-runs-');
 
@@ -37,7 +38,11 @@ function cliReport(project: string, config: typeof CONFIG): unknown {
   writeFileSync(file.path, file.text);
   const report = path.join(project, 'cli-report.json');
   runNodeTool({
-    options: testOptions({ projectRoot: project, liveProjectRoot: project }),
+    options: testOptions({
+      projectRoot: project,
+      liveProjectRoot: project,
+      environment: WITH_KNIP,
+    }),
     absoluteToolPath: path.join(KNIP_DIST, 'cli.js'),
     arguments_: ['--config', file.path, '--reporter', FILE_REPORTER],
     environment: {
@@ -52,13 +57,21 @@ function cliReport(project: string, config: typeof CONFIG): unknown {
 describe('knip runs in one process', () => {
   it("gives the report knip's own CLI writes for the same config", async () => {
     const project = tree(PROJECT);
-    const options = testOptions({ projectRoot: project, liveProjectRoot: project });
+    const options = testOptions({
+      projectRoot: project,
+      liveProjectRoot: project,
+      environment: WITH_KNIP,
+    });
     expect(await knipReports(options, [CONFIG])).toEqual([cliReport(project, CONFIG)]);
   }, 60_000);
 
   it('gives each config the report a separate knip process gives it', async () => {
     const project = tree(PROJECT);
-    const options = testOptions({ projectRoot: project, liveProjectRoot: project });
+    const options = testOptions({
+      projectRoot: project,
+      liveProjectRoot: project,
+      environment: WITH_KNIP,
+    });
     const entryExports = { ...CONFIG, includeEntryExports: true };
     const together = await knipReports(options, [CONFIG, entryExports, CONFIG]);
     const apart = await Promise.all(
@@ -71,7 +84,11 @@ describe('knip runs in one process', () => {
 
   it('keeps the earlier reports and says why a later run failed', async () => {
     const project = tree(PROJECT);
-    const options = testOptions({ projectRoot: project, liveProjectRoot: project });
+    const options = testOptions({
+      projectRoot: project,
+      liveProjectRoot: project,
+      environment: WITH_KNIP,
+    });
     const [normal, broken, skipped] = await knipReports(options, [
       CONFIG,
       { ...CONFIG, bogusKey: 1 },
