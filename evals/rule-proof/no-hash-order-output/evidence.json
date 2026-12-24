@@ -1,0 +1,130 @@
+{
+  "id": "no-hash-order-output",
+  "comparedWith": "every other engine rule",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 9,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [
+    "cleanup-emission-order"
+  ],
+  "cases": [
+    {
+      "name": "search-match-text",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "330a6e5dbc6f",
+          "rule": "no-hash-order-output",
+          "file": "bin/spice/src/commands/search.rs",
+          "line": 489,
+          "message": "`matches` is walked in hash order, which differs on every run, and the items are joined into one string in that order: sort them, or keep them in a `BTreeMap` or `BTreeSet`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "cleanup-emission-order",
+      "kind": "fix",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "no",
+      "newVsToday": "no",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "reports-and-diagnostics",
+      "kind": "sample",
+      "total": 8,
+      "findings": [
+        {
+          "key": "850b2dbb0cc8",
+          "rule": "no-hash-order-output",
+          "file": "vcs/differential/cross-impl/src/mod.rs",
+          "line": 520,
+          "message": "`&self.impl_stats` is walked in hash order, which differs on every run, and the items are written or compared in that order: sort them, or keep them in a `BTreeMap` or `BTreeSet`.",
+          "verdict": "true"
+        },
+        {
+          "key": "88023f58d6e0",
+          "rule": "no-hash-order-output",
+          "file": "vcs/differential/tier-oracle/divergence_reporter.rs",
+          "line": 349,
+          "message": "`self.count_by_classification()` is walked in hash order, which differs on every run, and the items are returned in that order: sort them, or keep them in a `BTreeMap` or `BTreeSet`.",
+          "verdict": "true"
+        },
+        {
+          "key": "c6889e38e2c6",
+          "rule": "no-hash-order-output",
+          "file": "vcs/differential/tier-oracle/divergence_reporter.rs",
+          "line": 357,
+          "message": "`self.count_by_severity()` is walked in hash order, which differs on every run, and the items are returned in that order: sort them, or keep them in a `BTreeMap` or `BTreeSet`.",
+          "verdict": "true"
+        },
+        {
+          "key": "e36069700c38",
+          "rule": "no-hash-order-output",
+          "file": "vcs/differential/tier-oracle/divergence_reporter.rs",
+          "line": 465,
+          "message": "`self.count_by_classification()` is walked in hash order, which differs on every run, and the items are returned in that order: sort them, or keep them in a `BTreeMap` or `BTreeSet`.",
+          "verdict": "true"
+        },
+        {
+          "key": "25283be27a54",
+          "rule": "no-hash-order-output",
+          "file": "vcs/differential/tier-oracle/divergence_reporter.rs",
+          "line": 527,
+          "message": "`self.count_by_classification()` is walked in hash order, which differs on every run, and the items are returned in that order: sort them, or keep them in a `BTreeMap` or `BTreeSet`.",
+          "verdict": "true"
+        },
+        {
+          "key": "fca5fc753926",
+          "rule": "no-hash-order-output",
+          "file": "vcs/differential/tier-oracle/src/mod.rs",
+          "line": 649,
+          "message": "`&self.divergence_counts` is walked in hash order, which differs on every run, and the items are written or compared in that order: sort them, or keep them in a `BTreeMap` or `BTreeSet`.",
+          "verdict": "true"
+        },
+        {
+          "key": "5bd20ac2c690",
+          "rule": "no-hash-order-output",
+          "file": "vcs/runner/vbench/src/profiling.rs",
+          "line": 211,
+          "message": "`&stack_counts` is walked in hash order, which differs on every run, and the items are returned in that order: sort them, or keep them in a `BTreeMap` or `BTreeSet`.",
+          "verdict": "true"
+        },
+        {
+          "key": "eb31b5f6883f",
+          "rule": "no-hash-order-output",
+          "file": "vcs/runner/vbench/src/report.rs",
+          "line": 309,
+          "message": "`&report.by_category` is walked in hash order, which differs on every run, and the items are returned in that order: sort them, or keep them in a `BTreeMap` or `BTreeSet`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

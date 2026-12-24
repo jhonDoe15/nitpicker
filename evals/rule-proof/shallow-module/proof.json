@@ -1,9 +1,7 @@
 {
   "issue": 4995,
   "language": "java",
-  "rules": [
-    "shallow-module"
-  ],
+  "rules": ["shallow-module"],
   "expect": "Reports a package whose interface is as large as its code. A service layer that the controller to repository rule requires stays silent.",
   "cases": [
     {
@@ -11,27 +9,21 @@
       "kind": "sample",
       "repo": "https://github.com/spring-petclinic/spring-petclinic-rest",
       "commit": "476026ae8bc519b197bc70d55f936b3c6449972d",
-      "files": [
-        "src/main/java"
-      ]
+      "files": ["src/main/java"]
     },
     {
       "name": "spring-petclinic",
       "kind": "sample",
       "repo": "https://github.com/spring-projects/spring-petclinic",
       "commit": "3be767b4d6ebde5e331302c546d31a3e6884737c",
-      "files": [
-        "src/main/java"
-      ]
+      "files": ["src/main/java"]
     },
     {
       "name": "jsoup",
       "kind": "sample",
       "repo": "https://github.com/jhy/jsoup",
       "commit": "d90d57521d931db7bf7ee464a4c0a1a9293db088",
-      "files": [
-        "src/main/java"
-      ]
+      "files": ["src/main/java"]
     }
   ]
 }
