@@ -12,6 +12,7 @@ import {
 import {
   dedentedToLeast as untypedDedentedToLeast,
   indentedBy as untypedIndentedBy,
+  indentOf as untypedIndentOf,
   withLineEndingOf as untypedWithLineEndingOf,
   withReplacements as untypedWithReplacements,
 } from '../../../../../../shared/fix/recipes/extract/text.mts';
@@ -63,6 +64,7 @@ function withWidened(edits: readonly ReplaceEdit[], widened: readonly ReplaceEdi
 }
 
 const dedentedToLeast: (text: string) => string = untypedDedentedToLeast;
+const indentOf: (text: string, offset: number) => string = untypedIndentOf;
 const withReplacements: (
   text: string,
   replacements: readonly { readonly start: number; readonly end: number; readonly text: string }[],
@@ -81,6 +83,7 @@ export {
   withReplacements,
   helperNameFor,
   indentedBy,
+  indentOf,
   nameHoles,
   recordTypeHole,
   statementWindows,

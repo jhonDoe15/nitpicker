@@ -3,7 +3,7 @@ import path from 'node:path';
 import { parseIni } from '../../configuration/ini-parser.mts';
 import { isDjangoProject } from '../../configuration/pytest/collection-options.mts';
 import { readOptional } from '../../../catalog/python-project.mts';
-import { mutmutTestPatterns } from '../../execution/python-test-files.mts';
+import { mutmutTestPatterns } from '../../configuration/pytest/python-test-files.mts';
 import {
   fieldOf,
   fieldsOf,
@@ -15,7 +15,13 @@ import {
 } from '../../../../../shared/values/readers.mts';
 import type { FailWith, MutmutConfig, MutmutContext } from '../typed/tool-types.mts';
 import { missingProjectConfig } from '../../../../../shared/conventions/tool-precedence.mts';
-import { attempt, parseToml, stringifyToml, toolLayers, unique } from '../project-tool-layers.mts';
+import {
+  attempt,
+  parseToml,
+  stringifyToml,
+  toolLayers,
+  unique,
+} from '../layers/project-tool-layers.mts';
 import {
   listedProjectFiles,
   outsideScopePatterns,

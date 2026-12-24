@@ -7,14 +7,14 @@ import type { SpawnResult } from './typed/process-types.mts';
 import { environmentError } from './python-environment.mts';
 import { insideFolder } from '../../../../shared/paths/contained-path.mts';
 import { TROUBLESHOOTING_ANCHORS } from '../../../../shared/messages/troubleshooting.mts';
-import { probe, probeVersion, VERSION_PATTERN } from './python-process.mts';
+import { probe, probeVersion, VERSION_PATTERN } from './processes/python-process.mts';
 import {
   readOptional,
   readProjectHints,
   ROOT_TEST_DIRECTORIES,
 } from '../../catalog/python-project.mts';
 import { DJANGO_SCRIPT, readDjangoScript } from './python-django.mts';
-import { existingTestFiles, startDirectory } from './python-test-files.mts';
+import { existingTestFiles, startDirectory } from '../configuration/pytest/python-test-files.mts';
 import { JUNIT_REPORT } from '../test-runs/junit-results.mts';
 import { pinnedEnvironmentAddopts, pinnedPytestArguments } from '../test-runs/pytest-pins.mts';
 import {

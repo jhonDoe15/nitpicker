@@ -38,6 +38,22 @@ impl Import {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub enum Namespace {
+    Property,
+    Environment,
+}
+
+#[derive(Clone, Debug)]
+pub struct Fallback {
+    pub namespace: Namespace,
+    pub key: String,
+    pub value: String,
+    pub conditional: bool,
+    pub line: usize,
+    pub column: usize,
+}
+
 #[derive(Debug)]
 pub struct Stated {
     pub file: String,
@@ -49,6 +65,7 @@ pub struct Stated {
     pub imports: Vec<String>,
     pub libraries: Vec<Import>,
     pub shapes: super::shapes::Shapes,
+    pub defaults: Vec<Fallback>,
 }
 
 impl Stated {
@@ -63,6 +80,7 @@ impl Stated {
             imports: Vec::new(),
             libraries: Vec::new(),
             shapes: Default::default(),
+            defaults: Vec::new(),
         }
     }
 }

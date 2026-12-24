@@ -1,6 +1,6 @@
 import { RETRY_WITHOUT_IDEMPOTENCY } from '../../../catalog/rules/ids/data-rule-ids.mts';
 import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
-import { parseEffect, pathPhrase } from '../effects/subject.mts';
+import { parseEffect, pathPhrase } from '../subject/subject.mts';
 import type { RuleHint } from '../hint-types.mts';
 
 const WRITES: Readonly<Record<string, string>> = {

@@ -1,5 +1,6 @@
 import { mutantRuleId } from '../../../../shared/policy.mts';
 import { hash } from '../../../../shared/rules/finding-parts.mts';
+import { shownCode } from '../../../../shared/messages/format/shown-code.mts';
 import { baselineRun, packagesOf, runMutant, runnersOf, testersOf } from './mutation-run.mts';
 import { generateMutants, lineReader, onChangedLine } from './mutation-scope.mts';
 import type { FindingRow, GoContext } from '../go-types.mts';
@@ -9,7 +10,6 @@ type Pair = { head: MutantResult; base: Mutant; key: string };
 
 const ESCAPED = new Set(['Survived', 'NoCoverage']);
 const CAUGHT = new Set(['Killed', 'Timeout']);
-const CODE_LIMIT = 80;
 
 function keyed<Item extends Mutant>(
   mutants: readonly Item[],
@@ -69,18 +69,15 @@ function baseTwins(
   };
 }
 
-function inlineCode(value: unknown): string {
-  const text = String(value).replaceAll(/\s+/gu, ' ').trim();
-  const points = Array.from(text);
-  const shown = points.length > CODE_LIMIT ? `${points.slice(0, CODE_LIMIT).join('')}…` : text;
-  return shown === '' ? "`''` (nothing)" : `\`${shown}\``;
-}
-
 function weakenedFinding({ head, key }: Pair): FindingRow {
   const rule = mutantRuleId(head.status);
   const outcome = head.status === 'NoCoverage' ? 'no test runs it now' : 'it survives now';
   const allowedForm = 'Restore the assertion that caught it, or add one.';
-  const change = `${head.operator} mutant (${inlineCode(head.original)} replaced with ${inlineCode(head.replacement)})`;
+  const [original, replacement] = [head.original, head.replacement].map((code) => {
+    const shown = shownCode(code);
+    return shown === '' ? "`''` (nothing)" : `\`${shown}\``;
+  });
+  const change = `${head.operator} mutant (${String(original)} replaced with ${String(replacement)})`;
   return {
     tool: 'mutation',
     rule,

@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { fieldsOf, listOf } from '../../../../../shared/values/readers.mts';
+import { appendAll } from '../../../../../shared/lists/lists.mts';
 import { typescriptApi } from '../../typed/typescript-program.mts';
 import { REMOVED_IN_5_5 } from '../../../typescript-api/typescript7-options.mts';
 
@@ -16,7 +17,7 @@ const PATH_OPTIONS = new Set([
 ]);
 const PATH_LIST_OPTIONS = new Set(['rootDirs', 'typeRoots']);
 const PATH_LISTS = ['files', 'include', 'exclude'];
-const CONFIG_DIRECTORY = '${configDir}';
+const CONFIG_DIRECTORY = `\${configDir}`;
 
 type Layer = { readonly config: Fields; readonly directory: string };
 
@@ -29,7 +30,7 @@ export function withoutRemovedOptions(config: Fields, configPath: string): Field
   if (!layers.some((layer) => Object.keys(optionsOf(layer.config)).some(isRemovedIn55))) {
     return config;
   }
-  return flattened(config, inherited, path.dirname(configPath));
+  return flattened(config, inherited);
 }
 
 function isRemovedIn55(name: string): boolean {
@@ -45,10 +46,8 @@ function inheritedLayers(
   configPath: string,
   seen: ReadonlySet<string>,
 ): Layer[] | undefined {
-  const value = config['extends'];
-  const names = value === undefined ? [] : Array.isArray(value) ? listOf(value) : [value];
   const layers: Layer[] = [];
-  for (const name of names) {
+  for (const name of extendedNames(config['extends'])) {
     const file = typeof name === 'string' ? extendedFile(name, configPath) : undefined;
     const parent = file === undefined || seen.has(file) ? undefined : readConfig(file);
     if (file === undefined || parent === undefined) {
@@ -58,9 +57,17 @@ function inheritedLayers(
     if (above === undefined) {
       return undefined;
     }
-    layers.push(...above, { config: parent, directory: path.dirname(file) });
+    appendAll(layers, above);
+    layers.push({ config: parent, directory: path.dirname(file) });
   }
   return layers;
+}
+
+function extendedNames(value: unknown): readonly unknown[] {
+  if (value === undefined) {
+    return [];
+  }
+  return Array.isArray(value) ? listOf(value) : [value];
 }
 
 function extendedFile(name: string, configPath: string): string | undefined {
@@ -86,18 +93,26 @@ function extendedFile(name: string, configPath: string): string | undefined {
 
 function readConfig(file: string): Fields | undefined {
   const ts = typescriptApi();
-  const { config, error } = ts.readConfigFile(file, (name) => ts.sys.readFile(name));
-  return error === undefined ? fieldsOf(config) : undefined;
+  const read: { readonly config?: unknown; readonly error?: unknown } = ts.readConfigFile(
+    file,
+    (name) => ts.sys.readFile(name),
+  );
+  return read.error === undefined ? fieldsOf(read.config) : undefined;
 }
 
-function flattened(config: Fields, inherited: readonly Layer[], directory: string): Fields {
-  const effective = Object.assign({}, ...inherited.map(({ config }) => optionsOf(config)), {
-    ...optionsOf(config),
-  }) as Fields;
+function merge(layers: readonly Fields[]): Record<string, unknown> {
+  return Object.fromEntries(layers.flatMap((fields) => Object.entries(fields)));
+}
+
+function flattened(config: Fields, inherited: readonly Layer[]): Fields {
+  const effective = merge([
+    ...inherited.map((layer) => optionsOf(layer.config)),
+    optionsOf(config),
+  ]);
   const withoutBaseUrl = effective['baseUrl'] === undefined || effective['baseUrl'] === null;
   const parents = inherited.map((layer) => rebased(layer, withoutBaseUrl));
-  const merged = Object.assign({}, ...parents, config) as Record<string, unknown>;
-  const options = Object.assign({}, ...parents.map(optionsOf), optionsOf(config)) as Fields;
+  const merged = merge([...parents, config]);
+  const options = merge([...parents.map(optionsOf), optionsOf(config)]);
   delete merged['extends'];
   delete merged['references'];
   if (config['references'] !== undefined) {
@@ -111,24 +126,29 @@ function flattened(config: Fields, inherited: readonly Layer[], directory: strin
   };
 }
 
+function absolutePath(directory: string, value: unknown): unknown {
+  return typeof value === 'string' && !value.startsWith(CONFIG_DIRECTORY)
+    ? path.resolve(directory, value).replaceAll('\\', '/')
+    : value;
+}
+
+function absoluteList(directory: string, value: unknown): unknown {
+  return Array.isArray(value) ? value.map((entry) => absolutePath(directory, entry)) : value;
+}
+
 function rebased({ config, directory }: Layer, withoutBaseUrl: boolean): Fields {
-  const absolute = (value: unknown): unknown =>
-    typeof value === 'string' && !value.startsWith(CONFIG_DIRECTORY)
-      ? path.resolve(directory, value).replaceAll('\\', '/')
-      : value;
-  const list = (value: unknown): unknown => (Array.isArray(value) ? value.map(absolute) : value);
   const options = optionsOf(config);
   const mappedOptions = Object.fromEntries(
     Object.entries(options).map(([name, value]) => {
       if (PATH_OPTIONS.has(name)) {
-        return [name, absolute(value)];
+        return [name, absolutePath(directory, value)];
       }
       if (PATH_LIST_OPTIONS.has(name)) {
-        return [name, list(value)];
+        return [name, absoluteList(directory, value)];
       }
       if (name === 'paths' && withoutBaseUrl) {
         const targets = Object.entries(fieldsOf(value)).map(
-          ([pattern, entries]) => [pattern, list(entries)] as const,
+          ([pattern, entries]) => [pattern, absoluteList(directory, entries)] as const,
         );
         return [name, Object.fromEntries(targets)];
       }
@@ -138,9 +158,9 @@ function rebased({ config, directory }: Layer, withoutBaseUrl: boolean): Fields 
   return {
     ...config,
     ...Object.fromEntries(
-      PATH_LISTS.filter((name) => config[name] !== undefined).map((name) => [
+      PATH_LISTS.filter((name) => Object.hasOwn(config, name)).map((name) => [
         name,
-        list(config[name]),
+        absoluteList(directory, config[name]),
       ]),
     ),
     compilerOptions: mappedOptions,

@@ -60,6 +60,12 @@ describe('the config Jest prints for --showConfig', () => {
     },
   );
 
+  it('is an error when Jest printed no global rootDir', () => {
+    expect(() => shownConfig(shown({ configs: [], globalConfig: {} }))).toThrow(
+      new TypeError('Jest printed a config without a global rootDir for --showConfig'),
+    );
+  });
+
   it('is an error when Jest could not load the config', () => {
     const result = { status: 1, stdout: '', stderr: 'Validation Error: rootDir not found' };
 

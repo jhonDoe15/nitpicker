@@ -4,7 +4,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { pathToFileURL } from 'node:url';
 import type { EncodedSourceMap } from '@jridgewell/trace-mapping';
-import { executedScript, scriptFile } from './executed-script.mts';
+import { executedScript, readLoadedSources, scriptFile, sourceMapOf } from './executed-script.mts';
 import type { FunctionCoverage } from './executed-script.mts';
 import { temporaryRoots } from '../../test-support/temporary-roots.mts';
 
@@ -128,5 +128,25 @@ describe('the file of a script V8 ran', () => {
     expect(scriptFile(`${pathToFileURL(file).href}?esmk=1`)).toBeUndefined();
     expect(scriptFile('node:fs')).toBeUndefined();
     expect(scriptFile('file://[')).toBeUndefined();
+  });
+});
+
+describe('the sources a test process recorded', () => {
+  it('leaves out a copy with no URL', () => {
+    const file = sourceFile('record.json', JSON.stringify({ source: 'x' }));
+
+    expect(readLoadedSources(path.dirname(file))).toStrictEqual(new Map());
+  });
+
+  it('accepts a source map that names no file for a source', () => {
+    const sourceMap = sourceMapOf({ mappings: 'AAAA', sources: ['sign.ts', JSON.parse('null')] });
+
+    expect(sourceMap?.sources).toStrictEqual(['sign.ts', JSON.parse('null')]);
+  });
+
+  it('keeps the error of a file that node cannot read as TypeScript', () => {
+    const file = sourceFile('broken.ts', 'const = ;\n');
+
+    expect(() => executedScript({ file, functions: undefined })).toThrow(SyntaxError);
   });
 });

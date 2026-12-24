@@ -12,7 +12,7 @@ type Targets = {
   readonly isPrettierFile: (file: string) => boolean;
 };
 
-function coveredBy(checks: readonly Check[], name: string): (file: string) => boolean {
+export function coveredBy(checks: readonly Check[], name: string): (file: string) => boolean {
   const matchers = (checks.find((check) => check.name === name)?.patterns ?? []).map(globMatcher);
   return (file) => matchers.some((matcher) => matcher.test(file));
 }

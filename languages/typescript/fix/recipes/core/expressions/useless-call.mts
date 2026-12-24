@@ -27,15 +27,13 @@ function argumentsText(
     return rest.map(({ range }) => text.slice(...range)).join(', ');
   }
   const [list] = rest;
-  if (
-    list?.type !== AST_NODE_TYPES.ArrayExpression ||
-    list.elements.some((element) => element === null)
-  ) {
+  if (list?.type !== AST_NODE_TYPES.ArrayExpression) {
     return undefined;
   }
-  return list.elements
-    .map((element) => (element === null ? '' : text.slice(...element.range)))
-    .join(', ');
+  const present = list.elements.filter((element) => element !== null);
+  return present.length === list.elements.length
+    ? present.map(({ range }) => text.slice(...range)).join(', ')
+    : undefined;
 }
 
 function isReadOnce(receiver: TSESTree.Node | undefined, call: TSESTree.CallExpression): boolean {
@@ -44,7 +42,12 @@ function isReadOnce(receiver: TSESTree.Node | undefined, call: TSESTree.CallExpr
     : PLAIN_RECEIVERS.has(receiver.type);
 }
 
-function direct({ text, sourceCode, node }: CoreRequest): CorePlan {
+function calleeText(text: string, target: TSESTree.Node): string {
+  const callee = text.slice(...target.range);
+  return PLAIN_CALLEES.has(target.type) ? callee : `(${callee})`;
+}
+
+export function direct({ text, sourceCode, node }: CoreRequest): CorePlan {
   if (
     node.type !== AST_NODE_TYPES.CallExpression ||
     node.callee.type !== AST_NODE_TYPES.MemberExpression ||
@@ -53,7 +56,7 @@ function direct({ text, sourceCode, node }: CoreRequest): CorePlan {
     return { declined: 'the call goes through an optional chain' };
   }
   const { object: target, property } = node.callee;
-  const method = property.type === AST_NODE_TYPES.Identifier ? property.name : '';
+  const method = text.slice(...property.range);
   const receiver = target.type === AST_NODE_TYPES.MemberExpression ? target.object : undefined;
   if (!isReadOnce(receiver, node)) {
     return {
@@ -68,9 +71,8 @@ function direct({ text, sourceCode, node }: CoreRequest): CorePlan {
   ) {
     return { declined: 'the arguments are not an array literal, or a comment sits in the call' };
   }
-  const callee = text.slice(...target.range);
-  const plain = PLAIN_CALLEES.has(target.type) ? callee : `(${callee})`;
-  return { edits: [{ start: node.range[0], end: node.range[1], text: `${plain}(${args})` }] };
+  const replacement = `${calleeText(text, target)}(${args})`;
+  return { edits: [{ start: node.range[0], end: node.range[1], text: replacement }] };
 }
 
 export const uselessCallRecipe = coreRuleRecipe(CORE_RECIPES.uselessCall, direct);

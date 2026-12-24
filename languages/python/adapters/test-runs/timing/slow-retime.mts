@@ -1,4 +1,4 @@
-import { execute } from '../../execution/python-process.mts';
+import { execute } from '../../execution/processes/python-process.mts';
 import { testCommand, testEnvironment } from '../../execution/python-test-runner.mts';
 import { JUNIT_REPORT, RERUN_REPORT } from '../junit-results.mts';
 import { slowCandidates } from '../slow-tests.mts';

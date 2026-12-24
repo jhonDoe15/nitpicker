@@ -120,6 +120,30 @@
       "reason": "Only probes whether a class's source file exists under the build's source roots, which may lie outside the project root; the class name has every dot replaced by a slash, so it cannot hold a `..` segment."
     },
     {
+      "rule": "nitpicker/no-self-recursion",
+      "paths": ["languages/typescript/adapters/typecheck/removed-options/inherited-config.mts"],
+      "reason": "Walks the extends chain of a tsconfig, parents before children; it never revisits a file on the way down, so the depth is bounded by the chain's configs."
+    },
+    {
+      "rule": "javascript-in-typescript-project",
+      "paths": ["languages/typescript/adapters/patterns/node-patterns.cjs"],
+      "reason": "The CommonJS preloads restore-mocks.cjs and loaded-sources.cjs load it with require inside the project's test process, so it stays CommonJS."
+    },
+    {
+      "rule": "nitpicker/report-module-load-effects",
+      "paths": ["languages/typescript/adapters/patterns/node-patterns.cjs"],
+      "reason": "The only top-level statement is the module.exports assignment that hands two constant patterns to the CommonJS preloads; it does no work."
+    },
+    {
+      "rule": "nitpicker/no-unsafe-path-join",
+      "paths": [
+        "languages/typescript/adapters/oxlint/stage/oxlint-directives.mts",
+        "languages/typescript/adapters/oxlint/stage/oxlint-inline-config.mts",
+        "languages/typescript/adapters/oxlint/stage/oxlint-stage.mts"
+      ],
+      "reason": "These mirror the lint plan's files and the project's own folder listing into the throwaway stage; the other names are constants, plugin aliases and an index. The plan's files come from the run's patterns, which may reach a sibling folder, so no check may confine them to the project root."
+    },
+    {
       "rule": "@typescript-eslint/no-require-imports",
       "paths": [
         "languages/typescript/adapters/test-runners/node-test/restore-mocks.cjs",

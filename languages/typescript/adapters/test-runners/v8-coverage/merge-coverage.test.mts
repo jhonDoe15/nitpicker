@@ -59,6 +59,15 @@ describe('the coverage of a file that several test processes loaded', () => {
     });
   });
 
+  it.each([
+    [[1], [2, 3]],
+    [[2, 3], [1]],
+  ])('adds branch arms %j and %j where one process saw fewer of them', (known, next) => {
+    expect(
+      mergedCoverage({ ...native, b: { 0: known } }, { ...native, b: { 0: next } })['b'],
+    ).toEqual({ 0: [3, 3] });
+  });
+
   it('is the coverage of the only process that loaded it', () => {
     expect(mergedCoverage(undefined, native)).toEqual(native);
   });

@@ -136,3 +136,95 @@ describe('the node:test report', () => {
     ]);
   });
 });
+
+function bare(type: string, name: string, nesting: number, extra: object = {}): ReporterEvent {
+  const data = { name, nesting, file, line: 3, column: 5, ...extra };
+  return { type, data };
+}
+
+function messagesOf(events: readonly ReporterEvent[]): unknown[] {
+  return reportFromEvents(events).testResults.flatMap(({ assertionResults }) =>
+    assertionResults.map(({ fullName, failureMessages }) => [fullName, ...failureMessages]),
+  );
+}
+
+function failedWith(error: object): ReporterEvent {
+  return event('test:fail', 'it', 0, { error });
+}
+
+describe('the message of a node:test failure', () => {
+  const stacked = new Error('boom');
+  const callable = Object.assign(() => {}, { message: 'from a function' });
+
+  it.each([
+    ['the stack of an Error cause', { cause: stacked }, String(stacked.stack)],
+    ['the message of a function cause', { cause: callable }, 'from a function'],
+    ['the message of the error', { message: 'plain' }, 'plain'],
+    ['the cause as text', { cause: 'text cause' }, 'text cause'],
+    ['the error as text', {}, '[object Object]'],
+  ])('is %s', (_name, error, expected) => {
+    expect(messagesOf([failedWith(error)])).toStrictEqual([['it', expected]]);
+  });
+
+  it('is failed when there is no error and no details', () => {
+    expect(messagesOf([bare('test:fail', 'it', 0)])).toStrictEqual([['it', 'failed']]);
+  });
+
+  it.each([[JSON.parse('null')], [{ expected: 1 }]])(
+    'carries no compared values for the cause %j',
+    (cause: unknown) => {
+      const report = reportFromEvents([failedWith({ cause })]);
+
+      expect(
+        Object.hasOwn(report.testResults[0]?.assertionResults[0] ?? {}, 'failureDetails'),
+      ).toBe(false);
+    },
+  );
+});
+
+describe('the compared values of a node:test failure', () => {
+  it('keeps what the assertion expected and received', () => {
+    const report = reportFromEvents([failedWith({ cause: { expected: 1, actual: 2 } })]);
+
+    expect(report.testResults[0]?.assertionResults[0]?.failureDetails).toStrictEqual([
+      { expected: '1', actual: '2', formatted: true },
+    ]);
+  });
+});
+
+describe('the node:test report of unusual events', () => {
+  it('ignores a passing file entry and an event without a file', () => {
+    expect(
+      reportFromEvents([
+        event('test:pass', 'test/a.test.ts', 0),
+        { type: 'test:pass', data: {} },
+        { type: 'test:watch' },
+      ]),
+    ).toStrictEqual({
+      numTotalTests: 0,
+      numFailedTests: 0,
+      testResults: [{ name: file, status: 'passed', message: '', assertionResults: [] }],
+    });
+  });
+
+  it('drops a test that failed only through its subtests', () => {
+    expect(
+      messagesOf([
+        event('test:pass', 'child', 1),
+        event('test:fail', 'parent', 0, { error: { failureType: 'subtestsFailed' } }),
+      ]),
+    ).toStrictEqual([['parent child']]);
+  });
+
+  it('leaves a child that ran before a failing hook as it was', () => {
+    expect(
+      messagesOf([
+        event('test:pass', 'ran', 1),
+        event('test:fail', 'suite', 0, {
+          type: 'suite',
+          error: { failureType: 'hookFailed', message: 'after hook', cause: 'x' },
+        }),
+      ]),
+    ).toStrictEqual([['suite ran']]);
+  });
+});

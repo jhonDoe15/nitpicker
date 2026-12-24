@@ -7,6 +7,7 @@ import type { Planned, Project, ProjectEdit } from '../typed/project-types.mts';
 import { appendAll } from '../../../../../shared/lists/lists.mts';
 
 type Specifier = TypeScript.ImportSpecifier | TypeScript.ExportSpecifier;
+type ModuleDeclarationNode = TypeScript.ImportDeclaration | TypeScript.ExportDeclaration;
 type Request = {
   readonly target: string;
   readonly exportName: string;
@@ -68,25 +69,23 @@ function accessedName(
   return ts.isQualifiedName(parent) && parent.left === node ? parent.right : undefined;
 }
 
-function namespaceEdits(
-  project: Project,
-  {
-    name,
-    namespace,
-    exportName,
-  }: { name: string; namespace: TypeScript.NamespaceImport; exportName: string },
-): Planned {
+function namespaceEdits({
+  name,
+  namespace,
+  exportName,
+}: {
+  name: string;
+  namespace: TypeScript.NamespaceImport;
+  exportName: string;
+}): Planned {
   const accesses: (TypeScript.MemberName | TypeScript.Identifier | undefined)[] = [];
-  function visit(node: TypeScript.Node | undefined): void {
-    if (node === undefined) {
-      return;
-    }
+  function visit(node: TypeScript.Node): void {
     if (ts.isIdentifier(node) && node.text === namespace.name.text && node !== namespace.name) {
       accesses.push(accessedName(node));
     }
     ts.forEachChild(node, visit);
   }
-  visit(project.sourceFile(name));
+  visit(namespace.getSourceFile());
   if (accesses.includes(undefined)) {
     return declined(`${name} passes the namespace import around`);
   }
@@ -99,14 +98,15 @@ function namespaceEdits(
   };
 }
 
-function importEdits(
-  project: Project,
-  {
-    name,
-    node,
-    exportName,
-  }: { name: string; node: TypeScript.ImportDeclaration; exportName: string },
-): Planned {
+function importEdits({
+  name,
+  node,
+  exportName,
+}: {
+  name: string;
+  node: TypeScript.ImportDeclaration;
+  exportName: string;
+}): Planned {
   const clause = node.importClause;
   if (clause === undefined) {
     return { edits: [] };
@@ -115,10 +115,14 @@ function importEdits(
     return defaultImportEdit(name, { clause, local: clause.name.text }, exportName);
   }
   if (clause.namedBindings !== undefined && ts.isNamespaceImport(clause.namedBindings)) {
-    return namespaceEdits(project, { name, namespace: clause.namedBindings, exportName });
+    return namespaceEdits({ name, namespace: clause.namedBindings, exportName });
   }
-  const elements = clause.namedBindings === undefined ? [] : clause.namedBindings.elements;
-  return { edits: specifierEdits(name, elements, exportName) };
+  const named = [clause.namedBindings]
+    .filter((bindings) => bindings !== undefined)
+    .filter(ts.isNamedImports);
+  return {
+    edits: named.flatMap(({ elements }) => specifierEdits(name, elements, exportName)),
+  };
 }
 
 function exportEdits(
@@ -141,27 +145,37 @@ function exportEdits(
   return { edits: specifierEdits(name, elements, exportName) };
 }
 
-function plannedFor(
-  project: Project,
-  { name, node, exportName }: { name: string; node: TypeScript.Node; exportName: string },
-): Planned {
-  if (ts.isImportDeclaration(node)) {
-    return importEdits(project, { name, node, exportName });
-  }
-  return ts.isExportDeclaration(node) ? exportEdits(name, node, exportName) : { edits: [] };
+function isModuleDeclaration(node: TypeScript.Node): node is ModuleDeclarationNode {
+  return ts.isImportDeclaration(node) || ts.isExportDeclaration(node);
+}
+
+function plannedFor({
+  name,
+  node,
+  exportName,
+}: {
+  name: string;
+  node: ModuleDeclarationNode;
+  exportName: string;
+}): Planned {
+  return ts.isImportDeclaration(node)
+    ? importEdits({ name, node, exportName })
+    : exportEdits(name, node, exportName);
 }
 
 function fileEdits(
   project: Project,
   { name, target, exportName, accepts }: Request & { name: string },
 ): Planned {
-  const references = moduleReferences(project.sourceFile(name)).filter(
-    ({ kind, specifier }) =>
-      (kind === 'import' || kind === 'export') && project.resolve(specifier ?? '', name) === target,
-  );
+  const declarations = moduleReferences(project.sourceFile(name))
+    .filter(
+      ({ specifier }) => specifier !== undefined && project.resolve(specifier, name) === target,
+    )
+    .map(({ node }) => node)
+    .filter(isModuleDeclaration);
   const edits: ProjectEdit[] = [];
-  for (const { node } of references) {
-    const planned = plannedFor(project, { name, node, exportName });
+  for (const node of declarations) {
+    const planned = plannedFor({ name, node, exportName });
     if (planned.declined !== undefined) {
       return planned;
     }

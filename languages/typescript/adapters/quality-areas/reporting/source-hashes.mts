@@ -23,12 +23,16 @@ export function reportOf(value: unknown, name: string): object {
   return report;
 }
 import { readFileSync, lstatSync } from 'node:fs';
-import path from 'node:path';
+import { pathInside } from '../../../../../shared/filesystem.mts';
 
 const DEFAULT_CASE = 'the default case';
 const LINE_BREAK = /\r?\n/u;
 const DEFAULT_CLAUSE = /^default\b/u;
 const NEVER_ANNOTATION = /^default\s*:[\s\S]*?:\s*never\b/u;
+const PAIRED_ARMS = new Map<string, readonly [string, string]>([
+  ['if', ['the true arm of the if', 'the false arm of the if (or its else)']],
+  ['cond-expr', ['the true arm of the ?:', 'the false arm of the ?:']],
+]);
 const UNION_DEFAULT_HINT =
   ' (a switch that lists every member of a union needs no default: switch-exhaustiveness-check proves it complete)';
 const VALUE_DEFAULT_HINT = ' (pass a value that no case lists)';
@@ -126,27 +130,37 @@ function defaultHint(branch: BranchMapEntry, location: Span | undefined, source:
 }
 
 function armPosition(location: Span | undefined, branch: BranchMapEntry): string {
-  const start = Number.isInteger(location?.start?.line) ? location?.start : branch.loc?.start;
-  return `${String(start?.line ?? '?')}:${String((start?.column ?? 0) + 1)}`;
+  return pointText(Number.isInteger(location?.start?.line) ? location?.start : branch.loc?.start);
+}
+
+function pointText(point: Point | undefined): string {
+  return `${String(point?.line ?? '?')}:${String((point?.column ?? 0) + 1)}`;
 }
 
 function armName(branch: BranchMapEntry, index: number, source: string): string {
-  switch (branch.type ?? '') {
-    case 'if':
-      return index === 0 ? 'the true arm of the if' : 'the false arm of the if (or its else)';
-    case 'cond-expr':
-      return index === 0 ? 'the true arm of the ?:' : 'the false arm of the ?:';
+  const type = branch.type ?? '';
+  const pair = PAIRED_ARMS.get(type);
+  if (pair !== undefined) {
+    return index === 0 ? pair[0] : pair[1];
+  }
+  switch (type) {
     case 'binary-expr':
-      return `the ${index === 0 ? 'left' : 'right'} side of ${logicalOperator(branch, source)}`;
+      return `the ${sideName(index)} side of ${logicalOperator(branch, source)}`;
     case 'switch':
-      return startsWith(source, branch.locations?.[index], DEFAULT_CLAUSE)
-        ? DEFAULT_CASE
-        : 'a switch case';
+      return switchArmName(source, branch.locations?.[index]);
     case 'default-arg':
       return 'the default value';
     default:
       return 'a branch arm';
   }
+}
+
+function sideName(index: number): string {
+  return index === 0 ? 'left' : 'right';
+}
+
+function switchArmName(source: string, location: Span | undefined): string {
+  return startsWith(source, location, DEFAULT_CLAUSE) ? DEFAULT_CASE : 'a switch case';
 }
 
 function logicalOperator(branch: BranchMapEntry, source: string): string {
@@ -197,25 +211,15 @@ export function withMutationSourceHashes(
 }
 
 export function readProjectSource(projectRoot: string, relativePath: string): string {
-  return readFileSync(
-    path.join(projectRoot, relativeProjectFile(projectRoot, relativePath)),
-    'utf8',
-  );
+  return readFileSync(projectFile(projectRoot, relativePath), 'utf8');
 }
 
-function relativeProjectFile(projectRoot: string, filePath: string): string {
-  const absolutePath = path.resolve(projectRoot, filePath);
-  const relativePath = path.relative(projectRoot, absolutePath);
-  if (
-    relativePath.length === 0 ||
-    relativePath === '..' ||
-    relativePath.startsWith(`..${path.sep}`) ||
-    path.isAbsolute(relativePath) ||
-    !lstatSync(absolutePath).isFile()
-  ) {
+function projectFile(projectRoot: string, filePath: string): string {
+  const absolutePath = pathInside(projectRoot, filePath);
+  if (absolutePath === undefined || !lstatSync(absolutePath).isFile()) {
     throw new Error(`Analyzer source path must stay within the project: ${filePath}`);
   }
-  return relativePath;
+  return absolutePath;
 }
 
 function sourceLocation(source: string, location: Span | undefined): string {
@@ -228,12 +232,7 @@ export function sourceSnippet(
 ): string | undefined {
   const start = location?.start;
   const end = location?.end;
-  if (
-    start?.line === undefined ||
-    end?.line === undefined ||
-    !Number.isInteger(start.line) ||
-    !Number.isInteger(end.line)
-  ) {
+  if (!(hasWholeLine(start) && hasWholeLine(end))) {
     return undefined;
   }
   const lines = source.split(/\r?\n/);
@@ -251,6 +250,10 @@ export function sourceSnippet(
         ...lines.slice(start.line, end.line - 1),
         last.slice(0, endColumn - 1),
       ].join('\n');
+}
+
+function hasWholeLine(point: Point | undefined): point is Point & { readonly line: number } {
+  return Number.isInteger(point?.line);
 }
 
 function sourceLineRange(

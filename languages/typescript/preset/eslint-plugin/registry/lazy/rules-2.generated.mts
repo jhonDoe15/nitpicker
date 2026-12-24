@@ -32,6 +32,8 @@ export const partLoaders: RuleLoaders = {
   'no-module-level-let': () => import('../../rules/modules/no-module-level-let.mts'),
   'no-module-level-mutable-state': () =>
     import('../../rules/guards/no-module-level-mutable-state.mts'),
+  'no-moving-image-in-tests': () =>
+    import('../../rules/test-runtime/images/no-moving-image-in-tests.mts'),
   'no-multiple-collection-joins': () =>
     import('../../rules/joins/no-multiple-collection-joins.mts'),
   'no-mutating-method-in-domain': () =>
@@ -156,5 +158,4 @@ export const partLoaders: RuleLoaders = {
   'no-surrogate-splitting-cut': () =>
     import('../../rules/text-truncation/no-surrogate-splitting-cut.mts'),
   'no-swapped-arguments': () => import('../../rules/arguments/no-swapped-arguments.mts'),
-  'no-switched-off-tests': () => import('../../test-assertions/no-switched-off-tests.mts'),
 };

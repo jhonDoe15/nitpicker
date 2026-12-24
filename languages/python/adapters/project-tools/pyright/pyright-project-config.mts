@@ -8,7 +8,7 @@ import {
   type Fields,
   hasField,
 } from '../../../../../shared/values/readers.mts';
-import { attempt, parseToml } from '../project-tool-layers.mts';
+import { attempt, parseToml } from '../layers/project-tool-layers.mts';
 import type {
   ProjectPyright,
   PyrightChain,

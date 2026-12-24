@@ -4,7 +4,10 @@ import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { normalizeEslintResults } from '../eslint/normalize.mts';
 import { firstOf } from '../eslint/test-support/finding-comparison.mts';
+import { typescriptApi } from '../typed/typescript-program.mts';
+import { immutableTypesParts } from './immutable-types-hint.mts';
 
+const ts = typescriptApi();
 const temporaryRoots: string[] = [];
 
 afterAll(() => {
@@ -276,5 +279,19 @@ describe('prefer-immutable-types message for forms that need an annotation', () 
     ],
   ])('%s', (_name, kind, code, reported, expected) => {
     expect(messageFor(kind, code, reported)).toBe(expected);
+  });
+});
+
+describe('prefer-immutable-types message for a node it cannot place', () => {
+  const sourceFile = ts.createSourceFile('a.ts', 'const a = 1;', ts.ScriptTarget.Latest, true);
+
+  it.each([
+    ['an unknown kind', 'Widget', sourceFile.statements[0]],
+    ['the file itself', 'Variable', sourceFile],
+  ])('stays generic for %s', (_name, kind, node) => {
+    expect(immutableTypesParts({ kind, node, sourceFile })).toEqual({
+      message: `${kind} is mutable; ${TAIL} ${GENERIC}`,
+      allowedForm: GENERIC,
+    });
   });
 });

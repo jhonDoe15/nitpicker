@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeDeadCode } from './dead-code.mts';
+import { scratchTrees } from '../../../../../shared/test-support/scratch-trees.mts';
+import { hash } from '../typed/repository.mts';
+import { normalizeDeadCode, withDeadCodeSourceHashes } from './dead-code.mts';
+
+const tree = scratchTrees('dead-code-');
 
 const manifestReport = {
   issues: [
@@ -131,5 +135,46 @@ describe('unused files', () => {
       'Unused file: src/a.ts. Nothing imports it. Delete it, or import it where it is needed.',
       'Unused file: src/b.ts. Nothing imports it. Delete it, or import it where it is needed.',
     ]);
+  });
+});
+
+describe('entries a knip report leaves partly empty', () => {
+  it('names an unused file given as an object and drops one with no path', () => {
+    const findings = normalizeDeadCode(
+      { files: [{ path: 'src/a.ts' }, { path: '' }, {}] },
+      'dead-code',
+    );
+
+    expect(findings.map(({ path }) => path)).toEqual(['src/a.ts']);
+  });
+
+  it('takes a plain string as the entry name and column 1 where there is none', () => {
+    const [plain, located] = normalizeDeadCode(
+      { issues: [{ file: 'package.json', binaries: ['docker', { name: 'jq', line: 4 }] }] },
+      'dead-code',
+    );
+
+    expect([plain?.message, plain?.location, located?.location]).toEqual([
+      'binaries: docker',
+      undefined,
+      { line: 4, column: 1 },
+    ]);
+  });
+
+  it('hashes a report without files or issues, and an entry without a name', () => {
+    const root = tree({ 'src/a.ts': 'export const a = 1;\n' });
+
+    expect(withDeadCodeSourceHashes({}, root)).toEqual({ files: [], issues: [] });
+    expect(
+      withDeadCodeSourceHashes({ issues: [{ file: 'src/a.ts', exports: [{ line: 1 }] }] }, root),
+    ).toEqual({
+      files: [],
+      issues: [
+        {
+          file: 'src/a.ts',
+          exports: [{ line: 1, sourceHash: hash('export const a = 1;'), usedInFile: false }],
+        },
+      ],
+    });
   });
 });

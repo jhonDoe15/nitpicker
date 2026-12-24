@@ -81,7 +81,7 @@ const routeOf: (target: {
 }) => string | undefined = untypedExceptionRoute;
 
 export function exceptionRoute(rule: string, path: string): string {
-  return routeOf({ rule, path, function: undefined, name: undefined, key: undefined }) ?? '';
+  return String(routeOf({ rule, path, function: undefined, name: undefined, key: undefined }));
 }
 
 export const mutantRuleId: (status: string) => string = untypedMutantRuleId;

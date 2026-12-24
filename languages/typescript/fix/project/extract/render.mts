@@ -1,5 +1,6 @@
 import type TypeScript from 'typescript';
-import { chainOf, typescriptApi } from '../../../adapters/typed/typescript-program.mts';
+import { typescriptApi } from '../../../adapters/typed/typescript-program.mts';
+import { chainEnd } from '../../../../../shared/traversal.mts';
 import type { Hole, NamedHole } from './typed/extract-types.mts';
 import { nameHoles as sharedNameHoles, withReplacements } from './typed/typed-views.mts';
 import { descendants } from './syntax.mts';
@@ -19,10 +20,8 @@ export function identifierTexts(sourceFile: TypeScript.SourceFile): Set<string> 
 }
 
 export function topLevelStatement(node: TypeScript.Node): TypeScript.Node {
-  return (
-    chainOf<TypeScript.Node>(node, ({ parent }) =>
-      ts.isSourceFile(parent) ? undefined : parent,
-    ).at(-1) ?? node
+  return chainEnd<TypeScript.Node>(node, ({ parent }) =>
+    ts.isSourceFile(parent) ? undefined : parent,
   );
 }
 
@@ -52,10 +51,9 @@ export function nameTypeHoles(
   if (holes.length > free.length) {
     return undefined;
   }
-  return holes.flatMap((hole, index) => {
-    const name = free[index];
-    return name === undefined ? [] : [{ ...hole, name }];
-  });
+  return holes.flatMap((hole, index) =>
+    free.slice(index, index + 1).map((name) => ({ ...hole, name })),
+  );
 }
 
 export function typeArgumentText(

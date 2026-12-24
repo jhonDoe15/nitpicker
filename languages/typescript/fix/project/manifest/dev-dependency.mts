@@ -35,25 +35,31 @@ function manifestOf(context: FixContext, name: string): string | undefined {
     : undefined;
 }
 
-function planMessage({ context, name, message }: PlanRequest): Planned | undefined {
-  const [, packageName] = MESSAGE.exec(message.message) ?? [];
+function movingEdits(
+  context: FixContext,
+  manifest: string,
+  packageName: string,
+): readonly ProjectEdit[] | undefined {
+  const text = context.read(manifest);
+  const edits = text === undefined ? undefined : moveToDependencies(manifest, text, packageName);
+  return text !== undefined &&
+    edits !== undefined &&
+    context.accepts(manifest) &&
+    movedValid(text, edits, packageName)
+    ? edits
+    : undefined;
+}
+
+export function planMessage({ context, name, message }: PlanRequest): Planned | undefined {
+  const packageName = MESSAGE.exec(message.message)?.[1];
   const manifest = packageName === undefined ? undefined : manifestOf(context, name);
   if (manifest === undefined || packageName === undefined) {
     return undefined;
   }
-  const text = context.read(manifest);
-  const edits = text === undefined ? undefined : moveToDependencies(manifest, text, packageName);
-  if (
-    text === undefined ||
-    edits === undefined ||
-    !context.accepts(manifest) ||
-    !movedValid(text, edits, packageName)
-  ) {
-    return declined(
-      `${manifest} has no devDependencies entry for ${packageName} that --fix can move`,
-    );
-  }
-  return { edits };
+  const edits = movingEdits(context, manifest, packageName);
+  return edits === undefined
+    ? declined(`${manifest} has no devDependencies entry for ${packageName} that --fix can move`)
+    : { edits };
 }
 
 export const noDevDependencyInProductionRecipe = lintRecipe({

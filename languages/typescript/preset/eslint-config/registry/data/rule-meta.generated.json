@@ -2943,6 +2943,17 @@
             }
           }
         },
+        "no-moving-image-in-tests": {
+          "file": "rules/test-runtime/images/no-moving-image-in-tests.mjs",
+          "meta": {
+            "type": "problem",
+            "docs": { "description": "Pin the version of a container image that a test starts" },
+            "schema": [],
+            "messages": {
+              "moving": "This test starts a container image with no fixed version: the name has no tag or ends in :latest, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as postgres:17.2, or pin the digest."
+            }
+          }
+        },
         "no-multiple-collection-joins": {
           "file": "rules/joins/no-multiple-collection-joins.mjs",
           "meta": {
