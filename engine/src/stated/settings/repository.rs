@@ -4,9 +4,11 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 const SKIPPED: &[&str] = &[
-    "node_modules", ".git", "dist", ".next", ".turbo", ".output", ".nuxt", ".svelte-kit", ".vercel", "coverage",
-    "storybook-static", ".yarn", ".pnpm-store", "target",
+    "node_modules", ".git", ".next", ".turbo", ".output", ".nuxt", ".svelte-kit", ".vercel", "storybook-static",
+    ".yarn", ".pnpm-store",
 ];
+const BUILT: &[&str] = &["dist", "coverage", "target"];
+const MANIFESTS: &[&str] = &["package.json", "Cargo.toml", "pom.xml"];
 const LARGEST: u64 = 4_000_000;
 
 pub struct File {
@@ -38,11 +40,15 @@ fn root_of(project: &Path) -> PathBuf {
     outermost.unwrap_or(project)
 }
 
+fn is_skipped(folder: &Path) -> bool {
+    let name = folder.file_name().and_then(|name| name.to_str()).unwrap_or_default();
+    let in_package = || folder.parent().is_some_and(|parent| MANIFESTS.iter().any(|file| parent.join(file).is_file()));
+    SKIPPED.contains(&name) || (BUILT.contains(&name) && in_package())
+}
+
 fn listed(root: &Path) -> Vec<PathBuf> {
     let kept = |entry: &walkdir::DirEntry| {
-        entry.depth() == 0
-            || !entry.file_type().is_dir()
-            || !entry.file_name().to_str().is_some_and(|name| SKIPPED.contains(&name))
+        entry.depth() == 0 || !entry.file_type().is_dir() || !is_skipped(entry.path())
     };
     let mut files: Vec<PathBuf> = walkdir::WalkDir::new(root)
         .into_iter()
@@ -125,6 +131,21 @@ impl Repository {
     pub fn share_package(&self, left: &str, right: &str) -> bool {
         let folder = |file| self.package_of(file).map(|package| package.folder.as_str());
         folder(left) == folder(right)
+    }
+
+    pub fn is_dependency(&self, specifier: &str) -> bool {
+        let slash = specifier.match_indices('/').nth(usize::from(specifier.starts_with('@')));
+        let name = slash.map_or(specifier, |(at, _)| &specifier[..at]);
+        name == "process" || specifier.contains(':') || self.libraries.contains(name) || self.tools.contains(name)
+    }
+
+    pub fn is_own(&self, specifier: &str) -> bool {
+        [".", "@/", "~/", "#/"].iter().any(|start| specifier.starts_with(start))
+            || self.own_names().any(|own| specifier == own || specifier.starts_with(&format!("{own}/")))
+    }
+
+    pub fn own_names(&self) -> impl Iterator<Item = &str> {
+        self.packages.iter().map(|package| package.name.as_str()).filter(|name| !name.is_empty())
     }
 
     pub fn libraries(&self) -> impl Iterator<Item = &str> {

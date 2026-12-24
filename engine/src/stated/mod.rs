@@ -17,7 +17,9 @@ use serde_json::{Map, Value, json};
 use std::path::Path;
 
 const COMMAND: &str = "stated-values";
-const RULES: &[&str] = &[formats::RULE, lists::RULE, libraries::RULE, shapes::RULE, defaults::RULE, hooks::RULE, settings::RULE];
+const RULES: &[&str] = &[
+    formats::RULE, lists::RULE, libraries::RULE, shapes::RULE, defaults::RULE, hooks::RULE, settings::RULE,
+];
 
 fn finding(file: &str, (line, column): (usize, usize), rule: &str, subject: String, message: String) -> Finding {
     Finding {

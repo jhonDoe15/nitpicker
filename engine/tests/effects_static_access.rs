@@ -66,7 +66,8 @@ fn app_beside(name: &str, dependency: bool) -> Vec<(String, String, String)> {
     }
     let request = folder.join("request.json");
     std::fs::write(&request, json!({ "modules": modules }).to_string()).expect("request");
-    let run = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg("effects").arg(&request).output().expect("engine runs");
+    let engine = env!("CARGO_BIN_EXE_nitpicker-engine");
+    let run = Command::new(engine).arg("effects").arg(&request).output().expect("engine runs");
     assert!(run.status.success(), "engine failed: {}", String::from_utf8_lossy(&run.stderr));
     rows(&folder.join("app.json"))
 }

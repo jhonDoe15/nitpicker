@@ -115,7 +115,13 @@ impl Summary {
         }
     }
 
-    fn class(&mut self, class: &ClassFile, extras: &Extras, set: &SourceSet, (folder, source): (&Arc<Path>, Option<PathBuf>)) {
+    fn class(
+        &mut self,
+        class: &ClassFile,
+        extras: &Extras,
+        set: &SourceSet,
+        (folder, source): (&Arc<Path>, Option<PathBuf>),
+    ) {
         let owner: &str = &class.name;
         if owner == "module-info" || owner.ends_with("package-info") {
             return;
@@ -156,7 +162,18 @@ impl Summary {
             }
         }
         let folder = folder.clone();
-        self.types.push(Type { name, access, role, source, folder, supertypes, annotations, members, bridges, enclosing });
+        self.types.push(Type {
+            name,
+            access,
+            role,
+            source,
+            folder,
+            supertypes,
+            annotations,
+            members,
+            bridges,
+            enclosing,
+        });
     }
 
     fn field(&mut self, owner: &str, field: &Field) -> Member {

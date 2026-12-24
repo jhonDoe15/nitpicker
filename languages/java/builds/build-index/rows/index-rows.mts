@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { realPath } from '../../../../../shared/paths/contained-path.mts';
 import { allowedForm, messageFields } from '../../../../../shared/policy.mts';
+import { exceptionHint } from '../../../../../shared/rules/exceptions.mts';
 import { fieldOf, listOf, parseJson, textOf } from '../../../../../shared/values/readers.mts';
 import type { JavaFinding } from '../../../adapters/typed/java-values.mts';
 import { STATED_RULE_IDS } from '../../../../../shared/project-rules/families/stated-rules.mts';
@@ -31,15 +32,16 @@ function findingOf(row: unknown, projectRoot: string): JavaFinding[] {
   const [tool = '', rule = ''] = id.split('/');
   const symbol = textOf(fieldOf(row, 'symbol'));
   const source = realPath(textOf(fieldOf(row, 'source')));
+  const file = path.relative(realPath(projectRoot), source).replaceAll('\\', '/');
   return [
     {
       tool,
       rule,
-      path: path.relative(realPath(projectRoot), source).replaceAll('\\', '/'),
+      path: file,
       identity: `symbol:${symbol}`,
       symbol,
       location: { line: Number(fieldOf(row, 'line')) },
-      ...messageFields(message, { ...valuesOf(row), symbol }),
+      ...messageFields(`${message} ${exceptionHint(id, file)}`, { ...valuesOf(row), symbol }),
       classification: 'descriptive',
     },
   ];

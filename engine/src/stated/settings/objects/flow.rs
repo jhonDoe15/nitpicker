@@ -1,6 +1,8 @@
-use crate::typescript::ParsedFile;
+use super::index;
 use oxc_ast::AstKind;
-use oxc_ast::ast::{AssignmentTarget, BindingPattern, CallExpression, Expression, PropertyKey};
+use oxc_ast::ast::{
+    Argument, AssignmentTarget, BindingPattern, CallExpression, Expression, IdentifierReference, PropertyKey,
+};
 use oxc_semantic::{NodeId, Semantic, SymbolId};
 use oxc_span::{GetSpan, Span};
 use std::collections::{BTreeSet, HashSet};
@@ -12,10 +14,10 @@ pub struct Passed {
     pub callee: String,
     pub at: usize,
     pub property: Option<String>,
+    pub source: Option<String>,
 }
 
 pub struct Flow<'s, 'a> {
-    pub file: &'s ParsedFile<'a>,
     pub semantic: &'s Semantic<'a>,
     pub wrapped: bool,
     pub names: BTreeSet<String>,
@@ -39,9 +41,8 @@ fn is_wrapper(kind: AstKind) -> bool {
 }
 
 impl<'s, 'a> Flow<'s, 'a> {
-    pub fn new(file: &'s ParsedFile<'a>, semantic: &'s Semantic<'a>) -> Flow<'s, 'a> {
+    pub fn new(semantic: &'s Semantic<'a>) -> Flow<'s, 'a> {
         Flow {
-            file,
             semantic,
             wrapped: false,
             names: BTreeSet::new(),
@@ -92,6 +93,7 @@ impl<'s, 'a> Flow<'s, 'a> {
             parent = nodes.parent_id(parent);
         }
         if let AstKind::StaticMemberExpression(member) = nodes.kind(parent) {
+            self.handed_on |= member.property.name == "then";
             if names.contains(member.property.name.as_str()) {
                 self.value(parent);
             }
@@ -141,11 +143,35 @@ impl<'s, 'a> Flow<'s, 'a> {
         }
     }
 
+    fn declaration(&self, id: &IdentifierReference<'a>) -> Option<NodeId> {
+        let scoping = self.semantic.scoping();
+        let symbol = scoping.get_reference(id.reference_id.get()?).symbol_id()?;
+        Some(scoping.symbol_declaration(symbol))
+    }
+
+    fn source_of(&self, id: &IdentifierReference<'a>) -> Option<String> {
+        let nodes = self.semantic.nodes();
+        nodes.ancestor_kinds(self.declaration(id)?).find_map(|kind| match kind {
+            AstKind::ImportDeclaration(import) => import.source.value.as_str().map(str::to_string),
+            _ => None,
+        })
+    }
+
+    fn then(&mut self, call: &CallExpression<'a>) {
+        match call.arguments.first().and_then(Argument::as_expression).map(Expression::get_inner_expression) {
+            Some(Expression::ArrowFunctionExpression(then)) if !then.params.items.is_empty() => {
+                self.pattern(&then.params.items[0].pattern);
+            }
+            _ => self.handed_on = true,
+        }
+    }
+
     fn argument(&mut self, call: &CallExpression<'a>, argument: Span, property: Option<String>) {
         let at = call.arguments.iter().position(|given| given.span() == argument);
         match (call.callee.get_inner_expression(), at) {
             (Expression::Identifier(id), Some(at)) => {
-                self.passed.insert(Passed { callee: id.name.to_string(), at, property });
+                let source = self.source_of(id);
+                self.passed.insert(Passed { callee: id.name.to_string(), at, property, source });
             }
             _ => self.handed_on = true,
         }
@@ -172,7 +198,7 @@ impl<'s, 'a> Flow<'s, 'a> {
                 AstKind::StaticMemberExpression(member) if member.property.name == property => {
                     self.value(nodes.parent_id(node));
                 }
-                AstKind::StaticMemberExpression(_) | AstKind::TSTypeQuery(_) => {}
+                AstKind::StaticMemberExpression(_) | AstKind::TSTypeQuery(_) | AstKind::TSQualifiedName(_) => {}
                 _ => self.handed_on = true,
             }
         }
@@ -209,11 +235,17 @@ impl<'s, 'a> Flow<'s, 'a> {
         let span: Span = nodes.kind(child).span();
         match nodes.kind(parent) {
             AstKind::StaticMemberExpression(member) if member.object.span() == span => {
-                if self.wrapped && member.property.name == "data" {
+                let name = member.property.name.as_str();
+                if let ("then", AstKind::CallExpression(call)) = (name, nodes.parent_kind(parent)) {
+                    self.then(call);
+                } else if self.wrapped && member.property.name == "data" {
                     self.wrapped = false;
                     self.value(parent);
                     self.wrapped = true;
                 }
+            }
+            AstKind::ComputedMemberExpression(member) if member.object.span() == span => {
+                self.handed_on |= !index::is_written_out(self.semantic, &member.expression);
             }
             AstKind::CallExpression(call) if call.callee.span() == span => self.value(parent),
             AstKind::CallExpression(call) => self.argument(call, span, None),

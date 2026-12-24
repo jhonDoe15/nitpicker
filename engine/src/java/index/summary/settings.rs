@@ -5,6 +5,7 @@ use std::collections::HashSet;
 use std::path::Path;
 
 const CONFIGURATION_PROPERTIES: &str = "Lorg/springframework/boot/context/properties/ConfigurationProperties;";
+const JOINED: char = '\u{1}';
 const LONGEST_KEY: usize = 200;
 const PLACEHOLDERS_ONLY: [&str; 3] = ["properties", "yml", "yaml"];
 
@@ -13,6 +14,7 @@ pub struct Settings {
     pub bound: Vec<(Symbol, Symbol)>,
     pub keys: HashSet<(Symbol, Symbol)>,
     pub expressions: HashSet<Symbol>,
+    pub starts: HashSet<Symbol>,
     reading: Option<Symbol>,
     describing: bool,
 }
@@ -24,13 +26,15 @@ impl Settings {
             bound: self.bound.into_iter().map(|(name, prefix)| (moved(name), moved(prefix))).collect(),
             keys: self.keys.into_iter().map(|(class, key)| (moved(class), moved(key))).collect(),
             expressions: self.expressions.into_iter().map(&mut moved).collect(),
+            starts: self.starts.into_iter().map(&mut moved).collect(),
             reading: None,
             describing: false,
         }
     }
 
     pub fn bytes(&self) -> usize {
-        (self.bound.len() + self.keys.len()) * size_of::<(Symbol, Symbol)>() + self.expressions.len() * size_of::<Symbol>()
+        (self.bound.len() + self.keys.len()) * size_of::<(Symbol, Symbol)>()
+            + (self.expressions.len() + self.starts.len()) * size_of::<Symbol>()
     }
 }
 
@@ -90,6 +94,11 @@ impl Summary {
         let spaced = text.contains(char::is_whitespace);
         self.keys(class, words(text).filter(|word| !spaced || word.contains('.')));
         self.expressions(text);
+        let start = text.split(JOINED).next().unwrap_or(text);
+        if start.ends_with('.') && start.len() <= LONGEST_KEY && !start.contains(char::is_whitespace) {
+            let start = self.names.intern(&squashed(start));
+            self.settings.starts.insert(start);
+        }
     }
 
     pub(super) fn resource_settings(&mut self, file: &Path, text: &str) {

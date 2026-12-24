@@ -1,14 +1,16 @@
 use std::path::PathBuf;
 use std::process::Command;
 
-const PACKAGE: (&str, &str) = ("package.json", r#"{ "name": "shop", "private": true, "dependencies": { "zod": "4" } }"#);
+const PACKAGE: (&str, &str) =
+    ("package.json", r#"{ "name": "shop", "private": true, "dependencies": { "zod": "4" } }"#);
 const SCHEMA: &str = "import { z } from 'zod';\n\
     const schema = z.object({\n\
       SHOP_CURRENCY: z.string(),\n\
       SHOP_RETRY_LIMIT: z.coerce.number().default(3),\n\
     });\n\
     export const env = schema.parse(process.env);\n";
-const READER: (&str, &str) = ("src/prices.ts", "import { env } from './env';\nexport const money = env.SHOP_CURRENCY;\n");
+const READER: (&str, &str) = ("src/prices.ts", "import { env } from './env';\nexport const money = \
+    env.SHOP_CURRENCY;\n");
 
 struct Case<'a> {
     schema: &'a str,
@@ -151,7 +153,8 @@ fn an_object_whose_values_are_listed_or_sent_on_is_not_reported() {
         let text = format!("import {{ env }} from '@/env';\n{user}\n");
         check(&format!("whole{at}"), SCHEMA, &[show, ("src/user.ts", &text)], &[]);
     }
-    let again = [("src/index.ts", "export { env as settings } from './env';\n"), ("src/user.ts", "import { settings } from '.';\nsend.all(settings);\n")];
+    let again = [("src/index.ts", "export { env as settings } from './env';\n"), ("src/user.ts", "import { settings } \
+        from '.';\nsend.all(settings);\n")];
     check("again", SCHEMA, &again, &[]);
     let lazy = [("src/user.ts", "export const all = async () => Object.keys((await import('./env')).env);\n")];
     check("lazy", SCHEMA, &lazy, &[]);
@@ -176,9 +179,11 @@ fn an_object_followed_to_named_reads_hides_nothing() {
         "let known: z.infer<typeof schema> | undefined;\n\
          export function settings() { if (!known) { known = schema.parse(process.env); } return known; }",
     );
-    let reader = ("src/prices.ts", "import { settings } from './env';\nexport const money = () => settings().SHOP_CURRENCY;\n");
+    let reader = ("src/prices.ts", "import { settings } from './env';\nexport const money = () => \
+        settings().SHOP_CURRENCY;\n");
     check("function", &lazy, &[reader], UNREAD);
-    let listed = ("src/prices.ts", "import { settings } from './env';\nexport const money = () => Object.keys(settings());\n");
+    let listed = ("src/prices.ts", "import { settings } from './env';\nexport const money = () => \
+        Object.keys(settings());\n");
     check("function-listed", &lazy, &[listed], &[]);
 }
 
@@ -211,4 +216,196 @@ fn another_package_of_the_repository_counts_as_a_reader() {
     assert_eq!(one.run("workspace"), UNREAD);
     one.files.push(("web/src/c.ts", "import { env } from '@shop/env';\nexport const all = Object.keys(env);\n"));
     assert_eq!(one.run("workspace-listed"), Vec::<String>::new());
+}
+
+fn each(name: &str, schema: &str, files: &[(&str, &str)], expected: &[&str]) {
+    for (at, file) in files.iter().enumerate() {
+        check(&format!("{name}{at}"), schema, &[*file], expected);
+    }
+}
+
+#[test]
+fn a_settings_file_that_uses_a_variable_reads_it() {
+    let readers = [
+        ("Makefile", "serve:\n\tserve --retries $(SHOP_RETRY_LIMIT)\n"),
+        ("k8s/a.yaml", "args: [\"--retries\", \"$(SHOP_RETRY_LIMIT)\"]\n"),
+        ("serverless.yml", "a:\n  limit: ${env:SHOP_RETRY_LIMIT}\n"),
+        ("supabase/config.toml", "retries = \"env(SHOP_RETRY_LIMIT)\"\n"),
+        (".env", "WORKER_LIMIT=${SHOP_RETRY_LIMIT}\n"),
+        (".env.example", "WORKER_URL=\"http://a/${SHOP_RETRY_LIMIT}\"\n"),
+        ("index.html", "<title>%SHOP_RETRY_LIMIT%</title>\n"),
+        ("content/a.mdx", "import { env } from '../src/env'\n\nLimit {env.SHOP_RETRY_LIMIT}\n"),
+        ("config/names.json", "{ \"retry\": { \"limit\": \"SHOP_RETRY_LIMIT\" } }"),
+        ("app.toml", "password_env = \"SHOP_RETRY_LIMIT\"\n"),
+        ("run.sh", "serve --n \"$(printenv SHOP_RETRY_LIMIT)\"\n"),
+        ("run.sh", "serve --n $((2 * SHOP_RETRY_LIMIT))\n"),
+        ("run.sh", ": ${SHOP_RETRY_LIMIT:=3}; serve $SHOP_RETRY_LIMIT\n"),
+        ("run.sh", "SHOP_RETRY_LIMIT=\"3\" serve $SHOP_RETRY_LIMIT\n"),
+        ("run.sh", "serve --SHOP_RETRY_LIMIT=$SHOP_RETRY_LIMIT\n"),
+        ("run.sh", "sed -i \"s/SHOP_RETRY_LIMIT=.*/x/;s/__L__/$SHOP_RETRY_LIMIT/\" a.conf\n"),
+        ("a.tpl", "limit {{ env \"SHOP_RETRY_LIMIT\" }}\n"),
+        (".github/workflows/a.yml", "with:\n  a: ${{ env['SHOP_RETRY_LIMIT'] }}\n"),
+        ("api/a.py", "class Settings(BaseSettings):\n    shop_retry_limit: int\n"),
+        ("api/a.py", "class Settings(BaseSettings):\n    limit: int\n    class Config:\n        env_prefix = \
+            'shop_retry_'\n"),
+        ("compose.yml", "services:\n  api:\n    image: vendor/api\n    environment:\n      - SHOP_RETRY_LIMIT\n"),
+    ];
+    each("uses", SCHEMA, &readers, &[]);
+}
+
+#[test]
+fn a_settings_file_that_only_hands_a_variable_to_the_app_does_not_read_it() {
+    let setters = [
+        (".env", "SHOP_RETRY_LIMIT=\"${SHOP_RETRY_LIMIT}\"\n# $SHOP_RETRY_LIMIT\n"),
+        ("deploy.yaml", "env:\n  - name: SHOP_RETRY_LIMIT\n    value: \"3\"\n"),
+        ("render.yaml", "envVars:\n  - key: SHOP_RETRY_LIMIT\n    sync: false\n"),
+        ("run.sh", "docker run -e SHOP_RETRY_LIMIT=$SHOP_RETRY_LIMIT shop\n"),
+        ("main.tf", "SHOP_RETRY_LIMIT = \"${var.a}-${SHOP_RETRY_LIMIT}\"\n"),
+        ("docs/b.mdx", "```ts\nimport { env } from 'std-env';\nserve({ env });\n```\n"),
+        ("docs/a.mdx", "Set `SHOP_RETRY_LIMIT`, such as `$SHOP_RETRY_LIMIT`. The env holds it.\n"),
+        ("compose.yml", "services:\n  api:\n    image: ghcr.io/shop/api:1\n    environment:\n      - \
+            SHOP_RETRY_LIMIT\n"),
+        ("compose.yml", "services:\n  api:\n    build: .\n    image: api\n\n    environment:\n      SHOP_RETRY_LIMIT: \
+            3\n"),
+        ("compose.yml", "x-env:\n  SHOP_RETRY_LIMIT: 3\n"),
+    ];
+    each("hands", SCHEMA, &setters, UNREAD);
+}
+
+#[test]
+fn only_built_folders_of_a_package_are_skipped() {
+    let source = "import { env } from '../env';\nexport const limit = env.SHOP_RETRY_LIMIT;\n";
+    each("source", SCHEMA, &[("src/target/a.ts", source), ("src/coverage/a.ts", source), ("src/dist/a.ts", source)],
+        &[]);
+    each("built", SCHEMA, &[("target/a.ts", source), ("coverage/a.ts", source), ("dist/a.ts", source)], UNREAD);
+}
+
+#[test]
+fn an_object_loaded_in_another_way_and_listed_is_not_reported() {
+    let all = "export const all = Object.keys(env);\n";
+    let users = [
+        ("src/a.ts", format!("import {{ env }} from '#env';\n{all}")),
+        ("src/a.ts", format!("import {{ env }} from '@env';\n{all}")),
+        ("src/a.ts", format!("import {{ env }} from '@org/settings';\n{all}")),
+        ("src/a.ts", format!("import * as settings from './env';\nconst {{ env }} = settings;\n{all}")),
+        ("src/a.ts", "import * as settings from './env';\nexport const all = { ...settings };\n".to_string()),
+        ("src/a.js", "const { env } = require('./env');\nmodule.exports = { env: { ...env } };\n".to_string()),
+        ("src/a.js", "module.exports = Object.keys(require('./env').env);\n".to_string()),
+        ("next.config.js", "const { env } = await jiti.import('./src/env');\nexport default { env };\n".to_string()),
+        ("src/a.ts", "import('./env').then((it) => Object.keys(it.env));\n".to_string()),
+        ("src/P.vue", format!("<script setup>\nimport {{ env }} from './env'\n{all}</script>")),
+        ("src/P.vue", format!("<script setup>\nimport {{ env as all }} from './env'\nsend(all)\n</script>")),
+        ("src/a.mdx", "import { env } from './env'\n\n<Show all={env} />\n".to_string()),
+        ("src/a.ts", "import { env } from './env';\nimport { serve } from 'zod';\nserve(env);\n".to_string()),
+        ("src/a.ts", "import { env } from './env';\nimport { serve } from 'unlisted';\nserve(env);\n".to_string()),
+    ];
+    let same_name = ("src/serve.ts", "function serve(port: string) { return port; }\n");
+    for (at, (file, text)) in users.iter().enumerate() {
+        check(&format!("loaded{at}"), SCHEMA, &[same_name, (*file, text.as_str())], &[]);
+    }
+    let lone = SCHEMA.replace("export const env", "const env") + "export default env;\n";
+    let reader = ("src/prices.ts", "import env from './env';\nexport const money = env.SHOP_CURRENCY;\n");
+    let page = ("src/P.vue", "<script setup>\nimport all from './env'\nsend(all)\n</script>");
+    check("default", &lone, &[reader], UNREAD);
+    check("default-page", &lone, &[reader, page], &[]);
+}
+
+#[test]
+fn a_namespace_import_is_followed_by_its_members() {
+    let user = "import * as settings from './env';\n// Taken from settings. “env” holds them.\n\
+        export type Env = typeof settings.env;\nexport const money = settings.env.SHOP_CURRENCY;\n";
+    check("members", SCHEMA, &[("src/a.ts", user)], UNREAD);
+}
+
+#[test]
+fn the_parsed_object_is_followed_through_a_promise() {
+    let schema = SCHEMA.replace(
+        "export const env = schema.parse(process.env);",
+        "export async function load() { return schema.parse(process.env); }",
+    );
+    let user = |rest: &str| format!("import {{ load }} from './env';\nload().then({rest});\n");
+    let read = user("(env) => env.SHOP_CURRENCY");
+    check("then", &schema, &[("src/prices.ts", &read)], UNREAD);
+    for (at, rest) in ["(env) => start({ ...env })", "start"].into_iter().enumerate() {
+        check(&format!("then-listed{at}"), &schema, &[("src/prices.ts", &user(rest))], &[]);
+    }
+}
+
+#[test]
+fn a_schema_whose_keys_are_listed_is_not_reported() {
+    let own = [
+        "export const shown = Object.keys(schema.shape).map((name) => process.env[name]);\n",
+        "export const shown = schema.keyof().options;\n",
+        "export const shown = describe(schema);\n",
+        "export const shown = describe({ schema });\n",
+    ];
+    for (at, more) in own.into_iter().enumerate() {
+        check(&format!("shape{at}"), &format!("{SCHEMA}{more}"), &[], &[]);
+    }
+    let exported = SCHEMA.replace("const schema", "export const schema");
+    let kept = ("src/a.ts", "import { schema } from './env';\nexport type Env = z.infer<typeof schema>;\n");
+    check("shape-type", &exported, &[kept], UNREAD);
+    let listed = ("src/a.ts", "import { schema } from './env';\nshow(schema.keyof().options);\n");
+    check("shape-exported", &exported, &[listed], &[]);
+}
+
+#[test]
+fn a_name_put_together_while_running_may_be_any_variable() {
+    let by = |index: &str| format!("import {{ env }} from './env';\nexport const read = (part: string) => \
+        env[{index}];\n");
+    let whole = ["part", "part.toUpperCase() as keyof typeof env", "`${part}` as keyof typeof env"];
+    for (at, index) in whole.into_iter().enumerate() {
+        check(&format!("index{at}"), SCHEMA, &[("src/a.ts", &by(index))], &[]);
+    }
+    for (at, (index, key)) in
+        [("`${part}_ID`", "SHOP_ID"), ("`DB_${part}`", "DB_NAME"), ("`VITE_${part}`", "VITE_SHOP"),
+            ("`${part}_X_${part}`", "SHOP_X_URL")]
+            .into_iter()
+            .enumerate()
+    {
+        check(&format!("part{at}"), &SCHEMA.replace("SHOP_RETRY_LIMIT", key), &[("src/a.ts", &by(index))], &[]);
+    }
+    let spelled = "import { env } from './env';\nexport const a = (['SHOP_CURRENCY'] as const).map((name: Name) => \
+        env[name]);\n\
+        export const b = () => { for (const name of ['SHOP_CURRENCY'] as const) show(env[name]); };\n\
+        export const c = env['SHOP_CURRENCY'] ?? env[a ? 'SHOP_CURRENCY' : 'SHOP_' + b] ;\n";
+    let listed = "import { env } from './env';\nconst names = ['SHOP_CURRENCY'] as const;\n\
+        export const a = names.every((name) => env[name]) || ['SHOP_CURRENCY'].some((name) => env[name]);\n";
+    check("spelled-list", SCHEMA, &[("src/a.ts", listed)], UNREAD);
+    check("spelled", SCHEMA, &[("src/a.ts", &spelled.replace("'SHOP_' + b", "'SHOP_CURRENCY'"))], UNREAD);
+    check("joined", SCHEMA, &[("src/a.ts", spelled)], &[]);
+}
+
+#[test]
+fn a_variable_a_known_library_reads_under_another_name_is_not_reported() {
+    let libraries = [
+        ("PGHOST", "pg"),
+        ("GEMINI_API_KEY", "@google/genai"),
+        ("HF_TOKEN", "@huggingface/hub"),
+        ("LANGSMITH_API_KEY", "langchain"),
+        ("SSL_CERT_FILE", "zod"),
+        ("UV_THREADPOOL_SIZE", "zod"),
+        ("FORCE_COLOR", "chalk"),
+    ];
+    for (key, library) in libraries {
+        let package = format!("{{ \"private\": true, \"dependencies\": {{ \"{library}\": \"1\" }} }}");
+        check(key, &SCHEMA.replace("SHOP_RETRY_LIMIT", key), &[("package.json", &package)], &[]);
+    }
+}
+
+#[test]
+fn a_schema_that_names_itself_and_a_file_of_one_long_line_end_quickly() {
+    let circles = [
+        "var schema = schema.extend({ SHOP_A: z.string() });\nexport const env = schema.parse(process.env);\n",
+        "var base = { ...base, SHOP_ABC: z.string() };\nexport const env = z.object(base).parse(process.env);\n",
+        "var a = a;\nexport const env = z.object(a).parse(process.env);\n",
+    ];
+    for (at, circle) in circles.into_iter().enumerate() {
+        let found = case(&format!("import {{ z }} from 'zod';\n{circle}"), &[]).run(&format!("circle{at}"));
+        assert!(found.len() < 2, "{circle}: {found:?}");
+    }
+    let started = std::time::Instant::now();
+    let line = format!("[{}0]", "{\"k\":\"é SHOP_RETRY_LIMIT é\"},".repeat(20_000));
+    check("one-line", SCHEMA, &[("data.json", &line)], UNREAD);
+    assert!(started.elapsed().as_secs() < 5);
 }

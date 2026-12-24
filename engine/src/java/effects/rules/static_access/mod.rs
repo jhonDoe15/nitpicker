@@ -1,8 +1,8 @@
 //! `StaticIoAccess` (#5059): a Spring component does database, remote or message I/O through a static method or a
-//! statically held instance of a class of the build, so the dependency is in no constructor and nothing can replace it. The
-//! I/O has to go through state held in a static field: a static method that is handed the client, or builds one for
-//! the call, is left alone, and so is a call that is handed a client, a `ThreadLocal`, or a static field a
-//! non-private method sets from its parameter.
+//! statically held instance of a class of the build, so the dependency is in no constructor and nothing can
+//! replace it. The I/O has to go through state held in a static field: a static method that is handed the client, or
+//! builds one for the call, is left alone, and so is a call that is handed a client, a `ThreadLocal`, or a static
+//! field a non-private method sets from its parameter.
 mod values;
 
 use crate::java::bytecode::class::ACC_STATIC;

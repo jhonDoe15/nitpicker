@@ -5,7 +5,8 @@ use escapes::Escapes;
 use serde_json::{Value, json};
 use shapes::binding::{getters, setter, understood};
 use shapes::printing::describes;
-use shapes::{Property, Shape, Shapes};
+use shapes::{Bound, Property, Shape, Shapes};
+use std::collections::BTreeSet;
 
 mod escapes;
 mod names;
@@ -21,7 +22,8 @@ pub fn unread_settings(view: &View) -> Vec<Value> {
     let shapes = Shapes::read(view);
     let mut found: Vec<(&Property, Symbol)> = Vec::new();
     for (name, shape) in &shapes.types {
-        if !closed(view, *name) || !shape.properties.iter().any(|property| used(view, shape, &property.field) == Some(true)) {
+        let read = |property: &Property| used(view, shape, &property.field) == Some(true);
+        if !closed(view, *name) || !shapes.is_settled(*name) || !shape.properties.iter().any(read) {
             continue;
         }
         let unread = shape.properties.iter().filter(|property| unread(view, shape, property));
@@ -32,9 +34,12 @@ pub fn unread_settings(view: &View) -> Vec<Value> {
     }
     let escapes = Escapes::read(view, &shapes);
     let mentioned = names::Mentioned::read(view);
+    let shared = shapes.shared();
+    found.retain(|(property, owner)| !escapes.escaped(*owner) && !mentioned.names(property));
+    let unread: BTreeSet<Bound> = found.iter().map(|(property, owner)| (*owner, property.field.as_str())).collect();
     let mut rows: Vec<Value> = found
         .into_iter()
-        .filter(|(property, owner)| !escapes.escaped(*owner) && !mentioned.names(property))
+        .filter(|(property, _)| !property.keys.iter().any(|key| shared.elsewhere(key, &unread)))
         .filter_map(|(property, owner)| row(view, property, owner))
         .collect();
     rows.sort_by_cached_key(Value::to_string);
@@ -47,7 +52,11 @@ fn row(view: &View, property: &Property, owner: Symbol) -> Option<Value> {
     let line = place::line(source, class, &property.field)?;
     let symbol = format!("{}#{}", class.replace('/', "."), property.field);
     Some(json!({
-        "rule": RULE, "source": source, "line": line, "symbol": symbol, "values": { "key": property.keys.first()?.text },
+        "rule": RULE,
+        "source": source,
+        "line": line,
+        "symbol": symbol,
+        "values": { "key": property.keys.first()?.text },
     }))
 }
 
@@ -89,16 +98,18 @@ fn used(view: &View, shape: &Shape, field: &str) -> Option<bool> {
     let declared = shape.class.fields.iter().find(|found| *found.name == *field)?;
     let field_symbol = names.find(&format!("{owner}#{field}:{}", declared.desc))?;
     let Answer::Known(readers) = view.users(field_symbol) else { return None };
-    let own = |from: Symbol| names.text(from).split_once('#').filter(|(class, _)| *class == owner).map(|(_, method)| method);
+    let split = |from: Symbol| names.text(from).split_once('#');
+    let own = |from: Symbol| split(from).filter(|(class, _)| *class == owner).map(|(_, method)| method);
     let mut called: Vec<&Method> = Vec::new();
     for reader in readers.iter().filter(|user| user.role != Role::Test && user.kind != Kind::Write) {
         let Some(method) = own(reader.from) else { return Some(true) };
         if describes(&shape.class, method) {
             continue;
         }
-        match shape.class.methods.iter().find(|found| *found.name == *method && is_getter(found, field)) {
-            Some(getter) => called.push(getter),
-            None => return Some(true),
+        let mut named = shape.class.methods.iter().filter(|found| *found.name == *method);
+        match (named.next(), named.next()) {
+            (Some(getter), None) if is_getter(getter, field) => called.push(getter),
+            _ => return Some(true),
         }
     }
     for getter in called {

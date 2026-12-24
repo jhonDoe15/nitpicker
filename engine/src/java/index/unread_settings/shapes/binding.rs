@@ -55,11 +55,13 @@ pub fn dashed(field: &str) -> String {
 }
 
 pub fn binds(class: &ClassFile, field: &str, desc: &str) -> bool {
-    constructor(class).is_some_and(|found| through_constructor(class, found, field, desc)) || through_setter(class, field, desc)
+    constructor(class).is_some_and(|found| through_constructor(class, found, field, desc))
+        || through_setter(class, field, desc)
 }
 
 fn constructor(class: &ClassFile) -> Option<&Method> {
-    let mut found = class.methods.iter().filter(|method| &*method.name == "<init>" && method.access & ACC_SYNTHETIC == 0);
+    let written = |method: &&Method| &*method.name == "<init>" && method.access & ACC_SYNTHETIC == 0;
+    let mut found = class.methods.iter().filter(written);
     let only = found.next()?;
     (found.next().is_none() && &*only.desc != "()V").then_some(only)
 }
@@ -71,7 +73,10 @@ fn through_setter(class: &ClassFile, field: &str, desc: &str) -> bool {
     setters.next().is_none()
         && found.access & (PRIVATE | ACC_STATIC) == 0
         && descriptor::parameters(&found.desc) == parameters
-        && found.code.as_ref().is_some_and(|code| instructions(code).iter().all(|insn| only_stores(insn, &class.name, field)))
+        && found
+            .code
+            .as_ref()
+            .is_some_and(|code| instructions(code).iter().all(|insn| only_stores(insn, &class.name, field)))
 }
 
 fn instructions(code: &Code) -> Vec<&Insn> {
@@ -122,7 +127,8 @@ fn through_constructor(class: &ClassFile, method: &Method, field: &str, desc: &s
 fn only_kept(code: &Code, slot: usize, field: &str) -> bool {
     let list = instructions(code);
     let loads = list.iter().enumerate().filter(|(_, insn)| {
-        matches!(insn.operand, Operand::Var(at) if usize::from(at) == slot) && (opcodes::ILOAD..=opcodes::ALOAD).contains(&insn.opcode)
+        matches!(insn.operand, Operand::Var(at) if usize::from(at) == slot)
+            && (opcodes::ILOAD..=opcodes::ALOAD).contains(&insn.opcode)
     });
     let kept = |next: &Insn| match (&next.operand, next.opcode) {
         (Operand::Field(member), opcodes::PUTFIELD) => *member.name == *field,

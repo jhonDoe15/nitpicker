@@ -17,17 +17,25 @@ pub struct Mentioned<'a> {
     classes: HashMap<Symbol, HashSet<Symbol>>,
     lookups: HashSet<Symbol>,
     expressions: HashSet<Symbol>,
+    starts: HashSet<Symbol>,
 }
 
 impl<'a> Mentioned<'a> {
     pub fn read(view: &'a View<'a>) -> Mentioned<'a> {
         let names = &view.index.names;
-        let mut found = Mentioned { view, classes: HashMap::new(), lookups: HashSet::new(), expressions: HashSet::new() };
+        let mut found = Mentioned {
+            view,
+            classes: HashMap::new(),
+            lookups: HashSet::new(),
+            expressions: HashSet::new(),
+            starts: HashSet::new(),
+        };
         for module in view.index.modules.values() {
             for (class, key) in &module.settings.keys {
                 found.classes.entry(*key).or_default().insert(*class);
             }
             found.expressions.extend(&module.settings.expressions);
+            found.starts.extend(&module.settings.starts);
             for reference in &module.references {
                 let target = names.text(reference.target);
                 if READ_KEYS_BY_NAME.iter().any(|known| target.starts_with(known)) {
@@ -61,7 +69,10 @@ impl<'a> Mentioned<'a> {
             return true;
         }
         let ends = key.match_indices('.').filter(|(at, _)| at >= prefix).map(|(at, _)| squashed(&key[..at]));
-        ends.into_iter().filter_map(|start| self.holding(&start)).any(|classes| !classes.is_disjoint(&self.lookups))
+        ends.into_iter().any(|start| {
+            let begun = self.view.index.names.find(&start).is_some_and(|start| self.starts.contains(&start));
+            begun || self.holding(&start).is_some_and(|classes| !classes.is_disjoint(&self.lookups))
+        })
     }
 
     fn names_item(&self, key: &str) -> bool {

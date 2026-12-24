@@ -55,7 +55,9 @@ fn handling(view: &View, tracked: &HashSet<Symbol>, shapes: &Shapes) -> BTreeSet
             let (owner, signature) = text.split_once('#').unwrap_or((text, ""));
             is_tracked(owner)
                 || shapes.containers.contains_key(text)
-                || class_names(signature.trim_start_matches(|letter| letter != '(' && letter != ':')).iter().any(|name| is_tracked(name))
+                || class_names(signature.trim_start_matches(|letter| letter != '(' && letter != ':'))
+                    .iter()
+                    .any(|name| is_tracked(name))
         });
         if touches {
             let from = names.text(reference.from);

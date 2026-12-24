@@ -8,6 +8,7 @@ import {
 } from '../project-rules/hygiene-rules.mts';
 import { SIZE_RULE_IDS } from '../project-rules/size-rules.mts';
 import { DOMAIN_RULE_IDS } from '../project-rules/domain/domain-rules.mts';
+import { STATED_RULE_IDS } from '../project-rules/families/stated-rules.mts';
 
 const STRUCTURE_TOOL = 'structure';
 const MUTATION_TOOL = 'mutation';
@@ -104,6 +105,7 @@ const RULE_TOOLS = new Map<string, string[]>([
   [RULE_IDS.repeatedConversion, [STRUCTURE_TOOL]],
   [RULE_IDS.listItemFetch, [STRUCTURE_TOOL]],
   [RULE_IDS.conflictingDefault, [STRUCTURE_TOOL]],
+  [STATED_RULE_IDS.unreadSetting, [STRUCTURE_TOOL]],
   [RULE_IDS.redefinedLibraryComponent, [STRUCTURE_TOOL]],
   [RULE_IDS.newIconAsset, [STRUCTURE_TOOL]],
   [RULE_IDS.componentStoryMissing, [STRUCTURE_TOOL]],

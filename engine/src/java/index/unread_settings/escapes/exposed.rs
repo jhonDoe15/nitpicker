@@ -19,7 +19,8 @@ type Givers<'a> = HashMap<Symbol, Vec<(Symbol, &'a Member)>>;
 
 fn given(view: &View, member: &Member) -> Option<Symbol> {
     let (_, signature) = view.index.names.text(member.name).split_once('#')?;
-    let desc = signature.split_once("()").or_else(|| signature.split_once(':').filter(|(name, _)| !name.contains('(')))?.1;
+    let field = || signature.split_once(':').filter(|(name, _)| !name.contains('('));
+    let desc = signature.split_once("()").or_else(field)?.1;
     let name = desc.strip_prefix('L')?.strip_suffix(';')?;
     view.index.names.find(name).filter(|name| view.type_of(*name).is_some())
 }
@@ -45,7 +46,8 @@ fn handed_to_framework(view: &View, member: &Member) -> bool {
 
 fn is_accessor(view: &View, owner: Symbol, member: &Member) -> bool {
     let text = view.index.names.text(member.name);
-    let name = text.split_once('#').map_or("", |(_, signature)| signature.split(['(', ':']).next().unwrap_or(signature));
+    let signature = text.split_once('#').map_or("", |(_, signature)| signature);
+    let name = signature.split(['(', ':']).next().unwrap_or(signature);
     let record = view.type_of(owner).is_some_and(|found| found.access & ACC_RECORD != 0);
     record || !text.contains('(') || name.starts_with("get") || name.starts_with("is")
 }
@@ -53,7 +55,8 @@ fn is_accessor(view: &View, owner: Symbol, member: &Member) -> bool {
 fn is_read(view: &View, member: &Member) -> bool {
     let is_method = view.index.names.text(member.name).contains('(');
     let users = if is_method { view.getter_users(member.name) } else { view.users(member.name) };
-    matches!(users, Answer::Known(users) if users.iter().any(|user| user.role != Role::Test && user.kind != Kind::Write))
+    matches!(users, Answer::Known(users)
+        if users.iter().any(|user| user.role != Role::Test && user.kind != Kind::Write))
 }
 
 impl Exposed {
@@ -66,7 +69,8 @@ impl Exposed {
                 continue;
             }
             if let Answer::Known(below) = view.subtypes(name) {
-                for subtype in below.into_iter().filter(|below| view.type_of(*below).is_some_and(|found| found.role != Role::Test)) {
+                let shipped = |below: &Symbol| view.type_of(*below).is_some_and(|found| found.role != Role::Test);
+                for subtype in below.into_iter().filter(shipped) {
                     exposed.holders.extend([(name, subtype), (subtype, name)]);
                     pending.push(subtype);
                 }

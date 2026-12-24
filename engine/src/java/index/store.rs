@@ -73,7 +73,9 @@ impl Module {
             types.sum(),
             members.map(|member| size_of::<Member>() + list(&member.annotations)).sum(),
             self.references.len() * size_of::<Reference>(),
-            self.named.len() * size_of::<Symbol>() + self.mentioned.len() * size_of::<(Symbol, Symbol, u8)>() + self.settings.bytes(),
+            self.named.len() * size_of::<Symbol>()
+                + self.mentioned.len() * size_of::<(Symbol, Symbol, u8)>()
+                + self.settings.bytes(),
         ]
     }
 }

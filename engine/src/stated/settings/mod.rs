@@ -17,7 +17,7 @@ pub const RULE: &str = "unread-setting";
 type Candidate<'f> = (&'f String, String);
 
 fn candidate<'f>(project: &Path, file: &'f String) -> Option<Candidate<'f>> {
-    if !mentions::is_script(file) || mentions::is_test(file) {
+    if !mentions::is_script(file) || mentions::is_test_or_story(file) {
         return None;
     }
     let text = crate::engine::source::read_text(&project.join(file))?;

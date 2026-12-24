@@ -62,34 +62,44 @@ fn received<'a>(flow: &mut Flow<'_, 'a>, parameters: &'a FormalParameters<'a>, p
     }
 }
 
-fn follow(file: &File, passed: &Passed) -> (bool, bool, BTreeSet<Passed>) {
+struct Followed {
+    found: bool,
+    handed_on: bool,
+    passed: BTreeSet<Passed>,
+}
+
+fn follow(file: &File, passed: &Passed) -> Followed {
     crate::typescript::with_parsed(&file.path, &file.text, |parsed| {
         if parsed.panicked || !parsed.errors.is_empty() {
-            return (true, true, BTreeSet::new());
+            return Followed { found: true, handed_on: true, passed: BTreeSet::new() };
         }
         let semantic = SemanticBuilder::new().with_build_nodes(true).build(parsed.program).semantic;
-        let mut flow = Flow::new(parsed, &semantic);
+        let mut flow = Flow::new(&semantic);
         let functions = declared(&semantic, &passed.callee);
         for parameters in &functions {
             received(&mut flow, parameters, passed);
         }
-        (!functions.is_empty(), flow.handed_on || !flow.names.is_empty(), flow.passed)
+        let handed_on = flow.handed_on || !flow.names.is_empty();
+        Followed { found: !functions.is_empty(), handed_on, passed: flow.passed }
     })
 }
 
-pub fn hand_on(repository: &Repository, first: BTreeSet<Passed>) -> bool {
+pub fn reach_unknown_code(repository: &Repository, first: BTreeSet<Passed>) -> bool {
     let (mut waiting, mut known): (Vec<Passed>, BTreeSet<Passed>) = (first.iter().cloned().collect(), first);
     while let Some(passed) = waiting.pop() {
+        if passed.source.as_ref().is_some_and(|source| !repository.is_own(source)) {
+            return true;
+        }
         let read: Vec<_> = repository
             .files
             .par_iter()
             .filter(|file| is_script(&file.path) && declares(&file.text, &passed.callee))
             .map(|file| follow(file, &passed))
             .collect();
-        if !read.iter().any(|(found, _, _)| *found) || read.iter().any(|(_, handed_on, _)| *handed_on) {
+        if !read.iter().any(|one| one.found) || read.iter().any(|one| one.handed_on) {
             return true;
         }
-        let next = read.into_iter().flat_map(|(_, _, passed)| passed);
+        let next = read.into_iter().flat_map(|one| one.passed);
         waiting.extend(next.filter(|passed| known.insert(passed.clone())));
     }
     false

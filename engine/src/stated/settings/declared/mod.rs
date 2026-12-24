@@ -1,18 +1,23 @@
+mod uses;
+
 use super::objects::flow::{Flow, Passed};
 use super::mentions::words;
 use crate::typescript::ParsedFile;
 use oxc_ast::AstKind;
 use oxc_ast::ast::{Argument, CallExpression, Expression, ObjectExpression, ObjectProperty, ObjectPropertyKind};
-use oxc_semantic::{Semantic, SemanticBuilder};
+use oxc_semantic::{Semantic, SemanticBuilder, SymbolId};
 use oxc_span::{GetSpan, Span};
-use std::collections::BTreeSet;
+use std::cell::{Cell, RefCell};
+use std::collections::{BTreeSet, HashSet};
+use uses::Uses;
 
 const ENVIRONMENTS: &[&str] = &["process.env", "import.meta.env", "Bun.env"];
 const SAME_KEYS: &[&str] = &[
-    "and", "merge", "extend", "safeExtend", "refine", "superRefine", "check", "strict", "strip", "passthrough", "loose",
-    "partial", "required", "readonly", "describe", "meta", "catchall",
+    "and", "merge", "extend", "safeExtend", "refine", "superRefine", "check", "strict", "strip", "passthrough",
+    "loose", "partial", "required", "readonly", "describe", "meta", "catchall",
 ];
 const OBJECTS: &[&str] = &["object", "strictObject", "looseObject"];
+const MOST_STEPS: usize = 500;
 const GROUPS: &[&str] = &["server", "client", "shared"];
 const VALUES: &[&str] = &["runtimeEnv", "runtimeEnvStrict", "experimental__runtimeEnv"];
 
@@ -28,6 +33,7 @@ pub struct Schema {
     pub file: String,
     pub keys: Vec<Key>,
     pub names: BTreeSet<String>,
+    pub shapes: BTreeSet<String>,
     pub handed_on: bool,
     pub passed: BTreeSet<Passed>,
 }
@@ -37,6 +43,8 @@ type Property<'a> = &'a ObjectProperty<'a>;
 struct Reader<'s, 'a> {
     file: &'s ParsedFile<'a>,
     semantic: &'s Semantic<'a>,
+    steps: Cell<usize>,
+    symbols: RefCell<BTreeSet<SymbolId>>,
 }
 
 struct Read<'a> {
@@ -66,9 +74,11 @@ impl<'a> Reader<'_, 'a> {
         let Expression::Identifier(id) = inner else { return inner };
         let scoping = self.semantic.scoping();
         let declared = id.reference_id.get().and_then(|reference| scoping.get_reference(reference).symbol_id());
-        let Some(symbol) = declared else { return inner };
+        let Some(symbol) = declared.filter(|_| self.steps.get() < MOST_STEPS) else { return inner };
+        self.steps.set(self.steps.get() + 1);
         match self.semantic.nodes().kind(scoping.symbol_declaration(symbol)) {
             AstKind::VariableDeclarator(declarator) if declarator.id.is_binding_identifier() => {
+                self.symbols.borrow_mut().insert(symbol);
                 declarator.init.as_ref().map_or(inner, |init| self.constant(init))
             }
             _ => inner,
@@ -135,11 +145,13 @@ impl<'a> Reader<'_, 'a> {
                 self.properties(group, &mut read.keys);
             }
         }
+        let listed = self.symbols.take();
         for name in VALUES {
             if let Some(group) = self.property(options, name) {
                 self.properties(group, &mut read.values);
             }
         }
+        self.symbols.replace(listed);
         Some(read)
     }
 
@@ -158,6 +170,7 @@ impl<'a> Reader<'_, 'a> {
         }
         let mut read = Read { keys: Vec::new(), values: Vec::new() };
         self.properties(argument, &mut read.values);
+        self.symbols.borrow_mut().clear();
         self.schema(&member.object, &mut read.keys).then_some((read, wrapped))
     }
 
@@ -182,23 +195,23 @@ impl<'a> Reader<'_, 'a> {
     }
 
     fn keys(&self, read: &Read<'a>) -> Vec<Key> {
-        let mut keys = Vec::new();
+        let (mut keys, mut known) = (Vec::new(), HashSet::new());
         for property in &read.keys {
             let written = property.key.static_name();
             let Some(name) = written.and_then(|name| name.as_str().map(str::to_string)) else { continue };
-            if !is_setting(&name) {
+            let start = property.key.span().start;
+            if !is_setting(&name) || !known.insert(start) {
                 continue;
             }
             let own = |at: usize| {
-                let passed = |value: &&Property<'a>| {
+                let passed = |value: &Property<'a>| {
                     value.key.is_specific_static_name(&name) && self.within(value.span, at)
                 };
                 self.within(property.span, at)
-                    || read.values.iter().any(|value| passed(&value))
+                    || read.values.iter().any(&passed)
                     || self.file.program.comments.iter().any(|comment| self.within(comment.span, at))
             };
             let mentioned = words(self.file.text).any(|(at, word)| word == name && !own(at));
-            let start = property.key.span().start;
             keys.push(Key {
                 line: self.file.lines.line(start) as usize,
                 column: self.file.lines.column_utf16(self.file.text, start) as usize,
@@ -216,14 +229,16 @@ pub fn read(shown: &str, file: &str, text: &str) -> Vec<Schema> {
             return Vec::new();
         }
         let semantic = SemanticBuilder::new().with_build_nodes(true).build(parsed.program).semantic;
-        let reader = Reader { file: parsed, semantic: &semantic };
         let mut schemas = Vec::new();
         for node in semantic.nodes().iter() {
             let AstKind::CallExpression(call) = node.kind() else { continue };
+            let (steps, symbols) = (Cell::new(0), RefCell::new(BTreeSet::new()));
+            let reader = Reader { file: parsed, semantic: &semantic, steps, symbols };
             let created = matches!(&call.callee, Expression::Identifier(id) if id.name == "createEnv");
             let read = if created { reader.created(call).map(|read| (read, false)) } else { reader.parsed(call) };
             let Some((read, wrapped)) = read else { continue };
-            let mut flow = Flow::new(parsed, &semantic);
+            let uses = Uses::of(&semantic, &reader.symbols.borrow());
+            let mut flow = Flow::new(&semantic);
             flow.wrapped = wrapped;
             flow.value(node.id());
             schemas.push(Schema {
@@ -231,7 +246,8 @@ pub fn read(shown: &str, file: &str, text: &str) -> Vec<Schema> {
                 file: file.to_string(),
                 keys: reader.keys(&read),
                 names: flow.names,
-                handed_on: flow.handed_on,
+                shapes: uses.exported,
+                handed_on: flow.handed_on || uses.listed,
                 passed: flow.passed,
             });
         }

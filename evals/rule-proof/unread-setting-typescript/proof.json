@@ -1,0 +1,74 @@
+{
+  "issue": 5052,
+  "language": "typescript",
+  "runner": "command",
+  "command": [
+    "stated-values",
+    "--project",
+    "{dir}",
+    "--files",
+    "{list}",
+    "--out",
+    "{out}",
+    "--rules",
+    "unread-setting"
+  ],
+  "rules": ["unread-setting"],
+  "expect": "Reports an environment variable that a schema lists and nothing in the repository reads. A schema stays unreported when its parsed object is listed or handed to code outside the repository, and so does a variable whose first word names a dependency.",
+  "cases": [
+    {
+      "name": "langfuse-unread-variables",
+      "kind": "fix",
+      "repo": "https://github.com/langfuse/langfuse",
+      "commit": "8613f6c37524caa193b49406d48dcf6c36db3a42",
+      "fixed": "de9bcfaaa3c6af94ee2d70e253f95377f606bfda",
+      "at": [
+        {
+          "file": "web/src/env.mjs",
+          "lines": [614, 614]
+        },
+        {
+          "file": "web/src/env.mjs",
+          "lines": [930, 930]
+        }
+      ],
+      "files": ["."]
+    },
+    {
+      "name": "typebot",
+      "kind": "sample",
+      "repo": "https://github.com/baptisteArno/typebot.io",
+      "commit": "99cc7dddec0ac3b0b39257f0cd048d1e8e9558fe",
+      "files": ["."]
+    },
+    {
+      "name": "openstatus",
+      "kind": "sample",
+      "repo": "https://github.com/openstatusHQ/openstatus",
+      "commit": "705729fb6278f25c3e3d457abef384975a259e70",
+      "files": ["."]
+    },
+    {
+      "name": "trigger",
+      "kind": "sample",
+      "repo": "https://github.com/triggerdotdev/trigger.dev",
+      "commit": "33ff850594f22d5bb0303c45cc9a5be500c6e039",
+      "files": [
+        "apps",
+        "packages",
+        "internal-packages",
+        "docker",
+        "scripts",
+        "hosting",
+        "package.json"
+      ]
+    },
+    {
+      "name": "papermark",
+      "kind": "sample",
+      "repo": "https://github.com/mfts/papermark",
+      "commit": "ed19717ec02a1ac79aecf5569159aa9d2d869312",
+      "files": ["."]
+    }
+  ]
+}
