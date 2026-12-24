@@ -100,6 +100,25 @@ type Described =
 declare function useDescribed(node: Described): void;
 declare const text: string;
 declare const date: Date;
+type Tagless =
+  | { tag: 'a'; count?: number }
+  | {
+      tag?: 'b';
+      /** @deprecated of no use */
+      count?: number;
+    };
+declare function useTagless(node: Tagless): void;
+type Attempt =
+  | { failure: null; count?: number }
+  | {
+      failure: string;
+      /** @deprecated of no use */
+      count?: number;
+    };
+declare function useAttempt(node: Attempt): void;
+declare function useOmitted(node: Omit<Member | EnumMember, 'other'>): void;
+declare function useAllOmitted(node: Omit<Method | EnumMember, 'other'>): void;
+declare const missing: 'b' | undefined;
 declare function useLabelled(node: Partial<Labelled>): void;
 declare function useOptional(node: Optional): void;
 declare const type: 'member';
@@ -165,6 +184,16 @@ useDescribed({ about: date });
 useDescribed({ about: new Date(0) });
 useDescribed({ about: text }); // narrowed: about
 useDescribed({ about: 'text' }); // narrowed: about
+useTagless({ count: 1 });
+useTagless({ tag: undefined, count: 1 });
+useTagless({ tag: missing, count: 1 });
+useTagless({ tag: 'a', count: 1 }); // narrowed: count
+useAttempt({ failure: text, count: 1 });
+useAttempt({ failure: `no ${text}`, count: 1 });
+useAttempt({ failure: null, count: 1 }); // narrowed: count
+useOmitted({ type: 'member', computed: true }); // narrowed: computed
+useAllOmitted({ type: 'method', computed: true });
+useUntagged({ size: 2 } as Untagged); // narrowed: size
 
 export const members: ByEnum[] = [
   { kind: Kind.Member, computed: true }, // narrowed: computed

@@ -164,10 +164,12 @@ export function overlayFile({
     path.basename(relativePath),
   );
   unlinkSync(filePath);
-  writeFileSync(filePath, withoutByteOrderMark(content));
+  writeFileSync(filePath, content);
 }
 
-function withoutByteOrderMark(text: string): string {
+/** The text of a file as the stage holds it: without its byte order mark. */
+export function textWithoutMark(file: string): string {
+  const text = readFileSync(file, 'utf8');
   return text.startsWith(BYTE_ORDER_MARK) ? text.slice(BYTE_ORDER_MARK.length) : text;
 }
 
@@ -194,7 +196,7 @@ export function overlayMarkedFiles({
   for (const relativePath of files) {
     const file = path.join(projectRoot, relativePath);
     if (hasByteOrderMark(file)) {
-      overlayFile({ stage, projectRoot, relativePath, content: readFileSync(file, 'utf8') });
+      overlayFile({ stage, projectRoot, relativePath, content: textWithoutMark(file) });
     }
   }
 }
