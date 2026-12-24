@@ -3,7 +3,7 @@ use super::library::{as_reference, collapsed_negation, library_match, same_refer
 use crate::near::keys::{KeyMode, key_of};
 use crate::near::tree::{Node, Tree, compare_text, make, with_children};
 use std::cmp::Ordering;
-use std::rc::Rc;
+use std::sync::Arc;
 
 fn is_logical(value: Option<&str>) -> bool {
     matches!(value, Some("&&" | "||"))
@@ -46,7 +46,7 @@ fn chain(node: &Tree, sortable: bool, mode: &KeyMode) -> Tree {
             let mut joined = make("binary", vec![left, right]);
             joined.value = node.value.clone();
             joined.commutes = node.commutes;
-            Rc::new(joined)
+            Arc::new(joined)
         })
         .expect("operands")
 }
@@ -106,7 +106,7 @@ pub fn rewrite_expression(node: &Tree, mode: &KeyMode) -> Tree {
 fn as_condition(node: &Tree) -> Tree {
     if node.is("binary") && is_logical(node.value.as_deref()) {
         let children = node.children.iter().map(as_condition).collect();
-        return Rc::new(Node { commutes: Some(true), children, ..(**node).clone() });
+        return Arc::new(Node { commutes: Some(true), children, ..(**node).clone() });
     }
     if negation_of(node).is_some() {
         return with_children(node, node.children.iter().map(as_condition).collect());

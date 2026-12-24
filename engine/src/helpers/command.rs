@@ -1,7 +1,9 @@
 use super::{Answer, Group, Index, Match, Modules, Reach, Row, groups, matches, rows, sources};
 use crate::engine::report;
+use rayon::prelude::*;
 use serde::Deserialize;
 use serde_json::json;
+use std::collections::HashMap;
 
 const PASS: &str = "helpers";
 const LANGUAGES: &[&str] = &["java", "rust", "typescript"];
@@ -27,10 +29,13 @@ fn read_json<Value: for<'de> Deserialize<'de> + Default>(path: Option<String>) -
 }
 
 fn findings(rows: &[Row], groups: &[Group], matches: &[Match]) -> serde_json::Value {
-    let row = |id: &str| rows.iter().find(|row| row.id == id);
+    let by_id: HashMap<&str, &Row> = rows.iter().rev().map(|row| (row.id.as_str(), row)).collect();
+    let row = |id: &str| by_id.get(id).copied();
     let mut found = Vec::new();
     for group in groups {
-        let Some(shared) = group.shared.as_deref().and_then(row) else { continue };
+        let Some(shared) = group.shared.as_deref().and_then(row) else {
+            continue;
+        };
         if !group.exact {
             continue;
         }
@@ -45,7 +50,9 @@ fn findings(rows: &[Row], groups: &[Group], matches: &[Match]) -> serde_json::Va
         typed && one.callers >= ESTABLISHED && matches!(one.answer, Answer::Yes { .. })
     };
     for one in matches.iter().filter(fitting) {
-        let Some(helper) = row(&one.helper) else { continue };
+        let Some(helper) = row(&one.helper) else {
+            continue;
+        };
         let message = format!("Spells out `{}` of {}, which this file can call.", helper.name, helper.file);
         found.push(json!({ "file": one.file, "rule": SPELLED, "line": one.line, "column": 1, "message": message }));
     }
@@ -90,7 +97,7 @@ pub fn run(args: &[String]) {
         .collect();
     let modules: Modules = read_json::<Option<Modules>>(modules).unwrap_or_else(|| Modules::found(&project, &names));
     let index: Index = sources(&project, &language, &names, &modules);
-    let rows: Vec<Row> = index.sources.iter().flat_map(rows).collect();
+    let rows: Vec<Row> = index.sources.par_iter().flat_map(rows).collect();
     let reach = Reach::new(&index, &modules);
     let groups = groups(&rows, &reach);
     let asked: Vec<serde_json::Value> = read_json::<Vec<Ask>>(ask)

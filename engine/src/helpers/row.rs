@@ -1,11 +1,10 @@
 use super::{Declared, Source, Traits, Visibility, names, tokens};
 use crate::near::canonical::canonical_tree;
 use crate::near::keys::{Bound, KeyMode, digest, key_of};
-use crate::near::search::parse_tree;
-use crate::near::tree::{Node, Tree, contains, make, none, pre_order};
+use crate::near::tree::{Node, Tree, contains, from_unit, make, none, pre_order};
 use crate::near::units::{TreeNode, Unit};
 use serde::Serialize;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -85,7 +84,9 @@ fn distinct(node: &Node) -> bool {
 }
 
 fn shape(body: &Node) -> BodyShape {
-    let [only] = body.children.as_slice() else { return BodyShape::Logic };
+    let [only] = body.children.as_slice() else {
+        return BodyShape::Logic;
+    };
     let value = if only.is("return") || only.is("evaluate") { only.child(0) } else { only };
     if value.is("literal") || (value.is("name") && !value.is_bound()) {
         return BodyShape::Constant;
@@ -93,29 +94,30 @@ fn shape(body: &Node) -> BodyShape {
     if value.is("member") && value.child(0).category() == "expression" && value.child(0).children.is_empty() {
         return BodyShape::FieldRead;
     }
-    let plain = |node: &std::rc::Rc<Node>| node.is_bound() || node.is("literal") || node.is("this");
-    let simple = |node: &std::rc::Rc<Node>| !contains(node, &|inner| inner.is("call"), &|_| false);
+    let plain = |node: &std::sync::Arc<Node>| node.is_bound() || node.is("literal") || node.is("this");
+    let simple = |node: &std::sync::Arc<Node>| !contains(node, &|inner| inner.is("call"), &|_| false);
     let forwards = (value.is("call") || value.is("new"))
         && value.children.first().is_some_and(simple)
         && value.children.iter().skip(1).all(plain);
     if forwards { BodyShape::Forward } else { BodyShape::Logic }
 }
 
-pub fn canonical(source: &Source, unit: &Unit) -> Option<Tree> {
+pub fn canonical(source: &Source, unit: &Unit) -> Tree {
     let scope = names::fallback(source, &unit.name);
-    let json = serde_json::to_string(&resolved(&unit.tree, source, scope.as_deref())).ok()?;
-    Some(canonical_tree(parse_tree(&json).ok()?).tree)
+    canonical_tree(from_unit(&resolved(&unit.tree, source, scope.as_deref()))).tree
 }
 
-fn row(source: &Source, unit: &Unit, declared: &Declared) -> Option<Row> {
-    let tree = canonical(source, unit)?;
-    let [_, parameters, _] = unit.tree.children.as_slice() else { return None };
+fn row(source: &Source, text: &[&str], unit: &Unit, declared: &Declared) -> Option<Row> {
+    let tree = canonical(source, unit);
+    let [_, parameters, _] = unit.tree.children.as_slice() else {
+        return None;
+    };
     let names: Vec<String> = parameters.children.iter().map(parameter_name).collect();
     let mut bound = HashSet::new();
     bound_names(&unit.tree, &mut bound);
     let (start, end) = (unit.start?, unit.end?);
-    let lines = source.text.lines().skip(start as usize - 1).take((end - start) as usize + 1);
-    let written = lines.collect::<Vec<_>>().join("\n");
+    let lines = text.iter().skip(start as usize - 1).take((end - start) as usize + 1);
+    let written = lines.copied().collect::<Vec<_>>().join("\n");
     let fallback = names::fallback(source, &unit.name);
     let body = tokens::body(&tokens::Scope { source, fallback, bound: &bound, parameters: &names }, &written);
     let types: Vec<Option<String>> =
@@ -155,11 +157,10 @@ fn row(source: &Source, unit: &Unit, declared: &Declared) -> Option<Row> {
     })
 }
 
-fn alone(source: &Source, declared: &Declared) -> bool {
-    source.units.iter().filter(|(_, other)| other.line == declared.line).count() == 1
-}
-
 pub fn rows(source: &Source) -> Vec<Row> {
-    let units = source.units.iter().filter(|(_, declared)| alone(source, declared));
-    units.filter_map(|(unit, declared)| row(source, unit, declared)).collect()
+    let mut starting: HashMap<u32, usize> = HashMap::new();
+    source.units.iter().for_each(|(_, declared)| *starting.entry(declared.line).or_default() += 1);
+    let text: Vec<&str> = source.text.lines().collect();
+    let alone = source.units.iter().filter(|(_, declared)| starting[&declared.line] == 1);
+    alone.filter_map(|(unit, declared)| row(source, &text, unit, declared)).collect()
 }
