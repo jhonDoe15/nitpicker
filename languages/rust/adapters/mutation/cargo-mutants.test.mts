@@ -65,6 +65,7 @@ function fake(result: ProcessResult, outcomes?: string, baselineRoot?: string): 
   };
   const context: RustContext = {
     projectRoot: WORK,
+    liveRoot: WORK,
     environment: {},
     spawn,
     timeoutMs: 60000,

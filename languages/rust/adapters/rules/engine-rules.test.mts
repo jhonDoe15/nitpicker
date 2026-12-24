@@ -12,6 +12,7 @@ function context(engine: string): RustContext {
   const root = tree({});
   return {
     projectRoot: root,
+    liveRoot: root,
     environment: { NITPICKER_ENGINE: engine },
     timeoutMs: 1000,
     targetDirectory: path.join(root, 'target'),

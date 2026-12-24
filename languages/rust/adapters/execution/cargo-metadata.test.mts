@@ -5,6 +5,7 @@ import type { RustContext } from '../rust-types.mts';
 function contextReplying(stdout: string): RustContext {
   return {
     projectRoot: '/work',
+    liveRoot: '/work',
     environment: {},
     spawn: () => ({ status: 0, stdout, stderr: '' }),
     timeoutMs: 1000,

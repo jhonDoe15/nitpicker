@@ -10,12 +10,14 @@ import { toolErrorRow } from '../../../core/tooling/runner-language/runner/runne
 import { withInternalFrames } from '../../../shared/messages/crashes/internal-error.mts';
 import {
   CARGO_DENY_TOOL,
+  LIVE_ROOT_OPTION,
   NESTED_PROJECTS_OPTION,
   RUST_ANALYZER_COMMAND,
   RUST_ANALYZER_NAME,
   RUST_LINT_TOOLS,
   RUST_PART_NAMES,
 } from '../catalog/rust-config.mts';
+import { withLeasedFolder } from './execution/build-folders/leased-folder.mts';
 import { createRustContext, runRustSteps } from './rust-steps.mts';
 import type { Environment } from '../../../shared/processes/environment.mts';
 import type { FindingRow, RustPolicy, Spawn } from './rust-types.mts';
@@ -49,7 +51,11 @@ export function analyzeRustSnapshot({
   part?: string | undefined;
 }): { findings: FindingRow[] } {
   const context = createRustContext({ projectRoot, policy, environment, spawn });
-  const { findings, failures } = runRustSteps(context, policy, part);
+  const { findings, failures } = withLeasedFolder(
+    context.targetDirectory,
+    part,
+    (targetDirectory) => runRustSteps({ ...context, targetDirectory }, policy, part),
+  );
   const kept = applyFindingPolicy(findings, {
     exclude: policy.exclude ?? [],
     exceptions: policy.exceptions ?? [],
@@ -94,20 +100,31 @@ function nestedProjectsOf(commandArguments: readonly string[]): {
       };
 }
 
+function liveRootOf(commandArguments: readonly string[]): {
+  liveRoot: string | undefined;
+  rest: string[];
+} {
+  const at = commandArguments.indexOf(LIVE_ROOT_OPTION);
+  return at === -1
+    ? { liveRoot: undefined, rest: [...commandArguments] }
+    : { liveRoot: textOf(commandArguments[at + 1]), rest: commandArguments.toSpliced(at, 2) };
+}
+
 function parseRustArguments(commandArguments: readonly string[]): {
   projectRoot: string;
   policy: RustPolicy;
   part: string;
 } {
   const { nestedProjects, rest: own } = nestedProjectsOf(commandArguments);
-  const { part, rest } = partOf(own);
+  const { liveRoot, rest: shared } = liveRootOf(own);
+  const { part, rest } = partOf(shared);
   const { projectRoot, policy } = parseRunnerArguments(rest, {
     runner: `nitpicker ${RUST_ANALYZER_COMMAND}`,
     precedenceTools: precedenceToolNames(),
   });
   return {
     projectRoot: realpathSync(textOf(projectRoot)),
-    policy: { ...policy, nestedProjects },
+    policy: { ...policy, nestedProjects, liveRoot },
     part,
   };
 }
