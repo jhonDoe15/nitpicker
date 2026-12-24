@@ -1,0 +1,26 @@
+{
+  "issue": 4514,
+  "language": "rust",
+  "runner": "script",
+  "command": ["evals/rule-proof/rust-decided-condition/probe.mts", "{dir}", "{out}"],
+  "rules": ["decided-condition"],
+  "expect": "Reports a condition that an earlier guard of the same function already decides.",
+  "cases": [
+    {
+      "name": "engine",
+      "kind": "sample",
+      "repo": "https://github.com/jhonDoe15/nitpicker",
+      "commit": "edbb60d2891a6fe329a7d3d591d8ac1751385d43",
+      "files": ["engine/src"]
+    },
+    {
+      "name": "seeded-guard",
+      "kind": "seeded",
+      "repo": "https://github.com/jhonDoe15/nitpicker",
+      "commit": "edbb60d2891a6fe329a7d3d591d8ac1751385d43",
+      "files": ["engine/src/java/errorprone/imports.rs"],
+      "patch": "seeded.patch",
+      "at": [{ "file": "engine/src/java/errorprone/imports.rs", "lines": [226, 226] }]
+    }
+  ]
+}

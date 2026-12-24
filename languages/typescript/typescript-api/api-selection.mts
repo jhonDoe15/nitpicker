@@ -1,5 +1,6 @@
 import { createRequire, findPackageJSON } from 'node:module';
 import path from 'node:path';
+import { shippedCompilerManifest } from '../../../core/tooling/compilers/shipped-compiler.mts';
 import {
   drivesApi,
   errorCode,
@@ -34,8 +35,18 @@ function installedTypeScriptRoot(): string | undefined {
 
 export type SelectedTypeScriptApi = { file: string; bundled: boolean };
 
+const BUNDLED_API = 'typescript-js-api';
+
+function ownResolve(id: string): string {
+  const packageRoot = path.resolve(import.meta.dirname, '../../..');
+  const shipped = id === BUNDLED_API ? shippedCompilerManifest(id, packageRoot) : undefined;
+  return shipped === undefined
+    ? createRequire(import.meta.url).resolve(id)
+    : path.join(path.dirname(shipped), 'lib/typescript.js');
+}
+
 export function selectTypeScriptApi(
-  resolve: (id: string) => string = createRequire(import.meta.url).resolve,
+  resolve: (id: string) => string = ownResolve,
   installedRoot: string | undefined = installedTypeScriptRoot(),
 ): SelectedTypeScriptApi {
   const resolved = resolvedTypeScript(resolve);
@@ -44,7 +55,7 @@ export function selectTypeScriptApi(
     installedRoot !== undefined &&
     packageHasJavaScriptApi(installedRoot)
     ? { file: resolved, bundled: false }
-    : { file: resolve('typescript-js-api'), bundled: true };
+    : { file: resolve(BUNDLED_API), bundled: true };
 }
 
 export function redirectToBundledTypeScriptApi(

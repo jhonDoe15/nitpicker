@@ -36,6 +36,19 @@ afterAll(() => {
 });
 
 describe('stageConfigOptions', () => {
+  it('gives the lint stage the defaults of a project below TypeScript 6', () => {
+    const { options } = optionsFor(
+      { 'node_modules/typescript/package.json': '{"version":"5.9.3"}' },
+      { compilerOptions: {} },
+    );
+
+    expect(options).toEqual({
+      types: ['*'],
+      module: 'preserve',
+      useDefineForClassFields: false,
+    });
+  });
+
   it('rewrites paths relative to a dot baseUrl and unsets baseUrl', () => {
     const { root, options } = optionsFor(
       {},

@@ -1,4 +1,6 @@
 //! `filtered-lists.mts`: which of two lists paired by position was filtered on one side only.
+pub mod aligned;
+
 use super::pairing::callee_name_of;
 use crate::typescript::rules::repeated_runs::{called_member, is_function, member_name, some_node};
 use crate::typescript::rules::repeated_work::{first_def, is_const_declarator, plain, text_of};

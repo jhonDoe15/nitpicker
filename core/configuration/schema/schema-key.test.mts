@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { describeConfigOverrides, readConfigFile } from '../config.mts';
 import { validateConfig } from '../validate.mts';
+import { conventionProperties } from './setting-schemas.mts';
 
 const SCHEMA_LINE = './node_modules/nitpicker/spec/config.schema.json';
 const folders: string[] = [];
@@ -41,5 +42,17 @@ describe('the $schema line of nitpicker.config.json', () => {
 
     expect(config).toEqual({ preset: 'python' });
     expect(describeConfigOverrides(config)).toEqual(['preset: "python"']);
+  });
+});
+
+describe('a convention option without a label', () => {
+  it('is described by the option itself and its unit', () => {
+    const definition = { id: 'width', label: 'Width', files: [], options: ['2', '4'] };
+
+    expect(
+      conventionProperties([{ ...definition, unit: 'spaces' }, definition])['properties'],
+    ).toEqual({
+      width: { description: 'Width: "2" (2), "4" (4).', enum: ['2', '4'] },
+    });
   });
 });

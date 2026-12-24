@@ -54,6 +54,16 @@ describe('engine migration rules', () => {
     expect(engineMigrationFindings('repository-hygiene', given, binary)).toEqual([]);
   });
 
+  it.skipIf(findEngine(engineEnvironment()) === undefined)('numbers repeated findings', () => {
+    const add = 'alter table orders add column region text not null;\n';
+    const given = trees({ 'pom.xml': POM, [FIRST]: ORDERS, [NEXT]: add + add });
+    const identities = engineMigrationFindings('repository-hygiene', given).map(
+      ({ identity }) => identity,
+    );
+    expect(identities).toHaveLength(2);
+    expect(new Set(identities).size).toBe(2);
+  });
+
   it('reports nothing without a base', () => {
     const given = trees({ 'pom.xml': POM, [FIRST]: 'select 2;\n' });
     const alone = { projectRoot: given.projectRoot, files: given.files };

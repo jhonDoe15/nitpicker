@@ -14,6 +14,7 @@ type CoverageKind = {
 };
 
 type Keyed = {
+  readonly index: string;
   readonly key: string;
   readonly entry: unknown;
   readonly start: Start;
@@ -59,7 +60,7 @@ function keyedEntries(coverage: Coverage, kind: CoverageKind): Keyed[] {
     const line = `${kind.type(entry)}@${String(start.line)}`;
     const ordinal = seen.get(line) ?? 0;
     seen.set(line, ordinal + 1);
-    return { key: `${line}#${String(ordinal)}`, entry, start, count: counts[index] };
+    return { index, key: `${line}#${String(ordinal)}`, entry, start, count: counts[index] };
   });
 }
 
@@ -96,5 +97,30 @@ export function mergedCoverage(known: Coverage | undefined, next: Coverage): Cov
   return {
     ...known,
     ...Object.fromEntries(MAPS.flatMap((kind) => Object.entries(mergedEntries(known, next, kind)))),
+  };
+}
+
+function added(known: unknown, extra: unknown): unknown {
+  if (!Array.isArray(known)) {
+    return Number(known) + Number(extra);
+  }
+  const extras = listOf(extra);
+  return listOf(known).map((count, index) => Number(count) + Number(extras[index] ?? 0));
+}
+
+function addedEntries(known: Coverage, next: Coverage, kind: CoverageKind): Coverage {
+  const extras = new Map(keyedEntries(next, kind).map((item) => [item.key, item.count]));
+  return Object.fromEntries(
+    keyedEntries(known, kind).map(({ index, key, count }) => [
+      index,
+      extras.has(key) ? added(count, extras.get(key)) : count,
+    ]),
+  );
+}
+
+export function withAddedCounts(known: Coverage, next: Coverage): Coverage {
+  return {
+    ...known,
+    ...Object.fromEntries(MAPS.map((kind) => [kind.counts, addedEntries(known, next, kind)])),
   };
 }

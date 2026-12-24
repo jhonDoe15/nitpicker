@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { readForbiddenApiFindings } from '../forbidden-apis.mts';
+import { placeDeclarations } from './declarations.mts';
 import { createGuardProjects, newLines } from '../test-support/guard-project.mts';
 
 const guardProjects = createGuardProjects();
@@ -108,6 +109,30 @@ describe('forbiddenapis declarations of a banned type', () => {
     );
 
     expect(findings.map((finding) => finding.location?.line)).toEqual([3, 3]);
+  });
+});
+
+describe('forbiddenapis uses that cannot be placed', () => {
+  const use = (kind: string, member: string) => ({
+    signature: 'java.util.Date',
+    rule: 'legacy-date-time',
+    text: 'x',
+    className: 'demo.Audit',
+    fileName: 'Audit.java',
+    file: 'Audit.java',
+    declaration: { kind, member },
+  });
+
+  it.each(['field', 'record component'])('keeps a %s, without a line', (kind) => {
+    const uses = [use(kind, 'when')];
+
+    expect(placeDeclarations(uses, () => undefined)).toEqual(uses);
+  });
+
+  it('keeps one use of a record member reported as both component and field', () => {
+    const uses = [use('record component', 'when'), use('field', 'when')];
+
+    expect(placeDeclarations(uses, () => undefined)).toEqual(uses.slice(0, 1));
   });
 });
 

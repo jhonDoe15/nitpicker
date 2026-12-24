@@ -24,7 +24,7 @@ import {
   kotlinNodesOf,
   outerClassOf,
   roundTripFindings,
-  testOnlyFindings,
+  classUseFindings,
   testRuntimeFindings,
   type Cycles,
   type CouplingRun,
@@ -285,7 +285,7 @@ export function projectWideReport(
       layout: features.layout,
       features: withClassFiles(features.cycles),
     }),
-    ...testOnlyFindings(projectRoot, { projects, unseenModules: policy['unseenModules'] === true }),
+    ...classUseFindings(projectRoot, { projects, unseenModules: policy['unseenModules'] === true }),
     ...testRuntimeFindings(projectRoot, { projects }),
   ];
   const review = { projects, kotlin, policy };

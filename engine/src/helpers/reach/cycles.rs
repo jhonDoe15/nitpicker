@@ -1,23 +1,36 @@
 use crate::helpers::Source;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
+use std::sync::OnceLock;
 
 pub struct Graph<'a> {
     edges: HashMap<&'a str, HashSet<&'a str>>,
     known: HashSet<&'a str>,
     loose: HashSet<&'a str>,
+    ids: HashMap<&'a str, usize>,
+    names: Vec<&'a str>,
+    next: Vec<Vec<usize>>,
+    reached: Vec<OnceLock<Reached>>,
+}
+
+struct Reached {
+    nodes: Vec<u64>,
+    doubted: bool,
 }
 
 fn java_node(source: &Source) -> &str {
     &source.space
 }
 
-fn named(source: &Source, package: &str) -> bool {
-    if package.is_empty() || package == source.space {
-        return false;
-    }
-    let spelled = format!("{package}.");
+fn named<'a>(source: &Source, packages: &HashSet<&'a str>, lengths: &BTreeSet<usize>) -> HashSet<&'a str> {
+    let mut found = HashSet::new();
+    let text = source.text.as_str();
     let starts = |rest: &str| rest.starts_with(|letter: char| letter.is_uppercase() || letter == '*');
-    source.text.match_indices(&spelled).any(|(at, _)| starts(&source.text[at + spelled.len()..]))
+    for (at, _) in text.match_indices('.').filter(|(at, _)| starts(&text[at + 1..])) {
+        let spelled = lengths.iter().take_while(|length| **length <= at);
+        let written = spelled.filter_map(|length| text.get(at - length..at));
+        found.extend(written.filter_map(|one| packages.get(one)).filter(|one| **one != source.space));
+    }
+    found
 }
 
 impl<'a> Graph<'a> {
@@ -32,41 +45,69 @@ impl<'a> Graph<'a> {
             }
             "java" => {
                 let packages: HashSet<&str> = sources.iter().map(java_node).collect();
+                let lengths: BTreeSet<usize> = packages.iter().map(|one| one.len()).filter(|one| *one > 0).collect();
                 for source in sources {
                     let imported = source
                         .imports
                         .iter()
                         .filter_map(|full| full.match_indices('.').rev().find_map(|(at, _)| packages.get(&full[..at])));
-                    let spelled = packages.iter().filter(|package| named(source, package));
-                    edges.entry(java_node(source)).or_default().extend(imported.chain(spelled).copied());
+                    let spelled = named(source, &packages, &lengths);
+                    edges.entry(java_node(source)).or_default().extend(imported.copied().chain(spelled));
                 }
             }
             _ => {}
         }
-        let node = |source: &'a Source| if language == "java" { java_node(source) } else { source.file.as_str() };
+        let node = |source: &'a Source| {
+            if language == "java" { java_node(source) } else { source.file.as_str() }
+        };
         let known = sources.iter().map(node).collect();
         let loose = sources.iter().filter(|source| source.unresolved).map(node).collect();
-        Graph { edges, known, loose }
+        let mut ids: HashMap<&str, usize> = HashMap::new();
+        for node in edges.iter().flat_map(|(node, next)| std::iter::once(*node).chain(next.iter().copied())) {
+            let at = ids.len();
+            ids.entry(node).or_insert(at);
+        }
+        let mut names = vec![""; ids.len()];
+        ids.iter().for_each(|(name, id)| names[*id] = name);
+        let mut next = vec![Vec::new(); ids.len()];
+        for (node, targets) in &edges {
+            next[ids[node]] = targets.iter().map(|target| ids[target]).collect();
+        }
+        let reached = std::iter::repeat_with(OnceLock::new).take(ids.len()).collect();
+        Graph { edges, known, loose, ids, names, next, reached }
     }
 
-    fn walk(&self, start: &str, stop: &dyn Fn(&str) -> bool) -> bool {
+    fn doubted(&self, node: &str) -> bool {
+        !self.known.contains(node) || self.loose.contains(node)
+    }
+
+    fn reached(&self, start: usize) -> Reached {
+        let mut nodes = vec![0u64; self.ids.len().div_ceil(64)];
+        let mut doubted = false;
         let mut pending = vec![start];
-        let mut seen = HashSet::new();
         while let Some(node) = pending.pop() {
-            for next in self.edges.get(node).into_iter().flatten() {
-                if stop(next) {
-                    return true;
-                }
-                if seen.insert(*next) {
+            for &next in &self.next[node] {
+                let (word, bit) = (next / 64, 1u64 << (next % 64));
+                if nodes[word] & bit == 0 {
+                    nodes[word] |= bit;
+                    doubted |= self.doubted(self.names[next]);
                     pending.push(next);
                 }
             }
         }
-        false
+        Reached { nodes, doubted }
+    }
+
+    fn from(&self, start: &str) -> Option<&Reached> {
+        let &at = self.ids.get(start)?;
+        Some(self.reached[at].get_or_init(|| self.reached(at)))
     }
 
     pub fn leads(&self, start: &str, goal: &str) -> bool {
-        self.walk(start, &|next| next == goal)
+        let Some(&goal) = self.ids.get(goal) else {
+            return false;
+        };
+        self.from(start).is_some_and(|reached| reached.nodes[goal / 64] & (1u64 << (goal % 64)) != 0)
     }
 
     pub fn crosses(&self, from: &dyn Fn(&str) -> bool, into: &dyn Fn(&str) -> bool) -> bool {
@@ -74,7 +115,6 @@ impl<'a> Graph<'a> {
     }
 
     pub fn unsure(&self, start: &str) -> bool {
-        let doubted = |node: &str| !self.known.contains(node) || self.loose.contains(node);
-        doubted(start) || self.walk(start, &doubted)
+        self.doubted(start) || self.from(start).is_some_and(|reached| reached.doubted)
     }
 }

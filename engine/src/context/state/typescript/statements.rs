@@ -74,6 +74,9 @@ impl Lower<'_> {
             }
             let mut names = Vec::new();
             id.into_iter().for_each(|id| bound(id, &mut names));
+            if init.is_some_and(|it| it.is("ThisExpression")) && id.is_some_and(|it| it.is("ObjectPattern")) {
+                self.shared.extend(names.iter().filter(|it| self.fields.contains(*it)).cloned());
+            }
             for name in names {
                 let state = self.fields.contains(&name) || self.setters.contains_key(&name);
                 if !(self.component && state && self.scopes.len() == 1) {

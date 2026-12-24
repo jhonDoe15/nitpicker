@@ -1,0 +1,104 @@
+{
+  "id": "undefined-orm-filter",
+  "comparedWith": "every other engine rule that needs no types, and what the gate reports with eslint-lint, typescript-typecheck, structure, duplicates, dead-code, repository-hygiene",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 6,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "audit-teardown",
+      "kind": "fix",
+      "total": 3,
+      "findings": [
+        {
+          "key": "25784e4e90e9",
+          "rule": "no-undefined-orm-filter",
+          "file": "apps/api/tests/audit.test.ts",
+          "line": 32,
+          "message": "`workspaceId` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
+          "verdict": "true"
+        },
+        {
+          "key": "a081ba9126e7",
+          "rule": "no-undefined-orm-filter",
+          "file": "apps/api/tests/audit.test.ts",
+          "line": 33,
+          "message": "`workspaceId` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
+          "verdict": "true"
+        },
+        {
+          "key": "1ab13d52ee65",
+          "rule": "no-undefined-orm-filter",
+          "file": "apps/api/tests/audit.test.ts",
+          "line": 34,
+          "message": "`actorId` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "newsletter-teardown",
+      "kind": "fix",
+      "total": 3,
+      "findings": [
+        {
+          "key": "9d881496a02c",
+          "rule": "no-undefined-orm-filter",
+          "file": "apps/api/tests/integration/customers-newsletter.db.test.ts",
+          "line": 61,
+          "message": "`storeId` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
+          "verdict": "true"
+        },
+        {
+          "key": "10f4849195f0",
+          "rule": "no-undefined-orm-filter",
+          "file": "apps/api/tests/integration/customers-newsletter.db.test.ts",
+          "line": 62,
+          "message": "`storeId` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
+          "verdict": "true"
+        },
+        {
+          "key": "801d0fc0c32c",
+          "rule": "no-undefined-orm-filter",
+          "file": "apps/api/tests/integration/customers-newsletter.db.test.ts",
+          "line": 63,
+          "message": "`storeId` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `deleteMany` matches rows it should leave. Give it its value where it is declared, or return early when it is missing.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "nested-class-teardown",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

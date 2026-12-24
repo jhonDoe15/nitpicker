@@ -172,3 +172,26 @@ fn a_write_from_a_sibling_type_in_the_same_file_is_listed() {
     assert_eq!(found.field("Held", "count")["open"], json!(null));
     assert_eq!(found.method("Held", "Other.bump")["deferred"], true);
 }
+
+#[test]
+fn only_the_jdk_type_of_that_name_is_immutable() {
+    let found = java(
+        "import java.time.Instant;
+         import java.math.*;
+         import other.UUID;
+         class Duration { public int n; }
+         class A {
+           private Duration own; private UUID foreign; private LocalDate unimported;
+           private Instant imported; private BigDecimal onDemand; private java.time.Duration qualified; private String text;
+           Duration own() { return own; } UUID foreign() { return foreign; } LocalDate unimported() { return unimported; }
+           Instant imported() { return imported; } BigDecimal onDemand() { return onDemand; }
+           java.time.Duration qualified() { return qualified; } String text() { return text; }
+         }",
+    );
+    for (field, shared) in [("own", true), ("foreign", true), ("unimported", true)] {
+        assert_eq!(found.field("A", field)["shared"], shared, "{field}");
+    }
+    for field in ["imported", "onDemand", "qualified", "text"] {
+        assert_eq!(found.field("A", field)["shared"], false, "{field}");
+    }
+}

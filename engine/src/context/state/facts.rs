@@ -1,4 +1,5 @@
 use serde::Serialize;
+use std::collections::BTreeSet;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -141,6 +142,8 @@ pub struct Read {
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct Method {
     pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub file: Option<String>,
     pub line: usize,
     pub construction: bool,
     pub deferred: bool,
@@ -149,6 +152,12 @@ pub struct Method {
     pub reads: Vec<Read>,
     pub calls: Vec<String>,
     pub groups: Vec<Group>,
+    #[serde(skip)]
+    pub stored_on_return: BTreeSet<String>,
+    #[serde(skip)]
+    pub plain: Vec<String>,
+    #[serde(skip)]
+    pub tested: Vec<String>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -183,10 +192,13 @@ pub enum Step {
 #[derive(Clone, Debug, Default)]
 pub struct Body {
     pub name: String,
+    pub file: Option<String>,
     pub line: usize,
     pub construction: bool,
     pub deferred: bool,
     pub parameters: usize,
+    pub plain: Vec<String>,
+    pub tested: Vec<String>,
     pub steps: Vec<Step>,
 }
 

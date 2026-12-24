@@ -1,7 +1,9 @@
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { writeFiles } from '../../diff/git/test-support/fixture-files.mts';
 import { useGitFixtures } from '../../diff/git/test-support/git-repository.mts';
 import { loadConfig } from '../config.mts';
+import { markerFilesIn } from './project-markers.mts';
 
 const { temporaryRoot } = useGitFixtures();
 
@@ -53,5 +55,15 @@ describe('the preset against the build files of its folder', () => {
 
   it.each(['typescript', 'javascript'])('leaves the %s preset alone', (preset) => {
     expect(loadConfig(project(preset, {})).preset).toBe(preset);
+  });
+});
+
+describe('marker files of a project', () => {
+  it('counts only the files that exist inside its folder', () => {
+    const root = project('python', { 'setup.py': '' });
+
+    expect(markerFilesIn(path.join(root, '.'), ['setup.py', '../outside', 'Pipfile'])).toEqual([
+      'setup.py',
+    ]);
   });
 });

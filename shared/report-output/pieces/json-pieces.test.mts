@@ -186,3 +186,28 @@ describe('JSON read line by line', () => {
     expect(() => parsedFromFile('empty.json', '')).toThrow(SyntaxError);
   });
 });
+
+describe('values JSON prints as null or cannot split', () => {
+  it('prints a value that converts to nothing as null', () => {
+    expect(joined(prettyJsonPieces({ toJSON: () => undefined }))).toBe('null');
+  });
+
+  it('leaves out functions and symbols beside a large list', () => {
+    const value = { findings, run: () => 1, mark: Symbol('mark') };
+
+    expect(joined(prettyJsonPieces(value))).toBe(JSON.stringify(value, null, 2));
+  });
+
+  it('prints a large list nested deeper than it splits exactly as JSON.stringify does', () => {
+    let value: unknown = findings;
+    for (const key of 'abcdefghij') {
+      value = { [key]: value };
+    }
+
+    expect(joined(prettyJsonPieces(value))).toBe(JSON.stringify(value, null, 2));
+  });
+
+  it.each(['1,', '[\n],', '{\n"a":\n[\n],\n'])('rejects the stray comma in %j', (text) => {
+    expect(() => parsedFromFile('comma.json', text)).toThrow(SyntaxError);
+  });
+});

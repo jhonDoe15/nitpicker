@@ -89,8 +89,8 @@ For each snapshot (the merge base and head) the `rust` analyzer runs:
    lint flags after `--`. Its compile errors, rustc warnings and clippy lints all come from this one
    run, so the code is checked once, not once for `cargo check` and again for clippy.
 4. The file limits over every `.rs` file under the project root, except `target/`.
-5. The function limits and near-duplicate functions, from the engine's `rust-structure` and
-   `rust-reuse` commands on the production sources.
+5. The function limits, near-duplicate functions and the condition rules, from the engine's
+   `rust-structure` and `rust-reuse` commands on the production sources.
 6. nitpicker's own rules and `shallow-module`, from the engine's `rust` command.
 
 Builds go to a `nitpicker` folder inside the one that `CARGO_TARGET_DIR` names when the project sets
@@ -114,7 +114,9 @@ diagnostics for workspace members.
 | Near-duplicate functions            | nitpicker engine (`rust-reuse`)                     | `structure/near-duplicate`                                              |
 | Second libraries (report-only)      | nitpicker engine (`stated-values`)                  | `structure/second-library`                                              |
 | Copied regexes (report-only)        | nitpicker engine (`stated-values`)                  | `structure/repeated-format`                                             |
+| Conditions                          | nitpicker engine (`rust-reuse`)                     | `structure/decided-condition`, `shorter-condition`                      |
 | Shallow modules (report-only)       | nitpicker engine (`rust`)                           | `structure/shallow-module`                                              |
+| Feature boundaries                  | nitpicker engine (`rust`)                           | `coupling/feature-internal-import`, `shared-imports-feature`, `-cycle`  |
 | Repository hygiene                  | nitpicker (every preset)                            | `repository-hygiene/<rule>`                                             |
 | Tests                               | cargo-nextest or `cargo test`, under cargo-llvm-cov | `tests/tests-failed`, `tests/no-tests-ran`                              |
 | Test time                           | cargo-nextest's JUnit report                        | `test-runtime/slow-test`                                                |
@@ -124,6 +126,25 @@ diagnostics for workspace members.
 | Advisories, bans, sources, licenses | cargo-deny                                          | `cargo-deny/<code>`                                                     |
 | Unused dependencies                 | cargo-machete                                       | `dependencies/unused-dependency`                                        |
 | nitpicker's own rules               | the nitpicker engine                                | `rust-rules/<rule>`                                                     |
+
+## Feature boundaries
+
+The three rules the other presets have run on the crate's module graph: `feature-internal-import`,
+`shared-imports-feature` and `feature-cycle`. A direct subfolder of a `features` folder is a
+feature and a `shared` folder is shared; `layout.featureRoots` and `layout.sharedRoots` change
+both. Top-level modules of a crate are not features by default.
+
+- `a.rs` and `a/mod.rs` are the same module, so `features/billing.rs` is the `billing` feature when
+  `features/billing/` holds its modules. A single file directly in `features` is not a feature, as
+  in the other presets, and neither is the `src` folder of a crate. Generated files are left out.
+- A feature is used through its root module (`src/lib.rs` when the feature is a crate) or a module
+  directly under it. Anything deeper is internal.
+- The graph has one edge per `use`, `pub use` and written path (`crate::`, `self::`, `super::`, a
+  child module, an imported name or a workspace crate reached by a path dependency). Re-exports are
+  not followed.
+- Test code adds no edge. A path the module tree cannot place adds none, and neither does a path
+  inside a macro call, a module a macro declares, or a path reached only through a glob import.
+- A source-only run has them too. Without the engine they do not run.
 
 ## Format check
 
@@ -224,6 +245,27 @@ functions are found with the shared proofs (`structure/near-duplicate`). Both ne
 `NITPICKER_ENGINE=off` or no engine binary for the platform, the run says so in a notice and does
 not check them.
 
+## Conditions
+
+The same proofs as for the other languages read each production function:
+
+- `structure/decided-condition`: a condition that the guards above it already decide, always true or
+  always false.
+- `structure/shorter-condition`: a condition with an equivalent form that has fewer operands.
+
+A value is carried from one read to the next only when it cannot change. A name is left out when the
+function binds it more than once (shadowing), declares it `mut`, writes or borrows it `mut`, or
+gives it a raw pointer, `Cell`, atomic or lock type. Every function and method call is opaque, so two
+equal calls can return two values, and so are macros, `if let` patterns and ranges. Match arms and
+`for` ranges add no facts yet. These rules need the engine too.
+
+Clippy's `nonminimal_bool`, `overly_complex_bool_expr`, `redundant_comparisons` and `ifs_same_cond`,
+which the preset turns on, report some of the same lines. What these rules add is what the guards
+earlier in a function already decide.
+
+`structure/duplicate-branch` does not run on Rust: clippy's `if_same_then_else` and
+`match_same_arms` cover equal arms.
+
 ## Tests and coverage
 
 The `rust-tests` analyzer runs the tests once, under coverage:
@@ -315,10 +357,14 @@ report code the language has a simpler form for.
 | `no-shared-temp-path-in-tests`   | Two tests of a file that use and remove one temp path, named from literals, the process id and arguments both pass; a counter in the name, a lock or `#[serial]` passes                                                                                                                                                                                                                                                                                                                                                                           |
 | `no-shadowed-untagged-variant`   | A variant of a `#[serde(untagged)]` enum whose every object also reads as an earlier struct variant that ignores unknown keys (same keys after `rename`, same type text, required where the earlier one requires them), or that follows a catch-all (`serde_json::Value`, `toml::Value`, `IgnoredAny`); variants wrapping a type written in another file are left out                                                                                                                                                                             | The more specific variant first, a catch-all last                                               |
 | `no-unreadable-skipped-field`    | A field with `skip_serializing_if` and no `default` (field or container) in a type deriving both `Serialize` and `Deserialize`, whose type fails to read when missing: not an `Option`, or read through `with`; `from`, `try_from` and types written in another file are left out                                                                                                                                                                                                                                                                 | `#[serde(default, skip_serializing_if = "..")]`                                                 |
+| `no-boolean-flag-parameter`      | Not run by the preset yet (#5061). A `bool` parameter of a free `pub` or `pub(crate)` function that only decides `if`, `while` and `match` (with `!`, `&&`, `\|\|`), when no call computes it and calls outside test code write both `true` and `false`. Calls are matched by name, so it stays silent when the name is shared, imported from another module or used any other way (a value, a macro, a variable). Left alone: methods, setters and factories, exported or attribute-bound signatures                                             | one function for each behaviour, or an enum                                                     |
 | `no-bypassed-collaborator`       | A struct given a `Clock`, `WallClock`, `UtcClock`, `Generator<DateTime<..>>` or `reqwest::Client` field whose method reads the system clock, or calls `Client::new()` or `reqwest::get`. Left alone: clock reads in a type that times something, `governor` and `quanta` clocks, a client no constructor takes, `Option` fields, builders, renewing the field, test code                                                                                                                                                                          |
 | `no-handwritten-derive`          | A hand-written `Clone`, `Copy`, `PartialEq` or `Hash` impl of a struct without generics that equals the derived one. Left alone: any other body, order or extra method; generics, packed or macro-rewritten structs; a field type with its own `clone` or `hash` in the file; `Clone` of a `Copy` type (clippy answers it); `Hash` or `Copy` unless the file shows `PartialEq` or `Clone` derived or equal to derived                                                                                                                             | `#[derive(..)]` on the struct                                                                   |
 | `no-io-in-loop`                  | Not run by the preset yet (#5142). A query (sqlx, diesel, tokio-postgres) or request (reqwest) once per item of a `for` loop or iterator closure, also through a project function; left out: `while`, `loop`, chunked, fixed and retry loops, calls that run once or end on success, sleeps, transactions, one statement per database, spawned or joined requests, names declared twice, rusqlite                                                                                                                                                 | one statement for all items, a batch endpoint, `join_all` or `buffer_unordered`                 |
 | `no-regex-compiled-per-call`     | A literal `Regex`, `RegexSet` or `Selector` compiled in a function a loop or iterator closure calls, in any file of the run, or written in an iterator closure; lazy statics, caches, set-up functions and functions returning it are left out; inside a loop it is clippy's `regex_creation_in_loops`                                                                                                                                                                                                                                            | a `static` `LazyLock`                                                                           |
+| `no-uncommitted-transaction`     | A transaction of sqlx, tokio-postgres, postgres or rusqlite that writes, where `commit` is never called or a `return Ok` leaves before the first one. Left alone: read-only transactions, `rollback`, a transaction returned or handed on, closure APIs, exits that ask what a statement returned or whether this is a dry run, test code                                                                                                                                                                                                         | `tx.commit()` before the success exit                                                           |
+| `no-unbounded-input-allocation`  | `with_capacity`, `vec![x; n]`, `resize` or `reserve` sized by a 32 or 64 bit number decoded from input in the same function. Passes when the number, or one computed from it, is first compared (not with 0), given to `min`, `clamp`, `contains`, `filter`, an assertion, a `helper(n)?;` statement or a function named like a check (check, valid, limit, bound, verify, ensure, guard), or narrowed to 8 or 16 bits                                                                                                                            | a limit checked before the allocation                                                           |
+| `no-dangling-raw-pointer`        | Not run by the preset yet (#3992). `as_ptr` or `as_mut_ptr` of a `Vec`, `String`, `VecDeque` or `BytesMut` read or written after a growing call, a reassignment or `drop`. Left alone: moves, `truncate` and `clear`, room reserved before the pointer                                                                                                                                                                                                                                                                                            | the pointer taken after the last change                                                         |
 
 The rules run when the engine binary is there (the published package carries it for the common
 platforms). Without it, or with `NITPICKER_ENGINE=off`, they are skipped without a notice. A file
@@ -352,8 +398,9 @@ the build.
 The preset reads `thresholds` (`fileLines`, `testFileLines`, `lineLength`, `folderFiles`,
 `crapLimit`, `unitTestSeconds`, `integrationTestSeconds`), `exclude`, `exceptions`,
 `legacyInventory`, `disable` and `analyzerTimeoutMinutes`. It has no
-`tools` entries and no `rust` settings yet. The TypeScript layout keys (`layout`, `react`, `i18n`)
-are an error with `"preset": "rust"`.
+`tools` entries and no `rust` settings yet. Of `layout` it takes only `sharedRoots` and
+`featureRoots`, for the [feature boundary rules](#feature-boundaries). Its other keys, `react` and
+`i18n` are errors with `"preset": "rust"`.
 
 ## Remaining slices
 
