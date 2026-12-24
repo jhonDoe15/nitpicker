@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import type { EngineRun } from '../../../../shared/engine/engine-run.mts';
-import { parseJson } from '../../../../shared/values/readers.mts';
+import { fieldOf, listOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
 import { awaitSessionEffects, requestIdOf, submitEffectsModule } from './effects-requests.mts';
 import { EFFECTS_ENGINE_REQUEST, finishGradleEffects } from './gradle-effects.mts';
 
@@ -40,9 +40,11 @@ function setup() {
 function recordingRun(started: number[]) {
   return (argumentList: readonly string[]): EngineRun => {
     const request = parseJson(readFileSync(argumentList[1] ?? '', 'utf8'));
-    const { modules } = request as { modules: { output: string }[] };
-    started.push(modules.length);
-    for (const { output } of modules) {
+    const outputs = listOf(fieldOf(request, 'modules')).map((module) =>
+      textOf(fieldOf(module, 'output')),
+    );
+    started.push(outputs.length);
+    for (const output of outputs) {
       writeFileSync(output, '{"run":true}\n');
     }
     return { status: 0, stdout: '', stderr: '' };
@@ -69,10 +71,13 @@ describe('submitEffectsModule', () => {
     const id = requestIdOf('/reports/a');
     const file = `${id}.effects-module.json`;
     expect(readdirSync(session).filter((name) => name !== '.keep')).toEqual([file]);
-    expect(parseJson(readFileSync(path.join(session, file), 'utf8'))).toMatchObject({
+    expect(parseJson(readFileSync(path.join(session, file), 'utf8'))).toEqual({
       id,
       main: ['/classes'],
+      classpath: [],
       dependency: ['/lib'],
+      resources: [],
+      options: {},
       needs: [requestIdOf('/reports/b')],
       output,
     });
@@ -99,9 +104,9 @@ describe('startGradleEffects with an engine session', () => {
   it('starts no engine when the session wrote every report', () => {
     const { root, session, environment } = setup();
     const roots = ['a', 'b'].map((name) => moduleIn(root, name, session));
-    roots.forEach((reportRoot) => {
+    for (const reportRoot of roots) {
       answered(reportRoot);
-    });
+    }
     const started: number[] = [];
 
     finishGradleEffects(roots, { environment, run: recordingRun(started) });

@@ -39,8 +39,9 @@ const LIST_TOKEN = /\$\{|\}|,|[^$},]+|\$/g;
 
 function closingBrace(text: string, open: number, opens: (index: number) => boolean): number {
   let depth = 0;
-  for (let index = open; index < text.length; index += 1) {
-    depth += Number(opens(index)) - Number(text[index] === '}');
+  for (const match of text.slice(open).matchAll(/[{}]/g)) {
+    const index = open + match.index;
+    depth += Number(opens(index)) - Number(match[0] === '}');
     if (depth === 0) {
       return index;
     }
@@ -92,7 +93,7 @@ function withoutDefault(value: string): string {
   });
 }
 
-export function exposureItems(value: string): string[] {
+function exposureItems(value: string): string[] {
   return stripBracketsAndQuotes(value)
     .split(',')
     .map((item) => item.trim())
@@ -104,7 +105,7 @@ function isSensitive(item: string): boolean {
   return name === '*' || isSensitiveEndpoint(name);
 }
 
-export function isOffending(item: string): boolean {
+function isOffending(item: string): boolean {
   return exposureItems(resolveDefaults(item)).some(isSensitive);
 }
 
@@ -124,22 +125,40 @@ function topLevelItems(value: string): string[] {
   return [...items, item].map((text) => text.trim()).filter((text) => text !== '');
 }
 
-function narrowedPlaceholder(item: string): string | undefined {
+type Level = {
+  readonly list: string;
+  readonly opener: string;
+  readonly parts: string[];
+  readonly into: string[];
+  readonly at: number;
+};
+
+function defaultedPlaceholder(item: string): Pick<Level, 'list' | 'opener'> | undefined {
   const opener = DEFAULT_OPENER.exec(item)?.[0];
-  if (opener === undefined || closingBrace(item, 1, (at) => item[at] === '{') !== item.length - 1) {
-    return item.includes('${') ? undefined : '';
-  }
-  const kept = narrowedParts(item.slice(opener.length, -1));
-  return kept === undefined ? undefined : `${opener}${kept.join(',') || 'health'}}`;
+  return opener === undefined || closingBrace(item, 1, (at) => item[at] === '{') !== item.length - 1
+    ? undefined
+    : { opener, list: item.slice(opener.length, -1) };
 }
 
 function narrowedParts(list: string): string[] | undefined {
-  const parts = topLevelItems(list).map((item) =>
-    isOffending(item) ? narrowedPlaceholder(item) : item,
-  );
-  return parts.every((part) => part !== undefined)
-    ? parts.filter((part) => part !== '')
-    : undefined;
+  const narrowed: string[] = [];
+  const levels: Level[] = [{ list, opener: '', parts: narrowed, into: [], at: 0 }];
+  for (const { list: items, parts } of levels) {
+    for (const item of topLevelItems(items)) {
+      const inner = isOffending(item) ? defaultedPlaceholder(item) : undefined;
+      if (inner !== undefined) {
+        levels.push({ ...inner, parts: [], into: parts, at: parts.push(item) - 1 });
+      } else if (!isOffending(item)) {
+        parts.push(item);
+      } else if (item.includes('${')) {
+        return undefined;
+      }
+    }
+  }
+  for (const { opener, parts, into, at } of levels.slice(1).toReversed()) {
+    into[at] = `${opener}${parts.join(',') || 'health'}}`;
+  }
+  return narrowed;
 }
 
 export function narrowedValue(value: string): string | undefined {
