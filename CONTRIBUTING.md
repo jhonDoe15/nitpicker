@@ -281,7 +281,10 @@ npm run check
 The tests and the self-gate need the engine binary in `engine/target/release/` (or `NITPICKER_ENGINE` set to its
 path), built with the Rust toolchain that `engine/rust-toolchain.toml` names (turning off link-time optimisation, as
 above, builds it several times faster than the release profile does): without it, the steps that run on the engine report
-an engine notice instead of their findings, and the tests that expect those findings fail or skip. The `typescript`
+an engine notice instead of their findings, and the tests that expect those findings fail or skip. Many tests pass
+their own environment and look only in `engine/bin/<platform>-<arch>/` and `engine/target/release/`, so
+`NITPICKER_ENGINE` or a debug build alone is not enough for them. A test run warns before and after its results when it
+finds no binary there, or one older than a file it was built from (`scripts/test-engine/`). The `typescript`
 workflow builds it once per run in its `engine` job. The shipped binaries are built with the `dist` profile of
 `engine/Cargo.toml` (thin LTO), which `engine-binaries.yml` uses because fat LTO takes about three times as long.
 
