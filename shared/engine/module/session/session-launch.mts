@@ -143,13 +143,28 @@ export function hasSessions(variables: NodeJS.ProcessEnv = process.env): boolean
   return (variables[SESSIONS_VARIABLE] ?? '') !== '';
 }
 
+export function sessionFor(
+  settings: readonly string[],
+  options: SessionOptions,
+  variables: NodeJS.ProcessEnv = process.env,
+  readyWaitMs: number = READY_WAIT_MS,
+): string | undefined {
+  const root = variables[SESSIONS_VARIABLE];
+  if (root === undefined || root === '') {
+    return undefined;
+  }
+  const key = folderOf(root, settings, options.environment);
+  return cachedValue(known, key, () => ({
+    folder: sessionFolder(root, settings, { ...options, readyWaitMs }),
+  })).folder;
+}
+
 export function sessionLaunch(
   launch: EngineLaunch,
   variables: NodeJS.ProcessEnv = process.env,
   readyWaitMs: number = READY_WAIT_MS,
 ): EngineLaunch {
-  const root = variables[SESSIONS_VARIABLE];
-  if (root === undefined || root === '') {
+  if (!hasSessions(variables)) {
     return launch;
   }
   return (argumentList, options) => {
@@ -158,10 +173,7 @@ export function sessionLaunch(
       return launch(argumentList, options);
     }
     const settings = argumentList.slice(0, at);
-    const key = folderOf(root, settings, options.environment);
-    const { folder } = cachedValue(known, key, () => ({
-      folder: sessionFolder(root, settings, { ...options, readyWaitMs }),
-    }));
+    const folder = sessionFor(settings, options, variables, readyWaitMs);
     return folder === undefined
       ? launch(argumentList, options)
       : launch(

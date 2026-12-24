@@ -1,3 +1,4 @@
+import { lastOf } from '../../../../../../shared/lists/lists.mts';
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { nameOf, type SourceCode } from '../typed/node-views.mts';
 import {
@@ -31,16 +32,11 @@ function listenedEvent(call: TSESTree.CallExpression): string | undefined {
 
 function recordCall(sourceCode: SourceCode, call: TSESTree.CallExpression, facts: Facts): void {
   const callee = unwrapped(call.callee);
-  const owner = callee.type === AST_NODE_TYPES.MemberExpression ? callee.object : undefined;
-  const ownerName = owner === undefined ? undefined : namedStreams(sourceCode, owner);
-  if (ownerName !== undefined && listensForError(call)) {
-    facts.handled.add(ownerName);
-  }
-  if (ownerName !== undefined && FINISH_EVENTS.has(listenedEvent(call) ?? '')) {
-    facts.completed.add(ownerName);
+  if (callee.type === AST_NODE_TYPES.MemberExpression) {
+    recordListener(sourceCode, { call, owner: callee.object }, facts);
   }
   const name = nameOf(callee.type === AST_NODE_TYPES.MemberExpression ? callee.property : callee);
-  const piped = PIPELINES.has(name ?? '') ? call.arguments : [];
+  const piped = PIPELINES.has(String(name)) ? call.arguments : [];
   for (const argument of piped) {
     const text = namedStreams(sourceCode, argument);
     if (text !== undefined) {
@@ -49,22 +45,40 @@ function recordCall(sourceCode: SourceCode, call: TSESTree.CallExpression, facts
   }
 }
 
+function recordListener(
+  sourceCode: SourceCode,
+  { call, owner }: { readonly call: TSESTree.CallExpression; readonly owner: TSESTree.Node },
+  facts: Facts,
+) {
+  const ownerName = namedStreams(sourceCode, owner);
+  if (ownerName === undefined) {
+    return;
+  }
+  if (listensForError(call)) {
+    facts.handled.add(ownerName);
+  }
+  if (FINISH_EVENTS.has(String(listenedEvent(call)))) {
+    facts.completed.add(ownerName);
+  }
+}
+
 function dropsErrors(env: PipeEnv, facts: Facts, outer: TSESTree.CallExpression): boolean {
   const pipes = chainOfPipes(outer);
-  const [first] = pipes;
-  const root = first === undefined ? undefined : pipeReceiver(first);
-  const middles = pipes.slice(0, -1).flatMap((each) => each.arguments[0] ?? []);
+  const root = pipeReceiver(lastOf(pipes.slice(0, 1), outer));
+  const middles = pipes.slice(0, -1).flatMap((each) => each.arguments.slice(0, 1));
   function unhandled(stream: TSESTree.Node): boolean {
     const name = namedStreams(env.sourceCode, stream);
     return !receiverListens(stream) && (name === undefined || !facts.handled.has(name));
   }
-  const target = pipes.length === 1 ? outer.arguments[0] : undefined;
-  const awaited =
-    target !== undefined && facts.completed.has(namedStreams(env.sourceCode, target) ?? '');
   const lost =
-    (root !== undefined && isStreamOrigin(env, root) && [root, ...middles].some(unhandled)) ||
+    (isStreamOrigin(env, root) && [root, ...middles].some(unhandled)) ||
     middles.some((stream) => isStreamOrigin(env, stream) && unhandled(stream));
-  return lost && (pipes.length > 1 || resultUsed(outer) || awaited);
+  return lost && (pipes.length > 1 || resultUsed(outer) || isAwaited(env, facts, outer));
+}
+
+function isAwaited(env: PipeEnv, facts: Facts, pipe: TSESTree.CallExpression): boolean {
+  const [target] = pipe.arguments;
+  return target !== undefined && facts.completed.has(String(namedStreams(env.sourceCode, target)));
 }
 
 export const rule: TSESLint.RuleModule<'dropsErrors'> = {

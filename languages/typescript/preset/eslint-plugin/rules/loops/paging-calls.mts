@@ -44,14 +44,14 @@ function isCounterStep({ operator, left, right }: IdentifierAssignment): boolean
   if (operator !== '=') {
     return isUnit(right);
   }
-  if (right.type !== AST_NODE_TYPES.BinaryExpression) {
-    return false;
-  }
-  const step =
-    right.left.type === AST_NODE_TYPES.Identifier && right.left.name === left.name
-      ? right.right
-      : right.left;
-  return isUnit(step);
+  return (
+    right.type === AST_NODE_TYPES.BinaryExpression &&
+    isUnit(
+      right.left.type === AST_NODE_TYPES.Identifier && right.left.name === left.name
+        ? right.right
+        : right.left,
+    )
+  );
 }
 
 function steppedNames(loop: LoopNode, visitorKeys: VisitorKeys): Set<string> {
@@ -92,14 +92,18 @@ function isPagingLoop(loop: TestedLoop, visitorKeys: VisitorKeys): boolean {
   );
 }
 
-function isReference(node: TSESTree.Node): node is TSESTree.Identifier {
+function isPropertyName(node: TSESTree.Node): boolean {
   const { parent } = node;
-  const isProperty =
+  return (
     (parent?.type === AST_NODE_TYPES.MemberExpression &&
       parent.property === node &&
       !parent.computed) ||
-    (parent?.type === AST_NODE_TYPES.Property && parent.key === node && !parent.shorthand);
-  return node.type === AST_NODE_TYPES.Identifier && !isProperty;
+    (parent?.type === AST_NODE_TYPES.Property && parent.key === node && !parent.shorthand)
+  );
+}
+
+function isReference(node: TSESTree.Node): node is TSESTree.Identifier {
+  return node.type === AST_NODE_TYPES.Identifier && !isPropertyName(node);
 }
 
 function namesIn(node: TSESTree.Node, visitorKeys: VisitorKeys): Set<string> {

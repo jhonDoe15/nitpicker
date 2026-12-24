@@ -63,6 +63,13 @@ function isMath(node: TSESTree.CallExpression, name: string): boolean {
   );
 }
 
+function isSized(property: string, kind: Kind | undefined): boolean {
+  if (property === 'length') {
+    return kind === STRING || kind === ARRAY;
+  }
+  return property === 'size' && kind === COLLECTION;
+}
+
 function memberModel(
   node: TSESTree.MemberExpression,
   services: ParserServicesWithTypeInformation,
@@ -71,8 +78,7 @@ function memberModel(
     return undefined;
   }
   const kind = kindOf(node.object, services);
-  const isLength = node.property.name === 'length' && (kind === STRING || kind === ARRAY);
-  return isLength || (node.property.name === 'size' && kind === COLLECTION) ? 'size' : undefined;
+  return isSized(node.property.name, kind) ? 'size' : undefined;
 }
 
 function isIndexSearch(
@@ -145,7 +151,7 @@ export function withModels(
     return built;
   }
   return foldTerm<Term>(built, (current, children) => {
-    const model = current.range === undefined ? undefined : tags.get(rangeKey(current.range));
+    const model = current.range && tags.get(rangeKey(current.range));
     const rebuilt: Term = { ...current, children };
     if (model === undefined) {
       return rebuilt;

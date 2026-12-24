@@ -94,6 +94,16 @@ function thrownClass(
   return declaration !== undefined && isProjectDeclaration(declaration) ? declaration : undefined;
 }
 
+function followCall(walk: Walk, item: WalkItem, node: TypeScript.Node): void {
+  const isCall = ts.isCallExpression(node) || ts.isNewExpression(node);
+  const callee = isCall ? calledFunction(walk.checker, node) : undefined;
+  if (callee !== undefined && item.depth < MAX_DEPTH && !walk.seen.has(callee)) {
+    walk.seen.add(callee);
+    const path = [...item.path, functionLabel(callee)];
+    walk.pending.push({ declaration: callee, path, depth: item.depth + 1 });
+  }
+}
+
 function visitBody(walk: Walk, item: WalkItem): void {
   const nodes = [item.declaration.body];
   for (const node of nodes) {
@@ -101,13 +111,7 @@ function visitBody(walk: Walk, item: WalkItem): void {
     if (thrown !== undefined && !walk.thrown.has(thrown)) {
       walk.thrown.set(thrown, item.path);
     }
-    const isCall = ts.isCallExpression(node) || ts.isNewExpression(node);
-    const callee = isCall ? calledFunction(walk.checker, node) : undefined;
-    if (callee !== undefined && item.depth < MAX_DEPTH && !walk.seen.has(callee)) {
-      walk.seen.add(callee);
-      const path = [...item.path, functionLabel(callee)];
-      walk.pending.push({ declaration: callee, path, depth: item.depth + 1 });
-    }
+    followCall(walk, item, node);
     appendAll(nodes, childrenOf(node));
   }
 }

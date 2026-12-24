@@ -27,9 +27,17 @@ ruleTester.run('no-io-in-loop unexecuted builders', ioInLoop, {
       'const condition = { rows: db.select().from(users).where(eq(users.id, id)) }; use(condition);',
     ),
     inLoop('const builder = knex("users").where({ id }).update({ seen: true }); use(builder);'),
+    inLoop("const fragment = knex.raw('??', [id]); const later = () => fragment; use(later);"),
+    inLoop("unbound = knex.raw('??', [id]);"),
+    "function build() { for (const id of ids) { return knex.raw('select ?', [id]); } }",
   ]),
   invalid: [
     onceFor(inLoop("await knex.raw('select 1 where id = ?', [id]);")),
+    onceFor(inLoop("let query; query = knex.raw('select ?', [id]); await query;")),
+    onceFor(inLoop("const rows = Promise.all([knex.raw('select ?', [id])]); use(rows);")),
+    onceFor(inLoop("Promise.race([knex.raw('select ?', [id]), timeout]);")),
+    onceFor(inLoop('await prisma.$queryRaw`select ${id}`;')),
+    onceFor(inLoop("await knex.raw('select 1')`suffix`;")),
     onceFor(
       inLoop("const { rowCount } = await knex.raw('update t set a = 1 where id = ?', [id]);"),
     ),

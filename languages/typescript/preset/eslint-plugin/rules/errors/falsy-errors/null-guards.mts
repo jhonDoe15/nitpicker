@@ -17,16 +17,24 @@ function isNullLiteral(node: TSESTree.Node): boolean {
   return node.type === AST_NODE_TYPES.Literal && node.raw === 'null';
 }
 
+function comparisonGuards(
+  node: TSESTree.BinaryExpression,
+  text: string,
+  code: TSESLint.SourceCode,
+): boolean {
+  if (node.operator === 'instanceof') {
+    return plain(node.left, code) === text;
+  }
+  return (
+    ['===', '!==', '==', '!='].includes(node.operator) &&
+    ((isNullLiteral(node.right) && plain(node.left, code) === text) ||
+      (isNullLiteral(node.left) && plain(node.right, code) === text))
+  );
+}
+
 function guards(node: TSESTree.Node, text: string, code: TSESLint.SourceCode): boolean {
   if (node.type === AST_NODE_TYPES.BinaryExpression) {
-    if (node.operator === 'instanceof') {
-      return plain(node.left, code) === text;
-    }
-    return (
-      ['===', '!==', '==', '!='].includes(node.operator) &&
-      ((isNullLiteral(node.right) && plain(node.left, code) === text) ||
-        (isNullLiteral(node.left) && plain(node.right, code) === text))
-    );
+    return comparisonGuards(node, text, code);
   }
   return (
     node.type === AST_NODE_TYPES.LogicalExpression &&

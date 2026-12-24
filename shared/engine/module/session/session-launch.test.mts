@@ -5,6 +5,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
@@ -186,6 +187,21 @@ describe('build sessions', () => {
     sessions?.stop();
 
     expect(existsSync(directory)).toBe(false);
+  });
+
+  it('keeps the folder of a session that is still serving', () => {
+    const sessions = openBuildSessions({});
+    const directory = sessions?.directory ?? '';
+    const busy = path.join(directory, 'busy');
+    mkdirSync(busy);
+    writeFileSync(path.join(busy, 'session.json'), JSON.stringify({ pid: process.pid }));
+    writeFileSync(path.join(busy, 'alive'), String(Date.now()));
+
+    stopSessions(directory, 100);
+
+    expect(readdirSync(busy)).toContain('finish');
+    rmSync(directory, { recursive: true, force: true });
+    sessions?.stop();
   });
 
   it('stops nothing in a folder that does not exist', () => {

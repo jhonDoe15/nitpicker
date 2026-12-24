@@ -60,16 +60,19 @@ function callParts(node: TSESTree.CallExpression): Expansion {
     return node.arguments;
   }
   const [only] = node.arguments;
-  if (TEXT_WRAPPERS.has(nameOf(node.callee) ?? '') && node.arguments.length === 1 && only) {
+  if (TEXT_WRAPPERS.has(String(nameOf(node.callee))) && node.arguments.length === 1 && only) {
     return [only];
   }
-  const { callee } = node;
-  return callee.type === AST_NODE_TYPES.MemberExpression &&
+  return isProcessIdText(node) ? { ...NO_PARTS, processId: true } : UNKNOWN;
+}
+
+function isProcessIdText({ callee, arguments: args }: TSESTree.CallExpression): boolean {
+  return (
+    callee.type === AST_NODE_TYPES.MemberExpression &&
     nameOf(callee.property) === 'toString' &&
-    node.arguments.length === 0 &&
+    args.length === 0 &&
     isProcessId(callee.object)
-    ? { ...NO_PARTS, processId: true }
-    : UNKNOWN;
+  );
 }
 
 function identifierParts(context: SourceContext, node: TSESTree.Identifier): Expansion {
@@ -80,6 +83,10 @@ function identifierParts(context: SourceContext, node: TSESTree.Identifier): Exp
       ? { ...NO_PARTS, parameter: true }
       : UNKNOWN;
   }
+  return constantParts(definition);
+}
+
+function constantParts(definition: TSESLint.Scope.Definition | undefined): Expansion {
   const isConstant =
     definition?.type === DefinitionType.Variable &&
     definition.parent.kind === 'const' &&
@@ -96,11 +103,15 @@ function expansionOf(context: SourceContext, node: TSESTree.Node): Expansion {
     return literalParts(node.value);
   }
   if (node.type === AST_NODE_TYPES.TemplateElement) {
-    return literalParts(node.value.cooked ?? '');
+    return literalParts(String(node.value.cooked));
   }
   if (node.type === AST_NODE_TYPES.TemplateLiteral) {
     return [...node.quasis.slice(0, 1), ...node.expressions];
   }
+  return operationParts(context, node);
+}
+
+function operationParts(context: SourceContext, node: TSESTree.Node): Expansion {
   if (node.type === AST_NODE_TYPES.BinaryExpression) {
     return node.operator === '+' ? [node.left, node.right] : UNKNOWN;
   }

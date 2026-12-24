@@ -18,17 +18,29 @@ export function memberNameNode(expression: TypeScript.Node): NameNode | undefine
   return undefined;
 }
 
+function isAssignmentProperty(
+  element: TypeScript.Node,
+): element is TypeScript.ShorthandPropertyAssignment | TypeScript.PropertyAssignment {
+  return ts.isShorthandPropertyAssignment(element) || ts.isPropertyAssignment(element);
+}
+
+function assignedPattern(element: TypeScript.Node): PatternSource | undefined {
+  if (!(isAssignmentProperty(element) && ts.isObjectLiteralExpression(element.parent))) {
+    return undefined;
+  }
+  const assignment = element.parent.parent;
+  return ts.isBinaryExpression(assignment) &&
+    assignment.left === element.parent &&
+    assignment.operatorToken.kind === ts.SyntaxKind.EqualsToken
+    ? { pattern: assignment.right, key: element.name }
+    : undefined;
+}
+
 function patternSource(element: TypeScript.Node): PatternSource | undefined {
   if (ts.isBindingElement(element) && ts.isObjectBindingPattern(element.parent)) {
     return { pattern: element.parent, key: element.propertyName ?? element.name };
   }
-  const isAssigned =
-    (ts.isShorthandPropertyAssignment(element) || ts.isPropertyAssignment(element)) &&
-    ts.isObjectLiteralExpression(element.parent) &&
-    ts.isBinaryExpression(element.parent.parent) &&
-    element.parent.parent.left === element.parent &&
-    element.parent.parent.operatorToken.kind === ts.SyntaxKind.EqualsToken;
-  return isAssigned ? { pattern: element.parent.parent.right, key: element.name } : undefined;
+  return assignedPattern(element);
 }
 
 function destructuredLookup(

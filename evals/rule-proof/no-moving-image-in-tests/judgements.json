@@ -1,0 +1,26 @@
+{
+  "92ab1266f677": {
+    "verdict": "true",
+    "reason": "The integration test starts minio/minio:latest; the fix commit pins a release."
+  },
+  "b43c6de75fc1": {
+    "verdict": "true",
+    "reason": "Starts 'redis' with no tag in redis.spec, while the other test images of the repository are pinned constants."
+  },
+  "a8854538430f": {
+    "verdict": "true",
+    "reason": "Starts 'redis' with no tag in the queue test helper, while the other test images of the repository are pinned constants."
+  },
+  "b8001738a173": {
+    "verdict": "true",
+    "reason": "Starts 'redis' with no tag in the rehydrate scenario, while the other test images of the repository are pinned constants."
+  },
+  "e470b3c19523": {
+    "verdict": "true",
+    "reason": "Starts 'redis' with no tag in the connection test, while the other test images of the repository are pinned constants."
+  },
+  "5c934c76b521": {
+    "verdict": "true",
+    "reason": "Starts 'redis' with no tag in the queue spec, while the other test images of the repository are pinned constants."
+  }
+}

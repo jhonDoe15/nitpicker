@@ -17,7 +17,7 @@ import {
   type FunctionLike,
 } from './enclosing-names.mts';
 
-type Delegation = { readonly callee: TSESTree.Node; readonly name: string };
+type Delegation = { readonly callee: TSESTree.MemberExpression; readonly name: string };
 
 const FORWARDERS = new Set(['call', 'apply']);
 const VOID_FLAGS = ts.TypeFlags.Void | ts.TypeFlags.Undefined | ts.TypeFlags.Never;
@@ -61,11 +61,8 @@ function delegationOf(call: TSESTree.CallExpression): Delegation | undefined {
   return direct === undefined ? undefined : { callee, name: direct };
 }
 
-function isThisReceiver(callee: TSESTree.Node): boolean {
-  return (
-    callee.type === AST_NODE_TYPES.MemberExpression &&
-    stripped(callee.object).type === AST_NODE_TYPES.ThisExpression
-  );
+function isThisReceiver(callee: TSESTree.MemberExpression): boolean {
+  return stripped(callee.object).type === AST_NODE_TYPES.ThisExpression;
 }
 
 function isVoidAnnotation(node: TSESTree.TSTypeAnnotation | undefined): boolean {
@@ -73,20 +70,21 @@ function isVoidAnnotation(node: TSESTree.TSTypeAnnotation | undefined): boolean 
   if (type === undefined) {
     return false;
   }
-  if (
-    type.type === AST_NODE_TYPES.TSVoidKeyword ||
-    type.type === AST_NODE_TYPES.TSUndefinedKeyword ||
-    type.type === AST_NODE_TYPES.TSNeverKeyword
-  ) {
-    return true;
-  }
+  return (
+    isEmptyValueType(type) || type.type === AST_NODE_TYPES.TSNeverKeyword || wrapsEmptyValue(type)
+  );
+}
+
+function isEmptyValueType(type: TSESTree.TypeNode): boolean {
+  return (
+    type.type === AST_NODE_TYPES.TSVoidKeyword || type.type === AST_NODE_TYPES.TSUndefinedKeyword
+  );
+}
+
+function wrapsEmptyValue(type: TSESTree.TypeNode): boolean {
   const [argument] =
     type.type === AST_NODE_TYPES.TSTypeReference ? (type.typeArguments?.params ?? []) : [];
-  return (
-    argument !== undefined &&
-    (argument.type === AST_NODE_TYPES.TSVoidKeyword ||
-      argument.type === AST_NODE_TYPES.TSUndefinedKeyword)
-  );
+  return argument !== undefined && isEmptyValueType(argument);
 }
 
 function buildsArguments(statement: TSESTree.Statement): boolean {
@@ -132,10 +130,7 @@ const LIBRARY_MUTATORS = new Set([
   'destroy',
 ]);
 
-function isInheritedReceiver(callee: TSESTree.Node): boolean {
-  if (callee.type !== AST_NODE_TYPES.MemberExpression) {
-    return false;
-  }
+function isInheritedReceiver(callee: TSESTree.MemberExpression): boolean {
   const object = stripped(callee.object);
   if (object.type === AST_NODE_TYPES.Super) {
     return true;
@@ -157,17 +152,13 @@ function returnsNothing(checker: TypeScript.TypeChecker, type: TypeScript.Type):
   return partsOf(awaited).every((part) => (part.flags & VOID_FLAGS) !== 0);
 }
 
-type TypeView =
-  | {
-      readonly typed: ParserServicesWithTypeInformation;
-      readonly checker: TypeScript.TypeChecker;
-    }
-  | undefined;
+type TypeInformation = {
+  readonly typed: ParserServicesWithTypeInformation;
+  readonly checker: TypeScript.TypeChecker;
+};
+type TypeView = TypeInformation | undefined;
 
-function declaredInLibrary(view: TypeView, callee: TSESTree.Node): boolean {
-  if (view === undefined || callee.type !== AST_NODE_TYPES.MemberExpression) {
-    return false;
-  }
+function declaredInLibrary(view: TypeInformation, callee: TSESTree.MemberExpression): boolean {
   const { typed, checker } = view;
   const symbol = checker.getSymbolAtLocation(typed.esTreeNodeToTSNodeMap.get(callee.property));
   return (symbol?.declarations ?? []).some((declaration) => {
@@ -211,15 +202,21 @@ function droppedDelegation(
   if (delegation === undefined || owner === undefined || isThisReceiver(delegation.callee)) {
     return undefined;
   }
-  const names = enclosingNames(owner);
   const allowed =
-    !names.includes(delegation.name) ||
+    mayDropInside(owner, delegation.name) ||
+    delegateIgnorable(view, stripped(statement.expression), delegation);
+  return allowed ? undefined : delegation;
+}
+
+function mayDropInside(owner: FunctionLike, delegated: string): boolean {
+  const names = enclosingNames(owner);
+  return (
+    !names.includes(delegated) ||
     names.some(isHookName) ||
     owner.generator ||
     isAccessorOrConstructor(owner) ||
-    isVoidAnnotation(owner.returnType) ||
-    delegateIgnorable(view, stripped(statement.expression), delegation);
-  return allowed ? undefined : delegation;
+    isVoidAnnotation(owner.returnType)
+  );
 }
 
 export const rule: TSESLint.RuleModule<

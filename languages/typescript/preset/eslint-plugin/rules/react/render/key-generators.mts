@@ -70,9 +70,7 @@ function chainNames(expression: TypeScript.Expression): NameChain | undefined {
   return root !== undefined && ts.isIdentifier(root)
     ? [
         root.text,
-        ...members.flatMap((member) =>
-          ts.isPropertyAccessExpression(member) ? member.name.text : [],
-        ),
+        ...members.filter(ts.isPropertyAccessExpression).map((member) => member.name.text),
       ]
     : undefined;
 }
@@ -132,6 +130,15 @@ function exportedFunctions(sourceFile: TypeScript.SourceFile): (readonly [string
   return sourceFile.statements.filter(isExported).flatMap(exportedFunctionsOf);
 }
 
+function isBareDate(node: TypeScript.Node): boolean {
+  return (
+    ts.isNewExpression(node) &&
+    ts.isIdentifier(node.expression) &&
+    node.expression.text === 'Date' &&
+    (node.arguments?.length ?? 0) === 0
+  );
+}
+
 function returnedExpressions(fn: FunctionLike): TypeScript.Node[] {
   if (fn.body === undefined || !ts.isBlock(fn.body)) {
     return fn.body === undefined ? [] : [fn.body];
@@ -154,14 +161,8 @@ function generatesIn(expression: TypeScript.Node, bindings: Map<string, Binding>
   let found = false;
   function visit(node: TypeScript.Node): void {
     const names = ts.isCallExpression(node) ? chainNames(node.expression) : undefined;
-    const isClockRead =
-      ts.isNewExpression(node) &&
-      ts.isIdentifier(node.expression) &&
-      node.expression.text === 'Date' &&
-      (node.arguments?.length ?? 0) === 0 &&
-      !bindings.has('Date');
     found ||=
-      isClockRead ||
+      (isBareDate(node) && !bindings.has('Date')) ||
       (names !== undefined &&
         generatorCall(names, bindings.get(names[0]) ?? unbound) !== undefined);
     if (!(found || ts.isFunctionLike(node))) {
@@ -193,5 +194,5 @@ function generatingExports(file: string): Set<string> {
 const exportCache: StampedCache<Set<string>> = new Map();
 
 export function exportGenerates(file: string, name: string): boolean {
-  return readStamped(exportCache, file, generatingExports)?.has(name) ?? false;
+  return readStamped(exportCache, file, generatingExports)?.has(name) === true;
 }

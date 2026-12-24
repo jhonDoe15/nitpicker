@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { variableNamed, type SourceCode } from '../../typed/node-views.mts';
+import { variableNamed, type SourceCode, isUndeclared } from '../../typed/node-views.mts';
 import { isCallback, type FunctionNode } from '../../typed/syntax-views.mts';
 import { constFunctionOf, enclosingFunction, hookName } from '../react-effects.mts';
 import { usesReactCompiler } from '../support/package-facts.mts';
@@ -41,12 +41,19 @@ function boundFunction(sourceCode: SourceCode, node: TSESTree.Node | undefined):
   }
   const variable =
     plain.type === AST_NODE_TYPES.Identifier ? variableNamed(sourceCode, plain) : undefined;
-  const [definition, ...others] = variable?.defs ?? [];
+  return variable === undefined ? undefined : declaredFunction(variable, node);
+}
+
+function declaredFunction(
+  variable: TSESLint.Scope.Variable,
+  user: TSESTree.Node,
+): Bound | undefined {
+  const [definition, ...others] = variable.defs;
   const fn =
     definition === undefined || others.length > 0 ? undefined : constFunctionOf(definition);
-  return variable === undefined || fn === undefined
+  return fn === undefined
     ? undefined
-    : { fn, perRender: variable.scope.variableScope.block === enclosingFunction(node) };
+    : { fn, perRender: variable.scope.variableScope.block === enclosingFunction(user) };
 }
 
 function isBuiltInNew(sourceCode: SourceCode, node: TSESTree.Node): boolean {
@@ -54,7 +61,7 @@ function isBuiltInNew(sourceCode: SourceCode, node: TSESTree.Node): boolean {
     node.type === AST_NODE_TYPES.NewExpression &&
     node.callee.type === AST_NODE_TYPES.Identifier &&
     builtInClasses.has(node.callee.name) &&
-    (variableNamed(sourceCode, node.callee)?.defs.length ?? 0) === 0
+    isUndeclared(sourceCode, node.callee)
   );
 }
 

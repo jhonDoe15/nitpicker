@@ -30,6 +30,11 @@ ruleTester.run('no-unpaged-listing', rule, {
     "await client.ft.search('idx', '*', options);",
     "await client.search('idx', '*');",
     "await other.ft.query('idx', '*');",
+    "await client.ft.search('idx', '*', { ...options });",
+    "const r = await s3.listObjectsV2({ Bucket, 'MaxKeys': 1 }).promise();",
+    'async function all(token) { const input = { Bucket }; input["ContinuationToken"] = token; ' +
+      'return client.send(new ListObjectsV2Command(input)); }',
+    'async function none() { return !(await s3.listObjectsV2({ Bucket }).promise()).Contents; }',
   ]),
   invalid: [
     ...failing('listing', [
@@ -40,6 +45,7 @@ ruleTester.run('no-unpaged-listing', rule, {
       'const r = await s3.listObjectsV2({ Bucket }).promise();',
       'async function f() { const r = await s3.listObjectsV2({ Bucket }).promise(); return r.Contents; }',
       'async function f() { const input = { Bucket }; return client.send(new ListObjectsV2Command(input)); }',
+      'const r = await s3.listObjectsV2({ Bucket, [keys.prefix]: prefix }).promise();',
     ]),
     ...failing('search', [
       "await client.ft.search('idx', '*');",

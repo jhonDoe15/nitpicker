@@ -89,3 +89,15 @@ tester.run('no-send-without-return', rule, {
     },
   ],
 });
+
+tester.run('no-send-without-return branch shapes', rule, {
+  valid: [
+    'function f(req, res) { for (;;) if (!ok) res.send("x"); }',
+    handler('if (!ok) {}'),
+    handler('if (!ok) { count++; }'),
+    handler('if (!ok) { count; }'),
+    handler('if (!ok) { res.location("/a").json({}); }'),
+    handler('if (!ok) { other.status(400).json({}); }'),
+  ],
+  invalid: [{ code: handler('if (!ok) { res?.status(400).json({}); }'), errors: FALLS }],
+});

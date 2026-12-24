@@ -117,12 +117,26 @@ export function staleEntity(
 ): string | undefined {
   const entity = entityOf(call);
   const variable = entity === undefined ? undefined : variableNamed(context.sourceCode, entity);
-  const declared = variable?.defs[0]?.name;
-  if (variable === undefined || declared === undefined || contains(region, declared)) {
+  if (variable === undefined || !isDeclaredOutside(variable, region)) {
     return undefined;
   }
-  const stale = !(writtenInside(variable, region) || readsInside(context, region));
-  return stale ? entity?.name : undefined;
+  return isStaleIn(context, variable, region) ? entity?.name : undefined;
+}
+
+function isDeclaredOutside(
+  variable: Parameters<typeof writtenInside>[0],
+  region: TSESTree.Node,
+): boolean {
+  const declared = variable.defs[0]?.name;
+  return declared !== undefined && !contains(region, declared);
+}
+
+function isStaleIn(
+  context: Context,
+  variable: Parameters<typeof writtenInside>[0],
+  region: TSESTree.Node,
+): boolean {
+  return !(writtenInside(variable, region) || readsInside(context, region));
 }
 
 function isFreshRead(init: TSESTree.Node | undefined): boolean {
@@ -137,6 +151,17 @@ function isFreshRead(init: TSESTree.Node | undefined): boolean {
   );
 }
 
+function freshDeclarator(
+  node: NonNullable<ReturnType<typeof variableNamed>>['defs'][number]['node'] | undefined,
+  region: TSESTree.Node,
+): TSESTree.VariableDeclarator | undefined {
+  return node?.type === AST_NODE_TYPES.VariableDeclarator &&
+    contains(region, node) &&
+    isFreshRead(node.init ?? undefined)
+    ? node
+    : undefined;
+}
+
 export function unchangedEntity(
   context: Context,
   call: TSESTree.CallExpression,
@@ -149,13 +174,8 @@ export function unchangedEntity(
     return undefined;
   }
   const variable = variableNamed(context.sourceCode, argument);
-  const declarator = variable?.defs[0]?.node;
-  if (
-    variable === undefined ||
-    declarator?.type !== AST_NODE_TYPES.VariableDeclarator ||
-    !contains(region, declarator) ||
-    !isFreshRead(declarator.init ?? undefined)
-  ) {
+  const declarator = freshDeclarator(variable?.defs[0]?.node, region);
+  if (variable === undefined || declarator === undefined) {
     return undefined;
   }
   const others = variable.references.filter(

@@ -36,6 +36,16 @@ tester.run('time-unit-mismatch on arithmetic and comparisons', rule, {
     'export const label = (timeoutMs: number, timeoutSeconds: number) => "ms " + timeoutMs + " s " + timeoutSeconds;',
     'export const ratio = (elapsedMs: number, budgetSeconds: number) => elapsedMs / (budgetSeconds * 1000);',
     'export const later = (date: Date, delayMs: number) => date.getTime() + delayMs;',
+    'declare const limit: number; export const late = () => limit < Date.now();',
+    'export const late = (stamps: number[], at: number) => stamps[at] < Date.now();',
+    'export const late = (items: { exp: number }[]) => items[0].exp < Date.now();',
+    'export const late = () => (() => 1)() < Date.now();',
+    'export const late = (a: number, b: number) => a + b < Date.now();',
+    'export const late = (ttlSeconds: number) => ttlSeconds % 2 < Date.now();',
+    'export const late = (ttlSeconds: number) => ttlSeconds * 7 < Date.now();',
+    'export const late = () => { const a: number = b + 1; const b: number = a + 1; return a < Date.now(); };',
+    'export const late = (ttlSeconds: number, ttlMs: number) => Math.max(ttlSeconds, ttlMs) < Date.now();',
+    'export const late = () => Math.min() < Date.now();',
     'export const same = (aSeconds: number, bSecs: number) => aSeconds + bSecs;',
     'export const count = (items: number[], atoms: number) => items.length + atoms;',
     'export const pick = (fast: boolean, ms: number) => fast ? ms : 0;',
@@ -46,6 +56,30 @@ tester.run('time-unit-mismatch on arithmetic and comparisons', rule, {
     'export const timeout = (timeoutSeconds: number) => { const timeoutMs = timeoutSeconds * 1000; return timeoutMs; };',
   ],
   invalid: [
+    invalid(
+      'export const late = (ttlSeconds: number) => 1 + ttlSeconds < Date.now();',
+      'mixedUnits',
+    ),
+    invalid(
+      'export const late = (ttlSeconds: number, maxSeconds: number) => Math.max(ttlSeconds, maxSeconds) < Date.now();',
+      'mixedUnits',
+    ),
+    invalid(
+      'export const late = (fast: boolean, ttlSeconds: number, maxSeconds: number) => (fast ? ttlSeconds : maxSeconds) < Date.now();',
+      'mixedUnits',
+    ),
+    invalid(
+      'export const late = (ttlSeconds: number) => ttlSeconds / 60 < Date.now();',
+      'mixedUnits',
+      {
+        left: 'ttlSeconds / 60',
+        leftUnit: 'minutes',
+        right: 'Date.now()',
+        rightUnit: 'milliseconds',
+        factor: '60000',
+        example: 'Date.now() / 60000',
+      },
+    ),
     invalid(
       'export const expired = (payload: { exp: number }) => payload.exp < Date.now();',
       'mixedUnits',
@@ -97,8 +131,31 @@ tester.run('time-unit-mismatch on names, options and arguments', rule, {
     'export const first = ([head] = [1]) => head;',
     'export const wait = ({ delayMs = 5 }: { delayMs?: number }) => delayMs;',
     'export const wait = (delayMs = 5) => delayMs;',
+    'export const config = (ttlSeconds: number) => ({ 5: ttlSeconds });',
+    'export const read = ({ timeoutMs: [first] }: { timeoutMs: number[] }) => first;',
+    'export const read = (o: Record<string, number>, key: string) => { const { [key]: timeoutMs } = o; return timeoutMs; };',
+    'export const scale = (ttlSeconds: number) => { let timeoutMs = 1; timeoutMs *= ttlSeconds; return timeoutMs; };',
+    'export const wait = (fn: () => void) => setTimeout(fn);',
+    'export const wait = (rest: [() => void, number]) => setTimeout(...rest);',
+    'export const wait = (scheduler: any, ttlSeconds: number) => scheduler.setTimeout(() => 1, ttlSeconds);',
+    'function setTimeout(run: () => void, ticks: number) { run(); return ticks; } export const go = (ttlSeconds: number) => setTimeout(() => 1, ttlSeconds);',
+    'declare namespace Timers { function setTimeout(fn: () => void, ticks: number): void; } import setTimeout = Timers.setTimeout; export const go = (ttlSeconds: number) => setTimeout(() => 1, ttlSeconds);',
+    'function retry({ a }: { a: number }, ...restMs: number[]) { return a + restMs.length; } export const go = (ttlSeconds: number) => retry({ a: ttlSeconds });',
+    'function retry([first]: number[] = [], { b } = { b: 1 }) { return first + b; } export const go = (ttlSeconds: number) => retry([ttlSeconds], { b: ttlSeconds });',
   ],
   invalid: [
+    invalid(
+      'export const go = (ttlSeconds: number) => window.setTimeout(() => 1, ttlSeconds);',
+      'argumentUnit',
+    ),
+    invalid(
+      'const retry = (label: string, delayMs = 5) => label + delayMs; export const go = (ttlSeconds: number) => retry("a", ttlSeconds);',
+      'argumentUnit',
+    ),
+    invalid(
+      'export const config = (ttlSeconds: number) => ({ "timeoutMs": ttlSeconds });',
+      'assignedUnit',
+    ),
     invalid(
       'export const put = (o: Record<string, number>, waitSeconds: number) => { o["timeoutMs"] = waitSeconds; };',
       'assignedUnit',
@@ -161,6 +218,11 @@ tester.run('time-unit-mismatch on epoch times cut to 32 bits', rule, {
     invalid('export const stamp = () => ~~Date.now();', 'epochNarrowed'),
     invalid('export const issued = (token: { iat: number }) => token.iat | 0;', 'epochNarrowed'),
     invalid('export const stamp = () => Date.now() >>> 0;', 'epochNarrowed'),
+    invalid('export const stamp = () => (Date.now() + 5) | 0;', 'epochNarrowed'),
+    invalid(
+      'export const stamp = (delayMs: number) => (delayMs + Date.now()) | 0;',
+      'epochNarrowed',
+    ),
   ],
 });
 
@@ -209,6 +271,10 @@ typescriptRuleTester({ project: './tsconfig.json', tsconfigRootDir: root }).run(
     invalid: [
       typed(
         `${LIBRARY} export const put = (ttlMs: number) => cache.set('k', 'v', ttlMs);`,
+        'argumentUnit',
+      ),
+      typed(
+        'declare const waits: ((delayMs: number) => void)[]; export const go = (ttlSeconds: number) => waits[0](ttlSeconds);',
         'argumentUnit',
       ),
     ],

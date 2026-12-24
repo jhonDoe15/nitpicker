@@ -121,6 +121,7 @@ no-hand-quoted-generated-code	eslint/nitpicker/no-hand-quoted-generated-code	Dis
 no-handwritten-boundary-guard	eslint/nitpicker/no-handwritten-boundary-guard	Require external data in adapters to be parsed with a schema instead of a hand-written type guard.
 no-hardcoded-secret	eslint/nitpicker/no-hardcoded-secret	Disallow secrets written into the source.
 no-head-cut-error-output	eslint/nitpicker/no-head-cut-error-output	Disallow keeping only the start of tool output in an error.
+no-inherited-git-environment	eslint/nitpicker/no-inherited-git-environment	Disallow running git in another folder with the inherited git variables.
 no-host-port-colon-split	eslint/nitpicker/no-host-port-colon-split	Disallow splitting a host or authority on ":" to get the host and the port.
 no-in-memory-query	eslint/nitpicker/no-in-memory-query	Disallow loading query rows only to count, filter, sort or aggregate them in memory, when the database could.
 no-in-presence-check	eslint/nitpicker/no-in-presence-check	Disallow 'key' in object as a presence check where the key can hold undefined.
@@ -155,6 +156,7 @@ no-mocking-subject-under-test	eslint/nitpicker/no-mocking-subject-under-test	Pre
 no-module-level-let	eslint/nitpicker/no-module-level-let	Ban module-level let, which is hidden mutable module state.
 no-module-level-mutable-state	eslint/nitpicker/no-module-level-mutable-state	Disallow module-level collections and objects that the module mutates.
 no-multiple-collection-joins	eslint/nitpicker/no-multiple-collection-joins	Disallow joining two or more to-many relations into one query (TypeORM relations and joins, Sequelize include, MikroORM joined populate).
+no-moving-image-in-tests	eslint/nitpicker/no-moving-image-in-tests	Pin the version of a container image that a test starts.
 no-mutating-method-in-domain	eslint/nitpicker/no-mutating-method-in-domain	Disallow mutating methods of arrays, Set, Map, Date, typed arrays, Buffer and URLSearchParams in domain code.
 no-nan-only-check	eslint/nitpicker/no-nan-only-check	Check a parsed or computed number with isFinite, not only isNaN.
 no-negative-count	eslint/nitpicker/no-negative-count	Do not pass a subtraction to repeat or Array without a non-negative guard.

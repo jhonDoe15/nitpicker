@@ -61,6 +61,18 @@ function ownAttributes(opening: TSESTree.JSXOpeningElement): TSESTree.JSXAttribu
     );
 }
 
+function unstableData(
+  component: string,
+  depth: number,
+  unstable: readonly Unstable[],
+): Record<string, string> {
+  return {
+    component,
+    advice: depth > 1 ? LIST_ADVICE : BODY_ADVICE,
+    props: unstable.map(({ name, kind }) => `\`${name}\` (${stableForms[kind]})`).join(', '),
+  };
+}
+
 export const rule: TSESLint.RuleModule<'unstableProps'> = {
   meta: {
     type: 'problem',
@@ -108,13 +120,7 @@ export const rule: TSESLint.RuleModule<'unstableProps'> = {
           context.report({
             node,
             messageId: 'unstableProps',
-            data: {
-              component: node.name.name,
-              advice: renderFunctions.length > 1 ? LIST_ADVICE : BODY_ADVICE,
-              props: unstable
-                .map(({ name, kind }) => `\`${name}\` (${stableForms[kind]})`)
-                .join(', '),
-            },
+            data: unstableData(node.name.name, renderFunctions.length, unstable),
           });
         }
       },

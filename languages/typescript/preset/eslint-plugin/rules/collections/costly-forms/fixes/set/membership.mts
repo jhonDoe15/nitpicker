@@ -9,6 +9,7 @@ import {
   singleParameter,
   unwrapped,
 } from '../../repeated-runs.mts';
+import { identifierName } from '../../../../typed/node-views.mts';
 
 export type Membership = {
   readonly replaced: TSESTree.Node;
@@ -19,10 +20,6 @@ export type Membership = {
 
 const ABSENT_COMPARISONS = new Set(['=== -1', '== -1', '< 0', '<= -1']);
 const PRESENT_COMPARISONS = new Set(['!== -1', '!= -1', '>= 0', '> -1']);
-
-function identifierName(node: TSESTree.Node | undefined): string | undefined {
-  return node?.type === AST_NODE_TYPES.Identifier ? node.name : undefined;
-}
 
 function identityElement(callback: TSESTree.Node | undefined): TSESTree.Node | undefined {
   const name = singleParameter(callback);

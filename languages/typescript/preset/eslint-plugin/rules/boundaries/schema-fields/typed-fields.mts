@@ -68,7 +68,7 @@ export function presenceOnlyDecorators(
   return validators.length > 0 &&
     bindings.every((binding) => binding !== undefined) &&
     validators.every(({ name }) => PRESENCE_DECORATORS.has(name))
-    ? validators.map(({ name }) => `@${name ?? ''}()`).join(' ')
+    ? validators.map(({ name }) => `@${String(name)}()`).join(' ')
     : undefined;
 }
 
@@ -82,7 +82,7 @@ function isTypiaValidator(sourceCode: SourceCode, call: TSESTree.CallExpression)
     call.callee.type === AST_NODE_TYPES.MemberExpression && !call.callee.computed
       ? nameOf(call.callee.property)
       : binding?.name;
-  return binding !== undefined && TYPIA_VALIDATORS.test(name ?? '');
+  return binding !== undefined && TYPIA_VALIDATORS.test(String(name));
 }
 
 export function typiaTypeArgument(
@@ -117,8 +117,11 @@ function referenceName(type: TSESTree.TypeNode): string | undefined {
     : undefined;
 }
 
-function typeArguments(type: TSESTree.TypeNode): TSESTree.TypeNode[] {
-  return type.type === AST_NODE_TYPES.TSTypeReference ? (type.typeArguments?.params ?? []) : [];
+function containerArguments(type: TSESTree.TypeNode): TSESTree.TypeNode[] | undefined {
+  if (type.type !== AST_NODE_TYPES.TSTypeReference || !OPAQUE_CONTAINERS.has(referenceName(type))) {
+    return undefined;
+  }
+  return type.typeArguments?.params ?? [];
 }
 
 function isOpaque(type: TSESTree.TypeNode): boolean {
@@ -133,9 +136,7 @@ function isOpaque(type: TSESTree.TypeNode): boolean {
     if (current.type === AST_NODE_TYPES.TSUnionType) {
       appendAll(pending, current.types);
     }
-    if (OPAQUE_CONTAINERS.has(referenceName(current))) {
-      appendAll(pending, typeArguments(current));
-    }
+    appendAll(pending, containerArguments(current) ?? []);
   }
   return false;
 }
@@ -144,12 +145,13 @@ function objectTypes(type: TSESTree.TypeNode): TSESTree.TypeNode[] {
   const types: TSESTree.TypeNode[] = [];
   const pending = [type];
   for (const current of pending) {
+    const contained = containerArguments(current);
     if (current.type === AST_NODE_TYPES.TSArrayType) {
       pending.push(current.elementType);
     } else if (current.type === AST_NODE_TYPES.TSUnionType) {
       appendAll(pending, current.types);
-    } else if (OPAQUE_CONTAINERS.has(referenceName(current))) {
-      appendAll(pending, typeArguments(current));
+    } else if (contained !== undefined) {
+      appendAll(pending, contained);
     } else {
       types.push(current);
     }

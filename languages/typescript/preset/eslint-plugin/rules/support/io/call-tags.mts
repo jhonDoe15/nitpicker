@@ -76,7 +76,7 @@ const UPSERT_STATEMENT = /^\s*UPSERT\s+INTO\b/iu;
 const INSERT_STATEMENT = /^\s*(?:WITH\b[\s\S]*?\)\s*)?INSERT\b/iu;
 const UPSERT_CLAUSE =
   /\bON\s+CONFLICT\b|\bON\s+DUPLICATE\s+KEY\b|\bINSERT\s+IGNORE\b|\bINSERT\s+OR\s+(?:IGNORE|REPLACE)\b/iu;
-const DEDUPLICATION_KEYS = new Map<string, readonly [string, number]>([
+const DEDUPLICATION_KEYS = new Map<string | undefined, readonly [string, number]>([
   ['@aws-sdk/client-sqs', ['MessageDeduplicationId', 2]],
   ['@aws-sdk/client-sns', ['MessageDeduplicationId', 2]],
   ['bullmq', ['jobId', 2]],
@@ -97,20 +97,32 @@ function isInputOutputMethod(name: string): boolean {
   return METHOD_NAMES.has(name) || inSet(METHOD_PREFIXES, first);
 }
 
+function isDatabaseOwner(word: string | undefined, method: string): boolean {
+  const pooled = word === 'pool' && POOL_METHODS.has(method);
+  return inSet(DATABASE_OWNERS, word) || inSet(MORE_DATABASE_OWNERS, word) || pooled;
+}
+
+function clientKind(words: readonly string[], method: string): IoKind {
+  const stored = words.some((word) => DATABASE_OWNERS.has(word) || MORE_DATABASE_OWNERS.has(word));
+  return stored || SQL_METHODS.has(method) ? DATABASE : REMOTE;
+}
+
 function ownerKind(owner: string, method: string): IoKind | undefined {
   const words = wordsOf(owner);
   const last = words.at(-1);
-  const pooled = last === 'pool' && POOL_METHODS.has(method);
-  if (inSet(DATABASE_OWNERS, last) || inSet(MORE_DATABASE_OWNERS, last) || pooled) {
+  if (isDatabaseOwner(last, method)) {
     return DATABASE;
   }
   if (last === 'client') {
-    const stored = words.some(
-      (word) => DATABASE_OWNERS.has(word) || MORE_DATABASE_OWNERS.has(word),
-    );
-    return stored || SQL_METHODS.has(method) ? DATABASE : REMOTE;
+    return clientKind(words, method);
   }
   return inSet(REMOTE_OWNERS, last) ? REMOTE : undefined;
+}
+
+function isInputOutputCall(view: CallView, method: string): boolean {
+  const searches =
+    CALLBACK_SEARCHES.has(method) && view.args.some((arg) => arg.type === 'function');
+  return view.names.length >= 2 && !searches && isInputOutputMethod(method) && !isPlainCall(view);
 }
 
 export function namedKind(view: CallView): IoKind | undefined {
@@ -121,9 +133,7 @@ export function namedKind(view: CallView): IoKind | undefined {
   if (names.length === 1 && method === 'fetch') {
     return REMOTE;
   }
-  const searches =
-    CALLBACK_SEARCHES.has(method) && view.args.some((arg) => arg.type === 'function');
-  if (names.length < 2 || searches || !isInputOutputMethod(method) || isPlainCall(view)) {
+  if (!isInputOutputCall(view, method)) {
     return undefined;
   }
   const kinds = names.slice(0, -1).map((owner) => ownerKind(owner, method));
@@ -168,12 +178,12 @@ function argumentHasKey(argument: CallArgument | undefined, key: string): boolea
 }
 
 function isDeduplicated(pkg: string | undefined, view: CallView): boolean {
-  const contract = pkg === undefined ? undefined : DEDUPLICATION_KEYS.get(pkg);
-  if (pkg === undefined || contract === undefined) {
+  const contract = DEDUPLICATION_KEYS.get(pkg);
+  if (contract === undefined) {
     return false;
   }
   const [key, index] = contract;
-  const position = pkg.startsWith('@aws-sdk/') || view.method === 'addBulk' ? 0 : index;
+  const position = pkg?.startsWith('@aws-sdk/') === true || view.method === 'addBulk' ? 0 : index;
   return argumentHasKey(view.args[position], key);
 }
 

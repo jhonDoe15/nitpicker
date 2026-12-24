@@ -16,7 +16,9 @@ type Entry = {
   readonly property: TSESTree.Property;
 };
 
-const AJV_PACKAGES = SCHEMA_LIBRARIES.find(({ id }) => id === 'ajv')?.packages ?? [];
+const AJV_PACKAGES = SCHEMA_LIBRARIES.filter(({ id }) => id === 'ajv').flatMap(
+  ({ packages }) => packages,
+);
 const SCHEMA_METHODS = new Set<string | undefined>([
   'compile',
   'compileAsync',

@@ -26,6 +26,10 @@ describe('the project path of a linted file', () => {
     expect(projectRelative('/work/app/test/a.js', '/work/app')).toBe('test/a.js');
   });
 
+  it('stays relative to the working directory when no project or source folder holds the file', () => {
+    expect(projectRelative('/nowhere/at/all.js', '/work/app')).toBe('../../nowhere/at/all.js');
+  });
+
   it('is relative to the nearest package.json when the file is outside the working directory', () => {
     const root = projectUnder('src', 'app');
     const file = path.join(root, 'test', 'a.js');

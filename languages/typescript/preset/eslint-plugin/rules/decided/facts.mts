@@ -86,7 +86,8 @@ function baseTerm(node: TSESTree.Node, sourceCode: SourceCode): Term {
   const untyped = untypedComparisons(node, services);
   const built = foldTerm<Term>(toTerm(node, sourceCode), (current, children) => {
     const rebuilt: Term = { ...current, children };
-    if (!(isComparison(current) && untyped.has(rangeKey(current.range ?? [0, 0])))) {
+    const isUntyped = current.range !== undefined && untyped.has(rangeKey(current.range));
+    if (!(isComparison(current) && isUntyped)) {
       return rebuilt;
     }
     return withRange(term('name', `#compare ${key(rebuilt)}`), current.range);

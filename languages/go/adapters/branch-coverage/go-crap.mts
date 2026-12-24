@@ -1,5 +1,5 @@
 import { branchOutcomes } from './go-branch-coverage.mts';
-import { comparePositions } from '../typed/go-readers.mts';
+import { comparePositions } from './coverage-profile.mts';
 import { ingestCrapRows, spanCrapRow } from '../../../../shared/ingest/lizard-crap.mts';
 import type {
   Branch,

@@ -34,8 +34,8 @@ function isDateConstructor(node: TSESTree.Node): node is TSESTree.NewExpression 
   );
 }
 
-function isDateNowCall(node: TSESTree.Node | undefined): boolean {
-  const method = node === undefined ? undefined : methodCall(node);
+function isDateNowCall(node: TSESTree.Node): boolean {
+  const method = methodCall(node);
   return (
     method?.name === 'now' &&
     method.receiver.type === AST_NODE_TYPES.Identifier &&
@@ -48,9 +48,7 @@ function isCurrentInstant(node: TSESTree.Node): boolean {
   if (!isDateConstructor(node)) {
     return false;
   }
-  return (
-    node.arguments.length === 0 || (node.arguments.length === 1 && isDateNowCall(node.arguments[0]))
-  );
+  return node.arguments.length <= 1 && node.arguments.every(isDateNowCall);
 }
 
 function usesUtcParts(variable: TSESLint.Scope.Variable): boolean {
@@ -68,19 +66,23 @@ function isLocalNow(code: SourceCode, node: TSESTree.Node): boolean {
   if (node.type !== AST_NODE_TYPES.Identifier) {
     return isCurrentInstant(node);
   }
-  const variable = ASTUtils.findVariable(code.getScope(node), node) ?? undefined;
-  const definition = variable?.defs.length === 1 ? variable.defs[0] : undefined;
-  if (variable === undefined || definition?.type !== DefinitionType.Variable) {
-    return false;
+  const variable = ASTUtils.findVariable(code.getScope(node), node);
+  return variable !== null && isConstOfNow(variable);
+}
+
+function constInitializer(variable: TSESLint.Scope.Variable): TSESTree.Expression | undefined {
+  const definition = variable.defs.length === 1 ? variable.defs[0] : undefined;
+  if (definition?.type !== DefinitionType.Variable) {
+    return undefined;
   }
-  const { init } = definition.node;
-  return (
-    definition.parent.kind === 'const' &&
-    definition.node.id === definition.name &&
-    init !== null &&
-    isCurrentInstant(init) &&
-    !usesUtcParts(variable)
-  );
+  return definition.parent.kind === 'const' && definition.node.id === definition.name
+    ? (definition.node.init ?? undefined)
+    : undefined;
+}
+
+function isConstOfNow(variable: TSESLint.Scope.Variable): boolean {
+  const init = constInitializer(variable);
+  return init !== undefined && isCurrentInstant(init) && !usesUtcParts(variable);
 }
 
 function isIsoTextOfNow(code: SourceCode, node: TSESTree.Node): boolean {

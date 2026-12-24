@@ -15,8 +15,7 @@ function isCombinatorCall(node: TSESTree.Node | undefined): node is MethodCall {
   return (
     callee?.type === AST_NODE_TYPES.MemberExpression &&
     nameOf(callee.object) === 'Promise' &&
-    method !== undefined &&
-    CONCURRENT_COMBINATORS.has(method)
+    CONCURRENT_COMBINATORS.has(String(method))
   );
 }
 

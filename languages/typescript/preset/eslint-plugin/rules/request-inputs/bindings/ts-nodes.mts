@@ -30,6 +30,20 @@ function scriptKind(filename: string): TypeScript.ScriptKind {
   return SCRIPT_KINDS.find(([pattern]) => pattern.test(filename))?.[1] ?? ts.ScriptKind.TS;
 }
 
+function checkedFile(
+  mapped: TypeScript.Node | undefined,
+  text: string,
+): TypeScript.SourceFile | undefined {
+  return mapped !== undefined && ts.isSourceFile(mapped) && mapped.text === text
+    ? mapped
+    : undefined;
+}
+
+function parsedFile(filename: string, text: string): TypeScript.SourceFile {
+  const kind = scriptKind(filename);
+  return ts.createSourceFile(filename, text, ts.ScriptTarget.Latest, true, kind);
+}
+
 export function sourceOf(context: Context): {
   readonly file: TypeScript.SourceFile;
   readonly checker: TypeScript.TypeChecker | undefined;
@@ -38,16 +52,7 @@ export function sourceOf(context: Context): {
   const services = sourceCode.parserServices;
   const program = services?.program ?? undefined;
   const mapped = services?.esTreeNodeToTSNodeMap?.get(sourceCode.ast);
-  const file =
-    mapped !== undefined && ts.isSourceFile(mapped) && mapped.text === sourceCode.text
-      ? mapped
-      : ts.createSourceFile(
-          filename,
-          sourceCode.text,
-          ts.ScriptTarget.Latest,
-          true,
-          scriptKind(filename),
-        );
+  const file = checkedFile(mapped, sourceCode.text) ?? parsedFile(filename, sourceCode.text);
   return { file, checker: mapped === file ? program?.getTypeChecker() : undefined };
 }
 
@@ -201,13 +206,15 @@ export function resolvedExpression(
 }
 
 export function decoratorsOf(node: TypeScript.Node): readonly TypeScript.Decorator[] {
-  return ts.canHaveDecorators(node) ? (ts.getDecorators(node) ?? []) : [];
+  return [node].filter(ts.canHaveDecorators).flatMap((each) => ts.getDecorators(each) ?? []);
+}
+
+function decoratorCallee({ expression }: TypeScript.Decorator): TypeScript.Expression {
+  return ts.isCallExpression(expression) ? expression.expression : expression;
 }
 
 export function decoratorName(decorator: TypeScript.Decorator): string | undefined {
-  const { expression } = decorator;
-  const callee = ts.isCallExpression(expression) ? expression.expression : expression;
-  return ts.isIdentifier(callee) ? callee.text : undefined;
+  return nameOf(decoratorCallee(decorator));
 }
 
 function baseDeclaration(
@@ -245,7 +252,7 @@ function exportedName(identifier: TypeScript.Node): string | undefined {
 
 export function decoratorCall(decorator: TypeScript.Decorator): DecoratorCall {
   const { expression } = decorator;
-  const callee = ts.isCallExpression(expression) ? expression.expression : expression;
+  const callee = decoratorCallee(decorator);
   const name = ts.isPropertyAccessExpression(callee) ? callee.name.text : exportedName(callee);
   return {
     name,
