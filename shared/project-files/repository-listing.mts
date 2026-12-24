@@ -160,15 +160,21 @@ function overlaps(folder: string, other: string): boolean {
   return `${folder}/`.startsWith(`${other}/`) || other.startsWith(`${folder}/`);
 }
 
+function allIgnoredFolders(top: string): string[] | undefined {
+  return foldersOfListing(neutralGit(top, LIST_IGNORED));
+}
+
 export function ignoredFolders(top: string, folders?: readonly string[]): string[] | undefined {
   if (folders === undefined) {
-    return foldersOfListing(neutralGit(top, LIST_IGNORED));
+    return allIgnoredFolders(top);
   }
   const listed = neutralGit(top, [...LIST_IGNORED, ...folderPathspecs(folders)], {
     accepted: [0, FATAL],
   });
   return listed?.status === FATAL
-    ? ignoredFolders(top)?.filter((ignored) => folders.some((folder) => overlaps(ignored, folder)))
+    ? allIgnoredFolders(top)?.filter((ignored) =>
+        folders.some((folder) => overlaps(ignored, folder)),
+      )
     : foldersOfListing(listed);
 }
 
