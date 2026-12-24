@@ -1,4 +1,3 @@
-import type TypeScript from 'typescript';
 import { textOf } from '../../../../../../shared/values/readers.mts';
 import { typescriptApi } from '../../../typed/typescript-program.mts';
 import { commentRanges } from '../../stage/oxlint-inline-config.mts';
@@ -251,28 +250,13 @@ function closeLone(build: Build): void {
   }
 }
 
-function jsxTextRanges(sourceFile: TypeScript.SourceFile): Span[] {
-  const ranges: Span[] = [];
-  function visit(node: TypeScript.Node): void {
-    if (node.kind === ts.SyntaxKind.JsxText) {
-      ranges.push({ start: node.pos, end: node.end });
-    }
-    ts.forEachChild(node, visit);
-  }
-  visit(sourceFile);
-  return ranges;
-}
-
 function commentsOf(text: string, fileName: string): Comment[] {
   const sourceFile = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true);
-  const jsxText = jsxTextRanges(sourceFile);
-  return commentRanges(sourceFile)
-    .filter(({ pos }) => !jsxText.some(({ start, end }) => pos >= start && pos < end))
-    .map(({ pos, end, kind }) => {
-      const isLine = kind === ts.SyntaxKind.SingleLineCommentTrivia;
-      const content = { start: pos + 2, end: isLine ? end : end - 2 };
-      return { outer: { start: pos, end }, content };
-    });
+  return commentRanges(sourceFile).map(({ pos, end, kind }) => {
+    const isLine = kind === ts.SyntaxKind.SingleLineCommentTrivia;
+    const content = { start: pos + 2, end: isLine ? end : end - 2 };
+    return { outer: { start: pos, end }, content };
+  });
 }
 
 /**

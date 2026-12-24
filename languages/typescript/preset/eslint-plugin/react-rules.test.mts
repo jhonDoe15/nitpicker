@@ -205,6 +205,7 @@ tester.run('react-single-styling-approach: class names by default', reactSingleS
     'const styles = { box: { width: 1 } }; export function Panel() { return <div style={other.box} />; }',
     'const styles = { box: { width: 1 } }; let again = styles; export function Panel() { return <div style={again.box.inner} />; }',
     'const styles = { box: base }; export function Panel() { return <div style={styles.box} />; }',
+    'const styles = { box: styles.box.box }; export function Panel() { return <div style={styles.box} />; }',
     jsx('<div style="color: red" />'),
     jsx('<div style />'),
     jsx('<Chart title={{ color: "red" }} />'),
