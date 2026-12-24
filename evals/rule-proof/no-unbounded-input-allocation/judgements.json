@@ -1,0 +1,54 @@
+{
+  "8ff83cfda51e": {
+    "verdict": "true",
+    "reason": "The startup length is client-sent and allocated before authentication."
+  },
+  "8ca3b356e350": {
+    "verdict": "true",
+    "reason": "The length is sent by the client and sizes the buffer before anything bounds it."
+  },
+  "8b5decc383bb": {
+    "verdict": "true",
+    "reason": "The length is sent by the client and sizes the buffer before anything bounds it."
+  },
+  "dad73d53c730": {
+    "verdict": "true",
+    "reason": "The response count is client-sent and passed to Vec::with_capacity before authentication succeeds."
+  },
+  "41fcfbc879e9": {
+    "verdict": "debatable",
+    "reason": "The length comes from the local ssh-agent the user chose to connect to; nothing limits it."
+  },
+  "450c57004d6b": {
+    "verdict": "true",
+    "reason": "Any client of the agent socket sends the length that sizes the server's buffer."
+  },
+  "337ef5e2b284": {
+    "verdict": "debatable",
+    "reason": "The length comes from the configured PostgreSQL server, which is mostly trusted; a broken or hostile server can still force the allocation."
+  },
+  "fd6c18bb81db": {
+    "verdict": "debatable",
+    "reason": "The length comes from the configured PostgreSQL server, which is mostly trusted; a broken or hostile server can still force the allocation."
+  },
+  "5fa01716f855": {
+    "verdict": "debatable",
+    "reason": "The length comes from the configured PostgreSQL server, which is mostly trusted; a broken or hostile server can still force the allocation."
+  },
+  "47c81587bcf8": {
+    "verdict": "debatable",
+    "reason": "The length comes from the configured PostgreSQL server, which is mostly trusted; a broken or hostile server can still force the allocation."
+  },
+  "2159f37f7025": {
+    "verdict": "debatable",
+    "reason": "The length comes from the configured PostgreSQL server, which is mostly trusted; a broken or hostile server can still force the allocation."
+  },
+  "d93076665ff9": {
+    "verdict": "debatable",
+    "reason": "The length comes from the configured PostgreSQL server, which is mostly trusted; a broken or hostile server can still force the allocation."
+  },
+  "b6f06b79808e": {
+    "verdict": "debatable",
+    "reason": "The length comes from the configured PostgreSQL server, which is mostly trusted; a broken or hostile server can still force the allocation."
+  }
+}
