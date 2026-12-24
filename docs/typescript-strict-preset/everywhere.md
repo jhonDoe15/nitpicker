@@ -658,6 +658,9 @@ values] of part)` or `part.forEach((values, key) => ...)`) of a loop over severa
   input order and the engine decides the result. It also reports a branch that tests a missing value on both sides
   (`a.v == null || b.v == null`, `!a.v || !b.v`, or `a.v != null && b.v != null` with the other arm) and returns one
   value that does not depend on `a` or `b` (`direction`, `-1`), which treats a missing `a` and a missing `b` the same.
+  The first condition of the comparator is also checked in both orders: one that reads the same with `a` and `b`
+  swapped and returns a non-zero number (`a.v !== b.v && a.w !== b.w ? 1 : a.v - b.v`), and one that tests one side
+  missing and returns the sign the difference after it gives for the other order (`!a.v && b.v ? 1 : a.v - b.v`).
   Allowed forms: `a - b`, `a.localeCompare(b)`, a comparator with a `return 0` or a result of another comparison, and
   null handling that checks `a` and `b` separately (`a.v == null ? 1 : b.v == null ? -1 : a.v - b.v`). The rule reads
   no types. A sort over items that are unique by construction (`[...new Set(ids)]`, `Object.keys(table)`, `Map.keys()`,
@@ -857,7 +860,8 @@ Date.now()`). Not reported when anything else varies: a `randomUUID()`, `Math.ra
   so text or a message split across two chunks breaks. Inside a `'data'` listener (`on`, `once`, `addListener`,
   `prependListener`) or a `for await` loop over a stream, where the chunk is typed `Buffer`, `Uint8Array` or `ArrayBuffer`
   (or untyped on a stream-like receiver such as `child.stdout`, a socket or a request, in a file that never mentions
-  `encoding` or `setEncoding`), it reports `text += chunk` (also `chunk.toString()`, `String(chunk)` and
+  `encoding` or `setEncoding`), it reports `text += chunk` or `text = text + chunk` (also `chunk.toString()`,
+  `String(chunk)` and
   `chunk.toString('utf8')`) into a variable declared outside the callback, `decoder.decode(chunk)` on a `TextDecoder`
   without `{ stream: true }`, and `includes`, `indexOf`, `startsWith`, `endsWith`, `match`, `search` or a regex `test` on
   the chunk or on a local variable holding its text. A stream with `setEncoding(...)` on the same receiver, string

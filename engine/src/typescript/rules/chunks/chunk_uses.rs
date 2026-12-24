@@ -4,7 +4,7 @@ use super::chunk_sources::Chunk;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
-use crate::typescript::rules::support::nodes::is_identifier;
+use crate::typescript::rules::support::nodes::{ASSERTIONS, holds, is_identifier, unwrap};
 
 const MATCHERS: [&str; 6] = ["includes", "indexOf", "startsWith", "endsWith", "match", "search"];
 
@@ -71,15 +71,31 @@ fn target_name(context: &Context, scopes: &Scopes, target: Node, inside: Node) -
     }
     let name = target.name()?;
     let variable = scopes.variable_by_name(&name, inside.start())?;
-    let inside_range = |node: Node| inside.start() <= node.start() && node.end() <= inside.end();
-    let declared_inside = scopes.defs(variable).iter().any(|definition| inside_range(definition.name));
+    let declared_inside = scopes.defs(variable).iter().any(|definition| holds(inside, definition.name));
     (!declared_inside).then(|| name.into_owned())
 }
 
-fn collected_target(context: &Context, scopes: &Scopes, text: Node, inside: Node) -> Option<String> {
-    let parent = text.parent().filter(|parent| parent.is("AssignmentExpression") && parent.node("right") == Some(text))?;
-    let is_add = parent.text("operator").is_some_and(|operator| operator == "+=");
-    if is_add { target_name(context, scopes, parent.node("left")?, inside) } else { None }
+fn has_operator(node: Node, kind: &str, operator: &str) -> bool {
+    node.is(kind) && node.text("operator").is_some_and(|found| found == operator)
+}
+
+/// `appendOf`: the assignment that adds the text to the end of its target, `out += text` or `out = out + text`.
+fn append_of<'v>(context: &Context, text: Node<'v>) -> Option<Node<'v>> {
+    let sum = text.parent().filter(|sum| sum.node("right") == Some(text))?;
+    if has_operator(sum, "AssignmentExpression", "+=") {
+        return Some(sum);
+    }
+    let assignment = sum.parent().filter(|parent| has_operator(sum, "BinaryExpression", "+") && has_operator(*parent, "AssignmentExpression", "="))?;
+    let source = |side: Node<'v>| {
+        let value = unwrap(side, ASSERTIONS);
+        context.file.slice(value.start(), value.end())
+    };
+    (source(sum.node("left")?) == source(assignment.node("left")?)).then_some(assignment)
+}
+
+fn collected<'v>(context: &Context, scopes: &Scopes, text: Node<'v>, inside: Node) -> Option<(Node<'v>, String)> {
+    let append = append_of(context, text)?;
+    Some((append, target_name(context, scopes, unwrap(append.node("left")?, ASSERTIONS), inside)?))
 }
 
 fn has_stream_option(argument: Option<&Node>) -> bool {
@@ -124,7 +140,7 @@ pub fn uses_of(
     let mut found = Vec::new();
     for reference in scopes.references(chunk.variable) {
         let identifier = reference.identifier;
-        if !identifier.is("Identifier") || is_definition_name(scopes, chunk.variable, identifier) {
+        if !identifier.is("Identifier") || is_definition_name(scopes, chunk.variable, identifier) || !holds(chunk.scope_node, identifier) {
             continue;
         }
         if let Some(call) = decode_call(identifier, is_decoder)? {
@@ -133,11 +149,10 @@ pub fn uses_of(
         }
         for text in text_nodes(scopes, identifier) {
             let site = text.parent().unwrap_or(text);
-            let (start, end) = (site.start(), site.end());
-            if let Some(target) = collected_target(context, scopes, text, chunk.scope_node) {
-                found.push(Use { kind: Kind::Collected(target), start, end });
+            if let Some((append, target)) = collected(context, scopes, text, chunk.scope_node) {
+                found.push(Use { kind: Kind::Collected(target), start: append.start(), end: append.end() });
             } else if let Some(method) = matched_by(text) {
-                found.push(Use { kind: Kind::Matched(method), start, end });
+                found.push(Use { kind: Kind::Matched(method), start: site.start(), end: site.end() });
             }
         }
     }
