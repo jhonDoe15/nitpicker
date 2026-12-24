@@ -24,7 +24,8 @@ const PAGE_IDS: readonly string[] = UNTYPED_PAGE_IDS;
 const REFERENCE_DATA_DIRECTORY: string = UNTYPED_DATA_DIRECTORY;
 const EMIT = 'scripts/typescript/emit.mjs';
 const RULE_DATA = PAGE_IDS.map((id) => `${REFERENCE_DATA_DIRECTORY}/${id}.json`);
-const PREPACK = `node ${EMIT} && node scripts/reference/gen-rules.mjs --data`;
+const SHIP_COMPILERS = 'scripts/typescript/ship-compilers.mjs';
+const PREPACK = `node ${EMIT} && node scripts/reference/gen-rules.mjs --data && node ${SHIP_COMPILERS}`;
 
 const TEST_ONLY_PATH =
   /(?:^|\/)(?:fixtures|test-support|__tests__|__pycache__)\/|\.test\.m[jt]s$|_test\.go$|\.pyc$/u;
@@ -131,7 +132,9 @@ describe('npm package contents', () => {
 
   beforeAll(() => {
     inCopy('Emitting the JavaScript', (packed) => {
-      execFileSync(process.execPath, [EMIT], { cwd: packed, stdio: 'pipe', timeout: 120_000 });
+      for (const step of [EMIT, SHIP_COMPILERS]) {
+        execFileSync(process.execPath, [step], { cwd: packed, stdio: 'pipe', timeout: 120_000 });
+      }
     });
   });
 
