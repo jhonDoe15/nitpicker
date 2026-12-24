@@ -2,6 +2,7 @@
 //! with the solver over the facts that hold there (enclosing `if`s, guard clauses, loop tests, `switch` arms,
 //! assertions, assignments of constants, earlier operands of the same `&&`/`||`).
 pub mod built;
+mod coercions;
 mod effects;
 pub mod facts;
 mod flow;
@@ -12,7 +13,7 @@ use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::Node;
 use built::{helper_note, Built};
 use facts::{deciding_fact, reason_or_default, relevant_facts, verdict_of, Fact};
-use flow::sites::{CoercionSite, Guard};
+use flow::sites::CoercionSite;
 use flow::Check;
 use scan::{is_function, outside_functions, Scan};
 use std::collections::HashSet;
@@ -134,21 +135,8 @@ impl<'s> Scan<'s, '_> {
         }
     }
 
-    fn coercion_guard_facts(&self, guards: &[Guard<'s>]) -> Vec<Fact> {
-        guards
-            .iter()
-            .filter_map(|guard| {
-                let reason = format!("it is only reached when `{}` is {}", self.text(guard.test), guard.holds);
-                let known = self.fact(guard.test, guard.holds, Some(reason));
-                let written = self.effects_of(&[Some(guard.branch)]);
-                let is_written = known.names.iter().any(|name| written.writes.contains(name)) || (written.member_write && known.reads_members);
-                (!is_written).then_some(known)
-            })
-            .collect()
-    }
-
     fn check_coercion(&self, site: &CoercionSite<'s>, facts: &[Fact]) {
-        let known = relevant_facts(&joined(facts, &self.coercion_guard_facts(&site.guards)), &self.fact_names(site.operand));
+        let known = relevant_facts(&joined(facts, &self.coercion_guard_facts(site)), &self.fact_names(site.operand));
         let query = self.condition_term(site.operand);
         let Some(verdict) = verdict_of(&known, &query) else { return };
         if !self.is_narrowed(site.operand) {
