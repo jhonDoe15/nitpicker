@@ -76,6 +76,7 @@ node ArrayDimExpr
 node ArrayDimensions
 node ArrayInitializer
 node ArrayType
+node AssertStatement
 node AssignmentExpression
 node Block
 node BooleanLiteral
@@ -218,6 +219,7 @@ attr BooleanLiteral@Name
 attr BooleanLiteral@Operator
 attr BooleanLiteral@SimpleName
 attr BooleanLiteral@True
+attr BreakStatement@Label
 attr CatchParameter@Name
 attr ClassDeclaration@Abstract
 attr ClassDeclaration@Anonymous
@@ -293,6 +295,7 @@ attr InfixExpression@SimpleName
 attr InfixExpression@True
 attr InfixExpression@ValueAsInt
 attr Initializer@Static
+attr LabeledStatement@Label
 attr LambdaExpression@Arity
 attr LambdaParameterList@Size
 attr LocalVariableDeclaration@Image

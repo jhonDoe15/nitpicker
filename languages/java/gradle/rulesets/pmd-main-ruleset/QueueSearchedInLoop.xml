@@ -21,6 +21,12 @@ let $searches := ('contains', 'remove', 'removeFirstOccurrence', 'removeLastOccu
       $node/ancestor::*[local-name() = $loops]
         [not(self::ForeachStatement and $within($node, *[2])) and empty(ForInit[$within($node, .)])]
     },
+    $hidden := function($call, $name) {
+      exists($call/*[1][self::VariableAccess]) and exists(
+        ($call/ancestor::ForeachStatement/*[1] | $call/ancestor::ForStatement/ForInit
+         | $call/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::Initializer][1]//TypePattern)
+        /descendant-or-self::VariableId[@Name = $name])
+    },
     $declared := function($call, $name) {
       let $local := if ($call/*[1][self::VariableAccess])
                     then ($call/ancestor::Block/LocalVariableDeclaration/VariableDeclarator/VariableId[@Name = $name])[last()]
@@ -30,7 +36,8 @@ let $searches := ('contains', 'remove', 'removeFirstOccurrence', 'removeLastOccu
                               | $call/ancestor::LambdaExpression/LambdaParameterList/LambdaParameter/VariableId[@Name = $name])[last()]
                         else (),
           $field := ($call/ancestor::*[local-name() = $bodies]/FieldDeclaration/VariableDeclarator/VariableId[@Name = $name])[last()]
-      return if (exists($local)) then $local else if (exists($parameter)) then $parameter else $field
+      return if ($hidden($call, $name)) then ()
+             else if (exists($local)) then $local else if (exists($parameter)) then $parameter else $field
     },
     $scope := function($id) {
       if ($id/parent::VariableDeclarator/parent::FieldDeclaration) then $id/ancestor::*[local-name() = $bodies][1]
@@ -73,11 +80,17 @@ let $searches := ('contains', 'remove', 'removeFirstOccurrence', 'removeLastOccu
       exists(($declaredType($id) | $values($id, $name)/self::ConstructorCall/ClassType)
         [pmd-java:typeIsExactly('java.util.LinkedList') or pmd-java:typeIsExactly('java.util.Stack')])
     },
+    $first := function($e, $name) {
+      exists($e/self::MethodCall[@MethodName = $heads][$isQueue(*[1], $name)])
+      or exists($e/self::MethodCall[@MethodName = 'next']/*[1][self::MethodCall[@MethodName = 'iterator']]
+                  [$isQueue(*[1], $name)])
+    },
     $head := function($call, $argument, $name) {
-      exists($argument/self::MethodCall[@MethodName = $heads][$isQueue(*[1], $name)])
-      or exists($call/ancestor::Block/LocalVariableDeclaration/VariableDeclarator
-                  [VariableId/@Name = $argument/self::VariableAccess/@Name]
-                  /*[2][self::MethodCall[@MethodName = $heads]][$isQueue(*[1], $name)])
+      let $held := $argument/self::VariableAccess/@Name,
+          $given := ($call/ancestor::Block/LocalVariableDeclaration/VariableDeclarator[VariableId/@Name = $held]/*[2],
+                     $call/ancestor::*[local-name() = $loops]//AssignmentExpression
+                       [*[1][self::VariableAccess][@Name = $held]]/*[2])
+      return some $value in ($argument, $given) satisfies $first($value, $name)
     },
     $takes := function($loop, $name) {
       $loop//MethodCall[@MethodName = $taking or (@MethodName = 'remove' and ArgumentList/@Size = 0)]
@@ -134,7 +147,7 @@ let $searches := ('contains', 'remove', 'removeFirstOccurrence', 'removeLastOccu
         $several($add, $loop, $name) and (some $take in $taken satisfies not($apart($add, $take)))
     },
     $emptied := function($loop, $name) {
-      exists($loop//MethodCall[@MethodName = 'clear'][$isQueue(*[1], $name)])
+      exists($loop//MethodCall[@MethodName = ('clear', 'removeIf', 'removeAll', 'retainAll')][$isQueue(*[1], $name)])
       or exists($loop//AssignmentExpression[*[1][self::VariableAccess or self::FieldAccess][@Name = $name]])
     },
     $counted := function($loop) {
@@ -151,6 +164,12 @@ let $searches := ('contains', 'remove', 'removeFirstOccurrence', 'removeLastOccu
                      $reach//AssignmentExpression[*[2][self::MethodCall[@MethodName = 'size']][$isQueue(*[1], $name)]]
                        /*[1]/@Name)
       return exists($reach//MethodCall/ArgumentList/*[$isQueue(., $name)])
+        or exists($reach//InfixExpression[@Operator = '-']
+             [some $side in *[2]/descendant-or-self::* satisfies
+                (exists($side/self::MethodCall[@MethodName = 'size'][$isQueue(*[1], $name)])
+                 or exists($side/self::VariableAccess[@Name = $sizes]))]
+             [ancestor::VariableDeclarator or ancestor::AssignmentExpression
+              or ancestor::ArgumentList/parent::MethodCall[@MethodName = ('min', 'max', 'limit')]])
         or exists($reach//InfixExpression[@Operator = ('<', '<=', '>', '>=', '==', '!=')][empty(parent::ForStatement)]
              [(some $side in *[1]/descendant-or-self::* satisfies
                  (exists($side/self::MethodCall[@MethodName = 'size'][$isQueue(*[1], $name)])
@@ -160,6 +179,11 @@ let $searches := ('contains', 'remove', 'removeFirstOccurrence', 'removeLastOccu
                     (exists($side/self::MethodCall[@MethodName = 'size'][$isQueue(*[1], $name)])
                      or exists($side/self::VariableAccess[@Name = $sizes])))
                  and empty(*[1]/self::NumericLiteral[@Image = ('0', '1')])])
+    },
+    $few := function($id, $name) {
+      exists(($declaredType($id) | $values($id, $name)/self::ConstructorCall/ClassType)/TypeArguments/ClassType
+        [pmd-java:typeIsExactly('java.lang.Class') or pmd-java:typeIs('java.lang.Enum')
+         or @SimpleName = //EnumDeclaration/@SimpleName])
     },
     $candidates := (//MethodCall[@MethodName = $searches][ArgumentList/@Size = 1]
                     | //MethodReference[@MethodName = 'contains'])
@@ -171,6 +195,7 @@ let $searches := ('contains', 'remove', 'removeFirstOccurrence', 'removeLastOccu
            $loop := $turn($call, $name)
        return exists($id) and exists($loop)
          and $walks($id, $name)
+         and not($few($id, $name))
          and empty($call/ancestor::CatchClause[. >> $loop])
          and empty($id/ancestor::*[. is $loop])
          and not($emptied($loop, $name))
@@ -179,7 +204,7 @@ let $searches := ('contains', 'remove', 'removeFirstOccurrence', 'removeLastOccu
          and not($counted($loop))
          and not($leaves($call, $loop))
          and not($later($call, $loop))
-         and not($call/@MethodName = 'remove' and $head($call, $call/ArgumentList/*[1], $name))
+         and not($call/@MethodName = ('remove', 'removeFirstOccurrence') and $head($call, $call/ArgumentList/*[1], $name))
          and not($call/@MethodName = 'remove' and $indexed($id, $name)
                  and $call/ArgumentList/*[1][pmd-java:typeIs('int')])]
 return $candidates[
