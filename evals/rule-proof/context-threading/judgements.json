@@ -1,0 +1,90 @@
+{
+  "538bc368353e": {
+    "verdict": "false",
+    "reason": "3 fields are read, so the advice widens every signature in the chain."
+  },
+  "c89e658890ef": {
+    "verdict": "true",
+    "reason": "Only `layout` of the wide value is read, so passing it keeps the signature as narrow."
+  },
+  "274990bcfcc4": {
+    "verdict": "false",
+    "reason": "5 fields are read, so the advice widens every signature in the chain."
+  },
+  "81d039d462d6": {
+    "verdict": "false",
+    "reason": "6 fields are read, so the advice widens every signature in the chain."
+  },
+  "c59930831417": {
+    "verdict": "false",
+    "reason": "5 fields are read, so the advice widens every signature in the chain."
+  },
+  "35a26832e03c": {
+    "verdict": "debatable",
+    "reason": "Two of the fields are read: passing them adds a parameter."
+  },
+  "edb5d598a39f": {
+    "verdict": "debatable",
+    "reason": "Two of the fields are read: passing them adds a parameter."
+  },
+  "db4bb7bac5e1": {
+    "verdict": "debatable",
+    "reason": "Two of the fields are read: passing them adds a parameter."
+  },
+  "991cda32c372": {
+    "verdict": "debatable",
+    "reason": "Two of the fields are read: passing them adds a parameter."
+  },
+  "c36cb68bd237": {
+    "verdict": "false",
+    "reason": "3 fields are read, so the advice widens every signature in the chain."
+  },
+  "c59a933ffb66": {
+    "verdict": "true",
+    "reason": "Only `testResults` of the wide value is read, so passing it keeps the signature as narrow."
+  },
+  "4c8feb2e1839": {
+    "verdict": "false",
+    "reason": "3 fields are read, so the advice widens every signature in the chain."
+  },
+  "96b4b88c9f6c": {
+    "verdict": "false",
+    "reason": "Term is a recursive tree node; passing its kind and children apart would lose the type the callees test."
+  },
+  "756b5626308c": {
+    "verdict": "false",
+    "reason": "Term is a recursive tree node; passing its kind and children apart would lose the type the callees test."
+  },
+  "9f81c8ea948a": {
+    "verdict": "false",
+    "reason": "Term is a recursive tree node; passing its kind and children apart would lose the type the callees test."
+  },
+  "5526ab984ffa": {
+    "verdict": "false",
+    "reason": "Term is a recursive tree node; passing its kind and children apart would lose the type the callees test."
+  },
+  "952ada8395c2": {
+    "verdict": "false",
+    "reason": "Term is a recursive tree node; passing its kind and children apart would lose the type the callees test."
+  },
+  "2c0953c890c0": {
+    "verdict": "false",
+    "reason": "Term is a recursive tree node; passing its kind and children apart would lose the type the callees test."
+  },
+  "002b0edc2a82": {
+    "verdict": "false",
+    "reason": "Term is a recursive tree node; passing its kind and children apart would lose the type the callees test."
+  },
+  "d695bc6b8c64": {
+    "verdict": "false",
+    "reason": "Term is a recursive tree node; passing its kind and children apart would lose the type the callees test."
+  },
+  "a29b792faaa9": {
+    "verdict": "false",
+    "reason": "Term is a recursive tree node; passing its kind and children apart would lose the type the callees test."
+  },
+  "eb1e6067bc58": {
+    "verdict": "debatable",
+    "reason": "Two of the fields are read: passing them adds a parameter."
+  }
+}

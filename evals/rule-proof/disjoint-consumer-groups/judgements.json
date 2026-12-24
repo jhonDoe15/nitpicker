@@ -1,0 +1,114 @@
+{
+  "7046195e3cd5": {
+    "verdict": "debatable",
+    "reason": "The two groups are functions that share no state; splitting them gives two smaller modules and no deeper one."
+  },
+  "131493573021": {
+    "verdict": "debatable",
+    "reason": "The two groups are functions that share no state; splitting them gives two smaller modules and no deeper one."
+  },
+  "a78b48890e57": {
+    "verdict": "debatable",
+    "reason": "The two groups are functions that share no state; splitting them gives two smaller modules and no deeper one."
+  },
+  "bb4f213e506d": {
+    "verdict": "debatable",
+    "reason": "The two groups are functions that share no state; splitting them gives two smaller modules and no deeper one."
+  },
+  "f5b0ef9c2eef": {
+    "verdict": "debatable",
+    "reason": "The two groups are functions that share no state; splitting them gives two smaller modules and no deeper one."
+  },
+  "dd4463ac4bd4": {
+    "verdict": "debatable",
+    "reason": "The two groups are functions that share no state; splitting them gives two smaller modules and no deeper one."
+  },
+  "5c10c3b32ffe": {
+    "verdict": "debatable",
+    "reason": "The two groups are functions that share no state; splitting them gives two smaller modules and no deeper one."
+  },
+  "eb7621a3d878": {
+    "verdict": "debatable",
+    "reason": "The two groups are functions that share no state; splitting them gives two smaller modules and no deeper one."
+  },
+  "0dff46b733e1": {
+    "verdict": "debatable",
+    "reason": "The two groups are functions that share no state; splitting them gives two smaller modules and no deeper one."
+  },
+  "b7f2f98ba504": {
+    "verdict": "debatable",
+    "reason": "The two groups are functions that share no state; splitting them gives two smaller modules and no deeper one."
+  },
+  "1ac048cecba5": {
+    "verdict": "debatable",
+    "reason": "The two groups are functions that share no state; splitting them gives two smaller modules and no deeper one."
+  },
+  "c75f4887768a": {
+    "verdict": "debatable",
+    "reason": "The two groups are functions that share no state; splitting them gives two smaller modules and no deeper one."
+  },
+  "b661daeab0ec": {
+    "verdict": "debatable",
+    "reason": "The two groups are functions that share no state; splitting them gives two smaller modules and no deeper one."
+  },
+  "a68501058464": {
+    "verdict": "debatable",
+    "reason": "The two groups are functions that share no state; splitting them gives two smaller modules and no deeper one."
+  },
+  "afede7a63482": {
+    "verdict": "debatable",
+    "reason": "The two groups are functions that share no state; splitting them gives two smaller modules and no deeper one."
+  },
+  "021d9f3f2407": {
+    "verdict": "debatable",
+    "reason": "The two groups are functions that share no state; splitting them gives two smaller modules and no deeper one."
+  },
+  "d705109d80a4": {
+    "verdict": "debatable",
+    "reason": "The two groups are functions that share no state; splitting them gives two smaller modules and no deeper one."
+  },
+  "7e9c35f99174": {
+    "verdict": "debatable",
+    "reason": "The two groups are functions that share no state; splitting them gives two smaller modules and no deeper one."
+  },
+  "ef7170099742": {
+    "verdict": "debatable",
+    "reason": "The two groups are functions that share no state; splitting them gives two smaller modules and no deeper one."
+  },
+  "5fb255997475": {
+    "verdict": "debatable",
+    "reason": "The two groups are functions that share no state; splitting them gives two smaller modules and no deeper one."
+  },
+  "91886119ce3e": {
+    "verdict": "debatable",
+    "reason": "The two groups are functions that share no state; splitting them gives two smaller modules and no deeper one."
+  },
+  "d31bb1f57342": {
+    "verdict": "debatable",
+    "reason": "The two groups are functions that share no state; splitting them gives two smaller modules and no deeper one."
+  },
+  "1b890d4181b8": {
+    "verdict": "debatable",
+    "reason": "The two groups are functions that share no state; splitting them gives two smaller modules and no deeper one."
+  },
+  "bb9f3be9de7e": {
+    "verdict": "debatable",
+    "reason": "The two groups are functions that share no state; splitting them gives two smaller modules and no deeper one."
+  },
+  "f1460727c3da": {
+    "verdict": "debatable",
+    "reason": "The two groups are functions that share no state; splitting them gives two smaller modules and no deeper one."
+  },
+  "eaf16129e4e6": {
+    "verdict": "debatable",
+    "reason": "The two groups are functions that share no state; splitting them gives two smaller modules and no deeper one."
+  },
+  "a09edf59cd6f": {
+    "verdict": "debatable",
+    "reason": "The two groups are functions that share no state; splitting them gives two smaller modules and no deeper one."
+  },
+  "8562f2688ea0": {
+    "verdict": "debatable",
+    "reason": "The two groups are functions that share no state; splitting them gives two smaller modules and no deeper one."
+  }
+}

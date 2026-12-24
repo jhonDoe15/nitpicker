@@ -1,0 +1,122 @@
+{
+  "id": "data-clump",
+  "comparedWith": "every other engine rule that needs no types",
+  "status": "not-supported",
+  "reasons": [
+    "5 findings are false",
+    "no case shows a problem that today's rules miss"
+  ],
+  "counts": {
+    "true": 1,
+    "false": 5,
+    "debatable": 5,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "nitpicker",
+      "kind": "sample",
+      "total": 11,
+      "findings": [
+        {
+          "key": "92908b8457e0",
+          "rule": "data-clump",
+          "file": "core/command/policy-review/notices.mts",
+          "line": 79,
+          "message": "The parameters `config: shared/values/config-types.mts#NitpickerConfig`, `headPolicy: unknown` and `projectRoot: string` travel together through 5 functions: noticeDescriber (core/command/policy-review/notices.mts:79), historyAvailabilityNotes (core/command/policy-review/notices.mts:97), snapshotNotes (core/command/policy-review/notices.mts:108), jvmNotices (languages/java/adapters/notices/jvm-notices.mts:21) and 1 more. Use StyleContext, which already has these fields, and pass that instead. If this is intended, add {\"rule\":\"data-clump\",\"paths\":[\"core/command/policy-review/notices.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "false"
+        },
+        {
+          "key": "146cea4c35e3",
+          "rule": "data-clump",
+          "file": "languages/java/adapters/design/design-modules.mts",
+          "line": 31,
+          "message": "The parameters `moduleDirs: readonlystring[]`, `projectRoot: string` and `reportDirectory: string` travel together through 3 functions: mavenDesignModules (languages/java/adapters/design/design-modules.mts:31), mergedRoots (languages/java/builds/java-modules.mts:106), mavenReportProjects (languages/java/builds/java-modules.mts:153). Give them one value type that owns their rules and pass that instead. If this is intended, add {\"rule\":\"data-clump\",\"paths\":[\"languages/java/adapters/design/design-modules.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "debatable"
+        },
+        {
+          "key": "b0bfbbde12f2",
+          "rule": "data-clump",
+          "file": "languages/java/adapters/kotlin/review-rules/tests/coroutines/coroutine-reports.mts",
+          "line": 106,
+          "message": "The parameters `project: languages/java/adapters/kotlin/review-rules/tests/typed/report-types.mts#ProjectFlags`, `scanned: TestScanned` and `suites: Suite[]` travel together through 4 functions: coroutineReports (languages/java/adapters/kotlin/review-rules/tests/coroutines/coroutine-reports.mts:106), honestyReports (languages/java/adapters/kotlin/review-rules/tests/honesty/honesty-reports.mts:53), skippedTests (languages/java/adapters/kotlin/review-rules/tests/honesty/skipped-tests.mts:96), sharedStateReports (languages/java/adapters/kotlin/review-rules/tests/shared-state/shared-state.mts:57). Give them one value type that owns their rules and pass that instead. If this is intended, add {\"rule\":\"data-clump\",\"paths\":[\"languages/java/adapters/kotlin/review-rules/tests/coroutines/coroutine-reports.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "true"
+        },
+        {
+          "key": "6de56b8410b6",
+          "rule": "data-clump",
+          "file": "languages/java/adapters/kotlin/scan/logic/kotlin-context.mts",
+          "line": 14,
+          "message": "The parameters `code: string`, `end: number` and `start: number` travel together through 3 functions: standsFree (languages/java/adapters/kotlin/scan/logic/kotlin-context.mts:14), standsAlone (languages/java/fix/recipes/kotlin/contracts/call-context.mts:56), isDiscardedStatement (languages/java/fix/recipes/kotlin/performance/repositories/statement-position.mts:51). Use Annotation, which already has these fields, and pass that instead. If this is intended, add {\"rule\":\"data-clump\",\"paths\":[\"languages/java/adapters/kotlin/scan/logic/kotlin-context.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "false"
+        },
+        {
+          "key": "79ecf343274b",
+          "rule": "data-clump",
+          "file": "languages/java/adapters/security/log-forging/evidence/method-headers.mts",
+          "line": 56,
+          "message": "The parameters `open: number`, `pair: string` and `text: string` travel together through 3 functions: closeOf (languages/java/adapters/security/log-forging/evidence/method-headers.mts:56), closing (languages/java/guards/forbidden/java-source.mts:16), matchingClose (shared/source-text/brackets/matching-close.mts:8). Give them one value type that owns their rules and pass that instead. If this is intended, add {\"rule\":\"data-clump\",\"paths\":[\"languages/java/adapters/security/log-forging/evidence/method-headers.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "false"
+        },
+        {
+          "key": "6554be3426e8",
+          "rule": "data-clump",
+          "file": "languages/typescript/preset/eslint-plugin/fixes/collections/support/globals.mts",
+          "line": 5,
+          "message": "The parameters `context: TSESLint.RuleContext`, `name: string` and `node: TSESTree.Node` travel together through 7 functions: isGlobalName (languages/typescript/preset/eslint-plugin/fixes/collections/support/globals.mts:5), isHeaderBag (languages/typescript/preset/eslint-plugin/rules/http-values/origins/receivers.mts:23), isRequestLike (languages/typescript/preset/eslint-plugin/rules/http-values/origins/receivers.mts:31), isGetterOwner (languages/typescript/preset/eslint-plugin/rules/http-values/origins/receivers.mts:39) and 3 more. Give them one value type that owns their rules and pass that instead. If this is intended, add {\"rule\":\"data-clump\",\"paths\":[\"languages/typescript/preset/eslint-plugin/fixes/collections/support/globals.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "debatable"
+        },
+        {
+          "key": "ebdcaa30c573",
+          "rule": "data-clump",
+          "file": "languages/typescript/preset/eslint-plugin/fixes/queries/loops/invariants.mts",
+          "line": 214,
+          "message": "The parameters `name: string`, `node: TSESTree.Node` and `sourceCode: TSESLint.SourceCode` travel together through 5 functions: mentions (languages/typescript/preset/eslint-plugin/fixes/queries/loops/invariants.mts:214), visibleVariable (languages/typescript/preset/eslint-plugin/fixes/support/scope.mts:6), isDeclared (languages/typescript/preset/eslint-plugin/fixes/support/scope.mts:16), isImportedName (languages/typescript/preset/eslint-plugin/fixes/support/scope.mts:20) and 1 more. Use CoreRequest, which already has these fields, and pass that instead. If this is intended, add {\"rule\":\"data-clump\",\"paths\":[\"languages/typescript/preset/eslint-plugin/fixes/queries/loops/invariants.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "false"
+        },
+        {
+          "key": "ed2dbd9d2b3c",
+          "rule": "data-clump",
+          "file": "languages/typescript/preset/eslint-plugin/rules/analysis/constant-resolution.mts",
+          "line": 52,
+          "message": "The parameters `context: languages/typescript/preset/eslint-plugin/rules/analysis/constant-resolution.mts#SourceContext`, `name: string` and `node: TSESTree.Node` travel together through 3 functions: findVariable (languages/typescript/preset/eslint-plugin/rules/analysis/constant-resolution.mts:52), referencesOf (languages/typescript/preset/eslint-plugin/rules/analysis/constant-resolution.mts:66), globalName (languages/typescript/preset/eslint-plugin/rules/reuse/construction-kinds.mts:23). Give them one value type that owns their rules and pass that instead. If this is intended, add {\"rule\":\"data-clump\",\"paths\":[\"languages/typescript/preset/eslint-plugin/rules/analysis/constant-resolution.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "debatable"
+        },
+        {
+          "key": "47b4fc457a74",
+          "rule": "data-clump",
+          "file": "languages/typescript/preset/eslint-plugin/rules/loops/repeats/drain-loops.mts",
+          "line": 132,
+          "message": "The parameters `call: any`, `context: TSESLint.RuleContext` and `loop: any` travel together through 3 functions: isDrainCall (languages/typescript/preset/eslint-plugin/rules/loops/repeats/drain-loops.mts:132), isPollingCall (languages/typescript/preset/eslint-plugin/rules/loops/repeats/polling-loops.mts:77), isRereadInCatch (languages/typescript/preset/eslint-plugin/rules/loops/repeats/polling-loops.mts:96). Use Site, which already has these fields, and pass that instead. If this is intended, add {\"rule\":\"data-clump\",\"paths\":[\"languages/typescript/preset/eslint-plugin/rules/loops/repeats/drain-loops.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "false"
+        },
+        {
+          "key": "e0a2c41ef8bd",
+          "rule": "data-clump",
+          "file": "shared/hygiene/limits/spec/openapi-limits.mts",
+          "line": 78,
+          "message": "The parameters `file: string`, `parseYaml: ParseYaml` and `text: string` travel together through 3 functions: specFacts (shared/hygiene/limits/spec/openapi-limits.mts:78), migrationSchema (shared/hygiene/schema/migration-schema.mts:69), parsedConfig (shared/hygiene/schema/sources/sqlc-schemas.mts:17). Give them one value type that owns their rules and pass that instead. If this is intended, add {\"rule\":\"data-clump\",\"paths\":[\"shared/hygiene/limits/spec/openapi-limits.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "debatable"
+        },
+        {
+          "key": "60acb4d69808",
+          "rule": "data-clump",
+          "file": "shared/messages/docs-url.mts",
+          "line": 41,
+          "message": "The parameters `anchor: string`, `relativePath: string` and `root: string` travel together through 3 functions: docsUrlAt (shared/messages/docs-url.mts:41), docsUrl (shared/messages/docs-url.mts:53), repositoryUrl (shared/reference/facts.mts:91). Give them one value type that owns their rules and pass that instead. If this is intended, add {\"rule\":\"data-clump\",\"paths\":[\"shared/messages/docs-url.mts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "debatable"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

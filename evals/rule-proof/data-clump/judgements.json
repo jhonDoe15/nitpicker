@@ -1,0 +1,46 @@
+{
+  "92908b8457e0": {
+    "verdict": "false",
+    "reason": "StyleContext belongs to the convention checks and requires two further members these notices do not have."
+  },
+  "146cea4c35e3": {
+    "verdict": "debatable",
+    "reason": "The parameters do repeat, but a value type for them would hold no rule of its own."
+  },
+  "b0bfbbde12f2": {
+    "verdict": "true",
+    "reason": "Four report functions take the same project flags, scan and suites, which is one value they all report on."
+  },
+  "6de56b8410b6": {
+    "verdict": "false",
+    "reason": "The Annotation types in the project have neither a `code` nor a `start` with an `end`, so the named type does not mean the same thing."
+  },
+  "79ecf343274b": {
+    "verdict": "false",
+    "reason": "A text, an offset and a bracket pair are the arguments of a string search, not a value with rules of its own."
+  },
+  "6554be3426e8": {
+    "verdict": "debatable",
+    "reason": "The parameters do repeat, but a value type for them would hold no rule of its own."
+  },
+  "ebdcaa30c573": {
+    "verdict": "false",
+    "reason": "CoreRequest is the request of a fix recipe; scope lookups are not one."
+  },
+  "ed2dbd9d2b3c": {
+    "verdict": "debatable",
+    "reason": "The parameters do repeat, but a value type for them would hold no rule of its own."
+  },
+  "47b4fc457a74": {
+    "verdict": "false",
+    "reason": "Site types describe one fix location, not the loop, call and context of a lint rule."
+  },
+  "e0a2c41ef8bd": {
+    "verdict": "debatable",
+    "reason": "The parameters do repeat, but a value type for them would hold no rule of its own."
+  },
+  "60acb4d69808": {
+    "verdict": "debatable",
+    "reason": "The parameters do repeat, but a value type for them would hold no rule of its own."
+  }
+}
