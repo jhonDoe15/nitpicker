@@ -6,6 +6,7 @@ import type TypeScript from 'typescript';
 import { typescriptApi } from '../../typed/typescript-program.mts';
 import { WITHOUT_PACKAGE_EXPORTS } from '../../../typescript-api/typescript7-options.mts';
 import { fieldOf, parseJson, textOf } from '../../../../../shared/values/readers.mts';
+import { ancestorDirectories } from '../../../../../shared/filesystem.mts';
 import { valueOr } from '../../../../../shared/values/attempt/attempt.mts';
 
 const FIRST_MAJOR_WITH_NEW_DEFAULTS = 6;
@@ -21,12 +22,13 @@ function belowTypescript6(configPath: string): boolean {
   return Number.parseInt(textOf(version), 10) < FIRST_MAJOR_WITH_NEW_DEFAULTS;
 }
 
+function installedTypescriptPackages(directory: string): string[] {
+  return valueOr(() => readdirSync(path.join(directory, 'node_modules/@typescript')), []);
+}
+
 function hasReplacedLibs(directory: string): boolean {
-  const packages = valueOr(() => readdirSync(path.join(directory, 'node_modules/@typescript')), []);
-  const parent = path.dirname(directory);
-  return (
-    packages.some((name) => LIB_PACKAGE.test(name)) ||
-    (parent !== directory && hasReplacedLibs(parent))
+  return ancestorDirectories(directory).some((ancestor) =>
+    installedTypescriptPackages(ancestor).some((name) => LIB_PACKAGE.test(name)),
   );
 }
 

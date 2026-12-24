@@ -15,7 +15,8 @@ import { olderReferences } from './older-references.mts';
 const { temporaryRoot } = useGitFixtures();
 const writtenProject = temporaryProjectMaker('nitpicker-older-references-');
 
-const LIBRARY = { composite: true, outDir: 'out', rootDir: '.' };
+const LIGHT = { lib: ['es5'], types: [], skipLibCheck: true };
+const LIBRARY = { ...LIGHT, composite: true, outDir: 'out', rootDir: '.' };
 
 function project(configs: Readonly<Record<string, unknown>>) {
   const root = writtenProject(
@@ -75,12 +76,13 @@ describe('the references of a config TypeScript 6 reads', () => {
       ],
     };
     writeFileSync(configPath, JSON.stringify(config));
-    expect(buildErrors(configPath)).toContainEqual(expect.stringContaining("'checkers'"));
+    const refused = "Unknown compiler option 'checkers'. Did you mean 'checkJs'?";
+    expect(new Set(buildErrors(configPath))).toEqual(new Set([refused]));
 
     const text = rewrite(config);
     writeFileSync(configPath, text);
 
-    expect(copies).toEqual(['shared', 'app']);
+    expect(copies).toEqual(['app', 'shared']);
     expect(buildErrors(configPath)).toEqual([]);
     const [app = '', plain, shared = ''] = referencesOf(configPath, text);
     expect(plain).toBe(path.join(path.dirname(configPath), 'plain/tsconfig.json'));
@@ -126,9 +128,15 @@ describe('the mutation config of a project that selects a config with references
       writeFiles(root, {
         'package.json': '{"name":"p","type":"module"}',
         'policy.json': '{"tools":{"typescript":{"project":"tsconfig.json"}}}',
-        'tsconfig.json': '{"files":["main.ts"],"references":[{"path":"./sub"}]}',
+        'tsconfig.json': JSON.stringify({
+          compilerOptions: { ...LIGHT, lib: ['es5'], types: [] },
+          files: ['main.ts'],
+          references: [{ path: './sub' }],
+        }),
         'main.ts': text,
-        'sub/tsconfig.json': JSON.stringify({ compilerOptions: { ...LIBRARY, checkers: 4 } }),
+        'sub/tsconfig.json': JSON.stringify({
+          compilerOptions: { ...LIBRARY, lib: ['es5'], types: [], checkers: 4 },
+        }),
         'sub/a.ts': 'export const a = 1;\n',
       });
       vi.stubEnv(HEAD_POLICY_ENV, path.join(root, 'policy.json'));

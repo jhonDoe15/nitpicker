@@ -17,16 +17,12 @@ type CheckedConfig = {
 
 type InteropErrors = { readonly added: ReadonlySet<string>; readonly hidden: Diagnostics };
 
-export function namesNamespaceImport({
-  code,
-  relatedInformation = [],
-  messageChain = [],
-}: NativeDiagnostic): boolean {
-  return (
-    code === ORIGINATES_AT_NAMESPACE_IMPORT ||
-    relatedInformation.some(namesNamespaceImport) ||
-    messageChain.some(namesNamespaceImport)
-  );
+export function namesNamespaceImport(diagnostic: NativeDiagnostic): boolean {
+  const pending = [diagnostic];
+  for (const { relatedInformation = [], messageChain = [] } of pending) {
+    pending.push(...relatedInformation, ...messageChain);
+  }
+  return pending.some(({ code }) => code === ORIGINATES_AT_NAMESPACE_IMPORT);
 }
 
 function placeOf({ code, file, start }: TypeScript.Diagnostic): string {

@@ -127,8 +127,12 @@ describe('a callable module imported as a namespace', () => {
     { version: '5.9.3', options: { ...COMMONJS, esModuleInterop: true } },
     { version: '5.9.3', options: { module: 'nodenext' } },
   ])('is not callable with interop: $version $options', async ({ version, options }) => {
-    expect(await check(version, options, files)).toContainEqual(
-      expect.stringMatching(/^calls\.ts:\d+ TS2349$/u),
-    );
+    expect(byName(await check(version, options, files))).toEqual([
+      'calls.ts:131 TS2349',
+      'calls.ts:59 TS2349',
+      'calls.ts:95 TS2345',
+      'other.ts:47 TS2322',
+      'other.ts:95 TS2322',
+    ]);
   });
 });

@@ -1,5 +1,4 @@
 import path from 'node:path';
-import type TypeScript from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { temporaryProjectMaker } from '../../../../../core/test-support/temporary-roots.mts';
 import { normalizeTypeScriptDiagnostics } from '../../static-checks/typescript.mts';
@@ -61,7 +60,9 @@ describe('the identity of a finding whose types the compiler cuts short', () => 
     expect(near).toHaveLength(4);
     expect(far?.map(({ identity }) => identity)).toEqual(near?.map(({ identity }) => identity));
     expect(far?.[0]?.message).not.toBe(near?.[0]?.message);
-    expect(near?.[3]?.message).toContain(`'import("../one/c").C'`);
+    expect(near?.[3]?.message.split('\n')[0]).toBe(
+      `Type 'import("../one/c").C' is not assignable to type 'import("../two/c").C'.`,
+    );
   });
 });
 

@@ -206,7 +206,7 @@ export function settledDiagnostics(
   reportsFile?: ReportsFile,
 ): NativeOutcome {
   if (!hasRootFiles && configErrors.every(({ code }) => code === NO_INPUTS_CODE)) {
-    return { diagnostics: [], files };
+    return { diagnostics: [], files, callsNamespace: false };
   }
   if (configErrors.length > 0 || diagnostics.some(({ code }) => REMOVED_OPTION_CODES.has(code))) {
     return { unsupported: true };
