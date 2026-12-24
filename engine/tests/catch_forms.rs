@@ -69,3 +69,10 @@ fn a_helper_that_only_logs_is_a_log() {
 fn commons_logging_and_a_generated_logger_are_logs() {
     assert_marked("OtherLoggers.java");
 }
+
+/// A value kept in something the catch did not make, or handed on by a helper, is not swallowed. A list or writer of
+/// the catch's own, an empty factory and a root cause on its way to a log are.
+#[test]
+fn what_a_catch_does_not_own_is_not_a_log() {
+    assert_marked("ReviewFixes.java");
+}
