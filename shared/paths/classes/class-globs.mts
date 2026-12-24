@@ -1,13 +1,15 @@
 const CHARACTER_CLASS = /\[(?<negated>[!^]?)(?<set>\]?[^\]]*)\]/gu;
-const RANGE_OR_LETTER = /(?<from>.)-(?<to>.)|(?<letter>.)/gsu;
+const RANGE_OR_LETTER = /.-.|./gsu;
+const RANGE_LENGTH = 3;
 const MATCHES_NOTHING = '\n';
 
 function contains(set: string, letter: string): boolean {
-  return [...set.matchAll(RANGE_OR_LETTER)].some(({ groups = {} }) =>
-    groups['letter'] === undefined
-      ? letter >= (groups['from'] ?? '') && letter <= (groups['to'] ?? '')
-      : letter === groups['letter'],
-  );
+  return [...set.matchAll(RANGE_OR_LETTER)].some(([part]) => {
+    const letters = [...part];
+    return letters.length === RANGE_LENGTH
+      ? letter >= String(letters[0]) && letter <= String(letters[RANGE_LENGTH - 1])
+      : letter === part;
+  });
 }
 
 export function classExpander(names: readonly string[]): (glob: string) => string {
