@@ -8,12 +8,12 @@ export function enumNames(source: string): string[] {
 }
 
 export function isEnumField(
-  field: { readonly type: string; readonly annotations?: readonly Annotation[] },
+  field: { readonly type: string; readonly annotations: readonly Annotation[] },
   enums: ReadonlySet<string>,
 ): boolean {
   const base = field.type.split('.').at(-1);
   return (
     (base !== undefined && enums.has(base)) ||
-    (field.annotations ?? []).some(({ name }) => name === 'Enumerated')
+    field.annotations.some(({ name }) => name === 'Enumerated')
   );
 }

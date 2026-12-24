@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { utf16Column, withUtf16Columns } from './utf16-columns.mts';
+import type { ColumnSettings, UnitName } from '../typed/report-types.mts';
 
 const PYTHON_LINE = 's = "é😀"; x = undefined_name';
 const JAVA_LINE = '\tint 😀 = 1;\tint x = 2;';
@@ -94,5 +95,25 @@ describe('withUtf16Columns', () => {
     expect(withUtf16Columns(findings, { units: { ruff: 'code-points' }, readSource })).toEqual(
       findings,
     );
+  });
+});
+
+describe('columns without a line to read', () => {
+  it.each<UnitName>(['code-points', 'tab-stops', 'checkstyle-tab-stops'])(
+    'keeps the column counted as %s',
+    (unit) => {
+      expect(utf16Column(undefined, 4, unit)).toBe(4);
+    },
+  );
+
+  it('leaves a finding alone for a tool listed without a unit or without a line', () => {
+    const unlisted = finding('ruff', 2, 3);
+    const unplaced = { tool: 'mypy', rule: 'r', path: 'src/a.py', location: { column: 3 } };
+    const units: ColumnSettings['units'] = { ruff: undefined, mypy: 'code-points' };
+
+    expect(withUtf16Columns([unlisted, unplaced], { units, readSource: () => 'x = 1' })).toEqual([
+      unlisted,
+      unplaced,
+    ]);
   });
 });

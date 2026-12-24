@@ -46,3 +46,12 @@ describe('internal error descriptions', () => {
     expect(describeFailure(failure)).toBe('NITPICKER_MAX_PARALLEL must be a positive integer');
   });
 });
+
+describe('an internal error without a stack', () => {
+  it('prints no frames', () => {
+    const failure = new TypeError('x is not a function');
+    delete failure.stack;
+
+    expect(withInternalFrames('stopped', failure)).toBe(`stopped\n${INTERNAL_ERROR_REPORT}`);
+  });
+});

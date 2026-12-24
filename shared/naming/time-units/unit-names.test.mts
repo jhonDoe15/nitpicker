@@ -7,6 +7,7 @@ import {
   unitOfCallName,
   unitOfName,
 } from './unit-names.mts';
+import { unitMessage } from './unit-messages.mts';
 
 describe('unitOfName', () => {
   it('reads the unit from camel, snake and constant suffixes and from bare unit words', () => {
@@ -95,5 +96,21 @@ describe('conversions', () => {
     expect(unitFactor('ms', 's')).toBe(1000);
     expect(conversionExample('ttlSeconds', 's', 'ms')).toBe('ttlSeconds * 1000');
     expect(conversionExample('a + b', 'ms', 's')).toBe('(a + b) / 1000');
+  });
+});
+
+describe('units and message kinds that do not exist', () => {
+  it('converts nothing without a unit or a positive factor', () => {
+    expect(convertedUnit(undefined, 1000, '*')).toBeUndefined();
+    expect(convertedUnit('ms', 0, '*')).toBeUndefined();
+    expect(() => convertedUnit('days', 1000, '*')).toThrow(
+      new TypeError('Unknown time unit: days'),
+    );
+  });
+
+  it('refuses an unknown message kind', () => {
+    expect(() => unitMessage('toString', {})).toThrow(
+      new TypeError('Unknown unit message kind: toString'),
+    );
   });
 });

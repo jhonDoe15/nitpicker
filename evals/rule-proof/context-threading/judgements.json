@@ -1,90 +1,10 @@
 {
-  "538bc368353e": {
-    "verdict": "debatable",
-    "reason": "A smaller type with the fields read would keep the signatures narrow, at the price of one more type for a single call chain."
-  },
   "c89e658890ef": {
     "verdict": "true",
     "reason": "Only `layout` of the wide value is read, so passing it keeps the signature as narrow."
   },
-  "274990bcfcc4": {
-    "verdict": "debatable",
-    "reason": "A smaller type with the fields read would keep the signatures narrow, at the price of one more type for a single call chain."
-  },
-  "81d039d462d6": {
-    "verdict": "debatable",
-    "reason": "A smaller type with the fields read would keep the signatures narrow, at the price of one more type for a single call chain."
-  },
-  "c59930831417": {
-    "verdict": "debatable",
-    "reason": "A smaller type with the fields read would keep the signatures narrow, at the price of one more type for a single call chain."
-  },
-  "35a26832e03c": {
-    "verdict": "debatable",
-    "reason": "Two of the fields are read: passing them adds a parameter."
-  },
-  "edb5d598a39f": {
-    "verdict": "debatable",
-    "reason": "Two of the fields are read: passing them adds a parameter."
-  },
-  "db4bb7bac5e1": {
-    "verdict": "debatable",
-    "reason": "Two of the fields are read: passing them adds a parameter."
-  },
-  "991cda32c372": {
-    "verdict": "debatable",
-    "reason": "Two of the fields are read: passing them adds a parameter."
-  },
-  "c36cb68bd237": {
-    "verdict": "debatable",
-    "reason": "A smaller type with the fields read would keep the signatures narrow, at the price of one more type for a single call chain."
-  },
   "c59a933ffb66": {
     "verdict": "true",
     "reason": "Only `testResults` of the wide value is read, so passing it keeps the signature as narrow."
-  },
-  "4c8feb2e1839": {
-    "verdict": "debatable",
-    "reason": "A smaller type with the fields read would keep the signatures narrow, at the price of one more type for a single call chain."
-  },
-  "96b4b88c9f6c": {
-    "verdict": "debatable",
-    "reason": "A smaller type with the fields read would keep the signatures narrow, at the price of one more type for a single call chain."
-  },
-  "756b5626308c": {
-    "verdict": "debatable",
-    "reason": "A smaller type with the fields read would keep the signatures narrow, at the price of one more type for a single call chain."
-  },
-  "9f81c8ea948a": {
-    "verdict": "debatable",
-    "reason": "A smaller type with the fields read would keep the signatures narrow, at the price of one more type for a single call chain."
-  },
-  "5526ab984ffa": {
-    "verdict": "debatable",
-    "reason": "A smaller type with the fields read would keep the signatures narrow, at the price of one more type for a single call chain."
-  },
-  "952ada8395c2": {
-    "verdict": "debatable",
-    "reason": "A smaller type with the fields read would keep the signatures narrow, at the price of one more type for a single call chain."
-  },
-  "2c0953c890c0": {
-    "verdict": "debatable",
-    "reason": "A smaller type with the fields read would keep the signatures narrow, at the price of one more type for a single call chain."
-  },
-  "002b0edc2a82": {
-    "verdict": "debatable",
-    "reason": "A smaller type with the fields read would keep the signatures narrow, at the price of one more type for a single call chain."
-  },
-  "d695bc6b8c64": {
-    "verdict": "debatable",
-    "reason": "A smaller type with the fields read would keep the signatures narrow, at the price of one more type for a single call chain."
-  },
-  "a29b792faaa9": {
-    "verdict": "debatable",
-    "reason": "A smaller type with the fields read would keep the signatures narrow, at the price of one more type for a single call chain."
-  },
-  "eb1e6067bc58": {
-    "verdict": "debatable",
-    "reason": "Two of the fields are read: passing them adds a parameter."
   }
 }

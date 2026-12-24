@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -24,6 +27,21 @@ describe('measure as a script', () => {
     await import('./measure.mts');
 
     expect(written).toEqual(['{}\n']);
+  });
+
+  it('blends a report without costs into nothing', async () => {
+    const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-blend-'));
+    const report = path.join(folder, 'report.json');
+    writeFileSync(report, '{}\n');
+    const written: string[] = [];
+    const stdout = { write: (text: string) => written.push(text) };
+    vi.stubGlobal('process', { ...process, argv: ['node', MEASURE, '--blend', report], stdout });
+    vi.resetModules();
+
+    await import('./measure.mts');
+
+    expect(written).toEqual(['{}\n']);
+    rmSync(folder, { recursive: true, force: true });
   });
 
   it('does nothing when another script is the entry point', async () => {
