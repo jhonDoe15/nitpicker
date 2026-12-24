@@ -233,3 +233,49 @@ fn a_constructor_in_a_pattern_binds_no_name() {
         assert_eq!(answers("src/a.rs", text, "call_expression", call), [Some(path.to_string())], "{call}");
     }
 }
+
+#[test]
+fn an_item_declared_in_a_block_of_macro_arguments_hides_an_import() {
+    let file = |block: &str| format!("use std::time::Duration;\nfn f() {{ println!(\"{{}}\", {block}); }}\n");
+    let hidden = [
+        "{ struct Duration; Duration::new() }",
+        "{ enum Duration {} Duration::new() }",
+        "{ type Duration = u8; Duration::new() }",
+        "{ use other::*; Duration::new() }",
+        "{ mod Duration {} if yes { Duration::new() } }",
+    ];
+    for block in hidden {
+        assert_eq!(answers("src/a.rs", &file(block), "call_expression", "Duration::new()"), [None], "{block}");
+    }
+    let visible = [
+        "{ struct Span; Duration::new() }",
+        "{ { struct Duration; } Duration::new() }",
+        "{ fn Duration() {} Duration::new() }",
+        "{ use std::time::Duration; Duration::new() }",
+        "{ use std::time::*; use std::time::Duration; Duration::new() }",
+        "{ use std::time::Duration as Span; Duration::new() }",
+        "{ use other::Duration::{self as Span}; Duration::new() }",
+    ];
+    for block in visible {
+        let found = answers("src/a.rs", &file(block), "call_expression", "Duration::new()");
+        assert_eq!(found, [Some("std::time::Duration::new".to_string())], "{block}");
+    }
+    for (block, path) in [("use other::Duration;", "other::Duration::new"), ("use other::Span as Duration;", "other::Span::new")] {
+        let found = answers("src/a.rs", &file(&format!("{{ {block} Duration::new() }}")), "call_expression", "Duration::new()");
+        assert_eq!(found, [Some(path.to_string())], "{block}");
+    }
+    for block in ["{ use other::*; ::std::mem::drop(1) }", "{ use std::time::Instant; std::mem::drop(1) }"] {
+        let call = if block.contains("::std") { "::std::mem::drop(1)" } else { "std::mem::drop(1)" };
+        let found = answers("src/a.rs", &file(block), "call_expression", call);
+        assert_eq!(found, [Some("std::mem::drop".to_string())], "{block}");
+    }
+}
+
+#[test]
+fn a_lone_name_in_a_block_of_macro_arguments_reads_the_blocks_items() {
+    let file = |block: &str| format!("use std::thread::sleep;\nfn f() {{ println!(\"{{}}\", {block}); }}\n");
+    let last = |block: &str| answers("src/a.rs", &file(block), "identifier", "sleep").pop().flatten();
+    assert_eq!(last("{ fn sleep() {} run(sleep) }"), None);
+    assert_eq!(last("{ use std::mem::drop as sleep; run(sleep) }"), Some("std::mem::drop".to_string()));
+    assert_eq!(last("{ run(sleep) }"), Some("std::thread::sleep".to_string()));
+}
