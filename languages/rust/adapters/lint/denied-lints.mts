@@ -12,6 +12,7 @@ export function projectDenials(
   const raised = new Set(errors.filter(({ level }) => level === 'warnings').map(lintInTarget));
   return (diagnostic) => {
     const lint = lintInTarget(diagnostic);
-    return diagnostic.error && (named.has(lint) || !raised.has(lint));
+    const byName = diagnostic.level === 'lint' || named.has(lint) || !raised.has(lint);
+    return diagnostic.error && diagnostic.level !== 'warnings' && byName;
   };
 }

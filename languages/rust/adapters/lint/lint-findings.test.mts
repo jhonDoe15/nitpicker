@@ -82,6 +82,15 @@ describe('lintFindings', () => {
     ]);
   });
 
+  it('keeps apart one lint denied by name in one module and by `deny(warnings)` elsewhere', () => {
+    expect(
+      kept([
+        lint('unwrap_used', 'src/lib.rs', 2, { error: true, level: 'lint' }),
+        lint('unwrap_used', 'src/lib.rs', 9, { error: true, level: 'warnings' }),
+      ]),
+    ).toEqual(['unwrap_used src/lib.rs:2']);
+  });
+
   it('leaves out of scope what only `deny(warnings)` turned into an error', () => {
     const raised = { error: true, level: 'warnings' as const };
 
