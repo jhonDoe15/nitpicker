@@ -1,5 +1,6 @@
 import { blankComments, closingIndex, lineAt, splitTopLevel } from '../scanning/scan.mts';
 import type { ColumnDeclaration, ReadText } from '../fact-types.mts';
+import { textOf } from '../../../values/readers.mts';
 
 type Declared = {
   readonly table: string;
@@ -51,9 +52,9 @@ function createdColumns(text: string): Declared[] {
         ? []
         : [
             {
-              table: match[1] ?? '',
-              column: column[1] ?? '',
-              width: widthOf(column[2] ?? ''),
+              table: textOf(match[1]),
+              column: textOf(column[1]),
+              width: widthOf(textOf(column[2])),
               at: open + 1 + offset,
             },
           ];
@@ -63,19 +64,19 @@ function createdColumns(text: string): Declared[] {
 
 function alteredColumns(text: string): Declared[] {
   return [...text.matchAll(ALTER)].flatMap((match) => {
-    const body = match[2] ?? '';
+    const body = textOf(match[2]);
     const start = match.index + match[0].indexOf(body);
     const added = [...body.matchAll(ADD_COLUMN)].map((add) => ({
-      column: add[1] ?? '',
-      width: widthOf(add[2] ?? ''),
+      column: textOf(add[1]),
+      width: widthOf(textOf(add[2])),
       at: start + add.index,
     }));
     const changed = [...body.matchAll(CHANGE_COLUMN)].map((change) => ({
-      column: change[1] ?? change[2] ?? '',
-      width: widthOf(change[3] ?? ''),
+      column: textOf(change[1] ?? change[2]),
+      width: widthOf(textOf(change[3])),
       at: start + change.index,
     }));
-    return [...added, ...changed].map((entry) => ({ table: match[1] ?? '', ...entry }));
+    return [...added, ...changed].map((entry) => ({ table: textOf(match[1]), ...entry }));
   });
 }
 

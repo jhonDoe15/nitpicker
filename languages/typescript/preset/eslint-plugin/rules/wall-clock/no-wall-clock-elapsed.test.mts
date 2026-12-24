@@ -53,3 +53,18 @@ ruleTester.run('no-wall-clock-elapsed', rule, {
   valid: cases(valid),
   invalid: invalid.map((code) => ({ code, errors: [{ messageId: 'wallClockElapsed' as const }] })),
 });
+
+ruleTester.run('no-wall-clock-elapsed other readers', rule, {
+  valid: cases([
+    'function run() { const start = Date.now(); handlers[0](Date.now() - start); }',
+    'function run() { const start = Date.now(); const spent = Date.now() - start; return spent; }',
+    'function run() { const start = Date.now(); const [spent] = [Date.now() - start]; return spent; }',
+    'function run() { const start = Date.now(); total = Date.now() - start; }',
+  ]),
+  invalid: [
+    {
+      code: 'function run(timeout) { const start = Date.now(); if (timeout < Date.now() - start) { warn(); } }',
+      errors: [{ messageId: 'wallClockElapsed' as const, data: { name: 'start' } }],
+    },
+  ],
+});

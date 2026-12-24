@@ -40,8 +40,15 @@ tester.run('no-orm-query-logging', rule, {
     `${PRISMA} export const prisma = new PrismaClient({ log: [{ emit: "event", level: "query" }, "error"] });`,
     'export function create(base) { return { __proto__: base, name: "x" }; }',
     'export const names = { constructor: 1, toString: 2, hasOwnProperty: 3, valueOf: 4 };',
+    'export const options = { dbName: "app", driver, entities, logging: false };',
+    `${SEQUELIZE} export const db = new Sequelize(url, { logging: [, false] });`,
+    `${SEQUELIZE} export const db = ({ logging: false }).connect();`,
   ],
   invalid: [
+    {
+      code: 'export const options = { driver: Driver, entities: [], debug: true };',
+      errors: logs('debug'),
+    },
     {
       code: `${TYPEORM} export const db = new DataSource({ type: "postgres", logging: true });`,
       errors: fixes(

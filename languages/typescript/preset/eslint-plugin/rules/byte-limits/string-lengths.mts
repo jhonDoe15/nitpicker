@@ -1,7 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable } from '../analysis/constant-resolution.mts';
 import { plainName } from '../encoding/plain-names.mts';
-import { valueKind, type ValueKind } from '../encoding/value-kinds.mts';
+import { valueKind } from '../encoding/value-kinds.mts';
 import { memberName, unwrapped, type Context } from '../security/security-values.mts';
 import { LOWER_TO_UPPER_CASE } from '../../../../../../shared/patterns/text-patterns.mts';
 
@@ -13,7 +13,7 @@ const MEASURES = new Set([
   'byteswritten',
   'bytesreceived',
 ]);
-const STRING_CALLS = new Set(['stringify', 'String', 'trim', 'toString', 'join', 'toLowerCase']);
+const STRING_CALLS = new Set(['stringify', 'String', 'trim', 'toString', 'toLowerCase']);
 
 function words(name: string): string[] {
   return name
@@ -51,20 +51,24 @@ export function hasByteName(node: TSESTree.Node): boolean {
   return leaves(node).some((leaf) => isByteName(plainName(leaf)));
 }
 
+function annotationOf(name: TSESTree.Node | undefined): TSESTree.TypeNode | undefined {
+  return name?.type === AST_NODE_TYPES.Identifier ? name.typeAnnotation?.typeAnnotation : undefined;
+}
+
+function startsAsText(definition: TSESTree.Node | undefined): boolean {
+  return (
+    definition?.type === AST_NODE_TYPES.VariableDeclarator &&
+    definition.init !== null &&
+    isTextLiteral(definition.init)
+  );
+}
+
 function annotatedAsString(context: Context, identifier: TSESTree.Identifier): boolean {
   const definition = findVariable(context, identifier, identifier.name)?.defs.at(0);
-  const name = definition?.name;
-  const annotation =
-    name?.type === AST_NODE_TYPES.Identifier ? name.typeAnnotation?.typeAnnotation : undefined;
-  if (annotation !== undefined) {
-    return annotation.type === AST_NODE_TYPES.TSStringKeyword;
-  }
-  const declarator = definition?.node;
-  return (
-    declarator?.type === AST_NODE_TYPES.VariableDeclarator &&
-    declarator.init !== null &&
-    isTextLiteral(declarator.init)
-  );
+  const annotation = annotationOf(definition?.name);
+  return annotation === undefined
+    ? startsAsText(definition?.node)
+    : annotation.type === AST_NODE_TYPES.TSStringKeyword;
 }
 
 function isTextLiteral(node: TSESTree.Node): boolean {
@@ -75,27 +79,17 @@ function isTextLiteral(node: TSESTree.Node): boolean {
   );
 }
 
-function isTextKind(kind: Exclude<ValueKind, 'unknown'>): boolean {
-  switch (kind) {
-    case 'text':
-    case 'literals':
-      return true;
-    case 'number':
-      return false;
-  }
-}
-
 export function isText(context: Context, node: TSESTree.Node): boolean {
   const plain = unwrapped(node);
   const kind = valueKind(context, plain);
   if (kind !== 'unknown') {
-    return isTextKind(kind);
+    return kind !== 'number';
   }
   if (plain.type === AST_NODE_TYPES.Identifier) {
     return annotatedAsString(context, plain);
   }
   if (plain.type === AST_NODE_TYPES.CallExpression) {
-    return STRING_CALLS.has(plainName(plain.callee) ?? '') && plainName(plain.callee) !== 'join';
+    return STRING_CALLS.has(plainName(plain.callee) ?? '');
   }
   return isTextLiteral(plain);
 }

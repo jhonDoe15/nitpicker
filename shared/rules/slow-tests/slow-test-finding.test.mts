@@ -118,3 +118,11 @@ describe('slow test findings', () => {
     ]);
   });
 });
+
+describe('a language without advice for slow tests', () => {
+  it('is refused', () => {
+    expect(() =>
+      slowTestFindings({ tool: 't', language: 'cobol', test: TEST, integration: false }),
+    ).toThrow('No slow test advice for cobol');
+  });
+});

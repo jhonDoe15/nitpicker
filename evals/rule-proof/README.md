@@ -33,7 +33,8 @@ Write it before building the rule.
 | `cases`      | See below.                                                                                                                                                                                                                                        |
 
 A case has `name`, `kind`, `repo` (https), `commit` and `files` (files or folders at that commit). Optional:
-`classpath` (`[{"url", "sha256"}]`), `processors: true` (`effects` runs the annotation processors of the
+`classpath` (`[{"url", "sha256"}]`), `runtimeClasspath` (the same form, given to the engine as `--main-classpath`) and
+`fixedRuntimeClasspath` (the one of the `fixed` commit, when the fix changes a dependency), `processors: true` (`effects` runs the annotation processors of the
 `classpath`, such as Lombok, which runs code from those pinned jars), and `base` (a commit, `command` and `script` runners only) for rules that compare two
 versions, and `gateFiles` (more files or folders the gate needs, such as `.` for a whole Rust workspace).
 

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { containedPath as untypedContainedPath } from '../../../shared/paths/contained-path.mts';
 import { GIT_TIMEOUT_MS } from '../../../shared/processes/deadlines.mts';
+import { present } from '../../../shared/near-duplicates/tree/nodes.mts';
 
 type TreeEntry = {
   readonly mode: string;
@@ -109,7 +110,7 @@ function placed(root: string, file: string): string {
 function writeEntry(root: string, entry: TreeEntry, contents: ReadonlyMap<string, Buffer>): void {
   const full = placed(root, entry.file);
   if (entry.mode === SYMLINK_MODE) {
-    symlinkSync(contents.get(entry.object)?.toString('utf8') ?? '', full);
+    symlinkSync(present(contents.get(entry.object)).toString('utf8'), full);
     return;
   }
   writeFileSync(full, contents.get(entry.object) ?? '');

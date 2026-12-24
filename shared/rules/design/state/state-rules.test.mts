@@ -132,3 +132,67 @@ describe('context-threading', () => {
     ).toEqual([]);
   });
 });
+
+describe('a chain that context-threading cannot follow to its end', () => {
+  const run = (callables: readonly ReturnType<typeof fn>[]) =>
+    designRun(
+      designFacts({ types: [context, billing, tax, orders], callables }),
+      'context-threading',
+    );
+  const forwarding = (module: typeof tax, name: string, ...targets: string[]) =>
+    fn(module, name, {
+      params: contextParam,
+      paramUses: [
+        { param: 0, fields: [], forwards: targets.map((target) => ({ target, position: 0 })) },
+      ],
+    });
+
+  it('counts a function that says nothing about its parameter as reading none of it', () => {
+    const sink = fn(tax, 'sink', { params: contextParam });
+    const taxOf = fn(tax, 'taxOf', {
+      params: contextParam,
+      paramUses: [{ param: 0, fields: ['clock'], forwards: [] }],
+    });
+    const charge = forwarding(billing, 'charge', taxOf.id, sink.id);
+    const place = forwarding(orders, 'place', charge.id);
+
+    expect(run([place, charge, taxOf, sink]).map(({ identity }) => identity)).toEqual([
+      'src/orders/place.ts#place#ctx',
+    ]);
+  });
+
+  it('gives up on the whole chain after one opaque use', () => {
+    const opaque = fn(tax, 'keep', {
+      params: contextParam,
+      paramUses: [{ param: 0, fields: [], forwards: [], opaque: true }],
+    });
+    const taxOf = fn(tax, 'taxOf', { params: contextParam });
+    const charge = forwarding(billing, 'charge', opaque.id, taxOf.id);
+    const place = forwarding(orders, 'place', charge.id);
+
+    expect(run([place, charge, opaque, taxOf])).toEqual([]);
+  });
+});
+
+describe('a member that returns a field nobody declares', () => {
+  const escape = (member: DesignCallable, types: readonly (typeof cart)[]) =>
+    designRun(
+      designFacts({
+        types: [...types, pay],
+        callables: [member, payWith([{ target: member.id, line: 5, mutation: 'push' }])],
+      }),
+      'mutable-state-escape',
+    );
+
+  it('passes a member without an owner', () => {
+    const { owner: _owner, ...orphan } = lines;
+
+    expect(escape(orphan, [cart])).toEqual([]);
+  });
+
+  it('passes an owner without fields', () => {
+    const { fields: _fields, ...bare } = cart;
+
+    expect(escape(lines, [bare])).toEqual([]);
+  });
+});

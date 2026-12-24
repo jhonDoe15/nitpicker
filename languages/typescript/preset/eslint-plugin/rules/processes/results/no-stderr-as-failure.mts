@@ -35,13 +35,11 @@ function testedText(test: TSESTree.Node): TSESTree.Node | undefined {
 
 function isNonZeroExit(node: TSESTree.CallExpression): boolean {
   const [code] = node.arguments;
+  const { callee } = node;
   return (
-    nameOf(
-      node.callee.type === AST_NODE_TYPES.MemberExpression ? node.callee.object : node.callee,
-    ) === 'process' &&
-    nameOf(
-      node.callee.type === AST_NODE_TYPES.MemberExpression ? node.callee.property : undefined,
-    ) === 'exit' &&
+    callee.type === AST_NODE_TYPES.MemberExpression &&
+    nameOf(callee.object) === 'process' &&
+    nameOf(callee.property) === 'exit' &&
     code?.type === AST_NODE_TYPES.Literal &&
     code.value !== 0
   );

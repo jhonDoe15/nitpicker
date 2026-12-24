@@ -62,7 +62,7 @@ export function matchMasks(tokens: readonly number[]): TokenMasks {
     if (known === undefined) {
       masks.set(token, mask);
     }
-    mask[index >>> WORD_SHIFT] = (mask[index >>> WORD_SHIFT] ?? 0) | (1 << (index & BIT_INDEX));
+    mask[index >>> WORD_SHIFT] = Number(mask[index >>> WORD_SHIFT]) | (1 << (index & BIT_INDEX));
   }
   return { masks, length: tokens.length, words };
 }
@@ -70,8 +70,8 @@ export function matchMasks(tokens: readonly number[]): TokenMasks {
 function advance(row: Uint32Array, mask: Uint32Array): void {
   let carry = 0;
   for (const word of row.keys()) {
-    const current = row[word] ?? 0;
-    const bits = mask[word] ?? 0;
+    const current = Number(row[word]);
+    const bits = Number(mask[word]);
     const kept = current & ~bits;
     const sum = current + ((current & bits) >>> 0) + carry;
     carry = sum > FULL_WORD ? 1 : 0;
@@ -94,7 +94,7 @@ export function lcsLength(left: TokenMasks, tokens: readonly number[]): number {
   }
   return [...row.keys()].reduce(
     (length, word) =>
-      length + zeroBits(row[word] ?? 0, Math.min(WORD_BITS, left.length - word * WORD_BITS)),
+      length + zeroBits(Number(row[word]), Math.min(WORD_BITS, left.length - word * WORD_BITS)),
     0,
   );
 }

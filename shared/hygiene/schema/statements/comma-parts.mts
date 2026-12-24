@@ -21,3 +21,18 @@ export function commaParts<Token>(
   }
   return parts.filter((part) => part.length > 0);
 }
+
+export function closingAt<Token>(
+  tokens: readonly Token[],
+  open: number,
+  step: (token: Token) => number,
+): number {
+  let depth = 0;
+  for (const [offset, token] of tokens.slice(open).entries()) {
+    depth += step(token);
+    if (depth === 0) {
+      return open + offset;
+    }
+  }
+  return tokens.length;
+}

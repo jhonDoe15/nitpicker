@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import type { ESLint, Linter } from 'eslint';
 import { lazy as untypedLazy } from '../../../shared/rules/finding-parts.mts';
 import { patternRuleHints } from '../../../shared/rules/regex/pattern-rules.mts';
-import { fieldOf } from '../../../shared/values/readers.mts';
+import { fieldOf, textOf } from '../../../shared/values/readers.mts';
 
 type Dialect = { readonly dot: string; readonly unicodeClasses: boolean };
 type Piece = { skipped: string; text?: undefined } | { text: string; skipped?: undefined };
@@ -104,7 +104,7 @@ function withInlineFlags(pattern: string, flags: string): Flagged {
   if (inline === null) {
     return { pattern, flags };
   }
-  const inlineFlags = inline[1] ?? '';
+  const inlineFlags = textOf(inline[1]);
   return SHARED_FLAGS.test(inlineFlags)
     ? {
         pattern: pattern.slice(inline[0].length),
@@ -114,7 +114,7 @@ function withInlineFlags(pattern: string, flags: string): Flagged {
 }
 
 function escapeSkip(rest: string, dialect: Dialect): string | undefined {
-  const next = rest[0] ?? '';
+  const next = rest.charAt(0);
   if (DIALECT_ESCAPES.has(next) || (dialect.unicodeClasses && UNICODE_CLASS_ESCAPE.test(next))) {
     return `\\${next}`;
   }
@@ -122,7 +122,7 @@ function escapeSkip(rest: string, dialect: Dialect): string | undefined {
     return 'a braced escape';
   }
   const hex = HEX_ESCAPE.exec(rest);
-  const code = hex === null ? 0 : Number.parseInt(hex[1] ?? hex[2] ?? '', HEX_RADIX);
+  const code = hex === null ? 0 : Number.parseInt(textOf(hex[1] ?? hex[2]), HEX_RADIX);
   return code >= ASCII_LIMIT ? 'an escape above ASCII' : undefined;
 }
 
@@ -131,7 +131,7 @@ function escapeText(rest: string, { inClass, dialect }: PieceState): Piece {
   if (skip !== undefined) {
     return { skipped: skip };
   }
-  const next = rest[0] ?? '';
+  const next = rest.charAt(0);
   const keep = KEPT_ESCAPE.test(next) || (inClass && next === '-');
   return { text: keep ? `\\${next}` : next };
 }
@@ -186,9 +186,10 @@ function dialectSkip(pattern: string): string | undefined {
 }
 
 function defect(message: Message): Defect {
-  const hint = hints.get(message.ruleId ?? '') ?? '';
+  const rule = textOf(message.ruleId);
+  const hint = textOf(hints.get(rule));
   return {
-    rule: message.ruleId ?? '',
+    rule,
     kind: message.ruleId === BACKTRACKING_RULE ? 'backtracking' : 'part',
     description: message.message,
     hint: hint.trimStart(),

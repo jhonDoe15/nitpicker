@@ -15,7 +15,10 @@ export type EngineRule = {
 };
 type RuleProperty = { readonly type: string; readonly value: string };
 
-/** Engine-only rules about main code; one reads every main file of a module before it reports. */
+/**
+ * Engine rules about main code that PMD has no counterpart of. They read only the main files of a
+ * module, some of them all before they report, and their rows print as PMD rows.
+ */
 export const MAIN_SOURCE_RULES = [
   'ThreadLocalNeverRemoved',
   'BypassedCollaborator',
@@ -25,6 +28,7 @@ export const MAIN_SOURCE_RULES = [
   'SpringSecurityShadowedMatcher',
   'ConfigurationPropertiesNotValidated',
   'NestedConstraintsNotCascaded',
+  'ValidationProviderMissing',
   'ServiceConstraintsNotValidated',
 ];
 

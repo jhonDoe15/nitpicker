@@ -44,20 +44,21 @@ function isParameterOf(fn: FunctionNode, name: string | undefined): boolean {
   });
 }
 
-function sharedMap(sourceCode: SourceCode, map: TSESTree.Node, owner: FunctionNode): boolean {
-  const root = rootName(map);
-  if (map.type === AST_NODE_TYPES.MemberExpression && root === undefined) {
-    return map.object.type === AST_NODE_TYPES.ThisExpression;
-  }
-  if (map.type === AST_NODE_TYPES.MemberExpression) {
-    return false;
-  }
+function declaredOutside(sourceCode: SourceCode, name: string, owner: FunctionNode): boolean {
   const variable = scopeChain(sourceCode.getScope(owner))
-    .map((scope) => scope.set.get(root ?? ''))
+    .map((scope) => scope.set.get(name))
     .find((found) => found !== undefined);
   return (
     variable !== undefined && variable.defs.every((definition) => !contains(owner, definition.node))
   );
+}
+
+function sharedMap(sourceCode: SourceCode, map: TSESTree.Node, owner: FunctionNode): boolean {
+  const root = rootName(map);
+  if (map.type === AST_NODE_TYPES.MemberExpression) {
+    return root === undefined && map.object.type === AST_NODE_TYPES.ThisExpression;
+  }
+  return root !== undefined && declaredOutside(sourceCode, root, owner);
 }
 
 function isOwnKey(owner: FunctionNode, key: TSESTree.Node): boolean {
@@ -71,17 +72,19 @@ function argumentIs(call: TSESTree.CallExpression, text: string, sourceCode: Sou
 
 function ownerSet(
   sourceCode: SourceCode,
-  found: { readonly calls: TSESTree.CallExpression[]; readonly owner: FunctionNode },
+  found: {
+    readonly calls: TSESTree.CallExpression[];
+    readonly owner: FunctionNode;
+    readonly keyText: string;
+  },
   del: TSESTree.CallExpression,
 ): TSESTree.CallExpression | undefined {
-  const [key] = del.arguments;
-  const keyText = key === undefined ? '' : sourceCode.getText(key);
   return found.calls.find(
     (call) =>
       calleeProperty(call) === 'set' &&
       call.arguments.length === 2 &&
       call.range[1] <= del.range[0] &&
-      argumentIs(call, keyText, sourceCode) &&
+      argumentIs(call, found.keyText, sourceCode) &&
       !ancestorsOf(call).some(
         (ancestor) =>
           isFunctionNode(ancestor) &&
@@ -113,6 +116,17 @@ function rejectsDuplicates(
   );
 }
 
+function registeredName(
+  sourceCode: SourceCode,
+  set: TSESTree.CallExpression | undefined,
+  keyText: string,
+): string | undefined {
+  const value = set?.arguments[1];
+  return value?.type === AST_NODE_TYPES.Identifier && sourceCode.getText(value) !== keyText
+    ? value.name
+    : undefined;
+}
+
 function registrationIn(
   sourceCode: SourceCode,
   owner: FunctionNode,
@@ -129,14 +143,12 @@ function registrationIn(
     const receiver = receiverOf(call);
     return receiver !== undefined && sourceCode.getText(receiver) === mapText;
   });
-  const set = ownerSet(sourceCode, { calls, owner }, del);
-  const value = set?.arguments[1];
-  return value?.type === AST_NODE_TYPES.Identifier &&
-    isOwnKey(owner, key) &&
-    !rejectsDuplicates({ calls, owner, sourceCode }, set, keyText) &&
-    sourceCode.getText(value) !== keyText
-    ? { owner, map: mapText, key: keyText, value: value.name }
-    : undefined;
+  const set = ownerSet(sourceCode, { calls, owner, keyText }, del);
+  if (!isOwnKey(owner, key) || rejectsDuplicates({ calls, owner, sourceCode }, set, keyText)) {
+    return undefined;
+  }
+  const value = registeredName(sourceCode, set, keyText);
+  return value === undefined ? undefined : { owner, map: mapText, key: keyText, value };
 }
 
 export function laterRegistration(
@@ -183,12 +195,11 @@ export function comparesEntry(
     if (node.type !== AST_NODE_TYPES.BinaryExpression || !COMPARISONS.has(node.operator)) {
       return false;
     }
-    const [left, right] = [node.left, node.right].map((side) => sourceCode.getText(side));
+    const left = sourceCode.getText(node.left);
+    const right = sourceCode.getText(node.right);
     return (
-      left !== undefined &&
-      right !== undefined &&
-      ((names.has(left) && readsEntry(right, entry, left)) ||
-        (names.has(right) && readsEntry(left, entry, right)))
+      (names.has(left) && readsEntry(right, entry, left)) ||
+      (names.has(right) && readsEntry(left, entry, right))
     );
   });
 }

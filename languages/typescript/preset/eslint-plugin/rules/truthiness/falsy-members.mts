@@ -41,8 +41,8 @@ function isStringDefaultOfAbsentText({ member, fallback }: MemberDefault): boole
   return (
     isTextLiteral(fallback) ||
     FRESH_VALUES.has(unwrapped(fallback).type) ||
-    NAME_LIKE.test(memberName(member) ?? '') ||
-    NAME_LIKE.test(memberName(fallback) ?? '')
+    NAME_LIKE.test(String(memberName(member))) ||
+    NAME_LIKE.test(String(memberName(fallback)))
   );
 }
 

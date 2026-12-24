@@ -35,8 +35,37 @@ tester.run('no-pattern-compiled-in-loop', rule, {
     `${PATH}export function each(files: string[], pattern: string) { return files.filter((file) => path.join(file, pattern)); }`,
     `${MICROMATCH}export function each(files: string[], patterns: string[]) { return files.filter((file) => micromatch.isMatch(file, ...patterns)); }`,
     `${MICROMATCH}export function each(files: string[], pattern: string) { return files.filter((file) => micromatch.constructor === Object); }`,
+    `${PICOMATCH}export function each(files: string[], pattern: string, seen: Map<string, (file: string) => boolean>) { for (const file of files) { const match = seen.get(pattern) ?? picomatch(pattern); match(file); } }`,
+    `${PICOMATCH}export function each(files: string[], pattern: string, seen: Map<string, (file: string) => boolean>) { for (const file of files) { const match = seen.has(pattern) ? seen.get(pattern) : picomatch(pattern); match?.(file); } }`,
+    `${PICOMATCH}export function each(files: string[], pattern: string) { for (const file of files) return picomatch(pattern)(file); return false; }`,
+    `import { scan } from "picomatch";\nexport function each(files: string[], pattern: string) { return files.map((file) => [scan(pattern), scan.isMatch(file, pattern)]); }`,
+    `${PICOMATCH}export function each(files: string[], pattern: string) { return files.map(() => picomatch.scan(pattern)); }`,
+    `import { AST } from "minimatch";\nexport function each(files: string[], pattern: string) { return files.map(() => new AST(pattern)); }`,
+    `import * as mm from "minimatch";\nexport function each(files: string[], pattern: string) { return files.map(() => new mm.AST(pattern)); }`,
+    `import { join } from "node:path";\nexport function each(files: string[], pattern: string) { return files.map((file) => join(file, pattern)); }`,
+    `${MICROMATCH}export function each(files: string[], pattern: string, method: "isMatch") { return files.filter((file) => micromatch[method](file, pattern)); }`,
   ],
   invalid: [
+    compiled(
+      `${PICOMATCH}export function each(files: string[], pattern: string) { for (const file of files) { if (file.length > 0) picomatch(pattern)(file); } }`,
+      'picomatch',
+      'pattern',
+    ),
+    compiled(
+      `${PICOMATCH}export function each(files: string[], pattern: string) { for (const file of files) { file.startsWith(".") || picomatch(pattern)(file); } }`,
+      'picomatch',
+      'pattern',
+    ),
+    compiled(
+      `${PICOMATCH}export function each(files: string[], pattern: string) { for (const file of files) picomatch(pattern)(file); }`,
+      'picomatch',
+      'pattern',
+    ),
+    compiled(
+      'import { posix } from "node:path";\nexport function each(files: string[], pattern: string) { return files.filter((file) => posix.matchesGlob(file, pattern)); }',
+      'posix.matchesGlob',
+      'pattern',
+    ),
     compiled(
       `${PATH}export function tests(directories: string[], files: string[]) { for (const directory of directories) { files.filter((file) => path.matchesGlob(file, \`\${directory}/**/*.test.ts\`)); } }`,
       'path.matchesGlob',

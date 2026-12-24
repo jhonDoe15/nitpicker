@@ -34,6 +34,7 @@ function interpreterCheck(project: DoctorProject): DoctorCheck {
       args,
       pattern: /Python (\d+(?:\.\d+)+)/u,
       cwd: project.projectRoot,
+      shell: false,
       environment: { ...project.environment, ...env },
     });
     return versionFound(PYTHON, { version, at: command });

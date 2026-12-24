@@ -188,7 +188,7 @@ function optionsArgument(
     return { object: undefined, missing: true };
   }
   const last = args.at(-1);
-  const object = last === undefined ? undefined : objectOf(context, last);
+  const object = objectOf(context, last);
   if (object !== undefined) {
     return { object, missing: false };
   }

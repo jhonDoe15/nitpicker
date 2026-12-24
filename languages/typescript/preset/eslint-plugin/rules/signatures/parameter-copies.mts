@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import type { Ranged } from '../typed/node-views.mts';
+import { nameOf, type Ranged } from '../typed/node-views.mts';
 import { calleeNameOf } from '../typed/syntax-views.mts';
 import { rootIdentifierOf, staticMemberName } from '../support/member-roots.mts';
 
@@ -52,15 +52,31 @@ export function isObjectDefine(call: TSESTree.CallExpression): boolean {
   return name === 'defineProperty' || name === 'defineProperties';
 }
 
+function isEmptyCollection(node: TSESTree.NewExpression): boolean {
+  return (
+    node.callee.type === AST_NODE_TYPES.Identifier &&
+    FRESH_CONTAINERS.has(node.callee.name) &&
+    node.arguments.length === 0
+  );
+}
+
 export function isFreshContainer(node: TSESTree.Node): boolean {
   return (
     (node.type === AST_NODE_TYPES.ArrayExpression && node.elements.length === 0) ||
     (node.type === AST_NODE_TYPES.ObjectExpression && node.properties.length === 0) ||
-    (node.type === AST_NODE_TYPES.NewExpression &&
-      node.callee.type === AST_NODE_TYPES.Identifier &&
-      FRESH_CONTAINERS.has(node.callee.name) &&
-      node.arguments.length === 0)
+    (node.type === AST_NODE_TYPES.NewExpression && isEmptyCollection(node))
   );
+}
+
+function isCopyingCall(node: TSESTree.Node): boolean {
+  if (node.type !== AST_NODE_TYPES.CallExpression) {
+    return false;
+  }
+  if (isObjectAssign(node)) {
+    return node.arguments[0]?.type === AST_NODE_TYPES.ObjectExpression;
+  }
+  const name = String(calleeName(node));
+  return COPY_METHODS.has(name) || COPY_FUNCTIONS.has(name);
 }
 
 function isCopy(node: TSESTree.Node): boolean {
@@ -75,14 +91,7 @@ function isCopy(node: TSESTree.Node): boolean {
       node.callee.type === AST_NODE_TYPES.Identifier && COPY_CONSTRUCTORS.has(node.callee.name)
     );
   }
-  if (node.type !== AST_NODE_TYPES.CallExpression) {
-    return false;
-  }
-  if (isObjectAssign(node)) {
-    return node.arguments[0]?.type === AST_NODE_TYPES.ObjectExpression;
-  }
-  const name = calleeName(node);
-  return name !== undefined && (COPY_METHODS.has(name) || COPY_FUNCTIONS.has(name));
+  return isCopyingCall(node);
 }
 
 export function isReassignedToCopy(variable: Variable, mutation: Ranged): boolean {
@@ -105,8 +114,7 @@ function typeName(name: TSESTree.BindingName): string | undefined {
 }
 
 export function isContextParameter(name: TSESTree.BindingName): boolean {
-  const written = name.type === AST_NODE_TYPES.Identifier ? name.name : '';
-  return CONTEXT_NAME.test(written) || CONTEXT_NAME.test(typeName(name) ?? '');
+  return CONTEXT_NAME.test(String(nameOf(name))) || CONTEXT_NAME.test(String(typeName(name)));
 }
 
 function ownerName(owner: TSESTree.Node): string | undefined {
@@ -135,13 +143,10 @@ export function isDefaultFill(
   ) {
     return false;
   }
-  const names = [
-    rootName(node.left),
-    parameter.type === AST_NODE_TYPES.Identifier ? parameter.name : '',
-  ];
+  const names = [rootName(node.left), nameOf(parameter)];
   return (
-    names.some((name) => OPTION_NAME.test(name ?? '')) &&
-    FILLING_FUNCTION.test(ownerName(owner) ?? '')
+    names.some((name) => OPTION_NAME.test(String(name))) &&
+    FILLING_FUNCTION.test(String(ownerName(owner)))
   );
 }
 

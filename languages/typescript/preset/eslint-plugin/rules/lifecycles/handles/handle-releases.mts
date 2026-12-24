@@ -8,13 +8,13 @@ export type ContainerWithClosers = {
   readonly closers: readonly FunctionNode[];
 };
 
-const REMOVE_METHODS = new Set<string>([
+const REMOVE_METHODS = new Set<string | undefined>([
   'off',
   'removeListener',
   'removeEventListener',
   'removeAllListeners',
 ]);
-const OWNER_RELEASES = new Set<string>([
+const OWNER_RELEASES = new Set<string | undefined>([
   'close',
   'destroy',
   'end',
@@ -101,8 +101,7 @@ export function releasesListener(
       callee.type === AST_NODE_TYPES.MemberExpression &&
       !callee.computed &&
       names.has(normalized(sourceCode, callee.object)) &&
-      (REMOVE_METHODS.has(nameOf(callee.property) ?? '') ||
-        OWNER_RELEASES.has(nameOf(callee.property) ?? ''))
+      (REMOVE_METHODS.has(nameOf(callee.property)) || OWNER_RELEASES.has(nameOf(callee.property)))
     );
   });
 }

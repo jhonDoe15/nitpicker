@@ -1,6 +1,16 @@
 import { commaParts } from './comma-parts.mts';
-import { PAREN, type Token, closing, isWord, nameAt, skipped, tokensOf } from './sql-tokens.mts';
+import {
+  PAREN,
+  type Token,
+  closing,
+  isWord,
+  mark,
+  nameAt,
+  skipped,
+  tokensOf,
+} from './sql-tokens.mts';
 import type { ColumnName, SchemaChange, SchemaFacts } from '../schema-types.mts';
+import { required } from '../../../logic/typed/term-parts.mts';
 
 const TABLE_MODIFIERS = new Set([
   'or',
@@ -22,17 +32,17 @@ const TABLE_WORD = 'table';
 
 function topLevelParts(tokens: readonly Token[]): Token[][] {
   return commaParts(tokens, {
-    step: (token) => PAREN[token.value] ?? 0,
-    isComma: (token) => token.value === ',',
+    step: (token) => PAREN[mark(token)] ?? 0,
+    isComma: (token) => mark(token) === ',',
   });
 }
 
 function columnList(tokens: readonly Token[], open: number): ColumnName[] {
-  if (tokens[open]?.value !== '(') {
+  if (mark(tokens[open]) !== '(') {
     return [];
   }
   return topLevelParts(tokens.slice(open + 1, closing(tokens, open))).map((part) =>
-    part[1]?.value === '(' ? undefined : part[0]?.word,
+    mark(part[1]) === '(' ? undefined : part[0]?.word,
   );
 }
 
@@ -41,7 +51,7 @@ function afterConstraint(part: readonly Token[]): readonly Token[] {
 }
 
 function keyedColumns(part: readonly Token[]): ColumnName[] {
-  const open = part.findIndex((token) => token.value === '(');
+  const open = part.findIndex((token) => mark(token) === '(');
   return open < 0 ? [] : columnList(part, open);
 }
 
@@ -52,10 +62,7 @@ function tableConstraint(
   part: readonly Token[],
   schema: SchemaFacts,
 ): boolean {
-  const [first] = part;
-  if (first === undefined) {
-    return false;
-  }
+  const first = required(part[0], 'constraint token');
   if (isWord(first, 'foreign') && isWord(part[1], 'key')) {
     schema.foreignKeys.push({ table, columns: keyedColumns(part), at: first.at, name });
     return true;
@@ -90,7 +97,7 @@ function definitionFacts(
 
 function createTable(tokens: readonly Token[], start: number, schema: SchemaFacts): number {
   const { name, next } = nameAt(tokens, skipped(tokens, start, OPTIONAL));
-  if (tokens[next]?.value !== '(') {
+  if (mark(tokens[next]) !== '(') {
     return next;
   }
   const close = closing(tokens, next);
@@ -118,12 +125,10 @@ function actionFacts(
 
 function alterTable(tokens: readonly Token[], start: number, schema: SchemaFacts): number {
   const { name, next } = nameAt(tokens, skipped(tokens, start, OPTIONAL));
-  const end = tokens.findIndex((token, index) => index >= next && token.value === ';');
-  const actions = topLevelParts(tokens.slice(next, end < 0 ? tokens.length : end));
-  for (const action of actions) {
+  for (const action of topLevelParts(tokens.slice(next))) {
     actionFacts(name, action, schema);
   }
-  return end < 0 ? tokens.length : end;
+  return tokens.length;
 }
 
 type Target = { readonly constraint: boolean; readonly index: number; readonly at: number };
@@ -210,7 +215,7 @@ function statementsOf(tokens: readonly Token[]): Token[][] {
   let current: Token[] = [];
   const statements = [current];
   for (const token of tokens) {
-    if (token.value === ';' && !token.quoted) {
+    if (mark(token) === ';') {
       current = [];
       statements.push(current);
     } else {

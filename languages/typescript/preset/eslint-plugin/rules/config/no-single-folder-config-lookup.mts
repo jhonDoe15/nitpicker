@@ -204,6 +204,31 @@ function callerFallsBackToDefault(program: TSESTree.Node, call: TSESTree.CallExp
   );
 }
 
+type Context = Readonly<TSESLint.RuleContext<'singleFolder', []>>;
+
+function lookupOutcome(context: Context, node: TSESTree.CallExpression) {
+  const name = lastName(node.callee);
+  const [target] = node.arguments;
+  const isRead = READS.has(name);
+  if (!(CHECKS.has(name) || isRead) || target === undefined) {
+    return undefined;
+  }
+  const config = joinedName(context, target);
+  const outcome = absentOutcome(node) ?? (isRead ? catchOutcome(node) : undefined);
+  return config === undefined ? undefined : outcome;
+}
+
+function defaultsInOneFolder(context: Context, node: TSESTree.CallExpression): boolean {
+  const outcome = lookupOutcome(context, node);
+  if (outcome === undefined) {
+    return false;
+  }
+  const { ast } = context.sourceCode;
+  const defaults =
+    isDefault(outcome.value) || (isNothing(outcome.value) && callerFallsBackToDefault(ast, node));
+  return defaults && !searchesParents(ast, node);
+}
+
 export const rule: TSESLint.RuleModule<'singleFolder'> = {
   meta: {
     type: 'problem',
@@ -220,22 +245,7 @@ export const rule: TSESLint.RuleModule<'singleFolder'> = {
   create(context) {
     return {
       CallExpression(node) {
-        const name = lastName(node.callee);
-        const [target] = node.arguments;
-        const isRead = READS.has(name);
-        if (!(CHECKS.has(name) || isRead) || target === undefined) {
-          return;
-        }
-        const config = joinedName(context, target);
-        const outcome = absentOutcome(node) ?? (isRead ? catchOutcome(node) : undefined);
-        if (config === undefined || outcome === undefined) {
-          return;
-        }
-        const { ast } = context.sourceCode;
-        const defaults =
-          isDefault(outcome.value) ||
-          (isNothing(outcome.value) && callerFallsBackToDefault(ast, node));
-        if (defaults && !searchesParents(ast, node)) {
+        if (defaultsInOneFolder(context, node)) {
           context.report({ node, messageId: 'singleFolder' });
         }
       },

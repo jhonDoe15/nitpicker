@@ -131,7 +131,7 @@ function isIntegral(child: Term): boolean {
   return (
     child.integer === true ||
     modelOf(child)?.integer === true ||
-    (child.kind === LITERAL_KIND && INTEGER_TEXT.test(child.value ?? ''))
+    (child.kind === LITERAL_KIND && INTEGER_TEXT.test(String(child.value)))
   );
 }
 
@@ -146,7 +146,9 @@ function valueAtom(built: Term, context: TermContext): Term {
 
 function charCode(operand: Term, source: TreeNode | undefined): Term {
   const char =
-    source?.literal === 'char' ? PLAIN_CHAR.exec(source.value ?? '')?.groups?.['char'] : undefined;
+    source?.literal === 'char'
+      ? PLAIN_CHAR.exec(String(source.value))?.groups?.['char']
+      : undefined;
   return char === undefined ? operand : term(LITERAL_KIND, String(char.codePointAt(0)));
 }
 

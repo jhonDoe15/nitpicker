@@ -12,7 +12,7 @@ import { isDeclared } from '../../../../../fixes/support/scope.mts';
 import type { Context } from '../../../../security/security-values.mts';
 import { variableNamed, type SourceCode } from '../../../../typed/node-views.mts';
 import { isExported } from '../../../../typed/syntax-views.mts';
-import { isAssignmentTarget, isReadOnlyUse } from '../../receivers/read-only-uses.mts';
+import { isAssignmentTarget } from '../../receivers/read-only-uses.mts';
 import { memberName, someNode } from '../../repeated-runs.mts';
 import { printedType } from '../element-types.mts';
 import { lookupShape, type LookupShape } from './lookup-shape.mts';
@@ -32,23 +32,13 @@ function constantDeclarator(
   sourceCode: SourceCode,
   receiver: TSESTree.Identifier,
 ): TSESTree.VariableDeclarator | undefined {
-  const variable = variableNamed(sourceCode, receiver);
-  const definition = variable?.defs[0];
-  const declarator = definition?.node;
-  if (
-    variable === undefined ||
-    definition?.type !== TSESLint.Scope.DefinitionType.Variable ||
-    declarator?.type !== AST_NODE_TYPES.VariableDeclarator ||
-    definition.parent.kind !== 'const' ||
-    declarator.init === null ||
-    isExported(declarator)
-  ) {
-    return undefined;
-  }
-  const readOnly = variable.references
-    .filter((reference) => !reference.init)
-    .every((reference) => reference.isRead() && isReadOnlyUse(reference.identifier));
-  return readOnly ? declarator : undefined;
+  const definition = variableNamed(sourceCode, receiver)?.defs[0];
+  return definition?.type === TSESLint.Scope.DefinitionType.Variable &&
+    definition.parent.kind === 'const' &&
+    definition.node.init !== null &&
+    !isExported(definition.node)
+    ? definition.node
+    : undefined;
 }
 
 function isKeyWritten(sourceCode: SourceCode, key: string): boolean {
@@ -62,7 +52,7 @@ function isKeyWritten(sourceCode: SourceCode, key: string): boolean {
       node.callee.object.type === AST_NODE_TYPES.Identifier &&
       node.callee.object.name === 'Object' &&
       ['assign', 'defineProperty', 'defineProperties', 'setPrototypeOf'].includes(
-        memberName(node.callee) ?? '',
+        String(memberName(node.callee)),
       )
     );
   });
@@ -154,15 +144,18 @@ function usesIndex(shape: LookupShape): boolean {
 }
 
 function itemTypeText(context: Context, call: TSESTree.CallExpression, shape: LookupShape) {
-  if (shape.method === 'some' || usesIndex(shape)) {
-    return '';
-  }
   const item = checkedItem(context, shape);
-  return item === undefined ? undefined : printedType(context, call, item);
+  if (item === undefined) {
+    return undefined;
+  }
+  return shape.method === 'some' || usesIndex(shape) ? '' : printedType(context, call, item);
 }
 
 function indexName(taken: readonly string[]): string {
-  return ['index', 'position', 'offset'].find((name) => !taken.includes(name)) ?? 'ordinal';
+  return ['index', 'position', 'offset']
+    .filter((name) => !taken.includes(name))
+    .slice(0, 1)
+    .join('');
 }
 
 type Target = {
@@ -174,24 +167,22 @@ type Target = {
 function targetOf(context: Context, call: TSESTree.CallExpression): Target | undefined {
   const { sourceCode } = context;
   const shape = lookupShape(call);
-  const declarator =
-    shape === undefined ? undefined : constantDeclarator(sourceCode, shape.receiver);
+  const declarator = shape && constantDeclarator(sourceCode, shape.receiver);
   if (shape === undefined || declarator === undefined || hasCommentIn(sourceCode, call.range)) {
     return undefined;
   }
-  const itemText =
-    checkedItem(context, shape) === undefined ? undefined : itemTypeText(context, call, shape);
+  const itemText = itemTypeText(context, call, shape);
   const slot = insertionSlot(sourceCode, call, declarator.parent);
+  return itemText !== undefined && slot !== undefined && isSafeRewrite(sourceCode, shape, slot)
+    ? { shape, itemText, slot }
+    : undefined;
+}
+
+function isSafeRewrite(sourceCode: SourceCode, shape: LookupShape, slot: Slot): boolean {
   const collection = shape.method === 'some' ? 'Set' : 'Map';
-  if (
-    itemText === undefined ||
-    slot === undefined ||
-    isKeyWritten(sourceCode, shape.key) ||
-    isDeclared(sourceCode, slot.statement, collection)
-  ) {
-    return undefined;
-  }
-  return { shape, itemText, slot };
+  return !(
+    isKeyWritten(sourceCode, shape.key) || isDeclared(sourceCode, slot.statement, collection)
+  );
 }
 
 function freeLookupName(

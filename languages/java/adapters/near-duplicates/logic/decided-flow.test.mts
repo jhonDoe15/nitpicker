@@ -189,4 +189,28 @@ describe('decided-condition on branches that leave or fall together', () => {
       '4: `Objects.equals(s, "b")` is always false here: `Objects.equals(s, "a")` comes first in the same `&&`',
     ]);
   });
+
+  it.each([
+    ['Integer', '1', '2'],
+    ['Long', '1L', '2L'],
+    ['Character', "'a'", "'b'"],
+  ])('reads equals on %s against its own literals', (type, first, second) => {
+    const test = `n.equals(${first}) && n.equals(${second})`;
+    const text = inClass(`  void f(${type} n) {`, `    if (${test}) { g(); }`, '  }');
+
+    expect(decided(text)).toEqual([
+      `3: \`n.equals(${second})\` is always false here: \`n.equals(${first})\` comes first in the same \`&&\``,
+    ]);
+  });
+
+  it.each([
+    ['Long', '1', '2'],
+    ['Character', '97', '98'],
+    ['Integer', '1L', '2L'],
+  ])('leaves equals on %s against another boxed type', (type, first, second) => {
+    const test = `n.equals(${first}) && n.equals(${second})`;
+    const text = inClass(`  void f(${type} n) {`, `    if (${test}) { g(); }`, '  }');
+
+    expect(decided(text)).toEqual([]);
+  });
 });

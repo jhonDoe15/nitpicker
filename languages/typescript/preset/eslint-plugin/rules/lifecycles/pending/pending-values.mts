@@ -2,10 +2,16 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { nameOf } from '../../typed/node-views.mts';
 import { isFunctionNode, unwrapExpression } from '../scope/close-scopes.mts';
 import type { AddUse, Binding, BindingNode } from '../scope/collections.mts';
+import { matches } from '../shared/scopes.mts';
 
 const SETTLER_NAME = /^(?:resolve|reject|deferred|resolver|settle)$/u;
 const PENDING_NAME = /pending|in-?flight|waiting|waiters|callbacksById|requests/iu;
-const DEFERRED_CALLS = new Set<string>(['deferred', 'defer', 'createDeferred', 'withResolvers']);
+const DEFERRED_CALLS = new Set<string | undefined>([
+  'deferred',
+  'defer',
+  'createDeferred',
+  'withResolvers',
+]);
 const SETTLER_TYPE =
   /^(?:Deferred|DeferredPromise|PromiseWithResolvers|Resolver)$|(?:Deferred|Resolver)$/u;
 
@@ -19,11 +25,21 @@ export function addedValue({ call, method }: AddUse): TSESTree.Node | undefined 
 function keysOf(object: TSESTree.ObjectExpression): unknown[] {
   return object.properties.flatMap((property) =>
     property.type === AST_NODE_TYPES.Property && !property.computed
-      ? [
-          nameOf(property.key) ??
-            (property.key.type === AST_NODE_TYPES.Literal ? property.key.value : undefined),
-        ]
+      ? [property.key.type === AST_NODE_TYPES.Identifier ? property.key.name : property.key.value]
       : [],
+  );
+}
+
+function createsSettler(value: TSESTree.Node): boolean {
+  if (value.type === AST_NODE_TYPES.NewExpression) {
+    return matches(SETTLER_TYPE, nameOf(value.callee));
+  }
+  if (value.type !== AST_NODE_TYPES.CallExpression) {
+    return false;
+  }
+  const { callee } = value;
+  return DEFERRED_CALLS.has(
+    nameOf(callee.type === AST_NODE_TYPES.MemberExpression ? callee.property : callee),
   );
 }
 
@@ -42,16 +58,7 @@ function isSettler(expression: TSESTree.Node | undefined, loose: boolean): boole
   if (value.type === AST_NODE_TYPES.Identifier) {
     return SETTLER_NAME.test(value.name);
   }
-  if (value.type === AST_NODE_TYPES.NewExpression) {
-    return SETTLER_TYPE.test(nameOf(value.callee) ?? '');
-  }
-  const callee = value.type === AST_NODE_TYPES.CallExpression ? value.callee : undefined;
-  const name =
-    callee === undefined
-      ? undefined
-      : (nameOf(callee) ??
-        (callee.type === AST_NODE_TYPES.MemberExpression ? nameOf(callee.property) : undefined));
-  return name !== undefined && DEFERRED_CALLS.has(name);
+  return createsSettler(value);
 }
 
 function typeSettles(type: TSESTree.TypeNode | undefined, named: boolean): boolean {
@@ -66,16 +73,14 @@ function typeSettles(type: TSESTree.TypeNode | undefined, named: boolean): boole
     return names.includes('resolve') && names.includes('reject');
   }
   return (
-    type.type === AST_NODE_TYPES.TSTypeReference && SETTLER_TYPE.test(nameOf(type.typeName) ?? '')
+    type.type === AST_NODE_TYPES.TSTypeReference && matches(SETTLER_TYPE, nameOf(type.typeName))
   );
 }
 
 function typeArgumentsOf(
   node: TSESTree.Node | undefined,
 ): TSESTree.TSTypeParameterInstantiation | undefined {
-  return node !== undefined && 'typeArguments' in node
-    ? (node.typeArguments ?? undefined)
-    : undefined;
+  return node && 'typeArguments' in node ? (node.typeArguments ?? undefined) : undefined;
 }
 
 function createdValue(node: BindingNode): TSESTree.Node | undefined {
@@ -100,7 +105,7 @@ export function holdsSettlers(
   binding: Binding,
   values: readonly (TSESTree.Node | undefined)[],
 ): boolean {
-  const named = PENDING_NAME.test(binding.name ?? '');
+  const named = matches(PENDING_NAME, binding.name);
   return (
     values.some((value) => isSettler(value, named)) || typeSettles(declaredTypes(binding), named)
   );

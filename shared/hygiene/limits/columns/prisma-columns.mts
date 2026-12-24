@@ -1,5 +1,6 @@
 import { makeFact } from '../scanning/facts.mts';
 import type { Fact } from '../fact-types.mts';
+import { textOf } from '../../../values/readers.mts';
 
 type Block = { readonly name: string; readonly start: number; readonly body: readonly string[] };
 
@@ -17,7 +18,7 @@ function blocksOf(lines: readonly string[]): Block[] {
     }
     const length = lines.slice(start + 1).findIndex((next) => BLOCK_END.test(next));
     const end = length === -1 ? lines.length : start + 1 + length;
-    return [{ name: model[1] ?? '', start, body: lines.slice(start + 1, end) }];
+    return [{ name: textOf(model[1]), start, body: lines.slice(start + 1, end) }];
   });
 }
 
@@ -32,7 +33,7 @@ function blockFacts(file: string, block: Block): Fact[] {
             kind: 'column',
             entityNames: [block.name, table],
             fieldNames: [field[1], MAP.exec(line)?.[1]],
-            label: `${block.name}.${field[1] ?? ''}`,
+            label: `${block.name}.${textOf(field[1])}`,
             file,
             line: block.start + offset + 2,
             style: 'prisma',

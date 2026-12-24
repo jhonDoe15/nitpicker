@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { FRAMEWORK_LABELS, isKind, isLabel } from '../../labels/taxonomy.mts';
 import { upstreamLabelResolver } from './upstream-labels.mts';
-import { textOf } from '../../../shared/values/readers.mts';
+import { textOf, textsOf } from '../../../shared/values/readers.mts';
 
 type Entry = Readonly<Record<string, unknown>>;
 
@@ -48,9 +48,9 @@ export function labelProblems(id: string, labels: readonly string[] | undefined)
   const unknown = labels.filter((label) => !isLabel(label));
   return [
     ...(unknown.length > 0 ? [`${id}: unknown labels ${unknown.join(', ')}`] : []),
-    ...(isKind(labels[0] ?? '')
+    ...(isKind(textOf(labels[0]))
       ? []
-      : [`${id}: the first label must be a kind, not ${labels[0] ?? ''}`]),
+      : [`${id}: the first label must be a kind, not ${textOf(labels[0])}`]),
   ];
 }
 
@@ -77,7 +77,7 @@ export function entryLabeler(): (entry: Entry) => Entry {
     }
     return {
       ...entry,
-      labels: ordered(labels ?? []),
+      labels: ordered(textsOf(labels)),
       ...(broad.has(id) ? { tier: 'broad' } : {}),
     };
   };

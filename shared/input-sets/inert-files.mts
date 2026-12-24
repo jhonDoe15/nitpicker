@@ -44,7 +44,7 @@ export function isInertPath(
   { roots = [], images }: { readonly roots?: readonly string[]; readonly images: boolean },
 ): boolean {
   const parts = file.split('/');
-  const name = parts.at(-1) ?? '';
+  const name = parts.slice(-1).join('');
   if (
     parts.slice(0, -1).some((folder: string) => CODE_FOLDERS.has(folder)) ||
     roots.some((root: string) => isUnderRoot(file, root))

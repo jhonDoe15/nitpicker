@@ -7,7 +7,7 @@ import {
 } from '../config.mts';
 import { globMatcher } from '../paths/glob.mts';
 import { didYouMean } from '../messages/closest-match.mts';
-import { fieldOf, fieldsOf, isText } from '../values/readers.mts';
+import { fieldOf, fieldsOf, mappedFields, textOf, textsOf } from '../values/readers.mts';
 
 type LimitKey =
   'testTimeoutMs' | 'hookTimeoutMs' | 'testDeclarationCeilingMs' | 'hookDeclarationCeilingMs';
@@ -142,22 +142,13 @@ function limitsOf(settings: unknown): Limits {
   return limits;
 }
 
-function projectOf(settings: unknown): Project | undefined {
+function projectOf(settings: unknown): Project {
   const { language, include } = fieldsOf(settings);
-  return typeof language === 'string' && Array.isArray(include) && include.every(isText)
-    ? { ...limitsOf(settings), language, include }
-    : undefined;
+  return { ...limitsOf(settings), language: textOf(language), include: textsOf(include) };
 }
 
 function projectsOf(settings: unknown): Record<string, Project> {
-  const projects: Record<string, Project> = {};
-  for (const [name, value] of Object.entries(fieldsOf(settings))) {
-    const project = projectOf(value);
-    if (project !== undefined) {
-      projects[name] = project;
-    }
-  }
-  return projects;
+  return mappedFields(settings, projectOf);
 }
 
 function matchingProject(
@@ -174,7 +165,7 @@ function matchingProject(
   );
   if (selected.length > 1) {
     throw configError(
-      `test file "${file ?? ''}" belongs to multiple timeout projects: ${selected.map(([name]) => name).join(', ')}`,
+      `test file "${String(file)}" belongs to multiple timeout projects: ${selected.map(([name]) => name).join(', ')}`,
     );
   }
   if (context.project === undefined) {

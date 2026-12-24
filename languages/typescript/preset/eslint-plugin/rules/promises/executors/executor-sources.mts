@@ -222,6 +222,12 @@ function pipeSource(
     : undefined;
 }
 
+function ownsItsArguments(call: CallLike, name: string, settlers: Settlers): boolean {
+  return (
+    isPromiseConstruction(call) || TIMERS.has(name) || IN_PLACE.has(name) || settlers.has(name)
+  );
+}
+
 function sourceOf(
   context: Context,
   call: CallLike,
@@ -235,10 +241,7 @@ function sourceOf(
     return pipeSource(context, call, settlers);
   }
   if (
-    isPromiseConstruction(call) ||
-    TIMERS.has(name) ||
-    IN_PLACE.has(name) ||
-    settlers.has(name) ||
+    ownsItsArguments(call, name, settlers) ||
     !call.arguments.some((argument) => settlingArgument(context, argument, settlers))
   ) {
     return undefined;

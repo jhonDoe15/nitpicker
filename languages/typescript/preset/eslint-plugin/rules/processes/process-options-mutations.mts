@@ -2,11 +2,22 @@ import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/util
 import type { SourceContext } from '../analysis/constant-resolution.mts';
 import { chainOf, variableNamed } from '../typed/node-views.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
+import { chainEnd } from '../../../../../../shared/traversal.mts';
 
 type TypeWrapper =
   TSESTree.TSAsExpression | TSESTree.TSSatisfiesExpression | TSESTree.TSNonNullExpression;
 
 const { DefinitionType } = TSESLint.Scope;
+const MUTATING_PARENTS = new Set<string>([
+  AST_NODE_TYPES.AssignmentExpression,
+  AST_NODE_TYPES.UpdateExpression,
+  AST_NODE_TYPES.CallExpression,
+  AST_NODE_TYPES.NewExpression,
+  AST_NODE_TYPES.ReturnStatement,
+  AST_NODE_TYPES.ArrowFunctionExpression,
+  AST_NODE_TYPES.Property,
+  AST_NODE_TYPES.ArrayExpression,
+]);
 
 function isTypeWrapper(node: TSESTree.Node | undefined): node is TypeWrapper {
   return (
@@ -22,24 +33,23 @@ function unwrapped(node: TSESTree.Node | undefined): TSESTree.Node | undefined {
   );
 }
 
+function wraps(parent: TSESTree.Node | undefined, child: TSESTree.Node): parent is TSESTree.Node {
+  return (
+    (parent?.type === AST_NODE_TYPES.MemberExpression && parent.object === child) ||
+    (isTypeWrapper(parent) && parent.expression === child)
+  );
+}
+
 function throughMembers(identifier: TSESTree.Node): TSESTree.Node {
-  const chain = [identifier];
-  for (const node of chain) {
-    const { parent } = node;
-    if (
-      (parent?.type === AST_NODE_TYPES.MemberExpression && parent.object === node) ||
-      (isTypeWrapper(parent) && parent.expression === node)
-    ) {
-      chain.push(parent);
-    }
-  }
-  return chain.at(-1) ?? identifier;
+  return chainEnd(identifier, (current) =>
+    wraps(current.parent, current) ? current.parent : undefined,
+  );
 }
 
 function aliasOf(identifier: TSESTree.Node): TSESTree.Identifier | undefined {
-  const value =
-    chainOf(identifier, (node) => (isTypeWrapper(node.parent) ? node.parent : undefined)).at(-1) ??
-    identifier;
+  const value = chainEnd(identifier, (current) =>
+    isTypeWrapper(current.parent) ? current.parent : undefined,
+  );
   const parent = value.parent;
   return parent?.type === AST_NODE_TYPES.VariableDeclarator &&
     parent.init === value &&
@@ -50,31 +60,13 @@ function aliasOf(identifier: TSESTree.Node): TSESTree.Identifier | undefined {
 }
 
 function canMutate(identifier: TSESTree.Node): boolean {
-  const outer = throughMembers(identifier);
-  const parent = outer.parent;
-  if (parent?.type === AST_NODE_TYPES.AssignmentExpression) {
-    return true;
-  }
-  if (parent?.type === AST_NODE_TYPES.UpdateExpression) {
-    return true;
-  }
-  if (parent?.type === AST_NODE_TYPES.UnaryExpression && parent.operator === 'delete') {
-    return true;
-  }
-  if (
-    parent?.type === AST_NODE_TYPES.CallExpression ||
-    parent?.type === AST_NODE_TYPES.NewExpression
-  ) {
-    return true;
+  const parent = throughMembers(identifier).parent;
+  if (parent === undefined) {
+    return false;
   }
   return (
-    parent !== undefined &&
-    [
-      AST_NODE_TYPES.ReturnStatement,
-      AST_NODE_TYPES.ArrowFunctionExpression,
-      AST_NODE_TYPES.Property,
-      AST_NODE_TYPES.ArrayExpression,
-    ].includes(parent.type)
+    MUTATING_PARENTS.has(parent.type) ||
+    (parent.type === AST_NODE_TYPES.UnaryExpression && parent.operator === 'delete')
   );
 }
 

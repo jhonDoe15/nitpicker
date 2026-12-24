@@ -106,7 +106,9 @@ function forkText(
   baseNodes: ReadonlyMap<string, RevisionNode>,
 ): string {
   const after =
-    node.parents.length === 0 ? 'starts a new history' : `follows ${node.parents[0] ?? ''}`;
+    node.parents.length === 0
+      ? 'starts a new history'
+      : `follows ${node.parents.slice(0, 1).join('')}`;
   const tips = leaves(baseNodes);
   const [tip] = tips;
   const target =

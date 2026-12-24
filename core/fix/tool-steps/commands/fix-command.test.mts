@@ -145,6 +145,19 @@ describe('failureText', () => {
   });
 });
 
+describe('a command executor that returns nothing', () => {
+  it('fails the step with the operation name', () => {
+    const executeFixCommand = () => undefined;
+
+    expect(() => runFixCommand({ ...BASE, args: [], executeFixCommand })).toThrow(
+      'demo-fix failed: the command returned no result',
+    );
+    expect(() => fixSpawn({ ...BASE, executeFixCommand })(process.execPath, [])).toThrow(
+      'demo-fix failed: the command returned no result',
+    );
+  });
+});
+
 describe('fixerError', () => {
   it('reports a tool error for the fix snapshot from an error or a plain value', () => {
     expect(fixerError('demo-fix', new Error('broken'))).toEqual({

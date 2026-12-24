@@ -3,6 +3,7 @@ import { quickSummary } from './summary.mts';
 import { textOf } from '../../shared/values/readers.mts';
 import type { ProfiledAnalyzer } from '../../shared/values/analyzers.mts';
 import { appendAll } from '../../shared/lists/lists.mts';
+import { present } from '../../shared/near-duplicates/tree/nodes.mts';
 
 type Invocation = ReturnType<ProfiledAnalyzer['createInvocation']>;
 
@@ -80,7 +81,9 @@ export function withoutTestRun(analyzers: readonly ProfiledAnalyzer[]): {
     analyzers: analyzers.map((analyzer) =>
       changed.has(analyzer) ? quickAnalyzer(analyzer) : analyzer,
     ),
-    skipped: [...new Set([...changed].flatMap(({ name }) => QUICK_SKIPPED_TOOLS.get(name) ?? []))],
+    skipped: [
+      ...new Set([...changed].flatMap(({ name }) => present(QUICK_SKIPPED_TOOLS.get(name)))),
+    ],
   };
 }
 

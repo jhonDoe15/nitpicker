@@ -1,5 +1,6 @@
 import { addToGroup, appendAll } from '../../lists/lists.mts';
 import { fieldOf, listOf, textOf } from '../../values/readers.mts';
+import { present } from '../../near-duplicates/tree/nodes.mts';
 
 const MAX_CYCLE_CLASSES = 6;
 const MAX_PATHS = 5000;
@@ -49,10 +50,10 @@ function outgoing<E extends MemberEdgeShape>(edges: readonly E[]): Map<string, E
   return from;
 }
 
-function closingEdge<E extends MemberEdgeShape>(cycle: readonly E[]): E | undefined {
+function closingEdge<E extends MemberEdgeShape>(cycle: readonly E[]): E {
   const single = cycle.filter((edge) => !edge.many);
   const candidates = single.length > 0 ? single : cycle;
-  return latest(candidates);
+  return present(latest(candidates));
 }
 
 function selfCycles<E extends MemberEdgeShape>(edges: readonly E[]): E[][] {
@@ -67,7 +68,7 @@ function selfCycles<E extends MemberEdgeShape>(edges: readonly E[]): E[][] {
 function opens<E extends MemberEdgeShape>(edge: E, { path, seen, start, rank }: Walk<E>): boolean {
   return (
     !seen.has(edge.to) &&
-    (rank.get(edge.to) ?? -1) > (rank.get(start) ?? Number.NaN) &&
+    (rank.get(edge.to) ?? -1) > present(rank.get(start)) &&
     path.length + 1 < MAX_CYCLE_CLASSES
   );
 }
@@ -77,7 +78,7 @@ function cyclesFrom<E extends MemberEdgeShape>(
   { from, rank }: { from: ReadonlyMap<string, E[]>; rank: ReadonlyMap<string, number> },
 ): E[][] {
   const cycles: E[][] = [];
-  const pending = (from.get(start) ?? [])
+  const pending = present(from.get(start))
     .filter((edge) => opens(edge, { path: [], seen: new Set([start]), start, rank }))
     .map((edge): { path: readonly E[]; seen: ReadonlySet<string> } => ({
       path: [edge],
@@ -85,8 +86,8 @@ function cyclesFrom<E extends MemberEdgeShape>(
     }));
   const closers = new Map<string, E[]>();
   for (const { path, seen } of pending) {
-    const node = path.at(-1)?.to ?? '';
-    const next = from.get(node) ?? [];
+    const node = present(path.at(-1)).to;
+    const next = present(from.get(node));
     const closing = closers.get(node) ?? next.filter((edge) => edge.to === start);
     closers.set(node, closing);
     appendAll(
@@ -117,9 +118,6 @@ export function memberCycles<E extends MemberEdgeShape>(
   const closing = new Map<string, { edge: E; cycle: E[] }>();
   for (const cycle of [...selfCycles(edges), ...longerCycles(edges)]) {
     const edge = closingEdge(cycle);
-    if (edge === undefined) {
-      continue;
-    }
     const key = JSON.stringify([edge.file, edge.line, edge.field]);
     if (!closing.has(key)) {
       closing.set(key, { edge, cycle });

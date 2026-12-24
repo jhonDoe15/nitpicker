@@ -111,3 +111,11 @@ describe('line endings', () => {
     });
   });
 });
+
+describe('an insertion right before a touched line', () => {
+  it('belongs to the touched lines', () => {
+    expect(touchedLinesFormatted({ base: 'a\nb\n', live: 'a\nB\n', formatted: 'a\nx\nB\n' })).toBe(
+      'a\nx\nB\n',
+    );
+  });
+});

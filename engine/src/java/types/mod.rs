@@ -3,6 +3,7 @@ pub mod classfile;
 pub mod constant;
 pub mod deprecation;
 pub mod compiled;
+pub mod completion;
 mod compiled_members;
 pub mod expr;
 pub mod field_uses;

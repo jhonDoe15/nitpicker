@@ -1,6 +1,7 @@
 import type { Analyzer } from '../../../shared/values/analyzers.mts';
 import { fieldOf, numberOr, textsOf } from '../../../shared/values/readers.mts';
 import { appendAll } from '../../../shared/lists/lists.mts';
+import { present } from '../../../shared/near-duplicates/tree/nodes.mts';
 
 type Shard<T> = { readonly analyzers: T[]; weight: number };
 
@@ -37,7 +38,7 @@ export function planAnalyzerShards<T extends Analyzer>(
   const catalogOrder = new Map(analyzers.map(({ name }, index) => [name, index]));
   return shards.map(({ analyzers: shardAnalyzers }) =>
     shardAnalyzers.sort(
-      (left, right) => (catalogOrder.get(left.name) ?? 0) - (catalogOrder.get(right.name) ?? 0),
+      (left, right) => present(catalogOrder.get(left.name)) - present(catalogOrder.get(right.name)),
     ),
   );
 }
@@ -51,7 +52,7 @@ export function selectAnalyzerShard<T extends Analyzer>(
   if (!Number.isInteger(shardIndex) || shardIndex < 0 || shardIndex >= shardCount) {
     throw new RangeError(`shardIndex must be an integer between 0 and ${String(shardCount - 1)}`);
   }
-  return shards[shardIndex] ?? [];
+  return present(shards[shardIndex]);
 }
 
 function validateShardCount(shardCount: number): void {
@@ -130,7 +131,7 @@ function collectComponent(
     }
     visited.add(name);
     component.add(name);
-    appendAll(pending, neighbors.get(name) ?? []);
+    appendAll(pending, present(neighbors.get(name)));
   }
   return component;
 }

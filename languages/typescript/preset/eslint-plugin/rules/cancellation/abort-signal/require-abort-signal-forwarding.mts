@@ -30,12 +30,8 @@ export const rule: TSESLint.RuleModule<
     const typed = typedServices(services) ? services : undefined;
     const signals = {
       checker: typed?.program.getTypeChecker(),
-      typeOf: (node: TSESTree.Node) => {
-        if (typed === undefined) {
-          throw new TypeError('Types are needed to read a type.');
-        }
-        return typed.getTypeAtLocation(node);
-      },
+      typeOf:
+        typed === undefined ? undefined : (node: TSESTree.Node) => typed.getTypeAtLocation(node),
     };
     return {
       ...forwardingHandlers(context, typed, signals),

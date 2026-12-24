@@ -104,6 +104,30 @@ describe('the React test file detection', () => {
     expect(runsIn(root, code)).toBe(true);
   });
 
+  it('skips the rule when the helper chain is too long to follow', () => {
+    const chain = [1, 2, 3, 4, 5].map((step): [string, string] => [
+      `src/steps/step-${String(step)}.ts`,
+      `export * from './step-${String(step + 1)}';\n`,
+    ]);
+    const root = projectWith({
+      ...Object.fromEntries(chain),
+      'src/steps/step-6.ts': "import '@testing-library/react';\n",
+    });
+
+    expect(runsIn(root, "import { step } from '@/steps/step-1';")).toBe(false);
+  });
+
+  it('does not follow helper imports for code that has no file path', () => {
+    const linter = new Linter();
+    const config: Linter.Config = {
+      languageOptions: { parser: tseslint.parser },
+      plugins: { demo: { rules: { probe: ruleModule(probe) } } },
+      rules: { 'demo/probe': 'error' },
+    };
+
+    expect(linter.verify("import { render } from './render';", config)).toEqual([]);
+  });
+
   it.each([
     ['a domain import through the alias', "import { sum } from '@/domain/sum';"],
     ['a barrel of domain modules', "import { sum } from '@/domain';"],

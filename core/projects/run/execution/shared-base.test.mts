@@ -20,6 +20,7 @@ function row(repoPath: string, files: readonly string[] = [], selected = true): 
   return {
     project: {
       path: repoPath,
+      folder: repoPath,
       repoPath,
       absolute,
       overlay: undefined,

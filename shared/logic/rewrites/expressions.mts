@@ -12,10 +12,11 @@ import {
   term,
   withRange,
 } from '../terms.mts';
-import { pairOf, tripleOf } from '../typed/term-parts.mts';
+import { pairOf, required, tripleOf } from '../typed/term-parts.mts';
 import type { ExpressionRewrite, RewriteContext, Term } from '../typed/term-types.mts';
 
 const FALSE = 'false';
+const OPERANDS = 'logical operands';
 
 function truthinessKept(operand: Term, context: RewriteContext): boolean {
   return context.booleanContext || isBooleanValued(operand);
@@ -37,11 +38,7 @@ function deMorgan(node: Term): Term | undefined {
   if (operand === undefined || !(isLogical(operand, '&&') || isLogical(operand, '||'))) {
     return undefined;
   }
-  const operands = pairOf(operand);
-  if (operands === undefined) {
-    return undefined;
-  }
-  const [left, right] = operands;
+  const [left, right] = required(pairOf(operand), OPERANDS);
   return logical(operand.value === '&&' ? '||' : '&&', [not(left), not(right)], node.range);
 }
 
@@ -63,11 +60,7 @@ function constantOperands(node: Term, context: RewriteContext): Term | undefined
   if (!(isLogical(node, '&&') || isLogical(node, '||'))) {
     return undefined;
   }
-  const operands = pairOf(node);
-  if (operands === undefined) {
-    return undefined;
-  }
-  const [left, right] = operands;
+  const [left, right] = required(pairOf(node), OPERANDS);
   const absorbing = node.value === '&&' ? FALSE : 'true';
   if (isBooleanLiteral(left)) {
     return withRange(left.value === absorbing ? left : right, node.range);
@@ -122,10 +115,8 @@ function negatedTernary(node: Term): Term | undefined {
     return undefined;
   }
   const [test, consequent, alternate] = parts;
-  const negated = test.children[0];
-  return negated === undefined
-    ? undefined
-    : withRange(term('conditional', undefined, [negated, alternate, consequent]), node.range);
+  const negated = required(test.children[0], 'negated operand');
+  return withRange(term('conditional', undefined, [negated, alternate, consequent]), node.range);
 }
 
 export const EXPRESSION_REWRITES: readonly ExpressionRewrite[] = [

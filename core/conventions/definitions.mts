@@ -1,3 +1,4 @@
+import { textsOf } from '../../shared/values/readers.mts';
 import { jscpdIgnoredNotices } from './typed/style-views.mts';
 import { noticeStyle } from './typed/notice-style.mts';
 import type {
@@ -35,7 +36,7 @@ function mergedStyle(styles: readonly StyleParts[]): StyleParts {
     project: Object.fromEntries(styles.flatMap(({ project }) => Object.entries(project))),
     note: (id: string, choice: unknown) => styles.map(({ note }) => note(id, choice)).find(Boolean),
     summary: (conventions: unknown) =>
-      styles.flatMap(({ summary }) => summary?.(conventions) ?? []),
+      styles.flatMap(({ summary }) => textsOf(summary?.(conventions))),
     derive: (detected: unknown) =>
       Object.fromEntries(derivers.flatMap((derive) => Object.entries(derive(detected)))),
   };

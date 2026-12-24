@@ -37,6 +37,10 @@ tester.run('no-single-shape-manifest-field', rule, {
     'function f(pkg) { const { [key]: bundleDependencies } = pkg; return bundleDependencies.map(String); }',
   ],
   invalid: [
+    invalid('function f(pkg) { guards()(pkg.workspaces); return pkg.workspaces.map(String); }'),
+    invalid(
+      'function f(pkg) { guards[pick()](pkg.workspaces); return pkg.workspaces.map(String); }',
+    ),
     invalid('function f(pkg, n) { pkg.version = "1"; return pkg.bundleDependencies.includes(n); }'),
     invalid(
       'function f(pkg, n) { const { bundleDependencies } = pkg; return bundleDependencies.includes(n); }',

@@ -1,4 +1,5 @@
 import { realpathSync } from 'node:fs';
+import { messageOf } from '../values/readers.mts';
 
 const ADAPTER_FAILURE_EXIT = 2;
 
@@ -25,7 +26,7 @@ export function runAdapterMain(
     main(argv.slice(2));
     return undefined;
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
+    const reason = messageOf(error);
     stderr.write(`${adapter} differential adapter failed: ${reason}\n`);
     return ADAPTER_FAILURE_EXIT;
   }

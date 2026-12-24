@@ -10,6 +10,7 @@ import { isTypeSpecialized } from './type-families.mts';
 import { shortText } from '../../near-duplicates/unit-parts.mts';
 import { present } from '../../near-duplicates/tree/nodes.mts';
 import type { TreeNode } from '../../near-duplicates/tree/tree-types.mts';
+import { textOf } from '../../values/readers.mts';
 import type { Finding } from '../../values/findings.mts';
 import type { FactUnit, RuleContext } from '../facts/typed/fact-types.mts';
 import type {
@@ -135,13 +136,13 @@ function lines({ start, end }: NearRun): string {
 
 function differenceOf(finding: NearFinding, [here, other]: NearPair): string {
   if (finding.verdict === 'same') {
-    return SAME_DIFFERENCES[finding.proof ?? 'names'] ?? '';
+    return textOf(SAME_DIFFERENCES[finding.proof ?? 'names']);
   }
   if (finding.verdict === PARAMETERIZABLE) {
     const parameters = finding.parameters ?? [];
     return `apart from ${countedParts(differingParts(parameters))} (${holeList(parameters, here.side)})`;
   }
-  const run = finding.run ?? [];
+  const run = present(finding.run);
   return `in lines ${lines(present(run[here.side]))} here and ${lines(present(run[other.side]))} there`;
 }
 
@@ -164,7 +165,7 @@ function hasCloneTokens(finding: NearFinding): boolean {
   return (
     finding.verdict === 'same' ||
     (finding.verdict === PARAMETERIZABLE &&
-      (finding.parameters ?? []).every(
+      present(finding.parameters).every(
         ({ a, b }) => isNormalizedByCloneAnalyzer(a) && isNormalizedByCloneAnalyzer(b),
       ))
   );
@@ -220,6 +221,7 @@ function warnOfSkipped(failed: readonly SkippedPair[]): void {
 }
 
 export type NearDuplicateSearch = {
+  readonly search?: typeof findNearDuplicates;
   readonly proveLogic?: ProveLogic | undefined;
   readonly withoutEngine?: 'notice' | 'javascript';
 };
@@ -236,7 +238,7 @@ export function nearDuplicateMatches(
     ...unit,
     id: unitIdOf(unit),
   }));
-  const findings = findNearDuplicates(identified, {
+  const findings = (options.search ?? findNearDuplicates)(identified, {
     onSkipped: (skipped) => failed.push(skipped),
     proveLogic: options.proveLogic,
     withoutEngine: options.withoutEngine ?? 'javascript',
@@ -254,9 +256,10 @@ export function nearDuplicateMatches(
 export function nearDuplicateFindings(
   units: readonly FactUnit[],
   { analyzerName, isExcepted }: RuleContext,
-  { proveLogic, withoutEngine = 'javascript' }: NearDuplicateSearch = {},
+  { proveLogic, search, withoutEngine = 'javascript' }: NearDuplicateSearch = {},
 ): Finding[] {
-  return nearDuplicateMatches(units, { isExcepted, proveLogic, withoutEngine }).map(
-    ({ finding, pair }) => nearDuplicateFinding(finding, { pair, analyzerName }),
+  const options = { isExcepted, proveLogic, withoutEngine, ...(search && { search }) };
+  return nearDuplicateMatches(units, options).map(({ finding, pair }) =>
+    nearDuplicateFinding(finding, { pair, analyzerName }),
   );
 }

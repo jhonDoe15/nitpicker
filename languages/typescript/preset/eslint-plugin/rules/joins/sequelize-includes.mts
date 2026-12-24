@@ -10,6 +10,7 @@ import {
 import {
   declaredInPackage,
   instanceOf,
+  keyUnder,
   relationNamed,
   relationsTo,
   resultEntity,
@@ -65,12 +66,30 @@ function associationName(context: Context, entry: TSESTree.Node): string | undef
 function byModel(
   types: Types,
   owner: TypeScript.Type | undefined,
-  model: TSESTree.Node | undefined,
+  model: TSESTree.Node,
 ): Included | undefined {
-  const matches = model === undefined ? [] : relationsTo(types, owner, instanceOf(types, model));
+  const matches = relationsTo(types, owner, instanceOf(types, model));
   const [match] = matches;
   return matches.length === 1 && match !== undefined
     ? { name: match[0], relation: match[1] }
+    : undefined;
+}
+
+function associated(
+  types: Types,
+  owner: TypeScript.Type | undefined,
+  name: string,
+): Included | undefined {
+  const relation = relationNamed(types, owner, name);
+  return relation === undefined ? undefined : { name, relation };
+}
+
+function modelOf(context: Context, entry: TSESTree.Node): TSESTree.Node | undefined {
+  const model =
+    entry.type === AST_NODE_TYPES.ObjectExpression ? option(context, entry, 'model') : entry;
+  return model?.type === AST_NODE_TYPES.Identifier ||
+    model?.type === AST_NODE_TYPES.MemberExpression
+    ? model
     : undefined;
 }
 
@@ -81,15 +100,10 @@ function includedRelation(
 ): Included | undefined {
   const name = associationName(context, entry);
   if (name !== undefined) {
-    const relation = relationNamed(types, owner, name);
-    return relation === undefined ? undefined : { name, relation };
+    return associated(types, owner, name);
   }
-  const model =
-    entry.type === AST_NODE_TYPES.ObjectExpression ? option(context, entry, 'model') : entry;
-  return model?.type === AST_NODE_TYPES.Identifier ||
-    model?.type === AST_NODE_TYPES.MemberExpression
-    ? byModel(types, owner, model)
-    : undefined;
+  const model = modelOf(context, entry);
+  return model === undefined ? undefined : byModel(types, owner, model);
 }
 
 function isTrue(node: MaybeNode): boolean {
@@ -112,7 +126,7 @@ function nestedWork(
   if (found === undefined) {
     return [];
   }
-  const key = item.prefix === '' ? found.name : `${item.prefix}.${found.name}`;
+  const key = keyUnder(item.prefix, found.name);
   const separate = isTrue(option(context, entry, 'separate'));
   if (!separate) {
     groups[item.group]?.push([key, found.relation.many]);

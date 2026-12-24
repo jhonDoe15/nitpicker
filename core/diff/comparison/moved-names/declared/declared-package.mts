@@ -1,3 +1,4 @@
+import { present } from '../../../../../shared/near-duplicates/tree/nodes.mts';
 export const JVM_SOURCE = /\.(java|kt|groovy|scala)$/u;
 
 const NAME_PART = String.raw`(?:\x60[^\x60]+\x60|[\p{L}_$][\p{L}\p{N}_$]*)`;
@@ -20,7 +21,7 @@ function sticky(pattern: RegExp, text: string, at: number): RegExpExecArray | un
 }
 
 function skipTrivia(text: string, at: number): number {
-  return at + (sticky(TRIVIA, text, at)?.[0].length ?? 0);
+  return at + present(sticky(TRIVIA, text, at))[0].length;
 }
 
 function argumentsEnd(text: string, from: number): number {

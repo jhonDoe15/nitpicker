@@ -73,20 +73,21 @@ function takesIterable(outer: TSESTree.Node): boolean {
       ITERABLE_CONSTRUCTORS.has(callee.name)
     );
   }
-  if (parent?.type === AST_NODE_TYPES.CallExpression) {
-    return (
-      parent.arguments.length === 1 &&
-      parent.arguments[0] === outer &&
-      staticCall(
-        parent,
-        new Map([
-          ['Array', new Set(['from'])],
-          ['Promise', PROMISE_METHODS],
-        ]),
-      )
-    );
-  }
-  return false;
+  return parent?.type === AST_NODE_TYPES.CallExpression && isSoleStaticArgument(parent, outer);
+}
+
+function isSoleStaticArgument(parent: TSESTree.CallExpression, outer: TSESTree.Node): boolean {
+  return (
+    parent.arguments.length === 1 &&
+    parent.arguments[0] === outer &&
+    staticCall(
+      parent,
+      new Map([
+        ['Array', new Set(['from'])],
+        ['Promise', PROMISE_METHODS],
+      ]),
+    )
+  );
 }
 
 export function uselessSpread(

@@ -38,8 +38,20 @@ tester.run('no-work-before-early-exit', rule, {
     'export function f(nodes: ts.Node[], make: () => ts.TypeChecker) { for (const node of nodes) { const type = make().getTypeAtLocation(node); if (!ts.isCallExpression(node)) continue; use(type); } }\ndeclare function use(t: ts.Type): void;',
     'export function f(nodes: ts.Node[], checker: ts.TypeChecker, tests: Record<number, (n: ts.Node) => boolean>) { for (const node of nodes) { const type = checker.getTypeAtLocation(node); if (!tests[node.kind](node)) continue; use(type); } }\ndeclare function use(t: ts.Type): void;',
     'export function f(rows: number[], enabled: boolean) { let doubled = rows.map((row) => row * 2); if (!enabled) return []; doubled = []; return doubled; }',
+    'export function f(rows: number[], enabled: boolean) { const out = fetch(rows.map((row) => row).join(",")); if (!enabled) return undefined; return out; }',
+    'export function f(rows: number[], enabled: boolean) { const out = pick()(rows.map((row) => row)); if (!enabled) return undefined; return out; }\ndeclare function pick(): (values: number[]) => number[];',
+    'export function f(rows: number[], enabled: boolean) { const out = rows.map((row) => { log(row); return row; }); if (!enabled) return undefined; return out; }\ndeclare function log(row: number): void;',
+    'export function f(rows: number[], enabled: boolean) { const out = Array.from(rows, (row) => { log(row); return row; }); if (!enabled) return undefined; return out; }\ndeclare function log(row: number): void;',
+    'export function f(rows: number[], enabled: boolean) { const out = rows.filter(audit); if (!enabled) return undefined; return out; }\ndeclare function audit(row: number): boolean;',
+    'export function f(rows: number[], enabled: boolean) { const out = new Worker(rows.map((row) => row).join("/")); if (!enabled) return undefined; return out; }',
+    'export function f(rows: number[], enabled: boolean) { const out = html`${rows.map((row) => row)}`; if (!enabled) return undefined; return out; }\ndeclare function html(parts: TemplateStringsArray, values: number[]): string;',
+    'export async function f(source: object, limit?: number) { const keys = await Object.keys(source); if (online) return []; return keys; }',
   ],
   invalid: [
+    {
+      code: 'export async function f(source: object, limit?: number) { const keys = await Object.keys(source); if (limit === undefined) return []; return keys; }',
+      errors: [WORK('keys')],
+    },
     {
       code: 'export async function f(source: object, enabled: boolean) { const keys = await Object.keys(source); if (!enabled) return []; return keys; }',
       errors: [WORK('keys')],

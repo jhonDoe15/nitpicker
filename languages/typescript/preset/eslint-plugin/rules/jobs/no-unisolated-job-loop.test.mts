@@ -28,8 +28,23 @@ typescriptRuleTester().run('no-unisolated-job-loop', rule, {
     `${nest}class J { @Cron("* * * * *") async run(workspaces) { for (const workspace of workspaces) { await this.workspaceRepository.update(workspace.id, {}).catch((error) => this.logger.error(error)); } } }`,
     `${nest}class J { @Cron("* * * * *") async run(workspaces) { for (const workspace of workspaces) { await this.workspaceRepository.update(workspace.id, {}).then(() => undefined, (error) => this.logger.error(error)); } } }`,
     `${nest}class J { @Cron("* * * * *") async run() { for (const step of ["a", "b"]) { await this.workspaceRepository.update(step, {}); } } }`,
+    `class J { @Cron("* * * * *") async run(workspaces) { ${unisolatedLoop} } }`,
+    `${nest}class J { @decorators.scheduled() async run(workspaces) { ${unisolatedLoop} } }`,
+    `${nest}class J { async process(workspaces) { ${unisolatedLoop} } }`,
+    `${nest}class J { @Cron("* * * * *") async run(workspaces) { for (const workspace of workspaces) { await this.workspaceRepository.update(workspace.id, {}).catch(this.handle); } } }`,
+    `import { Worker } from 'worker_threads';\nnew Worker('sync', async () => { ${unisolatedLoop} });`,
   ].map((code) => ({ code })),
   invalid: [
+    invalid(
+      `${nest}class J { @Cron("* * * * *") async run(workspaces) { for (const workspace of workspaces) { await this.workspaceRepository.update(workspace.id, {}).catch; } } }`,
+    ),
+    invalid(
+      `${nest}class J { @Cron("* * * * *") async run(workspaces) { for (const workspace of workspaces) { await this.workspaceRepository.update(workspace.id, {}).builder.execute(); } } }`,
+    ),
+    invalid(
+      `${nest}class J { @Cron("* * * * *") async run(workspaces) { for (const workspace of workspaces) { await this.workspaceRepository.update(workspace.id, {}).finally(() => this.done()); } } }`,
+    ),
+    invalid(`${nest}class J { @Cron async run(workspaces) { ${unisolatedLoop} } }`),
     invalid(
       `${nest}class J { @Cron("* * * * *") async run(workspaces) { for (const workspace of workspaces) { await this.workspaceRepository.update(workspace.id, {}).catch((error) => { throw error; }); } } }`,
     ),

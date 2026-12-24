@@ -179,7 +179,6 @@ function validateExceptionPaths(entry: Entry, label: string, matchesOwnGlobs: Ow
 }
 
 function validateNarrowing(entry: Entry, label: string): void {
-  const rule = canonicalRule(textOf(entry['rule']));
   validateNarrowingKey(entry, label, {
     key: 'function',
     supported: FUNCTION_EXCEPTION_RULES,
@@ -191,9 +190,6 @@ function validateNarrowing(entry: Entry, label: string): void {
     supported: NAME_EXCEPTION_RULES,
     required: [],
   });
-  if (entry['function'] !== undefined && entry['name'] !== undefined) {
-    throw configError(`"${label}" takes either "function" or "name", not both (rule ${rule})`);
-  }
 }
 
 function validateNarrowingKey(

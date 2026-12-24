@@ -62,6 +62,6 @@ export type LanguageDescriptor = {
  * languages/<language>/reference-source.mts exports one; only the generator and its tests load them.
  */
 export type ReferenceSource = {
-  readonly ruleEntries?: () => readonly Readonly<Record<string, unknown>>[];
+  readonly ruleEntries: () => readonly Readonly<Record<string, unknown>>[];
   readonly recipes?: readonly unknown[];
 };

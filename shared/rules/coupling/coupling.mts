@@ -5,6 +5,7 @@ import { fieldOf, fieldsOf, listOf, textOf } from '../../values/readers.mts';
 import type { CouplingReport, ReportedPackage } from '../typed/coupling-report-types.mts';
 import { reportedDirection } from './reported-direction.mts';
 import { connectedComponentSizes } from './components.mts';
+import { present } from '../../near-duplicates/tree/nodes.mts';
 import { rounded, stabilityDirections } from '../stability/stability-direction.mts';
 
 type StabilityInput = Parameters<typeof stabilityDirections>[0];
@@ -219,8 +220,7 @@ function packageMetric(
       edgeDensity:
         possibleInternalEdges === 0 ? undefined : rounded(internal.length / possibleInternalEdges),
       connectedComponents: componentSizes.length,
-      largestComponentShare:
-        members.length === 0 ? undefined : rounded((componentSizes[0] ?? 0) / members.length),
+      largestComponentShare: rounded(present(componentSizes[0]) / members.length),
     },
   };
 }
@@ -247,10 +247,7 @@ export function computeCoupling({
 }
 
 function byName(left: { readonly name: string }, right: { readonly name: string }): number {
-  if (left.name < right.name) {
-    return -1;
-  }
-  return left.name > right.name ? 1 : 0;
+  return Number(left.name > right.name) - Number(left.name < right.name);
 }
 
 export function buildCouplingReport<File extends string | undefined>({

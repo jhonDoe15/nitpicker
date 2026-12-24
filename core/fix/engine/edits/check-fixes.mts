@@ -68,7 +68,7 @@ function checkReplace(edit: LooseEdit, { snapshot }: CheckSettings): void {
   ) {
     fail(`edit range ${textOf(start)}-${textOf(end)} in ${name} is not a range`);
   }
-  if (end > (snapshot.read(name) ?? '').length) {
+  if (end > textOf(snapshot.read(name)).length) {
     fail(`edit range ${String(start)}-${String(end)} is past the end of ${name}`);
   }
 }
