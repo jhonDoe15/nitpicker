@@ -51,13 +51,10 @@ export function nullishDefaultFix(
   identifier: TSESTree.Node,
 ): FixPlan | undefined {
   const expression = identifier.parent;
-  if (expression === undefined) {
-    return undefined;
-  }
-  if (expression.type === AST_NODE_TYPES.LogicalExpression) {
+  if (expression?.type === AST_NODE_TYPES.LogicalExpression) {
     return expression.left === identifier ? orDefault(sourceCode, expression) : undefined;
   }
   const isTernary =
-    expression.type === AST_NODE_TYPES.ConditionalExpression && expression.test === identifier;
+    expression?.type === AST_NODE_TYPES.ConditionalExpression && expression.test === identifier;
   return isTernary ? ternaryDefault(sourceCode, identifier, expression) : undefined;
 }

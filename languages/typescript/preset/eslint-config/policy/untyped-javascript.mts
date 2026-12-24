@@ -44,8 +44,8 @@ function isTypeScriptApi(value: unknown): value is typeof TypeScript {
   return typeof value === 'object' && value !== null && 'parseJsonConfigFileContent' in value;
 }
 
-function loadTypeScript(): typeof TypeScript {
-  const loaded: unknown = createRequire(import.meta.url)(selectTypeScriptApi().file);
+export function loadTypeScript(apiFile: string = selectTypeScriptApi().file): typeof TypeScript {
+  const loaded: unknown = createRequire(import.meta.url)(apiFile);
   if (!isTypeScriptApi(loaded)) {
     throw new TypeError('The selected TypeScript API does not load.');
   }
@@ -100,7 +100,7 @@ function configFiles(
 function configCoverage(file: string, typescript: typeof TypeScript): ConfigCoverage {
   const directory = path.dirname(file);
   const parsed = typescript.parseJsonConfigFileContent(
-    readJsonc(file) ?? {},
+    readJsonc(file),
     typescript.sys,
     directory,
     { allowJs: true },

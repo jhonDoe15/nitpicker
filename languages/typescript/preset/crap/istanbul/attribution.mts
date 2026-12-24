@@ -1,9 +1,11 @@
 import type {
+  BranchUnit,
   FileCoverage,
   FunctionDescriptor,
   FunctionEntry,
   MethodCoverage,
   Span,
+  StatementUnit,
 } from '../crap-types.mts';
 import { computeMethodCoverage, unavailableMethodCoverage } from './metrics.mts';
 import {
@@ -22,9 +24,15 @@ type Method = Pick<
 
 type Outcome = FunctionEntry | typeof AMBIGUOUS | undefined;
 
-type Attributable = { readonly span: Span; readonly fnMapConflict: boolean };
+type Attributable<M extends Method> = {
+  readonly method: M;
+  readonly span: Span;
+  readonly fnMapConflict: boolean;
+  readonly statements: StatementUnit[];
+  readonly branches: BranchUnit[];
+};
 
-type Unit = { readonly span: Span };
+export type AttributedCoverage<M> = { readonly method: M; readonly coverage: MethodCoverage };
 
 const AMBIGUOUS = Symbol('ambiguous');
 
@@ -99,70 +107,66 @@ function matchFunctionCoverage(method: Method, functions: readonly FunctionEntry
   return undefined;
 }
 
-function attributableMethods(
-  methods: readonly Method[],
+function attributableMethods<M extends Method>(
+  methods: readonly M[],
   functions: readonly FunctionEntry[],
-): Attributable[] {
-  if (functions.length === 0) {
-    return methods.map((method) => ({ span: method.bodySpan, fnMapConflict: false }));
-  }
+): Attributable<M>[] {
   return methods.map((method) => {
     const matched = matchFunctionCoverage(method, functions);
     const span = matched === AMBIGUOUS ? undefined : matched?.span;
-    return { span: span ?? method.bodySpan, fnMapConflict: matched === AMBIGUOUS };
+    return {
+      method,
+      span: span ?? method.bodySpan,
+      fnMapConflict: matched === AMBIGUOUS,
+      statements: [],
+      branches: [],
+    };
   });
 }
 
-function isCandidate(method: Attributable, span: Span): boolean {
+function isCandidate(owner: Attributable<Method>, span: Span): boolean {
   return (
-    !method.fnMapConflict &&
-    (spanContains(method.span, span) ||
-      spanContainsPosition(method.span, span.startLine, span.startColumn))
+    !owner.fnMapConflict &&
+    (spanContains(owner.span, span) ||
+      spanContainsPosition(owner.span, span.startLine, span.startColumn))
   );
 }
 
-function innermost(
-  best: { readonly method: Attributable; readonly index: number } | undefined,
-  current: { readonly method: Attributable; readonly index: number },
-) {
-  return best === undefined || spanContains(best.method.span, current.method.span) ? current : best;
+function owningMethod<M extends Method>(
+  owners: readonly Attributable<M>[],
+  span: Span,
+): Attributable<M> | undefined {
+  return owners
+    .filter((owner) => isCandidate(owner, span))
+    .reduce<Attributable<M> | undefined>(
+      (best, current) =>
+        best === undefined || spanContains(best.span, current.span) ? current : best,
+      undefined,
+    );
 }
 
-function owningMethodIndex(methods: readonly Attributable[], span: Span): number | undefined {
-  return methods
-    .map((method, index) => ({ method, index }))
-    .filter(({ method }) => isCandidate(method, span))
-    .reduce(innermost, undefined)?.index;
-}
-
-function attributeUnits<T extends Unit>(
-  methods: readonly Attributable[],
-  units: readonly T[],
-): T[][] {
-  const owned: T[][] = methods.map(() => []);
-  for (const unit of units) {
-    const owner = owningMethodIndex(methods, unit.span);
-    if (owner !== undefined) {
-      owned[owner]?.push(unit);
-    }
-  }
-  return owned;
-}
-
-export function coverageForMethods(
-  methods: readonly Method[],
+export function coverageForMethods<M extends Method>(
+  methods: readonly M[],
   fileCoverage: FileCoverage | undefined,
   fileUnknownReason: string | undefined,
-): MethodCoverage[] {
+): AttributedCoverage<M>[] {
   if (!fileCoverage) {
-    return methods.map((method) => unavailableMethodCoverage(method, fileUnknownReason));
+    return methods.map((method) => ({
+      method,
+      coverage: unavailableMethodCoverage(method, fileUnknownReason),
+    }));
   }
-  const attributable = attributableMethods(methods, fileCoverage.functions);
-  const statements = attributeUnits(attributable, fileCoverage.statements);
-  const branches = attributeUnits(attributable, fileCoverage.branches);
-  return methods.map((method, index) =>
-    attributable[index]?.fnMapConflict
+  const owners = attributableMethods(methods, fileCoverage.functions);
+  for (const statement of fileCoverage.statements) {
+    owningMethod(owners, statement.span)?.statements.push(statement);
+  }
+  for (const branch of fileCoverage.branches) {
+    owningMethod(owners, branch.span)?.branches.push(branch);
+  }
+  return owners.map(({ method, fnMapConflict, statements, branches }) => ({
+    method,
+    coverage: fnMapConflict
       ? unavailableMethodCoverage(method, 'fnmap_conflict')
-      : computeMethodCoverage(method, statements[index] ?? [], branches[index] ?? []),
-  );
+      : computeMethodCoverage(method, statements, branches),
+  }));
 }

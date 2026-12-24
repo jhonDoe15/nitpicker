@@ -134,4 +134,25 @@ describe('TypeScript class limits', () => {
       ),
     ).toEqual([]);
   });
+
+  it('does not count pure forwarding methods of a class that implements an interface', () => {
+    const forwarders = Array.from(
+      { length: 21 },
+      (_, index) => `  m${String(index)}(a: string) { return this.inner.m${String(index)}(a); }\n`,
+    ).join('');
+    const slips = forwarders.replaceAll(/this\.inner\.m\d+\(a\)/gu, 'this.inner.other(a)');
+    const held = '  constructor(private readonly inner: Client) {}\n';
+    const findings = findingsWith({
+      'src/decorator.ts': `export class Decorator implements Client {\n${held}${forwarders}}\n`,
+      'src/marker.ts': `export class Marker implements OnInit {\n${held}${forwarders}}\n`,
+      'src/plain.ts': `export class Plain {\n${held}${forwarders}}\n`,
+      'src/slips.ts': `export class Slips implements Client {\n${held}${slips}}\n`,
+    });
+
+    expect(findings.map(([, file]) => file)).toEqual([
+      'src/marker.ts',
+      'src/plain.ts',
+      'src/slips.ts',
+    ]);
+  });
 });

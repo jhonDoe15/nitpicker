@@ -66,7 +66,7 @@ export function engineProjectConfig(
       checkJs: false,
       skipLibCheck: true,
       types: [],
-      typeRoots: ts.getEffectiveTypeRoots(options, ts.sys) ?? [],
+      typeRoots: [...new Set(ts.getEffectiveTypeRoots(options, ts.sys))],
       ...(parsed.options.jsx === undefined ? { jsx: 'react-jsx' } : {}),
       paths: absolutePaths(options.paths ?? {}, pathsBaseOf(options, projectRoot)),
       ...typescript7Options(options),

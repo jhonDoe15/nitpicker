@@ -6,6 +6,8 @@ import { hasCommentIn } from '../../support/ranges.mts';
 import type { TextEdit } from '../../edits/text.mts';
 import { applyEdits } from './text-edits.mts';
 import { hasDenseArrayType } from './type-proofs.mts';
+import { isPlainMember } from '../../support/nodes.mts';
+import { largest, smallest } from '../../../../../../../shared/lists/lists.mts';
 
 export type ReduceSite = {
   readonly call: TSESTree.CallExpression;
@@ -46,42 +48,58 @@ function isInsideChain(call: TSESTree.CallExpression): boolean {
   return false;
 }
 
-function reduceCallOf(callback: Callback): TSESTree.CallExpression | undefined {
+type ReduceCall = {
+  readonly call: TSESTree.CallExpression;
+  readonly callee: TSESTree.MemberExpression;
+};
+
+function reduceCallOf(callback: Callback): ReduceCall | undefined {
   const call = callback.parent;
   if (call.type !== AST_NODE_TYPES.CallExpression || call.arguments[0] !== callback) {
     return undefined;
   }
   const { callee } = call;
-  const plain =
-    callee.type === AST_NODE_TYPES.MemberExpression &&
-    !callee.computed &&
-    !callee.optional &&
-    callee.property.type === AST_NODE_TYPES.Identifier &&
-    callee.property.name === 'reduce';
-  return plain && !call.optional && call.typeArguments === undefined && !isInsideChain(call)
-    ? call
+  return isPlainMember(callee, 'reduce') &&
+    !call.optional &&
+    call.typeArguments === undefined &&
+    !isInsideChain(call)
+    ? { call, callee }
     : undefined;
 }
 
 function hasOwnArguments(sourceCode: SourceCode, callback: Callback): boolean {
   return (
     callback.type === AST_NODE_TYPES.FunctionExpression &&
-    (sourceCode.getScope(callback).set.get('arguments')?.references.length ?? 0) > 0
+    [...sourceCode.getScope(callback).set.values()].some(
+      ({ name, references }) => name === 'arguments' && references.length > 0,
+    )
   );
 }
 
-function isPlainCallback(sourceCode: SourceCode, callback: Callback): boolean {
-  const [first, ...rest] = callback.params;
+function isPlainSignature(callback: Callback): boolean {
   return (
     !callback.async &&
     !callback.generator &&
     callback.typeParameters === undefined &&
     callback.returnType === undefined &&
     callback.params.length >= 2 &&
-    callback.params.length <= MAX_PARAMETERS &&
-    first?.type === AST_NODE_TYPES.Identifier &&
-    first.typeAnnotation === undefined &&
-    !first.optional &&
+    callback.params.length <= MAX_PARAMETERS
+  );
+}
+
+function isPlainAccumulator(parameter: TSESTree.Parameter | undefined): boolean {
+  return (
+    parameter?.type === AST_NODE_TYPES.Identifier &&
+    parameter.typeAnnotation === undefined &&
+    !parameter.optional
+  );
+}
+
+function isPlainCallback(sourceCode: SourceCode, callback: Callback): boolean {
+  const [first, ...rest] = callback.params;
+  return (
+    isPlainSignature(callback) &&
+    isPlainAccumulator(first) &&
     rest.every((parameter) => parameter.type !== AST_NODE_TYPES.RestElement) &&
     !hasOwnArguments(sourceCode, callback)
   );
@@ -117,40 +135,47 @@ function accumulatorOf(
     : undefined;
 }
 
+function isSeededReduce(
+  sourceCode: SourceCode,
+  call: TSESTree.CallExpression,
+  { callback, seed }: { readonly callback: Callback; readonly seed: Seed },
+): boolean {
+  return (
+    call.arguments.length === 2 &&
+    isSeed(call.arguments[1], seed) &&
+    isPlainCallback(sourceCode, callback) &&
+    !hasCommentIn(sourceCode, call.range)
+  );
+}
+
 export function reduceSite(
   context: Context,
   callback: Callback,
   seed: Seed,
 ): ReduceSite | undefined {
   const { sourceCode } = context;
-  const call = reduceCallOf(callback);
+  const found = reduceCallOf(callback);
   const accumulator = accumulatorOf(sourceCode, callback);
   const result = soleReturnedValue(callback);
-  const callee = call?.callee;
   if (
-    call === undefined ||
-    callee?.type !== AST_NODE_TYPES.MemberExpression ||
+    found === undefined ||
     accumulator === undefined ||
     result === undefined ||
-    call.arguments.length !== 2 ||
-    !isSeed(call.arguments[1], seed) ||
-    !isPlainCallback(sourceCode, callback) ||
     accumulator.references.length !== 1 ||
-    hasCommentIn(sourceCode, call.range) ||
-    !hasDenseArrayType(context, callee.object)
+    !isSeededReduce(sourceCode, found.call, { callback, seed }) ||
+    !hasDenseArrayType(context, found.callee.object)
   ) {
     return undefined;
   }
   const inArrowBody = callback.body === result;
   return {
-    call,
-    callee,
+    ...found,
     callback,
     accumulator,
     result,
     resultRange: inArrowBody ? parenthesizedRange(sourceCode, result) : result.range,
     inArrowBody,
-    receiver: callee.object,
+    receiver: found.callee.object,
   };
 }
 
@@ -160,9 +185,9 @@ export function rewrittenCall(
   rewrite: { readonly method: string; readonly result: string },
 ): string {
   const { call, callee, callback } = site;
-  const [accumulator, next] = callback.params;
+  const starts = callback.params.slice(0, 2).map((parameter) => parameter.range[0]);
   const edits: TextEdit[] = [
-    { range: [accumulator?.range[0] ?? 0, next?.range[0] ?? 0], text: '' },
+    { range: [smallest(starts), largest(starts)], text: '' },
     { range: site.resultRange, text: rewrite.result },
   ];
   const body = applyEdits(sourceCode.text, callback.range, edits);

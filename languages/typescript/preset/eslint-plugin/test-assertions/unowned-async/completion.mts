@@ -9,7 +9,8 @@ import { enclosingFunction } from '../../test-quality/test-calls.mts';
 import { propertyName, type FunctionNode } from './nodes.mts';
 
 type PromiseExecutor = FunctionNode & { readonly parent: TSESTree.NewExpression };
-type Carried = { readonly completed: true } | { readonly next: readonly TSESTree.Node[] };
+type Bound = TSESTree.Node | TSESTree.FunctionDeclaration['id'] | undefined;
+type Carried = { readonly completed: boolean } | { readonly next: readonly TSESTree.Node[] };
 type HostLike = { readonly node: TSESTree.Node };
 
 const COMPLETIONS = new Set(['AwaitExpression', 'YieldExpression']);
@@ -40,7 +41,7 @@ function isPromiseExecutor(node: TSESTree.Node): node is PromiseExecutor {
   );
 }
 
-function usesOf(context: SourceContext, identifier: TSESTree.Node | undefined): TSESTree.Node[] {
+function usesOf(context: SourceContext, identifier: Bound): TSESTree.Node[] {
   const variable =
     identifier?.type === AST_NODE_TYPES.Identifier
       ? findVariable(context, identifier, identifier.name)
@@ -58,9 +59,9 @@ function isCompletion(parent: TSESTree.Node, node: TSESTree.Node, test: TSESTree
   return parent === test && 'body' in parent && parent.body === node;
 }
 
-function boundIdentifier(parent: TSESTree.Node, node: TSESTree.Node): TSESTree.Node | undefined {
+function boundIdentifier(parent: TSESTree.Node, node: TSESTree.Node): Bound {
   if (node.type === AST_NODE_TYPES.FunctionDeclaration) {
-    return node.id ?? undefined;
+    return node.id;
   }
   if (parent.type === AST_NODE_TYPES.VariableDeclarator && parent.init === node) {
     return parent.id;
@@ -95,11 +96,8 @@ function enclosingValue(parent: TSESTree.Node, node: TSESTree.Node): TSESTree.No
 
 function carriedTo(context: SourceContext, node: TSESTree.Node, test: TSESTree.Node): Carried {
   const { parent } = node;
-  if (!parent) {
-    return { next: [] };
-  }
-  if (isCompletion(parent, node, test)) {
-    return { completed: true };
+  if (parent === undefined || isCompletion(parent, node, test)) {
+    return { completed: parent !== undefined };
   }
   const direct = CARRIERS.has(parent.type) ? [parent] : [];
   const bound = [boundIdentifier(parent, node), collectingArray(parent, node)];
@@ -117,7 +115,7 @@ function isCompleted(context: SourceContext, promise: TSESTree.Node, test: TSEST
   for (const node of pending) {
     const carried = carriedTo(context, node, test);
     if ('completed' in carried) {
-      return true;
+      return carried.completed;
     }
     for (const next of carried.next) {
       pending.add(next);
@@ -136,18 +134,24 @@ export function isInsideCompletedPromise(
   return executors.some((executor) => isCompleted(context, executor.parent, test));
 }
 
-function isSchedulerCallback(node: TSESTree.Node): boolean {
+function receivingCall(node: TSESTree.Node): TSESTree.CallExpression | undefined {
   const call = node.parent?.type === AST_NODE_TYPES.CallExpression ? node.parent : undefined;
-  const isArgument =
-    isFunctionNode(node) &&
-    call !== undefined &&
-    call.arguments.some((argument) => argument === node);
-  const object =
-    isArgument && call.callee.type === AST_NODE_TYPES.MemberExpression
-      ? call.callee.object
-      : undefined;
-  const receiver = object?.type === AST_NODE_TYPES.Identifier ? object.name : propertyName(object);
-  return propertyName(call?.callee) === 'run' && SCHEDULER_NAME.test(receiver ?? '');
+  return isFunctionNode(node) && call?.arguments.some((argument) => argument === node) === true
+    ? call
+    : undefined;
+}
+
+function receiverName(object: TSESTree.Node): string | undefined {
+  return object.type === AST_NODE_TYPES.Identifier ? object.name : propertyName(object);
+}
+
+function isSchedulerCallback(node: TSESTree.Node): boolean {
+  const callee = receivingCall(node)?.callee;
+  return (
+    callee?.type === AST_NODE_TYPES.MemberExpression &&
+    propertyName(callee) === 'run' &&
+    SCHEDULER_NAME.test(receiverName(callee.object) ?? '')
+  );
 }
 
 export function isInsideScheduler(host: HostLike, test: TSESTree.Node): boolean {

@@ -1,6 +1,5 @@
 import { writeFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import {
@@ -13,6 +12,7 @@ import {
   traceLines,
   typedFiles,
 } from '../../../../../shared/engine/engine-rows.mts';
+import { runTemporaryFolder } from '../../../../../shared/processes/run-folder/run-folder.mts';
 import { runEngineSync } from '../../../../../shared/engine/engine-run.mts';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
@@ -283,7 +283,7 @@ export async function withEngineLint<Result>(
   lint: (engine: EngineLint) => Promise<Result>,
 ): Promise<Result> {
   const directory = trackTemporaryPath(
-    await mkdtemp(path.join(tmpdir(), 'nitpicker-engine-lint-')),
+    await mkdtemp(path.join(runTemporaryFolder(), 'nitpicker-engine-lint-')),
   );
   try {
     return await lint(await engineReplay({ ...pass, directory }));

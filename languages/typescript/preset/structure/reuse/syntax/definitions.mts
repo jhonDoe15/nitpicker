@@ -49,13 +49,16 @@ function isSimplePropertyName(name: TypeScript.Node): boolean {
   return ts.isIdentifier(name) || ts.isStringLiteral(name) || ts.isNumericLiteral(name);
 }
 
-function literalChildren(node: TypeScript.Node): readonly TypeScript.Node[] | undefined {
-  if (LITERAL_KINDS.has(node.kind)) {
-    return [];
-  }
-  if (ts.isPrefixUnaryExpression(node)) {
-    return [node.operand];
-  }
+function wrappedExpression(node: TypeScript.Node): readonly TypeScript.Node[] | undefined {
+  const wraps =
+    ts.isAsExpression(node) ||
+    ts.isSatisfiesExpression(node) ||
+    ts.isParenthesizedExpression(node) ||
+    ts.isTypeAssertionExpression(node);
+  return wraps ? [node.expression] : undefined;
+}
+
+function containerChildren(node: TypeScript.Node): readonly TypeScript.Node[] | undefined {
   if (ts.isArrayLiteralExpression(node)) {
     return [...node.elements];
   }
@@ -65,19 +68,27 @@ function literalChildren(node: TypeScript.Node): readonly TypeScript.Node[] | un
   if (ts.isPropertyAssignment(node) && isSimplePropertyName(node.name)) {
     return [node.initializer];
   }
-  if (
-    ts.isAsExpression(node) ||
-    ts.isSatisfiesExpression(node) ||
-    ts.isParenthesizedExpression(node) ||
-    ts.isTypeAssertionExpression(node)
-  ) {
-    return [node.expression];
+  return wrappedExpression(node);
+}
+
+function literalChildren(node: TypeScript.Node): readonly TypeScript.Node[] | undefined {
+  if (LITERAL_KINDS.has(node.kind)) {
+    return [];
   }
-  return undefined;
+  return ts.isPrefixUnaryExpression(node) ? [node.operand] : containerChildren(node);
 }
 
 function isLiteralOnly(expression: TypeScript.Node): boolean {
   return expandsFully(expression, literalChildren);
+}
+
+function wrappedArgument(node: TypeScript.Node): TypeScript.Expression[] {
+  if (!ts.isCallExpression(node)) {
+    return [];
+  }
+  const callee = node.expression;
+  const name = ts.isPropertyAccessExpression(callee) ? callee.name : callee;
+  return ts.isIdentifier(name) && WRAPPERS.has(name.text) ? node.arguments.slice(0, 1) : [];
 }
 
 function isComponentInitializer(expression: TypeScript.Node): boolean {
@@ -86,17 +97,7 @@ function isComponentInitializer(expression: TypeScript.Node): boolean {
     if (isFunctionNode(node)) {
       return true;
     }
-    const callee = ts.isCallExpression(node) ? node.expression : undefined;
-    const name =
-      callee !== undefined && ts.isPropertyAccessExpression(callee) ? callee.name : callee;
-    if (
-      ts.isCallExpression(node) &&
-      name !== undefined &&
-      ts.isIdentifier(name) &&
-      WRAPPERS.has(name.text)
-    ) {
-      appendAll(pending, node.arguments.slice(0, 1));
-    }
+    appendAll(pending, wrappedArgument(node));
   }
   return false;
 }

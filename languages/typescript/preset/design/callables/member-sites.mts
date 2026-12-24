@@ -20,15 +20,9 @@ function memberKind(member: SiteMember): Site['kind'] {
   return ts.isGetAccessorDeclaration(member) ? 'accessor' : 'method';
 }
 
-function siblingsOf({ parent }: SiteMember): readonly SiteMember[] {
-  return ts.isClassLike(parent) || ts.isInterfaceDeclaration(parent) || ts.isTypeLiteralNode(parent)
-    ? parent.members
-    : [];
-}
-
-function isSingle(member: SiteMember): boolean {
+function isSingle(member: SiteMember, siblings: readonly SiteMember[]): boolean {
   const name = memberName(member);
-  return !siblingsOf(member).some(
+  return !siblings.some(
     (other) => other !== member && other.kind === member.kind && memberName(other) === name,
   );
 }
@@ -39,6 +33,7 @@ function hasBody(member: SiteMember): boolean {
 
 function isBodylessMember(
   member: SiteMember,
+  siblings: readonly SiteMember[],
 ): member is
   TypeScript.MethodSignature | TypeScript.MethodDeclaration | TypeScript.GetAccessorDeclaration {
   const isSignature =
@@ -47,7 +42,7 @@ function isBodylessMember(
   const isAbstract =
     (ts.getEffectiveModifierFlags(member) & ts.ModifierFlags.Abstract) !== 0 &&
     (ts.isMethodDeclaration(member) || ts.isGetAccessorDeclaration(member));
-  return (isSignature || isAbstract) && !hasBody(member) && isSingle(member);
+  return (isSignature || isAbstract) && !hasBody(member) && isSingle(member, siblings);
 }
 
 function memberFunction(member: SiteMember): SiteNode | undefined {
@@ -62,18 +57,20 @@ function memberFunction(member: SiteMember): SiteNode | undefined {
 }
 
 export function memberSite(
-  owner: { entry: TypeEntry; file: OwnedFile },
+  owner: {
+    entry: TypeEntry;
+    file: OwnedFile;
+    container: TypeScript.ClassDeclaration | TypeScript.InterfaceDeclaration;
+  },
   member: SiteMember,
 ): Omit<Site, 'id'> | undefined {
-  const bodyless = isBodylessMember(member);
+  const bodyless = isBodylessMember(member, owner.container.members);
   const node = bodyless ? member : memberFunction(member);
   if (node === undefined) {
     return undefined;
   }
   const { entry, file } = owner;
-  const name = ts.isConstructorDeclaration(member)
-    ? 'constructor'
-    : (memberName(member) ?? 'default');
+  const name = ts.isConstructorDeclaration(member) ? 'constructor' : String(memberName(member));
   return {
     name,
     kind: memberKind(member),

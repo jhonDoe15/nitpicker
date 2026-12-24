@@ -31,6 +31,7 @@ import { testOnlyRuns } from './unused-api.mts';
 import { withPackageEntries as untypedWithPackageEntries } from '../knip/package-entries.mts';
 import { knipConfigOf } from '../../../preset/typed/tool-config/tool-config-guards.mts';
 import { knipReportOf, knipReports, withProjectKnipConfig } from '../knip/knip-run.mts';
+import { calledFromGradle } from '../knip/report/gradle-called.mts';
 import { rootListedConfigDependency } from '../knip/report/root-listed.mts';
 import { wholeFileHash } from '../hashing/whole-file-hash.mts';
 import { appendAll } from '../../../../../shared/lists/lists.mts';
@@ -250,6 +251,7 @@ export function runDeadCode(options: QualityAreaOptions): Finding[] {
   const [normalOutcome, ...testOnlyOutcomes] = knipReports(options, [config, ...testOnly.configs]);
   const normal = knipReportOf(normalOutcome);
   const isRootListed = rootListedConfigDependency(options.projectRoot);
+  const isCalledFromGradle = calledFromGradle(options.projectRoot);
   return [
     ...normalizeDeadCode(
       withDeadCodeSourceHashes(normal, options.projectRoot),
@@ -257,5 +259,5 @@ export function runDeadCode(options: QualityAreaOptions): Finding[] {
       { exceptions: readHeadPolicy().exceptions },
     ).filter((finding) => !isRootListed(finding)),
     ...testOnly.findings(normal, testOnlyOutcomes),
-  ];
+  ].filter((finding) => !isCalledFromGradle(finding));
 }

@@ -57,13 +57,8 @@ function descriptorOf(
   };
 }
 
-function declaredFunctionName(node: TypeScript.FunctionDeclaration): string | undefined {
-  if (node.name) {
-    return node.name.text;
-  }
-  return node.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.DefaultKeyword)
-    ? 'default'
-    : undefined;
+function declaredFunctionName(node: TypeScript.FunctionDeclaration): string {
+  return node.name?.text ?? 'default';
 }
 
 function memberName(node: TypeScript.Node): string | undefined {

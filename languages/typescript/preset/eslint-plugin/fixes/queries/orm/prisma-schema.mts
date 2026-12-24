@@ -113,22 +113,37 @@ export function isScalarField(schema: PrismaSchema, field: PrismaField): boolean
   return !field.list && (SCALARS.has(field.type) || schema.enums.has(field.type));
 }
 
+function keyType(field: PrismaField): 'string' | 'number' | undefined {
+  return field.optional || field.list ? undefined : KEY_TYPES.get(field.type);
+}
+
+function comparesExactly(
+  provider: string | undefined,
+  type: 'string' | 'number',
+  native: string | undefined,
+): boolean {
+  const natives = type === STRING_KEY ? TEXT_NATIVES : NUMBER_NATIVES;
+  return (
+    provider !== undefined &&
+    EXACT_PROVIDERS.has(provider) &&
+    (native === undefined || natives.has(native)) &&
+    !(type === STRING_KEY && CASE_FOLDING_PROVIDERS.has(provider))
+  );
+}
+
 export function prismaKey(
   schema: PrismaSchema,
   model: string,
   property: string,
 ): PrismaKey | undefined {
   const field = schema.models.get(model)?.get(property);
-  const type = field === undefined ? undefined : KEY_TYPES.get(field.type);
-  if (field === undefined || type === undefined || field.optional || field.list) {
+  if (field === undefined) {
     return undefined;
   }
-  const { provider } = schema;
-  const natives = type === STRING_KEY ? TEXT_NATIVES : NUMBER_NATIVES;
-  const exact =
-    provider !== undefined &&
-    EXACT_PROVIDERS.has(provider) &&
-    (field.native === undefined || natives.has(field.native)) &&
-    !(type === STRING_KEY && CASE_FOLDING_PROVIDERS.has(provider));
-  return { primary: field.id, unique: field.unique, type, comparable: exact };
+  const type = keyType(field);
+  if (type === undefined) {
+    return undefined;
+  }
+  const comparable = comparesExactly(schema.provider, type, field.native);
+  return { primary: field.id, unique: field.unique, type, comparable };
 }

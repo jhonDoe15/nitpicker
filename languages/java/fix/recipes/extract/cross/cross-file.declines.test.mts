@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { plannedNotes } from '../test-support/in-process/java-recipe.mts';
+import { javaRecipes } from '../test-support/in-process/java-recipe.mts';
 import { type AdapterOverrides, filesOf } from '../test-support/cross-sources.mts';
+
+const { plannedNotes } = await javaRecipes();
 
 function both(overrides: AdapterOverrides) {
   return filesOf(overrides, overrides);

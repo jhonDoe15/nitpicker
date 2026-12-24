@@ -30,8 +30,8 @@ export function helperName(
   if (directory !== undefined) {
     return `${directory}/`;
   }
-  const stem = path.parse(parts.at(-1) ?? '').name;
-  return HELPER_STEM.test(stem) ? parts.at(-1) : undefined;
+  const { name, base } = path.posix.parse(parts.join('/'));
+  return HELPER_STEM.test(name) ? base : undefined;
 }
 
 export const rule: TSESLint.RuleModule<'testHelper' | 'colocatedTestHelper', Options> = {

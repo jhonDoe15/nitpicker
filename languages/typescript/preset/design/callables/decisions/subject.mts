@@ -1,6 +1,7 @@
 import type TypeScript from 'typescript';
 import { ts } from '../../syntax/typed.mts';
 import { accessedName, declaredTypeOf, unwrap } from '../../syntax/nodes.mts';
+import { isPropertyDeclaration } from '../../types/fields.mts';
 import { entryOfNodeOrType } from '../../types/type-lookup.mts';
 import { symbolOf } from '../scope.mts';
 import type { Scope, TypeEntry } from '../../design-types.mts';
@@ -38,13 +39,7 @@ function fieldSubject(
   const declaration = scope.checker.getSymbolAtLocation(
     ts.isPropertyAccessExpression(value) ? value.name : value.argumentExpression,
   )?.valueDeclaration;
-  const isField =
-    declaration !== undefined &&
-    (ts.isPropertyDeclaration(declaration) ||
-      ts.isPropertySignature(declaration) ||
-      ts.isParameter(declaration) ||
-      ts.isBinaryExpression(declaration) ||
-      ts.isPropertyAccessExpression(declaration));
+  const isField = isPropertyDeclaration(declaration);
   return entry !== undefined && OWNER_KINDS.has(entry.kind) && isField
     ? `${entry.id}.${name}`
     : undefined;

@@ -158,7 +158,10 @@ gofumpt when both are chosen, and writes the formatter's LF line endings, as the
 the other presets' fixers it skips generated files, excluded paths and a file the formatters would
 also change on the merge base, so it never reformats code the change did not touch; a file that does
 not parse is named in the fix notes, and a formatter that fails is a `go-format-fix` tool error. The
-finding's message names `--fix` and the formatter command, for a file `--fix` skips.
+finding's message names `--fix` and the formatter command, for a file `--fix` skips. Folders the
+check skips (`vendor`, `testdata`, nested modules and the like) are not formatted either.
+`--fix --all --rule gofmt/format` (or the rule of the formatter the project uses) formats every
+checked file, also one that was unformatted on the merge base.
 
 Formatter options are read from the golangci-lint file only when the project opts in with
 `"tools": { "goimports": { "precedence": ["project"] } }` (or `gofumpt`), as in the other presets:

@@ -77,6 +77,8 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
   `@AfterEach`/`@AfterAll`.
 - Test through the interface: never read a private field or call a private method with `ReflectionTestUtils`
   (`ReflectionOnPrivateMemberInTest`).
+- Wait for work that runs on another thread before you verify it (`UnawaitedAsyncVerificationInTest`):
+  `verify(mailer, timeout(5000)).send(any())`, and `after(..)` for `never()`.
 - No real clock, unseeded randomness or network in tests (`RealClockInTest`, `RandomInTest`, `NetworkInTest`): pass the
   subject a `Clock.fixed(...)` or a fixed `Instant` instead of `Instant.now()`/`LocalDate.now()`/
   `System.currentTimeMillis()`; use `new Random(42)` and fixed values instead of `new Random()`, `Math.random()` or

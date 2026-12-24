@@ -92,11 +92,10 @@ function implementedContracts(
   });
 }
 
-function contractMethods(type: TypeScript.Type, checker: TypeScript.TypeChecker): Contract {
-  const declaration = type.symbol.declarations?.find(ts.isInterfaceDeclaration);
-  if (declaration === undefined) {
-    return new Map();
-  }
+function contractMethods(
+  { type, declaration }: ContractEntry,
+  checker: TypeScript.TypeChecker,
+): Contract {
   return new Map(
     type
       .getProperties()
@@ -123,7 +122,7 @@ function registerImplementation(
     readonly checker: TypeScript.TypeChecker;
   },
 ): void {
-  const methods = contracts.get(contract.declaration) ?? contractMethods(contract.type, checker);
+  const methods = contracts.get(contract.declaration) ?? contractMethods(contract, checker);
   contracts.set(contract.declaration, methods);
   const implementation = checker.getTypeAtLocation(statement);
   for (const [name, method] of methods) {
