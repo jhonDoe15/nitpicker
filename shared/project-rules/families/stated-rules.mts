@@ -10,6 +10,7 @@ export const STATED_RULE_IDS = {
   restatedSchema: 'restated-schema',
   repeatedCondition: 'repeated-condition',
   conflictingDefault: 'conflicting-default',
+  libraryCopy: 'library-copy',
   repeatedConversion: 'repeated-conversion',
   repeatedHookLogic: 'repeated-hook-logic',
 };
@@ -70,6 +71,25 @@ function conflictingDefault(id: string): RuleEntry {
       'report-only: one Spring property, system property or environment variable that the production files of one module (the folder above `src/main`, else the nearest folder with a `pom.xml` or Gradle build file) read with two different literal defaults: the default of an `@Value` placeholder, `System.getProperty`, `System.getenv().getOrDefault` and `getProperty` of a Spring `Environment`; numbers, booleans, durations, sizes, names and lists written in two ways are one default; empty and computed defaults, `@Profile` types, two reads that are both under an `@Conditional` annotation and example folders are left alone; a configuration file that sets the key makes the defaults unused, and the finding does not look for one',
     enforcedBy: {
       typescript: false,
+      javascript: false,
+      java: true,
+      kotlin: false,
+      python: false,
+      go: false,
+      rust: false,
+    },
+    reportOnly: true,
+  };
+}
+
+function libraryCopy(id: string): RuleEntry {
+  return {
+    id,
+    check: CHECK,
+    limit:
+      'report-only: a function whose body gives the same results as a library function that another production file of the package already imports: in TypeScript, `escapeRegExp`, `escape` and `chunk` of lodash (4 or later), `es-toolkit` (1.20 or later for the first two) or their single-function packages, declared in the `dependencies` or `peerDependencies` of the nearest `package.json`; in Java, a private method with `blank`, `empty`, `text`, `length` or `present` in its name that does what `isBlank`, `isNotBlank`, `isEmpty` or `isNotEmpty` of the commons-lang 3 `StringUtils` or `hasText` or `hasLength` of the Spring one does; only bodies equal to one of a fixed list are found, every parameter needs the written type `string`, `String`, `number` or an array, a method must be private, and a chunk function must be called only in its own file, with sizes that are whole numbers of at least 1; tests and generated code are left alone',
+    enforcedBy: {
+      typescript: true,
       javascript: false,
       java: true,
       kotlin: false,
@@ -166,5 +186,6 @@ export function statedRules(ids: RuleKeys<typeof STATED_RULE_IDS>): RuleEntry[] 
     },
     repeatedHookLogic(ids.repeatedHookLogic),
     conflictingDefault(ids.conflictingDefault),
+    libraryCopy(ids.libraryCopy),
   ];
 }

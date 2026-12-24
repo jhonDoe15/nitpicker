@@ -1,0 +1,118 @@
+{
+  "issue": 5041,
+  "language": "typescript",
+  "gate": [
+    "eslint-lint",
+    "typescript-typecheck",
+    "structure",
+    "duplicates",
+    "dead-code",
+    "repository-hygiene"
+  ],
+  "rules": ["library-copy"],
+  "expect": "Reports each hand-written function that answers exactly as a function of a library the package already imports. No wrong reports.",
+  "runner": "command",
+  "command": [
+    "stated-values",
+    "--project",
+    "{dir}",
+    "--files",
+    "{list}",
+    "--out",
+    "{out}",
+    "--rules",
+    "library-copy"
+  ],
+  "cases": [
+    {
+      "name": "n8n-escape-reg-exp",
+      "kind": "fix",
+      "repo": "https://github.com/n8n-io/n8n",
+      "commit": "f069c841d3b7eb78c98246363364ad894803c37c",
+      "fixed": "ab48cfc2ad009342b34c456d0463a81add31297a",
+      "files": [
+        "packages/@n8n/workflow-sdk/src/validation/validate-workflow-builder.ts",
+        "packages/cli/src/auth/auth.service.ts",
+        "packages/cli/src/modules/agents/agent-knowledge-mirror.service.ts",
+        "packages/cli/src/modules/agents/integrations/platforms/discord-integration.ts",
+        "packages/cli/src/modules/agents/integrations/platforms/slack/slack-bridge-behavior.ts",
+        "packages/@n8n/workflow-sdk/package.json",
+        "packages/@n8n/workflow-sdk/src/validation/display-options.ts",
+        "packages/cli/package.json",
+        "packages/cli/src/modules/agents/agent-publish.service.ts"
+      ],
+      "at": [
+        {
+          "file": "packages/@n8n/workflow-sdk/src/validation/validate-workflow-builder.ts",
+          "lines": [95, 95]
+        },
+        {
+          "file": "packages/cli/src/auth/auth.service.ts",
+          "lines": [42, 42]
+        },
+        {
+          "file": "packages/cli/src/modules/agents/agent-knowledge-mirror.service.ts",
+          "lines": [665, 665]
+        },
+        {
+          "file": "packages/cli/src/modules/agents/integrations/platforms/discord-integration.ts",
+          "lines": [584, 584]
+        },
+        {
+          "file": "packages/cli/src/modules/agents/integrations/platforms/slack/slack-bridge-behavior.ts",
+          "lines": [430, 430]
+        }
+      ]
+    },
+    {
+      "name": "novu-api",
+      "kind": "sample",
+      "repo": "https://github.com/novuhq/novu",
+      "commit": "0b96029ac2ced1fc5ae0b0e95212ee6039d513e6",
+      "files": [
+        "apps/api/package.json",
+        "apps/api/src/app/agents",
+        "apps/api/src/app/environments-v2",
+        "apps/api/src/app/inbox",
+        "apps/api/src/app/shared"
+      ]
+    },
+    {
+      "name": "n8n-workflow-sdk",
+      "kind": "sample",
+      "repo": "https://github.com/n8n-io/n8n",
+      "commit": "032efe7bee687861df4d2f00fb5d2d2215adebaf",
+      "files": [
+        "packages/@n8n/workflow-sdk/package.json",
+        "packages/@n8n/workflow-sdk/src/codegen",
+        "packages/@n8n/workflow-sdk/src/validation"
+      ]
+    },
+    {
+      "name": "directus-api-utils",
+      "kind": "sample",
+      "repo": "https://github.com/directus/directus",
+      "commit": "7ef25318fc81c6d713b03e8ba2cc78ee1989facf",
+      "files": ["api/package.json", "api/src/utils"]
+    },
+    {
+      "name": "conductor",
+      "kind": "sample",
+      "repo": "https://github.com/conductor-oss/conductor",
+      "commit": "7619a7da4b06494c849e9c512269bbd34bd2fe38",
+      "files": [
+        "agentspan/build.gradle",
+        "agentspan/src/main/java",
+        "core/build.gradle",
+        "core/src/main/java"
+      ]
+    },
+    {
+      "name": "hertzbeat-manager",
+      "kind": "sample",
+      "repo": "https://github.com/apache/hertzbeat",
+      "commit": "b8b9e44a2b43791c217daed5c5ee9d91aa88fe76",
+      "files": ["hertzbeat-manager/pom.xml", "hertzbeat-manager/src/main/java"]
+    }
+  ]
+}

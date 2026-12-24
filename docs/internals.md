@@ -389,12 +389,12 @@ public method of the source or target type. The message says to call it only whe
 site; two converters are told to keep one, unless either overrides a method. Its `data.subject` is the source and
 target type.
 
-## Repeated formats, restated lists, second libraries and defaults (`engine/src/stated/`)
+## Repeated formats, restated lists, libraries and defaults (`engine/src/stated/`)
 
 `nitpicker-engine stated-values --out <file> --project <folder> --files <list> [--rules <ids>]` reads the listed
 TypeScript, JavaScript, Java and Rust files and writes `repeated-format`, `restated-list`, `second-library`,
-`restated-schema`, `repeated-hook-logic` and `conflicting-default` findings; each carries `data.subject` (the `/pattern/flags`, the restating
-declaration's name, or the module, key and default), which the finding's identity hashes.
+`restated-schema`, `repeated-hook-logic`, `conflicting-default` and `library-copy` findings; each carries `data.subject`
+(the `/pattern/flags`, the restating declaration's name, the module, key and default, or the function's name), which the finding's identity hashes.
 Test folders and files, generated files and Rust `#[cfg(test)]` and test-attributed items are not read, and files compare only within one
 language family and one package (the nearest folder with a `package.json`, `pom.xml`, Gradle build file or
 `Cargo.toml`).
@@ -443,6 +443,21 @@ language family and one package (the nearest folder with a `package.json`, `pom.
 - Values are compared by meaning: letter case, `-` and `_`, `on`/`yes` and `off`/`no`, numbers, durations (`5s`,
   `PT5S`, `5000`), sizes and spaces in lists. The default most reads use is the usual one; on a tie it is the
   first by file and line. One finding names the first read of each other default.
+- A copy of a library function (`provided/`) is a function whose canonical near-duplicate tree equals the one of a
+  reference body in `provided/catalogue.json`, with types left out, parameters in order and the characters of a regex
+  class sorted. An entry holds the `bodies`, the `parameters` (`text`, `list`, `size`), `marks` (a file or body
+  without one of them is skipped), the `libraries` that have the function, `since` which version, and for Java the
+  words one of which the method's `names` must contain. A new body or library is a new line there;
+  `library-catalogue.test.mts` runs each TypeScript body against the real libraries on edge inputs, and
+  `evals/rule-proof/library-copy/java-bodies.mts` does the same for Java.
+- The library must be imported, not only for its types, by a production file of the package, and in TypeScript be
+  declared in its `package.json` outside `devDependencies`. The minimum of the declared range is compared with
+  `since`; a pnpm `catalog:` version counts as recent. A library the function's own file imports is named first, then
+  the one most files import.
+- A size is known when each use of the function is a call with a whole number of at least 1: a literal, a `const` of
+  one, or a `readonly` field whose name the file declares once. An exported function has uses the file does not show,
+  so its sizes are unknown. For a private method every member of that name in the file counts as a use.
+- Known difference: `chunk` of lodash fills holes of a sparse array with `undefined`, a `slice` keeps them.
 
 ## Facts schema (`shared/rules/facts/`)
 

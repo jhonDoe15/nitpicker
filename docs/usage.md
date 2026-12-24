@@ -2217,6 +2217,8 @@ remove it. The same rules run on every preset whose column in the
   infers.
 - `helper-copy` (TypeScript and JavaScript): a small function written again under
   another name, when it can call the original. The finding names which copy to keep.
+- `library-copy` (TypeScript and Java): a small function written by hand that a library the package
+  already imports provides, such as a loop that splits a list into chunks beside `chunk` of lodash.
 - `conflicting-default` (Java): one property or environment variable that one module reads with two
   different literal defaults, such as `@Value("${upload.limit:10}")` and `${upload.limit:100}`.
 - `second-library` (TypeScript, JavaScript, Java and Rust): a file that imports a second library for
