@@ -1,58 +1,26 @@
 //! `session --inbox <folder>`: one process serves the units of a whole build (the Java source sets, as `java-module`
-//! requests) until it is told to finish. Callers drop requests into the inbox folder and read the answers beside them
+//! requests, and the modules' effects, as `effects-module` requests) until it is told to finish. Callers drop requests into the inbox folder and read the answers beside them
 //! (`inbox`); a unit is admitted while its estimated footprint fits what is left of the memory budget, and one unit
-//! always runs (`budget`). Each unit runs on a thread and a worker pool of its own, so nothing a unit's threads keep
+//! always runs (`budget`). A unit that waits for others is admitted once they are answered (`order`). Each unit runs on a thread and a worker pool of its own, so nothing a unit's threads keep
 //! reaches another unit; what units share (`Units::keep`, the class path entries for Java) is kept for the whole session
 //! and what was used longest ago is dropped under pressure. `--debug build-stats=<file>` writes one line per unit (`stats`).
 use crate::cli::args::{self, Args};
 use crate::engine::stop;
 use std::collections::HashSet;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 mod budget;
 pub mod inbox;
+mod order;
 mod stats;
+mod units;
 
-/// What a unit is expected to read: the bytes of its sources and of its class path, and the class path entries it
-/// names, which the session keeps while the unit waits or runs.
-#[derive(Default, Clone)]
-pub struct Estimate {
-    pub source_bytes: u64,
-    pub classpath_bytes: u64,
-    pub entries: HashSet<PathBuf>,
-}
-
-/// What a served unit reports: the line its own command prints, the files it read and the time of each part.
-#[derive(Default)]
-pub struct Served {
-    pub line: String,
-    pub files: usize,
-    pub parts: Vec<(String, u64)>,
-}
-
-/// A kind of unit a session serves: requests named `<id>.<suffix>` in the inbox.
-pub trait Units: Sync {
-    fn suffix(&self) -> &'static str;
-    /// Refuses what the session's command line may not hold for this kind.
-    fn check(&self) -> Result<(), String>;
-    fn estimate(&self, request: &Path) -> Estimate;
-    /// Serves one request; a stop or a panic becomes a failed answer, which the caller turns into a call of its own.
-    fn serve(&self, request: &Path) -> Served;
-    /// Keeps what units share (the class path entries) between units from now on.
-    fn keep(&self);
-    /// Drops what is kept and no unit in `named` needs, used longest ago first, until about `free` bytes are dropped:
-    /// the count and the bytes dropped.
-    fn evict(&self, named: &HashSet<PathBuf>, free: u64) -> (usize, u64);
-    /// The totals of what is kept, for the counters, and as one line for stderr.
-    fn store(&self) -> serde_json::Value;
-    fn store_line(&self) -> String;
-    /// The classes read so far by the whole process.
-    fn classes_read(&self) -> u64;
-}
+pub use units::{Estimate, Kinds, Served, Units};
 
 struct Waiting {
+    kind: usize,
     id: String,
     request: PathBuf,
     estimate: Estimate,
@@ -60,6 +28,7 @@ struct Waiting {
 }
 
 pub(super) struct Running {
+    kind: usize,
     id: String,
     request: PathBuf,
     estimate: Estimate,
@@ -75,7 +44,7 @@ pub(super) struct Running {
 
 type Finished = (String, Result<Served, stop::Stop>);
 
-pub fn run(rest: &[String], units: &'static dyn Units) {
+pub fn run(rest: &[String], kinds: Kinds) {
     let mut arguments = Args::new("session", rest);
     let (mut folder, mut budget_mb, mut idle) = (None, None, 600u64);
     while let Some(argument) = arguments.next() {
@@ -87,20 +56,28 @@ pub fn run(rest: &[String], units: &'static dyn Units) {
         }
     }
     let folder = arguments.required(folder, "--inbox");
-    units.check().unwrap_or_else(|problem| args::fail(&format!("session: {problem}")));
+    kinds.iter().for_each(|units| units.check().unwrap_or_else(|problem| args::fail(&format!("session: {problem}"))));
     std::fs::create_dir_all(&folder).unwrap_or_else(|problem| args::fail(&format!("session: cannot make {}: {problem}", folder.display())));
-    let mut budget = budget::Budget::new(budget_mb.map(|mb| mb << 20));
-    let mut stats = stats::Stats::open(units);
-    units.keep();
+    let mut budget = budget::Budget::new(budget_mb.map(|mb| mb << 20), kinds.len());
+    let mut stats = stats::Stats::open(kinds);
+    kinds.iter().for_each(|units| units.keep());
     stop::contain();
     let open = inbox::Inbox::open(&folder).unwrap_or_else(|problem| args::fail(&format!("session: {problem}")));
     let (done, finished) = mpsc::channel::<Finished>();
     let (mut waiting, mut running): (Vec<Waiting>, Vec<Running>) = (Vec::new(), Vec::new());
     let (started, mut quiet_since, mut served) = (Instant::now(), Instant::now(), 0usize);
+    let mut settled: HashSet<String> = HashSet::new();
     loop {
-        for (id, request) in open.take(units.suffix()) {
-            let estimate = stop::family(|| units.estimate(&request)).unwrap_or_default();
-            waiting.push(Waiting { id, request, estimate, arrived: Instant::now() });
+        let finishing = open.finishing();
+        for (kind, units) in kinds.iter().enumerate() {
+            for (id, request) in open.take(units.suffix()) {
+                let estimate = stop::family(|| units.estimate(&request)).unwrap_or_default();
+                if let Some(key) = &estimate.provides {
+                    settled.remove(key);
+                }
+                waiting.push(Waiting { kind, id, request, estimate, arrived: Instant::now() });
+                quiet_since = Instant::now();
+            }
         }
         let rss = budget::resident();
         for unit in &mut running {
@@ -111,6 +88,7 @@ pub fn run(rest: &[String], units: &'static dyn Units) {
             let at = running.iter().position(|unit| unit.id == id).expect("a running unit");
             let unit = running.remove(at);
             budget.learn(&unit);
+            settled.extend(unit.estimate.provides.clone());
             open.answer(&unit.id, &unit.request, &result);
             stats.unit(&unit, &result, budget.limit());
             served += 1;
@@ -118,25 +96,28 @@ pub fn run(rest: &[String], units: &'static dyn Units) {
         }
         if ended || (running.is_empty() && !waiting.is_empty()) {
             let named = named(&waiting, &running);
-            stats.evicted(budget.relieve(units, waiting.first().map(|unit| &unit.estimate), &running, &named));
+            let head = waiting.iter().find(|unit| order::ready(unit, &settled));
+            stats.evicted(budget.relieve(kinds, head.map(|unit| (unit.kind, &unit.estimate)), &running, &named));
         }
-        while let Some(head) = waiting.first() {
-            let Some(footprint) = budget.admit(&head.estimate, &running) else { break };
-            let unit = waiting.remove(0);
+        while let Some(at) = waiting.iter().position(|unit| order::ready(unit, &settled)) {
+            let Some(footprint) = budget.admit(waiting[at].kind, &waiting[at].estimate, &running) else { break };
+            let unit = waiting.remove(at);
             let in_flight = running.len() + 1;
             for other in &mut running {
                 other.alone = false;
                 other.in_flight = other.in_flight.max(in_flight);
             }
             let rss = budget::resident();
-            let classes = units.classes_read();
+            let classes = units::classes_read(kinds);
             let id = unit.id.clone();
             let request = unit.request.clone();
-            if let Err(problem) = start(units, id.clone(), request.clone(), done.clone()) {
+            if let Err(problem) = start(kinds[unit.kind], id.clone(), request.clone(), done.clone()) {
                 open.answer(&id, &request, &Err::<(), _>(stop::Stop { status: args::USAGE, line: problem }));
+                settled.extend(unit.estimate.provides);
                 continue;
             }
             running.push(Running {
+                kind: unit.kind,
                 id,
                 request,
                 estimate: unit.estimate,
@@ -150,20 +131,27 @@ pub fn run(rest: &[String], units: &'static dyn Units) {
                 classes,
             });
         }
-        if !running.is_empty() || !waiting.is_empty() {
+        if !running.is_empty() {
             quiet_since = Instant::now();
-        } else if open.finishing() || quiet_since.elapsed() > Duration::from_secs(idle) || !folder.is_dir() {
-            break;
+        } else {
+            let over = finishing || quiet_since.elapsed() > Duration::from_secs(idle) || !folder.is_dir();
+            if !folder.is_dir() || (over && waiting.is_empty()) {
+                break;
+            }
+            if over && !waiting.iter().any(|unit| order::ready(unit, &settled)) {
+                order::unblock(&mut waiting, &mut settled);
+            }
         }
         std::thread::sleep(Duration::from_millis(if running.is_empty() { 5 } else { 10 }));
     }
     open.close();
-    for (id, request) in open.take(units.suffix()) {
+    for (id, request) in kinds.iter().flat_map(|units| open.take(units.suffix())) {
         open.answer(&id, &request, &Err::<(), _>(stop::Stop { status: args::USAGE, line: "the session ended".into() }));
     }
     stats.session(served, started.elapsed());
     let peak = budget::peak().map_or_else(|| "unknown".into(), |peak| (peak >> 20).to_string());
-    eprintln!("session: {served} units in {:.0} ms; {}; peak {peak} MB", started.elapsed().as_secs_f64() * 1e3, units.store_line());
+    let kept: Vec<String> = kinds.iter().map(|units| units.store_line()).filter(|line| !line.is_empty()).collect();
+    eprintln!("session: {served} units in {:.0} ms; {}; peak {peak} MB", started.elapsed().as_secs_f64() * 1e3, kept.join("; "));
 }
 
 /// The class path entries of every unit waiting or running.
