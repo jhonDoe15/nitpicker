@@ -7,6 +7,7 @@ pub(crate) mod escapes;
 pub mod literals;
 pub mod names;
 mod numbers;
+mod whens;
 
 use super::annotations_run::before_spread;
 use code::code_bytes;
@@ -15,7 +16,8 @@ use std::sync::LazyLock;
 
 /// The grammar rejects an annotation between a type and `...`, and reads a record pattern with a qualified type
 /// (`case Shape.Box(var inside) ->`, `value instanceof Shape.Box(var inside)`) as a method call. The first is blanked out; in the second the dots of the
-/// record type become `_`, so the grammar sees one name and parses a record pattern. The grammar also stops at a
+/// record type become `_`, so the grammar sees one name and parses a record pattern. A pattern variable
+/// named `when` is masked too (`whens`). The grammar also stops at a
 /// NUL character, which Java allows in strings, text blocks, character literals and comments: there it becomes a
 /// space. A NUL in code is left, so the file stays broken, as it is for PMD at the end of a file. The grammar rejects
 /// a parenthesized assignment target (`(x) = 2`, `(this.f) += 1`): those parentheses become spaces, and the PMD tree
@@ -45,6 +47,9 @@ pub fn masked(text: &str) -> Option<String> {
     }
     if text.contains("case") || text.contains("instanceof") {
         join_record_pattern_names(text, &mut bytes);
+        if text.contains("when") {
+            whens::mask_variables_named_when(text, &mut bytes);
+        }
     }
     if text.contains(')') && text.contains('=') {
         blank_parenthesized_targets(text, &mut bytes);

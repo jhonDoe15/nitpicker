@@ -70,8 +70,34 @@ function javaSpawn(ran: Ran): JavaSpawn {
   };
 }
 
-function run(unparsed: string, jar = true, engine = true, entries = BUNDLED, style = {}) {
+const OFFSETS = ['basicOffset', 'braceAdjustment', 'caseIndent', 'arrayInitIndent'].map(
+  (name) => `<property name="${name}" value="2"/>`,
+);
+const INDENTED: Record<string, string> = {
+  'google_checks.xml': GOOGLE_CHECKS.replace(
+    '  </module>\n</module>',
+    `<module name="Indentation">${OFFSETS.join('')}</module>$&`,
+  ),
+};
+const PROJECT_CONFIG = [
+  '<module name="Checker">',
+  '  <module name="SuppressionFilter">',
+  '    <property name="file" value="${config_loc}/suppressions.xml"/>',
+  '  </module>',
+  '</module>',
+].join('\n');
+
+function run(
+  unparsed: string,
+  jar = true,
+  engine = true,
+  entries = BUNDLED,
+  style = {},
+  own = false,
+) {
   const basedir = projectWith({
+    'config/checkstyle.xml': PROJECT_CONFIG,
+    'config/suppressions.xml': '<suppressions/>',
     'src/main/java/A.java': 'class A {}\n',
     'src/main/java/B.java': 'class B {}\n',
   });
@@ -93,7 +119,7 @@ function run(unparsed: string, jar = true, engine = true, entries = BUNDLED, sty
     },
     reportDir,
     tools,
-    configs: {},
+    configs: own ? { checkstyle: { project: path.join(basedir, 'config/checkstyle.xml') } } : {},
     pinned: { checkstyle: VERSION },
     style,
     spawn: javaSpawn(ran),
@@ -124,6 +150,19 @@ describe('runCheckstyle', () => {
     const merged = readFileSync(report, 'utf8');
     const engineFile = fileElements(sources.slice(0, 1), []);
     expect(merged).toBe(CHECKSTYLE_REPORT.replace('</checkstyle>', `${engineFile}\n</checkstyle>`));
+  });
+
+  it('starts no Checkstyle for a project config whose modules the engine all has', () => {
+    const { ran, report, sources } = run('none', true, true, INDENTED, {}, true);
+
+    expect(ran.checked).toEqual([]);
+    expect(readFileSync(report, 'utf8')).toBe(checkstyleXml(VERSION, fileElements(sources, [])));
+  });
+
+  it('runs the whole project config in Checkstyle when the engine is off', () => {
+    const { ran } = run('none', true, false, INDENTED, {}, true);
+
+    expect(ran.configs.map((config) => path.basename(config))).toEqual(['checkstyle.xml']);
   });
 
   it('runs only the checks the engine does not answer under javaStyle none, over every file', () => {

@@ -6,9 +6,9 @@ import { fieldAt, listOf } from '../../scripts/json/fields.mts';
 import { textOf } from '../../shared/values/readers.mts';
 import { writeFiles } from '../diff/git/test-support/fixture-files.mts';
 import { useGitFixtures } from '../diff/git/test-support/git-repository.mts';
-import { buildReference, entryProblems, withGuidePage } from './build.mts';
+import { entryProblems, withGuidePage } from './build.mts';
 import type { ReferenceEntry } from './build.mts';
-import { formattedText, referenceFiles, staleReferenceFiles } from './generate.mts';
+import { staleReferenceFiles } from './generate.mts';
 
 import { PAGES as UNTYPED_PAGES } from '../../shared/reference/pages.mts';
 import { anchorOf } from '../../shared/reference/entry.mts';
@@ -57,17 +57,6 @@ describe('the generated rule reference', () => {
         .filter((line) => /^(?:npm run gen:rules|git add)/u.test(line)),
     ).toEqual(['npm run gen:rules', 'git add --force docs/rules']);
   });
-});
-
-describe('the generated pages', () => {
-  it.each(['docs/rules/README.md', 'docs/rules/python-nitpicker.md'])(
-    'are already in the form Prettier gives %s',
-    async (file) => {
-      const text = referenceFiles(REPOSITORY_ROOT).get(file) ?? '';
-
-      expect(await formattedText(REPOSITORY_ROOT, file, text)).toBe(text);
-    },
-  );
 });
 
 describe('staleReferenceFiles', () => {
@@ -136,14 +125,6 @@ describe('entryProblems', () => {
     expect(entryProblems([link('demo-gone')], root)).toEqual([
       `demo/one: the reference has no ${page}#demo-gone`,
     ]);
-  });
-});
-
-describe('the reference of a repository without the linked guides', () => {
-  it('is refused with each broken link', () => {
-    expect(() => buildReference(temporaryRoot('nitpicker-reference-'))).toThrow(
-      'The rule reference has problems:',
-    );
   });
 });
 

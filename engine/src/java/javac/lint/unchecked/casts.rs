@@ -2,12 +2,15 @@
 //! the position javac gives the operand. Casts the engine cannot decide leave the file to javac.
 mod judge;
 
+use super::super::cast::typed_by_cast;
 use super::{Unchecked, cast_reifiable, object_bound_array, object_bound_unbounded};
 use crate::engine::source::{SourceFile, children};
 use crate::java::errorprone::nodes::position;
 use crate::java::types::expr::unwrap;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
+
+const HANDLE_RESULT_CHECKED_FROM: u32 = 25;
 
 pub fn check(unchecked: &Unchecked) {
     let mut casts = Vec::new();
@@ -47,7 +50,7 @@ fn decided(unchecked: &Unchecked, cast: Node) -> Option<bool> {
     if !object_bound_unbounded() && object_bound_array(&target) && !matches!(resolver.type_of(value), Some(Type::Class(..))) {
         return None;
     }
-    if cast_reifiable(&target) || matches!(value.kind(), "lambda_expression" | "method_reference") {
+    if cast_reifiable(&target) || matches!(value.kind(), "lambda_expression" | "method_reference") || (erased_handle_result() && typed_by_cast(resolver, value)) {
         return Some(false);
     }
     if inferred_result(unchecked, value) {
@@ -64,9 +67,15 @@ fn decided(unchecked: &Unchecked, cast: Node) -> Option<bool> {
     judge::Judge { unchecked, at: cast }.cast(&source, &target)
 }
 
+/// Whether javac gives a call of a signature polymorphic method the type it is cast to, so that the cast is never
+/// unchecked. javac 25 checks it as a cast from `Object`.
+fn erased_handle_result() -> bool {
+    crate::java::types::project::jdk_major() < HANDLE_RESULT_CHECKED_FROM
+}
+
 /// A value whose type the engine can get wrong: a call that does not resolve or whose result javac infers, a `?:` or
 /// `switch` of several types, and a `var` local, which takes such a type from its initializer.
-fn inferred_result(unchecked: &Unchecked, value: Node) -> bool {
+pub(super) fn inferred_result(unchecked: &Unchecked, value: Node) -> bool {
     match value.kind() {
         "method_invocation" => unchecked.resolver.resolve_call(value).is_none_or(|call| {
             let erased = call.raw && !call.method.is_static;

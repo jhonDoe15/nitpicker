@@ -1,6 +1,7 @@
 package nitpicker.kotlinpsi.coroutines;
 
 import static nitpicker.kotlinpsi.syntax.Psi.nameOf;
+import static nitpicker.kotlinpsi.syntax.Psi.receiverOf;
 
 import java.util.Set;
 import nitpicker.kotlinpsi.coroutines.Contexts.Kind;
@@ -73,13 +74,6 @@ final class CoroutineScopes {
       return enclosing.running(InlineScopes.flowsOnOffloaded(host));
     }
     return enclosing.none();
-  }
-
-  static KtExpression receiverOf(KtCallExpression call) {
-    PsiElement parent = call.getParent();
-    return parent instanceof KtQualifiedExpression qualified && qualified.getSelectorExpression() == call
-        ? qualified.getReceiverExpression()
-        : null;
   }
 
   private static Scope switched(KtCallExpression host, Scope enclosing) {

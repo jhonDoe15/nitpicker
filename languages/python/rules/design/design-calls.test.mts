@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { pythonUsable } from '../../metrics/test-support/metrics-project.mts';
+import { placesOf } from '../../../../shared/rules/design/test-support/places.mts';
 import { designFacts, factsById } from './test-support/design-harness.mts';
 import type { CallFact } from './typed/design-fact-types.mts';
 
@@ -99,7 +100,8 @@ describe.skipIf(!pythonUsable())('the Python design producer call resolution', (
 });
 
 describe.skipIf(!pythonUsable())('the Python design producer cleanup calls', () => {
-  const byId = factsById(designFacts('lifecycle'));
+  const facts = designFacts('lifecycle');
+  const byId = factsById(facts);
   const SESSION = 'db/session.py';
   const USAGE = 'db/usage.py';
 
@@ -175,6 +177,23 @@ describe.skipIf(!pythonUsable())('the Python design producer cleanup calls', () 
     ],
   ])('marks calls in %s blocks as cleanup only inside finally', (_label, name, expected) => {
     expect(callsOf(byId, `${USAGE}#${name}`)).toEqual(expected);
+  });
+
+  it.each([
+    [
+      'a try and its finally as part of the steps around them',
+      'manual',
+      ['begin 0:0', 'write 0:1', 'close 0:2'],
+    ],
+    ['a handler apart from the steps', 'not_cleanup', ['begin 0:0', 'rollback 1:0', 'commit 0:1']],
+    [
+      'a with block as part of the steps',
+      'with_own_value',
+      ['begin', 'write 0:0', 'commit', 'close'],
+    ],
+  ])('places %s', (_label, name, places) => {
+    const found = facts.callables.find(({ id }) => id === `${USAGE}#${name}`);
+    expect(placesOf(found?.calls ?? [])).toEqual(places);
   });
 
   it.each([

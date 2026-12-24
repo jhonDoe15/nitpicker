@@ -65,14 +65,14 @@ fn builtins_and_virtual_modules_are_not_imports() {
     assert_eq!(imports_of("builtin", source).len(), 0);
 }
 
+// knip looks `#` names up in the manifest once more when its resolver finds nothing.
 #[test]
-fn names_the_resolver_does_not_settle_are_listed_apart() {
-    let mut files = INSTALLED.to_vec();
-    files.push(("src/index.ts", "import '#internal';\nimport 'lodash';\n"));
-    let dir = workspace("unclassified", &files);
+fn a_name_of_the_own_import_map_goes_back() {
+    let manifest = ("package.json", r##"{"name":"fixture","main":"src/index.ts","imports":{"#a":"./gone.js"}}"##);
+    let dir = workspace("own-imports", &[manifest, ("src/index.ts", "import '#internal';\n")]);
     let found = packages(&dir, &json!({}));
     std::fs::remove_dir_all(&dir).expect("clean");
-    assert_eq!(found["files"][0]["unclassified"], json!(["#internal"]));
+    assert!(found["handBack"][0].as_str().is_some_and(|reason| reason.contains("own map")), "{found}");
 }
 
 fn unclassified_of(name: &str, source: &str) -> Value {
@@ -93,7 +93,8 @@ fn exports_of_imported_names_go_back() {
     let template = imports_of("template", "const x = require(`lodash`);\n");
     let found: Vec<String> = template.iter().map(brief).collect();
     assert_eq!(found, ["1:19:18 \"lodash\" \"default\"", "1:19:18 \"lodash\" \"default\""]);
-    assert_eq!(unclassified_of("dash", "import '-lodash';\n"), json!(["-lodash"]));
+    let dash: Vec<String> = imports_of("dash", "import '-lodash';\n").iter().map(brief).collect();
+    assert_eq!(dash, ["1:8:7 \"-lodash\" \"__side-effects\""]);
 }
 
 #[test]

@@ -28,6 +28,7 @@ import {
   writtenKnipConfig,
 } from './knip-layers.mts';
 import { KNIP_JSON_REPORTER_VARIABLE } from './knip-reporter.mts';
+import { engineKnipReports } from './engine/engine-reports.mts';
 import { SPENT_HOST_STATUS } from './runs/scope/process-marks.mts';
 
 const hasEncodedRegExp: (value: KnipConfig) => boolean = untypedHasEncodedRegExp;
@@ -181,7 +182,13 @@ export async function knipReports(
   const root = await mkdtemp(path.join(runTemporaryFolder(), 'nitpicker-knip-report-'));
   trackTemporaryPath(root);
   try {
-    return await groupOutcomes(options, writtenRuns(root, configs), processes);
+    const runs = writtenRuns(root, configs);
+    const answered = await engineKnipReports({
+      projectRoot: options.projectRoot,
+      configFiles: runs.map(({ config }) => config),
+      environment: options.environment,
+    });
+    return answered ?? (await groupOutcomes(options, runs, processes));
   } finally {
     await rm(root, { recursive: true, force: true });
     untrackTemporaryPath(root);

@@ -1,5 +1,6 @@
 mod config;
 mod imports;
+mod published;
 mod unused;
 
 use super::dependency_issues;

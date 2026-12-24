@@ -4,6 +4,7 @@
 //! might reject, a source the JavaScript matcher does not cover) answers `None`.
 mod fast;
 mod parse;
+mod quick;
 pub mod scan;
 
 #[cfg(test)]
@@ -11,8 +12,11 @@ mod tests;
 
 use crate::typescript::js_regex::{JsRegex, is_valid};
 pub use parse::js_trim;
+use std::cell::{OnceCell, RefCell};
+use std::collections::HashMap;
+use std::rc::Rc;
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub struct Options {
     pub dot: bool,
     /// picomatch's `posix: true` (tinyglobby passes it): `[!a]` is a negated class.
@@ -45,29 +49,64 @@ pub fn make_re(glob: &str, opts: Options) -> Option<String> {
 
 /// One glob as picomatch's matcher reads it: a path equal to the glob matches,
 /// otherwise the regular expression decides.
-pub struct Matcher {
+#[derive(Clone)]
+pub struct Matcher(Rc<Compiled>);
+
+struct Compiled {
     glob: String,
-    regex: Option<JsRegex>,
+    regex: Expression,
+}
+
+enum Expression {
+    /// With the source, for the paths that `Quick` leaves to the JavaScript matcher.
+    Quick(quick::Quick, String, OnceCell<Option<JsRegex>>),
+    Full(JsRegex),
+    /// `new RegExp` rejects the source, which picomatch takes for an expression that matches nothing.
+    Invalid,
+}
+
+impl Expression {
+    fn new(source: String) -> Option<Expression> {
+        if let Some(quick) = quick::Quick::new(&source) {
+            return Some(Expression::Quick(quick, source, OnceCell::new()));
+        }
+        if is_valid(&source, "") { JsRegex::new(&source, "").map(Expression::Full) } else { Some(Expression::Invalid) }
+    }
+
+    fn is_match(&self, path: &str) -> Option<bool> {
+        let full = |regex: &JsRegex| regex.test(&path.encode_utf16().collect::<Vec<u16>>());
+        match self {
+            Expression::Quick(quick, source, regex) => {
+                quick.is_match(path).or_else(|| regex.get_or_init(|| JsRegex::new(source, "")).as_ref().and_then(full))
+            }
+            Expression::Full(regex) => full(regex),
+            Expression::Invalid => Some(false),
+        }
+    }
+}
+
+thread_local! {
+    /// The globs read so far: a workspace's ignore globs are asked for again by every glob and every knip config.
+    static KNOWN: RefCell<HashMap<(String, Options), Option<Matcher>>> = RefCell::default();
 }
 
 impl Matcher {
     pub fn new(glob: &str, opts: Options) -> Option<Matcher> {
-        let source = make_re(glob, opts)?;
-        let regex = if is_valid(&source, "") { Some(JsRegex::new(&source, "")?) } else { None };
-        Some(Matcher { glob: glob.to_string(), regex })
+        let key = (glob.to_string(), opts);
+        if let Some(known) = KNOWN.with_borrow(|known| known.get(&key).cloned()) {
+            return known;
+        }
+        let regex = make_re(glob, opts).and_then(Expression::new);
+        let matcher = regex.map(|regex| Matcher(Rc::new(Compiled { glob: glob.to_string(), regex })));
+        KNOWN.with_borrow_mut(|known| known.insert(key, matcher.clone()));
+        matcher
     }
 
     pub fn is_match(&self, path: &str) -> Option<bool> {
         if path.is_empty() {
             return Some(false);
         }
-        if path == self.glob {
-            return Some(true);
-        }
-        match &self.regex {
-            Some(regex) => regex.test(&path.encode_utf16().collect::<Vec<u16>>()),
-            None => Some(false),
-        }
+        if path == self.0.glob { Some(true) } else { self.0.regex.is_match(path) }
     }
 }
 

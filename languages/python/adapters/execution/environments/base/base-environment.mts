@@ -108,7 +108,7 @@ function failure(step: InstallStep, result: SpawnResult, projectRoot: string): E
       TROUBLESHOOTING_ANCHORS.pythonBaseEnvironment,
     );
   }
-  const output = `${result.stderr}${result.stdout}`.trim().slice(-MESSAGE_TAIL);
+  const output = [result.stderr, result.stdout].join('').trim().slice(-MESSAGE_TAIL);
   return environmentError(
     `${step.command.join(' ')} failed for the base snapshot ${projectRoot} (${result.error?.message ?? `exit ${String(result.status)}`}): ${output || 'no output'}. The base needs its own environment because its dependency files differ from the head's (${INSTALL_HINTS[step.kind]})`,
     TROUBLESHOOTING_ANCHORS.pythonBaseEnvironment,

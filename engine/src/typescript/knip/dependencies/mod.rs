@@ -9,13 +9,13 @@ mod inputs;
 mod issues;
 mod manifest;
 mod modules;
+mod published;
 
 #[cfg(test)]
 mod tests;
 
 use super::files::paths;
-use super::unused_exports::module_names;
-use super::unused_files::{Hand, export_targets, hand};
+use super::unused_files::{Analysed, Hand, analysed, export_targets, hand};
 use deputy::{Deputy, Reference};
 use issues::{Issue, Issues, Kind};
 use manifest::Manifest;
@@ -60,22 +60,30 @@ fn find(dir: &Path, config: &Value) -> Result<Vec<Value>, Hand> {
             return hand(format!("config {key}"));
         }
     }
+    Manifest::read(dir)?;
+    issues_in(dir, &analysed(dir, config, false)?, config)
+}
+
+/// The dependency issues of a workspace whose files are read.
+pub(super) fn issues_in(dir: &Path, analysed: &Analysed, config: &Value) -> Result<Vec<Value>, Hand> {
     let manifest = Manifest::read(dir)?;
-    let (analysed, files) = module_names(dir, config)?;
-    published_types(&manifest, &analysed.globber, &analysed.cwd)?;
+    if published::may_have_declarations(&manifest, dir) {
+        return hand("declaration files of a published package");
+    }
     let mut deputy = Deputy::new(dir, &manifest)?;
     let mut issues = Issues::new(&analysed.cwd, config)?;
     for name in manifest_imports(&manifest) {
         deputy.refer(&name);
     }
-    inputs::handle_all(&analysed, &manifest, &mut deputy, &mut issues)?;
-    let resolver = modules::Resolver::new(&analysed, &manifest)?;
-    for (path, found) in &files {
+    inputs::handle_all(analysed, &manifest, &mut deputy, &mut issues)?;
+    let reader = modules::ImportReader::new(analysed, &manifest);
+    for (path, facts) in &analysed.facts {
+        let found = &facts.names;
         let file = path.to_string_lossy();
         if let Some(gap) = found.gaps.first() {
             return hand(format!("{gap} in {file}"));
         }
-        let imports = resolver.imports(path, &found.named)?;
+        let imports = reader.imports(path, &found.named)?;
         for import in &imports.packages {
             let reference =
                 Reference { specifier: &import.specifier, type_only: import.type_only, resolved: import.resolved };
@@ -107,17 +115,4 @@ fn manifest_imports(manifest: &Manifest) -> Vec<String> {
         .flat_map(|(_, value)| export_targets(value))
         .filter_map(|target| super::follow::handle::package_name(&target).map(str::to_string))
         .collect()
-}
-
-/// `getPublishedTypeDependencies` reads the declaration files a published package names, which this port does not:
-/// a package that is not private goes back to knip when it has any, built ones included.
-fn published_types(manifest: &Manifest, globber: &super::files::Globber, cwd: &str) -> Result<(), Hand> {
-    if !manifest.is_published() {
-        return Ok(());
-    }
-    match globber.glob(cwd, &["**/*.d.{ts,mts,cts}".to_string()], false) {
-        Some(files) if files.is_empty() => Ok(()),
-        Some(_) => hand("declaration files of a published package"),
-        None => hand("glob"),
-    }
 }

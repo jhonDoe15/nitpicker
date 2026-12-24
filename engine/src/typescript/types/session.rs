@@ -246,6 +246,17 @@ impl Session {
         Ok(property)
     }
 
+    /// Fills the kept answers of `property_of` for one name on several types, asked in one group.
+    pub fn properties_ahead(&mut self, kinds: &[u64], name: &str) -> Result<(), String> {
+        let missing: Vec<u64> = kinds.iter().copied().filter(|kind| !self.properties.contains_key(&(*kind, name.to_string()))).collect();
+        let questions = missing.iter().map(|kind| serde_json::json!({ "type": kind, "name": name })).collect();
+        let found: Vec<Option<Symbol>> = self.ask_many("getPropertyOfType", questions)?;
+        for (kind, property) in missing.into_iter().zip(found) {
+            self.properties.insert((kind, name.to_string()), property.map(Rc::new));
+        }
+        Ok(())
+    }
+
     /// Any question of the server, decoded. Questions whose answer depends only on the snapshot are asked
     /// once per run.
     pub fn ask<T: for<'de> serde::Deserialize<'de>>(&mut self, method: &str, parameters: serde_json::Value) -> Result<T, String> {

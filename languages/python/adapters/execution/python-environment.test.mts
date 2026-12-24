@@ -87,6 +87,24 @@ describe('opening an environment', () => {
     expect(launcher.launch('black', []).command).toBe('black');
   });
 
+  it('runs a tool named outside the bin folder of a virtual environment as it is named', () => {
+    const root = scratch.directory();
+    touch(root, '.venv/bin/ruff');
+    touch(root, '.venv/activate');
+    scratch.setEnvironment('PATH', '/usr/bin');
+
+    const launcher = openEnvironment({ kind: 'venv', directory: path.join(root, '.venv') }, root);
+
+    expect(launcher.launch('../activate', ['x'])).toEqual({
+      command: '../activate',
+      args: ['x'],
+      env: {
+        VIRTUAL_ENV: path.join(root, '.venv'),
+        PATH: `${path.join(root, '.venv/bin')}${path.delimiter}/usr/bin`,
+      },
+    });
+  });
+
   it('reports a virtual environment that does not exist', () => {
     const root = scratch.directory();
 

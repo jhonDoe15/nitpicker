@@ -46,6 +46,17 @@ function runsBeforeRequests(annotation: Annotation): boolean {
   return annotation.qualified.includes(ON_START) && SYNCHRONOUS.test(annotation.args);
 }
 
+function areInert(annotations: readonly Annotation[]): boolean {
+  return annotations.every((annotation) => INERT.has(annotation.simple));
+}
+
+function runsOnceAtStart(onType: readonly Annotation[]): boolean {
+  return (
+    onType.some(runsBeforeRequests) &&
+    areInert(onType.filter((annotation) => !runsBeforeRequests(annotation)))
+  );
+}
+
 export function isPluginStartShape(facts: PluginFile, type: OutlineType, member: Member): boolean {
   const header = typeHeader(facts.clean, type);
   const written = memberHeader(facts.clean, member);
@@ -54,9 +65,7 @@ export function isPluginStartShape(facts: PluginFile, type: OutlineType, member:
     START_METHODS.has(String(member.name)) &&
     NO_PARAMETERS.test(written) &&
     extendsPlayType(header, facts.names, PLAY_PLUGIN) &&
-    [...annotationsOf(header, facts.names), ...annotationsOf(written, facts.names)].every(
-      (annotation) => INERT.has(annotation.simple),
-    ) &&
+    areInert([...annotationsOf(header, facts.names), ...annotationsOf(written, facts.names)]) &&
     !handsOff(facts, { start: bodyStart(facts.clean, member), end: Number(member.end) })
   );
 }
@@ -64,16 +73,14 @@ export function isPluginStartShape(facts: PluginFile, type: OutlineType, member:
 export function isStartJobShape(facts: PluginFile, type: OutlineType, member: Member): boolean {
   const header = typeHeader(facts.clean, type);
   const written = memberHeader(facts.clean, member);
-  const onType = annotationsOf(header, facts.names);
   return (
     type.kind === 'class' &&
     JOB_METHODS.has(String(member.name)) &&
     NO_PARAMETERS.test(written) &&
     extendsPlayType(header, facts.names, PLAY_JOB) &&
-    onType.some(runsBeforeRequests) &&
-    onType.every((annotation) => runsBeforeRequests(annotation) || INERT.has(annotation.simple)) &&
+    runsOnceAtStart(annotationsOf(header, facts.names)) &&
     !RUNS_AGAIN.test(facts.clean.slice(type.start, type.end)) &&
-    annotationsOf(written, facts.names).every((annotation) => INERT.has(annotation.simple)) &&
+    areInert(annotationsOf(written, facts.names)) &&
     !handsOff(facts, { start: bodyStart(facts.clean, member), end: Number(member.end) })
   );
 }

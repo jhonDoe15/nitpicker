@@ -63,6 +63,7 @@ function deadCode(root: string, policy: HeadPolicyFile): Promise<Finding[]> {
         liveProjectRoot: PACKAGE_ROOT,
         analyzerName: 'dead-code',
         kind: 'dead-code',
+        environment: process.env,
       }),
     );
   });

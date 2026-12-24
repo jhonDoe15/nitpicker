@@ -291,6 +291,15 @@ the class files and, for names only the source shows, from the source files. Gra
 build tool is done, in one `session` run of its own that ends after the build phase (`docs/internals.md`). The report's
 `boundedThreadLocals` lists the lines of final instance `ThreadLocal` fields of classes that are only created while
 static initializers run; Gradle and Maven runs drop `ThreadLocalUsage` there.
+`fixedPaths` (`fixed_paths/`, #4273) lists the lines that build a path from parameters no caller passes input to; Gradle
+and Maven runs drop `PathFromParameter` there. Every call in the build outside tests must pass a literal, a constant, a
+system property or environment variable of a literal name, a `+` or `?:` of these, or a parameter that is itself so. A constant
+is a `static final` string literal of the calling class or a compile-time constant written `Name.FIELD`; a static import is
+not followed. A method keeps its finding when its module is published or not whole, when a string or resource names it,
+when a method reference takes it, when it or a method it overrides carries an annotation `unused_methods/framework.rs`
+does not list as harmless, when its class or a class below it carries such a one or extends a type outside the build,
+when its name starts with `set` or it takes `...`, when it assigns the parameter, when a caller is not Java, and when
+only tests call it. So does a line that also builds a path in a lambda, a constructor or a field.
 `sharedTestBases` lists the classes named like a test that a class of another module extends (`test_bases.rs`); the same
 runs drop `TestClassWithoutTestCases` there.
 `openBodies` lists the class methods with a body that a class of the build other than a test overrides, and the types declared
@@ -899,7 +908,8 @@ Each class path entry (a class folder, jar or jmod, the JDK's `lib/modules`, `ct
 keyed by its canonical path, size and modification time, and each of its class files is read, parsed and scanned
 once, for all the requests that name the entry (`src/java/types/entries.rs`). Each request still builds its own index
 over those listings in the order of its own class path and module path, so two requests whose class paths hold the
-same class in a different order each find their own copy, and the SpotBugs view, the ancestor and nullness caches
+same class in a different order each find their own copy. The JDK's class names are indexed once for the process and
+looked up after the request's own (`src/java/types/class_names.rs`). The SpotBugs view, the ancestor and nullness caches
 stay per request. An entry is dropped after the last request that names it; the JDK's entries stay until the process
 ends. Each request runs on a worker pool of its own, so nothing a request's workers kept on their threads reaches the
 next request. On stderr, the last line gives the store's totals: entries listed, listings reused, entries dropped and
@@ -998,7 +1008,10 @@ method.
   (primitives, boxed values, strings, and `java.util` collections it creates itself in a final field), calls only
   its own private helpers (resolved by signature, their bodies held to the same rule), `Math`,
   `System.currentTimeMillis`/`nanoTime`, `Objects` and the collection methods that take no function, and creates
-  nothing; and every use of each field it touches outside the class's construction runs under the same monitor (a
+  nothing; a lookup, a string joined with `+` and an `Objects` call count only for values whose `equals`, `hashCode`
+  or `toString` is known to run no other code (`facts/lock_sections/quiet_values.rs`: primitives, JDK value classes, enums,
+  arrays, records of them, and types that leave the method to `Object`), so `items.contains(o)` on an `Object` keeps the
+  finding (#4437); and every use of each field it touches outside the class's construction runs under the same monitor (a
   `java.util.concurrent` collection may also be read without it). The monitor is `this`, the class's own class
   literal or a private final field no local hides; a static field needs a static one. Code in a lambda, a method
   reference or a nested class, a name a local may hide, and a field reached through another object keep the
@@ -1198,6 +1211,15 @@ definitions and imports (`packageName`, `imports`, `tokens`, `headerEnd`, `decla
 `definitions`: what `readJvmDefinitions` returns for Java, from a port of its tokenizer, in `src/java/reuse/definitions/`).
 Nitpicker reads Kotlin files, files the engine hands back and every file when the engine is off or fails with
 web-tree-sitter and the TypeScript scanner as before.
+
+### Unused code reports (`src/typescript/knip/`)
+
+The dead-code check asks `typescript-knip-report --dir <package> --config <knip config JSON file>...` for knip's reports
+of a package, one per config, from a port of the parts of knip it uses. The answer is
+`{"reports": [{"issues": [...]}], "handBack": null}`, or `{"handBack": [reasons]}` when one config needs something the
+port does not read exactly as knip does; knip then answers all of them, as it does when the engine is off
+(`NITPICKER_ENGINE=off` or `NITPICKER_DEAD_CODE_ENGINE=off`), missing or fails. `NITPICKER_DEAD_CODE_ENGINE=required` fails
+instead when the engine is missing or fails.
 
 ## Near-duplicate units (`src/near/units/`)
 
@@ -1941,6 +1963,11 @@ fixture and a still-reported twin for each.
 - `NP_NULL_ON_SOME_PATH` (#4171): not reported where the `if` / `else if` chain around the dereference cannot be
   taken with the variable null, as long as each condition is made of null tests, boolean variables, record accessors
   and `has...()` methods of classes outside the run's sources and the JDK, on variables nothing in the chain assigns.
+- `NP_NULL_ON_SOME_PATH` (#4079), `NP_NULL_PARAM_DEREF` (#4080): not reported where the null comes only from a test of
+  a parameter that nothing assigns and no caller hands null to: one marked never null for SpotBugs (itself or by a
+  default), or one of a private method without annotations a framework calls it by, when every call in the file hands
+  over `this`, a new object, a string literal, or a local the caller already dereferenced on every way to the call.
+  A framework hook that never gets null needs the mark, such as `@Nonnull`.
 - `NP_BOOLEAN_RETURN_NULL` (#4166): priority 3 (a SARIF note, which does not fail a run) when the method's `@return`
   names null as a result or it is marked `@Nullable` or `@CheckForNull`, unless a call in the same file uses the
   result as anything but an object. Callers in other files are not looked at.
@@ -2024,7 +2051,10 @@ fixture and a still-reported twin for each.
   - the job class holds no lambda, method reference, anonymous class or local class, which may run elsewhere;
   - no class of the file extends the job class, which could call its `run()` through `super`;
   - the field is a private instance field (a static one is shared by every job instance, each on its own thread),
-    and the top-level class names it nowhere but bare or on `this` in the job class itself.
+    and the top-level class names it nowhere but bare or on `this` in the job class itself. A package-private field
+    counts too when no class of the run extends the job class and no other top-level class of its
+    file or package takes a field of that name from the job class or from an object of unknown type
+    (`entries/package_uses.rs`).
 
   The rest of the file is read once per top-level class, and only for a class that has a job entry.
 
@@ -4765,10 +4795,21 @@ still does). `tests/javac_lint.rs` compares it with the warnings each of those j
 major with no JDK is skipped, and fails the test under `CI`); `parity/javac/lint.sh` writes
 `tests/expected/javac-lint.json` (javac 21) or `javac-lint-<major>.json` again with the javac of `JAVA_HOME`.
 
-The lint of a source set that uses Lombok is still a real compile (#4517). A test in `tests/javac_lint.rs` lists what
-the engine gets wrong on the `lombok` fixtures: the builder of a `@Builder` method and generated constructors are not
-found, `@lombok.NonNull` is part of the type names Lombok's compile prints, and rows on a `@Getter(lazy = true)` field
-and on a `val` local differ. `parity/javac/lint.sh --lombok lombok.jar` writes `tests/expected/javac-lint-lombok.json`.
+Known differences from javac:
+
+- A cast to a raw type that the code does not compile without is not reported (#5113), when the engine can show it: a
+  branch of the `?:` or `switch` it is on does not fit the type arguments the place wants
+  (`List<Integer> x = (List) (f ? raw : names)`), or the call it is on returns a type javac infers and fits two
+  overloads (`new EnumMap((Class) load())`). javac calls such a cast redundant because the operand has that type once
+  it is there. The report names each as `needed-cast`, so that nitpicker drops the row javac gives for a file handed
+  back to it. Needed casts that only a full type inference can tell are still reported, as javac does.
+- With `--lombok` (#4519) the members Lombok writes come from the class files of the compile (`--classes`), and a row on
+  a field is given once, where javac gives it once more for each member Lombok wrote from the field. A type annotation
+  that is part of a raw type's name (`found raw type: @lombok.NonNull List`) is left out. A file with
+  `@Getter(lazy = true)`, `@Delegate`, `@ExtensionMethod` or a Lombok annotation the engine does not know is handed back.
+
+`parity/javac/lint.sh --lombok lombok.jar` writes `tests/expected/javac-lint-lombok.json` and the class files of the
+`lombok` fixtures, and a test in `tests/javac_lint.rs` lists what differs on them.
 
 - Anonymous and local classes (`Outer$1`, `Outer$1Local`) are numbered per enclosing class and simple name, in
   the order the compiler works through the code: members in source order, and inside a call the receiver, then

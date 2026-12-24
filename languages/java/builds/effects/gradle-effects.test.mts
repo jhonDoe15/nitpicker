@@ -8,6 +8,7 @@ import {
   EFFECTS_ENGINE_REQUEST,
   finishGradleEffects,
   startGradleEffects,
+  submitGradleEffects,
 } from './gradle-effects.mts';
 import { requestedOutputs } from './test-support/requested-outputs.mts';
 
@@ -148,6 +149,14 @@ describe('finishGradleEffects', () => {
       `The effects rules did not run: its Gradle request could not be read: ENOENT: no such file or directory, open '${missing}'`,
     );
     expect(existsSync(path.join(roots[0] ?? '', EFFECTS_ENGINE_REQUEST))).toBe(false);
+  });
+});
+
+describe('submitGradleEffects', () => {
+  it('sends nothing for a report folder that holds no request', () => {
+    const { roots } = setup();
+
+    expect(submitGradleEffects(roots[3] ?? '', [])).toBe(false);
   });
 });
 

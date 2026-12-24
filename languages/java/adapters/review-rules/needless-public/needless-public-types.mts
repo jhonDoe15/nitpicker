@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { firstGroups } from '../../../../../shared/lists/match-pairs.mts';
+import { present } from '../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { NEEDLESS_PUBLIC_RULE, TEST_ONLY_TOOL } from '../../../catalog/rules/review-rule-names.mts';
 import { outerClass } from '../../../ingest/class-names.mts';
 import { allowedForm, messageFields } from '../../../../../shared/policy.mts';
@@ -72,20 +74,18 @@ function exposedBySignature(
   used: ReadonlySet<string>,
 ): Set<string> {
   const byPackage = Map.groupBy(declarations.values(), ({ packageName }) => packageName);
-  const exposed = new Set([...used].filter((name) => declarations.has(name)));
-  function signedSiblings(name: string): Declaration[] {
-    const declaration = declarations.get(name);
-    const siblings = byPackage.get(declaration?.packageName ?? '') ?? [];
-    return siblings.filter(
-      ({ simpleName }) => declaration?.source.signatures.has(simpleName) === true,
+  const exposed = new Set(
+    [...declarations.values()].filter(({ className }) => used.has(className)),
+  );
+  for (const { packageName, source } of exposed) {
+    const signed = present(byPackage.get(packageName)).filter(({ simpleName }) =>
+      source.signatures.has(simpleName),
     );
-  }
-  for (const name of exposed) {
-    for (const { className } of signedSiblings(name)) {
-      exposed.add(className);
+    for (const sibling of signed) {
+      exposed.add(sibling);
     }
   }
-  return exposed;
+  return new Set([...exposed].map(({ className }) => className));
 }
 
 function exportedPackages(projectRoot: string, projects: readonly ReadProject[]): Set<string> {
@@ -94,8 +94,7 @@ function exportedPackages(projectRoot: string, projects: readonly ReadProject[])
       .flatMap((project) => project.sourceRoots)
       .flatMap((root) => sourceFilesUnder(pathInside(projectRoot, root), [JAVA]))
       .filter((file) => path.basename(file) === MODULE_DESCRIPTOR)
-      .flatMap((file) => [...readFileSync(file, 'utf8').matchAll(EXPORTED)])
-      .map((match) => match[1] ?? ''),
+      .flatMap((file) => firstGroups(readFileSync(file, 'utf8'), EXPORTED)),
   );
 }
 

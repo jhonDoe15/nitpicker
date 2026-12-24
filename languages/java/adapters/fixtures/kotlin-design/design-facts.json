@@ -2881,7 +2881,8 @@
         {
           "target": "src/shop/Cart.kt#Cart.add",
           "line": 43,
-          "receiver": "cart"
+          "receiver": "cart",
+          "statement": "956:0"
         }
       ],
       "paramUses": [
@@ -3046,7 +3047,8 @@
         {
           "target": "src/shop/Cart.kt#Cart.add",
           "line": 54,
-          "receiver": "this.cart"
+          "receiver": "this.cart",
+          "statement": "1188:0"
         },
         {
           "target": "src/shop/Cart.kt#Cart.total",
@@ -3796,7 +3798,8 @@
         {
           "target": "src/shop/Cart.kt#Cart.add",
           "line": 21,
-          "receiver": "this"
+          "receiver": "this",
+          "statement": "409:0"
         }
       ]
     },
@@ -3827,7 +3830,8 @@
         {
           "target": "src/shop/Extensions.kt#addAll@Cart",
           "line": 26,
-          "receiver": "cart"
+          "receiver": "cart",
+          "statement": "510:0"
         },
         {
           "target": "src/shop/Extensions.kt#isPaid@Order",
@@ -3998,13 +4002,15 @@
         {
           "target": "src/shop/Hierarchy.kt#Resource.open",
           "line": 26,
-          "receiver": "f"
+          "receiver": "f",
+          "statement": "301:0"
         },
         {
           "target": "src/shop/Hierarchy.kt#FileRes.close",
           "line": 30,
           "receiver": "f",
-          "cleanup": true
+          "cleanup": true,
+          "statement": "301:2"
         }
       ],
       "paramUses": [
@@ -4039,7 +4045,8 @@
         {
           "target": "src/shop/Hierarchy.kt#Resource.open",
           "line": 35,
-          "receiver": "f"
+          "receiver": "f",
+          "statement": "415:0"
         }
       ],
       "paramUses": [
@@ -4073,7 +4080,8 @@
         {
           "target": "src/shop/Hierarchy.kt#Pg.open",
           "line": 39,
-          "receiver": "pg"
+          "receiver": "pg",
+          "statement": "452:0"
         }
       ],
       "paramUses": [
@@ -4102,13 +4110,15 @@
         {
           "target": "src/shop/Hierarchy.kt#Pg.open",
           "line": 43,
-          "receiver": "pg"
+          "receiver": "pg",
+          "statement": "491:0"
         },
         {
           "target": "src/shop/Hierarchy.kt#Pg.close",
           "line": 47,
           "receiver": "pg",
-          "cleanup": true
+          "cleanup": true,
+          "statement": "491:2"
         }
       ],
       "paramUses": [
@@ -4463,7 +4473,8 @@
         {
           "target": "src/shop/Resources.kt#Depot.close",
           "line": 23,
-          "receiver": "this.depot"
+          "receiver": "this.depot",
+          "statement": "422:0"
         }
       ],
       "paramUses": [
@@ -4635,7 +4646,8 @@
         {
           "target": "src/shop/Resources.kt#Depot.close",
           "line": 36,
-          "receiver": "depot"
+          "receiver": "depot",
+          "statement": "702:0"
         }
       ],
       "paramUses": [
@@ -5311,7 +5323,8 @@
         {
           "target": "src/shop/Scopes.kt#Tx.open",
           "line": 24,
-          "receiver": "t"
+          "receiver": "t",
+          "statement": "299:1"
         }
       ],
       "paramUses": [
@@ -5340,17 +5353,20 @@
         {
           "target": "src/shop/Scopes.kt#Tx.open",
           "line": 28,
-          "receiver": "r"
+          "receiver": "r",
+          "statement": "367:0"
         },
         {
           "target": "src/shop/Scopes.kt#Tx.step",
           "line": 30,
-          "receiver": "r"
+          "receiver": "r",
+          "statement": "367:1"
         },
         {
           "target": "src/shop/Scopes.kt#Tx.close",
           "line": 32,
-          "receiver": "r"
+          "receiver": "r",
+          "statement": "444:0"
         }
       ],
       "paramUses": [
@@ -5380,18 +5396,21 @@
         {
           "target": "src/shop/Scopes.kt#Tx.open",
           "line": 38,
-          "receiver": "t"
+          "receiver": "t",
+          "statement": "504:0"
         },
         {
           "target": "src/shop/Scopes.kt#Tx.step",
           "line": 40,
-          "receiver": "t"
+          "receiver": "t",
+          "statement": "504:1"
         },
         {
           "target": "src/shop/Scopes.kt#Tx.close",
           "line": 42,
           "receiver": "t",
-          "cleanup": true
+          "cleanup": true,
+          "statement": "580:0"
         }
       ],
       "paramUses": [
@@ -5421,12 +5440,14 @@
         {
           "target": "src/shop/Scopes.kt#Tx.open",
           "line": 48,
-          "receiver": "t"
+          "receiver": "t",
+          "statement": "648:0"
         },
         {
           "target": "src/shop/Scopes.kt#Tx.step",
           "line": 49,
-          "receiver": "t"
+          "receiver": "t",
+          "statement": "648:1"
         }
       ],
       "paramUses": [
@@ -5456,7 +5477,8 @@
         {
           "target": "src/shop/Scopes.kt#Tx.open",
           "line": 55,
-          "receiver": "t"
+          "receiver": "t",
+          "statement": "724:0"
         }
       ],
       "paramUses": [
@@ -5490,7 +5512,8 @@
         {
           "target": "src/shop/Scopes.kt#Tx.open",
           "line": 60,
-          "receiver": "t"
+          "receiver": "t",
+          "statement": "779:0"
         }
       ],
       "paramUses": [
@@ -5523,12 +5546,14 @@
         {
           "target": "src/shop/Scopes.kt#Tx.open",
           "line": 67,
-          "receiver": "it@1"
+          "receiver": "it@1",
+          "statement": "895:0"
         },
         {
           "target": "src/shop/Scopes.kt#Tx.step",
           "line": 67,
-          "receiver": "it@2"
+          "receiver": "it@2",
+          "statement": "920:0"
         }
       ]
     },
@@ -5550,7 +5575,8 @@
         {
           "target": "src/shop/Scopes.kt#Tx.open",
           "line": 71,
-          "receiver": "item"
+          "receiver": "item",
+          "statement": "998:0"
         }
       ]
     },
@@ -5576,12 +5602,14 @@
         {
           "target": "src/shop/Scopes.kt#Tx.open",
           "line": 77,
-          "receiver": "a"
+          "receiver": "a",
+          "statement": "1084:0"
         },
         {
           "target": "src/shop/Scopes.kt#Tx.step",
           "line": 78,
-          "receiver": "b"
+          "receiver": "b",
+          "statement": "1106:0"
         }
       ],
       "paramUses": [
@@ -5669,18 +5697,21 @@
         {
           "target": "src/shop/Session.kt#Session.begin",
           "line": 20,
-          "receiver": "session"
+          "receiver": "session",
+          "statement": "237:0"
         },
         {
           "target": "src/shop/Session.kt#Session.write",
           "line": 22,
-          "receiver": "session"
+          "receiver": "session",
+          "statement": "237:1"
         },
         {
           "target": "src/shop/Session.kt#Session.close",
           "line": 24,
           "receiver": "session",
-          "cleanup": true
+          "cleanup": true,
+          "statement": "237:2"
         }
       ],
       "paramUses": [
@@ -5709,17 +5740,20 @@
         {
           "target": "src/shop/Session.kt#Session.begin",
           "line": 29,
-          "receiver": "session"
+          "receiver": "session",
+          "statement": "378:0"
         },
         {
           "target": "src/shop/Session.kt#Session.write",
           "line": 30,
-          "receiver": "session"
+          "receiver": "session",
+          "statement": "378:1"
         },
         {
           "target": "src/shop/Session.kt#Session.close",
           "line": 31,
-          "receiver": "session"
+          "receiver": "session",
+          "statement": "378:2"
         }
       ],
       "paramUses": [
@@ -5748,12 +5782,14 @@
         {
           "target": "src/shop/Session.kt#Session.write",
           "line": 36,
-          "receiver": "session"
+          "receiver": "session",
+          "statement": "476:0"
         },
         {
           "target": "src/shop/Session.kt#Session.close",
           "line": 38,
-          "receiver": "session"
+          "receiver": "session",
+          "statement": "554:0"
         }
       ],
       "paramUses": [
@@ -5807,7 +5843,8 @@
         {
           "target": "src/shop/Session.kt#Session.begin",
           "line": 48,
-          "receiver": "mine"
+          "receiver": "mine",
+          "statement": "720:0"
         },
         {
           "target": "src/shop/Session.kt#Session.close",
@@ -5863,12 +5900,14 @@
         {
           "target": "src/shop/Session.kt#Session.begin",
           "line": 55,
-          "receiver": "a"
+          "receiver": "a",
+          "statement": "797:2"
         },
         {
           "target": "src/shop/Session.kt#Session.commit",
           "line": 56,
-          "receiver": "a"
+          "receiver": "a",
+          "statement": "797:3"
         }
       ],
       "paramUses": [

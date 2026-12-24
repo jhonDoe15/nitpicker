@@ -30,6 +30,7 @@ mod elsewhere;
 mod ends;
 mod forget;
 mod forward;
+mod given;
 mod handed;
 mod jdk;
 mod marks;
@@ -254,7 +255,8 @@ fn line(context: &Context, site: &Site) -> usize {
     }
 }
 
-fn report(context: &Context, unit: &Unit, flow: &Flow, label: &str) {
+fn report<'a>(shared: &Shared<'_, 'a>, unit: &Unit<'_, 'a>, flow: &Flow, label: &str) {
+    let context = shared.context;
     let mut grouped: BTreeMap<u32, Vec<&Site>> = BTreeMap::new();
     for site in &flow.sites {
         grouped.entry(site.origin).or_default().push(site);
@@ -319,6 +321,10 @@ fn report(context: &Context, unit: &Unit, flow: &Flow, label: &str) {
         if first.tag != NULL && (sites.len() > 1 || checked()) {
             continue;
         }
+        let name = shown(unit, origin, first);
+        if super::hardened() && given::never_null(unit, &shared.calls, origin, first, &name) {
+            continue;
+        }
         if first.how == How::Parameter {
             // A value certainly null handed to a parameter marked never null is NP_NONNULL_PARAM_VIOLATION.
             if first.tag == NULL && unit.marked_arguments.contains(&first.of.id()) {
@@ -327,7 +333,6 @@ fn report(context: &Context, unit: &Unit, flow: &Flow, label: &str) {
             handed::report(context, unit, flow, first, label, at);
             continue;
         }
-        let name = shown(unit, origin, first);
         if first.tag == NULL {
             let place = place_of(unit, label, &name);
             // SpotBugs keeps one of the findings that name the same place on the same line.
@@ -461,7 +466,7 @@ fn class<'a>(shared: &Shared<'_, 'a>, class: Node<'a>, own: &str) {
             let (starts, ends) = must::run(&unit);
             let mut flow = Flow::new(&unit, &starts, &ends);
             flow.run_with(&seeded);
-            report(context, &unit, &flow, &label);
+            report(shared, &unit, &flow, &label);
             redundant::report(context, &unit, &flow, &label);
             if let Some(init) = &initializer {
                 let target = if init.fixed {
