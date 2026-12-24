@@ -17,7 +17,8 @@ import {
   TYPED_CALL_LIMIT_MS,
   sharedTypedServer,
 } from '../../../../shared/engine/typed-server/typed-server.mts';
-import { fieldOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
+import { parseJsonText } from '../../preset/eslint-plugin/fixes/support/project/read-file.mts';
 import { configuredCompiler, nativeCompilerPath, type CompilerRoots } from './compiler-binary.mts';
 import { javascriptOracle } from '../../../../shared/engine/notices/javascript-oracle.mts';
 
@@ -51,12 +52,8 @@ const SWITCH = 'NITPICKER_TYPED_ENGINE';
 type Tools = { readonly engine: string; readonly compiler: string };
 
 function writtenReport(out: string): unknown {
-  const text = readTextIfExists(out);
-  try {
-    return text === '' ? undefined : parseJson(text);
-  } catch {
-    return undefined;
-  }
+  const parsed = parseJsonText(readTextIfExists(out));
+  return parsed.kind === 'json' ? parsed.value : undefined;
 }
 
 function inputArguments(folder: string, inputs: Readonly<Record<string, unknown>>): string[] {
