@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { compareText } from '../../../../shared/paths/path-order.mts';
 import { PACKAGE_ROOT } from '../../../../core/tooling/tool-resolution.mts';
 import { HEAD_POLICY_ENV } from '../../../../shared/head-policy.mts';
 import { applyFindingExceptions } from '../../../../shared/exceptions/finding-exceptions.mts';
@@ -224,16 +225,20 @@ describe('exceptions for duplicate and dead-code findings in the TypeScript anal
       ),
     );
 
-    expect(before.map(({ rule, path: file, message }) => [rule, file, message])).toEqual([
-      [
-        'files',
-        'src/main/orphan.ts',
-        'Unused file: src/main/orphan.ts. Nothing imports it. Delete it, or import it where it is needed. If this is intended, add {"rule":"files","paths":["src/main/orphan.ts"],"reason":"..."} to "exceptions" in nitpicker.config.json.',
-      ],
+    expect(
+      before
+        .map(({ rule, path: file, message }) => [rule, file, message])
+        .toSorted(([left = ''], [right = '']) => compareText(left, right)),
+    ).toEqual([
       [
         'exports',
         'src/main/a.ts',
         'Export unused is never imported. Remove `export`, or the declaration if nothing uses it. If this is intended, add {"rule":"exports","paths":["src/main/a.ts"],"name":"unused","reason":"..."} to "exceptions" in nitpicker.config.json.',
+      ],
+      [
+        'files',
+        'src/main/orphan.ts',
+        'Unused file: src/main/orphan.ts. Nothing imports it. Delete it, or import it where it is needed. If this is intended, add {"rule":"files","paths":["src/main/orphan.ts"],"reason":"..."} to "exceptions" in nitpicker.config.json.',
       ],
     ]);
     expect(after).toEqual([]);
