@@ -13,6 +13,9 @@ and `interface` stays banned, and `domain/` has no classes at all: put these in 
 - A DTO holds only decorated properties (`@IsString() readonly name!: string`), or extends
   `createZodDto(Schema)` or `PartialType(...)` (`PickType`, `OmitType`, `IntersectionType`): no
   methods, constructor, accessors or plain fields.
+- Give a DTO field that holds another DTO both `@ValidateNested()` and `@Type(() => Item)`. Without them the rules of
+  the inner class never run (`structure/skipped-request-validation`, report-only). Read a list body with
+  `new ParseArrayPipe({ items: Item })`, and register `ValidationPipe` for the whole application.
 - Take dependencies only as `private readonly` constructor parameters:
   `constructor(private readonly users: UsersService) {}`. No `@Inject()` on properties, and no
   `ModuleRef` lookups.

@@ -6,6 +6,7 @@ mod render;
 mod value;
 mod walk;
 
+use crate::cli::typescript::ListedProject;
 use crate::engine::report::{self, Reason};
 use crate::stated::facts::{is_generated, is_test};
 use crate::typescript::resolve::{take_unread, with_side_parsed};
@@ -114,25 +115,7 @@ fn read(project: &Path, relative: &str) -> Result<Vec<Value>, Value> {
 }
 
 pub fn run(args: &[String]) {
-    let mut arguments = crate::cli::Args::new(COMMAND, args);
-    let (mut out, mut project, mut files) = (None, None, None);
-    while let Some(argument) = arguments.next() {
-        match argument.as_str() {
-            "--out" => out = Some(arguments.value("--out")),
-            "--project" => project = Some(arguments.value("--project")),
-            "--files" => files = Some(arguments.value("--files")),
-            _ => arguments.unknown(&argument),
-        }
-    }
-    let out = arguments.required(out, "--out");
-    let project = arguments.required(project, "--project");
-    let list = arguments.required(files, "--files");
-    let project = std::path::absolute(&project).unwrap_or_else(|_| project.clone().into());
-    let listed = crate::cli::args::read(&list);
-    let mut names: Vec<String> =
-        listed.lines().map(|line| line.trim().replace('\\', "/")).filter(|name| considered(name)).collect();
-    names.sort();
-    names.dedup();
+    let ListedProject { out, project, names } = ListedProject::read(COMMAND, args, considered);
     let read: Vec<_> = names.par_iter().map(|name| read(&project, name)).collect();
     let (mut findings, mut hand_backs) = (Vec::new(), Vec::new());
     for result in read {

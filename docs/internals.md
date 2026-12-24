@@ -401,6 +401,45 @@ It does not see names that are not all upper case, private names handed to a loo
 `globalThis.process.env`, and `.vue` or `.svelte` files. Other Vite frameworks (Astro, SvelteKit, Nuxt and similar)
 have their own rules for names and are not read.
 
+## Request rules that never run (`engine/src/typescript/request_rules/`)
+
+`nitpicker-engine skipped-request-validation --out <file> --project <folder> --files <list>` starts at the handlers of
+the listed NestJS controllers and resolvers. It takes each class that `@Body`, `@Query`, `@Param` or `@Args` binds and
+follows its fields into other classes, through imports, files that pass names on, `extends`, and `PartialType`,
+`PickType`, `OmitType` and `IntersectionType`. Where `ValidationPipe` stands before the handler (on it, on its
+controller or parameter, or for all handlers), it reports class-validator rules that the pipe never gets to:
+
+- at a field whose class has rules and which lacks `@ValidateNested`;
+- at a field with `@ValidateNested` but no `@Type`: the value stays a plain object, on which no rules are found. A
+  GraphQL `@Field(() => Item)` does not build the class either. One object is fine with `enableImplicitConversion`, and
+  both forms are refused with `forbidUnknownValues`;
+- at a parameter that holds a list of a class with rules, because the type of the items is lost in the compiled code.
+
+It also reports `NestFactory.create`, when no listed file names a pipe or calls class-validator, and the files that
+create the application or declare modules import nothing that may bring a pipe: an unknown package, or a file that is not
+listed. The file that calls `listen` is preferred, then `main.ts`.
+
+It stays silent for:
+
+- a field with a decorator it does not know, such as one of the project's own, or with `@Transform`, `@IsString` or
+  another rule for a single value;
+- a field without any rule when a pipe has `whitelist`, or settings from a package, because the pipe may drop that
+  field, and a field without `@Expose` under `excludeExtraneousValues`. It does not look inside such a field;
+- a parameter, handler or controller with another pipe, a parameter with a second decorator or with an argument that is
+  no text, object or function, and a list on a handler whose decorators, or the files that declare them, name a pipe;
+- a class that takes fields from something it cannot read (a mixin, a package, a list of keys in a constant) or that has
+  a class decorator other than those of NestJS, class-validator and class-transformer;
+- a nested class that is stored (`@Entity`, `@Schema`, `@ObjectType` and similar), that is handed to a call or named in
+  a file calling class-validator itself, or whose required fields include `id`, `_id` or `uuid` and another one with a
+  rule, because it may stand for a stored object sent by its key;
+- rules on a GraphQL input that only repeat the type in the schema, such as `@IsString`.
+
+The settings of all pipes in the listed files count for every handler, so in a repository with several applications the
+settings of one can silence the check in another, and one with a pipe hides that another has none. A project's own pipe
+that calls class-validator counts as `forbidUnknownValues`. Tests, `e2e` folders and declaration files are not read;
+`example` folders and JavaScript files count only for what they say about pipes. It does not see `@Payload` and
+`@MessageBody` handlers, `Record`, `Map` and `Set` fields, and classes of installed packages.
+
 ## Repeated conditions and conversions (`engine/src/java/repeats/`)
 
 `nitpicker-engine java-repeats --out <file> --project <folder> --files <list>` (with the Java settings flags of
