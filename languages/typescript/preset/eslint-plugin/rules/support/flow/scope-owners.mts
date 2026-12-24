@@ -21,15 +21,21 @@ const LOCK_PACKAGES = new Set(['async-lock', 'redlock']);
 const SEMAPHORE = 'Semaphore';
 const SEMAPHORE_WORD = 'semaphore';
 
-function singlePermit(call: TSESTree.CallExpression, context: Context): boolean {
-  const receiver =
-    call.callee.type === AST_NODE_TYPES.MemberExpression ? call.callee.object : undefined;
-  if (receiver?.type !== AST_NODE_TYPES.Identifier) {
-    return false;
-  }
+function firstArgument(context: Context, receiver: TSESTree.Identifier): TSESTree.Node | undefined {
   const definition = findVariable(context, receiver, receiver.name)?.defs[0];
   const init = definition?.type === DefinitionType.Variable ? definition.node.init : undefined;
-  const [permits] = init?.type === AST_NODE_TYPES.NewExpression ? init.arguments : [];
+  return init?.type === AST_NODE_TYPES.NewExpression ? init.arguments[0] : undefined;
+}
+
+function singlePermit(call: TSESTree.CallExpression, context: Context): boolean {
+  const { callee } = call;
+  if (
+    callee.type !== AST_NODE_TYPES.MemberExpression ||
+    callee.object.type !== AST_NODE_TYPES.Identifier
+  ) {
+    return false;
+  }
+  const permits = firstArgument(context, callee.object);
   return permits?.type === AST_NODE_TYPES.Literal && permits.value === 1;
 }
 

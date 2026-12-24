@@ -23,7 +23,6 @@ const MAX_HOPS = 3;
 const BUDGETS = Array.from({ length: MAX_HOPS + 1 }, (_, budget) => budget);
 const states = new WeakMap<TypeScript.Program, SummaryState>();
 const publishers = new WeakMap<TypeScript.Program, boolean>();
-const QUOTES = ["'", '"', '`'];
 
 function stateOf(program: TypeScript.Program): SummaryState {
   return cachedValue(states, program, () => ({
@@ -66,21 +65,18 @@ function descriptorsOf(state: SummaryState, fn: TsFunction): Resolved[] {
 
 function discovered(state: SummaryState, roots: readonly TsFunction[]): Map<TsFunction, number> {
   const levels = new Map(roots.map((root): [TsFunction, number] => [root, 0]));
-  const pending = [...roots];
-  for (const fn of pending) {
-    const level = levels.get(fn) ?? 0;
+  for (const [fn, level] of levels) {
     const targets =
       level < MAX_HOPS ? descriptorsOf(state, fn).flatMap(({ targets = [] }) => targets) : [];
     for (const target of targets.filter((each) => !levels.has(each))) {
       levels.set(target, level + 1);
-      pending.push(target);
     }
   }
   return levels;
 }
 
 function summaryAt(state: SummaryState, fn: TsFunction, budget: number): Effects {
-  return state.summaries.get(fn)?.get(budget) ?? new Map<string, string[]>();
+  return new Map(state.summaries.get(fn)?.get(budget));
 }
 
 function prefixed(label: string, effects: Effects): Effects {
@@ -139,28 +135,13 @@ export function typedCallEffects(call: CallNode, program: TypeScript.Program): E
 
 export { stateOf as programState };
 
-function importedText(specifier: unknown): string | undefined {
-  if (typeof specifier !== 'object' || specifier === null || !('text' in specifier)) {
-    return undefined;
-  }
-  return typeof specifier.text === 'string' ? specifier.text : undefined;
-}
-
 function mentionsBroker(file: TypeScript.SourceFile, specifiers: readonly string[]): boolean {
   if (file.isDeclarationFile) {
     const pkg = packageFromPath(file.fileName);
     return pkg !== undefined && specifiers.includes(pkg);
   }
-  const imports: unknown = Reflect.get(file, 'imports');
-  if (Array.isArray(imports)) {
-    return imports.some((specifier: unknown) => {
-      const text = importedText(specifier);
-      return text !== undefined && specifiers.includes(text);
-    });
-  }
-  return specifiers.some((specifier) =>
-    QUOTES.some((quote) => file.text.includes(`${quote}${specifier}${quote}`)),
-  );
+  const imports: readonly TypeScript.StringLiteralLike[] = Reflect.get(file, 'imports');
+  return imports.some((specifier) => specifiers.includes(specifier.text));
 }
 
 export function programMayPublish(program: TypeScript.Program): boolean {
