@@ -12,6 +12,7 @@ type Row = (String, u64, String, String);
 
 /// The files whose answers depend on what the engine does not work out, and the categories they leave to javac.
 const HANDED_BACK: &[(&str, &str)] = &[
+    ("calls/c/Library.java", "unchecked"),
     ("cast/p/Anon.java", "unchecked"),
     ("cast/p/C.java", "unchecked"),
     ("cast/p/Outer.java", "cast"),
@@ -41,11 +42,7 @@ const HANDED_BACK: &[(&str, &str)] = &[
     ("release8/b/User.java", "removal"),
     ("release8/b/User2.java", "deprecation"),
     ("release8/b/User2.java", "removal"),
-    ("unchecked/r/BoundCasts.java", "cast"),
-    ("unchecked/r/BoundCasts.java", "unchecked"),
-    ("unchecked/r/Handed.java", "cast"),
     ("unchecked/r/Handed.java", "unchecked"),
-    ("unchecked/u/Handed.java", "cast"),
     ("unchecked/u/Handed.java", "unchecked"),
 ];
 

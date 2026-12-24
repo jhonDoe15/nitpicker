@@ -1,7 +1,7 @@
 //! `unchecked`: what javac reports as unchecked casts, varargs of a type that is not reifiable, and unchecked
-//! conversions and calls. The engine reports the casts and the varargs it can decide (`casts`, `varargs`). Every other
-//! unchecked warning needs a value of a raw type, a raw type written in the file, or a class that inherits from a raw
-//! type; `gate` hands the file back to javac when any of those can be there, or when a type it would need is not known.
+//! conversions and calls. The engine reports the casts (`casts`), the varargs (`varargs`), and the uses of values of a
+//! raw type (`uses`) it can decide. `gate` hands the file back to javac at the first use it cannot, or when a type it
+//! would need is not known.
 mod casts;
 mod gate;
 mod uses;
@@ -26,8 +26,8 @@ pub struct Unchecked<'a, 'r> {
 }
 
 pub fn check(lint: &Lint) {
-    let resolver = lint.resolver.printing();
-    let unchecked = Unchecked { lint, resolver: &resolver, inherits: RefCell::new(HashMap::new()) };
+    let resolver = lint.resolver.linting();
+    let unchecked = Unchecked { lint, resolver: &resolver, inherits: RefCell::default() };
     varargs::declarations(&unchecked);
     casts::check(&unchecked);
     varargs::calls(&unchecked);

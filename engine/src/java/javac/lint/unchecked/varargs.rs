@@ -89,15 +89,12 @@ pub fn calls(unchecked: &Unchecked) {
         if method.detail.annotations.iter().any(|name| name == SAFE_VARARGS) || (reifiable(element) && !element.mentions_variable()) {
             continue;
         }
-        if !matches!(call.kind(), "method_invocation" | "object_creation_expression") || resolved.raw {
+        let placed = matches!(call.kind(), "method_invocation" | "object_creation_expression" | "explicit_constructor_invocation");
+        if !placed || resolved.raw {
             unchecked.hand_back(call, "a call of a varargs method whose element type the engine does not work out here");
             continue;
         }
-        let Some(element) = written_element(unchecked, &resolved, element) else {
-            unchecked.hand_back(call, "a varargs element type with type arguments, whose wildcard bounds the engine can lose");
-            continue;
-        };
-        match given(unchecked, call, &resolved, &element) {
+        match given(unchecked, call, &resolved, element) {
             Some(Some(kind)) if !reifiable(&kind) => {
                 let shown = super::super::shown::type_shown(unchecked.lint.index, &kind);
                 let line = super::casts::line_at(call);
@@ -106,43 +103,6 @@ pub fn calls(unchecked: &Unchecked) {
             Some(_) => {}
             None => unchecked.hand_back(call, "a varargs element type the engine cannot work out for this call"),
         }
-    }
-}
-
-/// The element type as the declaration writes it. One without type arguments is the engine's own; one with them is
-/// read from its declaration in this file, since a bounded wildcard in it (`List<? extends Number>...`) can be lost.
-fn written_element(unchecked: &Unchecked, resolved: &Call, element: &Type) -> Option<Type> {
-    if !has_arguments(element) {
-        return Some(element.clone());
-    }
-    let method = &resolved.method;
-    let class = resolved.declaring.rsplit(['.', '$']).next().unwrap_or_default();
-    let (kind, name) = if method.name == "<init>" { ("constructor_declaration", class) } else { ("method_declaration", method.name.as_str()) };
-    let file = unchecked.lint.file;
-    let mut found = Vec::new();
-    crate::engine::source::walk(file.tree.root_node(), |node| {
-        let named = node.kind() == kind && node.child_by_field_name("name").is_some_and(|written| file.text_of(written) == name);
-        let owner = crate::engine::source::ancestor(node, crate::java::types::scope::TYPE_DECLARATIONS).and_then(|owner| owner.child_by_field_name("name"));
-        if named && owner.is_some_and(|owner| file.text_of(owner) == class) {
-            found.push(node);
-        }
-    });
-    let spreads: Vec<Node> = found
-        .into_iter()
-        .filter_map(|declaration| {
-            let listed: Vec<Node> = named_children(declaration.child_by_field_name("parameters")?).into_iter().filter(|part| !part.kind().ends_with("comment")).collect();
-            (listed.len() == method.parameters.len()).then(|| listed.last().copied()).flatten().filter(|last| last.kind() == "spread_parameter")
-        })
-        .collect();
-    let [spread] = spreads.as_slice() else { return None };
-    spread_type(*spread).and_then(|written| unchecked.resolver.generic_type_node(written))
-}
-
-fn has_arguments(kind: &Type) -> bool {
-    match kind {
-        Type::Class(_, arguments) => !arguments.is_empty(),
-        Type::Array(element) | Type::Bounded(_, element) => has_arguments(element),
-        _ => false,
     }
 }
 
@@ -174,19 +134,24 @@ fn given(unchecked: &Unchecked, call: Node, resolved: &Call, element: &Type) -> 
     if mentions_any(element, &method.type_parameters) {
         return inferred(unchecked, call, method, element, &passed[fixed.min(passed.len())..]).map(Some);
     }
-    if element.mentions_variable() && !own_receiver(call) {
+    if element.mentions_variable() && !settled_receiver(unchecked, call, resolved) {
         return None;
     }
-    let map = unchecked.lint.index.member_map(&resolved.receiver, &resolved.declaring);
+    let map = unchecked.lint.index.declared_map(&resolved.receiver, &resolved.declaring);
     let kind = element.substitute(&map);
     let scope = in_scope(unchecked, call);
     (unchecked.known(&kind) && variables(&kind).iter().all(|name| scope.contains(name))).then_some(Some(kind))
 }
 
-/// A call on the class's own instance: `m(..)` or `this.m(..)`, whose class type variables stay themselves. Through
-/// any other receiver the engine can lose a bounded wildcard of the receiver's type, which javac would capture.
-fn own_receiver(call: Node) -> bool {
-    call.kind() == "method_invocation" && call.child_by_field_name("object").is_none_or(|object| object.kind() == "this")
+/// A call whose receiver decides the class's type variables, with no wildcard among them, which javac would capture.
+fn settled_receiver(unchecked: &Unchecked, call: Node, resolved: &Call) -> bool {
+    match call.kind() {
+        "object_creation_expression" if crate::java::javac::classes::diamond(unchecked.lint.file, call) => false,
+        _ => {
+            let given = unchecked.lint.index.declared_arguments_as(&resolved.receiver, &resolved.declaring);
+            given.is_some_and(|given| !given.is_empty() && !given.iter().any(|part| matches!(part, Type::Wildcard | Type::Bounded(..))))
+        }
+    }
 }
 
 /// A bare type variable of the method, inferred from varargs arguments that all have one class type without type

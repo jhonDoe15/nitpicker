@@ -10,6 +10,7 @@ use crate::engine::source::children;
 use tree_sitter::Node;
 mod bodies;
 mod bounds;
+mod declared;
 mod patterns;
 mod rejected;
 mod refusals;
@@ -265,7 +266,7 @@ fn mentions(kind: &Type, variable: &str) -> bool {
     match kind {
         Type::Variable(name) => name == variable,
         Type::Class(_, arguments) => arguments.iter().any(|argument| mentions(argument, variable)),
-        Type::Array(element) => mentions(element, variable),
+        Type::Array(element) | Type::Bounded(_, element) => mentions(element, variable),
         _ => false,
     }
 }
@@ -285,7 +286,10 @@ impl<'a> Resolver<'a> {
     }
 
     fn field_type(&self, owner: &Type, declaring: &ClassInfo, field: &Field) -> Type {
-        let kind = field.generic.substitute(&self.index.member_map(owner, &declaring.name));
+        if self.as_declared {
+            return self.field_as_declared(owner, declaring, field);
+        }
+        let kind = field.generic.substitute(&self.member_map(owner, &declaring.name));
         if kind.open() && !self.symbolic { field.kind.clone() } else { kind }
     }
 
@@ -295,7 +299,7 @@ impl<'a> Resolver<'a> {
 
     fn field_of(&self, owner: &Type, name: &str) -> Option<Type> {
         let (declaring, field) = self.index.field(&owner.name(), name)?;
-        if self.raw(owner) && declaring.type_parameters.iter().any(|(name, _)| mentions(&field.generic, name)) {
+        if !self.as_declared && self.raw(owner) && declaring.type_parameters.iter().any(|(name, _)| mentions(&field.generic, name)) {
             return Some(field.kind.clone());
         }
         Some(self.field_type(owner, declaring, field))
@@ -304,7 +308,7 @@ impl<'a> Resolver<'a> {
     fn element(&self, iterated: Type) -> Option<Type> {
         match iterated {
             Type::Array(element) => Some(*element),
-            other => self.index.arguments_as(&other, "java.lang.Iterable")?.into_iter().next().filter(|kind| !kind.open()),
+            other => self.index.arguments_as(&other, "java.lang.Iterable")?.into_iter().next().filter(|kind| self.as_declared || !kind.open()),
         }
     }
 
@@ -865,7 +869,7 @@ impl<'a> Resolver<'a> {
         let object = unwrap(object);
         if matches!(object.kind(), "identifier" | "field_access" | "scoped_identifier") {
             if let Some(kind) = self.type_of(object) {
-                return Some(Receiver::Value(kind));
+                return Some(Receiver::Value(self.plain(kind)));
             }
             let text: String = self.file.text_of(object).split_whitespace().collect();
             let first = text.split('.').next().unwrap_or_default();
@@ -879,7 +883,7 @@ impl<'a> Resolver<'a> {
             }
             return None;
         }
-        self.type_of(object).map(Receiver::Value)
+        self.type_of(object).map(|kind| Receiver::Value(self.plain(kind)))
     }
 
     fn fits(&self, shape: &Shape, formal: &Type, strict: bool) -> bool {
@@ -1017,9 +1021,9 @@ impl<'a> Resolver<'a> {
                     }) => Shape::Function(Vec::new(), true, true, false, Vec::new()),
                     _ if self.is_busy(argument) => self.erased_result(argument).map_or(Shape::Unknown, Shape::Typed),
                     _ if nested => {
-                        self.settled(argument, Guard::Picked(call.id())).map_or(Shape::Unknown, Shape::Typed)
+                        self.settled(argument, Guard::Picked(call.id())).map_or(Shape::Unknown, |kind| Shape::Typed(self.passed(argument, kind)))
                     }
-                    _ => self.type_of(argument).map_or(Shape::Unknown, Shape::Typed),
+                    _ => self.type_of(argument).map_or(Shape::Unknown, |kind| Shape::Typed(self.passed(argument, kind))),
                 }
             })
             .collect()
@@ -1232,7 +1236,7 @@ impl<'a> Resolver<'a> {
         if call.kind() == "method_invocation" && !method.type_parameters.is_empty() && call.field("type_arguments").is_none() {
             if let Some(wanted) = self.target(call, true).filter(|wanted| !wanted.open()) {
                 let mut wider = HashMap::new();
-                let mut own = self.index.member_map(&resolved.receiver, &resolved.declaring);
+                let mut own = self.member_map(&resolved.receiver, &resolved.declaring);
                 own.retain(|name, _| !method.type_parameters.contains(name));
                 let made = method.generic_returns.substitute(&own);
                 self.unify(&made, &wanted, &method.type_parameters, &mut wider);
@@ -1303,7 +1307,7 @@ impl<'a> Resolver<'a> {
         for phase in 0..3 {
             let mut kept: Vec<(&ClassInfo, &Method)> = Vec::new();
             for (class, method) in visible.iter().copied() {
-                let map = self.index.member_map(&owner, &class.name);
+                let map = self.member_map(&owner, &class.name);
                 let formals: Vec<Type> = if method.type_parameters.is_empty() {
                     method.generic_parameters.iter().map(|generic| generic.substitute(&map)).collect()
                 } else {
@@ -1420,10 +1424,10 @@ impl<'a> Resolver<'a> {
         let formals: Vec<Vec<Type>> = candidates
             .iter()
             .map(|(class, method)| {
-                let map = self.index.member_map(&owner, &class.name);
+                let map = self.member_map(&owner, &class.name);
                 let fitted = method.generic_parameters.iter().zip(&method.parameters).map(|(generic, erased)| {
                     let kind = generic.substitute(&map);
-                    if method.type_parameters.is_empty() { kind } else { erased.clone() }
+                    if method.type_parameters.is_empty() { self.plain(kind) } else { erased.clone() }
                 });
                 fitted.collect()
             })
@@ -1465,7 +1469,7 @@ impl<'a> Resolver<'a> {
                         .copied()
                 }
             };
-            return chosen.map(|(class, method)| Call { raw: false, receiver: owner, declaring: class.name.clone(), method: (*method).clone() });
+            return chosen.map(|(class, method)| Call { raw: false, receiver: owner, declaring: class.name.clone(), method: self.signed_as_declared(class, method) });
         }
         None
     }
@@ -1570,7 +1574,7 @@ impl<'a> Resolver<'a> {
         let inferred: Vec<Type> = info.type_parameters.iter().map(|(name, _)| Type::Variable(name.clone()).substitute(&map)).collect();
         // PMD leaves the type raw when a type parameter bounded by the class itself, `B extends X<B>`, stays undecided.
         let circular = info.type_parameters.iter().zip(&inferred).any(|((_, bound), found)| bound.name() == written.name() && found == bound);
-        if circular || inferred.iter().any(Type::open) { Some(written) } else { Some(Type::Class(written.name(), inferred)) }
+        if circular || inferred.iter().any(|kind| !self.usable(creation, kind)) { Some(written) } else { Some(Type::Class(written.name(), inferred)) }
     }
 
     /// The type of a diamond whose constructor is not known, an argument's type being unknown: the type the place
@@ -1606,6 +1610,7 @@ impl<'a> Resolver<'a> {
     fn unify(&self, pattern: &Type, actual: &Type, variables: &[String], map: &mut HashMap<String, Type>) {
         match (pattern, actual) {
             (_, Type::Null | Type::Wildcard) => {}
+            (Type::Bounded(_, part), _) => self.unify(part, &self.plain(actual.clone()), variables, map),
             (Type::Variable(name), _) if variables.contains(name) => {
                 if actual.open() && !self.symbolic {
                     return;
@@ -1635,8 +1640,9 @@ impl<'a> Resolver<'a> {
 
     /// The function type of a functional interface type: parameter types and return type.
     pub fn function_type(&self, target: &Type) -> Option<(Vec<Type>, Type)> {
+        let target = &self.function_target(target);
         let (declaring, method) = self.index.functional_method(&target.name())?;
-        let map = self.index.member_map(target, &declaring.name);
+        let map = self.member_map(target, &declaring.name);
         Some((method.generic_parameters.iter().map(|kind| kind.substitute(&map)).collect(), method.generic_returns.substitute(&map)))
     }
 
@@ -1754,7 +1760,7 @@ impl<'a> Resolver<'a> {
             Some(first @ Type::Class(given, _)) if unbound && self.index.is_subtype(given, &owner.name()) => first.clone(),
             _ => owner,
         };
-        let mut map = self.index.member_map(&receiver, &declaring.name);
+        let mut map = self.member_map(&receiver, &declaring.name);
         if !method.type_parameters.is_empty() {
             for name in &method.type_parameters {
                 map.remove(name);
@@ -1825,7 +1831,7 @@ impl<'a> Resolver<'a> {
         if !method.type_parameters.is_empty() {
             return None;
         }
-        let map = self.index.member_map(&owner, &declaring.name);
+        let map = self.member_map(&owner, &declaring.name);
         let receiver = (unbound && !method.is_static).then(|| owner.clone());
         Some((receiver.into_iter().chain(method.generic_parameters.iter().map(|kind| kind.substitute(&map))).collect(), unbound))
     }
@@ -1871,7 +1877,7 @@ impl<'a> Resolver<'a> {
     }
 
     fn fill_map(&self, resolved: &Call, call: Node, functions: bool, nested: bool) -> HashMap<String, Type> {
-        let mut map = self.index.member_map(&resolved.receiver, &resolved.declaring);
+        let mut map = self.member_map(&resolved.receiver, &resolved.declaring);
         let method = &resolved.method;
         for (name, kind) in self.outer_map(call, &resolved.declaring) {
             if !method.type_parameters.contains(&name) {
@@ -2056,7 +2062,7 @@ impl<'a> Resolver<'a> {
             if self.index.generic(outer) {
                 let around = enclosing_types(self.scope, at).into_iter().find(|own| own != outer && self.index.is_subtype(own, outer));
                 if let Some(own) = around {
-                    for (name, kind) in self.index.member_map(&self.own_type(&own), outer) {
+                    for (name, kind) in self.member_map(&self.own_type(&own), outer) {
                         if !hidden.contains(&name) && !kind.mentions_variable() {
                             map.entry(name).or_insert(kind);
                         }
@@ -2085,6 +2091,9 @@ impl<'a> Resolver<'a> {
         let resolved = self.resolve_call(call)?;
         if resolved.method.returns == Type::class("?") {
             return None;
+        }
+        if self.as_declared {
+            return self.result_as_declared(call, &resolved);
         }
         if resolved.method.name == "getClass" && resolved.method.parameters.is_empty() {
             return Some(Type::Class("java.lang.Class".to_string(), vec![resolved.receiver.erased()]));
@@ -2122,7 +2131,7 @@ impl<'a> Resolver<'a> {
             }
             "lambda_expression" => {
                 let (_, returned) = self.function_type(&self.target(scope, true)?)?;
-                (!returned.open()).then_some(returned)
+                self.usable(scope, &returned).then_some(returned)
             }
             _ => None,
         }
@@ -2191,7 +2200,7 @@ impl<'a> Resolver<'a> {
             "return_statement" => self.returned_type(holder),
             "lambda_expression" if holder.field("body") == Some(inner) => {
                 let (_, returned) = self.function_type(&self.target(holder, true)?)?;
-                (!returned.open() && returned != Type::Primitive("void")).then_some(returned)
+                (self.usable(holder, &returned) && returned != Type::Primitive("void")).then_some(returned)
             }
             "ternary_expression" if holder.field("condition") != Some(inner) => self.target(holder, arguments),
             // An arm of a switch expression, `case 1 -> value;` or `yield value;`, is typed like the whole switch.
@@ -2272,7 +2281,8 @@ impl<'a> Resolver<'a> {
         let own = self.own_type(own);
         let info = self.index.get(&own.name())?;
         let parent = info.superclass.clone().unwrap_or(OBJECT.to_string());
-        Some(Type::Class(parent.clone(), self.index.arguments_as(&own, &parent).unwrap_or_default()))
+        let given = if self.as_declared { self.index.declared_arguments_as(&own, &parent) } else { self.index.arguments_as(&own, &parent) };
+        Some(Type::Class(parent.clone(), given.unwrap_or_default()))
     }
 
     /// The least upper bound of two class types, as far as single inheritance and shared interfaces give it.
@@ -2404,6 +2414,7 @@ impl<'a> Resolver<'a> {
             (Some(Type::Null), Some(Type::Null)) => Some(Type::class(OBJECT)),
             (Some(Type::Null), other) | (other, Some(Type::Null)) => other,
             (Some(a @ Type::Class(..)), Some(b @ Type::Class(..))) => Some(self.shared(&a, &b)),
+            (Some(a), Some(b)) if self.as_declared && a != b && [&a, &b].contains(&&Type::class(OBJECT)) => Some(Type::class(OBJECT)),
             (Some(a), Some(b)) if a.erased() == b.erased() => Some(a),
             (Some(a), Some(b)) => Some(self.shared(&a.boxed(), &b.boxed())),
             _ => None,
@@ -2413,7 +2424,7 @@ impl<'a> Resolver<'a> {
             let wanted = if cast || self.fills_type_variable(expression) { None } else { self.target(expression, true) };
             self.busy.borrow_mut().remove(&expression.id());
             let array = matches!(joined, Some(Type::Array(_)));
-            if let Some(wanted) = wanted.filter(|wanted| !wanted.open() && !matches!(wanted, Type::Primitive(_))) {
+            if let Some(wanted) = wanted.filter(|wanted| self.usable(expression, wanted) && !matches!(wanted, Type::Primitive(_))) {
                 let fitting = branches.iter().flatten().all(|branch| self.assignable(branch, &wanted, false));
                 if fitting && (!array || matches!(wanted, Type::Array(_))) {
                     return Some(wanted);
@@ -2478,7 +2489,7 @@ impl<'a> Resolver<'a> {
             .lambda_target(lambda)
             .and_then(|target| self.function_type(&target))
             .and_then(|(parameters, _)| parameters.into_iter().nth(position))
-            .filter(|kind| !kind.open());
+            .filter(|kind| self.usable(lambda, kind));
         self.depth.set(self.depth.get() - 1);
         kind
     }
@@ -2551,7 +2562,7 @@ impl<'a> Resolver<'a> {
                 .or_else(|| self.pattern_variable(expression, text)),
             "field_access" if text.trim_end().ends_with("this") && text.trim_end().trim_end_matches("this").trim_end().ends_with('.') => {
                 let outer: String = text.trim_end().trim_end_matches("this").trim_end().trim_end_matches('.').split_whitespace().collect();
-                self.class_name(expression, &outer).map(|name| Type::class(&name))
+                self.class_name(expression, &outer).map(|name| if self.as_declared { self.own_type(&name) } else { Type::class(&name) })
             }
             "field_access" => {
                 let object = expression.field("object")?;

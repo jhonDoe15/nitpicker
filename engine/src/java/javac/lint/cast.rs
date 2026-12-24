@@ -22,7 +22,7 @@ pub fn check(lint: &Lint) {
     if casts.is_empty() {
         return;
     }
-    let printing = lint.resolver.printing();
+    let printing = lint.resolver.linting();
     for cast in casts {
         match redundant(&printing, cast).filter(|found| found.as_ref().is_none_or(|target| !generic_outer(lint, target))) {
             Some(Some(target)) => lint.report(Lint::line(cast), CAST, format!("redundant cast to {}", type_shown(lint.index, &target))),
