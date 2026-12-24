@@ -28,14 +28,16 @@ function unwrapOnce(node: TSESTree.Node): TSESTree.Node | undefined {
   ) {
     return node.expression;
   }
-  const [only] = node.type === AST_NODE_TYPES.CallExpression ? node.arguments : [];
+  return node.type === AST_NODE_TYPES.CallExpression ? promiseWrapped(node) : undefined;
+}
+
+function promiseWrapped({ callee, arguments: args }: TSESTree.CallExpression) {
   const isWrapper =
-    node.type === AST_NODE_TYPES.CallExpression &&
-    node.callee.type === AST_NODE_TYPES.MemberExpression &&
-    nameOf(node.callee.object) === 'Promise' &&
-    PROMISE_WRAPPERS.has(nameOf(node.callee.property) ?? '') &&
-    node.arguments.length === 1;
-  return isWrapper ? only : undefined;
+    callee.type === AST_NODE_TYPES.MemberExpression &&
+    nameOf(callee.object) === 'Promise' &&
+    PROMISE_WRAPPERS.has(String(nameOf(callee.property))) &&
+    args.length === 1;
+  return isWrapper ? args[0] : undefined;
 }
 
 function unwrapValue(node: TSESTree.Node): TSESTree.Node {
@@ -122,13 +124,18 @@ function prefilledMap(receiver: TSESTree.Node, keys: string, context: Context): 
 }
 
 function isKeyLookup(node: TSESTree.Node, params: ReadonlySet<string>, scope: Scope): boolean {
-  const receiver = node.type === AST_NODE_TYPES.CallExpression ? node.callee : undefined;
-  const owner = receiver?.type === AST_NODE_TYPES.MemberExpression ? receiver.object : undefined;
   return (
     node.type === AST_NODE_TYPES.CallExpression &&
-    LOOKUPS.has(methodOf(node) ?? '') &&
+    LOOKUPS.has(String(methodOf(node))) &&
     node.arguments.some((argument) => usesName(argument, params)) &&
-    !(owner !== undefined && prefilledMap(owner, scope.keys, scope.context))
+    !readsPrefilledMap(node.callee, scope)
+  );
+}
+
+function readsPrefilledMap(callee: TSESTree.Expression, scope: Scope): boolean {
+  return (
+    callee.type === AST_NODE_TYPES.MemberExpression &&
+    prefilledMap(callee.object, scope.keys, scope.context)
   );
 }
 

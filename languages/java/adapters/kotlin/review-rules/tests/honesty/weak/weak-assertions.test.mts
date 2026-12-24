@@ -331,3 +331,18 @@ describe('size assertions that lack their usual parts', () => {
     expect(flagged(body.join('\n'))).toEqual(['items.size shouldNotBe 0']);
   });
 });
+
+describe('weak assertions in expression-body tests', () => {
+  it.each([
+    'fun checks() = assertNotNull(order)',
+    'fun checks(): Unit = assertNotNull(order)',
+    'fun checks() =\n        Assertions.assertNotNull(order)',
+    'fun checks() = order.shouldNotBeNull()',
+    'fun checks() = order shouldNotBe null',
+    'fun checks() = order.lines.shouldNotBeEmpty()',
+  ])('reports %j', (test) => {
+    const source = `${JUNIT_HEAD}class OrderTest {\n    @Test\n    ${test}\n}\n`;
+
+    expect(rulesOf(source, WEAK_RULE)).toHaveLength(1);
+  });
+});

@@ -24,7 +24,7 @@ import {
 import { weakenedTestFindings } from './weakened-tests.mts';
 import { isRow } from '../typed/row-readers.mts';
 import { fieldOf, listOf, parseJson, textsOf } from '../../../../shared/values/readers.mts';
-import type { FindingRow, GoContext, RunContext } from '../go-types.mts';
+import type { FindingRow, GoContext, ReportContext, RunContext } from '../go-types.mts';
 import type {
   Baseline,
   ChangedResult,
@@ -219,7 +219,7 @@ function addSummaries(findings: FindingRow[], results: readonly ChangedResult[])
   }
 }
 
-export function readMutationFindings(context: GoContext): FindingRow[] {
+export function readMutationFindings(context: ReportContext): FindingRow[] {
   const report = parseJson(readFileSync(path.join(context.reportRoot, MUTATION_REPORT), 'utf8'));
   const results = listOf(fieldOf(report, 'results')).filter(isResult);
   const weakened = listOf(fieldOf(report, 'weakened')).filter(isRow);

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createGoAnalyzers, GO_MUTATION_ANALYZER_NAME } from '../go-analyzer.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
-import { readMutationFindings } from '../typed/go-run-readers.mts';
+import { readMutationFindings } from './go-mutation.mts';
 import { baselineRun, packagesOf, runMutant, runnersOf, testersOf } from './mutation-run.mts';
 import { createGoContext } from '../go-steps.mts';
 import { onChangedLine } from './mutation-scope.mts';

@@ -187,9 +187,10 @@ export function sourceRootsOf(
 ): string[] {
   const java = test ? project.testSourceRoots : project.sourceRoots;
   const kotlinRoots = test ? project.kotlinTestSourceRoots : project.kotlinSourceRoots;
-  return [...(java ?? []), ...(kotlin ? (kotlinRoots ?? []) : [])].filter(
-    (root) => root !== '' && !OUTSIDE_SOURCES.test(root),
-  );
+  return [...(java ?? []), ...(kotlin ? (kotlinRoots ?? []) : [])]
+    .filter((root) => root !== '')
+    .map((root) => path.posix.normalize(root))
+    .filter((root) => !OUTSIDE_SOURCES.test(root));
 }
 
 export function testFilesUnder(

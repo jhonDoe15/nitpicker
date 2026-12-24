@@ -87,7 +87,7 @@ function referencesColumns(view: SpringView, entity: string, text: string): bool
   const references = [...text.matchAll(REFERENCE)];
   return references.every(
     ([, type, name]) =>
-      simpleName(type) === simpleName(entity) && readsColumns(view, entity, [name ?? '']),
+      simpleName(type) === simpleName(entity) && readsColumns(view, entity, [present(name)]),
   );
 }
 

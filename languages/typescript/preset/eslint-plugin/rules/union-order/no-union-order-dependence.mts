@@ -24,7 +24,7 @@ function isUnionText(node: TSESTree.Node): boolean {
   }
   return (
     node.type === AST_NODE_TYPES.TemplateLiteral &&
-    node.quasis.some((quasi) => (quasi.value.cooked ?? '').includes(UNION_TEXT))
+    node.quasis.some((quasi) => String(quasi.value.cooked).includes(UNION_TEXT))
   );
 }
 

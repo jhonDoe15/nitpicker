@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { scopeChain } from '../typed/node-views.mts';
+import { scopeChain, isFirstArgumentOfMethod } from '../typed/node-views.mts';
 import type { Chunk } from './chunk-sources.mts';
 
 export type Use =
@@ -9,6 +9,13 @@ export type Use =
 
 const MATCHERS = new Set(['includes', 'indexOf', 'startsWith', 'endsWith', 'match', 'search']);
 const TEXT_ENCODINGS = new Set(['utf8', 'utf-8']);
+
+function isTextEncoding(encoding: TSESTree.Node | undefined): boolean {
+  return (
+    encoding === undefined ||
+    (encoding.type === AST_NODE_TYPES.Literal && TEXT_ENCODINGS.has(String(encoding.value)))
+  );
+}
 
 function isTextCall(call: TSESTree.CallExpression, chunk: TSESTree.Node): boolean {
   const { callee } = call;
@@ -20,11 +27,7 @@ function isTextCall(call: TSESTree.CallExpression, chunk: TSESTree.Node): boolea
     callee.object === chunk &&
     callee.property.type === AST_NODE_TYPES.Identifier &&
     callee.property.name === 'toString';
-  const [encoding] = call.arguments;
-  const text =
-    encoding === undefined ||
-    (encoding.type === AST_NODE_TYPES.Literal && TEXT_ENCODINGS.has(String(encoding.value)));
-  return decodes && text;
+  return decodes && isTextEncoding(call.arguments[0]);
 }
 
 function asText(identifier: TSESTree.Identifier): TSESTree.Node {
@@ -76,16 +79,17 @@ function targetName(
   return declaredInside ? undefined : target.name;
 }
 
-function isCollected(
+function collectedUse(
   sourceCode: Readonly<TSESLint.SourceCode>,
   text: TSESTree.Node,
   inside: TSESTree.Node,
-): string | undefined {
+): Use | undefined {
   const parent = text.parent;
   if (parent?.type !== AST_NODE_TYPES.AssignmentExpression || parent.right !== text) {
     return undefined;
   }
-  return parent.operator === '+=' ? targetName(sourceCode, parent.left, inside) : undefined;
+  const target = parent.operator === '+=' ? targetName(sourceCode, parent.left, inside) : undefined;
+  return target === undefined ? undefined : { kind: 'collected', node: parent, target };
 }
 
 function hasStreamOption(argument: TSESTree.CallExpressionArgument | undefined): boolean {
@@ -102,7 +106,7 @@ function hasStreamOption(argument: TSESTree.CallExpressionArgument | undefined):
   );
 }
 
-function matchedBy(text: TSESTree.Node): string | undefined {
+function matcherName(text: TSESTree.Node): string | undefined {
   const parent = text.parent;
   if (
     parent?.type === AST_NODE_TYPES.MemberExpression &&
@@ -114,13 +118,13 @@ function matchedBy(text: TSESTree.Node): string | undefined {
   ) {
     return parent.property.name;
   }
-  const isTest =
-    parent?.type === AST_NODE_TYPES.CallExpression &&
-    parent.arguments[0] === text &&
-    parent.callee.type === AST_NODE_TYPES.MemberExpression &&
-    parent.callee.property.type === AST_NODE_TYPES.Identifier &&
-    parent.callee.property.name === 'test';
-  return isTest ? 'test' : undefined;
+  return undefined;
+}
+
+function matchedUse(text: TSESTree.Node): Use | undefined {
+  const method = matcherName(text) ?? (isFirstArgumentOfMethod(text, 'test') ? 'test' : undefined);
+  const node = text.parent;
+  return node === undefined || method === undefined ? undefined : { kind: 'matched', node, method };
 }
 
 function decodeCall(
@@ -143,14 +147,10 @@ function textUses(
   identifier: TSESTree.Identifier,
   scopeNode: TSESTree.Node,
 ): Use[] {
-  return textNodes(sourceCode, identifier).flatMap((text): Use[] => {
-    const target = isCollected(sourceCode, text, scopeNode);
-    const method = matchedBy(text);
-    if (target !== undefined) {
-      return [{ kind: 'collected', node: text.parent ?? text, target }];
-    }
-    return method === undefined ? [] : [{ kind: 'matched', node: text.parent ?? text, method }];
-  });
+  return textNodes(sourceCode, identifier).flatMap(
+    (text): Use | readonly Use[] =>
+      collectedUse(sourceCode, text, scopeNode) ?? matchedUse(text) ?? [],
+  );
 }
 
 export function usesOf(

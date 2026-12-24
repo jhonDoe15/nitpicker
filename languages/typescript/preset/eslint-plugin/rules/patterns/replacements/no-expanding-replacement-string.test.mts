@@ -50,6 +50,14 @@ tester.run('no-expanding-replacement-string', rule, {
       expanding('replace', 'dep.url'),
     ),
     typed(
+      "export function fill(text: string, make: ((value: string) => string)[]) { return text.replace('{a}', make[0]!(text)); }",
+      expanding('replace', 'make[0]!(text)'),
+    ),
+    typed(
+      "export function fill(text: string, name: string, method: 'trim') { return text.replace('{a}', name[method]()); }",
+      expanding('replace', 'name[method]()'),
+    ),
+    typed(
       "export function fill(prompt: string, text: string) { return prompt.replace('{conversation}', text); }",
       expanding('replace', 'text'),
     ),
@@ -90,6 +98,13 @@ tester.run('no-expanding-replacement-string', rule, {
       expanding('replace', TOO_DEEP),
     ),
   ],
+});
+
+tester.run('no-expanding-replacement-string for calls of unnamed functions', rule, {
+  valid: [
+    typed('export function fill(build: () => (value: string) => string) { return build()("a"); }'),
+  ],
+  invalid: [],
 });
 
 typescriptRuleTester().run('no-expanding-replacement-string without types', rule, {
