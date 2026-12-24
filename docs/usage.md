@@ -2240,6 +2240,9 @@ remove it. The same rules run on every preset whose column in the
   types over the [whole build](java-preset/spring-configuration-files.md); TypeScript and JavaScript
   look at the environment variables that a `createEnv` call or a zod object parsed from
   `process.env` lists, over the whole repository.
+- `no-imported-state-change` (TypeScript and JavaScript): a function that changes an object, array or class
+  that another module of the same package exports, so every module that uses it depends on who ran first. A
+  change while the module loads, in a start-up file, a story, a test or a mock is not reported.
 - `second-library` (TypeScript, JavaScript, Java and Rust): a file that imports a second library for
   a job that most of the package does with another one, such as Day.js beside date-fns.
 - `list-item-fetch` (TypeScript and JavaScript): a list whose rows each ask TanStack Query or SWR for

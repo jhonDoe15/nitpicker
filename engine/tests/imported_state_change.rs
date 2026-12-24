@@ -33,3 +33,9 @@ fn the_message_names_the_object_and_its_module() {
     ];
     assert_eq!(reported(COMMAND, "message", &files), ["src/verbose.ts:3 shared ./settings"]);
 }
+
+/// Cycles in what is followed end, and a part of a shared object is judged by what it was written as.
+#[test]
+fn chains_across_modules_and_classes_are_judged_by_what_they_end_in() {
+    assert_cases(COMMAND, "src/edges.tsx", "", include_str!("imported_state_change/edges.txt"));
+}

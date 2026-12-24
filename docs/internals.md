@@ -252,14 +252,14 @@ Some rules report because of what a library does, and a library changes that bet
 lists such behaviours, each once, for both the engine, which compiles the file in (`engine/src/behaviours/`), and the
 TypeScript side (`library-behaviours.mts`). An entry is keyed by an id such as `mikro-orm/find-joins-collections`:
 
-| Field | Meaning |
-| --- | --- |
-| `ecosystem` | Where the version is looked up: `npm`, `cargo`, `maven`, `jdk`, `pypi` or `go`. |
-| `library` | The package whose version decides, not always the one the code imports. |
-| `versions` | The versions that behave this way: `>=1.2.3` and `<2.0.0` bounds separated by a space, with <code>&#124;&#124;</code> between ranges. |
-| `behaviour`, `otherwise` | What the library does in these versions, and what it does in the others. |
-| `source` | The proof: the versions that were run or read. |
-| `rules` | The ids of the rules that depend on it. The rule reference prints the range under each of them. |
+| Field                    | Meaning                                                                                                                               |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `ecosystem`              | Where the version is looked up: `npm`, `cargo`, `maven`, `jdk`, `pypi` or `go`.                                                       |
+| `library`                | The package whose version decides, not always the one the code imports.                                                               |
+| `versions`               | The versions that behave this way: `>=1.2.3` and `<2.0.0` bounds separated by a space, with <code>&#124;&#124;</code> between ranges. |
+| `behaviour`, `otherwise` | What the library does in these versions, and what it does in the others.                                                              |
+| `source`                 | The proof: the versions that were run or read.                                                                                        |
+| `rules`                  | The ids of the rules that depend on it. The rule reference prints the range under each of them.                                       |
 
 A rule asks for the version one file uses, because a monorepo can hold several, and gets one of three answers:
 `holds`, `differs` or `unknown`. A rule that reports because of the behaviour reports only on `holds`. A version is
@@ -536,6 +536,24 @@ It stays silent for:
 It does not read generic types, classes, mapped types, namespaces and the types of installed packages, types declared
 inside a function, nor values that reach their type through a library's type argument, such as `useSWR<Event>`. A
 function that converts what another one returns does not silence the other one: its declared type is still wrong.
+
+## Changes to what another module exports (`engine/src/typescript/imported_state/`)
+
+`nitpicker-engine no-imported-state-change --out <file> --project <folder> --files <list>` reports, once per object in a
+file, the first write inside a function to a value another module exports. A write is an assignment, `++`, `--`,
+`delete`, `Object.assign` and its kind, or a method that changes an array, `Map` or `Set`. The object is found through
+named, default, renamed and namespace imports, re-exports, path aliases and a local `const`.
+
+The written value decides:
+
+- an object or array literal, followed into the parts that it writes out itself;
+- an instance of a class of the project: a declared field, not an accessor, method or observed field;
+- a class of the project: a declared static field.
+
+It stays silent for a call's result, a library class or one that extends it, a class that is made observable
+(`makeAutoObservable(this)`, `@observable`), a `Map` or `Set` that is the export itself, another package of the workspace, a
+computed step on the way, elements reached through a loop, writes while the module loads, start-up files (by the
+default names of `no-module-level-mutable-state`), stories, tests, mocks and test set-up.
 
 ## Request rules that never run (`engine/src/typescript/request_rules/`)
 
