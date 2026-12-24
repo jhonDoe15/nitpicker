@@ -14,6 +14,7 @@ import { needlessParameterFindings } from '../../../shared/rules/design/results/
 import { unusedResultFindings } from '../../../shared/rules/design/results/unused-result.mts';
 import type { DesignFinding } from '../../../shared/rules/design/typed/design-types.mts';
 
+const TEST_CODE = /(?:\.(?:test|spec)\.|(?:^|\/)(?:__tests__|__mocks__|tests?|e2e|app-tests)\/)/u;
 const [projectRoot = '', list = '', out = '', rule = ''] = process.argv.slice(2);
 const policy = path.join(mkdtempSync(path.join(tmpdir(), 'rule-proof-policy-')), 'policy.json');
 writeFileSync(policy, JSON.stringify(resolveHeadPolicy({}, projectRoot)));
@@ -26,10 +27,10 @@ const facts = withCallFacts(
       .filter(
         (file) =>
           file !== '' &&
-          layout.isSourceFile(file) &&
           !layout.isGeneratedPath(file) &&
           !layout.isTestPath(file) &&
-          !layout.isTestFile(file),
+          !layout.isTestFile(file) &&
+          !TEST_CODE.test(file),
       )
       .map((file) => ({ file })),
   } as unknown as DesignFacts,

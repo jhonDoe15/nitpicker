@@ -3,7 +3,7 @@
   "comparedWith": "every other engine rule that needs no types",
   "status": "not-supported",
   "reasons": [
-    "15 findings are not judged",
+    "8 findings are not judged",
     "no case shows a problem that today's rules miss"
   ],
   "counts": {
@@ -13,14 +13,14 @@
     "same": 0,
     "unrelated": 0,
     "other": 0,
-    "unjudged": 15
+    "unjudged": 8
   },
   "missed": [],
   "cases": [
     {
       "name": "excalidraw",
       "kind": "sample",
-      "total": 4,
+      "total": 3,
       "findings": [
         {
           "key": "6bb2a2039573",
@@ -36,14 +36,6 @@
           "file": "packages/excalidraw/snapping.ts",
           "line": 636,
           "message": "`getPointSnaps` returns a value and all 6 calls drop it. Stop building the value, or make a caller use it.",
-          "verdict": "unjudged"
-        },
-        {
-          "key": "d39ce31a809c",
-          "rule": "unused-result",
-          "file": "packages/excalidraw/tests/arrowEndpointTextBinding.test.tsx",
-          "line": 481,
-          "message": "`dragTextAt` returns a value and all 6 calls drop it. Stop building the value, or make a caller use it.",
           "verdict": "unjudged"
         },
         {
@@ -110,56 +102,8 @@
     {
       "name": "documenso-lib",
       "kind": "sample",
-      "total": 7,
+      "total": 1,
       "findings": [
-        {
-          "key": "73e6ea86aa67",
-          "rule": "unused-result",
-          "file": "packages/app-tests/e2e/api/v2/distribute-validation.spec.ts",
-          "line": 84,
-          "message": "`createFields` returns a value and all 7 calls drop it. Stop building the value, or make a caller use it.",
-          "verdict": "unjudged"
-        },
-        {
-          "key": "e18f6d15b118",
-          "rule": "unused-result",
-          "file": "packages/app-tests/e2e/api/v2/organisation-rate-limits.spec.ts",
-          "line": 183,
-          "message": "`waitForCounterToSettle` returns a value and its only call drops it. Stop building the value, or make a caller use it.",
-          "verdict": "unjudged"
-        },
-        {
-          "key": "ae0ec74e42e8",
-          "rule": "unused-result",
-          "file": "packages/app-tests/e2e/envelope-editor-v2/envelope-content-images.spec.ts",
-          "line": 103,
-          "message": "`runUploadReplaceRemoveFlow` returns a value and its only call drops it. Stop building the value, or make a caller use it.",
-          "verdict": "unjudged"
-        },
-        {
-          "key": "bed06cd640b0",
-          "rule": "unused-result",
-          "file": "packages/app-tests/e2e/envelope-editor-v2/envelope-direct-template-validation.spec.ts",
-          "line": 27,
-          "message": "`openDirectTemplateEditor` returns a value and all 3 calls drop it. Stop building the value, or make a caller use it.",
-          "verdict": "unjudged"
-        },
-        {
-          "key": "16ad5406b2cc",
-          "rule": "unused-result",
-          "file": "packages/app-tests/e2e/envelope-editor-v2/envelope-item-edit-dialog.spec.ts",
-          "line": 138,
-          "message": "`runReplacePdfFlow` returns a value and all 2 calls drop it. Stop building the value, or make a caller use it.",
-          "verdict": "unjudged"
-        },
-        {
-          "key": "a558cdf17885",
-          "rule": "unused-result",
-          "file": "packages/app-tests/e2e/organisations/organisation-analytics.spec.ts",
-          "line": 217,
-          "message": "`seedAnalyticsDocument` returns a value and all 8 calls drop it. Stop building the value, or make a caller use it.",
-          "verdict": "unjudged"
-        },
         {
           "key": "54380e41cace",
           "rule": "unused-result",
