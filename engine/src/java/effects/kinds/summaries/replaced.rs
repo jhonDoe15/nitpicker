@@ -61,13 +61,10 @@ impl Replaced {
             return Vec::new();
         }
         let below: Vec<Arc<str>> = index.implementations(owner).iter().map(|class| class.class.name.clone()).collect();
-        let overrides = |class: &Arc<str>| {
-            program.declaration(class, name, desc).is_some_and(|(other, _)| other.class.name != declaring.class.name)
-        };
         let made = || {
             class.annotations().next().is_some() || self.made.get_or_init(|| made(index)).contains(&class.name)
         };
-        if !below.iter().any(overrides) || made() { Vec::new() } else { below }
+        if !program.replaced(owner, name, desc) || made() { Vec::new() } else { below }
     }
 }
 

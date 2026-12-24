@@ -311,3 +311,11 @@ fn a_method_every_subclass_replaces_with_a_query_is_io_when_nothing_makes_the_cl
     check("IoCallInLoop", "Branches", &quiet, &["unmadeEach"]);
     assert!(reported("IoCallInLoop", "Remembered.knownEach"), "{:?}", rows());
 }
+
+/// The lambdas and method references that implement an interface count next to its classes (#5823): a helper that runs
+/// one does I/O only when all of them do. A lambda or reference that hands the work on to an object this view does not
+/// know (`logged`, `adapted`, `handled`) says nothing, and a stand-in for a page does not hide a paging loop.
+#[test]
+fn a_lambda_without_io_is_not_blamed_for_a_class_of_its_interface() {
+    check("IoCallInLoop", "Callbacks", &["printEach", "printEachByReference", "drainPages"], &["askEach"]);
+}
