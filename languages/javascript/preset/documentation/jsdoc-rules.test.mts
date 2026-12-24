@@ -273,6 +273,7 @@ tester.run('report-module-load-effects with CommonJS exports', reportModuleLoadE
       errors: [{ messageId: 'topLevelExpression' }],
     },
     { code: 'exports = load();', options: commonJs, errors: [{ messageId: 'topLevelExpression' }] },
+    { code: 'exports = pad;', options: commonJs, errors: [{ messageId: 'topLevelExpression' }] },
     {
       code: 'registry.exports = pad;',
       options: commonJs,

@@ -1848,7 +1848,9 @@ row.status = next; return repo.save(row);`). A retry that does not name the conf
   separator (`base + path.sep`, `` `${base}/` ``, `'/srv/'`): `full.startsWith(base)` also
   accepts `/srv-other`. The check may also sit in a function of the same file that is called with
   the variable in an earlier statement and throws when the path is outside (an `async` one must be
-  awaited); a function imported from another file is not followed. A parameter as the first segment is the base and is fine
+  awaited); a function imported from another file is not followed. `const real =
+  realpathSync(path.join(base, name))` (also `await realpath(...)`) is accepted when the check on `real`
+  comes next, with nothing in between but `const` values derived by `path` or `realpath` calls. A parameter as the first segment is the base and is fine
   (`path.join(dir, 'package.json')`). An entry of a directory listing is a single name, so it is
   fine when it is joined onto the directory that was listed
   (`readdirSync(dir).map((name) => path.join(dir, name))`, also `for (const name of

@@ -258,6 +258,12 @@ counts code of another workspace package.
   `toContainEqual(...)`, also through `.resolves`/`.rejects` and `expect.soft`. A fragment passes
   even when the rest of the output is wrong. Assert the whole output with `toEqual` or `toBe`. A
   negated assertion (`.not.toContain`) is allowed, and so is `toContain` with a non-text argument.
+  Membership in a list is allowed too: `toContain` with text on an array literal, on a call that builds
+  an array (`map`, `filter`, `flatMap`, `sort`, `toSorted`, `reverse`, `toReversed`, `Array.from`,
+  `Array.of`, `Object.keys`, `values`, `entries`) or on a name declared with an array type, and the same
+  in the Chai `include` and `assert.ok(list.includes('x'))` forms. A chain that starts from `split` is still
+  reported: the lines of a text are still the text. A list the file cannot show to be one (an import, a
+  type alias, the result of a function) is reported too: declare its type.
   The same holds for `toMatchObject` and for `toEqual`/`toStrictEqual` given `expect.objectContaining`,
   `expect.stringContaining` or `expect.arrayContaining`, even nested inside an object or array
   literal: pass the whole expected value, using `expect.any(Type)` for a field that varies. Asymmetric
@@ -417,10 +423,12 @@ counts code of another workspace package.
   `sequence.concurrent: false` anywhere turns the config flag off. Run the tests that change such
   state in sequence, or keep the state inside the test.
 - `nitpicker/no-moving-image-in-tests`: a container of `testcontainers` or `@testcontainers/*` is not
-  started from an image name with no tag or ending in `:latest`: the registry decides which version runs.
+  started from a published image (an official one such as `postgres`, or a well known vendor one such as
+  `confluentinc/cp-kafka`) with no tag or ending in `:latest`: the registry decides which version runs.
   The name is a string given to `new ...Container(image)` or to `super(image)` in a subclass, directly or
-  through a `const` of the file. Any other tag, a digest, a `localhost/` name, a name built at run time and
-  a constant of another file are fine, and so are a name this file builds with `fromDockerfile(...).build(name)` and a file that mocks `testcontainers`. Name an image another step builds under `localhost/`. Containers started outside test and setup files are not checked.
+  through a `const` of the file. Any other tag, a digest, any other image name (the project may build it
+  itself), a name built at run time and a constant of another file are fine, and so is a file that mocks
+  `testcontainers`. Containers started outside test and setup files are not checked.
 - `nitpicker/no-unhandled-request-passthrough`: a `setupServer()` server of `msw/node`, created in the
   file or imported from a project module, does not `listen()` in test or setup code without
   `onUnhandledRequest`, or with `'warn'` or `'bypass'`: a request no handler matches goes to the real

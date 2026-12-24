@@ -3,7 +3,7 @@ use crate::typescript::tree::Tree;
 use crate::typescript::{ParsedFile, with_parsed};
 use oxc_ast::AstKind;
 use oxc_ast::ast::{BindingPattern, ClassType, Declaration, ExportDefaultDeclarationKind, PropertyKey, Statement};
-use crate::typescript::types::tables::kind::{CLASS_DECLARATION, IDENTIFIER, PRIVATE_IDENTIFIER, TYPE_REFERENCE};
+use crate::typescript::types::tables::kind::{CLASS_DECLARATION, IDENTIFIER, OBJECT_BINDING_PATTERN, PRIVATE_IDENTIFIER, TYPE_REFERENCE};
 use oxc_span::GetSpan;
 
 /// A node the compiler is asked about: its kind there, or `None` for "the expression with this extent".
@@ -31,7 +31,7 @@ pub struct FilePlan {
     pub classes: Vec<TopClass>,
     /// Member reads: the name of `a.b`, the argument of `a[b]`. With the class declaration around the read.
     pub reads: Vec<Read>,
-    /// `const { name } = initializer`: the initializer, the name, the class declaration around it.
+    /// `{ name }` in a binding position: the pattern, the name, the class declaration around it.
     pub picks: Vec<(Place, String, Option<(u32, u32)>)>,
     pub unparsed: bool,
     /// For files with characters outside ASCII: byte offset just past each such character, and how many
@@ -128,19 +128,16 @@ pub fn plan_of(path: &str, text: &str) -> FilePlan {
                     let span = member.expression.span();
                     plan.reads.push(Read { place: Place { kind: None, start: span.start, end: span.end }, name: None, class });
                 }
-                AstKind::VariableDeclarator(declarator) => {
-                    if let (BindingPattern::ObjectPattern(pattern), Some(initializer)) = (&declarator.id, &declarator.init) {
-                        let span = initializer.span();
-                        let from = Place { kind: None, start: span.start, end: span.end };
-                        for property in &pattern.properties {
-                            if let PropertyKey::StaticIdentifier(key) = &property.key {
-                                plan.picks.push((from, key.name.to_string(), class));
-                            }
+                AstKind::ObjectPattern(pattern) => {
+                    let from = place(OBJECT_BINDING_PATTERN, pattern.span);
+                    for property in &pattern.properties {
+                        if let PropertyKey::StaticIdentifier(key) = &property.key {
+                            plan.picks.push((from, key.name.to_string(), class));
                         }
-                        if let Some(rest) = &pattern.rest {
-                            if let BindingPattern::BindingIdentifier(name) = &rest.argument {
-                                plan.picks.push((from, name.name.to_string(), class));
-                            }
+                    }
+                    if let Some(rest) = &pattern.rest {
+                        if let BindingPattern::BindingIdentifier(name) = &rest.argument {
+                            plan.picks.push((from, name.name.to_string(), class));
                         }
                     }
                 }

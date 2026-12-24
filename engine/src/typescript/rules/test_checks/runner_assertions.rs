@@ -9,6 +9,8 @@ pub enum Verdict {
     PartialMatcher,
 }
 
+pub type IsArray<'f, 's> = dyn Fn(Option<Node<'s>>) -> bool + 'f;
+
 const ASSERT_NAMESPACE: &str = "assert";
 const TRUTHY_ASSERTIONS: [&str; 2] = ["ok", "isTrue"];
 const ASSERT_PARTIAL_OUTPUT: [&str; 3] = ["deepInclude", "deepNestedInclude", "deepOwnInclude"];
@@ -29,11 +31,12 @@ fn assert_method(callee: Node) -> String {
     if callee.is("MemberExpression") && is_assert_namespace(callee.node("object")) { property_name(Some(callee)).unwrap_or_default() } else { String::new() }
 }
 
-fn is_includes_call(node: Option<Node>) -> bool {
+fn is_includes_call<'s>(node: Option<Node<'s>>, is_array: &IsArray<'_, 's>) -> bool {
     node.is_some_and(|node| {
-        node.is("CallExpression")
-            && property_name(node.node("callee")).as_deref() == Some("includes")
+        let callee = node.node("callee").filter(|callee| node.is("CallExpression") && callee.is("MemberExpression"));
+        property_name(callee).as_deref() == Some("includes")
             && is_text_argument(node.list("arguments").first().copied().flatten())
+            && !is_array(callee.and_then(|callee| callee.node("object")))
     })
 }
 
@@ -41,34 +44,37 @@ fn text_verdict(node: Option<Node>) -> Option<Verdict> {
     is_text_argument(node).then_some(Verdict::PartialOutput)
 }
 
-fn included_value_verdict(expected: Option<Node>) -> Option<Verdict> {
-    if expected.is_some_and(|expected| expected.is("ObjectExpression")) { Some(Verdict::PartialMatcher) } else { text_verdict(expected) }
+fn included_value_verdict(expected: Option<Node>, of_array: bool) -> Option<Verdict> {
+    if expected.is_some_and(|expected| expected.is("ObjectExpression")) {
+        return Some(Verdict::PartialMatcher);
+    }
+    if of_array { None } else { text_verdict(expected) }
 }
 
-fn argument(call: Node, index: usize) -> Option<Node> {
+fn argument<'s>(call: Node<'s>, index: usize) -> Option<Node<'s>> {
     call.list("arguments").get(index).copied().flatten()
 }
 
-fn assert_verdict(call: Node, callee: Node) -> Option<Verdict> {
+fn assert_verdict<'s>(call: Node<'s>, callee: Node<'s>, is_array: &IsArray<'_, 's>) -> Option<Verdict> {
     let method = assert_method(callee);
     let method = method.as_str();
-    if TRUTHY_ASSERTIONS.contains(&method) && is_includes_call(argument(call, 0)) {
+    if TRUTHY_ASSERTIONS.contains(&method) && is_includes_call(argument(call, 0), is_array) {
         return Some(Verdict::PartialOutput);
     }
     match method {
-        "include" => included_value_verdict(argument(call, 1)),
+        "include" => included_value_verdict(argument(call, 1), is_array(argument(call, 0))),
         "match" => is_fragment_pattern(argument(call, 1)).then_some(Verdict::PartialOutput),
         _ if ASSERT_PARTIAL_OUTPUT.contains(&method) => Some(Verdict::PartialOutput),
         _ => ASSERT_PARTIAL_MATCHERS.contains(&method).then_some(Verdict::PartialMatcher),
     }
 }
 
-fn chai_method_verdict(call: Node, callee: Node, links: &[Option<String>]) -> Option<Verdict> {
+fn chai_method_verdict<'s>(call: Node<'s>, callee: Node<'s>, links: &[Option<String>], of_array: bool) -> Option<Verdict> {
     let method = property_name(Some(callee)).unwrap_or_default();
     let method = method.as_str();
     let has = |wanted: &str| links.iter().any(|link| link.as_deref() == Some(wanted));
     if CHAI_INCLUDES.contains(&method) {
-        return if has("deep") { Some(Verdict::PartialOutput) } else { included_value_verdict(argument(call, 0)) };
+        return if has("deep") { Some(Verdict::PartialOutput) } else { included_value_verdict(argument(call, 0), of_array) };
     }
     match method {
         "string" => text_verdict(argument(call, 0)),
@@ -78,7 +84,7 @@ fn chai_method_verdict(call: Node, callee: Node, links: &[Option<String>]) -> Op
     }
 }
 
-fn chai_verdict(call: Node, callee: Node) -> Option<Verdict> {
+fn chai_verdict<'s>(call: Node<'s>, callee: Node<'s>, is_array: &IsArray<'_, 's>) -> Option<Verdict> {
     let chain = member_links(callee);
     if !is_expect_call(chain.last().copied()) {
         return None;
@@ -87,11 +93,12 @@ fn chai_verdict(call: Node, callee: Node) -> Option<Verdict> {
     if links.iter().any(|link| link.as_deref() == Some("not")) {
         return None;
     }
-    chai_method_verdict(call, callee, &links)
+    let subject = chain.last().and_then(|root| argument(*root, 0));
+    chai_method_verdict(call, callee, &links, is_array(subject))
 }
 
 /// `runnerAssertionVerdict`.
-pub fn runner_assertion_verdict(call: Node) -> Option<Verdict> {
+pub fn runner_assertion_verdict<'s>(call: Node<'s>, is_array: &IsArray<'_, 's>) -> Option<Verdict> {
     let callee = call.node("callee")?;
-    if callee.is("MemberExpression") && !is_assert_namespace(callee.node("object")) { chai_verdict(call, callee) } else { assert_verdict(call, callee) }
+    if callee.is("MemberExpression") && !is_assert_namespace(callee.node("object")) { chai_verdict(call, callee, is_array) } else { assert_verdict(call, callee, is_array) }
 }

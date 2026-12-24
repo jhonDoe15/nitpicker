@@ -125,6 +125,16 @@ describe('useCheckOrErrorRecipe', () => {
       applyRecipe(useCheckOrErrorRecipe, 'fun f() { throw IllegalStateException("a $b") }\n'),
     ).toBe('fun f() { error("a $b") }\n');
   });
+  it.each([
+    '@Suppress("x") Base()',
+    '@Marker()Base()',
+    '@Marker @a.b.Other(1) Base()',
+    'Runnable, @Marker Base()',
+  ])('leaves a guard in a class that extends %s, whose members are unknown', (supertypes) => {
+    const text = `class S : ${supertypes} {\n    fun f(a: Int) {\n        if (a < 0) throw IllegalArgumentException()\n    }\n}\n`;
+
+    expect(applyRecipe(useRequireRecipe, text)).toBe(text);
+  });
   it('keeps error() out of classes whose supertypes may define it', () => {
     const text =
       'class S : Base() {\n    fun f(): Int {\n        throw IllegalStateException("m")\n    }\n}\n';

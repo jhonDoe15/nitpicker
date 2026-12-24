@@ -106,4 +106,14 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'End-to-end tests fail late and point at no particular line, so a mistake there costs more to find than in a unit or integration test.',
     'Cover the behaviour in a unit or integration test where one can check it; keep the end-to-end test for what only the whole system shows.',
   ],
+  'pass-through-module': [
+    'A class or module whose 3 or more public functions each pass their parameters unchanged to one and the same project collaborator and return the result, while other production code already calls those functions of the collaborator directly. Left alone: a type with a supertype or a subtype, an annotation or decorator, `@deprecated`, state, static members, wiring or private members of its own, a different generic signature, a module nothing imports, and a layer between a web controller and a repository.',
+    'A layer that adds nothing has to be read, followed and changed with what it wraps.',
+    'Call the collaborator directly, or give the layer something to own.',
+  ],
+  'needless-parameter': [
+    'A parameter that no caller chooses (TypeScript and JavaScript): an optional one that no call passes, or one that gets the same constant at every call while the body branches on it. Judged only when every caller is known and there are two calls or more. Left out: functions held by a typed constant, published exports, spread arguments, destructured parameters.',
+    'Every caller and reader pays for a parameter, and the branches it guards are code that never runs.',
+    'Remove the parameter and fold what it always is into the body.',
+  ],
 };
