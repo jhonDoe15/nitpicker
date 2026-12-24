@@ -11,6 +11,11 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'The build passes and the server renders the right value; only the browser gets `undefined`, often through a shared module that a client component imports.',
     'Read a private value on the server and pass on what the browser needs. Spell a public one out as `process.env.NEXT_PUBLIC_NAME`, or give the name the public prefix when its value may be public.',
   ],
+  'request-without-route': [
+    'A request from a Next.js app to an address of its own that no route serves, or with a method that the route file does not export.',
+    'The request always fails, with 404 or 405. The compiler sees only a string, so nobody notices until a user clicks the button.',
+    'Correct the address or the method, or add the route or the handler.',
+  ],
   'server-action-without-auth': [
     "A Next.js server action (an exported function of a `'use server'` module) that updates or deletes the record whose id it is given and never asks who is signed in, in an app where most writing actions do ask.",
     'Next.js gives every action that browser code imports a public address. A protected page around the button does not protect it, so anyone can change or delete the record of someone else.',

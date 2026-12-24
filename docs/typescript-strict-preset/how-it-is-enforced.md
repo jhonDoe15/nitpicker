@@ -110,7 +110,7 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   `parallel-modules`, `repeated-key-table`, `repeated-format`, `restated-list`, `restated-schema`,
   `repeated-hook-logic`, `repeated-block`, `unread-setting`, `second-library`, `library-copy`, `helper-copy`,
   `redefined-library-component`, `new-icon-asset`), `list-item-fetch`, `undefined-client-env`,
-  `server-action-without-auth`, `stale-prop-copy`, `lossy-json-type`, `failed-read-as-empty`, `rescanned-stream-text`,
+  `server-action-without-auth`, `request-without-route`, `stale-prop-copy`, `lossy-json-type`, `failed-read-as-empty`, `rescanned-stream-text`,
   `work-outlives-timeout`, `unchanged-search-in-loop`, `overwritten-optional-spread`,
   `overwritten-merge`, `no-imported-state-change`, `skipped-request-validation`, `unrounded-cents`,
   `ignored-falsy-value`, `payment-amount-from-request`, the unused-API rules and `component-story-missing`, which come from the `coupling` and
@@ -159,7 +159,7 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   `duplicate-branch`, `result-slip`, `exported-name-collision`, `parallel-modules`, `repeated-key-table`,
   `repeated-format`, `restated-list`, `restated-schema`, `repeated-hook-logic`, `repeated-block`, `unread-setting`, `second-library`,
   `library-copy`, `helper-copy`, `redefined-library-component`, `new-icon-asset`), `list-item-fetch`,
-  `undefined-client-env`, `server-action-without-auth`, `stale-prop-copy`, `lossy-json-type`,
+  `undefined-client-env`, `server-action-without-auth`, `request-without-route`, `stale-prop-copy`, `lossy-json-type`,
   `failed-read-as-empty`, `rescanned-stream-text`, `work-outlives-timeout`, `unchanged-search-in-loop`,
   `overwritten-optional-spread`, `overwritten-merge`, `no-imported-state-change`, `skipped-request-validation`,
   `unrounded-cents`, `ignored-falsy-value` and `payment-amount-from-request` come from the `coupling` and `structure` checks, not from ESLint, and

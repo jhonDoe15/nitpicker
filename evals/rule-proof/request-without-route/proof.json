@@ -1,0 +1,181 @@
+{
+  "issue": 5924,
+  "language": "typescript",
+  "rules": [
+    "request-without-route"
+  ],
+  "runner": "command",
+  "command": [
+    "request-without-route",
+    "--project",
+    "{dir}",
+    "--files",
+    "{list}",
+    "--out",
+    "{out}"
+  ],
+  "gate": [
+    "eslint-lint",
+    "typescript-typecheck",
+    "structure"
+  ],
+  "expect": "Reports requests of a Next.js app to an address that no route serves, or with a method that the route refuses. No wrong reports.",
+  "cases": [
+    {
+      "name": "aural-account-routes",
+      "kind": "fix",
+      "repo": "https://github.com/1146345502/aural-oss",
+      "commit": "16eae91145731ad5bb5d07d5507c8481f58bcb04",
+      "fixed": "7f24a14377aa14c7b630ad3927023f77c54615a8",
+      "files": [
+        "package.json",
+        "tsconfig.json",
+        "next.config.mjs",
+        "src"
+      ],
+      "at": [
+        {
+          "file": "src/app/(dashboard)/account/page.tsx",
+          "lines": [
+            91,
+            91
+          ]
+        },
+        {
+          "file": "src/components/app-locale-provider.tsx",
+          "lines": [
+            735,
+            735
+          ]
+        }
+      ]
+    },
+    {
+      "name": "omnichat-conversation-sync",
+      "kind": "fix",
+      "repo": "https://github.com/guitaripod/omnichat",
+      "commit": "57eacf70e9493f3bbf7808a6551d720ce7df3b05",
+      "fixed": "d5ce3a645c54fbc77fd9367b948c0e231efa780c",
+      "files": [
+        "package.json",
+        "tsconfig.json",
+        "next.config.ts",
+        "src"
+      ],
+      "at": [
+        {
+          "file": "src/services/storage/sync.ts",
+          "lines": [
+            129,
+            129
+          ]
+        }
+      ]
+    },
+    {
+      "name": "yobulk-template-save",
+      "kind": "fix",
+      "repo": "https://github.com/yobulkdev/yobulkdev",
+      "commit": "ea9288ee760393b2ff5857ab0b25f00a4deba246",
+      "fixed": "1c36320568b28ca06d8f2f3c20870292ff21f723",
+      "files": [
+        "package.json",
+        "next.config.js",
+        "components",
+        "context",
+        "lib",
+        "pages"
+      ],
+      "at": [
+        {
+          "file": "components/templates/JSON_Template.jsx",
+          "lines": [
+            54,
+            54
+          ]
+        }
+      ]
+    },
+    {
+      "name": "nextjs-16-template",
+      "kind": "sample",
+      "repo": "https://github.com/AnwarHossainSR/nextjs-16-template",
+      "commit": "5fe512ef7f2e86e3076aa345160225913290043f",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "wacrm",
+      "kind": "sample",
+      "repo": "https://github.com/ArnasDon/wacrm",
+      "commit": "d5b642f01c03696e4fa9b886e89721cfa82b1ba5",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "next-auth-template",
+      "kind": "sample",
+      "repo": "https://github.com/TeshaneCrawford/next-auth",
+      "commit": "7d31706f8fd5863cc978d306ab20962da72fa249",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "portfolio",
+      "kind": "sample",
+      "repo": "https://github.com/amirardalan/portfolio",
+      "commit": "b205ecf6496f8e7525de4ad7463a6fd6d4119f77",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "omnichat",
+      "kind": "sample",
+      "repo": "https://github.com/guitaripod/omnichat",
+      "commit": "b864415e55ba3e4bb3489b06919e405031b8bb8a",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "shopcartpro",
+      "kind": "sample",
+      "repo": "https://github.com/noorjsdivs/shopcartpro-yt",
+      "commit": "93cc7c94f72f615d46e911675d214e473e1f31cb",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "versator",
+      "kind": "sample",
+      "repo": "https://github.com/reliverse/versator",
+      "commit": "be8581851651c6d42b0e93989c3261fed765cc28",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "shadcn-dashboard",
+      "kind": "sample",
+      "repo": "https://github.com/shadcndashboard/next-shadcn-dashboard",
+      "commit": "91deb10215bc6b567d881c608a9ad794e894994f",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "starter-dev-shopify",
+      "kind": "sample",
+      "repo": "https://github.com/thisdot/starter.dev",
+      "commit": "593639aa39999fcb7e8f4cab65c6f768fd4a3a09",
+      "files": [
+        "starters/shopify-next-tailwind"
+      ]
+    }
+  ]
+}

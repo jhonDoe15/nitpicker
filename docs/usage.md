@@ -2323,6 +2323,9 @@ remove it. The same rules run on every preset whose column in the
   the request, for something the request shows is bought, without comparing it with a price the server knows, so the
   buyer can change what they pay. Stripe, PayPal, Razorpay and Mercado Pago payments are read. Amounts that the buyer
   may choose, such as donations and top-ups, are left alone.
+- `request-without-route` (TypeScript and JavaScript): a request from a Next.js app to an address of its own that
+  no route serves, or with a method that the route refuses. Forms, helper objects and `Request` objects are not
+  followed.
 - `stale-prop-copy` (TypeScript and JavaScript): a React component that copies a prop into its own state, where
   the parent can pick another value while the component stays on screen without a `key`, so an edit form goes on
   showing, and saving, the first record.

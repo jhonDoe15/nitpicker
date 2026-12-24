@@ -1,0 +1,369 @@
+{
+  "id": "request-without-route",
+  "comparedWith": "every other engine rule that needs no types, and what the gate reports with eslint-lint, typescript-typecheck, structure",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 16,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 7,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "aural-account-routes",
+      "kind": "fix",
+      "total": 2,
+      "findings": [
+        {
+          "key": "f094ccb276e6",
+          "rule": "request-without-route",
+          "file": "src/app/(dashboard)/account/page.tsx",
+          "line": 91,
+          "message": "No route serves `/api/auth/send-verification`, so this request always fails. Correct the address, or add the route as `src/app/api/auth/send-verification/route.ts`.",
+          "verdict": "true"
+        },
+        {
+          "key": "9837ee7a06d6",
+          "rule": "request-without-route",
+          "file": "src/components/app-locale-provider.tsx",
+          "line": 735,
+          "message": "No route serves `/api/locale`, so this request always fails. Correct the address, or add the route as `src/app/api/locale/route.ts`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "c7d3e587a306",
+          "rule": "nitpicker/require-http-timeout",
+          "file": "src/app/(dashboard)/account/page.tsx",
+          "line": 91,
+          "message": "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "377e229c64be",
+          "rule": "eslint-lint/nitpicker/no-promise-chain",
+          "file": "src/components/app-locale-provider.tsx",
+          "line": 735,
+          "message": "Use async/await (with try/catch) instead of promise chains, and Promise.all with a limiter for concurrent work. An exception fits only when a framework or library requires it. If this is intended, add {\"rule\":\"nitpicker/no-promise-chain\",\"paths\":[\"src/components/app-locale-provider.tsx\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "36ff81cafe91",
+          "rule": "nitpicker/react-no-effect-data-fetching",
+          "file": "src/components/app-locale-provider.tsx",
+          "line": 735,
+          "message": "Do not fetch data in `useEffect`: it races and caches nothing. Use `useQuery` or a route loader. An exception fits only when this request is not data for rendering (an analytics beacon).",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "9e9166a637b8",
+          "rule": "nitpicker/require-http-timeout",
+          "file": "src/components/app-locale-provider.tsx",
+          "line": 735,
+          "message": "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "omnichat-conversation-sync",
+      "kind": "fix",
+      "total": 2,
+      "findings": [
+        {
+          "key": "3cde0111e34f",
+          "rule": "request-without-route",
+          "file": "src/services/storage/sync.ts",
+          "line": 109,
+          "message": "No route serves `/api/conversations/*`, so this request always fails. Correct the address, or add the route as `src/app/api/conversations/[id]/route.ts`.",
+          "verdict": "true"
+        },
+        {
+          "key": "c96515d6e1b5",
+          "rule": "request-without-route",
+          "file": "src/services/storage/sync.ts",
+          "line": 129,
+          "message": "No route serves `/api/conversations/*`, so this request always fails. Correct the address, or add the route as `src/app/api/conversations/[id]/route.ts`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "103c1f1a552f",
+          "rule": "nitpicker/require-http-timeout",
+          "file": "src/services/storage/sync.ts",
+          "line": 129,
+          "message": "fetch() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "yobulk-template-save",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "037eb66c7e4d",
+          "rule": "request-without-route",
+          "file": "components/templates/JSON_Template.jsx",
+          "line": 54,
+          "message": "No route serves `/api/templates/json`, so this request always fails. Correct the address, or add the route as `pages/api/templates/json.js`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "d70028d633cb",
+          "rule": "eslint-lint/nitpicker/no-promise-chain",
+          "file": "components/templates/JSON_Template.jsx",
+          "line": 54,
+          "message": "Use async/await (with try/catch) instead of promise chains, and Promise.all with a limiter for concurrent work. An exception fits only when a framework or library requires it. If this is intended, add {\"rule\":\"nitpicker/no-promise-chain\",\"paths\":[\"components/templates/JSON_Template.jsx\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "fdb4548faa1b",
+          "rule": "nitpicker/require-http-timeout",
+          "file": "components/templates/JSON_Template.jsx",
+          "line": 54,
+          "message": "axios.post() has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "nextjs-16-template",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "b51ccad323d8",
+          "rule": "request-without-route",
+          "file": "src/services/postService.ts",
+          "line": 28,
+          "message": "No route accepts `POST /api/posts`, so this request always fails: `src/app/api/posts/route.ts` accepts only `GET`. Send that, or handle `POST` in that file.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "wacrm",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "c77ffc8f12c7",
+          "rule": "request-without-route",
+          "file": "src/components/flows/forms/node-config-form.tsx",
+          "line": 853,
+          "message": "No route serves `/api/tags`, so this request always fails. Correct the address, or add the route as `src/app/api/tags/route.ts`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "next-auth-template",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "80d611e29788",
+          "rule": "request-without-route",
+          "file": "app/(protected)/admin/page.tsx",
+          "line": 26,
+          "message": "No route serves `/api/admin`, so this request always fails. Correct the address, or add the route as `app/api/admin/route.ts`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "portfolio",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "93b1b5847b03",
+          "rule": "request-without-route",
+          "file": "src/services/post-service.ts",
+          "line": 47,
+          "message": "No route accepts `GET /api/posts/check-slug`, so this request always fails: `src/app/api/posts/[id]/route.ts` accepts only `DELETE`. Send that, or handle `GET` in that file.",
+          "verdict": "true"
+        },
+        {
+          "key": "475cba047487",
+          "rule": "request-without-route",
+          "file": "src/services/post-service.ts",
+          "line": 63,
+          "message": "No route accepts `GET /api/posts/suggest-slugs`, so this request always fails: `src/app/api/posts/[id]/route.ts` accepts only `DELETE`. Send that, or handle `GET` in that file.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "omnichat",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "3cde0111e34f",
+          "rule": "request-without-route",
+          "file": "src/services/storage/sync.ts",
+          "line": 109,
+          "message": "No route accepts `PATCH /api/conversations/*`, so this request always fails: `src/app/api/conversations/[id]/route.ts` accepts only `DELETE`. Send that, or handle `PATCH` in that file.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "shopcartpro",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "5a079ad903e1",
+          "rule": "request-without-route",
+          "file": "app/(client)/(user)/user/settings/page.tsx",
+          "line": 53,
+          "message": "No route serves `/api/user/export-data`, so this request always fails. Correct the address, or add the route as `app/api/user/export-data/route.ts`.",
+          "verdict": "true"
+        },
+        {
+          "key": "75569ee9213f",
+          "rule": "request-without-route",
+          "file": "app/(client)/(user)/user/settings/page.tsx",
+          "line": 81,
+          "message": "No route serves `/api/user/delete-account`, so this request always fails. Correct the address, or add the route as `app/api/user/delete-account/route.ts`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "versator",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "373b81cc4082",
+          "rule": "request-without-route",
+          "file": "src/app/dashboard/settings/page.client.tsx",
+          "line": 50,
+          "message": "No route serves `/api/delete-account`, so this request always fails. Correct the address, or add the route as `src/app/api/delete-account/route.ts`.",
+          "verdict": "true"
+        },
+        {
+          "key": "0eb910cebda1",
+          "rule": "request-without-route",
+          "file": "src/app/page.client.tsx",
+          "line": 12,
+          "message": "No route serves `/api/stripe/generate-checkout`, so this request always fails. Correct the address, or add the route as `src/app/api/stripe/generate-checkout/route.ts`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "shadcn-dashboard",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "58b2628d5dbc",
+          "rule": "request-without-route",
+          "file": "app/context/blog-context/index.tsx",
+          "line": 93,
+          "message": "No route serves `/api/blog/*`, so this request always fails. Correct the address, or add the route as `app/api/blog/[id]/route.ts`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "starter-dev-shopify",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "dd07b6c40f45",
+          "rule": "request-without-route",
+          "file": "starters/shopify-next-tailwind/hooks/useCartFetcher.tsx",
+          "line": 26,
+          "message": "No route accepts `DELETE /api/cart`, so this request always fails: `starters/shopify-next-tailwind/app/api/cart/route.ts` accepts only `POST` and `PUT`. Send one of these, or handle `DELETE` in that file.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

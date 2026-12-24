@@ -1,0 +1,94 @@
+=== a_document_app_on_the_app_router
+--- next.config.ts
+import type { NextConfig } from 'next';
+import createNextIntlPlugin from 'next-intl/plugin';
+const nextConfig: NextConfig = {
+  images: { remotePatterns: [{ hostname: 'images.example.com' }] },
+  async rewrites() {
+    return [{ source: '/ingest/:path*', destination: 'https://eu.i.posthog.com/:path*' }];
+  },
+};
+export default createNextIntlPlugin('./src/i18n/request.ts')(nextConfig);
+--- tsconfig.json
+{ "compilerOptions": { "baseUrl": ".", "paths": { "@/*": ["src/*"] } } }
+--- src/middleware.ts
+import createMiddleware from 'next-intl/middleware';
+export default createMiddleware({ locales: ['en', 'de'], defaultLocale: 'en' });
+export const config = { matcher: ['/((?!api|_next|.*\\..*).*)'] };
+--- src/lib/api/with-user.ts
+export const withUser = (handler) => async (request, context) => {
+  if (!request.headers.get('cookie')) return Response.json({ error: 'Sign in' }, { status: 401 });
+  return handler(request, context);
+};
+--- src/app/api/documents/route.ts
+import { withUser } from '@/lib/api/with-user';
+export const GET = withUser(async () => Response.json([]));
+export const POST = withUser(async (request) => Response.json(await request.json(), { status: 201 }));
+--- src/app/api/documents/[id]/route.ts
+import { withUser } from '@/lib/api/with-user';
+export const runtime = 'nodejs';
+export const GET = withUser(async (_, { params }) => Response.json(await params));
+export const PUT = withUser(async (request) => Response.json(await request.json()));
+export const DELETE = withUser(async () => new Response(null, { status: 204 }));
+--- src/app/api/documents/[id]/share/route.ts
+export { POST } from '@/lib/api/share';
+--- src/app/api/documents/search/route.ts
+export async function GET() { return Response.json([]); }
+--- src/lib/api/share.ts
+export async function POST() { return Response.json({ url: 'https://example.com' }); }
+export async function DELETE() { return new Response(null, { status: 204 }); }
+--- src/app/api/auth/[...nextauth]/route.ts
+import { handlers } from '@/auth';
+export const { GET, POST } = handlers;
+--- src/services/documents.ts
+import type { Document } from '@/types';
+const BASE = '/api/documents';
+const json = { 'Content-Type': 'application/json' };
+export const documentService = {
+  list: (page: number) => fetch(`${BASE}?page=${page}`),
+  search: (text: string) => fetch(`${BASE}/search?q=${encodeURIComponent(text)}`),
+  find: (id: string) => fetch(`${BASE}/${id}`),
+  create: (title: string) => fetch(BASE, { method: 'POST', headers: json, body: JSON.stringify({ title }) }),
+  rename: (id: string, title: string) =>
+    fetch(`${BASE}/${id}`, { method: 'PATCH', body: JSON.stringify({ title }) }), //~ PATCH /api/documents/*
+  replace: (document: Document) =>
+    fetch(`${BASE}/${document.id}`, { method: 'PUT', headers: json, body: JSON.stringify(document) }),
+  remove: (id: string) => fetch(`${BASE}/${id}`, { method: 'DELETE' }),
+  removeAll: (ids: string[]) =>
+    fetch(BASE, { method: 'DELETE', headers: json, body: JSON.stringify({ ids }) }), //~ DELETE /api/documents
+  share: (id: string) => fetch(`${BASE}/${id}/share`, { method: 'POST' }),
+  unshare: (id: string) => fetch(`${BASE}/${id}/share`, { method: 'DELETE' }), //~ DELETE /api/documents/*/share
+  exportPdf: (id: string) => fetch(`${BASE}/${id}/export?format=pdf`), //~ /api/documents/*/export
+};
+--- src/app/[locale]/documents/editor.tsx
+'use client';
+import { useEffect, useState } from 'react';
+import { documentService } from '@/services/documents';
+export function Editor({ id, onError }: { id: string; onError: (text: string) => void }) {
+  const [title, setTitle] = useState('');
+  useEffect(() => {
+    const stop = new AbortController();
+    fetch(`/api/documents/${id}`, { signal: stop.signal })
+      .then((answer) => answer.json())
+      .then((found) => setTitle(found.title));
+    return () => stop.abort();
+  }, [id]);
+  const compile = async () => {
+    const answer = await fetch('/api/documents/latex', { //~ POST /api/documents/latex
+      method: 'POST',
+      body: JSON.stringify({ title }),
+    });
+    if (!answer.ok) onError('The document could not be compiled');
+  };
+  const signOut = () => fetch('/api/auth/signout', { method: 'POST' });
+  return (
+    <form onSubmit={() => documentService.rename(id, title)}>
+      <input value={title} onChange={(event) => setTitle(event.target.value)} />
+      <button type="button" onClick={compile}>compile</button>
+      <button type="button" onClick={signOut}>sign out</button>
+    </form>
+  );
+}
+--- src/lib/partners.ts
+export const partner = (id: string) =>
+  fetch(`${process.env.PARTNER_URL}/api/documents/${id}`, { method: 'PATCH' });
