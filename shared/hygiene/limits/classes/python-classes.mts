@@ -38,6 +38,10 @@ function continueLast(statements: readonly Statement[], line: string): void {
   }
 }
 
+function bracketBalance(line: string): number {
+  return (line.match(/[([{]/gu)?.length ?? 0) - (line.match(/[)\]}]/gu)?.length ?? 0);
+}
+
 function statementsOf(lines: readonly string[], startLine: number): Statement[] {
   const firstLine = lines.find((line) => line.trim() !== '');
   const indent = firstLine === undefined ? 0 : leadingSpaces(firstLine);
@@ -49,8 +53,7 @@ function statementsOf(lines: readonly string[], startLine: number): Statement[] 
     } else if (open > 0) {
       continueLast(statements, line);
     }
-    open += (line.match(/[([{]/gu)?.length ?? 0) - (line.match(/[)\]}]/gu)?.length ?? 0);
-    open = Math.max(open, 0);
+    open = Math.max(open + bracketBalance(line), 0);
   }
   return statements;
 }

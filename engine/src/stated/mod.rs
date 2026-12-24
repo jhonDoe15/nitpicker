@@ -4,6 +4,7 @@ mod formats;
 mod hooks;
 mod libraries;
 mod lists;
+mod provided;
 mod shapes;
 mod trees;
 mod typescript;
@@ -16,7 +17,15 @@ use serde_json::{Map, Value, json};
 use std::path::Path;
 
 const COMMAND: &str = "stated-values";
-const RULES: &[&str] = &[formats::RULE, lists::RULE, libraries::RULE, shapes::RULE, defaults::RULE, hooks::RULE];
+const RULES: &[&str] = &[
+    formats::RULE,
+    lists::RULE,
+    libraries::RULE,
+    shapes::RULE,
+    defaults::RULE,
+    hooks::RULE,
+    provided::RULE,
+];
 
 fn finding(file: &str, (line, column): (usize, usize), rule: &str, subject: String, message: String) -> Finding {
     Finding {
@@ -73,6 +82,7 @@ fn read_tree(
     trees::read(&file, rust, stated);
     if !rust {
         defaults::java::read(&file, stated);
+        provided::java::read(&file, stated);
     }
     Ok(())
 }
@@ -134,6 +144,9 @@ pub fn run(args: &[String]) {
     }
     if rules.iter().any(|rule| rule == hooks::RULE) {
         found.extend(hooks::findings(&stated));
+    }
+    if rules.iter().any(|rule| rule == provided::RULE) {
+        found.extend(provided::findings(Path::new(&project), &stated));
     }
     found.sort();
     let findings: Vec<Value> = found

@@ -1,10 +1,10 @@
-import { groupBy, reexportSteps } from '../facts/fact-graph.mts';
+import { groupBy, reexportSteps } from '../facts/graph/fact-graph.mts';
 import { packageLookup, roleLookup } from '../facts/reuse-modules.mts';
 import { NEUTRAL_TEST_ONLY_MESSAGES, testOnlyFindings } from './test-only-judgement.mts';
 import type { Finding } from '../../values/findings.mts';
 import { appendAll } from '../../lists/lists.mts';
 import { present } from '../../near-duplicates/tree/nodes.mts';
-import type { ReexportStep } from '../facts/fact-graph.mts';
+import type { ReexportStep } from '../facts/graph/fact-graph.mts';
 import type {
   FactDefinition,
   FactImport,

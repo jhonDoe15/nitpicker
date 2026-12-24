@@ -30,9 +30,6 @@ export function resolveComparison(repositoryRoot: string, requestedBaseRef: stri
   const headSha = runGit(repositoryRoot, [REV_PARSE, 'HEAD^{commit}']).trim();
   try {
     const mergeBaseSha = runGit(repositoryRoot, ['merge-base', headSha, resolvedBase]).trim();
-    if (mergeBaseSha.length === 0) {
-      throw new Error('git merge-base returned no commit');
-    }
     return { requestedBaseRef, resolvedBaseSha: resolvedBase, mergeBaseSha, headSha };
   } catch (error) {
     const advice = fetchAdvice(repositoryRoot, requestedBaseRef);

@@ -1,9 +1,8 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { readEffectivePom } from './configuration/effective-pom.mts';
 import { readReactor } from './maven-project.mts';
-import { moduleClasspaths, parseDependencyList } from './configuration/maven-classpaths.mts';
 import { missingLauncherVersions } from './maven-tests.mts';
 import { usesConfigRetries } from '../../../shared/conventions/tool-precedence.mts';
 import {
@@ -24,7 +23,6 @@ import { pitHistoryOf } from '../builds/pit-history/pit-history.mts';
 import { effectsOptions } from '../adapters/effects/effects-options.mts';
 import { withMavenEffects } from './effects/effects-session.mts';
 import { indexMavenBuild } from '../builds/build-index/maven-index.mts';
-import { dependencyFile } from './quick/maven-build-arguments.mts';
 import { analyzeModule, staleOutputs } from './module/maven-module.mts';
 import { startJavaToolHosts } from './programs/tool-host-program.mts';
 import { holdsWholeReactor, mavenScope, missesUsers } from './reactor/maven-scope.mts';
@@ -38,12 +36,8 @@ import {
   callUntyped,
 } from '../adapters/typed/java-values.mts';
 import {
-  type Classpaths,
-  type Dependency,
   type MavenModule,
   MAVEN_REPORT_DIRECTORY,
-  classpathsOf,
-  dependencyOf,
   mavenModuleOf,
   scopeOf,
 } from './typed/maven-values.mts';
@@ -58,19 +52,10 @@ import type {
   PrepareRequest,
 } from './typed/maven-build-types.mts';
 import { runnerEnvironment } from './parallel/calls/call-environment.config.mts';
+import { readClasspaths } from './reactor/module-class-paths.mts';
 import { withBuildSessions } from '../../../shared/engine/module/session/build-sessions.mts';
 
 const REPORT_CLOCK_SKEW_MS = 2000;
-
-function readClasspaths(
-  work: string,
-  module: MavenModule,
-): Classpaths & { readonly dependencies: readonly Dependency[] } {
-  const file = textOf(callUntyped(dependencyFile, work, module));
-  const listed = parseDependencyList(readFileSync(file, 'utf8'));
-  const dependencies = listOf(listed).map(dependencyOf);
-  return { ...classpathsOf(callUntyped(moduleClasspaths, module, dependencies)), dependencies };
-}
 
 function guardProject(
   projectRoot: string,
@@ -205,7 +190,11 @@ function prepare(
   );
   const failedModules = new Set(failed.map((entry) => entry.module));
   const checked = modules.filter((module) => !failedModules.has(module));
-  const analyzed = checked.map((module) => ({ module, classpaths: readClasspaths(work, module) }));
+  const placed = { projectRoot: run.projectRoot, built };
+  const analyzed = checked.map((module) => ({
+    module,
+    classpaths: readClasspaths(work, module, placed),
+  }));
   const tools = presetTools(
     { ...run, environment },
     { modules: checked, analyzed, policy, pinned: run.pinned, kotlin },

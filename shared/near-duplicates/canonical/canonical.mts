@@ -22,7 +22,7 @@ export type CanonicalTree = {
 
 type Round = { readonly tree: TreeNode; readonly round: number };
 
-const MAX_ROUNDS = 8;
+export const MAX_ROUNDS = 8;
 
 function rewrite(root: TreeNode, context: OrderContext): TreeNode {
   const interiors = chainInteriors(root);

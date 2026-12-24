@@ -1,5 +1,5 @@
 import { isCount, isStringList } from '../../../../../shared/config.mts';
-import { isBoolean } from '../../../../../shared/rules/facts/checks.mts';
+import { isBoolean } from '../../../../../shared/rules/facts/shape/checks.mts';
 import {
   type Group,
   isNameList,

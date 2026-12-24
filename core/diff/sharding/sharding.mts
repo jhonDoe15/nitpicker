@@ -140,7 +140,7 @@ function compareComponents(left: Component<unknown>, right: Component<unknown>):
   return right.weight - left.weight || left.catalogIndex - right.catalogIndex;
 }
 
-function validateAnalyzerEntry(analyzer: unknown, names: ReadonlySet<string>): string {
+function uniqueName(analyzer: unknown, names: ReadonlySet<string>): string {
   const name = fieldOf(analyzer, 'name');
   if (typeof name !== 'string' || name.length === 0) {
     throw new TypeError('Analyzer name must be a non-empty string');
@@ -148,17 +148,20 @@ function validateAnalyzerEntry(analyzer: unknown, names: ReadonlySet<string>): s
   if (names.has(name)) {
     throw new Error(`Duplicate analyzer: ${name}`);
   }
+  return name;
+}
+
+function validateAnalyzerEntry(analyzer: unknown, names: ReadonlySet<string>): string {
+  const name = uniqueName(analyzer, names);
   const weight = fieldOf(analyzer, 'shardWeight') ?? 1;
   if (typeof weight !== 'number' || !Number.isFinite(weight) || weight <= 0) {
     throw new TypeError(`${name} shardWeight must be a positive number`);
   }
-  const dependencies = fieldOf(analyzer, DEPENDENCIES);
-  if (dependencies !== undefined && !isNameList(dependencies)) {
-    throw new TypeError(`${name} dependencies must contain non-empty strings`);
-  }
-  const colocatedWith = fieldOf(analyzer, 'colocatedWith');
-  if (colocatedWith !== undefined && !isNameList(colocatedWith)) {
-    throw new TypeError(`${name} colocatedWith must contain non-empty strings`);
+  for (const field of [DEPENDENCIES, 'colocatedWith']) {
+    const value = fieldOf(analyzer, field);
+    if (value !== undefined && !isNameList(value)) {
+      throw new TypeError(`${name} ${field} must contain non-empty strings`);
+    }
   }
   return name;
 }

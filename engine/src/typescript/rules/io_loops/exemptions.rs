@@ -46,17 +46,31 @@ fn is_typed_chunk(types: &RefCell<Types>, node: Option<Node>) -> Option<bool> {
 }
 
 fn for_of_chunks(types: &RefCell<Types>, scopes: &Scopes, lp: Node) -> Option<Vec<SymbolId>> {
-    let Some(left) = lp.node("left").filter(|left| left.is("VariableDeclaration")) else { return Some(Vec::new()) };
-    let declarators = left.nodes("declarations");
-    let is_chunk = lp.node("right").is_some_and(is_chunk_source) || is_typed_chunk(types, declarators.first().and_then(|first| first.node("id")))?;
-    Some(if is_chunk { declarators.into_iter().flat_map(|declarator| variables_of(scopes, declarator.node("id"))).collect() } else { Vec::new() })
+    let Some(left) = lp.node("left") else { return Some(Vec::new()) };
+    let declares = left.is("VariableDeclaration");
+    let item = if declares { left.nodes("declarations").first().and_then(|first| first.node("id")) } else { Some(left) };
+    if !(lp.node("right").is_some_and(is_chunk_source) || is_typed_chunk(types, item)?) {
+        return Some(Vec::new());
+    }
+    if declares {
+        return Some(variables_of(scopes, item));
+    }
+    let outer = left.name().filter(|_| left.is("Identifier")).and_then(|name| scopes.variable_by_name(&name, left.start()));
+    Some(outer.into_iter().collect())
+}
+
+/// `iteratedBy`: what the callback's call iterates, the first argument for `Array.from(items, callback)`.
+fn iterated_by(callback: Node) -> Option<Node> {
+    let call = callback.parent().filter(|call| call.is("CallExpression"))?;
+    let callee = call.node("callee").filter(|callee| callee.is("MemberExpression"))?;
+    let object = callee.node("object")?;
+    let maps_from = callee_name(Some(callee)) == "from" && name_of(Some(object)).as_deref() == Some("Array");
+    if maps_from { call.nodes("arguments").first().copied() } else { Some(object) }
 }
 
 fn callback_chunks(types: &RefCell<Types>, scopes: &Scopes, callback: Node) -> Option<Vec<SymbolId>> {
     let Some(param) = callback.list("params").first().copied().flatten() else { return Some(Vec::new()) };
-    let callee = callback.parent().filter(|call| call.is("CallExpression")).and_then(|call| call.node("callee"));
-    let iterable = callee.filter(|callee| callee.is("MemberExpression")).and_then(|callee| callee.node("object"));
-    let is_chunk = iterable.is_some_and(is_chunk_source) || is_typed_chunk(types, Some(param))?;
+    let is_chunk = iterated_by(callback).is_some_and(is_chunk_source) || is_typed_chunk(types, Some(param))?;
     Some(if is_chunk { variables_of(scopes, Some(param)) } else { Vec::new() })
 }
 

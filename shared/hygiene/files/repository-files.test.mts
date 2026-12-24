@@ -26,6 +26,15 @@ const summary = (findings: readonly PathFinding[]) =>
   findings.map(({ rule, path: file }) => `${rule} ${file}`);
 
 describe('committed env files', () => {
+  it('flags a listed env file outside the project without reading it', () => {
+    const { root } = createGitRepository({ 'src/a.ts': 'export {};\n' });
+    const files = ['../outside/.env'];
+
+    expect(summary(collectRepositoryFindings({ projectRoot: root, files }))).toEqual([
+      'committed-env-file ../outside/.env',
+    ]);
+  });
+
   it('flags env files and their variants, but not templates or source files', () => {
     const findings = check({
       '.env': 'API_KEY=sk_live_1\n',

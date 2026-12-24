@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type TypeScript from 'typescript';
-import { isRecord as untypedIsRecord } from '../../../shared/rules/facts/checks.mts';
+import { isRecord as untypedIsRecord } from '../../../shared/rules/facts/shape/checks.mts';
 import { fieldOf, fieldsOf, listOf } from '../../../shared/values/readers.mts';
 
 type CompilerOptions = TypeScript.CompilerOptions;
@@ -25,6 +25,17 @@ export const REMOVED_IN_5_5 = [
   'suppressExcessPropertyErrors',
   'suppressImplicitAnyIndexErrors',
 ];
+export const ADDED_IN_7 = [
+  'checkers',
+  'deduplicatePackages',
+  'disableDynamicImportExtensionRewriting',
+  'pprofDir',
+  'quiet',
+  'singleThreaded',
+];
+const ADDED_OPTIONS = new Set(ADDED_IN_7);
+const UNKNOWN_OPTION_CODES = new Set([5023, 5025]);
+const UNKNOWN_OPTION = /^Unknown compiler option '([^']+)'/u;
 const UNMAPPED_OPTIONS = new Set(['module', 'outFile', 'out']);
 const LOWEST_TARGET = 'ES2015';
 
@@ -32,6 +43,17 @@ export type Typescript7Overrides = {
   readonly set: Readonly<Record<string, unknown>>;
   readonly unset: readonly string[];
 };
+
+export function knownToTypescript7(
+  ts: Pick<typeof TypeScript, 'flattenDiagnosticMessageText'>,
+  errors: readonly TypeScript.Diagnostic[],
+): TypeScript.Diagnostic[] {
+  return errors.filter(({ code, messageText }) => {
+    const message = ts.flattenDiagnosticMessageText(messageText, '\n');
+    const option = UNKNOWN_OPTION_CODES.has(code) ? UNKNOWN_OPTION.exec(message)?.[1] : undefined;
+    return option === undefined || !ADDED_OPTIONS.has(option);
+  });
+}
 
 export function removedOptions(options: CompilerOptions): string[] {
   return [
