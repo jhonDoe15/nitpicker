@@ -1,6 +1,6 @@
 import { counterexampleSync } from '../../../logic/sync/decide-sync.mts';
 import { rangeOfTag } from '../../../logic/bitvectors/widths.mts';
-import { logical, not, sameAnswer, term } from '../../../logic/terms.mts';
+import { foldTerm, logical, not, sameAnswer, term } from '../../../logic/terms.mts';
 import { tagOf } from '../widths/typed-dispatch.mts';
 import { conditionTerm } from '../facts.mts';
 import { nodeText } from '../flow/exits.mts';
@@ -29,6 +29,8 @@ const EXPRESSION = 'expression';
 
 const ARITHMETIC_KINDS = new Set(['binary', 'unary', 'conditional', EXPRESSION]);
 const OPTIONS = { nonZeroDivisors: true };
+const LARGEST_GO_SIZE = 2n ** 48n;
+const GO_SIZE_CALL = /\(call free:(?<builtin>len|cap) (?<of>[^()\s]+)\)/gu;
 
 function numberLike(
   text: number | bigint,
@@ -42,7 +44,8 @@ function compared(operator: string, left: Term, right: Term): Term {
 }
 
 function shownInputs(found: string): string {
-  const shown = found.replaceAll(/\b(?:name|member|index|call|this):"(?:bound:)?([^"]*)"/gu, '$1');
+  const named = found.replaceAll(/\b(?:name|member|index|call|this):"(?:bound:)?([^"]*)"/gu, '$1');
+  const shown = named.replaceAll(GO_SIZE_CALL, '$<builtin>($<of>)');
   return shown === '' ? 'some inputs' : shown;
 }
 
@@ -132,13 +135,23 @@ function queryOf(candidate: SlipCandidate, scope: FlowScope): Query | undefined 
   }
 }
 
+function sizeBounds(root: Term): Term[] {
+  return foldTerm<Term[]>(root, (node, children) => {
+    const inner = children.flat();
+    return node.model === 'size' && node.bits !== undefined
+      ? [...inner, compared('<=', node, numberLike(LARGEST_GO_SIZE, { bits: 64, signed: true }))]
+      : inner;
+  });
+}
+
 function probed(candidate: SlipCandidate, scan: Scan, facts: readonly Fact[]): Slip[] {
   const query = queryOf(candidate, scan.scope);
   if (query === undefined) {
     return [];
   }
+  const known = facts.map((fact) => fact.term);
   const found = counterexampleSync(
-    facts.map(({ term: known }) => known),
+    scan.scope.go ? [...known, ...sizeBounds(query.holds)] : known,
     query.holds,
     { ...OPTIONS, budget: scan.solver },
   );
