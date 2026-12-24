@@ -405,8 +405,11 @@ checks the whole checkout with `--all` and fails on a finding outside the folder
 folder to `coverageClean` once its coverage and CRAP findings are gone (`dir/` is a folder with its
 subfolders, `dir/*` its own files). Its report is kept as the `keep-clean-report` artifact.
 It is a workflow of its own because a newer push must not cancel it: it finishes the run it started
-and then takes the newest push. Its run has no test results, so coverage and CRAP are off there and
-`coverageClean` has to stay empty until #5477 is done.
+and then takes the newest push. It has no test results, so coverage and CRAP are off there. The
+`keep-covered` workflow, which a newer push does not cancel either, runs the test suite on
+`integration` and fails on a coverage or CRAP finding in a `coverageClean` folder. It leaves out what
+the end-to-end suites reach, so a folder is clean only when the test suite itself covers it. Its
+`keep-covered-report` artifact lists what is left. When a test fails, coverage is not judged.
 
 ### Which tests a pull request runs
 

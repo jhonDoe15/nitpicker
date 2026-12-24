@@ -157,13 +157,24 @@ function joinedSnippet(left: string, right: string): string {
   return `${left.slice(-half)}${right.slice(0, half)}`.replaceAll(/\s+/gu, ' ');
 }
 
+function isKeywordMatch(pattern: RegExp, text: string): boolean {
+  return KEYWORDS.has(pattern.exec(text)?.[1]?.toLowerCase() ?? '');
+}
+
+function splitsKeyword(left: string, right: string): boolean {
+  return (
+    WORD_END.test(left) &&
+    WORD_START.test(right) &&
+    (isKeywordMatch(LAST_WORD, left) || isKeywordMatch(FIRST_WORD, right))
+  );
+}
+
+function isQuerySeam(left: string, right: string): boolean {
+  return isQueryText(left) || isQueryText(right) || `${left}${right}`.includes(SCRIPT_CALL);
+}
+
 export function runTogether(left: string, right: string): QueryProblem | undefined {
-  const last = LAST_WORD.exec(left)?.[1]?.toLowerCase();
-  const first = FIRST_WORD.exec(right)?.[1]?.toLowerCase();
-  const together = WORD_END.test(left) && WORD_START.test(right);
-  const keyword = KEYWORDS.has(last ?? '') || KEYWORDS.has(first ?? '');
-  const query = isQueryText(left) || isQueryText(right) || `${left}${right}`.includes(SCRIPT_CALL);
-  return together && keyword && query
+  return splitsKeyword(left, right) && isQuerySeam(left, right)
     ? { kind: 'joined', snippet: joinedSnippet(left, right) }
     : undefined;
 }

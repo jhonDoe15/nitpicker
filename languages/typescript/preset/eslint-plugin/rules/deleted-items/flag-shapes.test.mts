@@ -48,7 +48,7 @@ const GUARDED = [
 ].join('\n');
 
 const HEADER = [
-  'import { Item, Shown, Kept, items, docs, rows, events, counters, toggles, labels, pair,',
+  'import { Item, Live, Shown, Kept, items, docs, rows, events, counters, toggles, labels, pair,',
   "  groups, bySlot, makers, load, consume } from './store';",
   '',
 ].join('\n');
@@ -107,8 +107,26 @@ tester.run('no-unguarded-deleted-items flag shapes', rule, {
     body(
       'export function a() { for (const { id, isDeleted } of items) { if (!isDeleted) { consume(() => [id]); } } }',
     ),
+    body(
+      'export function a() { for (const { id, isDeleted: gone } of items) { if (!gone) { consume(() => [id]); } } }',
+    ),
+    body('export const a = items.filter(({ isDeleted: gone }) => !gone).map((item) => item.id);'),
+    body('export function a() { for (const [first] of groups) { consume(() => [first!.id]); } }'),
+    body('export function a(live: Live[]) { for (const { id } of live) { consume(() => [id]); } }'),
+    body(
+      'function a(slots: Record<string, Item>) { return Object.values(slots).map((x) => x.id); } declare const bySlotIncludingDeleted: Record<string, Item>; export const b = a(bySlotIncludingDeleted);',
+    ),
+    body(
+      'declare const bySlotIncludingDeleted: Record<string, Item>; export const a = Object.values(bySlotIncludingDeleted).map((x) => x.id);',
+    ),
+    body(
+      'export const a = Object.values(items.filter((x) => !x.isDeleted)).map((item) => item.id);',
+    ),
+    body('export const a = [Object.values().map((x) => x)];'),
   ],
   invalid: [
+    unguarded('export function a() { for (const { id } of items) { consume(() => [id]); } }'),
+    unguarded('export function a() { for (const { id: key } of items) { consume(() => [key]); } }'),
     saying('export const a = docs.map((doc) => doc.id);', /`isVisible`.*`Shown`/u),
     saying('export const a = rows.map((row) => row.id);', /`deletedAt`.*`Kept`/u),
     saying('export const a = events.map((event) => event.id);', /`map` over `Event`.*`deletedAt`/u),

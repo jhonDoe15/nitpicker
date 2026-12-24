@@ -5,7 +5,9 @@ import type TypeScript from 'typescript';
 import { typescriptApi } from '../../typed/typescript-program.mts';
 import {
   baseUrlOf,
+  knownToTypescript7,
   optionOverrides,
+  refusedByTypescript7,
   removedOptions,
   type Typescript7Overrides,
 } from '../../../typescript-api/typescript7-options.mts';
@@ -32,7 +34,9 @@ function parsedOptions(
     undefined,
     configPath,
   );
-  return errors.every(({ code }) => NO_INPUT_CODES.has(code)) ? options : undefined;
+  return knownToTypescript7(ts, errors).every(({ code }) => NO_INPUT_CODES.has(code))
+    ? options
+    : undefined;
 }
 
 export function typescript7Overrides(
@@ -59,6 +63,14 @@ export function changedByTypescript7(
     options !== undefined &&
     (removedOptions(options).length > 0 || baseUrlOf(options) !== undefined)
   );
+}
+
+export function needsOlderCompiler(
+  configPath: string,
+  ts: typeof TypeScript = typescriptApi(),
+): boolean {
+  const options = parsedOptions(configPath, ts);
+  return options !== undefined && refusedByTypescript7(options);
 }
 
 export async function withTypescript7Options<T>(

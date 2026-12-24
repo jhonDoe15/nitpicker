@@ -170,20 +170,24 @@ export function memberRoot(start: TSESTree.Node): TSESTree.Node {
 export type FunctionNode =
   TSESTree.ArrowFunctionExpression | TSESTree.FunctionExpression | TSESTree.FunctionDeclaration;
 
-export function functionBinding(fn: FunctionNode): TSESTree.Identifier | undefined {
+export function functionBinding(fn: TSESTree.Node): TSESTree.Identifier | undefined {
   if (fn.type === AST_NODE_TYPES.FunctionDeclaration) {
     return fn.id ?? undefined;
   }
   const { parent } = fn;
-  return parent.type === AST_NODE_TYPES.VariableDeclarator &&
+  return parent?.type === AST_NODE_TYPES.VariableDeclarator &&
     parent.id.type === AST_NODE_TYPES.Identifier
     ? parent.id
     : undefined;
 }
 
+export function isTextLiteral(node: TSESTree.Node): boolean {
+  return node.type === AST_NODE_TYPES.Literal && typeof node.value === 'string';
+}
+
 export function isPlainString(node: TSESTree.Node): boolean {
   return (
-    (node.type === AST_NODE_TYPES.Literal && typeof node.value === 'string') ||
+    isTextLiteral(node) ||
     (node.type === AST_NODE_TYPES.TemplateLiteral && node.expressions.length === 0)
   );
 }

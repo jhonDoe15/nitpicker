@@ -57,7 +57,7 @@ function callbackPairing(
   }
   const receiver = unwrapped(step.member.object);
   for (const other of indexedLists(sourceCode, index.name, step.callback)) {
-    const filtered = filteredOneSide(sourceCode, receiver, other, call);
+    const filtered = filteredOneSide(sourceCode, [receiver, other], call);
     if (filtered !== undefined && isOtherList(sourceCode, call, [receiver, other])) {
       return { node: call, filtered };
     }
@@ -70,7 +70,7 @@ function zipPairing(sourceCode: SourceCode, call: TSESTree.CallExpression): Pair
   if (calleeNameOf(call.callee) !== 'zip' || first === undefined || second === undefined) {
     return undefined;
   }
-  const filtered = filteredOneSide(sourceCode, first, second, call);
+  const filtered = filteredOneSide(sourceCode, [first, second], call);
   return filtered === undefined ? undefined : { node: call, filtered };
 }
 
@@ -82,7 +82,7 @@ function loopPairing(sourceCode: SourceCode, loop: TSESTree.ForStatement): Pairi
   const lists = indexedLists(sourceCode, counted.index, loop);
   const filtered = lists
     .flatMap((first, position) =>
-      lists.slice(position + 1).map((second) => filteredOneSide(sourceCode, first, second, loop)),
+      lists.slice(position + 1).map((second) => filteredOneSide(sourceCode, [first, second], loop)),
     )
     .find((side) => side !== undefined);
   return filtered === undefined ? undefined : { node: loop, filtered };

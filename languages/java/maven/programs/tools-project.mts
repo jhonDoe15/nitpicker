@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { POM } from '../../builds/pom-file.mts';
+import { POM } from '../../source/pom/pom-file.mts';
 
 export { POM };
 const REPOSITORY = '<repository>';

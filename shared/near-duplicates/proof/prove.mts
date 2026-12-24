@@ -1,3 +1,4 @@
+import { isArithmeticOperator } from '../../logic/encoding/numbers.mts';
 import { foldTerm, isBooleanValued, key, term } from '../../logic/terms.mts';
 import type { Term } from '../../logic/typed/term-types.mts';
 import { counterexampleSync, decideSync } from '../../logic/sync/decide-sync.mts';
@@ -64,10 +65,7 @@ function integralOf(node: Term, children: readonly Facts[]): boolean {
   if (node.kind === 'conditional') {
     return present(children[1]).integral && present(children[2]).integral;
   }
-  const arithmetic =
-    (node.kind === 'binary' && isOneOf(ARITHMETIC, node.value)) ||
-    (node.kind === 'unary' && node.value === '-');
-  return arithmetic && children.every((child) => child.integral);
+  return isArithmeticOperator(node) && children.every((child) => child.integral);
 }
 
 function isNumericUse(node: Term): boolean {

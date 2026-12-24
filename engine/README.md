@@ -533,8 +533,10 @@ as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the repor
   test sources (files outside `--main-roots`) and prints as `pmd/ReflectionOnPrivateMemberInTest`.
   `UnawaitedAsyncVerificationInTest` runs the same way and reads the main sources for how they call what a
   `@SpringBootTest` class verifies.
+- `GitWithInheritedEnvironmentInTest` runs in every such call too, over files under `src/test` or another test source
+  set, and prints as `pmd/GitWithInheritedEnvironmentInTest`.
 - Ten engine rules with no PMD counterpart run in the same engine call when the plan lists the module's main
-  source folders (`mainSources`): `--rules _XPath,ReflectionOnPrivateMemberInTest,UnawaitedAsyncVerificationInTest,ThreadLocalNeverRemoved,BypassedCollaborator,HttpClientWithoutBootBuilder,SelfBuiltClient,HandBuiltBean,SpringSecurityShadowedMatcher,ConfigurationPropertiesNotValidated,NestedConstraintsNotCascaded,ServiceConstraintsNotValidated,ValidationProviderMissing,...` and `--main-roots`.
+  source folders (`mainSources`): `--rules _XPath,ReflectionOnPrivateMemberInTest,UnawaitedAsyncVerificationInTest,GitWithInheritedEnvironmentInTest,ThreadLocalNeverRemoved,BypassedCollaborator,HttpClientWithoutBootBuilder,SelfBuiltClient,HandBuiltBean,SpringSecurityShadowedMatcher,ConfigurationPropertiesNotValidated,NestedConstraintsNotCascaded,ServiceConstraintsNotValidated,ValidationProviderMissing,...` and `--main-roots`.
   Their rows print as `pmd/ThreadLocalNeverRemoved`, `pmd/BypassedCollaborator`,
   `pmd/HttpClientWithoutBootBuilder`,
   `pmd/SelfBuiltClient`, `pmd/HandBuiltBean`, `pmd/SpringSecurityShadowedMatcher` and
@@ -949,6 +951,11 @@ method.
   does not run it as a test class of its own. It is abstract, carries `@Configuration`, `@TestConfiguration`,
   `@SpringBootConfiguration` or `@AutoConfiguration` (or an annotation that carries one), or a class of the
   run's sources names it as its superclass.
+- `nitpicker:comparesIdentity()` on an expression: its class has no `equals` of its own (`src/java/types/identity/`),
+  so `==` and `equals` give the same answer. It is an enum, or no class it extends declares `equals(Object)` and it
+  is final, a class outside the JDK or one of the run's sources with no subtype in the sources that declares or
+  inherits one, or sealed with only such subtypes. A JDK type that can be extended and a type with a supertype the run
+  cannot resolve do not count. A subtype that only a library declares is not seen.
 - `nitpicker:reflectedInTests()` on a field: a test source sets the field by name with a reflective write
   (`ReflectionTestUtils.setField` with the name as its second or, in the four-argument form, third argument,
   `FieldUtils.writeField`, `Whitebox.setInternalState`). A test source is a file whose path has `src` directly

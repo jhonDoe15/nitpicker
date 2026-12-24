@@ -15,7 +15,7 @@ import { ancestorDirectories, pathInside } from '../../../../../shared/filesyste
 import { runTemporaryFolder } from '../../../../../shared/processes/run-folder/run-folder.mts';
 import { checkoutModuleUrl } from '../../../../../shared/paths/checkout-module.mts';
 import { typescriptApi } from '../../typed/typescript-program.mts';
-import { withoutRemovedOptions } from '../../typecheck/removed-options/inherited-config.mts';
+import { withoutRejectedOptions } from '../../typecheck/removed-options/inherited-config.mts';
 import { fieldsOf, listOf } from '../../../../../shared/values/readers.mts';
 import type { Override, Partition, Translation } from '../plan/oxlint-shapes.mts';
 import { materializedDirectory } from './oxlint-inline-config.mts';
@@ -29,6 +29,8 @@ export type StageConfig = {
   readonly files: readonly string[];
   readonly typeAware: boolean;
 };
+
+type WrittenConfig = StageConfig & { readonly loadsPlugins: boolean };
 
 type OxlintConfig = {
   readonly plugins: readonly string[];
@@ -136,7 +138,7 @@ function lintTypeScriptConfig(projectConfigPath: string, stage: string): string 
   if (parsed.error !== undefined) {
     throw new Error(`Lint TypeScript config ${projectConfigPath} is not valid JSON`);
   }
-  const config = withoutRemovedOptions(fieldsOf(parsed.config), projectConfigPath);
+  const config = withoutRejectedOptions(fieldsOf(parsed.config), projectConfigPath);
   const rebased = {
     ...config,
     ...(config['extends'] === undefined
@@ -156,6 +158,7 @@ function lintTypeScriptConfig(projectConfigPath: string, stage: string): string 
       ...compilerOptions,
       ...Object.fromEntries(unset.map((option) => [option, null])),
       noEmit: true,
+      checkers: 1,
     },
   });
 }
@@ -178,7 +181,7 @@ export function writeStageConfigs({
 }: {
   readonly stage: string;
   readonly translation: Translation;
-}): StageConfig[] {
+}): WrittenConfig[] {
   const bridge = checkoutModuleUrl(new URL('../oxlint-bridge.mjs', import.meta.url)).href;
   const jsPlugins = translation.plugins.map((plugin) => {
     writeFileSync(
@@ -202,7 +205,8 @@ export function writeStageConfigs({
     const config = stageConfig(partition, pluginsUsedBy(partition, plugins));
     writeFileSync(configPath, JSON.stringify(config, null, 2));
     writeFileSync(nativeConfigPath, JSON.stringify(nativeConfig(config, bridgedRulePrefixes)));
-    return { configPath, nativeConfigPath, files: partition.files, typeAware };
+    const loadsPlugins = config.jsPlugins.length > 0;
+    return { configPath, nativeConfigPath, files: partition.files, typeAware, loadsPlugins };
   });
 }
 

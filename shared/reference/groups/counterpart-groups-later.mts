@@ -74,6 +74,7 @@ export const LATER_GROUPS: readonly Group[] = [
     typescript: 'nitpicker/no-unchecked-response-json',
     python: 'unchecked-response-json',
     go: 'go-rules/unchecked-response-json',
+    rust: 'no-unchecked-response-json',
   },
   {
     jvm: 'NanOnlyGuard',
@@ -195,6 +196,11 @@ export const LATER_GROUPS: readonly Group[] = [
     python: 'test-without-assertion',
     go: 'go-rules/test-without-assertion',
     rust: 'no-test-without-assertion',
+  },
+  {
+    java: 'GitWithInheritedEnvironmentInTest',
+    typescript: 'nitpicker/no-inherited-git-environment',
+    rust: 'no-inherited-git-environment-in-tests',
   },
   { java: 'CacheAfterGuardFallback', typescript: 'nitpicker/no-cache-after-guard-fallback' },
   { java: 'DepthOnlyWorklist', typescript: 'nitpicker/no-depth-only-worklist' },

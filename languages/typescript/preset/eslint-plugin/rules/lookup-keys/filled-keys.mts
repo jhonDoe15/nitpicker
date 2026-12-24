@@ -1,11 +1,13 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import {
   findVariable,
+  referencesOf,
   resolveConstant,
   resolveFunction,
 } from '../analysis/constant-resolution.mts';
 import { isHandedOn } from '../analysis/mutations/changed-uses.mts';
 import { depthFirst, nodeChildren, type SourceCode } from '../typed/node-views.mts';
+import { appendAll } from '../../../../../../shared/lists/lists.mts';
 import { compositeParts } from './key-shapes.mts';
 
 type Context = { readonly sourceCode: SourceCode };
@@ -19,22 +21,35 @@ function sourcesOf(context: Context, node: TSESTree.Node): readonly TSESTree.Nod
     return [];
   }
   const variable = findVariable(context, node, node.name);
-  const writes = (variable?.references ?? []).flatMap(
-    (reference) => (reference.writeExpr ?? []) as TSESTree.Node | TSESTree.Node[],
-  );
+  const writes = referencesOf(context, node, node.name)
+    .map((reference) => reference.writeExpr)
+    .filter((written) => !!written);
   const definition = variable?.defs[0];
   return definition?.type === TSESLint.Scope.DefinitionType.FunctionName
-    ? [...writes, definition.node as TSESTree.Node]
+    ? [...writes, definition.node]
     : writes;
 }
 
-function holdsJoinedText(context: Context, value: TSESTree.Node, depth = 0): boolean {
-  return [...depthFirst<TSESTree.Node>(resolveConstant(context, value), nodeChildren)].some(
-    (node) =>
-      compositeParts(context, node) !== undefined ||
-      (depth < MAX_DEPTH &&
-        sourcesOf(context, node).some((source) => holdsJoinedText(context, source, depth + 1))),
-  );
+type Reached = { readonly node: TSESTree.Node; readonly depth: number };
+
+function nodesIn(context: Context, value: TSESTree.Node): TSESTree.Node[] {
+  return [...depthFirst<TSESTree.Node>(resolveConstant(context, value), nodeChildren)];
+}
+
+function holdsJoinedText(context: Context, value: TSESTree.Node): boolean {
+  const pending: Reached[] = [{ node: value, depth: 0 }];
+  for (const { node: reached, depth } of pending) {
+    const nodes = nodesIn(context, reached);
+    if (nodes.some((node) => compositeParts(context, node) !== undefined)) {
+      return true;
+    }
+    const sources = depth < MAX_DEPTH ? nodes.flatMap((node) => sourcesOf(context, node)) : [];
+    appendAll(
+      pending,
+      [...new Set(sources)].map((node) => ({ node, depth: depth + 1 })),
+    );
+  }
+  return false;
 }
 
 function isDefinedHere(context: Context, callee: TSESTree.Node): boolean {
@@ -43,7 +58,7 @@ function isDefinedHere(context: Context, callee: TSESTree.Node): boolean {
 }
 
 function callsElsewhere(context: Context, key: TSESTree.Node): boolean {
-  return [...depthFirst<TSESTree.Node>(resolveConstant(context, key), nodeChildren)].some(
+  return nodesIn(context, key).some(
     (node) => node.type === AST_NODE_TYPES.CallExpression && !isDefinedHere(context, node.callee),
   );
 }
@@ -84,7 +99,7 @@ export function filledWithoutJoinedKeys(context: Context, collection: TSESTree.N
     return false;
   }
   const filled = variable.references.flatMap((reference) => {
-    const key = filledKey(reference.identifier as TSESTree.Node);
+    const key = filledKey(reference.identifier);
     return key === undefined ? [] : [key];
   });
   const values = [...contents, ...filled];

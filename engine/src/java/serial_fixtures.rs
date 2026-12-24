@@ -96,7 +96,7 @@ pub(crate) fn is_test_source(path: &str) -> bool {
 
 /// Whether a file sits in a test source set: a set other than `main` under `src/` whose name, split at capitals, `-`
 /// and `_`, has the word `it` or a word that starts with `test`.
-fn in_test_source_set(path: &str) -> bool {
+pub(crate) fn in_test_source_set(path: &str) -> bool {
     let folders: Vec<&str> = path.split('/').collect();
     folders.windows(2).any(|pair| pair[0] == "src" && pair[1] != "main" && words(pair[1]).iter().any(|word| {
         word == "it" || word.starts_with("test")

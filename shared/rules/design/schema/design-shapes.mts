@@ -11,7 +11,7 @@ import {
   shapeProblem,
   type Check,
   type ShapeProblem,
-} from '../../facts/checks.mts';
+} from '../../facts/shape/checks.mts';
 import { fieldOf, listOf } from '../../../values/readers.mts';
 
 type Shape = Readonly<Record<string, Check>>;

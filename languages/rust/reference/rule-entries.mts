@@ -101,12 +101,28 @@ const RULES: readonly RuleText[] = [
       'Name the version you test against, such as `with_tag("17.2")`, or keep the one the module image pins.',
   },
   {
+    rule: 'no-inherited-git-environment-in-tests',
+    summary:
+      'Test code that runs a writing or unreadable `git` command in another folder with the parent environment.',
+    why: 'Under a git hook `GIT_DIR` wins over the folder, so the write lands in the repository the hook runs in.',
+    allowed:
+      'Call `env_remove` for every `GIT_` variable before the command runs. A file that names those variables or clears the environment is left alone.',
+  },
+  {
     rule: 'no-http-client-without-timeout',
     summary:
       'A `reqwest` async client or a `ureq` agent built in a file that sets no time limit anywhere.',
     why: 'A server that stops answering keeps the request, and the task that waits for it, forever. `reqwest::blocking` clients stop after 30 seconds on their own and are not reported.',
     allowed:
       '`.timeout(..)`, or `.connect_timeout(..)` with `.read_timeout(..)` for long downloads. Any time limit in the same file silences the rule; a limit set only in another file is not seen.',
+  },
+  {
+    rule: 'no-unchecked-response-json',
+    summary:
+      'A `reqwest` answer decoded with `.json()` before its HTTP status is checked, as a type that has no field for an error.',
+    why: '`send()` succeeds on a 4xx or 5xx answer. The error answer then fails as a decode error, or reads as empty fields, and the status is lost.',
+    allowed:
+      '`.error_for_status()?` before `.json()`, or a check of `.status()`. A type with a field such as `error`, `code` or `status`, an enum, a decode error that is dropped (`.ok()`, `if let Ok`) and a `reqwest-middleware` client, which may check the status itself, are not reported.',
   },
   {
     rule: 'no-test-without-assertion',
@@ -212,6 +228,7 @@ export const RUST_TEST_RULE_IDS: readonly string[] = [
   'no-shared-temp-path-in-tests',
   'no-test-without-assertion',
   'no-sleep-before-assertion-in-tests',
+  'no-inherited-git-environment-in-tests',
 ];
 
 export function rustRuleEntries(): RuleEntry[] {

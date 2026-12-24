@@ -130,13 +130,13 @@ describe('plugins the bridge loads without the lint policy', () => {
 });
 
 describe('JavaScript plugins in the stage configs', () => {
-  it('are listed only in a pass that turns on one of their rules', () => {
+  function configFor(rule: string) {
     const translation: Translation = {
       partitions: [
         {
           settings: {},
           files: ['a.ts'],
-          overrides: [{ files: ['a.ts'], globals: {}, rules: { 'js-used/rule': 'error' } }],
+          overrides: [{ files: ['a.ts'], globals: {}, rules: { [rule]: 'error' } }],
         },
       ],
       residual: [],
@@ -148,11 +148,22 @@ describe('JavaScript plugins in the stage configs', () => {
       ],
       typeAwareRules: new Set(),
     };
-
     const [config] = writeStageConfigs({ stage, translation });
+    const text = readFileSync(config?.configPath ?? '', 'utf8');
+    return {
+      plugins: listOf(fieldOf(JSON.parse(text), 'jsPlugins')),
+      loadsPlugins: config?.loadsPlugins,
+    };
+  }
 
-    expect(
-      listOf(fieldOf(JSON.parse(readFileSync(config?.configPath ?? '', 'utf8')), 'jsPlugins')),
-    ).toEqual(['./.nitpicker-oxlint/js-used.mjs']);
+  it('are listed only in a pass that turns on one of their rules', () => {
+    expect(configFor('js-used/rule')).toEqual({
+      plugins: ['./.nitpicker-oxlint/js-used.mjs'],
+      loadsPlugins: true,
+    });
+  });
+
+  it('are not loaded by a pass with only built-in rules', () => {
+    expect(configFor('no-debugger')).toEqual({ plugins: [], loadsPlugins: false });
   });
 });

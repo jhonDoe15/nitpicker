@@ -24,7 +24,6 @@ const NUMERIC_FUNCTIONS: [&str; 5] = ["Number", "parseInt", "parseFloat", "BigIn
 const ESCAPE_FUNCTIONS: [&str; 4] = ["escape", "escapeId", "escapeLiteral", "escapeIdentifier"];
 const NUMERIC_METHODS: [&str; 3] = ["getTime", "now", "toFixed"];
 const NUMERIC_PROPERTIES: [&str; 3] = ["length", "size", "byteLength"];
-const INERT_UNARY: [&str; 4] = ["+", "-", "!", "typeof"];
 const TEXT_BUILDERS: [&str; 7] = ["repeat", "slice", "substring", "padStart", "padEnd", "trimEnd", "trimStart"];
 const MEMBERSHIP: [&str; 2] = ["has", "includes"];
 const EXITS: [&str; 4] = ["ThrowStatement", "ReturnStatement", "ContinueStatement", "BreakStatement"];
@@ -151,7 +150,7 @@ fn call_obligations(call: Node) -> Obligations {
 fn shape_obligations<'s>(scopes: &Scopes<'_, 's>, leaf: Node<'s>) -> Obligations<'s> {
     let target = unwrapped(leaf);
     match target.kind() {
-        "UnaryExpression" => target.text("operator").is_some_and(|operator| INERT_UNARY.contains(&operator.as_ref())).then(Vec::new),
+        "UnaryExpression" => Some(Vec::new()),
         "BinaryExpression" if target.text("operator").as_deref() == Some("+") => Some(vec![text_of(target.node("left")), text_of(target.node("right"))]),
         "BinaryExpression" => Some(Vec::new()),
         "MemberExpression" => has_name(&member_name(target), &NUMERIC_PROPERTIES).then(Vec::new),

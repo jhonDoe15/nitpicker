@@ -8,7 +8,6 @@ import {
 } from '../../reporting/report-model.mts';
 import {
   COMPILE_FAILED_SKIPPED_RULE,
-  TESTS_FAILED_RULES,
   TESTS_UNMEASURED_RULES,
   TOOL_SKIPPED_RULE,
 } from '../../../../shared/rules/finding-parts.mts';
@@ -20,6 +19,7 @@ import {
   withoutHeadUnmeasured,
   withoutUnmeasuredMutants,
 } from './unknown-findings.mts';
+import { isComparable } from './comparable.mts';
 import { type MetadataMap, mergeMetadata } from '../../execution/report/analyzer-metadata.mts';
 import type { AnalyzerReport, Finding, ReportEntry } from '../../../../shared/values/findings.mts';
 import { appendAll } from '../../../../shared/lists/lists.mts';
@@ -84,7 +84,6 @@ const failuresOf: (request: {
   readonly redBase: RedBase;
 }) => readonly Finding[] | undefined = baseFailuresOf;
 const noteOf: (name: string, finding: Finding) => ReportEntry = baseNoteOf;
-const testsFailedRules: readonly unknown[] = TESTS_FAILED_RULES;
 const testsUnmeasuredRules: readonly unknown[] = TESTS_UNMEASURED_RULES;
 
 export function compareAnalyzers(context: ComparisonRequest): {
@@ -140,10 +139,13 @@ function compareAnalyzer(context: AnalyzerContext): AnalyzerOutcome {
   const baseFindings = withoutTools(baseEmitted, skipped);
   const headFindings = withoutTools(headEmitted, skipped);
   const unknownFailures = failuresOf({ ...context, name });
-  const comparable =
-    (stopped || baseRun.reports.get(name) !== undefined || unknownFailures !== undefined) &&
-    headReport !== undefined &&
-    !toolErrors.some((error) => blocksComparison(error, name, stopped));
+  const comparable = isComparable(name, {
+    stopped,
+    baseReport: baseRun.reports.get(name),
+    headReport,
+    unknownFailures,
+    toolErrors,
+  });
   const compared = stopped ? { baseFindings: [], unknownFailures: undefined } : {};
   const result = comparable
     ? compareOrReportError({
@@ -176,17 +178,6 @@ function stoppedAtCompileErrors(report: AnalyzerReport | undefined): boolean {
     ({ rule, classification }) =>
       rule === COMPILE_FAILED_SKIPPED_RULE && classification === 'tool-error',
   );
-}
-
-function blocksComparison(error: ReportEntry, name: string, stopped: boolean): boolean {
-  if (error.tool !== name) {
-    return false;
-  }
-  if (!stopped) {
-    return true;
-  }
-  const baseTestsFailed = error.snapshot === 'base' && testsFailedRules.includes(error.rule);
-  return error.rule !== COMPILE_FAILED_SKIPPED_RULE && !baseTestsFailed;
 }
 
 function compareOrReportError(context: ComparedContext): FindingComparison {

@@ -4,7 +4,7 @@ import { typeName } from '../../spring-names.mts';
 import { lambdaParts, normalized } from '../../view/expressions.mts';
 import { simpleName } from '../../view/member-types.mts';
 import { membersOfClass } from '../../view/project-types.mts';
-import { COLUMN_HOLDERS } from '../data-types.mts';
+import { COLUMN_HOLDERS } from '../../types/data-types.mts';
 import type { LambdaParts, Member, ProjectClass, SpringView } from '../../typed/spring-shapes.mts';
 
 type TextArgument = { text?: string | undefined };

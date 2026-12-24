@@ -166,10 +166,7 @@ export function tokenSimilarity(
   minimum: number,
 ): number {
   const total = left.length + right.length;
-  if (total === 0) {
-    return 0;
-  }
-  if ((2 * Math.min(left.length, right.length)) / total < minimum) {
+  if (total === 0 || (2 * Math.min(left.length, right.length)) / total < minimum) {
     return 0;
   }
   const [leftIds, rightIds] = [idsOf(cache, left), idsOf(cache, right)];

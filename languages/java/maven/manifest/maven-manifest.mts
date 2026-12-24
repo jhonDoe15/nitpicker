@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { springFacts } from '../spring/arch-rules-gate.mts';
-import { relativeRoots } from '../module/module-paths.mts';
+import { relativeRoots } from '../paths/module-paths.mts';
 import { fieldOf, fieldsOf, textsOf } from '../../../../shared/values/readers.mts';
 import type { Classpaths, MavenModule } from '../typed/maven-values.mts';
 
@@ -86,6 +86,7 @@ export function moduleManifest({
     testGuava: hasJar(classpaths.testCompile, GUAVA_JAR),
     testAwaitility: hasJar(classpaths.testCompile, AWAITILITY_JAR),
     published: module['published'],
+    runtimeModules: classpaths.runtimeModules,
     runsFailsafe: module['runsFailsafe'],
     compiler: module['compiler'],
   };

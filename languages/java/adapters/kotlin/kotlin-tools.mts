@@ -11,7 +11,7 @@ import {
   ktfmtStyle,
   mavenBuildFacts,
 } from './style/kotlin-build-text.mts';
-import { POM } from '../../builds/pom-file.mts';
+import { POM } from '../../source/pom/pom-file.mts';
 import { ktlintWorkspace } from './style/ktlint-workspace.mts';
 import {
   isolatedWorkspace,

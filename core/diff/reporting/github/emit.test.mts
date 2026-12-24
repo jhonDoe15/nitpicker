@@ -230,3 +230,20 @@ describe('writeGithubOutput', () => {
     );
   });
 });
+
+describe('a project folder git cannot start in', () => {
+  it('fails instead of linking files without a folder', () => {
+    const output = captureOutput();
+
+    expect(() => {
+      writeGithubOutput({
+        kind: 'diff',
+        report: report({ newFindings: [finding()] }),
+        projectRoot: path.join(temporaryRoot('nitpicker-summary-'), 'missing'),
+        environment: { GITHUB_ACTIONS: 'true' },
+        stdout: output.stdout,
+        stderr: output.stderr,
+      });
+    }).toThrow('ENOENT');
+  });
+});

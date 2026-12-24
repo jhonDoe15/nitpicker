@@ -38,10 +38,11 @@ type OwnRuleset = { file: string; scope: string; spring?: Optional<boolean> };
 export type OwnPmdRule = { rule: string; scope: string; spring: boolean; message: string };
 
 const MAIN_SOURCES_ONLY = 'Main sources only.';
+const TEST_SOURCES_ONLY = 'Test sources only.';
 const OWN_RULESETS: OwnRuleset[] = [
   { file: NITPICKER_RULESET, scope: 'Main and test sources.' },
   { file: 'pmd-main-ruleset.xml', scope: MAIN_SOURCES_ONLY },
-  { file: 'pmd-test-ruleset.xml', scope: 'Test sources only.' },
+  { file: 'pmd-test-ruleset.xml', scope: TEST_SOURCES_ONLY },
   {
     file: 'spring-ruleset.xml',
     scope: 'Main sources of a project with Spring on the compile classpath.',
@@ -57,9 +58,16 @@ const OWN_RULESETS: OwnRuleset[] = [
     scope: 'Main sources of a project with Reactor on the compile classpath.',
   },
   { file: 'rules/guards-ruleset.xml', scope: MAIN_SOURCES_ONLY },
-  { file: 'rules/test-honesty-ruleset.xml', scope: 'Test sources only.' },
+  { file: 'rules/test-honesty-ruleset.xml', scope: TEST_SOURCES_ONLY },
 ];
 const ENGINE_OWN_RULES: OwnPmdRule[] = [
+  {
+    rule: 'GitWithInheritedEnvironmentInTest',
+    scope: TEST_SOURCES_ONLY,
+    spring: false,
+    message:
+      'Remove every GIT_ variable from the process builder before starting git in another folder. Under a git hook, GIT_DIR makes the command write to the repository the hook runs in.',
+  },
   {
     rule: 'ReflectionOnPrivateMemberInTest',
     scope: 'Test sources only, read against the classes of the same run.',

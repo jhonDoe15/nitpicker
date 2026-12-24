@@ -20,6 +20,9 @@ import { readNullableReturnFindings } from '../../adapters/review-rules/nullable
 import { readRoundTripFindings } from '../../adapters/review-rules/round-trips/round-trips.mts';
 import { readSelfRecursionFindings } from '../../adapters/review-rules/self-recursion/self-recursion.mts';
 import { readNeedlessPublicTypeFindings } from '../../adapters/review-rules/needless-public/needless-public-types.mts';
+import { readUnusedClassFindings } from '../../adapters/review-rules/unused-class/unused-classes.mts';
+import { readDuplicateClassFindings } from '../../adapters/review-rules/duplicate-class/duplicate-classes.mts';
+import { wholeBuild } from '../../adapters/review-rules/whole-build/whole-build.mts';
 import {
   readCompleteProjects,
   readTestOnlyClassFindings,
@@ -127,9 +130,12 @@ export function classUseFindings(
   options: { readonly projects: readonly ReportProject[]; readonly unseenModules: boolean },
 ): JavaFinding[] {
   const read = readCompleteProjects(options.projects);
+  const build = wholeBuild(projectRoot, read);
   return [
     ...readTestOnlyClassFindings(projectRoot, options, read),
-    ...readNeedlessPublicTypeFindings(projectRoot, options, read),
+    ...readNeedlessPublicTypeFindings(projectRoot, options, build),
+    ...readUnusedClassFindings(build, options),
+    ...readDuplicateClassFindings(projectRoot, read),
   ];
 }
 export const testRuntimeFindings: (

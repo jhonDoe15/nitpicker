@@ -1,0 +1,36 @@
+{
+  "issue": 4874,
+  "language": "java",
+  "runner": "script",
+  "command": ["evals/rule-proof/duplicate-class/probe.mts", "{list}", "{dir}", "{out}"],
+  "rules": ["duplicate-class"],
+  "expect": "Reports a class that two modules on one runtime class path both declare, which the Java compiler never sees. Silent for modules that never run together. The modules of a class path come from the pom files here, not from a build: a test with real Gradle and Maven builds covers that part.",
+  "cases": [
+    {
+      "name": "metasfresh-debug-controller",
+      "kind": "fix",
+      "repo": "https://github.com/metasfresh/metasfresh",
+      "commit": "0866df334eca9b17efa5185ddeee93d307e3131e",
+      "fixed": "960c44b711ec097fecc27dc4ee41d5109923e305",
+      "at": [
+        {
+          "file": "backend/metasfresh-webui-api/src/main/java/de/metas/ui/web/debug/DebugTraceSqlQueriesRestController.java",
+          "lines": [41, 41]
+        }
+      ],
+      "files": [
+        "backend/de.metas.ui.web.base/pom.xml",
+        "backend/de.metas.ui.web.base/src/main/java/de/metas/ui/web/debug/DebugTraceSqlQueriesRestController.java",
+        "backend/metasfresh-webui-api/pom.xml",
+        "backend/metasfresh-webui-api/src/main/java/de/metas/ui/web/debug/DebugTraceSqlQueriesRestController.java"
+      ]
+    },
+    {
+      "name": "inlong-side-by-side-versions",
+      "kind": "sample",
+      "repo": "https://github.com/apache/inlong",
+      "commit": "d348b01bda8e64a8743799bff52d9293aad18753",
+      "files": ["inlong-sort/sort-flink"]
+    }
+  ]
+}

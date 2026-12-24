@@ -1,11 +1,11 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { findVariable, type SourceContext } from '../../analysis/constant-resolution.mts';
-import { contains } from '../../typed/node-views.mts';
+import { referencesOf, type SourceContext } from '../../analysis/constant-resolution.mts';
+import { contains, functionBinding } from '../../typed/node-views.mts';
 import type { FileFunction } from '../graph/file-calls.mts';
 
 function declaredName({ node }: FileFunction): TSESTree.Identifier | undefined {
   if (node.type === AST_NODE_TYPES.FunctionDeclaration) {
-    return node.parent.type === AST_NODE_TYPES.Program ? (node.id ?? undefined) : undefined;
+    return node.parent.type === AST_NODE_TYPES.Program ? functionBinding(node) : undefined;
   }
   const declarator = node.parent;
   return declarator.type === AST_NODE_TYPES.VariableDeclarator &&
@@ -24,9 +24,9 @@ export function isCalledOnlyBy(
   if (name === undefined) {
     return false;
   }
-  const uses = (findVariable(context, name, name.name)?.references ?? [])
+  const uses = referencesOf(context, name, name.name)
     .filter((reference) => !reference.init)
-    .map((reference) => reference.identifier as TSESTree.Node);
+    .map((reference): TSESTree.Node => reference.identifier);
   return (
     uses.length > 0 &&
     uses.every(

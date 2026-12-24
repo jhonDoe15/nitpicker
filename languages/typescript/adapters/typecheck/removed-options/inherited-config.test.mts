@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { temporaryProjectMaker } from '../../../../../core/test-support/temporary-roots.mts';
-import { withoutRemovedOptions } from './inherited-config.mts';
+import { forOlderCompilers, withoutRejectedOptions } from './inherited-config.mts';
 
 const writtenProject = temporaryProjectMaker('nitpicker-inherited-config-');
 
@@ -22,8 +22,8 @@ describe('a config without options TypeScript 5.5 removed', () => {
     const config = { extends: './base.json', compilerOptions: { outDir: 'out' } };
     const broken = { extends: './missing.json', compilerOptions: { out: 'a.js' } };
 
-    expect(withoutRemovedOptions(config, configPath)).toBe(config);
-    expect(withoutRemovedOptions(broken, configPath)).toBe(broken);
+    expect(withoutRejectedOptions(config, configPath)).toBe(config);
+    expect(withoutRejectedOptions(broken, configPath)).toBe(broken);
   });
 });
 
@@ -40,7 +40,7 @@ describe('a config that inherits options TypeScript 5.5 removed', () => {
       },
     });
 
-    const flat = withoutRemovedOptions(
+    const flat = withoutRejectedOptions(
       {
         extends: ['@scope/base', './configs/aliases'],
         compilerOptions: { strict: false, charset: 'utf8' },
@@ -71,7 +71,7 @@ describe('a config that inherits options TypeScript 5.5 removed', () => {
       },
     });
 
-    const flat = withoutRemovedOptions(
+    const flat = withoutRejectedOptions(
       { extends: './configs/base.json' },
       path.join(root, 'tsconfig.json'),
     );
@@ -90,7 +90,7 @@ describe('a config that inherits options TypeScript 5.5 removed', () => {
     });
     const configPath = path.join(root, 'tsconfig.json');
     const withPaths = (baseUrl: string | null) =>
-      withoutRemovedOptions(
+      withoutRejectedOptions(
         { extends: './configs/paths.json', compilerOptions: { baseUrl } },
         configPath,
       );
@@ -101,5 +101,49 @@ describe('a config that inherits options TypeScript 5.5 removed', () => {
     expect(withPaths(null)).toEqual({
       compilerOptions: { baseUrl: null, paths: { '@a/*': [at(root, 'configs/a/*')] } },
     });
+  });
+});
+
+describe('a config written for a tool on TypeScript 6', () => {
+  const textFor = (root: string, config: object) =>
+    forOlderCompilers((text) => text)(JSON.stringify(config), path.join(root, 'tsconfig.json'));
+
+  it('leaves out inherited options only TypeScript 7 knows and keeps the others', () => {
+    const root = project({
+      'configs/base.json': {
+        compilerOptions: { checkers: 4, outDir: 'out', charset: 'utf8' },
+        include: ['lib'],
+      },
+    });
+
+    const text = textFor(root, {
+      extends: './configs/base.json',
+      compilerOptions: { singleThreaded: true, strict: true },
+    });
+
+    expect(JSON.parse(text)).toEqual({
+      compilerOptions: { outDir: at(root, 'configs/out'), charset: 'utf8', strict: true },
+      include: [at(root, 'configs/lib')],
+    });
+  });
+
+  it('still extends something when it inherits an empty file list, which TypeScript refuses alone', () => {
+    const root = project({
+      'base.json': { files: [], references: [{ path: './sub' }], compilerOptions: { checkers: 4 } },
+    });
+
+    expect(JSON.parse(textFor(root, { extends: './base.json', include: ['src'] }))).toEqual({
+      extends: [],
+      files: [],
+      include: ['src'],
+      compilerOptions: {},
+    });
+  });
+
+  it('keeps the text of a config without them', () => {
+    const root = project({ 'base.json': { compilerOptions: { charset: 'utf8' } } });
+    const config = { extends: './base.json' };
+
+    expect(textFor(root, config)).toBe(JSON.stringify(config));
   });
 });

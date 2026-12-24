@@ -6,6 +6,7 @@ const COMPARATOR = /^(?<operator>>=|<=|>|<|=|\^|~)?\s*(?<version>\S.*)$/u;
 const FULL_VERSION_PARTS = 3;
 
 type Version = readonly [number, number, number, number];
+type Bound = { readonly version: Version; readonly given: number };
 
 function wildcard(part: string | undefined): boolean {
   return part === undefined || /^[xX*]$/u.test(part);
@@ -15,7 +16,7 @@ function numberOf(part: string | undefined): number {
   return wildcard(part) ? 0 : Number(part);
 }
 
-function partsOf(text: string): { readonly version: Version; readonly given: number } | undefined {
+function partsOf(text: string): Bound | undefined {
   const groups = VERSION.exec(text)?.groups;
   if (groups === undefined) {
     return undefined;
@@ -39,16 +40,22 @@ function compare(left: Version, right: Version): number {
   return index === -1 ? 0 : Math.sign(Number(left[index]) - Number(right[index]));
 }
 
-function upperBound(version: Version, given: number, operator: string | undefined): Version {
-  if (operator === '^' && version[0] > 0) {
+function caretBound(version: Version, given: number): Version | undefined {
+  if (version[0] > 0) {
     return [version[0] + 1, 0, 0, 1];
   }
-  if (operator === '^' && version[1] > 0 && given > 1) {
+  if (version[1] > 0 && given > 1) {
     return [0, version[1] + 1, 0, 1];
   }
-  if (operator === '^' && given > 2) {
-    return [0, 0, version[2] + 1, 1];
-  }
+  return given > 2 ? [0, 0, version[2] + 1, 1] : undefined;
+}
+
+function upperBound(version: Version, given: number, operator: string | undefined): Version {
+  const caret = operator === '^' ? caretBound(version, given) : undefined;
+  return caret ?? releaseLineBound(version, given);
+}
+
+function releaseLineBound(version: Version, given: number): Version {
   return given > 1 ? [version[0], version[1] + 1, 0, 1] : [version[0] + 1, 0, 0, 1];
 }
 
@@ -71,18 +78,22 @@ function matches(version: Version, comparator: string): boolean {
   if (bound === undefined || wildcard(text)) {
     return true;
   }
-  const { version: floor, given } = bound;
   const test = BOUND_TESTS[operator ?? ''];
   if (test !== undefined) {
-    return test(compare(version, floor));
+    return test(compare(version, bound.version));
   }
-  if (operator === '^' || operator === '~') {
-    return within(version, floor, upperBound(floor, given, operator));
-  }
-  if (given === FULL_VERSION_PARTS) {
-    return compare(version, floor) === 0;
-  }
-  return within(version, floor, upperBound(floor, given, undefined));
+  return matchesReleases(version, bound, operator);
+}
+
+function matchesReleases(
+  version: Version,
+  { version: floor, given }: Bound,
+  operator: string | undefined,
+): boolean {
+  const exact = given === FULL_VERSION_PARTS && operator !== '^' && operator !== '~';
+  return exact
+    ? compare(version, floor) === 0
+    : within(version, floor, upperBound(floor, given, operator));
 }
 
 function comparatorsOf(range: string): string[] {

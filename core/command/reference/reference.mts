@@ -44,6 +44,8 @@ type ReferenceCli = {
 
 type RulesOptions = { preset?: string; tool?: string; fixable: boolean; labels: string[] };
 
+type RulesProperty = 'preset' | 'tool' | 'label';
+
 const EXPLAIN_USAGE = 'Usage: nitpicker explain <tool/rule>...\n';
 const RULES_USAGE = `Usage: nitpicker rules [--preset <${PRESETS.join('|')}>] [--tool <name>] [--label <label>]... [--fixable]\n`;
 const DEFAULT_PRESET = 'typescript';
@@ -127,7 +129,7 @@ export function runExplainCommand({ commandArguments, stdout, stderr }: Referenc
   return unknown.length === 0 ? 0 : 1;
 }
 
-const RULES_OPTIONS: ReadonlyMap<string, 'preset' | 'tool' | 'label'> = new Map([
+const RULES_OPTIONS: ReadonlyMap<string, RulesProperty> = new Map([
   ['--preset', 'preset'],
   ['--tool', 'tool'],
   ['--label', 'label'],
@@ -143,6 +145,14 @@ function splitOption(argument: string): readonly [string, string | undefined] {
   return equals === -1
     ? [argument, undefined]
     : [argument.slice(0, equals), argument.slice(equals + 1)];
+}
+
+function storeValue(options: RulesOptions, property: RulesProperty, value: string): void {
+  if (property === 'label') {
+    options.labels.push(value);
+  } else {
+    options[property] = value;
+  }
 }
 
 function applyRulesOption(
@@ -163,11 +173,7 @@ function applyRulesOption(
   if (value === undefined || value === '' || value.startsWith('--')) {
     return `nitpicker: ${flag} requires a value.\n${RULES_USAGE}`;
   }
-  if (property === 'label') {
-    options.labels.push(value);
-  } else {
-    options[property] = value;
-  }
+  storeValue(options, property, value);
   return undefined;
 }
 

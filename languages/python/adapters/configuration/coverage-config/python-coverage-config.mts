@@ -32,6 +32,7 @@ import {
 import type { ToolLayers } from '../../project-tools/typed/tool-types.mts';
 
 const COVERAGE_CONFIG = 'coveragerc';
+const UNMEASURED_CONFIG = 'coveragerc-unmeasured';
 const SECTION_PREFIX = 'coverage:';
 const COVERAGERC = '.coveragerc';
 export const UNTESTABLE_LINES = [
@@ -238,21 +239,26 @@ function listSetting(key: string, values: readonly string[]): string {
   return values.length === 0 ? `${key} =` : `${key} =\n${indented(values)}`;
 }
 
-function coverageConfig(context: CoverageContext, sources: readonly string[]): string {
+function coverageConfig(
+  context: CoverageContext,
+  sources: readonly string[],
+  { reportsUnmeasured }: { readonly reportsUnmeasured: boolean },
+): string {
   const { projectRoot } = context;
   const settings = projectSettings(context);
   const run = carriedOf(settings.found ?? {});
   const opted = optedSettings(settings, projectRoot);
-  const { omit, reportOmit } = opted;
+  const runOmit = [
+    ...absoluteOmits(projectRoot, coverageTestOmits({ django: isDjangoProject(projectRoot) })),
+    ...opted.omit,
+  ];
+  const reportOmit = [...(reportsUnmeasured ? runOmit : []), ...opted.reportOmit];
   return [
     '[run]',
     'branch = True',
     'parallel = False',
     `source =\n${indented(sources.map((source) => path.join(projectRoot, source)))}`,
-    `omit =\n${indented([
-      ...absoluteOmits(projectRoot, coverageTestOmits({ django: isDjangoProject(projectRoot) })),
-      ...omit,
-    ])}`,
+    `omit =\n${indented(runOmit)}`,
     ...Object.entries(run).map(([key, values]) => `${key} =\n${indented(values)}`),
     ...opted.run.map(([key, value]) =>
       Array.isArray(value) ? listSetting(key, value) : `${key} = ${value}`,
@@ -267,6 +273,15 @@ function coverageConfig(context: CoverageContext, sources: readonly string[]): s
 
 export function writeCoverageConfig(context: CoverageContext, sources: readonly string[]): string {
   const config = path.join(context.reportRoot, COVERAGE_CONFIG);
-  writeFileSync(config, coverageConfig(context, sources));
+  writeFileSync(config, coverageConfig(context, sources, { reportsUnmeasured: false }));
+  return config;
+}
+
+export function writeUnmeasuredConfig(
+  context: CoverageContext,
+  sources: readonly string[],
+): string {
+  const config = path.join(context.reportRoot, UNMEASURED_CONFIG);
+  writeFileSync(config, coverageConfig(context, sources, { reportsUnmeasured: true }));
   return config;
 }

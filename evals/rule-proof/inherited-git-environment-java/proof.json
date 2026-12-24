@@ -1,0 +1,87 @@
+{
+  "issue": 5416,
+  "language": "java",
+  "rules": ["GitWithInheritedEnvironmentInTest"],
+  "expect": "Reports test code that starts a writing git command in another folder with the parent environment. No wrong reports.",
+  "cases": [
+    {
+      "name": "subprocess-fixture-wrote-a-foreign-repository",
+      "kind": "fix",
+      "repo": "https://github.com/dnd-side-project/dnd-15th-2-backend",
+      "commit": "4975c0ddac408a97209c81ddaa981deb138ee4d3",
+      "fixed": "82437c368d3fc1ee481adf5c341089a6ea8c561e",
+      "files": [
+        "src/test/java/com/dnd/qello/harness/RepoMapToolTest.java",
+        "src/test/java/com/dnd/qello/harness/PlatformCommands.java"
+      ],
+      "at": [
+        {
+          "file": "src/test/java/com/dnd/qello/harness/RepoMapToolTest.java",
+          "lines": [390, 390]
+        }
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/org/junit/jupiter/junit-jupiter-api/5.11.4/junit-jupiter-api-5.11.4.jar",
+          "sha256": "ab83ef9e51ac4597d59d26b4b58812129550e2f579a404c8af7d09f5ce5b4293"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/assertj/assertj-core/3.26.3/assertj-core-3.26.3.jar",
+          "sha256": "4c2f86418ff47ee6b67fbc6adb194e80219b793281b3bda28799d4425bc9a0bd"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/opentest4j/opentest4j/1.3.0/opentest4j-1.3.0.jar",
+          "sha256": "48e2df636cab6563ced64dcdff8abb2355627cb236ef0bf37598682ddf742f1b"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/apiguardian/apiguardian-api/1.1.2/apiguardian-api-1.1.2.jar",
+          "sha256": "b509448ac506d607319f182537f0b35d71007582ec741832a1f111e5b5b70b38"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/junit/platform/junit-platform-commons/1.11.4/junit-platform-commons-1.11.4.jar",
+          "sha256": "9edd969b0d0670c54105bc91ae79bd1c6f503e12115faba82073b84c86bbc334"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-databind/2.18.2/jackson-databind-2.18.2.jar",
+          "sha256": "4b364e6850dc89172fcf1d4dd26b8ff5488eda44ff4657e22dd265203dd5ab3c"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-core/2.18.2/jackson-core-2.18.2.jar",
+          "sha256": "d8054ae7c0d1c2d2f55d28e46026ebe5892881f3fab5f439233184381c3b4a1f"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-annotations/2.18.2/jackson-annotations-2.18.2.jar",
+          "sha256": "581bd61000ef7648943f781ca05689e56d03f6052748365a8e2b3a9b5d3fa32f"
+        }
+      ]
+    },
+    {
+      "name": "paicli",
+      "kind": "sample",
+      "repo": "https://github.com/1415923/paicli-showcase",
+      "commit": "4fe53addf26d26b7cb7dcbae93bad412c8290561",
+      "files": ["src/test"]
+    },
+    {
+      "name": "logcraft",
+      "kind": "sample",
+      "repo": "https://github.com/P-U-R-Y/logCraft",
+      "commit": "fdab89dc6375558eaea84bd9c5ccdaaaab79c563",
+      "files": ["src/test"]
+    },
+    {
+      "name": "regit",
+      "kind": "sample",
+      "repo": "https://github.com/hooridev/regit",
+      "commit": "aa347ce81105deab0dbafbb7933afbcbab1ccbac",
+      "files": ["src/test"]
+    },
+    {
+      "name": "jgitver",
+      "kind": "sample",
+      "repo": "https://github.com/jgitver/jgitver",
+      "commit": "f02ab852cb8409fd01eb47e9cdd6b3655fde1fb7",
+      "files": ["src/test"]
+    }
+  ]
+}

@@ -8,7 +8,7 @@ import { decidingFact as untypedDecidingFact } from '../../../../../../shared/lo
 import { helperNote as untypedHelperNote } from '../../../../../../shared/logic/models/helper-note.mts';
 import { hasModels as untypedHasModels } from '../../../../../../shared/logic/models/models.mts';
 import { key as untypedKey } from '../../../../../../shared/logic/terms.mts';
-import { depthFirst, type SourceCode } from '../typed/node-views.mts';
+import type { SourceCode } from '../typed/node-views.mts';
 import type { Term } from '../analysis/logic/estree-terms.mts';
 import { afterEffects, effectsOf, mutableNames, type FlowContext } from './effects.mts';
 import {
@@ -19,12 +19,13 @@ import {
   typedServices,
   type Fact,
 } from './facts.mts';
-import { coercionSites, type CoercionSite, type Guard } from './coercions/coercion-sites.mts';
+import { guardFacts } from './coercions/guard-facts.mts';
+import { coercionSites, type CoercionSite } from './coercions/coercion-sites.mts';
 import { recordCaptures } from './flow/closures.mts';
-import { sitesIn } from './flow/sites.mts';
+import { factsAtEnd, sitesIn } from './flow/sites.mts';
 import { checkLabel } from './flow/switch.mts';
 import { conditionChecks, type StatementCheck } from './statement-flow.mts';
-import { isNarrowingTest, outsideFunctions } from './syntax.mts';
+import { chainOperands, isNarrowingTest, outsideFunctions } from './syntax.mts';
 
 type MessageId = 'alwaysTrue' | 'alwaysFalse' | 'coercionTrue' | 'coercionFalse';
 type Verdict = 'true' | 'false';
@@ -100,18 +101,6 @@ function isNarrowed(node: TSESTree.Node, services: ParserServicesWithTypeInforma
   return reads.every((read) => !services.getTypeAtLocation(read).isUnion());
 }
 
-function chainOperands(chain: TSESTree.LogicalExpression): TSESTree.Node[] {
-  return [
-    ...depthFirst<TSESTree.Node>(chain, (node) =>
-      node.type === AST_NODE_TYPES.LogicalExpression && node.operator === chain.operator
-        ? [node.left, node.right]
-        : [],
-    ),
-  ].filter(
-    (node) => node.type !== AST_NODE_TYPES.LogicalExpression || node.operator !== chain.operator,
-  );
-}
-
 function report(scan: Scan, { node, facts, verdict, query }: Hit): void {
   const { reason } = reasonFor(facts, query, verdict);
   const condition = scan.sourceCode.getText(node);
@@ -124,7 +113,8 @@ function check(scan: Scan, node: TSESTree.Node, facts: readonly Fact[]): boolean
     return false;
   }
   const query = conditionTerm(node, sourceCode);
-  const known = relevantFacts(facts, fact(node, sourceCode, { holds: true }).names);
+  const { names } = fact(node, sourceCode, { holds: true });
+  const known = factsAtEnd(node, relevantFacts(facts, names), scan.flow);
   const verdict = verdictOf(known, { term: query });
   if (verdict === undefined || !isNarrowed(node, scan.services)) {
     return false;
@@ -145,12 +135,12 @@ function checkChain(scan: Scan, node: TSESTree.Node, facts: readonly Fact[]): vo
     return;
   }
   const { flow } = scan;
-  let left: Fact[] = [];
+  let left = facts;
   const repeated = new Set();
   for (const operand of chainOperands(node)) {
     const operandKey = key(conditionTerm(operand, scan.sourceCode));
     if (!repeated.has(operandKey)) {
-      check(scan, operand, [...facts, ...left]);
+      check(scan, operand, left);
     }
     repeated.add(operandKey);
     const effects = effectsOf([operand], flow);
@@ -158,24 +148,11 @@ function checkChain(scan: Scan, node: TSESTree.Node, facts: readonly Fact[]): vo
   }
 }
 
-function guardFacts(scan: Scan, guards: readonly Guard[]): Fact[] {
-  return guards.flatMap(({ test, holds, branch }) => {
-    const text = scan.sourceCode.getText(test);
-    const reason = `it is only reached when \`${text}\` is ${String(holds)}`;
-    const known = fact(test, scan.sourceCode, { holds, reason });
-    const written = effectsOf([branch], scan.flow);
-    const isWritten =
-      [...known.names].some((name) => written.writes.has(name)) ||
-      (written.memberWrite && known.readsMembers);
-    return isWritten ? [] : [known];
-  });
-}
-
 function checkCoercion(scan: Scan, site: CoercionSite, facts: readonly Fact[]): void {
   const { sourceCode } = scan;
-  const { node, operand, guards } = site;
+  const { node, operand } = site;
   const known = relevantFacts(
-    [...facts, ...guardFacts(scan, guards)],
+    [...facts, ...guardFacts(scan.flow, site)],
     fact(operand, sourceCode, { holds: true }).names,
   );
   const query = conditionTerm(operand, sourceCode);

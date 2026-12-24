@@ -6,6 +6,7 @@ use crate::rust::crates::{Cache, Model};
 use crate::rust::rules::support::{View, bound, declaration};
 use crate::rust::tree::RustTree;
 use std::cell::RefCell;
+use std::path::PathBuf;
 use std::rc::Rc;
 
 #[cfg(test)]
@@ -62,14 +63,24 @@ pub fn resolved(view: &View, id: u32) -> Option<String> {
 
 /// `resolved` for a node of a type path, which no local variable can name.
 pub(in crate::rust) fn resolved_type<'f>(view: &View<'f>, model: &Model<'f>, id: u32) -> Option<String> {
+    let (node, written) = type_path(view, id)?;
+    model.resolve_type(node, written)
+}
+
+pub(in crate::rust) fn definition<'f>(view: &View<'f>, model: &Model<'f>, id: u32) -> Option<(PathBuf, String)> {
+    let path = if view.kind(id) == "generic_type" { view.field(id, "type")? } else { id };
+    let (node, written) = type_path(view, path)?;
+    model.definition(node, written)
+}
+
+fn type_path<'f>(view: &View<'f>, id: u32) -> Option<(tree_sitter::Node<'f>, &'f str)> {
     let written = written(view, id)?;
     let first = written.split("::").next().unwrap_or(written);
     if generic(view, id, first) {
         return None;
     }
     let (start, end) = (view.nodes[id as usize].start, view.nodes[id as usize].end);
-    let node = view.file.tree.root_node().named_descendant_for_byte_range(start, end)?;
-    model.resolve_type(node, written)
+    Some((view.file.tree.root_node().named_descendant_for_byte_range(start, end)?, written))
 }
 
 /// The canonical path of the item whose name is the node `id`.

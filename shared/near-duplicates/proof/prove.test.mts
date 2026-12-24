@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { javascriptUnits } from '../test-support/javascript.mts';
 import { make, present } from '../tree/nodes.mts';
 import type { TreeNode } from '../tree/tree-types.mts';
-import { proveSameLogic } from './prove.mts';
+import { proveSameLogic, proveSameLogicWith } from './prove.mts';
 import type { Proof, ProofSide } from './prove.mts';
 
 function sidesOf(source: string): [ProofSide, ProofSide] {
@@ -123,5 +123,56 @@ describe('proveSameLogic', () => {
     const bare: ProofSide = { unit: left.unit, tree: unspelled(left.tree) };
 
     expect(proveSameLogic([bare, right])).toEqual(proveSameLogic([left, right]));
+  });
+});
+
+describe('the arithmetic and the counterexamples of a proof', () => {
+  const guarded = (test: string) => `
+    if (${test}) { return send(a, b, a.id, b.id, a.kind, 'y'); }
+    return send(a, b, a.id, b.id, a.kind, 'x');`;
+
+  it('shows NaN beside arithmetic on whole literals', () => {
+    expect(proofOf(guarded('a > 1 + 2'), guarded('!(a <= 1 + 2)'))).toEqual({
+      proved: false,
+      subject: 'outcome 1',
+      counterexample: 'a = NaN',
+    });
+  });
+
+  it('does not read arithmetic on a fraction as whole numbers', () => {
+    expect(proofOf(guarded('a > 1.5 + 2'), guarded('!(a <= 1.5 + 2)'))?.proved).toBe(false);
+  });
+
+  it('gives no counterexample when the solver has none for a failed check', () => {
+    const source = guarded('a > 10');
+    const sides = sidesOf(`function left(a, b) {${source}}\nfunction right(a, b) {${source}}`);
+
+    expect(proveSameLogicWith(() => [['0', 'false']])(sides)).toEqual({
+      proved: false,
+      subject: 'outcome 1',
+      counterexample: undefined,
+    });
+  });
+});
+
+describe('a local that is only sometimes given a value', () => {
+  it('proves nothing when it has no value to fall back on', () => {
+    const body = (test: string) => `
+      let kind;
+      if (${test}) { kind = 'big'; }
+      return send(a, b, a.id, b.id, a.kind, kind);`;
+
+    expect(proofOf(body('a > 1'), body('1 < a'))).toBeUndefined();
+  });
+});
+
+describe('a local that a condition may change', () => {
+  it('proves two ways of writing the condition the same', () => {
+    const body = (test: string) => `
+      let kind = 1;
+      if (${test}) { kind = 2; }
+      return send(a, b, a.id, b.id, a.kind, kind);`;
+
+    expect(proofOf(body('a > 1'), body('1 < a'))).toEqual(PROVED);
   });
 });

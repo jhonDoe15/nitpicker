@@ -10,7 +10,7 @@ import {
   TESTS_FAILED_SKIPPED_RULE,
 } from '../../../../shared/rules/finding-parts.mts';
 import { singleLine } from '../format/text.mts';
-import { ANSI, pluralize, style } from './style.mts';
+import { ANSI, pluralize, style } from '../style/style.mts';
 import type { ReportEntry } from '../../../../shared/values/findings.mts';
 import { textOf } from '../../../../shared/values/readers.mts';
 import { present } from '../../../../shared/near-duplicates/tree/nodes.mts';

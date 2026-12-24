@@ -19,7 +19,14 @@ type Joined = { readonly table: string | undefined; readonly alias: string | und
 export type TableEntry = Joined & { columns: Map<string, string>; helpers: Set<string> };
 export type Mentions = { readonly tables: TableEntry[]; readonly acknowledged: boolean };
 
-const JOINS = new Set(['join', 'innerJoin', 'leftJoin', 'rightJoin', 'fullJoin', 'leftOuterJoin']);
+const JOINS = new Set<string | undefined>([
+  'join',
+  'innerJoin',
+  'leftJoin',
+  'rightJoin',
+  'fullJoin',
+  'leftOuterJoin',
+]);
 const RELATION_KEYS = new Set([
   'include',
   'select',
@@ -58,17 +65,17 @@ function builderAlias(steps: readonly ChainStep[]): string | undefined {
   return stringValue(first) ?? stringValue(second);
 }
 
-function tablesOf(site: FoundSite): TableEntry[] {
+function tablesOf(site: FoundSite, helpers: Set<string>): TableEntry[] {
   const { steps } = site.chain;
   const alias = builderAlias(steps) ?? aliasOf(firstString(steps.find((step) => step.args)?.args));
   const joined = steps
-    .filter((step) => JOINS.has(step.name ?? ''))
+    .filter((step) => JOINS.has(step.name))
     .map(joinedTable)
     .filter((each): each is Joined => each !== undefined);
-  return [{ table: site.table, alias }, ...joined].map((each) => ({
+  return [{ table: site.table, alias }, ...joined].map((each, index) => ({
     ...each,
     columns: new Map(),
-    helpers: new Set(),
+    helpers: index === 0 ? helpers : new Set(),
   }));
 }
 
@@ -104,7 +111,7 @@ function textMentions(node: TSESTree.Node): Mention[] {
   }
   return [...text.matchAll(COLUMN_IN_TEXT)]
     .filter((match) => match[1] !== undefined || match[3] !== undefined)
-    .flatMap((match) => (match[2] === undefined ? [] : [{ prefix: match[1], column: match[2] }]));
+    .map((match) => ({ prefix: match[1], column: String(match[2]) }));
 }
 
 function columnMentions(node: TSESTree.Node): Mention[] {
@@ -176,8 +183,8 @@ export function readMentions(
   if (site === undefined || site.table === undefined) {
     return undefined;
   }
-  const tables = tablesOf(site);
   const { mentions, helpers, acknowledged } = collect(call, visitorKeys);
+  const tables = tablesOf(site, helpers);
   for (const { prefix, column } of mentions) {
     const keyed = prefix === undefined ? undefined : tableKey(prefix);
     const owner =
@@ -185,10 +192,6 @@ export function readMentions(
         ? tables[0]
         : tables.find((each) => each.alias === prefix || each.table === keyed);
     owner?.columns.set(columnKey(column), column);
-  }
-  const [primary] = tables;
-  if (primary !== undefined) {
-    primary.helpers = helpers;
   }
   return { tables, acknowledged };
 }
