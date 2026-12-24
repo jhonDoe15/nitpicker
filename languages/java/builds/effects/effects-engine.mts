@@ -1,6 +1,6 @@
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { runTemporaryFolder } from '../../../../shared/processes/run-folder/run-folder.mts';
 import { engineReadsJdk, findEngine } from '../../../../shared/engine/engine-binary.mts';
 import {
   engineLaunch,
@@ -123,7 +123,7 @@ export function once(join: EffectsJoin): EffectsJoin {
 
 function launched(modules: readonly EffectsModuleRun[], call: Call): EffectsJoin {
   const { binary, javaHome, environment, launch } = call;
-  const work = mkdtempSync(path.join(tmpdir(), 'nitpicker-effects-engine-'));
+  const work = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-effects-engine-'));
   function failed(error: unknown): void {
     notRun(modules, `the engine failed: ${messageOf(error)}`, true);
   }

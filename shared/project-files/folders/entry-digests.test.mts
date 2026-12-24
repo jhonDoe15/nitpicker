@@ -5,7 +5,7 @@ import { createServer } from 'node:net';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../test-support/temp-projects.mts';
-import { hasStampedEntries, stampedDigest } from './entry-digests.mts';
+import { folderMarks, hasStampedEntries, stampedDigest, timeOf } from './entry-digests.mts';
 
 const projectWith = useTempProjects('nitpicker-entry-digests-');
 
@@ -28,6 +28,20 @@ describe('the digest of a folder stamped at a time', () => {
     expect(stampedDigest({ folder, time: time - 1, isSettled: true })).toBe('');
     expect(stampedDigest({ folder, time, isSettled: false })).toBe('');
   });
+});
+
+it('gives a file that is absent no time, and fails for one that cannot be looked at', () => {
+  const folder = projectWith({ 'a.txt': '' });
+
+  expect(timeOf(path.join(folder, 'gone'))).toBe(-1);
+  expect(() => timeOf(path.join(folder, 'x'.repeat(300)))).toThrow('ENAMETOOLONG');
+});
+
+it('marks the folders inside a folder, and none inside one that cannot be read', () => {
+  const folder = projectWith({ 'a.txt': '', 'b/c.txt': '' });
+
+  expect(folderMarks(folder)).toEqual([`d${String(statSync(path.join(folder, 'b')).ino)}:b`]);
+  expect(folderMarks(path.join(folder, 'gone'))).toEqual([]);
 });
 
 describe.skipIf(process.platform === 'win32')('a folder with a socket', () => {

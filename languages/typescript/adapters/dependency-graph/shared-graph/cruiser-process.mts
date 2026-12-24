@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { runTemporaryFolder } from '../../../../../shared/processes/run-folder/run-folder.mts';
 import {
   checkoutModulePath,
   checkoutModuleUrl,
@@ -56,7 +56,7 @@ function writtenRequest(request: GraphEntryRequest, directory: string): string {
 }
 
 function requestDirectory(): string {
-  return trackTemporaryPath(mkdtempSync(path.join(tmpdir(), 'nitpicker-graph-')));
+  return trackTemporaryPath(mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-graph-')));
 }
 
 function removeRequestDirectory(directory: string): void {

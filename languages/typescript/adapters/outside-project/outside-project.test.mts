@@ -127,11 +127,31 @@ describe('a dependency-cruiser violation of a module outside the project', () =>
   });
 });
 
+it('takes the options of a project Prettier config that names no plugin', async () => {
+  const options = await layeredPrettierOptions(
+    {
+      resolveConfig: () => Promise.resolve({ printWidth: 80 }),
+      getSupportInfo: () => Promise.reject(new Error('no plugin to look at')),
+    },
+    {
+      precedence: ['project', 'nitpicker'],
+      policyIgnorePath: '',
+      projectRoot: member,
+      liveProjectRoot: member,
+      relativePath: 'src/align.ts',
+      policyOptions: { printWidth: 100 },
+    },
+  );
+
+  expect(options.printWidth).toBe(80);
+});
+
 describe("the project's own Prettier config that cannot be loaded", () => {
   it('is reported to the caller and leaves the other layers in place', async () => {
     const errors: unknown[] = [];
     const prettier = {
       resolveConfig: () => Promise.reject(new Error("Cannot find package '@acme/prettier-config'")),
+      getSupportInfo: () => Promise.resolve({ languages: [], options: [] }),
     };
 
     const options = await layeredPrettierOptions(prettier, {

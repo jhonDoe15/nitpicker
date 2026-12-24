@@ -8,6 +8,7 @@ import { commit } from '../../diff/git/test-support/git-repository.mts';
 import { enforceableFindings, pickFields } from '../test-support/report-readers.mts';
 import { useGradleFixtures } from '../java/test-support/java-cli-harness.mts';
 import { loadLanguages } from '../../languages/language-table.mts';
+import { rulesReportedBy } from '../../../shared/exceptions/presets/preset-rules.mts';
 
 await loadLanguages(['java']);
 
@@ -116,7 +117,7 @@ describe('exceptions with "preset": "java"', () => {
 
       expect(result.exitCode).toBe(2);
       expect(result.output.err).toBe(
-        `nitpicker failed: nitpicker.config.json: "exceptions[0].rule" must name a finding as it is printed, "<tool>/<rule>" (for example "pmd/SpringConstructorInjection"), or one of ${[...SHARED_EXCEPTION_RULES, ...JAVA_SIZE_RULES].join(', ')}. Tools: ${JAVA_TOOLS.join(', ')}\n`,
+        `nitpicker failed: nitpicker.config.json: "exceptions[0].rule" must name a finding as it is printed, "<tool>/<rule>" (for example "pmd/SpringConstructorInjection"), or one of ${rulesReportedBy('java', [...SHARED_EXCEPTION_RULES, ...JAVA_SIZE_RULES]).join(', ')}. Tools: ${JAVA_TOOLS.join(', ')}\n`,
       );
     });
   });

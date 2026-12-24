@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { connect } from 'node:net';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { runTemporaryFolder } from '../run-folder/run-folder.mts';
 import { type Environment, definedEntries } from '../environment.mts';
 import { valueOr } from '../../values/attempt/attempt.mts';
 import { fieldOf, parseJson, textOf } from '../../values/readers.mts';
@@ -122,7 +122,7 @@ export async function runOnRunHost(request: RunHostRequest): Promise<RunHostAnsw
   if (address === undefined) {
     return undefined;
   }
-  const folder = await mkdtemp(path.join(tmpdir(), 'nitpicker-hosted-'));
+  const folder = await mkdtemp(path.join(runTemporaryFolder(request.env), 'nitpicker-hosted-'));
   const stdoutFile = path.join(folder, 'stdout');
   try {
     const line = JSON.stringify({
