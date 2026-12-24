@@ -2728,6 +2728,7 @@
                             "effects/HandlerWithoutAuth",
                             "effects/OverrideDropsBaseState",
                             "effects/StaticIoAccess",
+                            "effects/EntityReloadedAfterBulkUpdate",
                             "kotlinc/deprecation",
                             "kotlinc/unchecked",
                             "kotlinc/cast",

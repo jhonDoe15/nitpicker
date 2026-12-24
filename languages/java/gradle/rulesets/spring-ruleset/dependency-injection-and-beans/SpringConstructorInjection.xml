@@ -1,5 +1,5 @@
   <rule name="SpringConstructorInjection" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
-        message="Inject through the constructor into private final fields. Do not put @Autowired, @Inject, @Resource or @Value on fields or setters.">
+        message="Inject through the constructor into private final fields. Do not put @Autowired, @Inject, @Resource or @Value on fields or setters. On a static member Spring skips them and only logs it, so the value never arrives.">
     <priority>2</priority>
     <properties><property name="xpath"><value><![CDATA[
 (

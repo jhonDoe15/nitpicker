@@ -74,6 +74,9 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
   controller (`effects/HandlerWithoutAuth`).
 - An override that hands the work to another object keeps the base class's state right: it also calls `super`, or
   overrides the methods that read that state (`effects/OverrideDropsBaseState`).
+- After a `@Modifying` query changes the row of an entity the transaction already loaded, loading it again gives the
+  old values. Put `clearAutomatically = true, flushAutomatically = true` on the query or call
+  `entityManager.refresh(entity)` (`effects/EntityReloadedAfterBulkUpdate`).
 - Inject what does I/O into a component through its constructor, rather than reaching it through a static method,
   a `getInstance()` singleton or a static instance (`effects/StaticIoAccess`).
 - A `CompletableFuture` that a listener completes is completed exceptionally on the failure path too

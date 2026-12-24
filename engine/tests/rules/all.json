@@ -1713,7 +1713,7 @@
   "name": "SpringConstructorInjection",
   "file": "spring-ruleset.xml",
   "xpath": "\n(\n  //FieldDeclaration/ModifierList/Annotation\n  | //MethodDeclaration/ModifierList/Annotation\n)[pmd-java:typeIs('org.springframework.beans.factory.annotation.Autowired')\n  or (pmd-java:typeIs('jakarta.inject.Inject') or pmd-java:typeIs('javax.inject.Inject'))\n  or (pmd-java:typeIs('jakarta.annotation.Resource') or pmd-java:typeIs('javax.annotation.Resource'))\n  or (pmd-java:typeIs('org.springframework.beans.factory.annotation.Value')\n      and (parent::ModifierList/parent::FieldDeclaration\n           or parent::ModifierList/parent::MethodDeclaration[not(ModifierList/Annotation[pmd-java:typeIs('org.springframework.context.annotation.Bean')])]))]\n",
-  "message": "Inject through the constructor into private final fields. Do not put @Autowired, @Inject, @Resource or @Value on fields or setters.",
+  "message": "Inject through the constructor into private final fields. Do not put @Autowired, @Inject, @Resource or @Value on fields or setters. On a static member Spring skips them and only logs it, so the value never arrives.",
   "suppress": "",
   "properties": {}
  },

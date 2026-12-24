@@ -153,3 +153,43 @@ describe('the message of the static access rule', () => {
     );
   });
 });
+
+describe('the message of the reloaded entity rule', () => {
+  const fact = {
+    method: 'Notes.rename',
+    entity: 'Note',
+    property: 'title',
+    query: 'NoteRepository.setTitle()',
+    first: 'NoteRepository.findById()',
+    again: 'NoteRepository.findById()',
+  };
+  const story = [
+    '`Notes.rename()` loads `Note` with `NoteRepository.findById()`, the query changes `title` in the',
+    'database only, and `NoteRepository.findById()` gives back the object loaded before, with the old value.',
+  ].join(' ');
+
+  it('offers the clearing query or a refresh in a shared transaction', () => {
+    const remedy = [
+      'Put `clearAutomatically = true, flushAutomatically = true` on the `@Modifying` of',
+      '`NoteRepository.setTitle()`, or call `entityManager.refresh(entity)` after it:',
+    ].join(' ');
+
+    expect(EFFECTS_MESSAGES.EntityReloadedAfterBulkUpdate({ ...fact, form: 'shared' })).toBe(
+      `${remedy} ${story}`,
+    );
+  });
+
+  it.each([
+    ['apart', 'runs'],
+    ['callback', 'may run'],
+  ] as const)('offers to load the entity later for the form %s', (form, runs) => {
+    const remedy = [
+      `Load \`Note\` only after \`NoteRepository.setTitle()\`, which ${runs} in a transaction of its own,`,
+      'or call `entityManager.refresh(entity)` after it:',
+    ].join(' ');
+
+    expect(EFFECTS_MESSAGES.EntityReloadedAfterBulkUpdate({ ...fact, form })).toBe(
+      `${remedy} ${story}`,
+    );
+  });
+});

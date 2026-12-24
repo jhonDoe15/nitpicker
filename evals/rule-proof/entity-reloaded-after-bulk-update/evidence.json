@@ -1,0 +1,227 @@
+{
+  "id": "entity-reloaded-after-bulk-update",
+  "comparedWith": "the other effects rules",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 10,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "note-rename",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "c6278925f5c3",
+          "rule": "EntityReloadedAfterBulkUpdate",
+          "file": "backend/src/main/java/com/notenode/backend/service/NoteService.java",
+          "line": 467,
+          "message": "NoteService.renameNoteTitle|NoteRepository.renameNoteTitle()|NoteRepository.findById()",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "planner-vote",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "3ed3ebec59ba",
+          "rule": "EntityReloadedAfterBulkUpdate",
+          "file": "backend/src/main/java/org/danteplanner/backend/service/PlannerService.java",
+          "line": 651,
+          "message": "PlannerService.castVote|PlannerRepository.incrementUpvotes()|PlannerRepository.findById()",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "patient-qr-token",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "1de610dafe70",
+          "rule": "EntityReloadedAfterBulkUpdate",
+          "file": "backend/patient-service/src/main/java/com/hospital/patient/service/QrService.java",
+          "line": 71,
+          "message": "QrService.generateOrGetQrPng|PatientRepository.assignQrTokenIfAbsent()|PatientRepository.findById()",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "plan-limits",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "fe4288c71f29",
+          "rule": "EntityReloadedAfterBulkUpdate",
+          "file": "src/main/java/com/fitvision/domain/billing/PlanLimitsService.java",
+          "line": 51,
+          "message": "PlanLimitsService.checkRecommendationLimit|StoreRepository.resetRecommendationCount()|StoreRepository.findById()",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "comment-update",
+      "kind": "fix",
+      "total": 2,
+      "findings": [
+        {
+          "key": "f0a7ca2f4d80",
+          "rule": "EntityReloadedAfterBulkUpdate",
+          "file": "packages/backend/src/main/java/com/balruno/comment/internal/CommentServiceImpl.java",
+          "line": 162,
+          "message": "CommentServiceImpl.updateBody|CommentRepository.updateBody()|CommentRepository.findByIdAndDeletedAtIsNull()",
+          "verdict": "true"
+        },
+        {
+          "key": "41f5703eeb42",
+          "rule": "EntityReloadedAfterBulkUpdate",
+          "file": "packages/backend/src/main/java/com/balruno/comment/internal/CommentServiceImpl.java",
+          "line": 180,
+          "message": "CommentServiceImpl.setResolved|CommentRepository.setResolved()|CommentRepository.findByIdAndDeletedAtIsNull()",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "import-session-claim",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "6d4b3d91b8f8",
+          "rule": "EntityReloadedAfterBulkUpdate",
+          "file": "backend/src/main/java/com/finora/imports/ImportSessionService.java",
+          "line": 547,
+          "message": "ImportSessionService.claimForConfirmation|ImportSessionRepository.claimForConfirmation()|ImportSessionRepository.findById()",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "passive-scan-claim",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "4c6df6a1cc38",
+          "rule": "EntityReloadedAfterBulkUpdate",
+          "file": "market-intelligence/src/main/java/com/hope/trading/market_intelligence/application/passive/PassiveScanClaimService.java",
+          "line": 57,
+          "message": "PassiveScanClaimService.claim|SpringDataPassiveScanMarketRepository.claim()|SpringDataPassiveScanMarketRepository.findById()",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "pipeline-step-claim",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "596129a1804e",
+          "rule": "EntityReloadedAfterBulkUpdate",
+          "file": "backend/src/main/java/com/gradion/bookillustration/project/PipelineService.java",
+          "line": 47,
+          "message": "PipelineService.startNextStep|ProjectRepository.claimStep()|ProjectRepository.findById()",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "payment-in-its-own-transaction",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "90043e0a3ded",
+          "rule": "EntityReloadedAfterBulkUpdate",
+          "file": "services/commerce-core/src/main/java/com/asoviewclone/commercecore/payments/service/PaymentServiceImpl.java",
+          "line": 390,
+          "message": "PaymentServiceImpl.failByProviderPaymentId|PaymentRepository.updateStatusIf()|PaymentRepository.findById()",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "article-set-by-hand",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

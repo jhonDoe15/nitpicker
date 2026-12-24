@@ -1,10 +1,16 @@
 import {
+  ENTITY_RELOADED_AFTER_BULK_UPDATE,
   OVERRIDE_DROPS_BASE_STATE,
   RETRY_WITH_STALE_OBJECT,
   STATIC_IO_ACCESS,
 } from '../../../catalog/rules/effects-rule-names.mts';
 import { callPath, code } from './text.mts';
-import type { BaseStateFact, StaleRetryFact, StaticAccessFact } from './message-facts.mts';
+import type {
+  BaseStateFact,
+  ReloadedFact,
+  StaleRetryFact,
+  StaticAccessFact,
+} from './message-facts.mts';
 
 function staleRetry({ method, scope, object, write }: StaleRetryFact): string {
   const where =
@@ -38,7 +44,26 @@ function staticAccess({ method, holder, kind, path }: StaticAccessFact): string 
   ].join(' ');
 }
 
+const APART = { callback: 'may run', apart: 'runs' };
+
+function reloaded(fact: ReloadedFact): string {
+  const { method, form, entity, property, query, first, again } = fact;
+  const refresh = `${code('entityManager.refresh(entity)')} after it`;
+  const remedy =
+    form === 'shared'
+      ? `Put ${code('clearAutomatically = true, flushAutomatically = true')} on the ${code('@Modifying')} of` +
+        ` ${code(query)}, or call ${refresh}:`
+      : `Load ${code(entity)} only after ${code(query)}, which ${APART[form]} in a transaction of its own,` +
+        ` or call ${refresh}:`;
+  return [
+    `${remedy} ${code(`${method}()`)} loads ${code(entity)} with ${code(first)}, the query changes`,
+    `${code(property)} in the database only, and ${code(again)} gives back the object loaded before,`,
+    'with the old value.',
+  ].join(' ');
+}
+
 export const STATE_MESSAGES = {
+  [ENTITY_RELOADED_AFTER_BULK_UPDATE]: reloaded,
   [RETRY_WITH_STALE_OBJECT]: staleRetry,
   [OVERRIDE_DROPS_BASE_STATE]: baseState,
   [STATIC_IO_ACCESS]: staticAccess,

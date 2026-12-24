@@ -1,0 +1,1064 @@
+{
+  "issue": 5020,
+  "language": "java",
+  "runner": "effects",
+  "rules": ["EntityReloadedAfterBulkUpdate"],
+  "expect": "Reports a transaction that loads an entity, changes its row with a @Modifying query and loads it again, which gives back the old object: eight real fixes, reported before and silent after. SpringDataModifyingQuery (a style rule outside the engine, on every query without the clearing flags) is not compared here; it cannot see the payment case, where the query already sits in a transaction of its own. Silent where the code sets the same field on the entity by hand.",
+  "cases": [
+    {
+      "name": "note-rename",
+      "kind": "fix",
+      "repo": "https://github.com/boucaron/NoteNode",
+      "commit": "6ac14a8cc7246f1f3384a33453b646a2cb59b9e6",
+      "fixed": "657349a3dd78690073167a9b0ace32ffd908f7a8",
+      "at": [
+        {
+          "file": "backend/src/main/java/com/notenode/backend/service/NoteService.java",
+          "lines": [467, 467]
+        }
+      ],
+      "files": [
+        "backend/src/main/java/com/notenode/backend/dto/NoteSearchResult.java",
+        "backend/src/main/java/com/notenode/backend/exception/MarkedFolderMoveRefusalException.java",
+        "backend/src/main/java/com/notenode/backend/exception/MarkedNoteMoveRefusalException.java",
+        "backend/src/main/java/com/notenode/backend/exception/MissingRevisionException.java",
+        "backend/src/main/java/com/notenode/backend/exception/NoteAlreadyExistsException.java",
+        "backend/src/main/java/com/notenode/backend/exception/ParentFolderMissingException.java",
+        "backend/src/main/java/com/notenode/backend/exception/StaleRevisionException.java",
+        "backend/src/main/java/com/notenode/backend/exception/StorageFailureException.java",
+        "backend/src/main/java/com/notenode/backend/exception/TreeHasNoRootException.java",
+        "backend/src/main/java/com/notenode/backend/exception/UnauthorizedException.java",
+        "backend/src/main/java/com/notenode/backend/exception/UnknownIdentifierException.java",
+        "backend/src/main/java/com/notenode/backend/model/Note.java",
+        "backend/src/main/java/com/notenode/backend/model/NoteAttachment.java",
+        "backend/src/main/java/com/notenode/backend/model/NoteAttachmentLink.java",
+        "backend/src/main/java/com/notenode/backend/model/NoteAttachmentLinkKey.java",
+        "backend/src/main/java/com/notenode/backend/model/NoteNode.java",
+        "backend/src/main/java/com/notenode/backend/repository/NoteAttachmentLinkRepository.java",
+        "backend/src/main/java/com/notenode/backend/repository/NoteAttachmentRepository.java",
+        "backend/src/main/java/com/notenode/backend/repository/NoteNodeRepository.java",
+        "backend/src/main/java/com/notenode/backend/repository/NoteRepository.java",
+        "backend/src/main/java/com/notenode/backend/service/CallerLogin.java",
+        "backend/src/main/java/com/notenode/backend/service/MoveOutcome.java",
+        "backend/src/main/java/com/notenode/backend/service/NoteAttachmentLinkService.java",
+        "backend/src/main/java/com/notenode/backend/service/NoteAttachmentService.java",
+        "backend/src/main/java/com/notenode/backend/service/NoteService.java",
+        "backend/src/main/java/com/notenode/backend/service/RestoreOutcome.java",
+        "backend/src/main/java/com/notenode/backend/service/RevisionGuard.java"
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/persistence/jakarta.persistence-api/3.1.0/jakarta.persistence-api-3.1.0.jar",
+          "sha256": "475389446d35c6f46c565728b756dc508c284644ea2690644e0d8e7e339d42fd"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/transaction/jakarta.transaction-api/2.0.1/jakarta.transaction-api-2.0.1.jar",
+          "sha256": "50c0a7c760c13ae6c042acf182b28f0047413db95b4636fb8879bcffab5ba875"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/slf4j/slf4j-api/2.0.17/slf4j-api-2.0.17.jar",
+          "sha256": "7b751d952061954d5abfed7181c1f645d336091b679891591d63329c622eb832"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context/6.2.9/spring-context-6.2.9.jar",
+          "sha256": "5e73a1171084d81417a5e1ca1534c1525611f7324cb56e3bceac63564314b853"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.2.9/spring-core-6.2.9.jar",
+          "sha256": "9fa0622baf738c9b46f484cdde35c4a97a2a65b1da4426dad0d707d0a8aa3d90"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-commons/3.5.2/spring-data-commons-3.5.2.jar",
+          "sha256": "99ddf2f219cff7247b1c074c6ebd22dc68640b05e913533589d488116c4cb36d"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-jpa/3.5.2/spring-data-jpa-3.5.2.jar",
+          "sha256": "2e6160e8fbc522da25dd90650d6b2b8097ca41f37e2bb52553dd7c2fe7077538"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/security/spring-security-core/6.5.2/spring-security-core-6.5.2.jar",
+          "sha256": "0d6a90cd737379c7bf20f8125370324ee68120442bd85293748ee8c897e572bf"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/security/spring-security-oauth2-core/6.5.2/spring-security-oauth2-core-6.5.2.jar",
+          "sha256": "158eab54494c36ecd78f331c81399c6f0571645fbdd79de9b956bdd756f10cb9"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/security/spring-security-oauth2-jose/6.5.2/spring-security-oauth2-jose-6.5.2.jar",
+          "sha256": "8a2211140c9c9ed1861fc2c9ff6ff8bca6e3b9e6aeb8f563a68f447156c8ea75"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-tx/6.2.9/spring-tx-6.2.9.jar",
+          "sha256": "25d88eca345aaa20842ebf3c4a13caf6f583da9235f8639d299d6ee20dd940e0"
+        }
+      ],
+      "processors": true
+    },
+    {
+      "name": "planner-vote",
+      "kind": "fix",
+      "repo": "https://github.com/phrimm136/dante-planner",
+      "commit": "d7a826f132a04b9b212c49445321fc8460ab8e0a",
+      "fixed": "f9f80c8de631a6e0571f0f403f5f1d568622bcc2",
+      "at": [
+        {
+          "file": "backend/src/main/java/org/danteplanner/backend/service/PlannerService.java",
+          "lines": [651, 651]
+        }
+      ],
+      "files": [
+        "backend/src/main/java/org/danteplanner/backend/converter",
+        "backend/src/main/java/org/danteplanner/backend/dto/planner/BookmarkResponse.java",
+        "backend/src/main/java/org/danteplanner/backend/dto/planner/ImportPlannersRequest.java",
+        "backend/src/main/java/org/danteplanner/backend/dto/planner/ImportPlannersResponse.java",
+        "backend/src/main/java/org/danteplanner/backend/dto/planner/NotificationInboxResponse.java",
+        "backend/src/main/java/org/danteplanner/backend/dto/planner/NotificationResponse.java",
+        "backend/src/main/java/org/danteplanner/backend/dto/planner/PlannerResponse.java",
+        "backend/src/main/java/org/danteplanner/backend/dto/planner/PlannerSummaryResponse.java",
+        "backend/src/main/java/org/danteplanner/backend/dto/planner/PublicPlannerResponse.java",
+        "backend/src/main/java/org/danteplanner/backend/dto/planner/PublishedPlannerDetailResponse.java",
+        "backend/src/main/java/org/danteplanner/backend/dto/planner/ToggleOwnerNotificationsResponse.java",
+        "backend/src/main/java/org/danteplanner/backend/dto/planner/UnreadCountResponse.java",
+        "backend/src/main/java/org/danteplanner/backend/dto/planner/UpdatePlannerRequest.java",
+        "backend/src/main/java/org/danteplanner/backend/dto/planner/UpsertPlannerRequest.java",
+        "backend/src/main/java/org/danteplanner/backend/dto/planner/VoteResponse.java",
+        "backend/src/main/java/org/danteplanner/backend/dto/user/UpdateUserSettingsRequest.java",
+        "backend/src/main/java/org/danteplanner/backend/dto/user/UserSettingsResponse.java",
+        "backend/src/main/java/org/danteplanner/backend/entity/MDCategory.java",
+        "backend/src/main/java/org/danteplanner/backend/entity/Notification.java",
+        "backend/src/main/java/org/danteplanner/backend/entity/NotificationType.java",
+        "backend/src/main/java/org/danteplanner/backend/entity/Planner.java",
+        "backend/src/main/java/org/danteplanner/backend/entity/PlannerBookmark.java",
+        "backend/src/main/java/org/danteplanner/backend/entity/PlannerBookmarkId.java",
+        "backend/src/main/java/org/danteplanner/backend/entity/PlannerComment.java",
+        "backend/src/main/java/org/danteplanner/backend/entity/PlannerReport.java",
+        "backend/src/main/java/org/danteplanner/backend/entity/PlannerSubscription.java",
+        "backend/src/main/java/org/danteplanner/backend/entity/PlannerSubscriptionId.java",
+        "backend/src/main/java/org/danteplanner/backend/entity/PlannerType.java",
+        "backend/src/main/java/org/danteplanner/backend/entity/PlannerView.java",
+        "backend/src/main/java/org/danteplanner/backend/entity/PlannerViewId.java",
+        "backend/src/main/java/org/danteplanner/backend/entity/PlannerVote.java",
+        "backend/src/main/java/org/danteplanner/backend/entity/PlannerVoteId.java",
+        "backend/src/main/java/org/danteplanner/backend/entity/RRCategory.java",
+        "backend/src/main/java/org/danteplanner/backend/entity/User.java",
+        "backend/src/main/java/org/danteplanner/backend/entity/UserRole.java",
+        "backend/src/main/java/org/danteplanner/backend/entity/UserSettings.java",
+        "backend/src/main/java/org/danteplanner/backend/entity/VoteType.java",
+        "backend/src/main/java/org/danteplanner/backend/event",
+        "backend/src/main/java/org/danteplanner/backend/exception/PlannerConflictException.java",
+        "backend/src/main/java/org/danteplanner/backend/exception/PlannerForbiddenException.java",
+        "backend/src/main/java/org/danteplanner/backend/exception/PlannerLimitExceededException.java",
+        "backend/src/main/java/org/danteplanner/backend/exception/PlannerNotFoundException.java",
+        "backend/src/main/java/org/danteplanner/backend/exception/PlannerValidationException.java",
+        "backend/src/main/java/org/danteplanner/backend/exception/ReportAlreadyExistsException.java",
+        "backend/src/main/java/org/danteplanner/backend/exception/UserNotFoundException.java",
+        "backend/src/main/java/org/danteplanner/backend/exception/UserTimedOutException.java",
+        "backend/src/main/java/org/danteplanner/backend/exception/VoteAlreadyExistsException.java",
+        "backend/src/main/java/org/danteplanner/backend/repository/NotificationRepository.java",
+        "backend/src/main/java/org/danteplanner/backend/repository/PlannerBookmarkRepository.java",
+        "backend/src/main/java/org/danteplanner/backend/repository/PlannerCommentRepository.java",
+        "backend/src/main/java/org/danteplanner/backend/repository/PlannerReportRepository.java",
+        "backend/src/main/java/org/danteplanner/backend/repository/PlannerRepository.java",
+        "backend/src/main/java/org/danteplanner/backend/repository/PlannerSubscriptionRepository.java",
+        "backend/src/main/java/org/danteplanner/backend/repository/PlannerViewRepository.java",
+        "backend/src/main/java/org/danteplanner/backend/repository/PlannerVoteRepository.java",
+        "backend/src/main/java/org/danteplanner/backend/repository/UserRepository.java",
+        "backend/src/main/java/org/danteplanner/backend/repository/UserSettingsRepository.java",
+        "backend/src/main/java/org/danteplanner/backend/service/NotificationService.java",
+        "backend/src/main/java/org/danteplanner/backend/service/PlannerReportService.java",
+        "backend/src/main/java/org/danteplanner/backend/service/PlannerService.java",
+        "backend/src/main/java/org/danteplanner/backend/service/PlannerSubscriptionService.java",
+        "backend/src/main/java/org/danteplanner/backend/service/PlannerSyncEventService.java",
+        "backend/src/main/java/org/danteplanner/backend/service/SseService.java",
+        "backend/src/main/java/org/danteplanner/backend/service/UserSettingsService.java",
+        "backend/src/main/java/org/danteplanner/backend/util/GameConstants.java",
+        "backend/src/main/java/org/danteplanner/backend/util/ViewerHashUtil.java",
+        "backend/src/main/java/org/danteplanner/backend/validation"
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/org/hibernate/orm/hibernate-core/6.6.22.Final/hibernate-core-6.6.22.Final.jar",
+          "sha256": "6b32045c59a0f4455f6e39d9f2b48f79ad42bcf595a2afc7d18ffcf9dc942341"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-annotations/2.19.2/jackson-annotations-2.19.2.jar",
+          "sha256": "e516743a316dcf83c572ffc9cb6e8c5e8c134880c8c5155b02f7b34e9c5dc3cf"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-core/2.19.2/jackson-core-2.19.2.jar",
+          "sha256": "aa77eaf29293a868c47372194f7c5287d77d9370b04ea25d3fffc1e4904b5880"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-databind/2.19.2/jackson-databind-2.19.2.jar",
+          "sha256": "0a1bd4e9b0d670e632d40ee8c625ad376233502f03c2f5889baea95d025b47a7"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/annotation/jakarta.annotation-api/2.1.1/jakarta.annotation-api-2.1.1.jar",
+          "sha256": "5f65fdaf424eee2b55e1d882ba9bb376be93fb09b37b808be6e22e8851c909fe"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/persistence/jakarta.persistence-api/3.1.0/jakarta.persistence-api-3.1.0.jar",
+          "sha256": "475389446d35c6f46c565728b756dc508c284644ea2690644e0d8e7e339d42fd"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/validation/jakarta.validation-api/3.0.2/jakarta.validation-api-3.0.2.jar",
+          "sha256": "291c25e6910cc6a7ebd96d4c6baebf6d7c37676c5482c2d96146e901b62c1fc9"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/projectlombok/lombok/1.18.38/lombok-1.18.38.jar",
+          "sha256": "1e1e427c36ff63c44fd30ef292d9e773ea3154460ab6265d3fed7e6f5bc50fb9"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/slf4j/slf4j-api/2.0.17/slf4j-api-2.0.17.jar",
+          "sha256": "7b751d952061954d5abfed7181c1f645d336091b679891591d63329c622eb832"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-beans/6.2.9/spring-beans-6.2.9.jar",
+          "sha256": "693fdfbd74ed0caddce2e7a644f175557ab4b97a040a884252bc23c5506485db"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context/6.2.9/spring-context-6.2.9.jar",
+          "sha256": "5e73a1171084d81417a5e1ca1534c1525611f7324cb56e3bceac63564314b853"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.2.9/spring-core-6.2.9.jar",
+          "sha256": "9fa0622baf738c9b46f484cdde35c4a97a2a65b1da4426dad0d707d0a8aa3d90"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-commons/3.5.2/spring-data-commons-3.5.2.jar",
+          "sha256": "99ddf2f219cff7247b1c074c6ebd22dc68640b05e913533589d488116c4cb36d"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-jpa/3.5.2/spring-data-jpa-3.5.2.jar",
+          "sha256": "2e6160e8fbc522da25dd90650d6b2b8097ca41f37e2bb52553dd7c2fe7077538"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-tx/6.2.9/spring-tx-6.2.9.jar",
+          "sha256": "25d88eca345aaa20842ebf3c4a13caf6f583da9235f8639d299d6ee20dd940e0"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-webmvc/6.2.9/spring-webmvc-6.2.9.jar",
+          "sha256": "8a4f5b214092eb929f36e06869a436f9f16a55fab470df6a7f38c4616b1bf0cc"
+        }
+      ],
+      "processors": true
+    },
+    {
+      "name": "patient-qr-token",
+      "kind": "fix",
+      "repo": "https://github.com/PhamCongHongQuan/Hospital",
+      "commit": "15ae1ca94767c15c9cf5583547ee7913f36e1b1e",
+      "fixed": "3f2587570909588e58dab42821cf69d94e20a6b4",
+      "at": [
+        {
+          "file": "backend/patient-service/src/main/java/com/hospital/patient/service/QrService.java",
+          "lines": [71, 71]
+        }
+      ],
+      "files": [
+        "backend/patient-service/src/main/java/com/hospital/patient/dto/EmergencyProfileResponse.java",
+        "backend/patient-service/src/main/java/com/hospital/patient/dto/QrRegenerateResponse.java",
+        "backend/patient-service/src/main/java/com/hospital/patient/entity",
+        "backend/patient-service/src/main/java/com/hospital/patient/repository",
+        "backend/patient-service/src/main/java/com/hospital/patient/service/QrService.java",
+        "backend/shared-crypto/src/main/java/com/hospital/crypto/AesGcmConverter.java"
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/com/google/zxing/core/3.5.3/core-3.5.3.jar",
+          "sha256": "8d8064c1636fdaef7189dd9055c7d59950a8940a12f2293956446ec3c109fd82"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/persistence/jakarta.persistence-api/3.1.0/jakarta.persistence-api-3.1.0.jar",
+          "sha256": "475389446d35c6f46c565728b756dc508c284644ea2690644e0d8e7e339d42fd"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/google/zxing/javase/3.5.3/javase-3.5.3.jar",
+          "sha256": "d65795b789efac8a2156cb2a4b648d20e58bfe03613165bb5dce6870ecef798e"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-beans/6.2.9/spring-beans-6.2.9.jar",
+          "sha256": "693fdfbd74ed0caddce2e7a644f175557ab4b97a040a884252bc23c5506485db"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context/6.2.9/spring-context-6.2.9.jar",
+          "sha256": "5e73a1171084d81417a5e1ca1534c1525611f7324cb56e3bceac63564314b853"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.2.9/spring-core-6.2.9.jar",
+          "sha256": "9fa0622baf738c9b46f484cdde35c4a97a2a65b1da4426dad0d707d0a8aa3d90"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-commons/3.5.2/spring-data-commons-3.5.2.jar",
+          "sha256": "99ddf2f219cff7247b1c074c6ebd22dc68640b05e913533589d488116c4cb36d"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-jpa/3.5.2/spring-data-jpa-3.5.2.jar",
+          "sha256": "2e6160e8fbc522da25dd90650d6b2b8097ca41f37e2bb52553dd7c2fe7077538"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-tx/6.2.9/spring-tx-6.2.9.jar",
+          "sha256": "25d88eca345aaa20842ebf3c4a13caf6f583da9235f8639d299d6ee20dd940e0"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-web/6.2.9/spring-web-6.2.9.jar",
+          "sha256": "0121a2623f7740fd0d208342cf6f1207f2501b1915665a344a2c161bf5f2ef6b"
+        }
+      ],
+      "processors": true
+    },
+    {
+      "name": "plan-limits",
+      "kind": "fix",
+      "repo": "https://github.com/ghrs123/devcontext",
+      "commit": "0e7e04b4c021e03b11987aaa9300933983a7b007",
+      "fixed": "c8a23a42f96521f9412ae12b8a105d26ccb8773c",
+      "at": [
+        {
+          "file": "src/main/java/com/fitvision/domain/billing/PlanLimitsService.java",
+          "lines": [51, 51]
+        }
+      ],
+      "files": [
+        "src/main/java/com/fitvision/domain/billing/Plan.java",
+        "src/main/java/com/fitvision/domain/billing/PlanLimitException.java",
+        "src/main/java/com/fitvision/domain/billing/PlanLimitsService.java",
+        "src/main/java/com/fitvision/domain/brand",
+        "src/main/java/com/fitvision/domain/product/Product.java",
+        "src/main/java/com/fitvision/domain/store/Store.java",
+        "src/main/java/com/fitvision/domain/store/StoreRole.java",
+        "src/main/java/com/fitvision/infrastructure/persistence/ProductRepository.java",
+        "src/main/java/com/fitvision/infrastructure/persistence/StoreRepository.java",
+        "src/main/java/com/fitvision/shared/exception/ErrorCode.java",
+        "src/main/java/com/fitvision/shared/exception/FitVisionException.java"
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/persistence/jakarta.persistence-api/3.1.0/jakarta.persistence-api-3.1.0.jar",
+          "sha256": "475389446d35c6f46c565728b756dc508c284644ea2690644e0d8e7e339d42fd"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/projectlombok/lombok/1.18.38/lombok-1.18.38.jar",
+          "sha256": "1e1e427c36ff63c44fd30ef292d9e773ea3154460ab6265d3fed7e6f5bc50fb9"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/slf4j/slf4j-api/2.0.17/slf4j-api-2.0.17.jar",
+          "sha256": "7b751d952061954d5abfed7181c1f645d336091b679891591d63329c622eb832"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context/6.2.9/spring-context-6.2.9.jar",
+          "sha256": "5e73a1171084d81417a5e1ca1534c1525611f7324cb56e3bceac63564314b853"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.2.9/spring-core-6.2.9.jar",
+          "sha256": "9fa0622baf738c9b46f484cdde35c4a97a2a65b1da4426dad0d707d0a8aa3d90"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-commons/3.5.2/spring-data-commons-3.5.2.jar",
+          "sha256": "99ddf2f219cff7247b1c074c6ebd22dc68640b05e913533589d488116c4cb36d"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-jpa/3.5.2/spring-data-jpa-3.5.2.jar",
+          "sha256": "2e6160e8fbc522da25dd90650d6b2b8097ca41f37e2bb52553dd7c2fe7077538"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-tx/6.2.9/spring-tx-6.2.9.jar",
+          "sha256": "25d88eca345aaa20842ebf3c4a13caf6f583da9235f8639d299d6ee20dd940e0"
+        }
+      ],
+      "processors": true
+    },
+    {
+      "name": "comment-update",
+      "kind": "fix",
+      "repo": "https://github.com/dj258255/balruno",
+      "commit": "649974664a677c3c819101b5e64e54185a31cef5",
+      "fixed": "e218c8c513a2226e4581a52917d24fd959e868d7",
+      "at": [
+        {
+          "file": "packages/backend/src/main/java/com/balruno/comment/internal/CommentServiceImpl.java",
+          "lines": [162, 162]
+        },
+        {
+          "file": "packages/backend/src/main/java/com/balruno/comment/internal/CommentServiceImpl.java",
+          "lines": [180, 180]
+        }
+      ],
+      "files": [
+        "packages/backend/src/main/java/com/balruno/comment/Comment.java",
+        "packages/backend/src/main/java/com/balruno/comment/CommentService.java",
+        "packages/backend/src/main/java/com/balruno/comment/internal/CommentEntity.java",
+        "packages/backend/src/main/java/com/balruno/comment/internal/CommentRepository.java",
+        "packages/backend/src/main/java/com/balruno/comment/internal/CommentServiceImpl.java",
+        "packages/backend/src/main/java/com/balruno/comment/internal/MentionEntity.java",
+        "packages/backend/src/main/java/com/balruno/comment/internal/MentionRepository.java",
+        "packages/backend/src/main/java/com/balruno/events/AfterCommitPublisher.java",
+        "packages/backend/src/main/java/com/balruno/events/MentionCreatedEvent.java",
+        "packages/backend/src/main/java/com/balruno/events/WebhookEvent.java",
+        "packages/backend/src/main/java/com/balruno/project/Project.java",
+        "packages/backend/src/main/java/com/balruno/project/ProjectService.java",
+        "packages/backend/src/main/java/com/balruno/storage/AttachmentReferenceService.java",
+        "packages/backend/src/main/java/com/balruno/storage/StorageService.java",
+        "packages/backend/src/main/java/com/balruno/storage/WorkspaceStorageService.java",
+        "packages/backend/src/main/java/com/balruno/sync/ProjectSyncService.java"
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/org/hibernate/orm/hibernate-core/6.6.22.Final/hibernate-core-6.6.22.Final.jar",
+          "sha256": "6b32045c59a0f4455f6e39d9f2b48f79ad42bcf595a2afc7d18ffcf9dc942341"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-core/2.19.2/jackson-core-2.19.2.jar",
+          "sha256": "aa77eaf29293a868c47372194f7c5287d77d9370b04ea25d3fffc1e4904b5880"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-databind/2.19.2/jackson-databind-2.19.2.jar",
+          "sha256": "0a1bd4e9b0d670e632d40ee8c625ad376233502f03c2f5889baea95d025b47a7"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/datatype/jackson-datatype-jsr310/2.19.2/jackson-datatype-jsr310-2.19.2.jar",
+          "sha256": "9709f43e0fa5625633ee66db6c078fb1e8c7ca02092696ba95ea785dbf0fa6a1"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/persistence/jakarta.persistence-api/3.1.0/jakarta.persistence-api-3.1.0.jar",
+          "sha256": "475389446d35c6f46c565728b756dc508c284644ea2690644e0d8e7e339d42fd"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/slf4j/slf4j-api/2.0.17/slf4j-api-2.0.17.jar",
+          "sha256": "7b751d952061954d5abfed7181c1f645d336091b679891591d63329c622eb832"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context/6.2.9/spring-context-6.2.9.jar",
+          "sha256": "5e73a1171084d81417a5e1ca1534c1525611f7324cb56e3bceac63564314b853"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.2.9/spring-core-6.2.9.jar",
+          "sha256": "9fa0622baf738c9b46f484cdde35c4a97a2a65b1da4426dad0d707d0a8aa3d90"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-commons/3.5.2/spring-data-commons-3.5.2.jar",
+          "sha256": "99ddf2f219cff7247b1c074c6ebd22dc68640b05e913533589d488116c4cb36d"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-jpa/3.5.2/spring-data-jpa-3.5.2.jar",
+          "sha256": "2e6160e8fbc522da25dd90650d6b2b8097ca41f37e2bb52553dd7c2fe7077538"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-tx/6.2.9/spring-tx-6.2.9.jar",
+          "sha256": "25d88eca345aaa20842ebf3c4a13caf6f583da9235f8639d299d6ee20dd940e0"
+        }
+      ],
+      "processors": true
+    },
+    {
+      "name": "import-session-claim",
+      "kind": "fix",
+      "repo": "https://github.com/Fynora/Fynora",
+      "commit": "e6e207656d36e1c9304438c406c2bc6fd755bba1",
+      "fixed": "db6bbe5ea65c170fa0031b39a9a3613f6a231348",
+      "at": [
+        {
+          "file": "backend/src/main/java/com/finora/imports/ImportSessionService.java",
+          "lines": [547, 547]
+        }
+      ],
+      "files": [
+        "backend/src/main/java/com/finora/accounts/AccountDto.java",
+        "backend/src/main/java/com/finora/config/BuildVersionResolver.java",
+        "backend/src/main/java/com/finora/config/CorrelationIdFilter.java",
+        "backend/src/main/java/com/finora/dto/ImportDto.java",
+        "backend/src/main/java/com/finora/dto/LearningDto.java",
+        "backend/src/main/java/com/finora/dto/WorkspaceSettingsDto.java",
+        "backend/src/main/java/com/finora/entity/Account.java",
+        "backend/src/main/java/com/finora/entity/AuditLog.java",
+        "backend/src/main/java/com/finora/entity/Bank.java",
+        "backend/src/main/java/com/finora/entity/BaseEntity.java",
+        "backend/src/main/java/com/finora/entity/Category.java",
+        "backend/src/main/java/com/finora/entity/CategoryRule.java",
+        "backend/src/main/java/com/finora/entity/HeldStatement.java",
+        "backend/src/main/java/com/finora/entity/ImportJob.java",
+        "backend/src/main/java/com/finora/entity/ImportSession.java",
+        "backend/src/main/java/com/finora/entity/Merchant.java",
+        "backend/src/main/java/com/finora/entity/MerchantAlias.java",
+        "backend/src/main/java/com/finora/entity/MerchantCategoryLearning.java",
+        "backend/src/main/java/com/finora/entity/MerchantLearningAudit.java",
+        "backend/src/main/java/com/finora/entity/MerchantLearningEvent.java",
+        "backend/src/main/java/com/finora/entity/Transaction.java",
+        "backend/src/main/java/com/finora/entity/UserSettings.java",
+        "backend/src/main/java/com/finora/exception/ApiException.java",
+        "backend/src/main/java/com/finora/exception/ErrorCode.java",
+        "backend/src/main/java/com/finora/imports/CsvParser.java",
+        "backend/src/main/java/com/finora/imports/DocumentContext.java",
+        "backend/src/main/java/com/finora/imports/DuplicateDetector.java",
+        "backend/src/main/java/com/finora/imports/DuplicateIndex.java",
+        "backend/src/main/java/com/finora/imports/ImportReliabilityStatus.java",
+        "backend/src/main/java/com/finora/imports/ImportSessionService.java",
+        "backend/src/main/java/com/finora/imports/MerchantIndex.java",
+        "backend/src/main/java/com/finora/imports/RowKind.java",
+        "backend/src/main/java/com/finora/imports/TransactionNormalizer.java",
+        "backend/src/main/java/com/finora/imports/UnparseableRowSummary.java",
+        "backend/src/main/java/com/finora/imports/pdf/CreditCardSummaryExtractor.java",
+        "backend/src/main/java/com/finora/imports/pdf/PositionedText.java",
+        "backend/src/main/java/com/finora/imports/pdf/StatementSummaryExtractor.java",
+        "backend/src/main/java/com/finora/imports/pdf/TextSource.java",
+        "backend/src/main/java/com/finora/imports/storage/CompressionType.java",
+        "backend/src/main/java/com/finora/imports/storage/ContentAddress.java",
+        "backend/src/main/java/com/finora/imports/storage/StatementIntegrityException.java",
+        "backend/src/main/java/com/finora/imports/storage/StatementStorageException.java",
+        "backend/src/main/java/com/finora/imports/storage/StoredStatement.java",
+        "backend/src/main/java/com/finora/observability/AlertSeverity.java",
+        "backend/src/main/java/com/finora/observability/WorkerExecution.java",
+        "backend/src/main/java/com/finora/observability/WorkerObservability.java",
+        "backend/src/main/java/com/finora/repository/AccountRepository.java",
+        "backend/src/main/java/com/finora/repository/AuditLogRepository.java",
+        "backend/src/main/java/com/finora/repository/CategoryRepository.java",
+        "backend/src/main/java/com/finora/repository/CategoryRuleRepository.java",
+        "backend/src/main/java/com/finora/repository/HeldStatementRepository.java",
+        "backend/src/main/java/com/finora/repository/ImportJobRepository.java",
+        "backend/src/main/java/com/finora/repository/ImportSessionRepository.java",
+        "backend/src/main/java/com/finora/repository/MerchantAliasRepository.java",
+        "backend/src/main/java/com/finora/repository/MerchantCategoryLearningRepository.java",
+        "backend/src/main/java/com/finora/repository/MerchantLearningAuditRepository.java",
+        "backend/src/main/java/com/finora/repository/MerchantLearningEventRepository.java",
+        "backend/src/main/java/com/finora/repository/MerchantRepository.java",
+        "backend/src/main/java/com/finora/repository/TransactionRepository.java",
+        "backend/src/main/java/com/finora/repository/UserSettingsRepository.java",
+        "backend/src/main/java/com/finora/security/OwnershipGuard.java",
+        "backend/src/main/java/com/finora/service/AuditService.java",
+        "backend/src/main/java/com/finora/service/CategorizationService.java",
+        "backend/src/main/java/com/finora/service/ConfidenceEngine.java",
+        "backend/src/main/java/com/finora/service/MerchantLearningEventPublisher.java",
+        "backend/src/main/java/com/finora/service/MerchantLearningEventWorker.java",
+        "backend/src/main/java/com/finora/service/MerchantLearningService.java",
+        "backend/src/main/java/com/finora/service/MerchantNormalizationEngine.java",
+        "backend/src/main/java/com/finora/service/RuleEngineService.java",
+        "backend/src/main/java/com/finora/service/WorkspaceSettingsService.java",
+        "backend/src/main/java/com/finora/util/BankRegistry.java",
+        "backend/src/main/java/com/finora/util/CategoryRules.java",
+        "backend/src/main/java/com/finora/util/CounterpartyClassifier.java",
+        "backend/src/main/java/com/finora/util/CounterpartyIdentity.java",
+        "backend/src/main/java/com/finora/util/CounterpartyType.java",
+        "backend/src/main/java/com/finora/util/CounterpartyTyping.java",
+        "backend/src/main/java/com/finora/util/DuplicateMatching.java",
+        "backend/src/main/java/com/finora/util/MerchantIdentityLookup.java",
+        "backend/src/main/java/com/finora/util/MoneyMath.java",
+        "backend/src/main/java/com/finora/util/PaymentRailTokens.java",
+        "backend/src/main/java/com/finora/util/PersonToPersonTransferDetector.java",
+        "backend/src/main/java/com/finora/util/SafeHttpUrl.java"
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/org/hibernate/orm/hibernate-core/6.6.22.Final/hibernate-core-6.6.22.Final.jar",
+          "sha256": "6b32045c59a0f4455f6e39d9f2b48f79ad42bcf595a2afc7d18ffcf9dc942341"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-annotations/2.19.2/jackson-annotations-2.19.2.jar",
+          "sha256": "e516743a316dcf83c572ffc9cb6e8c5e8c134880c8c5155b02f7b34e9c5dc3cf"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-core/2.19.2/jackson-core-2.19.2.jar",
+          "sha256": "aa77eaf29293a868c47372194f7c5287d77d9370b04ea25d3fffc1e4904b5880"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-databind/2.19.2/jackson-databind-2.19.2.jar",
+          "sha256": "0a1bd4e9b0d670e632d40ee8c625ad376233502f03c2f5889baea95d025b47a7"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/persistence/jakarta.persistence-api/3.1.0/jakarta.persistence-api-3.1.0.jar",
+          "sha256": "475389446d35c6f46c565728b756dc508c284644ea2690644e0d8e7e339d42fd"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/servlet/jakarta.servlet-api/6.0.0/jakarta.servlet-api-6.0.0.jar",
+          "sha256": "c034eb1afb158987dbb53a5fea0cadf611c8dae8daadd59c44d9d5ab70129cef"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/validation/jakarta.validation-api/3.0.2/jakarta.validation-api-3.0.2.jar",
+          "sha256": "291c25e6910cc6a7ebd96d4c6baebf6d7c37676c5482c2d96146e901b62c1fc9"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/io/micrometer/micrometer-core/1.15.2/micrometer-core-1.15.2.jar",
+          "sha256": "7544503b4663dc1dfc211b6ce23f5141044bdaf5e34882a3263e84181290d5ba"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/opencsv/opencsv/5.9/opencsv-5.9.jar",
+          "sha256": "2023969b86ce968ad8ae549648ac587d141c19ae684a9a5c67c9105f37ab0d1c"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/io/sentry/sentry/8.13.2/sentry-8.13.2.jar",
+          "sha256": "a62112f727670060b540c1e28ed0bd18716dbc650b33406c742c9157df732d80"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/slf4j/slf4j-api/2.0.17/slf4j-api-2.0.17.jar",
+          "sha256": "7b751d952061954d5abfed7181c1f645d336091b679891591d63329c622eb832"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-beans/6.2.9/spring-beans-6.2.9.jar",
+          "sha256": "693fdfbd74ed0caddce2e7a644f175557ab4b97a040a884252bc23c5506485db"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot/3.5.4/spring-boot-3.5.4.jar",
+          "sha256": "33055ea55f8f937aff1abffe17986b9a6ba3a0361cbca8fb0420c1415d713ad4"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context/6.2.9/spring-context-6.2.9.jar",
+          "sha256": "5e73a1171084d81417a5e1ca1534c1525611f7324cb56e3bceac63564314b853"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.2.9/spring-core-6.2.9.jar",
+          "sha256": "9fa0622baf738c9b46f484cdde35c4a97a2a65b1da4426dad0d707d0a8aa3d90"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-commons/3.5.2/spring-data-commons-3.5.2.jar",
+          "sha256": "99ddf2f219cff7247b1c074c6ebd22dc68640b05e913533589d488116c4cb36d"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-jpa/3.5.2/spring-data-jpa-3.5.2.jar",
+          "sha256": "2e6160e8fbc522da25dd90650d6b2b8097ca41f37e2bb52553dd7c2fe7077538"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-tx/6.2.9/spring-tx-6.2.9.jar",
+          "sha256": "25d88eca345aaa20842ebf3c4a13caf6f583da9235f8639d299d6ee20dd940e0"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-web/6.2.9/spring-web-6.2.9.jar",
+          "sha256": "0121a2623f7740fd0d208342cf6f1207f2501b1915665a344a2c161bf5f2ef6b"
+        }
+      ],
+      "processors": true
+    },
+    {
+      "name": "passive-scan-claim",
+      "kind": "fix",
+      "repo": "https://github.com/Hopeful117/trading-os",
+      "commit": "848ef0dc4263ca1ca9269546b4b3a2f5cedb7e82",
+      "fixed": "18078cacc36e0567bbeddd4924a06afc82ea6105",
+      "at": [
+        {
+          "file": "market-intelligence/src/main/java/com/hope/trading/market_intelligence/application/passive/PassiveScanClaimService.java",
+          "lines": [57, 57]
+        }
+      ],
+      "files": [
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/adapter/persistence/JpaPassiveScanAttemptEntity.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/adapter/persistence/JpaPassiveScanMarketEntity.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/adapter/persistence/JpaPassiveScanRunEntity.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/adapter/persistence/JpaPassiveScanRunRepository.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/adapter/persistence/SpringDataPassiveScanAttemptRepository.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/adapter/persistence/SpringDataPassiveScanMarketRepository.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/adapter/persistence/SpringDataPassiveScanRunRepository.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/application/capability/AiAnalysisCapability.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/application/capability/AnalysisCapability.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/application/capability/CapabilityAnalysisResult.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/application/capability/CapabilityAvailability.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/application/capability/DisabledAiAnalysisCapability.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/application/execution/AnalysisExecutionNotFoundException.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/application/execution/AnalysisExecutionPolicyFactory.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/application/execution/AnalysisExecutionService.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/application/passive/PassiveScanClaimService.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/application/port/AiAnalysisCommand.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/application/port/AiEnginePort.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/application/port/AiExecutionProgress.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/application/port/AiExecutionReference.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/application/port/AiHypothesisProposal.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/application/port/AiHypothesisReconciliation.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/application/port/AiInterpretationPhase.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/application/port/AiProvenance.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/application/port/AiStructuredResult.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/application/port/AiSynthesisContext.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/application/port/AnalysisExecutionDispatcher.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/application/port/AnalysisExecutionRepository.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/application/port/PassiveDispatchCapacityRepository.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/application/port/PassiveScanRunRepository.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/application/port/RequestedAnalysis.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/application/research/HistoricalReconstructionPolicy.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/application/strategy/AnalysisExecutionPlan.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/application/strategy/AnalysisExecutionStrategy.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/application/strategy/AnalysisStrategyRegistry.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/config/PassiveDispatchProperties.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/AnalysisExecutionMetadata.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/AnalysisExecutionMode.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/AnalysisOrigin.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/CapabilityExecution.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/CapabilityExecutionStatus.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/ConsolidatedIntelligence.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/ContextPayload.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/ContextProvenance.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/ContextQuality.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/ContextRequirement.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/ContextSection.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/ContextSectionStatus.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/ContextSectionSummary.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/ContextSectionType.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/ContextSensitivity.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/EvidenceAcquisitionPolicy.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/FindingType.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/HistoricalOhlcContext.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/IntelligenceAnalysisRequest.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/IntelligenceContext.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/IntelligenceExecutionStatus.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/IntelligenceFinding.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/MarketIdentityContext.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/MarketSnapshotContext.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/NewsContext.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/NewsEventContext.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/NewsItemContext.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/OhlcPoint.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/OrderBookContext.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/TradeabilityEvidenceProfile.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/artifact/ArtifactContent.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/artifact/ArtifactFingerprint.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/artifact/DeterministicMeasurements.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/context/ContextClassification.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/execution",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/feature/BooleanFeatureValue.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/feature/CategoricalFeatureValue.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/feature/FeatureDataType.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/feature/FeatureDefinition.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/feature/FeatureGroup.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/feature/FeatureGroupStatus.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/feature/FeatureMissingness.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/feature/FeatureMissingnessPolicy.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/feature/FeatureSchema.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/feature/FeatureUnit.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/feature/FeatureValue.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/feature/NumericFeatureValue.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/marketstructure/MarketStructureArtifactContent.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/marketstructure/MarketStructureAvailability.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/marketstructure/MarketStructureRelation.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/marketstructure/MarketStructureRelationEvidence.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/marketstructure/MarketStructureResult.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/marketstructure/MarketStructureSourceReference.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/marketstructure/MarketStructureSwing.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/marketstructure/MarketStructureSwingType.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/momentum/MomentumAssessment.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/momentum/MomentumCapabilityContent.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/orderbook/OrderBookLiquidityFeatureSet.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/passive",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/security",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/thesis",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/tradeability/TradeabilityAssessment.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/tradeability/TradeabilityCapabilityContent.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/trendcontext/BreakStatus.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/trendcontext/ConfirmedSwing.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/trendcontext/ProtectedLevel.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/trendcontext/StructuralBreak.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/trendcontext/StructuralLevel.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/trendcontext/SwingRelation.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/trendcontext/SwingType.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/trendcontext/TrendAtrEvidence.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/trendcontext/TrendAttention.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/trendcontext/TrendContextAssessment.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/trendcontext/TrendContextCandle.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/trendcontext/TrendContextCapabilityContent.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/trendcontext/TrendContextContradiction.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/trendcontext/TrendContextEvidenceReference.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/trendcontext/TrendContextExclusion.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/trendcontext/TrendContextFinding.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/trendcontext/TrendContextRole.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/trendcontext/TrendContextSourceReference.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/trendcontext/TrendContextTimeframeAssessment.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/trendcontext/TrendDirection.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/trendcontext/TrendEmaEvidence.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/trendcontext/TrendEmaSlope.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/trendcontext/TrendExtensionAssessment.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/trendcontext/TrendInvalidation.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/trendcontext/TrendPhase.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/trendcontext/TrendPullbackAssessment.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/trendcontext/TrendRegime.java",
+        "market-intelligence/src/main/java/com/hope/trading/market_intelligence/domain/trendcontext/TrendTimeframeAlignment.java"
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-annotations/2.19.2/jackson-annotations-2.19.2.jar",
+          "sha256": "e516743a316dcf83c572ffc9cb6e8c5e8c134880c8c5155b02f7b34e9c5dc3cf"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-core/2.19.2/jackson-core-2.19.2.jar",
+          "sha256": "aa77eaf29293a868c47372194f7c5287d77d9370b04ea25d3fffc1e4904b5880"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-databind/2.19.2/jackson-databind-2.19.2.jar",
+          "sha256": "0a1bd4e9b0d670e632d40ee8c625ad376233502f03c2f5889baea95d025b47a7"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/annotation/jakarta.annotation-api/2.1.1/jakarta.annotation-api-2.1.1.jar",
+          "sha256": "5f65fdaf424eee2b55e1d882ba9bb376be93fb09b37b808be6e22e8851c909fe"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/persistence/jakarta.persistence-api/3.1.0/jakarta.persistence-api-3.1.0.jar",
+          "sha256": "475389446d35c6f46c565728b756dc508c284644ea2690644e0d8e7e339d42fd"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot/3.5.4/spring-boot-3.5.4.jar",
+          "sha256": "33055ea55f8f937aff1abffe17986b9a6ba3a0361cbca8fb0420c1415d713ad4"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot-autoconfigure/3.5.4/spring-boot-autoconfigure-3.5.4.jar",
+          "sha256": "8c04d947b8fe3a237b7e042c6f379c499138122d0dac4e855aba1128c234af72"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context/6.2.9/spring-context-6.2.9.jar",
+          "sha256": "5e73a1171084d81417a5e1ca1534c1525611f7324cb56e3bceac63564314b853"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.2.9/spring-core-6.2.9.jar",
+          "sha256": "9fa0622baf738c9b46f484cdde35c4a97a2a65b1da4426dad0d707d0a8aa3d90"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-commons/3.5.2/spring-data-commons-3.5.2.jar",
+          "sha256": "99ddf2f219cff7247b1c074c6ebd22dc68640b05e913533589d488116c4cb36d"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-jpa/3.5.2/spring-data-jpa-3.5.2.jar",
+          "sha256": "2e6160e8fbc522da25dd90650d6b2b8097ca41f37e2bb52553dd7c2fe7077538"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-tx/6.2.9/spring-tx-6.2.9.jar",
+          "sha256": "25d88eca345aaa20842ebf3c4a13caf6f583da9235f8639d299d6ee20dd940e0"
+        }
+      ],
+      "processors": true
+    },
+    {
+      "name": "pipeline-step-claim",
+      "kind": "fix",
+      "repo": "https://github.com/GarrettTran/Quykhang-Gradion-Assessment",
+      "commit": "c486d198107e504ad291b1fe23ff349027726a1d",
+      "fixed": "e9e82a8c141fa67404b0c53e3822957d98c41bdd",
+      "at": [
+        {
+          "file": "backend/src/main/java/com/gradion/bookillustration/project/PipelineService.java",
+          "lines": [47, 47]
+        }
+      ],
+      "files": [
+        "backend/src/main/java/com/gradion/bookillustration/books/SampleBook.java",
+        "backend/src/main/java/com/gradion/bookillustration/books/SampleBookCatalog.java",
+        "backend/src/main/java/com/gradion/bookillustration/gemini",
+        "backend/src/main/java/com/gradion/bookillustration/project/Chapter.java",
+        "backend/src/main/java/com/gradion/bookillustration/project/ChapterRepository.java",
+        "backend/src/main/java/com/gradion/bookillustration/project/ChapterResponse.java",
+        "backend/src/main/java/com/gradion/bookillustration/project/Character.java",
+        "backend/src/main/java/com/gradion/bookillustration/project/CharacterRepository.java",
+        "backend/src/main/java/com/gradion/bookillustration/project/CharacterResponse.java",
+        "backend/src/main/java/com/gradion/bookillustration/project/PipelineExecutor.java",
+        "backend/src/main/java/com/gradion/bookillustration/project/PipelineService.java",
+        "backend/src/main/java/com/gradion/bookillustration/project/PipelineStateWriter.java",
+        "backend/src/main/java/com/gradion/bookillustration/project/PipelineStep.java",
+        "backend/src/main/java/com/gradion/bookillustration/project/PipelineTiming.java",
+        "backend/src/main/java/com/gradion/bookillustration/project/Project.java",
+        "backend/src/main/java/com/gradion/bookillustration/project/ProjectDetailResponse.java",
+        "backend/src/main/java/com/gradion/bookillustration/project/ProjectRepository.java",
+        "backend/src/main/java/com/gradion/bookillustration/project/ProjectService.java",
+        "backend/src/main/java/com/gradion/bookillustration/project/ProjectStatus.java",
+        "backend/src/main/java/com/gradion/bookillustration/project/ProjectSummaryResponse.java",
+        "backend/src/main/java/com/gradion/bookillustration/project/StepState.java",
+        "backend/src/main/java/com/gradion/bookillustration/storage",
+        "backend/src/main/java/com/gradion/bookillustration/user/User.java"
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/org/hibernate/orm/hibernate-core/6.6.22.Final/hibernate-core-6.6.22.Final.jar",
+          "sha256": "6b32045c59a0f4455f6e39d9f2b48f79ad42bcf595a2afc7d18ffcf9dc942341"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/tools/jackson/core/jackson-core/3.0.0/jackson-core-3.0.0.jar",
+          "sha256": "4711fcd308a4f91fbb6f2d4c8a98ddfa60cf936e3a5c65b825fcc55c756c532c"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/tools/jackson/core/jackson-databind/3.0.0/jackson-databind-3.0.0.jar",
+          "sha256": "bcbe62f1ad78aa17f51756b64f0b7e87c870619eb5cda51068defd4e2200d6b3"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/persistence/jakarta.persistence-api/3.1.0/jakarta.persistence-api-3.1.0.jar",
+          "sha256": "475389446d35c6f46c565728b756dc508c284644ea2690644e0d8e7e339d42fd"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/projectlombok/lombok/1.18.38/lombok-1.18.38.jar",
+          "sha256": "1e1e427c36ff63c44fd30ef292d9e773ea3154460ab6265d3fed7e6f5bc50fb9"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/slf4j/slf4j-api/2.0.17/slf4j-api-2.0.17.jar",
+          "sha256": "7b751d952061954d5abfed7181c1f645d336091b679891591d63329c622eb832"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-beans/6.2.9/spring-beans-6.2.9.jar",
+          "sha256": "693fdfbd74ed0caddce2e7a644f175557ab4b97a040a884252bc23c5506485db"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context/6.2.9/spring-context-6.2.9.jar",
+          "sha256": "5e73a1171084d81417a5e1ca1534c1525611f7324cb56e3bceac63564314b853"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.2.9/spring-core-6.2.9.jar",
+          "sha256": "9fa0622baf738c9b46f484cdde35c4a97a2a65b1da4426dad0d707d0a8aa3d90"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-commons/3.5.2/spring-data-commons-3.5.2.jar",
+          "sha256": "99ddf2f219cff7247b1c074c6ebd22dc68640b05e913533589d488116c4cb36d"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-jpa/3.5.2/spring-data-jpa-3.5.2.jar",
+          "sha256": "2e6160e8fbc522da25dd90650d6b2b8097ca41f37e2bb52553dd7c2fe7077538"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-tx/6.2.9/spring-tx-6.2.9.jar",
+          "sha256": "25d88eca345aaa20842ebf3c4a13caf6f583da9235f8639d299d6ee20dd940e0"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-web/6.2.9/spring-web-6.2.9.jar",
+          "sha256": "0121a2623f7740fd0d208342cf6f1207f2501b1915665a344a2c161bf5f2ef6b"
+        }
+      ],
+      "processors": true
+    },
+    {
+      "name": "payment-in-its-own-transaction",
+      "kind": "sample",
+      "repo": "https://github.com/TheIllusionOfLife/asoview_clone",
+      "commit": "2eec94efc69804c0817f0c4a0307b41f32295ac4",
+      "files": [
+        "libraries/java-common/src/main/java/com/asoviewclone/common/audit",
+        "libraries/java-common/src/main/java/com/asoviewclone/common/error/ConflictException.java",
+        "libraries/java-common/src/main/java/com/asoviewclone/common/error/DomainException.java",
+        "libraries/java-common/src/main/java/com/asoviewclone/common/error/NotFoundException.java",
+        "libraries/java-common/src/main/java/com/asoviewclone/common/error/ValidationException.java",
+        "libraries/java-common/src/main/java/com/asoviewclone/common/time/ClockProvider.java",
+        "services/commerce-core/src/main/java/com/asoviewclone/commercecore/inventory/model",
+        "services/commerce-core/src/main/java/com/asoviewclone/commercecore/inventory/repository",
+        "services/commerce-core/src/main/java/com/asoviewclone/commercecore/inventory/service/InventoryService.java",
+        "services/commerce-core/src/main/java/com/asoviewclone/commercecore/orders/model",
+        "services/commerce-core/src/main/java/com/asoviewclone/commercecore/orders/repository",
+        "services/commerce-core/src/main/java/com/asoviewclone/commercecore/payments/event/PaymentCreatedEvent.java",
+        "services/commerce-core/src/main/java/com/asoviewclone/commercecore/payments/model",
+        "services/commerce-core/src/main/java/com/asoviewclone/commercecore/payments/repository",
+        "services/commerce-core/src/main/java/com/asoviewclone/commercecore/payments/saga/PaymentConfirmationSaga.java",
+        "services/commerce-core/src/main/java/com/asoviewclone/commercecore/payments/saga/PaymentConfirmationStep.java",
+        "services/commerce-core/src/main/java/com/asoviewclone/commercecore/payments/saga/PaymentConfirmationStepRepository.java",
+        "services/commerce-core/src/main/java/com/asoviewclone/commercecore/payments/saga/PaymentConfirmationStepStatus.java",
+        "services/commerce-core/src/main/java/com/asoviewclone/commercecore/payments/service/EntitlementCreator.java",
+        "services/commerce-core/src/main/java/com/asoviewclone/commercecore/payments/service/PaymentGateway.java",
+        "services/commerce-core/src/main/java/com/asoviewclone/commercecore/payments/service/PaymentService.java",
+        "services/commerce-core/src/main/java/com/asoviewclone/commercecore/payments/service/PaymentServiceImpl.java"
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/com/google/cloud/google-cloud-core/2.48.0/google-cloud-core-2.48.0.jar",
+          "sha256": "672c445a371205f56f8717254ed81983b38a9e0cfdc84bb2165a1f19c84fdf12"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/google/cloud/google-cloud-core-grpc/2.48.0/google-cloud-core-grpc-2.48.0.jar",
+          "sha256": "df0516ae151e94d53497a91f9798b5035b1c41c40dc65cbd61bd925e66c53124"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/google/cloud/google-cloud-spanner/6.80.0/google-cloud-spanner-6.80.0.jar",
+          "sha256": "61f0014a3017d9355b80600653b05e9e22a272ece7bc25abbe992b4523ca31fe"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/persistence/jakarta.persistence-api/3.1.0/jakarta.persistence-api-3.1.0.jar",
+          "sha256": "475389446d35c6f46c565728b756dc508c284644ea2690644e0d8e7e339d42fd"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/google/protobuf/protobuf-java/3.25.5/protobuf-java-3.25.5.jar",
+          "sha256": "8540247fad9e06baefa8fb45eb313802d019f485f14300e0f9d6b556ed88e753"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/slf4j/slf4j-api/2.0.17/slf4j-api-2.0.17.jar",
+          "sha256": "7b751d952061954d5abfed7181c1f645d336091b679891591d63329c622eb832"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-beans/6.2.9/spring-beans-6.2.9.jar",
+          "sha256": "693fdfbd74ed0caddce2e7a644f175557ab4b97a040a884252bc23c5506485db"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context/6.2.9/spring-context-6.2.9.jar",
+          "sha256": "5e73a1171084d81417a5e1ca1534c1525611f7324cb56e3bceac63564314b853"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.2.9/spring-core-6.2.9.jar",
+          "sha256": "9fa0622baf738c9b46f484cdde35c4a97a2a65b1da4426dad0d707d0a8aa3d90"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-commons/3.5.2/spring-data-commons-3.5.2.jar",
+          "sha256": "99ddf2f219cff7247b1c074c6ebd22dc68640b05e913533589d488116c4cb36d"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-jpa/3.5.2/spring-data-jpa-3.5.2.jar",
+          "sha256": "2e6160e8fbc522da25dd90650d6b2b8097ca41f37e2bb52553dd7c2fe7077538"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-tx/6.2.9/spring-tx-6.2.9.jar",
+          "sha256": "25d88eca345aaa20842ebf3c4a13caf6f583da9235f8639d299d6ee20dd940e0"
+        }
+      ],
+      "processors": true
+    },
+    {
+      "name": "article-set-by-hand",
+      "kind": "sample",
+      "repo": "https://github.com/magical-123/SE26Project-08",
+      "commit": "4b75faf499fcc5b47dc975586021cb062bfa5ad2",
+      "files": [
+        "backend/src/main/java/com/infodigest/dto/AnalysisResultDTO.java",
+        "backend/src/main/java/com/infodigest/entity/AIConfig.java",
+        "backend/src/main/java/com/infodigest/entity/Concept.java",
+        "backend/src/main/java/com/infodigest/entity/InformationItem.java",
+        "backend/src/main/java/com/infodigest/entity/ItemConcept.java",
+        "backend/src/main/java/com/infodigest/repository/AIConfigRepository.java",
+        "backend/src/main/java/com/infodigest/repository/ConceptRepository.java",
+        "backend/src/main/java/com/infodigest/repository/InformationItemRepository.java",
+        "backend/src/main/java/com/infodigest/repository/ItemConceptRepository.java",
+        "backend/src/main/java/com/infodigest/service/AIService.java",
+        "backend/src/main/java/com/infodigest/service/AiSummaryService.java",
+        "backend/src/main/java/com/infodigest/service/ContentAnalysisService.java"
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-core/2.19.2/jackson-core-2.19.2.jar",
+          "sha256": "aa77eaf29293a868c47372194f7c5287d77d9370b04ea25d3fffc1e4904b5880"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-databind/2.19.2/jackson-databind-2.19.2.jar",
+          "sha256": "0a1bd4e9b0d670e632d40ee8c625ad376233502f03c2f5889baea95d025b47a7"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/persistence/jakarta.persistence-api/3.1.0/jakarta.persistence-api-3.1.0.jar",
+          "sha256": "475389446d35c6f46c565728b756dc508c284644ea2690644e0d8e7e339d42fd"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/projectlombok/lombok/1.18.38/lombok-1.18.38.jar",
+          "sha256": "1e1e427c36ff63c44fd30ef292d9e773ea3154460ab6265d3fed7e6f5bc50fb9"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/slf4j/slf4j-api/2.0.17/slf4j-api-2.0.17.jar",
+          "sha256": "7b751d952061954d5abfed7181c1f645d336091b679891591d63329c622eb832"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-beans/6.2.9/spring-beans-6.2.9.jar",
+          "sha256": "693fdfbd74ed0caddce2e7a644f175557ab4b97a040a884252bc23c5506485db"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context/6.2.9/spring-context-6.2.9.jar",
+          "sha256": "5e73a1171084d81417a5e1ca1534c1525611f7324cb56e3bceac63564314b853"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.2.9/spring-core-6.2.9.jar",
+          "sha256": "9fa0622baf738c9b46f484cdde35c4a97a2a65b1da4426dad0d707d0a8aa3d90"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-commons/3.5.2/spring-data-commons-3.5.2.jar",
+          "sha256": "99ddf2f219cff7247b1c074c6ebd22dc68640b05e913533589d488116c4cb36d"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-jpa/3.5.2/spring-data-jpa-3.5.2.jar",
+          "sha256": "2e6160e8fbc522da25dd90650d6b2b8097ca41f37e2bb52553dd7c2fe7077538"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-tx/6.2.9/spring-tx-6.2.9.jar",
+          "sha256": "25d88eca345aaa20842ebf3c4a13caf6f583da9235f8639d299d6ee20dd940e0"
+        }
+      ],
+      "processors": true
+    }
+  ]
+}
