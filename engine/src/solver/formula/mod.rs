@@ -1,4 +1,5 @@
 //! The question as a formula: number expressions, yes/no expressions over them, and the unknowns both read.
+mod constants;
 pub mod encode;
 pub mod lower;
 mod numbers;

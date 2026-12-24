@@ -1,4 +1,5 @@
 //! `shared/logic/decide.mts`: every node of a term gets a number, a not-a-number flag and a truth value.
+use super::constants::{folded, is_finite_constant};
 use super::numbers::{bounds_of, is_arithmetic_operator, is_exact_number, is_integral};
 use super::vectors::{self, Derived, Vector, Width};
 use super::{Arith, Bool, Compare, Refusal};
@@ -12,6 +13,7 @@ use std::rc::Rc;
 
 #[derive(Clone)]
 struct Encoded {
+    literal: Option<Term>,
     integral: bool,
     is_number: bool,
     value: Rc<Arith>,
@@ -140,7 +142,12 @@ impl Encoding {
         if let Some((_, found)) = self.literals.iter().find(|(known, _)| known == text) {
             return Ok(found.clone());
         }
-        let made = match Rational::of_decimal(text).filter(|_| is_exact_number(node)) {
+        let exact = Rational::of_decimal(text).filter(|_| is_exact_number(node));
+        let same = |known: &Arith| matches!((known, &exact), (Arith::Constant(known), Some(exact)) if known == exact);
+        if let Some((_, found)) = self.literals.iter().find(|(_, known)| same(known)) {
+            return Ok(found.clone());
+        }
+        let made = match exact {
             Some(exact) if self.options.integers && !exact.is_integer() => return Err(Refusal::FractionAmongWholeNumbers),
             Some(exact) => Rc::new(Arith::Constant(exact)),
             None => Rc::new(Arith::Unknown(self.number())),
@@ -176,8 +183,8 @@ impl Encoding {
         Ok(Rc::new(Arith::Unknown(atom)))
     }
 
-    fn not_a_number(&mut self, node: &Term, integral: bool) -> Rc<Bool> {
-        let never = node.kind == "literal" || integral || self.options.integers || bounds_of(node).is_some_and(|bounds| bounds.number);
+    fn not_a_number(&mut self, node: &Term, operands: &[&Term], integral: bool) -> Rc<Bool> {
+        let never = node.kind == "literal" || integral || is_finite_constant(node, operands) || self.options.integers || bounds_of(node).is_some_and(|bounds| bounds.number);
         if never { constant(false) } else { self.flag_atom("not-a-number", node) }
     }
 
@@ -263,6 +270,9 @@ impl Encoding {
 
     fn encoded(&mut self, node: &Term) -> Result<Encoded, Refusal> {
         let children = node.children.iter().map(|child| self.encoded(child)).collect::<Result<Vec<Encoded>, Refusal>>()?;
+        let read: Vec<&Term> = node.children.iter().zip(&children).map(|(child, encoded)| encoded.literal.as_ref().unwrap_or(child)).collect();
+        let literal = folded(node, &read);
+        let node = literal.as_ref().unwrap_or(node);
         let wholes: Vec<bool> = children.iter().map(|child| child.integral).collect();
         let integral = is_integral(node, &wholes);
         let operands: Vec<Option<Vector>> = children.iter().map(|child| child.vector.clone()).collect();
@@ -273,11 +283,12 @@ impl Encoding {
         }
         let (value, not_a_number) = match &vector {
             Some(vector) => (vector.value.clone(), constant(false)),
-            None => (self.value_of(node, &children, integral)?, self.not_a_number(node, integral)),
+            None => (self.value_of(node, &children, integral)?, self.not_a_number(node, &read, integral)),
         };
         self.assume_model(node, &value, &not_a_number, vector.as_ref());
         let truth = self.truth_of(node, &children)?;
-        Ok(Encoded { integral, is_number: node.kind != "literal" || is_exact_number(node), value, not_a_number, truth, vector })
+        let is_number = node.kind != "literal" || is_exact_number(node);
+        Ok(Encoded { literal, integral, is_number, value, not_a_number, truth, vector })
     }
 
     pub fn truth(&mut self, root: &Term) -> Result<Rc<Bool>, Refusal> {

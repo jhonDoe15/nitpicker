@@ -156,8 +156,27 @@ describe('the arithmetic and the counterexamples of a proof', () => {
     });
   });
 
-  it('does not read arithmetic on a fraction as whole numbers', () => {
-    expect(proofOf(guarded('a > 1.5 + 2'), guarded('!(a <= 1.5 + 2)'))?.proved).toBe(false);
+  it.each(['1.5 + 2', '-1.5', '0.1 + 0.2'])('shows NaN beside the constant %s', (constant) => {
+    const right = guarded(`!(a <= ${constant})`);
+
+    expect(proofOf(guarded(`a > ${constant}`), right)).toEqual({
+      proved: false,
+      subject: 'outcome 1',
+      counterexample: 'a = NaN',
+    });
+  });
+
+  it('reads arithmetic on literals as the number it makes', () => {
+    expect(proofOf(guarded('a > 1.5 + 2'), guarded('a > 3.5'))).toEqual(PROVED);
+  });
+
+  it.each([
+    ['"s"', '(a + "s") = 2.0, b = 2.0'],
+    [String.raw`'s"\\'`, String.raw`(a + 's"\\') = 2.0, b = 2.0`],
+  ])('shows the text %s as it is written', (text, counterexample) => {
+    const [left, right] = [guarded(`a + ${text} === b`), guarded(`a + ${text} !== b`)];
+
+    expect(proofOf(left, right)).toEqual({ proved: false, subject: 'outcome 1', counterexample });
   });
 
   it('gives no counterexample when the solver has none for a failed check', () => {

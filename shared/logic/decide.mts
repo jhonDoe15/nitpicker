@@ -2,6 +2,7 @@ import { vectorOf, vectorEquality, vectorRelation } from './bitvectors/encode.mt
 import { vectorBounds, vectorNumber } from './bitvectors/values.mts';
 import { counterexampleOf } from './encoding/explain.mts';
 import { boolAtom, literalValue, numberAtom, vectorAtom } from './encoding/atoms.mts';
+import { foldedConstant, isFiniteConstant } from './encoding/constants.mts';
 import { isArithmeticOperator, isExactNumber, isIntegral } from './encoding/numbers.mts';
 import { solverContext } from './encoding/solver-context.mts';
 import { answeredUnlessMixed, released, satisfiable, solverOf } from './encoding/solver-checks.mts';
@@ -83,11 +84,15 @@ function encodeValue(encoding: Encoding, { node, children, integral }: Parts): Z
   return value;
 }
 
-function encodeNotANumber(encoding: Encoding, { node, integral }: Parts): Z3Bool {
+function encodeNotANumber(encoding: Encoding, { node, children, integral }: Parts): Z3Bool {
   return node.kind === 'literal' ||
     integral ||
     encoding.integers ||
-    boundedModelOf(node)?.number === true
+    boundedModelOf(node)?.number === true ||
+    isFiniteConstant(
+      node,
+      children.map((child) => child.node),
+    )
     ? encoding.z3.Bool.val(false)
     : boolAtom(encoding, 'not-a-number', node);
 }
@@ -167,7 +172,9 @@ function encodeTruth(encoding: Encoding, { node, children }: Parts): Z3Bool {
 }
 
 function encode(encoding: Encoding, root: Term): Z3Bool {
-  return foldTerm<Encoded>(root, (node, children) => {
+  return foldTerm<Encoded>(root, (written, children) => {
+    const operands = children.map((child) => child.node);
+    const node = foldedConstant(written, operands);
     const encoded: Parts = { node, children, integral: isIntegral(node, children) };
     const vector = vectorOf(encoding, node, { children, atom: () => signedAtom(encoding, node) });
     const value =

@@ -88,7 +88,8 @@ export function literalValue(encoding: Encoding, node: Term): Z3Arith {
   const text = String(node.value);
   const { literals } = encoding;
   if (isExactNumber(node)) {
-    return memo(literals, text, () => encoding.numbers.val(text));
+    const exact = encoding.numbers.val(text);
+    return memo(literals, exact.sexpr(), () => exact);
   }
   return memo(literals, text, (index) => encoding.numbers.const(`c${String(index)}`));
 }
