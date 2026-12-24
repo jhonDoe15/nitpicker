@@ -8,6 +8,8 @@ finding. The ones this preset meets:
   `maven-failure` tool error holds the build's own output.
 - [Gradle, Maven or Java is not found](../troubleshooting.md#gradle-maven-or-java-is-not-found):
   `NITPICKER_GRADLE`, `NITPICKER_MAVEN` and `JAVA_HOME`.
+- [The Gradle or Maven wrapper cannot download its distribution](../troubleshooting.md#the-gradle-or-maven-wrapper-cannot-download-its-distribution):
+  a `Could not download the Gradle wrapper distribution` message, or the same for Maven.
 - [Gradle or Maven times out](../troubleshooting.md#gradle-or-maven-times-out):
   `NITPICKER_GRADLE_TIMEOUT_MINUTES` and `NITPICKER_MAVEN_TIMEOUT_MINUTES`.
 - [PIT fails or times out](../troubleshooting.md#pit-fails-or-times-out): a `pit-failure` tool error
