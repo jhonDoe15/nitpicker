@@ -124,6 +124,7 @@ const REVIEW_RULES = new Set([
   'NetworkInTest',
   'FixedPortInTest',
   'SharedTempPathInTest',
+  'MovingImageInTest',
   'ServerOrContainerPerTest',
   'SharedTestState',
   'HashOrderAssertedInTest',

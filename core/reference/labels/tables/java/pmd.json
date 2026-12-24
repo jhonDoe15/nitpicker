@@ -214,6 +214,7 @@
   "pmd/ServiceLocatorLookup": ["maintainability"],
   "pmd/SharedStatefulHelperField": ["bug", "async"],
   "pmd/SharedTempPathInTest": ["tests", "reliability"],
+  "pmd/MovingImageInTest": ["tests", "reliability"],
   "pmd/SharedTestState": ["tests"],
   "pmd/ShrinkingWorklistJoin": ["bug"],
   "pmd/SiblingValuePassed": ["bug"],
