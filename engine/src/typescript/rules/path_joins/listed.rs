@@ -1,5 +1,7 @@
 //! `listed-entries.mts`: a path segment that is an entry of a directory listing joined back onto that directory,
 //! which cannot leave it.
+mod helpers;
+
 use super::references::{has_unsafe_object_references, is_only_iterated, write_count};
 use super::sources::{is_module_call, safe_iteration_callback, uses_ordinary_encoding, FS_MODULES};
 use super::Scope;
@@ -7,6 +9,7 @@ use crate::typescript::rules::security_values::variable_of;
 use crate::typescript::rules::support::scope::{Def, DefKind};
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::test_assertions::unowned_async::nodes::imported_callee_name;
+use helpers::helper_directory;
 use oxc_semantic::SymbolId;
 
 const LISTING_FUNCTIONS: [&str; 4] = ["readdir", "readdirSync", "opendir", "opendirSync"];
@@ -15,6 +18,7 @@ const KEEPING_METHODS: [&str; 6] = ["filter", "sort", "toSorted", "slice", "reve
 const ITERATING_METHODS: [&str; 8] = ["map", "forEach", "filter", "flatMap", "some", "every", "find", "findLast"];
 const ENTRY_CALLBACK_PARAMETERS: usize = 3;
 const MAX_STEPS: usize = 20;
+const MAX_HELPERS: usize = 3;
 const WRAPPER_KINDS: [&str; 5] = ["AwaitExpression", "TSAsExpression", "TSNonNullExpression", "TSSatisfiesExpression", "ChainExpression"];
 const ENTRY_DIRECTORIES: [&str; 2] = ["parentPath", "path"];
 
@@ -84,10 +88,13 @@ struct Step<'v> {
     directory: Option<Node<'v>>,
 }
 
-fn call_step<'s>(scope: &Scope<'_, '_, 's>, node: Node<'s>) -> Step<'s> {
+fn call_step<'s>(scope: &Scope<'_, '_, 's>, node: Node<'s>, helpers: usize) -> Step<'s> {
     let listing = node.node("callee").and_then(|callee| imported_callee_name(callee, &scope.fs));
     if listing.is_some_and(|listing| LISTING_FUNCTIONS.contains(&listing.as_str())) && is_module_call(scope.scopes, node, FS_MODULES) && uses_ordinary_encoding(node) {
         return Step { next: None, directory: node.list("arguments").first().copied().flatten() };
+    }
+    if node.node("callee").is_some_and(|callee| callee.is("Identifier")) && helpers < MAX_HELPERS {
+        return Step { next: None, directory: helper_directory(scope, node, |listing| directory_within(scope, listing, helpers + 1)) };
     }
     let Some(callee) = plain_member(node.node("callee")) else { return Step::default() };
     let Some(method) = member_property_name(callee).filter(|method| KEEPING_METHODS.contains(&method.as_str())) else { return Step::default() };
@@ -96,7 +103,7 @@ fn call_step<'s>(scope: &Scope<'_, '_, 's>, node: Node<'s>) -> Step<'s> {
     Step { next: if safe { callee.node("object") } else { None }, directory: None }
 }
 
-fn listing_step<'s>(scope: &Scope<'_, '_, 's>, expression: Node<'s>) -> Step<'s> {
+fn listing_step<'s>(scope: &Scope<'_, '_, 's>, expression: Node<'s>, helpers: usize) -> Step<'s> {
     let node = inner(expression);
     if node.is("Identifier") {
         return Step { next: then_source(scope, node).or_else(|| single_binding(scope, node)), directory: None };
@@ -107,17 +114,21 @@ fn listing_step<'s>(scope: &Scope<'_, '_, 's>, expression: Node<'s>) -> Step<'s>
         }
         return Step { next: if is_empty_array(node.node("consequent")) { node.node("alternate") } else { None }, directory: None };
     }
-    if node.is("CallExpression") { call_step(scope, node) } else { Step::default() }
+    if node.is("CallExpression") { call_step(scope, node, helpers) } else { Step::default() }
 }
 
 fn listed_directory_of<'s>(scope: &Scope<'_, '_, 's>, expression: Node<'s>) -> Option<Node<'s>> {
+    directory_within(scope, expression, 0)
+}
+
+fn directory_within<'s>(scope: &Scope<'_, '_, 's>, expression: Node<'s>, helpers: usize) -> Option<Node<'s>> {
     let mut chain = vec![expression];
     let mut index = 0;
     while index < chain.len() {
         if chain.len() > MAX_STEPS {
             return None;
         }
-        let step = listing_step(scope, chain[index]);
+        let step = listing_step(scope, chain[index], helpers);
         index += 1;
         match step.next {
             None => return step.directory,

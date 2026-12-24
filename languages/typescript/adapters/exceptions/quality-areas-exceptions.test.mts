@@ -244,6 +244,18 @@ describe('exceptions for duplicate and dead-code findings in the TypeScript anal
     ).toEqual(['exports']);
   });
 
+  it('keeps an export that a Gradle script calls by name', async () => {
+    const files = deadCodeProject();
+    writeFileSync(
+      path.join(files.root, 'build.gradle'),
+      "nodeCalls.run(file('src/main/a.ts'), 'unused', [])\n",
+    );
+
+    const kept = failures(await areaFindings(files, [], 'dead-code'));
+
+    expect(kept.map(({ rule }) => rule)).toEqual(['files']);
+  });
+
   it('lifts an unused export by its name and no other declaration of the file', async () => {
     const files = deadCodeProject();
     const named = (name: string) => ({ ...lift('exports', 'src/main/a.ts'), name });
