@@ -42,7 +42,7 @@ function launch(dir: string, maxHosts: number) {
 }
 
 describe('evictIdle', () => {
-  it('stops the oldest idle hosts until the live ones fit, sparing busy, leased and other hosts', async () => {
+  it('stops the oldest idle hosts until the live ones fit, leaving busy, leased and dead ones', async () => {
     const dir = await hostsWith({
       old: { alive: true, age: 10 },
       newer: { alive: true, age: 20 },
@@ -57,6 +57,7 @@ describe('evictIdle', () => {
     evictIdle(launch(dir, 4));
 
     expect(readdirSync(dir).toSorted()).toEqual([
+      `gone${READY}`,
       `leased.lease-${String(process.pid)}`,
       `leased${READY}`,
       `newer${READY}`,

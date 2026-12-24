@@ -20,7 +20,7 @@ const ENGINE_VARIABLE = 'NITPICKER_ENGINE';
 const OWN_PREFIX = 'NITPICKER_';
 const SHORT_SHA_LENGTH = 9;
 const SKIPPED = 'skipped';
-const SET_BY_NITPICKER = new Set(['NITPICKER_RUN_MEMORY_MB']);
+const SET_BY_NITPICKER = new Set(['NITPICKER_RUN_MEMORY_MB', 'NITPICKER_TASK_MEMORY_MB']);
 
 export function nodeCheck(running: string = process.versions.node): DoctorCheck {
   return checked('node', undefined, () =>

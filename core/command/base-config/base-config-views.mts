@@ -5,6 +5,10 @@ import {
   FILE_LIMIT_DEFAULTS as UNTYPED_FILE_LIMIT_DEFAULTS,
   TEST_TIME_DEFAULTS as UNTYPED_TEST_TIME_DEFAULTS,
 } from '../../../shared/policy.mts';
+import {
+  CLASS_LIMIT_DEFAULTS as UNTYPED_CLASS_LIMIT_DEFAULTS,
+  FOLDER_DEPTH_DEFAULTS as UNTYPED_FOLDER_DEPTH_DEFAULTS,
+} from '../../../shared/project-rules/size-rules.mts';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
 import { typescriptRuntime } from '../../languages/typescript-runtime.mts';
 import { isExceptionEntry } from '../../../shared/hygiene/rules.mts';
@@ -42,11 +46,27 @@ export const builtInExcludedGlobs: readonly string[] = typescriptRuntime.builtIn
 export const canonicalRule: (rule: string) => string = untypedCanonicalRule;
 export const sameJson: (left: unknown, right: unknown) => boolean = untypedSameJson;
 
-export const THRESHOLD_DEFAULTS: Readonly<Record<string, number>> = {
-  crapLimit: UNTYPED_DEFAULT_CRAP_SCORE_LIMIT,
-  ...UNTYPED_FILE_LIMIT_DEFAULTS,
-  ...UNTYPED_TEST_TIME_DEFAULTS,
+const DEFAULT_LANGUAGE = 'typescript';
+const DEPTH_LANGUAGES: Readonly<Record<string, keyof typeof UNTYPED_FOLDER_DEPTH_DEFAULTS>> = {
+  typescript: DEFAULT_LANGUAGE,
+  javascript: DEFAULT_LANGUAGE,
+  java: 'java',
+  kotlin: 'java',
+  python: 'python',
+  go: 'go',
 };
+
+export function thresholdDefaults(
+  preset: string = DEFAULT_LANGUAGE,
+): Readonly<Record<string, number>> {
+  return {
+    crapLimit: UNTYPED_DEFAULT_CRAP_SCORE_LIMIT,
+    ...UNTYPED_FILE_LIMIT_DEFAULTS,
+    ...UNTYPED_TEST_TIME_DEFAULTS,
+    ...UNTYPED_CLASS_LIMIT_DEFAULTS,
+    folderDepth: UNTYPED_FOLDER_DEPTH_DEFAULTS[DEPTH_LANGUAGES[preset] ?? DEFAULT_LANGUAGE],
+  };
+}
 
 export function exceptionEntries(list: readonly unknown[]): readonly ExceptionEntry[];
 export function exceptionEntries(

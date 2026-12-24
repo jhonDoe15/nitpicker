@@ -1781,6 +1781,15 @@
  [
   "report-module-load-effects.ts",
   "nitpicker/report-module-load-effects",
+  126,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  126,
+  25
+ ],
+ [
+  "report-module-load-effects.ts",
+  "nitpicker/report-module-load-effects",
   12,
   22,
   "`new Date()` runs when the module is imported. Move it into a function and call that from the composition root, passing the result in. An exception fits only when it must run at import.",

@@ -1,0 +1,90 @@
+{
+  "issue": 4973,
+  "language": "rust",
+  "rules": ["no-moving-image-in-tests"],
+  "expect": "Reports a published container image that a test starts at the tag latest. No wrong reports.",
+  "cases": [
+    {
+      "name": "vault-latest",
+      "kind": "fix",
+      "repo": "https://github.com/godaddy/asherah-ffi",
+      "commit": "a8c5df21be68370c7dec5cdea878c1a464d5629a",
+      "fixed": "3fffb25edbcb0d7aac8fec2c70045df6ff173d9d",
+      "files": ["asherah/tests/kms_integration.rs"],
+      "at": [{ "file": "asherah/tests/kms_integration.rs", "lines": [67, 67] }]
+    },
+    {
+      "name": "chbk-clickhouse",
+      "kind": "sample",
+      "repo": "https://github.com/maxjustus/chbk",
+      "commit": "24ddfb71dd267f288043835c49e263533af74bbe",
+      "files": ["tests/live_snapshot_e2e.rs"]
+    },
+    {
+      "name": "sbql-dynamodb",
+      "kind": "sample",
+      "repo": "https://github.com/Osmait/sbql",
+      "commit": "1958a5f398eb49420831a8b8ebd542f6ad558e30",
+      "files": ["sbql-core/tests/dynamodb_integration.rs"]
+    },
+    {
+      "name": "kurec-nats",
+      "kind": "sample",
+      "repo": "https://github.com/kurec-tool/kurec",
+      "commit": "dee184bafced6acaab53c2f5d0d124334da8838e",
+      "files": [
+        "rust/libs/infra/jetstream/tests/setup_all_stream.rs",
+        "rust/libs/infra/nats/src/lib.rs"
+      ]
+    },
+    {
+      "name": "uptrakit-nginx",
+      "kind": "sample",
+      "repo": "https://github.com/worried-networking/uptrakit",
+      "commit": "573a2fd55c6f1a5b2597bcf1e299296e5312ba22",
+      "files": [
+        "crates/core/integration-tests/tests/helpers/containers.rs",
+        "crates/core/integration-tests/tests/reverse_proxy/nginx.rs"
+      ]
+    },
+    {
+      "name": "lambda-perf-dynamodb",
+      "kind": "sample",
+      "repo": "https://github.com/maxday/lambda-perf",
+      "commit": "d65a25598a2581df9a9067b80ae433c3a5bef945",
+      "files": ["common_lib/src/dynamodb_manager.rs"]
+    },
+    {
+      "name": "rusher-redis",
+      "kind": "sample",
+      "repo": "https://github.com/reu/rusher",
+      "commit": "9763fb7c73c8d06977b1753fb660b9ae3d5168a0",
+      "files": ["rusher-pubsub/src/redis.rs"]
+    },
+    {
+      "name": "eigensdk-localstack",
+      "kind": "sample",
+      "repo": "https://github.com/Layr-Labs/eigensdk-rs",
+      "commit": "98e85bffc4151836649c0df5b1f17e2359740b64",
+      "files": ["crates/signer/src/signer.rs"]
+    },
+    {
+      "name": "worldcoin-devnet",
+      "kind": "sample",
+      "repo": "https://github.com/worldcoin/world-chain",
+      "commit": "b7c43103462226f90243cf7a82bdd9d1daface47",
+      "files": [
+        "crates/devnet/src/full_stack.rs",
+        "crates/devnet/src/l1.rs",
+        "crates/devnet/src/observability.rs"
+      ]
+    },
+    {
+      "name": "faucet-stores",
+      "kind": "sample",
+      "repo": "https://github.com/faucet-hq/faucet-stream",
+      "commit": "2ca4cd93bd7a7390774a1f3ef102517d5aa0997c",
+      "files": ["crates/conformance/src/stores.rs"]
+    }
+  ]
+}

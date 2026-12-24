@@ -1,5 +1,6 @@
 import type { Literal, ParsedArguments } from '../fact-types.mts';
 import { textOf } from '../../../values/readers.mts';
+import { BLOCK_COMMENT } from '../../../patterns/text-patterns.mts';
 
 type MaskState = { braces: number; parens: number };
 
@@ -20,7 +21,6 @@ const DEPTH: Readonly<Record<string, number>> = {
   ']': -1,
 };
 const NON_NEWLINE = /[^\n]/gu;
-const BLOCK_COMMENT = /\/\*[\s\S]*?\*\//gu;
 const SLASH_COMMENT = /^[ \t]*\/\/[^\n]*/gmu;
 const HASH_COMMENT = /^[ \t]*#[^\n]*/gmu;
 

@@ -6,7 +6,7 @@ import {
   sameJson,
   sourceRoots,
   testRoots,
-  THRESHOLD_DEFAULTS,
+  thresholdDefaults,
   thresholdsOf,
 } from './base-config-views.mts';
 import { fieldOf, objectOf, textsOf } from '../../../shared/values/readers.mts';
@@ -85,17 +85,20 @@ function commonExceptions(
 }
 
 function stricterThresholds(
+  defaults: Readonly<Record<string, number>>,
   base: Readonly<Record<string, number>> = {},
   head: Readonly<Record<string, number>> = {},
 ): Record<string, number> {
   return Object.fromEntries(
-    union(Object.keys(base), Object.keys(head)).map((key) => [
-      key,
-      Math.min(
-        base[key] ?? THRESHOLD_DEFAULTS[key] ?? Number.NaN,
-        head[key] ?? THRESHOLD_DEFAULTS[key] ?? Number.NaN,
-      ),
-    ]),
+    union(Object.keys(base), Object.keys(head)).flatMap((key) => {
+      const inBase = base[key] ?? defaults[key];
+      const inHead = head[key] ?? defaults[key];
+      const limit =
+        inBase === undefined || inHead === undefined
+          ? (inBase ?? inHead)
+          : Math.min(inBase, inHead);
+      return limit === undefined ? [] : [[key, limit]];
+    }),
   );
 }
 
@@ -115,6 +118,7 @@ function stricterLists(baseConfig: PolicyConfig, headConfig: PolicyConfig): Muta
   }
   if (baseConfig.thresholds !== undefined || headConfig.thresholds !== undefined) {
     covering.thresholds = stricterThresholds(
+      thresholdDefaults(baseConfig.preset),
       thresholdsOf(baseConfig.thresholds),
       thresholdsOf(headConfig.thresholds),
     );

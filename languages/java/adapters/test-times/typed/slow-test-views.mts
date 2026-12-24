@@ -18,7 +18,6 @@ import {
   isIntegrationTest as isIntegrationTestUntyped,
   isSpringBootTest as isSpringBootTestUntyped,
   isUnitTestTask as isUnitTestTaskUntyped,
-  sourceOf as sourceOfUntyped,
 } from '../integration-tests.mts';
 import { DECLARES_KOTEST_SPEC as DECLARES_KOTEST_SPEC_UNTYPED } from '../../test-runs/unrun-tests.mts';
 
@@ -84,5 +83,4 @@ export const isSpringBootTest: (
   context: { locate: Locate; projectRoot: string },
 ) => boolean = isSpringBootTestUntyped;
 export const isUnitTestTask: (task: string) => boolean = isUnitTestTaskUntyped;
-export const sourceOf: (locate: Locate, className: string) => string | undefined = sourceOfUntyped;
 export const DECLARES_KOTEST_SPEC: RegExp = DECLARES_KOTEST_SPEC_UNTYPED;

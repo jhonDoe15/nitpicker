@@ -1,5 +1,6 @@
 //! `ConfigurationPropertiesNotValidated` (#5012): Spring Boot checks the constraints of a `@ConfigurationProperties`
 //! class only when the class is `@Validated`, so without it the application starts with any value.
+mod methods;
 mod nested;
 mod shape;
 
@@ -15,6 +16,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use tree_sitter::Node;
 
+pub use methods::ServiceConstraintsNotValidated;
 pub use nested::NestedConstraintsNotCascaded;
 
 pub const ID: &str = "ConfigurationPropertiesNotValidated";

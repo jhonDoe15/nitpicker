@@ -69,7 +69,7 @@ function builtMessage(scanned: Scanned, argument: Span): boolean {
   }
   return (
     FORMATTED.test(text) ||
-    operands(scanned.code, argument).some((operand) => !isConstantOperand(scanned, operand))
+    operands(scanned, argument).some((operand) => !isConstantOperand(scanned, operand))
   );
 }
 

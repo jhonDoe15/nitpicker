@@ -1,0 +1,274 @@
+{
+  "id": "rust-moving-image",
+  "comparedWith": "every other engine rule",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 16,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "vault-latest",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "19dfd439e93f",
+          "rule": "no-moving-image-in-tests",
+          "file": "asherah/tests/kms_integration.rs",
+          "line": 67,
+          "message": "This test starts the latest tag of a container image, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as \"17.2\".",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "chbk-clickhouse",
+      "kind": "sample",
+      "total": 4,
+      "findings": [
+        {
+          "key": "6b3beff7138a",
+          "rule": "no-moving-image-in-tests",
+          "file": "tests/live_snapshot_e2e.rs",
+          "line": 249,
+          "message": "This test starts the latest tag of a container image, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as \"17.2\".",
+          "verdict": "true"
+        },
+        {
+          "key": "e669460eed52",
+          "rule": "no-moving-image-in-tests",
+          "file": "tests/live_snapshot_e2e.rs",
+          "line": 557,
+          "message": "This test starts the latest tag of a container image, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as \"17.2\".",
+          "verdict": "true"
+        },
+        {
+          "key": "6ad90bfc44ff",
+          "rule": "no-moving-image-in-tests",
+          "file": "tests/live_snapshot_e2e.rs",
+          "line": 813,
+          "message": "This test starts the latest tag of a container image, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as \"17.2\".",
+          "verdict": "true"
+        },
+        {
+          "key": "c7b52a59945b",
+          "rule": "no-moving-image-in-tests",
+          "file": "tests/live_snapshot_e2e.rs",
+          "line": 1057,
+          "message": "This test starts the latest tag of a container image, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as \"17.2\".",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sbql-dynamodb",
+      "kind": "sample",
+      "total": 3,
+      "findings": [
+        {
+          "key": "4109515a4a13",
+          "rule": "no-moving-image-in-tests",
+          "file": "sbql-core/tests/dynamodb_integration.rs",
+          "line": 19,
+          "message": "This test starts the latest tag of a container image, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as \"17.2\".",
+          "verdict": "true"
+        },
+        {
+          "key": "5104d0687ef6",
+          "rule": "no-moving-image-in-tests",
+          "file": "sbql-core/tests/dynamodb_integration.rs",
+          "line": 226,
+          "message": "This test starts the latest tag of a container image, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as \"17.2\".",
+          "verdict": "true"
+        },
+        {
+          "key": "090e96d64798",
+          "rule": "no-moving-image-in-tests",
+          "file": "sbql-core/tests/dynamodb_integration.rs",
+          "line": 474,
+          "message": "This test starts the latest tag of a container image, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as \"17.2\".",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "kurec-nats",
+      "kind": "sample",
+      "total": 3,
+      "findings": [
+        {
+          "key": "581d20119ab6",
+          "rule": "no-moving-image-in-tests",
+          "file": "rust/libs/infra/jetstream/tests/setup_all_stream.rs",
+          "line": 38,
+          "message": "This test starts the latest tag of a container image, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as \"17.2\".",
+          "verdict": "true"
+        },
+        {
+          "key": "2c4a7714cf2c",
+          "rule": "no-moving-image-in-tests",
+          "file": "rust/libs/infra/jetstream/tests/setup_all_stream.rs",
+          "line": 101,
+          "message": "This test starts the latest tag of a container image, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as \"17.2\".",
+          "verdict": "true"
+        },
+        {
+          "key": "51a91a64f3e9",
+          "rule": "no-moving-image-in-tests",
+          "file": "rust/libs/infra/nats/src/lib.rs",
+          "line": 125,
+          "message": "This test starts the latest tag of a container image, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as \"17.2\".",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "uptrakit-nginx",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "7d96642720c6",
+          "rule": "no-moving-image-in-tests",
+          "file": "crates/core/integration-tests/tests/helpers/containers.rs",
+          "line": 78,
+          "message": "This test starts the latest tag of a container image, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as \"17.2\".",
+          "verdict": "true"
+        },
+        {
+          "key": "3def750efcb6",
+          "rule": "no-moving-image-in-tests",
+          "file": "crates/core/integration-tests/tests/reverse_proxy/nginx.rs",
+          "line": 30,
+          "message": "This test starts the latest tag of a container image, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as \"17.2\".",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "lambda-perf-dynamodb",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "1d2114d45f53",
+          "rule": "no-moving-image-in-tests",
+          "file": "common_lib/src/dynamodb_manager.rs",
+          "line": 201,
+          "message": "This test starts the latest tag of a container image, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as \"17.2\".",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "rusher-redis",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "97d1b564b0dd",
+          "rule": "no-moving-image-in-tests",
+          "file": "rusher-pubsub/src/redis.rs",
+          "line": 280,
+          "message": "This test starts the latest tag of a container image, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as \"17.2\".",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "eigensdk-localstack",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "913b5cb05f8e",
+          "rule": "no-moving-image-in-tests",
+          "file": "crates/signer/src/signer.rs",
+          "line": 232,
+          "message": "This test starts the latest tag of a container image, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as \"17.2\".",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "worldcoin-devnet",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "faucet-stores",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

@@ -1,0 +1,68 @@
+name: Build the engine
+description: >-
+  Puts the engine binary in engine/target/release: the stored one when nothing it is built from
+  changed, else a new build, which it stores for the next job.
+
+# Shipped binaries use link-time optimisation (engine-binaries.yml); this build skips it to be faster.
+# The binary is stored under a hash of everything it is built from, so any change to those files is a
+# new build, and a job never gets the binary of other sources. scripts/ci/engine-key/engine-key.test.mts fails
+# when the engine embeds a file the hash leaves out. The crates it depends on are stored under
+# Cargo.lock and the toolchain. Each is stored right after the build, so a run that is cancelled or
+# fails later still leaves them for the next one. Pull requests read both and store neither.
+runs:
+  using: composite
+  steps:
+    - id: keys
+      shell: bash
+      env:
+        SYSTEM: ${{ runner.os }}-${{ runner.arch }}
+        SOURCES: >-
+          ${{ hashFiles('.github/actions/engine/action.yml', 'engine/Cargo.toml', 'engine/Cargo.lock',
+          'engine/rust-toolchain.toml', 'engine/src/**', 'engine/tests/rules/**', 'languages/java/gradle/*.xml',
+          'languages/java/gradle/errorprone/*.json') }}
+        CRATES: ${{ hashFiles('.github/actions/engine/action.yml', 'engine/Cargo.lock', 'engine/rust-toolchain.toml') }}
+      run: |
+        test -n "$SOURCES"
+        test -n "$CRATES"
+        echo "binary=engine-binary-v1-$SYSTEM-${ImageOS:-unknown}-$SOURCES" >> "$GITHUB_OUTPUT"
+        echo "crates=engine-crates-v1-$SYSTEM-${ImageOS:-unknown}-$CRATES" >> "$GITHUB_OUTPUT"
+    - id: binary
+      uses: actions/cache/restore@v5.1.0
+      with:
+        path: |
+          engine/target/release/nitpicker-engine
+          engine/target/release/nitpicker-engine.exe
+        key: ${{ steps.keys.outputs.binary }}
+    - id: crates
+      if: steps.binary.outputs.cache-hit != 'true'
+      uses: actions/cache/restore@v5.1.0
+      with:
+        path: |
+          ~/.cargo/registry
+          ~/.cargo/git
+          engine/target
+        key: ${{ steps.keys.outputs.crates }}
+    - if: steps.binary.outputs.cache-hit != 'true'
+      shell: bash
+      working-directory: engine
+      env:
+        CARGO_PROFILE_RELEASE_LTO: 'false'
+        CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
+      run: cargo build --release --locked
+    - if: steps.binary.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
+      uses: actions/cache/save@v5.1.0
+      with:
+        path: |
+          engine/target/release/nitpicker-engine
+          engine/target/release/nitpicker-engine.exe
+        key: ${{ steps.keys.outputs.binary }}
+    - if: >-
+        steps.binary.outputs.cache-hit != 'true' && steps.crates.outputs.cache-hit != 'true' &&
+        github.event_name != 'pull_request'
+      uses: actions/cache/save@v5.1.0
+      with:
+        path: |
+          ~/.cargo/registry
+          ~/.cargo/git
+          engine/target
+        key: ${{ steps.keys.outputs.crates }}
