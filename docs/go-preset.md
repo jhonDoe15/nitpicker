@@ -12,8 +12,8 @@ imports and variables, and `go vet` ships with the toolchain. A condition must b
 `nitpicker/strict-boolean-expressions` and `number-truthiness`, and the same for an optional string
 or boolean (`nitpicker/no-presence-truthiness`, `presence-truthiness`), which Go cannot write. What is left open is how a function
 is shaped, how errors are handled, which of several equivalent forms to write, how tests are
-written, and the mistakes `go vet` does not look for. The preset is smaller than the others, and
-its later slices add the linters and one-way rules for that remaining room.
+written, and the mistakes `go vet` does not look for. The preset is smaller than the others,
+and its linters and own rules cover that remaining room.
 
 ## Selection
 

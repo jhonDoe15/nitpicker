@@ -16,7 +16,8 @@ export function loadRates(): Promise<Rates> {
 ```
 
 It loads the exchange rates once and shares the result. But if that one request fails, the failure is
-what gets shared: every later call returns the same error until the process restarts.
+what gets shared: every later call returns the same error until the process restarts. nitpicker reports
+it and says what to write: clear `rates` when the attempt fails, and only if it still holds that attempt.
 
 Coding agents write a lot of code like this, and so do people. nitpicker is a quality gate for it. It
 narrows each language to roughly one way of doing each thing, checks every change against that, and
@@ -24,18 +25,18 @@ says what to write instead. Only what a change adds can fail, so it works on an 
 
 ## What it catches
 
-Each line below looks fine on its own. nitpicker reports all of them:
+Each of these looks fine in review. nitpicker reports all of them:
 
-| Code                                               | What goes wrong                                                     | What to write                                    |
-| -------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------ |
-| `limit \|\| 20`                                    | A limit of `0` becomes 20.                                          | `limit ?? 20`                                    |
-| `template.replace('{name}', name)`                 | A name that contains `$&` is expanded instead of inserted.          | `template.replace('{name}', () => name)`         |
-| `posts.sort((a, b) => (a.date > b.date ? -1 : 1))` | Equal dates never compare as equal, so their order is not reliable. | `posts.sort((a, b) => b.date - a.date)`          |
-| `stored.orElse(http.getForObject(...))` (Java)     | The request is sent even when the value is already there.           | `stored.orElseGet(() -> http.getForObject(...))` |
-| `pool.begin()` with no `commit()` (Rust, sqlx)     | The function returns `Ok`, and the write is rolled back.            | `tx.commit().await?` before `Ok(())`             |
-| `expect(result).toBeDefined()`                     | The test passes for almost any result, including a wrong one.       | `expect(result).toEqual({ id: 1, name: 'Ada' })` |
+| Code                                                   | What goes wrong                                                     | What to write                                    |
+| ------------------------------------------------------ | ------------------------------------------------------------------- | ------------------------------------------------ |
+| `limit \|\| DEFAULT_LIMIT`                             | A limit of `0` becomes the default.                                 | `limit ?? DEFAULT_LIMIT`                         |
+| `template.replace('{name}', name)`                     | A name that contains `$&` is expanded instead of inserted.          | `template.replace('{name}', () => name)`         |
+| `posts.toSorted((a, b) => (a.time > b.time ? -1 : 1))` | Equal times never compare as equal, so their order is not reliable. | `posts.toSorted((a, b) => b.time - a.time)`      |
+| `stored.orElse(http.getForObject(...))` (Java)         | The request is sent even when the value is already there.           | `stored.orElseGet(() -> http.getForObject(...))` |
+| `pool.begin()` with no `commit()` (Rust, sqlx)         | The function returns `Ok`, and the write is rolled back.            | `tx.commit().await?` before `Ok(())`             |
+| `expect(result).toBeDefined()`                         | The test passes for almost any result, including a wrong one.       | `expect(result).toEqual({ id: 1, name: 'Ada' })` |
 
-Single lines are the easy part. nitpicker also checks what a line cannot show: a database call made
+Single lines are the easy part. Depending on the language, nitpicker also checks what a line cannot show: a database call made
 once per item of a loop through two helper functions, a function that has grown too complex, a copy of
 code that already exists, a module that reaches into another one's internals, and changed code that no
 test would notice breaking (mutation testing).
@@ -47,13 +48,14 @@ test would notice breaking (mutation testing).
   what the code does. Where two styles are equally good, such as 2 or 4 spaces, nitpicker follows
   what your project already does.
 - **Every finding is worth acting on.** A gate that cries wolf gets switched off. A finding on
-  correct code is a bug in nitpicker, and fixing those comes before adding rules.
+  correct code is a bug in nitpicker, and we fix it by making the rule more precise.
 - **Every finding says what to do.** The message names the form to write, for a person and for an
   agent.
 - **Problems you would not see by reading.** The rules we care about most are about structure,
   performance, complexity and maintainability, and about code that looks right and does something
   else.
-- **You can start today.** Existing problems are recorded and left alone. Only new ones fail.
+- **You can start today.** Existing problems are recorded and left alone. Only new ones fail. See
+  [Adopting nitpicker on existing code](docs/usage.md#adopting-nitpicker-on-existing-code).
 
 The price is that nitpicker is strict, and it makes choices for you. If you want to decide rule by
 rule, a configurable linter fits better. [Mindset](docs/mindset.md) explains how the rules are chosen.
@@ -101,15 +103,14 @@ Quality gate summary
 Full diagnostics: reports/quality/diff/combined/report.txt
 ```
 
-Every message says what to write instead, and ends with the entry to add when the code is right as it
-is. The messages name zod, the default validation library; in a project that depends on another one
+Every message says what to do. Where the code can be right as it is, it ends with the entry to add. The messages name zod, the default validation library; in a project that depends on another one
 (valibot, yup, joi and others) they name that library instead.
 
 ## Getting started
 
 nitpicker needs a Git repository and Node.js 22.14 or newer (22.19 or newer on TypeScript 7 or below
 5.7), also for a project in another language. It is not on npm yet, so install the package that is
-attached to the [latest release](https://github.com/jhonDoe15/nitpicker/releases):
+attached to the [newest release](https://github.com/jhonDoe15/nitpicker/releases):
 
 ```sh
 npm install --save-dev typescript @types/node \
@@ -168,7 +169,7 @@ npx skills add ./node_modules/nitpicker --skill nitpicker-typescript
 
 Without a `node_modules` install (a Python, Java, Kotlin, Go or Rust project run through `npx`), install
 it from the release tag of your version, for example
-`npx skills add jhonDoe15/nitpicker#v0.1.0 --skill nitpicker-python`. `npx nitpicker init` prints
+`npx skills add jhonDoe15/nitpicker#v0.1.0-rc.5 --skill nitpicker-python`. `npx nitpicker init` prints
 the right one. `npx skills add jhonDoe15/nitpicker --skill nitpicker-typescript` installs the skill
 from the default branch, which can describe rules your version does not run yet. `skills` asks which
 agents to install for and whether to install into this project (commit the result to share it) or
@@ -178,7 +179,7 @@ sources adds `nitpicker-java` too. For an agent without skills, add the
 
 ### Run it in CI
 
-Run `npx nitpicker` as a step and fetch enough history to contain the merge base (for
+Run `npx nitpicker` (or the `npx` command above, without `init`) as a step and fetch enough history to contain the merge base (for
 example `fetch-depth: 0`). It exits non-zero when a change adds a problem. On GitHub Actions the
 `jhonDoe15/nitpicker` action does the setup, the cache, the job summary and the annotations;
 [nitpicker in CI](docs/ci.md) has that and the GitLab CI and Jenkins recipes. `npx nitpicker init --ci
@@ -191,7 +192,7 @@ github` writes a workflow that uses that action.
 
 If a rule flags code that is right, please [open an issue](https://github.com/jhonDoe15/nitpicker/issues).
 We treat that as a bug, and the fix is a more precise rule, not a rule that is off. Until then, or when
-your case is a real exception, add the entry that the message ends with to `exceptions` in
+your case is a real exception, add the entry from the end of the message to `exceptions` in
 `nitpicker.config.json`: the rule, the paths and a reason. Reviewers see it, and every report lists it.
 
 [Mindset](docs/mindset.md) explains how rules are chosen, and the [rule reference](https://github.com/jhonDoe15/nitpicker/blob/latest/docs/rules/README.md) lists every rule with its allowed form, or

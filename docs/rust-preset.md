@@ -10,7 +10,7 @@ Rust already settles a lot: rustfmt fixes the layout, the compiler rejects most 
 unhandled cases, and clippy ships with the toolchain. What is left open is which of several
 equivalent forms to write, how failures are handled (`unwrap()`, `expect()`, `let _ =`), and what
 debugging leftovers reach the main branch. The preset turns on the clippy lints that settle those
-choices. Its own rules look for what clippy does not report: a transaction that writes and is never
+choices. Its own rules look for what those lints do not report: a transaction that writes and is never
 committed, a lock taken again while it is still held, a string sliced at a byte that may be inside a
 character.
 
@@ -488,8 +488,6 @@ The preset reads `thresholds` (`fileLines`, `testFileLines`, `lineLength`, `fold
 
 Each is a ticket of the Rust plan (#3384):
 
-- Rust on nitpicker's own engine (function and type limits, duplicates, custom rules with
-  `language: rust`): #3378.
 - The shared guard and design rules for Rust: #3383.
 
 ## Known limits

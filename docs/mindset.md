@@ -50,14 +50,17 @@ decided by what it prevents, not by how often other teams disable it:
 1. **On by default.** The message names the allowed form, in one or two sentences.
 2. **Flags correct code?** That is a bug in the rule. Make it narrower and more precise, so it still
    blocks the bad shape (for example: a repository call inside a loop, not every call inside a loop).
-3. **Cannot tell from the code whether it is intended?** It stays on, and its message says how to add a
-   reviewed exception in `nitpicker.config.json` (rule, paths, reason). Every exception shows in the
+3. **Right almost everywhere, but the code cannot show the exception?** It stays on, because the shape is
+   wrong far more often than not, and its message says how to add a reviewed exception in `nitpicker.config.json` (rule, paths, reason). Every exception shows in the
    report.
 4. **Off, or report-only, only when the noise is structural**: the tool cannot know the answer
    and no exception could make the finding right, such as generated code. An equivalent mutant
    of Java, Kotlin, Python or TypeScript code is not that case: a `mutant-survived` exception with
    the function accepts it, after review.
    Write the reason down where the rule is configured.
+
+When in doubt between making a rule more precise and turning it off, keep it on, make it more precise,
+and make the exception easy to find.
 
 ## Exceptions are explicit and reviewed
 

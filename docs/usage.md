@@ -12,6 +12,9 @@ Add nitpicker as a dev dependency, together with the peers it needs from your pr
 npm install --save-dev nitpicker vitest @vitest/coverage-v8 typescript @types/node
 ```
 
+Until the package is on npm, put the URL of the release tarball in place of `nitpicker`: see
+[From a GitHub release](#from-a-github-release).
+
 `pnpm add --save-dev`, `yarn add --dev` and `bun add --dev` take the same packages; run nitpicker
 with `npx nitpicker`, `pnpm exec nitpicker`, `yarn nitpicker` or `bunx nitpicker`.
 
@@ -234,8 +237,8 @@ line under its folder:
 ### From a GitHub release
 
 A release made by following [the release steps](releasing.md) also attaches the package as a
-tarball, `nitpicker-<version>.tgz`, with a `SHA256SUMS` file. Install it when you want a version that
-is not on npm. Keep the tarball in your repository, so teammates and CI install the same file
+tarball, `nitpicker-<version>.tgz`, with a `SHA256SUMS` file. The package is not on npm yet, so
+this is how to install it. Keep the tarball in your repository, so teammates and CI install the same file
 without access to the release:
 
 ```sh
