@@ -73,7 +73,7 @@ final class Handling {
   }
 
   private static boolean named(Set<String> names, @Nullable String name) {
-    return names.contains(name);
+    return name != null && names.contains(name);
   }
 
   private boolean restores(KtCallExpression call) {
