@@ -5,7 +5,7 @@ const CHARACTER_LITERAL = /'(?:\\(?:u[0-9a-fA-F]{4}|.)|[^'\\\n])'/y;
 const BACKTICKED_NAME = /`[^`\n]*`/y;
 const UNREAD_IN_NAME = /["{}]/g;
 const BLOCK_COMMENT_MARK = /\/\*|\*\//g;
-export function blank(state: ScanState, from: number, to: number): void {
+function blank(state: ScanState, from: number, to: number): void {
   state.ranges.push({ from, to });
   state.contextRanges.push({ from, to });
 }
