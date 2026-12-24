@@ -132,11 +132,21 @@ For each snapshot (the merge base and head) the `rust` analyzer runs:
 6. nitpicker's own rules, `shallow-module` and `repeated-policy-decision`, from the engine's `rust` command.
 
 Builds go to a `nitpicker` folder inside the one that `CARGO_TARGET_DIR` names when the project sets
-it, and otherwise under `~/.cache/nitpicker/cargo-target/`, so nothing is written into the project.
-Each project has its own folder there. The members of a workspace share one folder for the clippy build, so
-what they have in common builds once. The merge base and head each get their own subfolder, reused
-from run to run: Cargo decides freshness by file times, and a shared folder could replay the other
-snapshot's diagnostics for workspace members.
+it, and otherwise under `~/.cache/nitpicker/cargo-target/`. Nothing is written into the project,
+unless `CARGO_TARGET_DIR` is a relative path: it starts at the project, so keep that folder in
+`.gitignore`. Each project has its own folder there, named after the project's path and not after the
+temporary checkout a comparison run analyzes, so the dependencies build in the first run and are
+reused in the next ones. The members of a workspace share one folder for the clippy build, so what
+they have in common builds once. The merge base and head each get their own subfolder.
+
+- The workspace members build again in each comparison run. Cargo decides freshness by file times,
+  and could otherwise replay the diagnostics or the coverage of an earlier checkout.
+- A project that builds on a package by path that is not a member of its workspace builds everything
+  again in each comparison run, in a folder of its own, for the same reason.
+- While two runs of one project overlap, the second one builds in a numbered folder beside the first
+  (`head-2`).
+- A run removes the build folders beside its own that no run used for two weeks, or for a day when
+  the project or checkout they belong to is gone.
 
 ## What runs
 

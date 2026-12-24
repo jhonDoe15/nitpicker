@@ -30,6 +30,24 @@ describe('clippy', () => {
     ]);
   });
 
+  it('names the checkout to cargo, so it does not replay the lints of another one', () => {
+    const checkoutOf = (workspaceRoot: string) => {
+      const { context, calls } = replyingContext(workspaceRoot, {
+        status: 0,
+        stdout: '',
+        stderr: '',
+      });
+      clippy(context, { workspaceRoot, packages: [] });
+      return calls.map((args) => args.at(-1));
+    };
+
+    expect(checkoutOf('/tmp/first')).toEqual([
+      expect.stringMatching(/^nitpicker_checkout="[0-9a-f]{64}"$/u),
+    ]);
+    expect(checkoutOf('/tmp/second')).not.toEqual(checkoutOf('/tmp/first'));
+    expect(checkoutOf('/tmp/first')).toEqual(checkoutOf('/tmp/first'));
+  });
+
   it('fails a build that cargo could not start', () => {
     expect(() =>
       built('/work', { status: null, stdout: '', stderr: '', error: { code: 'ENOENT' } }),

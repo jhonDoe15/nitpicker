@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { temporaryRootMaker, writeFiles } from '../../../core/test-support/temporary-roots.mts';
 import { runRustCli } from './rust-runner.mts';
@@ -12,13 +14,16 @@ function project(): string {
   return root;
 }
 
-function run(commandArguments: readonly string[]): { code: number; errors: string } {
+function run(
+  commandArguments: readonly string[],
+  environment: Record<string, string> = {},
+): { code: number; errors: string } {
   const errors: string[] = [];
   const code = runRustCli({
     commandArguments,
     stdout: { write: () => true },
     stderr: { write: (text) => errors.push(text) },
-    environment: {},
+    environment,
   });
   return { code, errors: errors.join('') };
 }
@@ -40,6 +45,23 @@ describe('runRustCli', () => {
       code: 2,
       errors: 'Rust analyzer failed: --nested-projects must be a JSON array of strings\n',
     });
+  });
+
+  it('builds in the folder of the live project', () => {
+    const [liveRoot, cache] = [temporaryRoot(), temporaryRoot()];
+    const builds = path.join(cache, 'nitpicker', 'cargo-target');
+
+    for (const checkout of [project(), project()]) {
+      run(['--project-root', checkout, '--live-root', liveRoot, '--build', 'off'], {
+        XDG_CACHE_HOME: cache,
+      });
+    }
+
+    expect(
+      readdirSync(builds).map((name) =>
+        readFileSync(path.join(builds, name, 'source-folder'), 'utf8'),
+      ),
+    ).toEqual([liveRoot]);
   });
 
   it('needs a project root', () => {
