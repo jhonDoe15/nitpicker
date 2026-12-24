@@ -99,4 +99,12 @@ public class Listings {
     }
     return marks.ceiling(low);
   }
+
+  void followsLinks(Path dir) throws IOException {
+    java.nio.file.FileVisitOption follow = java.nio.file.FileVisitOption.FOLLOW_LINKS;
+    try (Stream<Path> found =
+        Files.find(dir, 1, (path, attributes) -> attributes.isRegularFile(), follow)) {
+      found.forEach(System.out::println);
+    }
+  }
 }

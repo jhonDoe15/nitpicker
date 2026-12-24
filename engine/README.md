@@ -213,13 +213,18 @@ The inbox is plain files, the same on every platform and from Gradle workers, th
 | `<id>.java-module.json.taken` | session | the request, renamed when the session claims it; removed after the answer |
 | `<id>.effects-module.json` | caller | one module of an `effects` request (with `id` and `output`) and `needs`, the ids of the modules it reads from; written like the request above |
 | `<id>.index-module.json` | caller | one module for the build index (see "The build index"); written like the requests above |
+| `<id>.caller` | caller | empty; `java-module --session` creates it before its request, holds a lock on it while it waits and removes it with the answer. A lock the system released without that means the caller ended (it was killed, or its deadline passed) |
 | `<id>.answer.json` | session | `{"status": "done"}`, or `{"status": "failed", "exit", "reason"}` with the exit status `java-module` would have stopped with; renamed from `.part` once whole; the caller removes it |
 | `finish` | the build | empty, or the plan of the build index. The session serves every request already in the inbox, runs the build phase, removes its files, answers a request that arrived meanwhile as failed (its caller serves it) and exits 0 |
 
-The session also ends when nothing arrives for `--idle-seconds` (600) or the folder is removed, so a build that dies
-leaves no process behind. While a unit still waits for another it stays six times as long, since a build can take long
+The session also ends when nothing arrives for `--idle-seconds` (600) or the folder is removed, also with a unit
+running, so a build that dies leaves no process behind. A request whose caller ended is dropped while it waits. Once it
+runs, its unit stops before the next file it checks or writes (`src/engine/cancel.rs`), its result is not answered, and
+it holds up neither other units, whatever the budget, nor the end of the session; one that hangs inside a file ends with
+the process. While a unit still waits for another it stays six times as long, since a build can take long
 between a module's compile and its request. A build that writes `finish` waits 30 s for the session; one still serving
-keeps its folder, and whoever needs its answers (the effects read of a Gradle run) waits for them. Each unit runs on a thread and a worker pool of its own, so thread caches never cross units,
+keeps its folder, and whoever needs its answers (the effects read of a Gradle run) waits for them, and removes the
+folder when it gives up. Each unit runs on a thread and a worker pool of its own, so thread caches never cross units,
 and its files are those of a `java-module` process of its own (`tests/java_session.rs` checks the bytes, with units
 in a shuffled order, several in flight, and two class paths that order a shadowed class differently). Class path
 entries are listed once for the session (`types::index::entries`) and kept between units, so later source sets reuse
@@ -236,7 +241,7 @@ path go there also when nothing is grouped with them (SpotBugs, the javac lint s
 project, the Spring architecture rules), as a request of one family, so what the session already holds is not read
 again (`buildCallLaunch` and `moduleLaunch` in `shared/engine/module/`). The run's end writes `finish` in every group
 folder, waits for `session.json` to go, and removes the folder. A step with a deadline of its own (the Spring
-architecture rules of a Maven run) keeps its own process, since a session cannot stop one unit. A call that is no
+architecture rules of a Maven run) goes to the session too: its caller is stopped at the deadline, which stops the unit. A call that is no
 `java-module` family (`forbidden-apis`, ...; effects have requests of their own, below) and a session that does not come up run as before;
 `NITPICKER_NO_ENGINE_SESSIONS=1` turns sessions off. Modules whose settings differ (`--synthetic-parameter-names`,
 #4478) get their own session until that setting is per request.
@@ -345,7 +350,8 @@ be written ends the session with a non-zero exit status and leaves no earlier re
 An answer about who uses a symbol is unknown, never "nobody", in these cases:
 
 - A module that could change it is missing from the index or not whole: a folder that is not there, an unreadable class,
-  a source file without a class, or a module sent twice. A missing module hides its own symbols and those of every
+  a source file without a class (unless it holds no code but `package` and `import` lines, as an empty or commented-out
+  file does), or a module sent twice. A missing module hides its own symbols and those of every
   module it needs. A module the plan does not list is hidden.
 - The symbol is a compile-time constant, because javac copies the value into its readers.
 - Nothing uses a type, and a source file that shows no use of it in its class files names it (a constant read, a local
@@ -533,7 +539,7 @@ engine is found.
 | Checkstyle | the bundled configuration with the guard checks | the project adds its own configuration, or for the files the engine cannot parse (only those files) | Checkstyle is skipped when the engine answers every file |
 | StructureMetrics | `structure.json` and `classes.json` | the engine declines the module | none left |
 | Error Prone and NullAway | the checks in `languages/java/gradle/errorprone/engine-checks.json`, NullAway on main sources | a source set still has a check that may report in one of its files: a check the engine lacks or hands back, a check plugin other than NullAway; or the whole source set when an option, a processor setup or Lombok version is outside what the engine follows | no compile starts when no remaining check may report |
-| SpotBugs and FindSecBugs | the patterns of `ON_ENGINE` (`languages/java/builds/spotbugs/spotbugs-patterns.mts`); their detectors are omitted | with `NITPICKER_SPOTBUGS_JVM` set, for the detectors not yet ported (#4499); always, without the omissions, for a module outside the engine's plan (Kotlin, processors, project SpotBugs settings) or one the engine hands back | detectors left to port; dropped detectors (see "SpotBugs patterns") are omitted too |
+| SpotBugs and FindSecBugs | the patterns of `ON_ENGINE` (`languages/java/builds/spotbugs/spotbugs-patterns.mts`); their detectors are omitted | with `NITPICKER_SPOTBUGS_JVM` set, for the detectors not yet ported (#4499); always, without the omissions, for a module outside the engine's plan (Kotlin, processors, project SpotBugs settings, class folders `compileJava` does not write) or one the engine hands back | detectors left to port; dropped detectors (see "SpotBugs patterns") are omitted too |
 | oxlint and ESLint (JS-plugin rules) | the rules of `ENGINE_PLUGIN_RULES` and, with simple settings, the testing-library rules; their findings are replayed | always: the native oxlint rules and the rules not ported run there, and an engine rule runs there for a file the engine hands back; not for the engine's rules when it is off, missing or fails | rules left to port |
 | typed lint (tsgolint, or the linter inside tsrs) | typed rules on the engine, through TypeScript 7's compiler | for the rules and files the engine does not cover, and with no native `tsc` or `NITPICKER_TYPED_LINT_ENGINE=off`; the typed rules the engine would run do not start there when it is off, missing or fails | rules left to port |
 | coding-standards (ESLint) | the whole policy | `tools.eslint.engine = "eslint"`, a policy rule the engine lacks, or a file the engine cannot parse but the parser accepts (only those files); oxlint no longer runs it | none left |
@@ -908,7 +914,8 @@ Each class path entry (a class folder, jar or jmod, the JDK's `lib/modules`, `ct
 keyed by its canonical path, size and modification time, and each of its class files is read, parsed and scanned
 once, for all the requests that name the entry (`src/java/types/entries.rs`). Each request still builds its own index
 over those listings in the order of its own class path and module path, so two requests whose class paths hold the
-same class in a different order each find their own copy, and the SpotBugs view, the ancestor and nullness caches
+same class in a different order each find their own copy. The JDK's class names are indexed once for the process and
+looked up after the request's own (`src/java/types/class_names.rs`). The SpotBugs view, the ancestor and nullness caches
 stay per request. An entry is dropped after the last request that names it; the JDK's entries stay until the process
 ends. Each request runs on a worker pool of its own, so nothing a request's workers kept on their threads reaches the
 next request. On stderr, the last line gives the store's totals: entries listed, listings reused, entries dropped and
@@ -1210,6 +1217,15 @@ definitions and imports (`packageName`, `imports`, `tokens`, `headerEnd`, `decla
 `definitions`: what `readJvmDefinitions` returns for Java, from a port of its tokenizer, in `src/java/reuse/definitions/`).
 Nitpicker reads Kotlin files, files the engine hands back and every file when the engine is off or fails with
 web-tree-sitter and the TypeScript scanner as before.
+
+### Unused code reports (`src/typescript/knip/`)
+
+The dead-code check asks `typescript-knip-report --dir <package> --config <knip config JSON file>...` for knip's reports
+of a package, one per config, from a port of the parts of knip it uses. The answer is
+`{"reports": [{"issues": [...]}], "handBack": null}`, or `{"handBack": [reasons]}` when one config needs something the
+port does not read exactly as knip does; knip then answers all of them, as it does when the engine is off
+(`NITPICKER_ENGINE=off` or `NITPICKER_DEAD_CODE_ENGINE=off`), missing or fails. `NITPICKER_DEAD_CODE_ENGINE=required` fails
+instead when the engine is missing or fails.
 
 ## Near-duplicate units (`src/near/units/`)
 
@@ -2078,8 +2094,8 @@ rebuilt yet (#4499): the engine's patterns are the SpotBugs findings, and the pa
 about 2,270 of 5,970 CPU seconds (38%) for 541 of 1,505 findings, most of them `CRLF_INJECTION_LOGS` and
 `IMPROPER_UNICODE` after #4498. `NITPICKER_SPOTBUGS_JVM=1` (any non-blank value) keeps SpotBugs running beside the
 engine for those detectors, as before. A module outside the engine's plan (Kotlin, annotation processors other than
-Lombok, project SpotBugs settings) still runs SpotBugs, and so does a module the engine hands back; an engine that is
-off, missing or fails leaves a notice and starts no SpotBugs (#4501). A Lombok module runs fewer patterns on the
+Lombok, project SpotBugs settings, class folders `compileJava` does not write) still runs SpotBugs, with a run note
+that says why, and so does a module the engine hands back; an engine that is off, missing or fails leaves a notice and starts no SpotBugs (#4501). A Lombok module runs fewer patterns on the
 engine, so by default it loses the ones the engine leaves to SpotBugs there too.
 
 When every detector a default SpotBugs run enables (the 283 of the observed execution plan) is omitted, a Gradle run starts no SpotBugs and writes an empty SpotBugs report next to the engine's; `NITPICKER_SPOTBUGS_DETECTORS=<detector,...>` narrows the enabled set, for tests. A module outside the engine's plan, or one the engine hands back, still starts SpotBugs; an engine failure leaves a notice instead (#4501). The 18 early passes that report nothing and only feed later detectors (`SILENT_PASSES` in
@@ -4792,22 +4808,38 @@ them, and `parity/javac/run.sh` writes it again. `--rules _JavacNames` lists the
 javac keeps on by default from the type index instead of a second compile (#2430), without honoring
 `@SuppressWarnings`, and hands a file back for the categories it cannot settle. It matches javac 17, 21 and 25, the
 major of the `--jdk` JDK: javac 25 names the value-based lock category `identity` instead of `synchronization`, and
+javac 25 also checks the type of the `var` in `for (var row : rows)` for raw types, and
 javac 17 does not take `? extends Object` as `?` when it checks whether a type is reifiable (a cast to a class type
 still does). `tests/javac_lint.rs` compares it with the warnings each of those javacs gives for
 `tests/fixtures/javac-lint`, with the JDK of `NITPICKER_JDK_<major>`, `JAVA_HOME_<major>_X64` or `JAVA_HOME` (a
 major with no JDK is skipped, and fails the test under `CI`); `parity/javac/lint.sh` writes
 `tests/expected/javac-lint.json` (javac 21) or `javac-lint-<major>.json` again with the javac of `JAVA_HOME`.
 
-The lint of a source set that uses Lombok is still a real compile (#4517). A test in `tests/javac_lint.rs` lists what
-the engine gets wrong on the `lombok` fixtures: the builder of a `@Builder` method and generated constructors are not
-found, `@lombok.NonNull` is part of the type names Lombok's compile prints, and rows on a `@Getter(lazy = true)` field
-and on a `val` local differ. `parity/javac/lint.sh --lombok lombok.jar` writes `tests/expected/javac-lint-lombok.json`.
+Known differences from javac:
+
+- A cast to a raw type that the code does not compile without is not reported (#5113), when the engine can show it: a
+  branch of the `?:` or `switch` it is on does not fit the type arguments the place wants
+  (`List<Integer> x = (List) (f ? raw : names)`), or the call it is on returns a type javac infers and fits two
+  overloads (`new EnumMap((Class) load())`). javac calls such a cast redundant because the operand has that type once
+  it is there. The report names each as `needed-cast`, so that nitpicker drops the row javac gives for a file handed
+  back to it. Needed casts that only a full type inference can tell are still reported, as javac does.
+- With `--lombok` (#4519) the members Lombok writes come from the class files of the compile (`--classes`), and a row on
+  a field is given once, where javac gives it once more for each member Lombok wrote from the field. A type annotation
+  that is part of a raw type's name (`found raw type: @lombok.NonNull List`) is left out. A file with
+  `@Getter(lazy = true)`, `@Delegate`, `@ExtensionMethod` or a Lombok annotation the engine does not know is handed back.
+
+`parity/javac/lint.sh --lombok lombok.jar` writes `tests/expected/javac-lint-lombok.json` and the class files of the
+`lombok` fixtures, and a test in `tests/javac_lint.rs` lists what differs on them.
 
 - Anonymous and local classes (`Outer$1`, `Outer$1Local`) are numbered per enclosing class and simple name, in
-  the order the compiler works through the code: members in source order, and inside a call the receiver, then
-  the plain arguments, then the arguments whose meaning depends on the chosen method (a lambda, a parenthesized
+  the order the compiler works through the code: members in source order, and inside a call the plain
+  arguments, then the receiver, then the arguments whose meaning depends on the chosen method (a lambda, a parenthesized
   or conditional expression, a `switch` expression, a call without written type arguments, a `new` with `<>`).
   An anonymous class gets its own number between the two groups of its arguments, or after both with `<>`.
+  When the called method infers type arguments of its own, two kinds of late arguments wait until after the others:
+  a class body on `<>`, and a lambda without parameter types whose parameter types mention an inferred type
+  variable. The engine reads that from a method of the same file called without a qualifier or on `this`
+  (`src/java/javac/classes/callee.rs`); any other method counts as inferring, with no lambda that waits.
 - A lambda becomes `lambda$<place>$<n>`: `n` counts per class in source order, an inner lambda before the one
   around it; the place is the method, `new` for constructors, initializer blocks and instance fields, `static`
   for static initializers and fields, and the class name for a field of a local class (empty for an anonymous
@@ -4850,6 +4882,7 @@ parameter types). Listing the names takes 11.1 s wall, 35.7 s CPU and 0.6 GB for
 
 All 29 SpotBugs findings inside lambdas on the seven code bases name a method the engine produces.
 
-Not rebuilt, found on test code only: two implicitly typed lambdas handed to a generic method can be numbered
-in the opposite order when the type of the first depends on the second; an anonymous class written with `<>`
+Not rebuilt, found on test code only: two implicitly typed lambdas handed to a generic method of another file, or
+where the type of the first depends on the result of the second, can be numbered in the opposite order, and so can
+the other calls whose method the engine does not settle (#5866); an anonymous class written with `<>`
 whose argument holds another anonymous class skips a number; a lambda parameter typed with an anonymous class.

@@ -3,11 +3,17 @@ use crate::engine::source::{SourceFile, parent};
 use super::Lint;
 use super::shown::{class_shown, outer};
 use crate::java::types::index::TypeIndex;
-use crate::java::types::scope::Resolver;
+use crate::java::types::model::Type;
+use crate::java::types::scope::{Resolver, type_parameter};
 use tree_sitter::Node;
 
 pub fn check(lint: &Lint) {
+    let checks_loops = crate::java::types::project::jdk_major() >= LOOP_VARIABLES_CHECKED_FROM;
+    let linting = std::cell::OnceCell::new();
     crate::engine::source::walk(lint.file.tree.root_node(), |node| {
+        if checks_loops && node.kind() == "enhanced_for_statement" {
+            loop_variable(lint, linting.get_or_init(|| lint.resolver.linting()), node);
+        }
         if node.kind() == "method_reference" && raw_qualifier(lint, node) {
             lint.hand_back(&[RAWTYPES], node, "javac reports a raw method reference qualifier only when inference keeps it raw");
         }
@@ -31,6 +37,58 @@ pub fn check(lint: &Lint) {
             lint.report(line, RAWTYPES, format!("found raw type: {name}"));
         }
     });
+}
+
+/// The first javac that checks the type it infers for the `var` of a `for` over elements.
+const LOOP_VARIABLES_CHECKED_FROM: u32 = 25;
+
+/// `for (var row : rows)` over the elements of a `List<List>`.
+fn loop_variable<'t>(lint: &Lint<'t>, resolver: &Resolver, node: Node<'t>) {
+    let (Some(written), Some(value)) = (node.child_by_field_name("type"), node.child_by_field_name("value")) else { return };
+    if !resolver.inferred_local(lint.file.text_of(written)) {
+        return;
+    }
+    let Some(iterated) = resolver.type_of(value) else {
+        return lint.hand_back(&[RAWTYPES], node, "the type of the elements is not known");
+    };
+    if resolver.raw(&iterated) {
+        return;
+    }
+    let below_raw = matches!(iterated, Type::Class(..)) && raw_ancestor(resolver, &iterated.name());
+    let Some(element) = resolver.loop_element(iterated) else {
+        return lint.hand_back(&[RAWTYPES], node, "the type of the elements is not known");
+    };
+    let mut found = Vec::new();
+    raw_parts(resolver, &element, true, &mut found);
+    if !found.is_empty() && (below_raw || super::cast::inferred(lint.resolver, value)) {
+        return lint.hand_back(&[RAWTYPES], node, "the engine may read the type of the elements otherwise than javac");
+    }
+    for class in found {
+        lint.report(written.start_position().row + 1, RAWTYPES, format!("found raw type: {}", class_shown(lint.index, &class)));
+    }
+}
+
+/// Whether a class extends or implements a raw type, whose members javac erases.
+fn raw_ancestor(resolver: &Resolver, class: &str) -> bool {
+    resolver.index.lineage(class).iter().filter_map(|ancestor| resolver.index.get(ancestor)).any(|info| info.generic_supers.iter().any(|above| resolver.raw(above)))
+}
+
+fn array_element(kind: &Type) -> &Type {
+    if let Type::Array(element) = kind { array_element(element) } else { kind }
+}
+
+/// The raw classes in a type, one for each place. The argument of a whole `Class<List>` is left out (`argument_of_class`).
+fn raw_parts(resolver: &Resolver, kind: &Type, whole: bool, found: &mut Vec<String>) {
+    match kind {
+        Type::Class(class, _) if resolver.raw(kind) => found.push(class.clone()),
+        Type::Class(class, given) => {
+            let bare = |argument: &Type| resolver.raw(array_element(argument));
+            given.iter().filter(|argument| !(whole && class == "java.lang.Class" && bare(argument))).for_each(|argument| raw_parts(resolver, argument, false, found));
+        }
+        Type::Array(element) => raw_parts(resolver, element, whole, found),
+        Type::Bounded(_, bound) => raw_parts(resolver, bound, false, found),
+        _ => {}
+    }
 }
 
 pub const RAWTYPES: &str = "rawtypes";
@@ -88,7 +146,7 @@ fn argument_of_class(lint: &Lint, node: Node) -> bool {
 
 /// Whether the node is a type in its own right: not the name inside `List<String>`, not a part of a
 /// qualified name, not the name of a type parameter, and not a place javac does not check for raw types: a cast's
-/// type and the element of an array class literal, arrays included.
+/// type, a `permits` clause and the element of an array class literal, arrays included.
 fn whole_type(node: Node) -> bool {
     let mut holder = parent(node);
     while let Some(array) = holder.filter(|holder| holder.kind() == "array_type") {
@@ -105,6 +163,7 @@ fn whole_type(node: Node) -> bool {
     let Some(holder) = parent(node) else { return false };
     match holder.kind() {
         "generic_type" => holder.named_child(0) != Some(node),
+        "type_list" => parent(holder).is_none_or(|clause| clause.kind() != "permits"),
         "scoped_type_identifier" | "type_parameter" | "cast_expression" | "class_literal" | "method_reference" | "annotation" | "marker_annotation" | "import_declaration" => false,
         // `x instanceof List` is not checked; the pattern `x instanceof List l` is.
         "instanceof_expression" => holder.child_by_field_name("right") != Some(node) || holder.child_by_field_name("name").is_some(),
@@ -114,9 +173,13 @@ fn whole_type(node: Node) -> bool {
 
 /// The name javac prints for a raw type at `node`, when it is one: the simple name, with the classes around
 /// it for a class that is not static. A class that is not static also counts as raw when it is written through
-/// a generic outer class without type arguments, `Outer.Inner`.
+/// a generic outer class without type arguments, `Outer.Inner`. A type parameter in scope hides a class of its name.
 pub(super) fn raw_name(index: &TypeIndex, resolver: &Resolver, file: &SourceFile, node: Node) -> Option<String> {
-    let class = resolver.class_name(node, file.text_of(node))?;
+    let text = file.text_of(node);
+    if type_parameter(file, node, text).is_some() {
+        return None;
+    }
+    let class = resolver.class_name(node, text)?;
     index.get(&class)?;
     let through_raw_outer = node.kind() == "scoped_type_identifier"
         && node.child(0).is_some_and(|first| first.kind() != "generic_type")

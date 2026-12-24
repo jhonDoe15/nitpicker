@@ -6,7 +6,7 @@
 mod context;
 mod hints;
 mod paths;
-mod scopes;
+pub(in crate::rust) mod scopes;
 mod temporaries;
 #[cfg(test)]
 mod tests;

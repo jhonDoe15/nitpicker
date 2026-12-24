@@ -36,8 +36,10 @@ fn bits_of(encoding: &mut Encoding, value: &Ranged) -> Vec<Ranged> {
     if let Some(known) = own.and_then(|unknown| encoding.bits_of.get(&unknown)).filter(|known| known.len() == length) {
         return known.iter().map(|unknown| unit(Rc::new(Arith::Unknown(*unknown)))).collect();
     }
+    let mark = encoding.facts.len();
     let parts: Vec<Ranged> = (0..length).map(|_| bit(encoding)).collect();
     encoding.facts.push(compared(Compare::Equal, &value.value, &weighted(&parts).value));
+    encoding.follows_from(mark);
     let made: Vec<usize> = parts.iter().map(index_of).collect();
     encoding.derived.push(Derived::Bits { value: value.value.clone(), bits: made.clone() });
     if let Some(unknown) = own {
@@ -100,6 +102,7 @@ fn both(encoding: &mut Encoding, left: &Ranged, right: &Ranged) -> Ranged {
     let low = |encoding: &mut Encoding, value: &Ranged| if value.most < window { value.clone() } else { floored(encoding, value, &window).1 };
     let (one, other) = (low(encoding, left), low(encoding, right));
     let (first, second) = (bits_of(encoding, &one), bits_of(encoding, &other));
+    let mark = encoding.facts.len();
     let mut kept = Vec::new();
     for (one, other) in first.iter().zip(&second) {
         let common = bit(encoding);
@@ -110,6 +113,7 @@ fn both(encoding: &mut Encoding, left: &Ranged, right: &Ranged) -> Ranged {
         encoding.facts.push(compared(Compare::AtMost, &floor.value, &common.value));
         kept.push(common);
     }
+    encoding.follows_from(mark);
     let mut result = weighted(&kept);
     result.least = BigInt::zero();
     result.most = (&left.most).min(&right.most).clone();

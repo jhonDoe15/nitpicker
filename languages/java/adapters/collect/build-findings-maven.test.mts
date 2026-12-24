@@ -4,9 +4,29 @@ import { describe, expect, it } from 'vitest';
 import { buildFindings } from './build-findings.mts';
 import { createReuseProjects } from '../reuse/test-support/reuse-projects.mts';
 import { fixtureGit } from '../../../../core/diff/git/test-support/git-repository.mts';
+import { NO_ENGINE_REASON } from '../../../../shared/engine/notices/engine-notices.mts';
+import {
+  noteMissingEngine,
+  noteFailedEngine,
+} from '../../../../shared/engine/notices/notice-scope.mts';
 import { projectFilePaths } from '../../../../shared/project-files/project-files.mts';
 
 const { project } = createReuseProjects();
+
+const FINISHED_MAVEN_RUN = {
+  moduleDirs: [],
+  failedModules: [],
+  complete: true,
+  formatAdvice: undefined,
+  testsFailures: [],
+  notAffected: [],
+  unseenModules: false,
+  buildIndexReport: 'absent.json',
+};
+
+function noticeStep(step: string, unchecked: string) {
+  return { step, tool: 'design', label: 'Design', unchecked };
+}
 
 describe('buildFindings project listing of a Maven build', () => {
   it('lists the checkout once for the whole report read', () => {
@@ -18,16 +38,7 @@ describe('buildFindings project listing of a Maven build', () => {
       root,
       {},
       {
-        runMavenPreset: () => ({
-          moduleDirs: [],
-          failedModules: [],
-          complete: true,
-          formatAdvice: undefined,
-          testsFailures: [],
-          notAffected: [],
-          unseenModules: false,
-          buildIndexReport: 'absent.json',
-        }),
+        runMavenPreset: () => FINISHED_MAVEN_RUN,
         runDuplicates: () => undefined,
         readModuleReport: (checkout) => {
           seen.push(projectFilePaths(checkout));
@@ -39,5 +50,47 @@ describe('buildFindings project listing of a Maven build', () => {
     );
 
     expect(seen).toEqual([['pom.xml'], ['pom.xml']]);
+  });
+});
+
+describe('buildFindings engine notices of a Maven build', () => {
+  it('reports the engine steps that did not run in its own process', () => {
+    const root = project({ 'pom.xml': '<project/>\n' });
+
+    const report = buildFindings(
+      root,
+      {},
+      {
+        runMavenPreset: () => FINISHED_MAVEN_RUN,
+        runDuplicates: () => undefined,
+        readModuleReport: () => {
+          noteMissingEngine(noticeStep('left-out', 'Left-out rows'));
+          noteFailedEngine(noticeStep('broken', 'Broken rows'), 'nitpicker-engine', {
+            status: 2,
+            stderr: 'boom',
+          });
+          return { findings: [], imports: undefined };
+        },
+      },
+    );
+
+    const instead =
+      'nitpicker does not start Design in their place; install or fix the engine to check them.';
+    expect(report.runNotes).toEqual([
+      {
+        tool: 'design',
+        message: `Left-out rows did not run: ${NO_ENGINE_REASON}. ${instead}`,
+      },
+    ]);
+    expect(report.findings).toEqual([
+      {
+        tool: 'design',
+        rule: 'engine-unavailable',
+        path: '.',
+        identity: 'engine-unavailable:broken',
+        message: `Broken rows did not run: the engine failed: nitpicker-engine ended with status 2: boom. ${instead}`,
+        classification: 'tool-error',
+      },
+    ]);
   });
 });

@@ -7,4 +7,12 @@ import java.lang.annotation.Target;
 
 @Target({ElementType.TYPE, ElementType.METHOD, ElementType.CONSTRUCTOR})
 @Retention(RetentionPolicy.SOURCE)
-public @interface Builder {}
+public @interface Builder {
+    String builderMethodName() default "builder";
+
+    String builderClassName() default "";
+
+    boolean toBuilder() default false;
+
+    @interface Default {}
+}

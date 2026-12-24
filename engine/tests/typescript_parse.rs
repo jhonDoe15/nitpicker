@@ -68,3 +68,23 @@ fn every_unparsed_row_says_why() {
     assert_eq!(unparsed.len(), 1);
     assert!(unparsed.iter().all(|row| row[4].as_str().is_some_and(|message| !message.is_empty())), "{unparsed:?}");
 }
+
+#[test]
+fn a_hashbang_after_a_byte_order_mark_is_read_as_one() {
+    let body = "#!/usr/bin/env node\nexport const hash = createHash('md5');\n";
+    let files = vec![("marked.ts".to_string(), format!("\u{feff}{body}")), ("plain.ts".to_string(), body.to_string())];
+    let rows = lint(&scratch("marked-hashbang"), &files, "no-weak-hash,no-comments");
+    let of = |name: &str| rows.iter().filter(|row| row[0] == name).map(|row| row[1..].to_vec()).collect::<Vec<Row>>();
+    assert_eq!(of("marked.ts"), of("plain.ts"));
+    assert_eq!(of("marked.ts").len(), 1, "{rows:?}");
+}
+
+#[test]
+fn a_script_with_a_byte_order_mark_is_still_a_script() {
+    let body = "#!/usr/bin/env node\nimport { readFileSync } from \"node:fs\";\nexport async function main() { return readFileSync(\"a\"); }\n";
+    let files = vec![("marked.ts".to_string(), format!("\u{feff}{body}")), ("plain.ts".to_string(), body.to_string())];
+    let rows = lint(&scratch("marked-script"), &files, "no-sync-node-api-in-async,test-must-use-production-runtime");
+    let of = |name: &str| rows.iter().filter(|row| row[0] == name).map(|row| row[1..].to_vec()).collect::<Vec<Row>>();
+    assert_eq!(of("marked.ts"), of("plain.ts"));
+    assert!(rows.iter().all(|row| row[1] == "nitpicker/test-must-use-production-runtime"), "{rows:?}");
+}

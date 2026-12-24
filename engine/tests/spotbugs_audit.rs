@@ -3,7 +3,8 @@
 //! the engine must name none. The shapes are subclasses of JDK maps that name a member type they inherit (`Entry`
 //! is `java.util.Map.Entry`, not the package-private `LinkedHashMap.Entry` or `TreeMap.Entry`), overrides that javac
 //! gives bridge methods, a package-private member class a subclass of the same package does inherit, anonymous classes
-//! in a chain of calls (javac numbers the last call's first), and a class `bridge-method-injector` marked after the
+//! in a chain of calls (javac numbers the last call's first) or in arguments that wait for the type arguments of the
+//! called method (`Waiting.java`, whose field names say the order), and a class `bridge-method-injector` marked after the
 //! compile (`Bridged.class` alone was built with that annotation on it).
 use std::path::{Path, PathBuf};
 use std::process::Command;

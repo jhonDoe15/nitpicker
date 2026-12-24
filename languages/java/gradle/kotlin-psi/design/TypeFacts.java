@@ -11,6 +11,7 @@ import nitpicker.kotlinpsi.design.model.Fun;
 import nitpicker.kotlinpsi.design.model.Kinds;
 import nitpicker.kotlinpsi.design.model.Owner;
 import nitpicker.kotlinpsi.design.model.Prop;
+import nitpicker.kotlinpsi.design.resolve.Ctx;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
 import org.jetbrains.kotlin.psi.*;
 
@@ -20,22 +21,18 @@ public final class TypeFacts {
   public static List<Object> build(Ctx ctx) {
     List<Object> types = new ArrayList<>();
     for (Owner owner : ctx.index.owners) {
-      if (owner.listed && (!owner.module() || hasMembers(owner))) {
+      if (owner.listed()) {
         types.add(describe(ctx, owner));
       }
     }
     return types;
   }
 
-  private static boolean hasMembers(Owner module) {
-    return !module.funs.isEmpty() || !module.props.isEmpty();
-  }
-
   private static Map<String, Object> describe(Ctx ctx, Owner owner) {
     String kind = Kinds.of(owner);
     return m(
-        "id", owner.id, "file", owner.source.path, "name", owner.name, "line", line(owner), "kind", kind,
-        "exported", owner.exported, "published", ctx.library && owner.exported ? Boolean.TRUE : null,
+        "id", owner.id(), "file", owner.source.path, "name", owner.name, "line", line(owner), "kind", kind,
+        "exported", owner.exported(), "published", ctx.library && owner.exported() ? Boolean.TRUE : null,
         "fields", fields(ctx, owner, kind),
         "cases", kind.equals("enum") ? new ArrayList<Object>(owner.cases) : null,
         "supertypes", supertypes(ctx, owner),
@@ -45,8 +42,8 @@ public final class TypeFacts {
   private static List<Object> supertypes(Ctx ctx, Owner owner) {
     List<Object> ids = new ArrayList<>();
     for (Owner parent : ctx.hierarchy.supers(owner)) {
-      if (parent.listed && !parent.module() && parent != owner && !ids.contains(parent.id)) {
-        ids.add(parent.id);
+      if (parent.listed() && parent != owner && !ids.contains(parent.id())) {
+        ids.add(parent.id());
       }
     }
     return ids.isEmpty() ? null : ids;
@@ -58,7 +55,7 @@ public final class TypeFacts {
     }
     List<Object> ids = new ArrayList<>();
     for (Fun target : ctx.references.initializers(owner)) {
-      ids.add(target.id);
+      ids.add(target.id());
     }
     return ids.isEmpty() ? null : ids;
   }
@@ -109,7 +106,7 @@ public final class TypeFacts {
     for (Prop prop : owner.props.values()) {
       if (prop.field || kind.equals("data")) {
         fields.add(m("name", prop.name, "mutable", Owned.mutable(ctx, prop) ? Boolean.TRUE : null,
-            "private", prop.hidden() ? Boolean.TRUE : null));
+            "private", prop.modifiers.hidden() ? Boolean.TRUE : null));
       }
     }
     return fields.isEmpty() ? null : fields;

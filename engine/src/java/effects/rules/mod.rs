@@ -7,6 +7,7 @@ pub mod held_scope;
 pub mod loop_io;
 pub mod retry_write;
 pub mod static_access;
+pub mod uncommitted_row;
 
 use super::auth;
 use super::deleted::{SoftDelete, in_memory, query_filter};
@@ -72,6 +73,7 @@ pub fn run(program: &Program, report: &mut Report, module: &Module) -> Sums {
     auth::run(program, report);
     inheritance::run(program, report);
     static_access::run(program, &summaries, report);
+    uncommitted_row::run(program, &summaries, &scopes, report);
     let starts = crate::engine::settings::debugging("effects-starts").then(|| {
         let found = starts::summaries(program);
         found.compute(program);

@@ -6,8 +6,12 @@ import nitpicker.kotlinpsi.design.model.Owner;
 import nitpicker.kotlinpsi.design.model.Source;
 import nitpicker.kotlinpsi.design.model.Ty;
 import nitpicker.kotlinpsi.design.syntax.Ps;
+import nitpicker.kotlinpsi.syntax.Nullable;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
-import org.jetbrains.kotlin.psi.*;
+import org.jetbrains.kotlin.psi.KtTypeParameter;
+import org.jetbrains.kotlin.psi.KtTypeParameterListOwner;
+import org.jetbrains.kotlin.psi.KtTypeReference;
+import org.jetbrains.kotlin.psi.KtUserType;
 
 public final class TypeNames {
   private final Index index;
@@ -16,36 +20,27 @@ public final class TypeNames {
     this.index = index;
   }
 
-  public Ty resolve(KtTypeReference reference, Source source) {
+  public Ty resolve(@Nullable KtTypeReference reference, Source source) {
     if (reference == null) {
       return Ty.UNKNOWN;
     }
-    KtTypeElement element = reference.getTypeElement();
-    while (element instanceof KtNullableType) {
-      element = ((KtNullableType) element).getInnerType();
-    }
-    List<String> parts = element instanceof KtUserType ? parts((KtUserType) element) : null;
-    if (parts != null && !(parts.size() == 1 && typeParameter(parts.get(0), reference))) {
-      Owner owner = chain(parts, reference, source);
-      if (owner != null) {
-        return Ty.of(owner);
-      }
-    }
-    return Ty.text(Ps.typeText(reference));
+    Owner owner =
+        Ps.typeElement(reference) instanceof KtUserType type
+            ? owner(type, reference, source)
+            : null;
+    return owner == null ? Ty.text(Ps.typeText(reference)) : Ty.of(owner);
   }
 
-  private static List<String> parts(KtUserType type) {
+  private @Nullable Owner owner(KtUserType type, KtTypeReference reference, Source source) {
     List<String> parts = new ArrayList<>();
     for (KtUserType part = type; part != null; part = part.getQualifier()) {
-      if (part.getReferencedName() == null) {
-        return null;
-      }
       parts.add(0, part.getReferencedName());
     }
-    return parts;
+    boolean parameter = parts.size() == 1 && typeParameter(parts.get(0), reference);
+    return parameter ? null : chain(parts, reference, source);
   }
 
-  public Owner chain(List<String> parts, PsiElement at, Source source) {
+  public @Nullable Owner chain(List<String> parts, PsiElement at, Source source) {
     Owner current = lookup(parts.get(0), at, source);
     if (current == null) {
       return parts.size() > 1 ? index.type(String.join(".", parts)) : null;
@@ -59,9 +54,10 @@ public final class TypeNames {
     return current;
   }
 
-  public Owner lookup(String name, PsiElement at, Source source) {
+  public @Nullable Owner lookup(String name, PsiElement at, Source source) {
     for (PsiElement p = at; p != null; p = p.getParent()) {
-      Owner found = enclosingNamed(p, name);
+      Owner enclosing = index.byPsi.get(p);
+      Owner found = enclosing == null ? null : visibleIn(enclosing, name);
       if (found != null) {
         return found;
       }
@@ -69,15 +65,20 @@ public final class TypeNames {
     return imported(name, source);
   }
 
-  private Owner imported(String name, Source source) {
+  private static @Nullable Owner visibleIn(Owner enclosing, String name) {
+    return enclosing.name.equals(name) ? enclosing : enclosing.nested.get(name);
+  }
+
+  private @Nullable Owner imported(String name, Source source) {
     String imported = source.imports.get(name);
     if (imported != null) {
       return index.type(imported);
     }
     Owner samePackage = index.type(source.pkg.isEmpty() ? name : source.pkg + "." + name);
-    if (samePackage != null) {
-      return samePackage;
-    }
+    return samePackage == null ? starred(name, source) : samePackage;
+  }
+
+  private @Nullable Owner starred(String name, Source source) {
     Owner found = null;
     for (String star : source.stars) {
       Owner candidate = index.type(star + "." + name);
@@ -89,17 +90,9 @@ public final class TypeNames {
     return found;
   }
 
-  private Owner enclosingNamed(PsiElement p, String name) {
-    Owner enclosing = p instanceof KtClassOrObject ? index.byPsi.get(p) : null;
-    if (enclosing == null) {
-      return null;
-    }
-    return enclosing.name.equals(name) ? enclosing : enclosing.nested.get(name);
-  }
-
-  public boolean typeParameter(String name, PsiElement at) {
+  private static boolean typeParameter(String name, PsiElement at) {
     for (PsiElement p = at; p != null; p = p.getParent()) {
-      if (p instanceof KtTypeParameterListOwner && declares((KtTypeParameterListOwner) p, name)) {
+      if (p instanceof KtTypeParameterListOwner owner && declares(owner, name)) {
         return true;
       }
     }

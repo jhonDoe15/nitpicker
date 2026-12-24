@@ -8,6 +8,7 @@ import nitpicker.kotlinpsi.design.model.Fun;
 import nitpicker.kotlinpsi.design.model.Owner;
 import nitpicker.kotlinpsi.design.model.Prop;
 import nitpicker.kotlinpsi.design.syntax.Ps;
+import nitpicker.kotlinpsi.syntax.Nullable;
 import org.jetbrains.kotlin.psi.KtParameter;
 
 public final class Members {
@@ -17,7 +18,7 @@ public final class Members {
     this.hierarchy = hierarchy;
   }
 
-  public Prop prop(Owner owner, String name) {
+  public @Nullable Prop prop(Owner owner, String name) {
     for (Owner level : hierarchy.ancestors(owner)) {
       Prop found = level.props.get(name);
       if (found != null) {
@@ -32,37 +33,40 @@ public final class Members {
   }
 
   public List<Fun> funs(Owner owner, String name) {
-    Map<String, Fun> bySignature = new LinkedHashMap<>();
+    Map<List<String>, Fun> bySignature = new LinkedHashMap<>();
     for (Owner level : hierarchy.ancestors(owner)) {
-      collect(level, name, bySignature);
+      for (Fun function : named(level, name)) {
+        bySignature.putIfAbsent(signature(function), function);
+      }
     }
     return new ArrayList<>(bySignature.values());
   }
 
-  private static void collect(Owner level, String name, Map<String, Fun> bySignature) {
-    for (Fun function : level.funs) {
-      if (function.name.equals(name) && !Fun.ACCESSOR.equals(function.kind) && function.receiver == null) {
-        bySignature.putIfAbsent(signature(function), function);
+  private static List<Fun> named(Owner owner, String name) {
+    List<Fun> functions = new ArrayList<>();
+    for (Fun function : owner.funs) {
+      if (function.name.equals(name) && function.accessor == null && function.receiver == null) {
+        functions.add(function);
       }
     }
+    return functions;
   }
 
-  public Fun close(Owner owner) {
-    List<Fun> found = new ArrayList<>();
+  public @Nullable Fun close(Owner owner) {
     for (Fun function : funs(owner, "close")) {
       if (function.params.isEmpty()) {
-        found.add(function);
+        return function;
       }
     }
-    return found.size() == 1 ? found.get(0) : null;
+    return null;
   }
 
-  public static String signature(Fun function) {
-    StringBuilder out = new StringBuilder();
+  private static List<String> signature(Fun function) {
+    List<String> types = new ArrayList<>();
     for (KtParameter parameter : function.params) {
-      String text = Ps.typeText(parameter.getTypeReference());
-      out.append(parameter.isVarArg() ? "*" : "").append(text == null ? "?" : text).append(',');
+      String type = Ps.typeText(parameter.getTypeReference(), "?");
+      types.add(parameter.isVarArg() ? "*" + type : type);
     }
-    return out.toString();
+    return types;
   }
 }

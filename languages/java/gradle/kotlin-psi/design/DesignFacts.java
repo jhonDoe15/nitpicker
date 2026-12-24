@@ -12,14 +12,15 @@ import nitpicker.kotlinpsi.design.index.Index;
 import nitpicker.kotlinpsi.design.model.Fun;
 import nitpicker.kotlinpsi.design.model.Owner;
 import nitpicker.kotlinpsi.design.model.Source;
+import nitpicker.kotlinpsi.design.resolve.Ctx;
 
 public final class DesignFacts {
   private DesignFacts() {}
 
   public static Map<String, Object> build(
       PrintStream problems, List<Source> sources, boolean published) {
-    Ctx ctx = new Ctx(new Index(sources));
-    ctx.library = published && Published.library(ctx);
+    Index index = new Index(sources);
+    Ctx ctx = new Ctx(index, published && Published.library(index));
     Map<String, String> failed = new LinkedHashMap<>();
     List<Map<String, Object>> callables = callables(ctx, failed);
     failed.values().forEach(problems::println);
@@ -39,7 +40,7 @@ public final class DesignFacts {
   private static List<Map<String, Object>> callables(Ctx ctx, Map<String, String> failed) {
     List<Map<String, Object>> callables = new ArrayList<>();
     for (Owner owner : ctx.index.owners) {
-      if (owner.listed) {
+      if (owner.listed()) {
         callables.addAll(callablesOf(ctx, owner, failed));
       }
     }
@@ -68,7 +69,7 @@ public final class DesignFacts {
         callables.add(CallableFacts.build(ctx, function));
       } catch (StackOverflowError tooDeep) {
         failed.put(
-            function.id, owner.source.path + ": " + function.name + " is too deeply nested for design facts");
+            function.id(), owner.source.path + ": " + function.name + " is too deeply nested for design facts");
       }
     }
     return callables;

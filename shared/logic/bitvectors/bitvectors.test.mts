@@ -242,3 +242,20 @@ describe('counterexamples for fixed-width values', () => {
     await expect(counterexample([small], same)).resolves.toBeUndefined();
   });
 });
+
+describe('one name read at two widths', () => {
+  it.each([
+    ['a plain number and an int', name('x'), variable('x')],
+    ['an int and a plain number', variable('x'), name('x')],
+    ['an int and a long', variable('x'), variable('x', 'long')],
+  ])('is left open for %s', async (_name, left, right) => {
+    await expect(holds(equal(left, right))).resolves.toBe('open');
+    await expect(counterexample([], equal(left, right))).resolves.toBeUndefined();
+  });
+
+  it('still fails for another reason', async () => {
+    const claim = binary('>', name('x'), term('literal', '1.5'));
+
+    await expect(decide([], claim, { integers: true })).rejects.toThrow('invalid rational value');
+  });
+});

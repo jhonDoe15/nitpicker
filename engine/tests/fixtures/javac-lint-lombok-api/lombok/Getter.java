@@ -9,4 +9,6 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.SOURCE)
 public @interface Getter {
     boolean lazy() default false;
+
+    AccessLevel value() default AccessLevel.PUBLIC;
 }

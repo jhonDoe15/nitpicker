@@ -1,17 +1,23 @@
 //! `cast`: a cast to the very type its operand already has, `redundant cast to String`, at the line of the cast.
 //! A cast of a lambda or method reference gives its operand a type, and a type with a wildcard among its own type
 //! arguments is captured, so neither is ever redundant. Types are compared as javac prints them: with type variables and type arguments.
+mod needed;
+
 use super::Lint;
 use super::shown::type_shown;
 use super::unchecked::casts::var_local;
 use crate::java::fields::Fields;
 use crate::java::types::expr::unwrap;
 use crate::engine::source::{children, parent};
-use crate::java::types::model::Type;
+use crate::java::types::model::{OBJECT, Type};
 use crate::java::types::scope::Resolver;
 use tree_sitter::Node;
 
 pub const CAST: &str = "cast";
+
+/// Names a cast javac would report although the code needs it (`needed`), so that the row javac gives for a file the
+/// engine hands back can be dropped.
+pub const NEEDED_CAST: &str = "needed-cast";
 
 pub fn check(lint: &Lint) {
     let mut casts = Vec::new();
@@ -25,12 +31,29 @@ pub fn check(lint: &Lint) {
     }
     let printing = lint.resolver.linting();
     for cast in casts {
+        if let Some(target) = needed_type(&printing, cast) {
+            lint.report(Lint::line(cast), NEEDED_CAST, message(lint, &target));
+            continue;
+        }
         match redundant(&printing, cast).filter(|found| found.as_ref().is_none_or(|target| !generic_outer(lint, target))) {
-            Some(Some(target)) => lint.report(Lint::line(cast), CAST, format!("redundant cast to {}", type_shown(lint.index, &target))),
+            Some(Some(target)) => lint.report(Lint::line(cast), CAST, message(lint, &target)),
             Some(None) => {}
             None => lint.hand_back(&[CAST], cast, "cast or operand type not known"),
         }
     }
+}
+
+fn message(lint: &Lint, target: &Type) -> String {
+    format!("redundant cast to {}", type_shown(lint.index, target))
+}
+
+/// The raw type a cast names, when the cast is needed whether or not its operand already has that type.
+fn needed_type(resolver: &Resolver, cast: Node) -> Option<Type> {
+    let types: Vec<Node> = cast.children_by_field_name("type", &mut cast.walk()).collect();
+    let [written] = types.as_slice() else { return None };
+    let target = resolver.generic_type_node(*written)?;
+    let value = unwrap(cast.child_by_field_name("value")?);
+    needed::needed(resolver, cast, value, &target).then_some(target)
 }
 
 /// The cast type when the cast is redundant; nothing inside when it is not; nothing at all when it is not known.
@@ -39,7 +62,7 @@ fn redundant(resolver: &Resolver, cast: Node) -> Option<Option<Type>> {
     let types: Vec<Node> = cast.children_by_field_name("type", &mut cursor).collect();
     let [written] = types.as_slice() else { return Some(None) };
     let value = unwrap(cast.child_by_field_name("value")?);
-    if matches!(value.kind(), "lambda_expression" | "method_reference") || anonymous(value) || anonymous_var(resolver, value) {
+    if matches!(value.kind(), "lambda_expression" | "method_reference") || anonymous(value) || anonymous_var(resolver, value) || typed_by_cast(resolver, value) {
         return Some(None);
     }
     if value.kind() == "field_access" && value.child_by_field_name("field").is_some_and(|field| field.kind() == "this") {
@@ -50,6 +73,9 @@ fn redundant(resolver: &Resolver, cast: Node) -> Option<Option<Type>> {
         return Some(None);
     }
     let actual = resolver.type_of(value)?;
+    if needed::around_inferred(resolver, value) {
+        return None;
+    }
     if captured(&actual) && inferred(resolver, value) {
         return None;
     }
@@ -60,7 +86,7 @@ fn redundant(resolver: &Resolver, cast: Node) -> Option<Option<Type>> {
 }
 
 /// Whether a type is the variable javac captures a wildcard to, or an array of it.
-fn captured(kind: &Type) -> bool {
+pub(super) fn captured(kind: &Type) -> bool {
     match kind {
         Type::Array(element) => captured(element),
         other => matches!(other, Type::Wildcard | Type::Bounded(..)),
@@ -69,7 +95,7 @@ fn captured(kind: &Type) -> bool {
 
 /// Whether javac can infer another type for a value than the captured variable the engine gives it: through a generic
 /// method, a diamond, a conditional or a `var` local.
-fn inferred(resolver: &Resolver, value: Node) -> bool {
+pub(super) fn inferred(resolver: &Resolver, value: Node) -> bool {
     let mut found = false;
     crate::engine::source::walk(value, |node| {
         found |= match node.kind() {
@@ -89,6 +115,16 @@ fn wild(kind: &Type) -> bool {
         Type::Class(_, arguments) => arguments.iter().any(|argument| matches!(argument, Type::Wildcard | Type::Bounded(..))),
         _ => false,
     }
+}
+
+/// Whether a value is a call of a signature polymorphic method (`handle.invokeExact(..)`), whose result is the type it
+/// is cast to.
+pub(super) fn typed_by_cast(resolver: &Resolver, value: Node) -> bool {
+    value.kind() == "method_invocation"
+        && resolver.resolve_call(value).is_some_and(|call| {
+            let of_handle = matches!(call.declaring.as_str(), "java.lang.invoke.MethodHandle" | "java.lang.invoke.VarHandle");
+            of_handle && call.method.varargs && call.method.name != "invokeWithArguments" && call.method.returns == Type::class(OBJECT)
+        })
 }
 
 /// Holds a class the engine could not name.

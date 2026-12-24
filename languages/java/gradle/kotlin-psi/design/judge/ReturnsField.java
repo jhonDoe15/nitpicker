@@ -7,11 +7,11 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
-import nitpicker.kotlinpsi.design.Ctx;
 import nitpicker.kotlinpsi.design.model.Fun;
 import nitpicker.kotlinpsi.design.model.Prop;
-import nitpicker.kotlinpsi.design.resolve.Binding;
+import nitpicker.kotlinpsi.design.resolve.Ctx;
 import nitpicker.kotlinpsi.design.syntax.Ps;
+import nitpicker.kotlinpsi.syntax.Shapes;
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement;
 import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil;
 import org.jetbrains.kotlin.psi.*;
@@ -22,8 +22,8 @@ public final class ReturnsField {
   private ReturnsField() {}
 
   public static String of(Ctx ctx, Fun function) {
-    if (function.returnsField != null) {
-      return function.returnsField;
+    if (function.accessor != null && function.accessor.returnsField() != null) {
+      return function.accessor.returnsField();
     }
     if (function.constructor() || function.roots.isEmpty()) {
       return null;
@@ -63,9 +63,9 @@ public final class ReturnsField {
         inner.add(entry.getExpression());
       }
     } else if (expression instanceof KtBlockExpression) {
-      inner.add(lastOf(((KtBlockExpression) expression).getStatements()));
+      inner.add(Shapes.lastStatement((KtBlockExpression) expression));
     } else if (scoped(expression)) {
-      inner.add(lambdaResult((KtCallExpression) expression));
+      inner.add(Ps.lambdaResult((KtCallExpression) expression));
     } else {
       return null;
     }
@@ -76,17 +76,6 @@ public final class ReturnsField {
   private static boolean scoped(KtExpression expression) {
     String name = expression instanceof KtCallExpression ? Ps.name((KtCallExpression) expression) : null;
     return name != null && SCOPED.contains(name);
-  }
-
-  private static KtExpression lambdaResult(KtCallExpression call) {
-    List<KtLambdaArgument> lambdas = call.getLambdaArguments();
-    KtLambdaExpression lambda = lambdas.isEmpty() ? null : lambdas.get(0).getLambdaExpression();
-    KtBlockExpression body = lambda == null ? null : lambda.getBodyExpression();
-    return body == null ? null : lastOf(body.getStatements());
-  }
-
-  private static KtExpression lastOf(List<KtExpression> statements) {
-    return statements.isEmpty() ? null : statements.get(statements.size() - 1);
   }
 
   private static List<KtExpression> returned(Fun function) {
@@ -123,8 +112,7 @@ public final class ReturnsField {
     KtExpression e = Ps.strip(returned);
     Prop prop = null;
     if (e instanceof KtNameReferenceExpression) {
-      Binding binding = ctx.bindings.bind((KtNameReferenceExpression) e);
-      prop = binding.kind == Binding.Kind.FIELD && !binding.receiver ? binding.prop : null;
+      prop = ctx.bindings.bind((KtNameReferenceExpression) e).field();
     } else if (e instanceof KtDotQualifiedExpression
         && Ps.strip(((KtDotQualifiedExpression) e).getReceiverExpression()) instanceof KtThisExpression
         && ((KtDotQualifiedExpression) e).getSelectorExpression() instanceof KtNameReferenceExpression) {

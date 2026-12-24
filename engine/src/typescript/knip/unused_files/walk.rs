@@ -4,12 +4,15 @@
 //! modules it names.
 use super::super::files::paths;
 use super::super::follow::handle::{Handled, handle};
+use super::super::resolve::{Found, Resolver};
 use super::super::scripts::{ScriptsOrigin, inputs_from_scripts};
-use super::super::unused_exports::{Facts, Reading, comments_import, facts};
-use super::{Hand, Tree, accepted, hand, reads_more, resolved_entry};
-use crate::typescript::resolve::{Modules, take_unread, with_named_parsed};
+use super::super::unused_exports::{Facts, Reading, facts};
+use super::specifiers::specifiers;
+use super::{EXTENSIONS, Hand, Tree, accepted, hand, reads_more, resolved_entry};
+use crate::typescript::resolve::take_unread;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 /// What knip knows before the walk starts.
@@ -17,6 +20,7 @@ pub(super) struct Start<'s> {
     pub entries: &'s BTreeSet<String>,
     pub project: &'s BTreeSet<String>,
     pub skip_exports: &'s BTreeSet<String>,
+    pub resolver: &'s Resolver,
     pub knex: bool,
     pub entry_exports: bool,
 }
@@ -53,6 +57,8 @@ pub(super) fn walk(tree: &Tree, manifest: &Value, start: &Start) -> Result<Walke
         index += 1;
         if accepted(&file.to_string_lossy()) {
             walk.read(&file)?;
+        } else if file.file_name().and_then(OsStr::to_str).is_some_and(is_only_ending) {
+            return hand(format!("a file without a name: {}", file.display()));
         }
     }
     walk.settle()?;
@@ -60,6 +66,11 @@ pub(super) fn walk(tree: &Tree, manifest: &Value, start: &Start) -> Result<Walke
         Some(file) => hand(format!("unread {file}")),
         None => Ok(walk.walked),
     }
+}
+
+/// `.js` or `.ts` as the whole name: no script by `extname`, yet knip reads one that is imported.
+fn is_only_ending(name: &str) -> bool {
+    name.strip_prefix('.').is_some_and(|rest| EXTENSIONS.contains(&rest))
 }
 
 impl Walk<'_> {
@@ -86,7 +97,7 @@ impl Walk<'_> {
     }
 
     fn facts_of(&self, file: &Path, skip_exports: bool) -> Result<Facts, Hand> {
-        facts(file, Reading { skip_exports, knex: self.start.knex }, Modules::shared()).map_err(|reason| vec![reason])
+        facts(file, Reading { skip_exports, knex: self.start.knex }, self.start.resolver).map_err(|reason| vec![reason])
     }
 
     fn reach(&mut self, file: PathBuf) {
@@ -95,21 +106,19 @@ impl Walk<'_> {
         }
     }
 
-    /// `extractSpecifiers`: every module the file names. knip passes over an `import()` of a name with `$` or `+` and
-    /// what a `declare module` holds, which `sources` does not tell apart, so a file with either goes back.
     fn follow_names(&mut self, file: &Path) -> Result<(), Hand> {
-        let Ok(text) = std::fs::read_to_string(file) else { return hand(format!("unread {}", file.display())) };
-        let path = file.to_string_lossy();
-        let is_plain = with_named_parsed(&path, &text, |parsed| !comments_import(parsed.program, parsed.text));
-        let modules = Modules::shared();
-        let sources = modules.sources(file);
-        let is_dynamic = sources.iter().any(|specifier| specifier.contains(['$', '+']));
-        if is_plain != Some(true) || is_dynamic || text.contains("declare") {
-            return hand(format!("modules named by {path}, which is outside the project"));
-        }
-        for target in sources.iter().filter_map(|specifier| modules.followed(specifier, file)) {
-            self.named.insert(target.clone());
-            self.reach(target);
+        let Some(names) = specifiers(file) else {
+            return hand(format!("modules named by {}, which is outside the project", file.display()));
+        };
+        for name in names {
+            match self.start.resolver.resolve(&name, file) {
+                Found::File(target) => {
+                    self.named.insert(target.clone());
+                    self.reach(target);
+                }
+                Found::Unsure => return hand(format!("import {name} through the package's own map")),
+                Found::Builtin | Found::Package(_) | Found::Nothing => {}
+            }
         }
         Ok(())
     }

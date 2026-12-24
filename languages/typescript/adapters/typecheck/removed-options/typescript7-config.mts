@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { rmSync, writeFileSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -11,7 +12,7 @@ import {
   type Typescript7Overrides,
 } from '../../../typescript-api/typescript7-options.mts';
 import { parsedByOlderApi } from '../../../typescript-api/older-config/older-config.mts';
-import { olderDefaults } from '../project-defaults/older-defaults.mts';
+import { importsWithoutInterop, olderDefaults } from '../project-defaults/older-defaults.mts';
 import { fieldOf, fieldsOf, parseJson } from '../../../../../shared/values/readers.mts';
 import { valueOr } from '../../../../../shared/values/attempt/attempt.mts';
 import { RUN_FILE_PREFIX } from '../../../../../shared/project-files/folders/entry-digests.mts';
@@ -59,6 +60,11 @@ export function changedByTypescript7(
     options !== undefined &&
     (removedOptions(options).length > 0 || baseUrlOf(options) !== undefined)
   );
+}
+
+export function hasNoInterop(configPath: string, ts: typeof TypeScript = typescriptApi()): boolean {
+  const options = parsedOptions(configPath, ts);
+  return options !== undefined && importsWithoutInterop(configPath, options);
 }
 
 export function needsOlderCompiler(
@@ -111,16 +117,21 @@ function writeTranslated(file: string, text: string): WriteOutcome {
   }
 }
 
-export function withTypescript7Config<T>(configPath: string, run: (project: string) => T): T {
+function translatedPath(configPath: string): string {
+  const name = `${RUN_FILE_PREFIX}typescript7-${String(process.pid)}-${randomUUID()}.tsconfig.json`;
+  return path.join(path.dirname(configPath), name);
+}
+
+export function withTypescript7Config<T>(
+  configPath: string,
+  run: (project: string) => T,
+  translated = translatedPath(configPath),
+): T {
   const ts = typescriptApi();
   const overrides = typescript7Overrides(configPath);
   if (overrides === undefined) {
     return run(configPath);
   }
-  const translated = path.join(
-    path.dirname(configPath),
-    `${RUN_FILE_PREFIX}typescript7-${String(process.pid)}.tsconfig.json`,
-  );
   const read = ts.readConfigFile(configPath, (file) => ts.sys.readFile(file));
   const written = writeTranslated(
     translated,

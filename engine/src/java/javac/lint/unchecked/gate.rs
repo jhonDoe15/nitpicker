@@ -4,8 +4,11 @@
 //! of the file that can bring one in and hands the file back to javac at the first it finds, or at the first whose
 //! type the engine does not know.
 use super::Unchecked;
+use super::casts::inferred_result;
 use super::varargs::in_scope;
 use crate::engine::source::{named_children, parent};
+use crate::java::types::expr::unwrap;
+use super::super::cast::captured;
 use tree_sitter::Node;
 
 pub fn check(unchecked: &Unchecked) {
@@ -40,7 +43,8 @@ pub fn nodes(root: Node) -> Vec<Node> {
 
 /// Raw types written where no value carries them on: in the bounds of a type parameter (a variable bounded by a raw
 /// type makes calls on it unchecked), as explicit type arguments of a call, or as the result of a method that
-/// overrides another. Written types the engine does not know count too.
+/// overrides another. Written types the engine does not know count too, and a `var` whose type javac infers in a way
+/// the engine does not follow.
 fn written_raw<'t>(unchecked: &Unchecked, root: Node<'t>) -> Option<(Node<'t>, &'static str)> {
     let lint = unchecked.lint;
     for node in nodes(root) {
@@ -48,6 +52,12 @@ fn written_raw<'t>(unchecked: &Unchecked, root: Node<'t>) -> Option<(Node<'t>, &
             continue;
         }
         let text: String = lint.file.text_of(node).split_whitespace().collect();
+        if text == "var" {
+            if inferred_local(unchecked, node) {
+                return Some((node, "a `var` whose type javac infers"));
+            }
+            continue;
+        }
         let class = unchecked.resolver.class_name(node, &text).filter(|class| lint.index.get(class).is_some());
         if class.is_none() && !(node.kind() == "type_identifier" && in_scope(unchecked, node).contains(&text)) {
             return Some((node, "a type the engine does not know"));
@@ -60,6 +70,26 @@ fn written_raw<'t>(unchecked: &Unchecked, root: Node<'t>) -> Option<(Node<'t>, &
         }
     }
     None
+}
+
+/// Whether the locals declared with this `var` have a type the engine can get wrong: one javac infers, or the variable
+/// it captures a wildcard to, which it widens to the bound. The parameter of a lambda is as one without `var`.
+fn inferred_local(unchecked: &Unchecked, written: Node) -> bool {
+    let Some(declaration) = parent(written) else { return true };
+    let value_of = |holder: Node<'_>| holder.child_by_field_name("value").map(unwrap).map(|value| (inferred_value(unchecked, value), unchecked.resolver.type_of(value)));
+    match declaration.kind() {
+        "formal_parameter" => false,
+        "enhanced_for_statement" => value_of(declaration).is_none_or(|(inferred, kind)| inferred || kind.is_none_or(|kind| kind.has_wildcard())),
+        "resource" => value_of(declaration).is_none_or(|(inferred, kind)| inferred || kind.is_none_or(|kind| captured(&kind))),
+        "local_variable_declaration" => declaration
+            .children_by_field_name("declarator", &mut declaration.walk())
+            .any(|declarator| value_of(declarator).is_none_or(|(inferred, kind)| inferred || kind.is_none_or(|kind| captured(&kind)))),
+        _ => true,
+    }
+}
+
+fn inferred_value(unchecked: &Unchecked, value: Node) -> bool {
+    inferred_result(unchecked, value) || (value.kind() == "object_creation_expression" && crate::java::javac::classes::diamond(unchecked.lint.file, value))
 }
 
 /// Why a raw type written at a node needs javac, if it does.

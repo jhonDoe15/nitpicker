@@ -399,6 +399,9 @@ describe('config schema and validator on exceptions', () => {
     [{ rule: 'formatjs/enforce-id', paths: ['src/a.ts'], reason: 'Because' }],
     [{ rule: 'formatjs/enforce-description', paths: ['src/a.ts'], reason: 'Because' }],
     [{ rule: 'doc-comment-content', paths: ['src/a.ts'], reason: 'Because' }],
+    [{ rule: 'integer-slip', paths: ['src/a.ts'], reason: 'Because' }],
+    [{ rule: 'structure/lossy-json-type', paths: ['src/a.ts'], reason: 'Because' }],
+    [{ rule: 'unread-setting', paths: ['src/a.ts'], reason: 'Because' }],
     [{ rule: 'file-lines-limit', paths: ['a.ts'], reason: 'Because', extra: true }],
   ])('on %j with every preset', (exception) => {
     expect(presetDisagreements([{ exceptions: [exception] }])).toEqual([]);

@@ -3,9 +3,11 @@
 //! It answers what the JavaScript checks ask their solver through `decide`: numbers that are real or whole, sums,
 //! products, comparisons, equalities, choices and yes/no unknowns. Every answer is exact: "true" and "false" are
 //! proofs, and "open" means a counterexample exists or the step budget ran out.
+mod bits;
 pub mod cli;
 pub mod facts;
 pub mod formula;
+mod lemmas;
 #[cfg_attr(not(test), allow(dead_code))]
 pub mod model;
 pub mod numbers;
@@ -18,6 +20,7 @@ use crate::typescript::rules::logic_terms::Term;
 use formula::encode::Encoding;
 use formula::lower::{Atom, Definition, Lowering, Nnf};
 use formula::vectors::derived::Values;
+use lemmas::{refined, standing};
 use formula::{Bool, Refusal};
 use model::Model;
 use numbers::Rational;
@@ -31,6 +34,7 @@ const PRODUCT_ROUNDS: usize = 12;
 const PRODUCT_BUDGET: u64 = 20_000;
 const UNKNOWNS_PER_STEP: usize = 16;
 const VECTOR_BUDGET: u64 = 20_000;
+const BIT_STEPS: u64 = 3_000_000;
 
 /// How far one search for numbers may go. `decide` searches twice for every condition a rule checks; a counterexample
 /// is asked once per finding, so it may search longer before it gives up.
@@ -108,69 +112,6 @@ fn holds_with_true_products(
     constraints.iter().all(met) && apart.iter().all(|form| !form.value_at(model).is_zero())
 }
 
-type Seen = HashSet<(Definition, Rational, Rational)>;
-
-fn tangents(lowering: &mut Lowering, definition: Definition, point: (Rational, Rational), seen: &mut Seen) -> Vec<Nnf> {
-    if seen.insert((definition, point.0.clone(), point.1.clone())) { lowering.tangent_lemmas(definition, &point.0, &point.1) } else { Vec::new() }
-}
-
-/// What every product obeys whatever the numbers: its sign, and for whole factors that it is at least as far from zero.
-fn standing(lowering: &mut Lowering, seen: &mut Seen) -> Vec<Nnf> {
-    let mut lemmas = Vec::new();
-    for definition in lowering.definitions.clone() {
-        lemmas.extend(lowering.sign_lemmas(definition));
-        if lowering.whole[definition.left] && lowering.whole[definition.right] {
-            let (zero, one) = (Rational::zero(), Rational::one());
-            for point in [(zero.clone(), one.clone()), (zero.clone(), one.neg()), (one.clone(), zero.clone()), (one.neg(), zero)] {
-                lemmas.extend(tangents(lowering, definition, point, seen));
-            }
-        }
-    }
-    lemmas
-}
-
-/// The least and most that the constraints on one unknown alone allow it, where they say.
-fn box_of(constraints: &[Constraint], unknown: usize) -> [Option<Rational>; 2] {
-    let mut found: [Option<Rational>; 2] = [None, None];
-    for constraint in constraints.iter().filter(|constraint| constraint.form.terms.len() == 1) {
-        let Some(weight) = constraint.form.terms.get(&unknown) else { continue };
-        let limit = constraint.form.constant.neg().div(weight);
-        let equal = constraint.relation == theory::Relation::Equal;
-        if equal || weight.is_negative() {
-            found[0] = Some(found[0].take().map_or(limit.clone(), |least| if least < limit { limit.clone() } else { least }));
-        }
-        if equal || weight.is_positive() {
-            found[1] = Some(found[1].take().map_or(limit.clone(), |most| if limit < most { limit.clone() } else { most }));
-        }
-    }
-    found
-}
-
-/// The planes through the corners of the box the factors are held in: a product of two bounded factors lies
-/// between them, which no single point's planes say.
-fn cornered(lowering: &mut Lowering, definition: Definition, constraints: &[Constraint], seen: &mut Seen) -> Vec<Nnf> {
-    let (left, right) = (box_of(constraints, definition.left), box_of(constraints, definition.right));
-    let mut lemmas = Vec::new();
-    for first in left.iter().flatten() {
-        for second in right.iter().flatten() {
-            lemmas.extend(tangents(lowering, definition, (first.clone(), second.clone()), seen));
-        }
-    }
-    lemmas
-}
-
-/// What rules out the numbers just found for a product that is not the product of its factors.
-fn refined(lowering: &mut Lowering, definition: Definition, model: &[Rational], constraints: &[Constraint], seen: &mut Seen) -> Vec<Nnf> {
-    let mut lemmas = cornered(lowering, definition, constraints, seen);
-    for (factor, other) in [(definition.left, definition.right), (definition.right, definition.left)] {
-        if lowering.whole[factor] && model[factor].is_integer() {
-            lemmas.push(lowering.value_lemma(definition.product, factor, other, &model[factor]));
-        }
-    }
-    lemmas.extend(tangents(lowering, definition, (model[definition.left].clone(), model[definition.right].clone()), seen));
-    lemmas
-}
-
 fn evaluated(formula: &Nnf, truth: &dyn Fn(usize) -> bool) -> bool {
     match formula {
         Nnf::Constant(value) => *value,
@@ -220,7 +161,7 @@ fn step_weight(encoding: &Encoding) -> u64 {
 
 type Answer = (Outcome, Option<Model>);
 
-fn satisfiable(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Rc<Bool>, holds: bool, limits: Limits) -> Result<Answer, Refusal> {
+fn by_sums(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Rc<Bool>, holds: bool, limits: Limits) -> Result<Answer, Refusal> {
     let mut lowering = Lowering::new(&encoding.whole);
     let mut roots = Vec::new();
     for fact in facts {
@@ -267,6 +208,18 @@ fn satisfiable(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Rc<Bool>, holds:
         }
     }
     Ok((Outcome::Unknown, None))
+}
+
+/// Questions about fixed-width numbers are read as bits first, which answers most of them and fast; the search over
+/// sums takes what is left, and every question without them.
+fn satisfiable(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Rc<Bool>, holds: bool, limits: Limits) -> Result<Answer, Refusal> {
+    if encoding.has_vectors() {
+        let answer = bits::answered(encoding, facts, asked, holds, limits.scale * BIT_STEPS);
+        if answer.0 != Outcome::Unknown {
+            return Ok(answer);
+        }
+    }
+    by_sums(encoding, facts, asked, holds, limits)
 }
 
 type Question = (Encoding, Vec<Rc<Bool>>, Rc<Bool>);
