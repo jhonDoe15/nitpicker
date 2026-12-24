@@ -115,6 +115,7 @@ describe("the project's own Prettier config that cannot be loaded", () => {
     const errors: unknown[] = [];
     const prettier = {
       resolveConfig: () => Promise.reject(new Error("Cannot find package '@acme/prettier-config'")),
+      getSupportInfo: () => Promise.resolve({ languages: [], options: [] }),
     };
 
     const options = await layeredPrettierOptions(prettier, {

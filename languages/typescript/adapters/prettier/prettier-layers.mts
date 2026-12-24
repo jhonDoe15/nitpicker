@@ -13,6 +13,7 @@ import { readHeadPolicy } from '../../preset/head-policy.mts';
 import { SCRIPT_FILE } from '../../../../shared/patterns/file-patterns.mts';
 
 type Conventions = Readonly<Record<string, unknown>>;
+type OptionsReader = Pick<typeof Prettier, 'resolveConfig' | 'getSupportInfo'>;
 type LayerSettings = {
   readonly precedence: unknown;
   readonly policyOptions: object;
@@ -35,7 +36,7 @@ const prettierConventionOptions: (conventions: Conventions) => Prettier.Options 
   untypedPrettierConventionOptions;
 
 export async function layeredPrettierOptions(
-  prettier: Pick<typeof Prettier, 'resolveConfig'>,
+  prettier: OptionsReader,
   settings: LayerSettings,
 ): Promise<Prettier.Options> {
   const layers = await Promise.all(
@@ -50,7 +51,7 @@ function withDetectedBase(value: unknown): string[] {
 }
 
 async function layerOptions(
-  prettier: Pick<typeof Prettier, 'resolveConfig'>,
+  prettier: OptionsReader,
   settings: LayerSettings,
   layer: string,
 ): Promise<Prettier.Options> {
@@ -62,11 +63,7 @@ async function layerOptions(
     return conventionOptions(relativePath, { followed: true });
   }
   try {
-    return (
-      (await prettier.resolveConfig(path.join(liveProjectRoot, relativePath), {
-        editorconfig: true,
-      })) ?? {}
-    );
+    return await projectOptions(prettier, path.join(liveProjectRoot, relativePath));
   } catch (error) {
     if (onConfigError === undefined) {
       throw error;
@@ -74,6 +71,15 @@ async function layerOptions(
     onConfigError(error);
     return {};
   }
+}
+
+async function projectOptions(prettier: OptionsReader, file: string): Promise<Prettier.Options> {
+  const options = (await prettier.resolveConfig(file, { editorconfig: true })) ?? {};
+  const { plugins = [] } = options;
+  if (plugins.length > 0) {
+    await prettier.getSupportInfo({ plugins });
+  }
+  return options;
 }
 
 function conventionOptions(
