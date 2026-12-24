@@ -55,7 +55,7 @@ function engineAt(root: string, unparsed: string): string {
   return engine;
 }
 
-function javaSpawn(ran: Ran): JavaSpawn {
+function javaSpawn(ran: Ran, report = CHECKSTYLE_REPORT, status = 0): JavaSpawn {
   const { commands } = ran;
   return (command, args) => {
     commands.push(path.basename(command));
@@ -63,10 +63,10 @@ function javaSpawn(ran: Ran): JavaSpawn {
       return spawnResult({ status: 0, stderr: 'openjdk version "21.0.2" 2024-01-16' });
     }
     const tokens = argumentFileTokens(readFileSync(String(args[0]).slice(1), 'utf8'));
-    writeFileSync(String(tokens[tokens.indexOf('-o') + 1]), CHECKSTYLE_REPORT);
+    writeFileSync(String(tokens[tokens.indexOf('-o') + 1]), report);
     ran.configs.push(String(tokens[tokens.indexOf('-c') + 1]));
     ran.checked.push(tokens.slice(tokens.indexOf('-o') + 2));
-    return spawnResult({ status: 0 });
+    return spawnResult({ status, stderr: 'Unable to parse suppressions.xml' });
   };
 }
 
@@ -94,6 +94,8 @@ function run(
   entries = BUNDLED,
   style = {},
   own = false,
+  report = CHECKSTYLE_REPORT,
+  status = 0,
 ) {
   const basedir = projectWith({
     'config/checkstyle.xml': PROJECT_CONFIG,
@@ -122,7 +124,7 @@ function run(
     configs: own ? { checkstyle: { project: path.join(basedir, 'config/checkstyle.xml') } } : {},
     pinned: { checkstyle: VERSION },
     style,
-    spawn: javaSpawn(ran),
+    spawn: javaSpawn(ran, report, status),
     environment: { NITPICKER_ENGINE: engine ? engineAt(basedir, unparsed) : 'off', PATH: '' },
   });
   const sources = ['A.java', 'B.java'].map((name) => path.join(basedir, 'src/main/java', name));
@@ -157,6 +159,20 @@ describe('runCheckstyle', () => {
 
     expect(ran.checked).toEqual([]);
     expect(readFileSync(report, 'utf8')).toBe(checkstyleXml(VERSION, fileElements(sources, [])));
+  });
+
+  it.each(['', '<?xml version="1.0"?>', '<checkstyle>'])(
+    'keeps the config error when Checkstyle leaves an incomplete report %j',
+    (report) => {
+      expect(() => run('none', true, false, INDENTED, {}, true, report, 1)).toThrow(
+        'Unable to parse suppressions.xml',
+      );
+    },
+  );
+
+  it('accepts a complete report when findings give Checkstyle a nonzero exit', () => {
+    const { report } = run('none', true, false, INDENTED, {}, true, CHECKSTYLE_REPORT, 1);
+    expect(readFileSync(report, 'utf8')).toBe(CHECKSTYLE_REPORT);
   });
 
   it('runs the whole project config in Checkstyle when the engine is off', () => {

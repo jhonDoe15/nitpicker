@@ -22,7 +22,7 @@ import { javaFiles } from './java-files.mts';
 import { lintedRoots } from '../generated/walked-roots.mts';
 import { checkstyleSteps } from '../../builds/checkstyle/checkstyle-engine.mts';
 import { runSteps, type EngineSteps } from '../../../../shared/engine/module/engine-steps.mts';
-import { mergeReports } from '../../builds/checkstyle/checkstyle-xml.mts';
+import { hasCheckstyleReport, mergeReports } from '../../builds/checkstyle/checkstyle-xml.mts';
 
 type CheckstylePinned = { readonly checkstyle: string };
 type CheckstyleSetup = { readonly config: string; readonly properties: string };
@@ -190,7 +190,7 @@ function* checkstyleReport(options: ReportRequest): EngineSteps<void> {
       ...(left ?? files),
     ],
     cwd: module.basedir,
-    accept: () => existsSync(report),
+    accept: () => hasCheckstyleReport(report),
     spawn,
     timeoutMs,
   });
