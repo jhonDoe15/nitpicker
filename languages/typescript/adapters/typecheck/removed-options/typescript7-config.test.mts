@@ -77,6 +77,8 @@ describe('options TypeScript 7 removed', () => {
       set: {
         paths: { '@app/*': [`${root}/src/app/*`], '*': [`${root}/src/*`] },
         target: 'ES2015',
+        resolvePackageJsonExports: false,
+        resolvePackageJsonImports: false,
       },
       unset: ['baseUrl', 'moduleResolution', 'esModuleInterop'],
     });
@@ -118,6 +120,8 @@ describe('options TypeScript 7 removed', () => {
         baseUrl: null,
         paths: { '@app/*': [`${root}/src/app/*`], '*': [`${root}/src/*`] },
         target: 'ES2015',
+        resolvePackageJsonExports: false,
+        resolvePackageJsonImports: false,
         moduleResolution: null,
         esModuleInterop: null,
       },

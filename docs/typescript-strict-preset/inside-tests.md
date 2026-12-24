@@ -262,8 +262,11 @@ counts code of another workspace package.
   an array (`map`, `filter`, `flatMap`, `sort`, `toSorted`, `reverse`, `toReversed`, `Array.from`,
   `Array.of`, `Object.keys`, `values`, `entries`) or on a name declared with an array type, and the same
   in the Chai `include` and `assert.ok(list.includes('x'))` forms. A chain that starts from `split` is still
-  reported: the lines of a text are still the text. A list the file cannot show to be one (an import, a
-  type alias, the result of a function) is reported too: declare its type.
+  reported: the lines of a text are still the text. A name, member or call also counts as a
+  list when a type, a constant or a function of this file or of another project file shows it: an alias or
+  interface with an array type, a constant that builds an array, or a function that declares or returns one.
+  Still reported, so declare the type: a function that returns the pieces of a `split`, a `let` without a type,
+  a default or namespace import, a name that reaches the file through `export *`, and a value whose type comes from an installed package.
   The same holds for `toMatchObject` and for `toEqual`/`toStrictEqual` given `expect.objectContaining`,
   `expect.stringContaining` or `expect.arrayContaining`, even nested inside an object or array
   literal: pass the whole expected value, using `expect.any(Type)` for a field that varies. Asymmetric
@@ -441,9 +444,13 @@ counts code of another workspace package.
   `GIT_INDEX_FILE` are set, and git then ignores the folder and writes to the real repository: a fixture's `git init`,
   `git config` and `git commit` land there. Reported for `spawn`, `exec`, `execFile` and execa calls whose subcommand
   writes, and for a subcommand held in a variable where the file makes a temporary folder. Passing: reading commands,
-  dry runs, `clone` and `git init --bare <path>` (it ignores an inherited `GIT_DIR`), a file that handles the `GIT_`
-  variables or names a function such as `scrubGitEnvironment()`, options the file does not spell out, and a Node `env`
-  that does not spread `process.env` (execa adds it unless `extendEnv: false`). Not seen: tagged templates
+  dry runs, `clone` and `git init --bare <path>` (it ignores an inherited `GIT_DIR`), options the file does not spell
+  out, and a Node `env` that does not spread `process.env` (execa adds it unless `extendEnv: false`). Each call is
+  judged by its own `env`: it passes when the object, a constant or function of the file behind it, or a later
+  `delete env.GIT_DIR` removes or sets git's variables, and when the command itself does (`env -u GIT_DIR git init`).
+  Another call of the file that passes a plain environment is still reported. The whole file passes only when it
+  cleans its own process: it removes or sets git's variables on `process.env`, stubs them with `stubEnv`, or calls a
+  function such as `scrubGitEnvironment()` as a statement. Not seen: tagged templates
   (``$`git init` ``), a command line built with `+`, and a scrub in a separate setup file (pass the cleaned `env` at
   the call, or switch the rule off for those tests).
 - `nitpicker/no-fixed-port-in-tests`: a test, hook or `describe` body does not start a server on a fixed
@@ -691,12 +698,14 @@ counts code of another workspace package.
   file is always reported.
 - `nitpicker/no-production-imports-in-setup-files`: a setup file may not import production code (a
   setup file runs before every test file, so calls made there would count as covered). The setup
-  files come from the runner's own config: Vitest's or Vite's `setupFiles` and `globalSetup`, Jest's
-  `setupFiles`, `setupFilesAfterEnv`, `globalSetup` and `globalTeardown` (in `jest.config.*` or the
-  `jest` key of `package.json`, `<rootDir>/` read as the config's `rootDir`), Mocha's `require` and
-  `file` (in `.mocharc.*`, the `mocha` key of `package.json`, or the test script's `--require` and
-  `--file`), and the `--import`/`--require`/`--test-global-setup` preloads of a `node --test`
-  script, also inside `NODE_OPTIONS`. The test scripts are `test`, the `test:*` scripts and the
+  files come from the runner's own config: Vitest's or Vite's `setupFiles`, Jest's `setupFiles` and
+  `setupFilesAfterEnv` (in `jest.config.*` or the `jest` key of `package.json`, `<rootDir>/` read as
+  the config's `rootDir`), Mocha's `require` and `file` (in `.mocharc.*`, the `mocha` key of
+  `package.json`, or the test script's `--require` and `--file`), and the `--import`/`--require`
+  preloads of a `node --test` script, also inside `NODE_OPTIONS`. Global setup files may import
+  production code, because coverage does not count what they run: Vitest's `globalSetup`, Jest's
+  `globalSetup` and `globalTeardown`, and Node's `--test-global-setup`. With
+  `--test-isolation=none` Node counts it, so there the file is checked. The test scripts are `test`, the `test:*` scripts and the
   scripts they run (`npm run test:unit`). The configs of Vitest and Jest `projects` named by a path
   or a `dir/*` glob are read for their packages. An entry without an extension counts when it names
   a project file or a folder with an `index` file. Commented-out keys are ignored. They are read

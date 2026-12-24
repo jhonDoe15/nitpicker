@@ -195,14 +195,14 @@ impl<'s> Check<'_, '_, '_, 's> {
         [(left, right), (right, left)].into_iter().any(|(relative, parent)| self.is_parent_text(parent) && self.is_relative_of(relative))
     }
 
-    pub fn outside_operands(&self, test: Node<'s>) -> Vec<(Node<'s>, bool)> {
-        let wanted = Containment::Outside;
+    /// `checkOperands`: the operands of the chain that can prove `wanted`, each with whether it is such a check.
+    pub fn check_operands(&self, test: Node<'s>, wanted: Containment) -> Vec<(Node<'s>, bool)> {
         let checks = |node: Node<'s>| self.containment(node) == Some(wanted) || self.is_separator_escape(node, wanted) || self.is_parent_equality(node, wanted);
-        logical_operands(test, "||").into_iter().map(|node| (node, checks(node))).collect()
+        logical_operands(test, operator_of(wanted)).into_iter().map(|node| (node, checks(node))).collect()
     }
 
-    fn proves(&self, test: Node<'s>, wanted: Containment) -> bool {
-        let operands = logical_operands(test, if wanted == Containment::Outside { "||" } else { "&&" });
+    pub fn proves(&self, test: Node<'s>, wanted: Containment) -> bool {
+        let operands = logical_operands(test, operator_of(wanted));
         operands.iter().any(|operand| self.containment(*operand) == Some(wanted))
             || (operands.iter().any(|operand| self.is_separator_escape(*operand, wanted))
                 && operands.iter().any(|operand| self.is_parent_equality(*operand, wanted)))
@@ -245,6 +245,10 @@ impl<'s> Check<'_, '_, '_, 's> {
         let statements: Vec<Node> = items.into_iter().flatten().collect();
         self.checks_before(&statements, child)
     }
+}
+
+fn operator_of(wanted: Containment) -> &'static str {
+    if wanted == Containment::Outside { "||" } else { "&&" }
 }
 
 fn joins(node: Node, operator: &str) -> bool {

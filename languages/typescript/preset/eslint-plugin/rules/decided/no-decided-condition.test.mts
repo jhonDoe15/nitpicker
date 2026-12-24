@@ -56,5 +56,15 @@ tester.run('no-decided-condition', rule, {
       'export function f(kind: string) { if (kind === "a") { return kind === "b" ? 1 : 2; } return 0; }',
       [error('alwaysFalse', 'kind === "b"', 'it is inside the `if (kind === "a")` on line 1')],
     ),
+    typed(
+      'declare function reset(): boolean; export function f(o: { n: number }) { return o.n === 1 ? (o.n === 1 || reset()) && o.n === 1 : false; }',
+      [
+        error(
+          'alwaysTrue',
+          'o.n === 1 || reset()',
+          'it is in the true branch of the conditional `o.n === 1` on line 1',
+        ),
+      ],
+    ),
   ],
 });

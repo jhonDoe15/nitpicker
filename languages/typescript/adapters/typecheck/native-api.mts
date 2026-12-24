@@ -16,6 +16,7 @@ export type NativeDiagnostic = {
   readonly category: TypeScript.DiagnosticCategory;
   readonly text: string;
   readonly messageChain?: readonly NativeDiagnostic[];
+  readonly relatedInformation?: readonly NativeDiagnostic[];
 };
 
 export type DiagnosticRequest = () => Awaitable<readonly NativeDiagnostic[]>;
@@ -98,6 +99,7 @@ export type NativeOutcome =
   | {
       readonly diagnostics: readonly TypeScript.Diagnostic[];
       readonly files?: ProgramFiles | undefined;
+      readonly callsNamespace: boolean;
       readonly unsupported?: undefined;
     }
   | {
