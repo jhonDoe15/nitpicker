@@ -107,7 +107,8 @@ If the two disagree, this file wins: fix CONTRIBUTING.md in the same change.
   [Batching issues into pull requests](CONTRIBUTING.md#batching-issues-into-pull-requests).
 - Pull requests never edit `CHANGELOG.md`. Its entry is written when a release is cut.
 - CI always runs on pushes to `main`, and once per push to `integration` (a newer push cancels the
-  older run). For now, the only pull request that runs CI is the one from `integration` into `main`.
+  older run). The `keep-clean` workflow is the exception: it finishes a started run. For now, the
+  only pull request that runs CI is the one from `integration` into `main`.
   A pull request into `integration` merges without a CI run of its own: run the focused local checks
   before it merges, and fix forward what the `integration` run finds.
 - Review before merging. A pull request that changes rule or other program logic gets two
