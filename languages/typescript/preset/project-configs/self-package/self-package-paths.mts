@@ -71,7 +71,7 @@ function exportedPaths(name: string, exports: unknown): Record<string, string[]>
 }
 
 function entryPaths(name: string, manifest: Record<string, unknown>): Record<string, string[]> {
-  const entry = ENTRY_FIELDS.map((field) => textOf(manifest[field])).find(Boolean);
+  const entry = ENTRY_FIELDS.map((field) => optionalText(manifest[field])).find(Boolean);
   return {
     ...(entry === undefined ? {} : { [name]: [relativeTarget(entry)] }),
     [`${name}/*`]: ['./*'],
